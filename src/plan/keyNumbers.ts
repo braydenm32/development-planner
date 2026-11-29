@@ -165,7 +165,7 @@ export function buildingHeight(plan: Plan, survey: Survey, terrain: Terrain): nu
 }
 
 /** Which sides of the block the batters run into, by the way each side faces ("north"). */
-export function boundarySides(r: EarthworksResult, survey: Survey): string[] {
+export function boundarySides(r: Pick<EarthworksResult, 'boundaryEdges'>, survey: Survey): string[] {
   return [
     ...new Set(
       r.boundaryEdges.map(i => {
@@ -186,7 +186,7 @@ const ALL = ['', '', 'both', 'all three', 'all four', 'all five', 'all six']
  * Which boundaries the batters cross, in words: "the south boundary", "the north and east
  * boundaries", "all four boundaries". Null when they cross none.
  */
-export function crossedBoundaries(r: EarthworksResult, survey: Survey): string | null {
+export function crossedBoundaries(r: Pick<EarthworksResult, 'boundaryEdges'>, survey: Survey): string | null {
   const edges = new Set(r.boundaryEdges)
   if (!edges.size) return null
   const n = survey.boundary.length

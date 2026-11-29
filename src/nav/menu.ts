@@ -689,11 +689,10 @@ export const AREAS: Area[] = [
           'grade-wall-suggestions',
           'balance-keep-net',
           'implied-retaining-walls',
-          'retain-edges',
-          'remove-retained-edges',
+          'edge-choice',
           'cut-fill-works-tint',
           'cut-fill-folds',
-          'earthworks-pieces-volumes',
+          'earthworks-things',
         ],
       },
       {

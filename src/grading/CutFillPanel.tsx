@@ -1,9 +1,8 @@
-// Earthworks › Cut & fill, results first: the pad, cut, fill, what's left over and the deepest,
-// then Balance (with what it would move), the warnings, the slopes, and the grading brush, the
-// suggested walls and how it all works folded away underneath. On a phone the peek shows the numbers.
-
+// Earthworks › Ground (was Cut & fill): every levelled thing with its own cut and fill and its
+// edge choice (Slope, Walls, Walls where needed), the totals and whether they balance at the foot,
+// then Balance's preview, the boundary notice (only what the checks count), the slopes, and the
+// grading brush and how it all works folded away underneath. On a phone the peek shows the numbers.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { sourceWords, worksNearBoundary } from '../checks/earthSources'
 import { useCheckTrees } from '../checks/siteTrees'
 import { checksFor } from '../checks/useChecks'
 import { Select } from '../components/fields'
@@ -13,11 +12,7 @@ import type { Terrain } from '../lib/terrain'
 import { DemFlag } from '../map/DemNotes'
 import { useMap } from '../map/store'
 import { navigate } from '../nav/router'
-import { balancedFloorRL, crossedBoundaries, slabBedOnly } from '../plan/keyNumbers'
-import { earthworksOf, floorRL, slabBedOf, type Earthworks, type Plan } from '../plan/model'
-import { housePadRL } from '../plan/platforms'
-import { isPieceId } from '../plan/groundPieces'
-import { volumesWithout } from '../lib/earthworks'
+import { earthworksOf, type Earthworks, type Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { useProjects } from '../projects/session'
@@ -25,7 +20,8 @@ import { showToast } from '../safety/store'
 import { useSunFacts } from '../sun/useSun'
 import { balancePreview, balanceRows, type BalancePreview, type CountFails } from './balance'
 import { closeBalance, useBalanceAsk } from './balanceAsk'
-import { BrushSection, ImpliedWalls, SuggestedWalls } from './GradingPanel'
+import { BrushSection } from './GradingPanel'
+import { BoundaryNotice, GroundThings } from './GroundThings'
 import { BATTER_CHOICES, batterLabel, useSuggestions } from './words'
 import { useBrush } from './store'
 import './grading.css'
@@ -43,50 +39,15 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
   const walls = useRetainingWalls(plan, survey, terrain, earth)
   const suggestions = useSuggestions(plan, survey, earth)
   const brushOn = useBrush(s => s.on)
-  const r = earth?.result
-  const has = !!r && !!earth && earth.platforms.length > 0
-  const crossed = has ? crossedBoundaries(r, survey) : null
-  // What runs into the boundary: one line for each part of the design, so it's clear what to change.
-  // The earth left over is only the slab's own bed (the site scrape): said plainly, not as a warning.
-  // A pool's or tank's own dig is earth to take away too, so it's never just the bed.
-  const bedOnly = useMemo(
-    () => !!earth && has && !earth.prep.platforms.some(p => isPieceId(p.id)) && slabBedOnly(balancedFloorRL(plan, earth.prep), floorRL(plan), slabBedOf(plan), earth.platforms.some(p => p.pad)),
-    [plan, earth, has],
-  )
-  const culprits = useMemo(() => (crossed && earth ? worksNearBoundary(plan, earth.prep, earth.result, survey.boundary, earth.prep.natural.cell * 1.5) : []), [crossed, plan, earth, survey.boundary])
+  const has = !!earth && earth.platforms.length > 0
   return (
     <>
       {has ? (
         <>
-          <Results plan={plan} earth={earth} />
-          {bedOnly && (
-            <p className="muted small cf-bed">
-              The earth to take away is no more than the slab’s own {Math.round(slabBedOf(plan) * 1000)} mm bed (the site scrape under the slab), so nothing is out of balance. Change that
-              depth in{' '}
-              <button className="link" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'more', view: 'plan' }, { focus: 'slab-bed' })}>
-                Earthworks › More
-              </button>
-              .
-            </p>
-          )}
+          <GroundThings plan={plan} survey={survey} earth={earth} />
           <DemFlag what="these volumes" />
-          <BalanceBlock plan={plan} survey={survey} terrain={terrain} earth={earth} bedOnly={bedOnly} />
-          {crossed && (
-            <div className="notice small">
-              <p>Earth slopes (batters) cross {crossed}. Add a suggested retaining wall (below), draw one there with the Retaining wall tool, or move the house.</p>
-              {culprits.length > 0 && (
-                <>
-                  <p>What reaches the boundary:</p>
-                  <ul className="cf-culprits">
-                    {culprits.map(c => (
-                      <li key={c.source.id}>{sourceWords(c.source).replace(/^the /, 'The ')}</li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </div>
-          )}
-          <ImpliedWalls survey={survey} earth={earth} />
+          <BalanceBlock plan={plan} survey={survey} terrain={terrain} earth={earth} />
+          <BoundaryNotice plan={plan} survey={survey} earth={earth} />
         </>
       ) : (
         <p className="muted small">Draw walls on the lowest level, or a concrete slab, or paint ground with the grading brush below, to see cut and fill.</p>
@@ -95,56 +56,18 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
       <Fold id="brush" title="Grading brush" open={brushOn || (plan.grading?.areas.length ?? 0) > 0}>
         <BrushSection plan={plan} earth={earth} />
       </Fold>
-      <Fold id="suggested" title={`Suggested walls${suggestions.length ? ` (${suggestions.length})` : ''}`}>
-        <SuggestedWalls plan={plan} survey={survey} earth={earth} />
-      </Fold>
-      {walls.length > 0 && (
+      {(suggestions.length > 0 || walls.length > 0) && (
         <p className="muted small">
-          {walls.length} retaining wall{walls.length > 1 ? 's hold' : ' holds'} back the batters.{' '}
+          {suggestions.length > 0 && `${suggestions.length === 1 ? 'One retaining wall is' : `${suggestions.length} retaining walls are`} suggested, dashed on the plan. `}
+          {walls.length > 0 && `${walls.length} retaining wall${walls.length > 1 ? 's hold' : ' holds'} back the batters. `}
           <button className="link" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'retaining-walls', view: 'plan' })}>
-            See retaining walls
+            See them under Earthworks › Walls
           </button>
         </p>
       )}
       <Fold id="how" title="How this works">
         <HowItWorks />
       </Fold>
-    </>
-  )
-}
-
-/** The numbers: the pad, cut, fill, what's left over, and the deepest cut and fill. */
-function Results({ plan, earth }: { plan: Plan; earth: Earth }) {
-  const r = earth.result
-  const net = r.cut - r.fill
-  return (
-    <dl className="stats cf-results">
-      <Row label="House pad (under the slab)" value={`RL ${housePadRL(plan).toFixed(2)}`} />
-      <Row label="Cut" value={`${r.cut.toFixed(1)} m³`} strong />
-      <Row label="Fill" value={`${r.fill.toFixed(1)} m³`} strong />
-      <Row label={net >= 0 ? 'Left over to take away' : 'Extra fill to bring in'} value={`${Math.abs(net).toFixed(1)} m³`} />
-      <Row label="Deepest cut · fill" value={`${r.maxCut.toFixed(2)} · ${r.maxFill.toFixed(2)} m`} />
-      <PiecesRow earth={earth} />
-    </dl>
-  )
-}
-
-/** How much of the cut and fill is the pools' and tanks' own (in the totals above), when there are any in or on the ground. */
-function PiecesRow({ earth }: { earth: Earth }) {
-  const own = useMemo(() => {
-    if (!earth.prep.platforms.some(p => isPieceId(p.id))) return null
-    const rest = volumesWithout(earth.prep, p => isPieceId(p.id))
-    return { cut: Math.max(0, earth.result.cut - rest.cut), fill: Math.max(0, earth.result.fill - rest.fill) }
-  }, [earth])
-  if (!own) return null
-  return <Row label="Of that, pools and tanks" value={`${own.cut.toFixed(1)} cut · ${own.fill.toFixed(1)} fill m³`} />
-}
-
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <>
-      <dt className={strong ? 'strong' : undefined}>{label}</dt>
-      <dd className={strong ? 'strong' : undefined}>{value}</dd>
     </>
   )
 }
@@ -163,7 +86,7 @@ function useCountFails(plan: Plan, survey: Survey, terrain: Terrain, earth: Eart
  * tallest wall, the roof, the batters and the checks), before and after, and only then moves it.
  * A design that cuts or fills on purpose can say so, and the strip's "Out of balance" goes quiet.
  */
-function BalanceBlock({ plan, survey, terrain, earth, bedOnly }: Props & { bedOnly: boolean }) {
+function BalanceBlock({ plan, survey, terrain, earth }: Props) {
   const open = useBalanceAsk(s => s.open)
   const fails = useCountFails(plan, survey, terrain, earth)
   const [preview, setPreview] = useState<BalancePreview | null | 'none' | 'working'>(null)
@@ -187,8 +110,6 @@ function BalanceBlock({ plan, survey, terrain, earth, bedOnly }: Props & { bedOn
     if ((open || wasOpen.current) && (!at || at === document.body || box.current?.contains(at))) box.current?.querySelector<HTMLElement>('button')?.focus()
     wasOpen.current = open
   }, [open])
-  const ew = earthworksOf(plan)
-  const net = earth ? earth.result.cut - earth.result.fill : 0
   const apply = (p: BalancePreview) => {
     closeBalance()
     const st = usePlan.getState()
@@ -230,15 +151,6 @@ function BalanceBlock({ plan, survey, terrain, earth, bedOnly }: Props & { bedOn
             </button>
           </div>
         </section>
-      )}
-      {Math.abs(net) >= 0.05 && (!bedOnly || !!ew.keepNet) && (
-        <label className="check cf-keep">
-          <input type="checkbox" checked={!!ew.keepNet} onChange={e => setEarthworks({ keepNet: e.target.checked || undefined })} />
-          <span>
-            I mean to {net > 0 ? 'take earth away' : 'bring fill in'}
-            <span className="muted small"> · the strip stops saying “Out of balance”</span>
-          </span>
-        </label>
       )}
     </div>
   )
@@ -282,14 +194,15 @@ function BalanceTable({ p }: { p: BalancePreview }) {
 /** The cut and fill slopes, with what a batter is said once. */
 function SlopeFields({ plan }: { plan: Plan }) {
   const ew = earthworksOf(plan)
+  // Slopes only: a vertical edge is each thing's edge choice, Walls, in the list above.
   const options = BATTER_CHOICES.map(b => ({ id: b, label: batterLabel(b) }))
   return (
     <div className="cf-slopes">
       <Select label="Cut slope" value={ew.cutBatter} options={options} onChange={cutBatter => setEarthworks({ cutBatter })} />
       <Select label="Fill slope" value={ew.fillBatter} options={options} onChange={fillBatter => setEarthworks({ fillBatter })} />
       <p className="muted small">
-        A batter is the slope the levelled ground is trimmed back at to meet the natural ground: 1 in 2 is 2 m across for every 1 m up. Retaining wall leaves a
-        vertical edge, a wall someone has to build.
+        A batter is the slope the levelled ground is trimmed back at to meet the natural ground: 1 in 2 is 2 m across for every 1 m up. For a wall instead,
+        set that thing’s edges to Walls in the list above.
       </p>
     </div>
   )

@@ -1,0 +1,105 @@
+// Every levelled thing in the earthworks, with its own share of the cut and fill: the house pad
+// of each level on the ground, the dig under a floor on piers, each concrete slab, each driveway,
+// each painted area, each pool or tank, and the level ground beside retaining walls. What
+// Earthworks › Ground lists, each with its edge choice (src/plan/edges.ts), and what the Driveway
+// tab says of its own cut and fill.
+//
+// Each node of the ground is counted once, for the thing that sets the finished ground there (its
+// level ground or one of its batters), so the shares add up to the totals.
+
+import { groundSourceAt } from '../lib/earthworks'
+import { BENCH_PREFIX, housePadRL, isPadId, isPiersId, PAD_ID, PIERS_ID, slabPlatformId } from '../plan/platforms'
+import { isPieceId, PIECE_PREFIX } from '../plan/groundPieces'
+import { areaKind, levelById, sortedLevels, type Plan } from '../plan/model'
+import type { Earth } from '../plan/useEarthworks'
+import { takesEdgeChoice } from '../plan/edges'
+import { areaName, gradePlatformId } from './model'
+
+export type ThingKind = 'pad' | 'piers' | 'slab' | 'driveway' | 'painted' | 'piece' | 'bench' | 'other'
+
+export interface LevelledThing {
+  /** Its platform id, the key its edge choice is kept under; 'bench:' for every wall's level ground together. */
+  id: string
+  kind: ThingKind
+  /** "Living level pad", "Slab “Patio”", "Driveway “Drive”", "Cut to RL 45.04", "Pool’s hole". */
+  name: string
+  /** Its level (RL), when it has one level. */
+  rl: number | null
+  cut: number
+  fill: number
+  /** It takes an edge choice (src/plan/edges.ts). */
+  choice: boolean
+  /** The plan's own id for it: a level's, an outdoor area's, a painted area's or a piece of furniture's. */
+  of?: string
+}
+
+const levelOfPad = (plan: Plan, id: string, prefix: string) => (id === prefix ? sortedLevels(plan)[0] : levelById(plan, id.slice(prefix.length + 1)))
+
+/** A level's name with "pad" after it: "Living level pad", "Ground floor pad". */
+const padName = (name: string) => `${name} pad`
+
+function describe(plan: Plan, id: string, level: number): Omit<LevelledThing, 'cut' | 'fill'> {
+  if (isPadId(id)) {
+    const lv = levelOfPad(plan, id, PAD_ID)
+    return { id, kind: 'pad', name: padName(lv?.name ?? 'House'), rl: lv ? housePadRL(plan, lv.id) : level, choice: true, ...(lv ? { of: lv.id } : {}) }
+  }
+  if (isPiersId(id)) {
+    const lv = levelOfPad(plan, id, PIERS_ID)
+    return { id, kind: 'piers', name: `Dug out under the ${lv?.name ?? 'floor'} on piers`, rl: level, choice: false, ...(lv ? { of: lv.id } : {}) }
+  }
+  if (id.startsWith('slab:')) {
+    const a = plan.areas.find(x => slabPlatformId(x.id) === id)
+    return { id, kind: 'slab', name: a ? `Slab “${a.name}”` : 'Slab', rl: level, choice: true, ...(a ? { of: a.id } : {}) }
+  }
+  if (id.startsWith(BENCH_PREFIX)) return { id: BENCH_PREFIX, kind: 'bench', name: 'Level ground beside retaining walls', rl: null, choice: false }
+  if (id.startsWith('grade:')) {
+    const a = plan.grading?.areas.find(x => gradePlatformId(x.id) === id)
+    return { id, kind: 'painted', name: a ? `Painted: ${areaName(a)}` : 'Painted ground', rl: a?.rl ?? level, choice: true, ...(a ? { of: a.id } : {}) }
+  }
+  if (isPieceId(id)) {
+    const f = plan.furniture.find(x => x.id === id.slice(PIECE_PREFIX.length))
+    const what = f?.kind === 'tank' ? 'Tank' : 'Pool'
+    return { id, kind: 'piece', name: f?.ground?.sits === 'above' ? `${what}’s level base` : `${what}’s hole`, rl: level, choice: false, ...(f ? { of: f.id } : {}) }
+  }
+  const d = plan.areas.find(a => a.id === id && areaKind(a) === 'driveway')
+  if (d) return { id, kind: 'driveway', name: `Driveway “${d.name}”`, rl: null, choice: false, of: d.id }
+  return { id, kind: 'other', name: 'Other levelled ground', rl: level, choice: takesEdgeChoice(id) }
+}
+
+const ORDER: ThingKind[] = ['pad', 'piers', 'slab', 'painted', 'driveway', 'piece', 'bench', 'other']
+
+const cache = new WeakMap<Earth, { plan: Plan; value: LevelledThing[] }>()
+
+/** The levelled things, the house first, each with its own cut and fill (m³). */
+export function levelledThings(plan: Plan, earth: Earth | null): LevelledThing[] {
+  if (!earth || !earth.platforms.length) return []
+  const hit = cache.get(earth)
+  if (hit && hit.plan === plan) return hit.value
+  const { prep, result } = earth
+  const n = prep.natural
+  const a = n.cell * n.cell
+  const cut = new Float64Array(prep.platforms.length)
+  const fill = new Float64Array(prep.platforms.length)
+  for (let k = 0; k < n.z.length; k++) {
+    if (!prep.inside[k]) continue
+    const dz = result.grid.z[k] - n.z[k]
+    if (Math.abs(dz) < 1e-6) continue
+    const src = groundSourceAt(prep, k)
+    if (!src) continue
+    if (dz < 0) cut[src.platform] -= dz * a
+    else fill[src.platform] += dz * a
+  }
+  const things = new Map<string, LevelledThing>()
+  prep.platforms.forEach((p, i) => {
+    if (!p.id) return
+    const d = describe(plan, p.id, p.level)
+    const had = things.get(d.id)
+    if (had) {
+      had.cut += cut[i]
+      had.fill += fill[i]
+    } else things.set(d.id, { ...d, cut: cut[i], fill: fill[i] })
+  })
+  const value = [...things.values()].sort((x, y) => ORDER.indexOf(x.kind) - ORDER.indexOf(y.kind))
+  cache.set(earth, { plan, value })
+  return value
+}

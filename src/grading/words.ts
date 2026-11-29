@@ -16,8 +16,8 @@ export function batterLabel(b: number): string {
   return `1 in ${b} (${deg}°)`
 }
 
-/** The slopes offered, steepest first, then a wall. */
-export const BATTER_CHOICES = [1, 1.5, 2, 3, 4, 0]
+/** The slopes offered, steepest first. A vertical edge is a thing's edge choice, Walls (src/plan/edges.ts). */
+export const BATTER_CHOICES = [1, 1.5, 2, 3, 4]
 
 /** Which side of the levelled ground a wall runs along, by compass: outward, to the right of a→b (site frame). */
 export function sideOf(s: Pick<WallSuggestion, 'a' | 'b'>): string {
