@@ -8,7 +8,7 @@ import { PlanEditor } from './components/PlanEditor'
 import { PrintPreview } from './components/PrintPreview'
 import { SiteView, type HoverInfo } from './components/SiteView'
 import { useBuiltSite } from './lib/builtSite'
-import { CUT_RGB, FILL_RGB, RAMP_CSS, REFERENCE_POINT, rgbCss, SPOT_LEVEL } from './lib/colors'
+import { CUT_RGB, FILL_RGB, RAMP_CSS, REFERENCE_POINT, rgbCss, SPOT_LEVEL, WORKS_GROUND_RGB } from './lib/colors'
 import { MORE } from './nav/menu'
 import { canvasOf, formatHash, NEW_PROJECT, pageOf, PROJECTS, ARCHIVED_PROJECTS, resumeRoute, tabRoute } from './nav/route'
 import { hasAppHistory, navigate, startRouter, useRouter } from './nav/router'
@@ -363,16 +363,27 @@ export default function App() {
             <OrientationControl value={view.up} onChange={changeUp} />
           </div>
           <div className="legend" aria-label="Key">
-            <div className="legend-ramp">
-              <div className="ramp" style={{ background: RAMP_CSS }} />
-              <div className="ramp-labels">
-                <span>RL {site.terrain.stats.maxRL.toFixed(2)}</span>
-                <span>RL {site.terrain.stats.minRL.toFixed(2)}</span>
+            {/* With the cut and fill shown the ground is plain, so the height ramp's key goes too (NU-15). */}
+            {!earthSolid && (
+              <div className="legend-ramp">
+                <div className="ramp" style={{ background: RAMP_CSS }} />
+                <div className="ramp-labels">
+                  <span>RL {site.terrain.stats.maxRL.toFixed(2)}</span>
+                  <span>RL {site.terrain.stats.minRL.toFixed(2)}</span>
+                </div>
               </div>
-            </div>
+            )}
             <ul className="legend-key">
               {showEarth && (
                 <>
+                  <li>
+                    <i style={{ background: rgbCss(WORKS_GROUND_RGB) }} /> Ground left as it is
+                  </li>
+                  {!!suggested?.length && (
+                    <li>
+                      <i style={{ background: '#8a7f72', opacity: 0.5 }} /> Suggested retaining wall
+                    </li>
+                  )}
                   <li>
                     <i style={{ background: rgbCss(CUT_RGB) }} /> Cut
                   </li>
