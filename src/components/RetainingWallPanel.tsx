@@ -27,7 +27,7 @@ import {
   type RetainingSection,
   type Side,
 } from '../plan/retaining'
-import { answerRunHeight, cancelNewRetaining, keepNewRetaining, setEarthSide, startSidePick, stopSidePick, tidyRetain, useRetaining } from '../plan/retainingSession'
+import { answerRunHeight, cancelNewRetaining, keepAskedHeights, keepNewRetaining, setEarthSide, startSidePick, stopSidePick, tidyRetain, useRetaining } from '../plan/retainingSession'
 import { wallChange, wallChangeText } from '../plan/wallChange'
 import { showChanged } from '../plan/wallFocus'
 import { useCosts } from '../costs/store'
@@ -148,7 +148,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
     st.commit(p => {
       const moved = moveWall(p, w.id, by, p)
       const next: Retain = houseSide === r.high ? { ...r, highBench: bench } : { ...r, lowBench: bench }
-      return updateWall(moved, w.id, { retain: tidyRetain(next) })
+      return keepAskedHeights(p, updateWall(moved, w.id, { retain: tidyRetain(next) }), survey.origin, terrain.grid)
     })
   }
 

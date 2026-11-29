@@ -53,7 +53,7 @@ import { moveRoofUp, roofCoveredBy, roofsOverLevel, roofTarget } from '../plan/r
 import { roofAtPoint } from '../plan/roofPick'
 import { showToast } from '../safety/store'
 import { setRoomType, suggestedRoomName } from '../plan/roomTypes'
-import { extendRun, newRetainingWall, placeRetainingWall, useRetaining, waitingForSide } from '../plan/retainingSession'
+import { extendRun, keepAskedHeights, newRetainingWall, placeRetainingWall, useRetaining, waitingForSide } from '../plan/retainingSession'
 import { snap, typedLengthEnd, type SnapResult } from '../plan/snap'
 import { stairArrivesAt, stairContains, stairLayout, stairMeetsNoFloor, stairPlanTag } from '../plan/stairs'
 import { deleteSelected, copySelected, cutSelected, duplicateSelected, nudgeSelected, pasteCopied, selectAllOnLevel, undoToastFor } from '../plan/editActions'
@@ -1678,13 +1678,14 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       // Snapping off here too: free, or in 10 mm steps.
       const raw: Vec2 = [world[0] - d.startWorld[0], world[1] - d.startWorld[1]]
       const delta: Vec2 = free ? raw : [Math.round(raw[0] * 100) / 100, Math.round(raw[1] * 100) / 100]
-      preview(() => translateSelection(d.start, d.sels, delta))
+      preview(() => keepAskedHeights(d.start, translateSelection(d.start, d.sels, delta), survey.origin, terrain.grid))
       return
     }
     if (d?.type === 'joint') {
       const s = snap(world, { walls: walls.filter(w => !d.exclude.has(w.id)), anchor: d.anchor, tol, free, guides, ortho: e.shiftKey })
       setCursor(s)
-      preview(() => moveJoint(usePlan.getState().gestureStart!, d.level, d.from, s.p))
+      const start = usePlan.getState().gestureStart!
+      preview(() => keepAskedHeights(start, moveJoint(start, d.level, d.from, s.p), survey.origin, terrain.grid))
       return
     }
     if (d?.type === 'wall') {
@@ -1700,7 +1701,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         const along = Math.round((delta[0] * n[0] + delta[1] * n[1]) * 100) / 100
         delta = [n[0] * along, n[1] * along]
       }
-      preview(() => moveWall(d.start, d.id, delta, d.start))
+      // A retaining wall asked a height keeps holding it where it goes (TI-05).
+      preview(() => keepAskedHeights(d.start, moveWall(d.start, d.id, delta, d.start), survey.origin, terrain.grid))
       return
     }
     if (d?.type === 'opening') {

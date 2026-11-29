@@ -34,6 +34,7 @@ import {
 } from '../retaining'
 import {
   cancelNewRetaining,
+  keepAskedHeights,
   keepNewRetaining,
   leaveNewRetaining,
   newRetainingWall,
@@ -614,5 +615,26 @@ describe('a top of wall below the earth', () => {
     expect(topAt({ retain: { high: 'left', top: 46.5 } }, { left: 46.02, right: 45.04 })).toBe(46.5)
     const prof: RetainingProfile = { wall: w, length: 1, samples: [{ s: 0, left: 46.02, right: 45.04 }], maxHeight: 0.98, faceArea: 0.98, top: [46.02, 46.02], high: 'left' }
     expect(exposedHeight(prof)).toBeCloseTo(0.98, 9)
+  })
+})
+
+// TI-05: a wall asked to hold back 0.5 m, slid 2 m across the slope, still holds back about 0.5 m.
+describe('a wall moved', () => {
+  it('keeps the height it was asked to hold, not its earth-side RL', () => {
+    const base = bare(setup(false))
+    const r = retainDefaults(contourWall, base.plan, base.survey.origin, base.terrain.grid)
+    const now = measured(base, { ...contourWall, retain: r })
+    const asked: Wall = { ...contourWall, retain: levelsForHeight(r, now.plan, now.prof, 0.5) }
+    const before: Plan = { ...base.plan, walls: [asked] }
+    for (const dy of [-2, 2]) {
+      const slid: Wall = { ...asked, a: [asked.a[0], asked.a[1] + dy], b: [asked.b[0], asked.b[1] + dy] }
+      const kept = keepAskedHeights(before, { ...before, walls: [slid] }, base.survey.origin, base.terrain.grid).walls[0]
+      expect(kept.retain?.askedHeight).toBe(0.5)
+      expect(measured(base, kept).prof.maxHeight).toBeCloseTo(0.5, 1)
+      // Left with its old RL it would hold something else.
+      expect(Math.abs(measured(base, slid).prof.maxHeight - 0.5)).toBeGreaterThan(0.15)
+    }
+    // A wall that didn't move is left alone.
+    expect(keepAskedHeights(before, before, base.survey.origin, base.terrain.grid)).toBe(before)
   })
 })
