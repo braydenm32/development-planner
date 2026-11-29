@@ -8,7 +8,9 @@ import { siteFrame } from '../phone/frame'
 import { GroundPin } from '../phone/GroundPin'
 import type { Pin } from '../phone/pin'
 import * as THREE from 'three'
-import { CUT_RGB, elevationColor, FILL_RGB, REFERENCE_POINT, SPOT_LEVEL } from '../lib/colors'
+import { groundColor, REFERENCE_POINT, SPOT_LEVEL } from '../lib/colors'
+import type { WallSuggestion } from '../grading/suggest'
+import { SuggestedGhosts } from './SuggestedGhosts'
 import { ContourLabels3D } from './ContourLabels3D'
 import { pointInPolygon } from '../lib/geom'
 import type { ViewSettings } from '../lib/storage'
@@ -51,6 +53,8 @@ interface Props {
   ground: Heightfield
   /** True when `ground` and `solid` show the finished ground. */
   cutFill: boolean
+  /** The retaining walls the earthworks suggest or imply: ghosts in 3D while the cut and fill shows (NU-15). */
+  suggested?: WallSuggestion[]
   /** Compass bearing to put at the top of the screen when the camera starts. */
   upBearing: number
 }
@@ -137,10 +141,7 @@ function Compass({ compassRef }: { compassRef: RefObject<HTMLDivElement | null> 
 /** How many contour RLs are labelled in 3D at most: enough to read the fall, few enough to stay light. */
 const MAX_CONTOUR_LABELS = 10
 
-const CUT = new THREE.Color().setRGB(...CUT_RGB, THREE.SRGBColorSpace)
-const FILL = new THREE.Color().setRGB(...FILL_RGB, THREE.SRGBColorSpace)
-
-export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground, cutFill, onPin }: Props & { refZ: number; onPin?: (p: Pin) => void }) {
+export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground, cutFill, suggested, onPin }: Props & { refZ: number; onPin?: (p: Pin) => void }) {
   const { grid, stats } = terrain
   const exag = view.exaggeration
   // Survey markers and contour numbers poke up through the floors: not while walking through.
@@ -163,14 +164,11 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
       pos[3 * i] = p[3 * i]
       pos[3 * i + 1] = p[3 * i + 2] - refZ
       pos[3 * i + 2] = -p[3 * i + 1]
-      // The ramp is defined in sRGB; vertex colours are linear.
-      const [r, g, b] = elevationColor(p[3 * i + 2], stats.minRL, stats.maxRL)
+      // The ramp is defined in sRGB; vertex colours are linear. With the cut and fill shown the
+      // ground is plain, tinted orange where cut and blue where filled (NU-15).
+      const dz = cutFill ? p[3 * i + 2] - grid.sample(p[3 * i], p[3 * i + 1]) : null
+      const [r, g, b] = groundColor(p[3 * i + 2], stats.minRL, stats.maxRL, dz)
       c.setRGB(r, g, b, THREE.SRGBColorSpace)
-      if (cutFill) {
-        // Tint cut ground orange and filled ground blue, stronger the deeper it goes.
-        const dz = p[3 * i + 2] - grid.sample(p[3 * i], p[3 * i + 1])
-        if (Math.abs(dz) > 0.02) c.lerp(dz < 0 ? CUT : FILL, Math.min(0.85, 0.35 + Math.abs(dz) * 0.4))
-      }
       col[3 * i] = c.r
       col[3 * i + 1] = c.g
       col[3 * i + 2] = c.b
@@ -295,6 +293,7 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
           </>
         )}
         <BoundaryLine survey={survey} ground={ground} refZ={refZ} />
+        {cutFill && suggested && <SuggestedGhosts suggestions={suggested} refZ={refZ} />}
         <SiteFeatures3D boundary={survey.boundary} ground={ground} refZ={refZ} trees={view.showTrees} />
         {plan && view.showHouse && (
           <House3D plan={plan} origin={survey.origin} refZ={refZ} showLevels={levelsShown} showRoof={view.showRoof} showFurniture={view.showFurniture} ground={ground} natural={grid} />

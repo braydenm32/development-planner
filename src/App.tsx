@@ -1,5 +1,7 @@
 import { ProjectCopyKeeper } from './desktop/DesktopPanel'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCheckTrees } from './checks/siteTrees'
+import { planWallSuggestions } from './grading/walls'
 import { FoldingContext } from './components/folding'
 import { OrientationControl } from './components/OrientationControl'
 import { PlanEditor } from './components/PlanEditor'
@@ -135,6 +137,10 @@ export default function App() {
     const base = Math.min(Math.floor(site.terrain.stats.minRL) - 1, Math.floor(min) - 1)
     return buildSiteSolid(earth.result.grid, site.survey.boundary, base, earth.strips)
   }, [showEarth, earth, site])
+
+  // The walls the earthworks suggest or imply, as ghosts in 3D beside the cut and fill (NU-15).
+  const trees = useCheckTrees()
+  const suggested = useMemo(() => (earthSolid && plan && site?.survey ? planWallSuggestions(plan, site.survey, earth, trees) : undefined), [earthSolid, plan, site, earth, trees])
 
   // The print parts, made only while Share › 3D print or Share's More (with its STL download) is open.
   const allSiteFeatures = useSiteFeatures()
@@ -341,6 +347,7 @@ export default function App() {
             solid={earthSolid ?? site.solid}
             ground={earthSolid && earth ? earth.result.grid : site.terrain.grid}
             cutFill={!!earthSolid}
+            suggested={suggested}
             view={view}
             onHover={setHover}
             compassRef={compassRef}
