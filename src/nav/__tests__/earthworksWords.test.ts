@@ -8,6 +8,7 @@ import { areaById, MORE, TAB_FOLDS, tabIds } from '../menu'
 import { navigate, useRouter } from '../router'
 import { areaRoute, currentTab, parseHash, tabRoute, unknownHash } from '../route'
 import { buildIndex, search } from '../search'
+import { tintIsWorks } from '../../plan/groundOverlay'
 
 const earth = areaById('earthworks')!
 
@@ -98,5 +99,12 @@ describe('⌘K for earthworks', () => {
 
   it('finds a pool or tank by the words for one', () => {
     for (const q of ['plunge pool', 'swimming pool']) expect(first(q)?.key, q).toBe('tab:design/furniture')
+  })
+})
+
+describe('the plan’s ground tint', () => {
+  it('means the cut and fill itself on every Earthworks tab, and the floor against the ground in Design (FL-09)', () => {
+    expect(tintIsWorks('earthworks')).toBe(true)
+    for (const a of ['design', 'site', 'approvals', null]) expect(tintIsWorks(a), String(a)).toBe(false)
   })
 })

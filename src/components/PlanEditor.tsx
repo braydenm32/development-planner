@@ -4,7 +4,7 @@ import { planTurn } from '../lib/orientation'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { buildingOutline, closestOnSegment, faceAround, planarFaces, roomShape, wallPolygons, type Face } from '../plan/geometry'
-import { cornerOffsets, floorVsGround, groundAtPlan, groundOverlay, isNear, levelFloorRL, NEAR_HOUSE, nearShapes, worksOverlay } from '../plan/groundOverlay'
+import { cornerOffsets, floorVsGround, groundAtPlan, groundOverlay, isNear, levelFloorRL, NEAR_HOUSE, nearShapes, tintIsWorks, worksOverlay } from '../plan/groundOverlay'
 import { fitFurniture, furnitureContains, furnitureName, furnitureSymbol, furnitureToPlan, isHanded, mirrorFurniture, newFurniture, normDeg, snapRotation, wallClearances } from '../plan/furniture'
 import {
   areaKind,
@@ -334,9 +334,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   /** A press on a side of the block while the street question is up: a click (not a drag) picks it. */
   const streetPress = useRef<number | null>(null)
   const newRetaining = useRetaining(s => s.newWall)
-  // Earthworks › Retaining walls tags every wall with its height, and its list lights the wall pointed at or zooms to it.
+  // Earthworks › Walls tags every wall with its height, and its list lights the wall pointed at or zooms to it.
   const onRetainingTab = useRouter(s => s.route.kind === 'app' && s.route.area === 'earthworks' && s.route.tab === 'walls')
-  const onCutFillTab = useRouter(s => s.route.kind === 'app' && s.route.area === 'earthworks' && s.route.tab === 'ground')
+  // Every Earthworks tab tints the plan with the cut and fill itself, so orange and blue mean one thing there (FL-09).
+  const worksTab = useRouter(s => s.route.kind === 'app' && tintIsWorks(s.route.area))
   const wallHover = useWallFocus(s => s.hover)
   const movingEnd = useMovingEnd(s => s.at)
   const wallChanged = useWallFocus(s => s.changed)
@@ -517,11 +518,11 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     () => (earth && earth.result.cut + earth.result.fill > 0.01 ? finishedContours(survey, terrain.grid, earth.result.grid, earth.strips) : null),
     [earth, survey, terrain],
   )
-  // On Earthworks › Cut & fill the tint is the cut and fill itself, only where the earth is moved,
-  // in place of the floor against the ground over the whole block (which reads as cut far past the batters).
+  // In Earthworks the tint is the cut and fill itself, only where the earth is moved, in place of
+  // the floor against the ground over the whole block (which reads as cut far past the batters).
   const works = useMemo(
-    () => (onCutFillTab && showGround && earth && earth.result.cut + earth.result.fill > 0.01 ? worksOverlay(earth.prep.natural, earth.result.grid, survey.boundary) : null),
-    [onCutFillTab, showGround, earth, survey],
+    () => (worksTab && showGround && earth && earth.result.cut + earth.result.fill > 0.01 ? worksOverlay(earth.prep.natural, earth.result.grid, survey.boundary) : null),
+    [worksTab, showGround, earth, survey],
   )
   // Drawn as the user last chose; until then only in Earthworks, where the ground is the subject.
   const [finishedPref, setFinishedPref] = useState(readFinishedPref)
@@ -825,7 +826,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     phone: !!touch?.phone,
     onUp: onUpChange,
   })
-  // The grading brush (Earthworks › Cut & fill): painting ground to a level, and the retaining walls it suggests.
+  // The grading brush (Earthworks › Ground): painting ground to a level, and the retaining walls it suggests.
   const brush = useGradeBrush({
     plan,
     survey,
@@ -3101,7 +3102,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           </div>
         )}
         <KeyChip>
-          <GroundKey on={showGround} onChange={onShowGroundChange} lowest={isLowest} floor={!noFloor} works={onCutFillTab && !!earth && earth.result.cut + earth.result.fill > 0.01}>
+          <GroundKey on={showGround} onChange={onShowGroundChange} lowest={isLowest} floor={!noFloor} works={worksTab && !!earth && earth.result.cut + earth.result.fill > 0.01}>
             {contours?.any && <ContoursKey on={finishedOn} onChange={changeFinished} interval={contours.minor} />}
             {setbacksSwitch && <SetbacksKey on={setbacksSwitch.on} onChange={setbacksSwitch.onChange} />}
             {comments.key}

@@ -49,7 +49,7 @@ export function GroundOverlay({ overlay: o, toScreen, size, subtle, avoid, near,
   const label = meetsLabel(o.meets, toScreen, size, avoid, within)
   const box = { x: 0, y: 0, width: size.w, height: size.h }
   // Hatched as well as shaded, so this tint (the floor against the ground, over the whole block)
-  // never reads as the cut and fill itself, which Earthworks › Cut & fill shows solid.
+  // never reads as the cut and fill itself, which Earthworks › Ground shows solid.
   const unit = Math.hypot(ex[0] - at[0], ex[1] - at[1]) || 1
   const gap = 12 / unit
   return (
@@ -104,7 +104,7 @@ const CUT_MARK = '#8a4410'
 const FILL_MARK = '#2c5a94'
 
 /**
- * The cut and fill itself, on Earthworks › Cut & fill: the finished ground against the natural
+ * The cut and fill itself, on Earthworks › Ground: the finished ground against the natural
  * ground, solid and only where the earth is moved, with a line round the edge of the works.
  * Cut carries small − marks and fill small + marks (earth taken away, earth added), because the
  * orange and the blue are about as light as each other and merge in greyscale or a print.
@@ -257,7 +257,7 @@ export function CornerOffsets({ pts, offsets, closed, atPointer, toScreen }: Cor
 
 /**
  * Turns the ground tint on and off, with a key to its colours. `works`: the tint is the cut and
- * fill itself (Earthworks › Cut & fill), not the floor against the ground. With no `floor` (Site,
+ * fill itself (every Earthworks tab), not the floor against the ground. With no `floor` (Site,
  * where there's no floor to draw on) only the other keys show.
  */
 export function GroundKey({
