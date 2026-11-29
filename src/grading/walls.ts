@@ -21,13 +21,13 @@ export const SUGGESTED_THICKNESS = BLOCK_WALL_THICKNESS
 const isHouse = (id: string | undefined) => isPadId(id) || isPiersId(id) || !!id?.startsWith('slab:')
 
 /** The house pad, its piers and its slabs are one family; the ground beside retaining walls is already held. */
-function family(p: PreparedPlatform): string | null {
+export function edgeWallFamily(p: PreparedPlatform): string | null {
   if (isHouse(p.id)) return 'house'
   if (p.id?.startsWith(BENCH_PREFIX)) return null
   return p.id ?? 'other'
 }
 
-function label(p: PreparedPlatform): string {
+export function edgeWallLabel(p: PreparedPlatform): string {
   if (isPadId(p.id) || isPiersId(p.id)) return 'the house'
   if (p.id?.startsWith('slab:')) return 'a slab'
   if (p.id?.startsWith('grade:')) return 'other painted ground'
@@ -44,19 +44,35 @@ export function sideAndRear(plan: Plan, boundary: Vec2[]): number[] {
 
 const cache = new WeakMap<Earth, { key: string; value: WallSuggestion[] }>()
 
-/** Where the plan's earthworks would be better with a retaining wall, worked out once for each earthworks result. */
-export function planWallSuggestions(plan: Plan, survey: Pick<Survey, 'origin' | 'boundary'>, earth: Earth | null, trees: CheckTree[] = []): WallSuggestion[] {
+/**
+ * The one suggester's setting (Suggest retaining walls, at the foot of Earthworks › Walls): on or
+ * off, and how high earth may stand before a wall is suggested (m). The same switch and height
+ * decide the card that offers a wall while rooms are drawn (src/flow/store.ts).
+ */
+export interface SuggesterSettings {
+  offers: boolean
+  offerAt: number
+}
+
+/**
+ * Where the plan's earthworks would be better with a retaining wall, worked out once for each
+ * earthworks result. With the suggester switched off, only the steps between the house's pads
+ * (walls the design already has) come back.
+ */
+export function planWallSuggestions(plan: Plan, survey: Pick<Survey, 'origin' | 'boundary'>, earth: Earth | null, trees: CheckTree[] = [], settings?: SuggesterSettings): WallSuggestion[] {
   if (!earth || !earth.platforms.length) return []
+  if (settings && !settings.offers) return stepWalls(earth)
   const o = survey.origin
   const counted = sideAndRear(plan, survey.boundary)
   const zones = trees.filter(t => !t.remove).map(t => ({ at: t.at, r: tpzRadius(t.trunk) }))
   const dismissed = (plan.grading?.dismissed ?? []).map(d => ({ at: [d.at[0] - o[0], d.at[1] - o[1]] as Vec2, dir: d.dir }))
-  const key = JSON.stringify([counted, zones, dismissed])
+  const tall = settings?.offerAt
+  const key = JSON.stringify([counted, zones, dismissed, tall ?? null])
   const hit = cache.get(earth)
   if (hit && hit.key === key) return hit.value
   const house = earth.platforms.filter(p => isPadId(p.id) || isPiersId(p.id)).flatMap(p => p.include)
   // The steps between the house's own pads come first: they're in the design whatever the slopes are.
-  const value = [...stepWalls(earth), ...suggestWalls({ ...inputs(survey, earth), counted, trees: zones, dismissed, house })]
+  const value = [...stepWalls(earth), ...suggestWalls({ ...inputs(survey, earth), counted, trees: zones, dismissed, house, ...(tall !== undefined ? { tall } : {}) })]
   cache.set(earth, { key, value })
   return value
 }
@@ -68,8 +84,8 @@ const inputs = (survey: Pick<Survey, 'boundary'>, earth: Earth) => ({
   // A pool's shell only holds its own hole: retaining walls are what stop a batter.
   barriers: earth.strips.filter(s => !s.shell).map(s => [s.a, s.b] as [Vec2, Vec2]),
   sources: earth.prep.platforms.flatMap(p => (p.id && (isPadId(p.id) || p.id.startsWith('slab:') || p.id.startsWith('grade:')) ? [p.id] : [])),
-  family,
-  label,
+  family: edgeWallFamily,
+  label: edgeWallLabel,
   thickness: SUGGESTED_THICKNESS,
 })
 

@@ -962,10 +962,11 @@ describe('⌘K search', () => {
   })
 
   // LF-17: a button found by its own label, and a word found by another of its endings.
-  it('finds Retain the edges by name, and "removal" for "remove"', () => {
-    expect(search(index, 'retain the edges').slice(0, 3).some(r => r.featureId === 'retain-edges' || r.key === 'tab:earthworks/ground')).toBe(true)
-    expect(search(index, 'retain the edges').some(r => r.featureId === 'retain-edges')).toBe(true)
-    expect(search(index, 'remove these walls').some(r => r.featureId === 'remove-retained-edges')).toBe(true)
+  it('finds the edge choice by what it was called, and "removal" for "remove"', () => {
+    // Retain the edges is now each levelled thing's edge choice: the old words still find it.
+    expect(search(index, 'retain the edges').slice(0, 3).some(r => r.featureId === 'edge-choice' || r.key === 'tab:earthworks/ground')).toBe(true)
+    expect(search(index, 'retain the edges').some(r => r.featureId === 'edge-choice')).toBe(true)
+    expect(search(index, 'walls where needed').some(r => r.featureId === 'edge-choice')).toBe(true)
     expect(search(index, 'tree removal').some(r => r.featureId === 'mark-tree-removal')).toBe(true)
     expect(stem('removal')).toBe(stem('remove'))
     expect(stem('stairs')).toBe('stair')

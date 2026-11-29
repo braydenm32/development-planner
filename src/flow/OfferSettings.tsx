@@ -1,6 +1,7 @@
-// When the plan offers a retaining wall: on or off, how deep a cut or how high a fill, and the
-// rooms told "Don't ask for this room". Kept in this browser (Earthworks › Walls, at the foot of the list; the old
-// layout's Cut and fill).
+// The one retaining wall suggester's setting: on or off, and how high earth may stand before a
+// wall is suggested, for both the walls dashed on the plan (src/grading/walls.ts) and the card
+// while rooms are drawn (src/flow/store.ts); and the rooms told "Don't ask for this room". Kept in
+// this browser; shown at the foot of Earthworks › Walls.
 
 import { Num } from '../components/fields'
 import { setFlowSettings, useFlow } from './store'
@@ -11,13 +12,14 @@ export function OfferSettings() {
     <>
       <label className="check">
         <input type="checkbox" checked={s.offers} onChange={e => setFlowSettings({ offers: e.target.checked })} />
-        Suggest a retaining wall where a slab floor cuts deep or fills high
+        Suggest retaining walls
       </label>
       {s.offers && (
-        <Num label="When the floor is more than" unit="mm" value={s.offerAt} min={0.1} max={5} onCommit={offerAt => setFlowSettings({ offerAt })} />
+        <Num label="Where earth would stand more than" unit="mm" value={s.offerAt} min={0.1} max={5} onCommit={offerAt => setFlowSettings({ offerAt })} />
       )}
       <p className="muted small">
-        Checked along each outside wall of a new room on a slab, against the natural ground: deeper than this below it is a cut (the wall goes on the uphill side), higher above it a fill (downhill).
+        One suggester: the walls dashed on the plan (where a batter would be taller than this, cross the boundary, come within 1 m of a side or rear one, run into the
+        house, or spread more than 3 m), and the card while you draw a room on a slab whose floor is more than this below or above the ground on one side.
         {s.quiet.length > 0 && ' '}
         {s.quiet.length > 0 && (
           <button type="button" className="link" onClick={() => setFlowSettings({ quiet: [] })}>

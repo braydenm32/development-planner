@@ -502,3 +502,37 @@
   margin: 0 0 6px;
   padding-left: 18px;
 }
+
+/* Earthworks › Ground: every levelled thing with its own cut and fill and its edge choice. */
+.cf-thing-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+.cf-thing {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.cf-thing-head {
+  overflow-wrap: anywhere;
+}
+.cf-thing-vol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 2px 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+.cf-thing .edge-choice p,
+.cf-thing > p {
+  margin: 2px 0 0;
+}
+.cf-thing-edit .row {
+  gap: 12px;
+}
+.cf-status {
+  margin: 4px 0 8px;
+}
+.cf-left-out {
+  margin: 6px 0;
+}

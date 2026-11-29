@@ -434,7 +434,20 @@ export interface Earthworks {
    * (older plans, and the default) means it's flagged.
    */
   keepNet?: boolean
+  /**
+   * How each levelled thing's edges meet the natural ground (Earthworks › Ground), by its platform
+   * id ('pad', 'slab:<area id>', 'grade:<area id>', a driveway's area id), with '*' for any without
+   * its own. Missing means 'slope': batters at the slopes above (see src/plan/edges.ts).
+   */
+  edges?: Record<string, EdgeChoice>
 }
+
+/**
+ * How a levelled thing's edges meet the natural ground: batters ('slope'), retaining walls all
+ * round ('walls'), or walls only where a batter breaks a rule and slopes elsewhere ('auto'). Older
+ * plans whose one slope was set to Retaining wall keep that as walls on that kind of edge only.
+ */
+export type EdgeChoice = 'slope' | 'walls' | 'auto' | 'cut-walls' | 'fill-walls'
 
 export interface Placement {
   /** Site coordinates (easting, northing) of the plan's origin. */
@@ -546,7 +559,27 @@ export function normalizePlan(p: Plan): Plan {
     ...(p.sketchNames !== undefined ? { sketchNames: sketchNamesOf(p.sketchNames) } : {}),
     ...(p.finishes !== undefined ? { finishes: normalizeFinishes(p.finishes) } : {}),
     ...(p.walls ? { walls: normalizeWallFinishList(p.walls) } : {}),
+    ...(p.earthworks ? { earthworks: migrateVerticalSlopes(p.earthworks) } : {}),
   })))
+}
+
+/**
+ * Older plans set a slope to Retaining wall (0) for every levelled thing at once; that's now each
+ * thing's edge choice. The same walls and volumes: every thing without its own choice gets walls on
+ * that kind of edge, and the slope goes back to the default for anything set to Slope later.
+ */
+export function migrateVerticalSlopes(ew: Earthworks): Earthworks {
+  const cut = ew.cutBatter === 0
+  const fill = ew.fillBatter === 0
+  if (!cut && !fill) return ew
+  const all: EdgeChoice = cut && fill ? 'walls' : cut ? 'cut-walls' : 'fill-walls'
+  const edges = ew.edges ?? {}
+  return {
+    ...ew,
+    cutBatter: cut ? DEFAULT_EARTHWORKS.cutBatter : ew.cutBatter,
+    fillBatter: fill ? DEFAULT_EARTHWORKS.fillBatter : ew.fillBatter,
+    edges: { ...edges, '*': edges['*'] ?? all },
+  }
 }
 
 /** A saved plan's grading, kept only when there's some to keep. */

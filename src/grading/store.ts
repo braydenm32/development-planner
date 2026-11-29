@@ -29,8 +29,12 @@ export const useBrush = create<BrushUi>(() => ({ on: false, mode: 'cut', rl: nul
 /** The level to start from: the house pad's, to the 10 mm. */
 const startLevel = (plan: Plan | null) => (plan ? Math.round(housePadRL(plan) * 100) / 100 : null)
 
+/** Earthworks › Ground (was Cut & fill; old routes are mapped to it in ../nav/route.ts). */
+export const isGroundTab = (tab: string | undefined) => tab === 'ground'
+/** Earthworks › Walls (was Retaining walls). */
+export const isWallsTab = (tab: string | undefined) => tab === 'walls'
 /** Whether Earthworks › Ground is open. */
-export const onCutFill = (r: ReturnType<typeof useRouter.getState>['route']) => r.kind === 'app' && r.area === 'earthworks' && r.tab === 'ground'
+export const onCutFill = (r: ReturnType<typeof useRouter.getState>['route']) => r.kind === 'app' && r.area === 'earthworks' && isGroundTab(r.tab)
 
 /** Pick up the brush: from the panel, the B key or search. Opens Earthworks › Ground on the plan, where the brush lives. */
 export function beginBrush(mode?: BrushMode) {

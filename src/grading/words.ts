@@ -8,7 +8,9 @@ import { MOWABLE_BATTER, STEEPEST_FILL_BATTER } from '../plan/builderDefaults'
 import type { Plan } from '../plan/model'
 import type { Earth } from '../plan/useEarthworks'
 import type { WallSuggestion } from './suggest'
-import { planWallSuggestions } from './walls'
+import { useMemo } from 'react'
+import { useFlow } from '../flow/store'
+import { planWallSuggestions, type SuggesterSettings } from './walls'
 
 /** A batter's slope in words, with its angle: "1 in 2 (27°)". 0 is no batter: a retaining wall. */
 export function batterLabel(b: number): string {
@@ -17,14 +19,14 @@ export function batterLabel(b: number): string {
   return `1 in ${b} (${deg}°)`
 }
 
-/** The slopes offered, steepest first, then a wall. */
-export const BATTER_CHOICES = [1, 1.5, 2, 3, 4, 0]
+/** The slopes offered, steepest first. A vertical edge is a thing's edge choice, Walls (src/plan/edges.ts). */
+export const BATTER_CHOICES = [1, 1.5, 2, 3, 4]
 
 /** Is this fill slope steeper than compacted fill should stand (STEEPEST_FILL_BATTER)? A wall (0) isn't a slope. */
 export const fillTooSteep = (b: number) => b > 0 && b < STEEPEST_FILL_BATTER
 
 /**
- * The fill slopes offered: none steeper than STEEPEST_FILL_BATTER, then a wall. A plan saved with a
+ * The fill slopes offered: none steeper than STEEPEST_FILL_BATTER (a wall is the edge choice). A plan saved with a
  * steeper one keeps it, so `current` is offered too (and flagged where it's shown).
  */
 export const fillBatterChoices = (current?: number) => BATTER_CHOICES.filter(b => !fillTooSteep(b) || b === current)
@@ -46,5 +48,13 @@ export function sideOf(s: Pick<WallSuggestion, 'a' | 'b'>): string {
 /** The suggested walls, less the implied ones (those show with the warnings). */
 export function useSuggestions(plan: Plan, survey: Survey, earth: Earth | null): WallSuggestion[] {
   const trees = useCheckTrees()
-  return planWallSuggestions(plan, survey, earth, trees).filter(s => s.rule !== 'implied')
+  const settings = useSuggester()
+  return planWallSuggestions(plan, survey, earth, trees, settings).filter(s => s.rule !== 'implied')
+}
+
+/** The one suggester's setting, as this browser keeps it (src/flow/store.ts). */
+export function useSuggester(): SuggesterSettings {
+  const offers = useFlow(s => s.settings.offers)
+  const offerAt = useFlow(s => s.settings.offerAt)
+  return useMemo(() => ({ offers, offerAt }), [offers, offerAt])
 }

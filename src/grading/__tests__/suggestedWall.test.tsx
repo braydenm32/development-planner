@@ -36,6 +36,16 @@ describe('a suggested wall’s buttons on the plan', () => {
   })
 })
 
+describe('a suggested wall’s tag sits outside the levelled ground, by its line (NU-24)', () => {
+  it('goes on the batter’s side, away from the levelled ground', () => {
+    // A suggestion runs with its levelled ground on its left on the site; on the screen (y down) a
+    // line running down the page then has that ground to the screen's left, so the tag goes right.
+    const line = { A: [300, 100] as [number, number], B: [300, 400] as [number, number], height: 1 }
+    const [at] = placeTags([line], true)
+    expect(at[0]).toBeGreaterThan(300)
+  })
+})
+
 describe('a suggested wall’s tag stays in the open plan (final check, problem 4)', () => {
   it('slides left so Add and Dismiss are clear of the buttons down the right', () => {
     const line = { A: [300, 100] as [number, number], B: [300, 400] as [number, number], height: 1 }

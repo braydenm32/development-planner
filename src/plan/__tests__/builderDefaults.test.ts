@@ -24,14 +24,15 @@ describe('the builder’s defaults', () => {
     const old = normalizePlan({ ...plan(), earthworks: { margin: 0.5, cutBatter: 1, fillBatter: 1, subfloor: 0.4 } })
     expect(earthworksOf(old)).toMatchObject({ margin: 0.5, cutBatter: 1, fillBatter: 1 })
     // Its steeper fill is still offered, so it shows as saved, and is flagged.
-    expect(fillBatterChoices(1)).toEqual([1, 2, 3, 4, 0])
+    expect(fillBatterChoices(1)).toEqual([1, 2, 3, 4])
     expect(fillTooSteep(1)).toBe(true)
     expect(batterChoiceLabel(1, true)).toBe('1 in 1 (45°), too steep for fill')
   })
 
   it('offer no fill slope steeper than 1 in 2, and say which can be mown (CE-07)', () => {
-    expect(fillBatterChoices()).toEqual([2, 3, 4, 0])
-    expect(fillBatterChoices(2)).toEqual([2, 3, 4, 0])
+    // Slopes only: a wall is each levelled thing's edge choice now, not a slope (src/plan/edges.ts).
+    expect(fillBatterChoices()).toEqual([2, 3, 4])
+    expect(fillBatterChoices(2)).toEqual([2, 3, 4])
     expect(fillTooSteep(0)).toBe(false)
     expect(batterChoiceLabel(1)).toBe('1 in 1 (45°)')
     expect(batterChoiceLabel(3)).toBe('1 in 3 (18°), can be mown')

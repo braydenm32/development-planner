@@ -12,7 +12,7 @@ import { DriveFromSlab } from '../../components/DriveFromSlab'
 import { DrivewayCrossing } from '../../components/DrivewayCrossing'
 import { DrivewayLevels } from '../../components/DrivewayLevels'
 import { CutFillPanel } from '../../grading/CutFillPanel'
-import { RetainEdges } from '../../components/RetainEdges'
+import { DriveVolumes } from '../../grading/GroundThings'
 import { usePlacementInfo } from '../../components/planNumbers'
 import { areaKind } from '../../plan/model'
 import { usePlan } from '../../plan/store'
@@ -73,7 +73,6 @@ function CutFill({ d }: { d: Loaded }) {
       {!info && <NoHouseYet what="cut and fill" />}
       <EarthworksSummary d={d} />
       <CutFillPanel plan={d.plan} survey={d.survey} terrain={d.terrain} earth={d.earth} />
-      <RetainEdges plan={d.plan} what="house" />
       <Caveat />
     </>
   )
@@ -98,6 +97,7 @@ export function DrivewayTab() {
               </button>
             </h3>
             <DrivewayLevels plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} />
+            <DriveVolumes plan={d.plan} earth={d.earth} areaId={a.id} />
             <DrivewayCrossing plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} />
             <DrivewayGrade plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} />
           </div>

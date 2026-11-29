@@ -509,7 +509,12 @@ function housingCode(ms: Measures): CheckResult[] {
     status: !e ? 'pass' : atMost(e.fillOutside, 1),
     value: e ? `${m(e.fillOutside)} at most` : noCutFill(ms),
     limit: '1 m above existing ground',
-    note: [e?.fillOutsideAt && e.fillOutside > 1 + 1e-6 ? spotWords(e.fillOutsideAt) : '', drivesNote(ms), 'No limit under the house itself (any level’s floor). Fill over 150 mm can cover at most half the landscaped area (not checked yet).'].filter(Boolean).join(' '),
+    note: [
+      e?.fillOutsideAt && e.fillOutside > 1 + 1e-6 ? spotWords(e.fillOutsideAt) : '',
+      e && e.fillOutside > 1 + 1e-6 ? fillFixWords(e) : '',
+      drivesNote(ms),
+      'No limit under the house itself (any level’s floor). Fill over 150 mm can cover at most half the landscaped area (not checked yet).',
+    ].filter(Boolean).join(' '),
     source: HC('cl 3.30'),
     ...fixAtSpot(e && e.fillOutside > 1 + 1e-6 ? e.fillOutsideAt : null),
   })
@@ -569,6 +574,18 @@ export function spotWords(spot: EarthSpot): string {
 function fixAtSpot(spot: EarthSpot | null | undefined): Pick<CheckResult, 'fixAt'> {
   const k = spot?.source?.kind
   return k === 'driveway' ? { fixAt: 'driveway' } : k === 'bench' ? { fixAt: 'walls' } : {}
+}
+
+/**
+ * What would bring the fill outside the house under 1 m, for the thing that makes it: a retaining
+ * wall holds fill up but is fill all the same, so the fixes that work are less of it there.
+ */
+function fillFixWords(e: EarthNumbers): string {
+  const over = Math.ceil((e.fillOutside - 1) * 100) / 100
+  const k = e.fillOutsideAt?.source?.kind
+  if (k === 'driveway' || k === 'piece') return ''
+  if (k === 'bench') return `What would fix it: lower that retaining wall’s level ground by ${m(over)} or more, under Earthworks › Walls.`
+  return `What would fix it: lower the floor by about ${m(over)} (Earthworks › Place), put that part of the house on piers, or move the house uphill. A retaining wall there doesn’t: the ground it holds up is still fill.`
 }
 
 /** The cut that breaks its band's limit (or comes nearest to it), in words. */
@@ -646,11 +663,28 @@ const noCutFill = (ms: Measures): string =>
 const impliedNote = (ms: Measures): string =>
   ms.implied.length ? 'Implied walls aren’t drawn yet: the vertical edges of the cut and fill, or the step between two floor levels on the ground, that someone has to build. Earthworks › Walls lists them.' : ''
 
+/**
+ * Which walls are one wall: those that touch, end to end or in a corner, and so on along the chain.
+ * Each wall's chain, by index: a wall run round a pad's corners (a whole ring of them) is one wall,
+ * however close its far sides come to each other.
+ */
+export function wallChains(walls: Pick<WallNumbers, 'a' | 'b'>[]): number[] {
+  const chain = walls.map((_, i) => i)
+  const root = (i: number): number => (chain[i] === i ? i : (chain[i] = root(chain[i])))
+  walls.forEach((w, i) =>
+    walls.forEach((v, j) => {
+      if (j > i && segGap(w.a, w.b, v.a, v.b) <= TOUCHING) chain[root(j)] = root(i)
+    }),
+  )
+  return walls.map((_, i) => root(i))
+}
+
 function wallSpacing(ms: Measures): CheckResult {
   const close: { i: number; j: number; gap: number }[] = []
+  const chains = wallChains(ms.walls)
   ms.walls.forEach((w, i) =>
     ms.walls.forEach((v, j) => {
-      if (j <= i) return
+      if (j <= i || chains[i] === chains[j]) return
       const gap = segGap(w.a, w.b, v.a, v.b)
       if (gap > TOUCHING && gap + 1e-6 < CDC_WALL_SPACING) close.push({ i, j, gap })
     }),
@@ -663,7 +697,9 @@ function wallSpacing(ms: Measures): CheckResult {
     status: close.length ? 'fail' : 'pass',
     value: close.length ? `${pairs.slice(0, 3).join('; ')}${pairs.length > 3 ? `; and ${pairs.length - 3} more` : ''} apart` : 'Every pair at least 2 m apart, or joined',
     limit: `At least ${m(CDC_WALL_SPACING)} apart`,
-    note: close.length ? 'Move the walls apart, or join them into one wall, under Earthworks › Walls. Walls that meet at a corner count as one.' : 'Walls that meet at a corner count as one.',
+    note: close.length
+      ? 'Move the walls apart, or join them into one wall, under Earthworks › Walls. Walls that meet, end to end or at a corner, count as one wall, however far they run.'
+      : 'Walls that meet, end to end or at a corner, count as one wall, however far they run.',
     source: HC('cl 3.30'),
     walls: [...new Set(close.flatMap(c => [ms.walls[c.i].id, ms.walls[c.j].id]))],
   }

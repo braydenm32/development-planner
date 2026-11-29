@@ -8,9 +8,7 @@ import { checksFor } from '../checks/useChecks'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { useMap } from '../map/store'
-import { balancedFloorRL, slabBedOnly } from '../plan/keyNumbers'
-import { isPieceId } from '../plan/groundPieces'
-import { earthworksOf, floorRL, slabBedOf, type Earthworks, type Plan } from '../plan/model'
+import type { Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { useProjects } from '../projects/session'
@@ -28,8 +26,6 @@ interface Props {
   earth: Earth | null
 }
 
-const setEarthworks = (patch: Partial<Earthworks>) => usePlan.getState().commit(p => ({ ...p, earthworks: { ...earthworksOf(p), ...patch } }))
-
 /** Counts the checks that fail as Design › Checks does: the same trees, planning facts and sun. */
 function useCountFails(plan: Plan, survey: Survey, terrain: Terrain, earth: Earth | null): CountFails {
   const trees = useCheckTrees()
@@ -42,18 +38,9 @@ function useCountFails(plan: Plan, survey: Survey, terrain: Terrain, earth: Eart
 /**
  * Balance, which asks first: what moving the floor would change (the floor, cut and fill, the
  * tallest wall, the roof, the batters and the checks), before and after, and only then moves it.
- * A design that cuts or fills on purpose can say so, and the strip's "Out of balance" goes quiet.
+ * (A design that cuts or fills on purpose says so at the foot of Earthworks › Ground's totals.)
  */
 export function BalanceBlock({ plan, survey, terrain, earth }: Props) {
-  // The earth left over is only the slab's own bed: nothing to balance, as Cut & fill says.
-  const bedOnly = useMemo(
-    () =>
-      !!earth &&
-      earth.platforms.length > 0 &&
-      !earth.prep.platforms.some(p => isPieceId(p.id)) &&
-      slabBedOnly(balancedFloorRL(plan, earth.prep), floorRL(plan), slabBedOf(plan), earth.platforms.some(p => p.pad)),
-    [plan, earth],
-  )
   const open = useBalanceAsk(s => s.open)
   const fails = useCountFails(plan, survey, terrain, earth)
   const [preview, setPreview] = useState<BalancePreview | null | 'none' | 'working'>(null)
@@ -78,8 +65,6 @@ export function BalanceBlock({ plan, survey, terrain, earth }: Props) {
     wasOpen.current = open
   }, [open])
   const sketch = !!useProjects().opened?.survey?.sketch
-  const ew = earthworksOf(plan)
-  const net = earth ? earth.result.cut - earth.result.fill : 0
   const apply = (p: BalancePreview) => {
     closeBalance()
     const st = usePlan.getState()
@@ -121,15 +106,6 @@ export function BalanceBlock({ plan, survey, terrain, earth }: Props) {
             </button>
           </div>
         </section>
-      )}
-      {Math.abs(net) >= 0.05 && (!bedOnly || !!ew.keepNet) && (
-        <label className="check cf-keep">
-          <input type="checkbox" checked={!!ew.keepNet} onChange={e => setEarthworks({ keepNet: e.target.checked || undefined })} />
-          <span>
-            I mean to {net > 0 ? 'take earth away' : 'bring fill in'}
-            <span className="muted small"> · the strip stops saying “Out of balance”</span>
-          </span>
-        </label>
       )}
     </div>
   )

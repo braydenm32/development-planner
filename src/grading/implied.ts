@@ -4,6 +4,9 @@
 // dashed with their heights, and counted with the drawn walls in Retained (the strip), the engineer count
 // and Costs, each labelled "implied" (the owner confirmed the counting).
 //
+// A thing whose edge choice is Walls (src/plan/edges.ts) has vertical edges all round, traced the
+// same way; one set to Walls where needed has the walls the earthworks placed for it (Earth.edgeWalls).
+//
 // The step between two of the house's own pads (a split level's slab beside a lower one) is an
 // implied wall too, whatever the slopes are set to: the earthworks stop each pad at the line
 // between them (stepWalls in ./walls.ts).
@@ -19,9 +22,15 @@ import { planImpliedWalls, stepWalls } from './walls'
 export function impliedWalls(survey: Pick<Survey, 'boundary'>, earth: Earth | null): WallSuggestion[] {
   if (!earth || !earth.platforms.length) return []
   const steps = stepWalls(earth)
+  const auto = earth.edgeWalls ?? []
   const { cutBatter, fillBatter } = earth.prep.opts
-  if (cutBatter > 0 && fillBatter > 0) return steps
-  return [...steps, ...planImpliedWalls(survey, earth).filter(s => s.rule === 'implied')]
+  if (cutBatter > 0 && fillBatter > 0 && !earth.prep.platforms.some(p => p.wallCut || p.wallFill)) return auto.length ? [...steps, ...auto] : steps
+  // A vertical edge of a thing set to Walls is one of its walls.
+  const walled = new Set(earth.prep.platforms.filter(p => p.wallCut || p.wallFill).map(p => p.id))
+  const vertical = planImpliedWalls(survey, earth)
+    .filter(s => s.rule === 'implied')
+    .map(s => (walled.has(s.source) ? { ...s, edge: 'walls' as const } : s))
+  return [...steps, ...vertical, ...auto]
 }
 
 export interface ImpliedTotals {

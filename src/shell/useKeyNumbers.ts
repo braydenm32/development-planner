@@ -7,9 +7,11 @@ import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { balancingShift } from '../lib/earthworks'
 import { needsEngineer } from '../checks/engineer'
-import { balancedRL as balanceTo, boundarySides, buildingHeight, crossedBoundaries, levelSummaries, movesFloor, roomsTotal, roofAboveGround, slabBedOnly, type PlacementInfo } from '../plan/keyNumbers'
+import { boundaryCrossings } from '../grading/counted'
+import { balanceStatus } from '../grading/balanceStatus'
+import { balancedRL as balanceTo, boundarySides, buildingHeight, crossedBoundaries, levelSummaries, roomsTotal, roofAboveGround, type PlacementInfo } from '../plan/keyNumbers'
 import { housePadRL } from '../plan/platforms'
-import { earthworksOf, floorRL, isRetaining, slabBedOf, sortedLevels, type Plan, type Roof } from '../plan/model'
+import { floorRL, isRetaining, slabBedOf, sortedLevels, type Plan, type Roof } from '../plan/model'
 import { roofGeometry } from '../plan/roof'
 import type { Earth } from '../plan/useEarthworks'
 import type { SunFacts } from '../sun/facts'
@@ -118,7 +120,9 @@ export function useKeyNumbers(plan: Plan, survey: Survey, terrain: Terrain, eart
     const open = levels.filter(l => l.area <= 0 && plan.walls.some(w => w.level === l.id && !isRetaining(w))).map(l => l.id)
     const r = earth?.result
     const hasEarth = !!r && !!earth && earth.platforms.length > 0
-    const bedOnly = hasEarth && slabBedOnly(balancedRL, ffl, slabBedOf(plan), earth.platforms.some(p => p.pad))
+    // By volume, the one rule Earthworks › Ground uses too (src/grading/balanceStatus.ts).
+    const status = hasEarth ? balanceStatus(plan, earth.prep, r) : null
+    const bedOnly = status?.kind === 'bed'
     return {
       levels,
       floorArea: total > 0 ? total : null,
@@ -135,7 +139,7 @@ export function useKeyNumbers(plan: Plan, survey: Survey, terrain: Terrain, eart
             deepestFill: r.maxFill,
             balancedRL,
             // A design that cuts or fills on purpose said so: the chip stays quiet. So does the slab's own bed.
-            outOfBalance: movesFloor(balancedRL, ffl) && !earthworksOf(plan).keepNet && !bedOnly,
+            outOfBalance: !!status?.out,
             bedOnly,
             slabBed: slabBedOf(plan),
           }
@@ -157,8 +161,9 @@ export function useKeyNumbers(plan: Plan, survey: Survey, terrain: Terrain, eart
       roofs,
       // Each roof as it is shown, to 0.1 m², so the total is the sum of the rows under it, as Costs prices it (LF-21).
       roofArea: Math.round(roofs.reduce((t, r) => t + Math.round(r.area * 10), 0)) / 10,
-      batterSides: hasEarth ? boundarySides(r, survey) : [],
-      batters: hasEarth ? crossedBoundaries(r, survey) : null,
+      // As the checks count them: a driveway meeting the street, or a pool's dig, isn't a warning (src/grading/counted.ts).
+      batterSides: hasEarth ? boundarySides(boundaryCrossings(plan, earth, survey).counted, survey) : [],
+      batters: hasEarth ? crossedBoundaries(boundaryCrossings(plan, earth, survey).counted, survey) : null,
       placement,
       sun,
     }
