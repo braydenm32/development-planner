@@ -6,6 +6,9 @@ import { useRouter } from '../../nav/router'
 import { usePlan } from '../../plan/store'
 import { beginBrush, useBrush } from '../../grading/store'
 import { useSafety } from '../../safety/store'
+import { runAction, type ActionContext } from '../actions'
+import { setStripOpen, useStrip } from '../../sectionStrip/store'
+import { examplePlan } from '../../example/examplePlan'
 import { earthworksTabFor, pickEarthworksTool, pickToolByKey, toolCardLabel, toolGoes } from '../toolHome'
 
 const at = (area: 'earthworks' | 'design', tab: string, view: 'plan' | '3d' = 'plan') => useRouter.setState({ route: { kind: 'app', area, tab, view }, focus: null })
@@ -83,5 +86,28 @@ describe('the tool card', () => {
     expect(toolCardLabel('area', 'driveway', 'design')).toBe('Outdoor area')
     expect(toolCardLabel('area', 'deck', 'earthworks')).toBe('Outdoor area')
     expect(toolCardLabel('retaining', 'driveway', 'earthworks')).toBe('Retaining wall')
+  })
+})
+
+describe('⌘K’s live section (FL-12)', () => {
+  // The section needs a survey and a plan; what's in them doesn't matter here.
+  const ctx = { shell: { survey: {}, terrain: {} }, toast: () => {} } as unknown as ActionContext
+  beforeEach(() => usePlan.setState({ plan: examplePlan(0) }))
+  afterEach(() => usePlan.setState({ plan: null }))
+
+  it('goes to Design › Plan and shows it from an area with no live section', () => {
+    useRouter.setState({ route: { kind: 'app', area: 'site', tab: 'block', view: 'plan' }, focus: null })
+    setStripOpen(false)
+    runAction('section-strip', ctx)
+    expect(route()).toMatchObject({ area: 'design', tab: 'plan', view: 'plan' })
+    expect(useStrip.getState().open).toBe(true)
+  })
+
+  it('folds or shows it where it is, in Design and Earthworks', () => {
+    at('earthworks', 'ground')
+    setStripOpen(true)
+    runAction('section-strip', ctx)
+    expect(route()).toMatchObject({ area: 'earthworks', tab: 'ground' })
+    expect(useStrip.getState().open).toBe(false)
   })
 })
