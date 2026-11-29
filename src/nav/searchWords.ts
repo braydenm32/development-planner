@@ -40,7 +40,7 @@ export const MORE_WORDS: Record<string, string[]> = {
   sun: ['daylight'],
   // Earthworks in everyday and trade words (NU-16, FL-10): how high the house sits is Place,
   // the digging and the dirt are Ground (was Cut & fill), what it costs is Costs › Estimate.
-  ground: ['soil', 'spoil', 'dirt', 'earth', 'slope', 'slopes', 'angle of slope', 'excavate', 'excavator', 'digging', 'dig out', 'earthmoving', 'earth moving', 'embankment', 'flatten', 'platform', 'cubic metres', 'cubic meters', 'cart away', 'take away', 'truck', 'trucks', 'tip', 'compaction', 'compacted fill', 'bulking', 'swell', 'mound', 'import fill', 'build up', 'level the block', 'level the site', 'levelled ground', 'house pad', 'site scrape', 'cut and fill', 'cut & fill', 'margin', 'apron', 'working space', 'level area past the slab', 'slab bed', 'slab thickness', 'depth dug under a slab', 'waffle pod', 'strip topsoil', 'subfloor', 'gap under floors', 'stumps', 'suspended slab', 'under the floor'],
+  ground: ['soil', 'spoil', 'dirt', 'earth', 'slope', 'slopes', 'angle of slope', 'excavate', 'excavator', 'digging', 'dig out', 'earthmoving', 'earth moving', 'embankment', 'flatten', 'platform', 'cubic metres', 'cubic meters', 'cart away', 'take away', 'truck', 'trucks', 'tip', 'compaction', 'compacted fill', 'bulking', 'swell', 'mound', 'import fill', 'build up', 'level the block', 'level the site', 'levelled ground', 'house pad', 'site scrape', 'cut and fill', 'cut & fill', 'margin', 'apron', 'working space', 'level area past the slab', 'slab bed', 'slab thickness', 'depth dug under a slab', 'waffle pod', 'strip topsoil', 'subfloor', 'gap under floors', 'stumps', 'suspended slab', 'under the floor', 'pool', 'swimming pool', 'add a pool', 'water tank', 'tank', 'pool surround', 'pool paving', 'pool dig', 'tank dig', 'pools and tanks'],
   estimate: ['earthworks cost', 'cost of earthworks', 'site works', 'site costs', 'excavation cost', 'wall cost', 'retaining wall cost', 'cost of walls', 'tip fees', 'cart away cost'],
   // From Earthworks › More, which went (FL-21): its settings' words find where they are now.
   'earthworks/walls': ['retaining wall offer', 'when to suggest', 'suggest', 'threshold', 'deep cut', 'high fill', 'stop asking', 'don’t ask', 'retaining walls', 'wall list'],
@@ -107,6 +107,12 @@ export const LEADS: Record<string, string> = {
   'cut and fill': 'tab:earthworks/ground',
   'retaining walls': 'tab:earthworks/walls',
   'retaining wall': 'tab:earthworks/walls',
+  // Pools and tanks are listed, with their dig, and added from Ground (FL-14).
+  pool: 'tab:earthworks/ground',
+  'swimming pool': 'tab:earthworks/ground',
+  'pool dig': 'tab:earthworks/ground',
+  'water tank': 'tab:earthworks/ground',
+  'tank dig': 'tab:earthworks/ground',
 }
 
 export interface NotHere {

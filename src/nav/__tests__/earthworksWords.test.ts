@@ -101,8 +101,9 @@ describe('⌘K for earthworks', () => {
     expect(search(index, 'rock').find(r => r.key === 'absent:below-ground')?.says).toMatch(/How accurate is this\?/)
   })
 
-  it('finds a pool or tank by the words for one', () => {
-    for (const q of ['plunge pool', 'swimming pool']) expect(first(q)?.key, q).toBe('tab:design/furniture')
+  it('finds a pool or tank by the words for one: Ground lists them with their dig, and Furniture has them too', () => {
+    for (const q of ['pool', 'swimming pool', 'pool dig', 'water tank', 'tank dig']) expect(first(q)?.key, q).toBe('tab:earthworks/ground')
+    expect(search(index, 'plunge pool').some(r => r.key === 'tab:design/furniture')).toBe(true)
   })
 })
 
