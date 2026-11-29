@@ -307,7 +307,7 @@ function HowItWorks() {
         Volumes are in the ground; dug soil bulks up by roughly a quarter once it is loose. Retaining walls stop the batters, so the ground behind them stays as it is,
         unless a wall is given a level for that side; then it’s levelled beside the wall and battered back.
       </p>
-      <p className="muted small">On the plan, orange is cut and blue is fill, darker where it’s deeper, only where earth is moved.</p>
+      <p className="muted small">On the plan and in the section, cut is orange with − marks and fill is blue with + marks, darker where it’s deeper, only where earth is moved.</p>
     </div>
   )
 }
