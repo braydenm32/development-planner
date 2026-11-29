@@ -24,7 +24,7 @@ import { useProjects } from '../projects/session'
 import { showToast } from '../safety/store'
 import { useSunFacts } from '../sun/useSun'
 import { balancePreview, balanceRows, type BalancePreview, type CountFails } from './balance'
-import { closeBalance, useBalanceAsk } from './balanceAsk'
+import { balanceKey, closeBalance, useBalanceAsk } from './balanceAsk'
 import { BrushSection, ImpliedWalls, SuggestedWalls } from './GradingPanel'
 import { BATTER_CHOICES, batterLabel, useSuggestions } from './words'
 import { useBrush } from './store'
@@ -211,7 +211,7 @@ function BalanceBlock({ plan, survey, terrain, earth, bedOnly }: Props & { bedOn
           </button>
         </div>
       ) : (
-        <section className="cf-balance-card" role="dialog" aria-label="Balance cut and fill">
+        <section className="cf-balance-card" role="dialog" aria-label="Balance cut and fill" onKeyDown={balanceKey}>
           {preview === 'working' || preview === null ? (
             <p className="muted small">Working out what would move…</p>
           ) : preview === 'none' ? (
