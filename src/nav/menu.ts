@@ -428,6 +428,7 @@ export const AREAS: Area[] = [
           'ghost-level-below',
           'site-layer-other-levels',
           'corner-offsets',
+          'drag-esc-cancel',
         ],
       },
       {
@@ -651,6 +652,12 @@ export const AREAS: Area[] = [
           'pick a contour',
           'split level',
           'each level',
+          'floor at mid-ground',
+          'turn handle',
+          'rotate the house',
+          'how much digging',
+          'build up',
+          'balance the floor',
         ],
         features: [
           'ground-floor-level',
@@ -667,6 +674,8 @@ export const AREAS: Area[] = [
           'place-levels-ground',
           'place-pick-contour',
           'first-floor-at-ground',
+          'place-floor-result',
+          'house-turn-handle',
         ],
       },
       {
@@ -694,6 +703,7 @@ export const AREAS: Area[] = [
           'cut-fill-works-tint',
           'cut-fill-folds',
           'earthworks-pieces-volumes',
+          'earthworks-verdict-cost',
         ],
       },
       {
