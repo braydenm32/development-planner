@@ -20,6 +20,16 @@ export function retainingTypes(thickness: number): { id: number; label: string }
   return types.some(t => Math.abs(t.id - thickness) < 1e-6) ? types : [...types, { id: thickness, label: `Custom, ${Math.round(thickness * 1000)} mm` }]
 }
 
+/**
+ * Under the gap to the house: the ground between them is levelled to the house pad. On the cut
+ * side that's digging a wall is expected to save, so say why it adds some, and what digs least (NU-25).
+ */
+export function benchNote(gap: number, addedCut: number): string {
+  const base = 'Levelled to the house pad, as a bench between them.'
+  if (addedCut < 0.5) return base
+  return `${base} Levelling those ${gap.toFixed(1)} m is why the wall adds ${addedCut.toFixed(1)} m³ of cut: a gap of 0, the wall against the house, digs least.`
+}
+
 /** The one sentence the panel leads its numbers with: "Holds back 0.60 m of earth; wall 0.70 m high." */
 export const holdsBackSentence = (held: number, exposed: number) => `Holds back ${held.toFixed(2)} m of earth; wall ${exposed.toFixed(2)} m high.`
 

@@ -457,6 +457,20 @@ export function sideChange(finished: RetainingProfile, natural: RetainingProfile
   return { cut, fill, net: net / Math.max(1, finished.samples.length) }
 }
 
+/**
+ * How one side's finished ground differs from the natural ground at one point along the wall (`at`,
+ * m from its start): what a section drawn there shows, so its labels match its drawing (NU-12).
+ */
+export function sideChangeAt(finished: RetainingProfile, natural: RetainingProfile, side: Side, at: number): { cut: number; fill: number; net: number } {
+  let i = 0
+  finished.samples.forEach((x, k) => {
+    if (Math.abs(x.s - at) < Math.abs(finished.samples[i].s - at)) i = k
+  })
+  const x = finished.samples[i]
+  const d = x ? x[side] - (natural.samples[i]?.[side] ?? x[side]) : 0
+  return { cut: Math.max(0, -d), fill: Math.max(0, d), net: d }
+}
+
 /** The ground across a retaining wall at its tallest point, for a section drawing. */
 export interface RetainingSection {
   /** Distance square off the wall (m), positive on the high side. */

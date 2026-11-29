@@ -29,6 +29,7 @@ import {
   retainingSolid,
   sideBearing,
   sideChange,
+  sideChangeAt,
   topAt,
   type RetainingProfile,
 } from '../retaining'
@@ -45,7 +46,7 @@ import {
   useRetaining,
   waitingForSide,
 } from '../retainingSession'
-import { retainingTypes, sideLabel } from '../../components/retainingWords'
+import { benchNote, retainingTypes, sideLabel } from '../../components/retainingWords'
 import { usePlan } from '../store'
 import { earthFrom, earthInputs } from '../useEarthworks'
 import { garageFloor } from './fixtures'
@@ -656,5 +657,27 @@ describe('the ground either side of a wall', () => {
     // On the finished ground, the earth side mid-wall is natural ground: read at the face too.
     const fin = retainingProfile(backWall, plan, survey.origin, ground).samples.find(x => Math.abs(x.s - 5.5) < 0.01)!
     expect(fin.left).toBeCloseTo(natural([4.5, 17.1]), 2)
+  })
+})
+
+// NU-12: the section's labels say what the section shows where it's drawn, not the most along the wall.
+describe("a section's side labels", () => {
+  it('read the ground at the section, not the batter round the ends', () => {
+    const w: Wall = { ...backWall, retain: { high: 'left' } }
+    const mk = (left: number[]): RetainingProfile => ({ wall: w, length: 4, samples: left.map((l, s) => ({ s, left: l, right: 80 })), maxHeight: 0, faceArea: 0, top: [0, 0], high: 'left' })
+    const natural = mk([82, 82, 82, 82, 82])
+    // Untouched mid-wall, cut 1.05 m at its end by a batter wrapping round.
+    const finished = mk([80.95, 82, 82, 82, 82])
+    expect(sideChange(finished, natural, 'left').cut).toBeCloseTo(1.05, 9)
+    expect(sideChangeAt(finished, natural, 'left', 2)).toEqual({ cut: 0, fill: 0, net: 0 })
+    expect(sideChangeAt(finished, natural, 'left', 0.2).cut).toBeCloseTo(1.05, 9)
+  })
+})
+
+// NU-25: a wall that adds digging says why (the bench levelled between it and the house), and what digs least.
+describe('the gap to the house', () => {
+  it('says the bench is why the cut goes up, only when it does', () => {
+    expect(benchNote(1.81, 8.5)).toBe('Levelled to the house pad, as a bench between them. Levelling those 1.8 m is why the wall adds 8.5 m³ of cut: a gap of 0, the wall against the house, digs least.')
+    expect(benchNote(1.81, 0.2)).toBe('Levelled to the house pad, as a bench between them.')
   })
 })

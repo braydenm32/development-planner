@@ -24,6 +24,7 @@ import {
   RETAINING_FREEBOARD,
   sideBearing,
   sideChange,
+  sideChangeAt,
   type RetainingSection,
   type Side,
 } from '../plan/retaining'
@@ -35,7 +36,7 @@ import { money } from '../costs/format'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { Num, Select } from './fields'
-import { retainingTypes } from './retainingWords'
+import { benchNote, retainingTypes } from './retainingWords'
 import { holdsBackSentence, levelLabel, SIDE_WORDS, sideLabel as sideWords } from './retainingWords'
 import { WallsHere } from './WallsHere'
 import { keepAndStay, settled } from './fieldKeys'
@@ -159,14 +160,18 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
     })
   }
 
-  /** A side's label under the section: read from the finished ground against the natural, so it says what was really done there. */
+  /**
+   * A side's label under the section: read from the finished ground against the natural where the
+   * section is drawn, so it says what the drawing shows there (NU-12). What happens elsewhere along
+   * the wall (the batters round its ends) goes in a line of its own (alongNote).
+   */
   const sideLabel = (s: Side) => {
     const lv = levelOf(s)
-    const ch = sideChange(prof, nat, s)
+    const ch = sideChangeAt(prof, nat, s, section.at)
     // With no level of its own, what changed it: the house pad when the ground there is at the pad.
     let most = 0
     prof.samples.forEach((x, i) => {
-      if (Math.abs(x[s] - nat.samples[i][s]) > Math.abs(prof.samples[most][s] - nat.samples[most][s])) most = i
+      if (Math.abs(x.s - section.at) < Math.abs(prof.samples[most].s - section.at)) most = i
     })
     const byPad = Math.abs(prof.samples[most][s] - pad) < 0.02
     return sideWords({
@@ -176,6 +181,16 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
       by: byPad ? padName : null,
     })
   }
+
+  /** Along the wall, beyond the section: the most a side is cut or filled when that's more than the section shows. */
+  const alongNote = (s: Side, words: string) => {
+    const here = sideChangeAt(prof, nat, s, section.at)
+    const all = sideChange(prof, nat, s)
+    if (all.cut > here.cut + 0.05) return `Along the wall the ground ${words} is cut up to ${m2(all.cut)}, where the batters wrap round its ends.`
+    if (all.fill > here.fill + 0.05) return `Along the wall the ground ${words} is filled up to ${m2(all.fill)}, where the batters wrap round its ends.`
+    return ''
+  }
+  const along = [alongNote(r.high, 'behind it'), alongNote(low, 'in front of it')].filter(Boolean).join(' ')
 
   const levelsSummary = [
     r.lowLevel === undefined ? 'Open side kept natural' : r.lowLevel === 'pad' ? `Open side cut to the ${padName}, ${rl(pad)}` : `Open side finished at ${rl(r.lowLevel)}`,
@@ -289,7 +304,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
           </Row>
           {change && <p className="rw-note rw-change">{wallChangeText(change, n => money(Math.round(n / 100) * 100))}</p>}
           {houseSide && gapNow !== null && (
-            <Row label="Gap to the house" hint={gapNow < 0.05 ? HOUSE_WALL_NOTE : 'Levelled to the house pad, as a bench between them.'}>
+            <Row label="Gap to the house" hint={gapNow < 0.05 ? HOUSE_WALL_NOTE : benchNote(gapNow, houseSide === low ? (change?.cut ?? 0) : 0)}>
             <NumberBox label="Gap between the wall and the house" value={gapNow} decimals={2} suffix="m" min={0} max={8} onCommit={g => g !== undefined && setGap(g)} />
             </Row>
           )}
@@ -297,6 +312,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
       )}
 
       <SectionDrawing section={section} highLabel={sideLabel(r.high)} lowLabel={sideLabel(low)} tags={details} />
+      {along && <p className="rw-note">{along}</p>}
 
       <div className="rw-sum">
         <p className="rw-sentence">{holdsBackSentence(height, exposed)}</p>
