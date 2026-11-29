@@ -281,6 +281,35 @@ export function padSteps(platforms: Platform[]): PadStep[] {
       }
     }
   }
+  return mergeSteps(out)
+}
+
+/**
+ * Pieces of one step that carry straight on from each other (the pad's outline has a corner on the
+ * line, where another part of the house meets it) joined into one: one wall, listed and tagged once (CE-11).
+ */
+export function mergeSteps(steps: PadStep[]): PadStep[] {
+  const out = steps.map(x => ({ ...x }))
+  const near = (p: Vec2, q: Vec2) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.02
+  const dir = (x: PadStep): Vec2 => {
+    const l = Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]) || 1
+    return [(x.b[0] - x.a[0]) / l, (x.b[1] - x.a[1]) / l]
+  }
+  let joined = true
+  while (joined) {
+    joined = false
+    for (let i = 0; i < out.length && !joined; i++)
+      for (let j = 0; j < out.length && !joined; j++) {
+        const x = out[i]
+        const y = out[j]
+        if (i === j || x.lowId !== y.lowId || x.highId !== y.highId || !near(x.b, y.a)) continue
+        const [dx, dy] = [dir(x), dir(y)]
+        if (dx[0] * dy[0] + dx[1] * dy[1] < 0.9998) continue
+        out[i] = { ...x, b: y.b }
+        out.splice(j, 1)
+        joined = true
+      }
+  }
   return out
 }
 
