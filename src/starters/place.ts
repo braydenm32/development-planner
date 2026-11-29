@@ -10,6 +10,7 @@ import { meanGroundUnder } from '../plan/levelGround'
 import { fflForGroundRL, fromSite, houseWalls, isRetaining, newId, sortedLevels, toSite, type Level, type Placement, type Plan } from '../plan/model'
 import { houseBounds } from '../plan/ops'
 import type { Selection } from '../plan/store'
+import type { Starter } from './houses'
 import { edgeBearings, frontEdgeOf } from '../plan/streetSide'
 
 export interface StarterSite {
@@ -90,6 +91,42 @@ export function starterPlacement(house: Plan, now: Plan, site: StarterSite | nul
     site.terrain.grid,
   )
   return mean === null ? at : { ...at, ffl: fflForGroundRL(house, Math.round(mean * 20) / 20) }
+}
+
+/** The ground falls this much from the front of a split level to its back before it's built the other way (m). */
+export const DOWNSLOPE_FALL = 0.3
+
+/**
+ * The natural ground's fall from a house's front to its back where `starterPlacement` would put it
+ * (m; negative where it rises to the back), read along its front and back walls. Null off the block.
+ */
+export function fallToBack(house: Plan, now: Plan, site: StarterSite): number | null {
+  const b = houseBounds(house)
+  if (!b) return null
+  const at = starterPlacement(house, now, site)
+  const along = (y: number) => {
+    const zs: number[] = []
+    for (let i = 0; i <= 10; i++) {
+      const p = toSite([b.minX + ((b.maxX - b.minX) * i) / 10, y], at, site.survey.origin)
+      const z = site.terrain.grid.sample(p[0], p[1])
+      if (Number.isFinite(z)) zs.push(z)
+    }
+    return zs.length ? zs.reduce((t, z) => t + z, 0) / zs.length : null
+  }
+  const front = along(b.minY)
+  const back = along(b.maxY)
+  return front === null || back === null ? null : front - back
+}
+
+/**
+ * The version of a starter to put on this block: a split level stepping up to the back, or, where
+ * the ground under it falls to the back, the one stepping down (NU-01), so its higher level is on
+ * the higher ground either way.
+ */
+export function starterHouseFor(s: Pick<Starter, 'plan' | 'downslope'>, now: Plan, site: StarterSite | null): Plan {
+  if (!s.downslope || !site) return s.plan
+  const fall = fallToBack(s.plan, now, site)
+  return fall !== null && fall > DOWNSLOPE_FALL ? s.downslope : s.plan
 }
 
 /** Put a starter house (a plan from ./houses, at the origin) into `plan`. */

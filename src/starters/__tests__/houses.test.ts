@@ -12,7 +12,7 @@ import { roomWet } from '../../plan/roomTypes'
 import { stairLayout, stairMeetsNoFloor, stairRules, stairTopLevel } from '../../plan/stairs'
 import { buildStarter, door, rect, type StarterSpec } from '../build'
 import { factsLine, sizeLine, starterFacts } from '../facts'
-import { STARTER_SPECS, starters } from '../houses'
+import { DOWNSLOPE_SPECS, STARTER_SPECS, starters } from '../houses'
 
 /** What each card should say: bedrooms, bathrooms, cars, storeys, and the floor area to the nearest m². */
 const CLAIMS: Record<string, { beds: number; baths: number; cars: number; storeys: number; split?: boolean; area: number }> = {
@@ -21,6 +21,7 @@ const CLAIMS: Record<string, { beds: number; baths: number; cars: number; storey
   'narrow-3': { beds: 3, baths: 2, cars: 1, storeys: 1, area: 156 },
   'family-3': { beds: 3, baths: 2, cars: 1, storeys: 1, area: 169 },
   'split-3': { beds: 3, baths: 1, cars: 2, storeys: 1, split: true, area: 187 },
+  'split-3-down': { beds: 3, baths: 1, cars: 2, storeys: 1, split: true, area: 206 },
   'family-4': { beds: 4, baths: 2, cars: 2, storeys: 1, area: 202 },
   'two-storey-4': { beds: 4, baths: 2, cars: 2, storeys: 2, area: 314 },
 }
@@ -50,7 +51,7 @@ function overlapping(walls: Wall[]): string[] {
   return out
 }
 
-describe.each(STARTER_SPECS.map(s => [s.id, s] as const))('starter %s', (id, spec) => {
+describe.each([...STARTER_SPECS, ...Object.values(DOWNSLOPE_SPECS)].map(s => [s.id, s] as const))('starter %s', (id, spec) => {
   const plan = buildStarter(spec)
 
   it('builds into a plan that loads as it is', () => {

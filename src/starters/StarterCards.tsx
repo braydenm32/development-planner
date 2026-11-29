@@ -75,6 +75,7 @@ export function StarterCards({ onPick, title = 'Or start from a house', note }: 
               <span className="sc-name">{s.name}</span>
               <span className="sc-facts">{factsLine(s.facts)}</span>
               <span className="sc-size">{sizeLine(s.facts)}</span>
+              <span className="sc-blurb">{s.blurb}</span>
             </button>
           </li>
         ))}

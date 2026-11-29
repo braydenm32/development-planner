@@ -24,7 +24,7 @@ import { sketchSurvey, type StreetSide } from '../../start/sketch'
 import { examplePlan } from '../../example/examplePlan'
 import { starterFacts } from '../facts'
 import { starterById, starters } from '../houses'
-import { BESIDE_GAP, hasHouse, placeStarter } from '../place'
+import { BESIDE_GAP, DOWNSLOPE_FALL, fallToBack, hasHouse, placeStarter, starterHouseFor } from '../place'
 
 /** A sketch block, rising 2 m to the back, with the street on one side, and the empty plan on it. */
 function block(street: StreetSide = 'S', width = 20, depth = 40) {
@@ -126,6 +126,52 @@ describe('a starter on an empty block', () => {
       expect(e.total, s.id).toBeGreaterThan(100_000)
       for (const r of next.roofs) expect(roofGeometry(r), s.id).toMatchObject({ error: null, height: expect.any(Number) as number })
     }
+  })
+})
+
+describe('the split level on a sloping block (NU-01, CE-01)', () => {
+  const split = starterById('split-3')!
+  /** A 20 × 40 m sketch block falling `fall` m to the back (negative: rising), street to the south. */
+  const sloping = (fall: number) => {
+    const site = readSite(sketchSurvey({ width: 20, depth: 40, fall: -fall, street: 'S' }))
+    const plan = withStreetSide(emptyPlan(defaultPlacement(site.survey, site.terrain)), site.survey.boundary, 'S')
+    return { site, plan }
+  }
+  /** Each level's floor less the natural ground's middle under its walls (m). */
+  const heights = (p: Plan, site: ReturnType<typeof sloping>['site']) =>
+    Object.fromEntries(levelGrounds(p, site.survey.origin, site.terrain.grid).map(g => [g.name, g.floor - (g.ground!.min + g.ground!.max) / 2]))
+
+  it('steps down to the back on a block that falls to the back, its higher level on the higher ground', () => {
+    const { site, plan } = sloping(3)
+    expect(fallToBack(split.plan, plan, site)).toBeGreaterThan(DOWNSLOPE_FALL)
+    const house = starterHouseFor(split, plan, site)
+    expect(house).toBe(split.downslope)
+    const { plan: next } = placeStarter(plan, house, site, 'replace')
+    const [low, high] = sortedLevels(next)
+    expect([low.name, high.name]).toEqual(['Bedroom level', 'Entry level'])
+    // The garage is still at the street.
+    expect(next.rooms.find(r => r.type === 'garage')!.at[1]).toBeLessThan(5)
+    // Neither level stands far off the ground under it: before, the bedrooms stood up to 2 m in the air.
+    for (const [name, h] of Object.entries(heights(next, site))) expect(Math.abs(h), name).toBeLessThan(0.6)
+  })
+
+  it('steps up to the back on a block that rises from the street, its bedroom level a slab clear of the ground', () => {
+    // The block in CE-01: rising 6 m from the street.
+    const { site, plan } = sloping(-6)
+    const house = starterHouseFor(split, plan, site)
+    expect(house).toBe(split.plan)
+    const { plan: next } = placeStarter(plan, house, site, 'replace')
+    const bedrooms = sortedLevels(next)[1]
+    expect(bedrooms.name).toBe('Bedroom level')
+    // A slab on its own pad, not a framed floor with the ground in its joists (CE-01).
+    expect(bedrooms.floorType).toBe('slab')
+    for (const [name, h] of Object.entries(heights(next, site))) expect(Math.abs(h), name).toBeLessThan(0.6)
+  })
+
+  it('keeps the upslope version on a flat block', () => {
+    const { site, plan } = sloping(0)
+    expect(starterHouseFor(split, plan, site)).toBe(split.plan)
+    expect(starterHouseFor(split, plan, null)).toBe(split.plan)
   })
 })
 
