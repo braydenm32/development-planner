@@ -7,6 +7,7 @@ import { bearingName } from '../lib/terrain'
 import { MOWABLE_BATTER, STEEPEST_FILL_BATTER } from '../plan/builderDefaults'
 import type { Plan } from '../plan/model'
 import type { Earth } from '../plan/useEarthworks'
+import type { BrushMode } from './model'
 import type { WallSuggestion } from './suggest'
 import { useMemo } from 'react'
 import { useFlow } from '../flow/store'
@@ -57,4 +58,11 @@ export function useSuggester(): SuggesterSettings {
   const offers = useFlow(s => s.settings.offers)
   const offerAt = useFlow(s => s.settings.offerAt)
   return useMemo(() => ({ offers, offerAt }), [offers, offerAt])
+}
+
+/** What the brush in hand does, in a few words, so the first stroke is no surprise (AP-07). */
+export function brushNow(mode: BrushMode, picking: boolean, level: number): string {
+  if (picking) return 'Picking the level to paint to.'
+  if (mode === 'erase') return 'The brush rubs out painted ground.'
+  return `The brush ${mode === 'cut' ? 'cuts ground down' : 'fills ground up'} to RL ${level.toFixed(2)}.`
 }

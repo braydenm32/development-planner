@@ -53,8 +53,8 @@ function Draw() {
   if (drawing) return <RetainingToolOptions />
   return (
     <div className="row">
-      <button className="secondary" onClick={() => pickTool('retaining')}>
-        Draw a retaining wall <kbd>T</kbd>
+      <button className="secondary" onClick={() => pickTool('retaining')} aria-keyshortcuts="T">
+        Draw a retaining wall <kbd aria-hidden="true">T</kbd>
       </button>
     </div>
   )
@@ -155,7 +155,8 @@ function DrawnRow({ r, d, split, phone }: { r: Extract<WallRow, { kind: 'drawn' 
           </span>
         </span>
         <span className={eng ? 'warn-text' : 'muted'} title={`Holds back up to ${retainedText(r.height)}${eng ? `: an engineer is needed over ${ENGINEER_TEXT}` : ''}`}>
-          {r.height.toFixed(2)} m{eng ? ' ⚠' : ''}
+          {r.height.toFixed(2)} m{eng && <span aria-hidden="true"> ⚠</span>}
+          {eng && <span className="sr-only">, needs an engineer</span>}
         </span>
       </button>
     </li>
@@ -180,7 +181,8 @@ function SuggestedRow({ r, d, natural }: { r: Extract<WallRow, { kind: 'suggeste
           </span>
         </span>
         <span className={eng ? 'warn-text' : 'muted'}>
-          {r.height.toFixed(2)} m{eng ? ' ⚠' : ''}
+          {r.height.toFixed(2)} m{eng && <span aria-hidden="true"> ⚠</span>}
+          {eng && <span className="sr-only">, needs an engineer</span>}
         </span>
       </div>
       <p className="muted small">{s.why}.</p>

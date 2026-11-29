@@ -16,7 +16,7 @@ import { showToast } from '../safety/store'
 import { levelWords } from '../start/sketch'
 import { useSunFacts } from '../sun/useSun'
 import { balancePreview, balanceRows, type BalancePreview, type CountFails } from './balance'
-import { closeBalance, useBalanceAsk } from './balanceAsk'
+import { balanceKey, closeBalance, useBalanceAsk } from './balanceAsk'
 import './grading.css'
 
 interface Props {
@@ -87,7 +87,7 @@ export function BalanceBlock({ plan, survey, terrain, earth }: Props) {
           </button>
         </div>
       ) : (
-        <section className="cf-balance-card" role="dialog" aria-label="Balance cut and fill">
+        <section className="cf-balance-card" role="dialog" aria-label="Balance cut and fill" onKeyDown={balanceKey}>
           {preview === 'working' || preview === null ? (
             <p className="muted small">Working out what would move…</p>
           ) : preview === 'none' ? (

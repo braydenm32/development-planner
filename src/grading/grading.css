@@ -147,6 +147,13 @@
   fill: var(--grade-ink);
   stroke: var(--grade-ink);
 }
+/* The unseen band that takes a tap round each button (AP-15). */
+.grade-suggest-btn rect.hit,
+.grade-suggest-btn.add rect.hit,
+.grade-suggest-btn:hover rect.hit {
+  fill: transparent;
+  stroke: none;
+}
 .grade-suggest-btn.add text {
   fill: #fff;
 }
@@ -208,6 +215,15 @@
 }
 .grade-seg .sw.fill {
   background: var(--grade-fill);
+}
+
+.grade-now {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--grade-ink);
+  border-radius: 4px;
+  background: var(--line-soft, #f3f1ec);
+  font-size: 13px;
 }
 
 .grade-size {

@@ -182,3 +182,11 @@ export function useStripSpace(shows: boolean, phone: boolean): number {
   const height = useStrip(s => s.height)
   return stripSpace(shows, open, height, phone)
 }
+
+/**
+ * On a phone the screen has room for the plan and one of the section or a tab's open sheet: the
+ * strip asks the shell to put the sheet away as it opens (its pill brings it back). A count, so
+ * each ask is new.
+ */
+export const useStripRoom = create<{ asks: number }>(() => ({ asks: 0 }))
+export const askRoom = () => useStripRoom.setState(s => ({ asks: s.asks + 1 }))

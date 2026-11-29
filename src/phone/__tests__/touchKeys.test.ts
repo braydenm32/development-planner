@@ -11,8 +11,19 @@ describe('touch wording', () => {
 
   it("says Tap and points to the panel's Delete in the plan's Select hint", () => {
     const said = touchWords('Drag a wall to move it, or its end handles to reshape. Delete removes; right-click for more. Drag empty space to pan.')
-    expect(said).toBe('Drag a wall to move it, or its end handles to reshape. Its panel has Delete. Drag empty space to pan.')
+    // A finger moves only what is picked (AP-01), so the hint says so rather than "Drag a wall to move it".
+    expect(said).toBe('Drag what is picked to move it, or press and hold anything to pick it up and move it; drag a wall’s end handles to reshape. Its panel has Delete. Any other drag moves the plan.')
     expect(touchWords('Click a contour on the plan to put this floor at its level')).toBe('Tap a contour on the plan to put this floor at its level')
+  })
+
+  it('words the retaining wall and brush hints for a finger (AP-11)', () => {
+    expect(touchWords('Click its start, then each corner; double-click or Esc to finish. Its panel asks once which side it holds back.')).toBe(
+      'Tap its start, then each corner; double-tap to finish. Its panel asks once which side it holds back.',
+    )
+    expect(touchWords('Picking… (Esc stops)')).toBe('Picking… (tap to stop)')
+    expect(touchWords('Drag on the plan to paint (a finger on a phone; two fingers move the plan). Each stroke is one Undo. [ and ] change the size.')).toBe(
+      'Drag on the plan to paint (a finger on a phone; two fingers move the plan). Each stroke is one Undo.',
+    )
   })
 
   it('names a control without its key on a touch screen', () => {

@@ -62,6 +62,7 @@ import { useCamera } from '../phone/cameraStore'
 import { PresetBar, ViewEditSwitch } from '../phone/CanvasBits'
 import { FinishesButton } from '../finishes/FinishesPanel'
 import { canEdit, TouchCanvas, usePhone, usePhoneMode, useSideways } from '../phone/device'
+import { useStripRoom } from '../sectionStrip/store'
 import { usePeekSize, type PeekSize } from '../phone/peekSize'
 import { useNativeFeel } from '../phone/native'
 import { PeekSheet } from '../phone/PeekSheet'
@@ -122,6 +123,14 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
   const [menu, setMenu] = useState<{ open: boolean; focus: string | null }>({ open: false, focus: null })
   const [toast, setToast] = useState<{ text: string; n: number } | null>(null)
   const [panelHidden, setPanelHidden] = useState(false)
+  // A phone's live section opening, or made larger, puts the tab's sheet away to make room (src/sectionStrip/store.ts).
+  useEffect(
+    () =>
+      useStripRoom.subscribe((s, prev) => {
+        if (phone && s.asks !== prev.asks) setPanelHidden(true)
+      }),
+    [phone],
+  )
   const opener = useRef<HTMLElement | null>(null)
   const projectInput = useRef<HTMLInputElement>(null)
   const planInput = useRef<HTMLInputElement>(null)
@@ -738,9 +747,6 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
         }}
       >
         <TouchCanvas.Provider value={touch}>
-          <CanvasFrame.Provider value={{ insets, toolCard: !!toolCard, rail: rail && !docked ? (phone ? RAIL_CLEAR.phone : RAIL_CLEAR.desk) : 0, sheet: sheetH }}>
-            <ErrorBoundary key={canvasKind}>{canvas}</ErrorBoundary>
-          </CanvasFrame.Provider>
           {phone && canvasKind === 'plan' && loaded && !report && <ViewEditSwitch />}
           {canvasKind === '3d' && loaded && (
             <PresetBar
@@ -828,6 +834,11 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
                 </button>
               ))}
           </div>
+          {/* The canvas after the rail and the panel, as they sit on the screen, left to right: Tab reaches the tools and the
+              panel before the plan and its section strip (AP-19). Each is placed by its own position, not by this order. */}
+          <CanvasFrame.Provider value={{ insets, toolCard: !!toolCard, rail: rail && !docked ? (phone ? RAIL_CLEAR.phone : RAIL_CLEAR.desk) : 0, sheet: sheetH }}>
+            <ErrorBoundary key={canvasKind}>{canvas}</ErrorBoundary>
+          </CanvasFrame.Provider>
           {dockCol && showPanel && <DockHandle base={colBase} width={dockPanelW} />}
           {aside && Aside && <Aside />}
           {inspector && loaded && selPeek && <SelectionPeek plan={loaded.plan} canDelete={!((phone && !editing) || reads)} onOpen={() => setFullFor(selection!.id)} />}

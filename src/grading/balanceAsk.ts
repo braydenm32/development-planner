@@ -21,3 +21,13 @@ export const closeBalance = () => useBalanceAsk.setState({ open: false })
 usePlan.subscribe((s, prev) => {
   if (s.plan !== prev.plan && useBalanceAsk.getState().open) closeBalance()
 })
+
+/** A key pressed in Balance's card: Esc is Cancel, as in the app's other cards (AP-18). True when it closed it. */
+export function balanceKey(e: { key: string; preventDefault: () => void; stopPropagation: () => void }): boolean {
+  if (e.key !== 'Escape' || !useBalanceAsk.getState().open) return false
+  // Only the card hears it: Esc doesn't also clear the plan's selection or put the tool down.
+  e.preventDefault()
+  e.stopPropagation()
+  closeBalance()
+  return true
+}

@@ -3,6 +3,7 @@
 // "open in new tab" all work; a plain click goes there without reloading.
 
 import { useEffect, type ReactNode, type RefObject } from 'react'
+import { cutOff } from '../phone/covers'
 import { CommentsBadge } from '../comments/OwnerComments'
 import { Icon, Logo } from '../nav/icons'
 import { AREAS, areaById, MORE } from '../nav/menu'
@@ -80,7 +81,16 @@ function Tabs({ route, go, bar, phone }: { route: AppRoute; go: Go; bar: RefObje
     if (!el || !on) return
     if (phone) {
       on.scrollIntoView({ block: 'nearest', inline: 'center' })
-      return
+      // The bar narrows when Edit brings Undo and Redo in beside it: the open tab is brought back into sight, whole (AP-20).
+      if (typeof ResizeObserver === 'undefined') return
+      let width = el.clientWidth
+      const ro = new ResizeObserver(() => {
+        if (el.clientWidth === width) return
+        width = el.clientWidth
+        if (cutOff(on.getBoundingClientRect(), el.getBoundingClientRect())) on.scrollIntoView({ block: 'nearest', inline: 'center' })
+      })
+      ro.observe(el)
+      return () => ro.disconnect()
     }
     // On a computer the row starts at a tab's edge: as far back as still shows the open tab before the "+3".
     const room = el.clientWidth - MORE_W

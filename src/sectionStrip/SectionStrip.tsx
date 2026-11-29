@@ -7,7 +7,7 @@
 // The drawing is the same one Design › Sections makes (sections/section.ts, painted by
 // sections/paint.ts); this file lays it out on the strip and handles the drags.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
@@ -22,10 +22,14 @@ import { floorRL, levelById, sortedLevels, type Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { BAND_FREE, BAND_SNAP, draggedRL, heightRange, levelDragWords, moveLevel, placeEaves, roofCuts, snapEaves, stairsOnLevel, stripFrame, topRL, type StripFrame } from './geometry'
-import { FOLDED_H, MAX_H, MIN_H, phoneHeight, setStripHeight, setStripOpen, setStripTight, stripTight, useStrip, type Cut } from './store'
+import { askRoom, FOLDED_H, MAX_H, MIN_H, phoneHeight, setStripHeight, setStripOpen, setStripTight, stripTight, useStrip, type Cut } from './store'
 import '../sections/sections.css'
 import './strip.css'
 import { forTouch } from '../phone/words'
+import { createPortal } from 'react-dom'
+import { DrawingSvg } from '../sections/DrawingSvg'
+import { useModal } from '../nav/useModal'
+import { BAND_KEYS, bandName, floorSaid, stripSummary } from './words'
 
 /** Height of the strip's heading (px). */
 const HEAD_H = FOLDED_H
@@ -94,6 +98,8 @@ export function SectionStrip(props: SectionStripProps) {
   }, [phone, room])
   useEffect(() => () => setStripTight(false), [])
   const height = !open ? FOLDED_H : phone ? phoneHeight() : stored
+  // A phone's strip is a fixed 176 px: the section opens large over the app on request (AP-17).
+  const [large, setLarge] = useState(false)
   const level = usePlan(s => s.activeLevel)
   const frame: StripFrame = stripFrame(cut, S, k)
   const oriented = frame.cut
@@ -265,12 +271,18 @@ export function SectionStrip(props: SectionStripProps) {
     return () => window.removeEventListener('keydown', onKey, true)
   })
 
+  // A level button's keys, said to a screen reader, and the floor it moved to (AP-13).
+  const keysId = useId()
+  const [said, setSaid] = useState('')
+
   /** Arrow keys on a band move its floor 10 mm (100 mm with Shift), as one Undo step for a run of presses. */
-  const bandKey = (e: ReactKeyboardEvent, id: string) => {
+  const bandKey = (e: ReactKeyboardEvent, id: string, name: string) => {
     if (!editable || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
     e.preventDefault()
     const step = (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 0.1 : 0.01)
     st().nudge(`strip-level:${id}`, p => moveLevel(p, id, Math.round((floorRL(p, id) + step) * 100) / 100))
+    const now = st().plan
+    if (now) setSaid(floorSaid(name, floorRL(now, id)))
   }
 
   const ends = drawing.ends
@@ -290,7 +302,7 @@ export function SectionStrip(props: SectionStripProps) {
           onPointerCancel={() => finish(true)}
           onWheel={e => setPan(pan + e.deltaY / Math.max(k, 1) / 4)}
           role="img"
-          aria-label={`Live section through the house, ${ends[0]} to ${ends[1]}`}
+          aria-label={stripSummary(drawing)}
         >
           {/* Each level's floor, faintly across the strip; the one being drawn on in the accent colour. */}
           {levels.map(l => {
@@ -337,6 +349,14 @@ export function SectionStrip(props: SectionStripProps) {
         </svg>
         {/* The levels down the left: a click draws on one, a drag moves its floor. */}
         <div className="sstrip-bands" role="group" aria-label="Levels">
+          {editable && (
+            <p id={keysId} hidden>
+              {BAND_KEYS}
+            </p>
+          )}
+          <span className="sr-only" role="status">
+            {said}
+          </span>
           {levels.map((l, i) => {
             const rl = floorRL(plan, l.id)
             const y = bandYs[i]
@@ -347,6 +367,8 @@ export function SectionStrip(props: SectionStripProps) {
                 className={`sstrip-band${l.id === level ? ' on' : ''}${editable ? ' drags' : ''}`}
                 style={{ left: bandX, top: y - 13 }}
                 aria-pressed={l.id === level}
+                aria-describedby={editable ? keysId : undefined}
+                aria-keyshortcuts={editable ? 'ArrowUp ArrowDown Shift+ArrowUp Shift+ArrowDown' : undefined}
                 title={
                   editable
                     ? levels.length > 1
@@ -361,10 +383,10 @@ export function SectionStrip(props: SectionStripProps) {
                   // A drag or a press handled by the pointer already; keys (Enter, Space) land here.
                   if (e.detail === 0 || !editable) st().setActiveLevel(l.id)
                 }}
-                onKeyDown={e => bandKey(e, l.id)}
+                onKeyDown={e => bandKey(e, l.id, l.name)}
               >
                 {editable && <span className="grip" aria-hidden="true" />}
-                <span className="name">{l.name}</span>
+                <span className="name">{phone ? bandName(l.name) : l.name}</span>
                 <span className="rl">{rlText(rl)}</span>
               </button>
             )
@@ -450,11 +472,60 @@ export function SectionStrip(props: SectionStripProps) {
           </button>
         )}
         {foldedForRoom && <span className="muted hint">Folded to leave room for the plan</span>}
-        <button type="button" className="plain small fold" onClick={() => setStripOpen(!open)} aria-expanded={open}>
-          <Icon name={open ? 'chevD' : 'chevU'} size={14} /> {open ? 'Fold away' : 'Show the live section'}
+        {open && phone && (
+          // A phone can't drag the strip taller: the section opens large, as Design › Sections does (AP-17).
+          <button type="button" className="plain small" onClick={() => setLarge(true)} aria-haspopup="dialog">
+            Open large
+          </button>
+        )}
+        <button
+          type="button"
+          className="plain small fold"
+          onClick={() => {
+            setStripOpen(!open)
+            // A phone has room for the plan and the section, or the plan and a sheet: the sheet goes (its pill brings it back).
+            if (!open && phone) askRoom()
+          }}
+          aria-expanded={open}
+        >
+          {/* A phone's heading has room for one short word beside "Live section" (it ran off the edge). */}
+          <Icon name={open ? 'chevD' : 'chevU'} size={14} /> {open ? (phone ? 'Hide' : 'Fold away') : phone ? 'Show' : 'Show the live section'}
         </button>
       </header>
       {body}
+      {large && <StripLarge drawing={drawing} onClose={() => setLarge(false)} />}
     </section>
+  )
+}
+
+/** The live section large over the app, on a phone: wider than the screen, so it scrolls sideways; Esc, Back or the cross closes it. */
+function StripLarge({ drawing, onClose }: { drawing: Parameters<typeof DrawingSvg>[0]['drawing']; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useModal(ref, true, onClose, { focus: 'none' })
+  useEffect(() => ref.current?.focus(), [])
+  const h = typeof window === 'undefined' ? 600 : window.innerHeight
+  return createPortal(
+    <div className="sec-scrim" onPointerDown={e => e.target === e.currentTarget && onClose()}>
+      <div ref={ref} className="sec-large phone" role="dialog" aria-modal="true" aria-label="Live section" tabIndex={-1}>
+        <header>
+          <h2>Live section</h2>
+          <button className="sec-x" onClick={onClose} aria-label="Close">
+            <Icon name="x" size={18} />
+          </button>
+        </header>
+        <div className="sec-large-body">
+          <DrawingSvg drawing={drawing} maxHeight={Math.max(260, h - 170)} minWidth={720} />
+        </div>
+        <ul className="sstrip-key" aria-label="Key">
+          <li>
+            <i className="sec-swatch cut" /> Cut
+          </li>
+          <li>
+            <i className="sec-swatch fill" /> Fill
+          </li>
+        </ul>
+      </div>
+    </div>,
+    document.body,
   )
 }

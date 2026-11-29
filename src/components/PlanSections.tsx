@@ -1075,7 +1075,7 @@ export function RetainingToolOptions() {
         options={RETAINING_TYPES.map(t => ({ id: t.thickness, label: t.label }))}
         onChange={t => useRetaining.setState({ thickness: t })}
       />
-      <p className="muted small">Click its start, then each corner; double-click or Esc to finish. Its panel asks once which side it holds back and how high, for every piece, and cuts or fills the ground to suit.</p>
+      <p className="muted small">{forTouch('Click its start, then each corner; double-click or Esc to finish. Its panel asks once which side it holds back and how high, for every piece, and cuts or fills the ground to suit.')}</p>
     </div>
   )
 }

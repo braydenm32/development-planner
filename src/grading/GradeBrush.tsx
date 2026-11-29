@@ -3,7 +3,7 @@
 // the suggested retaining walls with Add and Dismiss. PlanEditor hands it the pointer, clicks and
 // keys first, and renders `over`.
 
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { CanvasFrame } from '../components/canvasFrame'
 import { useCheckTrees } from '../checks/siteTrees'
 import type { Vec2 } from '../lib/geom'
@@ -21,6 +21,7 @@ import { BRUSH_KEY, beginBrush, isGroundTab, isWallsTab, onCutFill, setBrushLeve
 import { addSuggestion, dismissWall } from './actions'
 import { Suggested } from './SuggestedWall'
 import { placeTags } from './tags'
+import { useCovers } from '../phone/covers'
 import { planWallSuggestions } from './walls'
 import { useSuggester } from './words'
 import './grading.css'
@@ -47,7 +48,11 @@ export interface GradeBrushArgs {
   touch: boolean
   /** The plan's size on screen (px), so the suggestions' tags stay clear of the buttons round its edges. */
   size?: { w: number; h: number }
+  /** The plan itself, so the tags keep out from under the buttons over it, wherever they really are (AP-10). */
+  svg?: RefObject<SVGSVGElement | null>
 }
+
+const NO_SVG: RefObject<SVGSVGElement | null> = { current: null }
 
 /** Which Earthworks tab is open, if any. */
 function earthTab(r: ReturnType<typeof useRouter.getState>['route']): string | null {
@@ -62,6 +67,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
   const brush = useBrush()
   const trees = useCheckTrees()
   const suggester = useSuggester()
+  const covers = useCovers(a.svg ?? NO_SVG, !!tab)
   const active = brush.on && isGroundTab(tab ?? undefined) && !viewOnly
   const painting = active && !brush.picking && (brush.mode === 'erase' || brush.rl !== null)
   const o = survey.origin
@@ -234,7 +240,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
             const ends = suggestions.map(s => ({ A: scr(s.a), B: scr(s.b), height: s.height, implied: s.rule === 'implied' }))
             const ins = frame?.insets
             const view = a.size && ins ? { x0: ins.l, y0: ins.t, x1: a.size.w - ins.r, y1: a.size.h - ins.b } : undefined
-            const at = placeTags(ends, !viewOnly, view)
+            const at = placeTags(ends, !viewOnly, view, covers)
             return [
               ...suggestions.map((s, n) => <path key={`l${n}`} className={`grade-suggest-line${s.rule === 'implied' ? ' implied' : ''}`} d={`M${s.path.map(p => scr(p).map(v => v.toFixed(1)).join(' ')).join('L')}`} />),
               ...suggestions.map((s, n) => (

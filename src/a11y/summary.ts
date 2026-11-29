@@ -31,6 +31,36 @@ export function planSummary(plan: Plan, levelId: string): string {
   return `${head}: ${parts.join(', ')}.`
 }
 
+/** The earthworks as the Earthworks plan shows them (AP-14), in numbers. */
+export interface EarthWords {
+  /** m³ and m. */
+  cut: number
+  fill: number
+  maxCut: number
+  maxFill: number
+  /** How many sides of the block the batters run into. */
+  boundarySides: number
+  /** Each retaining wall: the most earth it holds back (m), and whether that needs an engineer. */
+  walls: { height: number; engineer: boolean }[]
+}
+
+/**
+ * "Earthworks: cut 48.8 m³, at most 1.52 m deep; fill 48.4 m³, at most 0.80 m deep; the batters run into the
+ * boundary on 1 side; 1 retaining wall, holding back up to 0.98 m, which needs an engineer."
+ */
+export function earthSummary(e: EarthWords): string {
+  const vol = (what: string, v: number, deep: number) => (v < 0.05 ? `no ${what}` : `${what} ${v.toFixed(1)} m³, at most ${deep.toFixed(2)} m deep`)
+  const parts = [vol('cut', e.cut, e.maxCut), vol('fill', e.fill, e.maxFill)]
+  if (e.boundarySides > 0) parts.push(`the batters run into the boundary on ${count(e.boundarySides, 'side')}`)
+  if (e.walls.length) {
+    const top = Math.max(...e.walls.map(w => w.height))
+    const tall = e.walls.filter(w => w.engineer).length
+    const engineer = !tall ? '' : e.walls.length === 1 ? ', which needs an engineer' : `; ${tall} of them ${tall === 1 ? 'needs' : 'need'} an engineer`
+    parts.push(`${count(e.walls.length, 'retaining wall')}, holding back up to ${top.toFixed(2)} m${engineer}`)
+  } else parts.push('no retaining walls')
+  return `Earthworks: ${parts.join('; ')}.`
+}
+
 /** Where the plan's content is in text, and its keys. `changes`: the house can be changed here (not Approvals, Share or a phone in View). */
 export const planHelp = (changes: boolean) =>
   `The plan is a drawing. Its rooms, walls, doors, windows, stairs and furniture are listed in Design, under Rooms and areas, Walls and doors, and Furniture${changes ? ', where each can be picked, changed and deleted' : ''}. With the plan in focus: arrow keys move the view${changes ? ', or what is picked' : ''}; plus and minus zoom; 0 fits the house.${changes ? ' Walls, doors and windows aren’t drawn here from the keyboard: add them by typing in Design, Walls and doors, and furniture in Design, Furniture. Retaining walls are added by typing in Earthworks, Walls, with Add a retaining wall by typing.' : ''}`

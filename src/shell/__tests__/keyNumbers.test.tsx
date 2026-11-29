@@ -712,6 +712,8 @@ describe('the panels', () => {
     // Named by where it is (north of the house, beside the Living room), with its length and height, and the engineer mark.
     // Measured at the wall's faces (CE-10): 0.99 m, not the 1.03 m read 0.35 m behind them.
     expect(list).toContain('North wall by Living · 14.0 m 0.99 m ⚠')
+    // The mark is hidden from a screen reader, which hears it in words instead (AP-12).
+    expect(list).toMatch(/0\.99 m ⚠ ?, needs an engineer/)
     expect(list).toContain('Draw a retaining wall')
     expect(list).not.toContain('How high is the earth behind it?')
     // One list with its counts side by side, a typed way to add a wall (AP-02), and when to suggest one at the foot.

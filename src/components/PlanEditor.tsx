@@ -88,6 +88,8 @@ import { SetbackLines, SetbacksKey } from './SetbackLines'
 import { ShadowPlanLayer, ShadowsKey } from '../sun/ShadowPlan'
 import { useTouchCanvas } from '../phone/device'
 import { forTouch } from '../phone/words'
+import { fingerPress, type SelectPress } from '../pointer/fingerPress'
+import { HOLD_MS } from '../phone/holdDrag'
 import { boundsOf, clampToBounds, clearOfSheet, DOUBLE_TAP_ZOOM, isDoubleTap, panBy, PHONE_FIT, pinchView, TAP_SLOP, TOUCH_PICK_PX, zoomAbout, zoomStep, type Pt, type Tap } from '../phone/gestures'
 import { isPlace, loadPlanView, savePlanView, usePlanZoom, wheelZoom, zoomPlan } from '../plan/viewMemory'
 import { boundaryClearances, centreWithBlockStill, draggedPlacement, ringsCentre, snapToBoundary, snapTurn, TURN_STEP } from '../plan/placement'
@@ -125,6 +127,9 @@ import { DrivewayArrows } from './DrivewayArrows'
 import { costsUndoKey } from '../costs/store'
 import { KEY_PAN, PLAN_CANVAS } from '../a11y/planCanvas'
 import { PlanWords } from '../a11y/PlanWords'
+import type { EarthWords } from '../a11y/summary'
+import { retainingProfiles } from '../plan/retaining'
+import { needsEngineer } from '../checks/engineer'
 import { usePlanPointer } from '../pointer/usePlanPointer'
 import { openPlanMenu } from '../pointer/planMenuStore'
 import { SnapKey } from '../pointer/PlanGrid'
@@ -364,6 +369,13 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   // Every Earthworks tab tints the plan with the cut and fill itself, so orange and blue mean one thing there (FL-09).
   const worksTab = useRouter(s => s.route.kind === 'app' && tintIsWorks(s.route.area))
   const onPlaceTab = useRouter(s => s.route.kind === 'app' && s.route.area === 'earthworks' && s.route.tab === 'place')
+  // In Earthworks the plan's name for a screen reader says what it shows of the ground (AP-14).
+  const earthWords = useMemo<EarthWords | null>(() => {
+    if (area !== 'earthworks' || !earth) return null
+    const r = earth.result
+    const walls = retainingProfiles(plan, survey.origin, r.grid).map(w => ({ height: w.maxHeight, engineer: needsEngineer(w.maxHeight) }))
+    return { cut: r.cut, fill: r.fill, maxCut: r.maxCut, maxFill: r.maxFill, boundarySides: r.boundaryEdges.length, walls }
+  }, [area, earth, plan, survey.origin])
   const wallHover = useWallFocus(s => s.hover)
   const movingEnd = useMovingEnd(s => s.at)
   const wallChanged = useWallFocus(s => s.changed)
@@ -434,6 +446,11 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const escaped = useRef(false)
   // Fingers on the plan, a pinch in progress, and the last tap (for a double tap).
   const fingers = useRef(new Map<number, Pt>())
+  // A finger's press with Select that waits to see if it is a tap, a drag (a pan) or a hold (AP-01).
+  const fingerHold = useRef<{ world: Vec2; sx: number; sy: number; press: SelectPress; timer: ReturnType<typeof setTimeout> } | null>(null)
+  // The hold's timer fires after a render or two: it picks with the plan as it is then.
+  const selectPressNow = useRef<(world: Vec2, sx: number, sy: number, e: SelectPress) => void>(() => {})
+  useEffect(() => () => clearTimeout(fingerHold.current?.timer), [])
   const pinch = useRef<{ start: View; from: [Pt, Pt] } | null>(null)
   const afterPinch = useRef(false)
   const lastTap = useRef<Tap | null>(null)
@@ -873,6 +890,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     viewOnly,
     touch: !!touch?.phone,
     size,
+    svg: svgRef,
   })
   // The Measure and Note tools: the ruler and the plan's text notes.
   const mn = useMeasureNotes({ plan, level, tool, survey, terrain, S, walls, tol: 10 / v.k, guides, viewOnly, size, snapAt: (raw, o) => snapHere(raw, o).p })
@@ -1123,6 +1141,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
   /** Drop what a finger started (a drag, or a drag's changes) when a second finger turns it into a pinch. */
   const cancelDrag = () => {
+    clearTimeout(fingerHold.current?.timer)
+    fingerHold.current = null
     const d = drag.current
     drag.current = null
     downAt.current = null
@@ -1437,6 +1457,38 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       return
     }
 
+    // A finger (AP-01): only what is already selected moves at once. Anywhere else a drag pans, a tap
+    // picks what is there (on the way up), and a press held still picks it up to drag (src/pointer/fingerPress.ts).
+    if (touch && e.pointerType === 'touch' && fingerPress({ onSelection: grabsSelection(world, sx, sy), dist: 0, ms: 0, lifted: false }) === 'waiting') {
+      const press: SelectPress = { button: 0, clientX: e.clientX, clientY: e.clientY, shiftKey: false, ctrlKey: false, metaKey: false, timeStamp: e.timeStamp }
+      const pan: Drag = { type: 'pan', sx, sy, start: v }
+      drag.current = pan
+      clearTimeout(fingerHold.current?.timer)
+      fingerHold.current = {
+        world,
+        sx,
+        sy,
+        press,
+        timer: setTimeout(() => {
+          const f = fingerHold.current
+          if (!f || drag.current !== pan) return
+          fingerHold.current = null
+          selectPressNow.current(f.world, f.sx, f.sy, f.press)
+          // Picked up: a little buzz says the finger now carries it.
+          const now = drag.current as Drag | null
+          if (now && now.type !== 'pan') {
+            navigator.vibrate?.(10)
+            setDragKind(now.type)
+          }
+        }, HOLD_MS),
+      }
+      return
+    }
+    selectPress(world, sx, sy, e)
+  }
+
+  /** A press on the plan with Select, and what it picks or starts to drag: a mouse's at once, a finger's on a tap or a hold. */
+  const selectPress = (world: Vec2, sx: number, sy: number, e: SelectPress) => {
     // A press on a wall's length types it, there (src/pointer/useDimLabels.tsx).
     if (habits.dimPress(e)) return
     // Ctrl/⌘ and a click adds an item to the group, or takes it out.
@@ -1611,6 +1663,22 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     if (pickOtherLevelSite(world)) return
     select(null)
   }
+  selectPressNow.current = selectPress
+
+  /** A finger's tap that was waiting (see startPointer): pick there now, as a mouse's press and release would. */
+  const fingerTap = (f: NonNullable<typeof fingerHold.current>, free: boolean) => {
+    selectPress(f.world, f.sx, f.sy, f.press)
+    const d = drag.current
+    drag.current = null
+    setDragKind(null)
+    if (d?.type === 'sketch') sk.release()
+    if (d && d.type !== 'pan') {
+      endGesture()
+      setCursor(null)
+      return
+    }
+    clickAt(f.world, free, false)
+  }
 
   /** A retaining wall, driveway or lawn drawn on another level, under a point: the site layer. */
   const siteItemAt = (world: Vec2): { level: string; sel: Selection } | null => {
@@ -1735,6 +1803,12 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     if (d?.type === 'draw') moveDrawDrag(d, sx, sy, free, e.shiftKey)
 
     if (d?.type === 'pan') {
+      const f = fingerHold.current
+      if (f && fingerPress({ onSelection: false, dist: Math.hypot(sx - f.sx, sy - f.sy), ms: 0, lifted: false }) === 'pan') {
+        // The finger moved off: it's a pan, not a tap or a hold.
+        clearTimeout(f.timer)
+        fingerHold.current = null
+      }
       if (Math.hypot(sx - d.sx, sy - d.sy) < (e.pointerType === 'touch' ? TAP_SLOP : 4)) return
       const dx = sx - d.sx
       const dy = sy - d.sy
@@ -1958,6 +2032,18 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       if (Math.hypot(s[0] - downAt.current.x, s[1] - downAt.current.y) <= TAP_SLOP && doubleTapped(e, s)) {
         drag.current = null
         downAt.current = null
+        return
+      }
+    }
+    const waiting = fingerHold.current
+    if (waiting) {
+      clearTimeout(waiting.timer)
+      fingerHold.current = null
+      const s = local(e)
+      const tapped = drag.current?.type === 'pan' && fingerPress({ onSelection: false, dist: Math.hypot(s[0] - waiting.sx, s[1] - waiting.sy), ms: 0, lifted: true }) === 'tap'
+      if (tapped) {
+        downAt.current = null
+        fingerTap(waiting, snapFree(e))
         return
       }
     }
@@ -2814,7 +2900,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
   return (
     <div className={`plan-editor${viewOnly ? ' view-only' : ''}`}>
-      <PlanWords plan={plan} level={level} changes={!viewOnly} />
+      <PlanWords plan={plan} level={level} changes={!viewOnly} earth={earthWords} />
       <svg
         ref={svgRef}
         {...PLAN_CANVAS}
