@@ -7,7 +7,9 @@ import { bearingName } from '../lib/terrain'
 import type { Plan } from '../plan/model'
 import type { Earth } from '../plan/useEarthworks'
 import type { WallSuggestion } from './suggest'
-import { planWallSuggestions } from './walls'
+import { useMemo } from 'react'
+import { useFlow } from '../flow/store'
+import { planWallSuggestions, type SuggesterSettings } from './walls'
 
 /** A batter's slope in words, with its angle: "1 in 2 (27°)". 0 is no batter: a retaining wall. */
 export function batterLabel(b: number): string {
@@ -30,5 +32,13 @@ export function sideOf(s: Pick<WallSuggestion, 'a' | 'b'>): string {
 /** The suggested walls, less the implied ones (those show with the warnings). */
 export function useSuggestions(plan: Plan, survey: Survey, earth: Earth | null): WallSuggestion[] {
   const trees = useCheckTrees()
-  return planWallSuggestions(plan, survey, earth, trees).filter(s => s.rule !== 'implied')
+  const settings = useSuggester()
+  return planWallSuggestions(plan, survey, earth, trees, settings).filter(s => s.rule !== 'implied')
+}
+
+/** The one suggester's setting, as this browser keeps it (src/flow/store.ts). */
+export function useSuggester(): SuggesterSettings {
+  const offers = useFlow(s => s.settings.offers)
+  const offerAt = useFlow(s => s.settings.offerAt)
+  return useMemo(() => ({ offers, offerAt }), [offers, offerAt])
 }

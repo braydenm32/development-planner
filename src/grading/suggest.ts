@@ -52,6 +52,8 @@ export interface WhyFacts {
   /** The batter's height and width without a wall (m). */
   height?: number
   width?: number
+  /** The height a batter alone may be (m): the suggester's one setting, TALL_BATTER unless set. */
+  tall?: number
 }
 
 export interface SuggestRule {
@@ -92,8 +94,8 @@ export const SUGGEST_RULES: SuggestRule[] = [
   {
     id: 'tall',
     title: 'Earth slope (batter) too tall',
-    rule: `The batter would be more than ${TALL_BATTER} m high: taller than a batter alone should be.`,
-    why: f => `${Kind(f.kind)} batter would be ${mText(f.height ?? 0)} high, more than the ${TALL_BATTER} m a batter alone should be: a ${wallText(f.wall)} wall holds it`,
+    rule: `The batter would be more than ${TALL_BATTER} m high (or the height set under Suggest retaining walls): taller than a batter alone should be.`,
+    why: f => `${Kind(f.kind)} batter would be ${mText(f.height ?? 0)} high, more than the ${f.tall ?? TALL_BATTER} m a batter alone should be: a ${wallText(f.wall)} wall holds it`,
   },
   {
     id: 'wide',
@@ -180,6 +182,8 @@ export interface SuggestInput {
   thickness?: number
   /** Only the implied walls (vertical edges), which skip the batter walk: cheap, and the same whatever the trees and dismissals. */
   impliedOnly?: boolean
+  /** How high a batter alone may be before a wall is suggested (m): the suggester's setting, TALL_BATTER unless given. */
+  tall?: number
   /**
    * The house's outline. A vertical edge along it (no level ground past the slab) is held by the
    * house's own walls and footings, so it isn't an implied wall; only edges outside the house are.
@@ -368,11 +372,11 @@ export function suggestWalls(inp: SuggestInput): WallSuggestion[] {
         }
       }
       const height = run / batter
-      if (!hit && height > TALL_BATTER) hit = { rule: 'tall' }
+      if (!hit && height > (inp.tall ?? TALL_BATTER)) hit = { rule: 'tall' }
       else if (!hit && run > WIDE_BATTER) hit = { rule: 'wide' }
       if (hit) hits.push({ k, i, j, pos, n, kind, wall, height, width: run, ...hit })
     }
-    out.push(...joinPieces(groupHits(hits, { cell, nx, reach, thickness, names }), id, L))
+    out.push(...joinPieces(groupHits(hits, { cell, nx, reach, thickness, names }), id, L, inp.tall))
   }
 
   // Most pressing first, then the tallest; one wall where two areas both want one along the same line.
@@ -406,7 +410,7 @@ const JOIN = 2
  * the start of the next one round (every run has the area on its left), at the corner where their
  * lines cross when that's near, else half way between. Walls shorter than MIN_WALL_LENGTH go.
  */
-function joinPieces(pieces: Piece[], source: string, level: number): WallSuggestion[] {
+function joinPieces(pieces: Piece[], source: string, level: number, tall?: number): WallSuggestion[] {
   const next = new Map<Piece, Piece>()
   const prev = new Map<Piece, Piece>()
   const gap = (p: Vec2, q: Vec2) => Math.hypot(p[0] - q[0], p[1] - q[1])
@@ -462,7 +466,7 @@ function joinPieces(pieces: Piece[], source: string, level: number): WallSuggest
       level,
       height,
       face: chain.reduce((t, p) => t + gap(p.a, p.b) * p.mean, 0),
-      why: ruleOf(top.rule).why({ ...top.facts, wall: height }),
+      why: ruleOf(top.rule).why({ ...top.facts, wall: height, ...(tall !== undefined ? { tall } : {}) }),
       engineer: needsEngineer(height),
     })
   }

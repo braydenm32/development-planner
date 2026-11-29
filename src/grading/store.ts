@@ -30,7 +30,11 @@ export const useBrush = create<BrushUi>(() => ({ on: false, mode: 'cut', rl: nul
 const startLevel = (plan: Plan | null) => (plan ? Math.round(housePadRL(plan) * 100) / 100 : null)
 
 /** Whether Earthworks › Cut & fill is open. */
-export const onCutFill = (r: ReturnType<typeof useRouter.getState>['route']) => r.kind === 'app' && r.area === 'earthworks' && r.tab === 'cut-fill'
+/** Earthworks › Ground, by its id before or after the tabs were renamed (Cut & fill was 'cut-fill'). */
+export const isGroundTab = (tab: string | undefined) => tab === 'ground' || tab === 'cut-fill'
+/** Earthworks › Walls, likewise (Retaining walls was 'retaining-walls'). */
+export const isWallsTab = (tab: string | undefined) => tab === 'walls' || tab === 'retaining-walls'
+export const onCutFill = (r: ReturnType<typeof useRouter.getState>['route']) => r.kind === 'app' && r.area === 'earthworks' && isGroundTab(r.tab)
 
 /** Pick up the brush: from the panel, the B key or search. Opens Earthworks › Cut & fill on the plan, where the brush lives. */
 export function beginBrush(mode?: BrushMode) {

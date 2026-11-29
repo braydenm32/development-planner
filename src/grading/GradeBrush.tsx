@@ -17,11 +17,12 @@ import { usePlan, type Tool } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { showToast } from '../safety/store'
 import { areaLabelAt, areaName, areaOutline, paintPlan, strokeCells } from './model'
-import { BRUSH_KEY, beginBrush, onCutFill, setBrushLevel, stepBrushRadius, stopBrush, stopLevelPick, useBrush } from './store'
+import { BRUSH_KEY, beginBrush, isGroundTab, isWallsTab, onCutFill, setBrushLevel, stepBrushRadius, stopBrush, stopLevelPick, useBrush } from './store'
 import { addSuggestion, dismissWall } from './actions'
 import { Suggested } from './SuggestedWall'
 import { placeTags } from './tags'
 import { planWallSuggestions } from './walls'
+import { useSuggester } from './words'
 import './grading.css'
 
 /** A contour this close to the pointer (px) is the one picked; a finger reaches further. */
@@ -60,7 +61,8 @@ export function useGradeBrush(a: GradeBrushArgs) {
   const tab = earthTab(route)
   const brush = useBrush()
   const trees = useCheckTrees()
-  const active = brush.on && tab === 'cut-fill' && !viewOnly
+  const suggester = useSuggester()
+  const active = brush.on && isGroundTab(tab ?? undefined) && !viewOnly
   const painting = active && !brush.picking && (brush.mode === 'erase' || brush.rl !== null)
   const o = survey.origin
   // Survey coordinates (eastings, northings) to and from the house frame.
@@ -77,7 +79,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
 
   // Leaving Cut & fill, or picking up a drawing tool, puts the brush down.
   useEffect(() => {
-    if (brush.on && tab !== 'cut-fill') stopBrush()
+    if (brush.on && !isGroundTab(tab ?? undefined)) stopBrush()
   }, [brush.on, tab])
   useEffect(() => {
     if (a.tool !== 'select') stopBrush()
@@ -195,7 +197,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
   // ---- what it draws ----
   const g = plan.grading
   const path = (pts: Vec2[], close = true) => (pts.length ? `M${pts.map(p => SA(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
-  const suggestions = tab === 'cut-fill' || tab === 'retaining-walls' ? planWallSuggestions(plan, survey, earth ?? null, trees) : []
+  const suggestions = isGroundTab(tab ?? undefined) || isWallsTab(tab ?? undefined) ? planWallSuggestions(plan, survey, earth ?? null, trees, suggester) : []
   let under: ReactNode = null
   let over: ReactNode = null
   if (tab) {

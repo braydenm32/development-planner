@@ -12,9 +12,13 @@ import { floorRL, houseWalls, isRetaining, newId, wallDir, wallLength, type Plan
 import { MIN_BENCH } from './platforms'
 import { otherSide, retainingProfile, sideBearing, type Side } from './retaining'
 import { earthFrom, earthInputs } from './useEarthworks'
+import { TALL_BATTER } from '../grading/suggest'
 
-/** A floor more than this far below (cut) or above (fill) the ground along a side gets the offer, unless set otherwise (m). */
-export const OFFER_THRESHOLD = 0.5
+/**
+ * A floor more than this far below (cut) or above (fill) the ground along a side gets the offer,
+ * unless set otherwise (m): the suggester's own height for a batter alone, one setting for both.
+ */
+export const OFFER_THRESHOLD = TALL_BATTER
 
 /** The gap between the house and a suggested wall, unless set otherwise (m). */
 export const OFFER_GAP = 1
