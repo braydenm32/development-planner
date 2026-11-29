@@ -8,32 +8,15 @@
 import { useState, type Ref } from 'react'
 import { Num } from '../components/fields'
 import { navigate } from '../nav/router'
-import { floorTypeInfo, FRAMED_FLOOR, isLowestLevel, levelBuildsAs, levelFloorType } from '../plan/floorTypes'
+import { levelBuildsAs } from '../plan/floorTypes'
 import { LEVEL_AREA_PAST_SLAB } from '../plan/builderDefaults'
-import { DEFAULT_SLAB_BED, DEFAULT_WAFFLE_BED, earthworksOf, houseWalls, padDepthFor, slabBedOf, sortedLevels, type Earthworks, type Plan } from '../plan/model'
+import { DEFAULT_SLAB_BED, DEFAULT_WAFFLE_BED, earthworksOf, padDepthFor, type Earthworks, type Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
-
-/** The fold's id, for search and links that open it. */
-export const UNDER_FLOOR_FOLD = 'under-floor'
+import { drawnLevels, levelGroundLine, UNDER_FLOOR_FOLD } from './underFloorLines'
 
 const mm = (m: number) => `${Math.round(m * 1000)} mm`
 
 const setEarthworks = (patch: Partial<Earthworks>) => usePlan.getState().commit(p => ({ ...p, earthworks: { ...earthworksOf(p), ...patch } }))
-
-/** A level's floor and what it does to the ground, in a line: "Living level: slab on ground, dug 300 mm under the floor". */
-export function levelGroundLine(plan: Plan, levelId: string): string {
-  const name = plan.levels.find(l => l.id === levelId)?.name ?? 'This level'
-  const t = levelBuildsAs(plan, levelId)
-  const chosen = levelFloorType(plan, levelId) !== undefined
-  const gap = mm(earthworksOf(plan).subfloor)
-  if (t === 'framed') return `${name}: ${FRAMED_FLOOR.short}, the ground kept ${gap} clear under its framing`
-  const info = floorTypeInfo(t)
-  const what = chosen ? info.short : `${info.short} until its floor type is chosen`
-  return info.ground === 'pad' ? `${name}: ${what}, dug ${mm(slabBedOf(plan, levelId))} under the floor` : `${name}: ${what}, the ground kept ${gap} clear under the framing`
-}
-
-/** The levels the lines are for: those with house walls drawn, lowest first. */
-const drawnLevels = (plan: Plan) => sortedLevels(plan).filter(l => houseWalls(plan.walls).some(w => w.level === l.id) || isLowestLevel(plan, l.id))
 
 interface Props {
   plan: Plan

@@ -9,7 +9,8 @@ import { emptyPlan, type Plan } from '../../plan/model'
 import { usePlan } from '../../plan/store'
 import { earthFrom, earthInputs } from '../../plan/useEarthworks'
 import { navigate } from '../../nav/router'
-import { pieceVolumes, PoolsAndTanks, sitsText, startGroundPiece } from '../PoolsAndTanks'
+import { pieceVolumes, sitsText, startGroundPiece } from '../groundPieceList'
+import { PoolsAndTanks } from '../PoolsAndTanks'
 
 vi.mock('../../nav/router', async importOriginal => ({ ...(await importOriginal<typeof import('../../nav/router')>()), navigate: vi.fn() }))
 

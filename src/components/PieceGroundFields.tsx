@@ -4,10 +4,10 @@
 // level base it stands on, the mean ground under it unless an RL is typed.
 
 import { useMemo } from 'react'
-import { volumesWithout } from '../lib/earthworks'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
-import { defaultTopAt, groundApplies, highestGround, isPiecesOwn, maxDepth, meanGround, pieceBed, pieceDepth, piecePlatformId, pieceRing, POOL_SURROUND, sitsInGround, WORKING_ROOM } from '../plan/groundPieces'
+import { pieceVolumes } from '../grading/groundPieceList'
+import { defaultTopAt, groundApplies, highestGround, maxDepth, meanGround, pieceBed, pieceDepth, pieceRing, POOL_SURROUND, sitsInGround, WORKING_ROOM } from '../plan/groundPieces'
 import { toSite, type Furniture, type PieceGround, type Plan } from '../plan/model'
 import { updateFurniture } from '../plan/ops'
 import { usePlan } from '../plan/store'
@@ -30,13 +30,8 @@ const REACH = 5
 
 export function PieceGroundFields({ plan, item: f, survey, terrain, earth }: Props) {
   const ring = useMemo(() => pieceRing(f).map(p => toSite(p, plan.placement, survey.origin)), [f, plan.placement, survey.origin])
-  const pid = piecePlatformId(f.id)
   // Its own cut and fill: what the whole would be without it, taken from the whole (as Cut & fill counts it).
-  const own = useMemo(() => {
-    if (!earth || !earth.prep.platforms.some(p => p.id === pid)) return null
-    const rest = volumesWithout(earth.prep, p => isPiecesOwn(f.id, p.id))
-    return { cut: Math.max(0, earth.result.cut - rest.cut), fill: Math.max(0, earth.result.fill - rest.fill) }
-  }, [earth, pid])
+  const own = useMemo(() => pieceVolumes(earth, f), [earth, f])
   if (!sitsInGround(f.kind)) return null
   const tank = f.kind === 'tank'
   if (!groundApplies(plan, f))

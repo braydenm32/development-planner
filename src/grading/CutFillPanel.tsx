@@ -30,7 +30,7 @@ import { BrushSection, ImpliedWalls, SuggestedWalls } from './GradingPanel'
 import { UnderTheFloor } from './UnderTheFloor'
 import { PoolsAndTanks } from './PoolsAndTanks'
 import { BATTER_CHOICES, batterChoiceLabel, batterLabel, fillBatterChoices, fillTooSteep, useSuggestions } from './words'
-import { MOWABLE_BATTER, STEEPEST_FILL_BATTER } from '../plan/builderDefaults'
+import { BULKING, looseVolume, MOWABLE_BATTER, STEEPEST_FILL_BATTER } from '../plan/builderDefaults'
 import { useBrush } from './store'
 import './grading.css'
 
@@ -167,7 +167,11 @@ function Results({ plan, earth }: { plan: Plan; earth: Earth }) {
       <Row label="House pad (under the slab)" value={`RL ${housePadRL(plan).toFixed(2)}`} />
       <Row label="Cut" value={`${r.cut.toFixed(1)} m³`} strong />
       <Row label="Fill" value={`${r.fill.toFixed(1)} m³`} strong />
-      <Row label={net >= 0 ? 'Left over to take away' : 'Extra fill to bring in'} value={`${Math.abs(net).toFixed(1)} m³`} />
+      <Row
+        label={net >= 0 ? 'Left over to take away' : 'Extra fill to bring in'}
+        // Dug earth bulks up once it's loose: the trucks carry about a quarter more (builderDefaults).
+        value={net >= 0.05 ? `${net.toFixed(1)} m³, about ${looseVolume(net).toFixed(1)} m³ loose` : `${Math.abs(net).toFixed(1)} m³`}
+      />
       <Row label="Deepest cut · fill" value={`${r.maxCut.toFixed(2)} · ${r.maxFill.toFixed(2)} m`} />
       <PiecesRow earth={earth} />
     </dl>
@@ -357,7 +361,8 @@ function HowItWorks() {
         ground stands on a level base of its own.
       </p>
       <p className="muted small">
-        Volumes are in the ground; dug soil bulks up by roughly a quarter once it is loose. Retaining walls stop the batters, so the ground behind them stays as it is,
+        Volumes are in the ground; dug soil bulks up by about {Math.round((BULKING - 1) * 100)}% once it is loose, so the earth to take away is shown, and priced in Costs, at
+        its loose volume too. Topsoil isn’t stripped separately. Retaining walls stop the batters, so the ground behind them stays as it is,
         unless a wall is given a level for that side; then it’s levelled beside the wall and battered back.
       </p>
       <p className="muted small">On the plan, orange is cut and blue is fill, darker where it’s deeper, only where earth is moved.</p>
