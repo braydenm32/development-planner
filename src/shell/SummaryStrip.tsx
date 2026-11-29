@@ -7,7 +7,7 @@
 // Share has a strip of its own (`variant="share"`): the numbers that go on the plans, with
 // nothing to change from there. Costs has its own too (src/costs/CostsTabs.tsx).
 
-import type { ReactNode, RefObject } from 'react'
+import { Fragment, type ReactNode, type RefObject } from 'react'
 import { retainedText } from '../components/planNumbers'
 import { shortMoney } from '../costs/format'
 import { Icon } from '../nav/icons'
@@ -104,6 +104,176 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
   // Walls drawn with a gap in them enclose no floor: the Floor and Estimate chips stay and say so (LD-34).
   const openAll = !!n && n.floorArea === null && !!n.open?.length
   const openHere = !!here && !!n?.open?.includes(here.id)
+  // The earthworks numbers lead in Earthworks, where they're what each change moves.
+  const earthworksFirst = route.area === 'earthworks' && !share
+  // Each chip, set out once; the order follows below.
+  const verdictChip = (
+    n && (
+      <Fragment key="verdictChip">{verdict && share && <VerdictChip verdict={verdict} route={route} readOnly={readOnly} />}</Fragment>
+    )
+  )
+  const openChip = (
+    n && (
+      <Fragment key="openChip">{openAll && <OpenOutlineChip route={route} readOnly={calm} />}</Fragment>
+    )
+  )
+  const floorChip = (
+    n && (
+      <Fragment key="floorChip">{n.floorArea !== null && (
+      <Chip
+        id="floor-area"
+        label={here ? `Floor, ${here.name}` : n.levels.length > 1 ? 'Floor, all levels' : 'Floor'}
+        shown={shown['floor-area']}
+        route={route}
+        readOnly={readOnly}
+        title={n.levels.map(l => `${l.name}: ${m2(l.area)}`).join('\n')}
+      >
+        {openHere ? (
+          <>
+            <b>—</b>
+            <em className="chip-note"> {OUTLINE_OPEN.toLowerCase()}</em>
+          </>
+        ) : (
+          <b>{m2(here ? here.area : n.floorArea)}</b>
+        )}
+        {here && <span className="chip-label">of {m2(n.floorArea)}</span>}
+      </Chip>
+    )}</Fragment>
+    )
+  )
+  const checksChip = (
+    n && (
+      <Fragment key="checksChip">{checks && !share && <ChecksChip checks={checks} shown={shown.checks} route={route} readOnly={readOnly} />}</Fragment>
+    )
+  )
+  const costChip = (
+    n && (
+      <Fragment key="costChip">{cost && !shown.cost && <CostChip cost={cost} route={route} readOnly={readOnly} />}</Fragment>
+    )
+  )
+  const costGhost = (
+    n && (
+      <Fragment key="costGhost">{cost && !cost.ready && openAll && (
+      <span className="chip ghost" title={OUTLINE_OPEN_WHY}>
+        Estimate <em>— {OUTLINE_OPEN.toLowerCase()}</em>
+      </span>
+    )}</Fragment>
+    )
+  )
+  const fflChip = (
+    n && (
+      <Fragment key="fflChip"><Chip id="ffl" label={n.floors.length > 1 ? 'Floor levels (FFL)' : 'Floor level (FFL)'} shown={shown.ffl} route={route} readOnly={readOnly} term="ffl" title={n.floors.length > 1 ? n.floors.map(f => `${f.name}: RL ${f.rl.toFixed(2)}`).join('\n') : 'The ground floor’s level'}>
+      <b>{floorsText(n.floors, n.ffl)}</b>
+    </Chip></Fragment>
+    )
+  )
+  const heightChip = (
+    n && (
+      <Fragment key="heightChip">{n.height != null && (
+      <Chip id="roof-height" label="Building height" shown={shown['roof-height']} route={route} readOnly={readOnly} term="height" title="The highest point of the roof or walls above the natural ground under it, as Approvals › Checks measures it">
+        <b>{n.height.toFixed(2)} m</b>
+      </Chip>
+    )}</Fragment>
+    )
+  )
+  const earthChip = (
+    n && (
+      <Fragment key="earthChip">{n.earth &&
+      (n.earth.outOfBalance && !shown['cut-fill'] && !calm ? (
+        <span className="chip attn">
+          <Icon name="warn" size={14} />
+          <button className="attn-text" data-term="out-of-balance" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'cut-fill', view: 'plan', level: route.level, sel: route.sel })}>
+            Out of balance<span className="attn-net"> · {netText(n.earth.net)}</span>
+          </button>
+          <button className="act" onClick={onBalance} title={`Move the floor to RL ${n.earth.balancedRL?.toFixed(2)}, where cut and fill are about equal, so less earth is trucked away or brought in`}>
+            {balanceWords(n.ffl, n.earth.balancedRL)}
+          </button>
+        </span>
+      ) : n.earth.outOfBalance && !shown['cut-fill'] && readOnly ? (
+        <span className="chip attn">
+          <Icon name="warn" size={14} />
+          <span className="attn-text" data-term="out-of-balance">
+            Out of balance<span className="attn-net"> · {netText(n.earth.net)}</span>
+          </span>
+        </span>
+      ) : (
+        <Chip id="cut-fill" label="Cut · fill" shown={shown['cut-fill']} route={route} readOnly={readOnly} term="cut-fill" title={n.earth.bedOnly ? `The ${slabBedText(n.earth.net, n.earth.slabBed)}.` : undefined}>
+          <b>
+            {n.earth.cut.toFixed(1)} · {n.earth.fill.toFixed(1)} m³
+          </b>
+        </Chip>
+      ))}</Fragment>
+    )
+  )
+  const retainChip = (
+    n && (
+      <Fragment key="retainChip">{n.retaining && (
+      <Chip
+        id="retaining"
+        label="Retained"
+        shown={shown.retaining}
+        route={route}
+        readOnly={readOnly}
+        term="retaining-wall"
+        title={`The most earth a retaining wall holds back. Holds back up to ${retainedText(n.retaining.maxHeight)}${n.retaining.impliedTallest ? '. An implied wall: a vertical edge of the cut and fill, not drawn yet.' : ''}`}
+      >
+        <b>{n.retaining.maxHeight.toFixed(2)} m</b>
+        {n.retaining.impliedTallest && <em className="chip-note"> implied</em>}
+        {n.retaining.engineer && (
+          <span className="badge warn" title={ENGINEER_RULE}>
+            Engineer &gt; {ENGINEER_TEXT}
+          </span>
+        )}
+      </Chip>
+    )}</Fragment>
+    )
+  )
+  const battersChip = (
+    n && (
+      <Fragment key="battersChip">{n.batters &&
+      (calm && !shown.warnings ? (
+        <span className="chip warn" data-term="batter" data-term-note={`The earthworks run past ${n.batters}: the slopes of earth at the edges of the cut and fill.`}>
+          <i className="dot" /> Earth slopes (batters) cross {n.batters}
+        </span>
+      ) : shown.warnings ? (
+        <span className="chip echo warn" data-term="batter" data-term-note={`The earthworks run past ${n.batters}: the slopes of earth at the edges of the cut and fill. Also ${shown.warnings}.`}>
+          <i className="dot" /> Earth slopes (batters) cross {n.batters}
+        </span>
+      ) : (
+        <button
+          className="chip warn"
+          onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'cut-fill', view: 'plan', level: route.level, sel: route.sel })}
+          data-term="batter"
+          data-term-note={`The earthworks run past ${n.batters}: the slopes of earth at the edges of the cut and fill. Hold them back with a retaining wall, or move the house.`}
+        >
+          <i className="dot" /> Earth slopes (batters) cross {n.batters}
+        </button>
+      ))}</Fragment>
+    )
+  )
+  const siteChip = (
+    n && (
+      <Fragment key="siteChip">{siteChecks > 0 &&
+      !share &&
+      (readOnly ? (
+        <span className="chip warn" title="Easements and tree protection zones the house, driveway or cut and fill reach into.">
+          <i className="dot" /> Site · {siteChecks} to check
+        </span>
+      ) : shown['site-checks'] ? (
+        <span className="chip echo warn" title="Easements and tree protection zones the house, driveway or cut and fill reach into. Also in the panel.">
+          <i className="dot" /> Site · {siteChecks} to check
+        </span>
+      ) : (
+        <button
+          className="chip warn"
+          onClick={() => navigate(tabRoute(route, 'site', 'features'), { focus: TO_CHECK_ID })}
+          title="Easements and tree protection zones the house, driveway or cut and fill reach into. Opens Site › Features."
+        >
+          <i className="dot" /> Site · {siteChecks} to check
+        </button>
+      ))}</Fragment>
+    )
+  )
   return (
     <div className={`summary-strip${share ? ' share-strip' : ''}`} role="region" aria-label="Key numbers">
       <ScrollCue
@@ -116,126 +286,10 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
               <span className="chip ghost">{emptyText}</span>
             ) : (
               <>
-                {verdict && share && <VerdictChip verdict={verdict} route={route} readOnly={readOnly} />}
-                {openAll && <OpenOutlineChip route={route} readOnly={calm} />}
-                {n.floorArea !== null && (
-                  <Chip
-                    id="floor-area"
-                    label={here ? `Floor, ${here.name}` : n.levels.length > 1 ? 'Floor, all levels' : 'Floor'}
-                    shown={shown['floor-area']}
-                    route={route}
-                    readOnly={readOnly}
-                    title={n.levels.map(l => `${l.name}: ${m2(l.area)}`).join('\n')}
-                  >
-                    {openHere ? (
-                      <>
-                        <b>—</b>
-                        <em className="chip-note"> {OUTLINE_OPEN.toLowerCase()}</em>
-                      </>
-                    ) : (
-                      <b>{m2(here ? here.area : n.floorArea)}</b>
-                    )}
-                    {here && <span className="chip-label">of {m2(n.floorArea)}</span>}
-                  </Chip>
-                )}
-                {/* The two answers people look for come straight after the floor, so they are the last to go behind "+2" (HO-12). */}
-                {checks && !share && <ChecksChip checks={checks} shown={shown.checks} route={route} readOnly={readOnly} />}
-                {cost && !shown.cost && <CostChip cost={cost} route={route} readOnly={readOnly} />}
-                {cost && !cost.ready && openAll && (
-                  <span className="chip ghost" title={OUTLINE_OPEN_WHY}>
-                    Estimate <em>— {OUTLINE_OPEN.toLowerCase()}</em>
-                  </span>
-                )}
-                <Chip id="ffl" label={n.floors.length > 1 ? 'Floor levels (FFL)' : 'Floor level (FFL)'} shown={shown.ffl} route={route} readOnly={readOnly} term="ffl" title={n.floors.length > 1 ? n.floors.map(f => `${f.name}: RL ${f.rl.toFixed(2)}`).join('\n') : 'The ground floor’s level'}>
-                  <b>{floorsText(n.floors, n.ffl)}</b>
-                </Chip>
-                {n.height != null && (
-                  <Chip id="roof-height" label="Building height" shown={shown['roof-height']} route={route} readOnly={readOnly} term="height" title="The highest point of the roof or walls above the natural ground under it, as Approvals › Checks measures it">
-                    <b>{n.height.toFixed(2)} m</b>
-                  </Chip>
-                )}
-                {n.earth &&
-                  (n.earth.outOfBalance && !shown['cut-fill'] && !calm ? (
-                    <span className="chip attn">
-                      <Icon name="warn" size={14} />
-                      <button className="attn-text" data-term="out-of-balance" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'cut-fill', view: 'plan', level: route.level, sel: route.sel })}>
-                        Out of balance<span className="attn-net"> · {netText(n.earth.net)}</span>
-                      </button>
-                      <button className="act" onClick={onBalance} title={`Move the floor to RL ${n.earth.balancedRL?.toFixed(2)}, where cut and fill are about equal, so less earth is trucked away or brought in`}>
-                        {balanceWords(n.ffl, n.earth.balancedRL)}
-                      </button>
-                    </span>
-                  ) : n.earth.outOfBalance && !shown['cut-fill'] && readOnly ? (
-                    <span className="chip attn">
-                      <Icon name="warn" size={14} />
-                      <span className="attn-text" data-term="out-of-balance">
-                        Out of balance<span className="attn-net"> · {netText(n.earth.net)}</span>
-                      </span>
-                    </span>
-                  ) : (
-                    <Chip id="cut-fill" label="Cut · fill" shown={shown['cut-fill']} route={route} readOnly={readOnly} term="cut-fill" title={n.earth.bedOnly ? `The ${slabBedText(n.earth.net, n.earth.slabBed)}.` : undefined}>
-                      <b>
-                        {n.earth.cut.toFixed(1)} · {n.earth.fill.toFixed(1)} m³
-                      </b>
-                    </Chip>
-                  ))}
-                {n.retaining && (
-                  <Chip
-                    id="retaining"
-                    label="Retained"
-                    shown={shown.retaining}
-                    route={route}
-                    readOnly={readOnly}
-                    term="retaining-wall"
-                    title={`The most earth a retaining wall holds back. Holds back up to ${retainedText(n.retaining.maxHeight)}${n.retaining.impliedTallest ? '. An implied wall: a vertical edge of the cut and fill, not drawn yet.' : ''}`}
-                  >
-                    <b>{n.retaining.maxHeight.toFixed(2)} m</b>
-                    {n.retaining.impliedTallest && <em className="chip-note"> implied</em>}
-                    {n.retaining.engineer && (
-                      <span className="badge warn" title={ENGINEER_RULE}>
-                        Engineer &gt; {ENGINEER_TEXT}
-                      </span>
-                    )}
-                  </Chip>
-                )}
-                {n.batters &&
-                  (calm && !shown.warnings ? (
-                    <span className="chip warn" data-term="batter" data-term-note={`The earthworks run past ${n.batters}: the slopes of earth at the edges of the cut and fill.`}>
-                      <i className="dot" /> Earth slopes (batters) cross {n.batters}
-                    </span>
-                  ) : shown.warnings ? (
-                    <span className="chip echo warn" data-term="batter" data-term-note={`The earthworks run past ${n.batters}: the slopes of earth at the edges of the cut and fill. Also ${shown.warnings}.`}>
-                      <i className="dot" /> Earth slopes (batters) cross {n.batters}
-                    </span>
-                  ) : (
-                    <button
-                      className="chip warn"
-                      onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'cut-fill', view: 'plan', level: route.level, sel: route.sel })}
-                      data-term="batter"
-                      data-term-note={`The earthworks run past ${n.batters}: the slopes of earth at the edges of the cut and fill. Hold them back with a retaining wall, or move the house.`}
-                    >
-                      <i className="dot" /> Earth slopes (batters) cross {n.batters}
-                    </button>
-                  ))}
-                {siteChecks > 0 &&
-                  !share &&
-                  (readOnly ? (
-                    <span className="chip warn" title="Easements and tree protection zones the house, driveway or cut and fill reach into.">
-                      <i className="dot" /> Site · {siteChecks} to check
-                    </span>
-                  ) : shown['site-checks'] ? (
-                    <span className="chip echo warn" title="Easements and tree protection zones the house, driveway or cut and fill reach into. Also in the panel.">
-                      <i className="dot" /> Site · {siteChecks} to check
-                    </span>
-                  ) : (
-                    <button
-                      className="chip warn"
-                      onClick={() => navigate(tabRoute(route, 'site', 'features'), { focus: TO_CHECK_ID })}
-                      title="Easements and tree protection zones the house, driveway or cut and fill reach into. Opens Site › Features."
-                    >
-                      <i className="dot" /> Site · {siteChecks} to check
-                    </button>
-                  ))}
+                {/* In Earthworks the earthworks numbers come first, so they're the last to go behind "+3" (NU-09). */}
+                {(earthworksFirst
+                  ? [openChip, earthChip, retainChip, battersChip, fflChip, floorChip, checksChip, costChip, costGhost, heightChip, siteChip]
+                  : [verdictChip, openChip, floorChip, checksChip, costChip, costGhost, fflChip, heightChip, earthChip, retainChip, battersChip, siteChip])}
               </>
             )}
           </div>

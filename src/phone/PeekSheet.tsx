@@ -35,9 +35,11 @@ interface Props {
   cost?: CostHeadline
   /** A shared view: there's no Site features to send the viewer to, so the line says what they are instead. */
   readOnly?: boolean
+  /** In Earthworks: the cut and fill lead the line, since they're what each change there moves (AP-06). */
+  earthworks?: boolean
 }
 
-export function PeekSheet({ numbers: n, stats, title, slim = false, onOpen, onSize, onHeight, checks = 0, verdict, cost, readOnly = false }: Props) {
+export function PeekSheet({ numbers: n, stats, title, slim = false, onOpen, onSize, onHeight, checks = 0, verdict, cost, readOnly = false, earthworks = false }: Props) {
   const [pull, setPull] = useState(0)
   const start = useRef<{ y: number; id: number } | null>(null)
   const moved = useRef(false)
@@ -130,6 +132,14 @@ export function PeekSheet({ numbers: n, stats, title, slim = false, onOpen, onSi
       <button type="button" className="sheet-grab" aria-label={`${title}. Open the overview`} onClick={e => e.detail === 0 && onOpen()} />
       <div className="peek-line" aria-hidden={!slim}>
         {warn && <i className="peek-dot" title={warnTitle} />}
+        {earthworks && n.earth && (
+          <span>
+            Cut · fill{' '}
+            <b>
+              {n.earth.cut.toFixed(1)} · {n.earth.fill.toFixed(1)} m³
+            </b>
+          </span>
+        )}
         <span>
           {n.floorArea !== null ? (
             <>
@@ -153,7 +163,7 @@ export function PeekSheet({ numbers: n, stats, title, slim = false, onOpen, onSi
         <span>
           {floorsLabel(n.floors)} <b>{floors}</b>
         </span>
-        {n.height != null && (
+        {n.height != null && !(earthworks && n.earth) && (
           <span>
             Height <b>{n.height.toFixed(2)} m</b>
           </span>
@@ -167,6 +177,14 @@ export function PeekSheet({ numbers: n, stats, title, slim = false, onOpen, onSi
         </span>
       </div>
       <dl className="peek-numbers">
+        {earthworks && n.earth && (
+          <div>
+            <dt>Cut · fill</dt>
+            <dd className="small">
+              {n.earth.cut.toFixed(1)} · {n.earth.fill.toFixed(1)} m³, {Math.abs(n.earth.net) < 0.05 ? 'balanced' : netText(n.earth.net)}
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Floor</dt>
           <dd className={n.floorArea === null ? 'small' : undefined}>{n.floorArea !== null ? m2(n.floorArea) : 'None drawn yet'}</dd>

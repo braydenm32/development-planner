@@ -938,6 +938,7 @@ function NumbersHost({
             checks={siteChecks}
             verdict={drawn ? verdict : undefined}
             cost={drawn ? cost : undefined}
+            earthworks={route.area === 'earthworks'}
           />
         )
       ) : (
