@@ -166,7 +166,8 @@ describe('retaining walls 2 m apart (Housing Code cl 3.30)', () => {
   it('fails two walls side by side closer than 2 m, and names them', () => {
     const r = gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [0, -2.7], [12, -2.7])])!
     expect(r.status).toBe('fail')
-    expect(r.value).toBe('Walls 1 and 2, 1.20 m apart')
+    // Named as Earthworks › Walls lists them, the one naming scheme (not 'Walls 1 and 2').
+    expect(r.value).toBe('South wall by Study and South boundary wall, 1.20 m apart')
     expect(r.walls).toEqual(['a', 'b'])
   })
 

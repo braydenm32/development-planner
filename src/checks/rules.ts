@@ -608,7 +608,7 @@ function segGap(a: Vec2, b: Vec2, c: Vec2, d: Vec2): number {
 /**
  * hc-retaining-gap: the Housing Code's walls at least 2 m apart (cl 3.30), for walls side by side
  * (tiered down a slope, say). Walls that touch are one wall turning a corner, so they don't count.
- * Walls are named as Earthworks › Retaining walls lists them: Wall 1, Wall 2…
+ * Walls are named as Earthworks › Walls lists them ("West wall by Living"), the one naming scheme.
  */
 /** The drawn retaining walls with the implied ones: what the retaining wall rows measure. */
 const allWalls = (ms: Measures): WallNumbers[] => [...ms.walls, ...ms.implied]
@@ -656,14 +656,15 @@ function wallSpacing(ms: Measures): CheckResult {
     }),
   )
   close.sort((x, y) => x.gap - y.gap)
-  const pairs = close.map(c => `Walls ${c.i + 1} and ${c.j + 1}, ${m(c.gap)}`)
+  const name = (i: number) => ms.walls[i].name ?? `Wall ${i + 1}`
+  const pairs = close.map(c => `${name(c.i)} and ${name(c.j)}, ${m(c.gap)}`)
   return {
     id: 'hc-retaining-gap',
     title: 'Space between retaining walls',
     status: close.length ? 'fail' : 'pass',
     value: close.length ? `${pairs.slice(0, 3).join('; ')}${pairs.length > 3 ? `; and ${pairs.length - 3} more` : ''} apart` : 'Every pair at least 2 m apart, or joined',
     limit: `At least ${m(CDC_WALL_SPACING)} apart`,
-    note: close.length ? 'Move the walls apart, or join them into one wall, under Earthworks › Retaining walls. Walls that meet at a corner count as one.' : 'Walls that meet at a corner count as one.',
+    note: close.length ? 'Move the walls apart, or join them into one wall, under Earthworks › Walls. Walls that meet at a corner count as one.' : 'Walls that meet at a corner count as one.',
     source: HC('cl 3.30'),
     walls: [...new Set(close.flatMap(c => [ms.walls[c.i].id, ms.walls[c.j].id]))],
   }

@@ -14,6 +14,7 @@ import { driveLines, type DriveLine } from '../plan/crossing'
 import { driveGround } from '../plan/driveway'
 import { boundaryClearances, outsideLot, signedClearance, type BoundaryClearance } from '../plan/placement'
 import { retainingProfiles } from '../plan/retaining'
+import { retainingNames } from '../plan/wallNames'
 import { impliedWalls } from '../grading/implied'
 import type { WallStrip } from '../lib/terrainMesh'
 import type { Earth } from '../plan/useEarthworks'
@@ -96,6 +97,8 @@ export interface WallNumbers {
   b: Vec2
   /** Not drawn: a wall the earthworks imply (src/grading/implied.ts). */
   implied?: true
+  /** A drawn wall's name, as Earthworks › Walls lists it ("West wall by Living"): the checks name walls the same way. */
+  name?: string
 }
 
 export interface Measures {
@@ -390,6 +393,7 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
   // The drives' own cut and fill is left out of what the earthworks and wall rows measure.
   const checked = earth && checkedEarth(plan, earth)
   const ground = checked?.result.grid ?? terrain.grid
+  const wallNames = retainingNames(plan, survey)
   const walls = retainingProfiles(plan, survey.origin, ground).map(p => {
     const a = toSite(p.wall.a, pl, survey.origin)
     const z = toSite(p.wall.b, pl, survey.origin)
@@ -400,7 +404,7 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
       d = Math.min(d, distToRing([a[0] + (z[0] - a[0]) * t, a[1] + (z[1] - a[1]) * t], b))
     }
     // The wall's face is half its thickness nearer the boundary than its centreline.
-    return { id: p.wall.id, height: p.maxHeight, toBoundary: Math.max(0, d - p.wall.thickness / 2), a, b: z }
+    return { id: p.wall.id, height: p.maxHeight, toBoundary: Math.max(0, d - p.wall.thickness / 2), a, b: z, name: wallNames.get(p.wall.id) }
   })
 
   // The earthworks as the app holds them (with the retaining walls' strips); a bare result has no walls drawn.
