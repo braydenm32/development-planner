@@ -12,7 +12,7 @@ import { earthFrom, earthInputs } from '../../plan/useEarthworks'
 import { measure } from '../measure'
 import { earthSource } from '../earthSources'
 import { newFurniture } from '../../plan/furniture'
-import { levelsOf } from '../../plan/groundPieces'
+import { levelsOf, pieceBed } from '../../plan/groundPieces'
 import { designQuantities } from '../../plan/quantities'
 import { estimate } from '../../costs/estimate'
 import { emptyCosts } from '../../costs/model'
@@ -172,11 +172,11 @@ describe('pools and tanks in the earthworks', () => {
     }
     expect(ms.earth?.closestWorks ?? null).toBe(alone.ms.earth?.closestWorks ?? null)
     expect(ms.earth!.cutOutside).toBeCloseTo(alone.ms.earth!.cutOutside, 6)
-    // Dug down to its floor, 1.5 m under its highest corner, on top of the house's own cut.
+    // Dug down to its floor, 1.5 m under its coping, and 0.2 m under that for its shell's floor, on top of the house's own cut.
     const pool = withPool(base()).furniture.at(-1)!
     const lv = levelsOf(withPool(base()), pool, s.survey.origin, s.terrain.grid)!
     const mid = toSite(pool.at, PLACEMENT, s.survey.origin)
-    expect(lv.sits === 'in' && earth.result.grid.sample(mid[0], mid[1])).toBeCloseTo(lv.sits === 'in' ? lv.floor : 0, 3)
+    expect(lv.sits === 'in' && earth.result.grid.sample(mid[0], mid[1])).toBeCloseTo(lv.sits === 'in' ? lv.floor - pieceBed('pool') : 0, 3)
     expect(earth.result.cut - alone.earth.result.cut).toBeGreaterThan(10)
     // The estimate's dig-out line is the volume the strip and Cut & fill show.
     const est = estimate(designQuantities(withPool(base()), earth.result, []), emptyCosts())

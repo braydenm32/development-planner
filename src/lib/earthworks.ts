@@ -61,6 +61,11 @@ export interface Platform {
    * holds them. Only its own footprint is levelled.
    */
   sheer?: boolean
+  /**
+   * Earth dug out and put back again that the finished ground doesn't show (m³): the working room
+   * round a pool's shell, backfilled once the shell is built. Counted in the cut and the fill alike.
+   */
+  extra?: number
 }
 
 /**
@@ -117,6 +122,8 @@ export interface PreparedPlatform {
   follow: Float32Array | null
   /** A ramp's level at each end, its own or the finished ground's there. */
   ends: [number, number] | null
+  /** Earth dug and put back that the finished ground doesn't show (Platform.extra), m³. */
+  extra?: number
 }
 
 export interface EarthworksResult {
@@ -401,6 +408,7 @@ export function prepareEarthworks(
       levels: null,
       follow: null,
       ends: null,
+      ...(pf.extra && pf.extra > 0 ? { extra: pf.extra } : {}),
     }
     return out
   })
@@ -589,7 +597,8 @@ function volumes(prep: PreparedEarthworks, shift: number): { cut: number; fill: 
     if (dz < 0) cut -= dz * a
     else fill += dz * a
   }
-  return { cut, fill }
+  const extra = extraOf(prep)
+  return { cut: cut + extra, fill: fill + extra }
 }
 
 /**
@@ -608,6 +617,9 @@ export function prepWithout(prep: PreparedEarthworks, drop: (p: PreparedPlatform
   const platforms = prep.platforms.filter(p => !drop(p))
   return { ...prep, platforms, anySoft: platforms.some(p => p.rank > 0), padAt: padOwners(platforms) }
 }
+
+/** Earth dug and put back that the finished ground doesn't show, all the platforms' together (m³). */
+const extraOf = (prep: PreparedEarthworks) => prep.platforms.reduce((t, p) => t + (p.extra ?? 0), 0)
 
 export function evaluateEarthworks(prep: PreparedEarthworks, shift = 0): EarthworksResult {
   const n = prep.natural
@@ -631,10 +643,11 @@ export function evaluateEarthworks(prep: PreparedEarthworks, shift = 0): Earthwo
     }
     if (Math.abs(dz) > 0.05 && prep.edgeNear[k] >= 0) edges.add(prep.edgeNear[k])
   }
+  const extra = extraOf(prep)
   return {
     grid: new Heightfield(n.x0, n.y0, n.cell, n.nx, n.ny, z),
-    cut,
-    fill,
+    cut: cut + extra,
+    fill: fill + extra,
     maxCut,
     maxFill,
     boundaryEdges: [...edges].sort((p, q) => p - q),

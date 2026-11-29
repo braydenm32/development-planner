@@ -9,7 +9,7 @@ import { Heightfield, type Terrain } from '../../lib/terrain'
 import { buildSiteSolid, isWatertight } from '../../lib/terrainMesh'
 import { sectionDrawing } from '../../sections/section'
 import { newFurniture } from '../furniture'
-import { groundApplies, highestGround, levelsOf, meanGround, pieceRing, pieceShape, pieceSpecs } from '../groundPieces'
+import { groundApplies, highestGround, isPieceId, levelsOf, meanGround, pieceRing, pieceShape, pieceSpecs } from '../groundPieces'
 import { emptyPlan, normalizePlan, toSite, type Furniture, type PieceGround, type Plan } from '../model'
 import { addRoom, addWall, updateFurniture } from '../ops'
 import { usePlan } from '../store'
@@ -74,35 +74,55 @@ describe('a pool in the ground', () => {
     expect(newFurniture('bed-queen', L, [0, 0])!.ground).toBeUndefined()
   })
 
-  it('digs its footprint times its depth on flat ground, with straight sides', () => {
+  it('digs its footprint, its shell’s floor and the working room round it on flat ground, with straight sides (CE-13)', () => {
     const { plan } = withPiece(emptyPlan({ e: 1005, n: 2022, rotation: 0, ffl: 80.3 }), 'pool', POOL_AT)
     const earth = earthOf(plan, flat)
-    // 7 × 3.5 × 1.5 m: the grid's nodes fall exactly on the footprint, so it's exact.
-    expect(earth.result.cut).toBeCloseTo(7 * 3.5 * 1.5, 1)
-    expect(earth.result.fill).toBeCloseTo(0, 6)
-    expect(earth.result.maxCut).toBeCloseTo(1.5, 3)
-    // No batter: just past its edge the ground is untouched.
+    // 7 × 3.5 m, 1.5 m deep and 0.2 m under that for the shell's floor and bedding: the grid's
+    // nodes fall exactly on the footprint, so it's exact. Plus 0.3 m of working room all round, as
+    // deep, dug and backfilled: 7.6 × 4.1 × 1.7 m in all, about 53 m³.
+    const room = (2 * (7 + 3.5) * 0.3 + 4 * 0.3 * 0.3) * 1.7
+    expect(earth.result.cut).toBeCloseTo(7 * 3.5 * 1.7 + room, 1)
+    expect(earth.result.cut).toBeCloseTo(7.6 * 4.1 * 1.7, 1)
+    expect(earth.result.fill).toBeCloseTo(room, 1)
+    expect(earth.result.maxCut).toBeCloseTo(1.7, 3)
+    // No batter: just past its edge the ground is untouched, the working room back as it was.
     expect(earth.result.grid.sample(10, 17.9)).toBeCloseTo(80, 3)
-    expect(earth.result.grid.sample(10, 16)).toBeCloseTo(78.5, 3)
+    expect(earth.result.grid.sample(10, 16)).toBeCloseTo(78.3, 3)
     // Its shell's step for the 3D ground, which doesn't stop the cut and fill.
     expect(earth.strips.filter(s => s.shell)).toHaveLength(4)
   })
 
-  it('on a slope, takes its coping from the highest corner and digs down from the ground to its floor', () => {
+  it('on a slope, sets its coping at the mean ground, with level paving cut and filled round it (TI-18)', () => {
     const { plan, f } = withPiece(emptyPlan({ e: 1005, n: 2022, rotation: 0, ffl: 80.3 }), 'pool', POOL_AT)
     const lv = levelsOf(plan, f, origin, slope)!
-    expect(lv).toEqual({ sits: 'in', top: expect.closeTo(80 + 0.1 * 17.75, 4), floor: expect.closeTo(80 + 0.1 * 17.75 - 1.5, 4) })
+    // Mean ground under it is at y = 16.
+    expect(lv).toEqual({ sits: 'in', top: expect.closeTo(80 + 0.1 * 16, 2), floor: expect.closeTo(80 + 0.1 * 16 - 1.5, 2) })
     const earth = earthOf(plan, slope)
-    // Mean ground under it is at y = 16: 1.325 m above the floor on average, over 24.5 m².
-    expect(earth.result.cut).toBeCloseTo(24.5 * (0.1 * 16 + 80 - (81.775 - 1.5)), 1)
-    expect(earth.result.fill).toBeCloseTo(0, 6)
+    // Its shell never stands out of the ground: on the low side the paving is filled up to its
+    // coping, on the high side cut down to it.
+    const low = earth.result.grid.sample(10, 14.25 - 0.5)
+    const high = earth.result.grid.sample(10, 17.75 + 0.5)
+    expect(low).toBeCloseTo(81.6, 2)
+    expect(high).toBeCloseTo(81.6, 2)
+    expect(earth.result.fill).toBeGreaterThan(5)
+    expect(earth.result.cut).toBeGreaterThan(24.5 * 1.7)
   })
 
-  it('stands proud of the ground on the low side when its coping is typed high: no fill', () => {
+  it('with its coping typed high, fills the paving round it up to the coping', () => {
     const { plan } = withPiece(emptyPlan({ e: 1005, n: 2022, rotation: 0, ffl: 80.3 }), 'pool', POOL_AT, { sits: 'in', top: 80.5, depth: 1 })
     const earth = earthOf(plan, flat)
-    expect(earth.result.cut).toBeCloseTo(24.5 * 0.5, 1)
-    expect(earth.result.fill).toBeCloseTo(0, 6)
+    // Dug 0.7 m into the ground (1 m less the 0.5 m it stands up, and 0.2 m under its floor).
+    expect(earth.result.maxCut).toBeCloseTo(0.7, 3)
+    expect(earth.result.grid.sample(10, 17.9)).toBeCloseTo(80.5, 3)
+    expect(earth.result.fill).toBeGreaterThan(24.5 * 0.5)
+  })
+
+  it('keeps a buried tank’s lid at the highest corner, with only its working room filled back', () => {
+    const { plan, f } = withPiece(emptyPlan({ e: 1005, n: 2022, rotation: 0, ffl: 80.3 }), 'tank', [10, -10], { sits: 'in' })
+    const lv = levelsOf(plan, f, origin, slope)!
+    const ring = pieceRing(f).map(p => toSite(p, plan.placement, origin))
+    expect(lv.sits === 'in' && lv.top).toBeCloseTo(Math.max(...ring.map(p => slope.sample(p[0], p[1]))), 6)
+    expect(earthOf(plan, slope).prep.platforms.filter(p => isPieceId(p.id))).toHaveLength(1)
   })
 
   it('draws its shell from its floor to its coping, with the water a little below', () => {
@@ -205,6 +225,7 @@ describe('the 3D ground and the sections', () => {
     const shell = d.slabs.filter(b => Math.abs(b.z0 - (lv.sits === 'in' ? lv.floor : 0)) < 1e-6)
     // Its two end walls and its floor.
     expect(shell.length).toBeGreaterThanOrEqual(3)
-    expect(Math.min(...d.finished.flat().map(p => p[1]))).toBeCloseTo(78.5, 2)
+    // The hole goes 200 mm under the pool's floor, for the shell's floor and bedding.
+    expect(Math.min(...d.finished.flat().map(p => p[1]))).toBeCloseTo(78.3, 2)
   })
 })
