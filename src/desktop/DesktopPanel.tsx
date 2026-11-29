@@ -10,6 +10,8 @@ import { usePlan } from '../plan/store'
 import { findSlicers, isDesktop, listFiles, pickFile, pickFolder, reveal, type FolderFile, type Slicer } from './bridge'
 import { openPathAsNew, saveToFolder, sendToSlicer } from './files'
 import { projectsDir, setDesktop, useDesktop } from './settings'
+import { checkAndTell } from './updates'
+import { Icon } from '../nav/icons'
 import './desktop.css'
 
 function FolderRow({ label, dir, onPick }: { label: string; dir: string; onPick: (d: string) => void }) {
@@ -47,8 +49,36 @@ export function DesktopFolders() {
         <input type="checkbox" checked={s.keepCopy} onChange={e => setDesktop({ keepCopy: e.target.checked })} />
         Keep each project’s file in the projects folder up to date as I work
       </label>
-      {s.info && <p className="muted small">Contour &amp; Gable for {s.info.os === 'macos' ? 'Mac' : s.info.os === 'windows' ? 'Windows' : 'Linux'}, version {s.info.version}.</p>}
+      {s.info && (
+        <div className="row dk-version">
+          <p className="muted small">Contour &amp; Gable for {s.info.os === 'macos' ? 'Mac' : s.info.os === 'windows' ? 'Windows' : 'Linux'}, version {s.info.version}.</p>
+          <CheckUpdatesButton />
+        </div>
+      )}
     </section>
+  )
+}
+
+/** Check for updates: a note at the bottom says this is the latest, or offers the new version's installer. */
+export function CheckUpdatesButton({ menu, onRun }: { menu?: boolean; onRun?: () => void }) {
+  const [busy, setBusy] = useState(false)
+  if (!isDesktop()) return null
+  const run = () => {
+    onRun?.()
+    setBusy(true)
+    void checkAndTell().finally(() => setBusy(false))
+  }
+  if (menu)
+    return (
+      <button data-item="check-updates" className="menu-item" disabled={busy} onClick={run}>
+        <Icon name="download" size={16} />
+        <span>{busy ? 'Checking for updates…' : 'Check for updates'}</span>
+      </button>
+    )
+  return (
+    <button className="secondary" disabled={busy} onClick={run}>
+      {busy ? 'Checking…' : 'Check for updates'}
+    </button>
   )
 }
 

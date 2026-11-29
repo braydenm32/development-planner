@@ -1247,6 +1247,15 @@ export const HOMES: Home[] = [
         features: ['install-app'],
         hint: 'Where your browser offers it (Chrome or Edge), the project menu has Install Contour & Gable. On an iPhone or iPad, tap Share, then Add to Home Screen. Once opened, it works offline too.',
       },
+      {
+        // Only in the desktop app (src/desktop/updates.ts): the newest published desktop release, and its installer for this computer.
+        id: 'check-updates',
+        label: 'Check for updates',
+        icon: 'download',
+        keywords: ['update', 'updates', 'new version', 'latest version', 'upgrade', 'version', 'download', 'installer', 'desktop app', 'what version'],
+        features: ['desktop-check-updates'],
+        hint: 'In the desktop app, the project menu and Share › Export have Check for updates. A newer version comes with a link to its installer for your computer; your projects and settings stay as they are. The website is always the latest.',
+      },
       { id: 'project-name', label: 'Project name', icon: 'pencil', keywords: ['title', 'rename'], features: ['project-name'] },
       // The survey's file name, with Replace… beside it (the review keeps the plan).
       { id: 'survey-file', label: 'Survey file name', icon: 'file', keywords: ['DXF', 'survey', 'replace survey', 'new survey'], features: ['survey-file-name'] },
