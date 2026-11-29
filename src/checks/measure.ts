@@ -24,6 +24,7 @@ import { checkSettingsOf } from './councils'
 import { earthSource, worksNearBoundary, type EarthSource, type NearBoundary } from './earthSources'
 import { isPadId } from '../plan/platforms'
 import { isPieceId } from '../plan/groundPieces'
+import { leftOutOfChecks } from '../grading/counted'
 import { worksOf, type Works, type WorksGround } from './trees'
 import type { CheckSettings, CheckTree } from './types'
 
@@ -332,9 +333,8 @@ function earthNumbers(plan: Plan, origin: Vec2, prep: PreparedEarthworks, result
  * level ground is worked out on its own, so leaving these out leaves the house pad and the rest as they are.
  */
 export function checkedEarth<E extends NonNullable<MeasureInput['earth']>>(plan: Plan, earth: E): E {
-  const drives = new Set(plan.areas.filter(a => areaKind(a) === 'driveway').map(a => a.id))
   // Pools and tanks too: a pool's dig is assessed under its own rules, not the house's earthworks limits.
-  const leftOut = (id: string | undefined) => id !== undefined && (drives.has(id) || isPieceId(id))
+  const leftOut = leftOutOfChecks(plan)
   if (!earth.prep.platforms.some(p => leftOut(p.id))) return earth
   const prep = prepWithout(earth.prep, p => leftOut(p.id))
   const platforms = earth.platforms.filter(p => !leftOut((p as { id?: string }).id))

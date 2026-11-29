@@ -1,12 +1,13 @@
 // Key numbers the panels, the summary strip and the Overview all show. Each is worked out
 // here once, so a number reads the same wherever it appears (moved out of PlanSections).
 
-import { balancingShift, type EarthworksResult, type PreparedEarthworks } from '../lib/earthworks'
+import { balanceStatus } from '../grading/balanceStatus'
+import { balancingShift, volumesWithout, type EarthworksResult, type PreparedEarthworks } from '../lib/earthworks'
 import { centroidOf, signedArea, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
 import { buildingOutline, faceAround, levelFloorAreas, offsetPolygon, planarFaces, roomShape, type Face } from './geometry'
-import { floorRL, houseWalls, slabBedOf, sortedLevels, toSite, type Area, type Level, type Plan, type Placement, type Roof, type Room, type Wall } from './model'
+import { floorRL, houseWalls, sortedLevels, toSite, type Area, type Level, type Plan, type Placement, type Roof, type Room, type Wall } from './model'
 import { boundaryClearances, type BoundaryClearance } from './placement'
 import { roomIsGarage } from './roomTypes'
 import { roofGeometry, type RoofGeometry } from './roof'
@@ -254,18 +255,22 @@ export function balancedFloorRL(plan: Plan, prep: PreparedEarthworks): number | 
 export const movesFloor = (balanced: number | null, ffl: number): boolean => balanced !== null && Math.abs(balanced - ffl) >= 0.005
 
 /**
- * Whether the earth left over is only the slab's own bed (the site scrape under it): there is a
- * slab pad, and Balance would do no more than lift the floor by the bed's depth or less. On a flat
+ * Whether Balance would do no more than lift the floor by the slab bed's depth. Not the test for
+ * "just the bed" any more: that's by volume (src/grading/balanceStatus.ts), since lowering a pad on
+ * a slope widens its batters too. There is a slab pad, and Balance would lift it that little. On a flat
  * block with the floor at ground level that is exactly the bed, and nothing is out of balance:
  * the slab has to be dug in somewhere. Earth to bring in is never the bed.
  */
 export const slabBedOnly = (balanced: number | null, ffl: number, bed: number, hasPad: boolean): boolean =>
   hasPad && balanced !== null && balanced - ffl >= 0.005 && balanced - ffl <= bed + 0.005
 
-/** Whether cut and fill are out of balance: Balance would move the floor, by more than the slab's own bed accounts for. */
+/**
+ * Whether cut and fill are out of balance, by volume: more left over (or short) than the
+ * tolerance, and more than the slab's own bed (src/grading/balanceStatus.ts, the one rule).
+ */
 export function outOfBalance(plan: Plan, prep: PreparedEarthworks): boolean {
-  const to = balancedFloorRL(plan, prep)
-  return movesFloor(to, floorRL(plan)) && !slabBedOnly(to, floorRL(plan), slabBedOf(plan), prep.platforms.some(p => p.core !== null))
+  const kind = balanceStatus(plan, prep, volumesWithout(prep, () => false)).kind
+  return kind === 'away' || kind === 'in'
 }
 
 /** Retaining walls holding back more than this (ground to ground) need an engineer: the app's one figure, from the checks. */
