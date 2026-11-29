@@ -68,3 +68,14 @@
 .dk-folder-projects li {
   padding: 3px 0;
 }
+
+/* The app's version, with Check for updates beside it (Share › Export). */
+.dk-version {
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dk-version p {
+  margin: 0;
+}

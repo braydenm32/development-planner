@@ -280,6 +280,7 @@ describe('the menu', () => {
       'Where it’s saved',
       'Sign in and cloud saves',
       'Install Contour & Gable',
+      'Check for updates',
       'Project name',
       'Survey file name',
       'Download a backup (project file)',
