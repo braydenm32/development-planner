@@ -54,7 +54,7 @@ describe('the live section, in words', () => {
 
   it('says what a level’s button does with keys, and where the floor went', () => {
     expect(BAND_KEYS).toMatch(/arrow keys move its floor/)
-    expect(floorSaid('Living level', 45.84)).toBe('Living level floor RL 45.84')
+    expect(floorSaid('Living level', 45.84)).toBe('Living level, FFL RL 45.84')
   })
 })
 

@@ -49,8 +49,8 @@ export function stripSummary(d: Pick<SectionDrawing, 'natural' | 'finished' | 'r
 /** What a level's button in the strip does, for a screen reader: the hover tip said it only to a mouse (AP-13). */
 export const BAND_KEYS = 'Enter draws on this level. The up and down arrow keys move its floor 10 mm, or 100 mm with Shift.'
 
-/** What a screen reader hears after the arrow keys moved a floor: "Living level floor RL 45.84". */
-export const floorSaid = (name: string, rl: number) => `${name} floor RL ${rl.toFixed(2)}`
+/** What a screen reader hears after the arrow keys moved a floor: "Living level, FFL RL 45.84". */
+export const floorSaid = (name: string, rl: number) => `${name}, FFL RL ${rl.toFixed(2)}`
 
 /** A level's name on a phone's band, which covered a third of the drawing (AP-17): "Living" for "Living level", "Ground" for "Ground floor". */
 export function bandName(name: string): string {
