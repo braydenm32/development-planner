@@ -227,9 +227,16 @@ function HowItWorks() {
 
 const folds = new Map<string, boolean>()
 
-/** A folded section; it remembers being opened or closed for the visit. `open` opens it while true. */
+/** A folded section; it remembers being opened or closed for the visit. `open` opens it, and it stays open until folded by hand. */
 function Fold({ id, title, open, children }: { id: string; title: string; open?: boolean; children: ReactNode }) {
   const [shown, setShown] = useState(() => folds.get(id) ?? false)
+  // Opened for you (the brush picked up, say), it stays open after: Esc doesn't fold away the painted ground.
+  useEffect(() => {
+    if (open && !shown) {
+      folds.set(id, true)
+      setShown(true)
+    }
+  }, [open, shown, id])
   const isOpen = shown || !!open
   return (
     <details
