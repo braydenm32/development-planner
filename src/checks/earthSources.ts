@@ -14,7 +14,7 @@ export interface EarthSource {
   /** The platform's id in the earthworks. */
   id: string
   kind: 'pad' | 'piers' | 'slab' | 'bench' | 'driveway' | 'painted' | 'piece' | 'other'
-  /** Its level ground, one of its batters, or (a house pad's) the level margin outside the walls. */
+  /** Its level ground, one of its batters, or (a house pad's) the level area past the slab, outside the walls. */
   how: GroundSource['how'] | 'margin'
   /** The thing in the design, in words: "the Garage floor's pad". */
   name: string
@@ -56,7 +56,8 @@ export function earthSource(plan: Plan, id: string | undefined, how: EarthSource
 
 /** "the fill batter of the Garage floor's slab pad", "the driveway “Drive” itself". */
 export function sourceWords(s: EarthSource): string {
-  if (s.how === 'margin') return `the level margin around ${s.name}`
+  // One name for it, as Under the floor and the words explained call it (NU-17).
+  if (s.how === 'margin') return `the level area past the slab of ${s.name}`
   if (s.how === 'level') return s.kind === 'driveway' ? `${s.name} itself, built to its own levels` : s.name
   return `the ${s.how} batter of ${s.name}`
 }

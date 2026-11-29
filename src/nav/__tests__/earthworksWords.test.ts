@@ -9,6 +9,8 @@ import { navigate, useRouter } from '../router'
 import { areaRoute, currentTab, parseHash, tabRoute, unknownHash } from '../route'
 import { buildIndex, search } from '../search'
 import { tintIsWorks } from '../../plan/groundOverlay'
+import { findTerm, LABEL_TERMS, termById } from '../../guide/glossary'
+import { sourceWords } from '../../checks/earthSources'
 
 const earth = areaById('earthworks')!
 
@@ -106,5 +108,31 @@ describe('the plan’s ground tint', () => {
   it('means the cut and fill itself on every Earthworks tab, and the floor against the ground in Design (FL-09)', () => {
     expect(tintIsWorks('earthworks')).toBe(true)
     for (const a of ['design', 'site', 'approvals', null]) expect(tintIsWorks(a), String(a)).toBe(false)
+  })
+})
+
+describe('the earthworks’ words explained (NU-17, FL-17)', () => {
+  it('has a plain line for every word the earthworks screens use', () => {
+    for (const id of ['house-pad', 'bench', 'return', 'implied-wall', 'level-area', 'site-scrape', 'earth-side', 'open-side', 'natural-ground', 'finished-ground', 'levelled-ground'])
+      expect(termById(id)?.says.length, id).toBeGreaterThan(40)
+  })
+
+  it('underlines them in the labels that use them', () => {
+    const at = (label: string) => findTerm(label, LABEL_TERMS)?.term.id
+    expect(at('House pad (under the slab)')).toBe('house-pad')
+    expect(at('Level area past slab edges')).toBe('level-area')
+    expect(at('Ground behind the wall (earth side)')).toBe('earth-side')
+    expect(at('Ground in front (open side)')).toBe('open-side')
+    expect(at('Levelled to the house pad, as a bench between them.')).toBe('house-pad')
+    expect(findTerm('plus a 3.1 m return')?.term.id).toBe('return')
+  })
+
+  it('gives the level area past the slab one name, in the checks too', () => {
+    expect(sourceWords({ id: 'pad', kind: 'pad', how: 'margin', name: 'the Ground floor’s slab pad' })).toBe('the level area past the slab of the Ground floor’s slab pad')
+  })
+
+  it('finds each by its name in ⌘K', () => {
+    const index = buildIndex(features)
+    for (const q of ['implied wall', 'bench', 'house pad', 'site scrape', 'earth side']) expect(search(index, q).some(r => r.kind === 'term'), q).toBe(true)
   })
 })
