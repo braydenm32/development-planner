@@ -3,6 +3,7 @@ import { areaById, tabOf, type CanvasView } from '../nav/menu'
 import { canvasOf } from '../nav/route'
 import { usePlan, type Selection, type Tool } from '../plan/store'
 import { useShell, type ShellData } from './context'
+import { pickToolByKey } from './toolHome'
 import type { Plan } from '../plan/model'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
@@ -18,7 +19,10 @@ export function useLoaded(): Loaded | null {
 
 /** Pick a plan tool, and show the plan with its tool rail if it isn't showing. */
 export function pickTool(tool: Tool) {
-  usePlan.getState().setTool(tool)
+  // In Earthworks a tool opens the tab that goes with it, and Design's tools go to Design (./toolHome.ts).
+  const r = useRouter.getState().route
+  if (r.kind === 'app' && r.area === 'earthworks') pickToolByKey(tool)
+  else usePlan.getState().setTool(tool)
   showPlan()
 }
 

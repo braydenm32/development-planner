@@ -27,6 +27,8 @@ import { useWalk } from '../walk/walkStore'
 import { setTapMeasure, useTapMeasureOn } from '../phone/tapMeasure'
 import { findSelection } from './selection'
 import { hasToolCard } from './toolCard'
+import { pickEarthworksTool, toolCardLabel } from './toolHome'
+import { useRouter } from '../nav/router'
 import type { Loaded } from './useSite'
 
 /** A button on the rail: a plan tool, or (in Earthworks) the driveway and the grading brush. */
@@ -78,11 +80,8 @@ function railButtons(earthworks: boolean, tool: Tool, brushOn: boolean, areaKind
         tip: 'draw a driveway to see its grade and whether a car gets in',
         group: 'ground',
         on: tool === 'area' && areaKind === 'driveway' && !brushOn,
-        pick: () => {
-          stopBrush()
-          usePlan.getState().setAreaDefault('driveway')
-          usePlan.getState().setTool('area')
-        },
+        // Each of the ground's tools opens the tab that goes with it, as the brush does (FL-15).
+        pick: () => pickEarthworksTool('driveway'),
       }
     if (id === 'brush')
       return {
@@ -98,7 +97,7 @@ function railButtons(earthworks: boolean, tool: Tool, brushOn: boolean, areaKind
       }
     const b = toolButton(def(id), brushOn ? 'select' : tool)
     // Select puts the brush down too; the rest of the ground's tools sit in one group, with Measure after.
-    return { ...b, group: id === 'select' || id === 'measure' ? b.group : 'ground', on: id === 'select' ? b.on && !brushOn : b.on, pick: () => (stopBrush(), b.pick()) }
+    return { ...b, group: id === 'select' || id === 'measure' ? b.group : 'ground', on: id === 'select' ? b.on && !brushOn : b.on, pick: () => pickEarthworksTool(id, TOGGLES.includes(id)) }
   })
 }
 
@@ -146,15 +145,18 @@ export function ToolCard({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState(false)
   const [nextOpen, setNextOpen] = useState(false)
   const def = TOOLS.find(t => t.id === tool)
+  const areaKind = usePlan(s => s.areaDefault)
+  const area = useRouter(s => (s.route.kind === 'app' ? s.route.area : null))
   if (!def || !hasToolCard(tool)) return null
+  const label = toolCardLabel(tool, areaKind, area)
   const shown = !compact || open
   const folded = !nextOpen && selected !== null && selected === drawsKind(tool)
   const word = selected ? (KIND_WORDS[selected] ?? 'item') : 'item'
   return (
-    <section className={`float-card tool-card${compact ? ' compact' : ''}`} aria-label={`${def.label} tool`}>
+    <section className={`float-card tool-card${compact ? ' compact' : ''}`} aria-label={`${label} tool`}>
       <header>
         <h2>
-          {def.label} <kbd>{def.key}</kbd>
+          {label} <kbd>{def.key}</kbd>
         </h2>
         {compact && (
           <button className="plain small" onClick={() => setOpen(!open)} aria-expanded={open}>

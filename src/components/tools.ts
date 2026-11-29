@@ -53,8 +53,10 @@ export const DESIGN_RAIL: ToolDef[] = TOOL_GROUPS.flatMap(g => TOOLS.filter(t =>
 
 /**
  * The rail in Earthworks: the ground's own tools (LF-30). Doors, windows, stairs and furniture are
- * Design's; their keys still work here. The driveway is the Area tool set to Driveway, and the
- * grading brush isn't a plan tool at all (src/grading), so the rail gives each a button of its own.
+ * Design's; their keys, pressed here, go to Design with the tool in hand (src/shell/toolHome.ts,
+ * TI-19). Each of these opens the Earthworks tab that goes with it. The driveway is the Area tool
+ * set to Driveway, and the grading brush isn't a plan tool at all (src/grading), so the rail gives
+ * each a button of its own.
  */
 export const EARTHWORKS_RAIL = ['select', 'move', 'retaining', 'driveway', 'brush', 'measure'] as const
 

@@ -95,6 +95,7 @@ import { ZoomButtons } from './ZoomButtons'
 import { KeyChip, PhoneLevelChip } from '../phone/PlanChips'
 import { usePlanFlow } from '../flow/PlanFlow'
 import { undoTarget } from '../shell/undoTarget'
+import { pickToolByKey } from '../shell/toolHome'
 import { useSiteStore } from '../site/store'
 import { useSectionMarks } from '../sections/SectionMarks'
 import { useSectionStrip } from '../sectionStrip/useSectionStrip'
@@ -201,6 +202,8 @@ function toDesign() {
   const r = useRouter.getState().route
   if (r.kind === 'app') navigate({ ...tabRoute(r, 'design', 'plan'), view: 'plan' })
 }
+/** The Area tool as Earthworks' Driveway (FL-15). */
+const DRIVEWAY_HINT = 'Click the corners of the driveway, from the garage to the street. Type a length in mm and press Enter for an exact side. Click the first point or press Enter to close it.'
 const GUARDED_HINT = 'Drag to pan, scroll to zoom. Click something to select it; once selected, it can be dragged.'
 
 /** Where nothing can be drawn (the phone's View, a shared project): how to look. */
@@ -2314,7 +2317,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         ...(touch?.phone ? {} : { k: 'sketch' as const }),
       }
       const next = map[e.key.toLowerCase()]
-      if (next) st.setTool(next)
+      // In Earthworks its own tools open their tab, and Design's go to Design (TI-19, FL-15).
+      if (next) pickToolByKey(next)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -3135,7 +3139,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           <span className="muted">
             {viewOnly
               ? (readHint ?? VIEW_HINT[touch?.phone ? 'phone' : 'desk'])
-              : forTouch(sections.hint ?? brush.hint ?? (site.active ? site.hint : guarded ? (AREA_HINTS[area!] ?? GUARDED_HINT) : tool === 'roof' ? ROOF_HINTS[roofMode] : (rectRoom.hint ?? sk.hint ?? HINTS[tool])))}
+              : forTouch(sections.hint ?? brush.hint ?? (site.active ? site.hint : guarded ? (AREA_HINTS[area!] ?? GUARDED_HINT) : tool === 'roof' ? ROOF_HINTS[roofMode] : (rectRoom.hint ?? sk.hint ?? (tool === 'area' && area === 'earthworks' && areaDefault === 'driveway' ? DRIVEWAY_HINT : HINTS[tool]))))}
           </span>
         )}
       </div>

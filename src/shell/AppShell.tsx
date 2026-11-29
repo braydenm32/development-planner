@@ -46,6 +46,7 @@ import { AreaNav, TabBar } from './Nav'
 import { OverviewSheet } from './OverviewSheet'
 import { ProjectMenu } from './ProjectMenu'
 import { MORE_SECTIONS, TAB_ASIDES, TAB_PANELS, TAB_TOOL } from './sections'
+import { BRUSH_KEY, beginBrush, stopBrush } from '../grading/store'
 import { useChecks } from '../checks/useChecks'
 import { SummaryStrip } from './SummaryStrip'
 import { floorDrawn, outlineClosed, stripWaitText } from './drawn'
@@ -229,6 +230,12 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
       if (e.key === '?' && !mod && shortcutAllowed(e)) {
         e.preventDefault()
         openKeyboardHelp()
+        return
+      }
+      // B in Earthworks' 3D view brings the plan back with the grading brush in hand, as it is on the plan (TI-21).
+      if (canvasKind === '3d' && !mod && !e.altKey && e.key.toUpperCase() === BRUSH_KEY && route.kind === 'app' && route.area === 'earthworks' && shortcutAllowed(e)) {
+        e.preventDefault()
+        beginBrush()
         return
       }
       if (canvasKind === 'plan' || !mod || !shortcutAllowed(e)) return
@@ -587,6 +594,12 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   useEffect(() => {
     if (focus) setPanelHidden(false)
   }, [focus, setPanelHidden])
+
+  // The grading brush paints on the plan: leaving it for 3D puts it down, so the rail and the panel
+  // don't stay "painting" where nothing can be painted (TI-21).
+  useEffect(() => {
+    if (canvasKind !== 'plan') stopBrush()
+  }, [canvasKind])
 
   // While Site › Features is open, Site features has the plan: Undo works on its features, and
   // its notices show. Leaving the tab puts its tool down, as a tool card's Back does.

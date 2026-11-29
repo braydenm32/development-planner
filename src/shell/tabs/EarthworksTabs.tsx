@@ -17,7 +17,8 @@ import { areaKind } from '../../plan/model'
 import { usePlan } from '../../plan/store'
 import { Caveat } from '../../legal/CaveatNote'
 import { DemFlag } from '../../map/DemNotes'
-import { pickTool, selectOnPlan, useLoaded, type Loaded } from '../useSite'
+import { selectOnPlan, useLoaded, type Loaded } from '../useSite'
+import { pickEarthworksTool } from '../toolHome'
 import { Waiting } from './Waiting'
 
 export function PlaceTab() {
@@ -68,10 +69,7 @@ export function DrivewayTab() {
   const selection = usePlan(s => s.selection)
   if (!d) return <Waiting />
   const drives = d.plan.areas.filter(a => areaKind(a) === 'driveway')
-  const draw = () => {
-    usePlan.getState().setAreaDefault('driveway')
-    pickTool('area')
-  }
+  const draw = () => pickEarthworksTool('driveway')
   return drives.length ? (
     <>
       <DemFlag what="these levels and grades" />
@@ -98,7 +96,7 @@ export function DrivewayTab() {
     </>
   ) : (
     <>
-      <p className="muted">No driveway yet. Draw one with the Outdoor area tool, type Driveway, and its grade, its footpath crossing and whether a car gets in show here.</p>
+      <p className="muted">No driveway yet. Draw one with Driveway on the tool rail (A), and its grade, its footpath crossing and whether a car gets in show here.</p>
       <DriveFromSlab plan={d.plan} survey={d.survey} />
       <div className="row">
         <button className="secondary" onClick={draw}>
