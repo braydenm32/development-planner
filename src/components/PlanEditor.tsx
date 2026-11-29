@@ -335,8 +335,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const streetPress = useRef<number | null>(null)
   const newRetaining = useRetaining(s => s.newWall)
   // Earthworks › Retaining walls tags every wall with its height, and its list lights the wall pointed at or zooms to it.
-  const onRetainingTab = useRouter(s => s.route.kind === 'app' && s.route.area === 'earthworks' && s.route.tab === 'retaining-walls')
-  const onCutFillTab = useRouter(s => s.route.kind === 'app' && s.route.area === 'earthworks' && s.route.tab === 'cut-fill')
+  const onRetainingTab = useRouter(s => s.route.kind === 'app' && s.route.area === 'earthworks' && s.route.tab === 'walls')
+  const onCutFillTab = useRouter(s => s.route.kind === 'app' && s.route.area === 'earthworks' && s.route.tab === 'ground')
   const wallHover = useWallFocus(s => s.hover)
   const movingEnd = useMovingEnd(s => s.at)
   const wallChanged = useWallFocus(s => s.changed)

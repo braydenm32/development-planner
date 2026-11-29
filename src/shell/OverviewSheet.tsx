@@ -146,7 +146,7 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
                       <Icon name="warn" size={14} /> Earth slopes (batters) cross {n.batters}
                     </span>
                     {!readOnly && (
-                      <button className="primary" onClick={() => navigate(at('earthworks', 'retaining-walls')!)}>
+                      <button className="primary" onClick={() => navigate(at('earthworks', 'walls')!)}>
                         Hold them back
                       </button>
                     )}
@@ -157,7 +157,7 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
           </div>
           <div>
             {n && (
-              <Group icon="earth" title="Earthworks" to={at('earthworks', 'cut-fill')}>
+              <Group icon="earth" title="Earthworks" to={at('earthworks', 'ground')}>
                 {n.earth ? (
                   <>
                     <dl className="stats">

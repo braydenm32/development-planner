@@ -1,4 +1,4 @@
-// The grading brush's part of Earthworks › Cut & fill: Cut, Fill or the eraser, the level and the
+// The grading brush's part of Earthworks › Ground: Cut, Fill or the eraser, the level and the
 // brush size; the painted areas with their own cut and fill; the suggested retaining walls; and the
 // walls the cut and fill imply (vertical edges).
 
@@ -225,14 +225,14 @@ export function ImpliedWalls({ survey, earth }: { survey: Survey; earth: Earth |
   )
 }
 
-/** On Earthworks › Retaining walls: how many walls are suggested (dashed on the plan), and where to add them. */
+/** On Earthworks › Walls: how many walls are suggested (dashed on the plan), and where to add them. */
 export function SuggestionsNote({ plan, survey, earth }: { plan: Plan; survey: Survey; earth: Earth | null }) {
   const n = useSuggestions(plan, survey, earth).length
   if (!n) return null
   return (
     <p className="muted small">
       {n === 1 ? 'One wall is' : `${n} walls are`} suggested where the batters need one, dashed on the plan with Add beside {n === 1 ? 'it' : 'each'}.{' '}
-      <button className="link" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'cut-fill', view: 'plan' })}>
+      <button className="link" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'ground', view: 'plan' })}>
         See why
       </button>
     </p>

@@ -1,5 +1,5 @@
 /**
- * Earthworks › Retaining walls. A retaining wall that is selected, or just drawn with the
+ * Earthworks › Walls. A retaining wall that is selected, or just drawn with the
  * Retaining wall tool, shows its own panel here (RetainingWallPanel, the one the plan's
  * inspector shows). With none selected, the walls are listed tallest first, named by where they
  * are, to pick from (a row lights its wall on the plan; on a phone a tap zooms to it), with their

@@ -176,7 +176,7 @@ describe('Ground & walls', () => {
       ['flat:rw2', 'A retaining wall holds back nothing yet'],
     ])
     expect(g.items[0].detail).toBe('Balance would raise the floor 0.70 m')
-    expect(g.items[3]).toMatchObject({ tone: 'confirm', go: { area: 'earthworks', tab: 'retaining-walls', sel: { type: 'wall', id: 'rw' }, frame: [wall.a, wall.b] } })
+    expect(g.items[3]).toMatchObject({ tone: 'confirm', go: { area: 'earthworks', tab: 'walls', sel: { type: 'wall', id: 'rw' }, frame: [wall.a, wall.b] } })
     expect(plan.walls.length).toBeGreaterThan(0)
   })
 })

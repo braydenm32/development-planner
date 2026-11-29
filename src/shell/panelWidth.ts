@@ -11,7 +11,7 @@ export const STEPS_W = 340
 export const WIDE_W = 440
 
 /** The tabs whose panel is wide. A retaining wall's card is wide in the inspector too. */
-export const WIDE_TABS: ReadonlySet<string> = new Set(['site/features', 'earthworks/retaining-walls', 'design/sections'])
+export const WIDE_TABS: ReadonlySet<string> = new Set(['site/features', 'earthworks/walls', 'design/sections'])
 
 /** The Costs area's panels are wider still: an estimate line has its quantity, rate and amount side by side (px). */
 export const COSTS_W = 560

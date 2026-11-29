@@ -150,14 +150,14 @@ export function fixOf(r: CheckResult): FixLink | null {
   if (r.id === 'hc-height' || r.id === 'da-height') return go('design', 'roofs', 'Design › Roofs')
   if (r.id === 'hc-landscaped' || r.id === 'da-landscaped' || r.id === 'da-coverage') return go('design', 'rooms', 'Design › Rooms & areas')
   if (r.fixAt === 'driveway') return go('earthworks', 'driveway', 'Earthworks › Driveway')
-  if (r.walls || r.fixAt === 'retaining-walls' || r.id.endsWith('-retaining')) return go('earthworks', 'retaining-walls', 'Earthworks › Retaining walls')
+  if (r.walls || r.fixAt === 'walls' || r.id.endsWith('-retaining')) return go('earthworks', 'walls', 'Earthworks › Walls')
   switch (topicOf(r.id)) {
     case 'land':
       return go('site', 'map', 'Site › Map')
     case 'setbacks':
       return go('earthworks', 'place', 'Earthworks › Place')
     case 'earth':
-      return go('earthworks', 'cut-fill', 'Earthworks › Cut & fill')
+      return go('earthworks', 'ground', 'Earthworks › Ground')
     case 'trees':
       return go('site', 'features', 'Site › Features')
     case 'sun':

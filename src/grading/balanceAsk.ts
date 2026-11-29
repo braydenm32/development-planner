@@ -1,4 +1,4 @@
-// Balance asks first: the strip's Balance, ⌘K and the Overview open Earthworks › Cut & fill with
+// Balance asks first: the strip's Balance, ⌘K and the Overview open Earthworks › Ground with
 // Balance's preview showing what would move, and only its own button moves the floor.
 
 import { create } from 'zustand'
@@ -11,7 +11,7 @@ export const useBalanceAsk = create<{ open: boolean }>(() => ({ open: false }))
 /** Open Cut & fill on the plan with Balance's preview. */
 export function askBalance() {
   const r = useRouter.getState().route
-  if (!(r.kind === 'app' && r.area === 'earthworks' && r.tab === 'cut-fill' && r.view === 'plan')) navigate({ ...tabRoute(r, 'earthworks', 'cut-fill'), view: 'plan' })
+  if (!(r.kind === 'app' && r.area === 'earthworks' && r.tab === 'ground' && r.view === 'plan')) navigate({ ...tabRoute(r, 'earthworks', 'ground'), view: 'plan' })
   useBalanceAsk.setState({ open: true })
 }
 

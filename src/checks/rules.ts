@@ -568,7 +568,7 @@ export function spotWords(spot: EarthSpot): string {
 /** Where a failing earthworks row is fixed, when its worst spot is a driveway's or a retaining wall's level ground. */
 function fixAtSpot(spot: EarthSpot | null | undefined): Pick<CheckResult, 'fixAt'> {
   const k = spot?.source?.kind
-  return k === 'driveway' ? { fixAt: 'driveway' } : k === 'bench' ? { fixAt: 'retaining-walls' } : {}
+  return k === 'driveway' ? { fixAt: 'driveway' } : k === 'bench' ? { fixAt: 'walls' } : {}
 }
 
 /** The cut that breaks its band's limit (or comes nearest to it), in words. */
@@ -608,7 +608,7 @@ function segGap(a: Vec2, b: Vec2, c: Vec2, d: Vec2): number {
 /**
  * hc-retaining-gap: the Housing Code's walls at least 2 m apart (cl 3.30), for walls side by side
  * (tiered down a slope, say). Walls that touch are one wall turning a corner, so they don't count.
- * Walls are named as Earthworks › Retaining walls lists them: Wall 1, Wall 2…
+ * Walls are named as Earthworks › Walls lists them: Wall 1, Wall 2…
  */
 /** The drawn retaining walls with the implied ones: what the retaining wall rows measure. */
 const allWalls = (ms: Measures): WallNumbers[] => [...ms.walls, ...ms.implied]
@@ -644,7 +644,7 @@ const noCutFill = (ms: Measures): string =>
 
 /** What an implied wall is, once, where a row counts any. */
 const impliedNote = (ms: Measures): string =>
-  ms.implied.length ? 'Implied walls aren’t drawn yet: the vertical edges of the cut and fill, or the step between two floor levels on the ground, that someone has to build. Earthworks › Retaining walls lists them.' : ''
+  ms.implied.length ? 'Implied walls aren’t drawn yet: the vertical edges of the cut and fill, or the step between two floor levels on the ground, that someone has to build. Earthworks › Walls lists them.' : ''
 
 function wallSpacing(ms: Measures): CheckResult {
   const close: { i: number; j: number; gap: number }[] = []
@@ -663,7 +663,7 @@ function wallSpacing(ms: Measures): CheckResult {
     status: close.length ? 'fail' : 'pass',
     value: close.length ? `${pairs.slice(0, 3).join('; ')}${pairs.length > 3 ? `; and ${pairs.length - 3} more` : ''} apart` : 'Every pair at least 2 m apart, or joined',
     limit: `At least ${m(CDC_WALL_SPACING)} apart`,
-    note: close.length ? 'Move the walls apart, or join them into one wall, under Earthworks › Retaining walls. Walls that meet at a corner count as one.' : 'Walls that meet at a corner count as one.',
+    note: close.length ? 'Move the walls apart, or join them into one wall, under Earthworks › Walls. Walls that meet at a corner count as one.' : 'Walls that meet at a corner count as one.',
     source: HC('cl 3.30'),
     walls: [...new Set(close.flatMap(c => [ms.walls[c.i].id, ms.walls[c.j].id]))],
   }
@@ -925,7 +925,7 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
       status: steep ? 'fail' : 'pass',
       value: e ? battersText(e.cutBatter, e.fillBatter) : noCutFill(ms),
       limit: `No steeper than 1 in ${num(run)}${c.batters.prefer ? ` (1 in ${num(c.batters.prefer)} preferred)` : ''}`,
-      note: steep ? `Set the batters to 1 in ${num(run)} under Earthworks › Cut & fill. The volumes grow.` : undefined,
+      note: steep ? `Set the batters to 1 in ${num(run)} under Earthworks › Ground. The volumes grow.` : undefined,
       source: cite(c, c.batters.source),
     })
   }

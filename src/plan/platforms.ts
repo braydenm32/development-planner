@@ -71,7 +71,7 @@ export const BENCH_PREFIX = 'bench:'
 export const slabPlatformId = (areaId: string) => `slab:${areaId}`
 
 /**
- * RL of the levelled ground under a floor's slab: the house pad, the slab's bed (Earthworks › More)
+ * RL of the levelled ground under a floor's slab: the house pad, the slab's bed (Earthworks › Ground, Under the floor)
  * below the floor. With no level given (or one that isn't in the plan), the lowest floor's.
  */
 export const housePadRL = (plan: Plan, levelId?: string) => floorRL(plan, levelId !== undefined && levelById(plan, levelId) ? levelId : undefined) - slabBedOf(plan)

@@ -80,7 +80,7 @@ export const SECTIONS: Section[] = [
     picture: 'earthworks',
     steps: [
       'Earthworks › Place moves the house on the block and sets how high its floor is (the FFL).',
-      'Earthworks › Cut & fill shows the digging and filling a slab needs. When they’re out of balance, Balance moves the floor to even them up.',
+      'Earthworks › Ground shows the digging and filling a slab needs. When they’re out of balance, Balance moves the floor to even them up.',
       'Press T for a retaining wall: click its two ends, then say which side the earth is on. It holds the ground back so the batters don’t run to the boundary.',
     ],
   },

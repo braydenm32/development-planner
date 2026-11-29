@@ -50,7 +50,7 @@ export interface GradeBrushArgs {
 
 /** Which Earthworks tab is open, if any. */
 function earthTab(r: ReturnType<typeof useRouter.getState>['route']): string | null {
-  return r.kind === 'app' && r.area === 'earthworks' ? (r.tab ?? 'cut-fill') : null
+  return r.kind === 'app' && r.area === 'earthworks' ? (r.tab ?? 'ground') : null
 }
 
 export function useGradeBrush(a: GradeBrushArgs) {
@@ -60,7 +60,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
   const tab = earthTab(route)
   const brush = useBrush()
   const trees = useCheckTrees()
-  const active = brush.on && tab === 'cut-fill' && !viewOnly
+  const active = brush.on && tab === 'ground' && !viewOnly
   const painting = active && !brush.picking && (brush.mode === 'erase' || brush.rl !== null)
   const o = survey.origin
   // Survey coordinates (eastings, northings) to and from the house frame.
@@ -77,7 +77,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
 
   // Leaving Cut & fill, or picking up a drawing tool, puts the brush down.
   useEffect(() => {
-    if (brush.on && tab !== 'cut-fill') stopBrush()
+    if (brush.on && tab !== 'ground') stopBrush()
   }, [brush.on, tab])
   useEffect(() => {
     if (a.tool !== 'select') stopBrush()
@@ -157,7 +157,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
         // One key took you to another area: say where, with the way back.
         if (!onCutFill(from))
           showToast({
-            text: 'Grading brush: you’re now in Earthworks › Cut & fill.',
+            text: 'Grading brush: you’re now in Earthworks › Ground.',
             link: {
               label: 'Back',
               go: () => {
@@ -195,7 +195,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
   // ---- what it draws ----
   const g = plan.grading
   const path = (pts: Vec2[], close = true) => (pts.length ? `M${pts.map(p => SA(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
-  const suggestions = tab === 'cut-fill' || tab === 'retaining-walls' ? planWallSuggestions(plan, survey, earth ?? null, trees) : []
+  const suggestions = tab === 'ground' || tab === 'walls' ? planWallSuggestions(plan, survey, earth ?? null, trees) : []
   let under: ReactNode = null
   let over: ReactNode = null
   if (tab) {

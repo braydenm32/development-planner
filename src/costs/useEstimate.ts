@@ -9,7 +9,7 @@ import { useCosts } from './store'
 
 /** The design's quantities, from the same helpers as the panels that show them. */
 export function useQuantities(d: Loaded): DesignQuantities {
-  // Retaining walls against the finished ground, as Earthworks › Retaining walls measures them.
+  // Retaining walls against the finished ground, as Earthworks › Walls measures them.
   const walls = useRetainingWalls(d.plan, d.survey, d.terrain, d.earth)
   // Cut and fill only once something is levelled, as the strip shows them.
   const earth = d.earth && d.earth.platforms.length > 0 ? d.earth.result : null

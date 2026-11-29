@@ -303,7 +303,7 @@ function groundStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: bool
       text: `Out of balance: ${netText(e.net)}`,
       detail: e.balancedRL !== null ? balanceWords(i.numbers.ffl, e.balancedRL).replace(/^Balance: /, 'Balance would ') : 'Moving the floor up or down can’t balance it.',
       tone: 'todo',
-      go: place('earthworks', 'cut-fill', { view: 'plan' }),
+      go: place('earthworks', 'ground', { view: 'plan' }),
     })
   items.push(...questionItems(i.questions, 'ground'))
   const implied = i.numbers.implied
@@ -313,11 +313,11 @@ function groundStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: bool
       text: `${implied.count === 1 ? 'A wall' : `${implied.count} walls`} the earthworks need, not drawn yet`,
       detail: `Up to ${implied.maxHeight.toFixed(2)} m high, dashed on the plan.`,
       tone: 'todo',
-      go: place('earthworks', 'cut-fill', { view: 'plan' }),
+      go: place('earthworks', 'ground', { view: 'plan' }),
     })
   for (const r of i.retaining) {
     const name = r.name ?? 'A retaining wall'
-    const go = place('earthworks', 'retaining-walls', { view: 'plan', level: r.wall.level, sel: { type: 'wall', id: r.wall.id }, frame: wallPts(r.wall) })
+    const go = place('earthworks', 'walls', { view: 'plan', level: r.wall.level, sel: { type: 'wall', id: r.wall.id }, frame: wallPts(r.wall) })
     if (r.height < 0.05) items.push({ id: `flat:${r.wall.id}`, text: `${name} holds back nothing yet`, detail: 'Set its height, or which side the earth is on.', tone: 'todo', go })
     else if (needsEngineer(r.height))
       items.push({ id: `eng:${r.wall.id}`, text: `${name}, ${r.height.toFixed(2)} m, needs an engineer`, detail: `Over ${ENGINEER_TEXT}: it needs a professional engineer’s certificate (${ENGINEER_SOURCE}).`, tone: 'confirm', go })

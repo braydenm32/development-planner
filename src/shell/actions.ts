@@ -84,7 +84,7 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
     case 'check-everything':
       openSteps()
       return true
-    // Balance shows what it would move first (Earthworks › Cut & fill); its own button moves the floor.
+    // Balance shows what it would move first (Earthworks › Ground); its own button moves the floor.
     case 'balance': {
       if (!shell.earth?.platforms.length) {
         c.toast('Draw walls on the lowest level, or a concrete slab, to see cut and fill.')
@@ -250,7 +250,7 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
       toggleStrip()
       return true
     case 'grade-brush':
-      // A drag on the plan paints; Earthworks › Cut & fill opens beside it with the brush's settings.
+      // A drag on the plan paints; Earthworks › Ground opens beside it with the brush's settings.
       beginBrush()
       return true
   }

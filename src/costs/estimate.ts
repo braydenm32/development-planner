@@ -27,7 +27,7 @@ export interface CostLine {
   /** Its group; the margin and contingency are the summary under the groups. */
   group: GroupId | 'summary'
   label: string
-  /** Where its quantity comes from, in a few words: "From Cut & fill", "3 windows". */
+  /** Where its quantity comes from, in a few words: "From Earthworks › Ground", "3 windows". */
   from: string
   qty: number
   unit: Unit
@@ -196,10 +196,10 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   add('site-setup', 'site-setup', 1, { from: 'Allowance' })
   const e = q.earth
   const noEarth = 'Nothing levelled yet: draw the house’s walls'
-  add('cut', 'cut', e?.cut ?? 0, { label: 'Dig out (cut)', from: 'From Cut & fill', dp: 1, target: { kind: 'cut' }, at: 'earthworks/cut-fill', missing: e ? null : noEarth })
-  add('fill', 'fill', e?.fill ?? 0, { label: 'Fill, placed and compacted', from: 'From Cut & fill', dp: 1, target: { kind: 'fill' }, at: 'earthworks/cut-fill', missing: e ? null : noEarth })
-  if (e && e.net >= 0.05) add('spoil', 'spoil', e.net, { label: 'Take away spare earth', from: 'Cut less fill, from Cut & fill', dp: 1, target: { kind: 'cut' }, at: 'earthworks/cut-fill' })
-  if (e && e.net <= -0.05) add('import', 'import', -e.net, { label: 'Bring in fill', from: 'Fill less cut, from Cut & fill', dp: 1, target: { kind: 'fill' }, at: 'earthworks/cut-fill' })
+  add('cut', 'cut', e?.cut ?? 0, { label: 'Dig out (cut)', from: 'From Earthworks › Ground', dp: 1, target: { kind: 'cut' }, at: 'earthworks/ground', missing: e ? null : noEarth })
+  add('fill', 'fill', e?.fill ?? 0, { label: 'Fill, placed and compacted', from: 'From Earthworks › Ground', dp: 1, target: { kind: 'fill' }, at: 'earthworks/ground', missing: e ? null : noEarth })
+  if (e && e.net >= 0.05) add('spoil', 'spoil', e.net, { label: 'Take away spare earth', from: 'Cut less fill, from Earthworks › Ground', dp: 1, target: { kind: 'cut' }, at: 'earthworks/ground' })
+  if (e && e.net <= -0.05) add('import', 'import', -e.net, { label: 'Bring in fill', from: 'Fill less cut, from Earthworks › Ground', dp: 1, target: { kind: 'fill' }, at: 'earthworks/ground' })
   for (const kind of ['sleeper', 'block'] as const) {
     const r = q.retaining[kind]
     if (!r.count) continue
@@ -207,7 +207,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       from: `${plural(r.count, 'wall')}, ${r.length.toFixed(1)} m long, holding back up to ${r.maxHeight.toFixed(2)} m`,
       dp: 1,
       target: { kind: 'retaining', ids: r.ids },
-      at: 'earthworks/retaining-walls',
+      at: 'earthworks/walls',
     })
   }
   // Walls nobody has drawn yet but the cut and fill need: its vertical edges, priced as block walls.
@@ -218,7 +218,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       from: `${plural(im.count, 'implied wall')}, ${im.length.toFixed(1)} m long, holding back up to ${im.maxHeight.toFixed(2)} m`,
       dp: 1,
       target: { kind: 'cut' },
-      at: 'earthworks/cut-fill',
+      at: 'earthworks/ground',
     })
 
   // Slab and floor

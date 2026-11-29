@@ -78,7 +78,7 @@ export function namePlanStep(a: Plan, b: Plan): StepName {
 
   const retaining = (w: { kind: string }) => w.kind === 'retaining'
   const wallNoun = (ws: { kind: string }[]): [string, string] => (ws.length && ws.every(retaining) ? ['retaining wall', 'retaining walls'] : ['wall', 'walls'])
-  const wallPlace = (ws: { kind: string }[]) => (ws.length && ws.every(retaining) ? { area: 'earthworks' as const, tab: 'retaining-walls', also: ['design' as const] } : DESIGN)
+  const wallPlace = (ws: { kind: string }[]) => (ws.length && ws.every(retaining) ? { area: 'earthworks' as const, tab: 'walls', also: ['design' as const] } : DESIGN)
   const openingNoun = (os: { kind: string }[]): [string, string] => (os.every(o => o.kind === os[0]?.kind) ? (OPENING[os[0]?.kind] ?? OPENING.opening) : ['opening', 'openings'])
 
   // What each kind of thing is called, most telling first: a room drawn as a box adds walls too,
@@ -155,8 +155,8 @@ export function namePlanStep(a: Plan, b: Plan): StepName {
   const q = b.placement
   if (p.ffl !== q.ffl && p.e === q.e && p.n === q.n && p.rotation === q.rotation) return { what: 'change floor level', ...PLACE }
   if (differ(p, q)) return { what: p.rotation !== q.rotation && p.e === q.e && p.n === q.n ? 'turn the house' : 'move the house', ...PLACE }
-  if (differ(a.grading, b.grading)) return { what: 'shape the ground', area: 'earthworks', tab: 'cut-fill', also: ['design'] }
-  if (differ(a.earthworks, b.earthworks)) return { what: 'change earthworks setting', area: 'earthworks', tab: 'cut-fill' }
+  if (differ(a.grading, b.grading)) return { what: 'shape the ground', area: 'earthworks', tab: 'ground', also: ['design'] }
+  if (differ(a.earthworks, b.earthworks)) return { what: 'change earthworks setting', area: 'earthworks', tab: 'ground' }
   if (differ(a.checks, b.checks)) return { what: 'change planning check setting', area: 'approvals', tab: 'checks' }
   if (differ(a.stormwater, b.stormwater)) return { what: 'change stormwater setting', area: 'approvals', tab: 'stormwater' }
   if (differ(a.basix, b.basix)) return { what: 'change BASIX answer', area: 'approvals', tab: 'basix' }

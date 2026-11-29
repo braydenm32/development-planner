@@ -30,7 +30,7 @@ describe('panel widths', () => {
     expect(WIDE_W).toBeLessThanOrEqual(480)
     expect(rule(shell, '.float-col.wide')).toContain(`width: min(${WIDE_W}px`)
     expect(rule(shell, '.inspector.wide')).toContain(`width: min(${WIDE_W}px`)
-    expect([...WIDE_TABS].sort()).toEqual(['design/sections', 'earthworks/retaining-walls', 'site/features'])
+    expect([...WIDE_TABS].sort()).toEqual(['design/sections', 'earthworks/walls', 'site/features'])
     for (const t of WIDE_TABS) expect(TAB_PANELS[t], t).toBeDefined()
     // the phone's sheets stay full width
     expect(rule(shell, '.app-shell.phone .float-col')).toContain('width: auto;')

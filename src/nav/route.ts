@@ -7,7 +7,7 @@
 //   #/about  #/privacy  #/terms  #/accuracy   the pages about the app (no project needed)
 // Hash routes, because GitHub Pages serves one page.
 
-import { areaById, AREAS, MORE, tabIds, tabOf, type AreaId, type CanvasView } from './menu'
+import { areaById, AREAS, MORE, TAB_FOLDS, tabIds, tabOf, type AreaId, type CanvasView } from './menu'
 
 export interface AppRoute {
   kind: 'app'
@@ -18,7 +18,7 @@ export interface AppRoute {
   level?: string
   /** The selected item's id. */
   sel?: string
-  /** On More: the item a link or search opened it at (LD-31). */
+  /** On More: the item a link or search opened it at (LD-31); on a tab, the fold it opened (TAB_FOLDS). */
   item?: string
 }
 
@@ -53,6 +53,28 @@ export const MOVED: Record<string, [AreaId, string]> = {
   'earthworks/stormwater': ['approvals', 'stormwater'],
   // The Levels tab is named Levels but lives at floors: its name in the address works too.
   'design/levels': ['design', 'floors'],
+  // Earthworks' four tabs (FL-22): Cut & fill became Ground, Retaining walls became Walls, and
+  // More went, its settings beside what they change (the survey coordinates in Site › More).
+  'earthworks/cut-fill': ['earthworks', 'ground'],
+  'earthworks/retaining-walls': ['earthworks', 'walls'],
+  'earthworks/more': ['earthworks', 'ground'],
+}
+
+/** More items that moved, by their old `area/more/item`, to the `area/tab/item` they are at now. */
+export const MOVED_ITEMS: Record<string, [AreaId, string, string?]> = {
+  'earthworks/more/origin': ['site', MORE, 'origin'],
+  'earthworks/more/earthworks-margin': ['earthworks', 'ground', 'under-floor'],
+  'earthworks/more/slab-bed': ['earthworks', 'ground', 'under-floor'],
+  'earthworks/more/subfloor-gap': ['earthworks', 'ground', 'under-floor'],
+  'earthworks/more/retaining-offer': ['earthworks', 'walls'],
+}
+
+/**
+ * A tab by its id now, for one that moved or was renamed: code or a saved place that still names
+ * `earthworks/cut-fill` lands on Ground. Unknown tabs are left as they are.
+ */
+export function currentTab(area: AreaId, tab: string): [AreaId, string] {
+  return MOVED[`${area}/${tab}`] ?? [area, tab]
 }
 
 /** The page a route is on, whatever is selected or which level shows: an area's tab, or a page of its own. */
@@ -88,6 +110,9 @@ export function parseHash(hash: string): Route | null {
   if (page && parts.length === 1) return { kind: 'page', page }
   if (parts[0] === 'projects') return parts[1] === 'archived' ? ARCHIVED_PROJECTS : parts[1] === 'new' ? NEW_PROJECT : PROJECTS
   // Tabs that moved keep their old links working: Checks, BASIX and Stormwater went to Approvals.
+  // A More item that moved goes where it is now (the plan origin to Site › More).
+  const movedItem = MOVED_ITEMS[`${parts[0]}/${parts[1]}/${parts[2]}`]
+  if (movedItem) parts.splice(0, 3, ...(movedItem.filter(Boolean) as string[]))
   const moved = MOVED[`${parts[0]}/${parts[1]}`]
   if (moved) parts.splice(0, 2, ...moved)
   const area = areaById(parts[0] ?? '')
@@ -102,6 +127,8 @@ export function parseHash(hash: string): Route | null {
   if (level) route.level = level
   if (sel) route.sel = sel
   if (tab === MORE && parts[2] && area.more.items.some(i => i.id === parts[2])) route.item = parts[2]
+  // A fold in a tab's panel (Earthworks › Ground › Under the floor) opens from a link too (FL-11).
+  if (tab !== MORE && parts[2] && TAB_FOLDS[`${area.id}/${tab}`]?.includes(parts[2])) route.item = parts[2]
   return route
 }
 
@@ -119,6 +146,7 @@ export function unknownHash(hash: string): boolean {
   if (!parts) return true
   if (PAGE_IDS.some(p => p === parts[0])) return parts.length !== 1
   if (parts[0] === 'projects') return parts.length > 1 && parts[1] !== 'archived' && parts[1] !== 'new'
+  if (MOVED_ITEMS[`${parts[0]}/${parts[1]}/${parts[2]}`]) return false
   const moved = MOVED[`${parts[0]}/${parts[1]}`]
   if (moved) parts.splice(0, 2, ...moved)
   const area = areaById(parts[0] ?? '')
@@ -128,6 +156,7 @@ export function unknownHash(hash: string): boolean {
 
 /** An area's own tab, on its own canvas. */
 export function areaRoute(id: AreaId, tab?: string): AppRoute {
+  if (tab) [id, tab] = currentTab(id, tab)
   const area = areaById(id)!
   const t = tab ?? area.defaultTab
   return { kind: 'app', area: area.id, tab: t, view: tabOf(area, t)?.view ?? area.view }
@@ -155,6 +184,7 @@ export function resumeRoute(place?: string | null): AppRoute {
 
 /** Going to a tab: the same canvas within an area, the tab's own canvas from another area; the level and selection stay. */
 export function tabRoute(from: Route, area: AreaId, tab: string): AppRoute {
+  ;[area, tab] = currentTab(area, tab)
   const target = areaRoute(area, tab)
   if (from.kind !== 'app') return target
   const t = tabOf(areaById(area)!, tab)

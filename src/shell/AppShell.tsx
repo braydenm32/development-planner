@@ -502,7 +502,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const showPanel = hasPanel && !panelHidden
   // A retaining wall's panel is the Retaining walls tab in Earthworks, and the inspector elsewhere.
   const selRetaining = !!loaded && selection?.type === 'wall' && loaded.plan.walls.some(w => w.id === selection.id && isRetaining(w))
-  const inTab = selRetaining && tabKey === 'earthworks/retaining-walls' && showPanel
+  const inTab = selRetaining && tabKey === 'earthworks/walls' && showPanel
   // While the tab asks about a wall, the tool's own card steps aside.
   const toolCard = rail && hasToolCard(tool) && TAB_TOOL[tabKey] !== tool && !inTab
   const inspector = !report && inspectorShows(canvasKind, !!loaded, !!selection, inTab)
@@ -662,7 +662,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
     lastSel.current = selId
     if (!selRetaining || area.id !== 'earthworks') return
     const r = useRouter.getState().route
-    if (r.kind === 'app' && r.tab !== 'retaining-walls') navigate(tabRoute(r, 'earthworks', 'retaining-walls'))
+    if (r.kind === 'app' && r.tab !== 'walls') navigate(tabRoute(r, 'earthworks', 'walls'))
     else setPanelHidden(false)
   }, [selId, selRetaining, area.id, setPanelHidden])
 
@@ -836,7 +836,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
 
 /** Where a thing read in Approvals or Share is changed, and the way there with it still selected. */
 function changedIn(retaining: boolean) {
-  const [area, tab] = retaining ? (['earthworks', 'retaining-walls'] as const) : (['design', 'plan'] as const)
+  const [area, tab] = retaining ? (['earthworks', 'walls'] as const) : (['design', 'plan'] as const)
   return {
     text: retaining ? 'This is for reading here. Retaining walls are changed in Earthworks.' : 'This is for reading here. The house is changed in Design.',
     label: retaining ? 'Go to Earthworks' : 'Go to Design',
