@@ -61,6 +61,12 @@ export interface Platform {
    * holds them. Only its own footprint is levelled.
    */
   sheer?: boolean
+  /**
+   * Its edges stop in a vertical face, held by a retaining wall, instead of a batter: past its
+   * level margin the ground stays natural. 'cut' or 'fill' holds only that kind of edge (older
+   * plans whose one slope was set to Retaining wall); the other still batters.
+   */
+  walled?: 'both' | 'cut' | 'fill'
 }
 
 /**
@@ -117,6 +123,9 @@ export interface PreparedPlatform {
   follow: Float32Array | null
   /** A ramp's level at each end, its own or the finished ground's there. */
   ends: [number, number] | null
+  /** Its cut (or fill) edges stop in a vertical face: no batter (Platform.walled). */
+  wallCut?: boolean
+  wallFill?: boolean
 }
 
 export interface EarthworksResult {
@@ -401,6 +410,8 @@ export function prepareEarthworks(
       levels: null,
       follow: null,
       ends: null,
+      ...(pf.walled === 'both' || pf.walled === 'cut' ? { wallCut: true } : {}),
+      ...(pf.walled === 'both' || pf.walled === 'fill' ? { wallFill: true } : {}),
     }
     return out
   })
@@ -528,7 +539,7 @@ function designAt(prep: PreparedEarthworks, k: number, shift: number, noRamps = 
     if (pad && owner >= 0 && owner !== n) continue
     const level = p.levels && p.follow ? p.levels[k] + shift * p.follow[k] : p.fixed ? p.level : p.level + shift
     if (p.cut) {
-      const c = d === 0 ? level : level + d / cutBatter
+      const c = d === 0 ? level : p.wallCut ? Infinity : level + d / cutBatter
       if (pad) {
         if (c < padCut) {
           padCut = c
@@ -540,7 +551,7 @@ function designAt(prep: PreparedEarthworks, k: number, shift: number, noRamps = 
       }
     }
     if (p.fill) {
-      const f = d === 0 ? level : level - d / fillBatter
+      const f = d === 0 ? level : p.wallFill ? -Infinity : level - d / fillBatter
       if (pad) {
         if (f > padFill) {
           padFill = f
@@ -639,6 +650,20 @@ export function evaluateEarthworks(prep: PreparedEarthworks, shift = 0): Earthwo
     maxFill,
     boundaryEdges: [...edges].sort((p, q) => p - q),
   }
+}
+
+/**
+ * The boundary edges (by index) the earthworks run into, as EvaluateEarthworks gives them, worked
+ * out only at the nodes next to the boundary: cheap enough to ask again with some platforms left out.
+ */
+export function boundaryEdgesOf(prep: PreparedEarthworks, shift = 0): number[] {
+  const n = prep.natural
+  const edges = new Set<number>()
+  for (let k = 0; k < n.z.length; k++) {
+    if (!prep.inside[k] || prep.edgeNear[k] < 0 || edges.has(prep.edgeNear[k])) continue
+    if (Math.abs(designAt(prep, k, shift) - n.z[k]) > 0.05) edges.add(prep.edgeNear[k])
+  }
+  return [...edges].sort((p, q) => p - q)
 }
 
 /** How far to raise (or lower) every platform (but fixed ones) so cut and fill balance, or null if they can't. */

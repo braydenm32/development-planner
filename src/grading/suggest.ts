@@ -149,6 +149,8 @@ export interface WallSuggestion {
   engineer: boolean
   /** An implied wall that is the step between two of the house's pads (a split level), whatever the slopes are set to. */
   step?: true
+  /** A wall a thing's edge choice makes (src/plan/edges.ts): Walls all round, or Walls where needed. */
+  edge?: 'walls' | 'auto'
 }
 
 /** A suggestion already turned down: a point on its line and its direction (degrees, 0 to 180), in the survey's local frame. */
@@ -307,7 +309,8 @@ export function suggestWalls(inp: SuggestInput): WallSuggestion[] {
       const outside = f.sample(pos[0] + n[0] * 0.3, pos[1] + n[1] * 0.3)
       const kind = outside > L + TOUCH ? 'cut' : outside < L - TOUCH ? 'fill' : null
       if (!kind || (kind === 'cut' && !P.cut) || (kind === 'fill' && !P.fill)) continue
-      const batter = kind === 'cut' ? prep.opts.cutBatter : prep.opts.fillBatter
+      // A thing whose edge choice is Walls has no batter that way (src/plan/edges.ts).
+      const batter = kind === 'cut' ? (P.wallCut ? 0 : prep.opts.cutBatter) : P.wallFill ? 0 : prep.opts.fillBatter
       const wall = Math.abs(outside - L)
       if (wall < MIN_WALL_HEIGHT) continue
       // No batter: a vertical edge, which is a wall whatever else is near it.

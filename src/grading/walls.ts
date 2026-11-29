@@ -20,13 +20,13 @@ export const SUGGESTED_THICKNESS = 0.2
 const isHouse = (id: string | undefined) => isPadId(id) || isPiersId(id) || !!id?.startsWith('slab:')
 
 /** The house pad, its piers and its slabs are one family; the ground beside retaining walls is already held. */
-function family(p: PreparedPlatform): string | null {
+export function edgeWallFamily(p: PreparedPlatform): string | null {
   if (isHouse(p.id)) return 'house'
   if (p.id?.startsWith(BENCH_PREFIX)) return null
   return p.id ?? 'other'
 }
 
-function label(p: PreparedPlatform): string {
+export function edgeWallLabel(p: PreparedPlatform): string {
   if (isPadId(p.id) || isPiersId(p.id)) return 'the house'
   if (p.id?.startsWith('slab:')) return 'a slab'
   if (p.id?.startsWith('grade:')) return 'other painted ground'
@@ -67,8 +67,8 @@ const inputs = (survey: Pick<Survey, 'boundary'>, earth: Earth) => ({
   // A pool's shell only holds its own hole: retaining walls are what stop a batter.
   barriers: earth.strips.filter(s => !s.shell).map(s => [s.a, s.b] as [Vec2, Vec2]),
   sources: earth.prep.platforms.flatMap(p => (p.id && (isPadId(p.id) || p.id.startsWith('slab:') || p.id.startsWith('grade:')) ? [p.id] : [])),
-  family,
-  label,
+  family: edgeWallFamily,
+  label: edgeWallLabel,
   thickness: SUGGESTED_THICKNESS,
 })
 
