@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { TAB_PANELS } from '../sections'
-import { INSPECTOR_W, PANEL_W, WIDE_TABS, WIDE_W } from '../panelWidth'
+import { INSPECTOR_W, PANEL_W, panelIsWide, WIDE_TABS, WIDE_W } from '../panelWidth'
 
 const css = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
@@ -69,5 +69,12 @@ describe('long words in the panels', () => {
     // a one-line note is about 46 px tall, a two-line one about 60
     expect(lifted).toBeGreaterThanOrEqual(Math.max(toast(css('../shell.css')), sfToast) + 60 + 16)
     expect(rule(flow, 'body:has(.app-shell .toast):has(.sf-toast) .flow-card')).toMatch(/bottom: \d+px/)
+  })
+})
+
+describe('Earthworks tabs', () => {
+  it('are all as wide, so the plan stays put from tab to tab (TI-14)', () => {
+    for (const t of Object.keys(TAB_PANELS).filter(k => k.startsWith('earthworks/'))) expect(panelIsWide(t), t).toBe(true)
+    expect(panelIsWide('design/plan')).toBe(false)
   })
 })
