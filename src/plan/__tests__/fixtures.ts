@@ -50,6 +50,9 @@ export function garageFloor(): Plan {
     stairs: [],
     furniture: [],
     placement: { e: 1005, n: 1000, rotation: 0, ffl: 84 },
+    // The tests on this house were measured with the 0.5 m level area past the slab the app started
+    // with before the builder's 1 m (src/plan/builderDefaults.ts): saved, as an older project has it.
+    earthworks: { margin: 0.5, cutBatter: 2, fillBatter: 2, subfloor: 0.4 },
   }
 }
 

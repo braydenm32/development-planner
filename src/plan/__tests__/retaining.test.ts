@@ -29,10 +29,13 @@ import {
   retainingSolid,
   sideBearing,
   sideChange,
+  sideChangeAt,
+  topAt,
   type RetainingProfile,
 } from '../retaining'
 import {
   cancelNewRetaining,
+  keepAskedHeights,
   keepNewRetaining,
   leaveNewRetaining,
   newRetainingWall,
@@ -43,7 +46,7 @@ import {
   useRetaining,
   waitingForSide,
 } from '../retainingSession'
-import { sideLabel } from '../../components/retainingWords'
+import { benchNote, retainingTypes, sideLabel } from '../../components/retainingWords'
 import { usePlan } from '../store'
 import { earthFrom, earthInputs } from '../useEarthworks'
 import { garageFloor } from './fixtures'
@@ -110,7 +113,8 @@ describe('retaining walls', () => {
     expect(p.faceArea).toBeLessThan(p.length * p.maxHeight)
     // Mid-wall the ground behind is natural (near the ends the batter wraps round), and the top stands just above it.
     const mid = p.samples.find(x => Math.abs(x.s - 5.5) < 0.01)!
-    expect(mid.left).toBeCloseTo(natural([4.5, 17.45]), 1)
+    // Read at its face (CE-10), y 17.1, not 0.35 m further behind it.
+    expect(mid.left).toBeCloseTo(natural([4.5, 17.1]), 1)
     expect(p.top[0]).toBeLessThan(mid.left + RETAINING_FREEBOARD)
     expect(p.top[1]).toBeGreaterThan(mid.left + RETAINING_FREEBOARD)
     // Drawn on the house square to north, so the high side is due north.
@@ -214,9 +218,9 @@ describe('retaining walls told what to hold', () => {
     const ground = evaluateEarthworks(prep).grid
     const prof = retainingProfile(w, p, survey.origin, ground)
     const pad = housePadRL(p)
-    // Past the open area's slab (which is higher, and wins where it is level): natural ground 0.45 m behind, the pad in front.
+    // Past the open area's slab (which is higher, and wins where it is level): natural ground at its face behind (CE-10), the pad in front.
     const mid = prof.samples.find(x => Math.abs(x.s - 9.5) < 0.01)!
-    const behind = toSite([8.5, 17.45], p.placement, survey.origin)
+    const behind = toSite([8.5, 17.1], p.placement, survey.origin)
     expect(mid.right).toBeCloseTo(pad, 4)
     expect(mid.left).toBeCloseTo(terrain.grid.sample(behind[0], behind[1]), 4)
     expect(prof.high).toBe('left')
@@ -252,7 +256,7 @@ describe('retaining walls told what to hold', () => {
     expect(retainingProfile({ ...backWall, retain: { high: 'right' } }, plan, survey.origin, ground).high).toBe('right')
   })
 
-  it('a wall just drawn can be placed, or cancelled; Undo brings a cancelled one back', () => {
+  it('a wall just drawn is kept, or deleted from its panel; Undo brings a deleted one back', () => {
     const { plan, survey, terrain } = setup(false)
     const st = usePlan.getState()
     st.load(plan)
@@ -276,11 +280,12 @@ describe('retaining walls told what to hold', () => {
     keepNewRetaining()
     expect(useRetaining.getState().newWall).toBeNull()
     expect(usePlan.getState().plan!.walls.some(x => x.id === again.id)).toBe(true)
-    // Selecting something else also stops asking about it.
+    // Selecting something else also stops asking about it, and it stays.
     const third = newRetainingWall(plan, 'level_ground', [-1, 18], [10, 18], 0.2, survey.origin, terrain.grid)
     placeRetainingWall(third)
     usePlan.getState().select({ type: 'room', id: 'r1' })
     expect(useRetaining.getState().newWall).toBeNull()
+    expect(usePlan.getState().plan!.walls.some(x => x.id === third.id)).toBe(true)
   })
 
   it('keeps its levels through saving and loading', async () => {
@@ -369,7 +374,7 @@ describe('the height question', () => {
     // Next to the house the ground can't stand much above its pad: the pad's batters set it.
     expect(after.prof.maxHeight).toBeLessThan(2.95)
     expect(asked.askedHeight).toBe(3)
-    expect(heightNote(asked, after.prof, after.plan)).toMatch(new RegExp(`^Most the ground allows here is ${after.prof.maxHeight.toFixed(2)} m: `))
+    expect(heightNote(asked, after.prof, after.plan)).toMatch(new RegExp(`^You asked for 3.00 m. Most the ground allows here is ${after.prof.maxHeight.toFixed(2)} m: `))
   })
 
   it('says so when the ground gives another height, and why', () => {
@@ -386,7 +391,7 @@ describe('the height question', () => {
       top: [pad + 0.1, pad + 0.1],
       high: 'left',
     }
-    expect(heightNote(w.retain, capped, plan)).toBe('Most the ground allows here is 1.70 m: the house pad meets the wall there.')
+    expect(heightNote(w.retain, capped, plan)).toBe('You asked for 2.50 m. Most the ground allows here is 1.70 m: the house pad meets the wall there.')
     expect(heightNote({ ...w.retain!, askedHeight: 1.7 }, capped, plan)).toBeNull()
     expect(heightNote({ high: 'left' }, capped, plan)).toBeNull()
   })
@@ -480,22 +485,40 @@ describe('a wall just drawn', () => {
     expect(walls()).toHaveLength(1)
   })
 
-  it('goes again when it is left unanswered, and Undo brings it back asking', () => {
+  // TI-02: drawn means kept, like a house wall or an outdoor area. Leaving its panel unanswered
+  // (another tab, selection or tool) used to take it off; now it stays with the side and height it showed.
+  it('stays when it is left unanswered, and Undo takes it off as one step', () => {
     const base = setup(false)
     usePlan.getState().load(base.plan)
     const w = draw(base)
-    expect(walls()[0].retain?.draft).toBe(true)
-    // Leaving it (for another tab, here) with no answer takes it off.
+    expect(walls()[0].retain?.draft).toBeUndefined()
+    const steps = usePlan.getState().past.length
     leaveNewRetaining()
-    expect(walls()).toHaveLength(0)
+    expect(walls().map(x => x.id)).toEqual([w.id])
     expect(useRetaining.getState().newWall).toBeNull()
+    expect(usePlan.getState().past.length).toBe(steps)
+    // Another selection or tool leaves it on the plan too.
+    const second = draw(base)
+    usePlan.getState().select({ type: 'room', id: 'r1' })
+    usePlan.getState().setTool('select')
+    expect(walls().map(x => x.id)).toEqual([w.id, second.id])
     usePlan.getState().undo()
     expect(walls().map(x => x.id)).toEqual([w.id])
-    expect(useRetaining.getState().newWall).toBe(w.id)
-    expect(usePlan.getState().selection).toEqual({ type: 'wall', id: w.id })
-    // Selecting something else leaves it too.
-    usePlan.getState().select({ type: 'room', id: 'r1' })
-    expect(walls()).toHaveLength(0)
+  })
+
+  // TI-01: a wall drawn, its panel never answered, then a second wall drawn: both are in the plan
+  // as saved, and both come back when it's opened again.
+  it('a first wall left unanswered while a second is drawn survives saving and opening again', async () => {
+    const { parsePlanFile } = await import('../store')
+    const base = setup(false)
+    usePlan.getState().load(base.plan)
+    const first = draw(base)
+    const second = newRetainingWall(usePlan.getState().plan!, 'level_ground', [-1, 19], [10, 19], 0.2, base.survey.origin, base.terrain.grid)
+    placeRetainingWall(second)
+    keepNewRetaining()
+    const saved = JSON.stringify(usePlan.getState().plan)
+    usePlan.getState().load(parsePlanFile(saved))
+    expect(walls().map(x => x.id)).toEqual([first.id, second.id])
   })
 
   it('stays once it is kept or answered', () => {
@@ -512,11 +535,17 @@ describe('a wall just drawn', () => {
     expect(walls().map(x => x.id)).toEqual([kept.id, answered.id])
   })
 
-  it('a draft saved and opened again is gone', () => {
+  // An older save can hold a wall still waiting for Keep: it opens as a wall like any other (TI-01).
+  it('a draft from an older save opens kept, never dropped', async () => {
+    const { parsePlanFile } = await import('../store')
     const base = setup(false)
     const draft: Wall = { ...southWall, retain: { high: 'left', highLevel: 'pad', draft: true } }
+    const read = parsePlanFile(JSON.stringify({ ...base.plan, walls: [...base.plan.walls, draft] }))
+    expect(read.walls.find(x => x.id === southWall.id)?.retain).toEqual({ high: 'left', highLevel: 'pad' })
+    // Loaded straight (not read from a file), it's kept too.
     usePlan.getState().load({ ...base.plan, walls: [...base.plan.walls, draft] })
-    expect(walls()).toHaveLength(0)
+    expect(walls().map(x => x.id)).toEqual([southWall.id])
+    expect(walls()[0].retain?.draft).toBeUndefined()
   })
 })
 
@@ -566,5 +595,89 @@ describe('a retaining wall against the house', () => {
     // a wall clear of the house isn't capped
     const clear = retainingProfile(backWall, { ...plan, walls: [...plan.walls, backWall] }, [1000, 1000], terrain.grid)
     expect(houseCaps(clear, plan).every(c => c === null)).toBe(true)
+  })
+})
+
+// TI-07: the panel's type choice is a retaining wall's own (block or sleepers), never a house wall's kind.
+describe("a retaining wall's type", () => {
+  it('offers only block and sleepers, and keeps an odd thickness as Custom', () => {
+    const types = retainingTypes(0.2)
+    expect(types.map(t => t.id)).toEqual([0.2, 0.15])
+    expect(types.map(t => t.label).join(' ')).not.toMatch(/External|Internal/)
+    expect(retainingTypes(0.25).at(-1)).toEqual({ id: 0.25, label: 'Custom, 250 mm' })
+  })
+})
+
+// TI-08: a top typed below the earth behind the wall can't leave the earth floating over a stump.
+describe('a top of wall below the earth', () => {
+  it('stands at the earth there, so the wall is at least as high as what it holds', () => {
+    const w: Wall = { ...backWall, retain: { high: 'left', top: 45 } }
+    expect(topAt(w, { left: 46.02, right: 45.04 })).toBeCloseTo(46.02, 9)
+    // A top above the earth is kept as typed.
+    expect(topAt({ retain: { high: 'left', top: 46.5 } }, { left: 46.02, right: 45.04 })).toBe(46.5)
+    const prof: RetainingProfile = { wall: w, length: 1, samples: [{ s: 0, left: 46.02, right: 45.04 }], maxHeight: 0.98, faceArea: 0.98, top: [46.02, 46.02], high: 'left' }
+    expect(exposedHeight(prof)).toBeCloseTo(0.98, 9)
+  })
+})
+
+// TI-05: a wall asked to hold back 0.5 m, slid 2 m across the slope, still holds back about 0.5 m.
+describe('a wall moved', () => {
+  it('keeps the height it was asked to hold, not its earth-side RL', () => {
+    const base = bare(setup(false))
+    const r = retainDefaults(contourWall, base.plan, base.survey.origin, base.terrain.grid)
+    const now = measured(base, { ...contourWall, retain: r })
+    const asked: Wall = { ...contourWall, retain: levelsForHeight(r, now.plan, now.prof, 0.5) }
+    const before: Plan = { ...base.plan, walls: [asked] }
+    // The finished ground as it was before the move, as the plan has it while the wall is dragged.
+    const ground = measured(base, asked).earth.result.grid
+    for (const dy of [-2, 2]) {
+      const slid: Wall = { ...asked, a: [asked.a[0], asked.a[1] + dy], b: [asked.b[0], asked.b[1] + dy] }
+      const kept = keepAskedHeights(before, { ...before, walls: [slid] }, base.survey.origin, ground).walls[0]
+      expect(kept.retain?.askedHeight).toBe(0.5)
+      expect(measured(base, kept).prof.maxHeight).toBeCloseTo(0.5, 1)
+      // Left with its old RL it would hold something else.
+      expect(Math.abs(measured(base, slid).prof.maxHeight - 0.5)).toBeGreaterThan(0.15)
+    }
+    // A wall that didn't move is left alone.
+    expect(keepAskedHeights(before, before, base.survey.origin, ground)).toBe(before)
+  })
+})
+
+// CE-10: heights were read 0.35–0.45 m off each face, so on a slope a wall was overstated by the
+// slope times that gap (on 1 in 4, a 0.55 m wall showed over 600 mm). They're read at the faces now.
+describe('the ground either side of a wall', () => {
+  it('is read at its faces, on natural ground and on finished ground that is still natural there', () => {
+    const { plan, survey, terrain, natural, ground } = setup(true)
+    const nat = retainingProfile(backWall, plan, survey.origin, terrain.grid)
+    const mid = nat.samples.find(x => Math.abs(x.s - 5.5) < 0.01)!
+    expect(mid.left).toBeCloseTo(natural([4.5, 17.1]), 3)
+    expect(mid.right).toBeCloseTo(natural([4.5, 16.9]), 3)
+    // A wall that only follows the ground holds back no more than the slope across its own thickness.
+    expect(nat.maxHeight).toBeLessThan(0.06)
+    // On the finished ground, the earth side mid-wall is natural ground: read at the face too.
+    const fin = retainingProfile(backWall, plan, survey.origin, ground).samples.find(x => Math.abs(x.s - 5.5) < 0.01)!
+    expect(fin.left).toBeCloseTo(natural([4.5, 17.1]), 2)
+  })
+})
+
+// NU-12: the section's labels say what the section shows where it's drawn, not the most along the wall.
+describe("a section's side labels", () => {
+  it('read the ground at the section, not the batter round the ends', () => {
+    const w: Wall = { ...backWall, retain: { high: 'left' } }
+    const mk = (left: number[]): RetainingProfile => ({ wall: w, length: 4, samples: left.map((l, s) => ({ s, left: l, right: 80 })), maxHeight: 0, faceArea: 0, top: [0, 0], high: 'left' })
+    const natural = mk([82, 82, 82, 82, 82])
+    // Untouched mid-wall, cut 1.05 m at its end by a batter wrapping round.
+    const finished = mk([80.95, 82, 82, 82, 82])
+    expect(sideChange(finished, natural, 'left').cut).toBeCloseTo(1.05, 9)
+    expect(sideChangeAt(finished, natural, 'left', 2)).toEqual({ cut: 0, fill: 0, net: 0 })
+    expect(sideChangeAt(finished, natural, 'left', 0.2).cut).toBeCloseTo(1.05, 9)
+  })
+})
+
+// NU-25: a wall that adds digging says why (the bench levelled between it and the house), and what digs least.
+describe('the gap to the house', () => {
+  it('says the bench is why the cut goes up, only when it does', () => {
+    expect(benchNote(1.81, 8.5)).toBe('Levelled to the house pad, as a bench between them. Levelling those 1.8 m is why the wall adds 8.5 m³ of cut: a gap of 0, the wall against the house, digs least.')
+    expect(benchNote(1.81, 0.2)).toBe('Levelled to the house pad, as a bench between them.')
   })
 })

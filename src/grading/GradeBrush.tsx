@@ -3,7 +3,7 @@
 // the suggested retaining walls with Add and Dismiss. PlanEditor hands it the pointer, clicks and
 // keys first, and renders `over`.
 
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { CanvasFrame } from '../components/canvasFrame'
 import { useCheckTrees } from '../checks/siteTrees'
 import type { Vec2 } from '../lib/geom'
@@ -17,11 +17,13 @@ import { usePlan, type Tool } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { showToast } from '../safety/store'
 import { areaLabelAt, areaName, areaOutline, paintPlan, strokeCells } from './model'
-import { BRUSH_KEY, beginBrush, onCutFill, setBrushLevel, stepBrushRadius, stopBrush, stopLevelPick, useBrush } from './store'
+import { BRUSH_KEY, beginBrush, isGroundTab, isWallsTab, onCutFill, setBrushLevel, stepBrushRadius, stopBrush, stopLevelPick, useBrush } from './store'
 import { addSuggestion, dismissWall } from './actions'
 import { Suggested } from './SuggestedWall'
 import { placeTags } from './tags'
+import { useCovers } from '../phone/covers'
 import { planWallSuggestions } from './walls'
+import { useSuggester } from './words'
 import './grading.css'
 
 /** A contour this close to the pointer (px) is the one picked; a finger reaches further. */
@@ -46,11 +48,15 @@ export interface GradeBrushArgs {
   touch: boolean
   /** The plan's size on screen (px), so the suggestions' tags stay clear of the buttons round its edges. */
   size?: { w: number; h: number }
+  /** The plan itself, so the tags keep out from under the buttons over it, wherever they really are (AP-10). */
+  svg?: RefObject<SVGSVGElement | null>
 }
+
+const NO_SVG: RefObject<SVGSVGElement | null> = { current: null }
 
 /** Which Earthworks tab is open, if any. */
 function earthTab(r: ReturnType<typeof useRouter.getState>['route']): string | null {
-  return r.kind === 'app' && r.area === 'earthworks' ? (r.tab ?? 'cut-fill') : null
+  return r.kind === 'app' && r.area === 'earthworks' ? (r.tab ?? 'ground') : null
 }
 
 export function useGradeBrush(a: GradeBrushArgs) {
@@ -60,7 +66,9 @@ export function useGradeBrush(a: GradeBrushArgs) {
   const tab = earthTab(route)
   const brush = useBrush()
   const trees = useCheckTrees()
-  const active = brush.on && tab === 'cut-fill' && !viewOnly
+  const suggester = useSuggester()
+  const covers = useCovers(a.svg ?? NO_SVG, !!tab)
+  const active = brush.on && isGroundTab(tab ?? undefined) && !viewOnly
   const painting = active && !brush.picking && (brush.mode === 'erase' || brush.rl !== null)
   const o = survey.origin
   // Survey coordinates (eastings, northings) to and from the house frame.
@@ -75,9 +83,9 @@ export function useGradeBrush(a: GradeBrushArgs) {
   const [strokePts, setStrokePts] = useState<Vec2[] | null>(null)
   const stroke = useRef<{ pts: Vec2[]; cells: Set<string> } | null>(null)
 
-  // Leaving Cut & fill, or picking up a drawing tool, puts the brush down.
+  // Leaving Ground, or picking up a drawing tool, puts the brush down.
   useEffect(() => {
-    if (brush.on && tab !== 'cut-fill') stopBrush()
+    if (brush.on && !isGroundTab(tab ?? undefined)) stopBrush()
   }, [brush.on, tab])
   useEffect(() => {
     if (a.tool !== 'select') stopBrush()
@@ -157,7 +165,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
         // One key took you to another area: say where, with the way back.
         if (!onCutFill(from))
           showToast({
-            text: 'Grading brush: you’re now in Earthworks › Cut & fill.',
+            text: 'Grading brush: you’re now in Earthworks › Ground.',
             link: {
               label: 'Back',
               go: () => {
@@ -195,7 +203,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
   // ---- what it draws ----
   const g = plan.grading
   const path = (pts: Vec2[], close = true) => (pts.length ? `M${pts.map(p => SA(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
-  const suggestions = tab === 'cut-fill' || tab === 'retaining-walls' ? planWallSuggestions(plan, survey, earth ?? null, trees) : []
+  const suggestions = isGroundTab(tab ?? undefined) || isWallsTab(tab ?? undefined) ? planWallSuggestions(plan, survey, earth ?? null, trees, suggester) : []
   let under: ReactNode = null
   let over: ReactNode = null
   if (tab) {
@@ -232,7 +240,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
             const ends = suggestions.map(s => ({ A: scr(s.a), B: scr(s.b), height: s.height, implied: s.rule === 'implied' }))
             const ins = frame?.insets
             const view = a.size && ins ? { x0: ins.l, y0: ins.t, x1: a.size.w - ins.r, y1: a.size.h - ins.b } : undefined
-            const at = placeTags(ends, !viewOnly, view)
+            const at = placeTags(ends, !viewOnly, view, covers)
             return [
               ...suggestions.map((s, n) => <path key={`l${n}`} className={`grade-suggest-line${s.rule === 'implied' ? ' implied' : ''}`} d={`M${s.path.map(p => scr(p).map(v => v.toFixed(1)).join(' ')).join('L')}`} />),
               ...suggestions.map((s, n) => (

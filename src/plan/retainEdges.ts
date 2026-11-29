@@ -1,4 +1,6 @@
-// Retaining walls all the way round a slab or the house, so its levelled ground stops dead at its
+// Older plans: retaining walls all the way round a slab or the house, as "Retain the edges" added
+// them (now each thing's edge choice, src/plan/edges.ts; these are kept as drawn walls when such a
+// plan opens, so its walls and volumes stay the same). Its levelled ground stops dead at its
 // edge: the walls are barriers the batters can't cross (src/lib/earthworks.ts), and a closed ring
 // leaves them no way round. The walls are ordinary retaining walls, so the checks, costs, 3D view
 // and print count them like any other, and each can be moved or deleted on its own.

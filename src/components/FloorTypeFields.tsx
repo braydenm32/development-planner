@@ -73,11 +73,11 @@ export function LevelFloorType({ plan, level, onGround }: { plan: Plan; level: s
       {grounded && <MoreLink shown={choices.filter(c => c.id !== FRAMED_FLOOR.id).length} onMore={() => setMore(true)} />}
       <p className="muted small">
         {t === 'framed' ? FRAMED_FLOOR.earthworks : `${floorTypeInfo(t).earthworks} Rooms follow this unless a room says otherwise.`}
-        {grounded && !lowest && ` It’s within ${gap} of the ground under its walls, so it can sit on it.`}
+        {grounded && !lowest && (t === 'framed' ? ` It’s within ${gap} of the ground under its walls.` : ` It’s within ${gap} of the ground under its walls, so it can sit on it.`)}
         {!grounded && !high && (drawn ? ' This level is well above the ground.' : ' Once it has walls, the app can tell whether it sits on the ground, and asks how it’s built if it does.')}
       </p>
       {high && <p className="small floor-type-warn">This level is more than {gap} above the ground under all its walls: built this way it needs a lot of fill or tall piers.</p>}
-      {t !== 'framed' && floorTypeInfo(t).ground === 'natural' && (
+      {(t === 'framed' || floorTypeInfo(t).ground === 'natural') && (
         <PiersCut plan={plan} level={level} rings={buildingOutline(planarFaces(plan.walls.filter(w => w.level === level))).outlines} />
       )}
     </div>

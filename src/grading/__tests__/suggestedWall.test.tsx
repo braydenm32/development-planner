@@ -36,6 +36,16 @@ describe('a suggested wall’s buttons on the plan', () => {
   })
 })
 
+describe('a suggested wall’s tag sits outside the levelled ground, by its line (NU-24)', () => {
+  it('goes on the batter’s side, away from the levelled ground', () => {
+    // A suggestion runs with its levelled ground on its left on the site; on the screen (y down) a
+    // line running down the page then has that ground to the screen's left, so the tag goes right.
+    const line = { A: [300, 100] as [number, number], B: [300, 400] as [number, number], height: 1 }
+    const [at] = placeTags([line], true)
+    expect(at[0]).toBeGreaterThan(300)
+  })
+})
+
 describe('a suggested wall’s tag stays in the open plan (final check, problem 4)', () => {
   it('slides left so Add and Dismiss are clear of the buttons down the right', () => {
     const line = { A: [300, 100] as [number, number], B: [300, 400] as [number, number], height: 1 }
@@ -45,5 +55,35 @@ describe('a suggested wall’s tag stays in the open plan (final check, problem 
     const [at] = placeTags([line], true, { x0: 0, y0: 0, x1: 330, y1: 600 })
     expect(at[0] - w / 2 + total + 2).toBeLessThanOrEqual(330.01)
     expect(at[0] - w / 2 - 2).toBeGreaterThanOrEqual(0)
+  })
+})
+
+describe('a suggested wall’s tag keeps out from under the view buttons (AP-10, AP-15)', () => {
+  it('takes a finger’s tap 44 px tall round Add and Dismiss, without the two bands overlapping', () => {
+    const html = renderToStaticMarkup(
+      <svg>
+        <Suggested n={1} s={wall} at={[100, 100]} readOnly={false} onAdd={() => {}} onDismiss={() => {}} />
+      </svg>,
+    )
+    const hits = [...html.matchAll(/translate\(([-\d.]+) [-\d.]+\)"><rect [^>]*>(?:<\/rect>)?<rect class="hit" x="([-\d.]+)" y="[-\d.]+" width="(\d+)" height="(\d+)"/g)].map(m => ({ x0: +m[1] + +m[2], w: +m[3], h: +m[4] }))
+    expect(hits).toHaveLength(2)
+    for (const h of hits) expect(h.h).toBeGreaterThanOrEqual(44)
+    expect(hits[0].x0 + hits[0].w).toBeLessThanOrEqual(hits[1].x0)
+  })
+
+  it('slides out from under a block of buttons over the plan', () => {
+    // A phone's three columns of view buttons, as in the audit (x 232-380, y 120-268), and a wall running under them.
+    const buttons = { x0: 232, y0: 120, x1: 380, y1: 268 }
+    const line = { A: [120, 230] as [number, number], B: [330, 230] as [number, number], height: 1 }
+    const view = { x0: 76, y0: 62, x1: 330, y1: 330 }
+    const { w, total } = tagSize(1, true)
+    const [plain] = placeTags([line], true, view)
+    const under = (c: [number, number]) => c[0] - w / 2 + total + 2 > buttons.x0 && c[1] + 12 > buttons.y0 && c[1] - 12 < buttons.y1
+    expect(under(plain)).toBe(true)
+    const [at] = placeTags([line], true, view, [buttons])
+    expect(under(at)).toBe(false)
+    // Still in the open plan.
+    expect(at[0] - w / 2 - 2).toBeGreaterThanOrEqual(view.x0)
+    expect(at[1] + 12).toBeLessThanOrEqual(view.y1)
   })
 })

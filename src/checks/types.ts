@@ -55,7 +55,7 @@ export interface CheckResult {
   /** The retaining walls this row is about (the ones over the limit, say), so Checks can point them out on the plan. */
   walls?: string[]
   /** Where it's fixed when that isn't its topic's usual place: an earthworks row whose worst spot is a driveway's, or a retaining wall's level ground. */
-  fixAt?: 'driveway' | 'retaining-walls'
+  fixAt?: 'driveway' | 'walls'
 }
 
 /** Facts about the block the survey doesn't hold, kept with the plan. */

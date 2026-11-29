@@ -1,8 +1,8 @@
-// The grading brush's part of Earthworks › Cut & fill: Cut, Fill or the eraser, the level and the
+// The grading brush's part of Earthworks › Ground: Cut, Fill or the eraser, the level and the
 // brush size; the painted areas with their own cut and fill; the suggested retaining walls; and the
 // walls the cut and fill imply (vertical edges).
 
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { navigate } from '../nav/router'
 import { Num } from '../components/fields'
 import type { Survey } from '../lib/survey'
@@ -17,7 +17,9 @@ import { ownVolumes } from './ownVolumes'
 import { beginBrush, BRUSH_KEY, setBrushLevel, setBrushMode, setBrushRadius, startLevelPick, stopBrush, stopLevelPick, useBrush } from './store'
 import { ENGINEER_NOTE, pathLength } from './suggest'
 import { undismissAll } from './walls'
-import { sideOf, useSuggestions } from './words'
+import { brushNow, sideOf, useSuggestions } from './words'
+import { forTouch } from '../phone/words'
+import { usePhone } from '../phone/device'
 import './grading.css'
 
 const MODES: { id: BrushMode; label: string }[] = [
@@ -41,19 +43,33 @@ const removeArea = (id: string) =>
     return rest
   })
 
-/** The grading brush: Cut, Fill or the eraser, its level and size, and the painted areas (Cut & fill's "Grading brush" fold). */
+/** The grading brush: Cut, Fill or the eraser, its level and size, and the painted areas (Ground's "Grading brush" fold). */
 export function BrushSection({ plan, earth }: { plan: Plan; earth: Earth | null }) {
   const brush = useBrush()
   const areas = plan.grading?.areas ?? []
   const own = useOwnVolumes(earth, areas)
   // Until one is set, the level shown (and painted to) is the house pad's.
   const level = brush.rl ?? Math.round(housePadRL(plan) * 100) / 100
+  // On a phone the sheet shows its top, a long way above the brush: picking the brush brings its controls into the sheet (AP-07).
+  const phone = usePhone()
+  const box = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (brush.on && phone) box.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [brush.on, phone])
   return (
-    <section className="grade-panel" aria-label="Grading brush">
-      <p className="muted small">
-        Paint ground to bring it to a level. Cut lowers ground above the level and leaves lower ground alone; Fill raises ground below it and leaves higher ground alone.
-        Batters slope from the painted edge at the slopes above.
-      </p>
+    <section ref={box} className="grade-panel" aria-label="Grading brush">
+      {brush.on && (
+        <p className="grade-now" role="status">
+          {brushNow(brush.mode, brush.picking, level)} {forTouch('Drag on the plan to paint (a finger on a phone; two fingers move the plan). Each stroke is one Undo. [ and ] change the size.')}
+        </p>
+      )}
+      {/* On a phone, with the brush in hand, the line above says what it does and the controls come next (AP-07). */}
+      {!(brush.on && phone) && (
+        <p className="muted small">
+          Paint ground to bring it to a level. Cut lowers ground above the level and leaves lower ground alone; Fill raises ground below it and leaves higher ground alone.
+          Batters slope from the painted edge at the slopes above.
+        </p>
+      )}
       <div className="grade-seg" role="radiogroup" aria-label="Brush">
         {MODES.map(m => (
           <button key={m.id} type="button" role="radio" aria-checked={brush.mode === m.id} className={brush.mode === m.id ? 'on' : ''} onClick={() => setBrushMode(m.id)}>
@@ -67,7 +83,7 @@ export function BrushSection({ plan, earth }: { plan: Plan; earth: Earth | null 
           <Num label={brush.mode === 'cut' ? 'Cut down to' : 'Fill up to'} unit="RL" value={level} onCommit={setBrushLevel} />
           <div className="row">
             <button className="secondary" aria-pressed={brush.picking} onClick={() => (brush.picking ? stopLevelPick() : (beginBrush(), startLevelPick()))}>
-              {brush.picking ? 'Picking… (Esc stops)' : 'Pick a level'}
+              {brush.picking ? forTouch('Picking… (Esc stops)') : 'Pick a level'}
             </button>
             <span className="muted small">A contour, or a spot on the ground.</span>
           </div>
@@ -84,12 +100,11 @@ export function BrushSection({ plan, earth }: { plan: Plan; earth: Earth | null 
             Done painting
           </button>
         ) : (
-          <button className="primary" onClick={() => beginBrush()}>
-            {brush.mode === 'erase' ? 'Rub out on the plan' : 'Paint on the plan'} <kbd>{BRUSH_KEY}</kbd>
+          <button className="primary" onClick={() => beginBrush()} aria-keyshortcuts={BRUSH_KEY}>
+            {brush.mode === 'erase' ? 'Rub out on the plan' : 'Paint on the plan'} <kbd aria-hidden="true">{BRUSH_KEY}</kbd>
           </button>
         )}
       </div>
-      {brush.on && <p className="muted small">Drag on the plan to paint (a finger on a phone; two fingers move the plan). Each stroke is one Undo. [ and ] change the size.</p>}
 
       {areas.length > 0 && (
         <>
@@ -139,7 +154,7 @@ export function BrushSection({ plan, earth }: { plan: Plan; earth: Earth | null 
   )
 }
 
-/** The suggested retaining walls, each with why, Add and Dismiss (Cut & fill's "Suggested walls" fold). */
+/** The suggested retaining walls, each with why, Add and Dismiss (listed with Add and Dismiss on Earthworks › Walls). */
 export function SuggestedWalls({ plan, survey, earth }: { plan: Plan; survey: Survey; earth: Earth | null }) {
   const suggestions = useSuggestions(plan, survey, earth)
   const dismissed = plan.grading?.dismissed?.length ?? 0
@@ -225,14 +240,14 @@ export function ImpliedWalls({ survey, earth }: { survey: Survey; earth: Earth |
   )
 }
 
-/** On Earthworks › Retaining walls: how many walls are suggested (dashed on the plan), and where to add them. */
+/** On Earthworks › Walls: how many walls are suggested (dashed on the plan), and where to add them. */
 export function SuggestionsNote({ plan, survey, earth }: { plan: Plan; survey: Survey; earth: Earth | null }) {
   const n = useSuggestions(plan, survey, earth).length
   if (!n) return null
   return (
     <p className="muted small">
       {n === 1 ? 'One wall is' : `${n} walls are`} suggested where the batters need one, dashed on the plan with Add beside {n === 1 ? 'it' : 'each'}.{' '}
-      <button className="link" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'cut-fill', view: 'plan' })}>
+      <button className="link" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'ground', view: 'plan' })}>
         See why
       </button>
     </p>

@@ -13,7 +13,7 @@ import { askReview, showToast } from '../safety/store'
 import { ROUGH_SIZE, type SketchBlock } from '../start/sketch'
 import { factsLine, sizeLine, starterFacts } from './facts'
 import { starterById, type Starter } from './houses'
-import { hasHouse, placeStarter, type StarterMode } from './place'
+import { hasHouse, placeStarter, starterHouseFor, type StarterMode } from './place'
 
 export interface StartOptions {
   /** No project with a block yet: the sketch block to make for it (the rough sheet if none). */
@@ -26,7 +26,8 @@ export interface StartOptions {
 async function askMode(s: Starter): Promise<StarterMode | null> {
   const plan = usePlan.getState().plan!
   const site = currentSite()
-  const thumb = (mode: StarterMode) => (site ? projectThumbnail({ boundary: site.survey.boundary, origin: site.survey.origin }, placeStarter(plan, s.plan, site, mode).plan) : null)
+  const house = starterHouseFor(s, plan, site)
+  const thumb = (mode: StarterMode) => (site ? projectThumbnail({ boundary: site.survey.boundary, origin: site.survey.origin }, placeStarter(plan, house, site, mode).plan) : null)
   const f = starterFacts(s.plan)
   const choice = await askReview({
     kind: 'starter',
@@ -61,7 +62,10 @@ export async function startFromHouse(id: string, opts: StartOptions = {}): Promi
   if (!before) return
   const mode = hasHouse(before) ? await askMode(s) : 'replace'
   if (!mode || usePlan.getState().plan !== before) return
-  const placed = placeStarter(before, s.plan, currentSite(), mode)
+  const site = currentSite()
+  // A split level steps down to the back on a block that falls away from the street (NU-01).
+  const house = starterHouseFor(s, before, site)
+  const placed = placeStarter(before, house, site, mode)
   st.commit(() => placed.plan)
   const after = usePlan.getState().plan
   if (after === before) return
@@ -75,7 +79,10 @@ export async function startFromHouse(id: string, opts: StartOptions = {}): Promi
   } else st.setTool('move')
   usePlan.getState().requestFit(mode === 'beside' ? 'house' : 'block')
   showToast({
-    text: mode === 'beside' ? `Added the ${s.name.toLowerCase()} beside your house. It’s picked: move or turn it from its card.` : `Put the ${s.name.toLowerCase()} on your block. Drag it to move it.`,
+    text:
+      mode === 'beside'
+        ? `Added the ${s.name.toLowerCase()} beside your house. It’s picked: move or turn it from its card.`
+        : `Put the ${s.name.toLowerCase()} on your block${house === s.downslope ? ', its bedrooms a half flight down at the back, as your block falls away from the street' : ''}. Drag it to move it.`,
     link: mode === 'beside' ? undefined : { label: 'Turn or place it exactly', go: () => navigate({ kind: 'app', area: 'earthworks', tab: 'place', view: 'plan' }) },
     undo: () => {
       if (usePlan.getState().plan === after) usePlan.getState().undo()

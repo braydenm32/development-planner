@@ -1,6 +1,6 @@
 // Balance's preview: what moving the floor to where cut and fill are about equal would change,
 // before anything moves. Every number comes from the helper that shows it elsewhere (the strip,
-// Cut & fill, Retaining walls, Roofs, Checks), worked out for the plan as it is and as Balance
+// Ground, Walls, Roofs, Checks), worked out for the plan as it is and as Balance
 // would leave it, so the popover can't disagree with the rest of the app.
 
 import type { Survey } from '../lib/survey'
@@ -9,6 +9,7 @@ import { balancedFloorRL, crossedBoundaries, tallestRoof } from '../plan/keyNumb
 import { fflForGroundRL, floorRL, type Plan } from '../plan/model'
 import { retainingProfiles } from '../plan/retaining'
 import { earthFrom, earthInputs, type Earth } from '../plan/useEarthworks'
+import { boundaryCrossings } from './counted'
 import { impliedTotals, impliedWalls } from './implied'
 
 export interface BalanceFacts {
@@ -52,7 +53,7 @@ export function balanceFacts(plan: Plan, survey: Survey, terrain: Terrain, earth
     net: r.cut - r.fill,
     tallestWall: Math.max(0, ...walls.map(w => w.maxHeight), implied?.maxHeight ?? 0),
     roof: tallestRoof(plan, survey, terrain)?.height ?? null,
-    batters: crossedBoundaries(r, survey),
+    batters: crossedBoundaries(boundaryCrossings(plan, earth, survey).counted, survey),
     fails: fails ? fails(plan, earth) : null,
   }
 }

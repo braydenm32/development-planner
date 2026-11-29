@@ -23,6 +23,7 @@ import { usePhone } from '../phone/device'
 import { useProjects } from '../projects/session'
 import { QuestionTray } from './QuestionTray'
 import { EarthSide, Tag } from './PlanMarks'
+import { floorMoveWords } from '../plan/floorLevel'
 import { cancelContourPick, pickContour, setFlowGround, startContourPick, useFlow } from './store'
 import { tooltipText, type TipSubject } from './tooltip'
 import './flow.css'
@@ -216,7 +217,7 @@ export function usePlanFlow(a: PlanFlowArgs) {
     over = (
       <g className="flow-pick">
         {c && <path className="flow-pick-line" d={path(c.pts.map(p => fromSite(p, plan.placement, survey.origin)))} />}
-        <Tag x={hover.sx} y={hover.sy} size={size} lines={c ? [`RL ${c.z.toFixed(2)}`, `Click to put ${name} here`] : ['Point at a contour line']} />
+        <Tag x={hover.sx} y={hover.sy} size={size} lines={c ? [`RL ${c.z.toFixed(2)}`, `Click to put ${name} here`, ...(plan.levels.length > 1 ? [floorMoveWords(plan, picking.level)] : [])] : ['Point at a contour line']} />
       </g>
     )
   } else if (sideWall && hover) {
@@ -246,6 +247,7 @@ export function usePlanFlow(a: PlanFlowArgs) {
         <div className="flow-bar" role="status">
           <span>
             Pick a contour for <b>{levelById(plan, picking.level)?.name}</b>: {fine() ? 'click' : 'tap'} a contour line to put its floor at that RL.
+            {plan.levels.length > 1 && ` ${floorMoveWords(plan, picking.level)}`}
           </span>
           <button type="button" onClick={cancelContourPick}>
             Cancel <kbd>Esc</kbd>
@@ -266,7 +268,7 @@ export function usePlanFlow(a: PlanFlowArgs) {
 
   // A sketch block's contours are the app's own, from a rough fall: Pick a contour waits in Design › Levels for who asks.
   const chipAction = sketch ? undefined : (
-    <button type="button" className="flow-chip-btn" onClick={() => startContourPick(level)} title="Click a contour to put this floor at its level">
+    <button type="button" className="flow-chip-btn" onClick={() => startContourPick(level)} title={`Click a contour to put this floor at its level. ${floorMoveWords(plan, level)}`}>
       Pick a contour
     </button>
   )

@@ -12,6 +12,9 @@ import { levelSummaries, roomsTotal as roomsTotalOf } from '../plan/keyNumbers'
 import { groundedLevels, levelFloorWords } from '../plan/levelMenu'
 import { floorRL, sortedLevels, type Plan } from '../plan/model'
 import { addLevelAbove, addLevelAt, addLevelBelow, setLevelRL, updateLevel } from '../plan/ops'
+import { floorMoveWords, setFloorOf } from '../plan/floorLevel'
+import { navigate, useRouter } from '../nav/router'
+import { tabRoute } from '../nav/route'
 import { focusPlan } from '../plan/planFocus'
 import { roomInsideSize } from '../plan/roomSize'
 import { storeyWarnings } from '../plan/storeys'
@@ -89,7 +92,27 @@ export function LevelsBody({ plan, beforePick, survey, terrain }: { plan: Plan; 
           return (
             <div key={l.id} className="tool-options">
               <TextField label="Name" value={l.name} onCommit={name => st.commit(p => updateLevel(p, l.id, { name }))} />
-              <Num label="Floor level (FFL)" unit="RL" value={rl} check={rlCheck} onCommit={v => st.commit(p => setLevelRL(p, l.id, v))} />
+              {/* The lowest level's floor is the house's floor level: it moves every level, as Earthworks › Place does (FL-02). */}
+              <Num
+                label={levels.length > 1 && i > 0 ? 'Floor level (FFL), this level only' : 'Floor level (FFL)'}
+                unit="RL"
+                value={rl}
+                check={rlCheck}
+                onCommit={v => st.commit(p => setFloorOf(p, l.id, v))}
+              />
+              <p className="muted small level-moves">
+                {levels.length > 1 ? floorMoveWords(plan, l.id) : 'The whole house moves with it.'}
+                {i === 0 && (
+                  <>
+                    {' '}
+                    The house’s floor level lives in{' '}
+                    <button className="link" onClick={() => navigate(tabRoute(useRouter.getState().route, 'earthworks', 'place'))}>
+                      Earthworks › Place
+                    </button>
+                    , with the ground under it.
+                  </>
+                )}
+              </p>
               {below && (
                 <Num
                   label={`Step up from ${below.name}`}
@@ -123,7 +146,9 @@ export function LevelsBody({ plan, beforePick, survey, terrain }: { plan: Plan; 
                       {picking?.level === l.id ? forTouch('Picking a contour… (Esc)') : 'Pick a contour'}
                     </button>
                   </div>
-                  <p className="muted small">{forTouch('Click')} a contour line on the plan to put {l.name}’s floor at its RL.</p>
+                  <p className="muted small">
+                    {forTouch('Click')} a contour line on the plan to put {l.name}’s floor at its RL.{levels.length > 1 && ` ${floorMoveWords(plan, l.id)}`}
+                  </p>
                 </>
               )}
             </div>

@@ -94,7 +94,7 @@ describe('Projects addresses', () => {
 
   it('opens a project where it was left, or on Design › Plan', () => {
     expect(resumeRoute(undefined)).toEqual({ kind: 'app', area: 'design', tab: 'plan', view: 'plan' })
-    expect(resumeRoute('#/earthworks/cut-fill?view=3d&level=level_ground')).toEqual({ kind: 'app', area: 'earthworks', tab: 'cut-fill', view: '3d', level: 'level_ground' })
+    expect(resumeRoute('#/earthworks/cut-fill?view=3d&level=level_ground')).toEqual({ kind: 'app', area: 'earthworks', tab: 'ground', view: '3d', level: 'level_ground' })
     // a place the menu no longer has, or the home itself, falls back
     expect(resumeRoute('#/gone/away')).toEqual(resumeRoute(undefined))
     expect(resumeRoute('#/projects')).toEqual(resumeRoute(undefined))

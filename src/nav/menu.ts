@@ -144,6 +144,14 @@ export interface Home extends Entry {
 /** The More tab's id, in every area. */
 export const MORE = 'more'
 
+/**
+ * Folds in a tab's panel that a link or ⌘K can open, by `area/tab` (FL-11): an entry's `at` of
+ * `area/tab/fold` lands on the tab with that fold open and flashing (src/nav/foldFocus.ts).
+ */
+export const TAB_FOLDS: Record<string, readonly string[]> = {
+  'earthworks/ground': ['brush', 'under-floor', 'how'],
+}
+
 // ---------------------------------------------------------------------------
 // The five areas
 
@@ -368,6 +376,14 @@ export const AREAS: Area[] = [
           action: 'replace-survey',
           run: 'offer',
         },
+        // Survey coordinates are the site's, not the earthworks' (NU-23, FL-21): moved from Earthworks › More.
+        {
+          id: 'origin',
+          label: 'Easting and northing of plan origin',
+          icon: 'target',
+          keywords: ['coordinates', 'position', 'E', 'N', 'MGA', 'survey coordinates', 'plan origin'],
+          features: ['placement-easting', 'placement-northing'],
+        },
       ],
     },
   },
@@ -428,6 +444,7 @@ export const AREAS: Area[] = [
           'ghost-level-below',
           'site-layer-other-levels',
           'corner-offsets',
+          'drag-esc-cancel',
         ],
       },
       {
@@ -604,7 +621,7 @@ export const AREAS: Area[] = [
           label: 'Start from a house',
           icon: 'plan',
           keywords: ['starter', 'starter house', 'starter plan', 'template', 'templates', 'sample plan', 'floor plan ideas', 'house designs', 'ready made', 'pick a plan', 'two bedroom', 'three bedroom', 'four bedroom', 'granny flat', 'studio', 'narrow block', 'two storey', 'split level'],
-          features: ['starter-houses', 'starter-houses-replace-or-beside'],
+          features: ['starter-houses', 'starter-houses-replace-or-beside', 'starter-split-downslope'],
         },
       ],
     },
@@ -651,6 +668,12 @@ export const AREAS: Area[] = [
           'pick a contour',
           'split level',
           'each level',
+          'floor at mid-ground',
+          'turn handle',
+          'rotate the house',
+          'how deep the floor digs',
+          'build up',
+          'balance the floor',
         ],
         features: [
           'ground-floor-level',
@@ -667,13 +690,18 @@ export const AREAS: Area[] = [
           'place-levels-ground',
           'place-pick-contour',
           'first-floor-at-ground',
+          'place-floor-result',
+          'house-turn-handle',
+          // Balance moved here, beside the floor level it moves (FL-22).
+          'balance-cut-fill',
         ],
       },
       {
-        id: 'cut-fill',
-        label: 'Cut & fill',
+        // Was Cut & fill (#/earthworks/cut-fill still lands here, src/nav/route.ts MOVED).
+        id: 'ground',
+        label: 'Ground',
         icon: 'shovel',
-        subtitle: 'Levelling the ground under the house.',
+        subtitle: 'Levelling the ground: the cut and fill under the house and everything else levelled.',
         shows: ['cut-fill', 'warnings'],
         keywords: ['earthworks', 'cut', 'fill', 'balance', 'batter', 'volume', 'slab', 'pad', 'excavation', 'm3', 'brush', 'grade', 'grading', 'level', 'cut to', 'fill to', 'bench', 'terrace', 'suggested retaining wall', 'retain the edges', 'retain the rest', 'remove these walls', 'no batters', 'pool dig', 'pool excavation'],
         features: [
@@ -681,7 +709,6 @@ export const AREAS: Area[] = [
           'earthworks-fill-batter',
           'earthworks-volumes',
           'earthworks-boundary-warning',
-          'balance-cut-fill',
           'dem-results-flag',
           'grade-brush',
           'grade-level-pick',
@@ -689,22 +716,32 @@ export const AREAS: Area[] = [
           'grade-wall-suggestions',
           'balance-keep-net',
           'implied-retaining-walls',
-          'retain-edges',
-          'remove-retained-edges',
+          'edge-choice',
           'cut-fill-works-tint',
           'cut-fill-folds',
-          'earthworks-pieces-volumes',
+          'earthworks-things',
+          // From Earthworks › More, beside the volumes they change, under "Under the house" (FL-21).
+          'earthworks-margin',
+          'earthworks-slab-bed',
+          'earthworks-subfloor-gap',
+          'earthworks-verdict-cost',
+          'earthworks-under-floor',
+          'earthworks-pools-tanks',
+          'slab-dish-warning',
         ],
       },
       {
-        id: 'retaining-walls',
-        label: 'Retaining walls',
+        // Was Retaining walls (#/earthworks/retaining-walls still lands here).
+        id: 'walls',
+        label: 'Walls',
         icon: 'retain',
         subtitle: 'Walls that hold back the ground.',
         shows: ['retaining'],
         keywords: ['retaining', 'wall height', 'engineer', 'sleepers', 'block wall', 'hold back', 'uphill', 'downhill', 'levels', 'bench', 'section', 'earth side', 'earth behind', 'wall list', 'which wall', 'height tag', 'what it changes'],
         features: [
           'retaining-walls-total',
+          'walls-one-list',
+          'walls-add-by-typing',
           'retaining-wall-stats',
           'retaining-new-wall',
           'retaining-pick-side',
@@ -718,6 +755,8 @@ export const AREAS: Area[] = [
           'retaining-list-named',
           'retaining-height-tags',
           'retaining-wall-consequence',
+          // From Earthworks › More, at the foot of the one list of walls (FL-03, FL-21).
+          'retaining-offer-settings',
         ],
       },
       {
@@ -796,48 +835,9 @@ export const AREAS: Area[] = [
         ],
       },
     ],
-    more: {
-      label: 'More',
-      icon: 'sliders',
-      subtitle: 'Exact coordinates and earthworks settings you rarely need.',
-      items: [
-        {
-          id: 'origin',
-          label: 'Easting and northing of plan origin',
-          icon: 'target',
-          keywords: ['coordinates', 'position', 'E', 'N', 'MGA'],
-          features: ['placement-easting', 'placement-northing'],
-        },
-        {
-          id: 'earthworks-margin',
-          label: 'Level area past slab edges',
-          icon: 'shovel',
-          keywords: ['margin', 'apron', 'working space'],
-          features: ['earthworks-margin'],
-        },
-        {
-          id: 'slab-bed',
-          label: 'Depth dug under a slab',
-          icon: 'shovel',
-          keywords: ['slab bed', 'site scrape', 'slab thickness', 'build-up', 'waffle pod', 'house pad', 'strip topsoil'],
-          features: ['earthworks-slab-bed'],
-        },
-        {
-          id: 'subfloor-gap',
-          label: 'Gap under floors on piers',
-          icon: 'floors',
-          keywords: ['subfloor', 'piers', 'stumps', 'clearance', 'suspended slab'],
-          features: ['earthworks-subfloor-gap'],
-        },
-        {
-          id: 'retaining-offer',
-          label: 'When to suggest a retaining wall',
-          icon: 'retain',
-          keywords: ['retaining wall offer', 'suggest', 'threshold', 'deep cut', 'high fill', 'stop asking', 'don’t ask'],
-          features: ['retaining-offer-settings'],
-        },
-      ],
-    },
+    // Earthworks › More is gone (FL-21, FL-22): the survey coordinates went to Site › More, the
+    // ground's settings to Ground (Under the floor) and the suggester's to Walls. Old links land on Ground.
+    more: { label: 'More', icon: 'sliders', subtitle: '', items: [] },
   },
   {
     // What council or a certifier will look at (C37): the checks, BASIX, stormwater and the DA pack,
@@ -1409,7 +1409,7 @@ export const HOMES: Home[] = [
         features: ['site-checks-chip', 'strip-waits-for-floor'],
         at: 'site/features',
       },
-      { id: 'balance', label: 'Balance cut and fill', icon: 'scale', keywords: ['equal', 'earthworks', 'FFL', 'out of balance'], features: [], action: 'balance', run: 'offer', at: 'earthworks/cut-fill' },
+      { id: 'balance', label: 'Balance cut and fill', icon: 'scale', keywords: ['equal', 'earthworks', 'FFL', 'out of balance'], features: [], action: 'balance', run: 'offer', at: 'earthworks/ground' },
     ],
   },
   {
@@ -1624,7 +1624,7 @@ export const HOMES: Home[] = [
         action: 'grade-brush',
         run: 'now',
         shortcut: 'B',
-        at: 'earthworks/cut-fill',
+        at: 'earthworks/ground',
       },
       {
         id: 'suggested-walls',
@@ -1632,8 +1632,8 @@ export const HOMES: Home[] = [
         icon: 'retain',
         keywords: ['suggested retaining wall', 'where do walls go', 'wall needed', 'batter', 'boundary', 'engineer', 'add wall', 'dismiss'],
         features: [],
-        at: 'earthworks/cut-fill',
-        hint: 'Earthworks › Cut & fill lists the walls the batters need, dashed on the plan, each with why, Add and Dismiss.',
+        at: 'earthworks/walls',
+        hint: 'Earthworks › Walls lists every retaining wall, the suggested ones dashed with why, Add and Dismiss.',
       },
       {
         id: 'finished-contours',
@@ -1641,8 +1641,8 @@ export const HOMES: Home[] = [
         icon: 'layers',
         keywords: ['proposed contours', 'finished ground', 'design levels', 'existing contours', 'after cut and fill'],
         features: ['finished-contours-toggle', 'finished-contours-key', 'finished-contours-plan'],
-        at: 'earthworks/cut-fill',
-        hint: 'Finished contours is the switch under Ground vs this floor, at the bottom left of the plan. It shows once there is any cut or fill.',
+        at: 'earthworks/ground',
+        hint: 'Finished contours is the switch in the plan’s Key, at the bottom left, under Cut and fill (in Design, under Ground vs this floor). It shows once there is any cut or fill.',
       },
       {
         id: 'setbacks',
@@ -2006,7 +2006,7 @@ export function allPlaces(): { entry: Entry; place: Place }[] {
   return out
 }
 
-/** Where a place is, in words: "Earthworks › Cut & fill". */
+/** Where a place is, in words: "Earthworks › Ground". */
 export function placeName(place: Place): string {
   if (place.kind === 'area') return place.area.label
   if (place.kind === 'tab') return `${place.area.label} › ${place.tab.label}`

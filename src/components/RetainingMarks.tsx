@@ -17,7 +17,7 @@ interface Props {
   /** House frame to screen pixels, and pixels per metre. */
   toScreen: (p: Vec2) => Vec2
   k: number
-  /** Tag every wall with the ground it holds ("H 1.3"): on Earthworks › Retaining walls. */
+  /** Tag every wall with the ground it holds ("H 1.3"): on Earthworks › Walls. */
   tags?: boolean
   /** The wall whose row in a list is under the pointer: lit up. */
   hover?: string | null
@@ -36,7 +36,7 @@ function readable(a: Vec2, b: Vec2): number {
 /**
  * On the plan: "Holds back up to …" beside the selected or new retaining wall, on the side it holds,
  * with a marker at its tallest point; and a quiet amber flag on every wall that needs an engineer (needsEngineer).
- * On Earthworks › Retaining walls every wall carries its height ("H 1.3"), and the one pointed at
+ * On Earthworks › Walls every wall carries its height ("H 1.3"), and the one pointed at
  * in the list is lit up.
  */
 export function RetainingMarks({ plan, walls, origin, ground, show, toScreen: S, k, tags = false, hover = null, changed = null }: Props) {
@@ -105,8 +105,8 @@ export function RetainingMarks({ plan, walls, origin, ground, show, toScreen: S,
           out.unshift(<path key="hover" className="rw-hover" d={`M${ax.toFixed(1)} ${ay.toFixed(1)}L${bx.toFixed(1)} ${by.toFixed(1)}`} />)
         }
         if (tags && !labelled) {
-          // Short, to sit on every wall at once: the ground held, to 100 mm.
-          const t = `H ${p.maxHeight.toFixed(1)}`
+          // Short, to sit on every wall at once: the ground held, to 10 mm as its panel, the list and the strip give it.
+          const t = `H ${p.maxHeight.toFixed(2)}`
           const tw = t.length * 6.6 + 12
           out.push(
             <g key="tag" className={`rw-htag${tall ? ' tall' : ''}`} transform={`translate(${lx} ${ly}) rotate(${ang})`}>

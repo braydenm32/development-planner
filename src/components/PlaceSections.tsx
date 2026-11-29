@@ -1,30 +1,96 @@
-// Earthworks › Place: the floor's level and the ground under every level, then where the house
-// sits (move it, turn it, centre it, square it to the block) and its distance to each boundary.
+// Earthworks › Place: the house's floor level, the one place it's set (with Pick a contour, Floor at
+// mid-ground and Balance beside it, and what that floor digs and fills right under it), a line for
+// each level, the ground under the house in dig and build-up words, then where the house sits
+// (move it, turn it, centre it, square it to the block) and its distance to each boundary.
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { forTouch } from '../phone/words'
 import { cancelContourPick, startContourPick, useFlow } from '../flow/store'
+import { BalanceBlock } from '../grading/BalanceBlock'
+import { FloorResult } from '../grading/EarthworksSummary'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
+import { navigate, useRouter } from '../nav/router'
+import { tabRoute } from '../nav/route'
+import { digWords, farFromGround, setHouseFloor, WALL_LIKELY } from '../plan/floorLevel'
 import type { PlacementInfo } from '../plan/keyNumbers'
+import { groundedLevels, levelFloorWords } from '../plan/levelMenu'
 import { levelGrounds } from '../plan/levelGround'
-import { fflForGroundRL, floorRL, sortedLevels, type Plan } from '../plan/model'
+import { floorRL, sortedLevels, type Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
-import { pickTool } from '../shell/useSite'
+import { useProjects } from '../projects/session'
+import { showToast } from '../safety/store'
+import { aboveStreet, levelWords } from '../start/sketch'
+import { pickTool, type Loaded } from '../shell/useSite'
 import { Num } from './fields'
+import { FragmentRow } from './PlanSections'
 import '../grading/grading.css'
 import { centreOnBlock, clockwiseOf, rotationFromClockwise, squareToBoundary, turnHouse } from './placeActions'
 
-const setFfl = (plan: Plan, rl: number) => usePlan.getState().commit(p => ({ ...p, placement: { ...p.placement, ffl: fflForGroundRL(plan, rl) } }))
+const setFfl = (rl: number) => usePlan.getState().commit(p => setHouseFloor(p, rl))
 
-/** The lowest floor's RL, with the two quick ways to set it under the box. */
-export function FloorLevel({ plan, info }: { plan: Plan; info: PlacementInfo | null }) {
+/** The floor is put at the mid-ground to the 50 mm, as the button says. */
+const midGround = (info: PlacementInfo) => Math.round(info.centreRL * 20) / 20
+
+/** A sketch block: its RLs hang off a made-up RL 100 at the street, so levels are said against the street (NU-11). */
+const useSketchBlock = () => !!useProjects().opened?.survey?.sketch
+
+/**
+ * The house's floor level: the lowest floor's RL, with every other level moving with it. A value
+ * far from the ground under the house is asked about before it's used (TI-10).
+ */
+export function FloorLevel({ d, info }: { d: Loaded; info: PlacementInfo | null }) {
+  const plan = d.plan
   const lowest = sortedLevels(plan)[0]
   const picking = useFlow(s => s.picking)
+  const sketch = useSketchBlock()
   const split = plan.levels.length > 1
+  const rl = floorRL(plan)
+  // A typed floor far from the ground: held until it's confirmed or dropped.
+  const [ask, setAsk] = useState<{ rl: number; far: string } | null>(null)
+  const typed = (v: number) => {
+    const far = farFromGround(v, info)
+    if (far) setAsk({ rl: v, far })
+    else {
+      setAsk(null)
+      setFfl(v)
+    }
+  }
+  const name = split ? `${lowest?.name ?? 'Lowest'} floor level (FFL)` : 'Ground floor level (FFL)'
+  const mid = info ? midGround(info) : null
+  const toMid = () => {
+    if (mid === null) return
+    if (Math.abs(mid - rl) < 0.0005) {
+      showToast({ text: `Already there: the floor is at the ground in the middle of the house, ${levelWords(mid, sketch)}.` })
+      return
+    }
+    setFfl(mid)
+  }
   return (
     <div className="place-floor">
-      <Num label={split ? `${lowest?.name ?? 'Lowest'} floor level (FFL)` : 'Ground floor level (FFL)'} unit="RL" value={floorRL(plan)} onCommit={rl => setFfl(plan, rl)} />
+      <Num label={sketch ? `${name}, ${aboveStreet(rl)}` : name} unit="RL" value={rl} onCommit={typed} />
+      {sketch && <p className="muted small">The RL is from an assumed RL 100.00 at the street, until a survey gives real levels.</p>}
+      {ask && (
+        <div className="notice place-ask" role="alert">
+          <p className="small">
+            RL {ask.rl.toFixed(2)} puts the floor {ask.far}. Was that meant? A slip like 4.5 for 45 digs or fills a great deal.
+          </p>
+          <div className="row">
+            <button
+              className="secondary"
+              onClick={() => {
+                setFfl(ask.rl)
+                setAsk(null)
+              }}
+            >
+              Use RL {ask.rl.toFixed(2)}
+            </button>
+            <button className="primary" onClick={() => setAsk(null)} autoFocus>
+              Keep RL {rl.toFixed(2)}
+            </button>
+          </div>
+        </div>
+      )}
       <div className="row">
         {picking ? (
           <button className="secondary on" aria-pressed onClick={cancelContourPick}>
@@ -35,64 +101,105 @@ export function FloorLevel({ plan, info }: { plan: Plan; info: PlacementInfo | n
             Pick a contour
           </button>
         )}
-        {info && (
-          <button className="secondary" onClick={() => setFfl(plan, Math.round(info.centreRL * 20) / 20)} title={`The ground in the middle of the house, RL ${info.centreRL.toFixed(2)}`}>
-            Floor at ground level
+        {info && mid !== null && (
+          <button className="secondary" onClick={toMid} title={`Put the floor at the natural ground in the middle of the house, ${levelWords(mid, sketch)}`}>
+            Floor at mid-ground <span className="muted">{sketch ? aboveStreet(mid) : mid.toFixed(2)}</span>
           </button>
         )}
       </div>
-      {split && <p className="muted small">Every level moves with it, keeping its height above this one.</p>}
+      <FloorResult d={d} />
+      <BalanceBlock plan={plan} survey={d.survey} terrain={d.terrain} earth={d.earth} />
+      {split && <p className="muted small">Every level moves with it, keeping its height above this one. This is the one place the house’s floor level is set.</p>}
     </div>
   )
 }
 
-/** Each level's floor RL and the natural ground under it. */
+/** A line for each level, read only: its floor, how it's built, the step up from the level below, and the ground under it. */
 export function LevelsOnGround({ plan, survey, terrain }: { plan: Plan; survey: Survey; terrain: Terrain }) {
   const rows = useMemo(() => levelGrounds(plan, survey.origin, terrain.grid), [plan, survey, terrain])
-  // One level: Ground under the house below says it already.
-  if (rows.length < 2) return null
+  const grounded = useMemo(() => groundedLevels(plan, survey, terrain.grid), [plan, survey, terrain])
+  const sketch = useSketchBlock()
+  if (!rows.length) return null
+  const at = (v: number) => levelWords(v, sketch)
   return (
-    <table className="place-levels">
-      {/* Every level is listed, the framed ones above the ground too: the table doesn't claim they sit on it. */}
-      <caption>Each level and the ground under it</caption>
-      <thead>
-        <tr>
-          <th scope="col">Level</th>
-          <th scope="col">Floor</th>
-          <th scope="col">Ground under it</th>
-        </tr>
-      </thead>
-      <tbody>
-        {[...rows].reverse().map(r => (
-          <tr key={r.id}>
-            <th scope="row">{r.name}</th>
-            <td>RL {r.floor.toFixed(2)}</td>
-            <td>{r.ground ? `RL ${r.ground.min.toFixed(2)}–${r.ground.max.toFixed(2)}` : <span className="muted">no walls yet</span>}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <section className="place-levels" aria-label="Each level">
+      <h3>{rows.length > 1 ? 'Each level' : 'The level'}</h3>
+      <ul>
+        {[...rows].reverse().map(r => {
+          const i = rows.indexOf(r)
+          const below = i > 0 ? rows[i - 1] : null
+          const step = below ? Math.round((r.floor - below.floor) * 1000) : null
+          return (
+            <li key={r.id}>
+              <b>{r.name}</b>
+              <span>
+                {' '}
+                · floor {at(r.floor)} · {levelFloorWords(plan, r.id, grounded.has(r.id))}
+                {below && step !== null && ` · ${Math.abs(step)} mm ${step >= 0 ? 'up from' : 'down from'} ${below.name}`}
+                {r.ground ? ` · ground under it ${sketch ? `${aboveStreet(r.ground.min)} to ${aboveStreet(r.ground.max)}` : `RL ${r.ground.min.toFixed(2)}–${r.ground.max.toFixed(2)}`}` : ' · no walls yet'}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      <p className="muted small">
+        How each floor is built and its step from the level below are set in{' '}
+        <button className="link" onClick={() => navigate(tabRoute(useRouter.getState().route, 'design', 'floors'))}>
+          Design › Levels
+        </button>
+        .
+      </p>
+    </section>
   )
 }
 
-/** Move it (the Move tool), turn it, centre it, square it to the block. */
+/** The ground under the house, and how much the floor digs into it and stands above it. */
+export function GroundUnderHouse({ plan, info }: { plan: Plan; info: PlacementInfo }) {
+  const ffl = floorRL(plan)
+  const sketch = useSketchBlock()
+  const w = digWords(ffl, info)
+  const split = plan.levels.length > 1
+  return (
+    <>
+      <dl className="stats">
+        <FragmentRow
+          label={split ? 'Ground under the house (all levels)' : 'Ground under the house'}
+          value={sketch ? `${aboveStreet(info.minRL)} to ${aboveStreet(info.maxRL)}` : `RL ${info.minRL.toFixed(2)} to ${info.maxRL.toFixed(2)}`}
+        />
+        <FragmentRow label={split ? 'Dig for the lowest floor' : 'Dig for the floor'} value={w.dig} />
+        <FragmentRow label={split ? 'Build up or support the lowest floor' : 'Build up or support the floor'} value={w.build} />
+      </dl>
+      {w.wallLikely && (
+        <p className="muted small">
+          Over {WALL_LIKELY} m, a retaining wall is likely.{' '}
+          <button className="link" onClick={() => navigate({ ...tabRoute(useRouter.getState().route, 'earthworks', 'ground'), view: 'plan' })}>
+            See the cut and fill
+          </button>
+        </p>
+      )}
+    </>
+  )
+}
+
+/** Move it (the Move tool), turn it, centre it, square it to the block. Before there's a house, a way to start one (FL-19). */
 export function PlaceHouse({ plan, survey, info }: { plan: Plan; survey: Survey; info: PlacementInfo | null }) {
   const moving = usePlan(s => s.tool) === 'move'
+  const none = !info
   return (
     <section className="place-house" aria-label="Where the house sits">
       <h3>Where it sits</h3>
       <div className="row">
-        <button className={`secondary${moving ? ' on' : ''}`} aria-pressed={moving} onClick={() => pickTool(moving ? 'select' : 'move')}>
+        <button className={`secondary${moving ? ' on' : ''}`} aria-pressed={moving} disabled={none && !moving} onClick={() => pickTool(moving ? 'select' : 'move')}>
           {moving ? 'Done moving' : 'Move the house'} <kbd>M</kbd>
         </button>
-        <button className="secondary" onClick={() => centreOnBlock(plan, survey)}>
+        <button className="secondary" onClick={() => centreOnBlock(plan, survey)} disabled={none}>
           Centre on block
         </button>
-        <button className="secondary" onClick={() => squareToBoundary(plan, info)} disabled={!info}>
+        <button className="secondary" onClick={() => squareToBoundary(plan, info)} disabled={none}>
           Square to boundary
         </button>
       </div>
-      {moving && <p className="muted small">Drag the house on the plan. Its distance to each side shows as it moves.</p>}
+      {moving && <p className="muted small">Drag the house on the plan. Its distance to each side shows as it moves. Hold Shift to keep it straight, Esc to put it back.</p>}
       <Num label="Turned clockwise" unit="°" value={clockwiseOf(plan.placement.rotation)} onCommit={cw => turnHouse(plan, rotationFromClockwise(cw))} />
     </section>
   )

@@ -31,7 +31,7 @@ import {
 } from '../floorTypes'
 import { pointInPolygon } from '../../lib/geom'
 import { buildingOutline, planarFaces, roomShape } from '../geometry'
-import { FLOOR_STRUCTURE, floorRL, houseWalls, normalizePlan, type Plan, type Wall } from '../model'
+import { DEFAULT_SLAB_BED, DEFAULT_WAFFLE_BED, earthworksOf, FLOOR_STRUCTURE, floorRL, houseWalls, normalizePlan, slabBedOf, type Plan, type Wall } from '../model'
 import { addLevelAbove, addRoom, addWall, updateRoom } from '../ops'
 import { earthworksPlatforms, MIN_BENCH, pierOutlines } from '../platforms'
 import { retainingProfile } from '../retaining'
@@ -140,11 +140,21 @@ describe('floor types', () => {
     expect(levelFloorType(odd, L)).toBeUndefined()
   })
 
-  it('build a waffle pod slab like a slab on ground: a levelled pad', () => {
+  it('build a waffle pod slab like a slab on ground, a levelled pad, dug deeper for its pods (CE-08, FL-06)', () => {
     const slab = setLevelFloorType(garageFloor(), L, 'slab')
     const waffle = setLevelFloorType(garageFloor(), L, 'waffle')
     expect(waffle.rooms.every(r => onPad(waffle, r) && !onNaturalGround(waffle, r))).toBe(true)
-    expect(earthworksPlatforms(waffle, [1000, 1000])).toEqual(earthworksPlatforms(slab, [1000, 1000]))
+    // The same pad, its level the pods and topping below the floor rather than the slab and its bed.
+    const pads = (p: Plan) => earthworksPlatforms(p, [1000, 1000])
+    expect(pads(waffle).map(p => ({ ...p, level: 0 }))).toEqual(pads(slab).map(p => ({ ...p, level: 0 })))
+    expect(pads(slab)[0].level - pads(waffle)[0].level).toBeCloseTo(DEFAULT_WAFFLE_BED - DEFAULT_SLAB_BED, 9)
+    expect(slabBedOf(waffle)).toBe(DEFAULT_WAFFLE_BED)
+    // Its own depth, set under the floor, moves only the waffle pod slab's pad.
+    const deep = { ...waffle, earthworks: { ...earthworksOf(waffle), waffleBed: 0.31, bedByType: true } }
+    expect(slabBedOf(deep)).toBe(0.31)
+    expect(slabBedOf({ ...slab, earthworks: deep.earthworks })).toBe(DEFAULT_SLAB_BED)
+    // A plan saved when one depth stood for every slab keeps it for its waffle pod slab too.
+    expect(slabBedOf({ ...waffle, earthworks: { ...earthworksOf(waffle), slabBed: 0.15 } })).toBe(0.15)
     expect(pierOutlines(waffle)).toEqual([])
     expect(roomFloorNote(waffle, waffle.rooms[0])).toBe('waffle pod slab')
     expect(roomFloorNote(slab, slab.rooms[0])).toBeUndefined()
@@ -327,11 +337,12 @@ describe('offering a retaining wall', () => {
     // 1 m gap plus half the wall out from the face, and 1 m past each corner so the bench wraps them
     expect(w.a).toEqual([-1.15, 9.25])
     expect(w.b).toEqual([11.15, 9.25])
-    // Measured on the finished ground with the wall in place (the panel's own sample line): the bench
+    // Measured on the finished ground with the wall in place (at the wall's faces): the bench
     // in front at the house pad, natural ground behind it, except near the ends, where the house's
     // own cut batters round them. So it holds back more than the natural ground well inside the ends
     // and less than the highest natural ground at its east end.
-    const off = w.thickness / 2 + Math.max(0.3, natural.cell * 1.4)
+    // Read at the wall's face (CE-10), not 0.35 m behind it.
+    const off = w.thickness / 2
     const pad = 83 - FLOOR_STRUCTURE
     const h = offeredHeight(plan, w, survey, natural)
     const fin = finishedProfile(plan, w)
@@ -356,7 +367,8 @@ describe('offering a retaining wall', () => {
     expect(w.retain).toEqual({ high: 'right', highLevel: 'pad', highBench: 1 })
     // On the finished ground: the pad on the house side, natural ground in front well inside the
     // ends, the pad's fill battered round them
-    const off = w.thickness / 2 + Math.max(0.3, natural.cell * 1.4)
+    // Read at the wall's face (CE-10), not 0.35 m behind it.
+    const off = w.thickness / 2
     const pad = 84.2 - FLOOR_STRUCTURE
     const h = offeredHeight(plan, w, survey, natural)
     const fin = finishedProfile(plan, w)
@@ -435,8 +447,16 @@ describe('offering a retaining wall', () => {
     expect(houseWalls(with_.walls)).toHaveLength(4)
     expect(roomShape(plan.rooms[0], planarFaces(with_.walls))!.area).toBeCloseTo(roomShape(plan.rooms[0], planarFaces(plan.walls))!.area, 9)
     expect(houseSides(with_, L)).toEqual(houseSides(plan, L))
-    // the earth it holds is the ground right against the house
-    expect(offeredHeight(plan, w, survey, natural)).toBeGreaterThan(offer.depth)
+    // the earth it holds is the ground right against the house, down to the pad: more than the floor
+    // is below the ground there. (Not more than offer.depth, the deepest anywhere along the side:
+    // with the 1 m level area past the slab the house's cut batters round the wall's ends, and the
+    // wall's height is read at its face, so its east end holds back less than the house's corner.)
+    const h = offeredHeight(plan, w, survey, natural)
+    const prof = finishedProfile(plan, w)
+    const top = prof.samples.find(x => Math.abs(x.left - x.right) >= prof.maxHeight - 1e-9)!
+    expect(h).toBeCloseTo(prof.maxHeight, 9)
+    expect(h).toBeGreaterThan(groundAt(w.a[0] + top.s, 8.15) - 83)
+    expect(h).toBeGreaterThan(offer.depth - 0.05)
     // and once there, that side isn't offered again
     expect(retainOfferFor(with_, innerFace(with_), L, survey, natural)?.facing).not.toBe('north')
   })

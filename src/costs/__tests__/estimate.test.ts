@@ -7,6 +7,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { FinishGuide } from '../CostsTabs'
+import { BULKING } from '../../plan/builderDefaults'
 import type { DesignQuantities } from '../../plan/quantities'
 import { CHOICE_LINES, choiceDeltas, estimate, rateFor, type Estimate } from '../estimate'
 import { CAVEAT_LINE } from '../../legal/caveat'
@@ -57,7 +58,8 @@ const WORKS =
   R('site-setup') +
   50 * R('cut') +
   30 * R('fill') +
-  20 * R('spoil') +
+  // Spare earth goes on the trucks loose: 20 m³ in the ground bulks up to 25 (NU-22, CE-14).
+  20 * BULKING * R('spoil') +
   100 * R('floor-slab') +
   100 * R('frame-timber') +
   120 * R('roof-colorbond') +
@@ -93,8 +95,10 @@ describe('the estimate, built by a builder', () => {
   const e = estimate(quantities(), emptyCosts())
 
   it('works each line out as its quantity times its rate', () => {
-    expect(line(e, 'cut')).toMatchObject({ qty: 50, unit: 'm³', rate: R('cut'), estimate: 50 * R('cut'), amount: 50 * R('cut'), from: 'From Cut & fill', at: 'earthworks/cut-fill' })
-    expect(line(e, 'spoil')).toMatchObject({ qty: 20, estimate: 20 * R('spoil') })
+    expect(line(e, 'cut')).toMatchObject({ qty: 50, unit: 'm³', rate: R('cut'), estimate: 50 * R('cut'), amount: 50 * R('cut'), from: 'From Earthworks › Ground', at: 'earthworks/ground' })
+    expect(line(e, 'spoil')).toMatchObject({ qty: 20 * BULKING, estimate: 20 * BULKING * R('spoil'), label: 'Take away spare earth (loose)' })
+    expect(line(e, 'spoil').from).toBe('Cut less fill, 20.0 m³ in the ground, bulked up by 25% once dug')
+    expect(line(e, 'fill')).toMatchObject({ qty: 30, estimate: 30 * R('fill') })
     expect(e.lines.some(l => l.id === 'import')).toBe(false)
     expect(line(e, 'floor-slab')).toMatchObject({ qty: 100, estimate: 100 * R('floor-slab'), at: 'design/floors' })
     expect(line(e, 'frame')).toMatchObject({ rateId: 'frame-timber', estimate: 100 * R('frame-timber') })
@@ -208,10 +212,32 @@ describe('the estimate, built by a builder', () => {
     expect(line(bare, 'floor-finishes').missing).toBe('No rooms yet')
   })
 
+  it('prices the walls the earthworks imply as sleepers where they would be, block for the rest (CE-16)', () => {
+    const x = estimate({ ...quantities(), impliedRetaining: { count: 3, length: 12, maxHeight: 1.5, face: 12, sleeperFace: 4, engineer: 1 } }, emptyCosts())
+    expect(line(x, 'retaining-implied-sleeper')).toMatchObject({ qty: 4, rateId: 'retaining-sleeper', estimate: 4 * R('retaining-sleeper') })
+    expect(line(x, 'retaining-implied')).toMatchObject({ qty: 8, rateId: 'retaining-block', estimate: 8 * R('retaining-block') })
+    // Totals made before sleepers were counted price them all as block, as before.
+    const old = estimate({ ...quantities(), impliedRetaining: { count: 3, length: 12, maxHeight: 1.5, face: 12, engineer: 1 } }, emptyCosts())
+    expect(old.lines.some(l => l.id === 'retaining-implied-sleeper')).toBe(false)
+    expect(line(old, 'retaining-implied')).toMatchObject({ qty: 12, label: 'Retaining walls the cut and fill imply (not drawn)' })
+  })
+
   it('brings fill in when there is more fill than cut', () => {
     const x = estimate({ ...quantities(), earth: { cut: 10, fill: 25, net: -15 } }, emptyCosts())
     expect(x.lines.some(l => l.id === 'spoil')).toBe(false)
     expect(line(x, 'import')).toMatchObject({ qty: 15, estimate: 15 * R('import') })
+    // The fill brought in is priced once, at the import rate (placed and compacted): only the 10 m³
+    // dug on site is placed at the fill rate (CE-06).
+    expect(line(x, 'fill')).toMatchObject({ qty: 10, estimate: 10 * R('fill') })
+  })
+
+  it('charges fill brought in once, not as fill placed as well (CE-06)', () => {
+    // The flat block with its floor raised: 46.6 m³ of fill and nothing dug.
+    const x = estimate({ ...quantities(), earth: { cut: 0, fill: 46.6, net: -46.6 } }, emptyCosts())
+    expect(line(x, 'fill').qty).toBe(0)
+    expect(line(x, 'import')).toMatchObject({ qty: 46.6, label: 'Bring in fill, placed and compacted' })
+    const earth = x.lines.filter(l => ['cut', 'fill', 'spoil', 'import'].includes(l.id)).reduce((t, l) => t + l.amount, 0)
+    expect(earth).toBeCloseTo(46.6 * R('import'), 6)
   })
 
   it('splits the ground floor by how each part is built', () => {
@@ -395,7 +421,7 @@ describe('the CSV', () => {
   it('has a header, a row per line and per group, then the totals, with Windows line endings', () => {
     expect(csv.endsWith('\r\n')).toBe(true)
     expect(rows[0]).toBe('Group,Item,Where the quantity comes from,Quantity,Unit,Rate ($),Estimate ($),Quote ($),Quote from,Amount ($)')
-    expect(rows).toContain(`Site works,Dig out (cut),From Cut & fill,50.0,m³,${R('cut')},${50 * R('cut')},,,${50 * R('cut')}`)
+    expect(rows).toContain(`Site works,Dig out (cut),From Earthworks › Ground,50.0,m³,${R('cut')},${50 * R('cut')},,,${50 * R('cut')}`)
     expect(rows).toContain(`Site works,Site works total,,,,,,,,${Math.round(e.groups.find(g => g.id === 'site')!.total)}`)
     // The summary under the groups, as the panel shows it.
     expect(rows).toContain(`,Subtotal,,,,,,,,${Math.round(e.subtotal)}`)
@@ -437,7 +463,7 @@ describe('the CSV', () => {
     const r = estimateCsv(ob, 'House', 'November 2026').split('\r\n')
     expect(r[0].endsWith(',Amount ($),Materials and fees ($),Labour ($)')).toBe(true)
     const cut = line(ob, 'cut')
-    expect(r).toContain(`Site works,Dig out (cut),From Cut & fill,50.0,m³,${R('cut')},${50 * R('cut')},,,${50 * R('cut')},${Math.round(cut.materials)},${Math.round(cut.labour)}`)
+    expect(r).toContain(`Site works,Dig out (cut),From Earthworks › Ground,50.0,m³,${R('cut')},${50 * R('cut')},,,${50 * R('cut')},${Math.round(cut.materials)},${Math.round(cut.labour)}`)
     expect(r).toContain(`,"Labour, if you hire trades",,,,,,,,${Math.round(ob.labour)},,`)
     expect(r).toContain(`,Materials and fees,,,,,,,,${Math.round(ob.materials)},,`)
   })
@@ -474,7 +500,7 @@ describe('how costs read', () => {
     expect(qtyText({ qty: 1, unit: 'room', dp: 0 })).toBe('1 room')
     expect(qtyText({ qty: 1, unit: 'item', dp: 0 })).toBe('')
     expect(dateText('2026-11-08')).toBe('8 Nov 2026')
-    expect(atName('earthworks/cut-fill')).toBe('Earthworks › Cut & fill')
+    expect(atName('earthworks/ground')).toBe('Earthworks › Ground')
     expect(atName('design/floors')).toBe('Design › Levels')
   })
 

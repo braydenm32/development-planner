@@ -13,7 +13,7 @@ import { useCloud } from '../cloud/state'
 import { Panel } from '../components/Panel'
 import { CanvasFrame, type Insets } from '../components/canvasFrame'
 import { useFlow } from '../flow/store'
-import { COSTS_ASIDE_W, COSTS_W, INSPECTOR_W, PANEL_W, STEPS_W, WIDE_TABS, WIDE_W } from './panelWidth'
+import { COSTS_ASIDE_W, COSTS_W, INSPECTOR_W, PANEL_W, panelIsWide, STEPS_W, WIDE_W } from './panelWidth'
 import { CostsStrip } from '../costs/CostsTabs'
 import { useCosts } from '../costs/store'
 import { useEstimate, useWideForAside } from '../costs/useEstimate'
@@ -28,6 +28,7 @@ import { useBackCloses } from '../nav/backCloses'
 import { navigate, useRouter } from '../nav/router'
 import { focusSoon } from '../nav/useModal'
 import { thingItems, type SearchItem } from '../nav/search'
+import { FEATURE_FOLDS, SHOWS_WHEN } from '../nav/searchWords'
 import { isRetaining, sortedLevels } from '../plan/model'
 import { usePlan } from '../plan/store'
 import { useSiteStore } from '../site/store'
@@ -46,6 +47,7 @@ import { AreaNav, TabBar } from './Nav'
 import { OverviewSheet } from './OverviewSheet'
 import { ProjectMenu } from './ProjectMenu'
 import { MORE_SECTIONS, TAB_ASIDES, TAB_PANELS, TAB_TOOL } from './sections'
+import { BRUSH_KEY, beginBrush, stopBrush } from '../grading/store'
 import { useChecks } from '../checks/useChecks'
 import { SummaryStrip } from './SummaryStrip'
 import { floorDrawn, outlineClosed, stripWaitText } from './drawn'
@@ -60,6 +62,7 @@ import { useCamera } from '../phone/cameraStore'
 import { PresetBar, ViewEditSwitch } from '../phone/CanvasBits'
 import { FinishesButton } from '../finishes/FinishesPanel'
 import { canEdit, TouchCanvas, usePhone, usePhoneMode, useSideways } from '../phone/device'
+import { useStripRoom } from '../sectionStrip/store'
 import { usePeekSize, type PeekSize } from '../phone/peekSize'
 import { useNativeFeel } from '../phone/native'
 import { PeekSheet } from '../phone/PeekSheet'
@@ -120,6 +123,14 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
   const [menu, setMenu] = useState<{ open: boolean; focus: string | null }>({ open: false, focus: null })
   const [toast, setToast] = useState<{ text: string; n: number } | null>(null)
   const [panelHidden, setPanelHidden] = useState(false)
+  // A phone's live section opening, or made larger, puts the tab's sheet away to make room (src/sectionStrip/store.ts).
+  useEffect(
+    () =>
+      useStripRoom.subscribe((s, prev) => {
+        if (phone && s.asks !== prev.asks) setPanelHidden(true)
+      }),
+    [phone],
+  )
   const opener = useRef<HTMLElement | null>(null)
   const projectInput = useRef<HTMLInputElement>(null)
   const planInput = useRef<HTMLInputElement>(null)
@@ -231,6 +242,12 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
         openKeyboardHelp()
         return
       }
+      // B in Earthworks' 3D view brings the plan back with the grading brush in hand, as it is on the plan (TI-21).
+      if (canvasKind === '3d' && !mod && !e.altKey && e.key.toUpperCase() === BRUSH_KEY && route.kind === 'app' && route.area === 'earthworks' && shortcutAllowed(e)) {
+        e.preventDefault()
+        beginBrush()
+        return
+      }
       if (canvasKind === 'plan' || !mod || !shortcutAllowed(e)) return
       const k = e.key.toLowerCase()
       if (k === 'z' || k === 'y') {
@@ -302,9 +319,14 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
       openMenuAt(e, place)
       return 'done'
     }
-    if (e.at) goTo(e.at, null)
+    // A feature in a closed fold opens it; one that shows only once something is so says what first (FL-11).
+    const fold = item.featureId ? FEATURE_FOLDS[item.featureId] : undefined
+    const when = item.featureId ? SHOWS_WHEN[item.featureId] : undefined
+    if (fold && place.kind === 'tab') navigate(tabRoute(route, place.area.id, place.tab.id), { focus: fold })
+    else if (e.at) goTo(e.at, null)
     else goToPlace(place)
-    if (e.hint) say(e.hint)
+    if (when) say(when)
+    else if (e.hint) say(e.hint)
     else if (e.shortcut) say(`${e.label}: ${shortcutText(e.shortcut)}`)
     return 'done'
   }
@@ -500,9 +522,9 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const subtitle = forTouch((route.tab === MORE ? area.more.subtitle : noCloud && tab.offlineSubtitle ? tab.offlineSubtitle : tab.subtitle) ?? '')
   const hasPanel = !tab.noPanel && !!Body
   const showPanel = hasPanel && !panelHidden
-  // A retaining wall's panel is the Retaining walls tab in Earthworks, and the inspector elsewhere.
+  // A retaining wall's panel is the Walls tab in Earthworks, and the inspector elsewhere.
   const selRetaining = !!loaded && selection?.type === 'wall' && loaded.plan.walls.some(w => w.id === selection.id && isRetaining(w))
-  const inTab = selRetaining && tabKey === 'earthworks/retaining-walls' && showPanel
+  const inTab = selRetaining && tabKey === 'earthworks/walls' && showPanel
   // While the tab asks about a wall, the tool's own card steps aside.
   const toolCard = rail && hasToolCard(tool) && TAB_TOOL[tabKey] !== tool && !inTab
   const inspector = !report && inspectorShows(canvasKind, !!loaded, !!selection, inTab)
@@ -531,7 +553,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   // The sun study's card at the foot of the 3D view: the picture moves up clear of it.
   const [sunH, setSunH] = useState(0)
   const sunClear = canvasKind === '3d' && sunH > 0 ? sunH + 70 : 0
-  const wide = WIDE_TABS.has(tabKey)
+  // Every Earthworks tab is as wide as its widest (Walls), so the plan doesn't jump sideways from tab to tab (TI-14).
+  const wide = panelIsWide(tabKey)
   // On a phone, a tab's panel pulled up to full height stays so from tab to tab (src/phone/sheetDrag.ts).
   const tall = useSheetSize(s => s.tall) && phone
   const wideInspector = selRetaining
@@ -587,6 +610,12 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   useEffect(() => {
     if (focus) setPanelHidden(false)
   }, [focus, setPanelHidden])
+
+  // The grading brush paints on the plan: leaving it for 3D puts it down, so the rail and the panel
+  // don't stay "painting" where nothing can be painted (TI-21).
+  useEffect(() => {
+    if (canvasKind !== 'plan') stopBrush()
+  }, [canvasKind])
 
   // While Site › Features is open, Site features has the plan: Undo works on its features, and
   // its notices show. Leaving the tab puts its tool down, as a tool card's Back does.
@@ -662,7 +691,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
     lastSel.current = selId
     if (!selRetaining || area.id !== 'earthworks') return
     const r = useRouter.getState().route
-    if (r.kind === 'app' && r.tab !== 'retaining-walls') navigate(tabRoute(r, 'earthworks', 'retaining-walls'))
+    if (r.kind === 'app' && r.tab !== 'walls') navigate(tabRoute(r, 'earthworks', 'walls'))
     else setPanelHidden(false)
   }, [selId, selRetaining, area.id, setPanelHidden])
 
@@ -718,9 +747,6 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
         }}
       >
         <TouchCanvas.Provider value={touch}>
-          <CanvasFrame.Provider value={{ insets, toolCard: !!toolCard, rail: rail && !docked ? (phone ? RAIL_CLEAR.phone : RAIL_CLEAR.desk) : 0, sheet: sheetH }}>
-            <ErrorBoundary key={canvasKind}>{canvas}</ErrorBoundary>
-          </CanvasFrame.Provider>
           {phone && canvasKind === 'plan' && loaded && !report && <ViewEditSwitch />}
           {canvasKind === '3d' && loaded && (
             <PresetBar
@@ -808,6 +834,11 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
                 </button>
               ))}
           </div>
+          {/* The canvas after the rail and the panel, as they sit on the screen, left to right: Tab reaches the tools and the
+              panel before the plan and its section strip (AP-19). Each is placed by its own position, not by this order. */}
+          <CanvasFrame.Provider value={{ insets, toolCard: !!toolCard, rail: rail && !docked ? (phone ? RAIL_CLEAR.phone : RAIL_CLEAR.desk) : 0, sheet: sheetH }}>
+            <ErrorBoundary key={canvasKind}>{canvas}</ErrorBoundary>
+          </CanvasFrame.Provider>
           {dockCol && showPanel && <DockHandle base={colBase} width={dockPanelW} />}
           {aside && Aside && <Aside />}
           {inspector && loaded && selPeek && <SelectionPeek plan={loaded.plan} canDelete={!((phone && !editing) || reads)} onOpen={() => setFullFor(selection!.id)} />}
@@ -836,7 +867,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
 
 /** Where a thing read in Approvals or Share is changed, and the way there with it still selected. */
 function changedIn(retaining: boolean) {
-  const [area, tab] = retaining ? (['earthworks', 'retaining-walls'] as const) : (['design', 'plan'] as const)
+  const [area, tab] = retaining ? (['earthworks', 'walls'] as const) : (['design', 'plan'] as const)
   return {
     text: retaining ? 'This is for reading here. Retaining walls are changed in Earthworks.' : 'This is for reading here. The house is changed in Design.',
     label: retaining ? 'Go to Earthworks' : 'Go to Design',
@@ -938,6 +969,7 @@ function NumbersHost({
             checks={siteChecks}
             verdict={drawn ? verdict : undefined}
             cost={drawn ? cost : undefined}
+            earthworks={route.area === 'earthworks'}
           />
         )
       ) : (

@@ -1,13 +1,15 @@
 // Key numbers the panels, the summary strip and the Overview all show. Each is worked out
 // here once, so a number reads the same wherever it appears (moved out of PlanSections).
 
-import { balancingShift, type EarthworksResult, type PreparedEarthworks } from '../lib/earthworks'
+import { balanceStatus } from '../grading/balanceStatus'
+import { balancingShift, volumesWithout, type EarthworksResult, type PreparedEarthworks } from '../lib/earthworks'
 import { centroidOf, signedArea, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
 import { buildingOutline, faceAround, levelFloorAreas, offsetPolygon, planarFaces, roomShape, type Face } from './geometry'
-import { floorRL, houseWalls, slabBedOf, sortedLevels, toSite, type Area, type Level, type Plan, type Placement, type Roof, type Room, type Wall } from './model'
+import { floorRL, houseWalls, sortedLevels, toSite, type Area, type Level, type Plan, type Placement, type Roof, type Room, type Wall } from './model'
 import { boundaryClearances, type BoundaryClearance } from './placement'
+import type { RetainingProfile } from './retaining'
 import { roomIsGarage } from './roomTypes'
 import { roofGeometry, type RoofGeometry } from './roof'
 import { roofEavesRL, wallTopRL } from './roofline'
@@ -164,7 +166,7 @@ export function buildingHeight(plan: Plan, survey: Survey, terrain: Terrain): nu
 }
 
 /** Which sides of the block the batters run into, by the way each side faces ("north"). */
-export function boundarySides(r: EarthworksResult, survey: Survey): string[] {
+export function boundarySides(r: Pick<EarthworksResult, 'boundaryEdges'>, survey: Survey): string[] {
   return [
     ...new Set(
       r.boundaryEdges.map(i => {
@@ -185,7 +187,7 @@ const ALL = ['', '', 'both', 'all three', 'all four', 'all five', 'all six']
  * Which boundaries the batters cross, in words: "the south boundary", "the north and east
  * boundaries", "all four boundaries". Null when they cross none.
  */
-export function crossedBoundaries(r: EarthworksResult, survey: Survey): string | null {
+export function crossedBoundaries(r: Pick<EarthworksResult, 'boundaryEdges'>, survey: Survey): string | null {
   const edges = new Set(r.boundaryEdges)
   if (!edges.size) return null
   const n = survey.boundary.length
@@ -254,18 +256,22 @@ export function balancedFloorRL(plan: Plan, prep: PreparedEarthworks): number | 
 export const movesFloor = (balanced: number | null, ffl: number): boolean => balanced !== null && Math.abs(balanced - ffl) >= 0.005
 
 /**
- * Whether the earth left over is only the slab's own bed (the site scrape under it): there is a
- * slab pad, and Balance would do no more than lift the floor by the bed's depth or less. On a flat
+ * Whether Balance would do no more than lift the floor by the slab bed's depth. Not the test for
+ * "just the bed" any more: that's by volume (src/grading/balanceStatus.ts), since lowering a pad on
+ * a slope widens its batters too. There is a slab pad, and Balance would lift it that little. On a flat
  * block with the floor at ground level that is exactly the bed, and nothing is out of balance:
  * the slab has to be dug in somewhere. Earth to bring in is never the bed.
  */
 export const slabBedOnly = (balanced: number | null, ffl: number, bed: number, hasPad: boolean): boolean =>
   hasPad && balanced !== null && balanced - ffl >= 0.005 && balanced - ffl <= bed + 0.005
 
-/** Whether cut and fill are out of balance: Balance would move the floor, by more than the slab's own bed accounts for. */
+/**
+ * Whether cut and fill are out of balance, by volume: more left over (or short) than the
+ * tolerance, and more than the slab's own bed (src/grading/balanceStatus.ts, the one rule).
+ */
 export function outOfBalance(plan: Plan, prep: PreparedEarthworks): boolean {
-  const to = balancedFloorRL(plan, prep)
-  return movesFloor(to, floorRL(plan)) && !slabBedOnly(to, floorRL(plan), slabBedOf(plan), prep.platforms.some(p => p.core !== null))
+  const kind = balanceStatus(plan, prep, volumesWithout(prep, () => false)).kind
+  return kind === 'away' || kind === 'in'
 }
 
 /** Retaining walls holding back more than this (ground to ground) need an engineer: the app's one figure, from the checks. */
@@ -274,8 +280,11 @@ export { ENGINEER_HEIGHT, needsEngineer } from '../checks/engineer'
 /**
  * How far the ground comes up a house wall above its floor (m): the most, along both faces, of
  * the ground just outside each face less the floor. Negative when the ground stays below the floor.
+ * Where a retaining wall runs against the house wall (`retained`, measured on the same ground), the
+ * earth there is what that wall holds back on its earth side, as its panel says (CE-03): just off
+ * the house wall the ground is inside the retaining wall's own strip, where the grid blends both sides.
  */
-export function earthAgainstWall(w: Wall, floor: number, groundAt: (p: Vec2) => number): number {
+export function earthAgainstWall(w: Wall, floor: number, groundAt: (p: Vec2) => number, retained: RetainingProfile[] = []): number {
   const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1])
   if (len < 1e-6) return -Infinity
   const d: Vec2 = [(w.b[0] - w.a[0]) / len, (w.b[1] - w.a[1]) / len]
@@ -285,7 +294,25 @@ export function earthAgainstWall(w: Wall, floor: number, groundAt: (p: Vec2) => 
   for (let i = 0; i <= n; i++) {
     const t = (len * i) / n
     const p: Vec2 = [w.a[0] + d[0] * t, w.a[1] + d[1] * t]
-    for (const s of [1, -1]) most = Math.max(most, groundAt([p[0] - d[1] * off * s, p[1] + d[0] * off * s]) - floor)
+    for (const s of [1, -1]) {
+      const q: Vec2 = [p[0] - d[1] * off * s, p[1] + d[0] * off * s]
+      most = Math.max(most, (retainedAt(retained, q, w.thickness / 2 + 0.2) ?? groundAt(q)) - floor)
+    }
   }
   return most
+}
+
+/** The earth a retaining wall holds back on its earth side beside `q`, when `q` is within `reach` (m) of one's line; else null. */
+function retainedAt(walls: RetainingProfile[], q: Vec2, reach: number): number | null {
+  for (const p of walls) {
+    const w = p.wall
+    if (!p.high || p.length < 1e-6) continue
+    const d: Vec2 = [(w.b[0] - w.a[0]) / p.length, (w.b[1] - w.a[1]) / p.length]
+    const along = (q[0] - w.a[0]) * d[0] + (q[1] - w.a[1]) * d[1]
+    const across = Math.abs(-(q[0] - w.a[0]) * d[1] + (q[1] - w.a[1]) * d[0])
+    if (along < -0.05 || along > p.length + 0.05 || across > w.thickness / 2 + reach) continue
+    const x = p.samples.reduce((a, b) => (Math.abs(b.s - along) < Math.abs(a.s - along) ? b : a))
+    return x[p.high]
+  }
+  return null
 }

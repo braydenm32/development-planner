@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AreaNav, TabBar } from '../../shell/Nav'
 import { MORE_SECTIONS, TAB_PANELS } from '../../shell/sections'
 import features from '../features.json'
-import { allPlaces, areaById, AREAS, HOMES, homeOf, MORE, tabIds, type Entry } from '../menu'
+import { allPlaces, areaById, AREAS, HOMES, homeOf, MORE, TAB_FOLDS, tabIds, type Entry } from '../menu'
 import { navigate, startRouter, useRouter } from '../router'
 import { areaRoute, canvasOf, carriesSelection, defaultRoute, everyRoute, formatHash, PAGE_IDS, pageOf, pageRoute, parseHash, PROJECTS, resumeRoute, tabRoute, unknownHash, type AppRoute, type Route } from '../route'
 import { buildIndex, featureLabel, projectItems, search, specOnly, stem, thingItems, withoutCloud, type SearchItem } from '../search'
@@ -247,7 +247,8 @@ describe('the menu', () => {
   })
 
   it('gives every entry its own id and a label', () => {
-    const ids = entries.map(e => e.id)
+    // A tab's id is its own within its area: Design › Walls and Earthworks › Walls are both `walls`.
+    const ids = places.map(({ entry, place }) => (place.kind === 'tab' ? `${place.area.id}/${entry.id}` : entry.id))
     expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([])
     for (const e of entries) expect(e.label.trim().length, e.id).toBeGreaterThan(0)
   })
@@ -257,14 +258,15 @@ describe('the menu', () => {
     expect(AREAS.map(a => tabIds(a))).toEqual([
       ['block', 'features', 'map', '3d', 'sun', MORE],
       ['plan', 'floors', 'rooms', 'walls', 'roofs', 'furniture', 'finishes', 'sections', 'options', MORE],
-      ['place', 'cut-fill', 'retaining-walls', 'driveway', MORE],
+      // Earthworks has no More (FL-21, FL-22): its settings are beside what they change.
+      ['place', 'ground', 'walls', 'driveway'],
       ['checks', 'basix', 'stormwater', 'da-pack'],
       ['estimate', 'materials', 'quotes', MORE],
       ['plans', 'export', 'send', '3d-print', MORE],
     ])
     for (const a of AREAS) {
       expect(a.tabs.some(t => t.id === a.defaultTab), a.id).toBe(true)
-      if (a.id !== 'approvals') expect(a.more.items.length, a.id).toBeGreaterThan(0)
+      if (a.id !== 'approvals' && a.id !== 'earthworks') expect(a.more.items.length, a.id).toBeGreaterThan(0)
     }
   })
 
@@ -385,10 +387,8 @@ describe('reaching every tab and More item', () => {
       const [area, tab, item] = e.at.split('/')
       const r = parseHash(`#/${area}/${tab}`)
       expect(r, e.id).toMatchObject({ kind: 'app', area, tab })
-      if (item) {
-        expect(tab, e.id).toBe(MORE)
-        expect(areaById(area)!.more.items.map(i => i.id), e.id).toContain(item)
-      }
+      // A More item, or a fold in a tab's panel that search opens (FL-11).
+      if (item) expect(tab === MORE ? areaById(area)!.more.items.map(i => i.id) : TAB_FOLDS[`${area}/${tab}`], e.id).toContain(item)
     }
   })
 
@@ -406,7 +406,7 @@ describe('routes', () => {
   const examples: Route[] = [
     ...everyRoute(),
     { kind: 'app', area: 'design', tab: 'plan', view: 'plan', level: 'level_ground', sel: 'r1' },
-    { kind: 'app', area: 'earthworks', tab: 'more', view: '3d', level: 'level 2', sel: 'w&1=?#x' },
+    { kind: 'app', area: 'site', tab: 'more', view: '3d', level: 'level 2', sel: 'w&1=?#x' },
     { kind: 'app', area: 'share', tab: '3d-print', view: 'plan', sel: 'roof_9' },
   ]
 
@@ -472,8 +472,8 @@ describe('routes', () => {
     expect(earth.defaultTab).toBe('place')
     expect(earth.tabs[0].id).toBe('place')
     expect(openingTab('p1', earth)).toBe('place')
-    rememberTab('p1', earth, 'cut-fill')
-    expect(openingTab('p1', earth)).toBe('cut-fill')
+    rememberTab('p1', earth, 'ground')
+    expect(openingTab('p1', earth)).toBe('ground')
     // Another project starts at Place again; an area that doesn't remember always opens on its first tab.
     expect(openingTab('p2', earth)).toBe('place')
     rememberTab('p1', design, 'roofs')
@@ -513,20 +513,20 @@ describe('routes', () => {
 
   it('keep the canvas within an area and take the new area’s canvas from another', () => {
     const in3d: AppRoute = { kind: 'app', area: 'earthworks', tab: 'place', view: '3d', level: 'L1', sel: 's1' }
-    expect(tabRoute(in3d, 'earthworks', 'cut-fill')).toEqual({ ...in3d, tab: 'cut-fill' })
+    expect(tabRoute(in3d, 'earthworks', 'ground')).toEqual({ ...in3d, tab: 'ground' })
     expect(tabRoute(in3d, 'site', '3d')).toMatchObject({ area: 'site', tab: '3d', view: '3d', level: 'L1', sel: 's1' })
     expect(tabRoute(in3d, 'design', 'plan')).toMatchObject({ area: 'design', tab: 'plan', view: 'plan', level: 'L1', sel: 's1' })
     expect(tabRoute(PROJECTS, 'share', 'plans')).toEqual(areaRoute('share', 'plans'))
   })
 
   it("put down a selection in an area that doesn't work on it", () => {
-    const wall: AppRoute = { kind: 'app', area: 'earthworks', tab: 'retaining-walls', view: 'plan', level: 'L1', sel: 'w3' }
+    const wall: AppRoute = { kind: 'app', area: 'earthworks', tab: 'walls', view: 'plan', level: 'L1', sel: 'w3' }
     // A retaining wall picked in Earthworks doesn't follow you to Design › Roofs, where its card has no place…
     expect(carriesSelection(wall, tabRoute(wall, 'design', 'roofs'), 'retaining')).toBe(false)
     expect(carriesSelection(wall, tabRoute(wall, 'site', '3d'), 'retaining')).toBe(false)
     // …but it does to Design › Plan, which edits everything, and around Earthworks.
     expect(carriesSelection(wall, tabRoute(wall, 'design', 'plan'), 'retaining')).toBe(true)
-    expect(carriesSelection(wall, tabRoute(wall, 'earthworks', 'cut-fill'), 'retaining')).toBe(true)
+    expect(carriesSelection(wall, tabRoute(wall, 'earthworks', 'ground'), 'retaining')).toBe(true)
     // A roof goes to Design › Roofs from anywhere (Stormwater's links do that), and a room to Rooms & areas.
     const drain: AppRoute = { kind: 'app', area: 'approvals', tab: 'stormwater', view: 'plan', sel: 'roof1' }
     expect(carriesSelection(drain, { ...drain, area: 'design', tab: 'roofs' }, 'roof')).toBe(true)
@@ -632,7 +632,7 @@ describe('the router', () => {
     stop = startRouter()
     navigate(tabRoute(routeNow(), 'design', 'floors'))
     navigate(tabRoute(routeNow(), 'design', 'rooms'))
-    navigate(tabRoute(routeNow(), 'earthworks', 'cut-fill'))
+    navigate(tabRoute(routeNow(), 'earthworks', 'ground'))
     expect(b.entries()).toHaveLength(4)
     b.history.back()
     expect(routeNow()).toMatchObject({ area: 'design', tab: 'rooms' })
@@ -656,10 +656,10 @@ describe('the router', () => {
   })
 
   it('restores the area, tab, view, level and selection on reload', () => {
-    const at = '#/earthworks/retaining-walls?view=3d&level=level_upper&sel=w7'
+    const at = '#/earthworks/walls?view=3d&level=level_upper&sel=w7'
     fakeBrowser(`https://example.test/app/${at}`)
     stop = startRouter()
-    expect(routeNow()).toEqual({ kind: 'app', area: 'earthworks', tab: 'retaining-walls', view: '3d', level: 'level_upper', sel: 'w7' })
+    expect(routeNow()).toEqual({ kind: 'app', area: 'earthworks', tab: 'walls', view: '3d', level: 'level_upper', sel: 'w7' })
   })
 
   it('opens the pages about the app from a typed link, with no project, and Back leaves them', () => {
@@ -737,10 +737,10 @@ describe('old links from when there were two layouts', () => {
   afterEach(() => stop())
 
   it('drop ?layout=new and keep the place they point to', () => {
-    const b = fakeBrowser('https://example.test/app/?layout=new#/earthworks/cut-fill?view=plan', { 'layout-v1': 'new' })
+    const b = fakeBrowser('https://example.test/app/?layout=new#/earthworks/ground?view=plan', { 'layout-v1': 'new' })
     stop = startRouter()
-    expect(b.url.href).toBe('https://example.test/app/#/earthworks/cut-fill?view=plan')
-    expect(routeNow()).toMatchObject({ area: 'earthworks', tab: 'cut-fill' })
+    expect(b.url.href).toBe('https://example.test/app/#/earthworks/ground?view=plan')
+    expect(routeNow()).toMatchObject({ area: 'earthworks', tab: 'ground' })
     expect(b.store.has('layout-v1')).toBe(false)
   })
 
@@ -826,7 +826,7 @@ describe('⌘K search', () => {
 
   it('puts the best match first', () => {
     expect(search(index, 'earthworks')[0]).toMatchObject({ kind: 'area', label: 'Earthworks' })
-    expect(search(index, 'retaining walls')[0]).toMatchObject({ kind: 'tab', label: 'Retaining walls' })
+    expect(search(index, 'retaining walls')[0]).toMatchObject({ kind: 'tab', key: 'tab:earthworks/walls' })
     expect(search(index, 'balance')[0]).toMatchObject({ action: 'balance' })
     expect(search(index, 'pdf').some(r => r.action === 'download-pdf')).toBe(true)
   })
@@ -843,10 +843,10 @@ describe('⌘K search', () => {
 
   it('finds the retaining wall tool, finished contours and the 1:50 scale', () => {
     expect(search(index, 'retaining wall').slice(0, 3).map(r => r.key)).toEqual(
-      expect.arrayContaining(['tab:earthworks/retaining-walls', 'command:tool-retaining']),
+      expect.arrayContaining(['tab:earthworks/walls', 'command:tool-retaining']),
     )
     expect(search(index, 'retaining wall').find(r => r.key === 'command:tool-retaining')).toMatchObject({ action: 'tool:retaining', shortcut: 'T' })
-    expect(search(index, 'finished contours')[0]).toMatchObject({ key: 'command:finished-contours', entry: { at: 'earthworks/cut-fill' } })
+    expect(search(index, 'finished contours')[0]).toMatchObject({ key: 'command:finished-contours', entry: { at: 'earthworks/ground' } })
     expect(search(index, '1:50').some(r => r.featureId === 'print-scale-1-50' && r.place.kind === 'tab' && r.place.tab.id === '3d-print')).toBe(true)
   })
 
@@ -941,7 +941,7 @@ describe('⌘K search', () => {
     expect(found('underlay', 'tab:site/features')).toBe(true)
     expect(found('bedroom', 'tab:design/rooms')).toBe(true)
     // Every word list points at a real entry, and every lead at a real result.
-    const ids = new Set(index.map(i => i.entry.id))
+    const ids = new Set(index.flatMap(i => [i.entry.id, ...(i.place.kind === 'tab' ? [`${i.place.area.id}/${i.entry.id}`] : [])]))
     const keys = new Set(index.map(i => i.key))
     expect(Object.keys(MORE_WORDS).filter(id => !ids.has(id))).toEqual([])
     expect(Object.values(LEADS).filter(k => !keys.has(k))).toEqual([])
@@ -962,10 +962,11 @@ describe('⌘K search', () => {
   })
 
   // LF-17: a button found by its own label, and a word found by another of its endings.
-  it('finds Retain the edges by name, and "removal" for "remove"', () => {
-    expect(search(index, 'retain the edges').slice(0, 3).some(r => r.featureId === 'retain-edges' || r.key === 'tab:earthworks/cut-fill')).toBe(true)
-    expect(search(index, 'retain the edges').some(r => r.featureId === 'retain-edges')).toBe(true)
-    expect(search(index, 'remove these walls').some(r => r.featureId === 'remove-retained-edges')).toBe(true)
+  it('finds the edge choice by what it was called, and "removal" for "remove"', () => {
+    // Retain the edges is now each levelled thing's edge choice: the old words still find it.
+    expect(search(index, 'retain the edges').slice(0, 3).some(r => r.featureId === 'edge-choice' || r.key === 'tab:earthworks/ground')).toBe(true)
+    expect(search(index, 'retain the edges').some(r => r.featureId === 'edge-choice')).toBe(true)
+    expect(search(index, 'walls where needed').some(r => r.featureId === 'edge-choice')).toBe(true)
     expect(search(index, 'tree removal').some(r => r.featureId === 'mark-tree-removal')).toBe(true)
     expect(stem('removal')).toBe(stem('remove'))
     expect(stem('stairs')).toBe('stair')

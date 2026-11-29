@@ -4,13 +4,17 @@ import type { Heightfield } from '../lib/terrain'
 import { useRouter } from '../nav/router'
 import type { Route } from '../nav/route'
 import { showToast } from '../safety/store'
-import { isRetaining, newId, type Plan, type Wall } from './model'
+import { isRetaining, keepDraftWall, newId, type Plan, type Wall } from './model'
 import { deleteSelection, updateWall } from './ops'
 import { levelsForHeight, retainDefaults, retainingProfile, type Side } from './retaining'
 import { usePlan } from './store'
 
 interface RetainingSession {
-  /** The wall just drawn with the Retaining wall tool, while its panel asks what it holds: the first of its run. */
+  /**
+   * The wall just drawn with the Retaining wall tool, while its panel invites its earth side and
+   * height: the first of its run. It's already kept, like anything else drawn; this only changes
+   * what its panel says.
+   */
   newWall: string | null
   /**
    * Every piece of the run the tool is drawing, first first: the tool carries on from each end, so
@@ -31,9 +35,6 @@ export function newRetainingWall(plan: Plan, level: string, a: Vec2, b: Vec2, th
   return { ...w, retain: retainDefaults(w, plan, origin, natural) }
 }
 
-/** A wall drawn with the tool that hasn't been kept or answered yet. */
-export const isDraftRetaining = (w: Pick<Wall, 'retain'>) => !!w.retain?.draft
-
 /** While the session itself changes the plan, its own listener stays out of the way. */
 let busy = false
 function quietly(fn: () => void) {
@@ -47,14 +48,14 @@ function quietly(fn: () => void) {
 }
 
 /**
- * Add a retaining wall as one undoable step, select it, and open its panel as a new wall. A wall just
- * drawn with the tool (`draft`) has its earth side from the ground, to change in its panel; with
- * `pickSide` the next click on the plan picks it.
- * A drawn wall is a draft until it's kept or its height is answered: left that way, it goes again.
+ * Add a retaining wall as one undoable step, select it, and open its panel as a new wall, inviting
+ * its earth side (from the ground, to change) and height. It's kept as soon as it's drawn, as any
+ * drawing is: Undo or Delete takes it off, and leaving its panel leaves it on the plan. With
+ * `pickSide` the next click on the plan picks its earth side.
  */
-export function placeRetainingWall(w: Wall, { pickSide = false, draft = pickSide }: { pickSide?: boolean; draft?: boolean } = {}) {
+export function placeRetainingWall(w: Wall, { pickSide = false }: { pickSide?: boolean } = {}) {
   const st = usePlan.getState()
-  const wall: Wall = draft && w.retain ? { ...w, retain: { ...w.retain, draft: true } } : w
+  const wall = keepDraftWall(w)
   quietly(() => {
     st.commit(p => ({ ...p, walls: [...p.walls, wall] }))
     st.select({ type: 'wall', id: w.id })
@@ -73,7 +74,7 @@ export function extendRun(w: Wall, origin: Vec2, natural: Heightfield): boolean 
   const head = newWall ? st.plan?.walls.find(x => x.id === newWall) : undefined
   if (!head?.retain || !st.plan) return false
   const plan = st.plan
-  const fresh = { ...retainDefaults(w, plan, origin, natural, head.retain.high), draft: head.retain.draft }
+  const fresh = retainDefaults(w, plan, origin, natural, head.retain.high)
   const asked = head.retain.askedHeight
   const retain = asked !== undefined ? levelsForHeight(fresh, plan, retainingProfile({ ...w, retain: fresh }, plan, origin, natural), asked) : fresh
   const wall: Wall = { ...w, retain: tidyRetain(retain) }
@@ -172,7 +173,7 @@ export function setEarthSide(id: string, side: Side, origin: Vec2, natural: Heig
 function withEarthSide(p: Plan, id: string, side: Side, origin: Vec2, natural: Heightfield, height?: number): Plan {
   const w = p.walls.find(x => x.id === id)
   if (!w || !isRetaining(w) || w.retain?.high === side) return p
-  const fresh = { ...retainDefaults(w, p, origin, natural, side), top: w.retain?.top, draft: w.retain?.draft }
+  const fresh = { ...retainDefaults(w, p, origin, natural, side), top: w.retain?.top }
   const nat = retainingProfile({ ...w, retain: undefined }, p, origin, natural)
   // The earth side ends up lower unless something raises it: the natural ground leans the other way
   // and no level was set. The open side is natural ground (or its own level) here.
@@ -183,6 +184,26 @@ function withEarthSide(p: Plan, id: string, side: Side, origin: Vec2, natural: H
   return updateWall(p, id, { retain: tidyRetain({ ...next, askedHeight: w.retain?.askedHeight }) })
 }
 
+/**
+ * The plan `after` a move, with every retaining wall that moved (from `before`) and was asked a
+ * height still holding that height at its new place, its earth-side level worked out again on
+ * `ground` there: the finished ground the panel measures it on, or the natural ground (TI-05). Without this a wall slid 2 m downhill kept its earth-side RL and
+ * grew from 0.5 m to over 1 m. A wall whose levels were typed as RLs keeps them.
+ */
+export function keepAskedHeights(before: Plan, after: Plan, origin: Vec2, ground: Heightfield): Plan {
+  let next = after
+  for (const w of after.walls) {
+    const asked = w.retain?.askedHeight
+    if (!isRetaining(w) || asked === undefined || !w.retain) continue
+    const was = before.walls.find(x => x.id === w.id)
+    if (!was || (sameAt(was.a, w.a) && sameAt(was.b, w.b))) continue
+    const prof = retainingProfile(w, next, origin, ground)
+    next = updateWall(next, w.id, { retain: tidyRetain(levelsForHeight(w.retain, next, prof, asked)) })
+  }
+  return next
+}
+const sameAt = (p: Vec2, q: Vec2) => Math.abs(p[0] - q[0]) < 1e-9 && Math.abs(p[1] - q[1]) < 1e-9
+
 /** Drop unset levels, so a saved wall only holds what was asked. */
 export function tidyRetain<R extends object>(r: R): R {
   const out = { ...r }
@@ -190,20 +211,15 @@ export function tidyRetain<R extends object>(r: R): R {
   return out
 }
 
-/** Keep the wall just drawn; its panel stops asking. */
+/** Done with the wall just drawn: its panel stops inviting answers, and nothing is selected. It stays. */
 export function keepNewRetaining() {
-  const id = useRetaining.getState().newWall
-  const ids = id ? runOf(id) : []
   quietly(() => {
     useRetaining.setState({ newWall: null, run: [], sidePick: null })
-    const st = usePlan.getState()
-    const drafts = (st.plan?.walls ?? []).filter(w => ids.includes(w.id) && w.retain?.draft)
-    if (drafts.length) st.commit(p => drafts.reduce((next, w) => updateWall(next, w.id, { retain: tidyRetain({ ...w.retain!, draft: undefined }) }), p))
-    st.select(null)
+    usePlan.getState().select(null)
   })
 }
 
-/** Take back the wall just drawn (Undo brings it back). */
+/** Delete the wall just drawn, every piece of its run, as one step (Undo brings it back). */
 export function cancelNewRetaining() {
   const id = useRetaining.getState().newWall
   if (!id) return
@@ -217,62 +233,25 @@ export function cancelNewRetaining() {
 }
 
 /**
- * The wall just drawn was left without being kept or answered (another selection, tool or tab): it
- * goes, with an Undo that brings it back and asks about it again. A wall that was answered stays.
+ * The wall just drawn was left (another selection, tool or tab): it stays on the plan with the
+ * earth side and height its panel showed, as any drawing does. Only the asking stops.
  */
 export function leaveNewRetaining() {
-  const id = useRetaining.getState().newWall
-  if (!id) return
-  const ids = runOf(id)
-  quietly(() => {
-    useRetaining.setState({ newWall: null, run: [], sidePick: null })
-    const st = usePlan.getState()
-    const drafts = ids.filter(wid => st.plan?.walls.some(w => w.id === wid && isDraftRetaining(w)))
-    if (!drafts.length) return
-    st.commit(p => drafts.reduce((next, wid) => deleteSelection(next, { type: 'wall', id: wid }), p))
-    const sel = usePlan.getState().selection
-    if (sel?.type === 'wall' && sel.id === id) st.select(null)
-    const after = usePlan.getState().plan
-    showToast({
-      text: drafts.length > 1 ? 'The retaining wall you drew was taken off, all its pieces: it was never kept. Undo brings it back.' : 'The retaining wall you drew was taken off: it was never kept. Undo brings it back.',
-      // Only while that is still the last change, so Undo never takes back something else.
-      undo: () => {
-        if (usePlan.getState().plan === after) usePlan.getState().undo()
-      },
-    })
-  })
-}
-
-/** A draft wall that comes back (Undo, Redo): select it and ask about it again. */
-function askAgain(id: string) {
-  quietly(() => {
-    useRetaining.setState({ newWall: id, run: [id], sidePick: null })
-    usePlan.getState().select({ type: 'wall', id })
-  })
+  if (useRetaining.getState().newWall) useRetaining.setState({ newWall: null, run: [], sidePick: null })
 }
 
 usePlan.subscribe((s, prev) => {
   if (busy) return
-  if (s.plan !== prev.plan && s.plan) {
-    // A project opened with a wall left as a draft (saved, then reloaded): it goes, quietly. Only a
-    // load leaves the history empty.
-    if (!s.past.length && !s.future.length && s.plan.walls.some(isDraftRetaining)) {
-      const plan = { ...s.plan, walls: s.plan.walls.filter(w => !isDraftRetaining(w)) }
-      quietly(() => usePlan.setState({ plan }))
-      useRetaining.setState({ newWall: null, run: [], sidePick: null })
-      return
-    }
-    const { newWall } = useRetaining.getState()
-    const back = s.plan.walls.find(w => isDraftRetaining(w) && w.id !== newWall && !prev.plan?.walls.some(x => x.id === w.id))
-    if (back) {
-      askAgain(back.id)
-      return
-    }
+  // A plan that still has a wall an older version left waiting for Keep (one loaded without being
+  // read from a file): it's kept, never dropped.
+  if (s.plan !== prev.plan && s.plan?.walls.some(w => w.retain?.draft)) {
+    const plan = { ...s.plan, walls: s.plan.walls.map(keepDraftWall) }
+    quietly(() => usePlan.setState({ plan }))
   }
   const { newWall, sidePick } = useRetaining.getState()
   const sel = s.selection
   const kept = (id: string | null) => !!id && sel?.type === 'wall' && sel.id === id && !!s.plan?.walls.some(w => w.id === id)
-  // Another selection, or another tool, leaves the new wall; undoing it drops the question.
+  // Another selection, or another tool, leaves the new wall (it stays); the side question stops.
   if (newWall && (!kept(newWall) || s.tool !== prev.tool)) leaveNewRetaining()
   else if (sidePick && !kept(sidePick)) useRetaining.setState({ sidePick: null })
 })
@@ -284,6 +263,6 @@ const tabOf = (r: Route) => (r.kind === 'app' ? `${r.area}/${r.tab}` : r.kind)
 // tab, which opens for a wall just drawn in Earthworks, doesn't.
 useRouter.subscribe((s, prev) => {
   const to = tabOf(s.route)
-  if (to === tabOf(prev.route) || to === 'earthworks/retaining-walls') return
+  if (to === tabOf(prev.route) || to === 'earthworks/walls') return
   if (useRetaining.getState().newWall) leaveNewRetaining()
 })

@@ -109,8 +109,8 @@ describe('where a row is on the plan', () => {
 
   it('every row to fix says where it’s fixed', () => {
     expect(fixOf(by('da-front'))).toMatchObject({ area: 'earthworks', tab: 'place' })
-    expect(fixOf(by('da-batters'))).toMatchObject({ area: 'earthworks', tab: 'cut-fill' })
-    expect(fixOf(by('da-retaining'))).toMatchObject({ area: 'earthworks', tab: 'retaining-walls' })
+    expect(fixOf(by('da-batters'))).toMatchObject({ area: 'earthworks', tab: 'ground' })
+    expect(fixOf(by('da-retaining'))).toMatchObject({ area: 'earthworks', tab: 'walls' })
     expect(fixOf(by('tree:near'))).toMatchObject({ area: 'site', tab: 'features' })
     expect(fixOf(by('da-height'))).toMatchObject({ area: 'design', tab: 'roofs' })
     for (const r of da) expect(fixOf(r)).not.toBeNull()
@@ -166,7 +166,8 @@ describe('retaining walls 2 m apart (Housing Code cl 3.30)', () => {
   it('fails two walls side by side closer than 2 m, and names them', () => {
     const r = gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [0, -2.7], [12, -2.7])])!
     expect(r.status).toBe('fail')
-    expect(r.value).toBe('Walls 1 and 2, 1.20 m apart')
+    // Named as Earthworks › Walls lists them, the one naming scheme (not 'Walls 1 and 2').
+    expect(r.value).toBe('South wall by Study and South boundary wall, 1.20 m apart')
     expect(r.walls).toEqual(['a', 'b'])
   })
 

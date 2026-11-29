@@ -356,9 +356,25 @@ body:has(.toast, .sf-toast) .app-shell:not(.phone) .plan-editor .flow-card {
   bottom: calc(84px + var(--section-strip-h, 0px));
 }
 
+/* A phone's open sheet (a tab's panel, the selection) covers the foot of the plan: the strip, and
+   the Key and the compass above it, sit on the sheet's top edge instead of under it, so the key to
+   orange and blue and the live section are there beside the numbers (AP-05). --sheet-h is 0 with
+   no sheet and with the sheet at the side; a sheet pulled up over most of the plan covers them again. */
+.app-shell.phone .shell-main {
+  --sheet-lift: max(var(--peek-h, 0px), min(var(--sheet-h, 0px), 60%));
+}
+
+.app-shell.phone .shell-main .sstrip {
+  bottom: var(--sheet-lift);
+}
+
 .app-shell.phone .shell-main .plan-actions,
-.app-shell.phone .shell-main .plan-compass,
 .app-shell.phone .shell-main .panel-pill {
+  bottom: calc(var(--sheet-lift) + var(--gap) + var(--section-strip-h, 0px));
+}
+
+/* The compass stays at the foot (under an open sheet): lifted, it sat on the view buttons' last row. */
+.app-shell.phone .shell-main .plan-compass {
   bottom: calc(var(--peek-h) + var(--gap) + var(--section-strip-h, 0px));
 }
 
@@ -366,7 +382,12 @@ body .app-shell.phone .toast {
   bottom: calc(78px + var(--peek-size, 0px) + env(safe-area-inset-bottom) + var(--section-strip-h, 0px));
 }
 
-/* A phone: one line of heading, and the bands smaller. */
+/* A phone: one line of heading, and the bands smaller. Open, the heading needs its room for Open
+   large and Hide: the ends' directions are in the drawing, by its ends. */
+.sstrip.phone:not(.folded) .sstrip-head .ends {
+  display: none;
+}
+
 .sstrip.phone .sstrip-head {
   gap: 8px;
 }

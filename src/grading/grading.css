@@ -1,5 +1,5 @@
 /* The grading brush: painted ground on the plan, the brush under the pointer, the suggested
-   retaining walls, and the brush's part of Earthworks › Cut & fill. The calm drafting look of the
+   retaining walls, and the brush's part of Earthworks › Ground. The calm drafting look of the
    retaining wall marks: ink on white, the cut orange and fill blue of the ground tint, amber for a wall to add. */
 
 .grade-marks,
@@ -147,6 +147,13 @@
   fill: var(--grade-ink);
   stroke: var(--grade-ink);
 }
+/* The unseen band that takes a tap round each button (AP-15). */
+.grade-suggest-btn rect.hit,
+.grade-suggest-btn.add rect.hit,
+.grade-suggest-btn:hover rect.hit {
+  fill: transparent;
+  stroke: none;
+}
 .grade-suggest-btn.add text {
   fill: #fff;
 }
@@ -208,6 +215,15 @@
 }
 .grade-seg .sw.fill {
   background: var(--grade-fill);
+}
+
+.grade-now {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--grade-ink);
+  border-radius: 4px;
+  background: var(--line-soft, #f3f1ec);
+  font-size: 13px;
 }
 
 .grade-size {
@@ -279,7 +295,7 @@
   color: var(--grade-amber);
 }
 
-/* ---- Earthworks › Cut & fill: results first, Balance's preview, then folds ---- */
+/* ---- Earthworks › Ground: what's levelled, its totals, then folds ---- */
 
 .cf-results {
   margin-bottom: 4px;
@@ -387,36 +403,85 @@
   color: var(--grade-ink);
 }
 
-/* Earthworks › Place: each level's floor and the ground under it, on a split level. */
+/* Earthworks › Place: a line for each level, read only (its floor, how it's built, its step, the ground under it). */
 .place-levels {
-  width: 100%;
   margin: 10px 0 4px;
-  border-collapse: collapse;
+}
+
+.place-levels h3 {
+  margin: 0 0 4px;
+}
+
+.place-levels ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
-.place-levels caption {
-  text-align: left;
-  font-weight: 600;
-  padding-bottom: 4px;
-}
-
-.place-levels th,
-.place-levels td {
+.place-levels li {
   padding: 5px 0;
   border-bottom: 1px solid var(--line-soft, #eef0f2);
-  text-align: right;
-  font-weight: 400;
 }
 
-.place-levels th:first-child {
-  text-align: left;
+/* Under the floor level box: what that floor digs and fills, and the walls it needs (NU-09, AP-06). */
+.floor-result {
+  margin: 8px 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--line, #d0d4d9);
+  font-variant-numeric: tabular-nums;
 }
 
-.place-levels thead th {
-  color: var(--muted);
-  font-size: 12px;
+.floor-result.attn {
+  border-left-color: var(--warn-text);
+}
+
+.floor-result .link {
+  margin-top: 2px;
+}
+
+/* A floor typed far from the ground, asked about before it's used (TI-10). */
+.place-ask {
+  margin: 6px 0;
+}
+
+.place-ask p {
+  margin: 0 0 6px;
+}
+
+/* The earthworks in short, at the top of Ground and Walls (NU-10). */
+.ew-summary {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--panel-soft, rgba(127, 127, 127, 0.08));
+}
+
+.ew-summary p {
+  margin: 0;
+}
+
+.ew-summary .ew-verdict {
+  font-weight: 600;
+}
+
+.ew-summary.attn .ew-verdict {
+  color: var(--warn-text);
+}
+
+.ew-summary .ew-cost {
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Earthworks before there is a house: the way forward (FL-19). */
+.ew-empty {
+  margin: 0 0 10px;
+}
+
+.ew-empty p {
+  margin: 0 0 6px;
 }
 
 /* "Make it a driveway": a slab that looks like the driveway (Earthworks › Driveway; the driveway checks). */
@@ -436,4 +501,54 @@
 
 .notice p + p {
   margin-top: 4px;
+}
+
+.cf-under-levels {
+  margin: 0 0 6px;
+  padding-left: 18px;
+}
+.cf-under-levels li {
+  margin: 2px 0;
+}
+
+.cf-pieces h3 {
+  margin: 12px 0 4px;
+}
+.cf-pieces-list {
+  margin: 0 0 6px;
+  padding-left: 18px;
+}
+
+/* Earthworks › Ground: every levelled thing with its own cut and fill and its edge choice. */
+.cf-thing-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+.cf-thing {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.cf-thing-head {
+  overflow-wrap: anywhere;
+}
+.cf-thing-vol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 2px 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+.cf-thing .edge-choice p,
+.cf-thing > p {
+  margin: 2px 0 0;
+}
+.cf-thing-edit .row {
+  gap: 12px;
+}
+.cf-status {
+  margin: 4px 0 8px;
+}
+.cf-left-out {
+  margin: 6px 0;
 }

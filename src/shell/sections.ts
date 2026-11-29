@@ -11,7 +11,6 @@ import { ChecksTab } from './tabs/ChecksTab'
 import { OptionsTab } from '../options/OptionsTab'
 import { FloorsTab, FurnitureTab, RoofsTab, RoomsTab, WallsTab } from './tabs/DesignTabs'
 import { FlipPlanSection } from '../components/TransformTools'
-import { OfferSettings } from '../flow/OfferSettings'
 import * as More from './tabs/MoreSections'
 import { ExportTab } from '../export/ExportTab'
 import { RetainingWallsTab } from './tabs/RetainingWallsTab'
@@ -40,8 +39,8 @@ export const TAB_PANELS: Record<string, ComponentType> = {
   'design/sections': SectionsTab,
   'design/options': OptionsTab,
   'earthworks/place': PlaceTab,
-  'earthworks/cut-fill': CutFillTab,
-  'earthworks/retaining-walls': RetainingWallsTab,
+  'earthworks/ground': CutFillTab,
+  'earthworks/walls': RetainingWallsTab,
   'earthworks/driveway': DrivewayTab,
   'approvals/checks': ChecksTab,
   'approvals/basix': BasixTab,
@@ -71,10 +70,6 @@ export const MORE_SECTIONS: Record<string, ComponentType> = {
   'flip-plan': FlipPlanSection,
   'starter-houses': StarterHousesSection,
   origin: More.OriginSection,
-  'earthworks-margin': More.MarginSection,
-  'slab-bed': More.SlabBedSection,
-  'subfloor-gap': More.SubfloorSection,
-  'retaining-offer': OfferSettings,
   'cost-rates': RatesSection,
   'cost-about': AboutCostsSection,
   'fine-tuning': More.FineTuningSection,
@@ -85,7 +80,7 @@ export const MORE_SECTIONS: Record<string, ComponentType> = {
 export const TAB_TOOL: Record<string, Tool> = {
   'design/roofs': 'roof',
   'design/furniture': 'furniture',
-  'earthworks/retaining-walls': 'retaining',
+  'earthworks/walls': 'retaining',
   // Place has Move the house and says how to use it.
   'earthworks/place': 'move',
 }

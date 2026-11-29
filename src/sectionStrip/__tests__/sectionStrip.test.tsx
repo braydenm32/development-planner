@@ -56,6 +56,24 @@ describe('the cut the strip starts with', () => {
     expect(Math.abs(cut.b[1] - cut.a[1])).toBeGreaterThan(14)
   })
 
+  it('runs down the steepest fall of the ground across the house, so the dig and the fill show (NU-03)', () => {
+    const plan = house()
+    const b = boundaryOf(plan)
+    // Ground falling 30% across the house (in its own y): the cut runs across the house, not along it.
+    const cross = defaultCut(plan, b, p => 50 - 0.3 * p[1])
+    expect(cross.a[0]).toBeCloseTo(10)
+    expect(cross.b[0]).toBeCloseTo(10)
+    expect(Math.abs(cross.b[1] - cross.a[1])).toBeGreaterThan(9)
+    // A fall within 20° of the house's side is cut square to it.
+    const skew = defaultCut(plan, b, p => 50 - 0.3 * p[1] - 0.05 * p[0])
+    expect(skew.a[0]).toBeCloseTo(skew.b[0])
+    // Well off the house's sides, the cut follows the fall itself.
+    const diag = defaultCut(plan, b, p => 50 - 0.2 * p[0] - 0.2 * p[1])
+    expect(Math.abs(diag.b[0] - diag.a[0])).toBeCloseTo(Math.abs(diag.b[1] - diag.a[1]), 3)
+    // Flat ground: along the house's long side, as before.
+    expect(defaultCut(plan, b, () => 50)).toEqual(defaultCut(plan, b))
+  })
+
   it('crosses the block when there is no house yet', () => {
     const plan = { ...house(), walls: [] }
     const b = boundaryOf(plan)

@@ -26,8 +26,10 @@ export function Suggested({ n, s, at, readOnly, onAdd, onDismiss }: { n: number;
         {!readOnly && (
           <>
             <g className="grade-suggest-btn add" role="button" aria-label={implied ? `Add implied wall ${n} as a retaining wall` : `Add suggested wall ${n}`} transform={`translate(${w / 2 + 4} -12)`} onPointerDown={stop} onPointerUp={stop} onClick={onAdd}>
-              {/* 24 px high, and Dismiss 24 px square: the least a pointer target should be (WCAG 2.5.8). */}
+              {/* 24 px high, and Dismiss 24 px square: the least a pointer target should be (WCAG 2.5.8). An unseen
+                  band round each takes a finger's tap 44 px tall, the two meeting in the gap between them (AP-15). */}
               <rect width={34} height={24} rx={3} />
+              <rect className="hit" x={-2} y={-10} width={38} height={44} />
               <text x={17} y={13} textAnchor="middle" dominantBaseline="middle">
                 Add
               </text>
@@ -35,6 +37,7 @@ export function Suggested({ n, s, at, readOnly, onAdd, onDismiss }: { n: number;
             {!implied && (
             <g className="grade-suggest-btn" role="button" aria-label={`Dismiss suggested wall ${n}`} transform={`translate(${w / 2 + 42} -12)`} onPointerDown={stop} onPointerUp={stop} onClick={onDismiss}>
               <rect width={24} height={24} rx={3} />
+              <rect className="hit" x={-2} y={-10} width={28} height={44} />
               <text x={12} y={13} textAnchor="middle" dominantBaseline="middle">
                 ×
               </text>

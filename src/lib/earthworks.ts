@@ -61,6 +61,17 @@ export interface Platform {
    * holds them. Only its own footprint is levelled.
    */
   sheer?: boolean
+  /**
+   * Earth dug out and put back again that the finished ground doesn't show (m³): the working room
+   * round a pool's shell, backfilled once the shell is built. Counted in the cut and the fill alike.
+   */
+  extra?: number
+  /**
+   * Its edges stop in a vertical face, held by a retaining wall, instead of a batter: past its
+   * level margin the ground stays natural. 'cut' or 'fill' holds only that kind of edge (older
+   * plans whose one slope was set to Retaining wall); the other still batters.
+   */
+  walled?: 'both' | 'cut' | 'fill'
 }
 
 /**
@@ -117,6 +128,11 @@ export interface PreparedPlatform {
   follow: Float32Array | null
   /** A ramp's level at each end, its own or the finished ground's there. */
   ends: [number, number] | null
+  /** Earth dug and put back that the finished ground doesn't show (Platform.extra), m³. */
+  extra?: number
+  /** Its cut (or fill) edges stop in a vertical face: no batter (Platform.walled). */
+  wallCut?: boolean
+  wallFill?: boolean
 }
 
 export interface EarthworksResult {
@@ -401,6 +417,9 @@ export function prepareEarthworks(
       levels: null,
       follow: null,
       ends: null,
+      ...(pf.extra && pf.extra > 0 ? { extra: pf.extra } : {}),
+      ...(pf.walled === 'both' || pf.walled === 'cut' ? { wallCut: true } : {}),
+      ...(pf.walled === 'both' || pf.walled === 'fill' ? { wallFill: true } : {}),
     }
     return out
   })
@@ -528,7 +547,7 @@ function designAt(prep: PreparedEarthworks, k: number, shift: number, noRamps = 
     if (pad && owner >= 0 && owner !== n) continue
     const level = p.levels && p.follow ? p.levels[k] + shift * p.follow[k] : p.fixed ? p.level : p.level + shift
     if (p.cut) {
-      const c = d === 0 ? level : level + d / cutBatter
+      const c = d === 0 ? level : p.wallCut ? Infinity : level + d / cutBatter
       if (pad) {
         if (c < padCut) {
           padCut = c
@@ -540,7 +559,7 @@ function designAt(prep: PreparedEarthworks, k: number, shift: number, noRamps = 
       }
     }
     if (p.fill) {
-      const f = d === 0 ? level : level - d / fillBatter
+      const f = d === 0 ? level : p.wallFill ? -Infinity : level - d / fillBatter
       if (pad) {
         if (f > padFill) {
           padFill = f
@@ -589,7 +608,8 @@ function volumes(prep: PreparedEarthworks, shift: number): { cut: number; fill: 
     if (dz < 0) cut -= dz * a
     else fill += dz * a
   }
-  return { cut, fill }
+  const extra = extraOf(prep)
+  return { cut: cut + extra, fill: fill + extra }
 }
 
 /**
@@ -608,6 +628,9 @@ export function prepWithout(prep: PreparedEarthworks, drop: (p: PreparedPlatform
   const platforms = prep.platforms.filter(p => !drop(p))
   return { ...prep, platforms, anySoft: platforms.some(p => p.rank > 0), padAt: padOwners(platforms) }
 }
+
+/** Earth dug and put back that the finished ground doesn't show, all the platforms' together (m³). */
+const extraOf = (prep: PreparedEarthworks) => prep.platforms.reduce((t, p) => t + (p.extra ?? 0), 0)
 
 export function evaluateEarthworks(prep: PreparedEarthworks, shift = 0): EarthworksResult {
   const n = prep.natural
@@ -631,14 +654,31 @@ export function evaluateEarthworks(prep: PreparedEarthworks, shift = 0): Earthwo
     }
     if (Math.abs(dz) > 0.05 && prep.edgeNear[k] >= 0) edges.add(prep.edgeNear[k])
   }
+  const extra = extraOf(prep)
+  const grid = new Heightfield(n.x0, n.y0, n.cell, n.nx, n.ny, z)
+  grid.natural = n
   return {
-    grid: new Heightfield(n.x0, n.y0, n.cell, n.nx, n.ny, z),
-    cut,
-    fill,
+    grid,
+    cut: cut + extra,
+    fill: fill + extra,
     maxCut,
     maxFill,
     boundaryEdges: [...edges].sort((p, q) => p - q),
   }
+}
+
+/**
+ * The boundary edges (by index) the earthworks run into, as EvaluateEarthworks gives them, worked
+ * out only at the nodes next to the boundary: cheap enough to ask again with some platforms left out.
+ */
+export function boundaryEdgesOf(prep: PreparedEarthworks, shift = 0): number[] {
+  const n = prep.natural
+  const edges = new Set<number>()
+  for (let k = 0; k < n.z.length; k++) {
+    if (!prep.inside[k] || prep.edgeNear[k] < 0 || edges.has(prep.edgeNear[k])) continue
+    if (Math.abs(designAt(prep, k, shift) - n.z[k]) > 0.05) edges.add(prep.edgeNear[k])
+  }
+  return [...edges].sort((p, q) => p - q)
 }
 
 /** How far to raise (or lower) every platform (but fixed ones) so cut and fill balance, or null if they can't. */

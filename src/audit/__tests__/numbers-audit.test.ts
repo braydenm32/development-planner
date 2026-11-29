@@ -752,10 +752,10 @@ describe('retaining walls on the plane: height, top RL and face area in closed f
   const { result } = earthFor(plan, survey, terrain)
   const profile = retainingProfile(rw, plan, survey.origin, result.grid)
   const pad = plan.placement.ffl - 0.3
-  // Samples are 0.1 + max(0.3, 1.4 × 0.25) = 0.45 m off the centreline: in front is the pad level,
-  // behind is natural ground.
+  // The ground is read at the wall's faces, 0.1 m off the centreline (CE-10; it was 0.45 m, which
+  // overstated a wall on a slope): in front is the pad level, behind is natural ground.
   const behind = (s: number) => {
-    const p = houseToSite([-0.15 + s, 9.65 + 0.45], plan.placement, survey.origin)
+    const p = houseToSite([-0.15 + s, 9.65 + 0.1], plan.placement, survey.origin)
     return planeW(p[0] + survey.origin[0], p[1] + survey.origin[1])
   }
 
@@ -794,7 +794,7 @@ describe('retaining walls on the plane: height, top RL and face area in closed f
     const r2 = earthFor(p2, survey, terrain).result
     const prof = retainingProfile(long, p2, survey.origin, r2.grid)
     const mid = prof.samples[Math.round(prof.samples.length / 2)]
-    const at = houseToSite([-8 + mid.s, 9.65 + 0.45], p2.placement, survey.origin)
+    const at = houseToSite([-8 + mid.s, 9.65 + 0.1], p2.placement, survey.origin)
     expect(mid.left).toBeCloseTo(planeW(at[0] + survey.origin[0], at[1] + survey.origin[1]), 3)
     expect(mid.right).toBeCloseTo(p2.placement.ffl - 0.3, 3)
   })
@@ -833,8 +833,8 @@ describe('retaining walls with levels: height, level ground and batters by hand'
     const { prep, result } = earthFor(plan, survey, terrain)
     return { plan, prep, result, profile: retainingProfile(w, plan, survey.origin, result.grid) }
   }
-  // Retaining samples are 0.1 + max(0.3, 1.4 × 0.25) = 0.45 m off the centreline, every 0.25 m along it.
-  const OFF = 0.45
+  // Retaining heights are read at the wall's faces, 0.1 m off the centreline (CE-10), every 0.25 m along it.
+  const OFF = 0.1
 
   it('the grid lines up with the wall as the hand calculations assume', () => {
     expect(g.cell).toBe(0.25)
@@ -848,9 +848,11 @@ describe('retaining walls with levels: height, level ground and batters by hand'
 
   it('a wall with no levels, or only its side, adds no level ground: the numbers from before levels existed', () => {
     // Measured on this branch's base before the change, for the 12.3 m wall behind the audit house.
+    // The wall's own numbers (height, face, top) are read at its faces since CE-10, 0.35 m nearer the
+    // wall than before, so on this 1 in 9.5 slope they're 37 mm lower; the earthworks are unchanged.
     const before = {
-      0: { cut: 42.59360146522522, fill: 10.725687026977539, maxCut: 1.1899948120117188, maxFill: 0.7300033569335938, shift: 0.2307194584627723, maxHeight: 1.2529357140426356, face: 10.139008425129385, top: [63.3956843496585, 64.25293723992154] },
-      2: { cut: 54.86681604385376, fill: 15.84363055229187, maxCut: 1.1899948120117188, maxFill: 0.7300033569335938, shift: 0.20512398661048792, maxHeight: 1.0986304987587232, face: 8.984663744462505, top: [63.234661500976806, 64.09863202463762] },
+      0: { cut: 42.59360146522522, fill: 10.725687026977539, maxCut: 1.1899948120117188, maxFill: 0.7300033569335938, shift: 0.2307194584627723, maxHeight: 1.215990367828951, face: 9.684578538334652, top: [63.358739992185136, 64.21599189370785] },
+      2: { cut: 54.86681604385376, fill: 15.84363055229187, maxCut: 1.1899948120117188, maxFill: 0.7300033569335938, shift: 0.20512398661048792, maxHeight: 1.0616846678552676, face: 8.613766132658709, top: [63.234661500976806, 64.06168619373418] },
     }
     for (const b of [0, 2] as const) {
       for (const retain of [undefined, { high: 'left' } as Retain]) {
@@ -892,7 +894,7 @@ describe('retaining walls with levels: height, level ground and batters by hand'
     expect(Math.abs(result.cut - cut)).toBeLessThan(1e-3)
     expect(result.fill).toBe(0)
     expect(result.maxCut).toBeCloseTo(z(X1 - 0.125, Y - 0.125) - LOW, 4) // the node nearest the high corner
-    // Height: natural ground 0.45 m behind the wall less the level in front. It's tallest at the east end;
+    // Height: natural ground at the wall's face behind it less the level in front. It's tallest at the east end;
     // the last sample, at the very end, reads the ground half on and half off the level ground, so the
     // tallest sample is one step (0.25 m) in, where the plane is 0.04 × 0.25 = 10 mm lower.
     const atEnd = z(X1, Y + OFF) - LOW

@@ -57,10 +57,26 @@ export const TERMS: Term[] = [
   { id: 'design-car', short: 'B85 and B99 cars', says: 'The two standard cars the Australian parking standard (AS/NZS 2890.1) checks a driveway with. The B85 is an ordinary car, sized to cover 85 in 100 cars on the road, used for turning in. The B99 is a large one, sized to cover nearly all of them, used for whether the underside scrapes.', match: /\bB85\b|\bB99\b/ },
   { id: 'slab', short: 'Slab on ground', says: 'A concrete floor poured on a level pad of ground. On a slope, the pad is made by cutting and filling.', match: /\bslab\b/i },
   { id: 'piers', short: 'Piers', says: 'Posts or footings that hold a framed floor up off the ground, so the ground under it can stay as it is.', match: /\bpiers\b/i },
+  // The earthworks' own words (NU-17, FL-17): each thing has one name on screen, said here.
+  { id: 'natural-ground', short: 'Natural ground', says: 'The ground as it is now, before any digging or filling: what the survey measured. Heights and the planning rules are measured from it.', match: /\bnatural ground\b/i },
+  { id: 'finished-ground', short: 'Finished ground', says: 'The ground as it will be once the cut and fill is done: levelled where the house and slabs sit, then sloping back (the batters) to the natural ground.', match: /\bfinished ground\b|\bfinished contours\b/i },
+  { id: 'levelled-ground', short: 'Levelled ground', says: 'Ground cut or filled to one level: the house pad, a concrete slab’s pad, a driveway, a bench beside a retaining wall, or ground painted with the grading brush. Earthworks › Ground lists each with its cut and fill.', match: /\blevell?ed ground\b|\bpainted ground\b/i },
+  { id: 'house-pad', short: 'House pad', says: 'The level ground the house stands on. Under a slab it sits the slab’s depth below the floor (FFL), so it follows the floor level; under floors on piers it is the gap below the floor. Each level on the ground has its own.', match: /\b(house|slab) pad\b|\bpads?\b/i },
+  { id: 'level-area', short: 'Level area past the slab', says: 'How far the house pad runs past the slab’s edges, level, before the batters start: working room for the builder round the house. It changes every volume.', match: /\blevel area past\b/i },
+  { id: 'site-scrape', short: 'Site scrape', says: 'The shallow dig under a slab, for the slab and its bed of sand or gravel, so the finished floor lands at its level. Earthworks › Ground › Under the floor sets how deep.', match: /\bsite scrape\b|\bslab bed\b/i },
+  { id: 'bench', short: 'Bench', says: 'A level step of ground between two retaining walls, or between a wall and the house pad, so a slope comes down in steps instead of one tall wall.', match: /\bbench(es)?\b/i },
+  { id: 'return', short: 'Return', says: 'A short length of retaining wall turned back into the slope at its end, so the earth it holds doesn’t spill round the end of the wall.', match: /\b\d+(\.\d+)? m returns?\b|\breturns of\b/i },
+  { id: 'implied-wall', short: 'Implied wall', says: 'A retaining wall the cut and fill needs but nobody has drawn yet: where an edge is set to walls, or where two of the house’s pads step. It counts in the wall totals, the checks and the costs until you add it as a real wall.', match: /\bimplied (retaining )?walls?\b/i },
+  { id: 'earth-side', short: 'Earth side', says: 'The side of a retaining wall with the higher ground: the earth the wall holds back. The other, lower side is the open side.', match: /\bearth side\b/i },
+  { id: 'open-side', short: 'Open side', says: 'The lower side of a retaining wall, in front of it, away from the earth it holds back. It can be left natural, or cut or filled to a level.', match: /\bopen side\b/i },
 ]
 
 /** Words a field label explains by itself; everyday words (cut, fill, slab) only where asked. */
-export const LABEL_TERMS = ['ffl', 'rl', 'ahd', 'cdc', 'da', 'lep', 'dcp', 'fsr', 'gfa', 'batter', 'setback', 'building-line', 'battle-axe', 'landscaped', 'private-open-space', 'tpz', 'easement', 'basix', 'crossing', 'layback', 'cross-fall']
+export const LABEL_TERMS = [
+  'ffl', 'rl', 'ahd', 'cdc', 'da', 'lep', 'dcp', 'fsr', 'gfa', 'batter', 'setback', 'building-line', 'battle-axe', 'landscaped', 'private-open-space', 'tpz', 'easement', 'basix', 'crossing', 'layback', 'cross-fall',
+  // The earthworks' own words (NU-17).
+  'natural-ground', 'finished-ground', 'house-pad', 'level-area', 'site-scrape', 'bench', 'implied-wall', 'earth-side', 'open-side',
+]
 
 const BY_ID = new Map(TERMS.map(t => [t.id, t]))
 

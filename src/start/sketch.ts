@@ -38,6 +38,11 @@ export function aboveStreet(rl: number): string {
   return d === 0 ? 'level with the street' : `${Math.abs(d).toFixed(2)} m ${d > 0 ? 'above' : 'below'} the street`
 }
 
+/** A level as a panel says it: on a sketch block, against the street ("1.30 m below the street"); on a survey, its RL. */
+export function levelWords(rl: number, sketch: boolean): string {
+  return sketch ? aboveStreet(rl) : `RL ${rl.toFixed(2)}`
+}
+
 /** The sheet used when no size is given. */
 export const ROUGH_SIZE = { width: 20, depth: 40 }
 /** The sketch block's south-west corner, in made-up site coordinates. */

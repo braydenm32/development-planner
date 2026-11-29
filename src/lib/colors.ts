@@ -24,6 +24,26 @@ export function elevationColor(z: number, min: number, max: number): [number, nu
   return [c[0] / 255, c[1] / 255, c[2] / 255]
 }
 
+/**
+ * The ground under the cut and fill tint, in 3D: a plain warm grey instead of the height ramp, so
+ * fill's blue never merges into the ramp's blue-green low ground (NU-15), as surface tools drop the
+ * ramp while cut and fill shows.
+ */
+export const WORKS_GROUND_RGB: [number, number, number] = [0.8, 0.78, 0.74]
+
+/**
+ * A point of the 3D ground's colour, 0–1 sRGB: the height ramp; or, with the cut and fill shown
+ * (`dz`, finished less natural ground, m), the plain ground tinted orange where cut and blue where
+ * filled, stronger the deeper it goes.
+ */
+export function groundColor(z: number, min: number, max: number, dz: number | null): [number, number, number] {
+  if (dz === null) return elevationColor(z, min, max)
+  if (Math.abs(dz) <= 0.02) return WORKS_GROUND_RGB
+  const to = dz < 0 ? CUT_RGB : FILL_RGB
+  const f = Math.min(0.85, 0.35 + Math.abs(dz) * 0.4)
+  return [0, 1, 2].map(i => WORKS_GROUND_RGB[i] + (to[i] - WORKS_GROUND_RGB[i]) * f) as [number, number, number]
+}
+
 export const RAMP_CSS = `linear-gradient(to top, ${STOPS.map(([t, c]) => `rgb(${c.join(',')}) ${t * 100}%`).join(', ')})`
 
 /** Cut (orange) and fill (blue) as 0–1 sRGB, the same in 3D and on the plan. */

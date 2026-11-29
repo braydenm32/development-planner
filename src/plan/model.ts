@@ -6,7 +6,8 @@ import type { Stormwater } from '../drainage/model'
 import type { Vec2 } from '../lib/geom'
 import { normalizeGrading, type Grading } from '../grading/model'
 import type { SiteLocation } from '../sun/location'
-import { migrateFloorTypes, type FloorTypeId, type LevelFloor } from './floorTypes'
+import { LEVEL_AREA_PAST_SLAB, STEEPEST_FILL_BATTER } from './builderDefaults'
+import { levelBuildsAs, migrateFloorTypes, type FloorTypeId, type LevelFloor } from './floorTypes'
 import type { OpeningStyle } from './openingStyles'
 import type { RoomTypeId } from './roomTypes'
 import { linkStairs } from './stairs'
@@ -162,8 +163,8 @@ export interface Retain {
    */
   askedHeight?: number
   /**
-   * Just drawn with the Retaining wall tool and not yet kept or answered: it goes again if it's
-   * left that way (another selection, tool or tab, or the project opened again).
+   * Older saves only: a wall drawn with the Retaining wall tool used to wait for Keep, and went
+   * again if it was left. A drawn wall is kept now, so opening a plan clears this (never drops the wall).
    */
   draft?: boolean
   /**
@@ -421,11 +422,32 @@ export interface Earthworks {
    */
   slabBed?: number
   /**
+   * How far below the finished floor the ground is dug under a waffle pod slab: the pods and their
+   * topping (m). Missing means the plan's slabBed if it was saved before depths went by floor type
+   * (no bedByType), else DEFAULT_WAFFLE_BED.
+   */
+  waffleBed?: number
+  /** The depths were set by floor type (Under the floor): a slab's depth no longer stands for a waffle pod slab's. */
+  bedByType?: boolean
+  /**
    * The design takes earth away (or brings it in) on purpose: "Out of balance" stays quiet. Missing
    * (older plans, and the default) means it's flagged.
    */
   keepNet?: boolean
+  /**
+   * How each levelled thing's edges meet the natural ground (Earthworks › Ground), by its platform
+   * id ('pad', 'slab:<area id>', 'grade:<area id>', a driveway's area id), with '*' for any without
+   * its own. Missing means 'slope': batters at the slopes above (see src/plan/edges.ts).
+   */
+  edges?: Record<string, EdgeChoice>
 }
+
+/**
+ * How a levelled thing's edges meet the natural ground: batters ('slope'), retaining walls all
+ * round ('walls'), or walls only where a batter breaks a rule and slopes elsewhere ('auto'). Older
+ * plans whose one slope was set to Retaining wall keep that as walls on that kind of edge only.
+ */
+export type EdgeChoice = 'slope' | 'walls' | 'auto' | 'cut-walls' | 'fill-walls'
 
 export interface Placement {
   /** Site coordinates (easting, northing) of the plan's origin. */
@@ -482,8 +504,11 @@ export const MAX_RISER = 0.19 // m
 
 /** The depth dug under a slab on ground unless the plan says otherwise: the slab and its bed (m). */
 export const DEFAULT_SLAB_BED = 0.3
+/** The depth dug under a waffle pod slab unless the plan says otherwise: 300 mm pods and an 85 mm topping (m). */
+export const DEFAULT_WAFFLE_BED = 0.385
 
-export const DEFAULT_EARTHWORKS: Earthworks = { margin: 0.5, cutBatter: 2, fillBatter: 2, subfloor: 0.4 }
+/** The earthworks settings a plan has until it saves its own; the builder's defaults are in ./builderDefaults.ts. */
+export const DEFAULT_EARTHWORKS: Earthworks = { margin: LEVEL_AREA_PAST_SLAB, cutBatter: 2, fillBatter: STEEPEST_FILL_BATTER, subfloor: 0.4 }
 
 export const AREA_KINDS: { id: AreaKind; label: string }[] = [
   { id: 'slab', label: 'Concrete slab' },
@@ -533,8 +558,38 @@ export function normalizePlan(p: Plan): Plan {
     ...(Array.isArray(p.sketch) ? { sketch: p.sketch.filter(isSketchItem).map(sketchColourField) } : {}),
     ...(p.sketchNames !== undefined ? { sketchNames: sketchNamesOf(p.sketchNames) } : {}),
     ...(p.finishes !== undefined ? { finishes: normalizeFinishes(p.finishes) } : {}),
-    ...(p.walls ? { walls: normalizeWallFinishList(p.walls) } : {}),
+    ...(p.walls ? { walls: keepDraftWalls(normalizeWallFinishList(p.walls)) } : {}),
+    ...(p.earthworks ? { earthworks: migrateVerticalSlopes(p.earthworks) } : {}),
   })))
+}
+
+/**
+ * Older plans set a slope to Retaining wall (0) for every levelled thing at once; that's now each
+ * thing's edge choice. The same walls and volumes: every thing without its own choice gets walls on
+ * that kind of edge, and the slope goes back to the default for anything set to Slope later.
+ */
+export function migrateVerticalSlopes(ew: Earthworks): Earthworks {
+  const cut = ew.cutBatter === 0
+  const fill = ew.fillBatter === 0
+  if (!cut && !fill) return ew
+  const all: EdgeChoice = cut && fill ? 'walls' : cut ? 'cut-walls' : 'fill-walls'
+  const edges = ew.edges ?? {}
+  return {
+    ...ew,
+    cutBatter: cut ? DEFAULT_EARTHWORKS.cutBatter : ew.cutBatter,
+    fillBatter: fill ? DEFAULT_EARTHWORKS.fillBatter : ew.fillBatter,
+    edges: { ...edges, '*': edges['*'] ?? all },
+  }
+}
+
+/** The walls with any an older save left waiting for Keep kept; the same list when there are none. */
+const keepDraftWalls = (walls: Wall[]): Wall[] => (walls.some(w => w.retain?.draft) ? walls.map(keepDraftWall) : walls)
+
+/** A retaining wall an older save left waiting for Keep is a wall like any other: it's kept. */
+export function keepDraftWall(w: Wall): Wall {
+  if (!w.retain?.draft) return w
+  const { draft: _, ...retain } = w.retain
+  return { ...w, retain }
 }
 
 /** A saved plan's grading, kept only when there's some to keep. */
@@ -592,10 +647,27 @@ export function earthworksOf(plan: Plan): Earthworks {
   return { ...DEFAULT_EARTHWORKS, ...plan.earthworks }
 }
 
-/** How far below a floor the ground is dug under its slab (Earthworks › More): the pad is this far under the floor (m). */
-export function slabBedOf(plan: Pick<Plan, 'earthworks'>): number {
-  const v = plan.earthworks?.slabBed
-  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : DEFAULT_SLAB_BED
+const depth = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined)
+
+/** How far below its floor the ground is dug under a slab of this kind (Under the floor): the plan's own depth, else the floor type's (m). */
+export function padDepthFor(plan: Pick<Plan, 'earthworks'>, type: 'slab' | 'waffle'): number {
+  const ew = plan.earthworks
+  const slab = depth(ew?.slabBed)
+  if (type === 'slab') return slab ?? DEFAULT_SLAB_BED
+  // Before depths went by floor type one depth stood for every slab: a plan that saved one keeps it.
+  return depth(ew?.waffleBed) ?? (ew?.bedByType ? undefined : slab) ?? DEFAULT_WAFFLE_BED
+}
+
+/**
+ * How far below a level's floor the ground is dug under its slab: the pad is this far under the
+ * floor (m). It goes by the level's floor type (a waffle pod slab sits deeper than a slab on
+ * ground); with no level given, the lowest one's.
+ */
+export function slabBedOf(plan: Pick<Plan, 'earthworks'> & { levels?: Level[] }, levelId?: string): number {
+  const levels = plan.levels
+  if (!levels?.length) return padDepthFor(plan, 'slab')
+  const id = levelId ?? [...levels].sort((a, b) => a.elevation - b.elevation)[0].id
+  return padDepthFor(plan, levelBuildsAs({ levels }, id) === 'waffle' ? 'waffle' : 'slab')
 }
 
 export function wallLength(w: Pick<Wall, 'a' | 'b'>): number {

@@ -37,7 +37,7 @@ export const TOOLS: ToolDef[] = [
   { id: 'roof', label: 'Roof', key: 'F', icon: 'roof', group: 'build', tip: 'click inside the walls to roof them, or draw its outline' },
   { id: 'stair', label: 'Stair', key: 'S', icon: 'stair', group: 'build', tip: 'steps from this level up to the next' },
   { id: 'furniture', label: 'Furniture', key: 'U', icon: 'furniture', group: 'rooms', tip: 'beds, sofas, benches and fittings, to check things fit' },
-  { id: 'move', label: 'Move on site', key: 'M', icon: 'move', more: true, short: 'Move house', group: 'outside', tip: 'drag the whole house to another spot on the block' },
+  { id: 'move', label: 'Move the house', key: 'M', icon: 'move', more: true, short: 'Move house', group: 'outside', tip: 'drag the whole house to another spot on the block' },
   // Measure and Note use the keys L (length) and E (edit a label); every other plan key is taken.
   { id: 'measure', label: 'Measure', key: 'L', icon: 'ruler', group: 'notes', tip: 'a length between two points, which stays on the plan' },
   { id: 'note', label: 'Note', key: 'E', icon: 'note', group: 'notes', tip: 'words on the plan, with an arrow if you like' },
@@ -53,10 +53,25 @@ export const DESIGN_RAIL: ToolDef[] = TOOL_GROUPS.flatMap(g => TOOLS.filter(t =>
 
 /**
  * The rail in Earthworks: the ground's own tools (LF-30). Doors, windows, stairs and furniture are
- * Design's; their keys still work here. The driveway is the Area tool set to Driveway, and the
- * grading brush isn't a plan tool at all (src/grading), so the rail gives each a button of its own.
+ * Design's; their keys, pressed here, go to Design with the tool in hand (src/shell/toolHome.ts,
+ * TI-19). Each of these opens the Earthworks tab that goes with it. The driveway is the Area tool
+ * set to Driveway, and the grading brush isn't a plan tool at all (src/grading), so the rail gives
+ * each a button of its own.
  */
 export const EARTHWORKS_RAIL = ['select', 'move', 'retaining', 'driveway', 'brush', 'measure'] as const
 
 /** Tools whose options show next to the rail. */
 export const TOOLS_WITH_OPTIONS: Tool[] = ['wall', 'retaining', 'door', 'window', 'opening', 'garage', 'room', 'area', 'roof', 'stair', 'furniture', 'sketch']
+
+/**
+ * A rail button's spoken name, which holds the word shown under its icon (WCAG 2.5.3, AP-12), so
+ * "click Move house" works by voice: the tool's full name where it has the shown word in it
+ * ("Retaining wall" for "Retaining"), else the shown word ("Move house", not "Move on site").
+ */
+export const railName = (b: { label: string; short?: string }): string => (!b.short || b.label.toLowerCase().includes(b.short.toLowerCase()) ? b.label : b.short)
+
+/** A rail scrolled `top` px, `view` px tall, its tools `content` px: more tools below its edge, back up, or all in sight (AP-04). */
+export function railMore(top: number, view: number, content: number): 'down' | 'up' | null {
+  if (content - view <= 2) return null
+  return top + view >= content - 2 ? 'up' : 'down'
+}

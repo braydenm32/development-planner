@@ -22,6 +22,14 @@ const RULES: [RegExp, string][] = [
   // The plan's Select hint: no Delete key or right button under a finger; the selection's panel deletes.
   [/ Delete removes; right-tap for more\./g, ' Its panel has Delete.'],
   [/[;,] or double-tap or press Esc to stop\b/g, ''],
+  // A retaining wall's hint (AP-11): "double-tap or Esc to finish".
+  [/\b(double-tap) or Esc to\b/g, '$1 to'],
+  // The brush's level picker (AP-11): the button itself stops it.
+  [/ \(Esc stops\)/g, ' (tap to stop)'],
+  [/\s*\[ and \] change the size\./g, ''],
+  // The plan's Select hint (AP-01): a finger moves only what is picked; anything else it pans past, or holds to pick up.
+  [/(^| )Drag a wall to move it, or its end handles to reshape\./g, '$1Drag what is picked to move it, or press and hold anything to pick it up and move it; drag a wall’s end handles to reshape.'],
+  [/(^| )Drag empty space to pan\./g, '$1Any other drag moves the plan.'],
   [/ Esc stops\./g, ''],
   [/ Esc finishes\./g, ''],
   // Site features: on a phone the panel is the sheet underneath, and Done ends tracing.

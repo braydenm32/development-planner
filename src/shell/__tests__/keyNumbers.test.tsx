@@ -628,7 +628,7 @@ describe('the panels', () => {
           </ShellContext.Provider>,
         ),
       )
-    const cutFill = inShell(TAB_PANELS['earthworks/cut-fill'])
+    const cutFill = inShell(TAB_PANELS['earthworks/ground'])
     const rooms = inShell(TAB_PANELS['design/rooms'])
     const overview = words(
       renderToStaticMarkup(
@@ -658,7 +658,7 @@ describe('the panels', () => {
     const e = earthOf(near, survey, terrain)
     const n = numbersOf(near, survey, terrain, e)
     const data = shellData(e)
-    const Tab = TAB_PANELS['earthworks/cut-fill']
+    const Tab = TAB_PANELS['earthworks/ground']
     const tab = words(
       renderToStaticMarkup(
         <ShellContext.Provider value={data}>
@@ -693,11 +693,11 @@ describe('the panels', () => {
     expect(rooms).toContain('Living 11700 × 8700 · 101.79 m²')
   })
 
-  it("show a retaining wall's own panel in Earthworks › Retaining walls when it is selected, and the list otherwise", () => {
+  it("show a retaining wall's own panel in Earthworks › Walls when it is selected, and the list otherwise", () => {
     const rw: Wall = { id: 'rw', level: L0, a: [-1, 10.8], b: [13, 10.8], thickness: 0.2, kind: 'retaining' }
     const walled = house({ walls: [...house().walls, rw], earthworks: { margin: 0.5, cutBatter: 2, fillBatter: 2, subfloor: 0.4 } })
     const e = earthOf(walled, survey, terrain)
-    const Tab = TAB_PANELS['earthworks/retaining-walls']
+    const Tab = TAB_PANELS['earthworks/walls']
     const render = () =>
       words(
         renderToStaticMarkup(
@@ -710,11 +710,18 @@ describe('the panels', () => {
     Object.assign(usePlan.getInitialState(), usePlan.getState())
     const list = render()
     // Named by where it is (north of the house, beside the Living room), with its length and height, and the engineer mark.
-    expect(list).toContain('North wall by Living · 14.0 m 1.03 m ⚠')
+    // Measured at the wall's faces (CE-10): 0.99 m, not the 1.03 m read 0.35 m behind them.
+    expect(list).toContain('North wall by Living · 14.0 m 0.99 m ⚠')
+    // The mark is hidden from a screen reader, which hears it in words instead (AP-12).
+    expect(list).toMatch(/0\.99 m ⚠ ?, needs an engineer/)
     expect(list).toContain('Draw a retaining wall')
     expect(list).not.toContain('How high is the earth behind it?')
+    // One list with its counts side by side, a typed way to add a wall (AP-02), and when to suggest one at the foot.
+    expect(list).toContain('1 wall drawn 14.0 m')
+    expect(list).toContain('Add a retaining wall by typing')
+    expect(list.indexOf('When to suggest a wall')).toBeGreaterThan(list.indexOf('Draw a retaining wall'))
     // While the tool draws, the tab holds its options, so the tool's own card stays off the plan.
-    expect(TAB_TOOL['earthworks/retaining-walls']).toBe('retaining')
+    expect(TAB_TOOL['earthworks/walls']).toBe('retaining')
     usePlan.getState().setTool('retaining')
     Object.assign(usePlan.getInitialState(), usePlan.getState())
     const drawing = render()

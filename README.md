@@ -16,7 +16,7 @@ The app has six areas down the left (along the bottom on a phone):
 
 - **Site**: the block (**Block**), what is already on it (**Features**: trees, easements, fences, services, and PDF or picture drawings to line up and trace over; **Design › More › Trace a plan picture** leads there), the NSW **Map** with what the planning maps say, the **3D** view's settings, and the **Sun** study.
 - **Design**: the house. **Plan** is the drawing on its own; **Levels**, **Rooms & areas**, **Walls & doors** (lists you can work from with the keyboard), **Roofs**, **Furniture**, **Sections** (section lines and the four elevations) and **Options** (named versions of the design, compared side by side).
-- **Earthworks**: **Place** the house on the block, **Cut & fill** (with a grading brush and suggested retaining walls), **Retaining walls** and the **Driveway**.
+- **Earthworks**: **Place** the house on the block, **Ground** (the cut and fill, with a grading brush), **Walls** (every retaining wall, drawn and suggested) and the **Driveway**.
 - **Approvals**: the planning **Checks** for a CDC or a DA as you draw, the **BASIX** checklist, the **Stormwater** concept and the **DA pack**.
 - **Costs**: an **Estimate** from the design's own quantities, the **Materials** it's built from, and **Quotes** that replace a line's estimate.
 - **Share**: **Plans (PDF)**, **Export** (DXF, pictures, a door and window schedule, the 3D model), **Send** (a view-only link or the project file) and **3D print**.
@@ -68,7 +68,7 @@ A PDF survey or site plan can't be read for levels, but **Site › Features** la
 | Note | E | Click the plan to drop a short label, with an arrow if you like; click a note to change or delete it. |
 | Sketch | K | Construction lines that change nothing: straight lines (chained, with typed lengths, or `3000<45` for a length and angle), arcs (start, end, then the bulge), circles and smooth curves. Every tool snaps to their ends, middles, crossings and centres, and onto the lines. Select one to **Make walls**, **Make a retaining wall** or **Make an area outline** along it (curves in short straight pieces); the sketch stays. They show on every level; **Sketch & measurements** in the key hides them, and **Clear sketch layer** removes them all (with Undo). On a computer only; a phone shows them. |
 | Section line | X | Two clicks across the plan draw a section, square to the house unless you hold Alt. **Design › Sections** shows it, with the four elevations. |
-| Grading brush | B | In **Earthworks › Cut & fill**: paint ground to cut or fill to a level you type or pick from a contour ([ and ] change its size). |
+| Grading brush | B | In **Earthworks › Ground**: paint ground to cut or fill to a level you type or pick from a contour ([ and ] change its size). |
 
 With Wall, Retaining wall, Measure, Stair, Sketch and a section line you can also press, drag and release to draw from one point to the other (with a finger, one finger draws and two move and zoom the plan); a click without moving works as before.
 
@@ -130,11 +130,11 @@ Rooms on the lowest level sit on a slab by default; set a room to **piers** to r
 - **Decks**, raised on posts.
 - **Garden or lawn**, which follows the ground.
 
-The house slab and every concrete slab is levelled into the ground, with cut and fill batters (or a retaining wall, if you pick one instead of a slope) out to the natural ground. **Earthworks › Cut & fill** shows the cut and fill volumes, the deepest cut and fill, and warns when the batters run into a boundary. **Balance cut and fill** raises or lowers the whole house until the two match. In 3D, cut shows in orange and fill in blue, and the contours follow the finished ground.
+The house slab and every concrete slab is levelled into the ground, with cut and fill batters (or a retaining wall, if you pick one instead of a slope) out to the natural ground. **Earthworks › Ground** shows the cut and fill volumes, the deepest cut and fill, and warns when the batters run into a boundary. **Balance cut and fill** raises or lowers the whole house until the two match. In 3D, cut shows in orange and fill in blue, and the contours follow the finished ground.
 
 Volumes are bank measure, so allow extra for spoil bulking when ordering trucks.
 
-**Retaining walls** are drawn with the Retaining wall tool (T) anywhere on the block, or added for you: **Retain the edges** in **Earthworks › Cut & fill** puts one along each side of the house pad, and the Cut & fill tab suggests walls where a batter would need one. They aren't part of the house (no rooms, floor area or roof), but the cut and fill stops at them: batters from the house and slabs can't cross a retaining wall, so the ground behind it stays natural, and they only wrap round its ends. Each wall's height follows the finished ground either side, standing 100 mm above the higher side. Select one to see how much it holds back, the RL of its top and its face area, which is what retaining walls are usually priced on. **Earthworks › Retaining walls** totals them up. They show in 3D, on the PDF site plan with their heights, and on the printed terrain.
+**Retaining walls** are drawn with the Retaining wall tool (T) anywhere on the block, or added for you: **Retain the edges** in **Earthworks › Ground** puts one along each side of the house pad, and the Cut & fill tab suggests walls where a batter would need one. They aren't part of the house (no rooms, floor area or roof), but the cut and fill stops at them: batters from the house and slabs can't cross a retaining wall, so the ground behind it stays natural, and they only wrap round its ends. Each wall's height follows the finished ground either side, standing 100 mm above the higher side. Select one to see how much it holds back, the RL of its top and its face area, which is what retaining walls are usually priced on. **Earthworks › Retaining walls** totals them up. They show in 3D, on the PDF site plan with their heights, and on the printed terrain.
 
 ## Approvals
 

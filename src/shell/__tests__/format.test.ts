@@ -28,8 +28,8 @@ describe('one format per quantity', () => {
 
   it('an implied wall’s tag gives the height it holds to 10 mm, as its row and the strip do', () => {
     expect(tagSize(1.42, false, true).label).toBe('Implied 1.42 m wall')
-    // A suggestion still rounds up to a height to build to.
-    expect(tagSize(1.42, true).label).toBe('1.5 m wall?')
+    // A suggestion gives the same 10 mm figure its wall's panel will (CE-17): no rounding up to another.
+    expect(tagSize(1.42, true).label).toBe('1.42 m wall?')
   })
 
   it('Compare calls the fill what the Overview and the PDF call it', () => {

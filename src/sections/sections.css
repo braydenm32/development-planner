@@ -30,12 +30,32 @@
 
 .sec-cut {
   fill: #e3874a;
-  fill-opacity: 0.3;
+  fill-opacity: 0.55;
 }
 
 .sec-fill {
   fill: #5d8fca;
-  fill-opacity: 0.3;
+  fill-opacity: 0.55;
+}
+
+/* − on cut, + on fill (AP-09): told apart without the colours. */
+.sec-mark-cut,
+.sec-mark-fill {
+  fill: none;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.sec-mark-cut {
+  stroke: #8a3f10;
+}
+
+.sec-mark-fill {
+  stroke: #1f4f86;
+}
+
+.sec-marks {
+  stroke: none;
 }
 
 .sec-slab {
@@ -403,11 +423,47 @@
 }
 
 .sec-swatch.cut {
-  background: rgba(227, 135, 74, 0.35);
+  background: rgba(227, 135, 74, 0.55);
 }
 
 .sec-swatch.fill {
-  background: rgba(93, 143, 202, 0.35);
+  background: rgba(93, 143, 202, 0.55);
+}
+
+/* The key's swatches: an outline that stands out from the page, and the same − and + as the drawing (AP-09). */
+.sec-swatch.cut,
+.sec-swatch.fill {
+  position: relative;
+  width: 16px;
+  height: 12px;
+  vertical-align: -1px;
+}
+
+.sec-swatch.cut {
+  box-shadow: inset 0 0 0 1px #8a3f10;
+}
+
+.sec-swatch.fill {
+  box-shadow: inset 0 0 0 1px #1f4f86;
+}
+
+.sec-swatch.cut::after,
+.sec-swatch.fill::after {
+  position: absolute;
+  inset: 0;
+  font: 700 11px/12px system-ui, sans-serif;
+  font-style: normal;
+  text-align: center;
+}
+
+.sec-swatch.cut::after {
+  content: '−';
+  color: #8a3f10;
+}
+
+.sec-swatch.fill::after {
+  content: '+';
+  color: #1f4f86;
 }
 
 .sec-drawing-now {

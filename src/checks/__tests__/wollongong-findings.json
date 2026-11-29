@@ -1463,7 +1463,7 @@
     "status": "fail",
     "value": "Cut 1 in 2, fill 1 in 2",
     "limit": "No steeper than 1 in 4",
-    "note": "Set the batters to 1 in 4 under Earthworks › Cut & fill. The volumes grow.",
+    "note": "Set the batters to 1 in 4 under Earthworks › Ground. The volumes grow.",
     "source": {
      "clause": "Wollongong DCP E19 4.3",
      "confidence": "read",
@@ -6559,7 +6559,7 @@
     "status": "fail",
     "value": "Cut 1 in 2, fill 1 in 2",
     "limit": "No steeper than 1 in 4",
-    "note": "Set the batters to 1 in 4 under Earthworks › Cut & fill. The volumes grow.",
+    "note": "Set the batters to 1 in 4 under Earthworks › Ground. The volumes grow.",
     "source": {
      "clause": "Wollongong DCP E19 4.3",
      "confidence": "read",
@@ -6596,7 +6596,7 @@
     "id": "da-retaining",
     "title": "Retaining walls",
     "status": "fail",
-    "value": "Tallest holds back 2.04 m",
+    "value": "Tallest holds back 2.10 m",
     "limit": "600 mm within 900 mm of a side or rear boundary, 1 m elsewhere; over 1 m terraced and engineered",
     "note": "2 walls are over the limit; walls over 1 m need an engineer and justification.",
     "source": {
@@ -6830,13 +6830,13 @@
      "confidence": "read",
      "asAt": "NSW legislation, as at 29 Aug 2025"
     },
-    "fixAt": "retaining-walls"
+    "fixAt": "walls"
    },
    {
     "id": "hc-retaining",
     "title": "Retaining walls",
     "status": "warn",
-    "value": "Tallest holds back 2.04 m",
+    "value": "Tallest holds back 2.10 m",
     "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
     "note": "2 walls over 600 mm: allowed with an engineer’s certificate.",
     "source": {
@@ -6855,7 +6855,7 @@
     "status": "pass",
     "value": "Every pair at least 2 m apart, or joined",
     "limit": "At least 2.00 m apart",
-    "note": "Walls that meet at a corner count as one.",
+    "note": "Walls that meet, end to end or at a corner, count as one wall, however far they run.",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -12870,7 +12870,7 @@
     "id": "da-retaining",
     "title": "Retaining walls",
     "status": "pass",
-    "value": "Tallest holds back 0.14 m",
+    "value": "Tallest holds back 0.03 m",
     "limit": "600 mm within 900 mm of a side or rear boundary, 1 m elsewhere; over 1 m terraced and engineered",
     "source": {
      "clause": "Wollongong DCP B1 4.17.3",
@@ -13104,7 +13104,7 @@
     "id": "hc-retaining",
     "title": "Retaining walls",
     "status": "pass",
-    "value": "Tallest holds back 0.14 m",
+    "value": "Tallest holds back 0.03 m",
     "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",

@@ -7,6 +7,7 @@ import type { CheckTree } from '../checks/types'
 import type { PreparedPlatform } from '../lib/earthworks'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
+import { BLOCK_WALL_THICKNESS, proposedWallThickness } from '../plan/builderDefaults'
 import { fromSite, newId, sortedLevels, type Plan, type Wall } from '../plan/model'
 import { BENCH_PREFIX, isPadId, isPiersId, padSteps } from '../plan/platforms'
 import type { Earth } from '../plan/useEarthworks'
@@ -14,19 +15,19 @@ import { GRADE_CELL } from './model'
 import { needsEngineer } from '../checks/engineer'
 import { lineDir, segmentsOf, stepWhy, suggestWalls, type WallSuggestion } from './suggest'
 
-/** Thickness of a suggested wall: concrete block, as the retaining wall offer uses (m). */
-export const SUGGESTED_THICKNESS = 0.2
+/** Thickness of a suggested wall of unknown height: concrete block, as the retaining wall offer uses (m). */
+export const SUGGESTED_THICKNESS = BLOCK_WALL_THICKNESS
 
 const isHouse = (id: string | undefined) => isPadId(id) || isPiersId(id) || !!id?.startsWith('slab:')
 
 /** The house pad, its piers and its slabs are one family; the ground beside retaining walls is already held. */
-function family(p: PreparedPlatform): string | null {
+export function edgeWallFamily(p: PreparedPlatform): string | null {
   if (isHouse(p.id)) return 'house'
   if (p.id?.startsWith(BENCH_PREFIX)) return null
   return p.id ?? 'other'
 }
 
-function label(p: PreparedPlatform): string {
+export function edgeWallLabel(p: PreparedPlatform): string {
   if (isPadId(p.id) || isPiersId(p.id)) return 'the house'
   if (p.id?.startsWith('slab:')) return 'a slab'
   if (p.id?.startsWith('grade:')) return 'other painted ground'
@@ -43,19 +44,35 @@ export function sideAndRear(plan: Plan, boundary: Vec2[]): number[] {
 
 const cache = new WeakMap<Earth, { key: string; value: WallSuggestion[] }>()
 
-/** Where the plan's earthworks would be better with a retaining wall, worked out once for each earthworks result. */
-export function planWallSuggestions(plan: Plan, survey: Pick<Survey, 'origin' | 'boundary'>, earth: Earth | null, trees: CheckTree[] = []): WallSuggestion[] {
+/**
+ * The one suggester's setting (Suggest retaining walls, at the foot of Earthworks › Walls): on or
+ * off, and how high earth may stand before a wall is suggested (m). The same switch and height
+ * decide the card that offers a wall while rooms are drawn (src/flow/store.ts).
+ */
+export interface SuggesterSettings {
+  offers: boolean
+  offerAt: number
+}
+
+/**
+ * Where the plan's earthworks would be better with a retaining wall, worked out once for each
+ * earthworks result. With the suggester switched off, only the steps between the house's pads
+ * (walls the design already has) come back.
+ */
+export function planWallSuggestions(plan: Plan, survey: Pick<Survey, 'origin' | 'boundary'>, earth: Earth | null, trees: CheckTree[] = [], settings?: SuggesterSettings): WallSuggestion[] {
   if (!earth || !earth.platforms.length) return []
+  if (settings && !settings.offers) return stepWalls(earth)
   const o = survey.origin
   const counted = sideAndRear(plan, survey.boundary)
   const zones = trees.filter(t => !t.remove).map(t => ({ at: t.at, r: tpzRadius(t.trunk) }))
   const dismissed = (plan.grading?.dismissed ?? []).map(d => ({ at: [d.at[0] - o[0], d.at[1] - o[1]] as Vec2, dir: d.dir }))
-  const key = JSON.stringify([counted, zones, dismissed])
+  const tall = settings?.offerAt
+  const key = JSON.stringify([counted, zones, dismissed, tall ?? null])
   const hit = cache.get(earth)
   if (hit && hit.key === key) return hit.value
   const house = earth.platforms.filter(p => isPadId(p.id) || isPiersId(p.id)).flatMap(p => p.include)
   // The steps between the house's own pads come first: they're in the design whatever the slopes are.
-  const value = [...stepWalls(earth), ...suggestWalls({ ...inputs(survey, earth), counted, trees: zones, dismissed, house })]
+  const value = [...stepWalls(earth), ...suggestWalls({ ...inputs(survey, earth), counted, trees: zones, dismissed, house, ...(tall !== undefined ? { tall } : {}) })]
   cache.set(earth, { key, value })
   return value
 }
@@ -67,8 +84,8 @@ const inputs = (survey: Pick<Survey, 'boundary'>, earth: Earth) => ({
   // A pool's shell only holds its own hole: retaining walls are what stop a batter.
   barriers: earth.strips.filter(s => !s.shell).map(s => [s.a, s.b] as [Vec2, Vec2]),
   sources: earth.prep.platforms.flatMap(p => (p.id && (isPadId(p.id) || p.id.startsWith('slab:') || p.id.startsWith('grade:')) ? [p.id] : [])),
-  family,
-  label,
+  family: edgeWallFamily,
+  label: edgeWallLabel,
   thickness: SUGGESTED_THICKNESS,
 })
 
@@ -152,7 +169,9 @@ export function stepWalls(earth: Earth | null): WallSuggestion[] {
  * levelled area is already levelled on its side, and the other side stays natural ground now the
  * walls stop the batter.
  */
-export function suggestedWalls(plan: Plan, s: Pick<WallSuggestion, 'path' | 'kind'>, origin: Vec2): Wall[] {
+export function suggestedWalls(plan: Plan, s: Pick<WallSuggestion, 'path' | 'kind'> & Partial<Pick<WallSuggestion, 'height' | 'step'>>, origin: Vec2): Wall[] {
+  // Sleepers for a low wall away from the house, block for a taller one or the step between the house's pads (builderDefaults).
+  const thickness = s.height === undefined || s.step ? SUGGESTED_THICKNESS : proposedWallThickness(s.height)
   const r3 = (p: Vec2): Vec2 => [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000]
   const level = sortedLevels(plan)[0]?.id ?? plan.levels[0]?.id ?? 'level_ground'
   const pts = s.path.map(p => r3(fromSite(p, plan.placement, origin)))
@@ -161,14 +180,14 @@ export function suggestedWalls(plan: Plan, s: Pick<WallSuggestion, 'path' | 'kin
     level,
     a,
     b,
-    thickness: SUGGESTED_THICKNESS,
+    thickness,
     kind: 'retaining',
     retain: { high: s.kind === 'cut' ? 'right' : 'left' },
   }))
 }
 
 /** The plan with the suggested walls added: one undo step. */
-export function addSuggestedWall(plan: Plan, s: Pick<WallSuggestion, 'path' | 'kind'>, origin: Vec2): { plan: Plan; walls: Wall[] } {
+export function addSuggestedWall(plan: Plan, s: Pick<WallSuggestion, 'path' | 'kind'> & Partial<Pick<WallSuggestion, 'height' | 'step'>>, origin: Vec2): { plan: Plan; walls: Wall[] } {
   const walls = suggestedWalls(plan, s, origin)
   return { plan: { ...plan, walls: [...plan.walls, ...walls] }, walls }
 }

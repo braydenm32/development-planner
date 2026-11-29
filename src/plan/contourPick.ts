@@ -2,7 +2,8 @@
 // or finished, and the floor level that puts a level's floor at its RL.
 
 import type { Vec2 } from '../lib/geom'
-import { levelById, sortedLevels, type Plan } from './model'
+import { setFloorOf } from './floorLevel'
+import type { Plan } from './model'
 
 /** A contour as a line in the survey's local frame, at one RL. */
 export interface ContourLine {
@@ -44,19 +45,11 @@ export function nearestContour(p: Vec2, lines: readonly ContourLine[], tol: numb
   return best
 }
 
-/** The ground floor: the level the others are measured from (height 0 above it), else the lowest. */
-export function groundFloor(plan: Plan) {
-  return plan.levels.find(l => Math.abs(l.elevation) < 1e-9) ?? sortedLevels(plan)[0]
-}
-
 /**
- * Put a level's floor at `rl`: for the ground floor that's the plan's FFL (every other floor moves
- * with it); for another floor, its height above the ground floor (RL − FFL). To the millimetre.
+ * Put a level's floor at `rl`, to the millimetre: for the lowest level that's the house's floor
+ * level, and every other floor moves with it, as Earthworks › Place's box does; for another
+ * level, only that level moves (src/plan/floorLevel.ts).
  */
 export function floorFromContour(plan: Plan, levelId: string, rl: number): Plan {
-  const level = levelById(plan, levelId)
-  if (!level || !Number.isFinite(rl)) return plan
-  const mm = (v: number) => Math.round(v * 1000) / 1000
-  if (level.id === groundFloor(plan)?.id) return { ...plan, placement: { ...plan.placement, ffl: mm(rl - level.elevation) } }
-  return { ...plan, levels: plan.levels.map(l => (l.id === level.id ? { ...l, elevation: mm(rl - plan.placement.ffl) } : l)) }
+  return setFloorOf(plan, levelId, rl)
 }

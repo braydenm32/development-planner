@@ -985,6 +985,22 @@ body:has(.app-shell.phone) {
   .app-shell.phone .shell-main:is(.has-col, .has-inspector):not(.report) :is(.view-edit, .canvas-controls, .plan-compass, .compass) {
     right: calc(var(--gap) + var(--side));
   }
+
+  /* The sheet is at the side, so the plan's buttons get the height that's left: little on a phone
+     held sideways. Two rows of smaller squares by the sheet, rather than one row that ran left over
+     the tool rail and took the taps meant for Select (AP-03). */
+  .app-shell.phone .shell-main.canvas-plan:is(.has-col, .has-inspector):not(.report) .canvas-controls {
+    grid-template-rows: repeat(2, 36px);
+    grid-auto-columns: 36px;
+    gap: 4px;
+    height: auto;
+    max-width: calc(100% - var(--side) - 2 * var(--gap) - 76px);
+  }
+
+  .app-shell.phone .shell-main.canvas-plan:is(.has-col, .has-inspector):not(.report) .canvas-controls button {
+    width: 36px;
+    height: 36px;
+  }
 }
 
 /* ---- Share on a phone: the two files first, one tap each ---- */
@@ -1576,3 +1592,45 @@ body:has(.app-shell.phone) {
     user-select: none;
   }
 }
+
+/* A touch screen with the computer's layout (an iPad on its side, pointer: coarse) gets the phone's
+   sizes for the earthworks' small controls (AP-15), and the ground's rail its names whole (AP-16). */
+@media (pointer: coarse) {
+  .app-shell .grade-size input[type='range'] {
+    height: 32px;
+  }
+
+  .app-shell .check {
+    min-height: 44px;
+  }
+
+  .app-shell input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
+  }
+
+  .plan-editor .flow-chip-btn,
+  .app-shell .level-menu-button {
+    min-height: 44px;
+  }
+
+  /* The strip's resize handle: a 4 px bar to look at, a 24 px band to take the finger. */
+  .sstrip-grab {
+    top: -12px;
+    height: 24px;
+  }
+
+  .sstrip-grab::after {
+    top: 10px;
+  }
+
+  .app-shell:not(.phone) .tool-rail:not(.full) button {
+    min-height: 44px;
+  }
+
+  .app-shell:not(.phone) .tool-rail:not(.full) .tool-name {
+    max-width: 54px;
+    font-size: 12px;
+  }
+}
+
