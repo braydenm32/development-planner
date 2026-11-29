@@ -18,6 +18,8 @@ import { volumesWithout } from '../lib/earthworks'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { askBalance } from './balanceAsk'
+import { useProjects } from '../projects/session'
+import { levelWords } from '../start/sketch'
 import { BrushSection, ImpliedWalls, SuggestedWalls } from './GradingPanel'
 import { BATTER_CHOICES, batterLabel, useSuggestions } from './words'
 import { useBrush } from './store'
@@ -117,9 +119,11 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
 function Results({ plan, earth }: { plan: Plan; earth: Earth }) {
   const r = earth.result
   const net = r.cut - r.fill
+  // A sketch block's RLs are made up: the pad is said against the street (NU-11).
+  const sketch = !!useProjects().opened?.survey?.sketch
   return (
     <dl className="stats cf-results">
-      <Row label="House pad (under the slab)" value={`RL ${housePadRL(plan).toFixed(2)}`} />
+      <Row label="House pad (under the slab)" value={levelWords(housePadRL(plan), sketch)} />
       <Row label="Cut" value={`${r.cut.toFixed(1)} m³`} strong />
       <Row label="Fill" value={`${r.fill.toFixed(1)} m³`} strong />
       <Row label={net >= 0 ? 'Left over to take away' : 'Extra fill to bring in'} value={`${Math.abs(net).toFixed(1)} m³`} />

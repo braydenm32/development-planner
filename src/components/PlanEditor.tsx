@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
-import { planTurn } from '../lib/orientation'
+import { planTurn, upBearing } from '../lib/orientation'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { buildingOutline, closestOnSegment, faceAround, planarFaces, roomShape, wallPolygons, type Face } from '../plan/geometry'
@@ -78,8 +78,8 @@ import { ghostOpacity, groundedLevels, levelRows, stepLevel, useGhosts } from '.
 import { FOCUS_WAIT_MS, usePlanFocus } from '../plan/planFocus'
 import { OrientationControl } from './OrientationControl'
 import { RetainingMarks } from './RetainingMarks'
-import { floorToFirstWalls } from './placeActions'
-import { houseOutline } from './planNumbers'
+import { clockwiseOf, floorToFirstWalls } from './placeActions'
+import { houseOutline, rotateHouse } from './planNumbers'
 import { useWallFocus } from '../plan/wallFocus'
 import { useMovingEnd } from '../plan/movingEnd'
 import { nextInStack, pickFromStack, stackNotice, wallStackAt } from '../plan/wallStack'
@@ -90,7 +90,7 @@ import { useTouchCanvas } from '../phone/device'
 import { forTouch } from '../phone/words'
 import { boundsOf, clampToBounds, clearOfSheet, DOUBLE_TAP_ZOOM, isDoubleTap, panBy, PHONE_FIT, pinchView, TAP_SLOP, TOUCH_PICK_PX, zoomAbout, zoomStep, type Pt, type Tap } from '../phone/gestures'
 import { isPlace, loadPlanView, savePlanView, usePlanZoom, wheelZoom, zoomPlan } from '../plan/viewMemory'
-import { centreWithBlockStill, draggedPlacement, snapToBoundary } from '../plan/placement'
+import { boundaryClearances, centreWithBlockStill, draggedPlacement, ringsCentre, snapToBoundary, snapTurn, TURN_STEP } from '../plan/placement'
 import { ZoomButtons } from './ZoomButtons'
 import { KeyChip, PhoneLevelChip } from '../phone/PlanChips'
 import { usePlanFlow } from '../flow/PlanFlow'
@@ -169,6 +169,8 @@ type Drag =
   /** `rings`: the house's outline in its own frame, for the snap to the boundary; it doesn't change as the house moves. */
   | { type: 'move'; startWorld: Vec2; startPlacement: Plan['placement']; start: View; rings: Vec2[][] }
   | { type: 'roofVertex'; id: string; index: number }
+  /** The house turned by its handle (TI-12), about its middle at `at` on the screen, from a pointer at `a0` (radians); `sides`: the block's sides' directions, to square to. */
+  | { type: 'houseTurn'; startPlacement: Plan['placement']; start: View; plan: Plan; at: Pt; a0: number; sides: number[] }
   | { type: 'stair'; id: string; offset: Vec2 }
   | { type: 'furniture'; item: Furniture; offset: Vec2 }
   | { type: 'furnitureTurn'; id: string }
@@ -192,7 +194,7 @@ type Drag =
 const MOVE_SNAP_PX = 8
 
 /** The drags Esc puts back where they began; a pan has nothing to put back, and the brush, a drawing drag and sketch lines see to their own. */
-const ESC_CANCELS = new Set<Drag['type']>(['joint', 'wall', 'opening', 'room', 'areaVertex', 'move', 'roofVertex', 'stair', 'furniture', 'furnitureTurn', 'group', 'box'])
+const ESC_CANCELS = new Set<Drag['type']>(['joint', 'wall', 'opening', 'room', 'areaVertex', 'move', 'houseTurn', 'roofVertex', 'stair', 'furniture', 'furnitureTurn', 'group', 'box'])
 
 /**
  * Outside Design and Earthworks the plan is for looking at: a plain drag pans, and nothing moves
@@ -236,7 +238,7 @@ const HINTS: Record<Tool, string> = {
   measure: `Click a point, then another to read the distance and height; keep clicking for a chain. It snaps to wall faces and corners. Double-click or Enter finishes. Shift keeps it square, ${FREE_KEY} turns off snapping. Esc ends the tool.`,
   sketch: 'Click to sketch. Sketch lines change nothing; everything snaps to them.',
   note: 'Click the plan to add a note; click a note to change or delete it. Esc finishes.',
-  move: 'Drag to move the house on the block. Type exact distances to the boundary, rotation and floor level in Earthworks › Place.',
+  move: `Drag to move the house on the block. Shift keeps it straight, ${FREE_KEY} stops it snapping to the boundary, Esc puts it back. Type exact distances to the boundary, rotation and floor level in Earthworks › Place.`,
 }
 
 /** What the Roof tool does in each of its two ways. */
@@ -477,7 +479,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const isLowest = sortedLevels(plan)[0]?.id === level
   // This floor against the natural ground: worked out again only when the floor level or the survey changes.
   const floorRL = levelFloorRL(plan, level)
-  const ground = useMemo(() => (showGround && !noFloor ? groundOverlay(terrain.grid, survey.boundary, floorRL) : null), [showGround, noFloor, terrain, survey, floorRL])
+  // Before the house has a wall there's no floor to compare the ground with: the block shows as surveyed,
+  // not tinted in the cut and fill colours as if all of it were to be dug or filled (NU-21).
+  const houseless = !plan.walls.some(w => !isRetaining(w))
+  const ground = useMemo(() => (showGround && !noFloor && !houseless ? groundOverlay(terrain.grid, survey.boundary, floorRL) : null), [showGround, noFloor, houseless, terrain, survey, floorRL])
   const furniture = useMemo(() => plan.furniture.filter(f => f.level === level), [plan.furniture, level])
   const wallOutlines = useMemo(() => [...polys.values()], [polys])
   // What Measure and Sketch snap to besides: the faces of the walls and their corners (src/pointer/faceSnap.ts).
@@ -490,6 +495,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     if (tool !== 'move' && dragKind !== 'move' && !showSetbacks) return []
     return setbackDims(houseOutline(plan).rings, plan.placement, survey, { over: true })
   }, [tool, dragKind, showSetbacks, plan, survey])
+
+  // The Move tool's turn handle (TI-12): the house's outline, to put a handle above it.
+  const moveRings = useMemo(() => (tool === 'move' && !viewOnly && !touch?.phone ? houseOutline(plan).rings : null), [tool, viewOnly, touch?.phone, plan])
 
   // Site boundary and contours in the house's frame.
   const underlay = useMemo(() => {
@@ -1125,7 +1133,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const escapeDrag = (): boolean => {
     const d = drag.current
     if (!d || !ESC_CANCELS.has(d.type)) return false
-    if (d.type === 'move') setView(d.start)
+    if (d.type === 'move' || d.type === 'houseTurn') setView(d.start)
     if (d.type === 'box') setBox(null)
     cancelDrag()
     escaped.current = true
@@ -1397,6 +1405,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       return
     }
 
+    if (tool === 'move' && grabHouseTurn(sx, sy)) return
     if (tool === 'move') {
       beginGesture()
       drag.current = { type: 'move', startWorld: world, startPlacement: plan.placement, start: v, rings: houseOutline(plan).rings }
@@ -1641,6 +1650,28 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   /** The roof under a point on this level: the top one whose outline holds it, or whose edge it's on. */
   const roofAt = (world: Vec2): Roof | undefined => roofAtPoint(roofs, world, 6 / v.k)
 
+  /** The house's turn handle and middle on the screen, while the Move tool is out. */
+  const houseTurnHandle = (): { at: Pt; handle: Pt } | null => {
+    if (!moveRings?.length) return null
+    const mid = ringsCentre(moveRings)
+    if (!mid) return null
+    const at = S(mid)
+    const top = Math.min(...moveRings.flat().map(p => S(p)[1]))
+    return { at, handle: [at[0], top - 28] }
+  }
+
+  /** A press on the house's turn handle starts turning it, the block staying still on the screen. */
+  const grabHouseTurn = (sx: number, sy: number): boolean => {
+    const h = houseTurnHandle()
+    if (!h || Math.hypot(h.handle[0] - sx, h.handle[1] - sy) > 10) return false
+    // A plan kept square to the house would turn the block instead: hold the block where it is.
+    if (up === 'house') onUpChange(upBearing('house', plan.placement.rotation))
+    beginGesture()
+    const sides = boundaryClearances(moveRings ?? [], plan.placement, survey).map(c => c.angle)
+    drag.current = { type: 'houseTurn', startPlacement: plan.placement, start: v, plan, at: h.at, a0: Math.atan2(sy - h.at[1], sx - h.at[0]), sides }
+    return true
+  }
+
   const grabTurnHandle = (sx: number, sy: number): boolean => {
     if (!selFurniture) return false
     const [hx, hy] = S(turnHandle(selFurniture))
@@ -1804,6 +1835,17 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       const rotation = snapRotation((Math.atan2(world[0] - f.at[0], -(world[1] - f.at[1])) * 180) / Math.PI, free)
       setCursor({ p: world, kind: 'free', guides: [] })
       preview(p => updateFurniture(p, d.id, { rotation }))
+      return
+    }
+    if (d?.type === 'houseTurn') {
+      // Clockwise on the screen is clockwise on the block; the house turns, the block stays (TI-12).
+      const turned = ((Math.atan2(sy - d.at[1], sx - d.at[0]) - d.a0) * 180) / Math.PI
+      const snapped = snapTurn(d.startPlacement.rotation - turned, d.sides, snapFree(e))
+      const to = rotateHouse(d.plan, snapped.rotation)
+      const [cx, cy] = centreWithBlockStill([d.start.cx, d.start.cy], d.startPlacement, to)
+      preview(p => ({ ...p, placement: to }))
+      setView({ ...d.start, cx, cy })
+      notify(`Turned ${clockwiseOf(snapped.rotation)}° clockwise${snapped.squared ? ', square to a side of the block' : ''}. ${FREE_KEY} for any angle, Esc to put it back.`)
       return
     }
     if (d?.type === 'move') {
@@ -1980,7 +2022,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const sy = e.clientY - rect.top
     const moved = downAt.current ? Math.hypot(sx - downAt.current.x, sy - downAt.current.y) : 0
     downAt.current = null
-    if ((d?.type === 'pan' || d?.type === 'move') && moved > 4) settle()
+    if ((d?.type === 'pan' || d?.type === 'move' || d?.type === 'houseTurn') && moved > 4) settle()
     // Space and drag only ever pans: nothing is clicked, even if Space lifted first.
     if (habits.space.release()) return
     if (d?.type === 'wall' && d.cycle && e.button === 0) {
@@ -3059,6 +3101,18 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             <circle cx={S(turnHandle(selFurniture))[0]} cy={S(turnHandle(selFurniture))[1]} r={6} />
           </g>
         )}
+        {(() => {
+          const h = houseTurnHandle()
+          if (!h) return null
+          return (
+            <g className="turn-handle house-turn">
+              <path d={`M${h.at[0]} ${h.at[1]}L${h.handle[0]} ${h.handle[1]}`} />
+              <circle cx={h.handle[0]} cy={h.handle[1]} r={7}>
+                <title>{`Drag to turn the house: ${TURN_STEP}° steps, square to the block near a side, ${FREE_KEY} for any angle`}</title>
+              </circle>
+            </g>
+          )
+        })()}
         {ghost && cursor && tag(cursor.p, [`${furnitureName(ghost.item)}  ${fmtMm(ghost.item.width)} × ${fmtMm(ghost.item.depth)}`])}
         {ghost?.fit.touch && <SnapMarker p={S(ghost.fit.touch)} kind="wall" />}
         {box && <rect className="marquee" x={Math.min(box.a[0], box.b[0])} y={Math.min(box.a[1], box.b[1])} width={Math.abs(box.a[0] - box.b[0])} height={Math.abs(box.a[1] - box.b[1])} />}
@@ -3168,7 +3222,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           </div>
         )}
         <KeyChip>
-          <GroundKey on={showGround} onChange={onShowGroundChange} lowest={isLowest} floor={!noFloor} works={onCutFillTab && !!earth && earth.result.cut + earth.result.fill > 0.01}>
+          <GroundKey on={showGround} onChange={onShowGroundChange} lowest={isLowest} floor={!noFloor && !houseless} works={onCutFillTab && !!earth && earth.result.cut + earth.result.fill > 0.01}>
             {contours?.any && <ContoursKey on={finishedOn} onChange={changeFinished} interval={contours.minor} />}
             {setbacksSwitch && <SetbacksKey on={setbacksSwitch.on} onChange={setbacksSwitch.onChange} />}
             {comments.key}

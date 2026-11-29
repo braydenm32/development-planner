@@ -37,7 +37,7 @@ export const TOOLS: ToolDef[] = [
   { id: 'roof', label: 'Roof', key: 'F', icon: 'roof', group: 'build', tip: 'click inside the walls to roof them, or draw its outline' },
   { id: 'stair', label: 'Stair', key: 'S', icon: 'stair', group: 'build', tip: 'steps from this level up to the next' },
   { id: 'furniture', label: 'Furniture', key: 'U', icon: 'furniture', group: 'rooms', tip: 'beds, sofas, benches and fittings, to check things fit' },
-  { id: 'move', label: 'Move on site', key: 'M', icon: 'move', more: true, short: 'Move house', group: 'outside', tip: 'drag the whole house to another spot on the block' },
+  { id: 'move', label: 'Move the house', key: 'M', icon: 'move', more: true, short: 'Move house', group: 'outside', tip: 'drag the whole house to another spot on the block' },
   // Measure and Note use the keys L (length) and E (edit a label); every other plan key is taken.
   { id: 'measure', label: 'Measure', key: 'L', icon: 'ruler', group: 'notes', tip: 'a length between two points, which stays on the plan' },
   { id: 'note', label: 'Note', key: 'E', icon: 'note', group: 'notes', tip: 'words on the plan, with an arrow if you like' },

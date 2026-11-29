@@ -257,3 +257,27 @@ export function snapToBoundary(rings: Vec2[][], pl: Placement, survey: Survey, t
     .sort((a, b) => a.gap - b.gap)[0]
   return near ? placeAtClearance(rings, pl, survey, near.i, 0) : pl
 }
+
+/** A turn of the house dragged by its handle snaps to this (degrees), and squares to a side of the block within TURN_SQUARE. */
+export const TURN_STEP = 15
+export const TURN_SQUARE = 3
+
+/**
+ * Where a house turned by its handle to `rotation` (anticlockwise, degrees) lands (TI-12): square
+ * to a side of the block when within TURN_SQUARE of it (each side's direction in `sides`), else on
+ * a TURN_STEP; with `free` (Alt/Option) where it was let go, to the 0.1°.
+ */
+export function snapTurn(rotation: number, sides: number[], free: boolean): { rotation: number; squared: boolean } {
+  const tidy = (r: number) => {
+    let v = r % 360
+    if (v <= -180) v += 360
+    if (v > 180) v -= 360
+    return Math.round(v * 10) / 10 + 0
+  }
+  if (free) return { rotation: tidy(rotation), squared: false }
+  for (const a of sides) {
+    const off = ((((rotation - a) % 90) + 135) % 90) - 45
+    if (Math.abs(off) <= TURN_SQUARE) return { rotation: tidy(rotation - off), squared: true }
+  }
+  return { rotation: tidy(Math.round(rotation / TURN_STEP) * TURN_STEP), squared: false }
+}
