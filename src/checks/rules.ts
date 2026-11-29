@@ -646,11 +646,28 @@ const noCutFill = (ms: Measures): string =>
 const impliedNote = (ms: Measures): string =>
   ms.implied.length ? 'Implied walls aren’t drawn yet: the vertical edges of the cut and fill, or the step between two floor levels on the ground, that someone has to build. Earthworks › Retaining walls lists them.' : ''
 
+/**
+ * Which walls are one wall: those that touch, end to end or in a corner, and so on along the chain.
+ * Each wall's chain, by index: a wall run round a pad's corners (a whole ring of them) is one wall,
+ * however close its far sides come to each other.
+ */
+export function wallChains(walls: Pick<WallNumbers, 'a' | 'b'>[]): number[] {
+  const chain = walls.map((_, i) => i)
+  const root = (i: number): number => (chain[i] === i ? i : (chain[i] = root(chain[i])))
+  walls.forEach((w, i) =>
+    walls.forEach((v, j) => {
+      if (j > i && segGap(w.a, w.b, v.a, v.b) <= TOUCHING) chain[root(j)] = root(i)
+    }),
+  )
+  return walls.map((_, i) => root(i))
+}
+
 function wallSpacing(ms: Measures): CheckResult {
   const close: { i: number; j: number; gap: number }[] = []
+  const chains = wallChains(ms.walls)
   ms.walls.forEach((w, i) =>
     ms.walls.forEach((v, j) => {
-      if (j <= i) return
+      if (j <= i || chains[i] === chains[j]) return
       const gap = segGap(w.a, w.b, v.a, v.b)
       if (gap > TOUCHING && gap + 1e-6 < CDC_WALL_SPACING) close.push({ i, j, gap })
     }),
@@ -663,7 +680,9 @@ function wallSpacing(ms: Measures): CheckResult {
     status: close.length ? 'fail' : 'pass',
     value: close.length ? `${pairs.slice(0, 3).join('; ')}${pairs.length > 3 ? `; and ${pairs.length - 3} more` : ''} apart` : 'Every pair at least 2 m apart, or joined',
     limit: `At least ${m(CDC_WALL_SPACING)} apart`,
-    note: close.length ? 'Move the walls apart, or join them into one wall, under Earthworks › Retaining walls. Walls that meet at a corner count as one.' : 'Walls that meet at a corner count as one.',
+    note: close.length
+      ? 'Move the walls apart, or join them into one wall, under Earthworks › Retaining walls. Walls that meet, end to end or at a corner, count as one wall, however far they run.'
+      : 'Walls that meet, end to end or at a corner, count as one wall, however far they run.',
     source: HC('cl 3.30'),
     walls: [...new Set(close.flatMap(c => [ms.walls[c.i].id, ms.walls[c.j].id]))],
   }

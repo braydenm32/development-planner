@@ -9,7 +9,7 @@ import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { buildingOutline, planarFaces } from '../plan/geometry'
 import { buildingHeight, floorAreasOf, levelSummaries, roomsTotal, sideLabel } from '../plan/keyNumbers'
-import { areaKind, earthworksOf, houseWalls, sortedLevels, toSite, type Plan } from '../plan/model'
+import { areaKind, earthworksOf, houseWalls, isRetaining, sortedLevels, toSite, type Plan } from '../plan/model'
 import { driveLines, type DriveLine } from '../plan/crossing'
 import { driveGround } from '../plan/driveway'
 import { boundaryClearances, outsideLot, signedClearance, type BoundaryClearance } from '../plan/placement'
@@ -240,7 +240,7 @@ export function rearEdgeOf(sides: { inward: Vec2 }[], front: number | undefined,
  * the front boundary is left out when it's known. Without a street side, or on a battle-axe lot (whose
  * access side isn't a road frontage), every boundary counts: the safer reading.
  */
-function earthNumbers(plan: Plan, prep: PreparedEarthworks, result: EarthworksResult, boundary: Vec2[], footprint: Vec2[][], front: number | undefined): EarthNumbers {
+function earthNumbers(plan: Plan, origin: Vec2, prep: PreparedEarthworks, result: EarthworksResult, boundary: Vec2[], footprint: Vec2[][], front: number | undefined): EarthNumbers {
   const n = prep.natural
   const f = result.grid
   const counted = boundary.map((_, i) => i).filter(i => i !== front)
@@ -257,6 +257,10 @@ function earthNumbers(plan: Plan, prep: PreparedEarthworks, result: EarthworksRe
   const cutK = [-1, -1, -1]
   const a = n.cell * n.cell
   const inHouse = (p: Vec2) => footprint.some(r => pointInPolygon(p[0], p[1], r))
+  // Ground under a retaining wall's own body is the wall, not the yard: a node there (on a wall
+  // hard against the house, say) isn't fill or cut outside the house.
+  const bodies = plan.walls.filter(isRetaining).map(w => ({ a: toSite(w.a, plan.placement, origin), b: toSite(w.b, plan.placement, origin), half: w.thickness / 2 + 0.01 }))
+  const underWall = (p: Vec2) => bodies.some(w => distToSeg(p, w.a, w.b) <= w.half)
   for (let j = 0; j < n.ny; j++) {
     for (let i = 0; i < n.nx; i++) {
       const k = j * n.nx + i
@@ -283,8 +287,8 @@ function earthNumbers(plan: Plan, prep: PreparedEarthworks, result: EarthworksRe
           out[key] = c
           cutK[band] = k
         }
-        if (!inHouse(p)) out.cutOutside = Math.max(out.cutOutside, c)
-      } else if (!inHouse(p) && dz > out.fillOutside) {
+        if (!inHouse(p) && !underWall(p)) out.cutOutside = Math.max(out.cutOutside, c)
+      } else if (!inHouse(p) && dz > out.fillOutside && !underWall(p)) {
         out.fillOutside = dz
         fillK = k
       }
@@ -416,7 +420,7 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
 
   const footprintSite = all.map(site)
   const sideRear = settings.battleAxe ? undefined : front
-  const numbersOf = (e: NonNullable<MeasureInput['earth']>) => earthNumbers(plan, e.prep, e.result, b, footprintSite, sideRear)
+  const numbersOf = (e: NonNullable<MeasureInput['earth']>) => earthNumbers(plan, survey.origin, e.prep, e.result, b, footprintSite, sideRear)
   /** The checked earthworks' numbers; the ground disturbed (for erosion control, which never fails) counts the drives too. */
   const earthOf = (c: MeasureInput['earth'], whole: MeasureInput['earth']): EarthNumbers | null => {
     if (!c || !whole) return null

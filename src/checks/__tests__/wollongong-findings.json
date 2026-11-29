@@ -6855,7 +6855,7 @@
     "status": "pass",
     "value": "Every pair at least 2 m apart, or joined",
     "limit": "At least 2.00 m apart",
-    "note": "Walls that meet at a corner count as one.",
+    "note": "Walls that meet, end to end or at a corner, count as one wall, however far they run.",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
