@@ -6,6 +6,9 @@ import { useMemo } from 'react'
 import { ghostBoxes } from '../grading/ghosts'
 import type { WallSuggestion } from '../grading/suggest'
 
+/** The amber the plan draws suggested walls in (--grade-amber, src/grading/grading.css). */
+const GHOST_COLOUR = '#a85f00'
+
 /** Inside the ground's group (it scales up by the exaggeration). */
 export function SuggestedGhosts({ suggestions, refZ }: { suggestions: WallSuggestion[]; refZ: number }) {
   const boxes = useMemo(() => ghostBoxes(suggestions, refZ), [suggestions, refZ])
@@ -13,9 +16,11 @@ export function SuggestedGhosts({ suggestions, refZ }: { suggestions: WallSugges
   return (
     <group name="suggested walls">
       {boxes.map(b => (
-        <mesh key={b.key} position={b.at} rotation={[0, b.turn, 0]} renderOrder={2}>
+        <mesh key={b.key} position={b.at} rotation={[0, b.turn, 0]} renderOrder={10}>
           <boxGeometry args={b.size} />
-          <meshStandardMaterial color={b.engineer ? '#d9822b' : '#8a7f72'} transparent opacity={0.4} depthWrite={false} />
+          {/* The plan's amber for suggested walls; firmer where it would need an engineer. Seen through
+              the ground, since a wall that would stand in place of a batter sits inside the batter shown. */}
+          <meshBasicMaterial color={GHOST_COLOUR} transparent opacity={b.engineer ? 0.6 : 0.45} depthWrite={false} depthTest={false} />
         </mesh>
       ))}
     </group>

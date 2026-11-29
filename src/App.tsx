@@ -381,7 +381,7 @@ export default function App() {
                   </li>
                   {!!suggested?.length && (
                     <li>
-                      <i style={{ background: '#8a7f72', opacity: 0.5 }} /> Suggested retaining wall
+                      <i style={{ background: '#a85f00', opacity: 0.55 }} /> Suggested retaining wall
                     </li>
                   )}
                   <li>
