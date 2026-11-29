@@ -26,7 +26,7 @@ export function FloorResult({ d }: { d: Loaded }) {
       ))}
       {verdict && !verdict.ok && (
         <button className="link" onClick={toCutFill}>
-          What to do in Cut & fill
+          See the cut and fill
         </button>
       )}
     </div>
