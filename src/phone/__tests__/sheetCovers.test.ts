@@ -33,3 +33,15 @@ describe('the open tab on a phone (AP-20)', () => {
     expect(cutOff({ left: 70, right: 192 }, { left: 54, right: 208 })).toBe(false)
   })
 })
+
+describe('Tab order round the plan (AP-19)', () => {
+  it('reaches the tool rail and the panel before the plan and its section strip, as they sit on the screen', () => {
+    const shell = readFileSync(new URL('../../shell/AppShell.tsx', import.meta.url), 'utf8')
+    const rail = shell.indexOf('<ToolRail ')
+    const panel = shell.indexOf('className={`float-col')
+    const canvas = shell.indexOf('<CanvasFrame.Provider')
+    expect(rail).toBeGreaterThan(0)
+    expect(panel).toBeGreaterThan(rail)
+    expect(canvas).toBeGreaterThan(panel)
+  })
+})
