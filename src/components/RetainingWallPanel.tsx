@@ -41,6 +41,7 @@ import { WallsHere } from './WallsHere'
 import { keepAndStay, settled } from './fieldKeys'
 import './retaining.css'
 import { forTouch } from '../phone/words'
+import { focusLost } from '../a11y/rowFocus'
 
 interface Props {
   wall: Wall
@@ -76,6 +77,12 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
   // What the wall changes, against the plan without it: the line under the height box.
   // The lit ground goes with the panel.
   useEffect(() => () => showChanged(null), [])
+  // Opened from the keyboard (a list row, Add wall, typed add), focus would drop to the page as the
+  // list goes: it lands on the panel's heading instead (AP-08).
+  const headRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (focusLost()) headRef.current?.focus()
+  }, [w.id])
   const change = useMemo(() => (earth && !insideHouse(w, plan) ? wallChange(plan, w, survey, terrain.grid, earth, costs) : null), [plan, w, survey, terrain, earth, costs])
 
   // Walls from older plans have no levels: show the side the ground says, and write nothing until asked.
@@ -206,7 +213,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
   return (
     <section className="rw-panel" aria-label={isNew ? 'New retaining wall' : 'Retaining wall'}>
       <header className="rw-head">
-        <h2>{isNew ? (pieces > 1 ? `New retaining wall · ${pieces} pieces` : 'New retaining wall') : 'Retaining wall'}</h2>
+        <h2 ref={headRef} tabIndex={-1}>{isNew ? (pieces > 1 ? `New retaining wall · ${pieces} pieces` : 'New retaining wall') : 'Retaining wall'}</h2>
         <p>
           {picking
             ? forTouch('Click the plan on the side the earth is on.')

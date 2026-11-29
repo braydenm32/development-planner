@@ -65,6 +65,7 @@ import { selectionCounts } from '../plan/editing'
 import { shortcutText } from '../nav/keys'
 import { Num, Select, TextField } from './fields'
 import { RETAINING_TYPES } from './retainingWords'
+import { focusLost } from '../a11y/rowFocus'
 import { nameAsked, useNameAsk } from './nameFocus'
 import { RoomFloorType } from './FloorTypeFields'
 import { RoomGround } from './GroundOverlay'
@@ -1072,8 +1073,13 @@ export function BoundaryDistances({ plan, survey, info }: { plan: Plan; survey: 
 /** Thickness of the next retaining wall, from the retaining presets. */
 export function RetainingToolOptions() {
   const thickness = useRetaining(s => s.thickness)
+  // Draw a retaining wall, pressed from the keyboard, gives way to these: focus goes to them, not the page (AP-08).
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (focusLost()) box.current?.querySelector<HTMLElement>('select')?.focus()
+  }, [])
   return (
-    <div className="tool-options">
+    <div className="tool-options" ref={box}>
       <Select
         label="Type"
         value={thickness}

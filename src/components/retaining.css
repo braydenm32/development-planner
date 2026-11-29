@@ -599,3 +599,49 @@
   fill-opacity: 0.22;
   stroke: none;
 }
+
+/* Earthworks › Walls: a suggested wall in the one list, dashed as it is on the plan, with Add beside it. */
+.rw-list .rw-suggested {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px dashed var(--rw-amber, #b7791f);
+  border-radius: var(--r);
+  background: #ffffff;
+}
+.rw-list .rw-suggested.implied {
+  border-color: var(--line);
+}
+.rw-list .rw-suggested p {
+  margin: 0;
+}
+.rw-suggested-body {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rw-suggested .actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.rw-kind-tag {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: #fff4e0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.rw-suggested.implied .rw-kind-tag {
+  background: #eef0f2;
+}
+.rw-suggest-settings {
+  margin-top: 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.rw-suggest-settings h4 {
+  margin: 0 0 6px;
+}

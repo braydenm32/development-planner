@@ -714,6 +714,10 @@ describe('the panels', () => {
     expect(list).toContain('North wall by Living · 14.0 m 0.99 m ⚠')
     expect(list).toContain('Draw a retaining wall')
     expect(list).not.toContain('How high is the earth behind it?')
+    // One list with its counts side by side, a typed way to add a wall (AP-02), and when to suggest one at the foot.
+    expect(list).toContain('1 wall drawn 14.0 m')
+    expect(list).toContain('Add a retaining wall by typing')
+    expect(list.indexOf('When to suggest a wall')).toBeGreaterThan(list.indexOf('Draw a retaining wall'))
     // While the tool draws, the tab holds its options, so the tool's own card stays off the plan.
     expect(TAB_TOOL['earthworks/retaining-walls']).toBe('retaining')
     usePlan.getState().setTool('retaining')
