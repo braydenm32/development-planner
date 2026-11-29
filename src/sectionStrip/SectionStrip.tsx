@@ -7,7 +7,7 @@
 // The drawing is the same one Design › Sections makes (sections/section.ts, painted by
 // sections/paint.ts); this file lays it out on the strip and handles the drags.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
@@ -26,6 +26,7 @@ import { FOLDED_H, MAX_H, MIN_H, phoneHeight, setStripHeight, setStripOpen, setS
 import '../sections/sections.css'
 import './strip.css'
 import { forTouch } from '../phone/words'
+import { BAND_KEYS, floorSaid, stripSummary } from './words'
 
 /** Height of the strip's heading (px). */
 const HEAD_H = FOLDED_H
@@ -264,12 +265,18 @@ export function SectionStrip(props: SectionStripProps) {
     return () => window.removeEventListener('keydown', onKey, true)
   })
 
+  // A level button's keys, said to a screen reader, and the floor it moved to (AP-13).
+  const keysId = useId()
+  const [said, setSaid] = useState('')
+
   /** Arrow keys on a band move its floor 10 mm (100 mm with Shift), as one Undo step for a run of presses. */
-  const bandKey = (e: ReactKeyboardEvent, id: string) => {
+  const bandKey = (e: ReactKeyboardEvent, id: string, name: string) => {
     if (!editable || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
     e.preventDefault()
     const step = (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 0.1 : 0.01)
     st().nudge(`strip-level:${id}`, p => moveLevel(p, id, Math.round((floorRL(p, id) + step) * 100) / 100))
+    const now = st().plan
+    if (now) setSaid(floorSaid(name, floorRL(now, id)))
   }
 
   const ends = drawing.ends
@@ -289,7 +296,7 @@ export function SectionStrip(props: SectionStripProps) {
           onPointerCancel={() => finish(true)}
           onWheel={e => setPan(pan + e.deltaY / Math.max(k, 1) / 4)}
           role="img"
-          aria-label={`Live section through the house, ${ends[0]} to ${ends[1]}`}
+          aria-label={stripSummary(drawing)}
         >
           {/* Each level's floor, faintly across the strip; the one being drawn on in the accent colour. */}
           {levels.map(l => {
@@ -336,6 +343,14 @@ export function SectionStrip(props: SectionStripProps) {
         </svg>
         {/* The levels down the left: a click draws on one, a drag moves its floor. */}
         <div className="sstrip-bands" role="group" aria-label="Levels">
+          {editable && (
+            <p id={keysId} hidden>
+              {BAND_KEYS}
+            </p>
+          )}
+          <span className="sr-only" role="status">
+            {said}
+          </span>
           {levels.map((l, i) => {
             const rl = floorRL(plan, l.id)
             const y = bandYs[i]
@@ -346,6 +361,8 @@ export function SectionStrip(props: SectionStripProps) {
                 className={`sstrip-band${l.id === level ? ' on' : ''}${editable ? ' drags' : ''}`}
                 style={{ left: bandX, top: y - 13 }}
                 aria-pressed={l.id === level}
+                aria-describedby={editable ? keysId : undefined}
+                aria-keyshortcuts={editable ? 'ArrowUp ArrowDown Shift+ArrowUp Shift+ArrowDown' : undefined}
                 title={editable ? `Click to draw on ${l.name}. Drag up or down to move its floor (arrow keys too).` : `Show ${l.name} on the plan`}
                 onPointerDown={e => (editable ? start(e, { kind: 'level', id: l.id, y: e.clientY, rl, start: st().plan!, moved: false, top: zTop }) : e.stopPropagation())}
                 onPointerMove={onMove}
@@ -354,7 +371,7 @@ export function SectionStrip(props: SectionStripProps) {
                   // A drag or a press handled by the pointer already; keys (Enter, Space) land here.
                   if (e.detail === 0 || !editable) st().setActiveLevel(l.id)
                 }}
-                onKeyDown={e => bandKey(e, l.id)}
+                onKeyDown={e => bandKey(e, l.id, l.name)}
               >
                 {editable && <span className="grip" aria-hidden="true" />}
                 <span className="name">{l.name}</span>

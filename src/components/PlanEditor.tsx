@@ -125,6 +125,9 @@ import { DrivewayArrows } from './DrivewayArrows'
 import { costsUndoKey } from '../costs/store'
 import { KEY_PAN, PLAN_CANVAS } from '../a11y/planCanvas'
 import { PlanWords } from '../a11y/PlanWords'
+import type { EarthWords } from '../a11y/summary'
+import { retainingProfiles } from '../plan/retaining'
+import { needsEngineer } from '../checks/engineer'
 import { usePlanPointer } from '../pointer/usePlanPointer'
 import { openPlanMenu } from '../pointer/planMenuStore'
 import { SnapKey } from '../pointer/PlanGrid'
@@ -338,6 +341,13 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const newRetaining = useRetaining(s => s.newWall)
   // Earthworks › Retaining walls tags every wall with its height, and its list lights the wall pointed at or zooms to it.
   const onRetainingTab = useRouter(s => s.route.kind === 'app' && s.route.area === 'earthworks' && s.route.tab === 'retaining-walls')
+  // In Earthworks the plan's name for a screen reader says what it shows of the ground (AP-14).
+  const earthWords = useMemo<EarthWords | null>(() => {
+    if (area !== 'earthworks' || !earth) return null
+    const r = earth.result
+    const walls = retainingProfiles(plan, survey.origin, r.grid).map(w => ({ height: w.maxHeight, engineer: needsEngineer(w.maxHeight) }))
+    return { cut: r.cut, fill: r.fill, maxCut: r.maxCut, maxFill: r.maxFill, boundarySides: r.boundaryEdges.length, walls }
+  }, [area, earth, plan, survey.origin])
   const onCutFillTab = useRouter(s => s.route.kind === 'app' && s.route.area === 'earthworks' && s.route.tab === 'cut-fill')
   const wallHover = useWallFocus(s => s.hover)
   const movingEnd = useMovingEnd(s => s.at)
@@ -2767,7 +2777,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
   return (
     <div className={`plan-editor${viewOnly ? ' view-only' : ''}`}>
-      <PlanWords plan={plan} level={level} changes={!viewOnly} />
+      <PlanWords plan={plan} level={level} changes={!viewOnly} earth={earthWords} />
       <svg
         ref={svgRef}
         {...PLAN_CANVAS}
