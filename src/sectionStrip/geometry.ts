@@ -3,7 +3,8 @@
 // roofs it shows, and what dragging a level band or a roof's eaves does to the plan.
 
 import type { Vec2 } from '../lib/geom'
-import { houseWalls, levelById, sortedLevels, type Plan, type Roof } from '../plan/model'
+import { clampLevelRL, raiseHouse } from '../plan/floorLevel'
+import { floorRL, houseWalls, levelById, sortedLevels, type Plan, type Roof } from '../plan/model'
 import { setLevelRL } from '../plan/ops'
 import { ceilingRL, matchRoofline, roofEavesRL, roofName, setEavesRL } from '../plan/roofline'
 import { roofGeometry } from '../plan/roof'
@@ -31,12 +32,44 @@ function lineCrossings(p: Vec2, d: Vec2, ring: Vec2[]): number[] {
   return ts
 }
 
+/** Ground falling less than this (1 in 50) across the house is taken as flat: the cut runs along its long side. */
+const FLAT_FALL = 0.02
+/** A fall within this of the house's own sides (degrees) is cut square to the house, so the section reads plainly. */
+const SQUARE_WITHIN = 20
+
 /**
- * The cut the strip starts with: through the middle of the house, along its long side, reaching a
- * little past the block's boundary at both ends. Without a house yet, across the middle of the
- * block. `boundary` is the block in the house frame.
+ * The way the natural ground falls steepest across the house (a unit vector downhill in the house
+ * frame), from `ground` (natural ground RL at a house-frame point) at the middle of each side of
+ * the box round the house; null when the ground there is flat or unknown. Within SQUARE_WITHIN
+ * degrees of a side of the house it's taken square to that side.
  */
-export function defaultCut(plan: Plan, boundary: Vec2[]): Cut {
+export function fallAcross(box: { x0: number; x1: number; y0: number; y1: number }, ground: (p: Vec2) => number): Vec2 | null {
+  const cx = (box.x0 + box.x1) / 2
+  const cy = (box.y0 + box.y1) / 2
+  const hx = Math.max(0.5, (box.x1 - box.x0) / 2)
+  const hy = Math.max(0.5, (box.y1 - box.y0) / 2)
+  const z = [ground([cx + hx, cy]), ground([cx - hx, cy]), ground([cx, cy + hy]), ground([cx, cy - hy])]
+  if (!z.every(Number.isFinite)) return null
+  const gx = (z[0] - z[1]) / (2 * hx)
+  const gy = (z[2] - z[3]) / (2 * hy)
+  const g = Math.hypot(gx, gy)
+  if (g < FLAT_FALL) return null
+  let ang = (Math.atan2(-gy, -gx) * 180) / Math.PI
+  const square = Math.round(ang / 90) * 90
+  if (Math.abs(ang - square) <= SQUARE_WITHIN) ang = square
+  const r = (ang * Math.PI) / 180
+  const c = (v: number) => (Math.abs(v) < 1e-12 ? 0 : v)
+  return [c(Math.cos(r)), c(Math.sin(r))]
+}
+
+/**
+ * The cut the strip starts with: through the middle of the house, down the way the ground falls
+ * steepest across it (so the dig and the fill show, NU-03), reaching a little past the block's
+ * boundary at both ends. On flat ground, or with no ground to go by, along the house's long side.
+ * Without a house yet, across the middle of the block. `boundary` is the block in the house frame;
+ * `ground` gives the natural ground RL at a house-frame point.
+ */
+export function defaultCut(plan: Plan, boundary: Vec2[], ground?: (p: Vec2) => number): Cut {
   const walls = houseWalls(plan.walls)
   const pts = walls.length ? walls.flatMap(w => [w.a, w.b]) : boundary
   if (!pts.length) return { a: [-10, 0], b: [10, 0] }
@@ -44,9 +77,10 @@ export function defaultCut(plan: Plan, boundary: Vec2[]): Cut {
   const ys = pts.map(p => p[1])
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
   const c: Vec2 = [(x0 + x1) / 2, (y0 + y1) / 2]
+  const fall = walls.length && ground ? fallAcross({ x0, x1, y0, y1 }, ground) : null
   const along = x1 - x0 >= y1 - y0
-  const d: Vec2 = along ? [1, 0] : [0, 1]
-  const half = (along ? x1 - x0 : y1 - y0) / 2
+  const d: Vec2 = fall ?? (along ? [1, 0] : [0, 1])
+  const half = Math.abs(d[0]) * ((x1 - x0) / 2) + Math.abs(d[1]) * ((y1 - y0) / 2)
   const ts = boundary.length >= 3 ? lineCrossings(c, d, boundary) : []
   const t0 = Math.min(-half - 3, ...ts.map(t => t - PAST_BOUNDARY))
   const t1 = Math.max(half + 3, ...ts.map(t => t + PAST_BOUNDARY))
@@ -150,9 +184,14 @@ export function topRL(range: { lo: number; hi: number }, focus: number, h: numbe
   return Math.min(range.hi, Math.max(range.lo + tall, want)) + pan
 }
 
-/** A floor RL for a level band dragged `dy` px down from where it started, to the 10 mm. */
-export function draggedRL(startRL: number, dy: number, k: number): number {
-  return Math.round((startRL - dy / k) * 100) / 100
+/** How a dragged level band snaps (m): to the 50 mm, or the 10 mm with Alt/Option (snapping off). */
+export const BAND_SNAP = 0.05
+export const BAND_FREE = 0.01
+
+/** A floor RL for a level band dragged `dy` px down from where it started, to the `step` (10 mm unless said). */
+export function draggedRL(startRL: number, dy: number, k: number, step = BAND_FREE): number {
+  const n = Math.round((startRL - dy / k) / step)
+  return Math.round(n * step * 1000) / 1000
 }
 
 /** Stairs that start or arrive on a level, in words, as a drag re-counts them: "Living 43.00 → Entry 44.50 · 9 risers of 167 mm". */
@@ -165,8 +204,31 @@ export function stairsOnLevel(plan: Plan, levelId: string): string[] {
     })
 }
 
-/** The plan with a level's floor at `rl`, as a band drag leaves it. */
-export const moveLevel = (plan: Plan, levelId: string, rl: number): Plan => setLevelRL(plan, levelId, rl)
+/**
+ * The plan with a level's floor at `rl`, as a band drag leaves it. On its own (the plain drag) the
+ * level moves alone but never past the level either side of it, so a split level can't be turned
+ * upside down by accident (TI-09); with `house` (Shift and drag) every level moves with it, as the
+ * floor level box in Earthworks › Place does.
+ */
+export function moveLevel(plan: Plan, levelId: string, rl: number, house = false): Plan {
+  if (house) return raiseHouse(plan, rl - floorRL(plan, levelId))
+  return setLevelRL(plan, levelId, clampLevelRL(plan, levelId, rl).rl)
+}
+
+/** What a band drag says as it goes: what moves, what stays and where it stopped. */
+export function levelDragWords(plan: Plan, levelId: string, rl: number, house: boolean): string[] {
+  const level = levelById(plan, levelId)
+  const name = level?.name ?? 'Level'
+  const from = floorRL(plan, levelId)
+  const signed = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)} m`
+  if (house || plan.levels.length < 2) {
+    return [`Whole house · ${name} FFL RL ${rl.toFixed(2)} (${signed(rl - from)})`, plan.levels.length > 1 ? 'Every level moves with it.' : 'Alt/Option for 10 mm steps.']
+  }
+  const c = clampLevelRL(plan, levelId, rl)
+  const others = sortedLevels(plan).filter(l => l.id !== levelId)
+  const stay = others.length === 1 ? `${others[0].name} stays at RL ${floorRL(plan, others[0].id).toFixed(2)}` : 'The other levels stay'
+  return [`${name} only · FFL RL ${c.rl.toFixed(2)} (${signed(c.rl - from)})`, c.stop ? `Stops at ${c.stop}’s floor: a level can’t pass another by dragging.` : `${stay}. Shift and drag moves the whole house.`]
+}
 
 /** Something a roof's eaves line can snap to as it's dragged: another level's ceiling, or another roof's eaves. */
 export interface EavesTarget {

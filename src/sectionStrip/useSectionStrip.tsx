@@ -6,7 +6,7 @@ import { useLayoutEffect, useMemo, useRef, type PointerEvent as ReactPointerEven
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
-import { fromSite, type Plan } from '../plan/model'
+import { fromSite, toSite, type Plan } from '../plan/model'
 import type { Earth } from '../plan/useEarthworks'
 import { snapEnd } from '../sections/lines'
 import { bearingToLineUp, defaultCut } from './geometry'
@@ -49,8 +49,12 @@ export function useSectionStrip(a: SectionStripArgs): { over: ReactNode; html: R
   const stored = useStrip(s => s.cuts[key])
   const open = useStrip(s => s.open)
   const boundary = useMemo(() => survey.boundary.map(p => fromSite(p, plan.placement, survey.origin)), [survey, plan.placement])
-  // Until it's moved, the cut follows the house as it's drawn.
-  const auto = useMemo(() => defaultCut(plan, boundary), [plan, boundary])
+  // Until it's moved, the cut follows the house as it's drawn, down the way the ground falls across it.
+  const grid = a.terrain.grid
+  const auto = useMemo(() => defaultCut(plan, boundary, p => {
+    const q = toSite(p, plan.placement, survey.origin)
+    return grid.sample(q[0], q[1])
+  }), [plan, boundary, grid, survey.origin])
   const cut = stored ?? auto
   const drag = useRef<{ end: 'a' | 'b' | 'mid'; from: Vec2; start: Cut } | null>(null)
 

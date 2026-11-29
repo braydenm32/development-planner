@@ -10,10 +10,12 @@ import { pointInPolygon } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Heightfield } from '../lib/terrain'
 import { floorFromContour } from '../plan/contourPick'
+import { undoToastFor } from '../plan/editActions'
+import { floorMoveWords } from '../plan/floorLevel'
 import { levelFloorAnswer, levelOnPad, onGroundLevels, onPad, setLevelFloorType, shouldAskFloorType, floorTypeInfo, type LevelFloor } from '../plan/floorTypes'
 import { groundAtPlan } from '../plan/groundOverlay'
 import { faceAround, planarFaces, type Face } from '../plan/geometry'
-import type { Plan } from '../plan/model'
+import { levelById, type Plan } from '../plan/model'
 import { faceKey, newEnclosures, OFFER_GAP, OFFER_PLACEMENT, OFFER_THRESHOLD, offeredWall, retainOfferFor, type OfferPlacement, type RetainOffer } from '../plan/retainOffer'
 import { placeKeptRetainingWall } from '../plan/retainingSession'
 import { usePlan } from '../plan/store'
@@ -250,7 +252,13 @@ export function pickContour(rl: number) {
   const pk = get().picking
   if (!pk) return
   set({ picking: null })
+  const before = usePlan.getState().plan
   usePlan.getState().commit(p => floorFromContour(p, pk.level, rl))
+  // Say what moved: the whole house (the lowest level) or that level only (FL-02).
+  if (before && before.levels.length > 1 && usePlan.getState().plan !== before) {
+    const name = levelById(before, pk.level)?.name ?? 'The floor'
+    undoToastFor(`${name}’s floor is at RL ${rl.toFixed(2)}. ${floorMoveWords(before, pk.level, true)}`)
+  }
 }
 
 // A plan opened afresh (another project, an import) starts with no questions pending.
