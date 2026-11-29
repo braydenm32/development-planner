@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
-import { planTurn } from '../lib/orientation'
+import { planTurn, upBearing } from '../lib/orientation'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { buildingOutline, closestOnSegment, faceAround, planarFaces, roomShape, wallPolygons, type Face } from '../plan/geometry'
@@ -78,8 +78,8 @@ import { ghostOpacity, groundedLevels, levelRows, stepLevel, useGhosts } from '.
 import { FOCUS_WAIT_MS, usePlanFocus } from '../plan/planFocus'
 import { OrientationControl } from './OrientationControl'
 import { RetainingMarks } from './RetainingMarks'
-import { floorToFirstWalls } from './placeActions'
-import { houseOutline } from './planNumbers'
+import { clockwiseOf, floorToFirstWalls } from './placeActions'
+import { houseOutline, rotateHouse } from './planNumbers'
 import { useWallFocus } from '../plan/wallFocus'
 import { useMovingEnd } from '../plan/movingEnd'
 import { nextInStack, pickFromStack, stackNotice, wallStackAt } from '../plan/wallStack'
@@ -90,7 +90,7 @@ import { useTouchCanvas } from '../phone/device'
 import { forTouch } from '../phone/words'
 import { boundsOf, clampToBounds, clearOfSheet, DOUBLE_TAP_ZOOM, isDoubleTap, panBy, PHONE_FIT, pinchView, TAP_SLOP, TOUCH_PICK_PX, zoomAbout, zoomStep, type Pt, type Tap } from '../phone/gestures'
 import { isPlace, loadPlanView, savePlanView, usePlanZoom, wheelZoom, zoomPlan } from '../plan/viewMemory'
-import { centreWithBlockStill, draggedPlacement } from '../plan/placement'
+import { boundaryClearances, centreWithBlockStill, draggedPlacement, ringsCentre, snapToBoundary, snapTurn, TURN_STEP } from '../plan/placement'
 import { ZoomButtons } from './ZoomButtons'
 import { KeyChip, PhoneLevelChip } from '../phone/PlanChips'
 import { usePlanFlow } from '../flow/PlanFlow'
@@ -168,8 +168,11 @@ type Drag =
   | { type: 'opening'; id: string; wall: Wall }
   | { type: 'room'; id: string; offset: Vec2 }
   | { type: 'areaVertex'; id: string; index: number }
-  | { type: 'move'; startWorld: Vec2; startPlacement: Plan['placement']; start: View }
+  /** `rings`: the house's outline in its own frame, for the snap to the boundary; it doesn't change as the house moves. */
+  | { type: 'move'; startWorld: Vec2; startPlacement: Plan['placement']; start: View; rings: Vec2[][] }
   | { type: 'roofVertex'; id: string; index: number }
+  /** The house turned by its handle (TI-12), about its middle at `at` on the screen, from a pointer at `a0` (radians); `sides`: the block's sides' directions, to square to. */
+  | { type: 'houseTurn'; startPlacement: Plan['placement']; start: View; plan: Plan; at: Pt; a0: number; sides: number[] }
   | { type: 'stair'; id: string; offset: Vec2 }
   | { type: 'furniture'; item: Furniture; offset: Vec2 }
   | { type: 'furnitureTurn'; id: string }
@@ -189,6 +192,12 @@ type Drag =
    */
   | { type: 'draw'; sx: number; sy: number; world: Vec2; slop: number; started: boolean; pending: boolean; placedFirst: boolean }
 
+/** How near a side of the boundary the moved house snaps onto it (px). */
+const MOVE_SNAP_PX = 8
+
+/** The drags Esc puts back where they began; a pan has nothing to put back, and the brush, a drawing drag and sketch lines see to their own. */
+const ESC_CANCELS = new Set<Drag['type']>(['joint', 'wall', 'opening', 'room', 'areaVertex', 'move', 'houseTurn', 'roofVertex', 'stair', 'furniture', 'furnitureTurn', 'group', 'box'])
+
 /** From a plan that only reads the house to Design › Plan, with what's selected still selected. */
 function toDesign() {
   const r = useRouter.getState().route
@@ -204,6 +213,9 @@ function toEarthworks() {
 /** The Area tool as Earthworks' Driveway (FL-15). */
 const DRIVEWAY_HINT = 'Click the corners of the driveway, from the garage to the street. Type a length in mm and press Enter for an exact side. Click the first point or press Enter to close it.'
 const GUARDED_HINT = 'Drag to pan, scroll to zoom. Click something to select it; once selected, it can be dragged.'
+/** Select in Earthworks: the house's shape stays as Design drew it (TI-04). */
+const PLACE_SELECT_HINT = 'Drag the house to move it, whole (Shift keeps it straight, Esc puts it back). Drag empty ground to pan. The house’s shape is changed in Design.'
+const EARTH_SELECT_HINT = 'Click to select. Retaining walls, slabs and pools can be dragged here; the house’s shape is changed in Design. Drag empty ground to pan.'
 
 /** Where nothing can be drawn (the phone's View, a shared project): how to look. */
 const VIEW_HINT = {
@@ -228,7 +240,7 @@ const HINTS: Record<Tool, string> = {
   measure: `Click a point, then another to read the distance and height; keep clicking for a chain. It snaps to wall faces and corners. Double-click or Enter finishes. Shift keeps it square, ${FREE_KEY} turns off snapping. Esc ends the tool.`,
   sketch: 'Click to sketch. Sketch lines change nothing; everything snaps to them.',
   note: 'Click the plan to add a note; click a note to change or delete it. Esc finishes.',
-  move: 'Drag to move the house on the block. Type exact distances to the boundary, rotation and floor level in Earthworks › Place.',
+  move: `Drag to move the house on the block. Shift keeps it straight, ${FREE_KEY} stops it snapping to the boundary, Esc puts it back. Type exact distances to the boundary, rotation and floor level in Earthworks › Place.`,
 }
 
 /** What the Roof tool does in each of its two ways. */
@@ -295,6 +307,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const inDesign = area === 'design'
   // In the app's frame, outside Design and Earthworks: a drag pans, and only a selected thing moves (AREA_HINTS).
   const guarded = !!frame && !viewOnly && area !== null && area !== 'design' && area !== 'earthworks'
+  // In Earthworks the house's shape is fixed (TI-04): Select reads its walls, rooms, doors and stairs but
+  // never reshapes them, and on Place a drag on the house moves the whole house. Shape is changed in Design.
+  const houseLocked = !!frame && !viewOnly && area === 'earthworks'
   // Approvals and Share read the house (src/nav/route.ts): the frame makes the plan view-only there.
   const readsHouse = !!frame && viewOnly && area !== null && readsTheHouse(area)
   // Site is the block before the house, and tracing a feature is about the block too: no floor to
@@ -348,6 +363,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const onRetainingTab = useRouter(s => s.route.kind === 'app' && s.route.area === 'earthworks' && s.route.tab === 'walls')
   // Every Earthworks tab tints the plan with the cut and fill itself, so orange and blue mean one thing there (FL-09).
   const worksTab = useRouter(s => s.route.kind === 'app' && tintIsWorks(s.route.area))
+  const onPlaceTab = useRouter(s => s.route.kind === 'app' && s.route.area === 'earthworks' && s.route.tab === 'place')
   const wallHover = useWallFocus(s => s.hover)
   const movingEnd = useMovingEnd(s => s.at)
   const wallChanged = useWallFocus(s => s.changed)
@@ -414,6 +430,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const drag = useRef<Drag | null>(null)
   const downAt = useRef<{ x: number; y: number } | null>(null)
   const shift = useRef(false)
+  // Esc ended the drag under way: the release that follows is neither a click nor a drop.
+  const escaped = useRef(false)
   // Fingers on the plan, a pinch in progress, and the last tap (for a double tap).
   const fingers = useRef(new Map<number, Pt>())
   const pinch = useRef<{ start: View; from: [Pt, Pt] } | null>(null)
@@ -472,7 +490,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const isLowest = sortedLevels(plan)[0]?.id === level
   // This floor against the natural ground: worked out again only when the floor level or the survey changes.
   const floorRL = levelFloorRL(plan, level)
-  const ground = useMemo(() => (showGround && !noFloor ? groundOverlay(terrain.grid, survey.boundary, floorRL) : null), [showGround, noFloor, terrain, survey, floorRL])
+  // Before the house has a wall there's no floor to compare the ground with: the block shows as surveyed,
+  // not tinted in the cut and fill colours as if all of it were to be dug or filled (NU-21).
+  const houseless = !plan.walls.some(w => !isRetaining(w))
+  const ground = useMemo(() => (showGround && !noFloor && !houseless ? groundOverlay(terrain.grid, survey.boundary, floorRL) : null), [showGround, noFloor, houseless, terrain, survey, floorRL])
   const furniture = useMemo(() => plan.furniture.filter(f => f.level === level), [plan.furniture, level])
   const wallOutlines = useMemo(() => [...polys.values()], [polys])
   // What Measure and Sketch snap to besides: the faces of the walls and their corners (src/pointer/faceSnap.ts).
@@ -482,9 +503,12 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   // Setbacks: how far the house is from each side of the block, while moving the house and wherever they're switched on.
   // From every level's outline, as Earthworks › Place measures them: a split level can be the nearest.
   const setbacks = useMemo(() => {
-    if (tool !== 'move' && !showSetbacks) return []
+    if (tool !== 'move' && dragKind !== 'move' && !showSetbacks) return []
     return setbackDims(houseOutline(plan).rings, plan.placement, survey, { over: true })
-  }, [tool, showSetbacks, plan, survey])
+  }, [tool, dragKind, showSetbacks, plan, survey])
+
+  // The Move tool's turn handle (TI-12): the house's outline, to put a handle above it.
+  const moveRings = useMemo(() => (tool === 'move' && !viewOnly && !touch?.phone ? houseOutline(plan).rings : null), [tool, viewOnly, touch?.phone, plan])
 
   // Site boundary and contours in the house's frame.
   const underlay = useMemo(() => {
@@ -1113,6 +1137,21 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     }
   }
 
+  /**
+   * Esc while a drag is under way puts things back where the drag began (TI-03), as the grading
+   * brush drops its stroke: the house, a wall, a corner, a piece, a group. True when it did.
+   */
+  const escapeDrag = (): boolean => {
+    const d = drag.current
+    if (!d || !ESC_CANCELS.has(d.type)) return false
+    if (d.type === 'move' || d.type === 'houseTurn') setView(d.start)
+    if (d.type === 'box') setBox(null)
+    cancelDrag()
+    escaped.current = true
+    notify('Put back where it was.')
+    return true
+  }
+
   const stopZoom = () => cancelAnimationFrame(zoomFrame.current)
 
   /** A double tap: zoom in about the finger, quickly and smoothly. */
@@ -1346,6 +1385,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const world = W(sx, sy)
     downAt.current = { x: sx, y: sy }
     shift.current = e.shiftKey
+    escaped.current = false
     floorNext.current = null
     svgRef.current!.setPointerCapture(e.pointerId)
     if (!view || view.token !== fitToken) setView(v) // freeze the fitted view once the user interacts
@@ -1376,9 +1416,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       return
     }
 
+    if (tool === 'move' && grabHouseTurn(sx, sy)) return
     if (tool === 'move') {
       beginGesture()
-      drag.current = { type: 'move', startWorld: world, startPlacement: plan.placement, start: v }
+      drag.current = { type: 'move', startWorld: world, startPlacement: plan.placement, start: v, rings: houseOutline(plan).rings }
       return
     }
 
@@ -1423,7 +1464,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     // Handles on the selected wall or area first.
     if (!group && selection?.type === 'wall') {
       const w = walls.find(x => x.id === selection.id)
-      if (w) {
+      if (w && !(houseLocked && !isRetaining(w))) {
         for (const [end, other] of [
           [w.a, w.b],
           [w.b, w.a],
@@ -1486,6 +1527,23 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       beginGesture()
       drag.current = { type: 'group', start: plan, startWorld: world, sels: selectedList(usePlan.getState()), solo: { type: hit.type, id: hit.item.id } }
       return
+    }
+    // Earthworks: a press on the house (a wall, door, window, room or stair; on Place its floor too) never reshapes it.
+    if (houseLocked && !group) {
+      const onHouse =
+        hit && (hit.type === 'opening' || hit.type === 'room' || hit.type === 'stair' || (hit.type === 'wall' && !isRetaining(hit.item)))
+          ? true
+          : !hit && onPlaceTab && floorStack(plan, level, faces, roofs, world, 6 / v.k).some(u => u.type === 'room')
+      if (onHouse) {
+        if (onPlaceTab) {
+          beginGesture()
+          drag.current = { type: 'move', startWorld: world, startPlacement: plan.placement, start: v, rings: houseOutline(plan).rings }
+          return
+        }
+        if (hit) select({ type: hit.type, id: hit.item.id } as Selection)
+        drag.current = { type: 'pan', sx, sy, start: v }
+        return
+      }
     }
     // On a floor (no wall, door, furniture or label there): the room it's in is picked, then on
     // another click what lies with it, a slab under it or the roof over it. A drag still pans.
@@ -1602,6 +1660,28 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
   /** The roof under a point on this level: the top one whose outline holds it, or whose edge it's on. */
   const roofAt = (world: Vec2): Roof | undefined => roofAtPoint(roofs, world, 6 / v.k)
+
+  /** The house's turn handle and middle on the screen, while the Move tool is out. */
+  const houseTurnHandle = (): { at: Pt; handle: Pt } | null => {
+    if (!moveRings?.length) return null
+    const mid = ringsCentre(moveRings)
+    if (!mid) return null
+    const at = S(mid)
+    const top = Math.min(...moveRings.flat().map(p => S(p)[1]))
+    return { at, handle: [at[0], top - 28] }
+  }
+
+  /** A press on the house's turn handle starts turning it, the block staying still on the screen. */
+  const grabHouseTurn = (sx: number, sy: number): boolean => {
+    const h = houseTurnHandle()
+    if (!h || Math.hypot(h.handle[0] - sx, h.handle[1] - sy) > 10) return false
+    // A plan kept square to the house would turn the block instead: hold the block where it is.
+    if (up === 'house') onUpChange(upBearing('house', plan.placement.rotation))
+    beginGesture()
+    const sides = boundaryClearances(moveRings ?? [], plan.placement, survey).map(c => c.angle)
+    drag.current = { type: 'houseTurn', startPlacement: plan.placement, start: v, plan, at: h.at, a0: Math.atan2(sy - h.at[1], sx - h.at[0]), sides }
+    return true
+  }
 
   const grabTurnHandle = (sx: number, sy: number): boolean => {
     if (!selFurniture) return false
@@ -1768,11 +1848,27 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       preview(p => updateFurniture(p, d.id, { rotation }))
       return
     }
+    if (d?.type === 'houseTurn') {
+      // Clockwise on the screen is clockwise on the block; the house turns, the block stays (TI-12).
+      const turned = ((Math.atan2(sy - d.at[1], sx - d.at[0]) - d.a0) * 180) / Math.PI
+      const snapped = snapTurn(d.startPlacement.rotation - turned, d.sides, snapFree(e))
+      const to = rotateHouse(d.plan, snapped.rotation)
+      const [cx, cy] = centreWithBlockStill([d.start.cx, d.start.cy], d.startPlacement, to)
+      preview(p => ({ ...p, placement: to }))
+      setView({ ...d.start, cx, cy })
+      notify(`Turned ${clockwiseOf(snapped.rotation)}° clockwise${snapped.squared ? ', square to a side of the block' : ''}. ${FREE_KEY} for any angle, Esc to put it back.`)
+      return
+    }
     if (d?.type === 'move') {
       const pl = d.startPlacement
       // The house follows the pointer and the block stays where it is on screen. The view moves as
       // the house does, so the pointer's travel is measured in the view the drag began in.
-      const to = draggedPlacement(pl, [world[0] - v.cx + d.start.cx - d.startWorld[0], world[1] - v.cy + d.start.cy - d.startWorld[1]])
+      let by: Vec2 = [world[0] - v.cx + d.start.cx - d.startWorld[0], world[1] - v.cy + d.start.cy - d.startWorld[1]]
+      // Shift keeps the move straight, along one of the house's own sides (TI-13).
+      if (e.shiftKey) by = Math.abs(by[0]) >= Math.abs(by[1]) ? [by[0], 0] : [0, by[1]]
+      // A side of the house that comes within a few pixels of the boundary sits on it; Alt/Option turns that off.
+      // (Not while Shift holds it straight: sitting it on a side could take it off its line.)
+      const to = snapFree(e) || e.shiftKey ? draggedPlacement(pl, by) : snapToBoundary(d.rings, draggedPlacement(pl, by), survey, MOVE_SNAP_PX / v.k)
       const [cx, cy] = centreWithBlockStill([d.start.cx, d.start.cy], pl, to)
       preview(p => ({ ...p, placement: to }))
       setView({ ...d.start, cx, cy })
@@ -1801,6 +1897,15 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   }
 
   const onPointerUp = (e: ReactPointerEvent<SVGSVGElement>) => {
+    // Esc already put the drag back: letting go does nothing more.
+    if (escaped.current) {
+      escaped.current = false
+      drag.current = null
+      downAt.current = null
+      setCursor(null)
+      habits.space.release()
+      return
+    }
     if (touch && e.pointerType === 'touch') {
       fingers.current.delete(e.pointerId)
       if (pinch.current || afterPinch.current) {
@@ -1928,7 +2033,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const sy = e.clientY - rect.top
     const moved = downAt.current ? Math.hypot(sx - downAt.current.x, sy - downAt.current.y) : 0
     downAt.current = null
-    if ((d?.type === 'pan' || d?.type === 'move') && moved > 4) settle()
+    if ((d?.type === 'pan' || d?.type === 'move' || d?.type === 'houseTurn') && moved > 4) settle()
     // Space and drag only ever pans: nothing is clicked, even if Space lifted first.
     if (habits.space.release()) return
     if (d?.type === 'wall' && d.cycle && e.button === 0) {
@@ -2131,6 +2236,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       if (!shortcutAllowed(e)) return
       // While Costs is open, Undo and Redo work on costs.
       if (costsUndoKey(e)) {
+        e.preventDefault()
+        return
+      }
+      if (e.key === 'Escape' && escapeDrag()) {
         e.preventDefault()
         return
       }
@@ -3004,6 +3113,18 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             <circle cx={S(turnHandle(selFurniture))[0]} cy={S(turnHandle(selFurniture))[1]} r={6} />
           </g>
         )}
+        {(() => {
+          const h = houseTurnHandle()
+          if (!h) return null
+          return (
+            <g className="turn-handle house-turn">
+              <path d={`M${h.at[0]} ${h.at[1]}L${h.handle[0]} ${h.handle[1]}`} />
+              <circle cx={h.handle[0]} cy={h.handle[1]} r={7}>
+                <title>{`Drag to turn the house: ${TURN_STEP}° steps, square to the block near a side, ${FREE_KEY} for any angle`}</title>
+              </circle>
+            </g>
+          )
+        })()}
         {ghost && cursor && tag(cursor.p, [`${furnitureName(ghost.item)}  ${fmtMm(ghost.item.width)} × ${fmtMm(ghost.item.depth)}`])}
         {ghost?.fit.touch && <SnapMarker p={S(ghost.fit.touch)} kind="wall" />}
         {box && <rect className="marquee" x={Math.min(box.a[0], box.b[0])} y={Math.min(box.a[1], box.b[1])} width={Math.abs(box.a[0] - box.b[0])} height={Math.abs(box.a[1] - box.b[1])} />}
@@ -3113,7 +3234,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           </div>
         )}
         <KeyChip>
-          <GroundKey on={showGround} onChange={onShowGroundChange} lowest={isLowest} floor={!noFloor} works={worksTab && !!earth && earth.result.cut + earth.result.fill > 0.01}>
+          <GroundKey on={showGround} onChange={onShowGroundChange} lowest={isLowest} floor={!noFloor && !houseless} works={worksTab && !!earth && earth.result.cut + earth.result.fill > 0.01}>
             {contours?.any && <ContoursKey on={finishedOn} onChange={changeFinished} interval={contours.minor} />}
             {setbacksSwitch && <SetbacksKey on={setbacksSwitch.on} onChange={setbacksSwitch.onChange} />}
             {comments.key}
@@ -3146,7 +3267,21 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           <span className="muted">
             {viewOnly
               ? (readHint ?? VIEW_HINT[touch?.phone ? 'phone' : 'desk'])
-              : forTouch(sections.hint ?? brush.hint ?? (site.active ? site.hint : guarded ? (AREA_HINTS[area!] ?? GUARDED_HINT) : tool === 'roof' ? ROOF_HINTS[roofMode] : (rectRoom.hint ?? sk.hint ?? (tool === 'area' && area === 'earthworks' && areaDefault === 'driveway' ? DRIVEWAY_HINT : HINTS[tool]))))}
+              : forTouch(
+                  sections.hint ??
+                    brush.hint ??
+                    (site.active
+                      ? site.hint
+                      : guarded
+                        ? (AREA_HINTS[area!] ?? GUARDED_HINT)
+                        : tool === 'roof'
+                          ? ROOF_HINTS[roofMode]
+                          : houseLocked && tool === 'select'
+                            ? onPlaceTab
+                              ? PLACE_SELECT_HINT
+                              : EARTH_SELECT_HINT
+                            : (rectRoom.hint ?? sk.hint ?? (tool === 'area' && area === 'earthworks' && areaDefault === 'driveway' ? DRIVEWAY_HINT : HINTS[tool]))),
+                )}
           </span>
         )}
       </div>

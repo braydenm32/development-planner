@@ -1,12 +1,13 @@
 // Earthworks › Place (the floor, the ground under each level, moving and turning the house), Cut &
 // fill (with the grading brush) and Driveway, from the plan's position and cut and fill sections.
 
-import {
-  BoundaryDistances,
-  DrivewayGrade,
-  GroundUnderHouse,
-} from '../../components/PlanSections'
-import { FloorLevel, LevelsOnGround, PlaceHouse } from '../../components/PlaceSections'
+import { useState } from 'react'
+import { BoundaryDistances, DrivewayGrade } from '../../components/PlanSections'
+import { FloorLevel, GroundUnderHouse, LevelsOnGround, PlaceHouse } from '../../components/PlaceSections'
+import { EarthworksSummary } from '../../grading/EarthworksSummary'
+import { StarterSheet } from '../../starters/StarterCards'
+import { navigate, useRouter } from '../../nav/router'
+import { tabRoute } from '../../nav/route'
 import { DriveFromSlab } from '../../components/DriveFromSlab'
 import { DrivewayCrossing } from '../../components/DrivewayCrossing'
 import { DrivewayLevels } from '../../components/DrivewayLevels'
@@ -30,22 +31,33 @@ function Place({ d }: { d: Loaded }) {
   const info = usePlacementInfo(d.plan, d.survey, d.terrain)
   return (
     <>
-      <FloorLevel plan={d.plan} info={info} />
+      {!info && <NoHouseYet what="levels, ground and boundary distances" />}
+      <FloorLevel d={d} info={info} />
       <DemFlag what="these levels" />
       <LevelsOnGround plan={d.plan} survey={d.survey} terrain={d.terrain} />
-      {info ? (
-        <>
-          <GroundUnderHouse plan={d.plan} info={info} />
-          <PlaceHouse plan={d.plan} survey={d.survey} info={info} />
-          <BoundaryDistances plan={d.plan} survey={d.survey} info={info} />
-        </>
-      ) : (
-        <>
-          <p className="muted small">Draw some walls to see ground levels and boundary distances.</p>
-          <PlaceHouse plan={d.plan} survey={d.survey} info={info} />
-        </>
-      )}
+      {info && <GroundUnderHouse plan={d.plan} info={info} />}
+      <PlaceHouse plan={d.plan} survey={d.survey} info={info} />
+      {info && <BoundaryDistances plan={d.plan} survey={d.survey} info={info} />}
     </>
+  )
+}
+
+/** Before there's a house: what to do first, with the two ways to start one (FL-19). */
+export function NoHouseYet({ what }: { what: string }) {
+  const [starters, setStarters] = useState(false)
+  return (
+    <div className="ew-empty">
+      <p className="small">No house yet. Draw its walls in Design, or start from a house, and its {what} show here.</p>
+      <div className="row">
+        <button className="secondary" onClick={() => navigate({ ...tabRoute(useRouter.getState().route, 'design', 'plan'), view: 'plan' })}>
+          Draw walls in Design › Plan
+        </button>
+        <button className="secondary" onClick={() => setStarters(true)}>
+          Start from a house
+        </button>
+      </div>
+      {starters && <StarterSheet onClose={() => setStarters(false)} />}
+    </div>
   )
 }
 
@@ -55,8 +67,11 @@ export function CutFillTab() {
 }
 
 function CutFill({ d }: { d: Loaded }) {
+  const info = usePlacementInfo(d.plan, d.survey, d.terrain)
   return (
     <>
+      {!info && <NoHouseYet what="cut and fill" />}
+      <EarthworksSummary d={d} />
       <CutFillPanel plan={d.plan} survey={d.survey} terrain={d.terrain} earth={d.earth} />
       <RetainEdges plan={d.plan} what="house" />
       <Caveat />

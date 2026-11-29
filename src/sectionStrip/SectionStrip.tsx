@@ -21,7 +21,7 @@ import { showToast } from '../safety/store'
 import { floorRL, levelById, sortedLevels, type Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
-import { draggedRL, heightRange, moveLevel, placeEaves, roofCuts, snapEaves, stairsOnLevel, stripFrame, topRL, type StripFrame } from './geometry'
+import { BAND_FREE, BAND_SNAP, draggedRL, heightRange, levelDragWords, moveLevel, placeEaves, roofCuts, snapEaves, stairsOnLevel, stripFrame, topRL, type StripFrame } from './geometry'
 import { FOLDED_H, MAX_H, MIN_H, phoneHeight, setStripHeight, setStripOpen, setStripTight, stripTight, useStrip, type Cut } from './store'
 import '../sections/sections.css'
 import './strip.css'
@@ -208,11 +208,12 @@ export function SectionStrip(props: SectionStripProps) {
     }
     const at = local(e)
     if (d.kind === 'level') {
-      const rl = draggedRL(d.rl, dy, k)
-      st().preview(() => moveLevel(d.start, d.id, rl))
-      const name = levelById(d.start, d.id)?.name ?? 'Level'
+      // Snaps to the 50 mm (Alt/Option: the 10 mm). Plain, this level alone; Shift, the whole house (TI-09).
+      const rl = draggedRL(d.rl, dy, k, e.altKey ? BAND_FREE : BAND_SNAP)
+      const house = e.shiftKey
+      st().preview(() => moveLevel(d.start, d.id, rl, house))
       const now = st().plan ?? d.start
-      setBubble({ x: at.x, y: at.y, lines: [`${name} · FFL RL ${rlText(rl)} (${signed(rl - d.rl)})`, ...stairsOnLevel(now, d.id)] })
+      setBubble({ x: at.x, y: at.y, lines: [...levelDragWords(d.start, d.id, rl, house), ...stairsOnLevel(now, d.id)] })
     } else {
       const roof = d.start.roofs.find(r => r.id === d.id)
       if (!roof) return
@@ -346,7 +347,13 @@ export function SectionStrip(props: SectionStripProps) {
                 className={`sstrip-band${l.id === level ? ' on' : ''}${editable ? ' drags' : ''}`}
                 style={{ left: bandX, top: y - 13 }}
                 aria-pressed={l.id === level}
-                title={editable ? `Click to draw on ${l.name}. Drag up or down to move its floor (arrow keys too).` : `Show ${l.name} on the plan`}
+                title={
+                  editable
+                    ? levels.length > 1
+                      ? `Click to draw on ${l.name}. Drag up or down to move this level’s floor only (arrow keys too); Shift and drag moves the whole house.`
+                      : `Click to draw on ${l.name}. Drag up or down to move the floor (arrow keys too).`
+                    : `Show ${l.name} on the plan`
+                }
                 onPointerDown={e => (editable ? start(e, { kind: 'level', id: l.id, y: e.clientY, rl, start: st().plan!, moved: false, top: zTop }) : e.stopPropagation())}
                 onPointerMove={onMove}
                 onPointerUp={onUp}
@@ -374,7 +381,7 @@ export function SectionStrip(props: SectionStripProps) {
         )}
         {!frame.linedUp && (
           <p className="sstrip-tilt" style={{ left: bandX + 150 }}>
-            The live section’s line runs at an angle on the plan, so the section is centred under it.{' '}
+            The section line is turned; the drawing below is centred on it.{' '}
             <button type="button" className="link" onClick={onLineUp}>
               Turn the plan to line them up
             </button>
@@ -430,7 +437,7 @@ export function SectionStrip(props: SectionStripProps) {
           </ul>
         )}
         <span className="grow" />
-        {open && editable && <span className="muted hint">{forTouch('Click')} a level to draw on it · drag it to move its floor · drag an eave to snap</span>}
+        {open && editable && <span className="muted hint">{forTouch('Click')} a level to draw on it · drag it to move that floor (Shift: the whole house) · drag an eave to snap</span>}
         {open && kept && <span className="muted hint">Kept as {sectionName(kept)}</span>}
         {open && editable && !kept && drawing.walls.length > 0 && (
           <button type="button" className="plain small" onClick={keepAsDrawing} title="Keep this line as a section drawing: it is listed in Design › Sections and prints with the PDF plans">
@@ -438,8 +445,8 @@ export function SectionStrip(props: SectionStripProps) {
           </button>
         )}
         {!alongHouse && (
-          <button type="button" className="plain small" onClick={onReset} title="Put the live section’s line back through the middle of the house, along it">
-            Along the house
+          <button type="button" className="plain small" onClick={onReset} title="Put the live section’s line back through the middle of the house, down the way the ground falls">
+            Back through the house
           </button>
         )}
         {foldedForRoom && <span className="muted hint">Folded to leave room for the plan</span>}

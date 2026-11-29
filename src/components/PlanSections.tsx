@@ -1028,19 +1028,6 @@ export function PlacementOriginFields({ plan }: { plan: Plan }) {
   )
 }
 
-export function GroundUnderHouse({ plan, info }: { plan: Plan; info: PlacementInfo }) {
-  const ffl = floorRL(plan)
-  // The ground is under every level; the floor compared with it is the lowest one.
-  const floor = plan.levels.length > 1 ? 'Lowest floor' : 'Floor'
-  return (
-    <dl className="stats">
-      <FragmentRow label={plan.levels.length > 1 ? 'Ground under the house (all levels)' : 'Ground under the house'} value={`RL ${info.minRL.toFixed(2)} to ${info.maxRL.toFixed(2)}`} />
-      <FragmentRow label={`${floor} vs highest ground`} value={`${Math.abs(ffl - info.maxRL).toFixed(2)} m ${ffl >= info.maxRL ? 'above' : 'below'}`} />
-      <FragmentRow label={`${floor} vs lowest ground`} value={`${Math.abs(ffl - info.minRL).toFixed(2)} m ${ffl >= info.minRL ? 'above' : 'below'}`} />
-    </dl>
-  )
-}
-
 /**
  * Typed setbacks: the house's distance to each side of the block, which slides it square to that
  * side. A side the house goes past shows how far, below its field in red, and a negative distance.

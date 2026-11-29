@@ -195,6 +195,41 @@ describe('the summary strip', () => {
     expect(at('Floor level (FFL)')).toBeLessThan(at('Out of balance'))
   })
 
+  it('in Earthworks, puts the earthworks numbers first, so they are the last to hide (NU-09)', () => {
+    const full = {
+      ...n,
+      floorArea: 203.52,
+      levels: [{ id: 'g', name: 'Ground floor', area: 203.52 }],
+      floors: [{ id: 'g', name: 'Ground floor', rl: 101.85 }],
+      ffl: 101.85,
+      earth: { cut: 120, fill: 29, net: 91, outOfBalance: true, balancedRL: 102.12 },
+      retaining: { count: 1, length: 8, maxHeight: 0.68, face: 5, engineer: true },
+      batters: 'the south boundary',
+      roof: { roof: { id: 'r' }, height: 5.4 },
+    }
+    const html = renderToStaticMarkup(
+      <SummaryStrip
+        route={areaRoute('earthworks')}
+        numbers={full as never}
+        cost={{ ready: true, total: 561000, low: 449000, high: 673000, missing: [] } as never}
+        shown={{}}
+        onBalance={() => {}}
+        onOverview={() => {}}
+        overviewOpen={false}
+      />,
+    )
+    const text = words(html)
+    const at = (t: string) => {
+      expect(text).toContain(t)
+      return text.indexOf(t)
+    }
+    expect(at('Out of balance')).toBeLessThan(at('Retained'))
+    expect(at('Retained')).toBeLessThan(at('Earth slopes (batters) cross'))
+    expect(at('Earth slopes (batters) cross')).toBeLessThan(at('Floor level (FFL)'))
+    expect(at('Floor level (FFL)')).toBeLessThan(at('Floor 203.52'))
+    expect(at('Floor 203.52')).toBeLessThan(at('Estimate'))
+  })
+
   it('says an estimate under the guide for custom-built houses is a floor: "or more", with the range on a hover (HO-08)', () => {
     const cost = { ready: true, total: 560_837, low: 448_670, high: 673_005, missing: [] }
     const chip = (c: typeof cost & { under?: { low: number; high: number } }) =>

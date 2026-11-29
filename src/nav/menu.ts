@@ -444,6 +444,7 @@ export const AREAS: Area[] = [
           'ghost-level-below',
           'site-layer-other-levels',
           'corner-offsets',
+          'drag-esc-cancel',
         ],
       },
       {
@@ -667,6 +668,12 @@ export const AREAS: Area[] = [
           'pick a contour',
           'split level',
           'each level',
+          'floor at mid-ground',
+          'turn handle',
+          'rotate the house',
+          'how deep the floor digs',
+          'build up',
+          'balance the floor',
         ],
         features: [
           'ground-floor-level',
@@ -683,6 +690,10 @@ export const AREAS: Area[] = [
           'place-levels-ground',
           'place-pick-contour',
           'first-floor-at-ground',
+          'place-floor-result',
+          'house-turn-handle',
+          // Balance moved here, beside the floor level it moves (FL-22).
+          'balance-cut-fill',
         ],
       },
       {
@@ -698,7 +709,6 @@ export const AREAS: Area[] = [
           'earthworks-fill-batter',
           'earthworks-volumes',
           'earthworks-boundary-warning',
-          'balance-cut-fill',
           'dem-results-flag',
           'grade-brush',
           'grade-level-pick',
@@ -715,6 +725,7 @@ export const AREAS: Area[] = [
           'earthworks-margin',
           'earthworks-slab-bed',
           'earthworks-subfloor-gap',
+          'earthworks-verdict-cost',
         ],
       },
       {
