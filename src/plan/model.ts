@@ -533,9 +533,12 @@ export function normalizePlan(p: Plan): Plan {
     ...(Array.isArray(p.sketch) ? { sketch: p.sketch.filter(isSketchItem).map(sketchColourField) } : {}),
     ...(p.sketchNames !== undefined ? { sketchNames: sketchNamesOf(p.sketchNames) } : {}),
     ...(p.finishes !== undefined ? { finishes: normalizeFinishes(p.finishes) } : {}),
-    ...(p.walls ? { walls: normalizeWallFinishList(p.walls).map(keepDraftWall) } : {}),
+    ...(p.walls ? { walls: keepDraftWalls(normalizeWallFinishList(p.walls)) } : {}),
   })))
 }
+
+/** The walls with any an older save left waiting for Keep kept; the same list when there are none. */
+const keepDraftWalls = (walls: Wall[]): Wall[] => (walls.some(w => w.retain?.draft) ? walls.map(keepDraftWall) : walls)
 
 /** A retaining wall an older save left waiting for Keep is a wall like any other: it's kept. */
 export function keepDraftWall(w: Wall): Wall {
