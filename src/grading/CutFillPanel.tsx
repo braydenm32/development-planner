@@ -21,7 +21,7 @@ import { useSunFacts } from '../sun/useSun'
 import { balancePreview, balanceRows, type BalancePreview, type CountFails } from './balance'
 import { closeBalance, useBalanceAsk } from './balanceAsk'
 import { BrushSection } from './GradingPanel'
-import { BoundaryNotice, GroundThings } from './GroundThings'
+import { BoundaryNotice, GroundThings, HouseEarthNotice } from './GroundThings'
 import { BATTER_CHOICES, batterLabel, useSuggestions } from './words'
 import { useBrush } from './store'
 import './grading.css'
@@ -48,6 +48,7 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
           <DemFlag what="these volumes" />
           <BalanceBlock plan={plan} survey={survey} terrain={terrain} earth={earth} />
           <BoundaryNotice plan={plan} survey={survey} earth={earth} />
+          <HouseEarthNotice plan={plan} survey={survey} earth={earth} />
         </>
       ) : (
         <p className="muted small">Draw walls on the lowest level, or a concrete slab, or paint ground with the grading brush below, to see cut and fill.</p>

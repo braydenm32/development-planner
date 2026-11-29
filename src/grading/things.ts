@@ -10,7 +10,10 @@
 import { groundSourceAt, prepWithout, type PreparedEarthworks } from '../lib/earthworks'
 import { BENCH_PREFIX, housePadRL, isPadId, isPiersId, PAD_ID, PIERS_ID, slabPlatformId } from '../plan/platforms'
 import { isPieceId, PIECE_PREFIX } from '../plan/groundPieces'
-import { areaKind, levelById, sortedLevels, type Plan } from '../plan/model'
+import { areaKind, floorRL, levelById, sortedLevels, toSite, type Plan, type Wall } from '../plan/model'
+import { earthAgainstWall } from '../plan/keyNumbers'
+import { levelBuildsAs } from '../plan/floorTypes'
+import type { Vec2 } from '../lib/geom'
 import type { Earth } from '../plan/useEarthworks'
 import { takesEdgeChoice } from '../plan/edges'
 import { areaName, gradePlatformId } from './model'
@@ -122,4 +125,25 @@ export function removePainted(p: Plan, id: string): Plan {
   const rest = { ...p }
   delete rest.grading
   return rest
+}
+
+/**
+ * The house's outside walls with earth standing above their floor against them, on the finished
+ * ground (src/plan/keyNumbers.ts earthAgainstWall): most, with the wall, for each level. A wall
+ * drawn hard against the house (as older plans' "Retain the edges" put them) leaves the earth
+ * outside it against the house; the edge choice Walls keeps a level gap instead.
+ */
+export function earthAgainstHouse(plan: Plan, origin: Vec2, earth: Earth | null): { wall: Wall; above: number }[] {
+  if (!earth) return []
+  const ground = (p: Vec2) => {
+    const q = toSite(p, plan.placement, origin)
+    return earth.result.grid.sample(q[0], q[1])
+  }
+  const out: { wall: Wall; above: number }[] = []
+  for (const w of plan.walls) {
+    if (w.kind !== 'external' || levelBuildsAs(plan, w.level) === 'framed') continue
+    const above = earthAgainstWall(w, floorRL(plan, w.level), ground)
+    if (above > 0.05) out.push({ wall: w, above })
+  }
+  return out.sort((a, b) => b.above - a.above)
 }

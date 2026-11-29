@@ -9,6 +9,8 @@ import { sketchSurvey } from '../../start/sketch'
 import { starterById } from '../../starters/houses'
 import { placeStarter } from '../../starters/place'
 import { applyEdges, edgeOf, withEdge } from '../edges'
+import { addEdgeWalls, houseEdgeWalls } from '../retainEdges'
+import { earthAgainstHouse } from '../../grading/things'
 import { migrateVerticalSlopes, emptyPlan, earthworksOf, floorRL, normalizePlan, toSite, type Plan } from '../model'
 import { defaultPlacement } from '../placement'
 import { withStreetSide } from '../streetSide'
@@ -85,6 +87,19 @@ describe('the edge choice', () => {
     expect(platforms[0].walled).toBe('both')
     expect(platforms[1].walled).toBeUndefined()
     expect(auto).toEqual([])
+  })
+})
+
+describe('earth against the house (CE-02)', () => {
+  it('is flagged for walls drawn hard against the house on a slope, and never for the edge choice', () => {
+    const { plan, site } = studio()
+    const against = addEdgeWalls(plan, houseEdgeWalls(plan))
+    const hits = earthAgainstHouse(against, site.survey.origin, earthOf(against, site))
+    expect(hits.length).toBeGreaterThan(0)
+    expect(hits[0].above).toBeGreaterThan(0.5)
+    expect(earthAgainstHouse(plan, site.survey.origin, earthOf(plan, site))).toEqual([])
+    const walls = withEdge(plan, 'pad', 'walls')
+    expect(earthAgainstHouse(walls, site.survey.origin, earthOf(walls, site))).toEqual([])
   })
 })
 

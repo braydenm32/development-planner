@@ -18,7 +18,7 @@ import type { Earth } from '../plan/useEarthworks'
 import { balanceStatus, balanceWords } from './balanceStatus'
 import { boundaryCrossings, leftOutOfChecks } from './counted'
 import { impliedWalls } from './implied'
-import { levelledThings, removePainted, type LevelledThing } from './things'
+import { earthAgainstHouse, levelledThings, removePainted, type LevelledThing } from './things'
 import { setBrushLevel, setBrushMode, beginBrush } from './store'
 
 const m3 = (v: number) => (v < 0.05 ? '–' : v.toFixed(1))
@@ -221,6 +221,23 @@ export function DriveVolumes({ plan, earth, areaId }: { plan: Plan; earth: Earth
   return (
     <p className="small cf-drive-volumes">
       Its own cut {m3(t.cut)} m³, fill {m3(t.fill)} m³: in the totals and Costs, not counted in the checks.
+    </p>
+  )
+}
+
+/**
+ * Earth standing above the floor against the house (CE-02): a wall drawn hard against it holds the
+ * ground outside at its natural level, so the house's own wall holds earth. Said wherever it is.
+ */
+export function HouseEarthNotice({ plan, survey, earth }: { plan: Plan; survey: Survey; earth: Earth | null }) {
+  const hits = useMemo(() => earthAgainstHouse(plan, survey.origin, earth), [plan, survey.origin, earth])
+  if (!hits.length) return null
+  const most = hits[0].above
+  return (
+    <p className="notice small">
+      Earth stands up to {most.toFixed(2)} m above the floor against {hits.length === 1 ? 'one outside wall' : `${hits.length} outside walls`} of the house. A
+      brick-veneer or clad wall can’t hold earth: that wall must be built as a tanked retaining wall (an engineer’s design), or the ground kept back from it. Setting
+      the house pad’s edges to Walls keeps a level gap between the house and its walls; a wall drawn hard against the house doesn’t.
     </p>
   )
 }
