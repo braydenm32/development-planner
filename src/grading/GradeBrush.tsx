@@ -83,7 +83,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
   const [strokePts, setStrokePts] = useState<Vec2[] | null>(null)
   const stroke = useRef<{ pts: Vec2[]; cells: Set<string> } | null>(null)
 
-  // Leaving Cut & fill, or picking up a drawing tool, puts the brush down.
+  // Leaving Ground, or picking up a drawing tool, puts the brush down.
   useEffect(() => {
     if (brush.on && !isGroundTab(tab ?? undefined)) stopBrush()
   }, [brush.on, tab])

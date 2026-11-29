@@ -30,7 +30,7 @@ const REACH = 5
 
 export function PieceGroundFields({ plan, item: f, survey, terrain, earth }: Props) {
   const ring = useMemo(() => pieceRing(f).map(p => toSite(p, plan.placement, survey.origin)), [f, plan.placement, survey.origin])
-  // Its own cut and fill: what the whole would be without it, taken from the whole (as Cut & fill counts it).
+  // Its own cut and fill: what the whole would be without it, taken from the whole (as Ground counts it).
   const own = useMemo(() => pieceVolumes(earth, f), [earth, f])
   if (!sitsInGround(f.kind)) return null
   const tank = f.kind === 'tank'

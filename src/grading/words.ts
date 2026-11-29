@@ -1,4 +1,4 @@
-// Words and small helpers the Cut & fill panel shares: a slope as a ratio with its angle, which
+// Words and small helpers the Ground panel shares: a slope as a ratio with its angle, which
 // side a wall runs along, and the suggested walls as the panel lists them.
 
 import { useCheckTrees } from '../checks/siteTrees'

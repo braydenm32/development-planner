@@ -522,7 +522,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const subtitle = forTouch((route.tab === MORE ? area.more.subtitle : noCloud && tab.offlineSubtitle ? tab.offlineSubtitle : tab.subtitle) ?? '')
   const hasPanel = !tab.noPanel && !!Body
   const showPanel = hasPanel && !panelHidden
-  // A retaining wall's panel is the Retaining walls tab in Earthworks, and the inspector elsewhere.
+  // A retaining wall's panel is the Walls tab in Earthworks, and the inspector elsewhere.
   const selRetaining = !!loaded && selection?.type === 'wall' && loaded.plan.walls.some(w => w.id === selection.id && isRetaining(w))
   const inTab = selRetaining && tabKey === 'earthworks/walls' && showPanel
   // While the tab asks about a wall, the tool's own card steps aside.

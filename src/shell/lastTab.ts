@@ -1,6 +1,6 @@
 // The tab an area opens on from the rail. Earthworks opens on Place, its first step (HO-40);
 // once you've been to another of its tabs in this project, this visit, it opens there again,
-// so going back and forth to Cut & fill doesn't mean a detour through Place each time.
+// so going back and forth to Ground doesn't mean a detour through Place each time.
 
 import type { Area } from '../nav/menu'
 

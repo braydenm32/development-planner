@@ -1,6 +1,6 @@
 // Balance's preview: what moving the floor to where cut and fill are about equal would change,
 // before anything moves. Every number comes from the helper that shows it elsewhere (the strip,
-// Cut & fill, Retaining walls, Roofs, Checks), worked out for the plan as it is and as Balance
+// Ground, Walls, Roofs, Checks), worked out for the plan as it is and as Balance
 // would leave it, so the popover can't disagree with the rest of the app.
 
 import type { Survey } from '../lib/survey'

@@ -43,7 +43,7 @@ const removeArea = (id: string) =>
     return rest
   })
 
-/** The grading brush: Cut, Fill or the eraser, its level and size, and the painted areas (Cut & fill's "Grading brush" fold). */
+/** The grading brush: Cut, Fill or the eraser, its level and size, and the painted areas (Ground's "Grading brush" fold). */
 export function BrushSection({ plan, earth }: { plan: Plan; earth: Earth | null }) {
   const brush = useBrush()
   const areas = plan.grading?.areas ?? []
@@ -154,7 +154,7 @@ export function BrushSection({ plan, earth }: { plan: Plan; earth: Earth | null 
   )
 }
 
-/** The suggested retaining walls, each with why, Add and Dismiss (Cut & fill's "Suggested walls" fold). */
+/** The suggested retaining walls, each with why, Add and Dismiss (listed with Add and Dismiss on Earthworks › Walls). */
 export function SuggestedWalls({ plan, survey, earth }: { plan: Plan; survey: Survey; earth: Earth | null }) {
   const suggestions = useSuggestions(plan, survey, earth)
   const dismissed = plan.grading?.dismissed?.length ?? 0

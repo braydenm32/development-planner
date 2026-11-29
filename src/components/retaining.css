@@ -571,7 +571,7 @@
   }
 }
 
-/* Earthworks › Retaining walls: every wall's height on the plan, and the wall whose row is pointed at. */
+/* Earthworks › Walls: every wall's height on the plan, and the wall whose row is pointed at. */
 .rw-htag rect {
   fill: #fff;
   stroke: var(--rw-line);

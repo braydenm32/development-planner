@@ -2715,7 +2715,7 @@ button.ov-verdict:hover {
   content: none;
 }
 
-/* What's left over is in the Cut & fill tab and the Overview; on a phone the chip keeps to its fix. */
+/* What's left over is in the Ground tab and the Overview; on a phone the chip keeps to its fix. */
 .app-shell.phone .chip.attn .attn-net {
   display: none;
 }

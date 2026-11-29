@@ -21,7 +21,7 @@ export const shownArea = (v: number) => Math.round(v * 100) / 100
 
 export { andList } from '../plan/keyNumbers'
 
-/** What's left over after levelling, as the Cut & fill panel words it: "160.2 m³ to take away". */
+/** What's left over after levelling, as the Ground panel words it: "160.2 m³ to take away". */
 /** The earth left over when it's no more than the slab's own bed: said plainly, never as a warning. */
 export const slabBedText = (net: number, bed: number) => `${Math.abs(net).toFixed(1)} m³ to take away is the slab’s own ${Math.round(bed * 1000)} mm bed (the site scrape under it)`
 

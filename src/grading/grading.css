@@ -1,5 +1,5 @@
 /* The grading brush: painted ground on the plan, the brush under the pointer, the suggested
-   retaining walls, and the brush's part of Earthworks › Cut & fill. The calm drafting look of the
+   retaining walls, and the brush's part of Earthworks › Ground. The calm drafting look of the
    retaining wall marks: ink on white, the cut orange and fill blue of the ground tint, amber for a wall to add. */
 
 .grade-marks,
@@ -295,7 +295,7 @@
   color: var(--grade-amber);
 }
 
-/* ---- Earthworks › Cut & fill: results first, Balance's preview, then folds ---- */
+/* ---- Earthworks › Ground: what's levelled, its totals, then folds ---- */
 
 .cf-results {
   margin-bottom: 4px;
