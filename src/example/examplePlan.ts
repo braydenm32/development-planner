@@ -6,13 +6,14 @@
 // slab. It isn't anyone's house or block.
 //
 // The plan is in the house's own frame, in metres: x east, y north, with (0, 0) at the outside
-// corner of the walls' south-west centrelines. `placement` puts it about 3.2 m in from the block's
+// corner of the walls' south-west centrelines. `placement` puts it about 3.6 m in from the block's
 // west boundary and 6 m back from the street (the south boundary).
 
 import type { CheckSettings } from '../checks/types'
 import type { Vec2 } from '../lib/geom'
 import type { Area, Furniture, Level, Opening, OpeningKind, Plan, Roof, Room, Stair, Wall, WallKind } from '../plan/model'
 import { catalogItem } from '../plan/furnitureCatalog'
+import { DEFAULT_SLAB_BED } from '../plan/model'
 import { SAMPLE_E0, SAMPLE_N0 } from './sampleSurvey'
 
 /** The project's name: plainly an example, so nobody takes it for their own. */
@@ -24,7 +25,7 @@ const BEDROOMS = 'level_bedrooms'
 /** How far the bedroom level sits above the living level (m): six risers of about 167 mm. */
 export const SPLIT = 1
 /** RL of the living level's floor: where its cut and fill about balance, the driveway's included. */
-export const EXAMPLE_FFL = 45.34
+export const EXAMPLE_FFL = 45.28
 
 const EXT = 0.27 // brick veneer
 const INT = 0.11 // stud
@@ -53,16 +54,17 @@ const Y_FRONT = 0
 const Y_BEDS = 2
 const Y_BACK = 12.8
 /**
- * RL of the bedroom level's pad: under its floor framing (less 20 mm), where the cut and fill
- * of the whole house and its driveway balance with the living level's floor at EXAMPLE_FFL.
+ * RL of the bedroom level's pad: its slab on ground's bed below its floor, so the level ground the
+ * step's wall holds runs on at the pad's own level in front and behind. (It was once a framed floor
+ * over a pad just under its framing, with no gap under the floor a builder could work in.)
  */
-const BEDROOM_PAD = 46.02
+const BEDROOM_PAD = Math.round((EXAMPLE_FFL + SPLIT - DEFAULT_SLAB_BED) * 100) / 100
 /** The step's retaining wall: its centreline, just outside the living level's west wall. */
 const STEP_X = X_SPLIT - EXT / 2 - 0.1
 
 const levels: Level[] = [
   { id: LIVING, name: 'Living level', elevation: 0, height: 2.7, floorType: 'slab' },
-  { id: BEDROOMS, name: 'Bedroom level', elevation: SPLIT, height: 2.7, floorType: 'framed' },
+  { id: BEDROOMS, name: 'Bedroom level', elevation: SPLIT, height: 2.7, floorType: 'slab' },
 ]
 
 const walls: Wall[] = [
@@ -212,7 +214,10 @@ export function examplePlan(frontEdge: number): Plan {
     roofs: roofs.map(r => ({ ...r })),
     stairs: stairs.map(s => ({ ...s })),
     furniture: furniture.map(f => ({ ...f })),
-    placement: { e: SAMPLE_E0 + 3.2, n: SAMPLE_N0 + 6, rotation: 0, ffl: EXAMPLE_FFL },
+    placement: { e: SAMPLE_E0 + 3.6, n: SAMPLE_N0 + 6, rotation: 0, ffl: EXAMPLE_FFL },
+    // Saved with the 0.5 m level area past the slab it was drawn with: on this narrow, steep block
+    // the builder's 1 m (src/plan/builderDefaults.ts) would take the batters within 1 m of a side
+    // boundary without another retaining wall. Like any saved project, it keeps its own value.
     earthworks: { margin: 0.5, cutBatter: 2, fillBatter: 2, subfloor: 0.4 },
     checks: exampleChecks(frontEdge),
     // A look for the 3D view (src/finishes); it changes no number.

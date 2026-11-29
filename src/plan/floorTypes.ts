@@ -55,7 +55,7 @@ export const FLOOR_TYPES = [
     note: 'waffle pod slab',
     ground: 'pad',
     common: false,
-    earthworks: 'Like a slab on ground: a levelled pad, with cut and fill under the house.',
+    earthworks: 'A levelled pad like a slab on ground’s, dug deeper for the pods and their topping (385 mm unless you change it), with cut and fill under the house.',
   },
   {
     id: 'suspended',
@@ -75,7 +75,7 @@ export const FRAMED_FLOOR = {
   id: 'framed',
   label: 'Framed floor',
   short: 'framed floor',
-  earthworks: 'Framed over the ground, which isn’t touched: no pad and no cut under it.',
+  earthworks: 'Framed over the ground: no pad under it, and the ground is left as it is, except where it’s too close under the framing; there it’s cut back to keep the same gap as under a floor on piers.',
 } as const
 
 /** What a level's floor can be: one of FLOOR_TYPES, or framed (a level well above the ground). */

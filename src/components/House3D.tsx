@@ -153,7 +153,7 @@ export function House3D({ plan, origin, refZ, showLevels, showRoof, showFurnitur
         const g = prism(
           outline.map(site),
           // A slab on the ground goes down to its pad, when its bed is set deeper than the usual floor structure.
-          floorY - (levelBuildsAs(plan, level.id) !== 'framed' ? Math.max(FLOOR_STRUCTURE, slabBedOf(plan)) : FLOOR_STRUCTURE),
+          floorY - (levelBuildsAs(plan, level.id) !== 'framed' ? Math.max(FLOOR_STRUCTURE, slabBedOf(plan, level.id)) : FLOOR_STRUCTURE),
           floorY,
           holes.map(h => h.map(site)),
         )

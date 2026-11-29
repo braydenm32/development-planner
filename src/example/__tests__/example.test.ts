@@ -21,7 +21,7 @@ import { ensureProjects, projectActions, projectsNow } from '../../projects/sess
 import { readSite } from '../../safety/files'
 import { undoToast, useSafety } from '../../safety/store'
 import { parseProjectFile } from '../../share/project'
-import { EXAMPLE_NAME } from '../examplePlan'
+import { EXAMPLE_NAME, SPLIT } from '../examplePlan'
 import { exampleProjectText } from '../exampleProject'
 import { exampleHere, openExample } from '../open'
 import { sampleSurveyDxf } from '../sampleSurvey'
@@ -67,10 +67,11 @@ describe('the example project', () => {
     expect(earth.result.cut).toBeGreaterThan(10)
     expect(earth.result.fill).toBeGreaterThan(10)
     expect(movesFloor(balancedFloorRL(plan, earth.prep), floorRL(plan))).toBe(false)
-    // The step's retaining wall holds the bedroom level's pad, under 1 m so no engineer is needed.
+    // The step's retaining wall holds the bedroom level's slab pad up the split's 1 m above the
+    // living level's: over 600 mm, so it's the one wall the checks send to an engineer.
     const [wall] = retainingProfiles(plan, site.survey.origin, earth.result.grid)
-    expect(wall.maxHeight).toBeGreaterThan(0.5)
-    expect(wall.maxHeight).toBeLessThan(1)
+    expect(wall.maxHeight).toBeGreaterThan(0.6)
+    expect(wall.maxHeight).toBeCloseTo(SPLIT, 2)
   })
 
   it('faces the street on the south side, for the checks and Street view alike', () => {
