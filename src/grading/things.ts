@@ -7,7 +7,7 @@
 // Each node of the ground is counted once, for the thing that sets the finished ground there (its
 // level ground or one of its batters), so the shares add up to the totals.
 
-import { groundSourceAt } from '../lib/earthworks'
+import { groundSourceAt, prepWithout, type PreparedEarthworks } from '../lib/earthworks'
 import { BENCH_PREFIX, housePadRL, isPadId, isPiersId, PAD_ID, PIERS_ID, slabPlatformId } from '../plan/platforms'
 import { isPieceId, PIECE_PREFIX } from '../plan/groundPieces'
 import { areaKind, levelById, sortedLevels, type Plan } from '../plan/model'
@@ -81,12 +81,20 @@ export function levelledThings(plan: Plan, earth: Earth | null): LevelledThing[]
   const a = n.cell * n.cell
   const cut = new Float64Array(prep.platforms.length)
   const fill = new Float64Array(prep.platforms.length)
+  const without = new Map<number, PreparedEarthworks>()
   for (let k = 0; k < n.z.length; k++) {
     if (!prep.inside[k]) continue
     const dz = result.grid.z[k] - n.z[k]
     if (Math.abs(dz) < 1e-6) continue
-    const src = groundSourceAt(prep, k)
+    let src = groundSourceAt(prep, k)
     if (!src) continue
+    // Fill where a dig-only platform (under a floor on piers) caps someone else's fill: that's the other's.
+    if (dz > 0 && !prep.platforms[src.platform].fill) {
+      const at = src.platform
+      const rest = without.get(at) ?? without.set(at, prepWithout(prep, p => p === prep.platforms[at])).get(at)!
+      const other = groundSourceAt(rest, k)
+      src = other ? { ...other, platform: prep.platforms.indexOf(rest.platforms[other.platform]) } : src
+    }
     if (dz < 0) cut[src.platform] -= dz * a
     else fill[src.platform] += dz * a
   }

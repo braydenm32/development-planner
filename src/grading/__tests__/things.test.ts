@@ -38,6 +38,11 @@ describe('what is levelled', () => {
     expect(pads.every(p => p.choice)).toBe(true)
   })
 
+  it('gives the dig under a floor on piers only its cut: fill it caps is the pad’s', () => {
+    const piers = things.find(t => t.kind === 'piers')
+    if (piers) expect(piers.fill).toBeLessThan(0.05)
+  })
+
   it('shows the example’s upper level’s ground, the level ground beside its step wall, with its RL', () => {
     const benches = things.filter(t => t.kind === 'bench')
     expect(benches.some(b => Math.abs((b.rl ?? 0) - 46.02) < 1e-6)).toBe(true)

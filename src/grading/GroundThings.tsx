@@ -54,7 +54,7 @@ const FIXED: Partial<Record<LevelledThing['kind'], string>> = {
   piers: 'Dug down under the floor only',
   driveway: 'Built to its own levels',
   piece: 'Dug straight down',
-  bench: 'Held by their walls',
+  bench: 'Held by its retaining wall (Earthworks › Walls)',
 }
 
 function ThingRow({ plan, survey, earth, t }: { plan: Plan; survey: Survey; earth: Earth; t: LevelledThing }) {
