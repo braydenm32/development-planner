@@ -15,7 +15,7 @@ import { impliedWalls } from '../../grading/implied'
 import { ENGINEER_NOTE } from '../../grading/suggest'
 import { undismissAll } from '../../grading/walls'
 import { useSuggestions } from '../../grading/words'
-import { RetainingToolOptions } from '../../components/PlanSections'
+import { FragmentRow, RetainingToolOptions } from '../../components/PlanSections'
 import { retainedText, useRetainingWalls } from '../../components/planNumbers'
 import { RetainingWallPanel } from '../../components/RetainingWallPanel'
 import { RetainEdges } from '../../components/RetainEdges'
@@ -27,14 +27,12 @@ import { OfferSettings } from '../../flow/OfferSettings'
 import { usePhone } from '../../phone/device'
 import { isRetaining, levelById, padLevelOf, sortedLevels } from '../../plan/model'
 import { usePlan } from '../../plan/store'
-import { hoverWall, zoomToWall } from '../../plan/wallFocus'
+import { hoverWall, takeLastOpened, zoomToWall } from '../../plan/wallFocus'
 import { TYPED_DIRECTIONS, typedEnd, typedStarts, wallCounts, wallRows, type WallRow } from '../../plan/wallList'
 import { newRetainingWall, placeRetainingWall, useRetaining } from '../../plan/retainingSession'
 import { pickTool, selectOnPlan, useLoaded, type Loaded } from '../useSite'
 import { Waiting } from './Waiting'
 
-/** The last wall opened from the list: when its panel closes, keyboard focus goes back to its row (AP-08). */
-let lastOpened: string | null = null
 
 export function RetainingWallsTab() {
   const d = useLoaded()
@@ -69,8 +67,9 @@ function Walls({ d }: { d: Loaded }) {
   // Back from a wall's panel (Done, Delete) or from another tab, keyboard focus lands on the list:
   // the row of the wall it came from, or the list's heading, never the page (AP-08).
   useEffect(() => {
-    if (!focusLost()) return
-    const row = lastOpened ? list.current?.querySelector<HTMLElement>(`[data-wall="${CSS.escape(lastOpened)}"]`) : null
+    const back = takeLastOpened()
+    if (!back || !focusLost()) return
+    const row = list.current?.querySelector<HTMLElement>(`[data-wall="${CSS.escape(back)}"]`)
     ;(row ?? head.current)?.focus()
   }, [])
   const counts = wallCounts(rows, needsEngineer)
@@ -89,36 +88,11 @@ function Walls({ d }: { d: Loaded }) {
         <>
           {/* Drawn, suggested and implied side by side, each saying what it counts (FL-08). */}
           <dl className="stats">
-            <div>
-              <dt>{of(counts.drawn.n, 'wall drawn', 'walls drawn')}</dt>
-              <dd>{m(counts.drawn.length)}</dd>
-            </div>
-            {counts.suggested.n > 0 && (
-              <div>
-                <dt>{of(counts.suggested.n, 'wall suggested', 'walls suggested')}</dt>
-                <dd>{m(counts.suggested.length)}</dd>
-              </div>
-            )}
-            {counts.implied.n > 0 && (
-              <div>
-                <dt>{of(counts.implied.n, 'wall the earthworks need', 'walls the earthworks need')}</dt>
-                <dd>{m(counts.implied.length)}</dd>
-              </div>
-            )}
-            {drawn.length > 0 && (
-              <>
-                <div>
-                  <dt>Drawn walls hold back up to</dt>
-                  <dd>{retainedText(Math.max(...drawn.map(w => w.maxHeight)))}</dd>
-                </div>
-                <div>
-                  <dt>Drawn walls’ face, ground to ground</dt>
-                  <dd>
-                    <strong>{drawn.reduce((t, w) => t + w.faceArea, 0).toFixed(1)} m²</strong>
-                  </dd>
-                </div>
-              </>
-            )}
+            <FragmentRow label={of(counts.drawn.n, 'wall drawn', 'walls drawn')} value={m(counts.drawn.length)} />
+            {counts.suggested.n > 0 && <FragmentRow label={of(counts.suggested.n, 'wall suggested', 'walls suggested')} value={m(counts.suggested.length)} />}
+            {counts.implied.n > 0 && <FragmentRow label={of(counts.implied.n, 'wall the earthworks need', 'walls the earthworks need')} value={m(counts.implied.length)} />}
+            {drawn.length > 0 && <FragmentRow label="Drawn walls hold back up to" value={retainedText(Math.max(...drawn.map(w => w.maxHeight)))} />}
+            {drawn.length > 0 && <FragmentRow label="Drawn walls’ face, ground to ground" value={`${drawn.reduce((t, w) => t + w.faceArea, 0).toFixed(1)} m²`} strong />}
           </dl>
           <DemFlag what="these heights" />
           {tall > 0 && (
@@ -167,7 +141,6 @@ function DrawnRow({ r, d, split, phone }: { r: Extract<WallRow, { kind: 'drawn' 
         onBlur={() => hoverWall(null)}
         onClick={() => {
           hoverWall(null)
-          lastOpened = r.id
           selectOnPlan(wall.level, { type: 'wall', id: r.id })
           if (phone) zoomToWall(wall)
         }}

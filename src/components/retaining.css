@@ -645,3 +645,7 @@
 .rw-suggest-settings h4 {
   margin: 0 0 6px;
 }
+.rw-list .rw-suggested .actions button {
+  display: inline-flex;
+  width: auto;
+}

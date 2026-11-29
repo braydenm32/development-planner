@@ -42,7 +42,9 @@ import { WallsHere } from './WallsHere'
 import { keepAndStay, settled } from './fieldKeys'
 import './retaining.css'
 import { forTouch } from '../phone/words'
+import { runBend } from '../plan/wallList'
 import { focusLost } from '../a11y/rowFocus'
+import { wallPanelOpened } from '../plan/wallFocus'
 
 interface Props {
   wall: Wall
@@ -82,6 +84,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
   // list goes: it lands on the panel's heading instead (AP-08).
   const headRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
+    wallPanelOpened(w.id)
     if (focusLost()) headRef.current?.focus()
   }, [w.id])
   const change = useMemo(() => (earth && !insideHouse(w, plan) ? wallChange(plan, w, survey, terrain.grid, earth, costs) : null), [plan, w, survey, terrain, earth, costs])
@@ -458,20 +461,6 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 
-/**
- * The inside of a run's bend, as a side of its pieces (they all run the same way, end to end): left
- * when it turns left overall. Null for one piece, or a run whose turns cancel out.
- */
-export function runBend(pieces: Pick<Wall, 'a' | 'b'>[]): Side | null {
-  if (pieces.length < 2) return null
-  let turn = 0
-  for (let i = 1; i < pieces.length; i++) {
-    const p = pieces[i - 1]
-    const q = pieces[i]
-    turn += (p.b[0] - p.a[0]) * (q.b[1] - q.a[1]) - (p.b[1] - p.a[1]) * (q.b[0] - q.a[0])
-  }
-  return Math.abs(turn) < 1e-6 ? null : turn > 0 ? 'left' : 'right'
-}
 
 /** A side's two-line label under the section. */
 type SideText = { head: string; change: string }

@@ -36,3 +36,18 @@ export function zoomToWall(w: Pick<Wall, 'a' | 'b'>) {
   ]
   useWallFocus.setState(s => ({ zoom: { pts, token: (s.zoom?.token ?? 0) + 1 } }))
 }
+
+/**
+ * The last retaining wall whose panel was open: when the panel closes (Done, Delete) and the Walls
+ * list comes back, keyboard focus goes to its row, or the list's heading when it's gone (AP-08).
+ */
+let lastOpened: string | null = null
+export const wallPanelOpened = (id: string) => {
+  lastOpened = id
+}
+/** The wall whose panel was last open, once: the list takes it as it comes back. */
+export const takeLastOpened = (): string | null => {
+  const id = lastOpened
+  lastOpened = null
+  return id
+}

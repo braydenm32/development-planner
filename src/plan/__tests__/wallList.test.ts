@@ -8,7 +8,7 @@ import { needsEngineer } from '../../checks/engineer'
 import { toSite, type Plan, type Wall } from '../model'
 import { retainingProfiles } from '../retaining'
 import { retainingNames } from '../wallNames'
-import { typedEnd, typedStarts, wallCounts, wallRows } from '../wallList'
+import { runBend, typedEnd, typedStarts, wallCounts, wallRows } from '../wallList'
 import { garageFloor } from './fixtures'
 
 function setup() {
@@ -77,8 +77,7 @@ describe('adding a retaining wall by typing (AP-02)', () => {
 
 // TI-15: a run that turns a corner can't name its sides by one compass way; it names them by the bend.
 describe('a new run that turns a corner', () => {
-  it('has an inside and an outside, the same for every piece', async () => {
-    const { runBend } = await import('../../components/RetainingWallPanel')
+  it('has an inside and an outside, the same for every piece', () => {
     // South 5 m, then east 3 m: a left turn, so the left side is the inside of the bend.
     expect(runBend([{ a: [0, 0], b: [0, -5] }, { a: [0, -5], b: [3, -5] }])).toBe('left')
     expect(runBend([{ a: [0, 0], b: [0, -5] }, { a: [0, -5], b: [-3, -5] }])).toBe('right')

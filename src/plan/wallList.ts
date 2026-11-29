@@ -9,7 +9,7 @@ import type { WallSuggestion } from '../grading/suggest'
 import { suggestedWalls } from '../grading/walls'
 import { fromSite, toSite, wallLength, type Plan, type Wall } from './model'
 import { ringsCentre } from './placement'
-import type { RetainingProfile } from './retaining'
+import type { RetainingProfile, Side } from './retaining'
 import { houseRings } from './retaining'
 import { retainingNames } from './wallNames'
 
@@ -124,4 +124,19 @@ export function typedEnd(plan: Plan, survey: Pick<Survey, 'origin'>, at: Vec2, l
   const r3 = (v: number) => Math.round(v * 1000) / 1000
   const end = fromSite([s[0] + Math.sin(t) * length, s[1] + Math.cos(t) * length], plan.placement, survey.origin)
   return [r3(end[0]), r3(end[1])]
+}
+
+/**
+ * The inside of a run's bend, as a side of its pieces (they all run the same way, end to end): left
+ * when it turns left overall. Null for one piece, or a run whose turns cancel out.
+ */
+export function runBend(pieces: Pick<Wall, 'a' | 'b'>[]): Side | null {
+  if (pieces.length < 2) return null
+  let turn = 0
+  for (let i = 1; i < pieces.length; i++) {
+    const p = pieces[i - 1]
+    const q = pieces[i]
+    turn += (p.b[0] - p.a[0]) * (q.b[1] - q.a[1]) - (p.b[1] - p.a[1]) * (q.b[0] - q.a[0])
+  }
+  return Math.abs(turn) < 1e-6 ? null : turn > 0 ? 'left' : 'right'
 }
