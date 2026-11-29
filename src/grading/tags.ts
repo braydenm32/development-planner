@@ -52,7 +52,9 @@ export function placeTags(lines: { A: Vec2; B: Vec2; height: number; implied?: b
     let best: Vec2 | null = null
     let least = Infinity
     for (const t of [0.5, 0.35, 0.65, 0.2, 0.8, 0.05, 0.95]) {
-      for (const side of [1, -1]) {
+      // -1 is the batter's side, outside the levelled ground (n points into it): the tag sits by its
+      // dashed line out there, not over the house's room names; the house side only when that's full.
+      for (const side of [-1, 1]) {
         for (const off of [16, 40, 64]) {
           const c = inView([A[0] + dx * t + n[0] * off * side, A[1] + dy * t + n[1] * off * side])
           const b = box(c)
@@ -67,7 +69,7 @@ export function placeTags(lines: { A: Vec2; B: Vec2; height: number; implied?: b
       }
       if (!least) break
     }
-    const at = best ?? inView([(A[0] + B[0]) / 2 + n[0] * 16, (A[1] + B[1]) / 2 + n[1] * 16])
+    const at = best ?? inView([(A[0] + B[0]) / 2 - n[0] * 16, (A[1] + B[1]) / 2 - n[1] * 16])
     placed.push(box(at))
     return at
   })

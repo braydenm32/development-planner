@@ -509,7 +509,12 @@ function housingCode(ms: Measures): CheckResult[] {
     status: !e ? 'pass' : atMost(e.fillOutside, 1),
     value: e ? `${m(e.fillOutside)} at most` : noCutFill(ms),
     limit: '1 m above existing ground',
-    note: [e?.fillOutsideAt && e.fillOutside > 1 + 1e-6 ? spotWords(e.fillOutsideAt) : '', drivesNote(ms), 'No limit under the house itself (any level’s floor). Fill over 150 mm can cover at most half the landscaped area (not checked yet).'].filter(Boolean).join(' '),
+    note: [
+      e?.fillOutsideAt && e.fillOutside > 1 + 1e-6 ? spotWords(e.fillOutsideAt) : '',
+      e && e.fillOutside > 1 + 1e-6 ? fillFixWords(e) : '',
+      drivesNote(ms),
+      'No limit under the house itself (any level’s floor). Fill over 150 mm can cover at most half the landscaped area (not checked yet).',
+    ].filter(Boolean).join(' '),
     source: HC('cl 3.30'),
     ...fixAtSpot(e && e.fillOutside > 1 + 1e-6 ? e.fillOutsideAt : null),
   })
@@ -569,6 +574,18 @@ export function spotWords(spot: EarthSpot): string {
 function fixAtSpot(spot: EarthSpot | null | undefined): Pick<CheckResult, 'fixAt'> {
   const k = spot?.source?.kind
   return k === 'driveway' ? { fixAt: 'driveway' } : k === 'bench' ? { fixAt: 'retaining-walls' } : {}
+}
+
+/**
+ * What would bring the fill outside the house under 1 m, for the thing that makes it: a retaining
+ * wall holds fill up but is fill all the same, so the fixes that work are less of it there.
+ */
+function fillFixWords(e: EarthNumbers): string {
+  const over = Math.ceil((e.fillOutside - 1) * 100) / 100
+  const k = e.fillOutsideAt?.source?.kind
+  if (k === 'driveway' || k === 'piece') return ''
+  if (k === 'bench') return `What would fix it: lower that retaining wall’s level ground by ${m(over)} or more, under Earthworks › Retaining walls.`
+  return `What would fix it: lower the floor by about ${m(over)} (Earthworks › Place), put that part of the house on piers, or move the house uphill. A retaining wall there doesn’t: the ground it holds up is still fill.`
 }
 
 /** The cut that breaks its band's limit (or comes nearest to it), in words. */

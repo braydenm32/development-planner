@@ -46,4 +46,13 @@ describe('walls that touch are one wall', () => {
     const far = run({ ...plan, walls: [...plan.walls, rw('extra', [out, Math.min(...ys)], [out, Math.max(...ys)])] })
     expect(far.find(r => r.id === 'hc-retaining-gap')?.status).toBe('fail')
   })
+
+  it('says what would bring the fill outside the house under 1 m, and that a wall there wouldn’t (NU-06)', () => {
+    const s = site()
+    const base = normalizePlan({ ...garageFloor(), areas: [], name: 'Sample house', placement: { ...PLACEMENT, ffl: PLACEMENT.ffl + 1.5 }, checks: { pathway: 'cdc', battleAxe: false } })
+    const earth = earthFrom(s.terrain.grid, s.survey.boundary, earthInputs(base, s.survey))
+    const fill = runChecks(measure({ plan: base, survey: s.survey, terrain: s.terrain, earth }), 'cdc', null).find(r => r.id === 'hc-fill')!
+    expect(fill.status).toBe('fail')
+    expect(fill.note).toMatch(/What would fix it: lower the floor by about \d\.\d\d m \(Earthworks › Place\), put that part of the house on piers, or move the house uphill\. A retaining wall there doesn’t/)
+  })
 })

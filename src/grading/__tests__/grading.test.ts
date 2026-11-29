@@ -218,7 +218,7 @@ describe('grading with a plan', () => {
     expect(normalizePlan(JSON.parse(JSON.stringify(gone))).grading!.dismissed).toHaveLength(1)
   })
 
-  it('says the height the added walls really hold, measured on the finished ground, and their return walls', () => {
+  it('says the height the added walls really hold, measured on the finished ground, and their lengths round the corner', () => {
     const plan = paintPlan(bare, { mode: 'fill', rl: 84.5, cells: box(1012, 1010, 1018, 1016) })
     const before = earthOf(plan)
     const south = planWallSuggestions(plan, survey, before).find(s => s.rule === 'tall' && Math.abs(s.a[1] - s.b[1]) < 0.1)!
@@ -230,12 +230,14 @@ describe('grading with a plan', () => {
     const most = Math.max(...held.map(p => p.maxHeight))
     const text = useSafety.getState().toast!.text
     expect(text).toContain(`holding back up to ${most.toFixed(2)} m`)
-    expect(text).toMatch(after.walls.length > 1 ? /plus (a [\d.]+ m return|returns of )/ : /^Retaining wall added there, holding/)
-    // A suggestion of two runs is a wall and its return, and says so.
+    // 'Return' was jargon (NU-08): the pieces of one suggestion are one wall, said by its lengths round the corner.
+    expect(text).toMatch(after.walls.length > 1 ? /^An? (L-shaped )?retaining wall added there \([\d.]+ m( \+ [\d.]+ m)+ round the corners?\)/ : /^Retaining wall added there, holding/)
+    expect(text).not.toContain('return')
+    // A suggestion of two runs is an L-shaped wall, and says so.
     const w0 = after.walls[0]
     const main = { ...w0, id: 'main', a: [w0.a[0], w0.a[1]] as Vec2, b: [w0.a[0] + 8, w0.a[1]] as Vec2 }
     const walls = [main, { ...w0, id: 'ret', a: main.b, b: [main.b[0], main.b[1] + 4.6] as Vec2 }]
-    expect(addedText({ ...after, walls }, walls, survey, terrain.grid)).toMatch(/^Retaining wall added there, plus a 4\.6 m return, holding back up to \d\.\d\d m\./)
+    expect(addedText({ ...after, walls }, walls, survey, terrain.grid)).toMatch(/^An L-shaped retaining wall added there \(\d+\.\d m \+ 4\.6 m round the corner\), holding back up to \d\.\d\d m\./)
   })
 
   it('never gives painted ground a share of cut or fill below nothing', () => {
