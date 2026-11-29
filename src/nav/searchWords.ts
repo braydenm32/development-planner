@@ -128,3 +128,25 @@ export const NOT_HERE: NotHere[] = [
   { id: 'below-ground', words: ['rock', 'rocky', 'geotech', 'geotechnical', 'soil test', 'soil report', 'soil type', 'clay', 'reactive soil', 'groundwater', 'ground water', 'drainage behind walls', 'ag line', 'agricultural drain', 'subsoil drain'], label: 'Rock, soil type and drainage behind walls', says: 'Not worked out here: the cut and fill assume ordinary soil, with no rock, ground water or drains behind walls. A geotechnical (soil) report tells you what is there; How accurate is this?, in Help, lists what the results leave out.' },
   { id: 'electrical', words: ['electrical', 'power point', 'powerpoint', 'lighting plan', 'plumbing', 'wiring'], label: 'Electrical and plumbing plans', says: 'Not in this planner: it stops at walls, rooms, roofs and the ground.' },
 ]
+
+/**
+ * Features that live in a fold of their tab's panel: chosen in ⌘K, the fold opens and flashes
+ * (FL-11). Each fold is one the tab lists in TAB_FOLDS (./menu.ts).
+ */
+export const FEATURE_FOLDS: Record<string, string> = {
+  'grade-brush': 'brush',
+  'grade-level-pick': 'brush',
+  'grade-areas': 'brush',
+  'earthworks-margin': 'under-floor',
+  'earthworks-slab-bed': 'under-floor',
+  'earthworks-subfloor-gap': 'under-floor',
+}
+
+/** Features that show only once something is so: chosen in ⌘K, this says what to do first (FL-11). */
+export const SHOWS_WHEN: Record<string, string> = {
+  'implied-retaining-walls': 'Implied walls show on Earthworks › Ground once an edge of the levelled ground is set to walls, or where two of the house’s levels step on the ground.',
+  'grade-areas': 'Painted ground is listed under Grading brush once some is painted: press B and drag on the plan.',
+  'grade-wall-suggestions': 'Suggested walls show on Earthworks › Walls once a batter needs one: too steep, too wide for the room there, or over the boundary.',
+  'furniture-sits-in-ground': 'Place a swimming pool or rainwater tank from Design › Furniture and select it: In the ground or Above ground is in its settings.',
+  'retaining-height-tags': 'Every retaining wall carries its height tag on the plan while Earthworks › Walls is open. Draw one with T first.',
+}

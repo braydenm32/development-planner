@@ -8,6 +8,7 @@ import { areaById, MORE, TAB_FOLDS, tabIds } from '../menu'
 import { navigate, useRouter } from '../router'
 import { areaRoute, currentTab, parseHash, tabRoute, unknownHash } from '../route'
 import { buildIndex, search } from '../search'
+import { FEATURE_FOLDS, SHOWS_WHEN } from '../searchWords'
 import { tintIsWorks } from '../../plan/groundOverlay'
 import { findTerm, LABEL_TERMS, termById } from '../../guide/glossary'
 import { sourceWords } from '../../checks/earthSources'
@@ -134,5 +135,30 @@ describe('the earthworks’ words explained (NU-17, FL-17)', () => {
   it('finds each by its name in ⌘K', () => {
     const index = buildIndex(features)
     for (const q of ['implied wall', 'bench', 'house pad', 'site scrape', 'earth side']) expect(search(index, q).some(r => r.kind === 'term'), q).toBe(true)
+  })
+})
+
+describe('⌘K lands where the thing is (FL-11)', () => {
+  const index = buildIndex(features)
+  const ids = new Set(features.map(f => f.id))
+
+  it('opens the fold a feature is in, one its tab lists', () => {
+    for (const [id, fold] of Object.entries(FEATURE_FOLDS)) {
+      expect(ids.has(id), id).toBe(true)
+      const row = index.find(r => r.featureId === id)!
+      expect(row.place.kind, id).toBe('tab')
+      if (row.place.kind === 'tab') expect(TAB_FOLDS[`${row.place.area.id}/${row.place.tab.id}`], id).toContain(fold)
+    }
+  })
+
+  it('says what to do first for a feature that shows only once something is so', () => {
+    for (const id of Object.keys(SHOWS_WHEN)) expect(ids.has(id), id).toBe(true)
+    expect(SHOWS_WHEN['implied-retaining-walls']).toMatch(/set to walls/)
+  })
+
+  it('names the tab a canvas command opens, not “On the canvas”', () => {
+    const where = (q: string, key: string) => search(index, q).find(r => r.key === key)?.where
+    expect(where('suggested retaining walls', 'command:suggested-walls')).toBe('Earthworks › Walls')
+    expect(where('finished contours', 'command:finished-contours')).toBe('Earthworks › Ground')
   })
 })

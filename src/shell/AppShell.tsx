@@ -28,6 +28,7 @@ import { useBackCloses } from '../nav/backCloses'
 import { navigate, useRouter } from '../nav/router'
 import { focusSoon } from '../nav/useModal'
 import { thingItems, type SearchItem } from '../nav/search'
+import { FEATURE_FOLDS, SHOWS_WHEN } from '../nav/searchWords'
 import { isRetaining, sortedLevels } from '../plan/model'
 import { usePlan } from '../plan/store'
 import { useSiteStore } from '../site/store'
@@ -309,9 +310,14 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
       openMenuAt(e, place)
       return 'done'
     }
-    if (e.at) goTo(e.at, null)
+    // A feature in a closed fold opens it; one that shows only once something is so says what first (FL-11).
+    const fold = item.featureId ? FEATURE_FOLDS[item.featureId] : undefined
+    const when = item.featureId ? SHOWS_WHEN[item.featureId] : undefined
+    if (fold && place.kind === 'tab') navigate(tabRoute(route, place.area.id, place.tab.id), { focus: fold })
+    else if (e.at) goTo(e.at, null)
     else goToPlace(place)
-    if (e.hint) say(e.hint)
+    if (when) say(when)
+    else if (e.hint) say(e.hint)
     else if (e.shortcut) say(`${e.label}: ${shortcutText(e.shortcut)}`)
     return 'done'
   }
