@@ -9,6 +9,7 @@
 
 import { useMemo } from 'react'
 import { DemFlag } from '../../map/DemNotes'
+import { EarthworksSummary } from '../../grading/EarthworksSummary'
 import { ImpliedWalls, SuggestionsNote } from '../../grading/GradingPanel'
 import { impliedTotals, impliedWalls } from '../../grading/implied'
 import { RetainingTotals, RetainingToolOptions } from '../../components/PlanSections'
@@ -31,7 +32,12 @@ export function RetainingWallsTab() {
   if (!d) return <Waiting />
   const wall = selection?.type === 'wall' ? d.plan.walls.find(w => w.id === selection.id && isRetaining(w)) : undefined
   if (wall) return <RetainingWallPanel wall={wall} plan={d.plan} survey={d.survey} terrain={d.terrain} earth={d.earth} />
-  return <Walls d={d} />
+  return (
+    <>
+      <EarthworksSummary d={d} />
+      <Walls d={d} />
+    </>
+  )
 }
 
 /** The button that picks the Retaining wall tool, or the tool's options while it's drawing. */

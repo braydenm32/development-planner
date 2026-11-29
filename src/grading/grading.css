@@ -387,36 +387,85 @@
   color: var(--grade-ink);
 }
 
-/* Earthworks › Place: each level's floor and the ground under it, on a split level. */
+/* Earthworks › Place: a line for each level, read only (its floor, how it's built, its step, the ground under it). */
 .place-levels {
-  width: 100%;
   margin: 10px 0 4px;
-  border-collapse: collapse;
+}
+
+.place-levels h3 {
+  margin: 0 0 4px;
+}
+
+.place-levels ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
-.place-levels caption {
-  text-align: left;
-  font-weight: 600;
-  padding-bottom: 4px;
-}
-
-.place-levels th,
-.place-levels td {
+.place-levels li {
   padding: 5px 0;
   border-bottom: 1px solid var(--line-soft, #eef0f2);
-  text-align: right;
-  font-weight: 400;
 }
 
-.place-levels th:first-child {
-  text-align: left;
+/* Under the floor level box: what that floor digs and fills, and the walls it needs (NU-09, AP-06). */
+.floor-result {
+  margin: 8px 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--line, #d0d4d9);
+  font-variant-numeric: tabular-nums;
 }
 
-.place-levels thead th {
-  color: var(--muted);
-  font-size: 12px;
+.floor-result.attn {
+  border-left-color: var(--warn-text);
+}
+
+.floor-result .link {
+  margin-top: 2px;
+}
+
+/* A floor typed far from the ground, asked about before it's used (TI-10). */
+.place-ask {
+  margin: 6px 0;
+}
+
+.place-ask p {
+  margin: 0 0 6px;
+}
+
+/* The earthworks in short, at the top of Cut & fill and Retaining walls (NU-10). */
+.ew-summary {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--panel-soft, rgba(127, 127, 127, 0.08));
+}
+
+.ew-summary p {
+  margin: 0;
+}
+
+.ew-summary .ew-verdict {
+  font-weight: 600;
+}
+
+.ew-summary.attn .ew-verdict {
+  color: var(--warn-text);
+}
+
+.ew-summary .ew-cost {
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Earthworks before there is a house: the way forward (FL-19). */
+.ew-empty {
+  margin: 0 0 10px;
+}
+
+.ew-empty p {
+  margin: 0 0 6px;
 }
 
 /* "Make it a driveway": a slab that looks like the driveway (Earthworks › Driveway; the driveway checks). */
