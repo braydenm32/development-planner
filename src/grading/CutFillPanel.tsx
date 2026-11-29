@@ -26,6 +26,7 @@ import { useSunFacts } from '../sun/useSun'
 import { balancePreview, balanceRows, type BalancePreview, type CountFails } from './balance'
 import { closeBalance, useBalanceAsk } from './balanceAsk'
 import { BrushSection, ImpliedWalls, SuggestedWalls } from './GradingPanel'
+import { UnderTheFloor } from './UnderTheFloor'
 import { BATTER_CHOICES, batterChoiceLabel, batterLabel, fillBatterChoices, fillTooSteep, useSuggestions } from './words'
 import { MOWABLE_BATTER, STEEPEST_FILL_BATTER } from '../plan/builderDefaults'
 import { useBrush } from './store'
@@ -93,6 +94,7 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
         <p className="muted small">Draw walls on the lowest level, or a concrete slab, or paint ground with the grading brush below, to see cut and fill.</p>
       )}
       <SlopeFields plan={plan} />
+      <UnderTheFloor plan={plan} />
       <Fold id="brush" title="Grading brush" open={brushOn || (plan.grading?.areas.length ?? 0) > 0}>
         <BrushSection plan={plan} earth={earth} />
       </Fold>

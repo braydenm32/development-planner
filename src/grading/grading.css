@@ -437,3 +437,11 @@
 .notice p + p {
   margin-top: 4px;
 }
+
+.cf-under-levels {
+  margin: 0 0 6px;
+  padding-left: 18px;
+}
+.cf-under-levels li {
+  margin: 2px 0;
+}
