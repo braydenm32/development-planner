@@ -18,6 +18,7 @@ import { beginBrush, BRUSH_KEY, setBrushLevel, setBrushMode, setBrushRadius, sta
 import { ENGINEER_NOTE, pathLength } from './suggest'
 import { undismissAll } from './walls'
 import { sideOf, useSuggestions } from './words'
+import { forTouch } from '../phone/words'
 import './grading.css'
 
 const MODES: { id: BrushMode; label: string }[] = [
@@ -67,7 +68,7 @@ export function BrushSection({ plan, earth }: { plan: Plan; earth: Earth | null 
           <Num label={brush.mode === 'cut' ? 'Cut down to' : 'Fill up to'} unit="RL" value={level} onCommit={setBrushLevel} />
           <div className="row">
             <button className="secondary" aria-pressed={brush.picking} onClick={() => (brush.picking ? stopLevelPick() : (beginBrush(), startLevelPick()))}>
-              {brush.picking ? 'Picking… (Esc stops)' : 'Pick a level'}
+              {brush.picking ? forTouch('Picking… (Esc stops)') : 'Pick a level'}
             </button>
             <span className="muted small">A contour, or a spot on the ground.</span>
           </div>
@@ -84,12 +85,12 @@ export function BrushSection({ plan, earth }: { plan: Plan; earth: Earth | null 
             Done painting
           </button>
         ) : (
-          <button className="primary" onClick={() => beginBrush()}>
-            {brush.mode === 'erase' ? 'Rub out on the plan' : 'Paint on the plan'} <kbd>{BRUSH_KEY}</kbd>
+          <button className="primary" onClick={() => beginBrush()} aria-keyshortcuts={BRUSH_KEY}>
+            {brush.mode === 'erase' ? 'Rub out on the plan' : 'Paint on the plan'} <kbd aria-hidden="true">{BRUSH_KEY}</kbd>
           </button>
         )}
       </div>
-      {brush.on && <p className="muted small">Drag on the plan to paint (a finger on a phone; two fingers move the plan). Each stroke is one Undo. [ and ] change the size.</p>}
+      {brush.on && <p className="muted small">{forTouch('Drag on the plan to paint (a finger on a phone; two fingers move the plan). Each stroke is one Undo. [ and ] change the size.')}</p>}
 
       {areas.length > 0 && (
         <>
