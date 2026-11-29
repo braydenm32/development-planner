@@ -43,28 +43,58 @@ export interface RetainingProfile {
   high: Side | null
 }
 
-/** RL of the top of the wall where the ground either side is `x`: its own top, or the higher ground plus the freeboard. */
+/**
+ * RL of the top of the wall where the ground either side is `x`: its own top, or the higher ground
+ * plus the freeboard. A top set below the earth it holds stands at that earth there: a wall can't
+ * hold back earth above its top (TI-08).
+ */
 export function topAt(w: Pick<Wall, 'retain'>, x: { left: number; right: number }): number {
-  return w.retain?.top ?? Math.max(x.left, x.right) + RETAINING_FREEBOARD
+  const ground = Math.max(x.left, x.right)
+  return w.retain?.top !== undefined ? Math.max(w.retain.top, ground) : ground + RETAINING_FREEBOARD
 }
 
-/** The ground either side of a retaining wall, sampled along it. */
+/** Ground changed by more than this (m) beside a wall isn't carried back to its face along the natural slope. */
+const FACE_TOUCHED = 0.15
+
+/** The ground either side of a retaining wall, sampled along it, at its faces. */
 export function retainingProfile(w: Wall, plan: Plan, origin: Vec2, ground: Heightfield): RetainingProfile {
   const len = wallLength(w)
   const d = wallDir(w)
   const n: Vec2 = [-d[1], d[0]]
-  // Far enough off the face to read the ground beside the wall, not the step at it.
-  const off = w.thickness / 2 + Math.max(0.3, ground.cell * 1.4)
+  // Far enough off the face to read the ground beside the wall, not the step at it (the grid blends
+  // the two sides there).
+  const face = w.thickness / 2
+  const off = face + Math.max(0.3, ground.cell * 1.4)
   const level = (p: Vec2) => {
     const s = toSite(p, plan.placement, origin)
     return ground.sample(s[0], s[1])
+  }
+  // The ground at the face itself (CE-10), so a wall on a slope isn't overstated by the slope times
+  // the gap. Natural ground has no step to blend: it's read at the face. On finished ground, where
+  // the reading clear of the wall is still natural ground, it's carried back to the face along the
+  // natural ground's own slope. Levelled ground (a pad, a bench) is flat there anyway, and a batter
+  // isn't carried back, as it can start anywhere between.
+  const nat = ground.natural
+  const natAt = (p: Vec2) => {
+    const s = toSite(p, plan.placement, origin)
+    return nat!.sample(s[0], s[1])
+  }
+  const atFace = (c: Vec2, dir: Vec2, sign: number) => {
+    const pt = (x: number): Vec2 => [c[0] + dir[0] * x * sign, c[1] + dir[1] * x * sign]
+    if (!nat) return level(pt(face))
+    const g = level(pt(off))
+    const n0 = natAt(pt(off))
+    // All of the natural slope where the ground is natural, none where it's been changed by more
+    // than FACE_TOUCHED, and in between a share of it, so a reading never jumps.
+    const share = Math.max(0, 1 - Math.abs(g - n0) / FACE_TOUCHED)
+    return g + (natAt(pt(face)) - n0) * share
   }
   const steps = Math.max(1, Math.ceil(len / 0.25))
   const samples: RetainingProfile['samples'] = []
   for (let i = 0; i <= steps; i++) {
     const s = (len * i) / steps
     const c: Vec2 = [w.a[0] + d[0] * s, w.a[1] + d[1] * s]
-    samples.push({ s, left: level([c[0] + n[0] * off, c[1] + n[1] * off]), right: level([c[0] - n[0] * off, c[1] - n[1] * off]) })
+    samples.push({ s, left: atFace(c, n, 1), right: atFace(c, n, -1) })
   }
   let maxHeight = 0
   let faceArea = 0
@@ -409,7 +439,8 @@ export function heightNote(r: Retain | undefined, prof: RetainingProfile, plan: 
         : highestOn(prof, low) - lowestOn(prof, low) > 0.03
           ? ': the ground in front rises and falls along it'
           : ''
-  return prof.maxHeight < asked ? `Most the ground allows here is ${got} m${why}.` : `It holds back ${got} m at its tallest${why}.`
+  // The height box shows the real height; the note keeps what was typed (TI-06).
+  return prof.maxHeight < asked ? `You asked for ${asked.toFixed(2)} m. Most the ground allows here is ${got} m${why}.` : `You asked for ${asked.toFixed(2)} m. It holds back ${got} m at its tallest${why}.`
 }
 
 /** How one side's finished ground differs from the natural ground along the wall (m, both ≥ 0), and which way it mostly goes. */
@@ -424,6 +455,20 @@ export function sideChange(finished: RetainingProfile, natural: RetainingProfile
     net += d
   })
   return { cut, fill, net: net / Math.max(1, finished.samples.length) }
+}
+
+/**
+ * How one side's finished ground differs from the natural ground at one point along the wall (`at`,
+ * m from its start): what a section drawn there shows, so its labels match its drawing (NU-12).
+ */
+export function sideChangeAt(finished: RetainingProfile, natural: RetainingProfile, side: Side, at: number): { cut: number; fill: number; net: number } {
+  let i = 0
+  finished.samples.forEach((x, k) => {
+    if (Math.abs(x.s - at) < Math.abs(finished.samples[i].s - at)) i = k
+  })
+  const x = finished.samples[i]
+  const d = x ? x[side] - (natural.samples[i]?.[side] ?? x[side]) : 0
+  return { cut: Math.max(0, -d), fill: Math.max(0, d), net: d }
 }
 
 /** The ground across a retaining wall at its tallest point, for a section drawing. */

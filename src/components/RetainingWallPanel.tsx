@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
-import { DEFAULT_BENCH, earthworksOf, levelById, padLevelOf, sortedLevels, wallLength, WALL_KINDS, type Plan, type Retain, type SideLevel, type Wall } from '../plan/model'
-import { deleteSelection, moveWall, setWallKind, setWallLength, updateWall } from '../plan/ops'
+import { DEFAULT_BENCH, earthworksOf, levelById, padLevelOf, sortedLevels, wallLength, type Plan, type Retain, type SideLevel, type Wall } from '../plan/model'
+import { deleteSelection, moveWall, setWallLength, updateWall } from '../plan/ops'
 import { wallLengthProblem } from '../plan/wallJoins'
 import { housePadRL, MIN_BENCH, sideRL } from '../plan/platforms'
 import { gapShift, HOUSE_WALL_NOTE } from '../plan/retainOffer'
@@ -24,10 +24,11 @@ import {
   RETAINING_FREEBOARD,
   sideBearing,
   sideChange,
+  sideChangeAt,
   type RetainingSection,
   type Side,
 } from '../plan/retaining'
-import { answerRunHeight, cancelNewRetaining, keepNewRetaining, setEarthSide, startSidePick, stopSidePick, tidyRetain, useRetaining } from '../plan/retainingSession'
+import { answerRunHeight, cancelNewRetaining, keepAskedHeights, keepNewRetaining, setEarthSide, startSidePick, stopSidePick, tidyRetain, useRetaining } from '../plan/retainingSession'
 import { wallChange, wallChangeText } from '../plan/wallChange'
 import { showChanged } from '../plan/wallFocus'
 import { useCosts } from '../costs/store'
@@ -35,11 +36,15 @@ import { money } from '../costs/format'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { Num, Select } from './fields'
+import { benchNote, retainingTypes } from './retainingWords'
 import { holdsBackSentence, levelLabel, SIDE_WORDS, sideLabel as sideWords } from './retainingWords'
 import { WallsHere } from './WallsHere'
 import { keepAndStay, settled } from './fieldKeys'
 import './retaining.css'
 import { forTouch } from '../phone/words'
+import { runBend } from '../plan/wallList'
+import { focusLost } from '../a11y/rowFocus'
+import { wallPanelOpened } from '../plan/wallFocus'
 
 interface Props {
   wall: Wall
@@ -54,7 +59,8 @@ const m2 = (v: number) => `${v.toFixed(2)} m`
 
 /**
  * A retaining wall's panel. The simple flow first: the earth side (a click on the plan, or the
- * uphill and downhill buttons), how high the earth behind it is, a live section, then Keep wall.
+ * uphill and downhill buttons), how high the earth behind it is, a live section, then Done. A wall
+ * is kept as soon as it's drawn: Delete (or Undo) takes it off.
  * Exact levels either side, the levelled benches and the wall's size and kind wait under one
  * disclosure. Asks about a wall just drawn, and edits one selected.
  */
@@ -74,6 +80,13 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
   // What the wall changes, against the plan without it: the line under the height box.
   // The lit ground goes with the panel.
   useEffect(() => () => showChanged(null), [])
+  // Opened from the keyboard (a list row, Add wall, typed add), focus would drop to the page as the
+  // list goes: it lands on the panel's heading instead (AP-08).
+  const headRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    wallPanelOpened(w.id)
+    if (focusLost()) headRef.current?.focus()
+  }, [w.id])
   const change = useMemo(() => (earth && !insideHouse(w, plan) ? wallChange(plan, w, survey, terrain.grid, earth, costs) : null), [plan, w, survey, terrain, earth, costs])
 
   // Walls from older plans have no levels: show the side the ground says, and write nothing until asked.
@@ -88,7 +101,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
   const padName = split ? `${levelById(plan, wl)?.name ?? 'this level'} pad` : 'house pad'
   const levelRL = (lv: SideLevel) => sideRL(plan, lv, wl)
   const ew = earthworksOf(plan)
-  // Any answer in the panel makes a wall just drawn a real one: it stays if it's left.
+  // Clears the flag older saves left on a drawn wall that was waiting for Keep.
   const set = (next: Retain) => st.commit(p => updateWall(p, w.id, { retain: tidyRetain({ ...next, draft: undefined }) }))
   // Setting a level or the top by hand overrides the height question's answer.
   const setExact = (next: Retain) => set({ ...next, askedHeight: undefined })
@@ -97,7 +110,12 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
   const uphill: Side | null = nat.high
   const sides: Side[] = uphill ? [uphill, otherSide(uphill)] : ['left', 'right']
   const compass = (s: Side) => bearingName(sideBearing(w, s, plan))
-  const sideName = (s: Side) => (uphill ? `${s === uphill ? 'Uphill' : 'Downhill'} (${compass(s)})` : `${cap(compass(s))} side`)
+  // A new run that turns corners: one compass name can't hold for every piece, so its sides are
+  // named by the bend (TI-15), the same for each piece; uphill still shows by the arrow.
+  const run = useRetaining(s => (s.newWall === w.id ? s.run : []))
+  const bend = useMemo(() => runBend(run.map(id => plan.walls.find(x => x.id === id)).filter((x): x is Wall => !!x)), [run, plan])
+  const sideName = (s: Side) =>
+    bend ? `${s === bend ? 'Inside' : 'Outside'} of the bend` : uphill ? `${s === uphill ? 'Uphill' : 'Downhill'} (${compass(s)})` : `${cap(compass(s))} side`
   const slopeWord = (s: Side) => (uphill ? (s === uphill ? 'Uphill' : 'Downhill') : `${cap(compass(s))} side`)
 
   const chooseSide = (s: Side) => {
@@ -146,18 +164,22 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
     st.commit(p => {
       const moved = moveWall(p, w.id, by, p)
       const next: Retain = houseSide === r.high ? { ...r, highBench: bench } : { ...r, lowBench: bench }
-      return updateWall(moved, w.id, { retain: tidyRetain(next) })
+      return keepAskedHeights(p, updateWall(moved, w.id, { retain: tidyRetain(next) }), survey.origin, finished)
     })
   }
 
-  /** A side's label under the section: read from the finished ground against the natural, so it says what was really done there. */
+  /**
+   * A side's label under the section: read from the finished ground against the natural where the
+   * section is drawn, so it says what the drawing shows there (NU-12). What happens elsewhere along
+   * the wall (the batters round its ends) goes in a line of its own (alongNote).
+   */
   const sideLabel = (s: Side) => {
     const lv = levelOf(s)
-    const ch = sideChange(prof, nat, s)
+    const ch = sideChangeAt(prof, nat, s, section.at)
     // With no level of its own, what changed it: the house pad when the ground there is at the pad.
     let most = 0
     prof.samples.forEach((x, i) => {
-      if (Math.abs(x[s] - nat.samples[i][s]) > Math.abs(prof.samples[most][s] - nat.samples[most][s])) most = i
+      if (Math.abs(x.s - section.at) < Math.abs(prof.samples[most].s - section.at)) most = i
     })
     const byPad = Math.abs(prof.samples[most][s] - pad) < 0.02
     return sideWords({
@@ -168,12 +190,22 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
     })
   }
 
+  /** Along the wall, beyond the section: the most a side is cut or filled when that's more than the section shows. */
+  const alongNote = (s: Side, words: string) => {
+    const here = sideChangeAt(prof, nat, s, section.at)
+    const all = sideChange(prof, nat, s)
+    if (all.cut > here.cut + 0.05) return `Along the wall the ground ${words} is cut up to ${m2(all.cut)}, where the batters wrap round its ends.`
+    if (all.fill > here.fill + 0.05) return `Along the wall the ground ${words} is filled up to ${m2(all.fill)}, where the batters wrap round its ends.`
+    return ''
+  }
+  const along = [alongNote(r.high, 'behind it'), alongNote(low, 'in front of it')].filter(Boolean).join(' ')
+
   const levelsSummary = [
     r.lowLevel === undefined ? 'Open side kept natural' : r.lowLevel === 'pad' ? `Open side cut to the ${padName}, ${rl(pad)}` : `Open side finished at ${rl(r.lowLevel)}`,
     r.highLevel === undefined ? 'earth side kept natural' : `earth side finished at ${rl(levelRL(r.highLevel))}`,
   ].join(', ')
-  // What the height box shows: the answer as typed, and why the ground gives another height when it does.
-  const asked = r.askedHeight
+  // The height box shows the wall's real height, the one its tag, sentence and list give; the note
+  // under it says what was typed and why the ground gives another height when it does (TI-06).
   const note = heightNote(w.retain, prof, plan, nat)
   // The earth side still ends up lower than the open side: nothing has raised it yet.
   const lean = prof.samples.reduce((t, x) => t + x[r.high] - x[low], 0) / prof.samples.length
@@ -204,12 +236,12 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
   return (
     <section className="rw-panel" aria-label={isNew ? 'New retaining wall' : 'Retaining wall'}>
       <header className="rw-head">
-        <h2>{isNew ? (pieces > 1 ? `New retaining wall · ${pieces} pieces` : 'New retaining wall') : 'Retaining wall'}</h2>
+        <h2 ref={headRef} tabIndex={-1}>{isNew ? (pieces > 1 ? `New retaining wall · ${pieces} pieces` : 'New retaining wall') : 'Retaining wall'}</h2>
         <p>
           {picking
             ? forTouch('Click the plan on the side the earth is on.')
             : isNew
-              ? `${pieces > 1 ? 'Drawn end to end: the answers here go to every piece. ' : ''}Say how high the earth behind it is, then keep it.`
+              ? `${pieces > 1 ? 'Drawn end to end: the answers here go to every piece. ' : ''}It’s on the plan with the side and height the ground gives. Check which side the earth is on and how high it is.`
               : `${len.toFixed(1)} m long${split ? ` · beside the ${levelLabel(levelById(plan, wl)?.name ?? 'house')}` : ''}.`}
         </p>
       </header>
@@ -262,7 +294,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
           <Row label={SIDE_WORDS.question} hint={note ?? undefined} warn={!!note}>
             <NumberBox
               label={SIDE_WORDS.question}
-              value={asked ?? height}
+              value={height}
               decimals={2}
               suffix="m"
               min={0.05}
@@ -280,7 +312,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
           </Row>
           {change && <p className="rw-note rw-change">{wallChangeText(change, n => money(Math.round(n / 100) * 100))}</p>}
           {houseSide && gapNow !== null && (
-            <Row label="Gap to the house" hint={gapNow < 0.05 ? HOUSE_WALL_NOTE : 'Levelled to the house pad, as a bench between them.'}>
+            <Row label="Gap to the house" hint={gapNow < 0.05 ? HOUSE_WALL_NOTE : benchNote(gapNow, houseSide === low ? (change?.cut ?? 0) : 0)}>
             <NumberBox label="Gap between the wall and the house" value={gapNow} decimals={2} suffix="m" min={0} max={8} onCommit={g => g !== undefined && setGap(g)} />
             </Row>
           )}
@@ -288,6 +320,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
       )}
 
       <SectionDrawing section={section} highLabel={sideLabel(r.high)} lowLabel={sideLabel(low)} tags={details} />
+      {along && <p className="rw-note">{along}</p>}
 
       <div className="rw-sum">
         <p className="rw-sentence">{holdsBackSentence(height, exposed)}</p>
@@ -312,12 +345,18 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
             r.top === undefined
               ? `Now ${prof.top[1] - prof.top[0] < 0.01 ? rl(prof.top[1]) : `RL ${prof.top[0].toFixed(2)}–${prof.top[1].toFixed(2)}`}, ${Math.round(RETAINING_FREEBOARD * 1000)} mm above the earth`
               : r.top < highGround - 0.005
-                ? `Below the earth by up to ${m2(highGround - r.top)}`
+                ? `Below the earth behind it (${rl(highGround)}), so it stands at the earth there: a wall can’t hold back earth above its top`
                 : undefined
           }
           warn={r.top !== undefined && r.top < highGround - 0.005}
         >
-          <LevelBox label="Top of wall RL" value={r.top} placeholder="follows ground" onCommit={v => setExact({ ...r, top: v })} />
+          <LevelBox
+            label="Top of wall RL"
+            value={r.top}
+            placeholder="follows ground"
+            // Never below the earth it holds back (TI-08): a lower top is raised to it.
+            onCommit={v => setExact({ ...r, top: v === undefined ? undefined : Math.max(v, Math.round(highGround * 1000) / 1000) })}
+          />
         </Row>
         <Row
           n={2}
@@ -383,7 +422,8 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
         <div className="rw-size">
           <Num label="Length" unit="mm" value={len} min={0.05} max={200} check={l => wallLengthProblem(plan, w.id, l)} onCommit={l => st.commit(p => setWallLength(p, w.id, l))} />
           <Num label="Thickness" unit="mm" value={w.thickness} min={0.05} max={1} onCommit={thickness => st.commit(p => updateWall(p, w.id, { thickness }))} />
-          <Select label="Kind" value={w.kind} options={WALL_KINDS} onChange={kind => st.commit(p => setWallKind(p, w.id, kind))} />
+          {/* The retaining wall's own types, as the tool's card offers them; never a house wall's kind (TI-07). */}
+          <Select label="Type" value={w.thickness} options={retainingTypes(w.thickness)} onChange={thickness => st.commit(p => updateWall(p, w.id, { thickness }))} />
         </div>
       </details>
 
@@ -391,10 +431,10 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
         {isNew ? (
           <>
             <button type="button" className="rw-btn rw-pri" onClick={keepNewRetaining}>
-              Keep wall
+              Done
             </button>
-            <button type="button" className="rw-btn" onClick={cancelNewRetaining}>
-              Cancel
+            <button type="button" className="rw-btn rw-danger" onClick={cancelNewRetaining}>
+              {pieces > 1 ? `Delete all ${pieces} pieces` : 'Delete'}
             </button>
           </>
         ) : (
@@ -420,6 +460,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
 }
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
+
 
 /** A side's two-line label under the section. */
 type SideText = { head: string; change: string }

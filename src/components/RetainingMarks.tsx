@@ -105,8 +105,8 @@ export function RetainingMarks({ plan, walls, origin, ground, show, toScreen: S,
           out.unshift(<path key="hover" className="rw-hover" d={`M${ax.toFixed(1)} ${ay.toFixed(1)}L${bx.toFixed(1)} ${by.toFixed(1)}`} />)
         }
         if (tags && !labelled) {
-          // Short, to sit on every wall at once: the ground held, to 100 mm.
-          const t = `H ${p.maxHeight.toFixed(1)}`
+          // Short, to sit on every wall at once: the ground held, to 10 mm as its panel, the list and the strip give it.
+          const t = `H ${p.maxHeight.toFixed(2)}`
           const tw = t.length * 6.6 + 12
           out.push(
             <g key="tag" className={`rw-htag${tall ? ' tall' : ''}`} transform={`translate(${lx} ${ly}) rotate(${ang})`}>

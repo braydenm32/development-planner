@@ -337,11 +337,12 @@ describe('offering a retaining wall', () => {
     // 1 m gap plus half the wall out from the face, and 1 m past each corner so the bench wraps them
     expect(w.a).toEqual([-1.15, 9.25])
     expect(w.b).toEqual([11.15, 9.25])
-    // Measured on the finished ground with the wall in place (the panel's own sample line): the bench
+    // Measured on the finished ground with the wall in place (at the wall's faces): the bench
     // in front at the house pad, natural ground behind it, except near the ends, where the house's
     // own cut batters round them. So it holds back more than the natural ground well inside the ends
     // and less than the highest natural ground at its east end.
-    const off = w.thickness / 2 + Math.max(0.3, natural.cell * 1.4)
+    // Read at the wall's face (CE-10), not 0.35 m behind it.
+    const off = w.thickness / 2
     const pad = 83 - FLOOR_STRUCTURE
     const h = offeredHeight(plan, w, survey, natural)
     const fin = finishedProfile(plan, w)
@@ -366,7 +367,8 @@ describe('offering a retaining wall', () => {
     expect(w.retain).toEqual({ high: 'right', highLevel: 'pad', highBench: 1 })
     // On the finished ground: the pad on the house side, natural ground in front well inside the
     // ends, the pad's fill battered round them
-    const off = w.thickness / 2 + Math.max(0.3, natural.cell * 1.4)
+    // Read at the wall's face (CE-10), not 0.35 m behind it.
+    const off = w.thickness / 2
     const pad = 84.2 - FLOOR_STRUCTURE
     const h = offeredHeight(plan, w, survey, natural)
     const fin = finishedProfile(plan, w)
@@ -445,8 +447,16 @@ describe('offering a retaining wall', () => {
     expect(houseWalls(with_.walls)).toHaveLength(4)
     expect(roomShape(plan.rooms[0], planarFaces(with_.walls))!.area).toBeCloseTo(roomShape(plan.rooms[0], planarFaces(plan.walls))!.area, 9)
     expect(houseSides(with_, L)).toEqual(houseSides(plan, L))
-    // the earth it holds is the ground right against the house
-    expect(offeredHeight(plan, w, survey, natural)).toBeGreaterThan(offer.depth)
+    // the earth it holds is the ground right against the house, down to the pad: more than the floor
+    // is below the ground there. (Not more than offer.depth, the deepest anywhere along the side:
+    // with the 1 m level area past the slab the house's cut batters round the wall's ends, and the
+    // wall's height is read at its face, so its east end holds back less than the house's corner.)
+    const h = offeredHeight(plan, w, survey, natural)
+    const prof = finishedProfile(plan, w)
+    const top = prof.samples.find(x => Math.abs(x.left - x.right) >= prof.maxHeight - 1e-9)!
+    expect(h).toBeCloseTo(prof.maxHeight, 9)
+    expect(h).toBeGreaterThan(groundAt(w.a[0] + top.s, 8.15) - 83)
+    expect(h).toBeGreaterThan(offer.depth - 0.05)
     // and once there, that side isn't offered again
     expect(retainOfferFor(with_, innerFace(with_), L, survey, natural)?.facing).not.toBe('north')
   })

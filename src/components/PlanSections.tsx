@@ -52,7 +52,7 @@ import { placeAtClearance, signedClearance } from '../plan/placement'
 import { overText } from '../plan/setbacks'
 import { piersGroundNote } from '../plan/platforms'
 import { onNaturalGround } from '../plan/floorTypes'
-import type { RetainingProfile } from '../plan/retaining'
+import { retainingProfiles, type RetainingProfile } from '../plan/retaining'
 import { useRetaining } from '../plan/retainingSession'
 import { earthAgainstWall, roomArea, roofAboveGround, sameSpaceAs, sideLabel, type PlacementInfo } from '../plan/keyNumbers'
 import { openingClear, wallClear } from '../plan/openingFit'
@@ -65,6 +65,8 @@ import { copySelected, deleteSelected, duplicateSelected } from '../plan/editAct
 import { selectionCounts } from '../plan/editing'
 import { shortcutText } from '../nav/keys'
 import { Num, Select, TextField } from './fields'
+import { RETAINING_TYPES } from './retainingWords'
+import { focusLost } from '../a11y/rowFocus'
 import { nameAsked, useNameAsk } from './nameFocus'
 import { RoomFloorType } from './FloorTypeFields'
 import { RoomGround } from './GroundOverlay'
@@ -452,7 +454,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
       <section className="selection">
         <h2>{w.kind === 'internal' ? 'Internal wall' : 'External wall'}</h2>
         <WallsHere wall={w} plan={plan} />
-        <WallFacts plan={plan} wall={w} groundAt={groundAt} />
+        <WallFacts plan={plan} wall={w} groundAt={groundAt} retained={retainingProfiles(plan, survey.origin, earth?.result.grid ?? terrain.grid)} />
         <WallLength key={w.id} plan={plan} wall={w} />
         <Num label="Thickness" unit="mm" value={w.thickness} min={0.05} max={MAX_THICKNESS} onCommit={thickness => st.commit(p => updateWall(p, w.id, { thickness }))} />
         <Select
@@ -886,13 +888,14 @@ function WallLength({ plan, wall: w }: { plan: Plan; wall: Wall }) {
 }
 
 /** A house wall's level, its height and top, and how far the ground comes up it. */
-function WallFacts({ plan, wall: w, groundAt }: { plan: Plan; wall: Wall; groundAt: (p: Vec2) => number }) {
+function WallFacts({ plan, wall: w, groundAt, retained }: { plan: Plan; wall: Wall; groundAt: (p: Vec2) => number; retained: RetainingProfile[] }) {
   const level = levelById(plan, w.level)
   if (!level) return null
   const floor = floorRL(plan, w.level)
   // Inside walls stand on the floor; only an outside wall can have earth against it.
   const outside = w.kind === 'external'
-  const earth = outside ? earthAgainstWall(w, floor, groundAt) : -Infinity
+  // A retaining wall against it: the earth it holds back, as its own panel says (CE-03).
+  const earth = outside ? earthAgainstWall(w, floor, groundAt, retained) : -Infinity
   const buried = earth > 0.05
   // An outside wall under a roof whose eaves sit above the ceiling rises to meet it.
   const top = wallTopRL(plan, w)
@@ -1059,13 +1062,17 @@ export function BoundaryDistances({ plan, survey, info }: { plan: Plan; survey: 
 /** Thickness of the next retaining wall, from the retaining presets. */
 export function RetainingToolOptions() {
   const thickness = useRetaining(s => s.thickness)
-  const presets = WALL_PRESETS.filter(p => p.kind === 'retaining')
+  // Draw a retaining wall, pressed from the keyboard, gives way to these: focus goes to them, not the page (AP-08).
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (focusLost()) box.current?.querySelector<HTMLElement>('select')?.focus()
+  }, [])
   return (
-    <div className="tool-options">
+    <div className="tool-options" ref={box}>
       <Select
         label="Type"
         value={thickness}
-        options={presets.map(p => ({ id: p.thickness, label: p.label.replace('Retaining (', '').replace(')', '') }))}
+        options={RETAINING_TYPES.map(t => ({ id: t.thickness, label: t.label }))}
         onChange={t => useRetaining.setState({ thickness: t })}
       />
       <p className="muted small">Click its start, then each corner; double-click or Esc to finish. Its panel asks once which side it holds back and how high, for every piece, and cuts or fills the ground to suit.</p>

@@ -740,6 +740,8 @@ export const AREAS: Area[] = [
         keywords: ['retaining', 'wall height', 'engineer', 'sleepers', 'block wall', 'hold back', 'uphill', 'downhill', 'levels', 'bench', 'section', 'earth side', 'earth behind', 'wall list', 'which wall', 'height tag', 'what it changes'],
         features: [
           'retaining-walls-total',
+          'walls-one-list',
+          'walls-add-by-typing',
           'retaining-wall-stats',
           'retaining-new-wall',
           'retaining-pick-side',

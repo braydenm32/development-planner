@@ -184,7 +184,7 @@ describe('grading with a plan', () => {
     const south = planWallSuggestions(plan, survey, before).find(s => s.rule === 'tall' && Math.abs(s.a[1] - s.b[1]) < 0.1)!
     expect(south).toBeDefined()
     expect(south.kind).toBe('fill')
-    expect(south.why).toMatch(/^Fill batter would be \d\.\d m high, more than the 1 m a batter alone should be: a 1\.[34] m wall holds it$/)
+    expect(south.why).toMatch(/^Fill batter would be \d\.\d m high, more than the 1 m a batter alone should be: a 1\.[234]\d m wall holds it$/)
     expect(south.engineer).toBe(true)
     const y = (south.a[1] + south.b[1]) / 2 + survey.origin[1]
     expect(y).toBeGreaterThan(1009.6)
@@ -233,6 +233,10 @@ describe('grading with a plan', () => {
     // 'Return' was jargon (NU-08): the pieces of one suggestion are one wall, said by its lengths round the corner.
     expect(text).toMatch(after.walls.length > 1 ? /^An? (L-shaped )?retaining wall added there \([\d.]+ m( \+ [\d.]+ m)+ round the corners?\)/ : /^Retaining wall added there, holding/)
     expect(text).not.toContain('return')
+    // The added wall is selected, its panel open to change it, as after drawing one (TI-20).
+    const sel = usePlan.getState().selection
+    expect(sel?.type === 'wall' && after.walls.some(w => w.id === sel.id && w.kind === 'retaining')).toBe(true)
+    expect(text).toMatch(/Its panel is open to change it\.$/)
     // A suggestion of two runs is an L-shaped wall, and says so.
     const w0 = after.walls[0]
     const main = { ...w0, id: 'main', a: [w0.a[0], w0.a[1]] as Vec2, b: [w0.a[0] + 8, w0.a[1]] as Vec2 }

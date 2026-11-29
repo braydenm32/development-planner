@@ -9,6 +9,7 @@ import { bearingName, type Terrain } from '../lib/terrain'
 import { buildingOutline, faceAround, levelFloorAreas, offsetPolygon, planarFaces, roomShape, type Face } from './geometry'
 import { floorRL, houseWalls, sortedLevels, toSite, type Area, type Level, type Plan, type Placement, type Roof, type Room, type Wall } from './model'
 import { boundaryClearances, type BoundaryClearance } from './placement'
+import type { RetainingProfile } from './retaining'
 import { roomIsGarage } from './roomTypes'
 import { roofGeometry, type RoofGeometry } from './roof'
 import { roofEavesRL, wallTopRL } from './roofline'
@@ -279,8 +280,11 @@ export { ENGINEER_HEIGHT, needsEngineer } from '../checks/engineer'
 /**
  * How far the ground comes up a house wall above its floor (m): the most, along both faces, of
  * the ground just outside each face less the floor. Negative when the ground stays below the floor.
+ * Where a retaining wall runs against the house wall (`retained`, measured on the same ground), the
+ * earth there is what that wall holds back on its earth side, as its panel says (CE-03): just off
+ * the house wall the ground is inside the retaining wall's own strip, where the grid blends both sides.
  */
-export function earthAgainstWall(w: Wall, floor: number, groundAt: (p: Vec2) => number): number {
+export function earthAgainstWall(w: Wall, floor: number, groundAt: (p: Vec2) => number, retained: RetainingProfile[] = []): number {
   const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1])
   if (len < 1e-6) return -Infinity
   const d: Vec2 = [(w.b[0] - w.a[0]) / len, (w.b[1] - w.a[1]) / len]
@@ -290,7 +294,25 @@ export function earthAgainstWall(w: Wall, floor: number, groundAt: (p: Vec2) => 
   for (let i = 0; i <= n; i++) {
     const t = (len * i) / n
     const p: Vec2 = [w.a[0] + d[0] * t, w.a[1] + d[1] * t]
-    for (const s of [1, -1]) most = Math.max(most, groundAt([p[0] - d[1] * off * s, p[1] + d[0] * off * s]) - floor)
+    for (const s of [1, -1]) {
+      const q: Vec2 = [p[0] - d[1] * off * s, p[1] + d[0] * off * s]
+      most = Math.max(most, (retainedAt(retained, q, w.thickness / 2 + 0.2) ?? groundAt(q)) - floor)
+    }
   }
   return most
+}
+
+/** The earth a retaining wall holds back on its earth side beside `q`, when `q` is within `reach` (m) of one's line; else null. */
+function retainedAt(walls: RetainingProfile[], q: Vec2, reach: number): number | null {
+  for (const p of walls) {
+    const w = p.wall
+    if (!p.high || p.length < 1e-6) continue
+    const d: Vec2 = [(w.b[0] - w.a[0]) / p.length, (w.b[1] - w.a[1]) / p.length]
+    const along = (q[0] - w.a[0]) * d[0] + (q[1] - w.a[1]) * d[1]
+    const across = Math.abs(-(q[0] - w.a[0]) * d[1] + (q[1] - w.a[1]) * d[0])
+    if (along < -0.05 || along > p.length + 0.05 || across > w.thickness / 2 + reach) continue
+    const x = p.samples.reduce((a, b) => (Math.abs(b.s - along) < Math.abs(a.s - along) ? b : a))
+    return x[p.high]
+  }
+  return null
 }

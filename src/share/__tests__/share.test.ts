@@ -12,6 +12,7 @@ import { levelOutlines } from '../../plan/roof'
 import { textWidth } from '../pdfWriter'
 import { planSetPdf, type PlanSetInput } from '../plans'
 import { shadowDiagram } from '../../sun/facts'
+import { earthFrom, earthInputs } from '../../plan/useEarthworks'
 import { isProjectFile, parseProjectFile, projectFileText, projectTitle } from '../project'
 
 function setup() {
@@ -104,8 +105,13 @@ describe('PDF plans', () => {
   })
 
   it('draws retaining walls with their length and height', () => {
-    const wall = { id: 'rw', level: sortedLevels(plan)[0].id, a: [-1, 17] as [number, number], b: [10, 17] as [number, number], thickness: 0.2, kind: 'retaining' as const }
-    const pdf = text(planSetPdf({ ...input, plan: { ...plan, walls: [...plan.walls, wall] }, ground: terrain.grid }))
+    // Holding back the natural ground behind it, its house side cut to the pad: on the finished ground
+    // it holds something back. (On natural ground both faces are read at the wall now, CE-10, so a
+    // wall that only follows the ground holds back next to nothing.)
+    const wall = { id: 'rw', level: sortedLevels(plan)[0].id, a: [-1, 17] as [number, number], b: [10, 17] as [number, number], thickness: 0.2, kind: 'retaining' as const, retain: { high: 'left' as const, lowLevel: 'pad' as const } }
+    const withWall = { ...plan, walls: [...plan.walls, wall] }
+    const ground = earthFrom(terrain.grid, survey.boundary, earthInputs(withWall, survey)).result.grid
+    const pdf = text(planSetPdf({ ...input, plan: withWall, ground }))
     expect(pdf).toMatch(/\(RW 11000, holds back up to \d+\) Tj/)
     expect(pdf).toContain('(Retaining walls) Tj')
     // The floor plan names it too, without a height.

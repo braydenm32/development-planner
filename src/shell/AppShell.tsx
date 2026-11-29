@@ -13,7 +13,7 @@ import { useCloud } from '../cloud/state'
 import { Panel } from '../components/Panel'
 import { CanvasFrame, type Insets } from '../components/canvasFrame'
 import { useFlow } from '../flow/store'
-import { COSTS_ASIDE_W, COSTS_W, INSPECTOR_W, PANEL_W, STEPS_W, WIDE_TABS, WIDE_W } from './panelWidth'
+import { COSTS_ASIDE_W, COSTS_W, INSPECTOR_W, PANEL_W, panelIsWide, STEPS_W, WIDE_W } from './panelWidth'
 import { CostsStrip } from '../costs/CostsTabs'
 import { useCosts } from '../costs/store'
 import { useEstimate, useWideForAside } from '../costs/useEstimate'
@@ -544,7 +544,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   // The sun study's card at the foot of the 3D view: the picture moves up clear of it.
   const [sunH, setSunH] = useState(0)
   const sunClear = canvasKind === '3d' && sunH > 0 ? sunH + 70 : 0
-  const wide = WIDE_TABS.has(tabKey)
+  // Every Earthworks tab is as wide as its widest (Walls), so the plan doesn't jump sideways from tab to tab (TI-14).
+  const wide = panelIsWide(tabKey)
   // On a phone, a tab's panel pulled up to full height stays so from tab to tab (src/phone/sheetDrag.ts).
   const tall = useSheetSize(s => s.tall) && phone
   const wideInspector = selRetaining

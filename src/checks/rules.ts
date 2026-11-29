@@ -625,7 +625,7 @@ function segGap(a: Vec2, b: Vec2, c: Vec2, d: Vec2): number {
 /**
  * hc-retaining-gap: the Housing Code's walls at least 2 m apart (cl 3.30), for walls side by side
  * (tiered down a slope, say). Walls that touch are one wall turning a corner, so they don't count.
- * Walls are named as Earthworks › Walls lists them: Wall 1, Wall 2…
+ * Walls are named as Earthworks › Walls lists them ("West wall by Living"), the one naming scheme.
  */
 /** The drawn retaining walls with the implied ones: what the retaining wall rows measure. */
 const allWalls = (ms: Measures): WallNumbers[] => [...ms.walls, ...ms.implied]
@@ -690,7 +690,8 @@ function wallSpacing(ms: Measures): CheckResult {
     }),
   )
   close.sort((x, y) => x.gap - y.gap)
-  const pairs = close.map(c => `Walls ${c.i + 1} and ${c.j + 1}, ${m(c.gap)}`)
+  const name = (i: number) => ms.walls[i].name ?? `Wall ${i + 1}`
+  const pairs = close.map(c => `${name(c.i)} and ${name(c.j)}, ${m(c.gap)}`)
   return {
     id: 'hc-retaining-gap',
     title: 'Space between retaining walls',
