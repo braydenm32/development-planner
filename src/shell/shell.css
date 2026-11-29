@@ -1136,6 +1136,37 @@ button.chip:hover .chip-label {
   background: var(--line-soft);
 }
 
+/* "More" at the foot of a rail too short for its tools (AP-04): it stays at the rail's bottom edge as
+   the rail scrolls, over a fade, and takes the rail to the tools below (or, at the end, back up).
+   Written to outweigh every size the rail's tool buttons are given, phone or not. */
+:is(.app-shell, .app-shell:not(.phone)) .tool-rail:is(.full, :not(.full)) > button.rail-more {
+  position: sticky;
+  bottom: -3px;
+  z-index: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  flex-shrink: 0;
+  height: 26px;
+  min-height: 0;
+  margin-top: 2px;
+  padding: 0;
+  border-top: 1px solid var(--overlay-line);
+  border-radius: 0 0 var(--r) var(--r);
+  background: var(--overlay);
+  box-shadow: 0 -14px 12px -6px var(--overlay);
+  color: var(--accent, var(--text));
+  font-size: 12px;
+  font-weight: 600;
+}
+
+:is(.app-shell, .app-shell:not(.phone)) .tool-rail.more-up:is(.full, :not(.full)) > button.rail-more {
+  height: 22px;
+}
+
 .tool-rail button.on {
   background: var(--text);
   color: #ffffff;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DESIGN_RAIL, EARTHWORKS_RAIL, railName, TOOL_GROUPS, TOOLS } from '../tools'
+import { DESIGN_RAIL, EARTHWORKS_RAIL, railMore, railName, TOOL_GROUPS, TOOLS } from '../tools'
 
 describe('the tool rail (HO-32, LF-30)', () => {
   it('shows every drawing tool in Design, each once', () => {
@@ -29,5 +29,12 @@ describe('the tool rail (HO-32, LF-30)', () => {
     for (const t of [...TOOLS, { label: 'Grading brush', short: 'Brush' }]) expect(railName(t).toLowerCase(), t.label).toContain((t.short ?? t.label).toLowerCase())
     expect(railName(TOOLS.find(t => t.id === 'move')!)).toBe('Move house')
     expect(railName(TOOLS.find(t => t.id === 'retaining')!)).toBe('Retaining wall')
+  })
+
+  it('says when tools are hidden below a rail too short for them, and offers the way back at its end (AP-04)', () => {
+    // A phone with the sheet up: 206 px of rail for 318 px of tools.
+    expect(railMore(0, 206, 318)).toBe('down')
+    expect(railMore(112, 206, 318)).toBe('up')
+    expect(railMore(0, 320, 318)).toBeNull()
   })
 })

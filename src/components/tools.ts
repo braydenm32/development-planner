@@ -67,3 +67,9 @@ export const TOOLS_WITH_OPTIONS: Tool[] = ['wall', 'retaining', 'door', 'window'
  * ("Retaining wall" for "Retaining"), else the shown word ("Move house", not "Move on site").
  */
 export const railName = (b: { label: string; short?: string }): string => (!b.short || b.label.toLowerCase().includes(b.short.toLowerCase()) ? b.label : b.short)
+
+/** A rail scrolled `top` px, `view` px tall, its tools `content` px: more tools below its edge, back up, or all in sight (AP-04). */
+export function railMore(top: number, view: number, content: number): 'down' | 'up' | null {
+  if (content - view <= 2) return null
+  return top + view >= content - 2 ? 'up' : 'down'
+}

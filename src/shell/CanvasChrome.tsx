@@ -7,7 +7,7 @@ import { RoofModeSwitch } from '../components/RoofModeSwitch'
 import { WallModeSwitch } from '../components/WallModeSwitch'
 import { SelectionPanel, ToolOptions } from '../components/PlanSections'
 import { TransformTools } from '../components/TransformTools'
-import { DESIGN_RAIL, EARTHWORKS_RAIL, railName, TOOLS, type ToolDef } from '../components/tools'
+import { DESIGN_RAIL, EARTHWORKS_RAIL, railMore, railName, TOOLS, type ToolDef } from '../components/tools'
 import { BRUSH_KEY, beginBrush, stopBrush, useBrush } from '../grading/store'
 import { ZoomButtons } from '../components/ZoomButtons'
 import { Icon, type IconName } from '../nav/icons'
@@ -44,7 +44,7 @@ interface RailButton {
 
 /** The tool rail's own keys: arrows, Home and End move the focus along it (and never nudge the plan from here). */
 function railKeys(e: KeyboardEvent<HTMLDivElement>) {
-  const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button')]
+  const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(.rail-more)')]
   const to = toolbarStep(e.key, buttons.indexOf(document.activeElement as HTMLButtonElement), buttons.length)
   if (to === null) return
   e.preventDefault()
@@ -111,8 +111,9 @@ export function ToolRail({ earthworks = false }: { earthworks?: boolean }) {
   const buttons = railButtons(earthworks, tool, brushOn, areaKind).filter(b => !(phone && (b as Partial<ToolDef>).desk))
   // One Tab stop for the whole rail (the tool in hand); the arrow keys, Home and End move along it.
   const stop = (buttons.find(b => b.on) ?? buttons[0])?.id
+  const { ref, more, page } = useRailMore()
   return (
-    <div className={`tool-rail${earthworks ? '' : ' full'}`} role="toolbar" aria-label={earthworks ? 'Ground tools' : 'Plan tools'} aria-orientation="vertical" onKeyDown={railKeys}>
+    <div ref={ref} className={`tool-rail${earthworks ? '' : ' full'}${more ? ` more-${more}` : ''}`} role="toolbar" aria-label={earthworks ? 'Ground tools' : 'Plan tools'} aria-orientation="vertical" onKeyDown={railKeys}>
       {buttons.map((b, i) => (
         // A line between one group of tools and the next.
         <span key={b.id} className={i > 0 && buttons[i - 1].group !== b.group ? 'tool-gap' : undefined}>
@@ -122,8 +123,40 @@ export function ToolRail({ earthworks = false }: { earthworks?: boolean }) {
           </button>
         </span>
       ))}
+      {more && (
+        // Where the rail is too short for its tools (a phone, with the sheet up), it says more are below and goes to them (AP-04).
+        <button type="button" className="rail-more" tabIndex={-1} onClick={page} aria-label={more === 'down' ? 'Show more tools' : 'Back to the first tools'}>
+          <Icon name={more === 'down' ? 'chevD' : 'chevU'} size={14} />
+          {more === 'down' && <span>More</span>}
+        </button>
+      )}
     </div>
   )
+}
+
+/** Whether the rail hides tools below (or, scrolled to its end, above) its edge, and a step to them. */
+function useRailMore() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState<'down' | 'up' | null>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const check = () => setMore(railMore(el.scrollTop, el.clientHeight, el.scrollHeight))
+    check()
+    el.addEventListener('scroll', check, { passive: true })
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    for (const c of el.children) ro.observe(c)
+    return () => {
+      el.removeEventListener('scroll', check)
+      ro.disconnect()
+    }
+  }, [])
+  const page = () => {
+    const el = ref.current
+    if (el) el.scrollTo({ top: more === 'down' ? el.scrollHeight : 0, behavior: 'smooth' })
+  }
+  return { ref, more, page }
 }
 
 /** What a tool draws, as the selection names it: the Roof tool draws roofs, the Door tool openings. */
