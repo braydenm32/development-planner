@@ -76,3 +76,17 @@ export function farFromGround(rl: number, ground: { minRL: number; maxRL: number
   if (rl < ground.minRL - FLOOR_REACH) return `${(ground.minRL - rl).toFixed(2)} m below the lowest ground under the house`
   return null
 }
+
+/** Over this much of a dig or a build-up (m), a retaining wall is likely there. */
+export const WALL_LIKELY = 1
+
+/** What the floor means for the ground under it, in dig and build-up words (NU-19). */
+export function digWords(ffl: number, info: { minRL: number; maxRL: number }): { dig: string; build: string; wallLikely: boolean } {
+  const dig = info.maxRL - ffl
+  const build = ffl - info.minRL
+  return {
+    dig: dig > 0.005 ? `up to ${dig.toFixed(2)} m on the uphill side` : 'none: the floor is above all the ground under it',
+    build: build > 0.005 ? `up to ${build.toFixed(2)} m on the downhill side` : 'none: the floor is below all the ground under it',
+    wallLikely: dig > WALL_LIKELY || build > WALL_LIKELY,
+  }
+}

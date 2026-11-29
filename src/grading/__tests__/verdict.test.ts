@@ -2,7 +2,7 @@
 // and the ground under the house in dig and build-up words (NU-19). Made-up numbers.
 
 import { describe, expect, it } from 'vitest'
-import { digWords } from '../../components/PlaceSections'
+import { digWords } from '../../plan/floorLevel'
 import { earthworksCost, earthworksVerdict, floorResultLines } from '../verdict'
 
 const earth = (over: Partial<{ cut: number; fill: number; net: number; outOfBalance: boolean; bedOnly: boolean }> = {}) => ({

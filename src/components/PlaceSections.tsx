@@ -12,7 +12,7 @@ import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { navigate, useRouter } from '../nav/router'
 import { tabRoute } from '../nav/route'
-import { farFromGround, setHouseFloor } from '../plan/floorLevel'
+import { digWords, farFromGround, setHouseFloor, WALL_LIKELY } from '../plan/floorLevel'
 import type { PlacementInfo } from '../plan/keyNumbers'
 import { groundedLevels, levelFloorWords } from '../plan/levelMenu'
 import { levelGrounds } from '../plan/levelGround'
@@ -29,14 +29,11 @@ import { centreOnBlock, clockwiseOf, rotationFromClockwise, squareToBoundary, tu
 
 const setFfl = (rl: number) => usePlan.getState().commit(p => setHouseFloor(p, rl))
 
-/** Over this much of a dig or a build-up (m), a retaining wall is likely there. */
-const WALL_LIKELY = 1
-
 /** The floor is put at the mid-ground to the 50 mm, as the button says. */
 const midGround = (info: PlacementInfo) => Math.round(info.centreRL * 20) / 20
 
 /** A sketch block: its RLs hang off a made-up RL 100 at the street, so levels are said against the street (NU-11). */
-export const useSketchBlock = () => !!useProjects().opened?.survey?.sketch
+const useSketchBlock = () => !!useProjects().opened?.survey?.sketch
 
 /**
  * The house's floor level: the lowest floor's RL, with every other level moving with it. A value
@@ -154,17 +151,6 @@ export function LevelsOnGround({ plan, survey, terrain }: { plan: Plan; survey: 
       </p>
     </section>
   )
-}
-
-/** What the floor means for the ground under it, in dig and build-up words (NU-19). */
-export function digWords(ffl: number, info: Pick<PlacementInfo, 'minRL' | 'maxRL'>): { dig: string; build: string; wallLikely: boolean } {
-  const dig = info.maxRL - ffl
-  const build = ffl - info.minRL
-  return {
-    dig: dig > 0.005 ? `up to ${dig.toFixed(2)} m on the uphill side` : 'none: the floor is above all the ground under it',
-    build: build > 0.005 ? `up to ${build.toFixed(2)} m on the downhill side` : 'none: the floor is below all the ground under it',
-    wallLikely: dig > WALL_LIKELY || build > WALL_LIKELY,
-  }
 }
 
 /** The ground under the house, and how much the floor digs into it and stands above it. */
