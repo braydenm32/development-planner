@@ -51,14 +51,20 @@ export function words(text: string): string[] {
     .filter(Boolean)
 }
 
-/** Where a command is done, when that's one tab: "Approvals › DA pack" says more than "Commands" (LF-14). */
+/**
+ * Where a command is done, when that's one tab: "Approvals › DA pack" says more than "Commands"
+ * (LF-14), and "Earthworks › Walls" more than "On the canvas" for what lives on a tab (FL-11).
+ */
 function commandAt(entry: Entry, place: Place): string | null {
-  if (place.kind !== 'home' || place.home.id !== 'commands' || !entry.at) return null
+  if (place.kind !== 'home' || (place.home.id !== 'commands' && place.home.id !== 'canvas') || !entry.at) return null
   const [a, t] = entry.at.split('/')
   const area = areaById(a)
   const tab = area && (t === 'more' ? area.more : tabOf(area, t))
   return area && tab ? `${area.label} › ${tab.label}` : null
 }
+
+/** An entry's extra words: by its id, and for a tab also by `area/tab` (Design › Walls and Earthworks › Walls share the id `walls`). */
+const moreWords = (entry: Entry, place: Place): string[] => [...(MORE_WORDS[entry.id] ?? []), ...(place.kind === 'tab' ? (MORE_WORDS[`${place.area.id}/${entry.id}`] ?? []) : [])]
 
 /** The search index for the menu, with each feature named as features.json names it. */
 export function buildIndex(features: Feature[]): SearchItem[] {
@@ -79,7 +85,7 @@ export function buildIndex(features: Feature[]): SearchItem[] {
       action: entry.action,
       run: entry.run,
       shortcut: entry.shortcut,
-      tiers: [words(entry.label), words([...(entry.keywords ?? []), ...(MORE_WORDS[entry.id] ?? [])].join(' ')), words(entry.features.map(f => names.get(f) ?? '').join(' '))],
+      tiers: [words(entry.label), words([...(entry.keywords ?? []), ...moreWords(entry, place)].join(' ')), words(entry.features.map(f => names.get(f) ?? '').join(' '))],
     })
   }
   // What the app doesn't do, said plainly (./searchWords.ts): found by its words only.

@@ -1463,7 +1463,7 @@
     "status": "fail",
     "value": "Cut 1 in 2, fill 1 in 2",
     "limit": "No steeper than 1 in 4",
-    "note": "Set the batters to 1 in 4 under Earthworks › Cut & fill. The volumes grow.",
+    "note": "Set the batters to 1 in 4 under Earthworks › Ground. The volumes grow.",
     "source": {
      "clause": "Wollongong DCP E19 4.3",
      "confidence": "read",
@@ -6559,7 +6559,7 @@
     "status": "fail",
     "value": "Cut 1 in 2, fill 1 in 2",
     "limit": "No steeper than 1 in 4",
-    "note": "Set the batters to 1 in 4 under Earthworks › Cut & fill. The volumes grow.",
+    "note": "Set the batters to 1 in 4 under Earthworks › Ground. The volumes grow.",
     "source": {
      "clause": "Wollongong DCP E19 4.3",
      "confidence": "read",
@@ -6830,7 +6830,7 @@
      "confidence": "read",
      "asAt": "NSW legislation, as at 29 Aug 2025"
     },
-    "fixAt": "retaining-walls"
+    "fixAt": "walls"
    },
    {
     "id": "hc-retaining",

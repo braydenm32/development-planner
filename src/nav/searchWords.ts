@@ -12,7 +12,7 @@ export const MORE_WORDS: Record<string, string[]> = {
   features: ['background', 'background image', 'image', 'blueprint', 'floor plan picture', 'underlay', 'trace a plan', 'tracing', 'scan', 'photo of a plan', 'import image', 'reference drawing'],
   floors: ['level', 'second floor', 'second storey', 'two storey', 'double storey', 'ground floor', 'basement', 'cellar', 'downstairs', 'lower floor', 'undercroft', 'attic', 'loft', 'mezzanine'],
   rooms: ['bedroom', 'bathroom', 'kitchen', 'living room', 'lounge', 'rooms list', 'room names'],
-  place: ['rotate', 'rotate the house', 'turn', 'spin', 'swing the house', 'move the house', 'shift the house', 'reposition'],
+  place: ['rotate', 'rotate the house', 'turn', 'spin', 'swing the house', 'move the house', 'shift the house', 'reposition', 'raise the floor', 'lower the floor', 'raise floor', 'lower floor', 'floor height', 'how high', 'how high the house sits', 'raise the house', 'lower the house', 'sit higher', 'sit lower', 'house height on the block'],
   plans: ['print the plans', 'printout', 'paper plans', 'hard copy', 'plan set'],
   'tool-room': ['living room', 'lounge', 'toilet', 'study', 'name rooms'],
   'tool-stair': ['staircase', 'stairway', 'stairwell', 'flight of stairs'],
@@ -22,7 +22,7 @@ export const MORE_WORDS: Record<string, string[]> = {
   'tool-wall': ['rectangle', 'box', 'partition', 'outside face', 'inside face', 'wall face', 'justification', 'wall alignment', 'set out', 'clear size', 'overall size'],
   'tool-roof': ['roofing', 'ridge', 'skillion roof'],
   'tool-furniture': ['couch', 'lounge', 'bath', 'shower', 'toilet', 'vanity', 'basin', 'sink', 'fridge', 'oven', 'wardrobe', 'desk', 'chair', 'decorate', 'furnish'],
-  furniture: ['couch', 'furnish', 'decorate'],
+  furniture: ['couch', 'furnish', 'decorate', 'plunge pool', 'swimming pool', 'water tank', 'rainwater tank'],
   'open-example': ['sample house'],
   'save-state': ['saving', 'where is my work', 'is it saved', 'how do I save'],
   'kbd-copy': ['copy and paste'],
@@ -38,6 +38,14 @@ export const MORE_WORDS: Record<string, string[]> = {
   'cmd-model-obj': ['obj', 'wavefront', 'mtl', 'sweet home 3d', 'model export'],
   'plan-overlays': ['grid', 'snapping'],
   sun: ['daylight'],
+  // Earthworks in everyday and trade words (NU-16, FL-10): how high the house sits is Place,
+  // the digging and the dirt are Ground (was Cut & fill), what it costs is Costs › Estimate.
+  ground: ['soil', 'spoil', 'dirt', 'earth', 'slope', 'slopes', 'angle of slope', 'excavate', 'excavator', 'digging', 'dig out', 'earthmoving', 'earth moving', 'embankment', 'flatten', 'platform', 'cubic metres', 'cubic meters', 'cart away', 'take away', 'truck', 'trucks', 'tip', 'compaction', 'compacted fill', 'bulking', 'swell', 'mound', 'import fill', 'build up', 'level the block', 'level the site', 'levelled ground', 'house pad', 'site scrape', 'cut and fill', 'cut & fill', 'margin', 'apron', 'working space', 'level area past the slab', 'slab bed', 'slab thickness', 'depth dug under a slab', 'waffle pod', 'strip topsoil', 'subfloor', 'gap under floors', 'stumps', 'suspended slab', 'under the floor', 'pool', 'swimming pool', 'add a pool', 'water tank', 'tank', 'pool surround', 'pool paving', 'pool dig', 'tank dig', 'pools and tanks'],
+  estimate: ['earthworks cost', 'cost of earthworks', 'site works', 'site costs', 'excavation cost', 'wall cost', 'retaining wall cost', 'cost of walls', 'tip fees', 'cart away cost'],
+  // From Earthworks › More, which went (FL-21): its settings' words find where they are now.
+  'earthworks/walls': ['retaining wall offer', 'when to suggest', 'suggest', 'threshold', 'deep cut', 'high fill', 'stop asking', 'don’t ask', 'retaining walls', 'wall list'],
+  'paint-grade': ['level the yard', 'level yard', 'flat lawn', 'flatten the yard', 'make it flat'],
+  block: ['hill', 'hillside', 'steep block', 'sloping block', 'on a hill'],
 }
 
 /** An everyday word that means one thing above all here: that result leads (by its search key). */
@@ -72,6 +80,39 @@ export const LEADS: Record<string, string> = {
   colour: 'tab:design/finishes',
   color: 'tab:design/finishes',
   texture: 'tab:design/finishes',
+  // Earthworks (NU-16, FL-10): the floor's height is Place, the digging is Ground, its price is Costs.
+  'raise the floor': 'tab:earthworks/place',
+  'lower the floor': 'tab:earthworks/place',
+  'raise floor': 'tab:earthworks/place',
+  'floor height': 'tab:earthworks/place',
+  'how high': 'tab:earthworks/place',
+  'raise the house': 'tab:earthworks/place',
+  'lower the house': 'tab:earthworks/place',
+  'earthworks cost': 'tab:costs/estimate',
+  'cost of earthworks': 'tab:costs/estimate',
+  'site costs': 'tab:costs/estimate',
+  'wall cost': 'tab:costs/estimate',
+  'retaining wall cost': 'tab:costs/estimate',
+  soil: 'tab:earthworks/ground',
+  spoil: 'tab:earthworks/ground',
+  dirt: 'tab:earthworks/ground',
+  slope: 'tab:earthworks/ground',
+  excavation: 'tab:earthworks/ground',
+  excavate: 'tab:earthworks/ground',
+  pad: 'tab:earthworks/ground',
+  'house pad': 'tab:earthworks/ground',
+  'import fill': 'tab:earthworks/ground',
+  'build up': 'tab:earthworks/ground',
+  'level the block': 'tab:earthworks/ground',
+  'cut and fill': 'tab:earthworks/ground',
+  'retaining walls': 'tab:earthworks/walls',
+  'retaining wall': 'tab:earthworks/walls',
+  // Pools and tanks are listed, with their dig, and added from Ground (FL-14).
+  pool: 'tab:earthworks/ground',
+  'swimming pool': 'tab:earthworks/ground',
+  'pool dig': 'tab:earthworks/ground',
+  'water tank': 'tab:earthworks/ground',
+  'tank dig': 'tab:earthworks/ground',
 }
 
 export interface NotHere {
@@ -90,5 +131,28 @@ export const NOT_HERE: NotHere[] = [
   { id: 'render', words: ['rendering', 'photorealistic', 'realistic', 'photo-real', 'wallpaper'], label: 'Photo-real pictures', says: 'Not in this planner: no photo-real pictures. Design › Finishes sets the cladding, roof, colours and floors in the 3D view.' },
   { id: 'skylight', words: ['skylight', 'roof window', 'dormer'], label: 'Skylights and dormers', says: 'Not in this planner: roofs are hip, gable or skillion, with no openings in them.' },
   { id: 'beam', words: ['beam', 'beams', 'column', 'columns', 'post', 'structure', 'structural', 'truss', 'rafters'], label: 'Beams, posts and framing', says: 'Not in this planner: it draws walls, floors and roofs, and leaves the structure to your engineer.' },
+  { id: 'below-ground', words: ['rock', 'rocky', 'geotech', 'geotechnical', 'soil test', 'soil report', 'soil type', 'clay', 'reactive soil', 'groundwater', 'ground water', 'drainage behind walls', 'ag line', 'agricultural drain', 'subsoil drain'], label: 'Rock, soil type and drainage behind walls', says: 'Not worked out here: the cut and fill assume ordinary soil, with no rock, ground water or drains behind walls. A geotechnical (soil) report tells you what is there; How accurate is this?, in Help, lists what the results leave out.' },
   { id: 'electrical', words: ['electrical', 'power point', 'powerpoint', 'lighting plan', 'plumbing', 'wiring'], label: 'Electrical and plumbing plans', says: 'Not in this planner: it stops at walls, rooms, roofs and the ground.' },
 ]
+
+/**
+ * Features that live in a fold of their tab's panel: chosen in ⌘K, the fold opens and flashes
+ * (FL-11). Each fold is one the tab lists in TAB_FOLDS (./menu.ts).
+ */
+export const FEATURE_FOLDS: Record<string, string> = {
+  'grade-brush': 'brush',
+  'grade-level-pick': 'brush',
+  'grade-areas': 'brush',
+  'earthworks-margin': 'under-floor',
+  'earthworks-slab-bed': 'under-floor',
+  'earthworks-subfloor-gap': 'under-floor',
+}
+
+/** Features that show only once something is so: chosen in ⌘K, this says what to do first (FL-11). */
+export const SHOWS_WHEN: Record<string, string> = {
+  'implied-retaining-walls': 'Implied walls show on Earthworks › Ground once an edge of the levelled ground is set to walls, or where two of the house’s levels step on the ground.',
+  'grade-areas': 'Painted ground is listed under Grading brush once some is painted: press B and drag on the plan.',
+  'grade-wall-suggestions': 'Suggested walls show on Earthworks › Walls once a batter needs one: too steep, too wide for the room there, or over the boundary.',
+  'furniture-sits-in-ground': 'Place a swimming pool or rainwater tank from Design › Furniture and select it: In the ground or Above ground is in its settings.',
+  'retaining-height-tags': 'Every retaining wall carries its height tag on the plan while Earthworks › Walls is open. Draw one with T first.',
+}

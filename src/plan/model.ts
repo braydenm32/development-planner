@@ -592,7 +592,7 @@ export function earthworksOf(plan: Plan): Earthworks {
   return { ...DEFAULT_EARTHWORKS, ...plan.earthworks }
 }
 
-/** How far below a floor the ground is dug under its slab (Earthworks › More): the pad is this far under the floor (m). */
+/** How far below a floor the ground is dug under its slab (Earthworks › Ground, Under the floor): the pad is this far under the floor (m). */
 export function slabBedOf(plan: Pick<Plan, 'earthworks'>): number {
   const v = plan.earthworks?.slabBed
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : DEFAULT_SLAB_BED

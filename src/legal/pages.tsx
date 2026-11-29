@@ -201,7 +201,7 @@ export function Accuracy() {
       </S>
       <S id="earth" title="Cut and fill">
         <p><b>Good for:</b> comparing designs and getting a feel for how much earth moves.</p>
-        <p><b>Limits:</b> volumes come from a grid over the terrain, with your batter slopes and the pad levels you set. They are measured in the ground: soil bulks up by roughly a quarter once it’s dug, so trucks and tips see more. They don’t allow for topsoil, rock, compaction of fill, trenches, footings, pier holes or services. Real quantities depend on a geotechnical report and what your excavator finds. Treat them as rough, not as an order.</p>
+        <p><b>Limits:</b> volumes come from a grid over the terrain, with your batter slopes, and the floor levels and slab depth you set (the house pad follows them). They are measured in the ground: soil bulks up by roughly a quarter once it’s dug, so trucks and tips see more. They don’t allow for topsoil, rock, compaction of fill, trenches, footings, pier holes or services. Real quantities depend on a geotechnical report and what your excavator finds. Treat them as rough, not as an order.</p>
       </S>
       <S id="retaining" title="Retaining walls">
         <p><b>Good for:</b> seeing where walls are likely, and about how tall.</p>

@@ -109,8 +109,8 @@ describe('where a row is on the plan', () => {
 
   it('every row to fix says where it’s fixed', () => {
     expect(fixOf(by('da-front'))).toMatchObject({ area: 'earthworks', tab: 'place' })
-    expect(fixOf(by('da-batters'))).toMatchObject({ area: 'earthworks', tab: 'cut-fill' })
-    expect(fixOf(by('da-retaining'))).toMatchObject({ area: 'earthworks', tab: 'retaining-walls' })
+    expect(fixOf(by('da-batters'))).toMatchObject({ area: 'earthworks', tab: 'ground' })
+    expect(fixOf(by('da-retaining'))).toMatchObject({ area: 'earthworks', tab: 'walls' })
     expect(fixOf(by('tree:near'))).toMatchObject({ area: 'site', tab: 'features' })
     expect(fixOf(by('da-height'))).toMatchObject({ area: 'design', tab: 'roofs' })
     for (const r of da) expect(fixOf(r)).not.toBeNull()

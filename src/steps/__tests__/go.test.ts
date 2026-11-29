@@ -11,7 +11,7 @@ describe('going to a check from the steps', () => {
   beforeEach(() => {
     vi.stubGlobal('location', { hash: '' })
     vi.stubGlobal('history', { state: null, pushState() {}, replaceState() {} })
-    useRouter.setState({ route: { kind: 'app', area: 'earthworks', tab: 'retaining-walls', view: 'plan', level: 'g', sel: 'step_wall' }, focus: null })
+    useRouter.setState({ route: { kind: 'app', area: 'earthworks', tab: 'walls', view: 'plan', level: 'g', sel: 'step_wall' }, focus: null })
   })
   afterEach(() => vi.unstubAllGlobals())
 
@@ -24,7 +24,7 @@ describe('going to a check from the steps', () => {
   })
 
   it('keeps it when the check is fixed where the thing is', () => {
-    goTo({ to: 'check', id: 'wall-height', fix: { area: 'earthworks', tab: 'retaining-walls', where: 'Earthworks › Retaining walls' } })
+    goTo({ to: 'check', id: 'wall-height', fix: { area: 'earthworks', tab: 'walls', where: 'Earthworks › Walls' } })
     expect((useRouter.getState().route as AppRoute).sel).toBe('step_wall')
   })
 })

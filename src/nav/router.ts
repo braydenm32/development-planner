@@ -6,7 +6,7 @@
 import { create } from 'zustand'
 import { afterBacks, forgetMarks, leaveMark, markMoved, sheetPopped, withoutMark } from './backCloses'
 import { areaById, MORE } from './menu'
-import { defaultRoute, formatHash, parseHash, unknownHash, type Route } from './route'
+import { currentTab, defaultRoute, formatHash, parseHash, unknownHash, type Route } from './route'
 
 interface RouterState {
   route: Route
@@ -44,6 +44,11 @@ export const hasAppHistory = (): boolean => backMark() === true
 
 /** Go somewhere. `replace` updates the current history entry instead of adding one. */
 export function navigate(route: Route, opts: { replace?: boolean; focus?: string | null } = {}) {
+  // A tab that was renamed (Earthworks › Cut & fill is Ground now) goes to its new id.
+  if (route.kind === 'app') {
+    const [area, tab] = currentTab(route.area, route.tab)
+    if (area !== route.area || tab !== route.tab) route = { ...route, area, tab }
+  }
   // A More item opened by search or a link goes in the address, so a reload lands on it (LD-31).
   if (route.kind === 'app' && route.tab === MORE && opts.focus && areaById(route.area)?.more.items.some(i => i.id === opts.focus)) route = { ...route, item: opts.focus }
   const hash = formatHash(route)

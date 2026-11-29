@@ -377,7 +377,7 @@ export function isNear(p: Vec2, s: NearShapes, reach: number): boolean {
 // Where the earth is actually moved: the finished ground against the natural ground.
 //
 // "Ground vs this floor" above is about the floor level, over the whole block, and reads as
-// cut far past the batters. On Earthworks › Cut & fill the tint is instead the difference the
+// cut far past the batters. On Earthworks › Ground the tint is instead the difference the
 // works make, so it stops where the batters meet the ground.
 
 /** Ground changed by less than this (m) is left untouched in the tint, so rounding doesn't show as works. */
@@ -427,3 +427,10 @@ export function worksOverlay(natural: Heightfield, finished: Heightfield, bounda
   worksCache.set(finished, o)
   return o
 }
+
+/**
+ * Whether the plan's ground tint is the cut and fill itself (solid, only where earth is moved) rather
+ * than the floor against the natural ground (hatched, over the whole block): in every Earthworks tab,
+ * so its orange and blue mean the same from Place to Driveway (FL-09). Design keeps Ground vs this floor.
+ */
+export const tintIsWorks = (area: string | null | undefined): boolean => area === 'earthworks'

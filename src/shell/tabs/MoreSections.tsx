@@ -2,12 +2,9 @@
 
 import { OrientationControl } from '../../components/OrientationControl'
 import {
-  MarginField,
-  SlabBedField,
   PlacementOriginFields,
   PlanFileBody,
   StairOptions,
-  SubfloorField,
   WallOptions,
 } from '../../components/PlanSections'
 import { FineTuningFields, PrintInstructions } from '../../components/ShareSections'
@@ -127,26 +124,11 @@ export function StairDefaultsSection() {
   return <StairOptions />
 }
 
-// Earthworks
+// Site › More › Easting and northing of plan origin (it was in Earthworks › More, NU-23).
 
 export function OriginSection() {
   const d = useLoaded()
   return d ? <PlacementOriginFields plan={d.plan} /> : <Waiting />
-}
-
-export function MarginSection() {
-  const d = useLoaded()
-  return d ? <MarginField plan={d.plan} /> : <Waiting />
-}
-
-export function SlabBedSection() {
-  const d = useLoaded()
-  return d ? <SlabBedField plan={d.plan} /> : <Waiting />
-}
-
-export function SubfloorSection() {
-  const d = useLoaded()
-  return d ? <SubfloorField plan={d.plan} /> : <Waiting />
 }
 
 // Share

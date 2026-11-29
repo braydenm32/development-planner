@@ -29,10 +29,10 @@ import { ScrollCue } from './ScrollCue'
 const HOME: Record<NumberId, [AppRoute['area'], string]> = {
   'floor-area': ['design', 'rooms'],
   ffl: ['earthworks', 'place'],
-  'cut-fill': ['earthworks', 'cut-fill'],
-  retaining: ['earthworks', 'retaining-walls'],
+  'cut-fill': ['earthworks', 'ground'],
+  retaining: ['earthworks', 'walls'],
   'roof-height': ['design', 'roofs'],
-  warnings: ['earthworks', 'cut-fill'],
+  warnings: ['earthworks', 'ground'],
   checks: ['approvals', 'checks'],
   'site-checks': ['site', 'features'],
   cost: ['costs', 'estimate'],
@@ -158,7 +158,7 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
                   (n.earth.outOfBalance && !shown['cut-fill'] && !calm ? (
                     <span className="chip attn">
                       <Icon name="warn" size={14} />
-                      <button className="attn-text" data-term="out-of-balance" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'cut-fill', view: 'plan', level: route.level, sel: route.sel })}>
+                      <button className="attn-text" data-term="out-of-balance" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'ground', view: 'plan', level: route.level, sel: route.sel })}>
                         Out of balance<span className="attn-net"> · {netText(n.earth.net)}</span>
                       </button>
                       <button className="act" onClick={onBalance} title={`Move the floor to RL ${n.earth.balancedRL?.toFixed(2)}, where cut and fill are about equal, so less earth is trucked away or brought in`}>
@@ -210,7 +210,7 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
                   ) : (
                     <button
                       className="chip warn"
-                      onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'cut-fill', view: 'plan', level: route.level, sel: route.sel })}
+                      onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'ground', view: 'plan', level: route.level, sel: route.sel })}
                       data-term="batter"
                       data-term-note={`The earthworks run past ${n.batters}: the slopes of earth at the edges of the cut and fill. Hold them back with a retaining wall, or move the house.`}
                     >

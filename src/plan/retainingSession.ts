@@ -284,6 +284,6 @@ const tabOf = (r: Route) => (r.kind === 'app' ? `${r.area}/${r.tab}` : r.kind)
 // tab, which opens for a wall just drawn in Earthworks, doesn't.
 useRouter.subscribe((s, prev) => {
   const to = tabOf(s.route)
-  if (to === tabOf(prev.route) || to === 'earthworks/retaining-walls') return
+  if (to === tabOf(prev.route) || to === 'earthworks/walls') return
   if (useRetaining.getState().newWall) leaveNewRetaining()
 })

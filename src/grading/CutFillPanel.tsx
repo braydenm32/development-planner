@@ -1,4 +1,4 @@
-// Earthworks › Cut & fill, results first: the pad, cut, fill, what's left over and the deepest,
+// Earthworks › Ground, results first: the pad, cut, fill, what's left over and the deepest,
 // then Balance (with what it would move), the warnings, the slopes, and the grading brush, the
 // suggested walls and how it all works folded away underneath. On a phone the peek shows the numbers.
 
@@ -12,6 +12,7 @@ import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { DemFlag } from '../map/DemNotes'
 import { useMap } from '../map/store'
+import { useFoldFocus } from '../nav/foldFocus'
 import { navigate } from '../nav/router'
 import { balancedFloorRL, crossedBoundaries, slabBedOnly } from '../plan/keyNumbers'
 import { earthworksOf, floorRL, slabBedOf, type Earthworks, type Plan } from '../plan/model'
@@ -62,11 +63,11 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
           {bedOnly && (
             <p className="muted small cf-bed">
               The earth to take away is no more than the slab’s own {Math.round(slabBedOf(plan) * 1000)} mm bed (the site scrape under the slab), so nothing is out of balance. Change that
-              depth in{' '}
-              <button className="link" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'more', view: 'plan' }, { focus: 'slab-bed' })}>
-                Earthworks › More
+              depth under{' '}
+              <button className="link" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'ground', view: 'plan' }, { focus: 'under-floor' })}>
+                Under the floor
               </button>
-              .
+              , below.
             </p>
           )}
           <DemFlag what="these volumes" />
@@ -101,7 +102,7 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
       {walls.length > 0 && (
         <p className="muted small">
           {walls.length} retaining wall{walls.length > 1 ? 's hold' : ' holds'} back the batters.{' '}
-          <button className="link" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'retaining-walls', view: 'plan' })}>
+          <button className="link" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'walls', view: 'plan' })}>
             See retaining walls
           </button>
         </p>
@@ -318,8 +319,14 @@ const folds = new Map<string, boolean>()
 function Fold({ id, title, open, children }: { id: string; title: string; open?: boolean; children: ReactNode }) {
   const [shown, setShown] = useState(() => folds.get(id) ?? false)
   const isOpen = shown || !!open
+  // A link or ⌘K result that names the fold opens it (FL-11, ../nav/menu.ts TAB_FOLDS).
+  const ref = useFoldFocus(id, () => {
+    folds.set(id, true)
+    setShown(true)
+  })
   return (
     <details
+      ref={ref}
       className="cf-fold"
       open={isOpen}
       onToggle={e => {

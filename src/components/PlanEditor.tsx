@@ -4,7 +4,7 @@ import { planTurn } from '../lib/orientation'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { buildingOutline, closestOnSegment, faceAround, planarFaces, roomShape, wallPolygons, type Face } from '../plan/geometry'
-import { cornerOffsets, floorVsGround, groundAtPlan, groundOverlay, isNear, levelFloorRL, NEAR_HOUSE, nearShapes, worksOverlay } from '../plan/groundOverlay'
+import { cornerOffsets, floorVsGround, groundAtPlan, groundOverlay, isNear, levelFloorRL, NEAR_HOUSE, nearShapes, tintIsWorks, worksOverlay } from '../plan/groundOverlay'
 import { fitFurniture, furnitureContains, furnitureName, furnitureSymbol, furnitureToPlan, isHanded, mirrorFurniture, newFurniture, normDeg, snapRotation, wallClearances } from '../plan/furniture'
 import {
   areaKind,
@@ -95,6 +95,8 @@ import { ZoomButtons } from './ZoomButtons'
 import { KeyChip, PhoneLevelChip } from '../phone/PlanChips'
 import { usePlanFlow } from '../flow/PlanFlow'
 import { undoTarget } from '../shell/undoTarget'
+import { pickToolByKey } from '../shell/toolHome'
+import { ALSO_EARTHWORKS, AREA_HINTS } from './planHints'
 import { useSiteStore } from '../site/store'
 import { useSectionMarks } from '../sections/SectionMarks'
 import { useSectionStrip } from '../sectionStrip/useSectionStrip'
@@ -187,20 +189,20 @@ type Drag =
    */
   | { type: 'draw'; sx: number; sy: number; world: Vec2; slop: number; started: boolean; pending: boolean; placedFirst: boolean }
 
-/**
- * Outside Design and Earthworks the plan is for looking at: a plain drag pans, and nothing moves
- * until it has been selected with a click first. Each area says so in its own words.
- */
-const AREA_HINTS: Record<string, string> = {
-  site: 'Drag to pan, scroll to zoom. This is the block as surveyed; the house is drawn in Design.',
-  share: 'Click a room, wall or roof to read it. The house is changed in Design.',
-  approvals: 'The pins are the checks to fix or confirm. The house is changed in Design.',
-}
 /** From a plan that only reads the house to Design › Plan, with what's selected still selected. */
 function toDesign() {
   const r = useRouter.getState().route
   if (r.kind === 'app') navigate({ ...tabRoute(r, 'design', 'plan'), view: 'plan' })
 }
+/** Approvals' checks are fixed in Earthworks as often as in Design (FL-20): its Ground tab, on the plan; a selected retaining wall on Walls. */
+function toEarthworks() {
+  const r = useRouter.getState().route
+  if (r.kind !== 'app') return
+  const wall = r.sel && usePlan.getState().plan?.walls.some(w => w.id === r.sel && isRetaining(w))
+  navigate({ ...tabRoute(r, 'earthworks', wall ? 'walls' : 'ground'), view: 'plan' })
+}
+/** The Area tool as Earthworks' Driveway (FL-15). */
+const DRIVEWAY_HINT = 'Click the corners of the driveway, from the garage to the street. Type a length in mm and press Enter for an exact side. Click the first point or press Enter to close it.'
 const GUARDED_HINT = 'Drag to pan, scroll to zoom. Click something to select it; once selected, it can be dragged.'
 
 /** Where nothing can be drawn (the phone's View, a shared project): how to look. */
@@ -319,6 +321,14 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         <button type="button" className="link" onClick={toDesign}>
           Go to Design
         </button>
+        {area && ALSO_EARTHWORKS.has(area) && (
+          <>
+            {' · '}
+            <button type="button" className="link" onClick={toEarthworks}>
+              Go to Earthworks
+            </button>
+          </>
+        )}
       </>
     ) : null
   // One thing at a time: the next-step tip waits while the street question is up.
@@ -334,9 +344,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   /** A press on a side of the block while the street question is up: a click (not a drag) picks it. */
   const streetPress = useRef<number | null>(null)
   const newRetaining = useRetaining(s => s.newWall)
-  // Earthworks › Retaining walls tags every wall with its height, and its list lights the wall pointed at or zooms to it.
-  const onRetainingTab = useRouter(s => s.route.kind === 'app' && s.route.area === 'earthworks' && s.route.tab === 'retaining-walls')
-  const onCutFillTab = useRouter(s => s.route.kind === 'app' && s.route.area === 'earthworks' && s.route.tab === 'cut-fill')
+  // Earthworks › Walls tags every wall with its height, and its list lights the wall pointed at or zooms to it.
+  const onRetainingTab = useRouter(s => s.route.kind === 'app' && s.route.area === 'earthworks' && s.route.tab === 'walls')
+  // Every Earthworks tab tints the plan with the cut and fill itself, so orange and blue mean one thing there (FL-09).
+  const worksTab = useRouter(s => s.route.kind === 'app' && tintIsWorks(s.route.area))
   const wallHover = useWallFocus(s => s.hover)
   const movingEnd = useMovingEnd(s => s.at)
   const wallChanged = useWallFocus(s => s.changed)
@@ -517,11 +528,11 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     () => (earth && earth.result.cut + earth.result.fill > 0.01 ? finishedContours(survey, terrain.grid, earth.result.grid, earth.strips) : null),
     [earth, survey, terrain],
   )
-  // On Earthworks › Cut & fill the tint is the cut and fill itself, only where the earth is moved,
-  // in place of the floor against the ground over the whole block (which reads as cut far past the batters).
+  // In Earthworks the tint is the cut and fill itself, only where the earth is moved, in place of
+  // the floor against the ground over the whole block (which reads as cut far past the batters).
   const works = useMemo(
-    () => (onCutFillTab && showGround && earth && earth.result.cut + earth.result.fill > 0.01 ? worksOverlay(earth.prep.natural, earth.result.grid, survey.boundary) : null),
-    [onCutFillTab, showGround, earth, survey],
+    () => (worksTab && showGround && earth && earth.result.cut + earth.result.fill > 0.01 ? worksOverlay(earth.prep.natural, earth.result.grid, survey.boundary) : null),
+    [worksTab, showGround, earth, survey],
   )
   // Drawn as the user last chose; until then only in Earthworks, where the ground is the subject.
   const [finishedPref, setFinishedPref] = useState(readFinishedPref)
@@ -825,7 +836,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     phone: !!touch?.phone,
     onUp: onUpChange,
   })
-  // The grading brush (Earthworks › Cut & fill): painting ground to a level, and the retaining walls it suggests.
+  // The grading brush (Earthworks › Ground): painting ground to a level, and the retaining walls it suggests.
   const brush = useGradeBrush({
     plan,
     survey,
@@ -2313,7 +2324,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         ...(touch?.phone ? {} : { k: 'sketch' as const }),
       }
       const next = map[e.key.toLowerCase()]
-      if (next) st.setTool(next)
+      // In Earthworks its own tools open their tab, and Design's go to Design (TI-19, FL-15).
+      if (next) pickToolByKey(next)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -3101,7 +3113,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           </div>
         )}
         <KeyChip>
-          <GroundKey on={showGround} onChange={onShowGroundChange} lowest={isLowest} floor={!noFloor} works={onCutFillTab && !!earth && earth.result.cut + earth.result.fill > 0.01}>
+          <GroundKey on={showGround} onChange={onShowGroundChange} lowest={isLowest} floor={!noFloor} works={worksTab && !!earth && earth.result.cut + earth.result.fill > 0.01}>
             {contours?.any && <ContoursKey on={finishedOn} onChange={changeFinished} interval={contours.minor} />}
             {setbacksSwitch && <SetbacksKey on={setbacksSwitch.on} onChange={setbacksSwitch.onChange} />}
             {comments.key}
@@ -3134,7 +3146,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           <span className="muted">
             {viewOnly
               ? (readHint ?? VIEW_HINT[touch?.phone ? 'phone' : 'desk'])
-              : forTouch(sections.hint ?? brush.hint ?? (site.active ? site.hint : guarded ? (AREA_HINTS[area!] ?? GUARDED_HINT) : tool === 'roof' ? ROOF_HINTS[roofMode] : (rectRoom.hint ?? sk.hint ?? HINTS[tool])))}
+              : forTouch(sections.hint ?? brush.hint ?? (site.active ? site.hint : guarded ? (AREA_HINTS[area!] ?? GUARDED_HINT) : tool === 'roof' ? ROOF_HINTS[roofMode] : (rectRoom.hint ?? sk.hint ?? (tool === 'area' && area === 'earthworks' && areaDefault === 'driveway' ? DRIVEWAY_HINT : HINTS[tool]))))}
           </span>
         )}
       </div>

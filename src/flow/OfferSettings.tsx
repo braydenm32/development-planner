@@ -1,5 +1,5 @@
 // When the plan offers a retaining wall: on or off, how deep a cut or how high a fill, and the
-// rooms told "Don't ask for this room". Kept in this browser (Earthworks › More; the old
+// rooms told "Don't ask for this room". Kept in this browser (Earthworks › Walls, at the foot of the list; the old
 // layout's Cut and fill).
 
 import { Num } from '../components/fields'

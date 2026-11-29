@@ -1,4 +1,4 @@
-// Batters in words. Earthworks › Cut & fill keeps a batter as its run (1 in N); the "Retaining wall"
+// Batters in words. Earthworks › Ground keeps a batter as its run (1 in N); the "Retaining wall"
 // choice stores 0, which means the edge is held up by a wall rather than sloped back, so it's never
 // "1 in 0". The checks, the DA pack and Options › Compare all word a batter from here.
 

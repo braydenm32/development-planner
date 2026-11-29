@@ -29,13 +29,13 @@ export const useBrush = create<BrushUi>(() => ({ on: false, mode: 'cut', rl: nul
 /** The level to start from: the house pad's, to the 10 mm. */
 const startLevel = (plan: Plan | null) => (plan ? Math.round(housePadRL(plan) * 100) / 100 : null)
 
-/** Whether Earthworks › Cut & fill is open. */
-export const onCutFill = (r: ReturnType<typeof useRouter.getState>['route']) => r.kind === 'app' && r.area === 'earthworks' && r.tab === 'cut-fill'
+/** Whether Earthworks › Ground is open. */
+export const onCutFill = (r: ReturnType<typeof useRouter.getState>['route']) => r.kind === 'app' && r.area === 'earthworks' && r.tab === 'ground'
 
-/** Pick up the brush: from the panel, the B key or search. Opens Earthworks › Cut & fill on the plan, where the brush lives. */
+/** Pick up the brush: from the panel, the B key or search. Opens Earthworks › Ground on the plan, where the brush lives. */
 export function beginBrush(mode?: BrushMode) {
   const r = useRouter.getState().route
-  if (!onCutFill(r) || (r.kind === 'app' && r.view !== 'plan')) navigate({ ...tabRoute(r, 'earthworks', 'cut-fill'), view: 'plan' })
+  if (!onCutFill(r) || (r.kind === 'app' && r.view !== 'plan')) navigate({ ...tabRoute(r, 'earthworks', 'ground'), view: 'plan' })
   const st = usePlan.getState()
   if (st.tool !== 'select') st.setTool('select')
   useBrush.setState(s => ({ on: true, picking: false, mode: mode ?? s.mode, rl: s.rl ?? startLevel(st.plan) }))

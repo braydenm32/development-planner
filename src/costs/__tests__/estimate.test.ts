@@ -93,7 +93,7 @@ describe('the estimate, built by a builder', () => {
   const e = estimate(quantities(), emptyCosts())
 
   it('works each line out as its quantity times its rate', () => {
-    expect(line(e, 'cut')).toMatchObject({ qty: 50, unit: 'm³', rate: R('cut'), estimate: 50 * R('cut'), amount: 50 * R('cut'), from: 'From Cut & fill', at: 'earthworks/cut-fill' })
+    expect(line(e, 'cut')).toMatchObject({ qty: 50, unit: 'm³', rate: R('cut'), estimate: 50 * R('cut'), amount: 50 * R('cut'), from: 'From Earthworks › Ground', at: 'earthworks/ground' })
     expect(line(e, 'spoil')).toMatchObject({ qty: 20, estimate: 20 * R('spoil') })
     expect(e.lines.some(l => l.id === 'import')).toBe(false)
     expect(line(e, 'floor-slab')).toMatchObject({ qty: 100, estimate: 100 * R('floor-slab'), at: 'design/floors' })
@@ -395,7 +395,7 @@ describe('the CSV', () => {
   it('has a header, a row per line and per group, then the totals, with Windows line endings', () => {
     expect(csv.endsWith('\r\n')).toBe(true)
     expect(rows[0]).toBe('Group,Item,Where the quantity comes from,Quantity,Unit,Rate ($),Estimate ($),Quote ($),Quote from,Amount ($)')
-    expect(rows).toContain(`Site works,Dig out (cut),From Cut & fill,50.0,m³,${R('cut')},${50 * R('cut')},,,${50 * R('cut')}`)
+    expect(rows).toContain(`Site works,Dig out (cut),From Earthworks › Ground,50.0,m³,${R('cut')},${50 * R('cut')},,,${50 * R('cut')}`)
     expect(rows).toContain(`Site works,Site works total,,,,,,,,${Math.round(e.groups.find(g => g.id === 'site')!.total)}`)
     // The summary under the groups, as the panel shows it.
     expect(rows).toContain(`,Subtotal,,,,,,,,${Math.round(e.subtotal)}`)
@@ -437,7 +437,7 @@ describe('the CSV', () => {
     const r = estimateCsv(ob, 'House', 'November 2026').split('\r\n')
     expect(r[0].endsWith(',Amount ($),Materials and fees ($),Labour ($)')).toBe(true)
     const cut = line(ob, 'cut')
-    expect(r).toContain(`Site works,Dig out (cut),From Cut & fill,50.0,m³,${R('cut')},${50 * R('cut')},,,${50 * R('cut')},${Math.round(cut.materials)},${Math.round(cut.labour)}`)
+    expect(r).toContain(`Site works,Dig out (cut),From Earthworks › Ground,50.0,m³,${R('cut')},${50 * R('cut')},,,${50 * R('cut')},${Math.round(cut.materials)},${Math.round(cut.labour)}`)
     expect(r).toContain(`,"Labour, if you hire trades",,,,,,,,${Math.round(ob.labour)},,`)
     expect(r).toContain(`,Materials and fees,,,,,,,,${Math.round(ob.materials)},,`)
   })
@@ -474,7 +474,7 @@ describe('how costs read', () => {
     expect(qtyText({ qty: 1, unit: 'room', dp: 0 })).toBe('1 room')
     expect(qtyText({ qty: 1, unit: 'item', dp: 0 })).toBe('')
     expect(dateText('2026-11-08')).toBe('8 Nov 2026')
-    expect(atName('earthworks/cut-fill')).toBe('Earthworks › Cut & fill')
+    expect(atName('earthworks/ground')).toBe('Earthworks › Ground')
     expect(atName('design/floors')).toBe('Design › Levels')
   })
 
