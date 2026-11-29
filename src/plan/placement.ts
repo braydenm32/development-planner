@@ -245,3 +245,15 @@ export function placeAtClearance(rings: Vec2[][], pl: Placement, survey: Survey,
   }
   return { ...cur, e: Math.round(cur.e * 1000) / 1000, n: Math.round(cur.n * 1000) / 1000 }
 }
+
+/**
+ * A house being dragged to `pl` whose side comes within `tol` metres of a side of the block (in or
+ * out) is slid square to it, so it sits on the boundary line (TI-13). Alt/Option skips this.
+ */
+export function snapToBoundary(rings: Vec2[][], pl: Placement, survey: Survey, tol: number): Placement {
+  const near = boundaryClearances(rings, pl, survey)
+    .map((c, i) => ({ i, gap: Math.abs(signedClearance(c)) }))
+    .filter(c => c.gap <= tol)
+    .sort((a, b) => a.gap - b.gap)[0]
+  return near ? placeAtClearance(rings, pl, survey, near.i, 0) : pl
+}
