@@ -1130,6 +1130,9 @@ button.chip:hover .chip-label {
   max-width: 50px;
   white-space: normal;
   text-align: center;
+  /* Six tools, with room to read their names: 11 px, not the full rail's 9.5 (AP-16). */
+  font-size: 11px;
+  letter-spacing: -0.01em;
 }
 
 .tool-rail button:hover {

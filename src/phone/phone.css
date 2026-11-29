@@ -1592,3 +1592,45 @@ body:has(.app-shell.phone) {
     user-select: none;
   }
 }
+
+/* A touch screen with the computer's layout (an iPad on its side, pointer: coarse) gets the phone's
+   sizes for the earthworks' small controls (AP-15), and the ground's rail its names whole (AP-16). */
+@media (pointer: coarse) {
+  .app-shell .grade-size input[type='range'] {
+    height: 32px;
+  }
+
+  .app-shell .check {
+    min-height: 44px;
+  }
+
+  .app-shell input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
+  }
+
+  .plan-editor .flow-chip-btn,
+  .app-shell .level-menu-button {
+    min-height: 44px;
+  }
+
+  /* The strip's resize handle: a 4 px bar to look at, a 24 px band to take the finger. */
+  .sstrip-grab {
+    top: -12px;
+    height: 24px;
+  }
+
+  .sstrip-grab::after {
+    top: 10px;
+  }
+
+  .app-shell:not(.phone) .tool-rail:not(.full) button {
+    min-height: 44px;
+  }
+
+  .app-shell:not(.phone) .tool-rail:not(.full) .tool-name {
+    max-width: 54px;
+    font-size: 12px;
+  }
+}
+
