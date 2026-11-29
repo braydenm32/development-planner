@@ -232,13 +232,8 @@ const folds = new Map<string, boolean>()
 function Fold({ id, title, open, children }: { id: string; title: string; open?: boolean; children: ReactNode }) {
   const [shown, setShown] = useState(() => folds.get(id) ?? false)
   // Opened for you (the brush picked up, say), it stays open after: Esc doesn't fold away the painted ground.
-  useEffect(() => {
-    if (open && !shown) {
-      folds.set(id, true)
-      setShown(true)
-    }
-  }, [open, shown, id])
-  const isOpen = shown || !!open
+  if (open) folds.set(id, true)
+  const isOpen = shown || !!open || folds.get(id) === true
   return (
     <details
       className="cf-fold"
