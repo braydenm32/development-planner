@@ -2,7 +2,7 @@
 // brush size; the painted areas with their own cut and fill; the suggested retaining walls; and the
 // walls the cut and fill imply (vertical edges).
 
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { navigate } from '../nav/router'
 import { Num } from '../components/fields'
 import type { Survey } from '../lib/survey'
@@ -19,6 +19,7 @@ import { ENGINEER_NOTE, pathLength } from './suggest'
 import { undismissAll } from './walls'
 import { sideOf, useSuggestions } from './words'
 import { forTouch } from '../phone/words'
+import { usePhone } from '../phone/device'
 import './grading.css'
 
 const MODES: { id: BrushMode; label: string }[] = [
@@ -42,6 +43,13 @@ const removeArea = (id: string) =>
     return rest
   })
 
+/** What the brush in hand does, in a few words, so the first stroke is no surprise (AP-07). */
+export function brushNow(mode: BrushMode, picking: boolean, level: number): string {
+  if (picking) return 'Picking the level to paint to.'
+  if (mode === 'erase') return 'The brush rubs out painted ground.'
+  return `The brush ${mode === 'cut' ? 'cuts ground down' : 'fills ground up'} to RL ${level.toFixed(2)}.`
+}
+
 /** The grading brush: Cut, Fill or the eraser, its level and size, and the painted areas (Cut & fill's "Grading brush" fold). */
 export function BrushSection({ plan, earth }: { plan: Plan; earth: Earth | null }) {
   const brush = useBrush()
@@ -49,12 +57,26 @@ export function BrushSection({ plan, earth }: { plan: Plan; earth: Earth | null 
   const own = useOwnVolumes(earth, areas)
   // Until one is set, the level shown (and painted to) is the house pad's.
   const level = brush.rl ?? Math.round(housePadRL(plan) * 100) / 100
+  // On a phone the sheet shows its top, a long way above the brush: picking the brush brings its controls into the sheet (AP-07).
+  const phone = usePhone()
+  const box = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (brush.on && phone) box.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [brush.on, phone])
   return (
-    <section className="grade-panel" aria-label="Grading brush">
-      <p className="muted small">
-        Paint ground to bring it to a level. Cut lowers ground above the level and leaves lower ground alone; Fill raises ground below it and leaves higher ground alone.
-        Batters slope from the painted edge at the slopes above.
-      </p>
+    <section ref={box} className="grade-panel" aria-label="Grading brush">
+      {brush.on && (
+        <p className="grade-now" role="status">
+          {brushNow(brush.mode, brush.picking, level)} {forTouch('Drag on the plan to paint (a finger on a phone; two fingers move the plan). Each stroke is one Undo. [ and ] change the size.')}
+        </p>
+      )}
+      {/* On a phone, with the brush in hand, the line above says what it does and the controls come next (AP-07). */}
+      {!(brush.on && phone) && (
+        <p className="muted small">
+          Paint ground to bring it to a level. Cut lowers ground above the level and leaves lower ground alone; Fill raises ground below it and leaves higher ground alone.
+          Batters slope from the painted edge at the slopes above.
+        </p>
+      )}
       <div className="grade-seg" role="radiogroup" aria-label="Brush">
         {MODES.map(m => (
           <button key={m.id} type="button" role="radio" aria-checked={brush.mode === m.id} className={brush.mode === m.id ? 'on' : ''} onClick={() => setBrushMode(m.id)}>
@@ -90,7 +112,6 @@ export function BrushSection({ plan, earth }: { plan: Plan; earth: Earth | null 
           </button>
         )}
       </div>
-      {brush.on && <p className="muted small">{forTouch('Drag on the plan to paint (a finger on a phone; two fingers move the plan). Each stroke is one Undo. [ and ] change the size.')}</p>}
 
       {areas.length > 0 && (
         <>

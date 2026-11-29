@@ -217,6 +217,15 @@
   background: var(--grade-fill);
 }
 
+.grade-now {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--grade-ink);
+  border-radius: 4px;
+  background: var(--line-soft, #f3f1ec);
+  font-size: 13px;
+}
+
 .grade-size {
   display: grid;
   grid-template-columns: auto 1fr auto;
