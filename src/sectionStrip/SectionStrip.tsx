@@ -444,7 +444,8 @@ export function SectionStrip(props: SectionStripProps) {
         )}
         {foldedForRoom && <span className="muted hint">Folded to leave room for the plan</span>}
         <button type="button" className="plain small fold" onClick={() => setStripOpen(!open)} aria-expanded={open}>
-          <Icon name={open ? 'chevD' : 'chevU'} size={14} /> {open ? 'Fold away' : 'Show the live section'}
+          {/* A phone's heading has room for one short word beside "Live section" (it ran off the edge). */}
+          <Icon name={open ? 'chevD' : 'chevU'} size={14} /> {open ? 'Fold away' : phone ? 'Show' : 'Show the live section'}
         </button>
       </header>
       {body}
