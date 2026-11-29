@@ -8,6 +8,7 @@ import { areaById, MORE, TAB_FOLDS, tabIds } from '../menu'
 import { navigate, useRouter } from '../router'
 import { areaRoute, currentTab, parseHash, tabRoute, unknownHash } from '../route'
 import { buildIndex, search } from '../search'
+import { SECTIONS } from '../../guide/sections'
 import { FEATURE_FOLDS, SHOWS_WHEN } from '../searchWords'
 import { tintIsWorks } from '../../plan/groundOverlay'
 import { findTerm, LABEL_TERMS, termById } from '../../guide/glossary'
@@ -160,5 +161,21 @@ describe('⌘K lands where the thing is (FL-11)', () => {
     const where = (q: string, key: string) => search(index, q).find(r => r.key === key)?.where
     expect(where('suggested retaining walls', 'command:suggested-walls')).toBe('Earthworks › Walls')
     expect(where('finished contours', 'command:finished-contours')).toBe('Earthworks › Ground')
+  })
+})
+
+describe('the guide’s earthworks steps (FL-18)', () => {
+  const steps = (id: string) => SECTIONS.find(s => s.id === id)!.steps.join(' ')
+
+  it('give one home for how high the house sits', () => {
+    expect(steps('levels')).toMatch(/one place: Earthworks › Place/)
+    expect(steps('levels')).not.toMatch(/each with its floor level/)
+  })
+
+  it('finish a retaining wall the way the tool does, and name every Earthworks tab', () => {
+    expect(steps('earthworks')).toMatch(/click each corner, double-click to finish, then click the side the earth is on/)
+    expect(steps('earthworks')).not.toMatch(/two ends/)
+    for (const tab of earth.tabs) expect(steps('earthworks'), tab.label).toContain(`Earthworks › ${tab.label}`)
+    expect(steps('earthworks')).toMatch(/grading brush/)
   })
 })
