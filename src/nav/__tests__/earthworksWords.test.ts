@@ -179,3 +179,23 @@ describe('the guide’s earthworks steps (FL-18)', () => {
     expect(steps('earthworks')).toMatch(/grading brush/)
   })
 })
+
+describe('features.json on earthworks (FL-13)', () => {
+  const byId = (id: string) => features.find(f => f.id === id)!
+
+  it('makes no contrary claims about pools and tanks: their cut and fill counts in the volumes and costs', () => {
+    const pools = features.filter(f => /\b(pool|tank)s?\b/i.test(f.name))
+    expect(pools.length).toBeGreaterThan(1)
+    // Only the earthworks *checks* leave them out (the owner's standing decision).
+    const contrary = pools.filter(f => /not counted in[^.;)]*\b(volumes|costs?)\b|drawn only/i.test(f.name)).map(f => f.id)
+    expect(contrary).toEqual([])
+    expect(byId('furniture-outdoor-fixtures').name).toMatch(/counts in the volumes and costs, not in the earthworks checks/)
+  })
+
+  it('puts each setting where it is, under the names the app uses', () => {
+    expect(byId('retaining-offer-settings').where).toBe('Earthworks › Walls (at the foot of the list)')
+    expect(byId('finished-contours-toggle').name).toMatch(/under Cut and fill in Earthworks/)
+    expect(byId('tool-move').name).toMatch(/Move on site in Design/)
+    expect(features.filter(f => /Cut & fill|Retaining walls tab|Earthworks › Retaining walls/.test(`${f.name} ${f.where}`)).map(f => f.id)).toEqual([])
+  })
+})
