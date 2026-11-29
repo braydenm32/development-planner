@@ -1,7 +1,7 @@
 // Picking the brush says what the first stroke will do (AP-07).
 
 import { describe, expect, it } from 'vitest'
-import { brushNow } from '../GradingPanel'
+import { brushNow } from '../words'
 
 describe('the brush in hand', () => {
   it('says whether it cuts or fills, and to what level', () => {

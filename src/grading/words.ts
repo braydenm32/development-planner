@@ -6,6 +6,7 @@ import type { Survey } from '../lib/survey'
 import { bearingName } from '../lib/terrain'
 import type { Plan } from '../plan/model'
 import type { Earth } from '../plan/useEarthworks'
+import type { BrushMode } from './model'
 import type { WallSuggestion } from './suggest'
 import { planWallSuggestions } from './walls'
 
@@ -31,4 +32,11 @@ export function sideOf(s: Pick<WallSuggestion, 'a' | 'b'>): string {
 export function useSuggestions(plan: Plan, survey: Survey, earth: Earth | null): WallSuggestion[] {
   const trees = useCheckTrees()
   return planWallSuggestions(plan, survey, earth, trees).filter(s => s.rule !== 'implied')
+}
+
+/** What the brush in hand does, in a few words, so the first stroke is no surprise (AP-07). */
+export function brushNow(mode: BrushMode, picking: boolean, level: number): string {
+  if (picking) return 'Picking the level to paint to.'
+  if (mode === 'erase') return 'The brush rubs out painted ground.'
+  return `The brush ${mode === 'cut' ? 'cuts ground down' : 'fills ground up'} to RL ${level.toFixed(2)}.`
 }

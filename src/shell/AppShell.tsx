@@ -122,10 +122,13 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
   const [toast, setToast] = useState<{ text: string; n: number } | null>(null)
   const [panelHidden, setPanelHidden] = useState(false)
   // A phone's live section opening, or made larger, puts the tab's sheet away to make room (src/sectionStrip/store.ts).
-  const roomAsks = useStripRoom(s => s.asks)
-  useEffect(() => {
-    if (roomAsks && phone) setPanelHidden(true)
-  }, [roomAsks, phone])
+  useEffect(
+    () =>
+      useStripRoom.subscribe((s, prev) => {
+        if (phone && s.asks !== prev.asks) setPanelHidden(true)
+      }),
+    [phone],
+  )
   const opener = useRef<HTMLElement | null>(null)
   const projectInput = useRef<HTMLInputElement>(null)
   const planInput = useRef<HTMLInputElement>(null)

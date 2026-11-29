@@ -17,7 +17,7 @@ import { ownVolumes } from './ownVolumes'
 import { beginBrush, BRUSH_KEY, setBrushLevel, setBrushMode, setBrushRadius, startLevelPick, stopBrush, stopLevelPick, useBrush } from './store'
 import { ENGINEER_NOTE, pathLength } from './suggest'
 import { undismissAll } from './walls'
-import { sideOf, useSuggestions } from './words'
+import { brushNow, sideOf, useSuggestions } from './words'
 import { forTouch } from '../phone/words'
 import { usePhone } from '../phone/device'
 import './grading.css'
@@ -42,13 +42,6 @@ const removeArea = (id: string) =>
     delete rest.grading
     return rest
   })
-
-/** What the brush in hand does, in a few words, so the first stroke is no surprise (AP-07). */
-export function brushNow(mode: BrushMode, picking: boolean, level: number): string {
-  if (picking) return 'Picking the level to paint to.'
-  if (mode === 'erase') return 'The brush rubs out painted ground.'
-  return `The brush ${mode === 'cut' ? 'cuts ground down' : 'fills ground up'} to RL ${level.toFixed(2)}.`
-}
 
 /** The grading brush: Cut, Fill or the eraser, its level and size, and the painted areas (Cut & fill's "Grading brush" fold). */
 export function BrushSection({ plan, earth }: { plan: Plan; earth: Earth | null }) {
