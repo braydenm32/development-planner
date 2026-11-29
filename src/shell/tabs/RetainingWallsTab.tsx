@@ -40,8 +40,8 @@ function Draw() {
   if (drawing) return <RetainingToolOptions />
   return (
     <div className="row">
-      <button className="secondary" onClick={() => pickTool('retaining')}>
-        Draw a retaining wall <kbd>T</kbd>
+      <button className="secondary" onClick={() => pickTool('retaining')} aria-keyshortcuts="T">
+        Draw a retaining wall <kbd aria-hidden="true">T</kbd>
       </button>
     </div>
   )
@@ -100,7 +100,8 @@ function Walls({ d }: { d: Loaded }) {
                   </span>
                 </span>
                 <span className={eng ? 'warn-text' : 'muted'} title={`Holds back up to ${retainedText(r.maxHeight)}${eng ? `: an engineer is needed over ${ENGINEER_TEXT}` : ''}`}>
-                  {r.maxHeight.toFixed(2)} m{eng ? ' ⚠' : ''}
+                  {r.maxHeight.toFixed(2)} m{eng && <span aria-hidden="true"> ⚠</span>}
+                  {eng && <span className="sr-only">, needs an engineer</span>}
                 </span>
               </button>
             </li>

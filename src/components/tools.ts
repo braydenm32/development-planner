@@ -60,3 +60,10 @@ export const EARTHWORKS_RAIL = ['select', 'move', 'retaining', 'driveway', 'brus
 
 /** Tools whose options show next to the rail. */
 export const TOOLS_WITH_OPTIONS: Tool[] = ['wall', 'retaining', 'door', 'window', 'opening', 'garage', 'room', 'area', 'roof', 'stair', 'furniture', 'sketch']
+
+/**
+ * A rail button's spoken name, which holds the word shown under its icon (WCAG 2.5.3, AP-12), so
+ * "click Move house" works by voice: the tool's full name where it has the shown word in it
+ * ("Retaining wall" for "Retaining"), else the shown word ("Move house", not "Move on site").
+ */
+export const railName = (b: { label: string; short?: string }): string => (!b.short || b.label.toLowerCase().includes(b.short.toLowerCase()) ? b.label : b.short)

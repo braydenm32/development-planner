@@ -7,7 +7,7 @@ import { RoofModeSwitch } from '../components/RoofModeSwitch'
 import { WallModeSwitch } from '../components/WallModeSwitch'
 import { SelectionPanel, ToolOptions } from '../components/PlanSections'
 import { TransformTools } from '../components/TransformTools'
-import { DESIGN_RAIL, EARTHWORKS_RAIL, TOOLS, type ToolDef } from '../components/tools'
+import { DESIGN_RAIL, EARTHWORKS_RAIL, railName, TOOLS, type ToolDef } from '../components/tools'
 import { BRUSH_KEY, beginBrush, stopBrush, useBrush } from '../grading/store'
 import { ZoomButtons } from '../components/ZoomButtons'
 import { Icon, type IconName } from '../nav/icons'
@@ -116,7 +116,7 @@ export function ToolRail({ earthworks = false }: { earthworks?: boolean }) {
       {buttons.map((b, i) => (
         // A line between one group of tools and the next.
         <span key={b.id} className={i > 0 && buttons[i - 1].group !== b.group ? 'tool-gap' : undefined}>
-          <button tabIndex={b.id === stop ? 0 : -1} className={b.on ? 'on' : ''} aria-pressed={b.on} onClick={b.pick} data-tip={`${b.label}: ${b.tip} (${b.key})`} aria-label={withKey(`${b.label} tool`, b.key)} aria-description={b.tip}>
+          <button tabIndex={b.id === stop ? 0 : -1} className={b.on ? 'on' : ''} aria-pressed={b.on} onClick={b.pick} data-tip={`${b.label}: ${b.tip} (${b.key})`} aria-label={withKey(`${railName(b)} tool`, b.key)} aria-description={b.tip}>
             <Icon name={(b.icon ?? 'select') as IconName} size={17} />
             <span className="tool-name">{b.short ?? b.label}</span>
           </button>

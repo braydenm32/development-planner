@@ -711,6 +711,8 @@ describe('the panels', () => {
     const list = render()
     // Named by where it is (north of the house, beside the Living room), with its length and height, and the engineer mark.
     expect(list).toContain('North wall by Living · 14.0 m 1.03 m ⚠')
+    // The mark is hidden from a screen reader, which hears it in words instead (AP-12).
+    expect(list).toMatch(/1\.03 m ⚠ ?, needs an engineer/)
     expect(list).toContain('Draw a retaining wall')
     expect(list).not.toContain('How high is the earth behind it?')
     // While the tool draws, the tab holds its options, so the tool's own card stays off the plan.
