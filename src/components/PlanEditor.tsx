@@ -96,6 +96,7 @@ import { KeyChip, PhoneLevelChip } from '../phone/PlanChips'
 import { usePlanFlow } from '../flow/PlanFlow'
 import { undoTarget } from '../shell/undoTarget'
 import { pickToolByKey } from '../shell/toolHome'
+import { ALSO_EARTHWORKS, AREA_HINTS } from './planHints'
 import { useSiteStore } from '../site/store'
 import { useSectionMarks } from '../sections/SectionMarks'
 import { useSectionStrip } from '../sectionStrip/useSectionStrip'
@@ -188,19 +189,17 @@ type Drag =
    */
   | { type: 'draw'; sx: number; sy: number; world: Vec2; slop: number; started: boolean; pending: boolean; placedFirst: boolean }
 
-/**
- * Outside Design and Earthworks the plan is for looking at: a plain drag pans, and nothing moves
- * until it has been selected with a click first. Each area says so in its own words.
- */
-const AREA_HINTS: Record<string, string> = {
-  site: 'Drag to pan, scroll to zoom. This is the block as surveyed; the house is drawn in Design.',
-  share: 'Click a room, wall or roof to read it. The house is changed in Design.',
-  approvals: 'The pins are the checks to fix or confirm. The house is changed in Design.',
-}
 /** From a plan that only reads the house to Design › Plan, with what's selected still selected. */
 function toDesign() {
   const r = useRouter.getState().route
   if (r.kind === 'app') navigate({ ...tabRoute(r, 'design', 'plan'), view: 'plan' })
+}
+/** Approvals' checks are fixed in Earthworks as often as in Design (FL-20): its Ground tab, on the plan; a selected retaining wall on Walls. */
+function toEarthworks() {
+  const r = useRouter.getState().route
+  if (r.kind !== 'app') return
+  const wall = r.sel && usePlan.getState().plan?.walls.some(w => w.id === r.sel && isRetaining(w))
+  navigate({ ...tabRoute(r, 'earthworks', wall ? 'walls' : 'ground'), view: 'plan' })
 }
 /** The Area tool as Earthworks' Driveway (FL-15). */
 const DRIVEWAY_HINT = 'Click the corners of the driveway, from the garage to the street. Type a length in mm and press Enter for an exact side. Click the first point or press Enter to close it.'
@@ -322,6 +321,14 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         <button type="button" className="link" onClick={toDesign}>
           Go to Design
         </button>
+        {area && ALSO_EARTHWORKS.has(area) && (
+          <>
+            {' · '}
+            <button type="button" className="link" onClick={toEarthworks}>
+              Go to Earthworks
+            </button>
+          </>
+        )}
       </>
     ) : null
   // One thing at a time: the next-step tip waits while the street question is up.
