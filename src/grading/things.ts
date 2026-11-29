@@ -18,7 +18,7 @@ import { areaName, gradePlatformId } from './model'
 export type ThingKind = 'pad' | 'piers' | 'slab' | 'driveway' | 'painted' | 'piece' | 'bench' | 'other'
 
 export interface LevelledThing {
-  /** Its platform id, the key its edge choice is kept under; 'bench:' for every wall's level ground together. */
+  /** Its platform id, the key its edge choice is kept under. */
   id: string
   kind: ThingKind
   /** "Living level pad", "Slab “Patio”", "Driveway “Drive”", "Cut to RL 45.04", "Pool’s hole". */
@@ -51,7 +51,8 @@ function describe(plan: Plan, id: string, level: number): Omit<LevelledThing, 'c
     const a = plan.areas.find(x => slabPlatformId(x.id) === id)
     return { id, kind: 'slab', name: a ? `Slab “${a.name}”` : 'Slab', rl: level, choice: true, ...(a ? { of: a.id } : {}) }
   }
-  if (id.startsWith(BENCH_PREFIX)) return { id: BENCH_PREFIX, kind: 'bench', name: 'Level ground beside retaining walls', rl: null, choice: false }
+  // Each wall's side apart, with its level: on a split level the upper floor's ground is often one of these.
+  if (id.startsWith(BENCH_PREFIX)) return { id, kind: 'bench', name: 'Level ground beside a retaining wall', rl: level, choice: false }
   if (id.startsWith('grade:')) {
     const a = plan.grading?.areas.find(x => gradePlatformId(x.id) === id)
     return { id, kind: 'painted', name: a ? `Painted: ${areaName(a)}` : 'Painted ground', rl: a?.rl ?? level, choice: true, ...(a ? { of: a.id } : {}) }
@@ -102,4 +103,15 @@ export function levelledThings(plan: Plan, earth: Earth | null): LevelledThing[]
   const value = [...things.values()].sort((x, y) => ORDER.indexOf(x.kind) - ORDER.indexOf(y.kind))
   cache.set(earth, { plan, value })
   return value
+}
+
+/** The plan without one painted area (one undo step for the caller). */
+export function removePainted(p: Plan, id: string): Plan {
+  const g = p.grading
+  if (!g) return p
+  const areas = g.areas.filter(a => a.id !== id)
+  if (areas.length || g.dismissed?.length) return { ...p, grading: { ...g, areas } }
+  const rest = { ...p }
+  delete rest.grading
+  return rest
 }

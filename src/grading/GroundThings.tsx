@@ -18,7 +18,7 @@ import type { Earth } from '../plan/useEarthworks'
 import { balanceStatus, balanceWords } from './balanceStatus'
 import { boundaryCrossings, leftOutOfChecks } from './counted'
 import { impliedWalls } from './implied'
-import { levelledThings, type LevelledThing } from './things'
+import { levelledThings, removePainted, type LevelledThing } from './things'
 import { setBrushLevel, setBrushMode, beginBrush } from './store'
 
 const m3 = (v: number) => (v < 0.05 ? '–' : v.toFixed(1))
@@ -117,17 +117,6 @@ function ThingRow({ plan, survey, earth, t }: { plan: Plan; survey: Survey; eart
   )
 }
 
-/** The plan without one painted area (one undo step for the caller). */
-export function removePainted(p: Plan, id: string): Plan {
-  const g = p.grading
-  if (!g) return p
-  const areas = g.areas.filter(a => a.id !== id)
-  if (areas.length || g.dismissed?.length) return { ...p, grading: { ...g, areas } }
-  const rest = { ...p }
-  delete rest.grading
-  return rest
-}
-
 /** Every levelled thing, with its own cut and fill and its edges, then the totals and whether they balance. */
 export function GroundThings({ plan, survey, earth }: { plan: Plan; survey: Survey; earth: Earth }) {
   const things = useMemo(() => levelledThings(plan, earth), [plan, earth])
@@ -222,5 +211,16 @@ export function BoundaryNotice({ plan, survey, earth }: { plan: Plan; survey: Su
         )
       })}
     </>
+  )
+}
+
+/** A driveway's own share of the cut and fill (Earthworks › Driveway), as Ground lists it. */
+export function DriveVolumes({ plan, earth, areaId }: { plan: Plan; earth: Earth | null; areaId: string }) {
+  const t = useMemo(() => levelledThings(plan, earth).find(x => x.id === areaId), [plan, earth, areaId])
+  if (!t) return null
+  return (
+    <p className="small cf-drive-volumes">
+      Its own cut {m3(t.cut)} m³, fill {m3(t.fill)} m³: in the totals and Costs, not counted in the checks.
+    </p>
   )
 }
