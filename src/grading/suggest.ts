@@ -65,8 +65,11 @@ export interface SuggestRule {
 }
 
 const Kind = (k: 'cut' | 'fill') => (k === 'cut' ? 'Cut' : 'Fill')
-/** A wall height as the line gives it: up to the next 100 mm, since walls are built up to a height. */
-export const wallText = (h: number) => `${(Math.ceil(h * 10 - 1e-6) / 10).toFixed(1)} m`
+/**
+ * A wall height as the line and its tag give it: to 10 mm, the figure the wall's panel, the strip,
+ * the checks and the costs give once it's added (CE-17), never rounded up to another.
+ */
+export const wallText = (h: number) => `${h.toFixed(2)} m`
 const mText = (v: number) => `${v.toFixed(1)} m`
 
 /** The rules, most pressing first: a suggestion gives the first one that holds anywhere along it. */

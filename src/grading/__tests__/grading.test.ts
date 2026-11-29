@@ -184,7 +184,7 @@ describe('grading with a plan', () => {
     const south = planWallSuggestions(plan, survey, before).find(s => s.rule === 'tall' && Math.abs(s.a[1] - s.b[1]) < 0.1)!
     expect(south).toBeDefined()
     expect(south.kind).toBe('fill')
-    expect(south.why).toMatch(/^Fill batter would be \d\.\d m high, more than the 1 m a batter alone should be: a 1\.[34] m wall holds it$/)
+    expect(south.why).toMatch(/^Fill batter would be \d\.\d m high, more than the 1 m a batter alone should be: a 1\.[234]\d m wall holds it$/)
     expect(south.engineer).toBe(true)
     const y = (south.a[1] + south.b[1]) / 2 + survey.origin[1]
     expect(y).toBeGreaterThan(1009.6)
