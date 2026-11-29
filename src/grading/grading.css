@@ -445,3 +445,11 @@
 .cf-under-levels li {
   margin: 2px 0;
 }
+
+.cf-pieces h3 {
+  margin: 12px 0 4px;
+}
+.cf-pieces-list {
+  margin: 0 0 6px;
+  padding-left: 18px;
+}

@@ -28,6 +28,7 @@ import { balancePreview, balanceRows, type BalancePreview, type CountFails } fro
 import { closeBalance, useBalanceAsk } from './balanceAsk'
 import { BrushSection, ImpliedWalls, SuggestedWalls } from './GradingPanel'
 import { UnderTheFloor } from './UnderTheFloor'
+import { PoolsAndTanks } from './PoolsAndTanks'
 import { BATTER_CHOICES, batterChoiceLabel, batterLabel, fillBatterChoices, fillTooSteep, useSuggestions } from './words'
 import { MOWABLE_BATTER, STEEPEST_FILL_BATTER } from '../plan/builderDefaults'
 import { useBrush } from './store'
@@ -97,6 +98,7 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
       )}
       <SlopeFields plan={plan} />
       <UnderTheFloor plan={plan} />
+      <PoolsAndTanks plan={plan} earth={earth} />
       <Fold id="brush" title="Grading brush" open={brushOn || (plan.grading?.areas.length ?? 0) > 0}>
         <BrushSection plan={plan} earth={earth} />
       </Fold>

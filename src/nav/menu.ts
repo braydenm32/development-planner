@@ -604,7 +604,7 @@ export const AREAS: Area[] = [
           label: 'Start from a house',
           icon: 'plan',
           keywords: ['starter', 'starter house', 'starter plan', 'template', 'templates', 'sample plan', 'floor plan ideas', 'house designs', 'ready made', 'pick a plan', 'two bedroom', 'three bedroom', 'four bedroom', 'granny flat', 'studio', 'narrow block', 'two storey', 'split level'],
-          features: ['starter-houses', 'starter-houses-replace-or-beside'],
+          features: ['starter-houses', 'starter-houses-replace-or-beside', 'starter-split-downslope'],
         },
       ],
     },
@@ -694,6 +694,9 @@ export const AREAS: Area[] = [
           'cut-fill-works-tint',
           'cut-fill-folds',
           'earthworks-pieces-volumes',
+          'earthworks-under-floor',
+          'earthworks-pools-tanks',
+          'slab-dish-warning',
         ],
       },
       {
