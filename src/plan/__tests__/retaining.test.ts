@@ -43,7 +43,7 @@ import {
   useRetaining,
   waitingForSide,
 } from '../retainingSession'
-import { sideLabel } from '../../components/retainingWords'
+import { retainingTypes, sideLabel } from '../../components/retainingWords'
 import { usePlan } from '../store'
 import { earthFrom, earthInputs } from '../useEarthworks'
 import { garageFloor } from './fixtures'
@@ -591,5 +591,15 @@ describe('a retaining wall against the house', () => {
     // a wall clear of the house isn't capped
     const clear = retainingProfile(backWall, { ...plan, walls: [...plan.walls, backWall] }, [1000, 1000], terrain.grid)
     expect(houseCaps(clear, plan).every(c => c === null)).toBe(true)
+  })
+})
+
+// TI-07: the panel's type choice is a retaining wall's own (block or sleepers), never a house wall's kind.
+describe("a retaining wall's type", () => {
+  it('offers only block and sleepers, and keeps an odd thickness as Custom', () => {
+    const types = retainingTypes(0.2)
+    expect(types.map(t => t.id)).toEqual([0.2, 0.15])
+    expect(types.map(t => t.label).join(' ')).not.toMatch(/External|Internal/)
+    expect(retainingTypes(0.25).at(-1)).toEqual({ id: 0.25, label: 'Custom, 250 mm' })
   })
 })

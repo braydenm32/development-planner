@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
-import { DEFAULT_BENCH, earthworksOf, levelById, padLevelOf, sortedLevels, wallLength, WALL_KINDS, type Plan, type Retain, type SideLevel, type Wall } from '../plan/model'
-import { deleteSelection, moveWall, setWallKind, setWallLength, updateWall } from '../plan/ops'
+import { DEFAULT_BENCH, earthworksOf, levelById, padLevelOf, sortedLevels, wallLength, type Plan, type Retain, type SideLevel, type Wall } from '../plan/model'
+import { deleteSelection, moveWall, setWallLength, updateWall } from '../plan/ops'
 import { wallLengthProblem } from '../plan/wallJoins'
 import { housePadRL, MIN_BENCH, sideRL } from '../plan/platforms'
 import { gapShift, HOUSE_WALL_NOTE } from '../plan/retainOffer'
@@ -35,6 +35,7 @@ import { money } from '../costs/format'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { Num, Select } from './fields'
+import { retainingTypes } from './retainingWords'
 import { holdsBackSentence, levelLabel, SIDE_WORDS, sideLabel as sideWords } from './retainingWords'
 import { WallsHere } from './WallsHere'
 import { keepAndStay, settled } from './fieldKeys'
@@ -384,7 +385,8 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
         <div className="rw-size">
           <Num label="Length" unit="mm" value={len} min={0.05} max={200} check={l => wallLengthProblem(plan, w.id, l)} onCommit={l => st.commit(p => setWallLength(p, w.id, l))} />
           <Num label="Thickness" unit="mm" value={w.thickness} min={0.05} max={1} onCommit={thickness => st.commit(p => updateWall(p, w.id, { thickness }))} />
-          <Select label="Kind" value={w.kind} options={WALL_KINDS} onChange={kind => st.commit(p => setWallKind(p, w.id, kind))} />
+          {/* The retaining wall's own types, as the tool's card offers them; never a house wall's kind (TI-07). */}
+          <Select label="Type" value={w.thickness} options={retainingTypes(w.thickness)} onChange={thickness => st.commit(p => updateWall(p, w.id, { thickness }))} />
         </div>
       </details>
 

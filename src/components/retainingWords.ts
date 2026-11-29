@@ -1,5 +1,7 @@
 // The retaining wall panel's words, in one place so they can be changed together.
 
+import { WALL_PRESETS } from '../plan/model'
+
 /** The labels the panel uses: plain words, the earth behind the wall and the open ground in front. */
 export const SIDE_WORDS = {
   earth: 'Ground behind the wall (earth side)',
@@ -8,6 +10,15 @@ export const SIDE_WORDS = {
   question: 'How high is the earth behind it?',
   details: 'Exact levels and wall details',
 } as const
+
+/** A retaining wall's types: the tool's card and the wall's panel offer the same ones. */
+export const RETAINING_TYPES = WALL_PRESETS.filter(p => p.kind === 'retaining').map(p => ({ thickness: p.thickness, label: p.label.replace('Retaining (', '').replace(')', '') }))
+
+/** The types a retaining wall can be (block or sleepers, by thickness), and its own when it's neither. */
+export function retainingTypes(thickness: number): { id: number; label: string }[] {
+  const types = RETAINING_TYPES.map(t => ({ id: t.thickness, label: t.label }))
+  return types.some(t => Math.abs(t.id - thickness) < 1e-6) ? types : [...types, { id: thickness, label: `Custom, ${Math.round(thickness * 1000)} mm` }]
+}
 
 /** The one sentence the panel leads its numbers with: "Holds back 0.60 m of earth; wall 0.70 m high." */
 export const holdsBackSentence = (held: number, exposed: number) => `Holds back ${held.toFixed(2)} m of earth; wall ${exposed.toFixed(2)} m high.`

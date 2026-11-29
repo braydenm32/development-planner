@@ -64,6 +64,7 @@ import { copySelected, deleteSelected, duplicateSelected } from '../plan/editAct
 import { selectionCounts } from '../plan/editing'
 import { shortcutText } from '../nav/keys'
 import { Num, Select, TextField } from './fields'
+import { RETAINING_TYPES } from './retainingWords'
 import { nameAsked, useNameAsk } from './nameFocus'
 import { RoomFloorType } from './FloorTypeFields'
 import { RoomGround } from './GroundOverlay'
@@ -1071,13 +1072,12 @@ export function BoundaryDistances({ plan, survey, info }: { plan: Plan; survey: 
 /** Thickness of the next retaining wall, from the retaining presets. */
 export function RetainingToolOptions() {
   const thickness = useRetaining(s => s.thickness)
-  const presets = WALL_PRESETS.filter(p => p.kind === 'retaining')
   return (
     <div className="tool-options">
       <Select
         label="Type"
         value={thickness}
-        options={presets.map(p => ({ id: p.thickness, label: p.label.replace('Retaining (', '').replace(')', '') }))}
+        options={RETAINING_TYPES.map(t => ({ id: t.thickness, label: t.label }))}
         onChange={t => useRetaining.setState({ thickness: t })}
       />
       <p className="muted small">Click its start, then each corner; double-click or Esc to finish. Its panel asks once which side it holds back and how high, for every piece, and cuts or fills the ground to suit.</p>
