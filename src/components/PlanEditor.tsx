@@ -967,7 +967,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const a = chain[chain.length - 1]
     if (Math.hypot(p[0] - a[0], p[1] - a[1]) < 0.05) return
     const w = newRetainingWall(plan, level, a, p, retainingThickness, survey.origin, terrain.grid)
-    if (chain.length < 2 || !extendRun(w, survey.origin, terrain.grid)) placeRetainingWall(w, { draft: true })
+    if (chain.length < 2 || !extendRun(w, survey.origin, terrain.grid)) placeRetainingWall(w)
     updateDraft(() => ({ chain: [...chain, p], typed: '' }))
     notify(null)
   }

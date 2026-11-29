@@ -54,7 +54,8 @@ const m2 = (v: number) => `${v.toFixed(2)} m`
 
 /**
  * A retaining wall's panel. The simple flow first: the earth side (a click on the plan, or the
- * uphill and downhill buttons), how high the earth behind it is, a live section, then Keep wall.
+ * uphill and downhill buttons), how high the earth behind it is, a live section, then Done. A wall
+ * is kept as soon as it's drawn: Delete (or Undo) takes it off.
  * Exact levels either side, the levelled benches and the wall's size and kind wait under one
  * disclosure. Asks about a wall just drawn, and edits one selected.
  */
@@ -88,7 +89,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
   const padName = split ? `${levelById(plan, wl)?.name ?? 'this level'} pad` : 'house pad'
   const levelRL = (lv: SideLevel) => sideRL(plan, lv, wl)
   const ew = earthworksOf(plan)
-  // Any answer in the panel makes a wall just drawn a real one: it stays if it's left.
+  // Clears the flag older saves left on a drawn wall that was waiting for Keep.
   const set = (next: Retain) => st.commit(p => updateWall(p, w.id, { retain: tidyRetain({ ...next, draft: undefined }) }))
   // Setting a level or the top by hand overrides the height question's answer.
   const setExact = (next: Retain) => set({ ...next, askedHeight: undefined })
@@ -209,7 +210,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
           {picking
             ? forTouch('Click the plan on the side the earth is on.')
             : isNew
-              ? `${pieces > 1 ? 'Drawn end to end: the answers here go to every piece. ' : ''}Say how high the earth behind it is, then keep it.`
+              ? `${pieces > 1 ? 'Drawn end to end: the answers here go to every piece. ' : ''}It’s on the plan with the side and height the ground gives. Check which side the earth is on and how high it is.`
               : `${len.toFixed(1)} m long${split ? ` · beside the ${levelLabel(levelById(plan, wl)?.name ?? 'house')}` : ''}.`}
         </p>
       </header>
@@ -391,10 +392,10 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
         {isNew ? (
           <>
             <button type="button" className="rw-btn rw-pri" onClick={keepNewRetaining}>
-              Keep wall
+              Done
             </button>
-            <button type="button" className="rw-btn" onClick={cancelNewRetaining}>
-              Cancel
+            <button type="button" className="rw-btn rw-danger" onClick={cancelNewRetaining}>
+              {pieces > 1 ? `Delete all ${pieces} pieces` : 'Delete'}
             </button>
           </>
         ) : (

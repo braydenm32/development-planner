@@ -162,8 +162,8 @@ export interface Retain {
    */
   askedHeight?: number
   /**
-   * Just drawn with the Retaining wall tool and not yet kept or answered: it goes again if it's
-   * left that way (another selection, tool or tab, or the project opened again).
+   * Older saves only: a wall drawn with the Retaining wall tool used to wait for Keep, and went
+   * again if it was left. A drawn wall is kept now, so opening a plan clears this (never drops the wall).
    */
   draft?: boolean
   /**
@@ -533,8 +533,15 @@ export function normalizePlan(p: Plan): Plan {
     ...(Array.isArray(p.sketch) ? { sketch: p.sketch.filter(isSketchItem).map(sketchColourField) } : {}),
     ...(p.sketchNames !== undefined ? { sketchNames: sketchNamesOf(p.sketchNames) } : {}),
     ...(p.finishes !== undefined ? { finishes: normalizeFinishes(p.finishes) } : {}),
-    ...(p.walls ? { walls: normalizeWallFinishList(p.walls) } : {}),
+    ...(p.walls ? { walls: normalizeWallFinishList(p.walls).map(keepDraftWall) } : {}),
   })))
+}
+
+/** A retaining wall an older save left waiting for Keep is a wall like any other: it's kept. */
+export function keepDraftWall(w: Wall): Wall {
+  if (!w.retain?.draft) return w
+  const { draft: _, ...retain } = w.retain
+  return { ...w, retain }
 }
 
 /** A saved plan's grading, kept only when there's some to keep. */

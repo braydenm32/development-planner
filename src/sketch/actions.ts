@@ -51,7 +51,7 @@ export function makeRetainingWall(item: SketchItem, survey: Pick<Survey, 'origin
   const segs = sketchToSegments(item)
   segs.forEach(([a, b], i) => {
     const w = newRetainingWall(usePlan.getState().plan!, level, a, b, thickness, survey.origin, natural)
-    if (i === 0 || !extendRun(w, survey.origin, natural)) placeRetainingWall(w, { draft: true })
+    if (i === 0 || !extendRun(w, survey.origin, natural)) placeRetainingWall(w)
   })
   return segs.length
 }

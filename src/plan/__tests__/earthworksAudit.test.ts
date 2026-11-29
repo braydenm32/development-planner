@@ -38,11 +38,11 @@ function setup() {
 const walls = () => usePlan.getState().plan!.walls.filter(w => w.kind === 'retaining')
 
 describe('the Retaining wall tool draws a run and asks once', () => {
-  it('carries on from each end, holding back the same side, and Keep keeps every piece', () => {
+  it('carries on from each end, holding back the same side, and keeps every piece as it is drawn', () => {
     const { plan, survey, terrain } = setup()
     usePlan.getState().load(plan)
     const first = newRetainingWall(plan, 'level_ground', [-1, 17], [10, 17], 0.2, survey.origin, terrain.grid)
-    placeRetainingWall(first, { draft: true })
+    placeRetainingWall(first)
     expect(useRetaining.getState().run).toEqual([first.id])
     const second = newRetainingWall(usePlan.getState().plan!, 'level_ground', [10, 17], [10, 22], 0.2, survey.origin, terrain.grid)
     expect(extendRun(second, survey.origin, terrain.grid)).toBe(true)
@@ -50,9 +50,10 @@ describe('the Retaining wall tool draws a run and asks once', () => {
     // The first stays selected: its panel asks for them all.
     expect(usePlan.getState().selection).toEqual({ type: 'wall', id: first.id })
     expect(walls().map(w => w.retain?.high)).toEqual([first.retain!.high, first.retain!.high])
-    expect(walls().every(w => w.retain?.draft)).toBe(true)
+    // Kept as drawn (TI-01, TI-02): nothing waits for a Keep.
+    expect(walls().some(w => w.retain?.draft)).toBe(false)
 
-    // One height answer goes to both, as one undoable step, and makes them real walls.
+    // One height answer goes to both, as one undoable step.
     const steps = usePlan.getState().past.length
     answerRunHeight(first.id, 1.2, survey.origin, terrain.grid)
     expect(usePlan.getState().past.length).toBe(steps + 1)
@@ -63,11 +64,11 @@ describe('the Retaining wall tool draws a run and asks once', () => {
     expect(walls()).toHaveLength(2)
   })
 
-  it('Cancel takes the whole run off', () => {
+  it('Delete takes the whole run off', () => {
     const { plan, survey, terrain } = setup()
     usePlan.getState().load(plan)
     const first = newRetainingWall(plan, 'level_ground', [-1, 17], [10, 17], 0.2, survey.origin, terrain.grid)
-    placeRetainingWall(first, { draft: true })
+    placeRetainingWall(first)
     extendRun(newRetainingWall(usePlan.getState().plan!, 'level_ground', [10, 17], [10, 22], 0.2, survey.origin, terrain.grid), survey.origin, terrain.grid)
     expect(walls()).toHaveLength(2)
     cancelNewRetaining()

@@ -252,7 +252,7 @@ describe('retaining walls told what to hold', () => {
     expect(retainingProfile({ ...backWall, retain: { high: 'right' } }, plan, survey.origin, ground).high).toBe('right')
   })
 
-  it('a wall just drawn can be placed, or cancelled; Undo brings a cancelled one back', () => {
+  it('a wall just drawn is kept, or deleted from its panel; Undo brings a deleted one back', () => {
     const { plan, survey, terrain } = setup(false)
     const st = usePlan.getState()
     st.load(plan)
@@ -276,11 +276,12 @@ describe('retaining walls told what to hold', () => {
     keepNewRetaining()
     expect(useRetaining.getState().newWall).toBeNull()
     expect(usePlan.getState().plan!.walls.some(x => x.id === again.id)).toBe(true)
-    // Selecting something else also stops asking about it.
+    // Selecting something else also stops asking about it, and it stays.
     const third = newRetainingWall(plan, 'level_ground', [-1, 18], [10, 18], 0.2, survey.origin, terrain.grid)
     placeRetainingWall(third)
     usePlan.getState().select({ type: 'room', id: 'r1' })
     expect(useRetaining.getState().newWall).toBeNull()
+    expect(usePlan.getState().plan!.walls.some(x => x.id === third.id)).toBe(true)
   })
 
   it('keeps its levels through saving and loading', async () => {
@@ -480,22 +481,40 @@ describe('a wall just drawn', () => {
     expect(walls()).toHaveLength(1)
   })
 
-  it('goes again when it is left unanswered, and Undo brings it back asking', () => {
+  // TI-02: drawn means kept, like a house wall or an outdoor area. Leaving its panel unanswered
+  // (another tab, selection or tool) used to take it off; now it stays with the side and height it showed.
+  it('stays when it is left unanswered, and Undo takes it off as one step', () => {
     const base = setup(false)
     usePlan.getState().load(base.plan)
     const w = draw(base)
-    expect(walls()[0].retain?.draft).toBe(true)
-    // Leaving it (for another tab, here) with no answer takes it off.
+    expect(walls()[0].retain?.draft).toBeUndefined()
+    const steps = usePlan.getState().past.length
     leaveNewRetaining()
-    expect(walls()).toHaveLength(0)
+    expect(walls().map(x => x.id)).toEqual([w.id])
     expect(useRetaining.getState().newWall).toBeNull()
+    expect(usePlan.getState().past.length).toBe(steps)
+    // Another selection or tool leaves it on the plan too.
+    const second = draw(base)
+    usePlan.getState().select({ type: 'room', id: 'r1' })
+    usePlan.getState().setTool('select')
+    expect(walls().map(x => x.id)).toEqual([w.id, second.id])
     usePlan.getState().undo()
     expect(walls().map(x => x.id)).toEqual([w.id])
-    expect(useRetaining.getState().newWall).toBe(w.id)
-    expect(usePlan.getState().selection).toEqual({ type: 'wall', id: w.id })
-    // Selecting something else leaves it too.
-    usePlan.getState().select({ type: 'room', id: 'r1' })
-    expect(walls()).toHaveLength(0)
+  })
+
+  // TI-01: a wall drawn, its panel never answered, then a second wall drawn: both are in the plan
+  // as saved, and both come back when it's opened again.
+  it('a first wall left unanswered while a second is drawn survives saving and opening again', async () => {
+    const { parsePlanFile } = await import('../store')
+    const base = setup(false)
+    usePlan.getState().load(base.plan)
+    const first = draw(base)
+    const second = newRetainingWall(usePlan.getState().plan!, 'level_ground', [-1, 19], [10, 19], 0.2, base.survey.origin, base.terrain.grid)
+    placeRetainingWall(second)
+    keepNewRetaining()
+    const saved = JSON.stringify(usePlan.getState().plan)
+    usePlan.getState().load(parsePlanFile(saved))
+    expect(walls().map(x => x.id)).toEqual([first.id, second.id])
   })
 
   it('stays once it is kept or answered', () => {
@@ -512,11 +531,17 @@ describe('a wall just drawn', () => {
     expect(walls().map(x => x.id)).toEqual([kept.id, answered.id])
   })
 
-  it('a draft saved and opened again is gone', () => {
+  // An older save can hold a wall still waiting for Keep: it opens as a wall like any other (TI-01).
+  it('a draft from an older save opens kept, never dropped', async () => {
+    const { parsePlanFile } = await import('../store')
     const base = setup(false)
     const draft: Wall = { ...southWall, retain: { high: 'left', highLevel: 'pad', draft: true } }
+    const read = parsePlanFile(JSON.stringify({ ...base.plan, walls: [...base.plan.walls, draft] }))
+    expect(read.walls.find(x => x.id === southWall.id)?.retain).toEqual({ high: 'left', highLevel: 'pad' })
+    // Loaded straight (not read from a file), it's kept too.
     usePlan.getState().load({ ...base.plan, walls: [...base.plan.walls, draft] })
-    expect(walls()).toHaveLength(0)
+    expect(walls().map(x => x.id)).toEqual([southWall.id])
+    expect(walls()[0].retain?.draft).toBeUndefined()
   })
 })
 
