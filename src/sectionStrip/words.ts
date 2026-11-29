@@ -51,3 +51,9 @@ export const BAND_KEYS = 'Enter draws on this level. The up and down arrow keys 
 
 /** What a screen reader hears after the arrow keys moved a floor: "Living level floor RL 45.84". */
 export const floorSaid = (name: string, rl: number) => `${name} floor RL ${rl.toFixed(2)}`
+
+/** A level's name on a phone's band, which covered a third of the drawing (AP-17): "Living" for "Living level", "Ground" for "Ground floor". */
+export function bandName(name: string): string {
+  const words = name.trim().split(/\s+/)
+  return words.length > 1 && /^(level|floor|storey)$/i.test(words[words.length - 1]) ? words.slice(0, -1).join(' ') : name
+}

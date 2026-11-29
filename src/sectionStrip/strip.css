@@ -382,7 +382,12 @@ body .app-shell.phone .toast {
   bottom: calc(78px + var(--peek-size, 0px) + env(safe-area-inset-bottom) + var(--section-strip-h, 0px));
 }
 
-/* A phone: one line of heading, and the bands smaller. */
+/* A phone: one line of heading, and the bands smaller. Open, the heading needs its room for Open
+   large and Hide: the ends' directions are in the drawing, by its ends. */
+.sstrip.phone:not(.folded) .sstrip-head .ends {
+  display: none;
+}
+
 .sstrip.phone .sstrip-head {
   gap: 8px;
 }

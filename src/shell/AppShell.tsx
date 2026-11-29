@@ -60,6 +60,7 @@ import { useCamera } from '../phone/cameraStore'
 import { PresetBar, ViewEditSwitch } from '../phone/CanvasBits'
 import { FinishesButton } from '../finishes/FinishesPanel'
 import { canEdit, TouchCanvas, usePhone, usePhoneMode, useSideways } from '../phone/device'
+import { useStripRoom } from '../sectionStrip/store'
 import { usePeekSize, type PeekSize } from '../phone/peekSize'
 import { useNativeFeel } from '../phone/native'
 import { PeekSheet } from '../phone/PeekSheet'
@@ -120,6 +121,11 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
   const [menu, setMenu] = useState<{ open: boolean; focus: string | null }>({ open: false, focus: null })
   const [toast, setToast] = useState<{ text: string; n: number } | null>(null)
   const [panelHidden, setPanelHidden] = useState(false)
+  // A phone's live section opening, or made larger, puts the tab's sheet away to make room (src/sectionStrip/store.ts).
+  const roomAsks = useStripRoom(s => s.asks)
+  useEffect(() => {
+    if (roomAsks && phone) setPanelHidden(true)
+  }, [roomAsks, phone])
   const opener = useRef<HTMLElement | null>(null)
   const projectInput = useRef<HTMLInputElement>(null)
   const planInput = useRef<HTMLInputElement>(null)

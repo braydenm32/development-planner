@@ -22,11 +22,14 @@ import { floorRL, levelById, sortedLevels, type Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { draggedRL, heightRange, moveLevel, placeEaves, roofCuts, snapEaves, stairsOnLevel, stripFrame, topRL, type StripFrame } from './geometry'
-import { FOLDED_H, MAX_H, MIN_H, phoneHeight, setStripHeight, setStripOpen, setStripTight, stripTight, useStrip, type Cut } from './store'
+import { askRoom, FOLDED_H, MAX_H, MIN_H, phoneHeight, setStripHeight, setStripOpen, setStripTight, stripTight, useStrip, type Cut } from './store'
 import '../sections/sections.css'
 import './strip.css'
 import { forTouch } from '../phone/words'
-import { BAND_KEYS, floorSaid, stripSummary } from './words'
+import { createPortal } from 'react-dom'
+import { DrawingSvg } from '../sections/DrawingSvg'
+import { useModal } from '../nav/useModal'
+import { BAND_KEYS, bandName, floorSaid, stripSummary } from './words'
 
 /** Height of the strip's heading (px). */
 const HEAD_H = FOLDED_H
@@ -95,6 +98,8 @@ export function SectionStrip(props: SectionStripProps) {
   }, [phone, room])
   useEffect(() => () => setStripTight(false), [])
   const height = !open ? FOLDED_H : phone ? phoneHeight() : stored
+  // A phone's strip is a fixed 176 px: the section opens large over the app on request (AP-17).
+  const [large, setLarge] = useState(false)
   const level = usePlan(s => s.activeLevel)
   const frame: StripFrame = stripFrame(cut, S, k)
   const oriented = frame.cut
@@ -374,7 +379,7 @@ export function SectionStrip(props: SectionStripProps) {
                 onKeyDown={e => bandKey(e, l.id, l.name)}
               >
                 {editable && <span className="grip" aria-hidden="true" />}
-                <span className="name">{l.name}</span>
+                <span className="name">{phone ? bandName(l.name) : l.name}</span>
                 <span className="rl">{rlText(rl)}</span>
               </button>
             )
@@ -460,12 +465,60 @@ export function SectionStrip(props: SectionStripProps) {
           </button>
         )}
         {foldedForRoom && <span className="muted hint">Folded to leave room for the plan</span>}
-        <button type="button" className="plain small fold" onClick={() => setStripOpen(!open)} aria-expanded={open}>
+        {open && phone && (
+          // A phone can't drag the strip taller: the section opens large, as Design › Sections does (AP-17).
+          <button type="button" className="plain small" onClick={() => setLarge(true)} aria-haspopup="dialog">
+            Open large
+          </button>
+        )}
+        <button
+          type="button"
+          className="plain small fold"
+          onClick={() => {
+            setStripOpen(!open)
+            // A phone has room for the plan and the section, or the plan and a sheet: the sheet goes (its pill brings it back).
+            if (!open && phone) askRoom()
+          }}
+          aria-expanded={open}
+        >
           {/* A phone's heading has room for one short word beside "Live section" (it ran off the edge). */}
-          <Icon name={open ? 'chevD' : 'chevU'} size={14} /> {open ? 'Fold away' : phone ? 'Show' : 'Show the live section'}
+          <Icon name={open ? 'chevD' : 'chevU'} size={14} /> {open ? (phone ? 'Hide' : 'Fold away') : phone ? 'Show' : 'Show the live section'}
         </button>
       </header>
       {body}
+      {large && <StripLarge drawing={drawing} onClose={() => setLarge(false)} />}
     </section>
+  )
+}
+
+/** The live section large over the app, on a phone: wider than the screen, so it scrolls sideways; Esc, Back or the cross closes it. */
+function StripLarge({ drawing, onClose }: { drawing: Parameters<typeof DrawingSvg>[0]['drawing']; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useModal(ref, true, onClose, { focus: 'none' })
+  useEffect(() => ref.current?.focus(), [])
+  const h = typeof window === 'undefined' ? 600 : window.innerHeight
+  return createPortal(
+    <div className="sec-scrim" onPointerDown={e => e.target === e.currentTarget && onClose()}>
+      <div ref={ref} className="sec-large phone" role="dialog" aria-modal="true" aria-label="Live section" tabIndex={-1}>
+        <header>
+          <h2>Live section</h2>
+          <button className="sec-x" onClick={onClose} aria-label="Close">
+            <Icon name="x" size={18} />
+          </button>
+        </header>
+        <div className="sec-large-body">
+          <DrawingSvg drawing={drawing} maxHeight={Math.max(260, h - 170)} minWidth={720} />
+        </div>
+        <ul className="sstrip-key" aria-label="Key">
+          <li>
+            <i className="sec-swatch cut" /> Cut
+          </li>
+          <li>
+            <i className="sec-swatch fill" /> Fill
+          </li>
+        </ul>
+      </div>
+    </div>,
+    document.body,
   )
 }

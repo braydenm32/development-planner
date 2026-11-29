@@ -2,7 +2,8 @@
 
 import { describe, expect, it } from 'vitest'
 import { earthSummary } from '../summary'
-import { BAND_KEYS, deepestAlong, floorSaid, stripSummary } from '../../sectionStrip/words'
+import { BAND_KEYS, bandName, deepestAlong, floorSaid, stripSummary } from '../../sectionStrip/words'
+import { askRoom, useStripRoom } from '../../sectionStrip/store'
 
 describe('the Earthworks plan, in words', () => {
   it('gives the cut, the fill, the batters at the boundary and the retaining walls with their heights', () => {
@@ -54,5 +55,21 @@ describe('the live section, in words', () => {
   it('says what a level’s button does with keys, and where the floor went', () => {
     expect(BAND_KEYS).toMatch(/arrow keys move its floor/)
     expect(floorSaid('Living level', 45.84)).toBe('Living level floor RL 45.84')
+  })
+})
+
+describe('the live section on a phone (AP-17)', () => {
+  it('names a level by its first word on its band, so the tags leave the drawing room', () => {
+    expect(bandName('Living level')).toBe('Living')
+    expect(bandName('Ground floor')).toBe('Ground')
+    expect(bandName('Bedroom wing')).toBe('Bedroom wing')
+    expect(bandName('Level')).toBe('Level')
+  })
+
+  it('asks the shell to put the sheet away as it opens, each time anew', () => {
+    const before = useStripRoom.getState().asks
+    askRoom()
+    askRoom()
+    expect(useStripRoom.getState().asks).toBe(before + 2)
   })
 })
