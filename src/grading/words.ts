@@ -4,6 +4,7 @@
 import { useCheckTrees } from '../checks/siteTrees'
 import type { Survey } from '../lib/survey'
 import { bearingName } from '../lib/terrain'
+import { MOWABLE_BATTER, STEEPEST_FILL_BATTER } from '../plan/builderDefaults'
 import type { Plan } from '../plan/model'
 import type { Earth } from '../plan/useEarthworks'
 import type { WallSuggestion } from './suggest'
@@ -18,6 +19,21 @@ export function batterLabel(b: number): string {
 
 /** The slopes offered, steepest first, then a wall. */
 export const BATTER_CHOICES = [1, 1.5, 2, 3, 4, 0]
+
+/** Is this fill slope steeper than compacted fill should stand (STEEPEST_FILL_BATTER)? A wall (0) isn't a slope. */
+export const fillTooSteep = (b: number) => b > 0 && b < STEEPEST_FILL_BATTER
+
+/**
+ * The fill slopes offered: none steeper than STEEPEST_FILL_BATTER, then a wall. A plan saved with a
+ * steeper one keeps it, so `current` is offered too (and flagged where it's shown).
+ */
+export const fillBatterChoices = (current?: number) => BATTER_CHOICES.filter(b => !fillTooSteep(b) || b === current)
+
+/** A slope in words for a choice: the steep fill one says it's too steep, the mowable ones say so. */
+export function batterChoiceLabel(b: number, fill = false): string {
+  if (fill && fillTooSteep(b)) return `${batterLabel(b)}, too steep for fill`
+  return b >= MOWABLE_BATTER ? `${batterLabel(b)}, can be mown` : batterLabel(b)
+}
 
 /** Which side of the levelled ground a wall runs along, by compass: outward, to the right of a→b (site frame). */
 export function sideOf(s: Pick<WallSuggestion, 'a' | 'b'>): string {

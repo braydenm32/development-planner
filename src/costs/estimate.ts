@@ -7,6 +7,7 @@
 
 import { floorTypeInfo, type FloorTypeId } from '../plan/floorTypes'
 import { WET_ROOMS, type DesignQuantities } from '../plan/quantities'
+import { BULKING, looseVolume, SLEEPER_MAX_RETAINED } from '../plan/builderDefaults'
 import { contribution, DA_FEE_YEAR, daFee, LSL, longServiceLevy, NO_FEE_CONTEXT, type FeeContext } from './govFees'
 import type { CostsData, Quote, Who } from './model'
 import { CHOICE_GROUPS, CHOICES, choiceRate, finishFactor, finishGuide, finishLevel, GROUPS, HOUSE_GROUPS, RANGE, rateInfo, WORKS_GROUPS, type ChoiceGroup, type FinishLevel, type GroupId, type RateId, type Unit } from './rates'
@@ -197,9 +198,27 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   const e = q.earth
   const noEarth = 'Nothing levelled yet: draw the house’s walls'
   add('cut', 'cut', e?.cut ?? 0, { label: 'Dig out (cut)', from: 'From Cut & fill', dp: 1, target: { kind: 'cut' }, at: 'earthworks/cut-fill', missing: e ? null : noEarth })
-  add('fill', 'fill', e?.fill ?? 0, { label: 'Fill, placed and compacted', from: 'From Cut & fill', dp: 1, target: { kind: 'fill' }, at: 'earthworks/cut-fill', missing: e ? null : noEarth })
-  if (e && e.net >= 0.05) add('spoil', 'spoil', e.net, { label: 'Take away spare earth', from: 'Cut less fill, from Cut & fill', dp: 1, target: { kind: 'cut' }, at: 'earthworks/cut-fill' })
-  if (e && e.net <= -0.05) add('import', 'import', -e.net, { label: 'Bring in fill', from: 'Fill less cut, from Cut & fill', dp: 1, target: { kind: 'fill' }, at: 'earthworks/cut-fill' })
+  // Fill comes from the site's own cut as far as that goes, placed and compacted at the fill rate;
+  // only the rest is brought in, at the import rate, which already has placing and compacting in it.
+  const imported = e && e.net <= -0.05 ? -e.net : 0
+  add('fill', 'fill', e ? Math.max(0, e.fill - imported) : 0, {
+    label: 'Fill from the site, placed and compacted',
+    from: imported > 0 ? 'Fill, less what’s brought in, from Cut & fill' : 'From Cut & fill',
+    dp: 1,
+    target: { kind: 'fill' },
+    at: 'earthworks/cut-fill',
+    missing: e ? null : noEarth,
+  })
+  // Spare earth goes on the trucks loose: dug earth bulks up (BULKING), so it's priced at that volume.
+  if (e && e.net >= 0.05)
+    add('spoil', 'spoil', looseVolume(e.net), {
+      label: 'Take away spare earth (loose)',
+      from: `Cut less fill, ${e.net.toFixed(1)} m³ in the ground, bulked up by ${Math.round((BULKING - 1) * 100)}% once dug`,
+      dp: 1,
+      target: { kind: 'cut' },
+      at: 'earthworks/cut-fill',
+    })
+  if (imported > 0) add('import', 'import', imported, { label: 'Bring in fill, placed and compacted', from: 'Fill less cut, from Cut & fill', dp: 1, target: { kind: 'fill' }, at: 'earthworks/cut-fill' })
   for (const kind of ['sleeper', 'block'] as const) {
     const r = q.retaining[kind]
     if (!r.count) continue
@@ -210,16 +229,30 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       at: 'earthworks/retaining-walls',
     })
   }
-  // Walls nobody has drawn yet but the cut and fill need: its vertical edges, priced as block walls.
+  // Walls nobody has drawn yet but the cut and fill need: its vertical edges. Those holding back
+  // no more than SLEEPER_MAX_RETAINED, away from the house, are priced as sleeper walls; the rest
+  // (and the steps between the house's own pads) as block walls.
   const im = q.impliedRetaining
-  if (im?.count)
-    add('retaining-implied', 'retaining-block', im.face, {
-      label: 'Retaining walls the cut and fill imply (not drawn)',
-      from: `${plural(im.count, 'implied wall')}, ${im.length.toFixed(1)} m long, holding back up to ${im.maxHeight.toFixed(2)} m`,
-      dp: 1,
-      target: { kind: 'cut' },
-      at: 'earthworks/cut-fill',
-    })
+  if (im?.count) {
+    const sleeper = Math.min(im.face, im.sleeperFace ?? 0)
+    const from = `${plural(im.count, 'implied wall')}, ${im.length.toFixed(1)} m long, holding back up to ${im.maxHeight.toFixed(2)} m`
+    if (sleeper >= 0.05)
+      add('retaining-implied-sleeper', 'retaining-sleeper', sleeper, {
+        label: `Retaining walls the cut and fill imply (not drawn), sleepers up to ${SLEEPER_MAX_RETAINED.toFixed(1)} m`,
+        from,
+        dp: 1,
+        target: { kind: 'cut' },
+        at: 'earthworks/cut-fill',
+      })
+    if (im.face - sleeper >= 0.05 || sleeper < 0.05)
+      add('retaining-implied', 'retaining-block', sleeper >= 0.05 ? im.face - sleeper : im.face, {
+        label: sleeper >= 0.05 ? 'Retaining walls the cut and fill imply (not drawn), block' : 'Retaining walls the cut and fill imply (not drawn)',
+        from,
+        dp: 1,
+        target: { kind: 'cut' },
+        at: 'earthworks/cut-fill',
+      })
+  }
 
   // Slab and floor
   if (q.ground)

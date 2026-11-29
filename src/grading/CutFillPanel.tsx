@@ -26,7 +26,8 @@ import { useSunFacts } from '../sun/useSun'
 import { balancePreview, balanceRows, type BalancePreview, type CountFails } from './balance'
 import { closeBalance, useBalanceAsk } from './balanceAsk'
 import { BrushSection, ImpliedWalls, SuggestedWalls } from './GradingPanel'
-import { BATTER_CHOICES, batterLabel, useSuggestions } from './words'
+import { BATTER_CHOICES, batterChoiceLabel, batterLabel, fillBatterChoices, fillTooSteep, useSuggestions } from './words'
+import { MOWABLE_BATTER, STEEPEST_FILL_BATTER } from '../plan/builderDefaults'
 import { useBrush } from './store'
 import './grading.css'
 
@@ -279,17 +280,25 @@ function BalanceTable({ p }: { p: BalancePreview }) {
   )
 }
 
-/** The cut and fill slopes, with what a batter is said once. */
+/** The cut and fill slopes, with what a batter is said once. Fill is offered no steeper than compacted fill stands. */
 function SlopeFields({ plan }: { plan: Plan }) {
   const ew = earthworksOf(plan)
-  const options = BATTER_CHOICES.map(b => ({ id: b, label: batterLabel(b) }))
+  const cut = BATTER_CHOICES.map(b => ({ id: b, label: batterChoiceLabel(b) }))
+  const fill = fillBatterChoices(ew.fillBatter).map(b => ({ id: b, label: batterChoiceLabel(b, true) }))
   return (
     <div className="cf-slopes">
-      <Select label="Cut slope" value={ew.cutBatter} options={options} onChange={cutBatter => setEarthworks({ cutBatter })} />
-      <Select label="Fill slope" value={ew.fillBatter} options={options} onChange={fillBatter => setEarthworks({ fillBatter })} />
+      <Select label="Cut slope" value={ew.cutBatter} options={cut} onChange={cutBatter => setEarthworks({ cutBatter })} />
+      <Select label="Fill slope" value={ew.fillBatter} options={fill} onChange={fillBatter => setEarthworks({ fillBatter })} />
+      {fillTooSteep(ew.fillBatter) && (
+        <p className="notice small cf-steep-fill">
+          Fill at {batterLabel(ew.fillBatter)} is steeper than compacted fill stands: the building rules allow 1 in {STEEPEST_FILL_BATTER} at most, steeper only on rock with an
+          engineer’s design. Pick 1 in {STEEPEST_FILL_BATTER} or flatter, or a retaining wall.
+        </p>
+      )}
       <p className="muted small">
-        A batter is the slope the levelled ground is trimmed back at to meet the natural ground: 1 in 2 is 2 m across for every 1 m up. Retaining wall leaves a
-        vertical edge, a wall someone has to build.
+        A batter is the slope the levelled ground is trimmed back at to meet the natural ground: 1 in 2 is 2 m across for every 1 m up. Fill is offered no steeper than 1 in{' '}
+        {STEEPEST_FILL_BATTER}; cut steeper than 1 in 2 suits only firm clay or rock. 1 in {MOWABLE_BATTER} or flatter can be mown. Retaining wall leaves a vertical edge, a wall
+        someone has to build.
       </p>
     </div>
   )

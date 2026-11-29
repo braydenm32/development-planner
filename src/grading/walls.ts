@@ -7,6 +7,7 @@ import type { CheckTree } from '../checks/types'
 import type { PreparedPlatform } from '../lib/earthworks'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
+import { BLOCK_WALL_THICKNESS, proposedWallThickness } from '../plan/builderDefaults'
 import { fromSite, newId, sortedLevels, type Plan, type Wall } from '../plan/model'
 import { BENCH_PREFIX, isPadId, isPiersId, padSteps } from '../plan/platforms'
 import type { Earth } from '../plan/useEarthworks'
@@ -14,8 +15,8 @@ import { GRADE_CELL } from './model'
 import { needsEngineer } from '../checks/engineer'
 import { lineDir, segmentsOf, stepWhy, suggestWalls, type WallSuggestion } from './suggest'
 
-/** Thickness of a suggested wall: concrete block, as the retaining wall offer uses (m). */
-export const SUGGESTED_THICKNESS = 0.2
+/** Thickness of a suggested wall of unknown height: concrete block, as the retaining wall offer uses (m). */
+export const SUGGESTED_THICKNESS = BLOCK_WALL_THICKNESS
 
 const isHouse = (id: string | undefined) => isPadId(id) || isPiersId(id) || !!id?.startsWith('slab:')
 
@@ -152,7 +153,9 @@ export function stepWalls(earth: Earth | null): WallSuggestion[] {
  * levelled area is already levelled on its side, and the other side stays natural ground now the
  * walls stop the batter.
  */
-export function suggestedWalls(plan: Plan, s: Pick<WallSuggestion, 'path' | 'kind'>, origin: Vec2): Wall[] {
+export function suggestedWalls(plan: Plan, s: Pick<WallSuggestion, 'path' | 'kind'> & Partial<Pick<WallSuggestion, 'height' | 'step'>>, origin: Vec2): Wall[] {
+  // Sleepers for a low wall away from the house, block for a taller one or the step between the house's pads (builderDefaults).
+  const thickness = s.height === undefined || s.step ? SUGGESTED_THICKNESS : proposedWallThickness(s.height)
   const r3 = (p: Vec2): Vec2 => [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000]
   const level = sortedLevels(plan)[0]?.id ?? plan.levels[0]?.id ?? 'level_ground'
   const pts = s.path.map(p => r3(fromSite(p, plan.placement, origin)))
@@ -161,14 +164,14 @@ export function suggestedWalls(plan: Plan, s: Pick<WallSuggestion, 'path' | 'kin
     level,
     a,
     b,
-    thickness: SUGGESTED_THICKNESS,
+    thickness,
     kind: 'retaining',
     retain: { high: s.kind === 'cut' ? 'right' : 'left' },
   }))
 }
 
 /** The plan with the suggested walls added: one undo step. */
-export function addSuggestedWall(plan: Plan, s: Pick<WallSuggestion, 'path' | 'kind'>, origin: Vec2): { plan: Plan; walls: Wall[] } {
+export function addSuggestedWall(plan: Plan, s: Pick<WallSuggestion, 'path' | 'kind'> & Partial<Pick<WallSuggestion, 'height' | 'step'>>, origin: Vec2): { plan: Plan; walls: Wall[] } {
   const walls = suggestedWalls(plan, s, origin)
   return { plan: { ...plan, walls: [...plan.walls, ...walls] }, walls }
 }

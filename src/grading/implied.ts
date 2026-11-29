@@ -11,6 +11,7 @@
 import type { Survey } from '../lib/survey'
 import type { Earth } from '../plan/useEarthworks'
 import { needsEngineer } from '../checks/engineer'
+import { proposedWallThickness, SLEEPER_WALL_THICKNESS } from '../plan/builderDefaults'
 import { pathLength, type WallSuggestion } from './suggest'
 import { planImpliedWalls, stepWalls } from './walls'
 
@@ -30,6 +31,11 @@ export interface ImpliedTotals {
   maxHeight: number
   /** Their face, ground to ground (m²). */
   face: number
+  /**
+   * The face of those that would be concrete sleepers (src/plan/builderDefaults.ts): away from the
+   * house and holding back no more than SLEEPER_MAX_RETAINED. Missing in totals made before it was counted.
+   */
+  sleeperFace?: number
   engineer: number
 }
 
@@ -41,6 +47,7 @@ export function impliedTotals(walls: WallSuggestion[]): ImpliedTotals | null {
     length: walls.reduce((t, w) => t + pathLength(w.path), 0),
     maxHeight: Math.max(...walls.map(w => w.height)),
     face: walls.reduce((t, w) => t + w.face, 0),
+    sleeperFace: walls.filter(w => !w.step && proposedWallThickness(w.height) === SLEEPER_WALL_THICKNESS).reduce((t, w) => t + w.face, 0),
     engineer: walls.filter(w => needsEngineer(w.height)).length,
   }
 }

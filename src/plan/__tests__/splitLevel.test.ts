@@ -56,6 +56,8 @@ export function splitLevelPlan(split: 'slab' | 'piers' = 'slab'): Plan {
     stairs: [],
     furniture: [],
     placement: { e: 5011.68, n: 8017.25, rotation: -1.2, ffl: 45.1 },
+    // Hand-checked with the 0.5 m level area past the slab the app started with, saved as an older project has it.
+    earthworks: { margin: 0.5, cutBatter: 2, fillBatter: 2, subfloor: 0.4 },
     floorsByLevel: true,
   })
 }
