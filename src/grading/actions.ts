@@ -21,21 +21,26 @@ export function addedText(plan: Plan, walls: Wall[], survey: Pick<Survey, 'origi
   const returns = walls.filter(w => w !== main)
   const lengths = returns.map(w => `${wallLength(w).toFixed(1)} m`)
   const also = !returns.length ? '' : returns.length === 1 ? `, plus a ${lengths[0]} return` : `, plus returns of ${lengths.slice(0, -1).join(', ')} and ${lengths.at(-1)}`
-  if (!natural) return `Retaining wall added there${also}. Select it to change it.`
+  if (!natural) return `Retaining wall added there${also}. Its panel is open to change it.`
   const ground = earthFrom(natural, survey.boundary, earthInputs(plan, survey)).result.grid
   const held = Math.max(...walls.map(w => retainingProfile(w, plan, survey.origin, ground).maxHeight))
-  return `Retaining wall added there${also}, holding back up to ${held.toFixed(2)} m. Select it to change it.`
+  return `Retaining wall added there${also}, holding back up to ${held.toFixed(2)} m. Its panel is open to change it.`
 }
 
-/** Add a suggested wall to the plan (one undo step), and say so. */
+/**
+ * Add a suggested wall to the plan (one undo step), select it so its panel opens to change it (as
+ * after drawing one, TI-20), and say so.
+ */
 export function addSuggestion(s: WallSuggestion, survey: Pick<Survey, 'origin' | 'boundary'>, natural: Heightfield | null) {
   const st = usePlan.getState()
   if (!st.plan) return
   const { plan, walls } = addSuggestedWall(st.plan, s, survey.origin)
   st.commit(() => plan)
+  const main = walls.length ? walls.reduce((a, b) => (wallLength(b) > wallLength(a) ? b : a), walls[0]) : null
+  if (main) usePlan.getState().select({ type: 'wall', id: main.id })
   const after = usePlan.getState().plan
   showToast({
-    text: walls.length ? addedText(plan, walls, survey, natural) : 'Retaining wall added there. Select it to change it.',
+    text: walls.length ? addedText(plan, walls, survey, natural) : 'Retaining wall added there.',
     // Only while the wall is the last change, so Undo never takes back something else.
     undo: () => {
       if (usePlan.getState().plan === after) usePlan.getState().undo()

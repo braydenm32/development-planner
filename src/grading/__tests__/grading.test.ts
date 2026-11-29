@@ -231,6 +231,10 @@ describe('grading with a plan', () => {
     const text = useSafety.getState().toast!.text
     expect(text).toContain(`holding back up to ${most.toFixed(2)} m`)
     expect(text).toMatch(after.walls.length > 1 ? /plus (a [\d.]+ m return|returns of )/ : /^Retaining wall added there, holding/)
+    // The added wall is selected, its panel open to change it, as after drawing one (TI-20).
+    const sel = usePlan.getState().selection
+    expect(sel?.type === 'wall' && after.walls.some(w => w.id === sel.id && w.kind === 'retaining')).toBe(true)
+    expect(text).toMatch(/Its panel is open to change it\.$/)
     // A suggestion of two runs is a wall and its return, and says so.
     const w0 = after.walls[0]
     const main = { ...w0, id: 'main', a: [w0.a[0], w0.a[1]] as Vec2, b: [w0.a[0] + 8, w0.a[1]] as Vec2 }
