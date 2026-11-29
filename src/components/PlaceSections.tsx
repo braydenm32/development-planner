@@ -110,8 +110,8 @@ export function FloorLevel({ d, info }: { d: Loaded; info: PlacementInfo | null 
           </button>
         )}
       </div>
-      <BalanceBlock plan={plan} survey={d.survey} terrain={d.terrain} earth={d.earth} />
       <FloorResult d={d} />
+      <BalanceBlock plan={plan} survey={d.survey} terrain={d.terrain} earth={d.earth} />
       {split && <p className="muted small">Every level moves with it, keeping its height above this one. This is the one place the house’s floor level is set.</p>}
     </div>
   )
