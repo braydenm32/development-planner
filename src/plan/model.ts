@@ -6,7 +6,8 @@ import type { Stormwater } from '../drainage/model'
 import type { Vec2 } from '../lib/geom'
 import { normalizeGrading, type Grading } from '../grading/model'
 import type { SiteLocation } from '../sun/location'
-import { migrateFloorTypes, type FloorTypeId, type LevelFloor } from './floorTypes'
+import { LEVEL_AREA_PAST_SLAB, STEEPEST_FILL_BATTER } from './builderDefaults'
+import { levelBuildsAs, migrateFloorTypes, type FloorTypeId, type LevelFloor } from './floorTypes'
 import type { OpeningStyle } from './openingStyles'
 import type { RoomTypeId } from './roomTypes'
 import { linkStairs } from './stairs'
@@ -421,6 +422,14 @@ export interface Earthworks {
    */
   slabBed?: number
   /**
+   * How far below the finished floor the ground is dug under a waffle pod slab: the pods and their
+   * topping (m). Missing means the plan's slabBed if it was saved before depths went by floor type
+   * (no bedByType), else DEFAULT_WAFFLE_BED.
+   */
+  waffleBed?: number
+  /** The depths were set by floor type (Under the floor): a slab's depth no longer stands for a waffle pod slab's. */
+  bedByType?: boolean
+  /**
    * The design takes earth away (or brings it in) on purpose: "Out of balance" stays quiet. Missing
    * (older plans, and the default) means it's flagged.
    */
@@ -482,8 +491,11 @@ export const MAX_RISER = 0.19 // m
 
 /** The depth dug under a slab on ground unless the plan says otherwise: the slab and its bed (m). */
 export const DEFAULT_SLAB_BED = 0.3
+/** The depth dug under a waffle pod slab unless the plan says otherwise: 300 mm pods and an 85 mm topping (m). */
+export const DEFAULT_WAFFLE_BED = 0.385
 
-export const DEFAULT_EARTHWORKS: Earthworks = { margin: 0.5, cutBatter: 2, fillBatter: 2, subfloor: 0.4 }
+/** The earthworks settings a plan has until it saves its own; the builder's defaults are in ./builderDefaults.ts. */
+export const DEFAULT_EARTHWORKS: Earthworks = { margin: LEVEL_AREA_PAST_SLAB, cutBatter: 2, fillBatter: STEEPEST_FILL_BATTER, subfloor: 0.4 }
 
 export const AREA_KINDS: { id: AreaKind; label: string }[] = [
   { id: 'slab', label: 'Concrete slab' },
@@ -592,10 +604,27 @@ export function earthworksOf(plan: Plan): Earthworks {
   return { ...DEFAULT_EARTHWORKS, ...plan.earthworks }
 }
 
-/** How far below a floor the ground is dug under its slab (Earthworks › Ground, Under the floor): the pad is this far under the floor (m). */
-export function slabBedOf(plan: Pick<Plan, 'earthworks'>): number {
-  const v = plan.earthworks?.slabBed
-  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : DEFAULT_SLAB_BED
+const depth = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined)
+
+/** How far below its floor the ground is dug under a slab of this kind (Under the floor): the plan's own depth, else the floor type's (m). */
+export function padDepthFor(plan: Pick<Plan, 'earthworks'>, type: 'slab' | 'waffle'): number {
+  const ew = plan.earthworks
+  const slab = depth(ew?.slabBed)
+  if (type === 'slab') return slab ?? DEFAULT_SLAB_BED
+  // Before depths went by floor type one depth stood for every slab: a plan that saved one keeps it.
+  return depth(ew?.waffleBed) ?? (ew?.bedByType ? undefined : slab) ?? DEFAULT_WAFFLE_BED
+}
+
+/**
+ * How far below a level's floor the ground is dug under its slab: the pad is this far under the
+ * floor (m). It goes by the level's floor type (a waffle pod slab sits deeper than a slab on
+ * ground); with no level given, the lowest one's.
+ */
+export function slabBedOf(plan: Pick<Plan, 'earthworks'> & { levels?: Level[] }, levelId?: string): number {
+  const levels = plan.levels
+  if (!levels?.length) return padDepthFor(plan, 'slab')
+  const id = levelId ?? [...levels].sort((a, b) => a.elevation - b.elevation)[0].id
+  return padDepthFor(plan, levelBuildsAs({ levels }, id) === 'waffle' ? 'waffle' : 'slab')
 }
 
 export function wallLength(w: Pick<Wall, 'a' | 'b'>): number {

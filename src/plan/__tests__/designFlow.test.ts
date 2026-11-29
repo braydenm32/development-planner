@@ -31,7 +31,7 @@ import {
 } from '../floorTypes'
 import { pointInPolygon } from '../../lib/geom'
 import { buildingOutline, planarFaces, roomShape } from '../geometry'
-import { FLOOR_STRUCTURE, floorRL, houseWalls, normalizePlan, type Plan, type Wall } from '../model'
+import { DEFAULT_SLAB_BED, DEFAULT_WAFFLE_BED, earthworksOf, FLOOR_STRUCTURE, floorRL, houseWalls, normalizePlan, slabBedOf, type Plan, type Wall } from '../model'
 import { addLevelAbove, addRoom, addWall, updateRoom } from '../ops'
 import { earthworksPlatforms, MIN_BENCH, pierOutlines } from '../platforms'
 import { retainingProfile } from '../retaining'
@@ -140,11 +140,21 @@ describe('floor types', () => {
     expect(levelFloorType(odd, L)).toBeUndefined()
   })
 
-  it('build a waffle pod slab like a slab on ground: a levelled pad', () => {
+  it('build a waffle pod slab like a slab on ground, a levelled pad, dug deeper for its pods (CE-08, FL-06)', () => {
     const slab = setLevelFloorType(garageFloor(), L, 'slab')
     const waffle = setLevelFloorType(garageFloor(), L, 'waffle')
     expect(waffle.rooms.every(r => onPad(waffle, r) && !onNaturalGround(waffle, r))).toBe(true)
-    expect(earthworksPlatforms(waffle, [1000, 1000])).toEqual(earthworksPlatforms(slab, [1000, 1000]))
+    // The same pad, its level the pods and topping below the floor rather than the slab and its bed.
+    const pads = (p: Plan) => earthworksPlatforms(p, [1000, 1000])
+    expect(pads(waffle).map(p => ({ ...p, level: 0 }))).toEqual(pads(slab).map(p => ({ ...p, level: 0 })))
+    expect(pads(slab)[0].level - pads(waffle)[0].level).toBeCloseTo(DEFAULT_WAFFLE_BED - DEFAULT_SLAB_BED, 9)
+    expect(slabBedOf(waffle)).toBe(DEFAULT_WAFFLE_BED)
+    // Its own depth, set under the floor, moves only the waffle pod slab's pad.
+    const deep = { ...waffle, earthworks: { ...earthworksOf(waffle), waffleBed: 0.31, bedByType: true } }
+    expect(slabBedOf(deep)).toBe(0.31)
+    expect(slabBedOf({ ...slab, earthworks: deep.earthworks })).toBe(DEFAULT_SLAB_BED)
+    // A plan saved when one depth stood for every slab keeps it for its waffle pod slab too.
+    expect(slabBedOf({ ...waffle, earthworks: { ...earthworksOf(waffle), slabBed: 0.15 } })).toBe(0.15)
     expect(pierOutlines(waffle)).toEqual([])
     expect(roomFloorNote(waffle, waffle.rooms[0])).toBe('waffle pod slab')
     expect(roomFloorNote(slab, slab.rooms[0])).toBeUndefined()

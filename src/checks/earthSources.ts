@@ -5,9 +5,10 @@
 
 import { groundSourceAt, type EarthworksResult, type GroundSource, type PreparedEarthworks } from '../lib/earthworks'
 import type { Vec2 } from '../lib/geom'
+import { levelBuildsAs } from '../plan/floorTypes'
 import { BENCH_PREFIX, isPadId, isPiersId, PAD_ID, PIERS_ID } from '../plan/platforms'
 import { levelById, sortedLevels, type Plan } from '../plan/model'
-import { isPieceId, PIECE_PREFIX } from '../plan/groundPieces'
+import { isPieceId, pieceIdOf, SURROUND_SUFFIX } from '../plan/groundPieces'
 
 /** What a platform is, for the earthworks checks: the part of the design that makes it, and where it's changed. */
 export interface EarthSource {
@@ -34,7 +35,12 @@ const levelOf = (plan: Plan, id: string, prefix: string) => {
 export function earthSource(plan: Plan, id: string | undefined, how: EarthSource['how']): EarthSource {
   if (!id) return { id: '', kind: 'other', how, name: 'other levelled ground' }
   if (isPadId(id)) return { id, kind: 'pad', how, name: `${levelOf(plan, id, PAD_ID)}'s slab pad` }
-  if (isPiersId(id)) return { id, kind: 'piers', how, name: `the clearance dug under ${levelOf(plan, id, PIERS_ID)} on piers` }
+  if (isPiersId(id)) {
+    // A framed level's clearance is the gap under its framing, as a floor on piers has.
+    const lv = id === PIERS_ID ? sortedLevels(plan)[0] : levelById(plan, id.slice(PIERS_ID.length + 1))
+    const framed = !!lv && levelBuildsAs(plan, lv.id) === 'framed'
+    return { id, kind: 'piers', how, name: `the clearance dug under ${levelOf(plan, id, PIERS_ID)}${framed ? '’s framing' : ' on piers'}` }
+  }
   if (id.startsWith('slab:')) {
     const a = plan.areas.find(x => x.id === id.slice(5))
     return { id, kind: 'slab', how, name: a ? `the slab “${a.name}”` : 'a slab', ...(a ? { areaId: a.id } : {}) }
@@ -45,8 +51,9 @@ export function earthSource(plan: Plan, id: string | undefined, how: EarthSource
   }
   if (id.startsWith('grade:')) return { id, kind: 'painted', how, name: 'ground painted with the Cut or Fill brush' }
   if (isPieceId(id)) {
-    const f = plan.furniture.find(x => x.id === id.slice(PIECE_PREFIX.length))
+    const f = plan.furniture.find(x => x.id === pieceIdOf(id))
     const what = f?.kind === 'tank' ? 'tank' : 'pool'
+    if (id.endsWith(SURROUND_SUFFIX)) return { id, kind: 'piece', how, name: `the level paving round the ${what}` }
     return { id, kind: 'piece', how, name: f?.ground?.sits === 'above' ? `the level base under the ${what}` : `the hole dug for the ${what}` }
   }
   const drive = plan.areas.find(a => a.id === id)

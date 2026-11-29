@@ -71,10 +71,13 @@ export const BENCH_PREFIX = 'bench:'
 export const slabPlatformId = (areaId: string) => `slab:${areaId}`
 
 /**
- * RL of the levelled ground under a floor's slab: the house pad, the slab's bed (Earthworks › Ground, Under the floor)
+ * RL of the levelled ground under a floor's slab: the house pad, the slab's bed (Under the floor, by the level's floor type)
  * below the floor. With no level given (or one that isn't in the plan), the lowest floor's.
  */
-export const housePadRL = (plan: Plan, levelId?: string) => floorRL(plan, levelId !== undefined && levelById(plan, levelId) ? levelId : undefined) - slabBedOf(plan)
+export const housePadRL = (plan: Plan, levelId?: string) => {
+  const id = levelId !== undefined && levelById(plan, levelId) ? levelId : undefined
+  return floorRL(plan, id) - slabBedOf(plan, id)
+}
 
 /**
  * The RL a side of a retaining wall is levelled to. 'pad' is the pad of the level the wall is beside
@@ -182,6 +185,27 @@ export function openWallOutlines(plan: Plan, levelId: string, outlines = buildin
   return out
 }
 
+/** How finely an outline is read for whether other outlines cover it (m). */
+const COVER_STEP = 0.5
+
+/** Is the ring all inside `rings` (read about every half metre, just inside its edge)? */
+function coveredBy(ring: Vec2[], rings: Vec2[][]): boolean {
+  if (!rings.length || ring.length < 3) return false
+  const xs = ring.map(p => p[0])
+  const ys = ring.map(p => p[1])
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  const nx = Math.max(1, Math.ceil((x1 - x0) / COVER_STEP))
+  const ny = Math.max(1, Math.ceil((y1 - y0) / COVER_STEP))
+  for (let i = 0; i <= nx; i++)
+    for (let j = 0; j <= ny; j++) {
+      // Pulled a few centimetres in from the box's edge, so a wall line shared with the level below counts as covered.
+      const x = Math.min(Math.max(x0 + ((x1 - x0) * i) / nx, x0 + 0.05), x1 - 0.05)
+      const y = Math.min(Math.max(y0 + ((y1 - y0) * j) / ny, y0 + 0.05), y1 - 0.05)
+      if (pointInPolygon(x, y, ring) && !rings.some(r => pointInPolygon(x, y, r))) return false
+    }
+  return true
+}
+
 /** Narrowest level ground beside a retaining wall (m): enough to measure the wall's height on it. */
 export const MIN_BENCH = 0.5
 
@@ -199,15 +223,24 @@ export function earthworksPlatforms(plan: Plan, origin: Vec2): Platform[] {
   // sits over a lower one that is already on the ground, the lower one is what's under it there.
   const below: Vec2[][] = []
   for (const lv of sortedLevels(plan)) {
-    if (levelBuildsAs(plan, lv.id) === 'framed') continue
     const floor = floorRL(plan, lv.id)
     const outlines = buildingOutline(planarFaces(plan.walls.filter(w => w.level === lv.id))).outlines
+    if (levelBuildsAs(plan, lv.id) === 'framed') {
+      // A framed floor is framed over the ground, which is left as it is, but it needs the same gap
+      // under its framing as a floor on piers: where the ground is higher than that (a split level's
+      // upper wing over rising ground), it's cut back, right to the floor's edge and battered from
+      // there: a framed floor has no slab edge to work round. Over a lower level on the ground, that
+      // level is what's under it.
+      const open = outlines.filter(r => !coveredBy(r, below))
+      if (open.length) out.push({ id: piersId(plan, lv.id), include: open.map(site), exclude: below.map(site), level: floor - FLOOR_STRUCTURE - ew.subfloor, fill: false, margin: 0 })
+      continue
+    }
     const piers = pierOutlines(plan, lv.id)
     // Walls that don't close into a room stand on their own footings, levelled with the floor.
     const open = openWallOutlines(plan, lv.id, outlines)
     if (outlines.length || open.length) {
       const stops = padStops(plan, lv.id, outlines)
-      out.push({ id: padId(plan, lv.id), include: [...outlines, ...open].map(site), exclude: [...piers, ...stops, ...below].map(site), level: floor - slabBedOf(plan), fill: true, pad: true })
+      out.push({ id: padId(plan, lv.id), include: [...outlines, ...open].map(site), exclude: [...piers, ...stops, ...below].map(site), level: floor - slabBedOf(plan, lv.id), fill: true, pad: true })
     }
     if (piers.length) {
       out.push({ id: piersId(plan, lv.id), include: piers.map(site), exclude: below.map(site), level: floor - FLOOR_STRUCTURE - ew.subfloor, fill: false })

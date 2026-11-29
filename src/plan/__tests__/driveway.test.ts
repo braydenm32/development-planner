@@ -47,7 +47,8 @@ function site(drive?: DriveLevels, room = 'Garage', pts?: Vec2[]): { plan: Plan;
     ],
     ...(drive ? { drive } : {}),
   }
-  plan = { ...plan, areas: [area] }
+  // Measured with the 0.5 m level area past the slab the app started with, saved as an older project has it.
+  plan = { ...plan, areas: [area], earthworks: { margin: 0.5, cutBatter: 2, fillBatter: 2, subfloor: 0.4 } }
   return { plan, area }
 }
 

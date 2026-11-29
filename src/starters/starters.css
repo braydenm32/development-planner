@@ -100,6 +100,13 @@
   color: var(--sc-muted);
 }
 
+.sc-blurb {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--sc-muted);
+  white-space: normal;
+}
+
 .sc-sheet {
   width: min(760px, calc(100vw - 32px));
 }

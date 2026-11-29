@@ -347,7 +347,7 @@ const SPLIT_GOING = 0.27
 const split: StarterSpec = {
   id: 'split-3',
   name: 'Split-level for a sloping block',
-  blurb: 'For a block that rises from the street: garage and living in front, three bedrooms a half flight up at the back.',
+  blurb: 'Garage and living in front, three bedrooms a half flight up at the back, or down if your block falls away from the street.',
   levels: [
     {
       name: 'Entry level',
@@ -390,7 +390,9 @@ const split: StarterSpec = {
     {
       name: 'Bedroom level',
       elevation: HALF_FLIGHT,
-      floor: 'framed',
+      // A slab on its own pad, a step up from the entry level's: built on the rising ground at the
+      // back, a framed floor here would be in the ground (CE-01).
+      floor: 'slab',
       outline: rect(12, 5.4, 0, 9.6),
       inside: [
         [[0, 10.8], [12, 10.8]],
@@ -425,6 +427,58 @@ const split: StarterSpec = {
   stairs: [{ from: 0, to: 1, at: [10.2, 9.6 - 0.135 - 6 * SPLIT_GOING], angle: 90, going: SPLIT_GOING }],
 }
 
+/** How deep the downslope version's bedroom-level hall is, for the half flight down to land in (m). */
+const DOWN_HALL = 2.7
+
+/**
+ * The same house for a block that falls away from the street (NU-01): the entry level at the
+ * street, as before, and the bedroom wing a half flight down at the back, on the lower ground. Its
+ * hall is deeper, so the stair down from the living room lands in it. Put on a block in place of
+ * the upslope version when the ground under the house falls to the back (./place.ts).
+ */
+const splitDown: StarterSpec = {
+  id: 'split-3-down',
+  name: 'Split-level for a sloping block',
+  blurb: split.blurb,
+  levels: [
+    {
+      name: 'Bedroom level',
+      floor: 'slab',
+      outline: rect(12, 4.2 + DOWN_HALL, 0, 9.6),
+      inside: [
+        [[0, 9.6 + DOWN_HALL], [12, 9.6 + DOWN_HALL]],
+        [[4.2, 9.6 + DOWN_HALL], [4.2, 13.8 + DOWN_HALL]],
+        [[6.6, 9.6 + DOWN_HALL], [6.6, 13.8 + DOWN_HALL]],
+        [[9.3, 9.6 + DOWN_HALL], [9.3, 13.8 + DOWN_HALL]],
+      ],
+      rooms: [
+        { type: 'bedroom', at: [2.1, 11.7 + DOWN_HALL], name: 'Main bedroom' },
+        { type: 'bedroom', at: [7.95, 11.7 + DOWN_HALL] },
+        { type: 'bedroom', at: [10.65, 11.7 + DOWN_HALL] },
+        { type: 'bathroom', at: [5.4, 11.7 + DOWN_HALL] },
+        { type: 'hall', at: [4, 9.6 + DOWN_HALL / 2] },
+      ],
+      openings: [
+        gap(10.2, 9.6, 1),
+        door(2.1, 9.6 + DOWN_HALL),
+        door(5.4, 9.6 + DOWN_HALL),
+        door(7.95, 9.6 + DOWN_HALL),
+        door(11.2, 9.6 + DOWN_HALL),
+        win(2.1, 13.8 + DOWN_HALL, 1.8),
+        win(0, 11.7 + DOWN_HALL, 1.5),
+        highWin(5.4, 13.8 + DOWN_HALL),
+        win(7.95, 13.8 + DOWN_HALL, 1.5),
+        win(10.65, 13.8 + DOWN_HALL, 1.5),
+        win(12, 11.7 + DOWN_HALL, 1.2),
+      ],
+      roof: true,
+    },
+    { ...split.levels[0], elevation: HALF_FLIGHT },
+  ],
+  // Six treads up from the bedroom level's hall to the living room, the top one at the wall between.
+  stairs: [{ from: 0, to: 1, at: [10.2, 9.6 + 0.135 + 6 * SPLIT_GOING], angle: 270, going: SPLIT_GOING }],
+}
+
 const studio: StarterSpec = {
   id: 'studio-1',
   name: 'Studio or granny flat',
@@ -452,19 +506,27 @@ const studio: StarterSpec = {
 /** Every starter, smallest first. */
 export const STARTER_SPECS: StarterSpec[] = [studio, compact, narrow, family3, split, family4, twoStorey]
 
+/** Starters drawn the other way for a block that falls away from the street, by the starter's id. */
+export const DOWNSLOPE_SPECS: Record<string, StarterSpec> = { [split.id]: splitDown }
+
 export interface Starter {
   id: string
   name: string
   blurb: string
   /** The house as an ordinary plan, at the origin (see buildStarter). */
   plan: Plan
+  /** A split level's other version, stepping down to the back, for a block that falls away from the street. */
+  downslope?: Plan
 }
 
 let built: Starter[] | null = null
 
 /** The starters, built once. */
 export function starters(): Starter[] {
-  built ??= STARTER_SPECS.map(s => ({ id: s.id, name: s.name, blurb: s.blurb, plan: buildStarter(s) }))
+  built ??= STARTER_SPECS.map(s => {
+    const down = DOWNSLOPE_SPECS[s.id]
+    return { id: s.id, name: s.name, blurb: s.blurb, plan: buildStarter(s), ...(down ? { downslope: buildStarter(down) } : {}) }
+  })
   return built
 }
 

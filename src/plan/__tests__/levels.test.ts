@@ -173,8 +173,18 @@ describe('a pad for every level built on the ground', () => {
     expect(pierOutlines(piers, MID)).toHaveLength(1)
     expect(earthworksPlatforms(piers, survey.origin).some(p => p.id === `piers:${MID}` && !p.fill)).toBe(true)
     expect(onPad(piers, { level: MID })).toBe(false)
+    // A framed one has no pad, but keeps the same gap clear under its framing as piers do (CE-01):
+    // the ground there is only ever cut back, never filled, to the same level.
     const framed = setLevelFloorType(split(), MID, 'framed')
-    expect(earthworksPlatforms(framed, survey.origin).some(p => p.id?.includes(MID))).toBe(false)
+    const own = earthworksPlatforms(framed, survey.origin).filter(p => p.id?.includes(MID))
+    const underPiers = earthworksPlatforms(piers, survey.origin).find(p => p.id === `piers:${MID}`)!
+    expect(own).toEqual([{ ...underPiers, include: own[0].include, margin: 0 }])
+    expect(own[0].fill).toBe(false)
+  })
+
+  it('keeps no clearance under a framed level that sits all over a lower one', () => {
+    const top = earthworksPlatforms(split(), survey.origin).filter(p => p.id?.includes(TOP))
+    expect(top).toEqual([])
   })
 
   it('counts a split level built on the ground as ground floor in the costs, not as framed', () => {

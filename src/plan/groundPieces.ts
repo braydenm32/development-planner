@@ -14,17 +14,39 @@ import { furnitureCorners, furnitureSolids, furnitureToPlan } from './furniture'
 import { buildingOutline, planarFaces } from './geometry'
 import { houseWalls, sortedLevels, toSite, type Furniture, type PieceGround, type Plan } from './model'
 
-/** The pieces that can go in the ground (how a new one sits is its catalogue entry's `sits`): their usual and deepest depths. */
-const KINDS: Record<string, { depth: (f: Furniture) => number; max: (f: Furniture) => number }> = {
-  pool: { depth: () => 1.5, max: () => 3.5 },
+/**
+ * The pieces that can go in the ground (how a new one sits is its catalogue entry's `sits`): their
+ * usual and deepest depths, how much deeper than that the hole is dug for what it stands on (a
+ * pool's shell floor and bedding, a tank's sand bed), and where its top edge goes with nothing typed:
+ * a pool's coping at the mean ground with a level surround cut and filled round it (TI-18), a tank's
+ * lid at the highest corner so it's buried.
+ */
+const KINDS: Record<string, { depth: (f: Furniture) => number; max: (f: Furniture) => number; base: number; topAt: 'mean' | 'highest' }> = {
+  pool: { depth: () => 1.5, max: () => 3.5, base: 0.2, topAt: 'mean' },
   // Buried to its own height, its lid is at the ground.
-  tank: { depth: f => f.height, max: f => f.height },
+  tank: { depth: f => f.height, max: f => f.height, base: 0.1, topAt: 'highest' },
 }
+
+/** Room dug round a piece set in the ground to build or set it in, backfilled afterwards (m each side). */
+export const WORKING_ROOM = 0.3
+
+/** The level paving round a pool, at its coping, before the ground slopes away (m). */
+export const POOL_SURROUND = 1
 
 /** Ids of the earthworks a piece makes start with this, so they can be told from the house's. */
 export const PIECE_PREFIX = 'piece:'
 export const isPieceId = (id: string | undefined) => !!id?.startsWith(PIECE_PREFIX)
 export const piecePlatformId = (furnitureId: string) => `${PIECE_PREFIX}${furnitureId}`
+/** The level paving round a pool's coping: one of the pool's own earthworks. */
+export const SURROUND_SUFFIX = ':surround'
+/** The piece a platform id belongs to (its dig or its surround), or null for one that isn't a piece's. */
+export const pieceIdOf = (id: string | undefined): string | null => (isPieceId(id) ? id!.slice(PIECE_PREFIX.length).replace(/:surround$/, '') : null)
+/** Is this platform one of this piece's own (its dig, its base, its surround)? */
+export const isPiecesOwn = (furnitureId: string, id: string | undefined) => pieceIdOf(id) === furnitureId
+/** Where a piece's top edge goes with none typed: a pool's coping at the mean ground, a tank's lid at the highest corner. */
+export const defaultTopAt = (kind: string): 'mean' | 'highest' => KINDS[kind]?.topAt ?? 'highest'
+/** How much deeper than its floor a piece's hole is dug, for what it stands on (m). */
+export const pieceBed = (kind: string) => KINDS[kind]?.base ?? 0
 
 /** Whether a kind of piece has the ground options at all (a pool, a tank). */
 export const sitsInGround = (kind: string) => kind in KINDS
@@ -68,6 +90,12 @@ export interface PieceSpec {
   base?: number
   /** Its sides are walls (a pool's shell): the 3D ground steps straight down inside them. */
   walled: boolean
+  /** Dug this much deeper than its floor, for what it stands on (m). Missing: none. */
+  bed?: number
+  /** Where its top edge goes with none typed. Missing: the highest corner. */
+  topAt?: 'mean' | 'highest'
+  /** A level surround is cut and filled round it at its top edge (a pool's paving). */
+  surround?: boolean
 }
 
 const finite = (v: number | undefined) => (v !== undefined && Number.isFinite(v) ? v : undefined)
@@ -87,6 +115,9 @@ export function pieceSpecs(plan: Plan, origin: Vec2): PieceSpec[] {
       ...(finite(g.top) !== undefined ? { top: g.top } : {}),
       ...(finite(g.base) !== undefined ? { base: g.base } : {}),
       walled: ring.length === 4,
+      bed: KINDS[f.kind]?.base ?? 0,
+      topAt: KINDS[f.kind]?.topAt ?? 'highest',
+      surround: f.kind === 'pool',
     })
   }
   return out
@@ -119,9 +150,9 @@ export function meanGround(ring: Vec2[], ground: Ground): number {
 /** A piece's levels once the ground is read: in the ground, its top edge and floor; above it, its base. */
 export type PieceLevels = { sits: 'in'; top: number; floor: number } | { sits: 'above'; base: number }
 
-export function pieceLevels(spec: Pick<PieceSpec, 'sits' | 'ring' | 'depth' | 'top' | 'base'>, natural: Ground): PieceLevels {
+export function pieceLevels(spec: Pick<PieceSpec, 'sits' | 'ring' | 'depth' | 'top' | 'base' | 'topAt'>, natural: Ground): PieceLevels {
   if (spec.sits === 'in') {
-    const top = spec.top ?? highestGround(spec.ring, natural)
+    const top = spec.top ?? (spec.topAt === 'mean' ? meanGround(spec.ring, natural) : highestGround(spec.ring, natural))
     return { sits: 'in', top, floor: top - spec.depth }
   }
   return { sits: 'above', base: spec.base ?? meanGround(spec.ring, natural) }
@@ -137,8 +168,13 @@ export function piecePlatforms(specs: PieceSpec[], natural: Ground): { platforms
   for (const s of specs) {
     const lv = pieceLevels(s, natural)
     if (lv.sits === 'in') {
-      // Dug straight down to its floor; where its top stands above the ground, it stands proud (no fill).
-      platforms.push({ id: piecePlatformId(s.id), include: [s.ring], exclude: [], level: lv.floor, fill: false, fixed: true, sheer: true })
+      // Dug straight down to its floor and what it stands on. The working room round it is dug and
+      // backfilled once it's in, so it's in the cut and the fill but not the finished ground (CE-13).
+      const deep = s.depth + (s.bed ?? 0)
+      platforms.push({ id: piecePlatformId(s.id), include: [s.ring], exclude: [], level: lv.floor - (s.bed ?? 0), fill: false, fixed: true, sheer: true, extra: workingRoom(s.ring, s.walled) * deep })
+      // A pool's coping has level paving round it: cut on the high side, filled on the low side up to
+      // the coping and battered away, so its shell never stands out of the ground (TI-18).
+      if (s.surround) platforms.push({ id: `${piecePlatformId(s.id)}${SURROUND_SUFFIX}`, include: [s.ring], exclude: [], level: lv.top, fill: true, fixed: true, soft: true, margin: POOL_SURROUND })
       if (s.walled) s.ring.forEach((a, i) => strips.push({ a, b: s.ring[(i + 1) % s.ring.length], half: SHELL_HALF, shell: true }))
     } else {
       // A level base the size of its footprint plus the usual margin, as a slab's.
@@ -146,6 +182,16 @@ export function piecePlatforms(specs: PieceSpec[], natural: Ground): { platforms
     }
   }
   return { platforms, strips }
+}
+
+/** The plan area of the working room round a footprint (m²): a band WORKING_ROOM wide, its corners square for a walled one, round for a tank. */
+function workingRoom(ring: Vec2[], walled: boolean): number {
+  let perimeter = 0
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]
+    perimeter += Math.hypot(b[0] - a[0], b[1] - a[1])
+  })
+  return perimeter * WORKING_ROOM + (walled ? 4 : Math.PI) * WORKING_ROOM * WORKING_ROOM
 }
 
 /** How far under its top edge a pool's water sits (m). */

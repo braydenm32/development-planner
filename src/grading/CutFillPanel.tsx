@@ -12,6 +12,7 @@ import { DemFlag } from '../map/DemNotes'
 import { useFoldFocus } from '../nav/foldFocus'
 import { navigate } from '../nav/router'
 import { balancedFloorRL, crossedBoundaries, slabBedOnly } from '../plan/keyNumbers'
+import { slabDish } from '../plan/levelGround'
 import { earthworksOf, floorRL, slabBedOf, type Earthworks, type Plan } from '../plan/model'
 import { housePadRL } from '../plan/platforms'
 import { isPieceId } from '../plan/groundPieces'
@@ -20,9 +21,13 @@ import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { askBalance } from './balanceAsk'
 import { useProjects } from '../projects/session'
+import { showToast } from '../safety/store'
 import { levelWords } from '../start/sketch'
 import { BrushSection, ImpliedWalls, SuggestedWalls } from './GradingPanel'
-import { BATTER_CHOICES, batterLabel, useSuggestions } from './words'
+import { UnderTheFloor } from './UnderTheFloor'
+import { PoolsAndTanks } from './PoolsAndTanks'
+import { BATTER_CHOICES, batterChoiceLabel, batterLabel, fillBatterChoices, fillTooSteep, useSuggestions } from './words'
+import { BULKING, looseVolume, MOWABLE_BATTER, STEEPEST_FILL_BATTER } from '../plan/builderDefaults'
 import { useBrush } from './store'
 import './grading.css'
 
@@ -55,6 +60,7 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
       {has ? (
         <>
           <Results plan={plan} earth={earth} />
+          <DishNote plan={plan} survey={survey} terrain={terrain} earth={earth} />
           {bedOnly && (
             <p className="muted small cf-bed">
               The earth to take away is no more than the slab’s own {Math.round(slabBedOf(plan) * 1000)} mm bed (the site scrape under the slab), so nothing is out of balance. Change that
@@ -95,6 +101,8 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
         <p className="muted small">Draw walls on the lowest level, or a concrete slab, or paint ground with the grading brush below, to see cut and fill.</p>
       )}
       <SlopeFields plan={plan} />
+      <UnderTheFloor plan={plan} />
+      <PoolsAndTanks plan={plan} earth={earth} />
       <Fold id="brush" title="Grading brush" open={brushOn || (plan.grading?.areas.length ?? 0) > 0}>
         <BrushSection plan={plan} earth={earth} />
       </Fold>
@@ -116,6 +124,44 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
   )
 }
 
+/**
+ * A slab sunk in a dish (CE-04): the ground round it is higher on every side, so water has nowhere
+ * to go but against the slab. Says so, and offers the floor that puts its pad at the lowest ground.
+ */
+function DishNote({ plan, survey, terrain, earth }: Props & { earth: Earth }) {
+  const dish = useMemo(() => slabDish(plan, survey.origin, terrain.grid, earth.result.grid), [plan, survey.origin, terrain.grid, earth])
+  if (!dish) return null
+  const ffl = floorRL(plan)
+  const by = dish.floor - ffl
+  return (
+    <div className="notice small cf-dish">
+      <p>
+        The slab sits in a dish: the ground round it is at least {Math.round(dish.rise * 1000)} mm above its pad on every side, so rain has nowhere to go but against the house.
+        A builder sets a slab’s edge about 150 mm above the ground with the ground falling away from it.
+      </p>
+      {by > 0.005 && (
+        <div className="row">
+          <button
+            className="secondary"
+            onClick={() => {
+              usePlan.getState().commit(p => ({ ...p, placement: { ...p.placement, ffl: p.placement.ffl + by } }))
+              const after = usePlan.getState().plan
+              showToast({
+                text: `Floor raised ${Math.round(by * 1000)} mm, to RL ${dish.floor.toFixed(2)}, so the slab’s pad is at the lowest ground round it.`,
+                undo: () => {
+                  if (usePlan.getState().plan === after) usePlan.getState().undo()
+                },
+              })
+            }}
+          >
+            Raise the floor to RL {dish.floor.toFixed(2)}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** The numbers: the pad, cut, fill, what's left over, and the deepest cut and fill. */
 function Results({ plan, earth }: { plan: Plan; earth: Earth }) {
   const r = earth.result
@@ -127,7 +173,11 @@ function Results({ plan, earth }: { plan: Plan; earth: Earth }) {
       <Row label="House pad (under the slab)" value={levelWords(housePadRL(plan), sketch)} />
       <Row label="Cut" value={`${r.cut.toFixed(1)} m³`} strong />
       <Row label="Fill" value={`${r.fill.toFixed(1)} m³`} strong />
-      <Row label={net >= 0 ? 'Left over to take away' : 'Extra fill to bring in'} value={`${Math.abs(net).toFixed(1)} m³`} />
+      <Row
+        label={net >= 0 ? 'Left over to take away' : 'Extra fill to bring in'}
+        // Dug earth bulks up once it's loose: the trucks carry about a quarter more (builderDefaults).
+        value={net >= 0.05 ? `${net.toFixed(1)} m³, about ${looseVolume(net).toFixed(1)} m³ loose` : `${Math.abs(net).toFixed(1)} m³`}
+      />
       <Row label="Deepest cut · fill" value={`${r.maxCut.toFixed(2)} · ${r.maxFill.toFixed(2)} m`} />
       <PiecesRow earth={earth} />
     </dl>
@@ -154,17 +204,25 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   )
 }
 
-/** The cut and fill slopes, with what a batter is said once. */
+/** The cut and fill slopes, with what a batter is said once. Fill is offered no steeper than compacted fill stands. */
 function SlopeFields({ plan }: { plan: Plan }) {
   const ew = earthworksOf(plan)
-  const options = BATTER_CHOICES.map(b => ({ id: b, label: batterLabel(b) }))
+  const cut = BATTER_CHOICES.map(b => ({ id: b, label: batterChoiceLabel(b) }))
+  const fill = fillBatterChoices(ew.fillBatter).map(b => ({ id: b, label: batterChoiceLabel(b, true) }))
   return (
     <div className="cf-slopes">
-      <Select label="Cut slope" value={ew.cutBatter} options={options} onChange={cutBatter => setEarthworks({ cutBatter })} />
-      <Select label="Fill slope" value={ew.fillBatter} options={options} onChange={fillBatter => setEarthworks({ fillBatter })} />
+      <Select label="Cut slope" value={ew.cutBatter} options={cut} onChange={cutBatter => setEarthworks({ cutBatter })} />
+      <Select label="Fill slope" value={ew.fillBatter} options={fill} onChange={fillBatter => setEarthworks({ fillBatter })} />
+      {fillTooSteep(ew.fillBatter) && (
+        <p className="notice small cf-steep-fill">
+          Fill at {batterLabel(ew.fillBatter)} is steeper than compacted fill stands: the building rules allow 1 in {STEEPEST_FILL_BATTER} at most, steeper only on rock with an
+          engineer’s design. Pick 1 in {STEEPEST_FILL_BATTER} or flatter, or a retaining wall.
+        </p>
+      )}
       <p className="muted small">
-        A batter is the slope the levelled ground is trimmed back at to meet the natural ground: 1 in 2 is 2 m across for every 1 m up. Retaining wall leaves a
-        vertical edge, a wall someone has to build.
+        A batter is the slope the levelled ground is trimmed back at to meet the natural ground: 1 in 2 is 2 m across for every 1 m up. Fill is offered no steeper than 1 in{' '}
+        {STEEPEST_FILL_BATTER}; cut steeper than 1 in 2 suits only firm clay or rock. 1 in {MOWABLE_BATTER} or flatter can be mown. Retaining wall leaves a vertical edge, a wall
+        someone has to build.
       </p>
     </div>
   )
@@ -179,7 +237,8 @@ function HowItWorks() {
         ground stands on a level base of its own.
       </p>
       <p className="muted small">
-        Volumes are in the ground; dug soil bulks up by roughly a quarter once it is loose. Retaining walls stop the batters, so the ground behind them stays as it is,
+        Volumes are in the ground; dug soil bulks up by about {Math.round((BULKING - 1) * 100)}% once it is loose, so the earth to take away is shown, and priced in Costs, at
+        its loose volume too. Topsoil isn’t stripped separately. Retaining walls stop the batters, so the ground behind them stays as it is,
         unless a wall is given a level for that side; then it’s levelled beside the wall and battered back.
       </p>
       <p className="muted small">On the plan, orange is cut and blue is fill, darker where it’s deeper, only where earth is moved.</p>

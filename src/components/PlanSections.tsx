@@ -14,7 +14,7 @@ import {
   areaKind,
   DEFAULT_SLAB_BED,
   earthworksOf,
-  slabBedOf,
+  padDepthFor,
   isRetaining,
   floorRL,
   levelById,
@@ -997,10 +997,10 @@ export function MarginField({ plan }: { plan: Plan }) {
 export function SlabBedField({ plan }: { plan: Plan }) {
   return (
     <>
-      <Num label="Depth dug under a slab" unit="mm" value={slabBedOf(plan)} min={0} max={1} onCommit={slabBed => setEarthworks({ slabBed })} />
+      <Num label="Depth dug under a slab" unit="mm" value={padDepthFor(plan, 'slab')} min={0} max={1} onCommit={slabBed => setEarthworks({ slabBed })} />
       <p className="muted small">
-        The house pad sits this far below the finished floor: the slab and its bed (the site scrape under it). {Math.round(DEFAULT_SLAB_BED * 1000)} mm unless you change it; a
-        waffle pod slab sitting on the surface needs less.
+        The house pad sits this far below the finished floor: the slab and its bed (the site scrape under it). {Math.round(DEFAULT_SLAB_BED * 1000)} mm unless you change it. A
+        waffle pod slab has its own, deeper pad, set under the floor in Earthworks › Ground.
       </p>
     </>
   )

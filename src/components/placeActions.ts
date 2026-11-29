@@ -68,7 +68,7 @@ export function floorToFirstWalls(before: Plan, survey: Pick<Survey, 'origin'>, 
   // On a sketch block the RL is off a made-up datum: say how high above the street the floor is.
   const sketch = !!projectsNow().opened?.survey?.sketch
   showToast({
-    text: `Floor set ${sketch ? `${aboveStreet(first.rl)} (RL ${first.rl.toFixed(2)})` : `to RL ${first.rl.toFixed(2)}`}, the mean ground under the walls. Change it in Earthworks › Place.`,
+    text: `Floor set ${sketch ? `${aboveStreet(first.rl)} (RL ${first.rl.toFixed(2)})` : `to RL ${first.rl.toFixed(2)}`}, ${first.raised ? ', so the slab’s pad isn’t dug below the ground round it' : ', the mean ground under the walls'}. Change it in Earthworks › Place.`,
     undo: () => {
       if (usePlan.getState().plan === after) usePlan.getState().undo()
     },
