@@ -107,7 +107,12 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
   const uphill: Side | null = nat.high
   const sides: Side[] = uphill ? [uphill, otherSide(uphill)] : ['left', 'right']
   const compass = (s: Side) => bearingName(sideBearing(w, s, plan))
-  const sideName = (s: Side) => (uphill ? `${s === uphill ? 'Uphill' : 'Downhill'} (${compass(s)})` : `${cap(compass(s))} side`)
+  // A new run that turns corners: one compass name can't hold for every piece, so its sides are
+  // named by the bend (TI-15), the same for each piece; uphill still shows by the arrow.
+  const run = useRetaining(s => (s.newWall === w.id ? s.run : []))
+  const bend = useMemo(() => runBend(run.map(id => plan.walls.find(x => x.id === id)).filter((x): x is Wall => !!x)), [run, plan])
+  const sideName = (s: Side) =>
+    bend ? `${s === bend ? 'Inside' : 'Outside'} of the bend` : uphill ? `${s === uphill ? 'Uphill' : 'Downhill'} (${compass(s)})` : `${cap(compass(s))} side`
   const slopeWord = (s: Side) => (uphill ? (s === uphill ? 'Uphill' : 'Downhill') : `${cap(compass(s))} side`)
 
   const chooseSide = (s: Side) => {
@@ -452,6 +457,21 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
 }
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
+
+/**
+ * The inside of a run's bend, as a side of its pieces (they all run the same way, end to end): left
+ * when it turns left overall. Null for one piece, or a run whose turns cancel out.
+ */
+export function runBend(pieces: Pick<Wall, 'a' | 'b'>[]): Side | null {
+  if (pieces.length < 2) return null
+  let turn = 0
+  for (let i = 1; i < pieces.length; i++) {
+    const p = pieces[i - 1]
+    const q = pieces[i]
+    turn += (p.b[0] - p.a[0]) * (q.b[1] - q.a[1]) - (p.b[1] - p.a[1]) * (q.b[0] - q.a[0])
+  }
+  return Math.abs(turn) < 1e-6 ? null : turn > 0 ? 'left' : 'right'
+}
 
 /** A side's two-line label under the section. */
 type SideText = { head: string; change: string }
