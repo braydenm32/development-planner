@@ -327,11 +327,12 @@ describe('offering a retaining wall', () => {
     // 1 m gap plus half the wall out from the face, and 1 m past each corner so the bench wraps them
     expect(w.a).toEqual([-1.15, 9.25])
     expect(w.b).toEqual([11.15, 9.25])
-    // Measured on the finished ground with the wall in place (the panel's own sample line): the bench
+    // Measured on the finished ground with the wall in place (at the wall's faces): the bench
     // in front at the house pad, natural ground behind it, except near the ends, where the house's
     // own cut batters round them. So it holds back more than the natural ground well inside the ends
     // and less than the highest natural ground at its east end.
-    const off = w.thickness / 2 + Math.max(0.3, natural.cell * 1.4)
+    // Read at the wall's face (CE-10), not 0.35 m behind it.
+    const off = w.thickness / 2
     const pad = 83 - FLOOR_STRUCTURE
     const h = offeredHeight(plan, w, survey, natural)
     const fin = finishedProfile(plan, w)
@@ -356,7 +357,8 @@ describe('offering a retaining wall', () => {
     expect(w.retain).toEqual({ high: 'right', highLevel: 'pad', highBench: 1 })
     // On the finished ground: the pad on the house side, natural ground in front well inside the
     // ends, the pad's fill battered round them
-    const off = w.thickness / 2 + Math.max(0.3, natural.cell * 1.4)
+    // Read at the wall's face (CE-10), not 0.35 m behind it.
+    const off = w.thickness / 2
     const pad = 84.2 - FLOOR_STRUCTURE
     const h = offeredHeight(plan, w, survey, natural)
     const fin = finishedProfile(plan, w)

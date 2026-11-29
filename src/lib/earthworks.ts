@@ -631,8 +631,10 @@ export function evaluateEarthworks(prep: PreparedEarthworks, shift = 0): Earthwo
     }
     if (Math.abs(dz) > 0.05 && prep.edgeNear[k] >= 0) edges.add(prep.edgeNear[k])
   }
+  const grid = new Heightfield(n.x0, n.y0, n.cell, n.nx, n.ny, z)
+  grid.natural = n
   return {
-    grid: new Heightfield(n.x0, n.y0, n.cell, n.nx, n.ny, z),
+    grid,
     cut,
     fill,
     maxCut,

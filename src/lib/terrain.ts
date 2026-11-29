@@ -10,6 +10,11 @@ export class Heightfield {
   readonly nx: number
   readonly ny: number
   readonly z: Float32Array
+  /**
+   * For finished ground worked out from natural ground (evaluateEarthworks), that natural ground:
+   * where the two agree the ground is untouched. Missing on natural ground itself.
+   */
+  natural?: Heightfield
 
   constructor(x0: number, y0: number, cell: number, nx: number, ny: number, z: Float32Array) {
     this.x0 = x0

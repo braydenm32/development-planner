@@ -148,7 +148,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
     st.commit(p => {
       const moved = moveWall(p, w.id, by, p)
       const next: Retain = houseSide === r.high ? { ...r, highBench: bench } : { ...r, lowBench: bench }
-      return keepAskedHeights(p, updateWall(moved, w.id, { retain: tidyRetain(next) }), survey.origin, terrain.grid)
+      return keepAskedHeights(p, updateWall(moved, w.id, { retain: tidyRetain(next) }), survey.origin, finished)
     })
   }
 

@@ -112,7 +112,8 @@ describe('retaining walls', () => {
     expect(p.faceArea).toBeLessThan(p.length * p.maxHeight)
     // Mid-wall the ground behind is natural (near the ends the batter wraps round), and the top stands just above it.
     const mid = p.samples.find(x => Math.abs(x.s - 5.5) < 0.01)!
-    expect(mid.left).toBeCloseTo(natural([4.5, 17.45]), 1)
+    // Read at its face (CE-10), y 17.1, not 0.35 m further behind it.
+    expect(mid.left).toBeCloseTo(natural([4.5, 17.1]), 1)
     expect(p.top[0]).toBeLessThan(mid.left + RETAINING_FREEBOARD)
     expect(p.top[1]).toBeGreaterThan(mid.left + RETAINING_FREEBOARD)
     // Drawn on the house square to north, so the high side is due north.
@@ -216,9 +217,9 @@ describe('retaining walls told what to hold', () => {
     const ground = evaluateEarthworks(prep).grid
     const prof = retainingProfile(w, p, survey.origin, ground)
     const pad = housePadRL(p)
-    // Past the open area's slab (which is higher, and wins where it is level): natural ground 0.45 m behind, the pad in front.
+    // Past the open area's slab (which is higher, and wins where it is level): natural ground at its face behind (CE-10), the pad in front.
     const mid = prof.samples.find(x => Math.abs(x.s - 9.5) < 0.01)!
-    const behind = toSite([8.5, 17.45], p.placement, survey.origin)
+    const behind = toSite([8.5, 17.1], p.placement, survey.origin)
     expect(mid.right).toBeCloseTo(pad, 4)
     expect(mid.left).toBeCloseTo(terrain.grid.sample(behind[0], behind[1]), 4)
     expect(prof.high).toBe('left')
@@ -626,15 +627,34 @@ describe('a wall moved', () => {
     const now = measured(base, { ...contourWall, retain: r })
     const asked: Wall = { ...contourWall, retain: levelsForHeight(r, now.plan, now.prof, 0.5) }
     const before: Plan = { ...base.plan, walls: [asked] }
+    // The finished ground as it was before the move, as the plan has it while the wall is dragged.
+    const ground = measured(base, asked).earth.result.grid
     for (const dy of [-2, 2]) {
       const slid: Wall = { ...asked, a: [asked.a[0], asked.a[1] + dy], b: [asked.b[0], asked.b[1] + dy] }
-      const kept = keepAskedHeights(before, { ...before, walls: [slid] }, base.survey.origin, base.terrain.grid).walls[0]
+      const kept = keepAskedHeights(before, { ...before, walls: [slid] }, base.survey.origin, ground).walls[0]
       expect(kept.retain?.askedHeight).toBe(0.5)
       expect(measured(base, kept).prof.maxHeight).toBeCloseTo(0.5, 1)
       // Left with its old RL it would hold something else.
       expect(Math.abs(measured(base, slid).prof.maxHeight - 0.5)).toBeGreaterThan(0.15)
     }
     // A wall that didn't move is left alone.
-    expect(keepAskedHeights(before, before, base.survey.origin, base.terrain.grid)).toBe(before)
+    expect(keepAskedHeights(before, before, base.survey.origin, ground)).toBe(before)
+  })
+})
+
+// CE-10: heights were read 0.35–0.45 m off each face, so on a slope a wall was overstated by the
+// slope times that gap (on 1 in 4, a 0.55 m wall showed over 600 mm). They're read at the faces now.
+describe('the ground either side of a wall', () => {
+  it('is read at its faces, on natural ground and on finished ground that is still natural there', () => {
+    const { plan, survey, terrain, natural, ground } = setup(true)
+    const nat = retainingProfile(backWall, plan, survey.origin, terrain.grid)
+    const mid = nat.samples.find(x => Math.abs(x.s - 5.5) < 0.01)!
+    expect(mid.left).toBeCloseTo(natural([4.5, 17.1]), 3)
+    expect(mid.right).toBeCloseTo(natural([4.5, 16.9]), 3)
+    // A wall that only follows the ground holds back no more than the slope across its own thickness.
+    expect(nat.maxHeight).toBeLessThan(0.06)
+    // On the finished ground, the earth side mid-wall is natural ground: read at the face too.
+    const fin = retainingProfile(backWall, plan, survey.origin, ground).samples.find(x => Math.abs(x.s - 5.5) < 0.01)!
+    expect(fin.left).toBeCloseTo(natural([4.5, 17.1]), 2)
   })
 })

@@ -186,18 +186,18 @@ function withEarthSide(p: Plan, id: string, side: Side, origin: Vec2, natural: H
 
 /**
  * The plan `after` a move, with every retaining wall that moved (from `before`) and was asked a
- * height still holding that height at its new place, its earth-side level worked out again on the
- * natural ground there (TI-05). Without this a wall slid 2 m downhill kept its earth-side RL and
+ * height still holding that height at its new place, its earth-side level worked out again on
+ * `ground` there: the finished ground the panel measures it on, or the natural ground (TI-05). Without this a wall slid 2 m downhill kept its earth-side RL and
  * grew from 0.5 m to over 1 m. A wall whose levels were typed as RLs keeps them.
  */
-export function keepAskedHeights(before: Plan, after: Plan, origin: Vec2, natural: Heightfield): Plan {
+export function keepAskedHeights(before: Plan, after: Plan, origin: Vec2, ground: Heightfield): Plan {
   let next = after
   for (const w of after.walls) {
     const asked = w.retain?.askedHeight
     if (!isRetaining(w) || asked === undefined || !w.retain) continue
     const was = before.walls.find(x => x.id === w.id)
     if (!was || (sameAt(was.a, w.a) && sameAt(was.b, w.b))) continue
-    const prof = retainingProfile(w, next, origin, natural)
+    const prof = retainingProfile(w, next, origin, ground)
     next = updateWall(next, w.id, { retain: tidyRetain(levelsForHeight(w.retain, next, prof, asked)) })
   }
   return next

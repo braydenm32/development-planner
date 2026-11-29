@@ -53,23 +53,48 @@ export function topAt(w: Pick<Wall, 'retain'>, x: { left: number; right: number 
   return w.retain?.top !== undefined ? Math.max(w.retain.top, ground) : ground + RETAINING_FREEBOARD
 }
 
-/** The ground either side of a retaining wall, sampled along it. */
+/** Ground changed by more than this (m) beside a wall isn't carried back to its face along the natural slope. */
+const FACE_TOUCHED = 0.15
+
+/** The ground either side of a retaining wall, sampled along it, at its faces. */
 export function retainingProfile(w: Wall, plan: Plan, origin: Vec2, ground: Heightfield): RetainingProfile {
   const len = wallLength(w)
   const d = wallDir(w)
   const n: Vec2 = [-d[1], d[0]]
-  // Far enough off the face to read the ground beside the wall, not the step at it.
-  const off = w.thickness / 2 + Math.max(0.3, ground.cell * 1.4)
+  // Far enough off the face to read the ground beside the wall, not the step at it (the grid blends
+  // the two sides there).
+  const face = w.thickness / 2
+  const off = face + Math.max(0.3, ground.cell * 1.4)
   const level = (p: Vec2) => {
     const s = toSite(p, plan.placement, origin)
     return ground.sample(s[0], s[1])
+  }
+  // The ground at the face itself (CE-10), so a wall on a slope isn't overstated by the slope times
+  // the gap. Natural ground has no step to blend: it's read at the face. On finished ground, where
+  // the reading clear of the wall is still natural ground, it's carried back to the face along the
+  // natural ground's own slope. Levelled ground (a pad, a bench) is flat there anyway, and a batter
+  // isn't carried back, as it can start anywhere between.
+  const nat = ground.natural
+  const natAt = (p: Vec2) => {
+    const s = toSite(p, plan.placement, origin)
+    return nat!.sample(s[0], s[1])
+  }
+  const atFace = (c: Vec2, dir: Vec2, sign: number) => {
+    const pt = (x: number): Vec2 => [c[0] + dir[0] * x * sign, c[1] + dir[1] * x * sign]
+    if (!nat) return level(pt(face))
+    const g = level(pt(off))
+    const n0 = natAt(pt(off))
+    // All of the natural slope where the ground is natural, none where it's been changed by more
+    // than FACE_TOUCHED, and in between a share of it, so a reading never jumps.
+    const share = Math.max(0, 1 - Math.abs(g - n0) / FACE_TOUCHED)
+    return g + (natAt(pt(face)) - n0) * share
   }
   const steps = Math.max(1, Math.ceil(len / 0.25))
   const samples: RetainingProfile['samples'] = []
   for (let i = 0; i <= steps; i++) {
     const s = (len * i) / steps
     const c: Vec2 = [w.a[0] + d[0] * s, w.a[1] + d[1] * s]
-    samples.push({ s, left: level([c[0] + n[0] * off, c[1] + n[1] * off]), right: level([c[0] - n[0] * off, c[1] - n[1] * off]) })
+    samples.push({ s, left: atFace(c, n, 1), right: atFace(c, n, -1) })
   }
   let maxHeight = 0
   let faceArea = 0
