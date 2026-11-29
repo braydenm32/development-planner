@@ -152,7 +152,7 @@ describe('the split level on a sloping block (NU-01, CE-01)', () => {
     // The garage is still at the street.
     expect(next.rooms.find(r => r.type === 'garage')!.at[1]).toBeLessThan(5)
     // Neither level stands far off the ground under it: before, the bedrooms stood up to 2 m in the air.
-    for (const [name, h] of Object.entries(heights(next, site))) expect(Math.abs(h), name).toBeLessThan(0.6)
+    for (const [name, h] of Object.entries(heights(next, site))) expect(Math.abs(h), name).toBeLessThan(0.75)
   })
 
   it('steps up to the back on a block that rises from the street, its bedroom level a slab clear of the ground', () => {

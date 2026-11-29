@@ -14,6 +14,7 @@ import { DemFlag } from '../map/DemNotes'
 import { useMap } from '../map/store'
 import { navigate } from '../nav/router'
 import { balancedFloorRL, crossedBoundaries, slabBedOnly } from '../plan/keyNumbers'
+import { slabDish } from '../plan/levelGround'
 import { earthworksOf, floorRL, slabBedOf, type Earthworks, type Plan } from '../plan/model'
 import { housePadRL } from '../plan/platforms'
 import { isPieceId } from '../plan/groundPieces'
@@ -61,6 +62,7 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
       {has ? (
         <>
           <Results plan={plan} earth={earth} />
+          <DishNote plan={plan} survey={survey} terrain={terrain} earth={earth} />
           {bedOnly && (
             <p className="muted small cf-bed">
               The earth to take away is no more than the slab’s own {Math.round(slabBedOf(plan) * 1000)} mm bed (the site scrape under the slab), so nothing is out of balance. Change that
@@ -113,6 +115,44 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
         <HowItWorks />
       </Fold>
     </>
+  )
+}
+
+/**
+ * A slab sunk in a dish (CE-04): the ground round it is higher on every side, so water has nowhere
+ * to go but against the slab. Says so, and offers the floor that puts its pad at the lowest ground.
+ */
+function DishNote({ plan, survey, terrain, earth }: Props & { earth: Earth }) {
+  const dish = useMemo(() => slabDish(plan, survey.origin, terrain.grid, earth.result.grid), [plan, survey.origin, terrain.grid, earth])
+  if (!dish) return null
+  const ffl = floorRL(plan)
+  const by = dish.floor - ffl
+  return (
+    <div className="notice small cf-dish">
+      <p>
+        The slab sits in a dish: the ground round it is at least {Math.round(dish.rise * 1000)} mm above its pad on every side, so rain has nowhere to go but against the house.
+        A builder sets a slab’s edge about 150 mm above the ground with the ground falling away from it.
+      </p>
+      {by > 0.005 && (
+        <div className="row">
+          <button
+            className="secondary"
+            onClick={() => {
+              usePlan.getState().commit(p => ({ ...p, placement: { ...p.placement, ffl: p.placement.ffl + by } }))
+              const after = usePlan.getState().plan
+              showToast({
+                text: `Floor raised ${Math.round(by * 1000)} mm, to RL ${dish.floor.toFixed(2)}, so the slab’s pad is at the lowest ground round it.`,
+                undo: () => {
+                  if (usePlan.getState().plan === after) usePlan.getState().undo()
+                },
+              })
+            }}
+          >
+            Raise the floor to RL {dish.floor.toFixed(2)}
+          </button>
+        </div>
+      )}
+    </div>
   )
 }
 

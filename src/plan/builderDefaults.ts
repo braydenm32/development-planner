@@ -36,3 +36,16 @@ export const proposedWallThickness = (retained: number) => (retained <= SLEEPER_
 
 /** Earth dug out, as it fills a truck: the in-ground volume bulked up (m³). */
 export const looseVolume = (inGround: number) => inGround * BULKING
+
+/**
+ * Where a new house's slab floor starts: at the mean ground under its walls, but never so low that
+ * its pad (the slab's bed below the floor) is dug below the lowest ground round it. On a flat block
+ * that puts the slab edge its bed above the ground, with the ground falling away from the house,
+ * not sunk with its floor at the ground in a dish that holds water (CE-04). On a slope the mean wins.
+ * To 50 mm, rounded up where the pad decides it.
+ */
+export function startingSlabFloor(mean: number, lowest: number, bed: number): number {
+  const byMean = Math.round(mean * 20) / 20
+  const byPad = Math.ceil((lowest + bed) * 20 - 1e-6) / 20
+  return Math.max(byMean, byPad)
+}

@@ -11,9 +11,8 @@
 
 import type { CheckSettings } from '../checks/types'
 import type { Vec2 } from '../lib/geom'
-import type { Area, Furniture, Level, Opening, OpeningKind, Plan, Roof, Room, Stair, Wall, WallKind } from '../plan/model'
 import { catalogItem } from '../plan/furnitureCatalog'
-import { DEFAULT_SLAB_BED } from '../plan/model'
+import { DEFAULT_SLAB_BED, type Area, type Furniture, type Level, type Opening, type OpeningKind, type Plan, type Roof, type Room, type Stair, type Wall, type WallKind } from '../plan/model'
 import { SAMPLE_E0, SAMPLE_N0 } from './sampleSurvey'
 
 /** The project's name: plainly an example, so nobody takes it for their own. */
