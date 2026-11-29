@@ -147,6 +147,13 @@
   fill: var(--grade-ink);
   stroke: var(--grade-ink);
 }
+/* The unseen band that takes a tap round each button (AP-15). */
+.grade-suggest-btn rect.hit,
+.grade-suggest-btn.add rect.hit,
+.grade-suggest-btn:hover rect.hit {
+  fill: transparent;
+  stroke: none;
+}
 .grade-suggest-btn.add text {
   fill: #fff;
 }
