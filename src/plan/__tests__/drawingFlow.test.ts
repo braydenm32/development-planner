@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { useSafety } from '../../safety/store'
 import { copySelected, forgetCopied, pasteCopied } from '../editActions'
 import { earthAgainstWall } from '../keyNumbers'
-import { floorRL, normalizePlan, type Stair } from '../model'
+import { floorRL, normalizePlan, type Stair, type Wall } from '../model'
 import { addLevelAbove, updateLevel, updateStair } from '../ops'
 import { cutUnderPiers } from '../platforms'
 import { toggleGable } from '../roof'
@@ -154,5 +154,19 @@ describe('the ground against a floor', () => {
     const slope = ([, y]: [number, number]) => 84 - y * 2
     expect(earthAgainstWall(wall, floor, slope)).toBeCloseTo(0.4, 6)
     expect(earthAgainstWall(wall, floor, () => 83)).toBeCloseTo(-1, 9)
+  })
+
+  // CE-03: a retaining wall against the house wall holds the earth there; the house wall's card says
+  // what that wall holds back, not the blend of both sides inside its strip.
+  it('reads the earth from a retaining wall that runs against it', () => {
+    const wall = p.walls.find(w => w.id === 'south')!
+    const rw: Wall = { id: 'rw', level: 'level_ground', a: [wall.a[0], wall.a[1] - wall.thickness / 2 - 0.1], b: [wall.b[0], wall.b[1] - wall.thickness / 2 - 0.1], thickness: 0.2, kind: 'retaining' }
+    const len = Math.hypot(rw.b[0] - rw.a[0], rw.b[1] - rw.a[1])
+    const held = { wall: rw, length: len, samples: [0, len / 2, len].map(s => ({ s, left: 83.7, right: 84.8 })), maxHeight: 1.1, faceArea: len * 1.1, top: [84.9, 84.9] as [number, number], high: 'right' as const }
+    // The blended grid inside the strip says 84.27; the retaining wall holds back 84.8.
+    expect(earthAgainstWall(wall, floor, () => 84.27, [held])).toBeCloseTo(84.8 - floor, 9)
+    // A retaining wall well away from it changes nothing.
+    const away = { ...held, wall: { ...rw, a: [rw.a[0], rw.a[1] - 3] as [number, number], b: [rw.b[0], rw.b[1] - 3] as [number, number] } }
+    expect(earthAgainstWall(wall, floor, () => 84.27, [away])).toBeCloseTo(84.27 - floor, 9)
   })
 })
