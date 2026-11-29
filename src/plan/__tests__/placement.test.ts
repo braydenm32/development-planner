@@ -7,7 +7,7 @@ import { houseOutline } from '../../components/planNumbers'
 import { placementInfo } from '../keyNumbers'
 import { emptyPlan, toSite, type Placement, type Plan } from '../model'
 import { addWall } from '../ops'
-import { boundaryClearances, centreWithBlockStill, draggedPlacement, placeAtClearance, ringsCentre, rotatedPlacement } from '../placement'
+import { boundaryClearances, centreWithBlockStill, draggedPlacement, placeAtClearance, ringsCentre, rotatedPlacement, snapToBoundary, snapTurn } from '../placement'
 
 // A 20 m wide (east-west) by 40 m deep block, counter-clockwise from its south-west corner.
 const survey: Survey = {
@@ -194,5 +194,26 @@ describe('dragging the house on the block (Move the house)', () => {
     const now = toSite(centreWithBlockStill(centre, from, to), to, survey.origin)
     const was = toSite(centre, from, survey.origin)
     expect(Math.hypot(now[0] - was[0], now[1] - was[1])).toBeLessThan(1e-9)
+  })
+})
+
+describe('snapping the house as it is moved and turned (TI-12, TI-13)', () => {
+  it('sits a side of the house on the boundary it comes within reach of, from inside or over it', () => {
+    const near = snapToBoundary(house, at(9.9, 10), survey, 0.2)
+    expect(near.e).toBeCloseTo(1010, 6)
+    expect(near.n).toBeCloseTo(2010, 6)
+    expect(snapToBoundary(house, at(10.15, 10), survey, 0.2).e).toBeCloseTo(1010, 6)
+    // Out of reach, it stays where it was let go.
+    expect(snapToBoundary(house, at(9, 10), survey, 0.2)).toEqual(at(9, 10))
+  })
+
+  it('turns in 15° steps, squares to a side of the block within 3°, and goes anywhere with Alt', () => {
+    expect(snapTurn(-22, [0, 90], false)).toEqual({ rotation: -15, squared: false })
+    expect(snapTurn(-38, [0, 90], false)).toEqual({ rotation: -45, squared: false })
+    expect(snapTurn(2.4, [0, 90], false)).toEqual({ rotation: 0, squared: true })
+    expect(snapTurn(31.5, [33.2], false)).toEqual({ rotation: 33.2, squared: true })
+    expect(snapTurn(-56.5, [33.2], false)).toEqual({ rotation: -56.8, squared: true })
+    expect(snapTurn(-22.34, [0], true)).toEqual({ rotation: -22.3, squared: false })
+    expect(snapTurn(190, [], false).rotation).toBe(-165)
   })
 })
