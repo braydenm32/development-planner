@@ -29,6 +29,7 @@ import {
   retainingSolid,
   sideBearing,
   sideChange,
+  topAt,
   type RetainingProfile,
 } from '../retaining'
 import {
@@ -370,7 +371,7 @@ describe('the height question', () => {
     // Next to the house the ground can't stand much above its pad: the pad's batters set it.
     expect(after.prof.maxHeight).toBeLessThan(2.95)
     expect(asked.askedHeight).toBe(3)
-    expect(heightNote(asked, after.prof, after.plan)).toMatch(new RegExp(`^Most the ground allows here is ${after.prof.maxHeight.toFixed(2)} m: `))
+    expect(heightNote(asked, after.prof, after.plan)).toMatch(new RegExp(`^You asked for 3.00 m. Most the ground allows here is ${after.prof.maxHeight.toFixed(2)} m: `))
   })
 
   it('says so when the ground gives another height, and why', () => {
@@ -387,7 +388,7 @@ describe('the height question', () => {
       top: [pad + 0.1, pad + 0.1],
       high: 'left',
     }
-    expect(heightNote(w.retain, capped, plan)).toBe('Most the ground allows here is 1.70 m: the house pad meets the wall there.')
+    expect(heightNote(w.retain, capped, plan)).toBe('You asked for 2.50 m. Most the ground allows here is 1.70 m: the house pad meets the wall there.')
     expect(heightNote({ ...w.retain!, askedHeight: 1.7 }, capped, plan)).toBeNull()
     expect(heightNote({ high: 'left' }, capped, plan)).toBeNull()
   })
@@ -601,5 +602,17 @@ describe("a retaining wall's type", () => {
     expect(types.map(t => t.id)).toEqual([0.2, 0.15])
     expect(types.map(t => t.label).join(' ')).not.toMatch(/External|Internal/)
     expect(retainingTypes(0.25).at(-1)).toEqual({ id: 0.25, label: 'Custom, 250 mm' })
+  })
+})
+
+// TI-08: a top typed below the earth behind the wall can't leave the earth floating over a stump.
+describe('a top of wall below the earth', () => {
+  it('stands at the earth there, so the wall is at least as high as what it holds', () => {
+    const w: Wall = { ...backWall, retain: { high: 'left', top: 45 } }
+    expect(topAt(w, { left: 46.02, right: 45.04 })).toBeCloseTo(46.02, 9)
+    // A top above the earth is kept as typed.
+    expect(topAt({ retain: { high: 'left', top: 46.5 } }, { left: 46.02, right: 45.04 })).toBe(46.5)
+    const prof: RetainingProfile = { wall: w, length: 1, samples: [{ s: 0, left: 46.02, right: 45.04 }], maxHeight: 0.98, faceArea: 0.98, top: [46.02, 46.02], high: 'left' }
+    expect(exposedHeight(prof)).toBeCloseTo(0.98, 9)
   })
 })

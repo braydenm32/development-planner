@@ -174,8 +174,8 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
     r.lowLevel === undefined ? 'Open side kept natural' : r.lowLevel === 'pad' ? `Open side cut to the ${padName}, ${rl(pad)}` : `Open side finished at ${rl(r.lowLevel)}`,
     r.highLevel === undefined ? 'earth side kept natural' : `earth side finished at ${rl(levelRL(r.highLevel))}`,
   ].join(', ')
-  // What the height box shows: the answer as typed, and why the ground gives another height when it does.
-  const asked = r.askedHeight
+  // The height box shows the wall's real height, the one its tag, sentence and list give; the note
+  // under it says what was typed and why the ground gives another height when it does (TI-06).
   const note = heightNote(w.retain, prof, plan, nat)
   // The earth side still ends up lower than the open side: nothing has raised it yet.
   const lean = prof.samples.reduce((t, x) => t + x[r.high] - x[low], 0) / prof.samples.length
@@ -264,7 +264,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
           <Row label={SIDE_WORDS.question} hint={note ?? undefined} warn={!!note}>
             <NumberBox
               label={SIDE_WORDS.question}
-              value={asked ?? height}
+              value={height}
               decimals={2}
               suffix="m"
               min={0.05}
@@ -314,12 +314,18 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
             r.top === undefined
               ? `Now ${prof.top[1] - prof.top[0] < 0.01 ? rl(prof.top[1]) : `RL ${prof.top[0].toFixed(2)}–${prof.top[1].toFixed(2)}`}, ${Math.round(RETAINING_FREEBOARD * 1000)} mm above the earth`
               : r.top < highGround - 0.005
-                ? `Below the earth by up to ${m2(highGround - r.top)}`
+                ? `Below the earth behind it (${rl(highGround)}), so it stands at the earth there: a wall can’t hold back earth above its top`
                 : undefined
           }
           warn={r.top !== undefined && r.top < highGround - 0.005}
         >
-          <LevelBox label="Top of wall RL" value={r.top} placeholder="follows ground" onCommit={v => setExact({ ...r, top: v })} />
+          <LevelBox
+            label="Top of wall RL"
+            value={r.top}
+            placeholder="follows ground"
+            // Never below the earth it holds back (TI-08): a lower top is raised to it.
+            onCommit={v => setExact({ ...r, top: v === undefined ? undefined : Math.max(v, Math.round(highGround * 1000) / 1000) })}
+          />
         </Row>
         <Row
           n={2}

@@ -43,9 +43,14 @@ export interface RetainingProfile {
   high: Side | null
 }
 
-/** RL of the top of the wall where the ground either side is `x`: its own top, or the higher ground plus the freeboard. */
+/**
+ * RL of the top of the wall where the ground either side is `x`: its own top, or the higher ground
+ * plus the freeboard. A top set below the earth it holds stands at that earth there: a wall can't
+ * hold back earth above its top (TI-08).
+ */
 export function topAt(w: Pick<Wall, 'retain'>, x: { left: number; right: number }): number {
-  return w.retain?.top ?? Math.max(x.left, x.right) + RETAINING_FREEBOARD
+  const ground = Math.max(x.left, x.right)
+  return w.retain?.top !== undefined ? Math.max(w.retain.top, ground) : ground + RETAINING_FREEBOARD
 }
 
 /** The ground either side of a retaining wall, sampled along it. */
@@ -409,7 +414,8 @@ export function heightNote(r: Retain | undefined, prof: RetainingProfile, plan: 
         : highestOn(prof, low) - lowestOn(prof, low) > 0.03
           ? ': the ground in front rises and falls along it'
           : ''
-  return prof.maxHeight < asked ? `Most the ground allows here is ${got} m${why}.` : `It holds back ${got} m at its tallest${why}.`
+  // The height box shows the real height; the note keeps what was typed (TI-06).
+  return prof.maxHeight < asked ? `You asked for ${asked.toFixed(2)} m. Most the ground allows here is ${got} m${why}.` : `You asked for ${asked.toFixed(2)} m. It holds back ${got} m at its tallest${why}.`
 }
 
 /** How one side's finished ground differs from the natural ground along the wall (m, both ≥ 0), and which way it mostly goes. */
