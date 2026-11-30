@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { countHint, foldHint, HINT_SESSIONS, hintOpen, resetHints } from '../FoldingHint'
+import { countHint, foldHint, HINT_SESSIONS, hintOpen, resetHints } from '../hintSeen'
 
 // A device's storage (tests run without a browser's).
 const store = new Map<string, string>()
