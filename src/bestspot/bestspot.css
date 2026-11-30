@@ -1,0 +1,146 @@
+/* ---- Design › Ground › Place: Best spot on the block ---- */
+
+.best-spot progress {
+  flex: 1;
+  min-width: 120px;
+}
+
+.best-spot-list {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.best-spot-list > li {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--panel);
+}
+
+.best-spot-list > li.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.best-spot-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.best-spot-score {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.best-spot-score::after {
+  content: ' / 100';
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.best-spot-list p {
+  margin: 2px 0 6px;
+}
+
+.best-spot-parts {
+  margin: 0 0 6px;
+  display: grid;
+  gap: 4px;
+}
+
+.best-spot-parts dt {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.best-spot-parts dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+.best-spot-bar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  margin: 2px 0;
+  overflow: hidden;
+}
+
+.best-spot-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+/* On the plan */
+
+.best-spot-heat {
+  fill-opacity: 0.3;
+  pointer-events: none;
+}
+
+.best-spot-ghost {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  pointer-events: none;
+}
+
+.best-spot-pin {
+  pointer-events: none;
+}
+
+.best-spot-pin circle {
+  fill: var(--panel);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.best-spot-pin.on circle {
+  fill: var(--accent);
+}
+
+.best-spot-pin text {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--text);
+}
+
+.best-spot-pin.on text {
+  fill: var(--panel);
+}
+
+.best-spot-key {
+  margin-top: 2px;
+}
+
+.best-spot-key ul {
+  margin: 4px 0 0 22px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.best-spot-key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.best-spot-key li.small {
+  display: block;
+  max-width: 220px;
+}
+
+.best-spot-key svg {
+  flex: none;
+}

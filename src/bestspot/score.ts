@@ -1,0 +1,547 @@
+// Best spot on the block: how good one place and turn of the drawn house is. Each candidate is
+// scored on a coarse copy of the ground (a metre or so a cell) so thousands can be tried in a
+// few seconds; the earthworks, the setbacks and the checks are the app's own, not a copy of them.
+//
+// The parts, each 0 to 100, weighted into one score:
+//  - earthworks: how much is dug and filled, with the floor where cut and fill balance
+//  - retaining walls: whether the cut or fill is deep enough, or runs into a boundary, to need one
+//  - living areas to the north: the living rooms' windows facing north (the winter sun, in Australia)
+//  - backyard: the largest flat open rectangle left on the block
+//  - room to the boundaries: space all round, more even being better
+//  - checks: how many of the checks fail there
+// A spot outside the lot, or inside a setback the checks ask for, doesn't count at all.
+
+import { evaluateEarthworks, prepareEarthworks, type EarthworksOptions, type EarthworksResult, type Platform, type PreparedEarthworks } from '../lib/earthworks'
+import { bounds, centroidOf, pointInPolygon, signedArea, unionArea, type Vec2 } from '../lib/geom'
+import type { Survey } from '../lib/survey'
+import { Heightfield, type Terrain } from '../lib/terrain'
+import { measure, stacking, type Measures } from '../checks/measure'
+import { runChecks, countChecks } from '../checks/rules'
+import { checksFor } from '../checks/useChecks'
+import { activeCouncil } from '../checks/councils'
+import type { CheckTree } from '../checks/types'
+import { setHouseFloor } from '../plan/floorLevel'
+import { buildingOutline, planarFaces } from '../plan/geometry'
+import { earthworksOf, floorRL, houseWalls, sortedLevels, toSite, type Placement, type Plan } from '../plan/model'
+import { boundaryClearances, outsideLot, ringsCentre, signedClearance } from '../plan/placement'
+import { earthworksPlatforms } from '../plan/platforms'
+import { WALL_LIKELY } from '../plan/floorLevel'
+import { isLiving, roomWindows } from '../sun/rooms'
+
+export type PartKey = 'earth' | 'walls' | 'north' | 'yard' | 'room' | 'checks'
+
+/** How much each part counts. They needn't add to 1; the score is their weighted mean. */
+export type SpotWeights = Record<PartKey, number>
+
+export const DEFAULT_WEIGHTS: SpotWeights = { earth: 0.35, walls: 0.15, north: 0.15, yard: 0.15, room: 0.1, checks: 0.1 }
+
+export const PART_NAMES: Record<PartKey, string> = {
+  earth: 'Earthworks',
+  walls: 'Retaining walls',
+  north: 'Living areas to the north',
+  yard: 'Backyard',
+  room: 'Room to the boundaries',
+  checks: 'Checks',
+}
+
+/** Every side gets at least this much room (m) when the checks can't say what the setbacks are (no street side picked). */
+export const FALLBACK_SETBACK = 0.9
+/** A backyard this big (m²) or bigger gets full marks: more lawn than that is a matter of taste. */
+export const YARD_GOAL = 80
+/** A backyard narrower than this (m) isn't one: a side passage doesn't count. */
+export const YARD_MIN_SIDE = 3
+/** Finished ground steeper than this (rise over run) isn't flat enough for a yard: 1 in 8. */
+export const YARD_FLAT = 0.125
+/** Living windows within this of north (degrees) count in full; square to north, not at all. */
+const NORTH_FULL = 20
+
+/** The checks that are setbacks: a fail on one rules the spot out. */
+const SETBACK_ID = /^(hc|da)-(front|side|rear|side-rear)$/
+
+export interface SpotPart {
+  key: PartKey
+  name: string
+  /** 0 (poor) to 100 (good), unrounded so near-ties still sort (shown to the whole number). */
+  score: number
+  weight: number
+  /** What it found, in plain words. */
+  words: string
+}
+
+export interface SpotScore {
+  /** Where the middle of the house sits, in the survey's local frame. */
+  at: Vec2
+  /** The house's turn (anticlockwise from east, degrees), as Placement.rotation. */
+  rotation: number
+  /** The placement to save: the house there, its floor where it balances. */
+  placement: Placement
+  /** The lowest floor's RL there. */
+  floor: number
+  total: number
+  parts: SpotPart[]
+  cut: number
+  fill: number
+  /** Failing checks, from the quick pass or, for the finalists, every check. */
+  fails: number
+  /** The finalists' checks were all run on this spot. */
+  checked?: boolean
+}
+
+/** What every candidate is scored against, worked out once per search. */
+export interface SpotSetup {
+  plan: Plan
+  survey: Pick<Survey, 'origin' | 'boundary'>
+  /** The ground at a cell of a metre or so. */
+  coarse: Heightfield
+  /** Every level's outline, in the house frame. */
+  rings: Vec2[][]
+  /** The outlines over a lower level (an upper floor), which some setbacks measure apart. */
+  upper: Vec2[][]
+  /** The lowest level's outline. */
+  ground: Vec2[][]
+  /** The middle of the house, house frame: what sits on each spot tried. */
+  mid: Vec2
+  /** The house's levelled ground at today's floor, in the house frame. */
+  platforms: Platform[]
+  opts: EarthworksOptions
+  /** The living areas' windows, outward in the house frame, by width. */
+  living: { out: Vec2; weight: number }[]
+  livingByWindows: boolean
+  /** Degrees from the survey's north to true north. */
+  trueNorth: number
+  lotArea: number
+  footprint: number
+  /** The checks on the house where it is now, to try each spot's setbacks against; null when they can't be measured. */
+  measures: Measures | null
+  weights: SpotWeights
+  /** For the finalists' full checks. */
+  full?: { survey: Survey; terrain: Terrain; trees: CheckTree[]; dem: boolean }
+}
+
+const outlinesOf = (plan: Plan, levelId: string) => buildingOutline(planarFaces(houseWalls(plan.walls.filter(w => w.level === levelId)))).outlines
+
+/** The ground again at about `cell` metres over the block, so each try is quick. */
+export function coarseGround(natural: Heightfield, boundary: Vec2[], cell: number): Heightfield {
+  if (natural.cell >= cell) return natural
+  const b = bounds(boundary)
+  const x0 = Math.floor(b.minX / cell) * cell - cell
+  const y0 = Math.floor(b.minY / cell) * cell - cell
+  const nx = Math.ceil((b.maxX - x0) / cell) + 2
+  const ny = Math.ceil((b.maxY - y0) / cell) + 2
+  const z = new Float32Array(nx * ny)
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) z[j * nx + i] = natural.sample(x0 + i * cell, y0 + j * cell)
+  return new Heightfield(x0, y0, cell, nx, ny, z)
+}
+
+/** The coarse grid's cell for a lot this big: about 1500 cells over the block, 0.5 m to 2 m. */
+export const coarseCell = (lotArea: number) => Math.min(2, Math.max(0.5, Math.round(Math.sqrt(lotArea / 1500) * 4) / 4))
+
+export interface SetupInput {
+  plan: Plan
+  survey: Survey | Pick<Survey, 'origin' | 'boundary'>
+  natural: Heightfield
+  /** With the full survey and terrain, the setbacks and checks are the app's own. */
+  terrain?: Terrain
+  trees?: CheckTree[]
+  dem?: boolean
+  weights?: Partial<SpotWeights>
+}
+
+/** Everything a search needs, or null when there's no house outline to place. */
+export function spotSetup({ plan, survey, natural, terrain, trees = [], dem = false, weights }: SetupInput): SpotSetup | null {
+  const levels = sortedLevels(plan)
+  const byLevel = levels.map(l => outlinesOf(plan, l.id))
+  const rings = byLevel.flat()
+  if (!rings.length || survey.boundary.length < 3) return null
+  const stack = stacking(byLevel)
+  const upper = byLevel.filter((_, i) => stack.over[i]).flat()
+  const ground = byLevel.find(r => r.length) ?? []
+  const mid = ringsCentre(rings)!
+  const origin = survey.origin
+  // Laid out with the house frame as the site frame, so each try only moves the rings.
+  const home: Plan = { ...plan, placement: { ...plan.placement, e: origin[0], n: origin[1], rotation: 0 } }
+  const lotArea = Math.abs(signedArea(survey.boundary))
+  let measures: Measures | null = null
+  const full = terrain && 'contours' in survey ? { survey: survey as Survey, terrain, trees, dem } : undefined
+  if (full) {
+    try {
+      measures = measure({ plan, survey: full.survey, terrain: full.terrain, earth: null, trees, dem })
+    } catch {
+      measures = null
+    }
+  }
+  return {
+    plan,
+    survey: { origin, boundary: survey.boundary },
+    coarse: coarseGround(natural, survey.boundary, coarseCell(lotArea)),
+    rings,
+    upper,
+    ground,
+    mid,
+    platforms: earthworksPlatforms(home, origin).filter(p => !p.ramp),
+    opts: earthworksOf(plan),
+    ...livingOf(home),
+    trueNorth: plan.location?.trueNorth ?? 0,
+    lotArea,
+    footprint: unionArea(rings),
+    measures,
+    weights: { ...DEFAULT_WEIGHTS, ...weights },
+    full,
+  }
+}
+
+/** The living rooms' windows to the outside, or (none drawn) which side of the house each living room is on. */
+function livingOf(home: Plan): Pick<SpotSetup, 'living' | 'livingByWindows'> {
+  const rooms = home.rooms.filter(isLiving)
+  const out: SpotSetup['living'] = []
+  for (const r of rooms) {
+    for (const w of roomWindows(home, r, [home.placement.e, home.placement.n])) {
+      const o = home.openings.find(x => x.id === w.opening)
+      out.push({ out: w.out, weight: o?.width ?? 1 })
+    }
+  }
+  if (out.length) return { living: out, livingByWindows: true }
+  const rings = home.levels.flatMap(l => outlinesOf(home, l.id))
+  const mid = ringsCentre(rings)
+  if (!mid) return { living: [], livingByWindows: false }
+  for (const r of rooms) {
+    const d: Vec2 = [r.at[0] - mid[0], r.at[1] - mid[1]]
+    const l = Math.hypot(d[0], d[1])
+    if (l > 0.5) out.push({ out: [d[0] / l, d[1] / l], weight: 1 })
+  }
+  return { living: out, livingByWindows: false }
+}
+
+/** The placement that puts the house's middle on `at` (survey frame), turned to `rotation`. */
+export function placementAt(setup: Pick<SpotSetup, 'mid' | 'survey'>, at: Vec2, rotation: number, ffl: number): Placement {
+  const t = (rotation * Math.PI) / 180
+  const [mx, my] = setup.mid
+  const o = setup.survey.origin
+  const e = at[0] + o[0] - (mx * Math.cos(t) - my * Math.sin(t))
+  const n = at[1] + o[1] - (mx * Math.sin(t) + my * Math.cos(t))
+  return { e: Math.round(e * 100) / 100, n: Math.round(n * 100) / 100, rotation: Math.round(rotation * 10) / 10, ffl }
+}
+
+/** The plan with the house moved to a spot, its floor where the spot puts it. */
+export function spotPlan(plan: Plan, spot: Pick<SpotScore, 'placement' | 'floor'>): Plan {
+  return setHouseFloor({ ...plan, placement: { ...plan.placement, e: spot.placement.e, n: spot.placement.n, rotation: spot.placement.rotation } }, spot.floor)
+}
+
+const round20 = (v: number) => Math.round(v * 20) / 20
+const m3 = (v: number) => `${Math.round(v)} m³`
+
+/** Natural ground under the lowest floor, on average: where the floor starts before it's balanced. */
+function midGround(setup: SpotSetup, pl: Placement): number {
+  const g = setup.coarse
+  let t = 0
+  let n = 0
+  for (const ring of setup.ground) {
+    const site = ring.map(p => toSite(p, pl, setup.survey.origin))
+    for (const p of site) {
+      t += g.sample(p[0], p[1])
+      n++
+    }
+    const b = bounds(site)
+    for (let x = b.minX + g.cell / 2; x < b.maxX; x += g.cell)
+      for (let y = b.minY + g.cell / 2; y < b.maxY; y += g.cell) {
+        if (!pointInPolygon(x, y, site)) continue
+        t += g.sample(x, y)
+        n++
+      }
+  }
+  return n ? t / n : floorRL(setup.plan)
+}
+
+export interface SpotEarth {
+  prep: PreparedEarthworks
+  result: EarthworksResult
+  platforms: Platform[]
+  floor: number
+  balanced: boolean
+}
+
+/** The cut and fill on the coarse ground for the house at `pl`, with the floor where cut and fill balance (to the 50 mm). */
+export function spotEarth(setup: SpotSetup, pl: Placement): SpotEarth {
+  const o = setup.survey.origin
+  const now = floorRL(setup.plan)
+  const start = midGround(setup, pl)
+  const move = (ring: Vec2[]) => ring.map(p => toSite(p, pl, o))
+  const platforms = setup.platforms.map(p => ({ ...p, include: p.include.map(move), exclude: p.exclude.map(move), level: p.fixed ? p.level : p.level + start - now }))
+  const prep = prepareEarthworks(setup.coarse, setup.survey.boundary, platforms, setup.opts)
+  const shift = quickBalance(prep, padArea(platforms))
+  const floor = round20(start + (shift ?? 0))
+  return { prep, result: evaluateEarthworks(prep, floor - start), platforms, floor, balanced: shift !== null }
+}
+
+const padArea = (platforms: Platform[]) => Math.max(1, platforms.reduce((t, p) => t + p.include.reduce((a, r) => a + Math.abs(signedArea(r)), 0), 0))
+
+/** How far the earthworks can be raised or lowered to balance (m), as balancingShift. */
+const BALANCE_RANGE = 6
+
+/**
+ * The raise (or drop) of the house's levelled ground that balances cut and fill, to about 20 mm:
+ * the same answer as balancingShift, found in a handful of tries instead of forty (the floor is
+ * set to the 50 mm anyway), since thousands of spots are balanced in one search. Null when they
+ * can't balance within BALANCE_RANGE.
+ */
+export function quickBalance(prep: PreparedEarthworks, area: number): number | null {
+  if (!prep.platforms.some(p => !p.fixed)) return null
+  const f = (s: number) => {
+    const r = evaluateEarthworks(prep, s)
+    return r.fill - r.cut
+  }
+  // Fill less cut only grows as the ground is raised: a secant step, kept inside the bracket.
+  let lo = -BALANCE_RANGE
+  let hi = BALANCE_RANGE
+  let s = 0
+  let v = f(0)
+  if (Math.abs(v) < 0.5) return 0
+  let s1 = Math.max(lo, Math.min(hi, -v / area))
+  for (let i = 0; i < 10; i++) {
+    if (v < 0) lo = Math.max(lo, s)
+    else hi = Math.min(hi, s)
+    const v1 = f(s1)
+    if (Math.abs(v1) < 0.5 || Math.abs(s1 - s) < 0.02) return s1
+    if (v1 < 0) lo = Math.max(lo, s1)
+    else hi = Math.min(hi, s1)
+    let next = v1 !== v ? s1 - (v1 * (s1 - s)) / (v1 - v) : (lo + hi) / 2
+    if (!(next > lo && next < hi)) next = (lo + hi) / 2
+    s = s1
+    v = v1
+    s1 = next
+  }
+  if (f(-BALANCE_RANGE) > 0 || f(BALANCE_RANGE) < 0) return null
+  return (lo + hi) / 2
+}
+
+/**
+ * The largest flat open rectangle left on the block (m²): cells inside the lot, outside the house,
+ * where the finished ground is flatter than YARD_FLAT, at least YARD_MIN_SIDE across each way.
+ */
+export function yardArea(result: EarthworksResult, inside: Uint8Array, house: Vec2[][]): number {
+  const g = result.grid
+  const { nx, ny, cell } = g
+  const open = new Uint8Array(nx * ny)
+  const boxes = house.map(bounds)
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++) {
+      const k = j * nx + i
+      if (!inside[k]) continue
+      const x = g.x0 + i * cell
+      const y = g.y0 + j * cell
+      if (house.some((r, n) => x >= boxes[n].minX && x <= boxes[n].maxX && y >= boxes[n].minY && y <= boxes[n].maxY && pointInPolygon(x, y, r))) continue
+      const dx = i > 0 && i < nx - 1 ? (g.z[k + 1] - g.z[k - 1]) / (2 * cell) : 0
+      const dy = j > 0 && j < ny - 1 ? (g.z[k + nx] - g.z[k - nx]) / (2 * cell) : 0
+      if (Math.hypot(dx, dy) <= YARD_FLAT) open[k] = 1
+    }
+  return maxRectangle(open, nx, ny, Math.max(1, Math.ceil(YARD_MIN_SIDE / cell - 1e-9))) * cell * cell
+}
+
+/** Cells in the largest all-open rectangle at least `min` cells each way (the stack-of-bars method, row by row). */
+export function maxRectangle(open: Uint8Array, nx: number, ny: number, min: number): number {
+  const h = new Int32Array(nx)
+  const stack: number[] = []
+  let best = 0
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) h[i] = open[j * nx + i] ? h[i] + 1 : 0
+    stack.length = 0
+    for (let i = 0; i <= nx; i++) {
+      const cur = i < nx ? h[i] : 0
+      while (stack.length && h[stack[stack.length - 1]] >= cur) {
+        const top = stack.pop()!
+        const height = h[top]
+        const width = stack.length ? i - stack[stack.length - 1] - 1 : i
+        if (height >= min && width >= min) best = Math.max(best, height * width)
+      }
+      stack.push(i)
+    }
+  }
+  return best
+}
+
+/** How well the living areas face north with the house turned to `rotation` (0 to 1), or null with no living areas. */
+export function northShare(setup: Pick<SpotSetup, 'living' | 'trueNorth'>, rotation: number): number | null {
+  if (!setup.living.length) return null
+  const t = (rotation * Math.PI) / 180
+  const full = Math.cos((NORTH_FULL * Math.PI) / 180)
+  let got = 0
+  let all = 0
+  for (const { out, weight } of setup.living) {
+    const x = out[0] * Math.cos(t) - out[1] * Math.sin(t)
+    const y = out[0] * Math.sin(t) + out[1] * Math.cos(t)
+    // Bearing from the survey's north, then from true north.
+    const b = ((Math.atan2(x, y) * 180) / Math.PI - setup.trueNorth) * (Math.PI / 180)
+    got += weight * Math.min(1, Math.max(0, Math.cos(b)) / full)
+    all += weight
+  }
+  return all ? got / all : null
+}
+
+export type Fit = { fits: true; clear: number[]; fails: number; fallback: boolean } | { fits: false; why: 'outside' | 'setback' }
+
+/**
+ * Whether the house fits at `pl`: inside the lot, and clear of every setback the checks ask for
+ * (the app's own setback rows, run on the house there). Without a street side picked the checks
+ * can't tell the sides apart, so every side gets FALLBACK_SETBACK instead.
+ */
+export function fitAt(setup: SpotSetup, pl: Placement): Fit {
+  const s = setup.survey as Survey
+  if (outsideLot(setup.rings, pl, s).any) return { fits: false, why: 'outside' }
+  const clear = boundaryClearances(setup.rings, pl, s)
+  const dists = clear.map(signedClearance)
+  const ms = setup.measures
+  let fallback = !ms
+  let fails = 0
+  if (ms) {
+    const up = setup.upper.length ? boundaryClearances(setup.upper, pl, s) : []
+    const edges = ms.edges.map((e, i) => ({ ...e, clearance: clear[i] ? dists[i] : null, upperClearance: up[i] ? signedClearance(up[i]) : null, near: clear[i] ? ([clear[i].from, clear[i].to] as [Vec2, Vec2]) : undefined }))
+    const results = runChecks({ ...ms, edges, outside: null }, ms.settings.pathway, activeCouncil(ms.settings)?.id ?? null)
+    const setbacks = results.filter(r => SETBACK_ID.test(r.id))
+    if (setbacks.some(r => r.status === 'fail')) return { fits: false, why: 'setback' }
+    fallback = !setbacks.length || setbacks.some(r => r.status === 'unknown')
+    fails = results.filter(r => r.status === 'fail').length
+  }
+  if (fallback && dists.some(d => d + 1e-6 < FALLBACK_SETBACK)) return { fits: false, why: 'setback' }
+  return { fits: true, clear: dists, fails, fallback }
+}
+
+const pctWords = (v: number) => `${Math.round(v * 100)}%`
+
+/** The score for the house's middle at `at` turned to `rotation`, or why it doesn't fit there. */
+export function scoreSpot(setup: SpotSetup, at: Vec2, rotation: number): SpotScore | { fits: false; why: 'outside' | 'setback' } {
+  const pl0 = placementAt(setup, at, rotation, setup.plan.placement.ffl)
+  const fit = fitAt(setup, pl0)
+  if (!fit.fits) return fit
+  const earth = spotEarth(setup, pl0)
+  const { result } = earth
+  const w = setup.weights
+  const parts: SpotPart[] = []
+  const push = (key: PartKey, score: number, words: string) => parts.push({ key, name: PART_NAMES[key], score: Math.max(0, Math.min(100, score)), weight: w[key], words })
+
+  // Earthworks: what's dug and filled, and what's carted in or away on top where they don't balance.
+  const cut = result.cut
+  const fill = result.fill
+  const spare = Math.abs(cut - fill)
+  const ref = Math.max(30, 0.3 * setup.footprint)
+  push(
+    'earth',
+    (100 * ref) / (ref + cut + fill + spare),
+    `Digs about ${m3(cut)} and fills ${m3(fill)}` +
+      (spare >= 1 ? `, ${m3(spare)} ${cut > fill ? 'to cart away' : 'to bring in'}` : '') +
+      (earth.balanced ? `, with the floor at RL ${earth.floor.toFixed(2)} where cut and fill balance.` : `, with the floor at RL ${earth.floor.toFixed(2)}, the ground in the middle of the house (they can’t balance here).`),
+  )
+
+  // Retaining walls: deeper than a batter is likely to be left, or the works reach a boundary.
+  const deep = Math.max(result.maxCut, result.maxFill)
+  const edges = result.boundaryEdges.length
+  const wallPenalty = Math.max(0, deep - WALL_LIKELY) / 1.5 + 0.25 * Math.min(edges, 2)
+  push(
+    'walls',
+    deep <= WALL_LIKELY && !edges ? 100 : Math.min(80, 100 * (1 - wallPenalty)),
+    deep <= WALL_LIKELY && !edges
+      ? `No retaining wall likely: the ground is cut or filled ${(deep * 1000).toFixed(0)} mm at most.`
+      : `A retaining wall is likely: ${deep > WALL_LIKELY ? `the ground is ${result.maxCut >= result.maxFill ? 'cut' : 'filled'} up to ${deep.toFixed(1)} m` : 'the cut and fill'}${edges ? `${deep > WALL_LIKELY ? ', and it' : ''} runs into ${edges === 1 ? 'a boundary' : `${edges} boundaries`}` : ''}.`,
+  )
+
+  // The living areas' windows to the north.
+  const north = northShare(setup, rotation)
+  push(
+    'north',
+    north === null ? 50 : 100 * north,
+    north === null
+      ? 'No living areas are marked, so every turn counts the same here.'
+      : `${setup.livingByWindows ? 'The living areas’ windows face' : 'The living areas sit on the side facing'} north ${pctWords(north)} of the way (a north-facing living area gets the winter sun).`,
+  )
+
+  // The backyard: the biggest flat open rectangle left.
+  const site = setup.rings.map(r => r.map(p => toSite(p, pl0, setup.survey.origin)))
+  const yard = yardArea(result, earth.prep.inside, site)
+  push(
+    'yard',
+    (100 * yard) / YARD_GOAL,
+    yard > 0 ? `The largest flat open area left is about ${Math.round(yard)} m²${yard >= YARD_GOAL ? '' : ` (${YARD_GOAL} m² or more gets full marks)`}.` : `No flat open area at least ${YARD_MIN_SIDE} m across is left.`,
+  )
+
+  // Room all round: each side's gap counts less the bigger it is, so an even spread does best.
+  const room = fit.clear.length ? fit.clear.reduce((t, d) => t + (1 - Math.exp(-Math.max(0, d) / 4)), 0) / fit.clear.length : 0
+  const closest = Math.min(...fit.clear)
+  push(
+    'room',
+    100 * room,
+    `${closest.toFixed(1)} m to the nearest boundary${fit.fallback ? ` (without the street side picked, each side keeps at least ${FALLBACK_SETBACK} m)` : ', clear of the setbacks the checks ask for'}.`,
+  )
+
+  push('checks', checksScore(fit.fails), checksWords(fit.fails, false))
+
+  const placement = { ...pl0, ffl: setHouseFloor({ ...setup.plan, placement: pl0 }, earth.floor).placement.ffl }
+  return { at, rotation, placement, floor: earth.floor, total: totalOf(parts), parts, cut, fill, fails: fit.fails }
+}
+
+const checksScore = (fails: number) => 100 * Math.max(0, 1 - fails / 4)
+const checksWords = (fails: number, all: boolean) =>
+  fails ? `${fails} check${fails === 1 ? '' : 's'} fail${fails === 1 ? 's' : ''} here${all ? ' (Review › Checks)' : ''}.` : `No check fails here${all ? '' : ' that moving the house changes'}.`
+
+export function totalOf(parts: SpotPart[]): number {
+  const all = parts.reduce((t, p) => t + p.weight, 0)
+  return all ? parts.reduce((t, p) => t + p.score * p.weight, 0) / all : 0
+}
+
+/** A finalist with every check run on the house there (on the coarse cut and fill), and its score again. */
+export function fullyChecked(setup: SpotSetup, spot: SpotScore): SpotScore {
+  if (!setup.full) return spot
+  const plan = spotPlan(setup.plan, spot)
+  const earth = spotEarth(setup, spot.placement)
+  let fails: number
+  try {
+    fails = countChecks(checksFor({ plan, survey: setup.full.survey, terrain: setup.full.terrain, earth: { prep: earth.prep, result: earth.result, platforms: earth.platforms }, trees: setup.full.trees, dem: setup.full.dem }).results).fail
+  } catch {
+    return spot
+  }
+  const parts = spot.parts.map(p => (p.key === 'checks' ? { ...p, score: checksScore(fails), words: checksWords(fails, true) } : p))
+  return { ...spot, parts, fails, checked: true, total: totalOf(parts) }
+}
+
+/** The turns worth trying: square to the block's longest side, 15° either way, and each a quarter turn round; and the house's own turn. */
+export function turnsToTry(boundary: Vec2[], current: number): number[] {
+  let longest = 0
+  let angle = 0
+  boundary.forEach((p, i) => {
+    const q = boundary[(i + 1) % boundary.length]
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1])
+    if (len > longest) {
+      longest = len
+      angle = (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI
+    }
+  })
+  const tidy = (r: number) => {
+    let v = r % 360
+    if (v <= -180) v += 360
+    if (v > 180) v -= 360
+    return Math.round(v * 10) / 10 + 0
+  }
+  const out: number[] = []
+  const add = (r: number) => {
+    const t = tidy(r)
+    if (!out.some(o => Math.abs(tidy(o - t)) < 0.5)) out.push(t)
+  }
+  for (let k = 0; k < 4; k++) for (const d of [0, -15, 15]) add(angle + d + k * 90)
+  add(current)
+  return out
+}
+
+/** The spots to try: a grid over the block from its middle, every `step` metres, inside the lot. */
+export function spotsToTry(boundary: Vec2[], step: number): Vec2[] {
+  const c = centroidOf(boundary)
+  const b = bounds(boundary)
+  const out: Vec2[] = []
+  const i0 = Math.floor((b.minX - c[0]) / step)
+  const i1 = Math.ceil((b.maxX - c[0]) / step)
+  const j0 = Math.floor((b.minY - c[1]) / step)
+  const j1 = Math.ceil((b.maxY - c[1]) / step)
+  for (let j = j0; j <= j1; j++)
+    for (let i = i0; i <= i1; i++) {
+      const p: Vec2 = [c[0] + i * step, c[1] + j * step]
+      if (pointInPolygon(p[0], p[1], boundary)) out.push(p)
+    }
+  return out
+}

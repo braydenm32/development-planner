@@ -86,6 +86,7 @@ import { nextInStack, pickFromStack, stackNotice, wallStackAt } from '../plan/wa
 import { garageDoorSymbol } from '../plan/garageDoor'
 import { SetbackLines, SetbacksKey } from './SetbackLines'
 import { ShadowPlanLayer, ShadowsKey } from '../sun/ShadowPlan'
+import { BestSpotKey, BestSpotLayer } from '../bestspot/BestSpotPlan'
 import { useTouchCanvas } from '../phone/device'
 import { forTouch } from '../phone/words'
 import { FoldingHint } from './FoldingHint'
@@ -2976,6 +2977,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {/* The house's shadows on 21 June, when the key's switch is on (src/sun) */}
         <ShadowPlanLayer plan={plan} survey={survey} terrain={terrain} earth={earth ?? null} toScreen={p => S(fromSite(p, plan.placement, survey.origin))} />
 
+        {/* Best spot on the block: its heat map and the spot being shown (src/bestspot) */}
+        <BestSpotLayer plan={plan} survey={survey} toScreen={p => S(fromSite(p, plan.placement, survey.origin))} />
+
         {/* Other levels, faint, for lining up and snapping to */}
         {ghostLevels.map(g => (
           <g key={g.id} className="level-ghost" opacity={g.opacity}>
@@ -3329,6 +3333,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             {comments.key}
             {(!!plan.sketch?.length || tool === 'sketch') && <SketchKey on={sketchShown} onChange={setSketchShown} plan={plan} />}
             <ShadowsKey />
+            {!houseless && !viewOnly && <BestSpotKey plan={plan} survey={survey} terrain={terrain} />}
             {!viewOnly && <SnapKey k={k} />}
           </GroundKey>
         </KeyChip>

@@ -674,6 +674,9 @@ export const AREAS: Area[] = [
           'how deep the floor digs',
           'build up',
           'balance the floor',
+          'best spot',
+          'best position',
+          'heat map',
         ],
         features: [
           'ground-floor-level',
@@ -694,6 +697,9 @@ export const AREAS: Area[] = [
           'house-turn-handle',
           // Balance moved here, beside the floor level it moves (FL-22).
           'balance-cut-fill',
+          'best-spot-search',
+          'best-spot-use',
+          'best-spot-heat-map',
         ],
       },
       {

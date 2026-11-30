@@ -375,8 +375,21 @@ export function prepareEarthworks(
   const prepared = platforms.map(pf => {
     const mask = new Uint8Array(nx * ny)
     if (pf.include.length) {
-      for (let j = 0; j < ny; j++) {
-        for (let i = 0; i < nx; i++) {
+      // Only the nodes within the rings' box can be inside them.
+      let [bx0, by0, bx1, by1] = [Infinity, Infinity, -Infinity, -Infinity]
+      for (const r of pf.include)
+        for (const p of r) {
+          bx0 = Math.min(bx0, p[0])
+          by0 = Math.min(by0, p[1])
+          bx1 = Math.max(bx1, p[0])
+          by1 = Math.max(by1, p[1])
+        }
+      const i0 = Math.max(0, Math.floor((bx0 - x0) / cell))
+      const i1 = Math.min(nx - 1, Math.ceil((bx1 - x0) / cell))
+      const j0 = Math.max(0, Math.floor((by0 - y0) / cell))
+      const j1 = Math.min(ny - 1, Math.ceil((by1 - y0) / cell))
+      for (let j = j0; j <= j1; j++) {
+        for (let i = i0; i <= i1; i++) {
           const x = x0 + i * cell
           const y = y0 + j * cell
           if (pf.include.some(r => pointInPolygon(x, y, r))) mask[j * nx + i] = 1
