@@ -35,6 +35,7 @@ import { PhotoLayer } from '../photoview/PhotoLayer'
 import { PhotoRig } from '../photoview/PhotoRig'
 import { usePhotoView } from '../photoview/store'
 import { deviceHints, lookOf, pickQuality, useQuality } from '../look/quality'
+import { RestWhenIdle } from '../look/RestWhenIdle'
 import { SceneLook } from '../look/SceneLook'
 import { footprintSegments, groundShade } from '../look/groundShade'
 import { PresentRig } from '../present/PresentRig'
@@ -117,6 +118,8 @@ export function SiteView(props: Props) {
     >
       {/* The sky and the haze, matched to the light (src/look). */}
       <SceneLook span={span} />
+      {/* Stops drawing while nothing moves (src/look/RestWhenIdle.tsx). */}
+      <RestWhenIdle />
       {/* A fixed light, or the real sun with the sun study on (src/sun). */}
       <SceneLights cx={cx} cy={cy} midY={midY} span={span} exaggeration={props.view.exaggeration} look={look} />
       <OrbitControls
