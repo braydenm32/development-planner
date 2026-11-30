@@ -111,7 +111,7 @@ jobs:
       # (its address isn't a website's); sign-up and email codes go through the browser.
       - name: Build
         env:
-          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY || '0x4AAAAAAGZXkbX7XZsGo_fa' }}
         run: npx tauri build ${{ matrix.args }}
       - name: Check the Mac signature
         if: matrix.name == 'mac'
