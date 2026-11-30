@@ -151,7 +151,7 @@ function AppLinkSheet() {
     <Sheet title={link ? 'Finish signing in in your browser' : 'Sign in to your cloud projects'}>
       {link ? (
         <>
-          <p>Your browser has opened {SITE}. Sign in there if it asks, check it shows this code, and choose Let the app in.</p>
+          <p>Your browser has opened {SITE}. Sign in there if it asks, type this code, and choose Let the app in.</p>
           <p className="cl-code cl-linkcode" aria-label={`Code ${link.code.split('').join(' ')}`}>
             {link.code}
           </p>
@@ -192,31 +192,100 @@ function AppLinkSheet() {
 }
 
 /** The website, signed in, opened by the desktop app's link: let it in? */
+/** "AU" as "Australia", in the reader's own words where the browser knows them. */
+function countryName(code: string): string {
+  try {
+    return new Intl.DisplayNames(undefined, { type: 'region' }).of(code) ?? code
+  } catch {
+    return code
+  }
+}
+
+/** How long ago a time was, in minutes: "just now", "4 minutes ago". */
+function agoText(then: number, now = Date.now()): string {
+  const m = Math.floor((now - then) / 60000)
+  if (m < 1) return 'just now'
+  return `${m} minute${m === 1 ? '' : 's'} ago`
+}
+
+/**
+ * A desktop app waiting to be let in. The person types the code the app shows (the link never
+ * carries it), then sees when and roughly where it was asked for before letting it in.
+ */
 function AppApproveSheet() {
-  const code = useCloud(s => s.approve)
+  const approve = useCloud(s => s.approve)
   const user = useCloud(s => s.user)
   const busy = useCloud(s => s.busy)
-  if (!code) return null
+  const [typed, setTyped] = useState('')
+  if (!approve) return null
+  const link = approve.link
+  if (!link) {
+    const submit = (e: FormEvent) => {
+      e.preventDefault()
+      if (!busy) void cloudActions.checkAppCode(typed)
+    }
+    return (
+      <Sheet title="Let the desktop app in?">
+        <form onSubmit={submit}>
+          <p>
+            Type the code the Contour &amp; Gable desktop app is showing on your computer. It will sign in as <b>{user?.name ?? 'you'}</b>.
+          </p>
+          <label className="cl-field">
+            <span>Code from the desktop app</span>
+            <input
+              data-autofocus
+              className="cl-code-input"
+              value={typed}
+              onChange={e => setTyped(e.target.value)}
+              placeholder="XXXX-XXXX"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={12}
+              disabled={busy}
+            />
+          </label>
+          <p className="cl-muted">Only type a code your own desktop app shows you. If someone sent you this link or a code, choose Don’t.</p>
+          <Problem />
+          <div className="cl-actions pair">
+            <button type="submit" className="cl-btn primary big" disabled={busy || typed.replace(/[^0-9a-z]/gi, '').length < 8}>
+              {busy ? 'Checking…' : 'Check the code'}
+            </button>
+            <button type="button" className="cl-btn big" disabled={busy} onClick={cloudActions.close}>
+              Don’t
+            </button>
+          </div>
+        </form>
+      </Sheet>
+    )
+  }
   return (
     <Sheet title="Let the desktop app in?">
       <p>
-        The Contour &amp; Gable desktop app is asking to sign in as <b>{user?.name ?? 'you'}</b>. It will open your cloud projects on that computer and save changes back.
+        The desktop app showing <b className="cl-linkcode">{link.code}</b> will sign in as <b>{user?.name ?? 'you'}</b>. It will open your cloud projects on that computer and save changes back.
       </p>
-      <p>Check the app shows this code:</p>
-      <p className="cl-code cl-linkcode" aria-label={`Code ${code.split('').join(' ')}`}>
-        {code}
+      <p>
+        It asked {agoText(link.created)}
+        {link.country ? `, from somewhere in ${countryName(link.country)}` : ''}.
       </p>
-      <p className="cl-muted">If you didn’t just choose Sign in in the desktop app, or the code is different, choose Don’t.</p>
+      <p className="cl-muted">If that wasn’t you, just now, on your own computer, choose Don’t.</p>
       <Problem />
       <div className="cl-actions pair">
-        {/* The focus starts on Don't, so a page that sent someone here can't have Enter let its own app in. */}
         <button className="cl-btn primary big" disabled={busy} onClick={() => void cloudActions.approveApp()}>
           {busy ? 'Letting it in…' : 'Let the app in'}
         </button>
+        {/* The focus starts on Don't, so Enter never lets an app in. */}
         <button className="cl-btn big" data-autofocus disabled={busy} onClick={cloudActions.close}>
           Don’t
         </button>
       </div>
+      <p className="cl-alt">
+        <span>
+          <button type="button" className="cl-link" onClick={cloudActions.retypeAppCode} disabled={busy}>
+            Type the code again
+          </button>
+        </span>
+      </p>
     </Sheet>
   )
 }
