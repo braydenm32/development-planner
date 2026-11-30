@@ -1322,7 +1322,7 @@ export const HOMES: Home[] = [
         label: 'Guide me through a first house',
         icon: 'steps',
         keywords: ['first house', 'guided', 'walkthrough', 'tutorial', 'getting started', 'how do I start', 'step by step', 'onboarding', 'help me'],
-        features: ['first-house-guide'],
+        features: ['first-house-guide', 'first-house-clips'],
         action: 'first-house',
         run: 'now',
       },

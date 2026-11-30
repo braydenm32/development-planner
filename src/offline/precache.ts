@@ -13,7 +13,7 @@ export interface BuiltFile {
  * other sites' crawlers fetch it, from the public address), and Cloudflare's _headers file, which
  * Cloudflare reads and never serves, so fetching it would fail the install.
  */
-const SKIP = [/^sw\.js$/, /\.map$/, /(^|\/)\./, /^og-image\.png$/, /^_headers$/, /^_redirects$/]
+const SKIP = [/^clips\//, /^sw\.js$/, /\.map$/, /(^|\/)\./, /^og-image\.png$/, /^_headers$/, /^_redirects$/]
 
 /** Built by Vite with a hash in the name, so a file at that address never changes. */
 export const isHashed = (path: string) => /^assets\//.test(path)

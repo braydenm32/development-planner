@@ -72,3 +72,8 @@ export function stepRoute(s: GuideStep, from: AppRoute | null): AppRoute {
   if (from?.level) r.level = from.level
   return r
 }
+
+/** Each step's clip length, in seconds, as the button says it. */
+export const CLIP_SECONDS: Record<GuideStepId, number> = { block: 36, outline: 26, levels: 10, roof: 20, check: 13, share: 7 }
+
+export const clipLength = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`

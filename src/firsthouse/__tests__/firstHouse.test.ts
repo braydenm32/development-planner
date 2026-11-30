@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyPlan } from '../../plan/model'
 import { garageFloor } from '../../plan/__tests__/fixtures'
 import { areaById, tabIds } from '../../nav/menu'
-import { blankPlan, GUIDE_STEPS, stepDone, stepRoute } from '../steps'
+import { blankPlan, CLIP_SECONDS, clipLength, GUIDE_STEPS, stepDone, stepRoute } from '../steps'
 import { closeGuide, goToStep, guideKnown, loadGuide, openGuide, useFirstHouse } from '../store'
 
 const store = new Map<string, string>()
@@ -47,5 +47,18 @@ describe('the guided first house', () => {
     loadGuide('p1')
     expect(useFirstHouse.getState()).toMatchObject({ open: false, step: 2, skipped: true })
     expect(useFirstHouse.getState().seen).toEqual(['block', 'levels'])
+  })
+})
+
+describe('the step clips (N8)', () => {
+  it('has a clip and captions for every step, and says its length', async () => {
+    const fs = await import('node:fs')
+    for (const s of GUIDE_STEPS) {
+      expect(fs.existsSync(`public/clips/${s.id}.webm`), s.id).toBe(true)
+      expect(fs.readFileSync(`public/clips/${s.id}.vtt`, 'utf8')).toMatch(/^WEBVTT/)
+      expect(CLIP_SECONDS[s.id]).toBeGreaterThan(0)
+    }
+    expect(clipLength(36)).toBe('0:36')
+    expect(clipLength(7)).toBe('0:07')
   })
 })
