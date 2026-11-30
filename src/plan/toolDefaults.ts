@@ -45,7 +45,7 @@ const num = (v: unknown, min: number, max: number): number | undefined => (typeo
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null)
 const oneOf = <T extends string>(v: unknown, ids: readonly T[]): T | undefined => (ids.includes(v as T) ? (v as T) : undefined)
 
-const ROOF_TYPES: RoofType[] = ['hip', 'gable', 'skillion', 'flat']
+const ROOF_TYPES: RoofType[] = ['hip', 'gable', 'skillion', 'flat', 'dutch']
 const STAIR_SHAPES: StairShape[] = ['straight', 'l', 'u']
 
 /**

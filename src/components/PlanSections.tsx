@@ -6,7 +6,7 @@ import { EdgeChoiceField } from '../grading/GroundThings'
 import { slabPlatformId } from '../plan/platforms'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DRIVE_RUN, driveVerdict, drivewayGrade, gradeText, MAX_CROSS_FALL, MAX_DRIVE_GRADE } from '../lib/drape'
-import { centroidOf, pointInPolygon, type Vec2 } from '../lib/geom'
+import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
 import { driveEndPoints, driveLevelsOf, garageRL, streetRL } from '../plan/driveway'
@@ -44,7 +44,7 @@ import {
   updateStair,
   updateWall,
 } from '../plan/ops'
-import { defaultGables, levelOutlines, roofGeometry } from '../plan/roof'
+import { defaultGables, roofGeometry } from '../plan/roof'
 import { mm1, stairCounts, stairJoins, stairLayout, stairMeetsNoFloor, stairRules, type StairRule } from '../plan/stairs'
 import { stairLandingIssues } from '../plan/stairLanding'
 import { isOpeningTool, usePlan, type Tool } from '../plan/store'
@@ -65,6 +65,8 @@ import { copySelected, deleteSelected, duplicateSelected } from '../plan/editAct
 import { selectionCounts } from '../plan/editing'
 import { shortcutText } from '../nav/keys'
 import { Num, Select, TextField } from './fields'
+import { DormerFields, GabletField, RoofWallsNote } from './RoofExtras'
+import { refitRoof, wallOutlineFor } from '../plan/roofFollow'
 import { RETAINING_TYPES } from './retainingWords'
 import { focusLost } from '../a11y/rowFocus'
 import { nameAsked, useNameAsk } from './nameFocus'
@@ -89,7 +91,7 @@ import { SketchColours, SketchOptions, SketchSelection } from '../sketch/SketchP
 import { colourSketch } from '../sketch/actions'
 import { colourOf } from '../sketch/colours'
 import './roofs-stairs.css'
-import { coveredRoofWords, moveRoofUp, roofCoveredBy, roofEavesRL, wallsUnderRoofline, wallTopRL } from '../plan/roofline'
+import { coveredRoofWords, moveRoofUp, roofCoveredBy, roofEavesRL, wallTopRL } from '../plan/roofline'
 import { forTouch } from '../phone/words'
 import { WalkFromHere } from '../walk/WalkPanel'
 import { WallFinishField } from '../finishes/WallFinishField'
@@ -99,6 +101,7 @@ const ROOF_TYPES: { id: RoofType; label: string }[] = [
   { id: 'gable', label: 'Gable' },
   { id: 'skillion', label: 'Skillion (single slope)' },
   { id: 'flat', label: 'Flat' },
+  { id: 'dutch', label: 'Dutch gable (hip with a small gable on top)' },
 ]
 
 // The most a number box takes, so a slip (an extra nought, metres for mm) is said and not built.
@@ -616,13 +619,10 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     // Height above the natural ground directly below, checked at every corner and ridge point.
     const aboveGround = roofAboveGround(plan, r, g, survey, terrain)
     const set = (patch: Partial<typeof r>) => st.commit(p => updateRoof(p, r.id, patch))
+    // Back onto the walls' outline, its gable ends, low side and dormers kept on the walls they were on.
     const fitToWalls = () => {
-      const c = centroidOf(r.pts)
-      const outlines = levelOutlines(wallsUnderRoofline(plan, r.level))
-      const o = outlines.find(x => pointInPolygon(c[0], c[1], x)) ?? outlines[0]
-      if (!o) return
-      const len = o.map((p, i) => Math.hypot(o[(i + 1) % o.length][0] - p[0], o[(i + 1) % o.length][1] - p[1]))
-      set({ pts: o, gables: defaultGables(o), lowEdge: len.indexOf(Math.max(...len)) })
+      const o = wallOutlineFor(plan, r)
+      if (o) st.commit(p => ({ ...p, roofs: p.roofs.map(x => (x.id === r.id ? refitRoof(x, o) : x)) }))
     }
     // A storey built over all of it: it would be inside that storey, so it's flagged and can move up.
     const over = roofCoveredBy(plan, r)
@@ -648,10 +648,17 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
             </div>
           </>
         )}
-        <Select<RoofType> label="Type" value={r.type} options={ROOF_TYPES} onChange={type => set({ type })} />
+        <Select<RoofType>
+          label="Type"
+          value={r.type}
+          options={ROOF_TYPES}
+          // A Dutch gable needs ends to put its gablets on: the short ends, unless it has gable ends already.
+          onChange={type => set({ type, ...(type === 'dutch' && !r.gables.some(Boolean) ? { gables: defaultGables(r.pts) } : {}) })}
+        />
         {r.type !== 'flat' && <Num label="Pitch" unit="°" value={r.pitch} min={1} max={MAX_PITCH} onCommit={pitch => set({ pitch })} />}
         <Num label="Overhang" unit="mm" value={r.overhang} min={0} max={MAX_OVERHANG} onCommit={overhang => set({ overhang })} />
         <RoofLineFields plan={plan} roof={r} />
+        {r.type === 'dutch' && <GabletField roof={r} set={set} />}
         {r.type === 'gable' && <p className="muted small">{forTouch('Click')} the G and H markers on the plan to choose which ends are gables (G) and which are hipped (H).</p>}
         {r.type === 'skillion' && <p className="muted small explain">Click a marker on the plan to choose the low side. The roof rises away from it.</p>}
         {g.error ? (
@@ -666,13 +673,10 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
           <p className="muted small explain">Height above ground is the most the roof rises above the natural ground directly under it.</p>
           </>
         )}
+        {!g.error && <DormerFields plan={plan} roof={r} g={g} set={set} />}
         <p className="muted small">Drag its corners to reshape it.</p>
-        <div className="row">
-          <button className="secondary" onClick={fitToWalls}>
-            Fit to walls
-          </button>
-          {del}
-        </div>
+        <RoofWallsNote plan={plan} roof={r} onFit={fitToWalls} />
+        <div className="row">{del}</div>
       </section>
     )
   }

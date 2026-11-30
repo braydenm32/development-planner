@@ -1195,7 +1195,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
       for (const [a, b] of g.lines) pg.line(view.P(a), view.P(b))
       const level = plan.levels.find(l => l.id === roof.level)
       const c = view.P(centroidOf(g.outline))
-      const kind = { hip: 'Hip roof', gable: 'Gable roof', skillion: 'Skillion roof', flat: 'Flat roof' }[roof.type]
+      const kind = { hip: 'Hip roof', gable: 'Gable roof', skillion: 'Skillion roof', flat: 'Flat roof', dutch: 'Dutch gable roof' }[roof.type]
       const rl = level ? roofEavesRL(plan, roof) + g.height : null
       pg.text(c[0], c[1] + 1.2, roof.type === 'flat' ? kind : `${kind}, ${roof.pitch.toFixed(1)}°`, { size: 2.8, font: 'bold', align: 'center' })
       pg.text(c[0], c[1] - 2.6, `${g.area.toFixed(1)} m²${rl !== null ? `, top RL ${rl.toFixed(2)}` : ''}, eaves ${mm(roof.overhang)} mm`, {

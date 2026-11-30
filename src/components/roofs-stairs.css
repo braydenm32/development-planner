@@ -62,3 +62,21 @@
 body:has(.app-shell.phone) .stair-rules li {
   font-size: 14px;
 }
+
+/* A picked roof's dormers (src/components/RoofExtras.tsx). */
+.dormers h3 {
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+
+.dormers .dormer {
+  margin: 0 0 8px;
+  padding: 6px 10px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+
+.dormers .dormer legend {
+  padding: 0 4px;
+  font-weight: 500;
+}

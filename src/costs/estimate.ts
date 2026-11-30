@@ -149,7 +149,7 @@ const listOf = (names: string[]) => (names.length < 3 ? names.join(' and ') : `$
 /** A rate as the project has it: its own, or the starting rate. */
 export const rateFor = (data: Pick<CostsData, 'rates'>, id: RateId): number => data.rates[id] ?? rateInfo(id).rate
 
-const ROOF_TYPES = { hip: 'Hip', gable: 'Gable', skillion: 'Skillion', flat: 'Flat' } as const
+const ROOF_TYPES = { hip: 'Hip', gable: 'Gable', skillion: 'Skillion', flat: 'Flat', dutch: 'Dutch gable' } as const
 
 /** The estimate for a design's quantities and the project's costs, for the council and pathway in `fees`. */
 export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext = NO_FEE_CONTEXT): Estimate {
