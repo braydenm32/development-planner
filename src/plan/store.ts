@@ -41,6 +41,8 @@ export type Selection =
   | { type: 'furniture'; id: string }
   /** A sketch line or a kept measurement (src/sketch): it shows on every level. */
   | { type: 'sketch'; id: string }
+  /** Ground painted with the grading brush (src/grading): it's on the ground, so on every level. */
+  | { type: 'grade'; id: string }
 
 export interface OpeningDefaults {
   width: number
@@ -138,7 +140,7 @@ let nudgeRun: { key: string; base: Plan; result: Plan; at: number } | null = nul
 function keepSelection(plan: Plan, st: { selection: Selection | null; extra: Selection[]; activeLevel: string }) {
   const all = (st.selection ? [st.selection, ...st.extra] : []).filter(s => {
     const f = findSelection(plan, s.id)
-    return !!f && (f.level === st.activeLevel || f.sel.type === 'sketch')
+    return !!f && (f.level === st.activeLevel || f.sel.type === 'sketch' || f.sel.type === 'grade')
   })
   return { selection: all[0] ?? null, extra: all.slice(1) }
 }

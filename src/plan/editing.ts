@@ -92,6 +92,8 @@ export function selectionName(plan: Plan, sels: Selection[]): string {
     }
     case 'sketch':
       return plan.sketch?.find(x => x.id === s.id)?.kind === 'measure' ? 'Measurement' : 'Sketch line'
+    case 'grade':
+      return 'Painted ground'
   }
 }
 
@@ -106,6 +108,7 @@ export function selectionCounts(sels: Selection[]): string {
     stair: ['stair', 'stairs'],
     furniture: ['piece of furniture', 'pieces of furniture'],
     sketch: ['sketch line or measurement', 'sketch lines and measurements'],
+    grade: ['painted area of ground', 'painted areas of ground'],
   }
   return (Object.keys(names) as Selection['type'][])
     .map(t => ({ t, n: sels.filter(s => s.type === t).length }))
@@ -174,6 +177,8 @@ export function itemsWhere(plan: Plan, level: string, inside: (v: Vec2) => boole
         return inside(plan.furniture.find(x => x.id === s.id)!.at)
       case 'sketch':
         return plan.sketch!.find(x => x.id === s.id)!.pts.every(inside)
+      case 'grade':
+        return false
     }
   })
 }

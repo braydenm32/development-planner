@@ -1,3 +1,4 @@
+import { useDugInNote } from './grading/dugIn'
 import { ProjectCopyKeeper } from './desktop/DesktopPanel'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useCheckTrees } from './checks/siteTrees'
@@ -128,6 +129,8 @@ export default function App() {
   const { layers, site } = useBuiltSite(project)
   const plan = usePlan(s => s.plan)
   const earth = useEarthworks(plan, site?.survey ?? null, site?.terrain ?? null)
+  // Placing or changing a pool or tank says what it digs (src/grading/dugIn.ts).
+  useDugInNote(plan, earth)
   useSiteSource(project, site?.survey ?? null, site?.terrain?.grid, earth && earth.result.cut + earth.result.fill > 0.01 ? earth.result.grid : null)
 
   // The aerial photo on the 3D ground, once the block is on the map (Site › Map; the Show menu turns it off).

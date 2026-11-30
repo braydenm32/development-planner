@@ -241,7 +241,7 @@ describe('designQuantities with more drawn', () => {
   })
 
   it('passes the earthworks’ cut and fill through, with what is left over', () => {
-    expect(q.earth).toEqual({ cut: 120.5, fill: 80.25, net: 40.25 })
+    expect(q.earth).toEqual({ cut: 120.5, fill: 80.25, net: 40.25, topsoil: null })
   })
 
   it('splits the retaining walls into sleeper walls and block walls by thickness', () => {

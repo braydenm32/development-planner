@@ -242,7 +242,20 @@ export function deleteSelection(plan: Plan, sel: Selection): Plan {
       return { ...plan, furniture: plan.furniture.filter(f => f.id !== sel.id) }
     case 'sketch':
       return { ...plan, sketch: (plan.sketch ?? []).filter(s => s.id !== sel.id) }
+    case 'grade':
+      return removePainted(plan, sel.id)
   }
+}
+
+/** Take a painted area of ground away; the plan's grading goes with its last area (unless it remembers dismissed walls). */
+export function removePainted(p: Plan, id: string): Plan {
+  const g = p.grading
+  if (!g) return p
+  const areas = g.areas.filter(a => a.id !== id)
+  if (areas.length || g.dismissed?.length) return { ...p, grading: { ...g, areas } }
+  const rest = { ...p }
+  delete rest.grading
+  return rest
 }
 
 /**

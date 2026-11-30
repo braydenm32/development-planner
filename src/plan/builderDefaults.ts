@@ -34,6 +34,12 @@ export const BLOCK_WALL_THICKNESS = 0.2
 /** How thick a retaining wall the app proposes is, for the ground it holds back: sleepers up to SLEEPER_MAX_RETAINED, block above. */
 export const proposedWallThickness = (retained: number) => (retained <= SLEEPER_MAX_RETAINED ? SLEEPER_WALL_THICKNESS : BLOCK_WALL_THICKNESS)
 
+/**
+ * Topsoil a builder strips off the ground the works disturb before levelling it (m): it can't go
+ * back as fill under a house, so it's stockpiled and spread back on the garden (or carted away).
+ */
+export const TOPSOIL_STRIP = 0.1
+
 /** Earth dug out, as it fills a truck: the in-ground volume bulked up (m³). */
 export const looseVolume = (inGround: number) => inGround * BULKING
 

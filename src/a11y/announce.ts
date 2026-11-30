@@ -6,6 +6,7 @@
 //
 // The words are worked out by pure functions, so the tests read them without a page.
 
+import { areaName } from '../grading/model'
 import { create } from 'zustand'
 import { furnitureName } from '../plan/furniture'
 import { isRetaining, OPENING_NAMES, type Plan } from '../plan/model'
@@ -57,6 +58,10 @@ export function selectionName(plan: Plan, sel: Selection): string {
     const f = plan.furniture.find(x => x.id === id)
     return f ? furnitureName(f) : 'Furniture'
   }
+  if (sel.type === 'grade') {
+    const a = plan.grading?.areas.find(x => x.id === id)
+    return a ? `Painted ground, ${areaName(a).toLowerCase()}` : 'Painted ground'
+  }
   return 'Sketch line'
 }
 
@@ -67,6 +72,8 @@ export function selectionName(plan: Plan, sel: Selection): string {
 export function selectionWords(plan: Plan | null, sel: Selection | null, extra: number, had: boolean): string {
   if (!sel || !plan) return had ? 'Nothing selected.' : ''
   if (extra > 0) return `${extra + 1} things selected. They move and delete together.`
+  // Painted ground has no card: its level and volumes are in Design › Ground › Levelling.
+  if (sel.type === 'grade') return `${selectionName(plan, sel)} selected. Delete takes it away; its level is in Design, Ground, Levelling.`
   return `${selectionName(plan, sel)} selected. Its details are in the Selection panel.`
 }
 

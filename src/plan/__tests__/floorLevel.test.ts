@@ -8,7 +8,7 @@ import { levelDragWords, moveLevel, draggedRL, BAND_SNAP } from '../../sectionSt
 import { pickContour, startContourPick } from '../../flow/store'
 import { useSafety } from '../../safety/store'
 import { floorFromContour } from '../contourPick'
-import { clampLevelRL, farFromGround, floorMoveWords, FLOOR_REACH, movesHouse, setFloorOf, setHouseFloor } from '../floorLevel'
+import { clampLevelRL, farFromGround, floorFromHeight, floorMoveWords, floorReference, FLOOR_REACH, movesHouse, setFloorOf, setHouseFloor } from '../floorLevel'
 import { floorRL, normalizePlan, sortedLevels } from '../model'
 import { addLevelBelow } from '../ops'
 import { usePlan } from '../store'
@@ -99,5 +99,17 @@ describe('a floor typed far from the ground (TI-10)', () => {
     expect(farFromGround(45.8, ground)).toBeNull()
     expect(farFromGround(38.7, ground)).toBeNull()
     expect(farFromGround(4.5, null)).toBeNull()
+  })
+})
+
+describe('a floor typed as a height, not an RL (NU-11)', () => {
+  it('goes by the street on a sketch block, and the ground in the middle of the house on a survey', () => {
+    expect(floorReference(true, 44.2, 100)).toEqual({ label: 'Or its height above the street (below: less than 0)', base: 100 })
+    expect(floorReference(false, 44.2, 100)?.base).toBe(44.2)
+    expect(floorReference(false, null, 100)).toBeNull()
+  })
+  it('puts the floor that far above it, to the mm', () => {
+    expect(floorFromHeight(100, -1.3)).toBe(98.7)
+    expect(floorFromHeight(44.2004, 0.3)).toBe(44.5)
   })
 })

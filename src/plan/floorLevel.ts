@@ -90,3 +90,17 @@ export function digWords(ffl: number, info: { minRL: number; maxRL: number }): {
     wallLikely: dig > WALL_LIKELY || build > WALL_LIKELY,
   }
 }
+
+/**
+ * What a floor can also be typed against, besides an RL (NU-11): on a sketch block, the street (its
+ * made-up RL 100); on a survey, the natural ground in the middle of the house. Null with nothing to
+ * go by (a survey with no walls yet).
+ */
+export function floorReference(sketch: boolean, middleGround: number | null, datum: number): { label: string; base: number } | null {
+  if (sketch) return { label: 'Or its height above the street (below: less than 0)', base: datum }
+  if (middleGround === null) return null
+  return { label: 'Or its height above the ground in the middle of the house (below: less than 0)', base: middleGround }
+}
+
+/** The floor RL for a height typed against a reference, to the mm. */
+export const floorFromHeight = (base: number, height: number) => mm(base + height)

@@ -9,6 +9,9 @@ import { checkSettingsOf } from '../checks/councils'
 import { ENGINEER_TEXT, needsEngineer } from '../checks/engineer'
 import { Num, Select } from '../components/fields'
 import type { Survey } from '../lib/survey'
+import type { Terrain } from '../lib/terrain'
+import { EdgeChooser, PaintedLevel } from './ChangePreview'
+import { deepestCutFill } from './deepest'
 import { navigate } from '../nav/router'
 import { EDGE_CHOICES, EDGE_LABELS, EDGE_WHY, edgeOf, withEdge } from '../plan/edges'
 import { boundarySides, crossedBoundaries } from '../plan/keyNumbers'
@@ -17,7 +20,8 @@ import { usePlan } from '../plan/store'
 import { useProjects } from '../projects/session'
 import { levelWords } from '../start/sketch'
 import type { Earth } from '../plan/useEarthworks'
-import { balanceStatus, balanceWords, looseVolume } from './balanceStatus'
+import { balanceStatus, balanceWords, takeAwayText, truckloads } from './balanceStatus'
+import { takeAwayVolume, topsoilDepth, topsoilStrip } from '../plan/topsoil'
 import { boundaryCrossings, leftOutOfChecks } from './counted'
 import { impliedWalls } from './implied'
 import { earthAgainstHouse, levelledThings, removePainted, type LevelledThing } from './things'
@@ -59,14 +63,20 @@ const FIXED: Partial<Record<LevelledThing['kind'], string>> = {
   bench: 'Held by its retaining wall (Design › Ground › Retaining walls)',
 }
 
-function ThingRow({ plan, survey, earth, t }: { plan: Plan; survey: Survey; earth: Earth; t: LevelledThing }) {
+function ThingRow({ plan, survey, terrain, earth, t }: { plan: Plan; survey: Survey; terrain?: Terrain; earth: Earth; t: LevelledThing }) {
   // A sketch block's RLs are made up: levels are said against the street (NU-11).
   const sketch = !!useProjects().opened?.survey?.sketch
   const painted = t.kind === 'painted' ? plan.grading?.areas.find(a => a.id === t.of) : undefined
   return (
     <li className="cf-thing">
       <div className="cf-thing-head">
-        <strong>{t.name}</strong>
+        {painted ? (
+          <button className="link" onClick={() => usePlan.getState().select({ type: 'grade', id: painted.id })} title="Pick it on the plan (Delete takes it away)">
+            <strong>{t.name}</strong>
+          </button>
+        ) : (
+          <strong>{t.name}</strong>
+        )}
         {t.rl !== null && <span className="muted"> · {levelWords(t.rl, sketch)}</span>}
       </div>
       <div className="cf-thing-vol">
@@ -74,7 +84,9 @@ function ThingRow({ plan, survey, earth, t }: { plan: Plan; survey: Survey; eart
         <span>Fill {m3(t.fill)}</span>
         <span className="muted">m³</span>
       </div>
-      {t.choice ? (
+      {t.choice && terrain ? (
+        <EdgeChooser g={{ plan, survey, terrain, earth }} id={t.id} walls={edgeWallsText(survey, earth, t.id)} />
+      ) : t.choice ? (
         <EdgeChoiceField plan={plan} id={t.id} survey={survey} earth={earth} />
       ) : (
         <p className="muted small">
@@ -94,12 +106,16 @@ function ThingRow({ plan, survey, earth, t }: { plan: Plan; survey: Survey; eart
       )}
       {painted && (
         <div className="cf-thing-edit">
-          <Num
-            label={painted.mode === 'cut' ? 'Cut down to' : 'Fill up to'}
-            unit="RL"
-            value={painted.rl}
-            onCommit={rl => commit(p => (p.grading ? { ...p, grading: { ...p.grading, areas: p.grading.areas.map(a => (a.id === painted.id ? { ...a, rl: Math.round(rl * 1000) / 1000 } : a)) } } : p))}
-          />
+          {terrain ? (
+            <PaintedLevel g={{ plan, survey, terrain, earth }} areaId={painted.id} />
+          ) : (
+            <Num
+              label={painted.mode === 'cut' ? 'Cut down to' : 'Fill up to'}
+              unit="RL"
+              value={painted.rl}
+              onCommit={rl => commit(p => (p.grading ? { ...p, grading: { ...p.grading, areas: p.grading.areas.map(a => (a.id === painted.id ? { ...a, rl: Math.round(rl * 1000) / 1000 } : a)) } } : p))}
+            />
+          )}
           <div className="row">
             <button
               className="link"
@@ -122,17 +138,20 @@ function ThingRow({ plan, survey, earth, t }: { plan: Plan; survey: Survey; eart
 }
 
 /** Every levelled thing, with its own cut and fill and its edges, then the totals and whether they balance. */
-export function GroundThings({ plan, survey, earth }: { plan: Plan; survey: Survey; earth: Earth }) {
+export function GroundThings({ plan, survey, terrain, earth }: { plan: Plan; survey: Survey; terrain?: Terrain; earth: Earth }) {
   const things = useMemo(() => levelledThings(plan, earth), [plan, earth])
   const r = earth.result
   const net = r.cut - r.fill
   const status = useMemo(() => balanceStatus(plan, earth.prep, r), [plan, earth, r])
   const ew = earthworksOf(plan)
+  const soil = useMemo(() => topsoilStrip(plan, r.grid), [plan, r.grid])
+  const deepest = useMemo(() => deepestCutFill(plan, survey, earth), [plan, survey, earth])
+  const away = takeAwayVolume(net >= 0.05 ? net : 0, soil)
   return (
     <section className="cf-things" aria-label="What’s levelled">
       <ul className="cf-thing-list">
         {things.map(t => (
-          <ThingRow key={t.id} plan={plan} survey={survey} earth={earth} t={t} />
+          <ThingRow key={t.id} plan={plan} survey={survey} terrain={terrain} earth={earth} t={t} />
         ))}
       </ul>
       <dl className="stats cf-results">
@@ -140,12 +159,28 @@ export function GroundThings({ plan, survey, earth }: { plan: Plan; survey: Surv
         <dd className="strong">{r.cut.toFixed(1)} m³</dd>
         <dt className="strong">Fill</dt>
         <dd className="strong">{r.fill.toFixed(1)} m³</dd>
-        <dt>{net >= 0 ? 'Left over to take away' : 'Extra fill to bring in'}</dt>
+        {soil && (
+          <>
+            <dt>Topsoil stripped first</dt>
+            <dd>
+              {soil.volume.toFixed(1)} m³ off {soil.area.toFixed(0)} m², {soil.away ? 'carted away' : 'kept on site'}
+            </dd>
+          </>
+        )}
+        {net <= -0.05 && (
+          <>
+            <dt>Extra fill to bring in</dt>
+            <dd>
+              {Math.abs(net).toFixed(1)} m³, {truckloads(net)}
+            </dd>
+          </>
+        )}
+        <dt>Take away</dt>
         {/* Dug earth bulks up once it's loose: the trucks carry about a quarter more (../plan/builderDefaults.ts). */}
-        <dd>{net >= 0.05 ? `${net.toFixed(1)} m³, about ${looseVolume(net).toFixed(1)} m³ loose` : `${Math.abs(net).toFixed(1)} m³`}</dd>
+        <dd>{away >= 0.05 ? takeAwayText(away, net >= 0.05 ? net : 0, soil) : 'none'}</dd>
         <dt>Deepest cut · fill</dt>
         <dd>
-          {r.maxCut.toFixed(2)} · {r.maxFill.toFixed(2)} m
+          {deepest.cut.toFixed(2)} · {deepest.fill.toFixed(2)} m
         </dd>
       </dl>
       <p className={`small cf-status${status.out ? ' warn-text' : ' muted'}`}>{balanceWords(status)}</p>
@@ -158,7 +193,28 @@ export function GroundThings({ plan, survey, earth }: { plan: Plan; survey: Surv
           </span>
         </label>
       )}
+      <TopsoilFields plan={plan} />
     </section>
+  )
+}
+
+const TOPSOIL_GOES: { id: 'kept' | 'away'; label: string }[] = [
+  { id: 'kept', label: 'Kept on site, spread back' },
+  { id: 'away', label: 'Carted away' },
+]
+
+/** How deep the topsoil is stripped, and whether it stays on site or goes on the trucks (CE-14). */
+export function TopsoilFields({ plan }: { plan: Plan }) {
+  const ew = earthworksOf(plan)
+  return (
+    <div className="cf-topsoil">
+      <Num label="Strip topsoil" unit="mm" value={topsoilDepth(plan)} min={0} max={0.5} onCommit={v => setEarthworks({ topsoil: Math.round(v * 1000) / 1000 })} />
+      <Select<'kept' | 'away'> label="Topsoil" value={ew.topsoilAway ? 'away' : 'kept'} options={TOPSOIL_GOES} onChange={v => setEarthworks({ topsoilAway: v === 'away' || undefined })} />
+      <p className="muted small">
+        Topsoil can’t go back as fill under a house, so it’s stripped off the ground the works disturb first. Kept on site, it’s stockpiled and spread back on the
+        garden; carted away, it goes on the trucks with any spare earth. Set 0 for none.
+      </p>
+    </div>
   )
 }
 

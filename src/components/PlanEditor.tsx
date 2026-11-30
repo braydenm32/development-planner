@@ -1678,6 +1678,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     }
     drag.current = { type: 'pan', sx, sy, start: v }
     if (pickOtherLevelSite(world)) return
+    // Painted ground under nothing else, on Design › Ground: picked, so Delete takes it away (TI-11).
+    if (!group && brush.pick(world)) return
     select(null)
   }
   selectPressNow.current = selectPress

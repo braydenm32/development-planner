@@ -254,6 +254,13 @@ export function areaLabelAt(a: Pick<GradeArea, 'rows'>, cell = GRADE_CELL): Vec2
   return [(best[0] + 0.5) * cell, (best[1] + 0.5) * cell]
 }
 
+/** The painted area at a point (survey coordinates), if any. */
+export function paintedAt(g: Pick<Grading, 'cell' | 'areas'>, p: Vec2): string | null {
+  const i = Math.floor(p[0] / g.cell)
+  const j = Math.floor(p[1] / g.cell)
+  return g.areas.find(a => a.rows.some(([r, i0, i1]) => r === j && i >= i0 && i <= i1))?.id ?? null
+}
+
 /** "Cut to RL 44.20" */
 export const areaName = (a: Pick<GradeArea, 'mode' | 'rl'>) => `${a.mode === 'cut' ? 'Cut' : 'Fill'} to RL ${a.rl.toFixed(2)}`
 

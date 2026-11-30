@@ -12,6 +12,7 @@ import type { WallSuggestion } from './suggest'
 import { useMemo } from 'react'
 import { useFlow } from '../flow/store'
 import { planWallSuggestions, type SuggesterSettings } from './walls'
+import { scheduleAddHeights, useAddHeights, withAddHeights } from './addHeights'
 
 /** A batter's slope in words, with its angle: "1 in 2 (27°)". 0 is no batter: a retaining wall. */
 export function batterLabel(b: number): string {
@@ -50,7 +51,11 @@ export function sideOf(s: Pick<WallSuggestion, 'a' | 'b'>): string {
 export function useSuggestions(plan: Plan, survey: Survey, earth: Earth | null): WallSuggestion[] {
   const trees = useCheckTrees()
   const settings = useSuggester()
-  return planWallSuggestions(plan, survey, earth, trees, settings).filter(s => s.rule !== 'implied')
+  // With the heights Add will give them, once measured (TI-16).
+  useAddHeights(s => s.n)
+  const all = planWallSuggestions(plan, survey, earth, trees, settings)
+  scheduleAddHeights(plan, all, survey, earth)
+  return withAddHeights(all, earth).filter(s => s.rule !== 'implied')
 }
 
 /** The one suggester's setting, as this browser keeps it (src/flow/store.ts). */

@@ -3,6 +3,7 @@
 // the app (CALM 8): the only new thing here is that it runs them for a plan that isn't open.
 
 import { impliedTotals, impliedWalls } from '../grading/implied'
+import { deepestCutFill } from '../grading/deepest'
 import type { CheckCounts } from '../checks/rules'
 import type { CheckTree, Pathway } from '../checks/types'
 import { checksFor } from '../checks/useChecks'
@@ -69,6 +70,8 @@ export function optionNumbers(
 ): OptionNumbers {
   const total = levelSummaries(plan).reduce((t, l) => t + l.gross.area, 0)
   const r = earth.platforms.length > 0 ? earth.result : null
+  // Deepest from the ground beside the walls too, as Levelling says it (NU-13).
+  const deepest = r ? deepestCutFill(plan, survey, earth) : null
   const walls = retainingProfiles(plan, survey.origin, earth.result.grid ?? terrain.grid)
   // With the walls the cut and fill imply, as Costs counts them.
   const est = estimate(designQuantities(plan, r, walls, impliedTotals(impliedWalls(survey, earth))), costs, feeContextOf(plan))
@@ -78,7 +81,7 @@ export function optionNumbers(
   return {
     floorArea: total > 0 ? total : null,
     ffl: floorRL(plan),
-    earth: r ? { cut: r.cut, fill: r.fill, net: r.cut - r.fill, deepestCut: r.maxCut, deepestFill: r.maxFill } : null,
+    earth: r ? { cut: r.cut, fill: r.fill, net: r.cut - r.fill, deepestCut: deepest!.cut, deepestFill: deepest!.fill } : null,
     retainingLength: walls.length ? walls.reduce((t, w) => t + w.length, 0) : null,
     cost: { total: est.total, low: est.low, high: est.high, incomplete: isIncomplete(est.lines) },
     height: c.measures.hasHouse ? c.measures.height : null,

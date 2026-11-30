@@ -43,6 +43,7 @@ import { runAction } from './actions'
 import { CanvasControls, Inspector, ToolCard, ToolRail } from './CanvasChrome'
 import { FirstHouseGuide } from '../firsthouse/FirstHouseGuide'
 import { hasToolCard } from './toolCard'
+import { BrushCard } from '../grading/BrushCard'
 import { useTipDismiss } from './tips'
 import { CommandPalette, type Choice } from './CommandPalette'
 import { ShellContext, type ShellData } from './context'
@@ -776,6 +777,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
             {/* The tab's panel is the subject: a tool's card above it stays one line, its options a tap away, rather than push the panel down. */}
             {loaded && !presenting && <FirstHouseGuide />}
             {toolCard && <ToolCard compact={showPanel} />}
+            {/* The grading brush's card, while it's in hand (src/grading/BrushCard.tsx). */}
+            {rail && <BrushCard />}
             {hasPanel &&
               (showPanel ? (
                 // Keyed by tab, so a new tab's panel starts at its top.

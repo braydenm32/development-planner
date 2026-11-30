@@ -46,5 +46,11 @@ export const FREE_KEY = isMac() ? 'Option' : 'Alt'
 /** Whether this pointer event draws or drags without snapping: Alt held, or the Snapping switch off. */
 export const snapFree = (e: { altKey: boolean }): boolean => e.altKey || !useSnapping.getState().on
 
+/**
+ * The tag beside the pointer while points go where it is, unsnapped, with why (TI-19): the key held
+ * for one move, or the Key's Snapping switch, so the tag never shows up unexplained after a switch of tool.
+ */
+export const snapOffText = (switchOn: boolean): string => (switchOn ? `Snapping off while ${FREE_KEY} is held` : 'Snapping off: switched off in the Key')
+
 /** Whether this pointer event keeps the line being drawn square to the house: Shift held. */
 export const snapSquare = (e: { shiftKey: boolean }): boolean => e.shiftKey

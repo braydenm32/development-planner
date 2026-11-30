@@ -10,6 +10,13 @@ import type { Plan, Room } from '../plan/model'
 
 const FILL = rgbCss(FILL_RGB)
 const CUT = rgbCss(CUT_RGB)
+/**
+ * Ground vs this floor (Design's tabs other than Ground and Driveway) is about where the floor sits,
+ * not earth moved, so it has a pair of its own (NU-21): violet where the floor is above the
+ * ground, ochre where it's below. Orange and blue stay for real cut and fill.
+ */
+export const FLOOR_ABOVE = '#7a5fb0'
+export const FLOOR_BELOW = '#a3861f'
 
 /**
  * How strongly each layer of the tint is painted, so that once they stack the ground is
@@ -76,12 +83,12 @@ export function GroundOverlay({ overlay: o, toScreen, size, subtle, avoid, near,
           {/* The two lean opposite ways, so above and below are told apart without their colours (greyscale, a print, forced colours). */}
           {(['above', 'below'] as const).map(side => (
             <pattern key={side} id={`ground-hatch-${side}`} patternUnits="userSpaceOnUse" width={gap} height={gap} patternTransform={`rotate(${side === 'above' ? 45 : -45})`}>
-              <line x1={0} y1={0} x2={0} y2={gap} stroke={side === 'above' ? FILL : CUT} strokeWidth={1.2 / unit} strokeOpacity={subtle ? 0.18 : 0.32} />
+              <line x1={0} y1={0} x2={0} y2={gap} stroke={side === 'above' ? FLOOR_ABOVE : FLOOR_BELOW} strokeWidth={1.2 / unit} strokeOpacity={subtle ? 0.18 : 0.32} />
             </pattern>
           ))}
         </defs>
-        {o.above.map((d, k) => d && <path key={`above-${k}`} d={d} fill={FILL} fillOpacity={layerOpacity(k, subtle)} fillRule="evenodd" />)}
-        {o.below.map((d, k) => d && <path key={`below-${k}`} d={d} fill={CUT} fillOpacity={layerOpacity(k, subtle)} fillRule="evenodd" />)}
+        {o.above.map((d, k) => d && <path key={`above-${k}`} d={d} fill={FLOOR_ABOVE} fillOpacity={layerOpacity(k, subtle)} fillRule="evenodd" />)}
+        {o.below.map((d, k) => d && <path key={`below-${k}`} d={d} fill={FLOOR_BELOW} fillOpacity={layerOpacity(k, subtle)} fillRule="evenodd" />)}
         {o.above[0] && <path d={o.above[0]} fill="url(#ground-hatch-above)" fillRule="evenodd" />}
         {o.below[0] && <path d={o.below[0]} fill="url(#ground-hatch-below)" fillRule="evenodd" />}
         <path className="ground-meets-halo" d={o.meetsPath} />
@@ -300,10 +307,10 @@ export function GroundKey({
       {on && floor && !works && (
         <ul>
           <li>
-            <i className="hatch" style={{ backgroundColor: FILL }} /> Floor above ground{lowest ? ' (fill or piers)' : ''}
+            <i className="hatch" style={{ backgroundColor: FLOOR_ABOVE }} /> Floor above ground{lowest ? ' (fill or piers)' : ''}
           </li>
           <li>
-            <i className="hatch back" style={{ backgroundColor: CUT }} /> Floor below ground (cut)
+            <i className="hatch back" style={{ backgroundColor: FLOOR_BELOW }} /> Floor below ground (would be cut)
           </li>
           <li>
             <i className="meets" /> Ground meets floor

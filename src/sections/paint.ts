@@ -160,6 +160,10 @@ export function paintDrawing(p: Painter, d: Drawing, x: number, y: number, k: nu
         // Where two finishes meet (src/finishes): drawn before the openings, which cover it.
         for (const [a, b] of s.splits ?? []) p.line([P(a), P(b)], 'detail')
         for (const o of s.openings) opening(p, o, rect(o.box), k)
+      } else if (s.kind === 'retaining') {
+        if (s.pts.length < 4) continue
+        p.shape(s.pts.map(P), 'retaining')
+        if (s.held.length > 1) p.line(s.held.map(P), 'finished')
       } else {
         for (const t of s.tris) p.shape(t.map(P), 'roof-face')
         for (const [a, b] of s.edges) p.line([P(a), P(b)], 'roof-edge')

@@ -12,6 +12,7 @@ import {
   FLOOR_STRUCTURE,
   floorRL,
   houseWalls,
+  isRetaining,
   levelById,
   pointOnWall,
   sortedLevels,
@@ -24,6 +25,7 @@ import { compassWord, postStations, stations, type Box, type DrawingInput, type 
 import { insideEdgeMid, roofEavesRL, wallTopAt, wallTopRL } from '../plan/roofline'
 import { openingStyle, type OpeningStyle } from '../plan/openingStyles'
 import { wallBands } from '../finishes/model'
+import { retainingProfile, topAt } from '../plan/retaining'
 
 export type Side = 'north' | 'east' | 'south' | 'west'
 export const SIDES: Side[] = ['north', 'east', 'south', 'west']
@@ -32,6 +34,8 @@ export const SIDES: Side[] = ['north', 'east', 'south', 'west']
 export type ElevationShape =
   | { kind: 'wall'; depth: number; pts: Pt[]; openings: ElevationOpening[]; splits?: [Pt, Pt][] }
   | { kind: 'roof'; depth: number; tris: Pt[][]; edges: [Pt, Pt][] }
+  /** A retaining wall's face, from the lower ground to its top, with the ground it holds back along its top (CE-03). */
+  | { kind: 'retaining'; depth: number; pts: Pt[]; held: Pt[] }
 
 /** A door or window on a face: where it is, and what kind, so it's drawn with its own marks (paint.ts). */
 export interface ElevationOpening {
@@ -152,6 +156,15 @@ function roofFaces(mesh: RoofMesh): { normal: [number, number, number]; tris: nu
   })
 }
 
+/** A retaining wall's face cut to the drawing's width: its samples outside it left out. */
+function clipRetaining(r: Extract<ElevationShape, { kind: 'retaining' }>, a: number, b: number): Extract<ElevationShape, { kind: 'retaining' }> {
+  const n = r.held.length
+  const keep = (p: Pt) => p[0] >= a - 1e-9 && p[0] <= b + 1e-9
+  const low = r.pts.slice(0, n).filter(keep)
+  const top = r.pts.slice(n).filter(keep)
+  return { ...r, pts: [...low, ...top], held: r.held.filter(keep) }
+}
+
 /** An elevation of the house from one side. */
 export function elevationDrawing(side: Side, input: DrawingInput): ElevationDrawing {
   const { plan, survey, terrain } = input
@@ -262,13 +275,28 @@ export function elevationDrawing(side: Side, input: DrawingInput): ElevationDraw
       shapes.push({ kind: 'roof', depth, tris: f.tris.map(tri => tri.map(at)), edges: f.edges.map(([p, q]) => [at(p), at(q)]) })
     }
   }
+  // Retaining walls (CE-03): each one's face as its panel works it out, from the lower ground to its
+  // top, and the ground it holds back along it, so the drawing reads as Retaining walls does.
+  for (const w of plan.walls.filter(isRetaining)) {
+    const prof = retainingProfile(w, plan, survey.origin, finished)
+    if (prof.samples.length < 2) continue
+    const d = wallDir(w)
+    const at = (t: number): Vec2 => [w.a[0] + d[0] * t, w.a[1] + d[1] * t]
+    const us = prof.samples.map(x => U(at(x.s)))
+    // Square on to the drawing, it's a sliver at most: left out.
+    if (Math.abs(us[us.length - 1] - us[0]) < 0.05) continue
+    const low = prof.samples.map((x, i): Pt => [us[i], Math.min(x.left, x.right)])
+    const top = prof.samples.map((x, i): Pt => [us[i], topAt(w, x)])
+    const held = prof.samples.map((x, i): Pt => [us[i], Math.max(x.left, x.right)])
+    shapes.push({ kind: 'retaining', depth: D(at(prof.length / 2)), pts: [...low, ...top.reverse()], held })
+  }
   // Far to near.
   shapes.sort((p, q) => q.depth - p.depth)
 
   // The extent of the house across the drawing.
   const across = [
     ...outlinesBy.flat(2).map(U),
-    ...shapes.flatMap(s => (s.kind === 'wall' ? s.pts.map(p => p[0]) : s.tris.flat().map(p => p[0]))),
+    ...shapes.flatMap(s => (s.kind === 'wall' ? s.pts.map(p => p[0]) : s.kind === 'roof' ? s.tris.flat().map(p => p[0]) : [])),
   ]
   const any = outlinesBy.some(o => o.length > 0)
   const u0 = across.length ? Math.min(...across) : -5
@@ -321,6 +349,11 @@ export function elevationDrawing(side: Side, input: DrawingInput): ElevationDraw
   const marks: LevelMark[] = levels.flatMap((l, i) =>
     outlinesBy[i].length ? [{ rl: floorRL(plan, l.id), text: 'FFL', name: l.name, at: Math.min(...outlinesBy[i].flat().map(U)) }] : [],
   )
+  // Retaining walls past the ground drawn each side of the house are left off the drawing.
+  const inRange = (r: { pts: Pt[] }) => r.pts.some(p => p[0] >= u0 - GROUND_PAST && p[0] <= u1 + GROUND_PAST)
+  const shown = shapes.filter(s => s.kind !== 'retaining' || inRange(s)).map(s => (s.kind === 'retaining' ? clipRetaining(s, u0 - GROUND_PAST, u1 + GROUND_PAST) : s))
+  shapes.length = 0
+  shapes.push(...shown)
   const roofPts = shapes.flatMap(s => (s.kind === 'roof' ? s.tris.flat() : []))
   if (roofPts.length) {
     const peak = roofPts.reduce((p, q) => (q[1] > p[1] ? q : p))
@@ -330,7 +363,7 @@ export function elevationDrawing(side: Side, input: DrawingInput): ElevationDraw
   const zs = [
     ...nat.flat().map(p => p[1]),
     ...fin.flat().map(p => p[1]),
-    ...shapes.flatMap(s => (s.kind === 'wall' ? s.pts.map(p => p[1]) : s.tris.flat().map(p => p[1]))),
+    ...shapes.flatMap(s => (s.kind === 'roof' ? s.tris.flat().map(p => p[1]) : s.pts.map(p => p[1]))),
     ...piers.flatMap(b => [b.z0, b.z1]),
     ...(height ? [height.ground, height.top] : []),
   ]

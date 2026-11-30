@@ -116,16 +116,7 @@ export function levelledThings(plan: Plan, earth: Earth | null): LevelledThing[]
   return value
 }
 
-/** The plan without one painted area (one undo step for the caller). */
-export function removePainted(p: Plan, id: string): Plan {
-  const g = p.grading
-  if (!g) return p
-  const areas = g.areas.filter(a => a.id !== id)
-  if (areas.length || g.dismissed?.length) return { ...p, grading: { ...g, areas } }
-  const rest = { ...p }
-  delete rest.grading
-  return rest
-}
+export { removePainted } from '../plan/ops'
 
 /**
  * The house's outside walls with earth standing above their floor against them, on the finished

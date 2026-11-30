@@ -74,6 +74,9 @@ export function inspectorHead(plan: Plan, sel: Selection, extra: Selection[] = [
       const k = (plan.sketch ?? []).find(x => x.id === sel.id)
       return k ? { kind: k.kind === 'measure' ? 'Measurement' : 'Sketch', name: SKETCH_WORDS[k.kind] ?? 'Sketch line' } : null
     }
+    // Painted ground has no card: Levelling lists it.
+    case 'grade':
+      return null
   }
 }
 
