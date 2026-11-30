@@ -53,7 +53,7 @@ export function OpeningKindField({ opening: o }: { opening: Opening }) {
 
 /**
  * On a door's or garage door's card, in an outside wall: whether it's glass, so its width × height
- * counts in the BASIX glazing. Unset goes by its kind (sliding, bifold and double doors are glass);
+ * counts in the BASIX glazing. Unset goes by its kind (sliding, stacker, bifold and double doors are glass);
  * a tick is the person's own and stays when the kind changes. Inside the house a door never counts,
  * so the tick isn't shown there.
  */

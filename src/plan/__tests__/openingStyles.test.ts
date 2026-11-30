@@ -48,7 +48,7 @@ describe('kinds', () => {
   })
 
   it('names each kind for the schedule and the drawings', () => {
-    expect(DOOR_STYLES.map(s => openingName(door({ style: s.id })))).toEqual(['Door', 'Sliding door', 'Double door', 'Bifold door'])
+    expect(DOOR_STYLES.map(s => openingName(door({ style: s.id })))).toEqual(['Door', 'Sliding door', 'Stacker door (2 panels)', 'Stacker door (3 panels)', 'Stacker door (4 panels)', 'Double door', 'Bifold door'])
     expect(WINDOW_STYLES.map(s => openingName(win({ style: s.id })))).toEqual(['Sliding window', 'Awning window', 'Double-hung window', 'Fixed window'])
     const p = garageFloor()
     p.openings[1] = { ...p.openings[1], style: 'sliding' }

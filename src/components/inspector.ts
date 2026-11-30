@@ -3,7 +3,7 @@
 // site) opens the same right-hand card, headed by what kind of thing it is and its name, as
 // SketchUp's Entity Info is. Pure, so the tests read it without drawing.
 
-import { furnitureName } from '../plan/furniture'
+import { catalogItem, furnitureName } from '../plan/furniture'
 import { LAND_NAMES, landById, landName } from '../landscape/model'
 import { areaKind, isRetaining, type AreaKind, type Plan, type RoofType } from '../plan/model'
 import { openingName } from '../plan/openingStyles'
@@ -69,7 +69,8 @@ export function inspectorHead(plan: Plan, sel: Selection, extra: Selection[] = [
     }
     case 'furniture': {
       const f = plan.furniture.find(x => x.id === sel.id)
-      return f ? { kind: 'Furniture', name: furnitureName(f) } : null
+      // A tank, a hot water unit or an alfresco isn't furniture: its catalogue entry says what it is.
+      return f ? { kind: catalogItem(f.kind)?.kindWord ?? 'Furniture', name: furnitureName(f) } : null
     }
     case 'sketch': {
       const k = (plan.sketch ?? []).find(x => x.id === sel.id)

@@ -17,6 +17,8 @@ import { topsoilStrip, type Topsoil } from './topsoil'
 import type { ImpliedTotals } from '../grading/implied'
 import { isGarageRoom, roomIsGarage, roomWet, WET_ROOMS, wetRoomOf, type WetRoom } from './roomTypes'
 import { roofGeometry } from './roof'
+import { libraryQuantities, type LibraryQuantities } from './library'
+import { openingStyle, stackerPanels } from './openingStyles'
 import { insideEdgeMid, roofCoveredBy, wallTopAt } from './roofline'
 
 // A room's kind (wet rooms, garages) is its type's, or for a room with none its name's: src/plan/roomTypes.ts.
@@ -82,6 +84,10 @@ export interface DesignQuantities {
   earth: { cut: number; fill: number; net: number; topsoil?: Topsoil | null } | null
   /** Retaining walls, by how they are built. */
   retaining: { sleeper: RetainingSet; block: RetainingSet }
+  /** Stacker doors, counted by their area apart from the other outside doors. Missing in quantities made before stackers. */
+  stackers?: Counted
+  /** The library's fixtures and outdoor structures the estimate prices (./library.ts). Missing in quantities made before them. */
+  library?: LibraryQuantities
   /** Walls the earthworks imply but nobody has drawn: vertical edges of the cut and fill (src/grading/implied.ts). */
   impliedRetaining?: ImpliedTotals | null
   /** Paths, outdoor steps, garden beds and fences, and their own cut and fill (src/landscape/calc.ts). Missing or null with none. */
@@ -289,6 +295,7 @@ export function designQuantities(
   const externalDoors = counted()
   const internalDoors = counted()
   const garageDoors = { ...counted(), sizes: [] as [number, number][] }
+  const stackers = counted()
   for (const s of summaries) {
     const height = s.level.height
     // Split levels are drawn as separate closed outlines, so the wall where two meet is on the
@@ -342,7 +349,8 @@ export function designQuantities(
       else if (o.kind === 'garage') {
         add(garageDoors)
         garageDoors.sizes.push([o.width, o.height])
-      } else if (o.kind === 'door') add(out ? externalDoors : internalDoors)
+      } else if (o.kind === 'door' && stackerPanels(openingStyle(o))) add(stackers)
+      else if (o.kind === 'door') add(out ? externalDoors : internalDoors)
     }
   }
   walls.net = Math.max(0, walls.gross - walls.openings)
@@ -396,6 +404,8 @@ export function designQuantities(
     externalDoors,
     internalDoors,
     garageDoors,
+    stackers,
+    library: libraryQuantities(plan),
     stairs,
     roofs,
     outdoor,

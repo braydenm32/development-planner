@@ -1315,6 +1315,13 @@ button.chip:hover .chip-label {
   padding: 16px 16px 16px;
   background: none;
   border: 0;
+  /* One column the card's width: a long choice in a list (a roof's Type, Match roofline with) shrinks
+     to fit instead of widening the column and pushing the number boxes past the card's edge. */
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.inspector .selection .num select {
+  min-width: 0;
 }
 
 .inspector .selection h2 {

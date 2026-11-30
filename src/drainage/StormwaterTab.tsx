@@ -10,6 +10,7 @@ import { levelById } from '../plan/model'
 import { pickTool, useLoaded, type Loaded } from '../shell/useSite'
 import { Waiting } from '../shell/tabs/Waiting'
 import { setStormwater, stormwaterOf } from './model'
+import { TankOffer } from './TankOffer'
 import {
   destinationText,
   fallReport,
@@ -109,6 +110,7 @@ function Stormwater({ d }: { d: Loaded }) {
 
       <h3>Rainwater tank</h3>
       <Num label="Tank size you’re planning" value={sw.tankLitres} unit="L" decimals={0} min={0} onCommit={v => setStormwater({ tankLitres: Math.round(v) })} />
+      <TankOffer plan={plan} />
       {roofs.length > 1 && (
         <>
           <div className="muted small">Roofs that drain to the tank</div>

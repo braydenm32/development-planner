@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../lib/geom'
 import type { Dormer, Plan, Roof } from '../model'
-import { DORMER_WIDTH, dormerAtClick, dormerSideAt, newDormer } from '../dormers'
+import { DORMER_WIDTH, dormerAtClick, dormerFit, dormerMisfitText, dormerSideAt, newDormer } from '../dormers'
 import { defaultGables, DORMER_FRONT, DORMER_SETBACK, roofGeometry } from '../roof'
 
 const pts: Vec2[] = [
@@ -65,5 +65,31 @@ describe('a dormer’s front wall and setback', () => {
   it('stands further up the roof with a bigger setback, and is left out when that takes it off its face', () => {
     expect(roofGeometry(roof({ dormers: [dormer({ setback: 1 })] })).issues).toBeUndefined()
     expect(roofGeometry(roof({ dormers: [dormer({ setback: 3.5 })] })).issues?.[0]).toMatch(/left out/)
+  })
+})
+
+describe('a dormer on a roof too shallow for it', () => {
+  it('says it doesn’t fit at this pitch, and the pitch it needs', () => {
+    const d = dormerAtClick(plan, roof(), [6, 0], 0.5)!
+    const shallow = roof({ pitch: 12 })
+    expect(roofGeometry({ ...shallow, dormers: [d] }).issues).toHaveLength(1)
+    const fit = dormerFit(shallow, d)
+    expect(fit.fits).toBe(false)
+    if (fit.fits) return
+    expect(fit.pitch).toBeGreaterThan(12)
+    // At that pitch it's built; a degree less and it isn't.
+    expect(roofGeometry({ ...shallow, pitch: fit.pitch!, dormers: [d] }).issues).toBeUndefined()
+    expect(roofGeometry({ ...shallow, pitch: fit.pitch! - 1, dormers: [d] }).issues).toHaveLength(1)
+    const text = dormerMisfitText(shallow, fit, 'Dormer 1')
+    expect(text).toContain('doesn’t fit at this roof’s 12° pitch')
+    expect(text).toContain(`at least ${fit.pitch}°`)
+    expect(dormerFit(roof(), d)).toEqual({ fits: true })
+  })
+
+  it('says so when no pitch would take it', () => {
+    const wide = { ...dormerAtClick(plan, roof(), [6, 0], 0.5)!, width: 11.5 }
+    const fit = dormerFit(roof({ pitch: 20 }), wide)
+    expect(fit).toMatchObject({ fits: false, pitch: null })
+    if (!fit.fits) expect(dormerMisfitText(roof({ pitch: 20 }), fit)).toContain('at any pitch up to 60°')
   })
 })

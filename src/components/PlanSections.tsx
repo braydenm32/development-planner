@@ -80,7 +80,7 @@ import { LandSelection, LandToolOptions } from '../landscape/LandscapePanel'
 import { isLandTool } from '../landscape/model'
 import { GlassDoorField, OpeningKindField, ToolOpeningKind } from './OpeningKind'
 import { rememberOpening } from './openingMemory'
-import { openingStyle } from '../plan/openingStyles'
+import { openingStyle, slidesInWall } from '../plan/openingStyles'
 import { RetainingWallPanel } from './RetainingWallPanel'
 import { WallsHere } from './WallsHere'
 import { areaSizeText, houseOutline, retainedText } from './planNumbers'
@@ -542,7 +542,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         ))}
         <p className="muted small">Each is from its edge to {nib ? 'the inside corner at that end of its wall' : 'that end of its wall'}. Both show on the plan beside it.</p>
         <GlassDoorField plan={plan} opening={o} />
-        {o.kind === 'door' && openingStyle(o) !== 'sliding' && (
+        {o.kind === 'door' && !slidesInWall(openingStyle(o)) && (
           <div className="row">
             {/* A pair of doors is hinged at both sides, so only its swing flips. */}
             {openingStyle(o) !== 'double' && (
@@ -670,7 +670,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
 
   if (selection.type === 'furniture') {
     const f = plan.furniture.find(x => x.id === selection.id)
-    return f ? <FurnitureSelection item={f} ground={<PieceGroundFields plan={plan} item={f} survey={survey} terrain={terrain} earth={earth} />} /> : null
+    return f ? <FurnitureSelection item={f} plan={plan} ground={<PieceGroundFields plan={plan} item={f} survey={survey} terrain={terrain} earth={earth} />} /> : null
   }
 
   if (selection.type === 'stair') {

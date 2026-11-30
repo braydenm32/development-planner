@@ -5,7 +5,7 @@
 import type { Vec2 } from '../lib/geom'
 import { DOOR_DEFAULT, OPENING_NAMES, WINDOW_DEFAULT, type Opening, type OpeningKind, type Plan } from './model'
 
-export type DoorStyle = 'hinged' | 'sliding' | 'double' | 'bifold'
+export type DoorStyle = 'hinged' | 'sliding' | 'stacker-2' | 'stacker-3' | 'stacker-4' | 'double' | 'bifold'
 export type WindowStyle = 'sliding' | 'awning' | 'double-hung' | 'fixed'
 export type OpeningStyle = DoorStyle | WindowStyle
 
@@ -21,7 +21,11 @@ export interface StyleInfo<T extends OpeningStyle = OpeningStyle> {
 
 export const DOOR_STYLES: StyleInfo<DoorStyle>[] = [
   { id: 'hinged', label: 'Hinged (swings)', name: OPENING_NAMES.door, size: DOOR_DEFAULT },
-  { id: 'sliding', label: 'Sliding (glass slider or stacker)', name: 'Sliding door', size: { width: 2.1, height: 2.1, sill: 0 } },
+  { id: 'sliding', label: 'Sliding (glass slider)', name: 'Sliding door', size: { width: 2.1, height: 2.1, sill: 0 } },
+  // A stacker's panels each run on their own track and stack behind one another at one end.
+  { id: 'stacker-2', label: 'Stacker, 2 panels', name: 'Stacker door (2 panels)', size: { width: 2.4, height: 2.1, sill: 0 } },
+  { id: 'stacker-3', label: 'Stacker, 3 panels', name: 'Stacker door (3 panels)', size: { width: 3.3, height: 2.1, sill: 0 } },
+  { id: 'stacker-4', label: 'Stacker, 4 panels', name: 'Stacker door (4 panels)', size: { width: 4.2, height: 2.1, sill: 0 } },
   { id: 'double', label: 'Double (French doors)', name: 'Double door', size: { width: 1.64, height: 2.04, sill: 0 } },
   { id: 'bifold', label: 'Bifold (folds to one side)', name: 'Bifold door', size: { width: 2.4, height: 2.1, sill: 0 } },
 ]
@@ -47,8 +51,14 @@ export function openingStyle(o: Pick<Opening, 'kind' | 'style'>): OpeningStyle |
   return found?.id ?? (o.kind === 'door' ? 'hinged' : undefined)
 }
 
+/** How many panels a stacker door has; 0 for any other kind. */
+export const stackerPanels = (style: OpeningStyle | undefined): number => (style?.startsWith('stacker-') ? Number(style.slice('stacker-'.length)) : 0)
+
+/** A door kind that slides in its wall (a slider or a stacker): no swing, nothing to flip. */
+export const slidesInWall = (style: OpeningStyle | undefined) => style === 'sliding' || stackerPanels(style) > 0
+
 /** Door kinds that are glass unless the person says otherwise: sliders, stackers, bifolds and French doors. */
-const GLASS_DOOR_STYLES: OpeningStyle[] = ['sliding', 'bifold', 'double']
+const GLASS_DOOR_STYLES: OpeningStyle[] = ['sliding', 'stacker-2', 'stacker-3', 'stacker-4', 'bifold', 'double']
 
 /** A door or garage door is glass (its own tick, else by its kind): it counts towards the glazing in an outside wall. */
 export function isGlassDoor(o: Pick<Opening, 'kind' | 'style' | 'glazed'>): boolean {
@@ -129,6 +139,19 @@ export function styleSymbol(o: Pick<Opening, 'kind' | 'style' | 'width' | 'flipH
     // A fixed panel and the one that slides past it, drawn thick in the wall.
     const t = Math.min(ht / 2, 0.04)
     return { lines: [...jambs, [at(0, t), at(w * 0.55, t)], [at(w * 0.45, -t), at(w, -t)]], light: [] }
+  }
+  const stack = stackerPanels(style)
+  if (stack) {
+    // Each panel on its own track across the wall, lapping the next, as they stack to one end.
+    const t = Math.min(ht * 0.8, 0.03 * stack)
+    const p = w / stack
+    const lap = Math.min(0.05, p / 8)
+    const lines: Vec2[][] = [...jambs]
+    for (let i = 0; i < stack; i++) {
+      const off = stack === 1 ? 0 : -t + (2 * t * i) / (stack - 1)
+      lines.push([at(Math.max(0, i * p - lap), off), at(Math.min(w, (i + 1) * p + lap), off)])
+    }
+    return { lines, light: [] }
   }
   if (style === 'double') {
     // Two leaves, hinged at each jamb, meeting in the middle.

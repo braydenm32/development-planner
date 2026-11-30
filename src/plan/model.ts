@@ -419,6 +419,8 @@ export interface Furniture {
    * Missing in older plans: it stands at its floor level, as drawn, and moves no earth.
    */
   ground?: PieceGround
+  /** Its own settings (a kitchen run's wall cupboards, a shower's screen: src/plan/furnitureCatalog.ts). Missing: the catalogue's. */
+  opts?: Record<string, string | boolean>
 }
 
 /** How a pool or tank sits: dug into the ground, or standing on a level base. Levels are RLs. */

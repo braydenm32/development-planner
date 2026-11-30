@@ -9,6 +9,7 @@ import type { Survey } from '../lib/survey'
 import type { Heightfield, Terrain } from '../lib/terrain'
 import { buildingOutline, planarFaces, roomShape, wallPolygons } from '../plan/geometry'
 import { fromSite, pointOnWall, sortedLevels, wallDir, type Plan } from '../plan/model'
+import { furnitureCorners } from '../plan/furniture'
 import { roofGeometry } from '../plan/roof'
 import { stairLayout } from '../plan/stairs'
 import type { Earth } from '../plan/useEarthworks'
@@ -94,6 +95,9 @@ export function Highlight({ plan, level, survey, terrain, earth, S, k, target }:
       break
     case 'stairs':
       for (const s of plan.stairs) if (s.level === level && ids.has(s.id)) shapes.push({ d: path(stairLayout(s).outline, S), cls: 'fill' })
+      break
+    case 'furniture':
+      for (const f of plan.furniture) if (f.level === level && ids.has(f.id)) shapes.push({ d: path(furnitureCorners(f), S), cls: 'fill' })
       break
     case 'cut':
     case 'fill':

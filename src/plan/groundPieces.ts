@@ -25,6 +25,7 @@ const KINDS: Record<string, { depth: (f: Furniture) => number; max: (f: Furnitur
   pool: { depth: () => 1.5, max: () => 3.5, base: 0.2, topAt: 'mean' },
   // Buried to its own height, its lid is at the ground.
   tank: { depth: f => f.height, max: f => f.height, base: 0.1, topAt: 'highest' },
+  'tank-slimline': { depth: f => f.height, max: f => f.height, base: 0.1, topAt: 'highest' },
 }
 
 /** Room dug round a piece set in the ground to build or set it in, backfilled afterwards (m each side). */
