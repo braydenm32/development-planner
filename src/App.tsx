@@ -1,6 +1,6 @@
 import { useDugInNote } from './grading/dugIn'
 import { ProjectCopyKeeper } from './desktop/DesktopPanel'
-import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useCheckTrees } from './checks/siteTrees'
 import { planWallSuggestions } from './grading/walls'
 import { FoldingContext } from './components/folding'
@@ -27,7 +27,7 @@ import { startToolDefaults } from './plan/toolDefaults'
 import { startCostRecords } from './costs/persist'
 import { startMapRecords } from './map/store'
 import { useAerialGround } from './map/aerialGround'
-import { useEarthworks } from './plan/useEarthworks'
+import { setEarthSite, useEarthAway } from './plan/earthAway'
 import type { PrintInput } from './print/build'
 import { loadPrintPrefs, savePrintPrefs, type PrintPrefs } from './print/prefs'
 import { usePrintModel } from './print/usePrintModel'
@@ -164,7 +164,14 @@ export default function App() {
   const plan = usePlan(s => s.plan)
   // The earthworks, the checks and the key numbers follow a drag a beat behind (src/plan/settled.ts).
   const calcPlan = useSettledPlan(plan)
-  const earth = useEarthworks(calcPlan, site?.survey ?? null, site?.terrain ?? null)
+  // Worked out on a background worker after the first (src/plan/earthAway.ts).
+  const earthSurvey = site?.survey ?? null
+  const earthTerrain = site?.terrain ?? null
+  useLayoutEffect(() => {
+    setEarthSite(earthSurvey, earthTerrain)
+    return () => setEarthSite(null, null)
+  }, [earthSurvey, earthTerrain])
+  const earth = useEarthAway(earthTerrain)
   // Placing or changing a pool or tank says what it digs (src/grading/dugIn.ts).
   useDugInNote(calcPlan, earth)
   useSiteSource(project, site?.survey ?? null, site?.terrain?.grid, earth && earth.result.cut + earth.result.fill > 0.01 ? earth.result.grid : null)

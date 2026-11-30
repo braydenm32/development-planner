@@ -743,6 +743,14 @@ export function boundaryEdgesOf(prep: PreparedEarthworks, shift = 0): number[] {
   return [...edges].sort((p, q) => p - q)
 }
 
+/** Balancing shifts already found for these earthworks elsewhere (a background worker), so they aren't searched for again. */
+const balances = new WeakMap<PreparedEarthworks, number | null>()
+
+/** Note the balancing shift of `prep`, as balancingShift(prep) found it. */
+export function rememberBalance(prep: PreparedEarthworks, shift: number | null) {
+  balances.set(prep, shift)
+}
+
 /**
  * How far to raise (or lower) every platform (but fixed ones) so cut and fill balance, or null if they can't.
  *
@@ -752,6 +760,7 @@ export function boundaryEdgesOf(prep: PreparedEarthworks, shift = 0): number[] {
  * same order as volumes(), so the answer is the same one.
  */
 export function balancingShift(prep: PreparedEarthworks, range = 6): number | null {
+  if (range === 6 && balances.has(prep)) return balances.get(prep)!
   if (!prep.platforms.some(p => !p.fixed)) return null
   const a = prep.natural.cell * prep.natural.cell
   const g = prep.natural.z

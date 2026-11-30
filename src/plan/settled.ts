@@ -13,7 +13,7 @@ import { usePlan } from './store'
 export const SETTLE_MS = 140
 
 /** The plan as it was when the drag began, or when the pointer last rested. */
-const useRested = create<{ plan: Plan | null }>(() => ({ plan: usePlan.getState().plan }))
+export const useRested = create<{ plan: Plan | null }>(() => ({ plan: usePlan.getState().plan }))
 
 let timer: ReturnType<typeof setTimeout> | undefined
 usePlan.subscribe(s => {
@@ -30,18 +30,31 @@ usePlan.subscribe(s => {
     }, SETTLE_MS)
 })
 
+/**
+ * While the earthworks for a change are still being worked out on a background worker
+ * (src/plan/earthAway.ts): the plan the earthworks on show belong to. The numbers stay with it
+ * until the new earthworks arrive, so they are never worked out from a plan and earthworks that
+ * don't match. Null the rest of the time.
+ */
+export const useHeld = create<{ plan: Plan | null }>(() => ({ plan: null }))
+
 /** Outside React: the plan the slow working-out reads now. */
 export function settledPlanNow(): Plan | null {
   const s = usePlan.getState()
+  const held = useHeld.getState().plan
+  if (held && s.plan) return held
   return s.gestureStart !== null && s.plan ? (useRested.getState().plan ?? s.plan) : s.plan
 }
 
 /**
- * `live` (the plan a caller has), but during a drag the plan as it last rested. Everything worked
+ * `live` (the plan a caller has), but during a drag the plan as it last rested, and for the moment
+ * new earthworks take to arrive, the plan the ones on show belong to. Everything worked
  * out from it in one render is worked out from the same plan.
  */
 export function useSettledPlan<P extends Plan | null>(live: P): P {
   const dragging = usePlan(s => s.gestureStart !== null)
   const rested = useRested(s => s.plan)
+  const held = useHeld(s => s.plan)
+  if (live && held) return held as P
   return dragging && live && rested ? (rested as P) : live
 }
