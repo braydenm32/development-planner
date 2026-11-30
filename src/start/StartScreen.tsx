@@ -22,7 +22,7 @@ import { startFromHouse } from '../starters/flow'
 import { StarterCards } from '../starters/StarterCards'
 import { FallArt, FallPicker } from './FallPicker'
 import { FALL_NOTE } from './fallWords'
-import { fallNumbers, FLAT, readSketchSize, ROUGH_SIZE, SKETCH_FIELDS, sketchProblems, type FallChoice, type SketchField, type StreetSide } from './sketch'
+import { fallNumbers, FLAT, readSketchSize, startDefaults, ROUGH_SIZE, SKETCH_FIELDS, sketchProblems, type FallChoice, type SketchField, type StreetSide } from './sketch'
 import '../shell/fonts.css'
 import './start.css'
 import './what.css'
@@ -280,30 +280,37 @@ export function StartScreen({ into, onCancel, cancelLabel }: Props) {
                   <span>m</span>
                 </label>
               </div>
-              <div>
-                <span className="st-label" id="st-street">
-                  Street side
-                </span>
-                <div className="st-seg" role="radiogroup" aria-labelledby="st-street">
-                  {SIDES.map(s => (
-                    <button key={s.id} type="button" role="radio" aria-checked={street === s.id} aria-label={s.label} className={street === s.id ? 'on' : ''} onClick={() => setStreet(s.id)}>
-                      {s.id}
-                    </button>
-                  ))}
+              {/* Street side and fall have defaults (south, flat), said in one line with Change (R5): opened
+                  by Change, or by a fall that can't be read. */}
+              <details className="st-defaults" open={problems.fall || problems.cross ? true : undefined}>
+                <summary>
+                  <span>{startDefaults(street, fall)}</span> <span className="link">Change</span>
+                </summary>
+                <div>
+                  <span className="st-label" id="st-street">
+                    Street side
+                  </span>
+                  <div className="st-seg" role="radiogroup" aria-labelledby="st-street">
+                    {SIDES.map(s => (
+                      <button key={s.id} type="button" role="radio" aria-checked={street === s.id} aria-label={s.label} className={street === s.id ? 'on' : ''} onClick={() => setStreet(s.id)}>
+                        {s.id}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-              <FallPicker
-                id="st-fall"
-                look="st"
-                value={fall}
-                onChange={c => {
-                  setFall(c)
-                  if (problems.fall || problems.cross) setProblems(p => ({ ...p, fall: undefined, cross: undefined }))
-                }}
-                problems={problems}
-                boxRef={(f, el) => void (boxes.current[f] = el)}
-              />
-              <p className="st-note">{FALL_NOTE}</p>
+                <FallPicker
+                  id="st-fall"
+                  look="st"
+                  value={fall}
+                  onChange={c => {
+                    setFall(c)
+                    if (problems.fall || problems.cross) setProblems(p => ({ ...p, fall: undefined, cross: undefined }))
+                  }}
+                  problems={problems}
+                  boxRef={(f, el) => void (boxes.current[f] = el)}
+                />
+                <p className="st-note">{FALL_NOTE}</p>
+              </details>
               <p className="st-note">
                 Not sure yet? Leave the size empty for a {ROUGH_SIZE.width} × {ROUGH_SIZE.depth} m sheet; you can change it under Site › Block.
               </p>

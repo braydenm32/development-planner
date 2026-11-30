@@ -168,6 +168,12 @@ export function describeSketch(b: SketchBlock): string {
   return `${size}, ${fall}${cross}, street to the ${SIDE_NAME[b.street]}`
 }
 
+/** The start screen's one line for the street side and fall it takes until changed (R5): "Street to the south · flat". */
+export function startDefaults(street: StreetSide, fall: FallChoice): string {
+  const ways: Record<FallWay, string> = { flat: 'flat', front: 'falls to the street', back: 'falls to the back', left: 'falls to the left', right: 'falls to the right', both: 'falls two ways' }
+  return `Street to the ${SIDE_NAME[street]} · ${ways[fall.way]}`
+}
+
 /** "Sketch block 15 × 30 m", or "Sketch block (size not set)". */
 export function sketchName(b: SketchBlock): string {
   return b.rough ? 'Sketch block (size not set)' : `Sketch block ${fmtM(b.width)} × ${fmtM(b.depth)} m`

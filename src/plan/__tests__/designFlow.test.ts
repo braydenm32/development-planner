@@ -705,7 +705,12 @@ describe('where the floor type is shown and asked', () => {
     expect(listed().map(q => q.kind)).toEqual(['retain-offer', 'next-step'])
     expect(waiting(listed())).toBe(1)
     const other = questionsFor({ plan: usePlan.getState().plan!, level: L, street: true, ask: null, dismissed: new Set(), offer: null, hints: { hidden: [], off: true }, facts: 2 })
-    expect(other.map(q => q.title)).toEqual(['Which side faces the street?', '2 facts the checks need'])
+    // The street side is a default too, the low side said in one line (R5); the facts only you know still wait.
+    expect(other.map(q => q.title)).toEqual(['Street: the low side for now', '2 facts the checks need'])
+    expect(waiting(other)).toBe(1)
+    const guessed = questionsFor({ plan: usePlan.getState().plan!, level: L, street: true, streetGuess: 'South side', ask: null, dismissed: new Set(), offer: null, hints: { hidden: [], off: true }, facts: 0 })
+    expect(guessed[0].title).toBe('Street: the south side for now')
+    expect(waiting(guessed)).toBe(0)
   })
 
   it('asks in a card with what each type does to the ground, and offers the wall either way', () => {

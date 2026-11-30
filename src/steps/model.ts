@@ -130,6 +130,8 @@ export const STEP_TITLES: Record<StepId, string> = {
 const QUESTION_STEP: Record<Question['kind'], StepId | null> = {
   street: 'block',
   'floor-type': 'levels',
+  // Room names have a default; the steps list each room still to name on its own.
+  'room-names': null,
   'retain-offer': 'ground',
   // The facts are listed one by one under Checks; the next-step tips are covered by the steps' own items.
   facts: null,
