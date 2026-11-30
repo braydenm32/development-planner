@@ -28,7 +28,8 @@ const RENDER_PX = 4096
 export const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name)
 export const isPicture = (f: File) => /^image\/(png|jpe?g|webp)$/.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name)
 
-async function pdfjs() {
+/** pdf.js and its worker, fetched the first time a PDF is opened. */
+export async function pdfjs() {
   const lib = await import('pdfjs-dist')
   const { default: workerUrl } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
   lib.GlobalWorkerOptions.workerSrc = workerUrl

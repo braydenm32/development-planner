@@ -112,7 +112,7 @@ export function savePlansPdf(p: PdfInput): string {
 }
 
 /** What the plan set and the DA pack both draw from. */
-function planSetInput(p: PdfInput): PlanSetInput {
+export function planSetInput(p: PdfInput): PlanSetInput {
   const title = projectTitle(p.plan)
   const e = p.earth?.result
   return {

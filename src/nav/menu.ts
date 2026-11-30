@@ -721,6 +721,14 @@ export const AREAS: Area[] = [
           features: ['starter-houses', 'starter-houses-replace-or-beside', 'starter-split-downslope'],
         },
         {
+          // A builder's plan PDF read to its outline and put on the block (src/fitplan).
+          id: 'fit-plan',
+          label: 'Fit a builder’s plan',
+          icon: 'plan',
+          keywords: ['builder', 'builders plan', 'project home', 'display home', 'house design', 'floor plan pdf', 'brochure', 'will it fit', 'fit a plan', 'fit my block', 'siting report', 'site a house', 'pdf outline', 'trace outline', 'mirror plan', 'flip plan', 'best spot'],
+          features: ['fit-builders-plan', 'fit-plan-outline', 'fit-plan-flip-turn', 'fit-plan-best-spot', 'fit-plan-siting-report'],
+        },
+        {
           // Was its own tab (R1): the list view of the rooms; the plan and its inspector edit them.
           id: 'rooms',
           label: 'Rooms & areas',
