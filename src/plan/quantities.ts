@@ -12,6 +12,7 @@ import { faceAround, levelsBeside, offsetPolygon, planarFaces, type Face } from 
 import { levelSummaries } from './keyNumbers'
 import { areaKind, floorRL, type AreaKind, type Opening, type Plan, type Roof, type Wall } from './model'
 import type { RetainingProfile } from './retaining'
+import { topsoilStrip, type Topsoil } from './topsoil'
 import type { ImpliedTotals } from '../grading/implied'
 import { isGarageRoom, roomIsGarage, roomWet, WET_ROOMS, wetRoomOf, type WetRoom } from './roomTypes'
 import { roofGeometry } from './roof'
@@ -76,8 +77,8 @@ export interface DesignQuantities {
   roofs: Counted & { first: Roof | null }
   /** Outdoor areas by kind: driveways, slabs, decks, gardens (their drawn areas). */
   outdoor: Record<AreaKind, Counted & { names: string[] }>
-  /** Cut and fill (m³) from the earthworks; null when nothing is levelled. */
-  earth: { cut: number; fill: number; net: number } | null
+  /** Cut and fill (m³) from the earthworks, and the topsoil stripped first; null when nothing is levelled. */
+  earth: { cut: number; fill: number; net: number; topsoil?: Topsoil | null } | null
   /** Retaining walls, by how they are built. */
   retaining: { sleeper: RetainingSet; block: RetainingSet }
   /** Walls the earthworks imply but nobody has drawn: vertical edges of the cut and fill (src/grading/implied.ts). */
@@ -198,7 +199,7 @@ function groundFloors(plan: Plan, levels: ReturnType<typeof levelSummaries>): No
  */
 export function designQuantities(
   plan: Plan,
-  earth: Pick<EarthworksResult, 'cut' | 'fill'> | null,
+  earth: (Pick<EarthworksResult, 'cut' | 'fill'> & { grid?: EarthworksResult['grid'] }) | null,
   retaining: RetainingProfile[],
   implied: ImpliedTotals | null = null,
 ): DesignQuantities {
@@ -395,7 +396,7 @@ export function designQuantities(
     stairs,
     roofs,
     outdoor,
-    earth: earth ? { cut: earth.cut, fill: earth.fill, net: earth.cut - earth.fill } : null,
+    earth: earth ? { cut: earth.cut, fill: earth.fill, net: earth.cut - earth.fill, topsoil: topsoilStrip(plan, earth.grid) } : null,
     retaining: retain,
     impliedRetaining: implied,
   }

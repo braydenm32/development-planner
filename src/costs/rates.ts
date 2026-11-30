@@ -87,6 +87,7 @@ export const STARTING_RATES = [
   { id: 'site-setup', group: 'site', label: 'Site set-up: temporary fence, toilet, skips', unit: 'item', rate: 9500, materials: 0.6, source: 'Rough figure: hire for about six months.' },
   { id: 'cut', group: 'site', label: 'Dig out (cut), machine and operator', unit: 'm³', rate: 55, materials: 0.35, source: 'Oneflare excavation guide: $30–50/m³ in plain soil, up to $150/m³ with rock or roots.' },
   { id: 'fill', group: 'site', label: 'Fill from the site, placed and compacted', unit: 'm³', rate: 45, materials: 0.3, source: 'Rough figure, near the cost of digging it.' },
+  { id: 'topsoil', group: 'site', label: 'Strip topsoil and stockpile it, machine', unit: 'm²', rate: 5, materials: 0.2, source: 'Rough figure: a machine strips 100–150 mm and pushes it into a stockpile; carting it away is on the take-away line.' },
   { id: 'spoil', group: 'site', label: 'Take away spare earth: trucks and tip fees', unit: 'm³', rate: 85, materials: 0.65, source: 'Rough figure for clean fill to a Sydney or Illawarra tip.' },
   { id: 'import', group: 'site', label: 'Bring in fill, placed and compacted', unit: 'm³', rate: 75, materials: 0.6, source: 'Rough figure.' },
   { id: 'retaining-sleeper', group: 'site', label: 'Retaining walls, concrete sleepers and steel posts', unit: 'm² face', rate: 450, materials: 0.5, source: 'Yellow Pages retaining wall guide, May 2026: sleeper walls $220–650/m².' },

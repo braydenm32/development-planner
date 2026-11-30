@@ -17,7 +17,8 @@ import { usePlan } from '../plan/store'
 import { useProjects } from '../projects/session'
 import { levelWords } from '../start/sketch'
 import type { Earth } from '../plan/useEarthworks'
-import { balanceStatus, balanceWords, looseVolume } from './balanceStatus'
+import { balanceStatus, balanceWords, looseVolume, TRUCK_LOAD, truckloads } from './balanceStatus'
+import { takeAwayVolume, topsoilDepth, topsoilStrip, type Topsoil } from '../plan/topsoil'
 import { boundaryCrossings, leftOutOfChecks } from './counted'
 import { impliedWalls } from './implied'
 import { earthAgainstHouse, levelledThings, removePainted, type LevelledThing } from './things'
@@ -128,6 +129,8 @@ export function GroundThings({ plan, survey, earth }: { plan: Plan; survey: Surv
   const net = r.cut - r.fill
   const status = useMemo(() => balanceStatus(plan, earth.prep, r), [plan, earth, r])
   const ew = earthworksOf(plan)
+  const soil = useMemo(() => topsoilStrip(plan, r.grid), [plan, r.grid])
+  const away = takeAwayVolume(net >= 0.05 ? net : 0, soil)
   return (
     <section className="cf-things" aria-label="What’s levelled">
       <ul className="cf-thing-list">
@@ -140,9 +143,25 @@ export function GroundThings({ plan, survey, earth }: { plan: Plan; survey: Surv
         <dd className="strong">{r.cut.toFixed(1)} m³</dd>
         <dt className="strong">Fill</dt>
         <dd className="strong">{r.fill.toFixed(1)} m³</dd>
-        <dt>{net >= 0 ? 'Left over to take away' : 'Extra fill to bring in'}</dt>
+        {soil && (
+          <>
+            <dt>Topsoil stripped first</dt>
+            <dd>
+              {soil.volume.toFixed(1)} m³ off {soil.area.toFixed(0)} m², {soil.away ? 'carted away' : 'kept on site'}
+            </dd>
+          </>
+        )}
+        {net <= -0.05 && (
+          <>
+            <dt>Extra fill to bring in</dt>
+            <dd>
+              {Math.abs(net).toFixed(1)} m³, {truckloads(net)}
+            </dd>
+          </>
+        )}
+        <dt>Take away</dt>
         {/* Dug earth bulks up once it's loose: the trucks carry about a quarter more (../plan/builderDefaults.ts). */}
-        <dd>{net >= 0.05 ? `${net.toFixed(1)} m³, about ${looseVolume(net).toFixed(1)} m³ loose` : `${Math.abs(net).toFixed(1)} m³`}</dd>
+        <dd>{away >= 0.05 ? takeAwayText(away, net >= 0.05 ? net : 0, soil) : 'none'}</dd>
         <dt>Deepest cut · fill</dt>
         <dd>
           {r.maxCut.toFixed(2)} · {r.maxFill.toFixed(2)} m
@@ -158,7 +177,34 @@ export function GroundThings({ plan, survey, earth }: { plan: Plan; survey: Surv
           </span>
         </label>
       )}
+      <TopsoilFields plan={plan} />
     </section>
+  )
+}
+
+/** "14.3 m³ loose (11.4 m³ in the ground), about 2 truckloads: 6.0 m³ left over and the topsoil". */
+export function takeAwayText(away: number, leftOver: number, soil: Topsoil | null): string {
+  const parts = soil?.away && leftOver > 0 ? `: ${leftOver.toFixed(1)} m³ left over and ${soil.volume.toFixed(1)} m³ of topsoil` : soil?.away && leftOver <= 0 ? ': the topsoil' : ''
+  return `${looseVolume(away).toFixed(1)} m³ loose (${away.toFixed(1)} m³ in the ground), ${truckloads(away)} of ${TRUCK_LOAD} m³${parts}`
+}
+
+const TOPSOIL_GOES: { id: 'kept' | 'away'; label: string }[] = [
+  { id: 'kept', label: 'Kept on site, spread back' },
+  { id: 'away', label: 'Carted away' },
+]
+
+/** How deep the topsoil is stripped, and whether it stays on site or goes on the trucks (CE-14). */
+export function TopsoilFields({ plan }: { plan: Plan }) {
+  const ew = earthworksOf(plan)
+  return (
+    <div className="cf-topsoil">
+      <Num label="Strip topsoil" unit="mm" value={topsoilDepth(plan)} min={0} max={0.5} onCommit={v => setEarthworks({ topsoil: Math.round(v * 1000) / 1000 })} />
+      <Select<'kept' | 'away'> label="Topsoil" value={ew.topsoilAway ? 'away' : 'kept'} options={TOPSOIL_GOES} onChange={v => setEarthworks({ topsoilAway: v === 'away' || undefined })} />
+      <p className="muted small">
+        Topsoil can’t go back as fill under a house, so it’s stripped off the ground the works disturb first. Kept on site, it’s stockpiled and spread back on the
+        garden; carted away, it goes on the trucks with any spare earth. Set 0 for none.
+      </p>
+    </div>
   )
 }
 

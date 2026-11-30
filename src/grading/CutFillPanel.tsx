@@ -156,7 +156,7 @@ function HowItWorks() {
       </p>
       <p className="muted small">
         Volumes are in the ground; dug soil bulks up by about {Math.round((BULKING - 1) * 100)}% once it is loose, so the earth to take away is shown, and priced in Costs, at
-        its loose volume too. Topsoil isn’t stripped separately. Retaining walls stop the batters, so the ground behind them stays as it is,
+        its loose volume too, in truckloads of 10 m³. The topsoil is stripped off the ground the works disturb first (100 mm unless you set it), kept on site to spread back or carted away. Retaining walls stop the batters, so the ground behind them stays as it is,
         unless a wall is given a level for that side; then it’s levelled beside the wall and battered back.
       </p>
       <p className="muted small explain">On the plan and in the section, cut is orange with − marks and fill is blue with + marks, darker where it’s deeper, only where earth is moved.</p>

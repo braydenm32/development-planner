@@ -8,6 +8,7 @@
  * and at the foot when to suggest one.
  */
 
+import { RETAINING_FREEBOARD } from '../../plan/retaining'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DemFlag } from '../../map/DemNotes'
 import { EarthworksSummary } from '../../grading/EarthworksSummary'
@@ -110,7 +111,7 @@ function Walls({ d }: { d: Loaded }) {
             {rows.map(r => (r.kind === 'drawn' ? <DrawnRow key={r.id} r={r} d={d} split={split} phone={phone} /> : <SuggestedRow key={r.id} r={r} d={d} natural={natural} />))}
           </ul>
           <p className="muted small">
-            Tallest first. Pick a drawn wall to set which side it holds back and how high{phone ? '; the plan zooms to it' : ''}. Suggested walls are dashed on the plan: Add draws one, and Undo takes it back.
+            Tallest first; each height is the earth it holds back, and its exposed face stands about {Math.round(RETAINING_FREEBOARD * 1000)} mm more, with its posts or footing below the low ground. Pick a drawn wall to set which side it holds back and how high{phone ? '; the plan zooms to it' : ''}. Suggested walls are dashed on the plan: Add draws one, and Undo takes it back.
           </p>
         </>
       ) : (

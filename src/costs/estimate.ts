@@ -209,11 +209,23 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     at: 'design/ground/levelling',
     missing: e ? null : noEarth,
   })
+  // Topsoil comes off the disturbed ground first (CE-14): stockpiled to spread back, or carted away.
+  const soil = e?.topsoil ?? null
+  if (soil && soil.volume >= 0.05)
+    add('topsoil', 'topsoil', soil.area, {
+      label: `Strip ${Math.round(soil.depth * 1000)} mm of topsoil, ${soil.away ? 'to cart away' : 'kept on site to spread back'}`,
+      from: `The ground the works disturb, ${soil.volume.toFixed(1)} m³ in the ground, from Design › Ground`,
+      dp: 1,
+      target: { kind: 'cut' },
+      at: 'design/ground/levelling',
+    })
   // Spare earth goes on the trucks loose: dug earth bulks up (BULKING), so it's priced at that volume.
-  if (e && e.net >= 0.05)
-    add('spoil', 'spoil', looseVolume(e.net), {
+  const leftOver = e && e.net >= 0.05 ? e.net : 0
+  const away = leftOver + (soil?.away ? soil.volume : 0)
+  if (e && away >= 0.05)
+    add('spoil', 'spoil', looseVolume(away), {
       label: 'Take away spare earth (loose)',
-      from: `Cut less fill, ${e.net.toFixed(1)} m³ in the ground, bulked up by ${Math.round((BULKING - 1) * 100)}% once dug`,
+      from: `${[leftOver > 0 && `cut less fill, ${leftOver.toFixed(1)} m³`, soil?.away && `topsoil, ${soil.volume.toFixed(1)} m³`].filter(Boolean).join(', and ').replace(/^./, c => c.toUpperCase())} in the ground, bulked up by ${Math.round((BULKING - 1) * 100)}% once dug`,
       dp: 1,
       target: { kind: 'cut' },
       at: 'design/ground/levelling',
