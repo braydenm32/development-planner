@@ -9,7 +9,7 @@ import { rateInfo } from '../../costs/rates'
 import { BULKING, TOPSOIL_STRIP } from '../builderDefaults'
 import { disturbedArea, takeAwayVolume, topsoilDepth, topsoilStrip, type Topsoil } from '../topsoil'
 import type { DesignQuantities } from '../quantities'
-import { takeAwayText } from '../../grading/GroundThings'
+import { takeAwayText } from '../../grading/balanceStatus'
 
 /** A 10 × 10 node grid, 1 m apart, flat at 10, with the middle 4 × 4 nodes dug down 0.5 m. */
 function dug(): Heightfield {

@@ -17,8 +17,8 @@ import { usePlan } from '../plan/store'
 import { useProjects } from '../projects/session'
 import { levelWords } from '../start/sketch'
 import type { Earth } from '../plan/useEarthworks'
-import { balanceStatus, balanceWords, looseVolume, TRUCK_LOAD, truckloads } from './balanceStatus'
-import { takeAwayVolume, topsoilDepth, topsoilStrip, type Topsoil } from '../plan/topsoil'
+import { balanceStatus, balanceWords, takeAwayText, truckloads } from './balanceStatus'
+import { takeAwayVolume, topsoilDepth, topsoilStrip } from '../plan/topsoil'
 import { boundaryCrossings, leftOutOfChecks } from './counted'
 import { impliedWalls } from './implied'
 import { earthAgainstHouse, levelledThings, removePainted, type LevelledThing } from './things'
@@ -180,12 +180,6 @@ export function GroundThings({ plan, survey, earth }: { plan: Plan; survey: Surv
       <TopsoilFields plan={plan} />
     </section>
   )
-}
-
-/** "14.3 m³ loose (11.4 m³ in the ground), about 2 truckloads: 6.0 m³ left over and the topsoil". */
-export function takeAwayText(away: number, leftOver: number, soil: Topsoil | null): string {
-  const parts = soil?.away && leftOver > 0 ? `: ${leftOver.toFixed(1)} m³ left over and ${soil.volume.toFixed(1)} m³ of topsoil` : soil?.away && leftOver <= 0 ? ': the topsoil' : ''
-  return `${looseVolume(away).toFixed(1)} m³ loose (${away.toFixed(1)} m³ in the ground), ${truckloads(away)} of ${TRUCK_LOAD} m³${parts}`
 }
 
 const TOPSOIL_GOES: { id: 'kept' | 'away'; label: string }[] = [

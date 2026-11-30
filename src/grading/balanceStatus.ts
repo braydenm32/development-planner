@@ -7,6 +7,7 @@ import type { EarthworksResult, PreparedEarthworks } from '../lib/earthworks'
 import { isPieceId } from '../plan/groundPieces'
 import { earthworksOf, slabBedOf, type Plan } from '../plan/model'
 import { looseVolume } from '../plan/builderDefaults'
+import type { Topsoil } from '../plan/topsoil'
 
 /** Cut and fill this close (m³, or this share of the larger) are in balance: what Balance leaves. */
 export const BALANCE_TOLERANCE = 1
@@ -29,6 +30,12 @@ export { looseVolume }
 export function truckloads(inGround: number): string {
   const n = Math.max(1, Math.ceil(looseVolume(Math.abs(inGround)) / TRUCK_LOAD - 1e-9))
   return n === 1 ? 'about one truckload' : `about ${n} truckloads`
+}
+
+/** "14.3 m³ loose (11.4 m³ in the ground), about 2 truckloads: 6.0 m³ left over and the topsoil". */
+export function takeAwayText(away: number, leftOver: number, soil: Topsoil | null): string {
+  const parts = soil?.away && leftOver > 0 ? `: ${leftOver.toFixed(1)} m³ left over and ${soil.volume.toFixed(1)} m³ of topsoil` : soil?.away && leftOver <= 0 ? ': the topsoil' : ''
+  return `${looseVolume(away).toFixed(1)} m³ loose (${away.toFixed(1)} m³ in the ground), ${truckloads(away)} of ${TRUCK_LOAD} m³${parts}`
 }
 
 export type BalanceKind = 'balanced' | 'bed' | 'away' | 'in'
