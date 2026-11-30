@@ -3,7 +3,6 @@
 // "open in new tab" all work; a plain click goes there without reloading.
 
 import { useEffect, type ReactNode, type RefObject } from 'react'
-import { cutOff } from '../phone/covers'
 import { CommentsBadge } from '../comments/OwnerComments'
 import { Icon, Logo } from '../nav/icons'
 import { AREAS, areaById, MORE } from '../nav/menu'
@@ -42,8 +41,8 @@ const MORE_W = 50
 
 /** The current area's tabs, ending in More. Where they don't all fit, the ones that would be cut off hide behind an arrow. */
 export function TabBar({ route, go }: { route: AppRoute; go: Go }) {
-  // A phone's bar has room for a tab or two: it scrolls under the finger, and no name is ever hidden.
-  // On a computer the tabs that don't fit are listed by name under the "+3" at the end.
+  // The tabs that don't fit, on a computer or a phone, are listed by name under the "+3" at the end:
+  // the bar never scrolls sideways.
   const phone = usePhone()
   const area = areaById(route.area)!
   const hiddenTabs = (hidden: boolean[], close: () => void) => {
@@ -68,35 +67,33 @@ export function TabBar({ route, go }: { route: AppRoute; go: Go }) {
       )
     })
   }
-  return <ScrollCue className="tab-cue" label="tabs" free={phone} keep=".tab.on" menu={phone ? undefined : hiddenTabs} render={ref => <Tabs route={route} go={go} bar={ref} phone={phone} />} />
+  return <ScrollCue className="tab-cue" label="tabs" keep=".tab.on" menu={hiddenTabs} render={ref => <Tabs route={route} go={go} bar={ref} phone={phone} />} />
 }
 
 function Tabs({ route, go, bar, phone }: { route: AppRoute; go: Go; bar: RefObject<HTMLElement | null>; phone: boolean }) {
   const area = areaById(route.area)!
-  // Keep the open tab in sight, clear of the "+3" (the bar's scroll-padding). On a phone it sits in
-  // the middle, so a neighbour's name shows at each side that has one.
+  // Keep the open tab in sight, clear of the "+3": the row starts at a tab's edge, as far back as
+  // still shows the open tab. Again when the bar narrows (a phone's Edit brings Undo and Redo in beside it, AP-20).
   useEffect(() => {
     const el = bar.current
     const on = el?.querySelector<HTMLElement>('.tab.on')
     if (!el || !on) return
-    if (phone) {
-      on.scrollIntoView({ block: 'nearest', inline: 'center' })
-      // The bar narrows when Edit brings Undo and Redo in beside it: the open tab is brought back into sight, whole (AP-20).
-      if (typeof ResizeObserver === 'undefined') return
-      let width = el.clientWidth
-      const ro = new ResizeObserver(() => {
-        if (el.clientWidth === width) return
-        width = el.clientWidth
-        if (cutOff(on.getBoundingClientRect(), el.getBoundingClientRect())) on.scrollIntoView({ block: 'nearest', inline: 'center' })
-      })
-      ro.observe(el)
-      return () => ro.disconnect()
+    const fit = () => {
+      const room = el.clientWidth - MORE_W
+      const end = on.offsetLeft + on.offsetWidth
+      const first = el.scrollWidth <= el.clientWidth + 1 || end <= room ? null : ([...el.children] as HTMLElement[]).find(k => end - k.offsetLeft <= room)
+      el.scrollTo({ left: first ? first.offsetLeft : 0 })
     }
-    // On a computer the row starts at a tab's edge: as far back as still shows the open tab before the "+3".
-    const room = el.clientWidth - MORE_W
-    const end = on.offsetLeft + on.offsetWidth
-    const first = el.scrollWidth <= el.clientWidth + 1 || end <= room ? null : ([...el.children] as HTMLElement[]).find(k => end - k.offsetLeft <= room)
-    el.scrollTo({ left: first ? first.offsetLeft : 0 })
+    fit()
+    if (!phone || typeof ResizeObserver === 'undefined') return
+    let width = el.clientWidth
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth === width) return
+      width = el.clientWidth
+      fit()
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
   }, [route.area, route.tab, bar, phone])
   return (
     <nav className="tab-bar" aria-label={`${area.label} tabs`} ref={bar}>

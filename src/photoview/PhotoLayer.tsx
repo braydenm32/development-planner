@@ -307,7 +307,7 @@ function PhotoControls({ photo, image, survey, plan, narrow, exag, note, setNote
       {!image && <MissingPicture />}
       {exag !== 1 && <p className="pv-warn">Heights are stretched ×{exag} in Show, so the house won’t sit true on the photo. Set it back to 1 for a true picture.</p>}
       <p className="pv-note small">{touch ? PHOTO_HINT_TOUCH : PHOTO_HINT}</p>
-      <Part title="Line it up" open={!narrow}>
+      <Part title="Line it up" open={false}>
         {picking ? (
           <PointPairs photo={photo} />
         ) : (
@@ -325,7 +325,7 @@ function PhotoControls({ photo, image, survey, plan, narrow, exag, note, setNote
           {photo.lens === 'photo' ? 'Lens angle from the photo’s details.' : photo.lens === 'phone' ? 'The photo didn’t say its lens: a normal phone lens to start with.' : 'Lens angle set by hand.'}
         </p>
       </Part>
-      <Part title="Where it was taken" open={!narrow}>
+      <Part title="Where it was taken" open={false}>
         <InsetPlan photo={photo} boundary={boundary} origin={origin} plan={plan} placing={false} width={narrow ? 300 : 290} height={narrow ? 150 : 170} />
         <div className="pv-row pv-move" role="group" aria-label="Move the spot">
           <span className="pv-note small">Move the spot {STEP_M * 1000} mm:</span>
@@ -350,7 +350,7 @@ function PhotoControls({ photo, image, survey, plan, narrow, exag, note, setNote
           onChange={v => set({ level: v || null, eyeHeight: photo.eyeHeight })}
         />
       </Part>
-      <Part title="What shows over the photo" open={!narrow}>
+      <Part title="What shows over the photo" open={false}>
         <fieldset className="pv-show">
           <legend className="sr-only">What shows over the photo</legend>
           {SHOW.map(o => (
@@ -369,7 +369,7 @@ function PhotoControls({ photo, image, survey, plan, narrow, exag, note, setNote
           Show the block’s boundary and the ground as lines
         </label>
       </Part>
-      <Part title="Photo" open={!narrow}>
+      <Part title="Photo" open={false}>
         {sun && (
           <button type="button" className="pv-btn" onClick={() => setSun(photo)}>
             Set the sun to when this was taken

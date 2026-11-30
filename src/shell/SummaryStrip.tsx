@@ -281,6 +281,7 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
         className="chips-cue"
         label="numbers"
         count
+        onMore={onOverview}
         render={ref => (
           <div className="chips" ref={ref as RefObject<HTMLDivElement | null>}>
             {!n ? (

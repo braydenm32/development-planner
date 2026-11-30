@@ -158,8 +158,8 @@ describe('the summary strip', () => {
     expect(words(strip({ 'site-checks': 'in the panel' }))).toContain('Site · 2 to check')
   })
 
-  it('scrolls its chips in a row that has arrows when they overflow', () => {
-    expect(strip()).toMatch(/<div class="scroll-cue chips-cue"><div class="chips">/)
+  it('keeps its chips in a row that never scrolls sideways: the "+2" opens the Overview instead', () => {
+    expect(strip()).toMatch(/<div class="scroll-cue still chips-cue"><div class="chips">/)
   })
 
   it('puts the checks and the estimate straight after the floor, so they are the last to hide (HO-12)', () => {

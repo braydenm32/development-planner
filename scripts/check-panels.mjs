@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Do the panels fit what's in them? Opens the app on a made-up sloping block at
-// a 1440 × 900 desktop and an iPhone 13, visits every tab, More, inspector, tool card, plan card
+// a 1440 × 900 desktop, a 1024 × 768 laptop or tablet and an iPhone 13, visits every tab, More, inspector, tool card, plan card
 // and key, and reports any panel that scrolls sideways (scrollWidth > clientWidth) or cuts off
 // what's in it. Also checks that a retaining wall's card fits a 1440 × 900 screen without
 // scrolling, with its details folded away.
@@ -60,7 +60,13 @@ function syntheticPlan() {
   const w = (id, a, b, thickness = 0.27, kind = 'external') => ({ id, level: L, a, b, thickness, kind })
   return {
     version: 1,
-    levels: [{ id: L, name: 'Ground floor', elevation: 0, height: 2.7, floorType: 'slab' }],
+    // Three levels, one a split level beside the others, with long names: Design › Levels then offers
+    // "Ceiling lines up with" with long choices, which once pushed the panel into scrolling sideways.
+    levels: [
+      { id: L, name: 'Ground floor', elevation: 0, height: 2.7, floorType: 'slab' },
+      { id: 'level_upper', name: 'Upper floor bedrooms wing', elevation: 3.0, height: 2.7, floorType: 'framed' },
+      { id: 'level_split', name: 'Lower split-level living wing', elevation: -1.2, height: 2.7 },
+    ],
     walls: [
       w('s', [0, 0], [12, 0]),
       w('e', [12, 0], [12, 9]),
@@ -95,7 +101,8 @@ function measure(sel) {
   const out = []
   for (const el of document.querySelectorAll(sel)) {
     const r = el.getBoundingClientRect()
-    if (r.width < 2 || r.height < 2 || getComputedStyle(el).visibility === 'hidden') continue
+    // A phone's sheet folded down to its edge (another card has the room) shows nothing to measure.
+    if (r.width < 2 || r.height < 8 || getComputedStyle(el).visibility === 'hidden') continue
     const cs = getComputedStyle(el)
     const left = r.left + parseFloat(cs.borderLeftWidth)
     const right = r.right - parseFloat(cs.borderRightWidth)
@@ -109,7 +116,8 @@ function measure(sel) {
       // Out past the panel's sides.
       if (q.right > right + 1 || q.left < left - 1) cut.push(`${name(d)} "${(d.textContent || '').trim().slice(0, 40)}" sticks out`)
       // Text cut short with an ellipsis or hidden overflow, unless its full text is in a tooltip.
-      else if (dcs.overflowX !== 'visible' && d.scrollWidth > d.clientWidth + 1 && !d.closest('[title]') && d.children.length === 0)
+      // A text box scrolls its own typing, and a screen reader's words (1 px, clipped) aren't seen.
+      else if (dcs.overflowX !== 'visible' && d.scrollWidth > d.clientWidth + 1 && !d.closest('[title]') && d.children.length === 0 && !d.matches('input, textarea, select') && q.width > 2)
         cut.push(`${name(d)} "${(d.textContent || '').trim().slice(0, 40)}" cut short`)
     }
     out.push({
@@ -171,8 +179,8 @@ const go = async (page, hash) => {
   await page.waitForTimeout(500)
 }
 
-async function openApp(browser, { phone, survey }) {
-  const opts = phone ? { ...devices['iPhone 13'] } : { viewport: { width: 1440, height: 900 } }
+async function openApp(browser, { phone, survey, size = [1440, 900] }) {
+  const opts = phone ? { ...devices['iPhone 13'] } : { viewport: { width: size[0], height: size[1] } }
   delete opts.defaultBrowserType
   const ctx = await browser.newContext(opts)
   const page = await ctx.newPage()
@@ -238,9 +246,9 @@ function syntheticSite() {
   return { features, overlay }
 }
 
-async function everyPlace(browser, survey, phone) {
-  const tag = phone ? 'phone' : 'desktop'
-  const { ctx, page } = await openApp(browser, { phone, survey })
+async function everyPlace(browser, survey, phone, size) {
+  const tag = phone ? 'phone' : size ? `desktop ${size.join('×')}` : 'desktop'
+  const { ctx, page } = await openApp(browser, { phone, survey, size })
   if (phone) {
     await go(page, '#/design/plan')
     await page.getByRole('button', { name: 'Edit' }).first().click().catch(() => {})
@@ -328,6 +336,7 @@ try {
   for (const phone of [false, true]) {
     await everyPlace(browser, survey, phone)
   }
+  await everyPlace(browser, survey, false, [1024, 768])
 } finally {
   await browser.close()
   rmSync(dir, { recursive: true, force: true })

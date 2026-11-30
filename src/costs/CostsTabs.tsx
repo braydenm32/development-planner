@@ -1069,8 +1069,8 @@ export function CostsStrip({
       <ScrollCue
         className="chips-cue"
         label="numbers"
-        count={!phone}
-        free={phone}
+        count
+        onMore={onOverview}
         render={ref => (
           <div className="chips" ref={ref as RefObject<HTMLDivElement | null>}>
             {shown.cost ? (

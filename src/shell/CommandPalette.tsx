@@ -152,7 +152,8 @@ export function CommandPalette({ things, only, placeholder, choose, run, onClose
               onClick={e => pick(r, e.metaKey || e.ctrlKey)}
             >
               <span className="pi-icon">{r.entry.icon && r.kind !== 'feature' && r.kind !== 'absent' ? <Icon name={r.entry.icon} size={16} /> : <i className="pi-dot" />}</span>
-              <span className="pi-text">
+              {/* A feature's one line can end short (C35): its whole text shows on hover. */}
+              <span className="pi-text" title={r.kind === 'feature' ? `${r.label} · ${r.where}` : undefined}>
                 <span className="pi-label">{r.label}</span>
                 <span className="pi-where">{r.kind === 'area' ? 'Area' : r.where}</span>
               </span>

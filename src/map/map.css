@@ -129,8 +129,20 @@
   right: 8px;
   top: 84px;
   display: grid;
-  grid-template: 'a up b' 26px 'left down right' 26px / 26px 26px 26px;
+  /* The tracks follow the buttons, which grow to 44 px on a phone or a touch screen. */
+  grid-template: 'a up b' auto 'left down right' auto / auto auto auto;
   gap: 2px;
+}
+
+/* Under the zoom buttons at their touch size (two 44 px buttons), and inside the map's edge. */
+.app-shell.phone .map-pan {
+  top: 112px;
+}
+
+@media (pointer: coarse) {
+  .map-pan {
+    top: 112px;
+  }
 }
 
 .map-pan .icon-button {

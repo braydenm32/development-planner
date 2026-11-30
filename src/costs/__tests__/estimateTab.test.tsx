@@ -127,7 +127,7 @@ describe('the Costs strip', () => {
     expect(text(strip())).toContain(`Cross-check ${shortMoney(e.guide!.low)} to ${shortMoney(e.guide!.high)}`)
   })
 
-  it('pages its chips sideways where they don’t fit, as the main strip does (PH-21)', () => {
-    expect(strip()).toMatch(/<div class="scroll-cue chips-cue"><div class="chips">/)
+  it('hides the chips that don’t fit behind a "+2" that opens the Overview, as the main strip does (PH-21)', () => {
+    expect(strip()).toMatch(/<div class="scroll-cue still chips-cue"><div class="chips">/)
   })
 })

@@ -333,12 +333,12 @@ div.ce-guide {
 }
 
 /* The material choices, folded into the estimate above the groups. */
+/* It wraps rather than cut the list short: the whole of it shows on a phone too. */
 .ce-picked {
-  overflow: hidden;
+  min-width: 0;
   color: var(--muted);
   font-size: 12.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .ce-mat .ce-gh {

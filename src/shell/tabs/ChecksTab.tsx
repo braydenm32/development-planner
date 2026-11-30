@@ -135,8 +135,8 @@ function Checks({ d }: { d: Loaded }) {
           <TopicGroup
             key={g.id}
             g={g}
-            open={opened[g.id] ?? isLoudGroup(g)}
-            onToggle={() => setOpened(o => ({ ...o, [g.id]: !(o[g.id] ?? isLoudGroup(g)) }))}
+            open={opened[g.id] ?? false}
+            onToggle={() => setOpened(o => ({ ...o, [g.id]: !(o[g.id] ?? false) }))}
             unfolded={!!unfolded[g.id]}
             onUnfold={() => setUnfolded(u => ({ ...u, [g.id]: !u[g.id] }))}
             row={r => (
@@ -175,9 +175,6 @@ function SlabDrive() {
   const d = useLoaded()
   return d ? <DriveFromSlab plan={d.plan} survey={d.survey} /> : null
 }
-
-// Open to start with: something to do, or a tree planned for removal (so ticking its box doesn't fold the group away).
-const isLoudGroup = (g: Group) => !g.undrawn && g.rows.some(r => isLoud(r) || r.status === 'pending')
 
 function TopicGroup({ g, open, onToggle, unfolded, onUnfold, row }: { g: Group; open: boolean; onToggle: () => void; unfolded: boolean; onUnfold: () => void; row: (r: CheckResult) => ReactNode }) {
   // A tree planned for removal stays in view, so ticking its box doesn't send the row into the fold.
@@ -410,7 +407,7 @@ function MapFact({ what }: { what: 'fsr' | 'height' }) {
 }
 
 
-/** The lot's facts the survey doesn't hold, as the last group: open while the street side isn't set. */
+/** The lot's facts the survey doesn't hold, as the last group: folded until opened, its badge counting what's missing. */
 function LotFacts({ m, s, council, pathway, open, onToggle }: { m: Measures; s: CheckSettings; council: Council | null; pathway: Pathway; open?: boolean; onToggle: (open: boolean) => void }) {
   const needsFront = s.frontEdge === undefined
   const sketch = useProjects().opened?.survey?.sketch
@@ -419,7 +416,7 @@ function LotFacts({ m, s, council, pathway, open, onToggle }: { m: Measures; s: 
   const lepH = lepValue(m, 'height')
   const lepF = lepValue(m, 'fsr')
   const missing = [needsFront, da && !!council?.fsr && !lepF, da && !!council?.height && !lepH].filter(Boolean).length
-  const shown = open ?? needsFront
+  const shown = open ?? false
   // Until the map value is entered, the council's own figure if its DCP has one; blank (0) for a council whose DCP has none.
   const k = activeCouncil(s)
   const height = lepH?.value ?? (k ? (k.height?.fallback?.max ?? 0) : 9)

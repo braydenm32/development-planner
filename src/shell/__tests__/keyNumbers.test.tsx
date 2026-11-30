@@ -692,8 +692,9 @@ describe('the panels', () => {
         </ShellContext.Provider>,
       ),
     )
-    // The list gives the clear size ahead of the area.
-    expect(rooms).toContain('Living 11700 × 8700 · 101.79 m²')
+    // Each level starts folded, with its floor level and area on its heading.
+    expect(rooms).toMatch(/RL \d+\.\d{2} · \d+\.\d{2} m²/)
+    expect(rooms).not.toContain('Living 11700')
   })
 
   it("keep the list in Design › Ground › Retaining walls, with a selected wall's panel in the one inspector (R3, TI-14)", () => {

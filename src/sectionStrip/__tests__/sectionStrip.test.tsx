@@ -222,16 +222,14 @@ describe('what the strip remembers', () => {
     expect(readPrefs('{"height":300}').choice).toBeNull()
   })
 
-  it('starts folded on a phone and on an empty project, and opens once there is a house (PH-03, HO-10, CB-37)', () => {
+  it('starts folded everywhere, house or no house, until the viewer shows it (every fold starts folded)', () => {
     expect(opensItself(true, true)).toBe(false)
     expect(opensItself(false, false)).toBe(false)
-    expect(opensItself(false, true)).toBe(true)
+    expect(opensItself(false, true)).toBe(false)
     const was = useStrip.getState()
     try {
       useStrip.setState({ choice: null, auto: false, open: false })
-      setStripAuto(true)
-      expect(useStrip.getState().open).toBe(true)
-      setStripAuto(false)
+      setStripAuto(opensItself(false, true))
       expect(useStrip.getState().open).toBe(false)
       // The viewer's own choice holds, whatever the plan has.
       setStripOpen(true)

@@ -45,7 +45,7 @@ export const useCosts = create<CostsStore>((set, get) => ({
   focus: false,
   hover: null,
   opened: null,
-  open: ['site'],
+  open: [],
 
   commit: fn => {
     const { data, past } = get()
