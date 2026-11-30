@@ -9,6 +9,7 @@ import type { Terrain } from '../lib/terrain'
 import { pieceVolumes } from '../grading/groundPieceList'
 import { defaultTopAt, groundApplies, highestGround, maxDepth, meanGround, pieceBed, pieceDepth, pieceRing, POOL_SURROUND, sitsInGround, WORKING_ROOM } from '../plan/groundPieces'
 import { toSite, type Furniture, type PieceGround, type Plan } from '../plan/model'
+import { isTank } from '../plan/library'
 import { updateFurniture } from '../plan/ops'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
@@ -33,7 +34,7 @@ export function PieceGroundFields({ plan, item: f, survey, terrain, earth }: Pro
   // Its own cut and fill: what the whole would be without it, taken from the whole (as Ground counts it).
   const own = useMemo(() => pieceVolumes(earth, f), [earth, f])
   if (!sitsInGround(f.kind)) return null
-  const tank = f.kind === 'tank'
+  const tank = isTank(f.kind)
   if (!groundApplies(plan, f))
     return <p className="muted small">Setting it in the ground or on a level base is for a {tank ? 'tank' : 'pool'} outside the house on the lowest level. Here it stands on its floor.</p>
 

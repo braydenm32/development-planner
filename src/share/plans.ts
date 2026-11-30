@@ -1115,6 +1115,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
     pg.lineWidth(0.1).stroke(FURNITURE).fill([1, 1, 1])
     for (const part of parts) {
       if (part.closed) pg.shape([ring(view, part.pts)], 'both')
+      else if (part.dashed) pg.dash([0.8, 0.5]).polyline(part.pts.map(view.P)).dash([])
       else pg.polyline(part.pts.map(view.P))
     }
     if (code && Math.min(f.width, f.depth) * view.k >= 5) {

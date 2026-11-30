@@ -7,6 +7,7 @@
 import type { Pt } from './common'
 import type { ElevationOpening } from './elevation'
 import { bifoldPanels } from '../plan/openingDetail'
+import { stackerPanels } from '../plan/openingStyles'
 import type { LineStyle } from './paint'
 
 export interface Mark {
@@ -91,6 +92,14 @@ export function openingMarks(o: Pick<ElevationOpening, 'kind' | 'style' | 'hinge
     line('detail', [mx, y0 + f], [mx, y1 - f])
     const a: Pt = left ? [x1 - w * 0.12, my] : [x0 + w * 0.12, my]
     const b: Pt = left ? [mx + w * 0.08, my] : [mx - w * 0.08, my]
+    arrow(a, b)
+  } else if (stackerPanels(style)) {
+    // A stacker: its panels, and an arrow the way they slide to stack at the far end.
+    const n = stackerPanels(style)
+    inner(x0, x1, y0, y1)
+    for (let i = 1; i < n; i++) line('detail', [x0 + (i * w) / n, y0 + f], [x0 + (i * w) / n, y1 - f])
+    const a: Pt = left ? [x1 - w * 0.08, my] : [x0 + w * 0.08, my]
+    const b: Pt = left ? [x0 + w / n, my] : [x1 - w / n, my]
     arrow(a, b)
   } else {
     // Bifold: its panels, each with the point of its triangle at the fold it turns on, zigzagging.

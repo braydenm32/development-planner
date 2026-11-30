@@ -168,7 +168,7 @@ export const TAB_PARTS: Record<string, readonly Entry[]> = {
     { id: 'retaining', label: 'Retaining walls', icon: 'retain', at: 'design/ground/retaining', keywords: ['retaining', 'wall height', 'engineer', 'sleepers', 'block wall', 'hold back', 'uphill', 'downhill', 'levels', 'bench', 'section', 'earth side', 'earth behind', 'wall list', 'which wall', 'height tag', 'what it changes', 'retaining walls'], features: ['retaining-walls-total', 'walls-one-list', 'walls-add-by-typing', 'retaining-wall-stats', 'retaining-new-wall', 'retaining-pick-side', 'retaining-side', 'retaining-height', 'retaining-exact-details', 'retaining-levels', 'retaining-bench', 'retaining-section', 'retaining-engineer-flag', 'retaining-list-named', 'retaining-height-tags', 'retaining-wall-consequence', 'retaining-offer-settings'] },
   ],
   'design/interior': [
-    { id: 'furniture', label: 'Furniture', icon: 'furniture', at: 'design/interior/furniture', keywords: ['bed', 'sofa', 'table', 'kitchen', 'catalogue', 'fitout', 'find furniture', 'search furniture', 'drag and drop', 'custom box', 'pantry', 'linen cupboard', 'water tank', 'rainwater tank', 'swimming pool', 'corner sofa', 'in-ground pool', 'above-ground pool', 'pool excavation', 'tank pad', 'bury tank', 'furniture'], features: ['furniture-catalog', 'place-furniture', 'drag-furniture', 'furniture-turn', 'furniture-wall-distances', 'furniture-search', 'furniture-drag-from-list', 'furniture-custom-box', 'furniture-list', 'add-furniture-room', 'furniture-outdoor-fixtures', 'furniture-sits-in-ground'] },
+    { id: 'furniture', label: 'Furniture', icon: 'furniture', at: 'design/interior/furniture', keywords: ['bed', 'sofa', 'table', 'kitchen', 'catalogue', 'fitout', 'find furniture', 'search furniture', 'drag and drop', 'custom box', 'pantry', 'linen cupboard', 'water tank', 'rainwater tank', 'swimming pool', 'corner sofa', 'in-ground pool', 'above-ground pool', 'pool excavation', 'tank pad', 'bury tank', 'furniture', 'kitchen run', 'island bench', 'breakfast bar', 'vanity', 'double vanity', 'shower screen', 'freestanding bath', 'laundry tub', 'slimline tank', 'hot water', 'heat pump', 'hot water system', 'air conditioner', 'split system', 'aircon', 'outdoor unit', 'alfresco', 'pergola', 'patio roof', 'verandah'], features: ['furniture-catalog', 'place-furniture', 'drag-furniture', 'furniture-turn', 'furniture-wall-distances', 'furniture-search', 'furniture-drag-from-list', 'furniture-custom-box', 'furniture-list', 'add-furniture-room', 'furniture-outdoor-fixtures', 'furniture-sits-in-ground', 'furniture-library-kitchen', 'furniture-library-bathroom', 'furniture-library-services', 'furniture-library-outdoor'] },
     { id: 'finishes', label: 'Finishes', icon: 'swatch', at: 'design/interior/finishes', keywords: ['finish', 'finishes', 'material', 'materials', 'texture', 'colour', 'color', 'paint', 'cladding', 'brick', 'render', 'rendered', 'weatherboard', 'roof colour', 'metal roof', 'roof sheeting', 'roof tiles', 'wall colour', 'inside colour', 'floor finish', 'timber floor', 'tiles', 'carpet', 'concrete floor', 'look', 'appearance', 'lower part', 'base course', 'brick base', 'two finishes', 'per wall finish', 'finishes'], features: ['finishes-walls', 'finishes-roof', 'finishes-inside', 'finishes-floors', 'finishes-3d-button', 'finishes-lower-walls', 'finishes-own-walls'] },
   ],
 }
@@ -617,7 +617,7 @@ export const AREAS: Area[] = [
         icon: 'furniture',
         subtitle: 'Furniture, and how the house looks: cladding, roof, colours and floors.',
         keywords: ['interior', 'inside', 'fitout', 'look', 'appearance'],
-        features: ['furniture-catalog', 'place-furniture', 'drag-furniture', 'furniture-turn', 'furniture-wall-distances', 'furniture-search', 'furniture-drag-from-list', 'furniture-custom-box', 'furniture-list', 'add-furniture-room', 'furniture-outdoor-fixtures', 'furniture-sits-in-ground', 'finishes-walls', 'finishes-roof', 'finishes-inside', 'finishes-floors', 'finishes-3d-button', 'finishes-lower-walls', 'finishes-own-walls'],
+        features: ['furniture-catalog', 'place-furniture', 'drag-furniture', 'furniture-turn', 'furniture-wall-distances', 'furniture-search', 'furniture-drag-from-list', 'furniture-custom-box', 'furniture-list', 'add-furniture-room', 'furniture-outdoor-fixtures', 'furniture-sits-in-ground', 'furniture-library-kitchen', 'furniture-library-bathroom', 'furniture-library-services', 'furniture-library-outdoor', 'finishes-walls', 'finishes-roof', 'finishes-inside', 'finishes-floors', 'finishes-3d-button', 'finishes-lower-walls', 'finishes-own-walls'],
       },
       {
         id: 'sections',
@@ -800,7 +800,7 @@ export const AREAS: Area[] = [
         icon: 'drop',
         subtitle: 'Roof water: the tank, then the street or the low corner.',
         keywords: ['stormwater', 'drainage', 'downpipe', 'tank', 'rainwater', 'OSD', 'detention', 'runoff', 'catchment', 'roof area', 'gravity', 'easement', 'pump', 'low point', 'kerb', 'concept'],
-        features: ['stormwater-catchment', 'stormwater-tank', 'stormwater-fall', 'stormwater-plan-path', 'stormwater-sources'],
+        features: ['stormwater-catchment', 'stormwater-tank', 'stormwater-fall', 'stormwater-plan-path', 'stormwater-sources', 'tank-volume-offer'],
       },
     ],
     more: {
@@ -1607,8 +1607,8 @@ export const HOMES: Home[] = [
         id: 'inspect-opening', at: 'design/plan', hint: 'Click a door or window on the plan: its settings open on the right.',
         label: 'Selected door or window',
         icon: 'door',
-        keywords: ['width', 'height', 'sill', 'hinge', 'swing', 'garage door', 'sliding door', 'stacker', 'bifold', 'french doors', 'double door', 'awning window', 'sliding window', 'double-hung', 'fixed window', 'kind of door', 'kind of window'],
-        features: ['opening-type', 'opening-width', 'opening-height', 'opening-sill', 'opening-offset', 'door-flip-hinge', 'door-flip-swing', 'opening-kind', 'opening-kind-drawn', 'opening-last-size'],
+        keywords: ['width', 'height', 'sill', 'hinge', 'swing', 'garage door', 'sliding door', 'stacker', 'stacker door', 'three panel', 'four panel', 'bifold', 'french doors', 'double door', 'awning window', 'sliding window', 'double-hung', 'fixed window', 'kind of door', 'kind of window'],
+        features: ['opening-type', 'opening-width', 'opening-height', 'opening-sill', 'opening-offset', 'door-flip-hinge', 'door-flip-swing', 'opening-kind', 'opening-kind-drawn', 'opening-last-size', 'door-stacker'],
       },
       {
         id: 'inspect-transform', at: 'design/plan', hint: 'Pick something on the plan (or several things), then open Move, turn or flip at the foot of its card. Design › More › Flip the plan mirrors the whole house.',
@@ -1627,7 +1627,7 @@ export const HOMES: Home[] = [
         features: ['stair-shape', 'stair-turn', 'stair-width', 'stair-going', 'stair-bottom-rl', 'stair-top-rl', 'stair-direction', 'stair-stats', 'stair-rotate-90', 'stair-start-on-ground', 'stair-joins', 'stair-ncc-limits', 'stair-landing-checks'],
       },
       { id: 'inspect-area', at: 'design/plan', hint: 'Click an outdoor area on the plan: its settings open on the right.', label: 'Selected outdoor area', icon: 'area', keywords: ['area', 'slab', 'deck', 'driveway', 'garden', 'top level'], features: ['area-name', 'area-type', 'area-top-level'] },
-      { id: 'inspect-furniture', at: 'design/plan', hint: 'Click a piece of furniture on the plan: its settings open on the right.', label: 'Selected furniture', icon: 'furniture', keywords: ['size', 'turn', 'rename'], features: ['furniture-settings'] },
+      { id: 'inspect-furniture', at: 'design/plan', hint: 'Click a piece of furniture on the plan: its settings open on the right.', label: 'Selected furniture', icon: 'furniture', keywords: ['size', 'turn', 'rename', 'type', 'screen', 'wall cupboards', 'seats', 'litres'], features: ['furniture-settings', 'furniture-type-options'] },
       { id: 'delete', label: 'Delete the selection', icon: 'x', keywords: ['remove'], features: ['delete-selected'], shortcut: 'Delete', hint: 'Select something on the plan, then press Delete or use Delete at the foot of its settings.' },
     ],
   },

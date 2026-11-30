@@ -3,7 +3,7 @@
 import { create } from 'zustand'
 import type { Vec2 } from '../lib/geom'
 import { newId, type Dormer, type Plan, type Roof } from './model'
-import { simplifyRing } from './roof'
+import { roofGeometry, simplifyRing } from './roof'
 
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
 
@@ -70,6 +70,40 @@ export function dormerAtClick(plan: Plan, roof: Roof, p: Vec2, tol: number): Dor
   const half = width / 2 / side.length
   const at = Math.round(Math.min(1 - half, Math.max(half, side.at)) * 1000) / 1000
   return { id: newId('dormer'), edge: side.edge, at, width, type: 'gable', pitch: roof.pitch }
+}
+
+// ---------------------------------------------------------------------------
+// Whether a dormer fits, and the roof pitch it needs when it doesn't.
+
+/** The steepest roof the app looks to for a dormer that doesn't fit (°). */
+const STEEPEST = 60
+
+export type DormerFit = { fits: true } | { fits: false; why: string; pitch: number | null }
+
+/**
+ * Whether the roof builds this dormer, alone on it. One that doesn't fit (a shallow roof has too
+ * little height over the wall line for its front wall and its own roof) says why, and the lowest
+ * whole-degree pitch up to 60° at which the roof would take it as it is: null when none would.
+ */
+export function dormerFit(roof: Roof, d: Dormer): DormerFit {
+  const at = (pitch: number) => roofGeometry({ ...roof, pitch, dormers: [d] })
+  const g = at(roof.pitch)
+  if (g.error || !g.issues?.length) return { fits: true }
+  const why = g.issues[0].replace(/^Dormer \d+ is left out\. /, '')
+  if (/gable end/.test(why)) return { fits: false, why, pitch: null }
+  for (let p = Math.floor(roof.pitch) + 1; p <= STEEPEST; p++) {
+    const t = at(p)
+    if (!t.error && !t.issues?.length) return { fits: false, why, pitch: p }
+  }
+  return { fits: false, why, pitch: null }
+}
+
+/** What a dormer that doesn't fit says, plainly: that it isn't built, why, and the pitch that would take it. */
+export function dormerMisfitText(roof: Roof, fit: Exclude<DormerFit, { fits: true }>, name = 'This dormer'): string {
+  const pitch = `${Number(roof.pitch.toFixed(1))}°`
+  if (fit.pitch !== null) return `${name} doesn’t fit at this roof’s ${pitch} pitch, so it isn’t built. A dormer this size needs a roof of at least ${fit.pitch}°: make the roof steeper, or the dormer narrower or its front wall lower.`
+  if (/gable end/.test(fit.why)) return `${name} isn’t built: it’s on a gable end. Put it on a sloping side.`
+  return `${name} doesn’t fit on its side of the roof at ${pitch}, or at any pitch up to ${STEEPEST}°, so it isn’t built. Make it narrower or its front wall lower, or move it along.`
 }
 
 // ---------------------------------------------------------------------------

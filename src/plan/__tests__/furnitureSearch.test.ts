@@ -23,7 +23,7 @@ describe('searching the furniture list', () => {
     expect(keys('laundry')).toEqual(expect.arrayContaining(['washer', 'dryer', 'tub']))
     // The pantry, tank and pool have their own pieces now; the custom box still stands in for a shed.
     expect(keys('pantry')).toEqual(['pantry'])
-    expect(keys('water tank')).toEqual(['tank'])
+    expect(keys('water tank')).toEqual(['tank', 'tank-slimline'])
     expect(keys('pool')).toEqual(['pool'])
     expect(keys('shed')).toEqual([CUSTOM_BOX])
   })

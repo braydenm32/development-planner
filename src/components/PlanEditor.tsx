@@ -86,7 +86,7 @@ import { nextInStack, pickFromStack, stackNotice, wallStackAt } from '../plan/wa
 import { garageDoorSymbol } from '../plan/garageDoor'
 import { SetbackLines, SetbacksKey } from './SetbackLines'
 import { SetbackGuide } from './SetbackGuide'
-import { dormerAtClick, dormerSides, placeDormer, useDormerPlace } from '../plan/dormers'
+import { dormerAtClick, dormerFit, dormerMisfitText, dormerSides, placeDormer, useDormerPlace } from '../plan/dormers'
 import { ShadowPlanLayer, ShadowsKey } from '../sun/ShadowPlan'
 import { BestSpotKey, BestSpotLayer } from '../bestspot/BestSpotPlan'
 import { useTouchCanvas } from '../phone/device'
@@ -1562,7 +1562,13 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           if (dm) {
             commit(p => updateRoof(p, r.id, { dormers: [...(r.dormers ?? []), dm] }))
             placeDormer(null)
-            notify('Dormer added. Its size and pitch are in the roof’s card.')
+            // On a roof too shallow for it, it's kept but not built: said plainly, with the pitch it needs.
+            const fit = dormerFit(r, dm)
+            if (fit.fits) notify('Dormer added. Its size and pitch are in the roof’s card.')
+            else {
+              notify(null)
+              showToast({ text: `Dormer added, but not built. ${dormerMisfitText(r, fit, 'It')}`, error: true, ms: 9000 })
+            }
           } else notify(forTouch('Click one of the roof’s sides (not a gable end) to put the dormer there.'))
           return
         }
@@ -2729,7 +2735,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     return (
       <g key={f.id} className={`furniture${cls}`}>
         <path className="furniture-fill" d={parts.filter(p => p.closed).map(p => path(p.pts)).join('')} />
-        <path className="furniture-lines" d={parts.filter(p => !p.closed).map(p => path(p.pts, false)).join('')} />
+        <path className="furniture-lines" d={parts.filter(p => !p.closed && !p.dashed).map(p => path(p.pts, false)).join('')} />
+        {/* What's overhead (wall cupboards, a roof over), dashed as a plan shows it. */}
+        {parts.some(p => p.dashed) && <path className="furniture-lines over" d={parts.filter(p => p.dashed).map(p => path(p.pts, false)).join('')} />}
         {code && Math.min(f.width, f.depth) * k > 24 && (
           <text className="furniture-code" x={x} y={y} transform={`rotate(${ang} ${x} ${y})`} textAnchor="middle" dominantBaseline="middle">
             {code}

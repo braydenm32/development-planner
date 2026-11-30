@@ -16,9 +16,9 @@ import { CHOICE_GROUPS, CHOICES, choiceRate, finishFactor, finishGuide, finishLe
 export interface Target {
   /**
    * floor: the floor being shown; ground: the lowest floor; walls, openings, rooms, areas, roofs,
-   * retaining, stairs: those items by id; cut and fill: where the ground is dug or filled.
+   * retaining, stairs, furniture (a tank, an alfresco): those items by id; cut and fill: where the ground is dug or filled.
    */
-  kind: 'floor' | 'ground' | 'walls' | 'openings' | 'rooms' | 'areas' | 'roofs' | 'retaining' | 'stairs' | 'cut' | 'fill'
+  kind: 'floor' | 'ground' | 'walls' | 'openings' | 'rooms' | 'areas' | 'roofs' | 'retaining' | 'stairs' | 'furniture' | 'cut' | 'fill'
   ids?: string[]
 }
 
@@ -342,6 +342,15 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       target: { kind: 'openings', ids: q.garageDoors.ids },
       at: 'design/plan',
     })
+  const stack = q.stackers
+  if (stack?.count)
+    add('door-stacker', 'door-stacker', stack.area, {
+      label: stack.count === 1 ? 'Stacker door' : 'Stacker doors',
+      from: plural(stack.count, 'stacker door'),
+      dp: 2,
+      target: { kind: 'openings', ids: stack.ids },
+      at: 'design/plan',
+    })
   add('door-internal', 'door-internal', q.internalDoors.count, {
     label: 'Internal doors',
     from: plural(q.internalDoors.count, 'door'),
@@ -383,6 +392,16 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   add('electrical', 'electrical', q.floorArea, { label: 'Electrical, lights and power', from: 'Per m² of floor', dp: 2, target: { kind: 'floor' }, at: 'design/more/rooms' })
   add('drainage', 'drainage', 1, { from: 'Allowance: sewer, stormwater and water' })
   if (wetCount) add('plumbing', 'plumbing', wetCount, { from: plural(wetCount, 'wet room'), target: { kind: 'rooms', ids: wetIds }, at: 'design/more/rooms' })
+  // The library's fixtures, where one is drawn (Design › Interior › Furniture). Kitchens, bathrooms
+  // and laundries are priced by the room above, so the benches, vanities and baths in them aren't.
+  const lib = q.library
+  const pieces = (ids: string[]): Target => ({ kind: 'furniture', ids })
+  const FURNITURE_AT = 'design/interior/furniture'
+  if (lib?.tanks.count)
+    add('rain-tank', 'rain-tank', lib.tanks.count, { label: lib.tanks.count === 1 ? 'Rainwater tank' : 'Rainwater tanks', from: `${plural(lib.tanks.count, 'tank')}, ${lib.tanks.litres.toLocaleString()} L`, target: pieces(lib.tanks.ids), at: FURNITURE_AT })
+  if (lib?.heatPumps.count) add('hot-water-heat-pump', 'hot-water-heat-pump', lib.heatPumps.count, { from: plural(lib.heatPumps.count, 'heat pump'), target: pieces(lib.heatPumps.ids), at: FURNITURE_AT })
+  if (lib?.airCon.count)
+    add('air-con', 'air-con', lib.airCon.count, { label: lib.airCon.count === 1 ? 'Split-system air conditioner' : 'Split-system air conditioners', from: plural(lib.airCon.count, 'outdoor unit'), target: pieces(lib.airCon.ids), at: FURNITURE_AT })
 
   // Outside
   const outdoor = [
@@ -395,6 +414,15 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     const c = q.outdoor[kind]
     if (!c.count) continue
     add(id, id, c.area, { label: c.count === 1 && kind !== 'garden' ? label.replace(/s$/, '') : label, from: kind === 'driveway' ? 'From Design › Driveway' : listOf(c.names), dp: 2, target: { kind: 'areas', ids: c.ids }, at })
+  }
+
+  if (lib?.alfresco.count) {
+    add('alfresco', 'alfresco', lib.alfresco.area, { label: lib.alfresco.count === 1 ? 'Alfresco roof' : 'Alfresco roofs', from: plural(lib.alfresco.count, 'alfresco'), dp: 2, target: pieces(lib.alfresco.ids), at: FURNITURE_AT })
+    if (lib.alfresco.lined.count) add('alfresco-ceiling', 'alfresco-ceiling', lib.alfresco.lined.area, { from: 'Under the alfresco roof', dp: 2, target: pieces(lib.alfresco.lined.ids), at: FURNITURE_AT })
+  }
+  if (lib?.pergola.count) {
+    add('pergola', 'pergola', lib.pergola.area, { label: lib.pergola.count === 1 ? 'Pergola' : 'Pergolas', from: plural(lib.pergola.count, 'pergola'), dp: 2, target: pieces(lib.pergola.ids), at: FURNITURE_AT })
+    if (lib.pergola.clear.count) add('pergola-cover', 'pergola-cover', lib.pergola.clear.area, { from: 'On the pergola', dp: 2, target: pieces(lib.pergola.clear.ids), at: FURNITURE_AT })
   }
 
   // Fees and allowances

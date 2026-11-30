@@ -17,6 +17,7 @@ import type { Vec2 } from '../lib/geom'
 import type { Earth } from '../plan/useEarthworks'
 import { takesEdgeChoice } from '../plan/edges'
 import { areaName, gradePlatformId } from './model'
+import { isTank } from '../plan/library'
 
 export type ThingKind = 'pad' | 'piers' | 'slab' | 'driveway' | 'painted' | 'piece' | 'bench' | 'other'
 
@@ -62,7 +63,7 @@ function describe(plan: Plan, id: string, level: number): Omit<LevelledThing, 'c
   }
   if (isPieceId(id)) {
     const f = plan.furniture.find(x => x.id === id.slice(PIECE_PREFIX.length))
-    const what = f?.kind === 'tank' ? 'Tank' : 'Pool'
+    const what = f && isTank(f.kind) ? 'Tank' : 'Pool'
     return { id, kind: 'piece', name: f?.ground?.sits === 'above' ? `${what}’s level base` : `${what}’s hole`, rl: level, choice: false, ...(f ? { of: f.id } : {}) }
   }
   const d = plan.areas.find(a => a.id === id && areaKind(a) === 'driveway')

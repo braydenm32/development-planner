@@ -1,8 +1,8 @@
 import { pointInPolygon, type Vec2 } from '../lib/geom'
-import { catalogItem, catalogSolids, catalogSymbol, CUSTOM_BOX, type SymbolPart, type Solid } from './furnitureCatalog'
+import { catalogItem, catalogSolids, catalogSymbol, CUSTOM_BOX, familyOf, optionsOf, usualSize, type FurnitureOptions, type SymbolPart, type Solid } from './furnitureCatalog'
 import { newId, wallDir, wallLength, type Furniture, type Plan, type Wall } from './model'
 
-export { CATALOG, FURNITURE_GROUPS, catalogItem, type CatalogItem, type FurnitureGroup } from './furnitureCatalog'
+export { CATALOG, FURNITURE_GROUPS, catalogItem, familyOf, optionsOf, usualSize, type CatalogItem, type CatalogOption, type FurnitureGroup, type FurnitureOptions } from './furnitureCatalog'
 
 /** A new item from the catalog at its usual size, or null for a key the catalog doesn't have. */
 export function newFurniture(kind: string, level: string, at: Vec2, rotation = 0): Furniture | null {
@@ -63,7 +63,7 @@ const own = (f: Pick<Furniture, 'mirrored'>, p: Vec2): Vec2 => (f.mirrored ? [-p
 /** The plan symbol in the plan frame, with the appliance note (REF, DW) if it has one. */
 export function furnitureSymbol(f: Furniture): { parts: SymbolPart[]; code: string | null } {
   const item = catalogItem(f.kind)
-  const parts = catalogSymbol(item, f.width, f.depth).map(p => ({ pts: p.pts.map(q => furnitureToPlan(f, own(f, q))), closed: p.closed }))
+  const parts = catalogSymbol(item, f.width, f.depth, optionsOf(item, f.opts)).map(p => ({ ...p, pts: p.pts.map(q => furnitureToPlan(f, own(f, q))) }))
   // A custom box carries the name it was given, kept short enough to sit on it.
   const named = f.kind === CUSTOM_BOX ? f.label?.trim().slice(0, 14) : undefined
   // A pool or tank set in the ground says so, as a plan note would.
@@ -74,7 +74,53 @@ export function furnitureSymbol(f: Furniture): { parts: SymbolPart[]; code: stri
 
 /** The 3D shape in the plan frame, heights above the floor. */
 export function furnitureSolids(f: Furniture): Solid[] {
-  return catalogSolids(catalogItem(f.kind), f.width, f.depth, f.height).map(s => ({ ...s, pts: s.pts.map(q => furnitureToPlan(f, own(f, q))) }))
+  const item = catalogItem(f.kind)
+  return catalogSolids(item, f.width, f.depth, f.height, optionsOf(item, f.opts)).map(s => ({ ...s, pts: s.pts.map(q => furnitureToPlan(f, own(f, q))) }))
+}
+
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-6
+const atSize = (f: Pick<Furniture, 'width' | 'depth' | 'height'>, s: [number, number, number]) => near(f.width, s[0]) && near(f.depth, s[1]) && near(f.height, s[2])
+
+/**
+ * Change one of a piece's settings, as one undo step. Where a setting changes its usual size (a
+ * kitchen run without wall cupboards is lower) the piece follows while it is at the old usual size;
+ * a size that was typed is the person's own and stays. A setting back at the catalogue's is dropped.
+ */
+export function setFurnitureOption(plan: Plan, id: string, key: string, value: string | boolean): Plan {
+  const f = plan.furniture.find(x => x.id === id)
+  const item = f && catalogItem(f.kind)
+  if (!f || !item?.options?.some(o => o.key === key)) return plan
+  const was = optionsOf(item, f.opts)
+  const next: FurnitureOptions = { ...was, [key]: value }
+  const own: FurnitureOptions = {}
+  for (const o of item.options) if (next[o.key] !== o.value) own[o.key] = next[o.key]
+  const { opts: _, ...rest } = f
+  let changed: Furniture = { ...rest, ...(Object.keys(own).length ? { opts: own } : {}) }
+  if (atSize(f, usualSize(item, was))) {
+    const [width, depth, height] = usualSize(item, next)
+    changed = resized(changed, { width, depth, height })
+  }
+  return { ...plan, furniture: plan.furniture.map(x => (x.id === id ? changed : x)) }
+}
+
+/**
+ * Swap a piece for another kind of its family (a round tank for a slimline one) where it stands,
+ * as one undo step: at the new kind's usual size while it's at the old one's, keeping its settings.
+ */
+export function setFurnitureKind(plan: Plan, id: string, kind: string): Plan {
+  const f = plan.furniture.find(x => x.id === id)
+  const from = f && catalogItem(f.kind)
+  const to = catalogItem(kind)
+  if (!f || !from || !to || f.kind === kind || !familyOf(from).includes(to)) return plan
+  let changed: Furniture = { ...f, kind }
+  if (atSize(f, usualSize(from, optionsOf(from, f.opts)))) {
+    const [width, depth, height] = usualSize(to, optionsOf(to, f.opts))
+    changed = resized(changed, { width, depth, height })
+  }
+  // A name that was the old kind's goes; a handed piece only stays mirrored if the new kind has hands.
+  if (changed.label === from.name) delete changed.label
+  if (!to.handed) delete changed.mirrored
+  return { ...plan, furniture: plan.furniture.map(x => (x.id === id ? changed : x)) }
 }
 
 /** Whether a piece has a left and a right hand worth mirroring: what the Mirror button and H offer. */

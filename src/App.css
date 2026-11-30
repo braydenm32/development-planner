@@ -1355,6 +1355,10 @@ button.danger {
   stroke-width: 0.7;
 }
 
+.furniture-lines.over {
+  stroke-dasharray: 4 3;
+}
+
 .furniture-code {
   font-size: 10.5px;
   font-weight: 600;

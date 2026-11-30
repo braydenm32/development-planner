@@ -79,7 +79,8 @@ describe('furniture catalog', () => {
       // A swimming pool is the one piece bigger than a car.
       expect(Math.max(w, d), c.key).toBeLessThanOrEqual(c.key === 'pool' ? 8 : 5)
       expect(h, c.key).toBeGreaterThan(0)
-      expect(h, c.key).toBeLessThanOrEqual(2.4)
+      // An alfresco or a pergola stands to its roof's height.
+      expect(h, c.key).toBeLessThanOrEqual(c.kindWord === 'Outdoor structure' ? 3.2 : 2.4)
     }
   })
 
