@@ -213,10 +213,9 @@ function insideText(inner: [number, number][] | undefined): string {
 /** Room areas, rooms total, floor area and outdoor areas, folded level by level; each room and area shows itself on the plan. */
 export function AreasBody({ plan }: { plan: Plan }) {
   const summary = useMemo(() => levelSummaries(plan), [plan])
-  const active = usePlan(s => s.activeLevel)
   const selection = usePlan(s => s.selection)
-  // Folded levels, by id. Every level starts open, but with three or more only the one being drawn on.
-  const [folded, setFolded] = useState<Set<string>>(() => new Set(summary.length > 2 ? summary.map(s => s.level.id).filter(id => id !== active) : []))
+  // Folded levels, by id. Every level starts folded until it's opened.
+  const [folded, setFolded] = useState<Set<string>>(() => new Set(summary.map(s => s.level.id)))
   const toggle = (id: string) =>
     setFolded(f => {
       const next = new Set(f)

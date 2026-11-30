@@ -765,6 +765,9 @@ button.danger {
 .tool-options {
   margin-top: 12px;
   display: grid;
+  /* One column no wider than the panel: a long choice in a select ("Ceiling lines up with …")
+     shrinks to fit instead of pushing the panel into scrolling sideways. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -791,6 +794,7 @@ button.danger {
 
 .num select {
   max-width: 100%;
+  min-width: 0;
   margin-left: auto;
   padding: 4px;
   border: 1px solid var(--line);
@@ -853,6 +857,9 @@ button.danger {
   width: 100%;
   display: flex;
   justify-content: space-between;
+  gap: 8px;
+  /* A long name wraps to the left, the RL keeps to the right on one line. */
+  text-align: left;
   padding: 7px 10px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -1482,4 +1489,10 @@ button.danger {
   border: 0;
   background: none;
   padding: 0 2px;
+}
+
+/* The level's RL stays on one line beside its name. */
+.level-btn > span:last-child {
+  flex: none;
+  white-space: nowrap;
 }

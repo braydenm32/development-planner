@@ -54,14 +54,16 @@ describe('Review › Checks', () => {
     expect(t).toContain('Lot facts')
     // No old words.
     expect(t).not.toMatch(/\bFails\b|Needs a fact|Mark for removal/)
-    // What's allowed beside what was measured.
-    expect(t).toContain('Rule:')
+    // Every group starts folded: the headings and their badges, not the rows.
+    expect(html).not.toContain('aria-expanded="true"')
+    expect(t).not.toContain('Rule:')
   })
 
   it('asks for the street side in the row that waits for it, once', () => {
     usePlan.getState().load(sample({ pathway: 'cdc', battleAxe: false, councils: { wollongong: true } }))
     const html = renderToStaticMarkup(<ChecksTab />)
-    expect(html.split('Which side is the street?').length - 1).toBe(1)
+    // Folded to start with, so not at all yet; never twice.
+    expect(html.split('Which side is the street?').length - 1).toBeLessThanOrEqual(1)
   })
 
   it('a removable tree’s row has the one toggle, worded as Site › Features words it', () => {

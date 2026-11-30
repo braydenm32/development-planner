@@ -153,6 +153,11 @@ body:has(.app-shell) {
 
 /* ---- A row with more than fits: the tabs, the strip's chips (src/shell/overflow.ts) ---- */
 
+/* A row whose "+3" lists or opens what's hidden never scrolls sideways under a finger or trackpad. */
+.scroll-cue.still > :first-child {
+  overflow-x: hidden;
+}
+
 .scroll-cue {
   position: relative;
   display: flex;
@@ -1990,6 +1995,8 @@ button.ov-verdict:hover {
 
 .ov-problem {
   display: flex;
+  /* A narrow column puts the button under the chip rather than past the sheet's edge. */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -1997,6 +2004,8 @@ button.ov-verdict:hover {
 }
 
 .ov-problem .chip {
+  flex: 0 1 auto;
+  min-width: 0;
   height: auto;
   min-height: 30px;
   padding: 4px 11px;

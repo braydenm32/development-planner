@@ -72,11 +72,10 @@ export function readPrefs(raw: string | null): Pick<StripState, 'choice' | 'heig
 }
 
 /**
- * Whether the strip opens by itself, before the viewer has chosen: never on a phone, where the
- * plan needs the screen (PH-03), and on a computer only once a floor is drawn, so a new project
- * starts with the whole canvas for the block (HO-10, CB-37).
+ * Whether the strip opens by itself, before the viewer has chosen: never. Like every folding
+ * section it starts folded, and Show the live section opens it (and is remembered).
  */
-export const opensItself = (phone: boolean, houseDrawn: boolean) => !phone && houseDrawn
+export const opensItself = (_phone: boolean, _houseDrawn: boolean) => false
 
 /** The cuts as saved, dropping anything that isn't one. */
 export function readCuts(raw: string | null): Record<string, Cut> {

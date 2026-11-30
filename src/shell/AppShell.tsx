@@ -1036,8 +1036,8 @@ function MorePanel() {
   const focus = useRouter(s => s.focus)
   const ref = useRef<HTMLDivElement>(null)
   const area = route.kind === 'app' ? areaById(route.area) : undefined
-  // Site's More starts folded: its layer list alone is taller than the screen.
-  const startsOpen = area?.id !== 'site'
+  // Every More starts folded: each heading opens when it's wanted.
+  const startsOpen = false
   const folding = useContext(FoldingContext)
 
   // Scroll to the item ⌘K or a link asked for, unfold it, and flash it.

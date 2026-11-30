@@ -1,8 +1,8 @@
 import { useContext, type ReactNode } from 'react'
 import { FoldingContext, foldKey, isUnfolded } from './folding'
 
-/** A section whose heading folds it away (each item in an area's More). `startsOpen` false keeps it folded until it's opened. */
-export function Panel({ id, title, className, children, startsOpen = true }: { id: string; title: ReactNode; className?: string; children: ReactNode; startsOpen?: boolean }) {
+/** A section whose heading folds it away (each item in an area's More). Every section starts folded until it's opened; `startsOpen` true opens it at first. */
+export function Panel({ id, title, className, children, startsOpen = false }: { id: string; title: ReactNode; className?: string; children: ReactNode; startsOpen?: boolean }) {
   const { collapsed, toggle } = useContext(FoldingContext)
   const open = isUnfolded(collapsed, id, startsOpen)
   return (

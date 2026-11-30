@@ -127,11 +127,16 @@ interface Props {
    * given which of the row's items are hidden, and what closes the list.
    */
   menu?: (hidden: boolean[], close: () => void) => ReactNode
+  /**
+   * The end's "+2" opens what lists them all (the strip's Overview) instead of paging to them,
+   * so the row never scrolls sideways.
+   */
+  onMore?: () => void
   render: (ref: RefObject<HTMLElement | null>) => ReactNode
 }
 
 /** The row (`render` gets the ref to put on the scrolling element) with its arrows. */
-export function ScrollCue({ className, label, count = false, free = false, keep, menu, render }: Props) {
+export function ScrollCue({ className, label, count = false, free = false, keep, menu, onMore, render }: Props) {
   const row = useRef<HTMLElement | null>(null)
   const wrap = useRef<HTMLDivElement>(null)
   const mode: Mode = free ? 'free' : menu ? 'menu' : count ? 'count' : 'arrows'
@@ -162,7 +167,7 @@ export function ScrollCue({ className, label, count = false, free = false, keep,
   }, [listing])
 
   return (
-    <div ref={wrap} className={`scroll-cue${free ? ' free' : ''}${className ? ` ${className}` : ''}${before ? ' more-before' : ''}${after ? ' more-after' : ''}`}>
+    <div ref={wrap} className={`scroll-cue${free ? ' free' : ''}${menu || onMore ? ' still' : ''}${className ? ` ${className}` : ''}${before ? ' more-before' : ''}${after ? ' more-after' : ''}`}>
       {render(row)}
       {mode === 'menu'
         ? hiddenCount > 0 && (
@@ -187,16 +192,16 @@ export function ScrollCue({ className, label, count = false, free = false, keep,
           )
         : mode !== 'free' && (
             <>
-              {before > 0 && (
+              {before > 0 && !onMore && (
                 // A click with no pointer (Enter, Space) is the keyboard's.
                 <button className="scroll-arrow before" onClick={e => page(-1, e.detail === 0)} aria-label={`Show ${moreText(before, label)}`} title={moreText(before, label)}>
                   <Icon name="chevL" size={15} />
                 </button>
               )}
               {after > 0 && (
-                <button className={`scroll-arrow after${count ? ' count' : ''}`} onClick={e => page(1, e.detail === 0)} aria-label={`Show ${moreText(after, label)}`} title={moreText(after, label)}>
+                <button className={`scroll-arrow after${count ? ' count' : ''}`} onClick={e => (onMore ? onMore() : page(1, e.detail === 0))} aria-label={`Show ${moreText(after, label)}`} title={moreText(after, label)}>
                   {count && <span>+{after}</span>}
-                  <Icon name="chevR" size={15} />
+                  <Icon name={onMore ? 'chevD' : 'chevR'} size={15} />
                 </button>
               )}
             </>
