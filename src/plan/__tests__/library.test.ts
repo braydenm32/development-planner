@@ -227,6 +227,6 @@ describe('a stacker door', () => {
     expect(q.stackers!.area).toBeCloseTo(3.3 * 2.1, 9)
     expect(q.externalDoors.ids).not.toContain('st')
     const e = estimate(q, emptyCosts())
-    expect(e.lines.find(l => l.id === 'door-stacker')).toMatchObject({ label: 'Stacker door', from: '1 stacker door' })
+    expect(e.lines.find(l => l.id === 'door-stacker')).toMatchObject({ label: 'Glass sliding door', from: '1 stacker, slider or bifold in outside walls' })
   })
 })

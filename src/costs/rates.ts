@@ -97,11 +97,11 @@ export const STARTING_RATES = [
   { id: 'floor-waffle', group: 'floor', label: 'Waffle pod slab', unit: 'm²', rate: 155, materials: 0.5, source: 'Rough figure: a little under a slab on ground.' },
   { id: 'floor-piers', group: 'floor', label: 'Bearers and joists on piers, with flooring', unit: 'm²', rate: 250, materials: 0.5, source: 'Rough figure.' },
   { id: 'floor-suspended', group: 'floor', label: 'Suspended slab', unit: 'm²', rate: 570, materials: 0.45, source: 'Rough figure: formwork, propping and more steel.' },
-  { id: 'floor-upper', group: 'floor', label: 'Upper floor framing and flooring', unit: 'm²', rate: 200, materials: 0.5, source: 'Rough figure.' },
+  { id: 'floor-upper', group: 'floor', label: 'Upper floor framing and flooring', unit: 'm²', rate: 400, materials: 0.5, source: 'Rough figure: framing, flooring and the extra a second storey costs (scaffold, cranage, structure). Double storeys run 10–20% more per m² than single (co-architecture and homebuilds.com.au, Nov 2026).' },
   // Frame
   { id: 'frame-timber', group: 'frame', label: 'Wall frames and roof trusses, timber', unit: 'm²', rate: 325, materials: 0.55, source: 'Rough figure per m² of floor, with the carpentry to lock-up: eaves, fascia and wrap.' },
   { id: 'frame-steel', group: 'frame', label: 'Wall frames and roof trusses, steel', unit: 'm²', rate: 370, materials: 0.6, source: 'Rough figure: about 10–15% over timber.' },
-  { id: 'stairs', group: 'frame', label: 'Stairs, built and fixed', unit: 'each', rate: 8150, materials: 0.5, source: 'Rough figure.' },
+  { id: 'stairs', group: 'frame', label: 'Stairs, built and fixed', unit: 'each', rate: 12000, materials: 0.5, source: 'Rough figure, with its balustrade and handrail.' },
   // Roof
   { id: 'roof-colorbond', group: 'roof', label: 'Roofing, Colorbond, with sarking and gutters', unit: 'm²', rate: 115, materials: 0.55, source: 'Yellow Pages Colorbond guide, May 2026: $80–150/m² installed.' },
   { id: 'roof-concrete-tile', group: 'roof', label: 'Roofing, concrete tile, with sarking and gutters', unit: 'm²', rate: 120, materials: 0.5, source: 'Rough figure: about the same as Colorbond.' },
@@ -111,28 +111,30 @@ export const STARTING_RATES = [
   { id: 'wall-weatherboard', group: 'walls', label: 'External walls, weatherboard', unit: 'm²', rate: 190, materials: 0.55, source: 'Rough figure, painted, with wrap and insulation.' },
   { id: 'wall-fibre-cement', group: 'walls', label: 'External walls, fibre cement', unit: 'm²', rate: 150, materials: 0.5, source: 'Rough figure, painted, with wrap and insulation.' },
   // Windows and doors
-  { id: 'win-aluminium', group: 'openings', label: 'Windows, aluminium', unit: 'm²', rate: 940, materials: 0.8, source: 'Rough figure, supplied and installed.' },
-  { id: 'win-double', group: 'openings', label: 'Windows, double glazed', unit: 'm²', rate: 1300, materials: 0.8, source: 'Rough figure: about 40% over single glazed.' },
-  { id: 'win-timber', group: 'openings', label: 'Windows, timber', unit: 'm²', rate: 1650, materials: 0.75, source: 'Rough figure.' },
-  { id: 'door-external', group: 'openings', label: 'External doors, hung with locks', unit: 'each', rate: 2000, materials: 0.7, source: 'Rough figure.' },
+  { id: 'win-aluminium', group: 'openings', label: 'Windows, aluminium', unit: 'm²', rate: 940, materials: 0.8, source: 'Rough figure, supplied and installed.', finish: true },
+  { id: 'win-double', group: 'openings', label: 'Windows, double glazed', unit: 'm²', rate: 1300, materials: 0.8, source: 'Rough figure: about 40% over single glazed.', finish: true },
+  { id: 'win-timber', group: 'openings', label: 'Windows, timber', unit: 'm²', rate: 1650, materials: 0.75, source: 'Rough figure.', finish: true },
+  { id: 'door-external', group: 'openings', label: 'External doors, hung with locks', unit: 'each', rate: 2000, materials: 0.7, source: 'Rough figure.', finish: true },
   { id: 'door-stacker', group: 'openings', label: 'Stacker doors, aluminium and glass, installed', unit: 'm²', rate: 950, materials: 0.8, source: 'Rough figure for NSW in late 2026: a three-panel 3.3 m stacker installed runs about $5,000–7,500. Counted by its width × height, not as an external door.' },
   { id: 'door-garage', group: 'openings', label: 'Garage door, sectional, with motor', unit: 'each', rate: 4250, materials: 0.8, source: 'Rough figure for a double door.' },
   { id: 'door-internal', group: 'openings', label: 'Internal doors, hung with handles', unit: 'each', rate: 650, materials: 0.45, source: 'Rough figure, mid finish.', finish: true },
   // Fit-out
   { id: 'linings', group: 'fitout', label: 'Linings, ceiling insulation, cornice and paint', unit: 'm²', rate: 155, materials: 0.4, source: 'Rough figure per m² of floor, mid finish: plasterboard to walls and ceilings, insulation, cornice and paint.', finish: true },
-  { id: 'fix-out', group: 'fitout', label: 'Fix-out: skirting, architraves, wardrobes and shelves', unit: 'm²', rate: 105, materials: 0.5, source: 'Rough figure per m² of floor, mid finish.', finish: true },
-  { id: 'floor-finishes', group: 'fitout', label: 'Floor finishes: tiles, timber or carpet', unit: 'm²', rate: 120, materials: 0.5, source: 'Rough figure, mid finish.', finish: true },
-  { id: 'kitchen', group: 'fitout', label: 'Kitchen: cabinets, benchtops and appliances', unit: 'room', rate: 35000, materials: 0.7, source: 'Rough figure, mid finish.', finish: true },
-  { id: 'bathroom', group: 'fitout', label: 'Bathroom, tiled and fitted out', unit: 'room', rate: 27500, materials: 0.5, source: 'Rough figure, mid finish.', finish: true },
+  { id: 'fix-out', group: 'fitout', label: 'Fix-out: skirting, architraves, wardrobes and shelves', unit: 'm²', rate: 125, materials: 0.5, source: 'Rough figure per m² of floor, mid finish. Checked against co-architecture’s NSW 2026 cost calculator, Nov 2026.', finish: true },
+  { id: 'floor-finishes', group: 'fitout', label: 'Floor finishes: tiles, timber or carpet', unit: 'm²', rate: 140, materials: 0.5, source: 'Rough figure, mid finish. Checked against co-architecture’s NSW 2026 cost calculator, Nov 2026.', finish: true },
+  { id: 'kitchen', group: 'fitout', label: 'Kitchen: cabinets, benchtops and appliances', unit: 'room', rate: 42000, materials: 0.7, source: 'Rough figure, mid finish. Checked against co-architecture’s NSW 2026 cost calculator, Nov 2026.', finish: true },
+  { id: 'bathroom', group: 'fitout', label: 'Bathroom, tiled and fitted out', unit: 'room', rate: 32000, materials: 0.5, source: 'Rough figure, mid finish. Checked against co-architecture’s NSW 2026 cost calculator, Nov 2026.', finish: true },
   { id: 'laundry', group: 'fitout', label: 'Laundry, fitted out', unit: 'room', rate: 9400, materials: 0.55, source: 'Rough figure, mid finish.', finish: true },
   { id: 'toilet', group: 'fitout', label: 'Toilet, fitted out', unit: 'room', rate: 8750, materials: 0.5, source: 'Rough figure, mid finish.', finish: true },
   // Services
-  { id: 'electrical', group: 'services', label: 'Electrical: wiring, lights and power points', unit: 'm²', rate: 140, materials: 0.4, source: 'Rough figure per m² of floor, with smoke alarms and the switchboard.' },
+  { id: 'electrical', group: 'services', label: 'Electrical: wiring, lights and power points', unit: 'm²', rate: 140, materials: 0.4, source: 'Rough figure per m² of floor, with smoke alarms and the switchboard.', finish: true },
   { id: 'drainage', group: 'services', label: 'Drainage, connections and hot water', unit: 'item', rate: 22500, materials: 0.45, source: 'Rough figure: sewer, stormwater and water to the house, and a hot water system.' },
   { id: 'rain-tank', group: 'services', label: 'Rainwater tank on its base, with a pump, plumbed in', unit: 'each', rate: 3800, materials: 0.6, source: 'Rough figure: a 3,000–5,000 L poly tank about $1,300–2,200, a pump about $700, a base and the plumbing to toilets and laundry.' },
   { id: 'hot-water-heat-pump', group: 'services', label: 'Heat pump hot water, over a plain electric unit', unit: 'each', rate: 2500, materials: 0.75, source: 'Rough figure: a 270 L heat pump installed is about $4,000–5,500 before rebates; the drainage line already allows for a plain unit, so this is the difference.' },
   { id: 'air-con', group: 'services', label: 'Split-system air conditioner, about 7 kW, installed', unit: 'each', rate: 3200, materials: 0.65, source: 'Rough figure: a back-to-back install is about $2,200–3,500; a longer pipe run costs more.' },
   { id: 'plumbing', group: 'services', label: 'Plumbing to each wet room', unit: 'room', rate: 5650, materials: 0.4, source: 'Rough figure.' },
+  { id: 'heating-cooling', group: 'services', label: 'Heating and cooling allowance', unit: 'item', rate: 14000, materials: 0.65, source: 'Rough allowance for reverse-cycle air conditioning (a few split systems or a small ducted system). Drawing the outdoor units in Design › Interior › Furniture prices them instead.' },
+  { id: 'window-coverings', group: 'fitout', label: 'Window coverings allowance', unit: 'item', rate: 10000, materials: 0.7, source: 'Rough allowance for blinds and curtains: co-architecture puts window coverings at $5,000–20,000 (Nov 2026).', finish: true },
   // Outside
   { id: 'driveway', group: 'outside', label: 'Driveway, plain concrete', unit: 'm²', rate: 125, materials: 0.45, source: 'Yellow Pages driveway guide, May 2026: $110–130/m², about $10/m² more on a slope.' },
   { id: 'outdoor-slab', group: 'outside', label: 'Outdoor concrete slabs', unit: 'm²', rate: 115, materials: 0.45, source: 'Yellow Pages slab guide, May 2026: $60–90/m² plain, $100–170/m² decorative.' },
@@ -174,7 +176,7 @@ export const isRateId = (id: unknown): id is RateId => STARTING_RATES.some(r => 
 
 export type ChoiceGroup = 'frame' | 'walls' | 'roof' | 'windows' | 'finish'
 
-export const FINISH_LEVELS = { basic: 0.8, mid: 1, high: 1.45 } as const
+export const FINISH_LEVELS = { basic: 0.75, mid: 1, high: 1.75 } as const
 export type FinishLevel = keyof typeof FINISH_LEVELS
 
 export interface Choice {
@@ -245,27 +247,26 @@ export const finishFactor = (id: string) => FINISH_LEVELS[finishLevel(id)]
 
 /**
  * Rough guides to what a house costs to build per m² of floor at each finish level, GST
- * included. RLB's Riders Digest Sydney 2026 puts single and double storey custom-built houses at
- * $2,500 to $7,600 per m² of floor before GST (rates at the fourth quarter of 2025, with the
- * builder's margin, without site works, fees or land). Here that range is split into thirds, a
- * third for each finish level, with GST added.
+ * included. co-architecture's 2026 calculator puts a new NSW house at $2,300–3,400 (basic),
+ * $3,300–4,700 (standard) and $4,800–7,200 (high end) per m², with about 9% professional fees in
+ * them; these are those ranges with the fees taken out (checked Nov 2026).
  */
 export const FINISH_GUIDES: Record<FinishLevel, { low: number; high: number }> = {
-  basic: { low: 2750, high: 4600 },
-  mid: { low: 4600, high: 6500 },
-  high: { low: 6500, high: 8350 },
+  basic: { low: 2100, high: 3100 },
+  mid: { low: 3000, high: 4300 },
+  high: { low: 4400, high: 6600 },
 }
 
 export const finishGuide = (id: string) => FINISH_GUIDES[(id in FINISH_GUIDES ? id : 'mid') as FinishLevel]
 
 /** Where the finish guides come from, in a line. */
-export const FINISH_GUIDE_SOURCE = 'RLB Riders Digest Sydney 2026: custom-built houses $2,500 to $7,600 per m² before GST, with the builder’s margin, without site works, fees or land. Split into thirds for Basic, Mid and High, GST added.'
+export const FINISH_GUIDE_SOURCE = 'co-architecture’s NSW 2026 cost calculator: a new house at $2,300–3,400 (basic), $3,300–4,700 (standard) and $4,800–7,200 (high end) per m² of floor with GST, less its about 9% professional fees. A volume builder can come in under these.'
 
 /**
  * What a one-off builder prices in the house itself that no line here counts yet, named in the
  * bridge from the estimate to the guide. There is no rate for any of them, so no figure each.
  */
-export const NOT_COUNTED = ['heating and cooling', 'balustrades and handrails', 'window coverings', 'built-in joinery beyond the kitchen and wardrobes']
+export const NOT_COUNTED = ['balustrades on decks and balconies', 'built-in joinery beyond the kitchen and wardrobes']
 
 /** What a guide is compared with: the house itself, so not site works, outside works or fees. */
 export const HOUSE_GROUPS: GroupId[] = ['prelims', 'floor', 'frame', 'roof', 'walls', 'openings', 'fitout', 'services']
@@ -274,7 +275,9 @@ export const HOUSE_GROUPS: GroupId[] = ['prelims', 'floor', 'frame', 'roof', 'wa
 export const SOURCES: { label: string; url: string }[] = [
   { label: 'Owner-builder permits: when one is needed (NSW Government)', url: 'https://www.nsw.gov.au/housing-and-construction/building-or-renovating-a-home/owner-builder/when-a-permit-needed' },
   { label: 'Fees for licences and certificates, July 2026 to June 2027 (NSW Government)', url: 'https://www.nsw.gov.au/business-and-economy/licences-and-credentials/building-and-trade/fees-for-licences-and-certificates' },
-  { label: 'Riders Digest Sydney 2026: the finish guides (Rider Levett Bucknall)', url: 'https://www.rlb.com/wp-content/uploads/sites/1/2026/01/2026-RLB-Rider-Digest_Sydney_Digital_2.pdf' },
+  { label: 'Cost to build a house in Australia, 2026 calculator: the finish guides (co-architecture)', url: 'https://site.co-architecture.com/advice/cost-to-build-or-renovate-a-house-in-australia-2026-calculator/' },
+  { label: 'Build cost estimator (homebuilds.com.au): the double storey premium', url: 'https://homebuilds.com.au/build-cost-estimator' },
+  { label: 'Riders Digest Sydney 2026: one-off houses (Rider Levett Bucknall)', url: 'https://www.rlb.com/wp-content/uploads/sites/1/2026/01/2026-RLB-Rider-Digest_Sydney_Digital_2.pdf' },
   { label: 'Excavation costs (Oneflare)', url: 'https://oneflare.com.au/costs/excavation' },
   { label: 'Retaining wall costs, 2026 (Yellow Pages)', url: 'https://www.yellowpages.com.au/articles/builders-and-building-contractors/retaining-wall-cost' },
   { label: 'Colorbond roofing costs, 2026 (Yellow Pages)', url: 'https://www.yellowpages.com.au/articles/roof-restoration-and-repairs/how-much-does-colorbond-roofing-cost' },

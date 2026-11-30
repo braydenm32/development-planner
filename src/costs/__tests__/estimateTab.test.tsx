@@ -53,16 +53,26 @@ describe('Review › Estimate', () => {
   const html = renderToStaticMarkup(<EstimateTab />)
 
   it('has one headline, and the other figure as a cross-check that says what to make of it (HO-08)', () => {
-    expect(e.against).toBe('under')
+    // The example sits within the guide for a new house at a mid finish (checked against NSW estimators, Nov 2026).
+    expect(e.against).toBe('in')
     expect(html).toContain(`<div class="ce-big tnum">${money(e.total)}</div>`)
     expect(html.split('ce-big').length - 1).toBe(1)
     const t = text(html)
-    expect(t).toContain(`Cross-check Custom-built at a mid finish ${shortMoney(e.guide!.low)} to ${shortMoney(e.guide!.high)} The estimate is under it`)
-    expect(t).toContain('Treat the estimate as a floor, not a budget.')
+    expect(t).toContain(`Cross-check A new house at a mid finish ${shortMoney(e.guide!.low)} to ${shortMoney(e.guide!.high)} The estimate is within it`)
+    expect(t).not.toContain('Treat the estimate as a floor, not a budget.')
     expect(t).not.toContain('From quantities')
   })
 
   it('bridges the two under the total, in a table whose rows add up (HO-08, DB-15)', () => {
+    // Big lines quoted at next to nothing put the house under the guide.
+    const before = useCosts.getState().data
+    const quotes = Object.fromEntries(['frame', 'kitchen', 'roof', 'cladding', 'linings', 'windows'].map(id => [id, { amount: 1, from: 'A trade', date: '2026-11-30' }]))
+    setCosts({ data: { ...before, quotes } })
+    const e = estimateNow()
+    const html = renderToStaticMarkup(<EstimateTab />)
+    setCosts({ data: before })
+    expect(e.against).toBe('under')
+    expect(text(html)).toContain('Treat the estimate as a floor, not a budget.')
     const table = /<table class="ce-bridge[^>]*>(.*?)<\/table>/.exec(html)![1]
     expect(table).toContain('<caption>What’s not in the quantities yet')
     const amounts = [...table.matchAll(/<td>(\+?)\$([\d,]+)<\/td>/g)].map(m => Number(m[2].replace(/,/g, '')))

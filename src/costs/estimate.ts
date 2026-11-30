@@ -358,8 +358,8 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   const stack = q.stackers
   if (stack?.count)
     add('door-stacker', 'door-stacker', stack.area, {
-      label: stack.count === 1 ? 'Stacker door' : 'Stacker doors',
-      from: plural(stack.count, 'stacker door'),
+      label: stack.count === 1 ? 'Glass sliding door' : 'Glass sliding doors',
+      from: `${plural(stack.count, 'stacker, slider or bifold')} in outside walls`,
       dp: 2,
       target: { kind: 'openings', ids: stack.ids },
       at: 'design/plan',
@@ -404,6 +404,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   // Services
   add('electrical', 'electrical', q.floorArea, { label: 'Electrical, lights and power', from: 'Per m² of floor', dp: 2, target: { kind: 'floor' }, at: 'design/more/rooms' })
   add('drainage', 'drainage', 1, { from: 'Allowance: sewer, stormwater and water' })
+  if (q.windows.count) add('window-coverings', 'window-coverings', 1, { label: 'Window coverings', from: 'Allowance: blinds and curtains' })
   if (wetCount) add('plumbing', 'plumbing', wetCount, { from: plural(wetCount, 'wet room'), target: { kind: 'rooms', ids: wetIds }, at: 'design/more/rooms' })
   // The library's fixtures, where one is drawn (Design › Interior › Furniture). Kitchens, bathrooms
   // and laundries are priced by the room above, so the benches, vanities and baths in them aren't.
@@ -413,6 +414,8 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   if (lib?.tanks.count)
     add('rain-tank', 'rain-tank', lib.tanks.count, { label: lib.tanks.count === 1 ? 'Rainwater tank' : 'Rainwater tanks', from: `${plural(lib.tanks.count, 'tank')}, ${lib.tanks.litres.toLocaleString()} L`, target: pieces(lib.tanks.ids), at: FURNITURE_AT })
   if (lib?.heatPumps.count) add('hot-water-heat-pump', 'hot-water-heat-pump', lib.heatPumps.count, { from: plural(lib.heatPumps.count, 'heat pump'), target: pieces(lib.heatPumps.ids), at: FURNITURE_AT })
+  // Heating and cooling: the drawn split systems where there are any, else an allowance.
+  if (!lib?.airCon.count && q.floorArea > 0) add('heating-cooling', 'heating-cooling', 1, { from: 'Allowance: no air conditioners drawn' })
   if (lib?.airCon.count)
     add('air-con', 'air-con', lib.airCon.count, { label: lib.airCon.count === 1 ? 'Split-system air conditioner' : 'Split-system air conditioners', from: plural(lib.airCon.count, 'outdoor unit'), target: pieces(lib.airCon.ids), at: FURNITURE_AT })
 
@@ -601,5 +604,5 @@ export const CHOICE_LINES: Record<ChoiceGroup, string[]> = {
   walls: ['cladding'],
   roof: ['roof'],
   windows: ['windows'],
-  finish: ['door-internal', 'linings', 'fix-out', 'floor-finishes', 'kitchen', 'bathroom', 'laundry', 'toilet'],
+  finish: ['windows', 'door-external', 'door-internal', 'linings', 'fix-out', 'floor-finishes', 'kitchen', 'bathroom', 'laundry', 'toilet', 'electrical', 'window-coverings'],
 }

@@ -74,6 +74,8 @@ const WORKS =
   R('bathroom') +
   100 * R('electrical') +
   R('drainage') +
+  R('window-coverings') +
+  R('heating-cooling') +
   2 * R('plumbing') +
   40 * R('driveway')
 
@@ -166,6 +168,8 @@ describe('the estimate, built by a builder', () => {
       R('bathroom') +
       100 * R('electrical') +
       R('drainage') +
+      R('window-coverings') +
+      R('heating-cooling') +
       2 * R('plumbing')
     expect(e.housePerM2).toBeCloseTo((house * (1 + MARGIN)) / 100, 6)
     // Building it yourself: no margin.
@@ -348,13 +352,13 @@ describe('material choices', () => {
   })
 
   it('scale the fit-out with the finish', () => {
-    const fitout = 2 * R('door-internal') + 100 * R('linings') + 100 * R('fix-out') + 80 * R('floor-finishes') + R('kitchen') + R('bathroom')
+    const fitout = 4 * R('win-aluminium') + R('door-external') + 2 * R('door-internal') + 100 * R('linings') + 100 * R('fix-out') + 80 * R('floor-finishes') + R('kitchen') + R('bathroom') + 100 * R('electrical') + R('window-coverings')
     expect(d.finish.high).toBeCloseTo(fitout * (FINISH_LEVELS.high - 1) * onTop, 6)
     expect(d.finish.basic).toBeCloseTo(fitout * (FINISH_LEVELS.basic - 1) * onTop, 6)
     const high = estimate(q, { ...data, choices: { ...data.choices, finish: 'high' } })
-    expect(line(high, 'linings').rate).toBeCloseTo(R('linings') * 1.45, 9)
-    // a rate that isn't fit-out doesn't move
-    expect(line(high, 'electrical').rate).toBe(R('electrical'))
+    expect(line(high, 'linings').rate).toBeCloseTo(R('linings') * FINISH_LEVELS.high, 9)
+    // a rate the finish doesn't touch doesn't move
+    expect(line(high, 'frame').rate).toBe(R('frame-timber'))
     for (const id of CHOICE_LINES.finish) if (high.lines.some(l => l.id === id)) expect(rateInfo(line(high, id).rateId!).finish, id).toBe(true)
   })
 
@@ -413,7 +417,8 @@ describe('an estimate for a design that isn’t finished', () => {
 })
 
 describe('the CSV', () => {
-  const data: CostsData = { ...emptyCosts(), quotes: { 'site-setup': quote(8450, 'Fence, Toilet & Co') } }
+  // Frame and kitchen quoted at next to nothing, so the house sits under the guide and the bridge shows.
+  const data: CostsData = { ...emptyCosts(), quotes: { 'site-setup': quote(8450, 'Fence, Toilet & Co'), frame: quote(1), kitchen: quote(1) } }
   const e = estimate(quantities(), data)
   const csv = estimateCsv(e, 'My "house"', 'November 2026')
   const rows = csv.split('\r\n')
@@ -437,13 +442,13 @@ describe('the CSV', () => {
 
   it('carries the cross-check and the bridge to it, as the screen does (LF-32)', () => {
     const b = bridgeSteps(e)!
-    expect(rows).toContain(`,"Cross-check: custom-built at a mid finish, low",,,,,,,,${Math.round(e.guide!.low)}`)
-    expect(rows).toContain(`,"Cross-check: custom-built at a mid finish, high",,,,,,,,${Math.round(e.guide!.high)}`)
+    expect(rows).toContain(`,"Cross-check: a new house at a mid finish, low",,,,,,,,${Math.round(e.guide!.low)}`)
+    expect(rows).toContain(`,"Cross-check: a new house at a mid finish, high",,,,,,,,${Math.round(e.guide!.high)}`)
     expect(rows.some(r => r.startsWith(',"Treat the estimate as a floor, not a budget.'))).toBe(true)
     const at = rows.indexOf(',What’s not in the quantities yet')
     expect(at).toBeGreaterThan(0)
     expect(rows[at + 1]).toBe(`,"The estimate, from the quantities",,,,,,,,${b.steps[0].amount}`)
-    expect(rows[at + 4]).toBe(`,"Custom-built at a mid finish, low end",,,,,,,,${b.to.amount}`)
+    expect(rows[at + 4]).toBe(`,"A new house at a mid finish, low end",,,,,,,,${b.to.amount}`)
     // An estimate still missing things has no comparison on the screen, so none here.
     const gappy = estimateCsv(estimate({ ...quantities(), windows: none() }, emptyCosts()), 'House', 'November 2026')
     expect(gappy).not.toContain('Cross-check')
@@ -451,7 +456,7 @@ describe('the CSV', () => {
 
   it('quotes fields with commas and quote marks, and shows a quote beside its estimate', () => {
     expect(rows).toContain(`Site works,"Site set-up: temporary fence, toilet, skips",Allowance,,,${R('site-setup')},${R('site-setup')},8450,"Fence, Toilet & Co",8450`)
-    expect(rows.at(-3)).toBe(',"My ""house"": built by a builder. 1 of ' + e.quotable + ' lines quoted. Starting rates are rough NSW figures as at November 2026, GST included."')
+    expect(rows.at(-3)).toBe(',"My ""house"": built by a builder. 3 of ' + e.quotable + ' lines quoted. Starting rates are rough NSW figures as at November 2026, GST included."')
   })
 
   it('ends with the one caveat, as a field of its own', () => {
@@ -514,17 +519,23 @@ describe('how costs read', () => {
 })
 
 describe('the finish guides', () => {
-  it('split RLB’s $2,500 to $7,600 per m² (before GST) into thirds, GST added, one after another', () => {
-    // By hand: thirds of 2,500–7,600 are 4,200 and 5,900; ×1.1 is 2,750, 4,620, 6,490 and 8,360, rounded to $50.
-    const edges = [2500, 4200, 5900, 7600].map(x => x * 1.1)
+  it('follow co-architecture’s 2026 NSW figures for a new house, its 9% fees taken out, one after another', () => {
+    // Basic $2,300–3,400, standard $3,300–4,700, high end $4,800–7,200 per m² with GST and about 9% fees: ÷1.09, rounded to $100.
+    const src = { basic: [2300, 3400], mid: [3300, 4700], high: [4800, 7200] } as const
     const levels = ['basic', 'mid', 'high'] as const
-    levels.forEach((f, i) => {
-      expect(Math.abs(FINISH_GUIDES[f].low - edges[i])).toBeLessThanOrEqual(25)
-      expect(Math.abs(FINISH_GUIDES[f].high - edges[i + 1])).toBeLessThanOrEqual(25)
-      if (i > 0) expect(FINISH_GUIDES[f].low).toBe(FINISH_GUIDES[levels[i - 1]].high)
-    })
+    for (const f of levels) {
+      expect(Math.abs(FINISH_GUIDES[f].low - src[f][0] / 1.09)).toBeLessThanOrEqual(60)
+      expect(Math.abs(FINISH_GUIDES[f].high - src[f][1] / 1.09)).toBeLessThanOrEqual(60)
+    }
     expect(finishGuide('nonsense')).toBe(FINISH_GUIDES.mid)
     expect(CHOICES.finish.options.map(o => o.id)).toEqual(levels)
+  })
+})
+
+describe('the pricing check against NSW estimators (Nov 2026)', () => {
+  it('costs a second storey, stairs and a mid fit-out nearer what builders charge', () => {
+    expect([R('floor-upper'), R('stairs'), R('kitchen'), R('bathroom'), R('fix-out'), R('floor-finishes')]).toEqual([400, 12000, 42000, 32000, 125, 140])
+    expect(FINISH_LEVELS).toEqual({ basic: 0.75, mid: 1, high: 1.75 })
   })
 })
 
@@ -541,8 +552,8 @@ describe('the rates', () => {
   })
 
   it('with no guide behind them were raised by a quarter in November 2026, to a round figure: $5 under $1,000, $50 above', () => {
-    // From 260, 750, 22,000, 28,000 and 110.
-    expect([R('frame-timber'), R('win-aluminium'), R('bathroom'), R('kitchen'), R('electrical')]).toEqual([325, 940, 27500, 35000, 140])
+    // From 260, 750 and 110. (The bathroom and kitchen were raised again after the pricing check below.)
+    expect([R('frame-timber'), R('win-aluminium'), R('electrical')]).toEqual([325, 940, 140])
     for (const r of STARTING_RATES) expect(r.rate % (r.rate < 1000 ? 5 : 50), r.id).toBe(0)
   })
 
@@ -645,24 +656,27 @@ describe('floor finishes', () => {
   })
 })
 
+// The test house with its frame and kitchen quoted at next to nothing: under the guide.
+const cheap = (): CostsData => ({ ...emptyCosts(), quotes: { frame: quote(1), kitchen: quote(1) } })
+
 describe('the cross-check and the bridge to it (HO-08, DB-15)', () => {
   const g = finishGuide('mid')
   const sum = (e: Estimate) => e.total + e.bridge!.rows.reduce((t, r) => t + r.amount, 0)
 
   it('says where a complete estimate sits against the guide for its finish', () => {
-    const e = estimate(quantities(), emptyCosts())
+    const e = estimate(quantities(), cheap())
     expect(e.housePerM2!).toBeLessThan(g.low)
     expect(e.against).toBe('under')
     // A quote that lifts the house into the guide's range, and one that takes it over.
     const lifted = (amount: number) => estimate(quantities(), { ...emptyCosts(), quotes: { frame: quote(amount) } })
-    expect(lifted(250_000).against).toBe('in')
-    expect(lifted(250_000).bridge).toBeNull()
+    expect(lifted(60_000).against).toBe('in')
+    expect(lifted(60_000).bridge).toBeNull()
     expect(lifted(600_000).against).toBe('over')
     expect(lifted(600_000).bridge).toBeNull()
   })
 
   it('bridges an estimate under the guide up to its low end, in rows that add up', () => {
-    const e = estimate(quantities(), emptyCosts())
+    const e = estimate(quantities(), cheap())
     const b = e.bridge!
     expect(b.rows.map(r => r.id)).toEqual(['house', 'contingency'])
     // What the lines don't count in the house: the guide's low end less the house as priced, per m² of floor.
@@ -674,7 +688,7 @@ describe('the cross-check and the bridge to it (HO-08, DB-15)', () => {
   })
 
   it('puts the builder’s margin first for an owner-builder, whose estimate leaves out what the guide has in it', () => {
-    const data: CostsData = { ...emptyCosts(), who: 'owner' }
+    const data: CostsData = { ...cheap(), who: 'owner' }
     const e = estimate(quantities(), data)
     const b = e.bridge!
     expect(b.rows.map(r => r.id)).toEqual(['margin', 'house', 'contingency'])
@@ -683,18 +697,18 @@ describe('the cross-check and the bridge to it (HO-08, DB-15)', () => {
     expect(b.rows[1].amount).toBeCloseTo(g.low * 100 - house * (1 + MARGIN), 6)
     expect(sum(e)).toBeCloseTo(e.guide!.low, 6)
     // The same house, built by a builder, has the same guide over the house: only the margin moves between the rows.
-    const built = estimate(quantities(), emptyCosts())
+    const built = estimate(quantities(), cheap())
     expect(b.rows[1].amount).toBeCloseTo(built.bridge!.rows[0].amount, 6)
   })
 
   it('changes with the contingency the project sets', () => {
-    const e = estimate(quantities(), { ...emptyCosts(), contingency: 0.25 })
+    const e = estimate(quantities(), { ...cheap(), contingency: 0.25 })
     expect(e.bridge!.rows.at(-1)!.amount).toBeCloseTo(e.bridge!.rows[0].amount * 0.25, 6)
     expect(sum(e)).toBeCloseTo(e.guide!.low, 6)
   })
 
   it('reads as whole dollars that add up by hand, each named', () => {
-    const e = estimate(quantities(), emptyCosts())
+    const e = estimate(quantities(), cheap())
     const b = bridgeSteps(e)!
     expect(b.steps.map(x => x.label)).toEqual(['The estimate, from the quantities', 'Not counted in the house itself', 'Contingency 10% on that'])
     expect(b.steps.every(x => Number.isInteger(x.amount))).toBe(true)
@@ -702,20 +716,20 @@ describe('the cross-check and the bridge to it (HO-08, DB-15)', () => {
     expect(b.to.amount).toBe(b.steps.reduce((t, x) => t + x.amount, 0))
     expect(b.to.amount).toBe(Math.round(e.guide!.low))
     e.bridge!.rows.forEach((r, i) => expect(Math.abs(b.steps[i + 1].amount - r.amount)).toBeLessThan(2.5))
-    expect(b.to.label).toBe('Custom-built at a mid finish, low end')
+    expect(b.to.label).toBe('A new house at a mid finish, low end')
     expect(b.steps[1].note).toContain(`${money(g.low - e.housePerM2!)} per m² × 100.00 m²`)
-    expect(b.steps[1].note).toContain('heating and cooling')
-    expect(bridgeSteps(estimate(quantities(), { ...emptyCosts(), quotes: { frame: quote(250_000) } }))).toBeNull()
+    expect(b.steps[1].note).toContain('balustrades on decks')
+    expect(bridgeSteps(estimate(quantities(), { ...emptyCosts(), quotes: { frame: quote(60_000) } }))).toBeNull()
   })
 
   it('puts it in a sentence: a floor, not a budget, when under; where it sits otherwise', () => {
-    const e = estimate(quantities(), emptyCosts())
+    const e = estimate(quantities(), cheap())
     expect(crossCheckText(e)).toBe(
-      `Treat the estimate as a floor, not a budget. It prices what’s drawn at rough trade rates: ${money(e.housePerM2!)} per m² for the house itself, against $4,600 to $6,500 in RLB’s 2026 guide for one-off houses in Sydney at a mid finish. Project-home builders often land nearer the estimate.`,
+      `Treat the estimate as a floor, not a budget. It prices what’s drawn at rough trade rates: ${money(e.housePerM2!)} per m² for the house itself, against $3,000 to $4,300 in the 2026 NSW guide for a new house at a mid finish. Project-home builders often land nearer the estimate.`,
     )
-    expect(crossCheckText(estimate(quantities(), { ...emptyCosts(), who: 'owner' }))).toMatch(/The guide has a builder’s margin in it\.$/)
-    expect(crossCheckText(estimate(quantities(), { ...emptyCosts(), quotes: { frame: quote(250_000) } }))).toMatch(/within RLB’s 2026 guide .* \(\$4,600 to \$6,500\)\.$/)
-    expect(crossCheckText(estimate(quantities(), { ...emptyCosts(), quotes: { frame: quote(600_000) } }))).toMatch(/over RLB’s 2026 guide .* Check the rates and quotes for anything unusual\.$/)
+    expect(crossCheckText(estimate(quantities(), { ...cheap(), who: 'owner' }))).toMatch(/The guide has a builder’s margin in it\.$/)
+    expect(crossCheckText(estimate(quantities(), { ...emptyCosts(), quotes: { frame: quote(60_000) } }))).toMatch(/within the 2026 NSW guide .* \(\$3,000 to \$4,300\)\.$/)
+    expect(crossCheckText(estimate(quantities(), { ...emptyCosts(), quotes: { frame: quote(600_000) } }))).toMatch(/over the 2026 NSW guide .* Check the rates and quotes for anything unusual\.$/)
     expect(crossCheckText(estimate({ ...quantities(), windows: none() }, emptyCosts()))).toBe('')
   })
 })
@@ -724,22 +738,22 @@ describe('the house against the finish guide', () => {
   const guide = (e: Estimate) => renderToStaticMarkup(createElement(FinishGuide, { e }))
 
   it('says where a complete estimate sits', () => {
-    const e = estimate(quantities(), emptyCosts())
+    const e = estimate(quantities(), cheap())
     expect(e.missing).toEqual([])
     expect(guide(e)).toMatch(/ce-guide-tag (in|under|over)/)
   })
 
   it('is one cross-check under the headline, not a second total beside it (HO-08)', () => {
-    const e = estimate(quantities(), emptyCosts())
+    const e = estimate(quantities(), cheap())
     const html = guide(e)
     expect(html).toContain('aria-label="Cross-check"')
-    expect(html).toContain(`Custom-built at a mid finish <b>${shortMoney(e.guide!.low)} to ${shortMoney(e.guide!.high)}</b>`)
+    expect(html).toContain(`A new house at a mid finish <b>${shortMoney(e.guide!.low)} to ${shortMoney(e.guide!.high)}</b>`)
     expect(html).toContain('<span class="ce-guide-tag under">The estimate is under it</span>')
     expect(html).toContain('<b>Treat the estimate as a floor, not a budget.</b>')
     expect(html).toContain('What’s not in the quantities yet')
     expect(html).not.toContain('From quantities')
     // Within the guide there is nothing to bridge.
-    const within = guide(estimate(quantities(), { ...emptyCosts(), quotes: { frame: quote(250_000) } }))
+    const within = guide(estimate(quantities(), { ...emptyCosts(), quotes: { frame: quote(60_000) } }))
     expect(within).toContain('The estimate is within it')
     expect(within).not.toContain('What’s not in the quantities yet')
   })

@@ -238,7 +238,7 @@ describe('the summary strip', () => {
       )!
     const under = chip({ ...cost, under: { low: 1_058_766, high: 1_468_000 } })
     expect(words(under[2])).toBe('Estimate $561k or more')
-    expect(under[1]).toBe('Likely $449k to $673k. A floor, not a budget: custom-built houses like it run $1.06M to $1.47M (Review › Estimate)')
+    expect(under[1]).toBe('Likely $449k to $673k. A floor, not a budget: new houses like it run $1.06M to $1.47M (Review › Estimate)')
     const plain = chip(cost)
     expect(words(plain[2])).toBe('Estimate $561k')
     expect(plain[1]).toBe('Likely $449k to $673k')

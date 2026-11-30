@@ -333,8 +333,8 @@ const BASICS = new Set(['outside walls', 'rooms', 'roof'])
 /** The estimate's total, to its tab. */
 function CostChip({ cost, route, readOnly }: { cost: CostHeadline; route: AppRoute; readOnly: boolean }) {
   if (!cost.ready) return null
-  // Under the guide for custom-built houses, the figure is a floor: said here as on Review › Estimate (HO-08).
-  const floor = cost.under ? `. A floor, not a budget: custom-built houses like it run ${shortMoney(cost.under.low)} to ${shortMoney(cost.under.high)} (Review › Estimate)` : ''
+  // Under the guide for new houses, the figure is a floor: said here as on Review › Estimate (HO-08).
+  const floor = cost.under ? `. A floor, not a budget: new houses like it run ${shortMoney(cost.under.low)} to ${shortMoney(cost.under.high)} (Review › Estimate)` : ''
   const title = `Likely ${shortMoney(cost.low)} to ${shortMoney(cost.high)}${cost.missing.length ? `. Incomplete: no ${cost.missing.join(', no ')}` : ''}${floor}`
   // Until the house has its walls, rooms and a roof, a dollar figure for a bare box misleads (U15):
   // the strip says what it still needs; Review › Estimate keeps the working.

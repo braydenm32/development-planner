@@ -19,6 +19,9 @@ import { isGarageRoom, roomIsGarage, roomWet, WET_ROOMS, wetRoomOf, type WetRoom
 import { roofGeometry } from './roof'
 import { libraryQuantities, type LibraryQuantities } from './library'
 import { openingStyle, stackerPanels } from './openingStyles'
+
+/** Outside glass sliders and bifolds are priced by their area with the stackers, not as a hinged door (pricing check, Nov 2026). */
+const GLASS_PANEL_DOORS = ['sliding', 'bifold']
 import { insideEdgeMid, roofCoveredBy, wallTopAt } from './roofline'
 
 // A room's kind (wet rooms, garages) is its type's, or for a room with none its name's: src/plan/roomTypes.ts.
@@ -84,7 +87,7 @@ export interface DesignQuantities {
   earth: { cut: number; fill: number; net: number; topsoil?: Topsoil | null } | null
   /** Retaining walls, by how they are built. */
   retaining: { sleeper: RetainingSet; block: RetainingSet }
-  /** Stacker doors, counted by their area apart from the other outside doors. Missing in quantities made before stackers. */
+  /** Stacker doors, and outside sliding and bifold doors, counted by their area apart from the other outside doors. Missing in quantities made before stackers. */
   stackers?: Counted
   /** The library's fixtures and outdoor structures the estimate prices (./library.ts). Missing in quantities made before them. */
   library?: LibraryQuantities
@@ -349,7 +352,7 @@ export function designQuantities(
       else if (o.kind === 'garage') {
         add(garageDoors)
         garageDoors.sizes.push([o.width, o.height])
-      } else if (o.kind === 'door' && stackerPanels(openingStyle(o))) add(stackers)
+      } else if (o.kind === 'door' && (stackerPanels(openingStyle(o)) || (out && GLASS_PANEL_DOORS.includes(openingStyle(o) as string)))) add(stackers)
       else if (o.kind === 'door') add(out ? externalDoors : internalDoors)
     }
   }
