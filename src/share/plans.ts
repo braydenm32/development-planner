@@ -554,6 +554,8 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
     // Wide enough for the longest label and value side by side.
     const every = fc ? (fc.minor < 1 ? `${Math.round(fc.minor * 1000)} mm` : `${fc.minor} m`) : ''
     const legend = fc ? [`Contours every ${every}, labelled every ${fc.major} m`, 'Finished ground, proposed', 'Natural ground, existing (dashed where cut or filled)'] : []
+    // A file of spot levels only: its contours are drawn here from them, and the sheet says so.
+    if (survey.madeContours) rows.push(['Contours', 'drawn from the spot levels'])
     const keyW = Math.max(54, ...rows.map(([k, v]) => textWidth(k, 2.6) + textWidth(v, 2.6) + 4), ...legend.map((t, i) => textWidth(t, 2.6) + (i ? 10 : 0)))
     const bx = W - margin - keyW - 8
     let by = H - margin - 8
