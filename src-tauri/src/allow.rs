@@ -194,6 +194,15 @@ mod tests {
     use super::*;
     use std::fs;
 
+    /// An absolute path written the Unix way, made absolute on Windows too (a drive in front).
+    fn abs(p: &str) -> PathBuf {
+        if cfg!(windows) {
+            PathBuf::from(format!("C:{}", p.replace('/', "\\")))
+        } else {
+            PathBuf::from(p)
+        }
+    }
+
     fn tmp(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("cg-allow-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
@@ -203,8 +212,8 @@ mod tests {
 
     #[test]
     fn works_out_dots() {
-        assert_eq!(normal(Path::new("/a/b/../c/./d")), Some(PathBuf::from("/a/c/d")));
-        assert_eq!(normal(Path::new("/../etc")), None);
+        assert_eq!(normal(&abs("/a/b/../c/./d")), Some(abs("/a/c/d")));
+        assert_eq!(normal(&abs("/../etc")), None);
         assert_eq!(normal(Path::new("relative/x")), None);
     }
 
@@ -245,12 +254,12 @@ mod tests {
 
     #[test]
     fn reads_picked_files_only_this_run() {
-        let mut a = Allowed::with_roots(vec![PathBuf::from("/nowhere/Contour and Gable")]);
-        let f = PathBuf::from("/somewhere/survey.dxf");
+        let mut a = Allowed::with_roots(vec![abs("/nowhere/Contour and Gable")]);
+        let f = abs("/somewhere/survey.dxf");
         assert!(!a.readable(&f));
         a.add_file(&f);
         assert!(a.readable(&f));
-        assert!(!a.readable(Path::new("/somewhere/other.dxf")));
+        assert!(!a.readable(&abs("/somewhere/other.dxf")));
         // Files aren't kept.
         let mut b = Allowed::default();
         b.read_text(&a.to_text());
@@ -259,7 +268,7 @@ mod tests {
 
     #[test]
     fn opens_and_prints_only_what_the_app_makes() {
-        let root = PathBuf::from("/nowhere/Contour and Gable");
+        let root = abs("/nowhere/Contour and Gable");
         let a = Allowed::with_roots(vec![root.clone()]);
         assert!(a.openable(&root.join("Exports/house.3mf")));
         assert!(a.openable(&root.join("Exports/plans.PDF")));
@@ -272,14 +281,14 @@ mod tests {
 
     #[test]
     fn never_saves_a_program() {
-        let root = PathBuf::from("/nowhere/Contour and Gable");
+        let root = abs("/nowhere/Contour and Gable");
         let a = Allowed::with_roots(vec![root.clone()]);
         assert!(a.writable(&root.join("Exports"), "plans.pdf"));
         assert!(a.writable(&root.join("Projects"), "My house.project.json"));
         for bad in ["x.exe", "x.CMD", "x.sh", "x.command", "x.desktop", "x.ps1", "x.lnk"] {
             assert!(!a.writable(&root.join("Exports"), bad), "{bad}");
         }
-        assert!(!a.writable(Path::new("/etc"), "plans.pdf"));
+        assert!(!a.writable(&abs("/etc"), "plans.pdf"));
     }
 
     #[test]
@@ -300,11 +309,11 @@ mod tests {
     #[test]
     fn keeps_picked_folders_between_runs() {
         let mut a = Allowed::default();
-        a.add_folder(Path::new("/home/someone/Builds"));
+        a.add_folder(&abs("/home/someone/Builds"));
         let mut b = Allowed::default();
         b.read_text(&a.to_text());
         b.read_text("nonsense\nfolder\trelative/only\n");
         assert_eq!(b.folders.len(), 1);
-        assert!(b.in_folders(Path::new("/home/someone/Builds/a.3mf")));
+        assert!(b.in_folders(&abs("/home/someone/Builds/a.3mf")));
     }
 }
