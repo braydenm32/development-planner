@@ -9,7 +9,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
 import type { lookOf } from '../look/quality'
 import { usePlan } from '../plan/store'
-import { gridBearing, locationOf } from './location'
+import { gridBearing, useSiteLocation } from './location'
 import { sceneSunDirection } from './scene'
 import { sunAt } from './solar'
 import { studyDate, useSun } from './store'
@@ -83,7 +83,7 @@ function SunLights({ cx, cy, midY, span, exaggeration, look }: Props) {
   const minutes = useSun(s => s.minutes)
   const month = useSun(s => s.month)
   const day = useSun(s => s.day)
-  const location = locationOf(usePlan(s => s.plan))
+  const location = useSiteLocation(usePlan(s => s.plan))
   const sun = sunAt(location.lat, location.lon, studyDate({ month, day }), minutes)
   const up = sun.elevation > 0
   const dir = sceneSunDirection(gridBearing(sun.azimuth, location), Math.max(sun.elevation, 0.5), exaggeration)

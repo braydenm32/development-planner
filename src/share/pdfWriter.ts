@@ -29,6 +29,7 @@ const EXTRA: Record<string, { code: number; w: number; wb: number }> = {
   '·': { code: 0xb7, w: 278, wb: 278 },
   '›': { code: 0x9b, w: 333, wb: 333 },
   '‘': { code: 0x91, w: 222, wb: 278 },
+  '©': { code: 0xa9, w: 737, wb: 737 },
 }
 
 export type Font = 'regular' | 'bold'
@@ -80,6 +81,25 @@ function encodeText(s: string): string {
 
 export type RGB = [number, number, number]
 
+/** A JPEG to place on a page (the aerial photo under the site plan). */
+export interface PdfImage {
+  jpeg: Uint8Array
+  width: number
+  height: number
+}
+
+const HEX = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'))
+/** Written as hex, so the file stays plain text like the rest of it. */
+const hexOf = (b: Uint8Array) => {
+  const out: string[] = []
+  for (let i = 0; i < b.length; i += 40) {
+    let line = ''
+    for (let j = i; j < Math.min(i + 40, b.length); j++) line += HEX[b[j]]
+    out.push(line)
+  }
+  return out.join('\n')
+}
+
 export interface TextOptions {
   size?: number
   font?: Font
@@ -95,6 +115,8 @@ export class PdfPage {
   readonly width: number
   readonly height: number
   private ops: string[] = []
+  /** The images this page draws, by their resource name. */
+  readonly images = new Map<string, PdfImage>()
 
   constructor(width: number, height: number) {
     this.width = width
@@ -184,6 +206,17 @@ export class PdfPage {
     return this.shape([pts], mode)
   }
 
+  /**
+   * Draw a JPEG: its bottom-left corner at `at`, its bottom edge along `right` and its left edge
+   * along `up` (paper millimetres), so a picture can go on turned and stretched to fit a drawing.
+   */
+  image(img: PdfImage, at: [number, number], right: [number, number], up: [number, number]) {
+    const name = `Im${this.images.size + 1}`
+    this.images.set(name, img)
+    this.ops.push('q', `${[right[0], right[1], up[0], up[1], at[0], at[1]].map(v => n(v * PT)).join(' ')} cm`, `/${name} Do`, 'Q')
+    return this
+  }
+
   text(x: number, y: number, s: string, o: TextOptions = {}) {
     const size = o.size ?? 3
     const font = o.font ?? 'regular'
@@ -237,9 +270,17 @@ export class PdfDocument {
     for (const p of this.pages) {
       const stream = p.content
       const contents = add(`<< /Length ${new TextEncoder().encode(stream).length} >>\nstream\n${stream}\nendstream`)
+      const xobjects = [...p.images].map(([name, img]) => {
+        const data = `${hexOf(img.jpeg)}>`
+        const id = add(
+          `<< /Type /XObject /Subtype /Image /Width ${img.width} /Height ${img.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length ${data.length} >>\nstream\n${data}\nendstream`,
+        )
+        return `/${name} ${id} 0 R`
+      })
+      const xobj = xobjects.length ? ` /XObject << ${xobjects.join(' ')} >>` : ''
       kids.push(
         add(
-          `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(p.width * PT)} ${n(p.height * PT)}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${contents} 0 R >>`,
+          `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(p.width * PT)} ${n(p.height * PT)}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${xobj} >> /Contents ${contents} 0 R >>`,
         ),
       )
     }

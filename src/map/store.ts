@@ -10,6 +10,8 @@ import { errorsOf, fitBoundary, nudgeFit, type GridFit } from './fit'
 import { toMga, zoneOf } from './geo'
 import { MAP_KIND, normalizeMapPlace, type MapPlace } from './model'
 import { readPlanning } from './planning'
+import { northOfPlace } from './north'
+import { setMapNorth } from '../sun/mapNorth'
 import { MapServiceError, type Lot } from './services'
 
 interface MapStore {
@@ -20,6 +22,11 @@ interface MapStore {
 }
 
 export const useMap = create<MapStore>(() => ({ place: null, reading: false, error: null }))
+
+// The sun study takes true north from the fit while the block is on the map (src/sun/mapNorth.ts).
+useMap.subscribe((s, prev) => {
+  if (s.place !== prev.place) setMapNorth(s.place ? northOfPlace(s.place) : null)
+})
 
 const SAVE_DELAY = 400
 let started = false

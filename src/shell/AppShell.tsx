@@ -95,6 +95,7 @@ import './shell.css'
 import '../phone/phone.css'
 // After the phone's rules, which it adjusts for a window both short and narrow (400% zoom).
 import '../a11y/reflow.css'
+import { useHasAerial } from '../map/aerialGround'
 
 /** The plan's tool rail and a little room beside it, from the canvas's left edge (px): shell.css's rail at its --gap. */
 const RAIL_CLEAR = { desk: 80, phone: 76 }
@@ -507,6 +508,8 @@ interface AreaViewProps {
 function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKey, presenting, setPresenting, topRight, overview, setOverview, panelHidden, setPanelHidden, run, go }: AreaViewProps) {
   const explainOn = useExplain(s => s.on)
   const toggleExplain = useExplain(s => s.toggle)
+  // The Show menu has an Aerial photo switch once the block is on the map (src/map/aerialGround.ts).
+  const hasAerial = useHasAerial()
   const area = areaById(route.area)!
   const tab = tabOf(area, route.tab)!
   const tabKey = `${area.id}/${tab.id}`
@@ -766,7 +769,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
               phone={phone}
               presenting={presenting}
               setPresenting={setPresenting}
-              show={{ view: loaded.view, set: patch => loaded.changeView({ ...loaded.view, ...patch }), levels: sortedLevels(loaded.plan) }}
+              show={{ view: loaded.view, set: patch => loaded.changeView({ ...loaded.view, ...patch }), levels: sortedLevels(loaded.plan), aerial: hasAerial }}
               // Approvals and Share show the finishes but leave changing them to Design.
               extra={reads ? undefined : <FinishesButton phone={phone} />}
             />
