@@ -274,7 +274,7 @@ export const AREAS: Area[] = [
         icon: 'cube',
         view: '3d',
         subtitle: 'What the 3D view shows.',
-        keywords: ['view', 'show', 'hide', 'contours', 'spot levels', 'model', 'camera', 'orbit', 'solid'],
+        keywords: ['view', 'show', 'hide', 'contours', 'spot levels', 'model', 'camera', 'orbit', 'solid', 'present', 'full screen', 'quality'],
         features: [
           'show-contours-3d',
           'show-spot-levels-3d',
@@ -300,6 +300,9 @@ export const AREAS: Area[] = [
           'photo-view-sun',
           'photo-view-picture',
           'photo-view-in-file',
+          'present-3d',
+          'look-quality-3d',
+          'look-sky-shadows-3d',
         ],
       },
       {

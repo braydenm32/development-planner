@@ -35,6 +35,7 @@ import { useHouseMaterials, useWallMaterials } from '../finishes/materials'
 import { insideTest, metreUVs } from '../finishes/surfaces'
 import { finishPieces, OutsideWalls } from '../finishes/wallFaces'
 import { band, houseUpper } from '../finishes/model'
+import { useSkyReflection } from '../look/reflection'
 
 interface Props {
   plan: Plan
@@ -310,6 +311,8 @@ export function House3D({ plan, origin, refZ, showLevels, showRoof, showFurnitur
     [geoms],
   )
   const finish = useHouseMaterials(plan.finishes)
+  // The sky's light for glass and water to reflect (src/look/SceneLook.tsx); none outside the 3D view.
+  const sky = useSkyReflection(s => s.env)
   const houseKey = band(houseUpper(plan.finishes)).key
   const wallMats = useWallMaterials(geoms.ext.map(m => m.key), finish, houseKey)
 
@@ -368,7 +371,7 @@ export function House3D({ plan, origin, refZ, showLevels, showRoof, showFurnitur
       )}
       {geoms.water && (
         <mesh name="pool water" geometry={geoms.water} receiveShadow>
-          <meshStandardMaterial color="#5aa9d6" roughness={0.15} metalness={0.1} transparent opacity={0.8} />
+          <meshStandardMaterial color="#5aa9d6" roughness={0.12} metalness={0.1} envMap={sky} envMapIntensity={0.8} transparent opacity={0.8} />
         </mesh>
       )}
       {geoms.garageDoors && (
@@ -378,7 +381,8 @@ export function House3D({ plan, origin, refZ, showLevels, showRoof, showFurnitur
       )}
       {geoms.glass && (
         <mesh name="window glass" geometry={geoms.glass}>
-          <meshStandardMaterial color="#8fb7d6" roughness={0.1} metalness={0.1} transparent opacity={0.55} />
+          {/* Glass: dark and clear, with the sky showing in it, most at a glancing angle. */}
+          <meshPhysicalMaterial color="#4e6c80" roughness={0.04} metalness={0} envMap={sky} envMapIntensity={1.6} specularIntensity={1} transparent opacity={0.55} />
         </mesh>
       )}
       <OpeningDetail3D plan={plan} origin={origin} refZ={refZ} showLevels={showLevels} />
