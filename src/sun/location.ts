@@ -5,6 +5,7 @@
 import type { Plan } from '../plan/model'
 import { activeCouncil, checkSettingsOf } from '../checks/councils'
 import type { CouncilId } from '../checks/types'
+import { mapNorthNow, useMapNorth } from './mapNorth'
 
 export interface SiteLocation {
   /** Degrees, negative south of the equator. */
@@ -15,9 +16,11 @@ export interface SiteLocation {
   place?: string
   /**
    * Bearing of true north in the survey's grid, degrees clockwise. Missing or 0 takes the
-   * survey's north as true north. Placing the survey on the map can set it from the fit.
+   * survey's north as true north. Placing the survey on the map sets it from the fit (northFromMap).
    */
   trueNorth?: number
+  /** True north comes from the block's place on the map (src/sun/mapNorth.ts), not the survey's grid. */
+  northFromMap?: boolean
 }
 
 /** NSW towns on Australian Eastern Standard Time (Broken Hill keeps Central time, so it isn't here). */
@@ -74,10 +77,24 @@ export function defaultLocationOf(plan: Pick<Plan, 'checks'> | null | undefined)
   return (council && councilLocation(council.id)) || DEFAULT_LOCATION
 }
 
-/** The project's location: the place picked, else the council's town, else Sydney. */
+/** The project's location: the place picked, else the council's town, else Sydney; north from the map fit when the block is placed. */
 export function locationOf(plan: Pick<Plan, 'location' | 'checks'> | null | undefined): SiteLocation {
   const l = plan?.location
-  return isSet(l) ? l : defaultLocationOf(plan)
+  const base = isSet(l) ? l : defaultLocationOf(plan)
+  const north = mapNorthNow()
+  if (!north) return base
+  // The same object while nothing changes, so what keeps results by identity keeps them.
+  if (lastFromMap && lastFromMap.base === base && lastFromMap.north === north.trueNorth) return lastFromMap.out
+  const out = { ...base, trueNorth: north.trueNorth, northFromMap: true }
+  lastFromMap = { base, north: north.trueNorth, out }
+  return out
+}
+let lastFromMap: { base: SiteLocation; north: number; out: SiteLocation } | null = null
+
+/** locationOf, drawn again when the map fit's north changes. */
+export function useSiteLocation(plan: Pick<Plan, 'location' | 'checks'> | null | undefined): SiteLocation {
+  useMapNorth(s => s.north)
+  return locationOf(plan)
 }
 
 /** The plan's place after switching council `id` on: its town, unless a place was picked other than the last council's town. */
