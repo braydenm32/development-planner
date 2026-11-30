@@ -310,6 +310,10 @@ export interface Dormer {
   type: 'gable' | 'shed'
   /** Degrees from horizontal. A shed dormer's is lower than the roof's, so it runs back into it. */
   pitch: number
+  /** How tall its front wall stands above the roof there (m); missing is DORMER_FRONT (src/plan/roof.ts), 1.2 m. */
+  front?: number
+  /** How far its front wall stands in from the wall line (m); missing is DORMER_SETBACK, 0.6 m. */
+  setback?: number
 }
 
 /** A roof sitting on top of a level's walls. */

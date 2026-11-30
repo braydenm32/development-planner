@@ -80,3 +80,13 @@ body:has(.app-shell.phone) .stair-rules li {
   padding: 0 4px;
   font-weight: 500;
 }
+
+/* Placing a dormer by a click: the roof's sides it can stand on. */
+.dormer-side {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 6;
+  stroke-linecap: round;
+  opacity: 0.45;
+  pointer-events: none;
+}
