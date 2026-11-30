@@ -7,7 +7,9 @@ import { FoldingContext } from './components/folding'
 import { OrientationControl } from './components/OrientationControl'
 import { PlanEditor } from './components/PlanEditor'
 import { PrintPreview } from './components/PrintPreview'
-import { SiteView, type HoverInfo } from './components/SiteView'
+import { GroundReadout } from './components/GroundReadout'
+import { pointAtGround } from './components/groundPointed'
+import { SiteView } from './components/SiteView'
 import { useBuiltSite } from './lib/builtSite'
 import { CUT_RGB, FILL_RGB, RAMP_CSS, REFERENCE_POINT, rgbCss, SPOT_LEVEL, WORKS_GROUND_RGB } from './lib/colors'
 import { MORE } from './nav/menu'
@@ -61,7 +63,6 @@ export default function App() {
   const project = projects.opened?.survey ?? null
   const openedId = projects.opened?.id ?? null
   const [view, setView] = useState<ViewSettings>(loadView)
-  const [hover, setHover] = useState<HoverInfo | null>(null)
   const [cameraKey, setCameraKey] = useState(0)
   const compassRef = useRef<HTMLDivElement>(null)
   const [printPrefs, setPrintPrefs] = useState(loadPrintPrefs)
@@ -385,7 +386,7 @@ export default function App() {
             cutFill={!!earthSolid}
             suggested={suggested}
             view={view}
-            onHover={setHover}
+            onHover={pointAtGround}
             compassRef={compassRef}
             plan={plan}
             upBearing={upBearing(view.up, plan?.placement.rotation ?? 0)}
@@ -450,23 +451,7 @@ export default function App() {
               )}
             </ul>
           </div>
-          <div className="readout">
-            {hover ? (
-              <>
-                <span>E {hover.e.toFixed(2)}</span>
-                <span>N {hover.n.toFixed(2)}</span>
-                <span>
-                  <b>RL {hover.rl.toFixed(2)}</b>
-                </span>
-                {hover.label && <span className="muted">{hover.label}</span>}
-              </>
-            ) : (
-              <span className="muted">
-                Point at the ground to read its level.
-                <span className="controls-hint"> Drag to orbit, scroll to zoom, right-drag to pan; or use the arrow keys, + and −.</span>
-              </span>
-            )}
-          </div>
+          <GroundReadout />
             </>
           )}
         </ErrorBoundary>
@@ -502,7 +487,6 @@ export default function App() {
           printPrefs,
           changePrintPrefs,
           print,
-          hover,
           openProject: openAnyFile,
           replaceSurvey,
         }}

@@ -5,14 +5,19 @@ import type { IconName } from '../nav/icons'
 import { projectActions, projectsNow } from '../projects/session'
 import { cloudActions, useCloud, type CloudPhase } from './state'
 
+// Made once: making a formatter is slow, and this is asked at every change to the plan.
+const timeOfDay = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+const dayThisYear = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
+const dayAnyYear = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+
 /** The time a save happened: "2:14 pm" today, else "8 Nov". */
 export function savedTime(t: number, now = Date.now()): string {
   const d = new Date(t)
   const today = new Date(now)
   today.setHours(0, 0, 0, 0)
-  if (t >= today.getTime()) return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  if (t >= today.getTime()) return timeOfDay.format(d)
   const sameYear = d.getFullYear() === new Date(now).getFullYear()
-  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })
+  return (sameYear ? dayThisYear : dayAnyYear).format(d)
 }
 
 export interface LocalSaveLook {
