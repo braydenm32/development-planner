@@ -93,7 +93,7 @@ function BuildingHeight({ d }: { d: NonNullable<ReturnType<typeof useLoaded>> })
       <dl className="stats">
         <FragmentRow label="Building height" value={`${height.toFixed(2)} m`} strong />
       </dl>
-      <p className="muted small">The highest point of the roof or walls above the natural ground under it, as Approvals › Checks measures it.</p>
+      <p className="muted small explain">The highest point of the roof or walls above the natural ground under it, as Approvals › Checks measures it.</p>
     </>
   )
 }
@@ -120,7 +120,7 @@ function NewRoofs({ plan }: { plan: Plan }) {
   return (
     <>
       <h3>New roofs</h3>
-      <p className="muted small">What the next roof you draw starts with. To change a roof already on the plan, pick it below.</p>
+      <p className="muted small explain">What the next roof you draw starts with. To change a roof already on the plan, pick it below.</p>
       <RoofOptions />
       <div className="row">
         <button className="secondary" onClick={() => pickTool('roof')}>

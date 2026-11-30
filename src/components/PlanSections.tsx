@@ -191,8 +191,8 @@ export function WallOptions() {
           st.setWallStyle({ kind, thickness })
         }}
       />
-      {wallStyle.kind === 'external' && <p className="muted small">A wall drawn wholly inside the house is an internal wall (110 mm stud), whatever the type here.</p>}
-      <p className="muted small">A retaining preset or kind picks the Retaining wall tool (T), which asks once which side a wall holds back and how high.</p>
+      {wallStyle.kind === 'external' && <p className="muted small explain">A wall drawn wholly inside the house is an internal wall (110 mm stud), whatever the type here.</p>}
+      <p className="muted small explain">A retaining preset or kind picks the Retaining wall tool (T), which asks once which side a wall holds back and how high.</p>
     </div>
   )
 }
@@ -217,7 +217,7 @@ export function OpeningOptions({ kind: tool }: { kind: OpeningKind }) {
           , which draws it without a swing.
         </p>
       )}
-      {tool === 'garage' && <p className="muted small">An overhead door with no swing, drawn as a dashed line across the opening.</p>}
+      {tool === 'garage' && <p className="muted small explain">An overhead door with no swing, drawn as a dashed line across the opening.</p>}
     </div>
   )
 }
@@ -325,7 +325,7 @@ export function PlanFileBody({ plan }: { plan: Plan }) {
   const fileInput = useRef<HTMLInputElement>(null)
   return (
     <>
-      <p className="muted small">Your plan saves automatically in this browser. This file holds the house plan only, without the survey, to move the house to another project. To keep a copy of everything, use Download a backup (project file) in the project menu.</p>
+      <p className="muted small explain">Your plan saves automatically in this browser. This file holds the house plan only, without the survey, to move the house to another project. To keep a copy of everything, use Download a backup (project file) in the project menu.</p>
       <div className="row">
         <button className="secondary" onClick={() => downloadPlan(plan)}>
           Export
@@ -408,7 +408,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
           </div>
         )}
         <WallFinishField plan={plan} walls={plan.walls.filter(w => all.some(x => x.type === 'wall' && x.id === w.id))} />
-        <p className="muted small">Drag one to move them together, or use the arrow keys (Shift for bigger steps). Esc clears the selection.</p>
+        <p className="muted small explain">Drag one to move them together, or use the arrow keys (Shift for bigger steps). Esc clears the selection.</p>
         <div className="row">
           <button className="secondary" onClick={() => copySelected()}>
             Copy
@@ -653,7 +653,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         <Num label="Overhang" unit="mm" value={r.overhang} min={0} max={MAX_OVERHANG} onCommit={overhang => set({ overhang })} />
         <RoofLineFields plan={plan} roof={r} />
         {r.type === 'gable' && <p className="muted small">{forTouch('Click')} the G and H markers on the plan to choose which ends are gables (G) and which are hipped (H).</p>}
-        {r.type === 'skillion' && <p className="muted small">Click a marker on the plan to choose the low side. The roof rises away from it.</p>}
+        {r.type === 'skillion' && <p className="muted small explain">Click a marker on the plan to choose the low side. The roof rises away from it.</p>}
         {g.error ? (
           <p className="notice small">{g.error}</p>
         ) : (
@@ -663,7 +663,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
             <FragmentRow label="Height above ground" value={`${aboveGround.toFixed(2)} m`} strong />
             <FragmentRow label="Roof area (sloping)" value={`${g.area.toFixed(1)} m²`} />
           </dl>
-          <p className="muted small">Height above ground is the most the roof rises above the natural ground directly under it.</p>
+          <p className="muted small explain">Height above ground is the most the roof rises above the natural ground directly under it.</p>
           </>
         )}
         <p className="muted small">Drag its corners to reshape it.</p>
@@ -774,7 +774,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
           <FragmentRow label="Treads" value={counts.treads} />
           {length !== null && <FragmentRow label="Length" value={`${length.toFixed(2)} m`} />}
         </dl>
-        <p className="muted small">The limits are the NCC’s for a house stair: risers 115–190 mm, going 240–355 mm, 2 risers + going 550–700 mm (the range people find comfortable), and no more than 18 risers in a flight.</p>
+        <p className="muted small explain">The limits are the NCC’s for a house stair: risers 115–190 mm, going 240–355 mm, 2 risers + going 550–700 mm (the range people find comfortable), and no more than 18 risers in a flight.</p>
         <div className="row">
           <button className="secondary" onClick={() => set({ angle: (s.angle + 90) % 360 })}>
             Rotate 90°
@@ -790,7 +790,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
             Start on the ground
           </button>
         </div>
-        <p className="muted small">Drag the stair to move it. The floor it goes up to gets an opening where the stair arrives, and its top follows that floor's level.</p>
+        <p className="muted small explain">Drag the stair to move it. The floor it goes up to gets an opening where the stair arrives, and its top follows that floor's level.</p>
         <div className="row">{del}</div>
       </section>
     )
@@ -817,7 +817,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
           onCommit={rl => st.commit(p => updateArea(p, a.id, { top: Math.round((rl - floorRL(plan, a.level)) * 1000) / 1000 }))}
         />
       )}
-      {kind === 'slab' && <p className="muted small">The ground under a slab is levelled as part of the cut and fill.</p>}
+      {kind === 'slab' && <p className="muted small explain">The ground under a slab is levelled as part of the cut and fill.</p>}
       {kind === 'slab' && <EdgeChoiceField plan={plan} id={slabPlatformId(a.id)} />}
       {kind === 'driveway' && (
         <p className="muted small">
@@ -882,7 +882,7 @@ function WallLength({ plan, wall: w }: { plan: Plan; wall: Wall }) {
         ]}
         onChange={setPicked}
       />
-      <p className="muted small">Length is measured along the middle of the wall, corner to corner. The walls joined at that end slide with it, so the plan stays square.</p>
+      <p className="muted small explain">Length is measured along the middle of the wall, corner to corner. The walls joined at that end slide with it, so the plan stays square.</p>
     </div>
   )
 }

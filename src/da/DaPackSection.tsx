@@ -68,7 +68,7 @@ export function DaPackSection(p: PdfInput) {
       </p>
       <details className="sh-whats">
         <summary>What’s in it</summary>
-        <p className="muted small">
+        <p className="muted small explain">
           A cover checklist of what a DA for a new house usually needs, the plans, elevations and sections, shadow diagrams, a cut and fill plan, the
           stormwater concept and a table of the planning controls, each sheet with a title block. Every page is in it, whatever is ticked above.
         </p>

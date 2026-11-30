@@ -65,7 +65,7 @@ export function DrivewayCrossing(props: Props) {
     return (
       <div className="drive-levels drive-crossing">
         <h4>Street crossing</h4>
-        <p className="muted small">The app can’t find this drive’s two ends from its outline, so its footpath crossing isn’t checked. Redraw it from the garage out to the street.</p>
+        <p className="muted small explain">The app can’t find this drive’s two ends from its outline, so its footpath crossing isn’t checked. Redraw it from the garage out to the street.</p>
       </div>
     )
   const facts = area.crossing ?? {}
@@ -81,12 +81,12 @@ export function DrivewayCrossing(props: Props) {
     <div className="drive-levels drive-crossing">
       <h4>Street crossing</h4>
       {d.line.why === 'battle-axe' ? (
-        <p className="muted small">On a battle-axe lot the drive meets the street at the end of the access handle, which the survey leaves out, so its crossing isn’t checked here.</p>
+        <p className="muted small explain">On a battle-axe lot the drive meets the street at the end of the access handle, which the survey leaves out, so its crossing isn’t checked here.</p>
       ) : d.line.why === 'no-street-side' ? (
         // No guessing which side the drive runs to: Stormwater and the checks wait for the same answer.
         <StreetSidePick survey={survey} terrain={terrain} why="The footpath crossing, scraping and turning in are checked where the drive meets the street, so they wait for the street side. Stormwater and the setbacks use the same one." />
       ) : d.line.why ? (
-        <p className="muted small">The drive doesn’t run out to the street side of the block. Draw it to the boundary to check the footpath crossing.</p>
+        <p className="muted small explain">The drive doesn’t run out to the street side of the block. Draw it to the boundary to check the footpath crossing.</p>
       ) : (
         <>
           {typed || kerb ? (
@@ -154,7 +154,7 @@ function StateKerb({ d, facts, survey, set }: { d: DriveCrossing; facts: Crossin
   const ctrl = useRef<AbortController | null>(null)
   useEffect(() => () => ctrl.current?.abort(), [])
   const at = kerbPoint(d.line, d.shape.footpath)
-  if (!place || !at) return facts.kerb?.from === 'state' ? null : <p className="muted small">Or place the block on the map under Site › Map, and the street’s level can be read from the state’s elevation data.</p>
+  if (!place || !at) return facts.kerb?.from === 'state' ? null : <p className="muted small explain">Or place the block on the map under Site › Map, and the street’s level can be read from the state’s elevation data.</p>
   const go = async () => {
     ctrl.current?.abort()
     const c = new AbortController()

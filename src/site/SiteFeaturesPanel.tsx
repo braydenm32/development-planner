@@ -202,7 +202,7 @@ function Drawings({ survey, onShowPlan }: { survey: Survey; onShowPlan: () => vo
     <div className="sf-section" id={DRAWINGS_ID}>
       <h3>Drawings</h3>
       {!overlays.length && (
-        <p className="muted small">
+        <p className="muted small explain">
           Lay a detail survey, site plan or a picture of a floor plan over the plan (PDF, PNG or JPG), line it up by two points, then add
           the trees, easements and fences it shows, or draw the walls over it in Design. It stays in this browser.
         </p>
@@ -266,7 +266,7 @@ function DrawingCard({ o, survey, onShowPlan }: { o: Overlay; survey: Survey; on
           {aligning ? 'Lining up…' : o.aligned ? `Lined up${scale ? ` · 1:${scale.toFixed(0)}` : ''}` : 'Placed roughly'}
         </span>
       </div>
-      {!image && <p className="muted small">The picture isn't in this browser. Its line-up is kept; add the drawing again to see it.</p>}
+      {!image && <p className="muted small explain">The picture isn't in this browser. Its line-up is kept; add the drawing again to see it.</p>}
       <label className="sf-opacity">
         <span>Fade</span>
         <input
@@ -379,7 +379,7 @@ function Found({ o, vector, survey, onShowPlan }: { o: Overlay; vector: VectorPa
     takePlan(onShowPlan)
   }
 
-  if (!groups.length) return <p className="muted small">Nothing on this drawing could be read as a site feature. Trace what you need over it.</p>
+  if (!groups.length) return <p className="muted small explain">Nothing on this drawing could be read as a site feature. Trace what you need over it.</p>
   const ready = groups.filter(g => g.features.length && !o.added.includes(g.id))
   return (
     <div>
@@ -826,7 +826,7 @@ function ExtraDxf() {
       <h3>More from a DXF</h3>
       {!extra ? (
         <>
-          <p className="muted small">
+          <p className="muted small explain">
             Features on the survey's own layers are set under Survey layers. A second DXF on the same grid, such as an arborist's or a services plan, can
             add more.
           </p>

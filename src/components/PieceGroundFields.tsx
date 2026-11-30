@@ -115,7 +115,7 @@ export function PieceGroundFields({ plan, item: f, survey, terrain, earth }: Pro
       </>
     )
   } else {
-    body = <p className="muted small">It stands at its floor level, as drawn, and moves no earth. Pick one to set it on or in the ground.</p>
+    body = <p className="muted small explain">It stands at its floor level, as drawn, and moves no earth. Pick one to set it on or in the ground.</p>
   }
 
   return (
@@ -143,8 +143,8 @@ export function PieceGroundFields({ plan, item: f, survey, terrain, earth }: Pro
         ))}
       </div>
       {body}
-      {g && <p className="muted small">Its cut and fill is in the volumes and costs, but not in the earthworks checks.</p>}
-      {!tank && <p className="muted small">A pool needs its own approval and a compliant safety fence. The planner doesn’t check either.</p>}
+      {g && <p className="muted small explain">Its cut and fill is in the volumes and costs, but not in the earthworks checks.</p>}
+      {!tank && <p className="muted small explain">A pool needs its own approval and a compliant safety fence. The planner doesn’t check either.</p>}
     </div>
   )
 }

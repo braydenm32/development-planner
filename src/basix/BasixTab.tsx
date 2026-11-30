@@ -144,7 +144,7 @@ function Basix({ d }: { d: Loaded }) {
           </li>
         ))}
       </ul>
-      <p className="muted small">The certificate comes from the BASIX tool, usually through an energy assessor. Nothing here is a rating.</p>
+      <p className="muted small explain">The certificate comes from the BASIX tool, usually through an energy assessor. Nothing here is a rating.</p>
     </div>
   )
 }

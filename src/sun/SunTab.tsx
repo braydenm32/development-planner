@@ -36,14 +36,14 @@ export function SiteSunTab() {
         <input type="checkbox" checked={on} onChange={e => useSun.getState().setOn(e.target.checked)} />
         Light the 3D view by the sun
       </label>
-      <p className="muted small">Pick the day and the time on the card over the 3D view, or play the day through. The house, the roof and the ground cast their shadows for that moment.</p>
+      <p className="muted small explain">Pick the day and the time on the card over the 3D view, or play the day through. The house, the roof and the ground cast their shadows for that moment.</p>
       <h3>Shadows on 21 June</h3>
       <label className="check">
         <input type="checkbox" checked={planShadows} onChange={e => useSun.getState().setPlanShadows(e.target.checked)} />
         Show them on the plan at 9 am, 12 pm and 3 pm
       </label>
       {plan && survey && terrain ? <SunFindings plan={plan} survey={survey} terrain={terrain} earth={earth} /> : <p className="muted small">The shadows need the survey&rsquo;s ground.</p>}
-      <p className="muted small">
+      <p className="muted small explain">
         Shadows are estimates. The walls and roof cast them onto the surveyed ground (the finished ground where it&rsquo;s cut or filled; past the survey, the ground is held at its edge level). Trees, fences and the neighbours&rsquo; houses aren&rsquo;t in
         them.
       </p>

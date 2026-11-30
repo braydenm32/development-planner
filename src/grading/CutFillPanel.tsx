@@ -59,7 +59,7 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
           <HouseEarthNotice plan={plan} survey={survey} earth={earth} />
         </>
       ) : (
-        <p className="muted small">Draw walls on the lowest level, or a concrete slab, or paint ground with the grading brush below, to see cut and fill.</p>
+        <p className="muted small explain">Draw walls on the lowest level, or a concrete slab, or paint ground with the grading brush below, to see cut and fill.</p>
       )}
       <SlopeFields plan={plan} />
       <UnderTheFloor plan={plan} />
@@ -149,7 +149,7 @@ function SlopeFields({ plan }: { plan: Plan }) {
 function HowItWorks() {
   return (
     <div className="cf-how">
-      <p className="muted small">
+      <p className="muted small explain">
         The ground is levelled under slab floors and concrete slabs, cut back under floors on piers to leave room underneath, and brought to a level where you paint it
         with the grading brush. Batters slope from there back to the natural ground. A pool or tank set in the ground is dug straight down to its floor; one above the
         ground stands on a level base of its own.
@@ -159,7 +159,7 @@ function HowItWorks() {
         its loose volume too. Topsoil isn’t stripped separately. Retaining walls stop the batters, so the ground behind them stays as it is,
         unless a wall is given a level for that side; then it’s levelled beside the wall and battered back.
       </p>
-      <p className="muted small">On the plan and in the section, cut is orange with − marks and fill is blue with + marks, darker where it’s deeper, only where earth is moved.</p>
+      <p className="muted small explain">On the plan and in the section, cut is orange with − marks and fill is blue with + marks, darker where it’s deeper, only where earth is moved.</p>
     </div>
   )
 }

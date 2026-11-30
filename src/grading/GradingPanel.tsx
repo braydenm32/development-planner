@@ -65,7 +65,7 @@ export function BrushSection({ plan, earth }: { plan: Plan; earth: Earth | null 
       )}
       {/* On a phone, with the brush in hand, the line above says what it does and the controls come next (AP-07). */}
       {!(brush.on && phone) && (
-        <p className="muted small">
+        <p className="muted small explain">
           Paint ground to bring it to a level. Cut lowers ground above the level and leaves lower ground alone; Fill raises ground below it and leaves higher ground alone.
           Batters slope from the painted edge at the slopes above.
         </p>
@@ -162,7 +162,7 @@ export function SuggestedWalls({ plan, survey, earth }: { plan: Plan; survey: Su
     <section className="grade-panel" aria-label="Suggested retaining walls">
       {suggestions.length ? (
         <>
-          <p className="muted small">Where a wall would do better than a batter, dashed on the plan. Add makes it a real retaining wall; Undo takes it back.</p>
+          <p className="muted small explain">Where a wall would do better than a batter, dashed on the plan. Add makes it a real retaining wall; Undo takes it back.</p>
           <ol className="grade-list">
             {suggestions.map((s, n) => (
               <li key={s.key}>

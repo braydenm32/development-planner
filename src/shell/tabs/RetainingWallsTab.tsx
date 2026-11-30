@@ -253,10 +253,10 @@ function AddByTyping({ d }: { d: Loaded }) {
                   Cancel
                 </button>
               </div>
-              <p className="muted small">Its panel then asks which side the earth is on and how high it is. To start out from the house, add it, then set its gap to the house in its panel.</p>
+              <p className="muted small explain">Its panel then asks which side the earth is on and how high it is. To start out from the house, add it, then set its gap to the house in its panel.</p>
             </>
           ) : (
-            <p className="muted small">Draw the house first: a typed wall starts at one of its corners, or at the end of another retaining wall.</p>
+            <p className="muted small explain">Draw the house first: a typed wall starts at one of its corners, or at the end of another retaining wall.</p>
           )}
         </div>
       )}

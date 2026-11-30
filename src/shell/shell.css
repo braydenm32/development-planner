@@ -2744,3 +2744,12 @@ button.ov-verdict:hover {
 .app-shell.phone kbd {
   display: none;
 }
+
+/* Explanations fold away after a few sessions; the panel's ⓘ brings them back (src/shell/explain.ts). */
+.app-shell.explain-off .explain {
+  display: none;
+}
+
+.panel-explain.on {
+  color: var(--accent, #2346d0);
+}

@@ -69,7 +69,7 @@ export function FloorLevel({ d, info }: { d: Loaded; info: PlacementInfo | null 
   return (
     <div className="place-floor">
       <Num label={sketch ? `${name}, ${aboveStreet(rl)}` : name} unit="RL" value={rl} onCommit={typed} />
-      {sketch && <p className="muted small">The RL is from an assumed RL 100.00 at the street, until a survey gives real levels.</p>}
+      {sketch && <p className="muted small explain">The RL is from an assumed RL 100.00 at the street, until a survey gives real levels.</p>}
       {ask && (
         <div className="notice place-ask" role="alert">
           <p className="small">
@@ -109,7 +109,7 @@ export function FloorLevel({ d, info }: { d: Loaded; info: PlacementInfo | null 
       </div>
       <FloorResult d={d} />
       <BalanceBlock plan={plan} survey={d.survey} terrain={d.terrain} earth={d.earth} />
-      {split && <p className="muted small">Every level moves with it, keeping its height above this one. This is the one place the house’s floor level is set.</p>}
+      {split && <p className="muted small explain">Every level moves with it, keeping its height above this one. This is the one place the house’s floor level is set.</p>}
     </div>
   )
 }
@@ -199,7 +199,7 @@ export function PlaceHouse({ plan, survey, info }: { plan: Plan; survey: Survey;
           Square to boundary
         </button>
       </div>
-      {moving && <p className="muted small">Drag the house on the plan. Its distance to each side shows as it moves. Hold Shift to keep it straight, Esc to put it back.</p>}
+      {moving && <p className="muted small explain">Drag the house on the plan. Its distance to each side shows as it moves. Hold Shift to keep it straight, Esc to put it back.</p>}
       <Num label="Turned clockwise" unit="°" value={clockwiseOf(plan.placement.rotation)} onCommit={cw => turnHouse(plan, rotationFromClockwise(cw))} />
     </section>
   )

@@ -87,6 +87,7 @@ import { dockedWidth, toggleDocked, useDock, useDockable, useDocked } from './do
 import { DockHandle } from './DockHandle'
 import { closeSteps, openSteps, toggleSteps, useStepsPanel } from '../steps/store'
 import './fonts.css'
+import { useExplain } from './explain'
 import './shell.css'
 import '../phone/phone.css'
 // After the phone's rules, which it adjusts for a window both short and narrow (400% zoom).
@@ -118,6 +119,7 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
   const route = useRouter(s => s.route)
   const plan = usePlan(s => s.plan)
   const phone = usePhone()
+  const explainOn = useExplain(s => s.on)
   useTipDismiss()
   const [palette, setPalette] = useState(false)
   const [menu, setMenu] = useState<{ open: boolean; focus: string | null }>({ open: false, focus: null })
@@ -387,7 +389,7 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
 
   return (
     <ShellContext.Provider value={data}>
-      <div ref={shellRef} className={`app-shell${phone ? ' phone' : ''}${presenting ? ' presenting' : ''}`}>
+      <div ref={shellRef} className={`app-shell${phone ? ' phone' : ''}${presenting ? ' presenting' : ''}${explainOn ? '' : ' explain-off'}`}>
         <SkipLinks />
         <AreaNav route={route} go={tapTo} variant="rail" />
         {route.kind === 'projects' ? (
@@ -500,6 +502,8 @@ interface AreaViewProps {
 
 /** An area: its tabs, the strip, and the canvas with what floats on it. */
 function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKey, presenting, setPresenting, topRight, overview, setOverview, panelHidden, setPanelHidden, run, go }: AreaViewProps) {
+  const explainOn = useExplain(s => s.on)
+  const toggleExplain = useExplain(s => s.toggle)
   const area = areaById(route.area)!
   const tab = tabOf(area, route.tab)!
   const tabKey = `${area.id}/${tab.id}`
@@ -778,6 +782,15 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
                       <h2>{tab.label}</h2>
                       {!inTab && subtitle && <p className="muted">{subtitle}</p>}
                     </div>
+                    <button
+                      className={`icon-button panel-explain${explainOn ? ' on' : ''}`}
+                      onClick={toggleExplain}
+                      aria-pressed={explainOn}
+                      aria-label="Explanations in the panels"
+                      title={explainOn ? 'Hide the explanations' : 'Show what this panel is for and how it works'}
+                    >
+                      <Icon name="info" size={16} />
+                    </button>
                     {dockable && (
                       <button
                         className={`icon-button panel-dock${docked ? ' on' : ''}`}

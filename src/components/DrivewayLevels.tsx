@@ -134,7 +134,7 @@ export function DrivewayLevels({ plan, area, survey, terrain, earth }: Props) {
           </p>
         </>
       ) : (
-        <p className="muted small">Give the drive a level at the street or the garage to see the grade it will be built to.</p>
+        <p className="muted small explain">Give the drive a level at the street or the garage to see the grade it will be built to.</p>
       )}
     </div>
   )

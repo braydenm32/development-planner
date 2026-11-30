@@ -189,7 +189,7 @@ export function LevelsBody({ plan, beforePick, survey, terrain }: { plan: Plan; 
           </div>
         </div>
       )}
-      <p className="muted small">
+      <p className="muted small explain">
         A level above starts with a copy of the external walls below it. A level below or beside starts empty, for a split level drawn beside the others.
       </p>
     </>

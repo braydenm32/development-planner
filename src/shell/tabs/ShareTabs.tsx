@@ -59,7 +59,7 @@ function DaPackPointer() {
   return (
     <>
       <h3>DA pack (PDF)</h3>
-      <p className="muted small">A concept pack to start a development application with, with title blocks and a checklist. It’s with the checks now.</p>
+      <p className="muted small explain">A concept pack to start a development application with, with title blocks and a checklist. It’s with the checks now.</p>
       <button className="secondary" onClick={go}>
         Open Approvals › DA pack
       </button>

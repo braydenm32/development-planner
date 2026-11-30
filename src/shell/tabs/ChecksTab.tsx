@@ -156,14 +156,14 @@ function Checks({ d }: { d: Loaded }) {
             <li key={t}>{t}</li>
           ))}
         </ul>
-        {c.measures.trees.length === 0 && <p className="muted small">Trees and their protection zones join the checks once they’re added under Site › Features, with a trunk size.</p>}
+        {c.measures.trees.length === 0 && <p className="muted small explain">Trees and their protection zones join the checks once they’re added under Site › Features, with a trunk size.</p>}
         {unsized > 0 && (
           <p className="muted small">
             {unsized} tree{unsized > 1 ? 's have' : ' has'} no trunk size, so no protection zone to check. Add it under Site › Features.
           </p>
         )}
       </details>
-      <p className="muted small">A guide to the rules as we read them, not legal advice. OK is not an approval.</p>
+      <p className="muted small explain">A guide to the rules as we read them, not legal advice. OK is not an approval.</p>
       <Caveat />
     </div>
   )

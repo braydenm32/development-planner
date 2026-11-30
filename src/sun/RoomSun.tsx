@@ -29,7 +29,7 @@ export function RoomSun({ plan, room, survey, terrain, earth }: Props) {
         <input type="checkbox" checked={living} onChange={e => usePlan.getState().commit(p => updateRoom(p, room.id, { living: e.target.checked }))} />
         Living area: check its winter sun
       </label>
-      <p className="muted small">Site › Sun works out the midwinter sun on each living area. The tick follows the room’s type until you change it.</p>
+      <p className="muted small explain">Site › Sun works out the midwinter sun on each living area. The tick follows the room’s type until you change it.</p>
       {living && <RoomHours plan={plan} room={room} survey={survey} terrain={terrain} earth={earth} />}
     </div>
   )

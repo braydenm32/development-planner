@@ -195,7 +195,7 @@ function AddWall({ plan, level, rows }: { plan: Plan; level: string; rows: PlanR
               onChange={setFrom}
             />
           ) : (
-            <p className="muted small">It starts from a point you type. Pick a wall in the list to carry on from one of its ends instead.</p>
+            <p className="muted small explain">It starts from a point you type. Pick a wall in the list to carry on from one of its ends instead.</p>
           )}
           {start === 'point' && (
             <>
@@ -216,7 +216,7 @@ function AddWall({ plan, level, rows }: { plan: Plan; level: string; rows: PlanR
               {problem}
             </p>
           )}
-          <p className="muted small">It is the kind and thickness the Wall tool is set to. Each wall added is picked, so the next carries on from its end: type the sides one after another to go round a room.</p>
+          <p className="muted small explain">It is the kind and thickness the Wall tool is set to. Each wall added is picked, so the next carries on from its end: type the sides one after another to go round a room.</p>
         </div>
       )}
     </>
@@ -272,7 +272,7 @@ function AddOpening({ plan, level, walls }: { plan: Plan; level: string; walls: 
               <p className="muted small">It is the size the {OPENING_NAMES[kind]} tool is set to, and is kept clear of the wall’s ends.</p>
             </>
           ) : (
-            <p className="muted small">Pick a wall in the Walls list first: the door or window goes into it.</p>
+            <p className="muted small explain">Pick a wall in the Walls list first: the door or window goes into it.</p>
           )}
         </div>
       )}
@@ -334,10 +334,10 @@ export function FurnitureOnPlan({ plan }: { plan: Plan }) {
               {problem}
             </p>
           )}
-          <p className="muted small">It goes in the middle of the room, with no need to click on the plan.</p>
+          <p className="muted small explain">It goes in the middle of the room, with no need to click on the plan.</p>
         </div>
       ) : (
-        <p className="muted small">Name a room on this level first (the Room tool, R), then a piece can go into it without clicking on the plan.</p>
+        <p className="muted small explain">Name a room on this level first (the Room tool, R), then a piece can go into it without clicking on the plan.</p>
       )}
       <h3>Furniture on this level ({rows.length})</h3>
       <PickRows rows={rows} level={level} label="Furniture on this level" empty="No furniture on this level yet." />

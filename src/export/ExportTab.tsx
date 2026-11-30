@@ -59,7 +59,7 @@ export function ExportTab() {
     <>
       <DesktopFolders />
       <h3>DXF for your surveyor or engineer</h3>
-      <p className="muted small">On the survey’s own eastings and northings, so it lays straight over their file.</p>
+      <p className="muted small explain">On the survey’s own eastings and northings, so it lays straight over their file.</p>
       <details className="sh-whats">
         <summary>What’s in it</summary>
         <p className="muted small">
@@ -77,7 +77,7 @@ export function ExportTab() {
       {dxfError && <p className="error">{dxfError}</p>}
 
       <h3>Pictures</h3>
-      <p className="muted small">A PNG of what the plan or the 3D view shows now. For 3D, open it from the top bar first.</p>
+      <p className="muted small explain">A PNG of what the plan or the 3D view shows now. For 3D, open it from the top bar first.</p>
       <div className="row">
         <button className="secondary" onClick={() => void picture('plan')}>
           Plan picture (PNG)
@@ -89,7 +89,7 @@ export function ExportTab() {
       {error && <p className="notice small">{error}</p>}
 
       <h3>3D model</h3>
-      <p className="muted small">
+      <p className="muted small explain">
         The house and the block as the 3D view shows them, in real metres, for other 3D programs. Pick the one your program reads:
       </p>
       <ul className="muted small model-formats">
@@ -111,7 +111,7 @@ export function ExportTab() {
       </ul>
       <details className="sh-whats">
         <summary>What’s in it</summary>
-        <p className="muted small">
+        <p className="muted small explain">
           The ground and the block, then each level in its own group: walls with their openings, floors and slabs, roofs, stairs, retaining walls, the
           driveway and outdoor areas, and furniture, each named (“Ground floor outside walls”) and in its own colour. In the .glb and OBJ, Y is up and north is −Z;
           in the .dae, .ifc and .stl, Z is up and north is +Y. The origin is the middle of the block at the bottom of the block’s base; the file notes its easting,
@@ -173,7 +173,7 @@ export function ExportTab() {
           </table>
         </div>
       )}
-      <p className="muted small">Sizes in millimetres; the sill is the height of the bottom above the floor.</p>
+      <p className="muted small explain">Sizes in millimetres; the sill is the height of the bottom above the floor.</p>
       <div className="row">
         <button className="secondary" disabled={rows.length === 0} onClick={() => saveScheduleCsv(d.plan)}>
           Download schedule (CSV)

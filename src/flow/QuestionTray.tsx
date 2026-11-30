@@ -209,7 +209,7 @@ function Row({ q, phone, answer, fold }: { q: Question; phone: boolean; answer: 
   else
     action = (
       <button type="button" className="q-go" onClick={answer}>
-        Answer
+        {q.kind === 'floor-type' ? 'Change' : 'Answer'}
       </button>
     )
   return (

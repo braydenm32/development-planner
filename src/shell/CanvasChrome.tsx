@@ -202,7 +202,7 @@ export function ToolCard({ compact = false }: { compact?: boolean }) {
       </header>
       {shown &&
         (tool === 'move' ? (
-          <p className="muted small">Drag the house on the plan to move it. Its distance to each side of the block shows as you go.</p>
+          <p className="muted small explain">Drag the house on the plan to move it. Its distance to each side of the block shows as you go.</p>
         ) : folded ? (
           <div className="tool-options">
             {tool === 'roof' && <RoofModeSwitch />}
@@ -354,6 +354,10 @@ function ViewBar({ canvas, up, run }: ControlsProps) {
           <Ctl icon="fitHouse" label="Fit house" onClick={() => run('fit-house')} />
           {touch?.phone && touch.viewOnly && <MeasureCtl />}
         </>
+      ) : touch?.phone && !slim ? (
+        // A phone's 3D view: one View button for the camera's buttons, so they don't cover a third
+        // of the model (U11, R6). Pinch, drag and two-finger turn do the same without it.
+        <PhoneViewSheet up={up} run={run} />
       ) : (
         <>
           {/* A press each, where a wheel, a drag or a pinch was the only way (the arrow keys and + and − do the same). */}
@@ -369,8 +373,34 @@ function ViewBar({ canvas, up, run }: ControlsProps) {
           {!slim && <SunCtl />}
         </>
       )}
-      <Ctl icon="download" label="Picture" onClick={() => run('save-picture')} />
-      {!slim && <Ctl icon="north" label="North up" pressed={up === 0} onClick={() => run('north-up')} />}
+      {!(touch?.phone && canvas === '3d' && !slim) && (
+        <>
+          <Ctl icon="download" label="Picture" onClick={() => run('save-picture')} />
+          {!slim && <Ctl icon="north" label="North up" pressed={up === 0} onClick={() => run('north-up')} />}
+        </>
+      )}
     </div>
+  )
+}
+
+/** The phone's 3D camera buttons, in a sheet behind one View button. */
+function PhoneViewSheet({ up, run }: Pick<ControlsProps, 'up' | 'run'>) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Ctl icon="sliders" label="View" pressed={open} onClick={() => setOpen(!open)} />
+      {open && (
+        <div className="view-sheet" role="group" aria-label="Camera">
+          <ZoomButtons onZoom={dir => useCamera.getState().nudge({ zoom: dir })} />
+          <TurnButtons />
+          <Ctl icon="rotate" label="Reset camera" onClick={() => run('reset-camera')} />
+          <WalkButton />
+          <PhotoViewButton />
+          <SunCtl />
+          <Ctl icon="download" label="Picture" onClick={() => run('save-picture')} />
+          <Ctl icon="north" label="North up" pressed={up === 0} onClick={() => run('north-up')} />
+        </div>
+      )}
+    </>
   )
 }

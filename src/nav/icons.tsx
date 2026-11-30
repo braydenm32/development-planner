@@ -35,6 +35,7 @@ const ICONS = {
   chevR: '<path d="m9.5 6.5 5.5 5.5-5.5 5.5"/>',
   chevL: '<path d="m14.5 6.5-5.5 5.5 5.5 5.5"/>',
   chevU: '<path d="m6.5 14.5 5.5-5.5 5.5 5.5"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.3"/>',
   warn: '<path d="M12 4.2 21 19.5H3z"/><path d="M12 10v4.2M12 16.8v.3"/>',
   download: '<path d="M12 4v11"/><path d="m7.5 10.8 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/>',
   cube: '<path d="M12 3.2 20 7.6v8.8L12 20.8l-8-4.4V7.6z"/><path d="m4 7.6 8 4.4 8-4.4M12 12v8.8"/>',

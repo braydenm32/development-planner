@@ -101,7 +101,7 @@ export function FinishesPanel({ plan }: { plan: Plan }) {
   const f = plan.finishes
   return (
     <div className="finishes">
-      <p className="muted small">Finishes change only the picture: the drawings, numbers and costs stay as they are.</p>
+      <p className="muted small explain">Finishes change only the picture: the drawings, numbers and costs stay as they are.</p>
 
       <h3>Outside walls</h3>
       <Kinds label="Outside wall finish" value={r.walls} options={WALL_FINISHES} onPick={k => commit(p => pickWallFinish(p, k))} />
@@ -157,7 +157,7 @@ function LowerWalls({ plan }: { plan: Plan }) {
             check={v => (v > high - MIN_BAND + 1e-9 ? `Max ${mm(high - MIN_BAND)} mm: the lowest outside wall is ${mm(high)} mm high` : null)}
             onCommit={lowerTo => commit(p => withFinishes(p, { lowerTo }))}
           />
-          <p className="muted small">Above each floor, on every outside wall that doesn’t have its own finish.</p>
+          <p className="muted small explain">Above each floor, on every outside wall that doesn’t have its own finish.</p>
         </>
       )}
     </div>
@@ -167,7 +167,7 @@ function LowerWalls({ plan }: { plan: Plan }) {
 /** Says how many walls have a finish of their own (set on a wall's card), with a way to put them all back. */
 function OwnFinishWalls({ plan }: { plan: Plan }) {
   const n = wallsWithOwnFinish(plan).length
-  if (!n) return <p className="muted small">To give one wall its own finish, or two finishes, select it on the plan.</p>
+  if (!n) return <p className="muted small explain">To give one wall its own finish, or two finishes, select it on the plan.</p>
   return (
     <p className="small own-finish-walls">
       {n === 1 ? '1 wall has its own finish.' : `${n} walls have their own finish.`}{' '}

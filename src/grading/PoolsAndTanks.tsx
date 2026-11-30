@@ -34,7 +34,7 @@ export function PoolsAndTanks({ plan, earth }: { plan: Plan; earth: Earth | null
           ))}
         </ul>
       ) : (
-        <p className="muted small">None yet. A pool or tank set in the ground is the deepest dig on most blocks.</p>
+        <p className="muted small explain">None yet. A pool or tank set in the ground is the deepest dig on most blocks.</p>
       )}
       <div className="row">
         <button className="secondary" onClick={() => startGroundPiece('pool')}>
@@ -44,7 +44,7 @@ export function PoolsAndTanks({ plan, earth }: { plan: Plan; earth: Earth | null
           Add a water tank
         </button>
       </div>
-      <p className="muted small">They’re placed with the Furniture tool. Pick one to set how deep it goes and where its top edge is.</p>
+      <p className="muted small explain">They’re placed with the Furniture tool. Pick one to set how deep it goes and where its top edge is.</p>
     </section>
   )
 }

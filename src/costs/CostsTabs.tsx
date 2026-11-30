@@ -655,7 +655,7 @@ export function MaterialsTab() {
   return d ? (
     <>
       <MaterialRows d={d} detail />
-      <p className="muted small">Each choice shows what it adds or saves against the one picked now, with every other line as it is. How the floor is built is chosen in Design › Levels, where it also sets the earthworks.</p>
+      <p className="muted small explain">Each choice shows what it adds or saves against the one picked now, with every other line as it is. How the floor is built is chosen in Design › Levels, where it also sets the earthworks.</p>
     </>
   ) : (
     <Waiting />
@@ -764,7 +764,7 @@ function QuotesBody({ d }: { d: Loaded }) {
       {elsewhere.length > 0 && (
         <>
           <h3>Not in the estimate now</h3>
-          <p className="muted small">The design has nothing for these lines at the moment (a door type removed, say). Their quotes are kept until you remove them.</p>
+          <p className="muted small explain">The design has nothing for these lines at the moment (a door type removed, say). Their quotes are kept until you remove them.</p>
           {elsewhere.map(([id, q]) => (
             <div key={id} className="cq-row">
               <div className="cq-head">
@@ -837,7 +837,7 @@ export function RatesSection() {
   const resetAll = () => commit(x => ({ ...x, rates: {}, margin: MARGIN, contingency: CONTINGENCY }))
   return (
     <div className="costs-rates">
-      <p className="muted small">
+      <p className="muted small explain">
         Dollars per unit, GST included. Fit-out rates are for a mid finish; Materials › Finish scales them. A change applies to this project only, and Undo takes it
         back.
       </p>

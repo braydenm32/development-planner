@@ -80,7 +80,7 @@ export function Site3dTab() {
     <>
       <ViewToggles view={view} onChange={set} />
       {/* One home for each switch and button: the 3D view's own Show menu and Reset camera. */}
-      <p className="muted small">The roof, each level, trees and furniture are under Show, at the top of the 3D view. Reset camera is at its bottom right.</p>
+      <p className="muted small explain">The roof, each level, trees and furniture are under Show, at the top of the 3D view. Reset camera is at its bottom right.</p>
       {survey && terrain && <StreetSideLink survey={survey} terrain={terrain} />}
       <PhotoViewsSection />
     </>

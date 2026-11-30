@@ -78,7 +78,7 @@ export function TransformTools({ plan }: { plan: Plan }) {
           Move {it}
         </button>
       </div>
-      <p className="muted small">A minus number goes left or down. Walls joined to a wall that moves stretch to follow, as when it’s dragged.</p>
+      <p className="muted small explain">A minus number goes left or down. Walls joined to a wall that moves stretch to follow, as when it’s dragged.</p>
       <h3>Turn</h3>
       <Num label="Turn clockwise" unit="°" value={deg} min={-360} max={360} onCommit={setDeg} />
       <div className="row">
@@ -112,7 +112,7 @@ export function TransformTools({ plan }: { plan: Plan }) {
               </button>
             ))}
           </div>
-          <p className="muted small">Each moves to the edge, or the middle, of the group. Walls joined to one another move as one.</p>
+          <p className="muted small explain">Each moves to the edge, or the middle, of the group. Walls joined to one another move as one.</p>
         </>
       )}
     </details>
@@ -129,7 +129,7 @@ export function FlipPlanSection() {
     change(p => flipPlan(p, flipAxisOf(axes.right, way)), `The plan is flipped ${way === 'left-right' ? 'left to right' : 'top to bottom'}, on every level`, 'There’s nothing drawn to flip yet.')
   return (
     <>
-      <p className="muted small">
+      <p className="muted small explain">
         Mirror the whole house to suit the block, say to put the garage on the other side. Every level flips together about the middle of the house, which stays where it is on the block. One Undo puts it
         back.
       </p>
@@ -141,7 +141,7 @@ export function FlipPlanSection() {
           Flip top–bottom
         </button>
       </div>
-      <p className="muted small">
+      <p className="muted small explain">
         Retaining walls, driveways and gardens flip with the house, so check them against the block afterwards. Sketch lines stay put. To flip or turn only part of the plan, pick it and use Move, turn or flip on
         its card.
       </p>
