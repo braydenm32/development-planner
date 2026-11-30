@@ -9,7 +9,7 @@ import { withEdge } from '../../plan/edges'
 import { earthFrom, earthInputs } from '../../plan/useEarthworks'
 import { readSite } from '../../safety/files'
 import { parseProjectFile } from '../../share/project'
-import { changeFacts, changeRows, compareEdges, previewChange } from '../changePreview'
+import { changeFacts, changeRows, compareEdges, previewChange } from '../previewFigures'
 import { impliedWalls } from '../implied'
 import { levelledThings } from '../things'
 

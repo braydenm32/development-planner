@@ -13,7 +13,7 @@ import type { EdgeChoice, Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { showToast } from '../safety/store'
-import { changeRows, compareEdges, previewChange, type ChangeColumn } from './changePreview'
+import { changeRows, compareEdges, previewChange, type ChangeColumn } from './previewFigures'
 import { useCountFails } from './countFails'
 
 interface Ground {
