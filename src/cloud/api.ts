@@ -5,7 +5,9 @@
 // On GitHub Pages there is no /api/: health() says so and nothing else is ever called.
 
 import type { ProjectMeta } from '../projects/types'
+import { isDesktop } from '../desktop/bridge'
 import { apiBase, signedInWith } from './endpoint'
+import { HUMAN_HEADER, humanToken, turnstileSiteKey, type HumanAction } from './turnstile'
 
 export const CSRF_HEADER = 'x-bhp'
 /** Records are uploaded in parts of this size (the Worker's PART_MAX). */
@@ -86,6 +88,8 @@ export interface Health {
   signup: Signup
   /** Whether this cloud can email sign-in codes (worker/src/emailAuth.ts). */
   email: boolean
+  /** Whether creating an account and asking for an email code need the Turnstile check (worker/src/turnstile.ts). */
+  human: boolean
 }
 
 /** A sign-in link for the desktop app (worker/src/appLink.ts). */
@@ -156,11 +160,25 @@ export interface ApiOptions {
   /** Where the API is: the app's own base + api/ (so a build for a sub-path finds it too). */
   base?: string
   fetch?: typeof fetch
+  /** The Turnstile site key (this build's VITE_TURNSTILE_SITE_KEY unless given; null for none). */
+  siteKey?: string | null
+  /** Gets a Turnstile token for a step (Cloudflare's widget unless given). */
+  humanToken?: (action: HumanAction, siteKey: string) => Promise<string>
 }
 
 export function createCloudApi(opts: ApiOptions = {}): CloudApi {
   const base = opts.base ?? apiBase()
   const doFetch = opts.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init))
+  const siteKey = opts.siteKey !== undefined ? opts.siteKey : turnstileSiteKey()
+  const getToken = opts.humanToken ?? humanToken
+  /** What health() last said: whether the Worker checks tokens. */
+  let checks = false
+
+  /** The token header for a guarded step, when both this build and the Worker have the check on. The desktop window can't run the widget. */
+  async function human(action: HumanAction): Promise<Record<string, string>> {
+    if (!checks || !siteKey || isDesktop()) return {}
+    return { [HUMAN_HEADER]: await getToken(action, siteKey) }
+  }
 
   async function call(path: string, init: RequestInit = {}): Promise<Response> {
     const method = init.method ?? 'GET'
@@ -187,7 +205,7 @@ export function createCloudApi(opts: ApiOptions = {}): CloudApi {
     return body as T
   }
 
-  const post = <T,>(path: string, body: unknown = {}) => json<T>(path, { method: 'POST', body: JSON.stringify(body) })
+  const post = <T,>(path: string, body: unknown = {}, headers?: Record<string, string>) => json<T>(path, { method: 'POST', body: JSON.stringify(body), headers })
   const enc = encodeURIComponent
 
   return {
@@ -195,11 +213,13 @@ export function createCloudApi(opts: ApiOptions = {}): CloudApi {
     async health() {
       const res = await call('health')
       if (!res.ok || !res.headers.get('content-type')?.includes('json')) return null
-      const body = (await res.json().catch(() => null)) as { app?: string; signup?: Signup; email?: boolean } | null
-      return body?.app === 'block-and-house-planner' ? { signup: body.signup ?? 'closed', email: body.email === true } : null
+      const body = (await res.json().catch(() => null)) as { app?: string; signup?: Signup; email?: boolean; human?: boolean } | null
+      if (body?.app !== 'block-and-house-planner') return null
+      checks = body.human === true
+      return { signup: body.signup ?? 'closed', email: body.email === true, human: checks }
     },
     session: async () => (await json<{ user: CloudUser | null }>('session')).user,
-    signupOptions: (name, invite) => post('auth/signup/options', { name, invite }),
+    signupOptions: async (name, invite) => post('auth/signup/options', { name, invite }, await human('signup')),
     signupVerify: (challengeId, response, invite) => post('auth/signup/verify', { challengeId, response, invite }),
     loginOptions: () => post('auth/login/options'),
     loginVerify: (challengeId, response) => post('auth/login/verify', { challengeId, response }),
@@ -208,7 +228,7 @@ export function createCloudApi(opts: ApiOptions = {}): CloudApi {
     passkeyOptions: () => post('auth/passkey/options'),
     passkeyVerify: async (challengeId, response) => void (await post('auth/passkey/verify', { challengeId, response })),
     newRecoveryCode: async () => (await post<{ recoveryCode: string }>('auth/recovery-code')).recoveryCode,
-    emailCode: async email => void (await post('auth/email/start', { email })),
+    emailCode: async email => void (await post('auth/email/start', { email }, await human('email-signin'))),
     emailSignIn: (email, code) => post('auth/email/verify', { email, code }),
     linkStart: () => post('app/link'),
     async linkClaim(code, secret) {

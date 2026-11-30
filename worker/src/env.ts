@@ -73,4 +73,12 @@ export interface Env {
    * has to be one verified in Resend.
    */
   EMAIL_FROM?: string
+  /**
+   * The Turnstile widget's site key (public): the same one the app is built with
+   * (VITE_TURNSTILE_SITE_KEY), passed by the deploy from the TURNSTILE_SITE_KEY repo variable.
+   * With TURNSTILE_SECRET it turns the bot check on (./turnstile.ts).
+   */
+  TURNSTILE_SITE_KEY?: string
+  /** The widget's secret key (wrangler secret put TURNSTILE_SECRET), for siteverify. */
+  TURNSTILE_SECRET?: string
 }

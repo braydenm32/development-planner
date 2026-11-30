@@ -193,6 +193,15 @@ describe('email sign-in in the app (Resend stubbed: nothing reaches the network)
     expect(on.useCloud.getState()).toMatchObject({ phase: 'signed-out', email: true })
   })
 
+  it('knows when the cloud asks for the bot check (the desktop window then sends email sign-in to the browser)', async () => {
+    const off = await freshApp(testServer().fetch)
+    await off.startCloud()
+    expect(off.useCloud.getState().human).toBe(false)
+    const on = await freshApp(testServer({ TURNSTILE_SITE_KEY: '1x00000000000000000000AA', TURNSTILE_SECRET: '1x0000000000000000000000000000000AA' }).fetch)
+    await on.startCloud()
+    expect(on.useCloud.getState()).toMatchObject({ phase: 'signed-out', human: true })
+  })
+
   it('asks once for an email after a new account’s code is kept, then reviews the upload', async () => {
     const { mail, server } = emailing()
     const app = await freshApp(server.fetch)

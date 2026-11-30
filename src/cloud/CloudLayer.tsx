@@ -14,6 +14,7 @@ import { codeDigits, couldBeEmail } from './emailCode'
 import { isDesktop } from '../desktop/bridge'
 import { CLOUD_ORIGIN } from './endpoint'
 import { passkeysWork } from './passkeys'
+import { setHumanHost } from './turnstile'
 import { cloudActions, startCloud, useCloud, type SignInReason } from './state'
 import { chipLook, longDate, megabytes, projects } from './words'
 import './cloud.css'
@@ -70,6 +71,8 @@ function Sheet({ title, children, closable = true, wide }: { title: string; chil
           {/* Every one of these talks to the cloud. */}
           <NeedsConnection />
           {children}
+          {/* Cloudflare's bot check (./turnstile.ts), when a step needs it: empty unless it asks for a click. */}
+          <div className="cl-human" ref={setHumanHost} />
         </div>
       </div>
     </div>
@@ -108,7 +111,8 @@ const SITE = CLOUD_ORIGIN.replace(/^https:\/\//, '')
 /** The desktop app's sign-in: through the browser, where the passkey is; or a code by email. */
 function DesktopSignInSheet() {
   const busy = useCloud(s => s.busy)
-  const email = useCloud(s => s.email)
+  // With the bot check on, email codes are asked for in the browser: this window can't run it.
+  const email = useCloud(s => s.email && !s.human)
   const reason = useCloud(s => s.reason)
   const why = reason === 'share' ? REASONS.share : null
   return (

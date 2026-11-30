@@ -7,6 +7,9 @@ name: Deploy to Cloudflare
 # Needs the CLOUDFLARE_API_TOKEN secret; CLOUDFLARE_ACCOUNT_ID is optional when the token can
 # see only one account. SIGNUP_INVITE_CODE (optional) lets anyone with that code make an account.
 # RESEND_API_KEY (optional) turns on emailed sign-in codes, the backup to passkeys.
+# The TURNSTILE_SITE_KEY repo variable (public, optional) goes into the app and the Worker; with the
+# Worker's TURNSTILE_SECRET (set in Cloudflare, see README › The cloud's bot check) it turns on the
+# Turnstile bot check on sign-up, email codes and desktop app links.
 
 on:
   push:
@@ -42,6 +45,8 @@ jobs:
       - run: npx tsc -b
       # The app at the Worker's root (Pages builds it for /development-planner/).
       - run: npx vite build
+        env:
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
 
       - name: Find or make the database and the KV namespace
         id: prepare
@@ -58,8 +63,13 @@ jobs:
         env:
           INVITE: ${{ secrets.SIGNUP_INVITE_CODE }}
           RESEND: ${{ secrets.RESEND_API_KEY }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: |
           args=(deploy --config wrangler.deploy.toml)
+          # The site key is public (it's in the app too); the Worker checks tokens only once it has it.
+          if [ -n "$TURNSTILE_SITE_KEY" ]; then
+            args+=(--var "TURNSTILE_SITE_KEY:$TURNSTILE_SITE_KEY")
+          fi
           if [ -n "$INVITE" ] || [ -n "$RESEND" ]; then
             node -e 'const e = process.env, s = {}; if (e.INVITE) s.INVITE_CODE = e.INVITE; if (e.RESEND) s.RESEND_API_KEY = e.RESEND; require("fs").writeFileSync(e.RUNNER_TEMP + "/secrets.json", JSON.stringify(s))'
             args+=(--secrets-file "$RUNNER_TEMP/secrets.json")
