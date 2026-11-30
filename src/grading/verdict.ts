@@ -1,6 +1,6 @@
 // The earthworks in one answer (NU-10): how much digging, which walls, what it costs, and whether
 // anything needs doing. The numbers come from the strip's own helper (useKeyNumbers) and the
-// estimate's own lines (Costs › Estimate), so they read the same as there.
+// estimate's own lines (Review › Estimate), so they read the same as there.
 
 import { ENGINEER_TEXT } from '../checks/engineer'
 import type { Estimate } from '../costs/estimate'

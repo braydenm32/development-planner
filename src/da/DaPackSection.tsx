@@ -1,4 +1,4 @@
-// Approvals › DA pack (PDF): the site details and revision for the title blocks, and the
+// Share › DA pack (PDF): the site details and revision for the title blocks, and the
 // download. The pack goes to this device only, since it carries the site's address: no share
 // sheet, no upload. The details are the project's own (./details.ts), never on a share link.
 
@@ -58,7 +58,7 @@ export function DaPackSection(p: PdfInput) {
   const route = packRoute(p.plan)
   const toChecks = () => {
     const r = useRouter.getState().route
-    if (r.kind === 'app') navigate(tabRoute(r, 'approvals', 'checks'))
+    if (r.kind === 'app') navigate(tabRoute(r, 'review', 'checks'))
   }
   return (
     <>
@@ -68,7 +68,7 @@ export function DaPackSection(p: PdfInput) {
       </p>
       <details className="sh-whats">
         <summary>What’s in it</summary>
-        <p className="muted small">
+        <p className="muted small explain">
           A cover checklist of what a DA for a new house usually needs, the plans, elevations and sections, shadow diagrams, a cut and fill plan, the
           stormwater concept and a table of the planning controls, each sheet with a title block. Every page is in it, whatever is ticked above.
         </p>

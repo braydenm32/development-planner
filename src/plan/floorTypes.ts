@@ -11,7 +11,7 @@ import type { Level, Plan, Room, Wall } from './model'
 /**
  * What a floor type does to the ground under it:
  * `pad` levels it (cut and fill) to a pad under the floor, as a slab on ground does;
- * `natural` leaves it as it is, with the gap under floors on piers kept clear (Earthworks › Ground, Under the floor).
+ * `natural` leaves it as it is, with the gap under floors on piers kept clear (Design › Ground › Levelling, Under the floor).
  */
 export type GroundUnder = 'pad' | 'natural'
 

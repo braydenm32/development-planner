@@ -35,19 +35,22 @@ export interface Screen {
   overview: boolean
 }
 
+/** Review's tabs that read the plan's checks (its cost tabs aren't locked). */
+const READS = new Set(['review/checks', 'review/basix', 'review/stormwater'])
+
 /**
- * Whether View on a phone locks a tab's panel: the ones that change the plan (Design and
- * Earthworks) and the site's features. The rest of Site only sets what the views show. Design ›
+ * Whether View on a phone locks a tab's panel: the ones that change the plan (Design, its Ground
+ * among them), Review's checks and the site's features. The rest of Site only sets what the views show. Design ›
  * Sections is for looking at drawings, so it stays open; it keeps its own line tools for Edit.
  */
 export const panelLocked = (phone: boolean, editing: boolean, tabKey: string) =>
-  phone && !editing && tabKey !== 'design/sections' && tabKey !== 'approvals/da-pack' && (tabKey.startsWith('design/') || tabKey.startsWith('earthworks/') || tabKey.startsWith('approvals/') || tabKey === 'site/features')
+  phone && !editing && tabKey !== 'design/sections' && (tabKey.startsWith('design/') || READS.has(tabKey) || tabKey === 'site/features')
 
 /**
- * Approvals is read: its locked panels keep what opens and lists live (a check's passes, a group,
+ * Review's checks are read: their locked panels keep what opens and lists live (a check's passes, a group,
  * the CDC / DA route to compare), and lock only the answers typed into them (PH-07).
  */
-export const panelReads = (tabKey: string) => tabKey.startsWith('approvals/')
+export const panelReads = (tabKey: string) => READS.has(tabKey)
 
 /**
  * A phone's 3D view needs the whole screen, so there a tab's panel starts folded away as a pill:

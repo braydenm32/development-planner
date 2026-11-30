@@ -1,4 +1,4 @@
-// The house's floor level has one home, Earthworks › Place: its box puts the lowest level's floor
+// The house's floor level has one home, Design › Ground › Place: its box puts the lowest level's floor
 // at an RL and every other level moves with it. Every other control that sets a floor (Design ›
 // Levels, Pick a contour, the live section's drag) either does the same for the lowest level or
 // moves only its own level, and says which (FL-02, TI-09). The arithmetic is here, apart from React.

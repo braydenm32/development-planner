@@ -89,7 +89,7 @@ export class OutsideWalls {
    * (`flat` itself when it has no gable end).
    */
   takeGables(roof: Roof, mesh: RoofMesh, flat: THREE.BufferGeometry): THREE.BufferGeometry {
-    if (roof.type !== 'gable') return flat
+    if (roof.type !== 'gable' && roof.type !== 'dutch') return flat
     const walls = this.plan.walls.filter(w => w.level === roof.level && w.kind === 'external')
     const P = mesh.pos
     let zMin = Infinity

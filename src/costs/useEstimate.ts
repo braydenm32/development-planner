@@ -9,7 +9,7 @@ import { useCosts } from './store'
 
 /** The design's quantities, from the same helpers as the panels that show them. */
 export function useQuantities(d: Loaded): DesignQuantities {
-  // Retaining walls against the finished ground, as Earthworks › Walls measures them.
+  // Retaining walls against the finished ground, as Design › Ground › Retaining walls measures them.
   const walls = useRetainingWalls(d.plan, d.survey, d.terrain, d.earth)
   // Cut and fill only once something is levelled, as the strip shows them.
   const earth = d.earth && d.earth.platforms.length > 0 ? d.earth.result : null
@@ -18,7 +18,7 @@ export function useQuantities(d: Loaded): DesignQuantities {
   return useMemo(() => designQuantities(d.plan, earth, walls, implied), [d.plan, earth, walls, implied])
 }
 
-/** The council and pathway the council and government fees go by (Approvals › Checks). */
+/** The council and pathway the council and government fees go by (Review › Checks). */
 export function useFeeContext(d: Loaded): FeeContext {
   const checks = d.plan.checks
   return useMemo(() => feeContextOf({ checks }), [checks])

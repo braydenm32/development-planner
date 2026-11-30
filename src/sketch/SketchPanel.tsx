@@ -78,7 +78,7 @@ function ColourNames() {
   return (
     <details className="sketch-names-box" open={named || undefined}>
       <summary className="small">Name the colours</summary>
-      <p className="muted small">Say what each colour marks, such as an old fence or a tree's reach. The names show in the Key and on the PDF plans.</p>
+      <p className="muted small explain">Say what each colour marks, such as an old fence or a tree's reach. The names show in the Key and on the PDF plans.</p>
       <div className="sketch-names">
         {SKETCH_COLOURS.map(c => (
           <NameField key={c} colour={c} saved={names?.[c] ?? ''} />
@@ -110,7 +110,7 @@ export function SketchOptions() {
         <SketchColours value={colour} onChange={c => useSketch.getState().setColour(c)} label="Colour of new sketch lines" />
       </div>
       <ColourNames />
-      <p className="muted small">Sketch lines change nothing: no rooms, costs or checks. Walls, areas and every other tool snap to their ends, middles, crossings and centres. Select one to turn it into walls, a retaining wall or an area.</p>
+      <p className="muted small explain">Sketch lines change nothing: no rooms, costs or checks. Walls, areas and every other tool snap to their ends, middles, crossings and centres. Select one to turn it into walls, a retaining wall or an area.</p>
       <div className="row">
         <button className="secondary small" disabled={!count} onClick={() => void clearSketchWithReview()}>
           Clear sketch layer…

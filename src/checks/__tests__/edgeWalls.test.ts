@@ -53,6 +53,6 @@ describe('walls that touch are one wall', () => {
     const earth = earthFrom(s.terrain.grid, s.survey.boundary, earthInputs(base, s.survey))
     const fill = runChecks(measure({ plan: base, survey: s.survey, terrain: s.terrain, earth }), 'cdc', null).find(r => r.id === 'hc-fill')!
     expect(fill.status).toBe('fail')
-    expect(fill.note).toMatch(/What would fix it: lower the floor by about \d\.\d\d m \(Earthworks › Place\), put that part of the house on piers, or move the house uphill\. A retaining wall there doesn’t/)
+    expect(fill.note).toMatch(/What would fix it: lower the floor by about \d\.\d\d m \(Design › Ground › Place\), put that part of the house on piers, or move the house uphill\. A retaining wall there doesn’t/)
   })
 })

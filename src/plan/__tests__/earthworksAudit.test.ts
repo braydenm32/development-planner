@@ -114,7 +114,7 @@ describe('retaining walls named by where they are', () => {
   })
 })
 
-describe('Earthworks › Place', () => {
+describe('Design › Ground › Place', () => {
   it('lists each level with its floor and the ground under it', () => {
     const { plan, survey, terrain } = setup()
     const rows = levelGrounds(plan, survey.origin, terrain.grid)

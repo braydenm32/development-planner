@@ -312,6 +312,6 @@ describe('a split level on the ground with no floor type yet', () => {
     expect(ask().map(q => q.id)).toEqual(['floor-type:level_low'])
     // The middle wing sits on the ground beside it: it's asked too, with nothing held in memory.
     expect(ask(new Set(['level_low', 'level_mid'])).map(q => q.id)).toEqual(['floor-type:level_low', 'floor-type:level_mid'])
-    expect(ask(new Set(['level_mid']), new Set(['level_mid'])).find(q => q.level === 'level_mid')!.detail).toBe('Put off for now. It builds as a framed floor until it’s set.')
+    expect(ask(new Set(['level_mid']), new Set(['level_mid'])).find(q => q.level === 'level_mid')!.title).toBe('Middle level: framed floor for now')
   })
 })

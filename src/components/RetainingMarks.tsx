@@ -17,7 +17,7 @@ interface Props {
   /** House frame to screen pixels, and pixels per metre. */
   toScreen: (p: Vec2) => Vec2
   k: number
-  /** Tag every wall with the ground it holds ("H 1.3"): on Earthworks › Walls. */
+  /** Tag every wall with the ground it holds ("H 1.3"): on Design › Ground › Retaining walls. */
   tags?: boolean
   /** The wall whose row in a list is under the pointer: lit up. */
   hover?: string | null
@@ -36,7 +36,7 @@ function readable(a: Vec2, b: Vec2): number {
 /**
  * On the plan: "Holds back up to …" beside the selected or new retaining wall, on the side it holds,
  * with a marker at its tallest point; and a quiet amber flag on every wall that needs an engineer (needsEngineer).
- * On Earthworks › Walls every wall carries its height ("H 1.3"), and the one pointed at
+ * On Design › Ground › Retaining walls every wall carries its height ("H 1.3"), and the one pointed at
  * in the list is lit up.
  */
 export function RetainingMarks({ plan, walls, origin, ground, show, toScreen: S, k, tags = false, hover = null, changed = null }: Props) {

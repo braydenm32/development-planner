@@ -1,4 +1,4 @@
-// Earthworks › Ground › Under the floor: a line per level saying what its floor type does to the
+// Design › Ground › Levelling › Under the floor: a line per level saying what its floor type does to the
 // ground, and the depths that go with each floor type (CE-08, FL-06, CE-15).
 
 import { renderToStaticMarkup } from 'react-dom/server'

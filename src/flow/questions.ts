@@ -43,7 +43,7 @@ export interface QuestionInput {
   onGround?: ReadonlySet<string>
   offer: OfferState | null
   hints: HintPrefs
-  /** Facts the checks can't work out from the plan (Approvals › Checks' "Add a fact"). */
+  /** Facts the checks can't work out from the plan (Review › Checks' "Add a fact"). */
   facts: number
 }
 
@@ -61,14 +61,14 @@ export function questionsFor(q: QuestionInput): Question[] {
     const walls = plan.walls.filter(w => w.level === l.id && w.kind !== 'retaining')
     const enclosed = planarFaces(walls).some(f => f.area > 0) || plan.rooms.some(r => r.level === l.id)
     if (!enclosed) continue
-    const later = q.dismissed.has(l.id)
+    // A default, said once, not a question that waits (R5): the floor builds as a slab (a framed
+    // floor above the lowest level) until it's changed, and the list offers the change.
     out.push({
       id: `floor-type:${l.id}`,
       kind: 'floor-type',
       level: l.id,
-      title: `Floor type not chosen: ${l.name}`,
-      detail: later ? `Put off for now. It builds as ${isLowestLevel(plan, l.id) ? 'a slab on ground' : 'a framed floor'} until it’s set.` : 'Slab, piers or something else: it changes the earthworks.',
-      fresh: q.ask?.level === l.id,
+      title: `${l.name}: ${isLowestLevel(plan, l.id) ? 'slab on ground' : 'framed floor'} for now`,
+      detail: 'Assumed until you choose. Piers or a suspended floor change the earthworks.',
     })
   }
   if (q.offer) {
@@ -89,8 +89,8 @@ export function questionsFor(q: QuestionInput): Question[] {
   return out
 }
 
-/** How many of them want an answer (a tip is only a suggestion). */
-export const waiting = (qs: Question[]) => qs.filter(x => x.kind !== 'next-step').length
+/** How many of them want an answer (a tip is only a suggestion, and an assumed floor type has a default). */
+export const waiting = (qs: Question[]) => qs.filter(x => x.kind !== 'next-step' && x.kind !== 'floor-type').length
 
 // ---------------------------------------------------------------------------
 // What the list knows from outside the plan: the checks' facts, which the shell works out; and a

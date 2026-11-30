@@ -478,7 +478,7 @@ export function PhotoViewsSection() {
   return (
     <div className="pv-section" id="photo-views">
       <h3>View from a photo</h3>
-      <p className="muted small">See the new house drawn over a photo taken on or near the block, or what a window or deck will look out on.</p>
+      <p className="muted small explain">See the new house drawn over a photo taken on or near the block, or what a window or deck will look out on.</p>
       {photos.length > 0 && (
         <ul className="pv-list">
           {photos.map(p => (

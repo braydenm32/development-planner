@@ -69,7 +69,8 @@ export function ProjectMenu({ open, onOpenChange, focusItem, run }: Props) {
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => onOpenChange(!open)}
-        title="Project menu"
+        // The full name on hover, where the button cuts it short (U12).
+        title={`Project menu: ${title}`}
         // A phone shows only "⋯" (drawn in CSS), which is no name to a screen reader (AX-21).
         aria-label={phone ? `Project menu: ${title}` : undefined}
       >

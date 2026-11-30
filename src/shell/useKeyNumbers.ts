@@ -58,7 +58,7 @@ export interface KeyNumbers {
   retaining: { count: number; length: number; maxHeight: number; face: number; engineer: boolean; implied?: ImpliedTotals | null; impliedTallest?: boolean } | null
   /**
    * Building height: the highest point of the roofs and the walls above the natural ground, the
-   * same measure Approvals › Checks and Design › Sections give (buildingHeight). Null with no house.
+   * same measure Review › Checks and Design › Sections give (buildingHeight). Null with no house.
    */
   height?: number | null
   /** The roof that rises highest above the ground. */
@@ -120,7 +120,7 @@ export function useKeyNumbers(plan: Plan, survey: Survey, terrain: Terrain, eart
     const open = levels.filter(l => l.area <= 0 && plan.walls.some(w => w.level === l.id && !isRetaining(w))).map(l => l.id)
     const r = earth?.result
     const hasEarth = !!r && !!earth && earth.platforms.length > 0
-    // By volume, the one rule Earthworks › Ground uses too (src/grading/balanceStatus.ts).
+    // By volume, the one rule Design › Ground › Levelling uses too (src/grading/balanceStatus.ts).
     const status = hasEarth ? balanceStatus(plan, earth.prep, r) : null
     const bedOnly = status?.kind === 'bed'
     return {

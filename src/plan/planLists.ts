@@ -1,5 +1,5 @@
 // The plan as lists: every wall, door, window, stair and piece of furniture on a level, named so
-// it can be told from the next, for Design › Walls & doors and Design › Furniture. A row picks its
+// it can be told from the next, for Design › Walls & doors and Design › Interior › Furniture. A row picks its
 // item, so everything on the plan can be reached, picked and changed without a pointer (WCAG 2.1.1);
 // the rooms and outdoor areas already have theirs (Design › Rooms & areas). Also here: adding a wall
 // by a typed length and direction, a door or window at a typed distance along a wall, and a piece of

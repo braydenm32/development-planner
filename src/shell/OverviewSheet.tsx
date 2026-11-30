@@ -21,7 +21,7 @@ import type { KeyNumbers, RoofNumbers } from './useKeyNumbers'
 import { hoursText, overText as shadowText, type SunFacts } from '../sun/facts'
 import { selectOnPlan } from './useSite'
 
-const ROOF_NAMES = { hip: 'Hip', gable: 'Gable', skillion: 'Skillion', flat: 'Flat' }
+const ROOF_NAMES = { hip: 'Hip', gable: 'Gable', skillion: 'Skillion', flat: 'Flat', dutch: 'Dutch gable' }
 
 interface Props {
   numbers: KeyNumbers | null
@@ -30,7 +30,7 @@ interface Props {
   onClose: () => void
   /** A shared view (src/share-links): every number, with nothing to open or change. */
   readOnly?: boolean
-  /** The DA or CDC checks' verdict, in Approvals › Checks' words. */
+  /** The DA or CDC checks' verdict, in Review › Checks' words. */
   verdict?: ChecksHeadline
   /** The estimate's total; left out where there's no estimate. */
   cost?: CostHeadline
@@ -97,7 +97,7 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
                 term={verdict.term}
                 value={verdict.head}
                 note={verdict.rest}
-                to={readOnly ? undefined : () => navigate({ kind: 'app', area: 'approvals', tab: 'checks', view: 'plan' })}
+                to={readOnly ? undefined : () => navigate({ kind: 'app', area: 'review', tab: 'checks', view: 'plan' })}
               />
             )}
             {cost && (
@@ -105,7 +105,7 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
                 label="Estimate"
                 value={cost.ready ? shortMoney(cost.total) : 'No total yet'}
                 note={cost.ready ? `likely ${shortMoney(cost.low)} to ${shortMoney(cost.high)}${cost.missing.length ? ` · incomplete: no ${cost.missing.join(', no ')}` : ''}` : 'Draw the house’s outside walls to start it.'}
-                to={readOnly ? undefined : () => navigate({ kind: 'app', area: 'costs', tab: 'estimate', view: 'plan' })}
+                to={readOnly ? undefined : () => navigate({ kind: 'app', area: 'review', tab: 'estimate', view: 'plan' })}
               />
             )}
           </div>
@@ -146,7 +146,7 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
                       <Icon name="warn" size={14} /> Earth slopes (batters) cross {n.batters}
                     </span>
                     {!readOnly && (
-                      <button className="primary" onClick={() => navigate(at('earthworks', 'walls')!)}>
+                      <button className="primary" onClick={() => navigate({ ...at('design', 'ground')!, item: 'retaining' })}>
                         Hold them back
                       </button>
                     )}
@@ -157,7 +157,7 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
           </div>
           <div>
             {n && (
-              <Group icon="earth" title="Earthworks" to={at('earthworks', 'ground')}>
+              <Group icon="earth" title="Earthworks" to={readOnly ? undefined : { ...at('design', 'ground')!, item: 'levelling' }}>
                 {n.earth ? (
                   <>
                     <dl className="stats">
@@ -219,7 +219,7 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
               >
                 {(n.height != null || n.roof) && (
                   <dl className="stats">
-                    {/* The same figure as the strip and Approvals › Checks: roofs and wall tops alike. */}
+                    {/* The same figure as the strip and Review › Checks: roofs and wall tops alike. */}
                     {n.height != null && <FragmentRow label={`Building height (highest point above the natural ground${n.roof ? '' : ': the tops of the walls'})`} value={`${n.height.toFixed(2)} m`} strong />}
                     {n.roofs.length > 1 && <FragmentRow label={`Roof area, all ${n.roofs.length} roofs`} value={`${n.roofArea.toFixed(1)} m²`} strong />}
                   </dl>

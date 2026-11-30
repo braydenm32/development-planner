@@ -47,17 +47,17 @@ import './costs.css'
 /** The route now: links from here keep its floor and selection. */
 const here = (): AppRoute => {
   const r = useRouter.getState().route
-  return r.kind === 'app' ? r : { kind: 'app', area: 'costs', tab: 'estimate', view: 'plan' }
+  return r.kind === 'app' ? r : { kind: 'app', area: 'review', tab: 'estimate', view: 'plan' }
 }
 
-/** Go to one of the Costs tabs (and a More item in it). */
-const go = (tab: string, focus?: string) => navigate(tabRoute(here(), 'costs', tab), focus ? { focus } : {})
+/** Go to one of Review's cost tabs (and a More item in it). */
+const go = (tab: string, focus?: string) => navigate(tabRoute(here(), 'review', tab), focus ? { focus } : {})
 
-/** Go to where a line's quantity lives: "design/roofs". */
+/** Go to where a line's quantity lives: "design/roofs", or a part or More item of a tab, "design/ground/levelling". */
 function goAt(at: string) {
-  const [area, tab] = at.split('/')
+  const [area, tab, item] = at.split('/')
   const a = areaById(area)
-  if (a) navigate(tabRoute(here(), a.id, tab))
+  if (a) navigate(tabRoute(here(), a.id, tab), item ? { focus: item } : {})
 }
 
 const commit = (fn: (d: CostsData) => CostsData) => useCosts.getState().commit(fn)
@@ -655,7 +655,7 @@ export function MaterialsTab() {
   return d ? (
     <>
       <MaterialRows d={d} detail />
-      <p className="muted small">Each choice shows what it adds or saves against the one picked now, with every other line as it is. How the floor is built is chosen in Design › Levels, where it also sets the earthworks.</p>
+      <p className="muted small explain">Each choice shows what it adds or saves against the one picked now, with every other line as it is. How the floor is built is chosen in Design › Levels, where it also sets the earthworks.</p>
     </>
   ) : (
     <Waiting />
@@ -764,7 +764,7 @@ function QuotesBody({ d }: { d: Loaded }) {
       {elsewhere.length > 0 && (
         <>
           <h3>Not in the estimate now</h3>
-          <p className="muted small">The design has nothing for these lines at the moment (a door type removed, say). Their quotes are kept until you remove them.</p>
+          <p className="muted small explain">The design has nothing for these lines at the moment (a door type removed, say). Their quotes are kept until you remove them.</p>
           {elsewhere.map(([id, q]) => (
             <div key={id} className="cq-row">
               <div className="cq-head">
@@ -837,7 +837,7 @@ export function RatesSection() {
   const resetAll = () => commit(x => ({ ...x, rates: {}, margin: MARGIN, contingency: CONTINGENCY }))
   return (
     <div className="costs-rates">
-      <p className="muted small">
+      <p className="muted small explain">
         Dollars per unit, GST included. Fit-out rates are for a mid finish; Materials › Finish scales them. A change applies to this project only, and Undo takes it
         back.
       </p>
@@ -1046,7 +1046,7 @@ export function CostsStrip({
 }) {
   const e = useEstimate(d)
   const phone = usePhone()
-  const to = (tab: string) => () => navigate(tabRoute(route, 'costs', tab))
+  const to = (tab: string) => () => navigate(tabRoute(route, 'review', tab))
   const exact = `${money(e.total)}, likely ${money(e.low)} to ${money(e.high)}`
   const perM2 = e.perM2 !== null && (
     <>

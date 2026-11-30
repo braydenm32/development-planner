@@ -1,0 +1,51 @@
+// The guided first house (R4): six steps in order, each on the tab its work is on, done from the
+// plan where it can tell, and its place kept per project.
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { emptyPlan } from '../../plan/model'
+import { garageFloor } from '../../plan/__tests__/fixtures'
+import { areaById, tabIds } from '../../nav/menu'
+import { blankPlan, GUIDE_STEPS, stepDone, stepRoute } from '../steps'
+import { closeGuide, goToStep, guideKnown, loadGuide, openGuide, useFirstHouse } from '../store'
+
+const store = new Map<string, string>()
+beforeEach(() => {
+  store.clear()
+  vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) })
+})
+
+describe('the guided first house', () => {
+  it('has six steps, from the block to sharing, each on a tab that exists', () => {
+    expect(GUIDE_STEPS.map(s => s.id)).toEqual(['block', 'outline', 'levels', 'roof', 'check', 'share'])
+    for (const s of GUIDE_STEPS) expect(tabIds(areaById(s.at.area)!), s.id).toContain(s.at.tab)
+    expect(stepRoute(GUIDE_STEPS[2], { kind: 'app', area: 'site', tab: 'block', view: '3d', level: 'L1' })).toEqual({ kind: 'app', area: 'design', tab: 'ground', item: 'place', view: 'plan', level: 'L1' })
+  })
+
+  it('knows the outline and the roof are done from the plan, the rest once seen', () => {
+    const blank = emptyPlan({ e: 0, n: 0, rotation: 0, ffl: 10 })
+    const house = garageFloor()
+    const [, outline, levels, roof] = GUIDE_STEPS
+    expect(blankPlan(blank)).toBe(true)
+    expect(blankPlan(house)).toBe(false)
+    expect(stepDone(outline, blank, [])).toBe(false)
+    expect(stepDone(outline, house, [])).toBe(house.rooms.length > 0)
+    expect(stepDone(roof, house, ['roof'])).toBe(house.roofs.length > 0)
+    expect(stepDone(levels, house, [])).toBe(false)
+    expect(stepDone(levels, house, ['levels'])).toBe(true)
+  })
+
+  it('keeps its place per project, and Skip stops it offering itself again', () => {
+    loadGuide('p1')
+    expect(guideKnown('p1')).toBe(false)
+    openGuide(0)
+    goToStep(2)
+    expect(useFirstHouse.getState()).toMatchObject({ open: true, step: 2, seen: ['block'] })
+    closeGuide(true)
+    expect(guideKnown('p1')).toBe(true)
+    loadGuide('p2')
+    expect(useFirstHouse.getState()).toMatchObject({ step: 0, seen: [], skipped: false })
+    loadGuide('p1')
+    expect(useFirstHouse.getState()).toMatchObject({ open: false, step: 2, skipped: true })
+    expect(useFirstHouse.getState().seen).toEqual(['block', 'levels'])
+  })
+})

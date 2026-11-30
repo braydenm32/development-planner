@@ -6,7 +6,7 @@ import { EdgeChoiceField } from '../grading/GroundThings'
 import { slabPlatformId } from '../plan/platforms'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DRIVE_RUN, driveVerdict, drivewayGrade, gradeText, MAX_CROSS_FALL, MAX_DRIVE_GRADE } from '../lib/drape'
-import { centroidOf, pointInPolygon, type Vec2 } from '../lib/geom'
+import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
 import { driveEndPoints, driveLevelsOf, garageRL, streetRL } from '../plan/driveway'
@@ -44,7 +44,7 @@ import {
   updateStair,
   updateWall,
 } from '../plan/ops'
-import { defaultGables, levelOutlines, roofGeometry } from '../plan/roof'
+import { defaultGables, roofGeometry } from '../plan/roof'
 import { mm1, stairCounts, stairJoins, stairLayout, stairMeetsNoFloor, stairRules, type StairRule } from '../plan/stairs'
 import { stairLandingIssues } from '../plan/stairLanding'
 import { isOpeningTool, usePlan, type Tool } from '../plan/store'
@@ -65,6 +65,8 @@ import { copySelected, deleteSelected, duplicateSelected } from '../plan/editAct
 import { selectionCounts } from '../plan/editing'
 import { shortcutText } from '../nav/keys'
 import { Num, Select, TextField } from './fields'
+import { DormerFields, GabletField, RoofWallsNote } from './RoofExtras'
+import { refitRoof, wallOutlineFor } from '../plan/roofFollow'
 import { RETAINING_TYPES } from './retainingWords'
 import { focusLost } from '../a11y/rowFocus'
 import { nameAsked, useNameAsk } from './nameFocus'
@@ -89,7 +91,7 @@ import { SketchColours, SketchOptions, SketchSelection } from '../sketch/SketchP
 import { colourSketch } from '../sketch/actions'
 import { colourOf } from '../sketch/colours'
 import './roofs-stairs.css'
-import { coveredRoofWords, moveRoofUp, roofCoveredBy, roofEavesRL, wallsUnderRoofline, wallTopRL } from '../plan/roofline'
+import { coveredRoofWords, moveRoofUp, roofCoveredBy, roofEavesRL, wallTopRL } from '../plan/roofline'
 import { forTouch } from '../phone/words'
 import { WalkFromHere } from '../walk/WalkPanel'
 import { WallFinishField } from '../finishes/WallFinishField'
@@ -99,6 +101,7 @@ const ROOF_TYPES: { id: RoofType; label: string }[] = [
   { id: 'gable', label: 'Gable' },
   { id: 'skillion', label: 'Skillion (single slope)' },
   { id: 'flat', label: 'Flat' },
+  { id: 'dutch', label: 'Dutch gable (hip with a small gable on top)' },
 ]
 
 // The most a number box takes, so a slip (an extra nought, metres for mm) is said and not built.
@@ -191,8 +194,8 @@ export function WallOptions() {
           st.setWallStyle({ kind, thickness })
         }}
       />
-      {wallStyle.kind === 'external' && <p className="muted small">A wall drawn wholly inside the house is an internal wall (110 mm stud), whatever the type here.</p>}
-      <p className="muted small">A retaining preset or kind picks the Retaining wall tool (T), which asks once which side a wall holds back and how high.</p>
+      {wallStyle.kind === 'external' && <p className="muted small explain">A wall drawn wholly inside the house is an internal wall (110 mm stud), whatever the type here.</p>}
+      <p className="muted small explain">A retaining preset or kind picks the Retaining wall tool (T), which asks once which side a wall holds back and how high.</p>
     </div>
   )
 }
@@ -217,7 +220,7 @@ export function OpeningOptions({ kind: tool }: { kind: OpeningKind }) {
           , which draws it without a swing.
         </p>
       )}
-      {tool === 'garage' && <p className="muted small">An overhead door with no swing, drawn as a dashed line across the opening.</p>}
+      {tool === 'garage' && <p className="muted small explain">An overhead door with no swing, drawn as a dashed line across the opening.</p>}
     </div>
   )
 }
@@ -325,7 +328,7 @@ export function PlanFileBody({ plan }: { plan: Plan }) {
   const fileInput = useRef<HTMLInputElement>(null)
   return (
     <>
-      <p className="muted small">Your plan saves automatically in this browser. This file holds the house plan only, without the survey, to move the house to another project. To keep a copy of everything, use Download a backup (project file) in the project menu.</p>
+      <p className="muted small explain">Your plan saves automatically in this browser. This file holds the house plan only, without the survey, to move the house to another project. To keep a copy of everything, use Download a backup (project file) in the project menu.</p>
       <div className="row">
         <button className="secondary" onClick={() => downloadPlan(plan)}>
           Export
@@ -408,7 +411,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
           </div>
         )}
         <WallFinishField plan={plan} walls={plan.walls.filter(w => all.some(x => x.type === 'wall' && x.id === w.id))} />
-        <p className="muted small">Drag one to move them together, or use the arrow keys (Shift for bigger steps). Esc clears the selection.</p>
+        <p className="muted small explain">Drag one to move them together, or use the arrow keys (Shift for bigger steps). Esc clears the selection.</p>
         <div className="row">
           <button className="secondary" onClick={() => copySelected()}>
             Copy
@@ -616,13 +619,10 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     // Height above the natural ground directly below, checked at every corner and ridge point.
     const aboveGround = roofAboveGround(plan, r, g, survey, terrain)
     const set = (patch: Partial<typeof r>) => st.commit(p => updateRoof(p, r.id, patch))
+    // Back onto the walls' outline, its gable ends, low side and dormers kept on the walls they were on.
     const fitToWalls = () => {
-      const c = centroidOf(r.pts)
-      const outlines = levelOutlines(wallsUnderRoofline(plan, r.level))
-      const o = outlines.find(x => pointInPolygon(c[0], c[1], x)) ?? outlines[0]
-      if (!o) return
-      const len = o.map((p, i) => Math.hypot(o[(i + 1) % o.length][0] - p[0], o[(i + 1) % o.length][1] - p[1]))
-      set({ pts: o, gables: defaultGables(o), lowEdge: len.indexOf(Math.max(...len)) })
+      const o = wallOutlineFor(plan, r)
+      if (o) st.commit(p => ({ ...p, roofs: p.roofs.map(x => (x.id === r.id ? refitRoof(x, o) : x)) }))
     }
     // A storey built over all of it: it would be inside that storey, so it's flagged and can move up.
     const over = roofCoveredBy(plan, r)
@@ -648,12 +648,19 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
             </div>
           </>
         )}
-        <Select<RoofType> label="Type" value={r.type} options={ROOF_TYPES} onChange={type => set({ type })} />
+        <Select<RoofType>
+          label="Type"
+          value={r.type}
+          options={ROOF_TYPES}
+          // A Dutch gable needs ends to put its gablets on: the short ends, unless it has gable ends already.
+          onChange={type => set({ type, ...(type === 'dutch' && !r.gables.some(Boolean) ? { gables: defaultGables(r.pts) } : {}) })}
+        />
         {r.type !== 'flat' && <Num label="Pitch" unit="°" value={r.pitch} min={1} max={MAX_PITCH} onCommit={pitch => set({ pitch })} />}
         <Num label="Overhang" unit="mm" value={r.overhang} min={0} max={MAX_OVERHANG} onCommit={overhang => set({ overhang })} />
         <RoofLineFields plan={plan} roof={r} />
+        {r.type === 'dutch' && <GabletField roof={r} set={set} />}
         {r.type === 'gable' && <p className="muted small">{forTouch('Click')} the G and H markers on the plan to choose which ends are gables (G) and which are hipped (H).</p>}
-        {r.type === 'skillion' && <p className="muted small">Click a marker on the plan to choose the low side. The roof rises away from it.</p>}
+        {r.type === 'skillion' && <p className="muted small explain">Click a marker on the plan to choose the low side. The roof rises away from it.</p>}
         {g.error ? (
           <p className="notice small">{g.error}</p>
         ) : (
@@ -663,16 +670,13 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
             <FragmentRow label="Height above ground" value={`${aboveGround.toFixed(2)} m`} strong />
             <FragmentRow label="Roof area (sloping)" value={`${g.area.toFixed(1)} m²`} />
           </dl>
-          <p className="muted small">Height above ground is the most the roof rises above the natural ground directly under it.</p>
+          <p className="muted small explain">Height above ground is the most the roof rises above the natural ground directly under it.</p>
           </>
         )}
+        {!g.error && <DormerFields plan={plan} roof={r} g={g} set={set} />}
         <p className="muted small">Drag its corners to reshape it.</p>
-        <div className="row">
-          <button className="secondary" onClick={fitToWalls}>
-            Fit to walls
-          </button>
-          {del}
-        </div>
+        <RoofWallsNote plan={plan} roof={r} onFit={fitToWalls} />
+        <div className="row">{del}</div>
       </section>
     )
   }
@@ -774,7 +778,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
           <FragmentRow label="Treads" value={counts.treads} />
           {length !== null && <FragmentRow label="Length" value={`${length.toFixed(2)} m`} />}
         </dl>
-        <p className="muted small">The limits are the NCC’s for a house stair: risers 115–190 mm, going 240–355 mm, 2 risers + going 550–700 mm (the range people find comfortable), and no more than 18 risers in a flight.</p>
+        <p className="muted small explain">The limits are the NCC’s for a house stair: risers 115–190 mm, going 240–355 mm, 2 risers + going 550–700 mm (the range people find comfortable), and no more than 18 risers in a flight.</p>
         <div className="row">
           <button className="secondary" onClick={() => set({ angle: (s.angle + 90) % 360 })}>
             Rotate 90°
@@ -790,7 +794,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
             Start on the ground
           </button>
         </div>
-        <p className="muted small">Drag the stair to move it. The floor it goes up to gets an opening where the stair arrives, and its top follows that floor's level.</p>
+        <p className="muted small explain">Drag the stair to move it. The floor it goes up to gets an opening where the stair arrives, and its top follows that floor's level.</p>
         <div className="row">{del}</div>
       </section>
     )
@@ -817,13 +821,13 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
           onCommit={rl => st.commit(p => updateArea(p, a.id, { top: Math.round((rl - floorRL(plan, a.level)) * 1000) / 1000 }))}
         />
       )}
-      {kind === 'slab' && <p className="muted small">The ground under a slab is levelled as part of the cut and fill.</p>}
+      {kind === 'slab' && <p className="muted small explain">The ground under a slab is levelled as part of the cut and fill.</p>}
       {kind === 'slab' && <EdgeChoiceField plan={plan} id={slabPlatformId(a.id)} />}
       {kind === 'driveway' && (
         <p className="muted small">
           Its levels, grade and street crossing are in{' '}
-          <button className="link" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'driveway', view: 'plan' })}>
-            Earthworks › Driveway
+          <button className="link" onClick={() => navigate({ kind: 'app', area: 'design', tab: 'driveway', view: 'plan' })}>
+            Design › Driveway
           </button>
           .
         </p>
@@ -882,7 +886,7 @@ function WallLength({ plan, wall: w }: { plan: Plan; wall: Wall }) {
         ]}
         onChange={setPicked}
       />
-      <p className="muted small">Length is measured along the middle of the wall, corner to corner. The walls joined at that end slide with it, so the plan stays square.</p>
+      <p className="muted small explain">Length is measured along the middle of the wall, corner to corner. The walls joined at that end slide with it, so the plan stays square.</p>
     </div>
   )
 }
@@ -1004,7 +1008,7 @@ export function SlabBedField({ plan }: { plan: Plan }) {
       <Num label="Depth dug under a slab" unit="mm" value={padDepthFor(plan, 'slab')} min={0} max={1} onCommit={slabBed => setEarthworks({ slabBed })} />
       <p className="muted small">
         The house pad sits this far below the finished floor: the slab and its bed (the site scrape under it). {Math.round(DEFAULT_SLAB_BED * 1000)} mm unless you change it. A
-        waffle pod slab has its own, deeper pad, set under the floor in Earthworks › Ground.
+        waffle pod slab has its own, deeper pad, set under the floor in Design › Ground › Levelling.
       </p>
     </>
   )

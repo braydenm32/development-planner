@@ -260,9 +260,9 @@ usePlan.subscribe((s, prev) => {
 const tabOf = (r: Route) => (r.kind === 'app' ? `${r.area}/${r.tab}` : r.kind)
 
 // Going to another tab (or out of the project) leaves the new wall too. Arriving at the Retaining walls
-// tab, which opens for a wall just drawn in Earthworks, doesn't.
+// part of Design › Ground, which opens for a wall just drawn there, doesn't.
 useRouter.subscribe((s, prev) => {
   const to = tabOf(s.route)
-  if (to === tabOf(prev.route) || to === 'earthworks/walls') return
+  if (to === tabOf(prev.route) || to === 'design/ground') return
   if (useRetaining.getState().newWall) leaveNewRetaining()
 })

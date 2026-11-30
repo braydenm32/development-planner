@@ -1,4 +1,4 @@
-// Design › Finishes: what the outside walls and roof are clad in and their colours, the inside
+// Design › Interior › Finishes: what the outside walls and roof are clad in and their colours, the inside
 // wall colour, and the floors by kind of room. Each pick is one undo step; dragging round the
 // custom colour picker is one step too (the store's nudge run). The 3D button "Finishes" opens it.
 
@@ -101,7 +101,7 @@ export function FinishesPanel({ plan }: { plan: Plan }) {
   const f = plan.finishes
   return (
     <div className="finishes">
-      <p className="muted small">Finishes change only the picture: the drawings, numbers and costs stay as they are.</p>
+      <p className="muted small explain">Finishes change only the picture: the drawings, numbers and costs stay as they are.</p>
 
       <h3>Outside walls</h3>
       <Kinds label="Outside wall finish" value={r.walls} options={WALL_FINISHES} onPick={k => commit(p => pickWallFinish(p, k))} />
@@ -157,7 +157,7 @@ function LowerWalls({ plan }: { plan: Plan }) {
             check={v => (v > high - MIN_BAND + 1e-9 ? `Max ${mm(high - MIN_BAND)} mm: the lowest outside wall is ${mm(high)} mm high` : null)}
             onCommit={lowerTo => commit(p => withFinishes(p, { lowerTo }))}
           />
-          <p className="muted small">Above each floor, on every outside wall that doesn’t have its own finish.</p>
+          <p className="muted small explain">Above each floor, on every outside wall that doesn’t have its own finish.</p>
         </>
       )}
     </div>
@@ -167,7 +167,7 @@ function LowerWalls({ plan }: { plan: Plan }) {
 /** Says how many walls have a finish of their own (set on a wall's card), with a way to put them all back. */
 function OwnFinishWalls({ plan }: { plan: Plan }) {
   const n = wallsWithOwnFinish(plan).length
-  if (!n) return <p className="muted small">To give one wall its own finish, or two finishes, select it on the plan.</p>
+  if (!n) return <p className="muted small explain">To give one wall its own finish, or two finishes, select it on the plan.</p>
   return (
     <p className="small own-finish-walls">
       {n === 1 ? '1 wall has its own finish.' : `${n} walls have their own finish.`}{' '}
@@ -183,7 +183,7 @@ export function FinishesTab() {
   return d ? <FinishesPanel plan={d.plan} /> : <Waiting />
 }
 
-/** On the 3D view's bar: opens Design › Finishes beside the 3D. */
+/** On the 3D view's bar: opens Design › Interior › Finishes beside the 3D. */
 export function FinishesButton({ phone }: { phone: boolean }) {
   const open = useRouter(s => s.route.kind === 'app' && s.route.area === 'design' && s.route.tab === 'finishes')
   return (
@@ -192,7 +192,7 @@ export function FinishesButton({ phone }: { phone: boolean }) {
       className={`preset-done show-button finishes-button${open ? ' on' : ''}`}
       aria-label={phone ? 'Finishes' : undefined}
       aria-pressed={open}
-      title="Wall cladding, roof and colours in 3D (Design › Finishes)"
+      title="Wall cladding, roof and colours in 3D (Design › Interior › Finishes)"
       onClick={() => {
         const r = useRouter.getState().route
         navigate({ ...tabRoute(r, 'design', 'finishes'), view: '3d' })

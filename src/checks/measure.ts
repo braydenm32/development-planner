@@ -3,6 +3,7 @@
 // roofAboveGround, distances to the boundary from boundaryClearances, retaining walls from
 // retainingProfiles and the finished ground from the cut and fill.
 
+import type { PlanningFacts } from '../map/planning'
 import { evaluateEarthworks, groundSourceAt, prepWithout, type EarthworksResult, type PreparedEarthworks } from '../lib/earthworks'
 import { bounds, pointInPolygon, signedArea, unionArea, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
@@ -98,7 +99,7 @@ export interface WallNumbers {
   b: Vec2
   /** Not drawn: a wall the earthworks imply (src/grading/implied.ts). */
   implied?: true
-  /** A drawn wall's name, as Earthworks › Walls lists it ("West wall by Living"): the checks name walls the same way. */
+  /** A drawn wall's name, as Design › Ground › Retaining walls lists it ("West wall by Living"): the checks name walls the same way. */
   name?: string
 }
 
@@ -163,6 +164,11 @@ export interface Measures {
   drivesLeftOut?: boolean
   /** The same for a pool or tank set in or on the ground. */
   piecesLeftOut?: boolean
+  /**
+   * What the NSW planning maps say about the placed lot (Site › Map), when it's placed and read:
+   * its mapped height, floor space ratio and lot size feed the checks (src/checks/lep.ts).
+   */
+  planning?: PlanningFacts | null
 }
 
 /** The nearest point to p on the segment a–b. */

@@ -42,7 +42,7 @@ export function DesktopFolders() {
   return (
     <section className="dk-panel" aria-label="Where files are saved">
       <h3>Where files are saved</h3>
-      <p className="muted small">The desktop app saves straight into these folders, with no save box: project files in the first, everything else here (PDFs, DXFs, 3D models, prints) in the second.</p>
+      <p className="muted small explain">The desktop app saves straight into these folders, with no save box: project files in the first, everything else here (PDFs, DXFs, 3D models, prints) in the second.</p>
       <FolderRow label="Projects folder" dir={s.projectsDir ?? ''} onPick={d => setDesktop({ projectsDir: d })} />
       <FolderRow label="Exports folder" dir={s.exportsDir ?? ''} onPick={d => setDesktop({ exportsDir: d })} />
       <label className="check">

@@ -22,13 +22,14 @@ import { PLAN_NAME_ID } from '../a11y/planCanvas'
 import { toolbarStep } from '../a11y/toolbar'
 import { useCamera } from '../phone/cameraStore'
 import { WalkButton } from '../walk/WalkPanel'
+import { usePresent } from '../present/store'
 import { PhotoViewButton } from '../photoview/PhotoLayer'
 import { useWalk } from '../walk/walkStore'
 import { setTapMeasure, useTapMeasureOn } from '../phone/tapMeasure'
 import { findSelection } from './selection'
 import { hasToolCard } from './toolCard'
 import { pickEarthworksTool, toolCardLabel } from './toolHome'
-import { useRouter } from '../nav/router'
+import { useOnGroundTabs } from './parts'
 import type { Loaded } from './useSite'
 
 /** A button on the rail: a plan tool, or (in Earthworks) the driveway and the grading brush. */
@@ -63,8 +64,8 @@ function toolButton(t: ToolDef, tool: Tool): RailButton {
 }
 
 /**
- * The rail's buttons for an area. Design has every drawing tool, a group at a time. Earthworks has
- * the ground's own: Move house, Retaining wall, Driveway (the Area tool, set to a driveway), the
+ * The rail's buttons. Design has every drawing tool, a group at a time. Its Ground and Driveway tabs
+ * have the ground's own: Move house, Retaining wall, Driveway (the Area tool, set to a driveway), the
  * grading brush and Measure (LF-30, HO-32).
  */
 function railButtons(earthworks: boolean, tool: Tool, brushOn: boolean, areaKind: string): RailButton[] {
@@ -179,9 +180,9 @@ export function ToolCard({ compact = false }: { compact?: boolean }) {
   const [nextOpen, setNextOpen] = useState(false)
   const def = TOOLS.find(t => t.id === tool)
   const areaKind = usePlan(s => s.areaDefault)
-  const area = useRouter(s => (s.route.kind === 'app' ? s.route.area : null))
+  const ground = useOnGroundTabs()
   if (!def || !hasToolCard(tool)) return null
-  const label = toolCardLabel(tool, areaKind, area)
+  const label = toolCardLabel(tool, areaKind, ground)
   const shown = !compact || open
   const folded = !nextOpen && selected !== null && selected === drawsKind(tool)
   const word = selected ? (KIND_WORDS[selected] ?? 'item') : 'item'
@@ -202,7 +203,7 @@ export function ToolCard({ compact = false }: { compact?: boolean }) {
       </header>
       {shown &&
         (tool === 'move' ? (
-          <p className="muted small">Drag the house on the plan to move it. Its distance to each side of the block shows as you go.</p>
+          <p className="muted small explain">Drag the house on the plan to move it. Its distance to each side of the block shows as you go.</p>
         ) : folded ? (
           <div className="tool-options">
             {tool === 'roof' && <RoofModeSwitch />}
@@ -354,6 +355,10 @@ function ViewBar({ canvas, up, run }: ControlsProps) {
           <Ctl icon="fitHouse" label="Fit house" onClick={() => run('fit-house')} />
           {touch?.phone && touch.viewOnly && <MeasureCtl />}
         </>
+      ) : touch?.phone && !slim ? (
+        // A phone's 3D view: one View button for the camera's buttons, so they don't cover a third
+        // of the model (U11, R6). Pinch, drag and two-finger turn do the same without it.
+        <PhoneViewSheet up={up} run={run} />
       ) : (
         <>
           {/* A press each, where a wheel, a drag or a pinch was the only way (the arrow keys and + and − do the same). */}
@@ -369,8 +374,36 @@ function ViewBar({ canvas, up, run }: ControlsProps) {
           {!slim && <SunCtl />}
         </>
       )}
-      <Ctl icon="download" label="Picture" onClick={() => run('save-picture')} />
-      {!slim && <Ctl icon="north" label="North up" pressed={up === 0} onClick={() => run('north-up')} />}
+      {!(touch?.phone && canvas === '3d' && !slim) && (
+        <>
+          <Ctl icon="download" label="Picture" onClick={() => run('save-picture')} />
+          {!slim && <Ctl icon="north" label="North up" pressed={up === 0} onClick={() => run('north-up')} />}
+        </>
+      )}
     </div>
+  )
+}
+
+/** The phone's 3D camera buttons, in a sheet behind one View button. */
+function PhoneViewSheet({ up, run }: Pick<ControlsProps, 'up' | 'run'>) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Ctl icon="sliders" label="View" pressed={open} onClick={() => setOpen(!open)} />
+      {open && (
+        <div className="view-sheet" role="group" aria-label="Camera">
+          <ZoomButtons onZoom={dir => useCamera.getState().nudge({ zoom: dir })} />
+          <TurnButtons />
+          <Ctl icon="rotate" label="Reset camera" onClick={() => run('reset-camera')} />
+          {/* Full screen for showing people (src/present), also on the bar above. */}
+          <Ctl icon="people" label="Present" onClick={() => usePresent.getState().start()} />
+          <WalkButton />
+          <PhotoViewButton />
+          <SunCtl />
+          <Ctl icon="download" label="Picture" onClick={() => run('save-picture')} />
+          <Ctl icon="north" label="North up" pressed={up === 0} onClick={() => run('north-up')} />
+        </div>
+      )}
+    </>
   )
 }

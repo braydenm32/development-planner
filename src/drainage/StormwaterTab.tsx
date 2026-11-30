@@ -1,4 +1,4 @@
-// Approvals › Stormwater: the roof's catchment, the tank the person is planning and what it holds,
+// Review › Stormwater: the roof's catchment, the tank the person is planning and what it holds,
 // which way the block falls and where the water would have to go. A concept for the DA's
 // stormwater sketch; the plan draws the path as a dashed line while this tab is open.
 
@@ -26,7 +26,7 @@ import {
 } from './stormwater'
 import './drainage.css'
 
-const ROOF_NAMES = { hip: 'Hip roof', gable: 'Gable roof', skillion: 'Skillion roof', flat: 'Flat roof' }
+const ROOF_NAMES = { hip: 'Hip roof', gable: 'Gable roof', skillion: 'Skillion roof', flat: 'Flat roof', dutch: 'Dutch gable roof' }
 const CONFIDENCE_TEXT = { read: 'Read', secondary: 'Summary', unverified: 'Unverified' }
 const CONFIDENCE_TIP = {
   read: 'Read from the official text',
@@ -34,7 +34,7 @@ const CONFIDENCE_TIP = {
   unverified: 'Not confirmed yet: check before relying on it',
 }
 const STREET_FROM: Record<StreetFrom, string> = {
-  set: 'as set for the plan (Site › Block, or Approvals › Checks › Lot facts): the driveway’s crossing uses the same side',
+  set: 'as set for the plan (Site › Block, or Review › Checks › Lot facts): the driveway’s crossing uses the same side',
 }
 
 const fmt = (n: number, d = 1) => n.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d })
@@ -66,7 +66,7 @@ function Stormwater({ d }: { d: Loaded }) {
     <div className="stormwater">
       {/* The answer first: where the water goes. The how and why are folded under each part. */}
       <p className={report.verdict === 'away' ? 'notice small' : 'small'}>{verdictText(report)}</p>
-      <p className="muted small">A concept for the DA, dashed on the plan. A hydraulic engineer designs the real pipes and pits.</p>
+      <p className="muted small explain">A concept for the DA, dashed on the plan. A hydraulic engineer designs the real pipes and pits.</p>
 
       <h3>Roof catchment</h3>
       {roofs.length ? (
@@ -91,7 +91,7 @@ function Stormwater({ d }: { d: Loaded }) {
           </dl>
           <details className="checks-more">
             <summary>How the roof is measured</summary>
-            <p className="muted small">The plan area of each roof with its eaves: what the rain lands on. Design › Roofs shows the sloping surface, which is larger.</p>
+            <p className="muted small explain">The plan area of each roof with its eaves: what the rain lands on. Design › Roofs shows the sloping surface, which is larger.</p>
           </details>
         </>
       ) : (
@@ -143,8 +143,8 @@ function Stormwater({ d }: { d: Loaded }) {
       )}
       <details className="checks-more">
         <summary>How the tank is worked out</summary>
-        <p className="muted small">Your BASIX certificate and the council’s stormwater rules set the size; this only shows what a tank that size holds from your roof.</p>
-        <p className="muted small">
+        <p className="muted small explain">Your BASIX certificate and the council’s stormwater rules set the size; this only shows what a tank that size holds from your roof.</p>
+        <p className="muted small explain">
           Plain arithmetic: 1 mm of rain on 1 m² of roof is 1 litre. Water lost to first-flush, splash and overflow isn’t counted, and a tank is rarely empty
           when it rains, so the real catch is less.
         </p>
@@ -201,7 +201,7 @@ function Stormwater({ d }: { d: Loaded }) {
       </ul>
       <details className="checks-more">
         <summary>Levels and sources</summary>
-        <p className="muted small">
+        <p className="muted small explain">
           Levels are the natural ground from the survey; the kerb and any pit are usually lower than the boundary. Council may also ask for on-site detention,
           which the engineer sizes.
         </p>

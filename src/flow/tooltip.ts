@@ -29,7 +29,7 @@ export interface TipContext {
 }
 
 const mm = (m: number) => Math.round(m * 1000).toString()
-const ROOF_NAMES = { hip: 'hip', gable: 'gable', skillion: 'skillion', flat: 'flat' } as const
+const ROOF_NAMES = { hip: 'hip', gable: 'gable', skillion: 'skillion', flat: 'flat', dutch: 'Dutch gable' } as const
 
 /** One line: "External wall · 4.30 m", "Door · 820 wide", "Garage · 41.20 m² · slab on ground". */
 export function tooltipText(s: TipSubject, ctx: TipContext): string {

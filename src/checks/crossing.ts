@@ -279,7 +279,7 @@ function cantCheck(line: DriveLine, kerb: Kerb | null): Pick<CheckResult, 'statu
     return {
       status: 'unknown',
       value: 'Needs the kerb level where the drive meets the road',
-      note: 'Type it under Earthworks › Driveway (the gutter’s lowest point, from the survey or the council), or place the block under Site › Map to read it from the state’s elevation data.',
+      note: 'Type it under Design › Driveway (the gutter’s lowest point, from the survey or the council), or place the block under Site › Map to read it from the state’s elevation data.',
     }
   return null
 }

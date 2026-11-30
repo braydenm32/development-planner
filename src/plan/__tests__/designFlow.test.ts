@@ -686,14 +686,16 @@ describe('where the floor type is shown and asked', () => {
     resetStores(boxHouse(83))
     // Before anything is asked, the floor's missing type is already on the list: after a reload too.
     expect(listed().map(q => q.id)).toEqual(['floor-type:' + L, 'next:openings'])
-    expect(listed()[0].title).toBe('Floor type not chosen: Ground floor')
+    // It's a default, said, not a question waiting (R5).
+    expect(listed()[0].title).toBe('Ground floor: slab on ground for now')
     expect(listed()[0].fresh).toBeFalsy()
+    expect(waiting(listed())).toBe(0)
     roomMade('room')
-    expect(listed()[0].fresh).toBe(true)
-    // Decide later: still listed, quietly, as put off.
+    expect(listed()[0].fresh).toBeFalsy()
+    // Decide later: still listed, quietly.
     putOffFloorType()
-    expect(listed()[0]).toMatchObject({ kind: 'floor-type', fresh: false })
-    expect(listed()[0].detail).toContain('Put off for now')
+    expect(listed()[0]).toMatchObject({ kind: 'floor-type' })
+    expect(listed()[0].detail).toContain('Assumed until you choose')
     // Answered from the list, for that level, with no question open: gone from the list.
     answerFloorType('slab', L)
     expect(levelFloorType(usePlan.getState().plan!, L)).toBe('slab')

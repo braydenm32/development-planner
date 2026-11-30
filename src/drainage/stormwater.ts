@@ -175,7 +175,7 @@ export type StreetFrom = 'set'
 
 /**
  * Which side of the block the street is on: the plan's street side (set under Site › Block or
- * Approvals › Checks › Lot facts), the same one the driveway's crossing uses. Null until it is
+ * Review › Checks › Lot facts), the same one the driveway's crossing uses. Null until it is
  * picked: the panel asks for it, and the water is shown heading for the low point meanwhile.
  * It used to be taken as the low side, which could be a different side from the one the driveway
  * ran to.

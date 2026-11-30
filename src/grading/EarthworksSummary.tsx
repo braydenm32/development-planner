@@ -1,6 +1,6 @@
 // The earthworks at a glance (NU-09, NU-10, AP-06): under Place's floor level box, what that floor
 // digs and fills and the walls it needs; at the top of Ground and Walls, the verdict
-// and what the digging and walls cost, with a link to the lines in Costs › Estimate.
+// and what the digging and walls cost, with a link to the lines in Review › Estimate.
 
 import { money } from '../costs/format'
 import { useEstimate } from '../costs/useEstimate'
@@ -9,9 +9,10 @@ import { tabRoute } from '../nav/route'
 import { useKeyNumbers } from '../shell/useKeyNumbers'
 import type { Loaded } from '../shell/useSite'
 import { earthworksCost, earthworksVerdict, floorResultLines } from './verdict'
+import { goGround } from '../shell/parts'
 
-const toCosts = () => navigate(tabRoute(useRouter.getState().route, 'costs', 'estimate'))
-const toCutFill = () => navigate({ ...tabRoute(useRouter.getState().route, 'earthworks', 'ground'), view: 'plan' })
+const toCosts = () => navigate(tabRoute(useRouter.getState().route, 'review', 'estimate'))
+const toCutFill = () => goGround('levelling')
 
 /** Under the floor level box: cut, fill, what's left over, and the tallest wall, as the floor moves. */
 export function FloorResult({ d }: { d: Loaded }) {
@@ -56,7 +57,7 @@ export function EarthworksSummary({ d }: { d: Loaded }) {
           Earthworks cost about <b>{money(cost.total)}</b>
           {parts.length > 0 && <span className="muted"> ({parts.join(', ')})</span>}.{' '}
           <button className="link" onClick={toCosts}>
-            See Costs › Estimate
+            See Review › Estimate
           </button>
         </p>
       )}

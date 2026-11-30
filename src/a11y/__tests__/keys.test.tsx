@@ -14,7 +14,7 @@ import { skipsFor } from '../skips'
 import { toolbarStep } from '../toolbar'
 
 describe('skip links', () => {
-  const at = (area: 'design' | 'approvals' | 'costs' | 'share' | 'site', tab: string, view: 'plan' | '3d' = 'plan') => ({ kind: 'app' as const, area, tab, view })
+  const at = (area: 'design' | 'review' | 'share' | 'site', tab: string, view: 'plan' | '3d' = 'plan') => ({ kind: 'app' as const, area, tab, view })
 
   it('are the first buttons on the page, with one always there to take the first Tab', () => {
     // On the server the router is on Design › Plan with no plan open: nothing to skip to yet but the page.
@@ -23,17 +23,17 @@ describe('skip links', () => {
   })
 
   it('go to the tab’s panel by name, the plan tools, the plan and the selection', () => {
-    expect(skipsFor(at('design', 'walls'), true, true).map(s => s.label)).toEqual(['Skip to the Walls & doors panel', 'Skip to the plan tools', 'Skip to the plan', 'Skip to the selection'])
+    expect(skipsFor(at('design', 'floors'), true, true).map(s => s.label)).toEqual(['Skip to the Levels panel', 'Skip to the plan tools', 'Skip to the plan', 'Skip to the selection'])
     // Design › Plan is the canvas alone: no panel to skip to.
     expect(skipsFor(at('design', 'plan'), true, false).map(s => s.label)).toEqual(['Skip to the plan tools', 'Skip to the plan'])
-    // Approvals has no tools; the 3D view is named as itself.
-    expect(skipsFor(at('approvals', 'checks'), true, false).map(s => s.label)).toEqual(['Skip to the Checks panel', 'Skip to the plan'])
+    // Review has no tools; the 3D view is named as itself.
+    expect(skipsFor(at('review', 'checks'), true, false).map(s => s.label)).toEqual(['Skip to the Checks panel', 'Skip to the plan'])
     expect(skipsFor(at('site', '3d', '3d'), true, false).map(s => s.label)).toEqual(['Skip to the 3D panel', 'Skip to the 3D view'])
     expect(skipsFor(at('design', 'more'), true, false)[0].label).toBe('Skip to the More panel')
   })
 
   it('offer only the panel until the plan has loaded, and the projects on All projects', () => {
-    expect(skipsFor(at('approvals', 'checks'), false, false).map(s => s.id)).toEqual(['panel'])
+    expect(skipsFor(at('review', 'checks'), false, false).map(s => s.id)).toEqual(['panel'])
     expect(skipsFor({ kind: 'projects' }, false, false).map(s => s.label)).toEqual(['Skip to the projects'])
     expect(skipsFor({ kind: 'page', page: 'about' }, false, false)).toEqual([])
   })

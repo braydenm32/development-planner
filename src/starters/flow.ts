@@ -14,6 +14,7 @@ import { ROUGH_SIZE, type SketchBlock } from '../start/sketch'
 import { factsLine, sizeLine, starterFacts } from './facts'
 import { starterById, type Starter } from './houses'
 import { hasHouse, placeStarter, starterHouseFor, type StarterMode } from './place'
+import { goGround } from '../shell/parts'
 
 export interface StartOptions {
   /** No project with a block yet: the sketch block to make for it (the rough sheet if none). */
@@ -83,7 +84,7 @@ export async function startFromHouse(id: string, opts: StartOptions = {}): Promi
       mode === 'beside'
         ? `Added the ${s.name.toLowerCase()} beside your house. It’s picked: move or turn it from its card.`
         : `Put the ${s.name.toLowerCase()} on your block${house === s.downslope ? ', its bedrooms a half flight down at the back, as your block falls away from the street' : ''}. Drag it to move it.`,
-    link: mode === 'beside' ? undefined : { label: 'Turn or place it exactly', go: () => navigate({ kind: 'app', area: 'earthworks', tab: 'place', view: 'plan' }) },
+    link: mode === 'beside' ? undefined : { label: 'Turn or place it exactly', go: () => goGround('place') },
     undo: () => {
       if (usePlan.getState().plan === after) usePlan.getState().undo()
     },

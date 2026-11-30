@@ -47,26 +47,55 @@ export const pageRoute = (page: PageId): PageRoute => ({ kind: 'page', page })
 const VIEWS: CanvasView[] = ['plan', '3d']
 
 /** Tabs that have moved, by their old `area/tab`, to where they are now (old links, saved places). */
-export const MOVED: Record<string, [AreaId, string]> = {
-  'design/checks': ['approvals', 'checks'],
-  'design/basix': ['approvals', 'basix'],
-  'earthworks/stormwater': ['approvals', 'stormwater'],
+export const MOVED: Record<string, [AreaId, string, string?]> = {
+  'design/checks': ['review', 'checks'],
+  'design/basix': ['review', 'basix'],
+  'earthworks/stormwater': ['review', 'stormwater'],
   // The Levels tab is named Levels but lives at floors: its name in the address works too.
   'design/levels': ['design', 'floors'],
-  // Earthworks' four tabs (FL-22): Cut & fill became Ground, Retaining walls became Walls, and
-  // More went, its settings beside what they change (the survey coordinates in Site › More).
-  'earthworks/cut-fill': ['earthworks', 'ground'],
-  'earthworks/retaining-walls': ['earthworks', 'walls'],
-  'earthworks/more': ['earthworks', 'ground'],
+  // Four areas (R1): Earthworks went into Design (Place, Ground and Walls are the Ground tab's
+  // parts; Driveway is Design's own tab); Approvals and Costs are Review, bar the DA pack (Share).
+  'earthworks/place': ['design', 'ground', 'place'],
+  'earthworks/ground': ['design', 'ground', 'levelling'],
+  'earthworks/cut-fill': ['design', 'ground', 'levelling'],
+  'earthworks/walls': ['design', 'ground', 'retaining'],
+  'earthworks/retaining-walls': ['design', 'ground', 'retaining'],
+  'earthworks/more': ['design', 'ground', 'levelling'],
+  'earthworks/driveway': ['design', 'driveway'],
+  'approvals/checks': ['review', 'checks'],
+  'approvals/basix': ['review', 'basix'],
+  'approvals/stormwater': ['review', 'stormwater'],
+  'approvals/da-pack': ['share', 'da-pack'],
+  'costs/estimate': ['review', 'estimate'],
+  'costs/materials': ['review', 'materials'],
+  'costs/quotes': ['review', 'quotes'],
+  'costs/more': ['review', 'more'],
+  'design/furniture': ['design', 'interior', 'furniture'],
+  'design/finishes': ['design', 'interior', 'finishes'],
+  'design/rooms': ['design', 'more', 'rooms'],
+  'design/walls': ['design', 'more', 'walls'],
+}
+
+/** Areas that went (R1), by their old id, to where their first tab is now: for a link to the area or a tab it no longer has. */
+export const MOVED_AREAS: Record<string, [AreaId, string, string?]> = {
+  earthworks: ['design', 'ground', 'place'],
+  approvals: ['review', 'checks'],
+  costs: ['review', 'estimate'],
 }
 
 /** More items that moved, by their old `area/more/item`, to the `area/tab/item` they are at now. */
 export const MOVED_ITEMS: Record<string, [AreaId, string, string?]> = {
   'earthworks/more/origin': ['site', MORE, 'origin'],
-  'earthworks/more/earthworks-margin': ['earthworks', 'ground', 'under-floor'],
-  'earthworks/more/slab-bed': ['earthworks', 'ground', 'under-floor'],
-  'earthworks/more/subfloor-gap': ['earthworks', 'ground', 'under-floor'],
-  'earthworks/more/retaining-offer': ['earthworks', 'walls'],
+  'earthworks/more/earthworks-margin': ['design', 'ground', 'under-floor'],
+  'earthworks/more/slab-bed': ['design', 'ground', 'under-floor'],
+  'earthworks/more/subfloor-gap': ['design', 'ground', 'under-floor'],
+  'earthworks/more/retaining-offer': ['design', 'ground', 'retaining'],
+  'costs/more/cost-rates': ['review', MORE, 'cost-rates'],
+  'costs/more/cost-about': ['review', MORE, 'cost-about'],
+  // A fold of Design › Ground › Levelling, by its old address.
+  'earthworks/ground/brush': ['design', 'ground', 'brush'],
+  'earthworks/ground/under-floor': ['design', 'ground', 'under-floor'],
+  'earthworks/ground/how': ['design', 'ground', 'how'],
 }
 
 /**
@@ -74,7 +103,8 @@ export const MOVED_ITEMS: Record<string, [AreaId, string, string?]> = {
  * `earthworks/cut-fill` lands on Ground. Unknown tabs are left as they are.
  */
 export function currentTab(area: AreaId, tab: string): [AreaId, string] {
-  return MOVED[`${area}/${tab}`] ?? [area, tab]
+  const m = MOVED[`${area}/${tab}`]
+  return m ? [m[0], m[1]] : [area, tab]
 }
 
 /** The page a route is on, whatever is selected or which level shows: an area's tab, or a page of its own. */
@@ -114,7 +144,8 @@ export function parseHash(hash: string): Route | null {
   const movedItem = MOVED_ITEMS[`${parts[0]}/${parts[1]}/${parts[2]}`]
   if (movedItem) parts.splice(0, 3, ...(movedItem.filter(Boolean) as string[]))
   const moved = MOVED[`${parts[0]}/${parts[1]}`]
-  if (moved) parts.splice(0, 2, ...moved)
+  if (moved) parts.splice(0, moved[2] ? 3 : 2, ...(moved.filter(Boolean) as string[]))
+  else if (MOVED_AREAS[parts[0] ?? '']) parts.splice(0, parts.length, ...(MOVED_AREAS[parts[0]].filter(Boolean) as string[]))
   const area = areaById(parts[0] ?? '')
   if (!area) return null
   const tab = parts[1] && tabIds(area).includes(parts[1]) ? parts[1] : area.defaultTab
@@ -127,7 +158,7 @@ export function parseHash(hash: string): Route | null {
   if (level) route.level = level
   if (sel) route.sel = sel
   if (tab === MORE && parts[2] && area.more.items.some(i => i.id === parts[2])) route.item = parts[2]
-  // A fold in a tab's panel (Earthworks › Ground › Under the floor) opens from a link too (FL-11).
+  // A fold in a tab's panel (Design › Ground › Levelling › Under the floor) opens from a link too (FL-11).
   if (tab !== MORE && parts[2] && TAB_FOLDS[`${area.id}/${tab}`]?.includes(parts[2])) route.item = parts[2]
   return route
 }
@@ -148,7 +179,7 @@ export function unknownHash(hash: string): boolean {
   if (parts[0] === 'projects') return parts.length > 1 && parts[1] !== 'archived' && parts[1] !== 'new'
   if (MOVED_ITEMS[`${parts[0]}/${parts[1]}/${parts[2]}`]) return false
   const moved = MOVED[`${parts[0]}/${parts[1]}`]
-  if (moved) parts.splice(0, 2, ...moved)
+  if (moved || MOVED_AREAS[parts[0] ?? '']) return false
   const area = areaById(parts[0] ?? '')
   if (!area) return true
   return !!parts[1] && !tabIds(area).includes(parts[1])
@@ -197,13 +228,12 @@ export type SelectionKind = 'wall' | 'retaining' | 'opening' | 'room' | 'area' |
 
 /** The tabs (other than Design › Plan, which edits everything) whose panels work on each kind. */
 const EDITED_IN: Partial<Record<SelectionKind, string[]>> = {
-  retaining: ['earthworks/*'],
-  // The sketch is drawn and turned into walls in Design and Earthworks alike.
-  sketch: ['design/*', 'earthworks/*'],
-  room: ['design/rooms'],
-  area: ['design/rooms'],
+  retaining: ['design/*'],
+  sketch: ['design/*'],
+  room: ['design/*'],
+  area: ['design/*'],
   roof: ['design/roofs'],
-  furniture: ['design/furniture'],
+  furniture: ['design/interior'],
 }
 
 /**
@@ -218,11 +248,17 @@ export function carriesSelection(from: AppRoute, to: AppRoute, kind: SelectionKi
 }
 
 /**
- * The areas where the house is read, never changed: Approvals checks it and Share sends it. A
- * selection there shows its numbers, with no fields, no drags and no Delete; Design changes it.
- * (Costs reads it too, with no selection at all; Earthworks keeps its own things to move.)
+ * The areas where the house is read, never changed: Review checks and prices it and Share sends
+ * it. A selection there shows its numbers, with no fields, no drags and no Delete; Design changes
+ * it. (Review's cost tabs read it with no selection at all.)
  */
-export const readsTheHouse = (area: AreaId) => area === 'approvals' || area === 'share'
+export const readsTheHouse = (area: AreaId) => area === 'review' || area === 'share'
+
+/** Whether a route's tab reports on the design rather than changing it (Review's cost tabs): see Area.report. */
+export function reportsOn(r: AppRoute): boolean {
+  const area = areaById(r.area)
+  return !!area && (!!area.report || !!tabOf(area, r.tab)?.report)
+}
 
 /** The canvas a route shows: the plan, the 3D view, or the print preview. */
 export function canvasOf(r: AppRoute): CanvasView | 'print' {

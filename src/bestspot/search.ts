@@ -1,0 +1,142 @@
+// The search: every spot on a grid over the block, each at every turn worth trying, scored a few
+// at a time so the page keeps responding (it hands the browser back its thread every few
+// milliseconds), with progress and a way to stop. The best few then have every check run on
+// them, and the top three that aren't the same spot twice are kept.
+
+import type { Vec2 } from '../lib/geom'
+import { fullyChecked, scoreSpot, spotsToTry, turnsToTry, type SpotScore, type SpotSetup } from './score'
+
+/** At most this many spot-and-turn tries: a few seconds on an ordinary laptop. */
+export const MAX_TRIES = 12000
+/** Grid steps (m): no finer than this, and as fine as MAX_TRIES allows. */
+export const MIN_STEP = 0.5
+/** Two of the top three are the same spot when their middles are closer than this (m) at much the same turn. */
+export const SAME_SPOT = 2
+const SAME_TURN = 45
+/** How many of the best have every check run on them before the top three are picked. */
+export const FINALISTS = 8
+/** A search stops where it is after this long (ms), and keeps what it has. */
+export const TIME_LIMIT = 12000
+
+export interface HeatCell {
+  at: Vec2
+  /** The best score with the house's middle here, at any turn tried; null where it doesn't fit. */
+  score: number | null
+}
+
+export interface Heat {
+  step: number
+  cells: HeatCell[]
+  /** Lowest and highest score that fits, for the key. */
+  min: number
+  max: number
+}
+
+export interface SearchResult {
+  top: SpotScore[]
+  heat: Heat
+  tried: number
+  fitted: number
+  turns: number
+  /** It ran out of time and kept the best of what it had tried. */
+  stopped: boolean
+}
+
+export interface SearchOptions {
+  onProgress?: (done: number) => void
+  /** Checked between slices: true stops the search, which then resolves null. */
+  cancelled?: () => boolean
+  /** How long each slice runs before giving the browser its thread back (ms). */
+  sliceMs?: number
+  /** Override the grid step (tests). */
+  step?: number
+  timeLimit?: number
+}
+
+/** The grid step that keeps the tries within MAX_TRIES. */
+export function stepFor(lotArea: number, turns: number): number {
+  const s = Math.sqrt((lotArea * turns) / MAX_TRIES)
+  return Math.max(MIN_STEP, Math.ceil(s * 4) / 4)
+}
+
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
+const pause = () => new Promise<void>(r => setTimeout(r, 0))
+
+const turnGap = (a: number, b: number) => {
+  const d = Math.abs((((a - b) % 360) + 540) % 360 - 180)
+  return d
+}
+
+/** Whether two spots are different places to put the house: apart, or turned well apart. */
+export const distinct = (a: SpotScore, b: SpotScore) => Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) >= SAME_SPOT || turnGap(a.rotation, b.rotation) >= SAME_TURN
+
+/** The best `n` spots, best first, none the same spot as one before it. */
+export function bestDistinct(spots: SpotScore[], n: number): SpotScore[] {
+  const sorted = [...spots].sort((a, b) => b.total - a.total)
+  const out: SpotScore[] = []
+  for (const s of sorted) {
+    if (out.length >= n) break
+    if (out.every(o => distinct(o, s))) out.push(s)
+  }
+  return out
+}
+
+/** Search the block for the best spots. Resolves null when cancelled. */
+export async function findBestSpots(setup: SpotSetup, o: SearchOptions = {}): Promise<SearchResult | null> {
+  const turns = turnsToTry(setup.survey.boundary, setup.plan.placement.rotation)
+  const step = o.step ?? stepFor(setup.lotArea, turns.length)
+  const spots = spotsToTry(setup.survey.boundary, step)
+  const total = spots.length * turns.length
+  const slice = o.sliceMs ?? 12
+  const limit = o.timeLimit ?? TIME_LIMIT
+  const start = now()
+  let mark = start
+  const cells: HeatCell[] = []
+  const scored: SpotScore[] = []
+  let tried = 0
+  let stopped = false
+  for (const at of spots) {
+    let best: number | null = null
+    for (const r of turns) {
+      const s = scoreSpot(setup, at, r)
+      tried++
+      if ('total' in s) {
+        scored.push(s)
+        if (best === null || s.total > best) best = s.total
+      }
+    }
+    cells.push({ at, score: best })
+    if (now() - mark > slice) {
+      // Most of the work, out of 0.9: the finalists' checks are the rest.
+      o.onProgress?.((0.9 * tried) / total)
+      await pause()
+      if (o.cancelled?.()) return null
+      mark = now()
+      if (mark - start > limit) {
+        stopped = true
+        break
+      }
+    }
+  }
+  // Every check on the best few, which can change their order.
+  const finalists = bestDistinct(scored, FINALISTS)
+  const checked: SpotScore[] = []
+  for (const f of finalists) {
+    checked.push(fullyChecked(setup, f))
+    o.onProgress?.(0.9 + (0.1 * checked.length) / Math.max(1, finalists.length))
+    if (now() - mark > slice) {
+      await pause()
+      if (o.cancelled?.()) return null
+      mark = now()
+    }
+  }
+  const fits = cells.filter(c => c.score !== null).map(c => c.score!)
+  return {
+    top: bestDistinct(checked, 3),
+    heat: { step, cells, min: fits.length ? Math.min(...fits) : 0, max: fits.length ? Math.max(...fits) : 0 },
+    tried,
+    fitted: scored.length,
+    turns: turns.length,
+    stopped,
+  }
+}

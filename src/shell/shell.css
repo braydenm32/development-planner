@@ -558,7 +558,7 @@ body:has(.app-shell) {
   display: flex;
   align-items: center;
   gap: 6px;
-  max-width: 220px;
+  max-width: 280px;
   height: 34px;
   padding: 0 8px 0 12px;
   border: 1px solid var(--line);
@@ -2743,4 +2743,23 @@ button.ov-verdict:hover {
 /* No keyboard on a phone, so no key hints. */
 .app-shell.phone kbd {
   display: none;
+}
+
+/* Explanations fold away after a few sessions; the panel's ⓘ brings them back (src/shell/explain.ts). */
+.app-shell.explain-off .explain {
+  display: none;
+}
+
+.panel-explain.on {
+  color: var(--accent, #2346d0);
+}
+
+/* Ground's and Interior's parts, under the panel's title (src/shell/tabs/GroundTab.tsx). */
+.tab-parts {
+  display: flex;
+  margin: 0 0 12px;
+}
+
+.tab-parts button {
+  flex: 1;
 }

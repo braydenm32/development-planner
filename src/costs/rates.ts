@@ -1,6 +1,6 @@
 // Rough starting rates for building in NSW, November 2026, including GST: what a trade charges
 // to supply and install, before a builder's margin (which the estimate adds as its own line
-// when a builder builds it). Every rate can be changed for a project (Costs › More › Rates),
+// when a builder builds it). Every rate can be changed for a project (Review › More › Rates),
 // and a quote replaces a line's estimate altogether.
 //
 // Each rate has a materials share: the part of it that is materials (and plant, tip fees or
@@ -69,7 +69,7 @@ export interface StartingRate {
   finish?: boolean
 }
 
-/** The rates' groups as Costs › More › Rates folds them, with the margin and contingency last. */
+/** The rates' groups as Review › More › Rates folds them, with the margin and contingency last. */
 export const RATE_GROUPS = GROUPS.filter(g => g.id !== 'gov')
 
 const OB_PERMIT = 'NSW owner-builder permit $233 (July 2026 to June 2027 fees, nsw.gov.au); the approved course, needed for work over $20,000, from about $180 (Edway, 2026)'

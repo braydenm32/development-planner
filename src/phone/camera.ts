@@ -7,8 +7,12 @@ import { ease } from './gestures'
 export type Vec3 = [number, number, number]
 type Vec2 = [number, number]
 
-/** `house` is where the 3D view opens: framed on the house, not the block. It has no button. */
-export type Preset = 'street' | 'above' | 'rear' | 'house'
+/**
+ * `house` is where the 3D view opens: framed on the house, not the block. It has no button.
+ * `front` and `aerial` are Present's own spots (src/present): square on from the street a little
+ * above eye height, and high over a front corner.
+ */
+export type Preset = 'street' | 'above' | 'rear' | 'house' | 'front' | 'aerial'
 export type CameraCommand = Preset | 'north'
 
 export interface Pose {
@@ -62,6 +66,11 @@ export const STREET_REACH_UPRIGHT = 30
 /** The opening view: a little higher than Street view, turned off square so two sides of the house show. */
 export const HOUSE_ELEVATION = 28
 export const HOUSE_TURN = 35
+/** Present's Front: square on to the street side, a little above eye height. */
+export const FRONT_ELEVATION = 14
+/** Present's Aerial: high over a front corner, the house and the block round it. */
+export const AERIAL_ELEVATION = 52
+export const AERIAL_TURN = -45
 
 const RAD = Math.PI / 180
 
@@ -77,6 +86,13 @@ export function fitDistance(r: number, fovDeg: number, aspect: number): number {
   return r / Math.sin(Math.min(v, h))
 }
 
+/** The camera `d` from `t`, towards a compass bearing and this many degrees up, looking at it. */
+function orbitPose(t: Vec3, bearing: number, elevation: number, d: number): Pose {
+  const dir = towards(bearing)
+  const e = elevation * RAD
+  return { position: [t[0] + dir[0] * d * Math.cos(e), t[1] + d * Math.sin(e), t[2] + dir[2] * d * Math.cos(e)], target: [...t] }
+}
+
 /**
  * Where a preset puts the camera. `fovDeg` and `aspect` are the open part of the view's (what no
  * panel covers); `freeHeight` is how much of the view's height that part is, which Street view
@@ -90,6 +106,11 @@ export function presetPose(preset: Preset, f: Frame, fovDeg: number, aspect: num
     return { position: [t[0], t[1] + d, t[2] + d * 1e-3], target: [...t] }
   }
   if (preset === 'street') return streetPose(f, fovDeg, aspect, freeHeight)
+  if (preset === 'front' || preset === 'aerial') {
+    const front = preset === 'front'
+    const d = fitDistance(front ? f.radius * 1.2 : Math.max(f.radius * 1.6, f.blockRadius * 0.6), fovDeg, aspect)
+    return orbitPose(t, f.street + (front ? 0 : AERIAL_TURN), front ? FRONT_ELEVATION : AERIAL_ELEVATION, d)
+  }
   if (preset === 'house') {
     // The house filling the view, with a little of the ground round it: the block is a tap away (From above).
     const d = fitDistance(f.radius * 1.25, fovDeg, aspect)

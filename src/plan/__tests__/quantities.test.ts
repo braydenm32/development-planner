@@ -76,7 +76,7 @@ function house(): Plan {
 
 const hip = (id: string, pts: [number, number][], pitch: number, overhang: number): Roof => ({ id, level: G, pts, type: 'hip', pitch, overhang, gables: pts.map(() => false), lowEdge: 0 })
 
-/** A retaining wall's measurements, as Earthworks › Walls works them out. */
+/** A retaining wall's measurements, as Design › Ground › Retaining walls works them out. */
 const profile = (id: string, thickness: number, length: number, faceArea: number, maxHeight: number): RetainingProfile => ({
   wall: { id, level: G, a: [0, -5], b: [length, -5], thickness, kind: 'retaining' },
   length,

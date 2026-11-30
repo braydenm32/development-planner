@@ -1,4 +1,4 @@
-// Which approval route the DA pack is for, in the words Approvals › DA pack shows above its details.
+// Which approval route the DA pack is for, in the words Share › DA pack shows above its details.
 
 import { activeCouncil, checkSettingsOf } from '../checks/councils'
 import type { Plan } from '../plan/model'

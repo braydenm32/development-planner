@@ -1,4 +1,4 @@
-// A driveway's direction and its own levels, in Earthworks › Driveway and the driveway's inspector.
+// A driveway's direction and its own levels, in Design › Driveway and the driveway's inspector.
 // The direction (garage end out to the street end, drawn as an arrow on the plan) with Swap ends;
 // the street end from the kerb, a surveyed spot level or a typed RL, and the garage end from the
 // garage's slab or a typed RL. Then its grade between them as 1 in N and %, with an amber chip past
@@ -134,7 +134,7 @@ export function DrivewayLevels({ plan, area, survey, terrain, earth }: Props) {
           </p>
         </>
       ) : (
-        <p className="muted small">Give the drive a level at the street or the garage to see the grade it will be built to.</p>
+        <p className="muted small explain">Give the drive a level at the street or the garage to see the grade it will be built to.</p>
       )}
     </div>
   )

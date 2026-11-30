@@ -41,7 +41,7 @@ describe('the DA pack’s site details in the project file', () => {
     expect(parseProjectFile(JSON.stringify(odd)).da).toEqual({ address: '1 Example Street', lot: '', preparedBy: '' })
   })
 
-  it('the Download project file button puts in what was typed in Approvals › DA pack', async () => {
+  it('the Download project file button puts in what was typed in Share › DA pack', async () => {
     for (const k of ['address', 'lot', 'preparedBy'] as const) setDaDetail(k, DETAILS[k])
     try {
       const f = await projectFile(saved(), plan())

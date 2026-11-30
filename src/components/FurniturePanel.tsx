@@ -181,7 +181,7 @@ export function FurnitureSelection({ item: f, del, ground }: { item: Furniture; 
       <Num label="Width" unit="mm" value={f.width} min={0.05} max={10} onCommit={width => size({ width })} />
       <Num label="Depth" unit="mm" value={f.depth} min={0.05} max={10} onCommit={depth => size({ depth })} />
       <Num label="Height" unit="mm" value={f.height} min={0.02} max={5} onCommit={height => size({ height })} />
-      {/* Clockwise, as the house's own turn is given (Earthworks › Place); the plan keeps it anticlockwise. */}
+      {/* Clockwise, as the house's own turn is given (Design › Ground › Place); the plan keeps it anticlockwise. */}
       <Num label="Turned clockwise" unit="°" value={normDeg(-f.rotation)} onCommit={cw => turn(-cw)} />
       <div className="row">
         <button className="secondary" onClick={() => turn(f.rotation - 90)} title="Turn a quarter turn clockwise (Q)">

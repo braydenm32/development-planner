@@ -2,7 +2,7 @@
 // the aerial), fit the survey's boundary to it, nudge it if needed, and read what the NSW planning
 // maps say about the lot. While the lot is being found the aerial fills the canvas, beside the
 // panel; once it's placed the photo and the lot's lines show under the plan, and the land's flags
-// join Approvals › Checks.
+// join Review › Checks.
 
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -75,7 +75,7 @@ export function MapTab() {
         <Placed place={place} outline={outline} view={view} onView={setView} onMove={() => setMoving(true)} fromLot={!!project.dem} />
       ) : (
         <>
-          <p className="muted small">
+          <p className="muted small explain">
             Find your block to see it on the aerial photo and read its zone and hazards from the NSW planning maps. What you type, and where the block is, go to NSW Government map services; nothing else leaves this browser.
           </p>
           <LotSearch onLots={show} />
@@ -111,7 +111,7 @@ export function MapTab() {
                       Fit my survey to this lot
                     </button>
                   </div>
-                  <p className="muted small">The survey’s boundary is laid over the lot’s lines and turned until they match. You can nudge it after.</p>
+                  <p className="muted small explain">The survey’s boundary is laid over the lot’s lines and turned until they match. You can nudge it after.</p>
                 </>
               )}
             </div>
@@ -161,7 +161,7 @@ function Placed({ place, outline, view, onView, onMove, fromLot }: { place: MapP
       <NeedsConnection>The aerial photo and Read again wait for it. What the planning maps said is kept with the project.</NeedsConnection>
       {fromLot && !stale ? (
         // The block was made from this lot, so there's no fit to judge or nudge.
-        <p className="muted small">The block’s boundary is the lot’s own lines from the NSW cadastre, and its ground the state’s elevation model.</p>
+        <p className="muted small explain">The block’s boundary is the lot’s own lines from the NSW cadastre, and its ground the state’s elevation model.</p>
       ) : stale ? (
         <div className="notice small">
           The survey has changed since it was put on the map.{' '}
@@ -228,7 +228,7 @@ function Placed({ place, outline, view, onView, onMove, fromLot }: { place: MapP
         <input type="checkbox" checked={place.include} onChange={e => setMapOptions({ include: e.target.checked })} />
         Put the lot in project files I save
       </label>
-      <p className="muted small">The lot stays with this project in this browser (and your cloud saves). Share links never show it, and project files only when this is ticked.</p>
+      <p className="muted small explain">The lot stays with this project in this browser (and your cloud saves). Share links never show it, and project files only when this is ticked.</p>
       <div className="row">
         <button className="secondary" onClick={removePlace}>
           Take it off the map
@@ -250,7 +250,9 @@ function Planning({ place }: { place: MapPlace }) {
   const f: PlanningFacts | null = place.planning
   const council = f ? (councilFor(f.lga) ?? councilFor(f.lep)) : null
   const on = activeCouncil(settings)
-  const mapValues = f && (f.height !== null || f.fsr !== null) && (f.height !== (settings.lepHeight ?? null) || f.fsr !== (settings.lepFsr ?? null))
+  // The map's height and floor space ratio feed the checks by themselves; a value typed under Lot facts overrides them.
+  const typedOver = (map: number | null, typed: number | undefined) => map !== null && typed !== undefined && typed !== map
+  const mapValues = f && (typedOver(f.height, settings.lepHeight) || typedOver(f.fsr, settings.lepFsr))
 
   return (
     <section className="map-planning" aria-labelledby="map-planning-head">
@@ -315,12 +317,12 @@ function Planning({ place }: { place: MapPlace }) {
                 className="secondary"
                 onClick={() =>
                   setCheckSettings({
-                    ...(f.height !== null ? { lepHeight: f.height } : {}),
-                    ...(f.fsr !== null ? { lepFsr: f.fsr } : {}),
+                    ...(typedOver(f.height, settings.lepHeight) ? { lepHeight: undefined } : {}),
+                    ...(typedOver(f.fsr, settings.lepFsr) ? { lepFsr: undefined } : {}),
                   })
                 }
               >
-                Use the map’s {[f.height !== null && 'height', f.fsr !== null && 'floor space ratio'].filter(Boolean).join(' and ')} in the checks
+                Use the map’s {[typedOver(f.height, settings.lepHeight) && 'height', typedOver(f.fsr, settings.lepFsr) && 'floor space ratio'].filter(Boolean).join(' and ')} in the checks, not the one typed in
               </button>
             </div>
           )}
@@ -330,7 +332,7 @@ function Planning({ place }: { place: MapPlace }) {
               onClick={() =>
                 navigate({
                   kind: 'app',
-                  area: 'approvals',
+                  area: 'review',
                   tab: 'checks',
                   view: 'plan',
                 })

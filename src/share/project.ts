@@ -24,7 +24,7 @@ export interface ProjectFile {
   options?: OptionsRecord
   /** The lot the survey sits on and where, only when the owner chose to include it (Site › Map). */
   map?: MapPlace
-  /** The DA pack's site address, Lot/DP and Prepared by, when any was typed (Approvals › DA pack). Older files have none. */
+  /** The DA pack's site address, Lot/DP and Prepared by, when any was typed (Share › DA pack). Older files have none. */
   da?: DaDetails
 }
 

@@ -11,7 +11,7 @@ import { TERMS } from '../guide/glossary'
 import type { Tool } from '../plan/store'
 import type { IconName } from './icons'
 
-export type AreaId = 'site' | 'design' | 'earthworks' | 'approvals' | 'costs' | 'share'
+export type AreaId = 'site' | 'design' | 'review' | 'share'
 export type CanvasView = 'plan' | '3d'
 
 /** Numbers the summary strip shows; a tab that shows one in its panel makes the strip's chip step back. */
@@ -67,6 +67,7 @@ export type ActionId =
   | 'check-everything'
   | 'open-example'
   | 'guide'
+  | 'first-house'
   | 'glossary'
   | 'plan-tips'
   | 'about'
@@ -107,6 +108,8 @@ export interface Tab extends Entry {
   view?: CanvasView
   /** A canvas of its own instead of the plan or 3D view. */
   canvas?: 'print'
+  /** This tab reports rather than draws (Review's cost tabs): see Area.report. */
+  report?: boolean
   /** Numbers its panel already shows, so the strip doesn't print them twice. */
   shows?: NumberId[]
   /** Short line under the panel's title. */
@@ -149,7 +152,31 @@ export const MORE = 'more'
  * `area/tab/fold` lands on the tab with that fold open and flashing (src/nav/foldFocus.ts).
  */
 export const TAB_FOLDS: Record<string, readonly string[]> = {
-  'earthworks/ground': ['brush', 'under-floor', 'how'],
+  // Ground's parts (Place, Levelling, Retaining walls) are named the same way, so a link opens one.
+  'design/ground': ['place', 'levelling', 'retaining', 'brush', 'under-floor', 'how'],
+  'design/interior': ['furniture', 'finishes'],
+}
+
+/**
+ * The parts of Design's combined tabs (R1), each with its own words and features, so search lands on
+ * the part ("retaining walls" opens Ground at Retaining walls). Their features are the tab's features.
+ */
+export const TAB_PARTS: Record<string, readonly Entry[]> = {
+  'design/ground': [
+    { id: 'place', label: 'Place', icon: 'pin', at: 'design/ground/place', keywords: ['best spot', 'best position', 'heat map', 'setback', 'setbacks', 'boundary', 'distance', 'FFL', 'floor level', 'position', 'RL', 'over the boundary', 'outside the lot', 'rotation', 'turn the house', 'angle', 'orientation', 'centre on block', 'square to boundary', 'floor at ground level', 'align', 'drag the house', 'move house', 'pick a contour', 'split level', 'each level', 'floor at mid-ground', 'turn handle', 'rotate the house', 'how deep the floor digs', 'build up', 'balance the floor', 'place'], features: ['best-spot-search', 'best-spot-use', 'best-spot-heat-map', 'ground-floor-level', 'ground-under-house', 'boundary-distance-fields', 'boundary-over', 'placement-rotation', 'centre-on-block', 'square-to-boundary', 'floor-at-ground-level', 'tool-move', 'move-house-drag', 'move-clearances', 'place-levels-ground', 'place-pick-contour', 'first-floor-at-ground', 'place-floor-result', 'house-turn-handle', 'balance-cut-fill'] },
+    { id: 'levelling', label: 'Levelling', icon: 'shovel', at: 'design/ground/levelling', keywords: ['earthworks', 'cut', 'fill', 'balance', 'batter', 'volume', 'slab', 'pad', 'excavation', 'm3', 'brush', 'grade', 'grading', 'level', 'cut to', 'fill to', 'bench', 'terrace', 'suggested retaining wall', 'retain the edges', 'retain the rest', 'remove these walls', 'no batters', 'pool dig', 'pool excavation', 'levelling'], features: ['earthworks-cut-batter', 'earthworks-fill-batter', 'earthworks-volumes', 'earthworks-boundary-warning', 'dem-results-flag', 'grade-brush', 'grade-level-pick', 'grade-areas', 'grade-wall-suggestions', 'balance-keep-net', 'implied-retaining-walls', 'edge-choice', 'cut-fill-works-tint', 'cut-fill-folds', 'earthworks-things', 'earthworks-margin', 'earthworks-slab-bed', 'earthworks-subfloor-gap', 'earthworks-verdict-cost', 'earthworks-under-floor', 'earthworks-pools-tanks', 'slab-dish-warning'] },
+    { id: 'retaining', label: 'Retaining walls', icon: 'retain', at: 'design/ground/retaining', keywords: ['retaining', 'wall height', 'engineer', 'sleepers', 'block wall', 'hold back', 'uphill', 'downhill', 'levels', 'bench', 'section', 'earth side', 'earth behind', 'wall list', 'which wall', 'height tag', 'what it changes', 'retaining walls'], features: ['retaining-walls-total', 'walls-one-list', 'walls-add-by-typing', 'retaining-wall-stats', 'retaining-new-wall', 'retaining-pick-side', 'retaining-side', 'retaining-height', 'retaining-exact-details', 'retaining-levels', 'retaining-bench', 'retaining-section', 'retaining-engineer-flag', 'retaining-list-named', 'retaining-height-tags', 'retaining-wall-consequence', 'retaining-offer-settings'] },
+  ],
+  'design/interior': [
+    { id: 'furniture', label: 'Furniture', icon: 'furniture', at: 'design/interior/furniture', keywords: ['bed', 'sofa', 'table', 'kitchen', 'catalogue', 'fitout', 'find furniture', 'search furniture', 'drag and drop', 'custom box', 'pantry', 'linen cupboard', 'water tank', 'rainwater tank', 'swimming pool', 'corner sofa', 'in-ground pool', 'above-ground pool', 'pool excavation', 'tank pad', 'bury tank', 'furniture'], features: ['furniture-catalog', 'place-furniture', 'drag-furniture', 'furniture-turn', 'furniture-wall-distances', 'furniture-search', 'furniture-drag-from-list', 'furniture-custom-box', 'furniture-list', 'add-furniture-room', 'furniture-outdoor-fixtures', 'furniture-sits-in-ground'] },
+    { id: 'finishes', label: 'Finishes', icon: 'swatch', at: 'design/interior/finishes', keywords: ['finish', 'finishes', 'material', 'materials', 'texture', 'colour', 'color', 'paint', 'cladding', 'brick', 'render', 'rendered', 'weatherboard', 'roof colour', 'metal roof', 'roof sheeting', 'roof tiles', 'wall colour', 'inside colour', 'floor finish', 'timber floor', 'tiles', 'carpet', 'concrete floor', 'look', 'appearance', 'lower part', 'base course', 'brick base', 'two finishes', 'per wall finish', 'finishes'], features: ['finishes-walls', 'finishes-roof', 'finishes-inside', 'finishes-floors', 'finishes-3d-button', 'finishes-lower-walls', 'finishes-own-walls'] },
+  ],
+}
+
+/** The part of a combined tab a feature is in, as a fold id the tab opens at; undefined elsewhere. */
+export function partOfFeature(featureId: string): string | undefined {
+  for (const parts of Object.values(TAB_PARTS)) for (const p of parts) if (p.features.includes(featureId)) return p.id
+  return undefined
 }
 
 // ---------------------------------------------------------------------------
@@ -274,7 +301,7 @@ export const AREAS: Area[] = [
         icon: 'cube',
         view: '3d',
         subtitle: 'What the 3D view shows.',
-        keywords: ['view', 'show', 'hide', 'contours', 'spot levels', 'model', 'camera', 'orbit', 'solid'],
+        keywords: ['view', 'show', 'hide', 'contours', 'spot levels', 'model', 'camera', 'orbit', 'solid', 'present', 'full screen', 'quality'],
         features: [
           'show-contours-3d',
           'show-spot-levels-3d',
@@ -300,6 +327,9 @@ export const AREAS: Area[] = [
           'photo-view-sun',
           'photo-view-picture',
           'photo-view-in-file',
+          'present-3d',
+          'look-quality-3d',
+          'look-sky-shadows-3d',
         ],
       },
       {
@@ -483,45 +513,109 @@ export const AREAS: Area[] = [
         features: ['level-switch', 'level-name', 'level-elevation', 'level-ceiling-height', 'add-level-above', 'add-level-below', 'add-level-beside', 'delete-level', 'floor-type-level', 'level-ceiling-lines-up', 'level-height-warnings', 'piers-cut-warning'],
       },
       {
-        id: 'rooms',
-        label: 'Rooms & areas',
-        icon: 'list',
-        subtitle: 'Rooms and outdoor areas, level by level. Click one to see it on the plan.',
-        shows: ['floor-area'],
-        keywords: ['schedule', 'm2', 'square metres', 'floor area', 'size', 'outdoor', 'deck', 'patio', 'find a room', 'zoom to room'],
-        features: ['room-area-schedule', 'gross-floor-area', 'outdoor-area-sizes'],
+        // Earthworks folded into Design (R1): Place, the levelling (was Earthworks' Ground tab) and the
+        // retaining walls (was Earthworks' Walls tab) are one tab, a part at a time (src/shell/tabs/GroundTab.tsx).
+        id: 'ground',
+        label: 'Ground',
+        icon: 'shovel',
+        view: 'plan',
+        subtitle: 'Where the house sits, the cut and fill, and the walls that hold the ground.',
+        shows: ['ffl', 'cut-fill', 'warnings', 'retaining'],
+        keywords: ['earthworks', 'ground', 'site works', 'cut and fill', 'dig', 'excavation', 'retaining', 'where the house sits', 'best spot'],
+        features: ['best-spot-search', 'best-spot-use', 'best-spot-heat-map', 'earthworks-tool-rail', 'ground-floor-level', 'ground-under-house', 'boundary-distance-fields', 'boundary-over', 'placement-rotation', 'centre-on-block', 'square-to-boundary', 'floor-at-ground-level', 'tool-move', 'move-house-drag', 'move-clearances', 'place-levels-ground', 'place-pick-contour', 'first-floor-at-ground', 'place-floor-result', 'house-turn-handle', 'balance-cut-fill', 'earthworks-cut-batter', 'earthworks-fill-batter', 'earthworks-volumes', 'earthworks-boundary-warning', 'dem-results-flag', 'grade-brush', 'grade-level-pick', 'grade-areas', 'grade-wall-suggestions', 'balance-keep-net', 'implied-retaining-walls', 'edge-choice', 'cut-fill-works-tint', 'cut-fill-folds', 'earthworks-things', 'earthworks-margin', 'earthworks-slab-bed', 'earthworks-subfloor-gap', 'earthworks-verdict-cost', 'earthworks-under-floor', 'earthworks-pools-tanks', 'slab-dish-warning', 'retaining-walls-total', 'walls-one-list', 'walls-add-by-typing', 'retaining-wall-stats', 'retaining-new-wall', 'retaining-pick-side', 'retaining-side', 'retaining-height', 'retaining-exact-details', 'retaining-levels', 'retaining-bench', 'retaining-section', 'retaining-engineer-flag', 'retaining-list-named', 'retaining-height-tags', 'retaining-wall-consequence', 'retaining-offer-settings'],
       },
       {
-        id: 'walls',
-        label: 'Walls & doors',
-        icon: 'wall',
-        subtitle: 'Every wall, door, window and stair on this level, in lists. Pick one to change it, or add one by typing.',
-        keywords: ['wall list', 'door list', 'window list', 'stairs list', 'schedule', 'keyboard', 'without a mouse', 'no mouse', 'type a length', 'add wall', 'add door', 'add window', 'accessible', 'screen reader', 'pick a wall', 'find a door'],
-        features: ['wall-list', 'opening-list', 'stair-list', 'add-wall-typed', 'add-opening-typed'],
+        id: 'driveway',
+        label: 'Driveway',
+        icon: 'drive',
+        view: 'plan',
+        subtitle: 'Its levels, how steep it is, and whether a car gets in from the street.',
+        keywords: [
+          'grade',
+          'slope',
+          'car',
+          'garage',
+          'gradient',
+          'cross-fall',
+          'levels',
+          'kerb',
+          'street',
+          'RL',
+          'slab',
+          '1 in 4',
+          'driveway grade',
+          'crossing',
+          'crossover',
+          'vehicle crossing',
+          'footpath',
+          'verge',
+          'gutter',
+          'kerb level',
+          'layback',
+          'scrape',
+          'scraping',
+          'ground clearance',
+          'bottom out',
+          'transition',
+          'change of grade',
+          'long section',
+          'profile',
+          'turning',
+          'turn in',
+          'swept path',
+          'B85',
+          'B99',
+          'AS 2890',
+          'AS/NZS 2890.1',
+          'concrete slab',
+          'make it a driveway',
+          'direction',
+          'arrow',
+          'swap ends',
+          'turn it',
+          'garage end',
+          'street end',
+          'tilt',
+          'hump',
+          'dip',
+          'summit',
+          'sag',
+          'kerb ramp',
+          'street side',
+        ],
+        features: [
+          'driveway-grade',
+          'driveway-average-grade',
+          'driveway-cross-fall',
+          'driveway-verdict',
+          'driveway-levels',
+          'driveway-design-grade',
+          'driveway-kerb-level',
+          'driveway-long-section',
+          'driveway-crossing-checks',
+          'driveway-from-slab',
+          'driveway-spot-on-line',
+          'driveway-direction',
+          'driveway-cross-fall-check',
+          'street-side-inline',
+        ],
       },
       {
         id: 'roofs',
         label: 'Roofs',
         icon: 'roof',
         subtitle: 'New roofs, and the roofs on the plan.',
-        keywords: ['pitch', 'hip', 'gable', 'skillion', 'eaves', 'overhang'],
-        features: ['new-roof-type', 'new-roof-pitch', 'new-roof-overhang', 'roofs-on-plan', 'roofs-building-height'],
+        keywords: ['pitch', 'hip', 'gable', 'skillion', 'eaves', 'overhang', 'dutch gable', 'gablet', 'dormer'],
+        features: ['new-roof-type', 'new-roof-pitch', 'new-roof-overhang', 'roofs-on-plan', 'roofs-building-height', 'roof-follows-walls', 'roof-dutch-gable', 'roof-dormers'],
       },
       {
-        id: 'furniture',
-        label: 'Furniture',
+        // Furniture and Finishes, one tab (R1), a part at a time.
+        id: 'interior',
+        label: 'Interior',
         icon: 'furniture',
-        subtitle: 'Pick a piece, then click on the plan to place it.',
-        keywords: ['bed', 'sofa', 'table', 'kitchen', 'catalogue', 'fitout', 'find furniture', 'search furniture', 'drag and drop', 'custom box', 'pantry', 'linen cupboard', 'water tank', 'rainwater tank', 'swimming pool', 'corner sofa', 'in-ground pool', 'above-ground pool', 'pool excavation', 'tank pad', 'bury tank'],
-        features: ['furniture-catalog', 'place-furniture', 'drag-furniture', 'furniture-turn', 'furniture-wall-distances', 'furniture-search', 'furniture-drag-from-list', 'furniture-custom-box', 'furniture-list', 'add-furniture-room', 'furniture-outdoor-fixtures', 'furniture-sits-in-ground'],
-      },
-      {
-        id: 'finishes',
-        label: 'Finishes',
-        icon: 'swatch',
-        subtitle: 'How the house looks in 3D: cladding, roof, colours and floors.',
-        keywords: ['finish', 'finishes', 'material', 'materials', 'texture', 'colour', 'color', 'paint', 'cladding', 'brick', 'render', 'rendered', 'weatherboard', 'roof colour', 'metal roof', 'roof sheeting', 'roof tiles', 'wall colour', 'inside colour', 'floor finish', 'timber floor', 'tiles', 'carpet', 'concrete floor', 'look', 'appearance', 'lower part', 'base course', 'brick base', 'two finishes', 'per wall finish'],
-        features: ['finishes-walls', 'finishes-roof', 'finishes-inside', 'finishes-floors', 'finishes-3d-button', 'finishes-lower-walls', 'finishes-own-walls'],
+        subtitle: 'Furniture, and how the house looks: cladding, roof, colours and floors.',
+        keywords: ['interior', 'inside', 'fitout', 'look', 'appearance'],
+        features: ['furniture-catalog', 'place-furniture', 'drag-furniture', 'furniture-turn', 'furniture-wall-distances', 'furniture-search', 'furniture-drag-from-list', 'furniture-custom-box', 'furniture-list', 'add-furniture-room', 'furniture-outdoor-fixtures', 'furniture-sits-in-ground', 'finishes-walls', 'finishes-roof', 'finishes-inside', 'finishes-floors', 'finishes-3d-button', 'finishes-lower-walls', 'finishes-own-walls'],
       },
       {
         id: 'sections',
@@ -623,230 +717,32 @@ export const AREAS: Area[] = [
           keywords: ['starter', 'starter house', 'starter plan', 'template', 'templates', 'sample plan', 'floor plan ideas', 'house designs', 'ready made', 'pick a plan', 'two bedroom', 'three bedroom', 'four bedroom', 'granny flat', 'studio', 'narrow block', 'two storey', 'split level'],
           features: ['starter-houses', 'starter-houses-replace-or-beside', 'starter-split-downslope'],
         },
+        {
+          // Was its own tab (R1): the list view of the rooms; the plan and its inspector edit them.
+          id: 'rooms',
+          label: 'Rooms & areas',
+          icon: 'list',
+          keywords: ['schedule', 'm2', 'square metres', 'floor area', 'size', 'outdoor', 'deck', 'patio', 'find a room', 'zoom to room'],
+          features: ['room-area-schedule', 'gross-floor-area', 'outdoor-area-sizes'],
+        },
+        {
+          id: 'walls',
+          label: 'Walls & doors',
+          icon: 'wall',
+          keywords: ['wall list', 'door list', 'window list', 'stairs list', 'schedule', 'keyboard', 'without a mouse', 'no mouse', 'type a length', 'add wall', 'add door', 'add window', 'accessible', 'screen reader', 'pick a wall', 'find a door'],
+          features: ['wall-list', 'opening-list', 'stair-list', 'add-wall-typed', 'add-opening-typed'],
+        },
       ],
     },
   },
   {
-    id: 'earthworks',
-    label: 'Earthworks',
-    icon: 'earth',
-    keywords: ['ground', 'dig', 'excavation', 'site works'],
-    features: ['earthworks-tool-rail'],
-    view: 'plan',
-    rail: true,
-    // In the order the work is done: place the house, then see its cut and fill (HO-40).
-    defaultTab: 'place',
-    remembersTab: true,
-    tabs: [
-      {
-        id: 'place',
-        label: 'Place',
-        icon: 'pin',
-        subtitle: 'Where the house sits and how high its floor is.',
-        shows: ['ffl'],
-        keywords: [
-          'setback',
-          'setbacks',
-          'boundary',
-          'distance',
-          'FFL',
-          'floor level',
-          'position',
-          'RL',
-          'over the boundary',
-          'outside the lot',
-          'rotation',
-          'turn the house',
-          'angle',
-          'orientation',
-          'centre on block',
-          'square to boundary',
-          'floor at ground level',
-          'align',
-          'drag the house',
-          'move house',
-          'pick a contour',
-          'split level',
-          'each level',
-          'floor at mid-ground',
-          'turn handle',
-          'rotate the house',
-          'how deep the floor digs',
-          'build up',
-          'balance the floor',
-        ],
-        features: [
-          'ground-floor-level',
-          'ground-under-house',
-          'boundary-distance-fields',
-          'boundary-over',
-          'placement-rotation',
-          'centre-on-block',
-          'square-to-boundary',
-          'floor-at-ground-level',
-          'tool-move',
-          'move-house-drag',
-          'move-clearances',
-          'place-levels-ground',
-          'place-pick-contour',
-          'first-floor-at-ground',
-          'place-floor-result',
-          'house-turn-handle',
-          // Balance moved here, beside the floor level it moves (FL-22).
-          'balance-cut-fill',
-        ],
-      },
-      {
-        // Was Cut & fill (#/earthworks/cut-fill still lands here, src/nav/route.ts MOVED).
-        id: 'ground',
-        label: 'Ground',
-        icon: 'shovel',
-        subtitle: 'Levelling the ground: the cut and fill under the house and everything else levelled.',
-        shows: ['cut-fill', 'warnings'],
-        keywords: ['earthworks', 'cut', 'fill', 'balance', 'batter', 'volume', 'slab', 'pad', 'excavation', 'm3', 'brush', 'grade', 'grading', 'level', 'cut to', 'fill to', 'bench', 'terrace', 'suggested retaining wall', 'retain the edges', 'retain the rest', 'remove these walls', 'no batters', 'pool dig', 'pool excavation'],
-        features: [
-          'earthworks-cut-batter',
-          'earthworks-fill-batter',
-          'earthworks-volumes',
-          'earthworks-boundary-warning',
-          'dem-results-flag',
-          'grade-brush',
-          'grade-level-pick',
-          'grade-areas',
-          'grade-wall-suggestions',
-          'balance-keep-net',
-          'implied-retaining-walls',
-          'edge-choice',
-          'cut-fill-works-tint',
-          'cut-fill-folds',
-          'earthworks-things',
-          // From Earthworks › More, beside the volumes they change, under "Under the house" (FL-21).
-          'earthworks-margin',
-          'earthworks-slab-bed',
-          'earthworks-subfloor-gap',
-          'earthworks-verdict-cost',
-          'earthworks-under-floor',
-          'earthworks-pools-tanks',
-          'slab-dish-warning',
-        ],
-      },
-      {
-        // Was Retaining walls (#/earthworks/retaining-walls still lands here).
-        id: 'walls',
-        label: 'Walls',
-        icon: 'retain',
-        subtitle: 'Walls that hold back the ground.',
-        shows: ['retaining'],
-        keywords: ['retaining', 'wall height', 'engineer', 'sleepers', 'block wall', 'hold back', 'uphill', 'downhill', 'levels', 'bench', 'section', 'earth side', 'earth behind', 'wall list', 'which wall', 'height tag', 'what it changes'],
-        features: [
-          'retaining-walls-total',
-          'walls-one-list',
-          'walls-add-by-typing',
-          'retaining-wall-stats',
-          'retaining-new-wall',
-          'retaining-pick-side',
-          'retaining-side',
-          'retaining-height',
-          'retaining-exact-details',
-          'retaining-levels',
-          'retaining-bench',
-          'retaining-section',
-          'retaining-engineer-flag',
-          'retaining-list-named',
-          'retaining-height-tags',
-          'retaining-wall-consequence',
-          // From Earthworks › More, at the foot of the one list of walls (FL-03, FL-21).
-          'retaining-offer-settings',
-        ],
-      },
-      {
-        id: 'driveway',
-        label: 'Driveway',
-        icon: 'drive',
-        subtitle: 'Its levels, how steep it is, and whether a car gets in from the street.',
-        keywords: [
-          'grade',
-          'slope',
-          'car',
-          'garage',
-          'gradient',
-          'cross-fall',
-          'levels',
-          'kerb',
-          'street',
-          'RL',
-          'slab',
-          '1 in 4',
-          'driveway grade',
-          'crossing',
-          'crossover',
-          'vehicle crossing',
-          'footpath',
-          'verge',
-          'gutter',
-          'kerb level',
-          'layback',
-          'scrape',
-          'scraping',
-          'ground clearance',
-          'bottom out',
-          'transition',
-          'change of grade',
-          'long section',
-          'profile',
-          'turning',
-          'turn in',
-          'swept path',
-          'B85',
-          'B99',
-          'AS 2890',
-          'AS/NZS 2890.1',
-          'concrete slab',
-          'make it a driveway',
-          'direction',
-          'arrow',
-          'swap ends',
-          'turn it',
-          'garage end',
-          'street end',
-          'tilt',
-          'hump',
-          'dip',
-          'summit',
-          'sag',
-          'kerb ramp',
-          'street side',
-        ],
-        features: [
-          'driveway-grade',
-          'driveway-average-grade',
-          'driveway-cross-fall',
-          'driveway-verdict',
-          'driveway-levels',
-          'driveway-design-grade',
-          'driveway-kerb-level',
-          'driveway-long-section',
-          'driveway-crossing-checks',
-          'driveway-from-slab',
-          'driveway-spot-on-line',
-          'driveway-direction',
-          'driveway-cross-fall-check',
-          'street-side-inline',
-        ],
-      },
-    ],
-    // Earthworks › More is gone (FL-21, FL-22): the survey coordinates went to Site › More, the
-    // ground's settings to Ground (Under the floor) and the suggester's to Walls. Old links land on Ground.
-    more: { label: 'More', icon: 'sliders', subtitle: '', items: [] },
-  },
-  {
-    // What council or a certifier will look at (C37): the checks, BASIX, stormwater and the DA pack,
-    // out of Design and Earthworks so those keep to drawing. Old links redirect (src/nav/route.ts).
-    id: 'approvals',
-    label: 'Approvals',
+    // Is it allowed, and what will it cost (R1): Approvals' checks, BASIX and stormwater with the
+    // Costs tabs, in one area. Old links redirect (src/nav/route.ts MOVED).
+    id: 'review',
+    label: 'Review',
     icon: 'check',
-    keywords: ['approval', 'council', 'certifier', 'lodge', 'DA', 'CDC', 'compliance', 'permit'],
-    features: [],
+    keywords: ['approval', 'council', 'certifier', 'lodge', 'DA', 'CDC', 'compliance', 'permit', 'cost', 'estimate', 'budget', 'price', 'quote', 'owner-builder', 'materials', 'rates', 'how much', 'money', 'review'],
+    features: ['cost-strip'],
     view: 'plan',
     rail: false,
     defaultTab: 'checks',
@@ -857,8 +753,36 @@ export const AREAS: Area[] = [
         icon: 'check',
         subtitle: 'The design against the planning rules, as you draw.',
         shows: ['checks'],
-        keywords: ['compliance', 'CDC', 'DA', 'Housing Code', 'LEP', 'DCP', 'setback', 'height limit', 'floor space ratio', 'landscaped', 'site coverage', 'council', 'rules', 'tree protection', 'TPZ', 'battle-axe', 'Wollongong', 'council switch', 'lga', 'local government area', 'NSW only', 'Shellharbour', 'Kiama', 'Blue Mountains', 'Central Coast', 'Lake Macquarie', 'my council', 'outside the lot', 'over the boundary', 'not drawn yet', 'zone', 'heritage', 'flood', 'bushfire', 'overshadowing', 'solar access', 'driveway crossing', 'kerb', 'scrape', 'B85', 'B99', 'to fix', 'to confirm', 'verdict', 'approval route', 'pins', 'show on plan', 'go to fix', 'remove tree', 'plan to remove', 'wall spacing', 'walls 2 m apart', 'CDC vs DA'],
-        features: ['compliance-checks', 'checks-pathway', 'council-switches', 'checks-sources', 'lot-facts', 'tree-protection-checks', 'mark-tree-removal', 'checks-not-drawn-yet', 'checks-lot-inside', 'checks-cdc-land', 'sun-checks', 'checks-plan-pins', 'checks-go-to-fix', 'checks-route-differences', 'checks-wall-spacing'],
+        keywords: ['compliance', 'CDC', 'DA', 'Housing Code', 'LEP', 'DCP', 'setback', 'height limit', 'floor space ratio', 'landscaped', 'site coverage', 'council', 'rules', 'tree protection', 'TPZ', 'battle-axe', 'Wollongong', 'council switch', 'lga', 'local government area', 'NSW only', 'Shellharbour', 'Kiama', 'Blue Mountains', 'Central Coast', 'Lake Macquarie', 'my council', 'outside the lot', 'over the boundary', 'not drawn yet', 'zone', 'heritage', 'flood', 'bushfire', 'overshadowing', 'solar access', 'driveway crossing', 'kerb', 'scrape', 'B85', 'B99', 'to fix', 'to confirm', 'verdict', 'approval route', 'pins', 'show on plan', 'go to fix', 'remove tree', 'plan to remove', 'wall spacing', 'walls 2 m apart', 'CDC vs DA', 'minimum lot size', 'subdivision', 'dual occupancy', 'prohibited zone'],
+        features: ['compliance-checks', 'checks-pathway', 'council-switches', 'checks-sources', 'lot-facts', 'tree-protection-checks', 'mark-tree-removal', 'checks-not-drawn-yet', 'checks-lot-inside', 'checks-cdc-land', 'sun-checks', 'checks-plan-pins', 'checks-go-to-fix', 'checks-route-differences', 'checks-wall-spacing', 'checks-lep-controls'],
+      },
+      {
+        id: 'estimate',
+        label: 'Estimate',
+        icon: 'costs',
+        report: true,
+        subtitle: 'What the design would cost to build, from its own quantities.',
+        shows: ['cost'],
+        keywords: ['cost', 'estimate', 'budget', 'total', 'per m2', 'square metre', 'owner-builder', 'builder', 'labour', 'contingency', 'csv', 'spreadsheet', 'range', 'finish', 'guide', 'basic', 'high end', 'incomplete', 'margin', 'subtotal', 'DA fee', 'council fees', 'long service levy', 'section 7.12', 'contributions', 'preliminaries', 'all in', 'house only', 'cross-check', 'custom built', 'not in the quantities', 'floor not a budget', 'no bathroom', 'no kitchen'],
+        features: ['cost-incomplete', 'cost-estimate', 'cost-line-source', 'cost-range', 'cost-finish-guide', 'cost-bridge', 'cost-who-builds', 'cost-owner-builder-split', 'cost-quote-add', 'cost-plan-highlight', 'cost-csv', 'cost-summary', 'cost-gov-fees', 'cost-materials-fold'],
+      },
+      {
+        id: 'materials',
+        label: 'Materials',
+        icon: 'layers',
+        report: true,
+        subtitle: 'What it’s built from, and what each choice adds or saves.',
+        keywords: ['frame', 'timber', 'steel', 'cladding', 'brick veneer', 'weatherboard', 'fibre cement', 'Colorbond', 'tile', 'terracotta', 'double glazed', 'finish', 'specification'],
+        features: ['cost-materials', 'cost-floor-linked'],
+      },
+      {
+        id: 'quotes',
+        label: 'Quotes',
+        icon: 'pencil',
+        report: true,
+        subtitle: 'Prices people have given you; each replaces its line’s estimate.',
+        keywords: ['quote', 'tradie', 'trades', 'price', 'compare', 'tender'],
+        features: ['cost-quotes-list'],
       },
       {
         id: 'basix',
@@ -875,59 +799,6 @@ export const AREAS: Area[] = [
         subtitle: 'Roof water: the tank, then the street or the low corner.',
         keywords: ['stormwater', 'drainage', 'downpipe', 'tank', 'rainwater', 'OSD', 'detention', 'runoff', 'catchment', 'roof area', 'gravity', 'easement', 'pump', 'low point', 'kerb', 'concept'],
         features: ['stormwater-catchment', 'stormwater-tank', 'stormwater-fall', 'stormwater-plan-path', 'stormwater-sources'],
-      },
-      {
-        id: 'da-pack',
-        label: 'DA pack',
-        icon: 'file',
-        subtitle: 'A concept pack to start a development application with.',
-        keywords: ['DA', 'DA pack', 'development application', 'lodgement', 'lodge', 'title block', 'revision', 'cover sheet', 'checklist', 'town planner', 'SEE', 'statement of environmental effects', 'planning controls'],
-        features: ['da-pack-pdf', 'da-pack-title-block', 'da-pack-checklist', 'da-pack-revision', 'da-pack-details', 'da-pack-checks'],
-      },
-    ],
-    // Nothing rare to put away here, so no More tab (tabIds leaves it out).
-    more: {
-      label: 'More',
-      icon: 'sliders',
-      subtitle: '',
-      items: [],
-    },
-  },
-  {
-    id: 'costs',
-    label: 'Costs',
-    icon: 'costs',
-    keywords: ['cost', 'estimate', 'budget', 'price', 'quote', 'owner-builder', 'materials', 'rates', 'how much', 'money'],
-    features: ['cost-strip'],
-    view: 'plan',
-    rail: false,
-    report: true,
-    defaultTab: 'estimate',
-    tabs: [
-      {
-        id: 'estimate',
-        label: 'Estimate',
-        icon: 'costs',
-        subtitle: 'What the design would cost to build, from its own quantities.',
-        shows: ['cost'],
-        keywords: ['cost', 'estimate', 'budget', 'total', 'per m2', 'square metre', 'owner-builder', 'builder', 'labour', 'contingency', 'csv', 'spreadsheet', 'range', 'finish', 'guide', 'basic', 'high end', 'incomplete', 'margin', 'subtotal', 'DA fee', 'council fees', 'long service levy', 'section 7.12', 'contributions', 'preliminaries', 'all in', 'house only', 'cross-check', 'custom built', 'not in the quantities', 'floor not a budget', 'no bathroom', 'no kitchen'],
-        features: ['cost-incomplete', 'cost-estimate', 'cost-line-source', 'cost-range', 'cost-finish-guide', 'cost-bridge', 'cost-who-builds', 'cost-owner-builder-split', 'cost-quote-add', 'cost-plan-highlight', 'cost-csv', 'cost-summary', 'cost-gov-fees', 'cost-materials-fold'],
-      },
-      {
-        id: 'materials',
-        label: 'Materials',
-        icon: 'layers',
-        subtitle: 'What it’s built from, and what each choice adds or saves.',
-        keywords: ['frame', 'timber', 'steel', 'cladding', 'brick veneer', 'weatherboard', 'fibre cement', 'Colorbond', 'tile', 'terracotta', 'double glazed', 'finish', 'specification'],
-        features: ['cost-materials', 'cost-floor-linked'],
-      },
-      {
-        id: 'quotes',
-        label: 'Quotes',
-        icon: 'pencil',
-        subtitle: 'Prices people have given you; each replaces its line’s estimate.',
-        keywords: ['quote', 'tradie', 'trades', 'price', 'compare', 'tender'],
-        features: ['cost-quotes-list'],
       },
     ],
     more: {
@@ -966,7 +837,7 @@ export const AREAS: Area[] = [
         id: 'plans',
         label: 'Plans (PDF)',
         icon: 'file',
-        subtitle: 'A plan set for the builder or council. The DA pack is in Approvals.',
+        subtitle: 'A plan set for the builder or council. The DA pack is the next tab.',
         keywords: [
           'pdf',
           'print',
@@ -1005,6 +876,14 @@ export const AREAS: Area[] = [
           'shadow-diagram-pdf',
           'sections-pdf',
         ],
+      },
+      {
+        id: 'da-pack',
+        label: 'DA pack',
+        icon: 'file',
+        subtitle: 'A concept pack to start a development application with.',
+        keywords: ['DA', 'DA pack', 'development application', 'lodgement', 'lodge', 'title block', 'revision', 'cover sheet', 'checklist', 'town planner', 'SEE', 'statement of environmental effects', 'planning controls'],
+        features: ['da-pack-pdf', 'da-pack-title-block', 'da-pack-checklist', 'da-pack-revision', 'da-pack-details', 'da-pack-checks'],
       },
       {
         id: 'export',
@@ -1418,7 +1297,7 @@ export const HOMES: Home[] = [
         features: ['site-checks-chip', 'strip-waits-for-floor'],
         at: 'site/features',
       },
-      { id: 'balance', label: 'Balance cut and fill', icon: 'scale', keywords: ['equal', 'earthworks', 'FFL', 'out of balance'], features: [], action: 'balance', run: 'offer', at: 'earthworks/ground' },
+      { id: 'balance', label: 'Balance cut and fill', icon: 'scale', keywords: ['equal', 'earthworks', 'FFL', 'out of balance'], features: [], action: 'balance', run: 'offer', at: 'design/ground/levelling' },
     ],
   },
   {
@@ -1426,6 +1305,15 @@ export const HOMES: Home[] = [
     label: 'Commands',
     features: [],
     items: [
+      {
+        id: 'cmd-first-house',
+        label: 'Guide me through a first house',
+        icon: 'steps',
+        keywords: ['first house', 'guided', 'walkthrough', 'tutorial', 'getting started', 'how do I start', 'step by step', 'onboarding', 'help me'],
+        features: ['first-house-guide'],
+        action: 'first-house',
+        run: 'now',
+      },
       { id: 'cmd-pdf', label: 'Download PDF plans', icon: 'download', keywords: ['print', 'plan set', 'drawings'], features: [], action: 'download-pdf', run: 'offer', at: 'share/plans' },
       {
         id: 'cmd-da-pack',
@@ -1436,7 +1324,7 @@ export const HOMES: Home[] = [
         action: 'download-da-pack',
         run: 'offer',
         // Where its Download button and the title block's details are (LF-14).
-        at: 'approvals/da-pack',
+        at: 'share/da-pack',
       },
       { id: 'cmd-dxf', label: 'Download DXF for CAD', icon: 'download', keywords: ['dxf', 'cad', 'autocad', 'export', 'surveyor', 'engineer'], features: [], action: 'download-dxf', run: 'offer', at: 'share/export' },
       { id: 'cmd-schedule', label: 'Download door and window schedule', icon: 'download', keywords: ['schedule', 'doors', 'windows', 'csv', 'export'], features: [], action: 'download-schedule', run: 'offer', at: 'share/export' },
@@ -1622,7 +1510,7 @@ export const HOMES: Home[] = [
         action: 'section-strip',
         run: 'now',
         at: 'design/plan',
-        hint: 'Under the plan in Design and Earthworks: click a level to draw on it, drag it to move its floor, drag a roof’s eaves to snap it to another roofline. Drag the ends of its line on the plan to move it.',
+        hint: 'Under the plan in Design: click a level to draw on it, drag it to move its floor, drag a roof’s eaves to snap it to another roofline. Drag the ends of its line on the plan to move it.',
       },
       {
         id: 'paint-grade',
@@ -1633,7 +1521,7 @@ export const HOMES: Home[] = [
         action: 'grade-brush',
         run: 'now',
         shortcut: 'B',
-        at: 'earthworks/ground',
+        at: 'design/ground/levelling',
       },
       {
         id: 'suggested-walls',
@@ -1641,8 +1529,8 @@ export const HOMES: Home[] = [
         icon: 'retain',
         keywords: ['suggested retaining wall', 'where do walls go', 'wall needed', 'batter', 'boundary', 'engineer', 'add wall', 'dismiss'],
         features: [],
-        at: 'earthworks/walls',
-        hint: 'Earthworks › Walls lists every retaining wall, the suggested ones dashed with why, Add and Dismiss.',
+        at: 'design/ground/retaining',
+        hint: 'Design › Ground › Retaining walls lists every retaining wall, the suggested ones dashed with why, Add and Dismiss.',
       },
       {
         id: 'finished-contours',
@@ -1650,7 +1538,7 @@ export const HOMES: Home[] = [
         icon: 'layers',
         keywords: ['proposed contours', 'finished ground', 'design levels', 'existing contours', 'after cut and fill'],
         features: ['finished-contours-toggle', 'finished-contours-key', 'finished-contours-plan'],
-        at: 'earthworks/ground',
+        at: 'design/ground/levelling',
         hint: 'Finished contours is the switch in the plan’s Key, at the bottom left, under Cut and fill (in Design, under Ground vs this floor). It shows once there is any cut or fill.',
       },
       {
@@ -1659,8 +1547,8 @@ export const HOMES: Home[] = [
         icon: 'setback',
         keywords: ['setback', 'setbacks', 'boundary', 'distance to boundary', 'side boundary', 'dimension', 'clearance'],
         features: ['setback-dimensions-plan', 'setback-dimensions-toggle'],
-        at: 'earthworks/place',
-        hint: 'Earthworks › Place draws the distance from the house to each side of the block. In Design, tick Setbacks in the key at the bottom left of the plan.',
+        at: 'design/ground/place',
+        hint: 'Design › Ground › Place draws the distance from the house to each side of the block. In Design, tick Setbacks in the key at the bottom left of the plan.',
       },
       {
         id: 'share-link-comments',
@@ -2015,7 +1903,7 @@ export function allPlaces(): { entry: Entry; place: Place }[] {
   return out
 }
 
-/** Where a place is, in words: "Earthworks › Ground". */
+/** Where a place is, in words: "Design › Ground › Levelling". */
 export function placeName(place: Place): string {
   if (place.kind === 'area') return place.area.label
   if (place.kind === 'tab') return `${place.area.label} › ${place.tab.label}`

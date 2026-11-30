@@ -1,5 +1,5 @@
 // The headline numbers the phone's peek sheet, the Overview and the summary strip share beyond
-// the drawing's own: the checks' verdict in Approvals › Checks' words (Fix, Confirm, OK, from
+// the drawing's own: the checks' verdict in Review › Checks' words (Fix, Confirm, OK, from
 // src/checks/topics.ts), the estimate's total, and every floor level of a split-level house.
 // Pure, so each place words them the same and the tests read them without drawing.
 
@@ -50,7 +50,7 @@ export interface CostHeadline {
   high: number
   /** What the estimate has nothing for yet ("roof"); empty when complete. */
   missing: string[]
-  /** For a complete estimate that sits under the guide for custom-built houses: the guide's range (Costs › Estimate's cross-check). */
+  /** For a complete estimate that sits under the guide for custom-built houses: the guide's range (Review › Estimate's cross-check). */
   under?: { low: number; high: number }
 }
 

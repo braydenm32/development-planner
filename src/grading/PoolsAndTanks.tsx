@@ -1,6 +1,6 @@
 // Pools and tanks from Earthworks (TI-17, FL-14): every pool and tank set in or on the ground, each
 // with its own dig and a button that picks it (its card opens, with Sits and Depth), and a way to
-// add one. A pool or tank is still a piece of furniture (Design › Furniture); adding one here starts
+// add one. A pool or tank is still a piece of furniture (Design › Interior › Furniture); adding one here starts
 // that tool on it, so it's placed the same way.
 
 import { useMemo } from 'react'
@@ -34,7 +34,7 @@ export function PoolsAndTanks({ plan, earth }: { plan: Plan; earth: Earth | null
           ))}
         </ul>
       ) : (
-        <p className="muted small">None yet. A pool or tank set in the ground is the deepest dig on most blocks.</p>
+        <p className="muted small explain">None yet. A pool or tank set in the ground is the deepest dig on most blocks.</p>
       )}
       <div className="row">
         <button className="secondary" onClick={() => startGroundPiece('pool')}>
@@ -44,7 +44,7 @@ export function PoolsAndTanks({ plan, earth }: { plan: Plan; earth: Earth | null
           Add a water tank
         </button>
       </div>
-      <p className="muted small">They’re placed with the Furniture tool. Pick one to set how deep it goes and where its top edge is.</p>
+      <p className="muted small explain">They’re placed with the Furniture tool. Pick one to set how deep it goes and where its top edge is.</p>
     </section>
   )
 }

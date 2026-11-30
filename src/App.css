@@ -1449,3 +1449,33 @@ button.danger {
 .plan-svg.labels-far text.dim {
   display: none;
 }
+
+/* The plan's tip folds to a ? after a few sessions (src/components/FoldingHint.tsx). */
+.plan-status:has(> .hint-open) {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.plan-status .hint-open,
+.plan-status .hint-fold {
+  pointer-events: auto;
+  font: inherit;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.plan-status .hint-open {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.plan-status .hint-fold {
+  margin-left: 8px;
+  border: 0;
+  background: none;
+  padding: 0 2px;
+}

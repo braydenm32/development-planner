@@ -14,7 +14,6 @@ import { floorRL, sortedLevels, type Plan } from '../plan/model'
 import { addLevelAbove, addLevelAt, addLevelBelow, setLevelRL, updateLevel } from '../plan/ops'
 import { floorMoveWords, setFloorOf } from '../plan/floorLevel'
 import { navigate, useRouter } from '../nav/router'
-import { tabRoute } from '../nav/route'
 import { focusPlan } from '../plan/planFocus'
 import { roomInsideSize } from '../plan/roomSize'
 import { storeyWarnings } from '../plan/storeys'
@@ -26,6 +25,7 @@ import { CeilingLineUp } from './RoofLineFields'
 import { FragmentRow } from './PlanSections'
 import './levels.css'
 import { forTouch } from '../phone/words'
+import { groundRoute } from '../shell/parts'
 
 /** The highest a ceiling can be typed (m). */
 const MAX_CEILING = 8
@@ -92,7 +92,7 @@ export function LevelsBody({ plan, beforePick, survey, terrain }: { plan: Plan; 
           return (
             <div key={l.id} className="tool-options">
               <TextField label="Name" value={l.name} onCommit={name => st.commit(p => updateLevel(p, l.id, { name }))} />
-              {/* The lowest level's floor is the house's floor level: it moves every level, as Earthworks › Place does (FL-02). */}
+              {/* The lowest level's floor is the house's floor level: it moves every level, as Design › Ground does (FL-02). */}
               <Num
                 label={levels.length > 1 && i > 0 ? 'Floor level (FFL), this level only' : 'Floor level (FFL)'}
                 unit="RL"
@@ -106,8 +106,8 @@ export function LevelsBody({ plan, beforePick, survey, terrain }: { plan: Plan; 
                   <>
                     {' '}
                     The house’s floor level lives in{' '}
-                    <button className="link" onClick={() => navigate(tabRoute(useRouter.getState().route, 'earthworks', 'place'))}>
-                      Earthworks › Place
+                    <button className="link" onClick={() => navigate(groundRoute(useRouter.getState().route, 'place'))}>
+                      Design › Ground
                     </button>
                     , with the ground under it.
                   </>
@@ -189,7 +189,7 @@ export function LevelsBody({ plan, beforePick, survey, terrain }: { plan: Plan; 
           </div>
         </div>
       )}
-      <p className="muted small">
+      <p className="muted small explain">
         A level above starts with a copy of the external walls below it. A level below or beside starts empty, for a split level drawn beside the others.
       </p>
     </>

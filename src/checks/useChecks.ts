@@ -27,12 +27,14 @@ export interface Checks {
 
 /**
  * The checks for measures already taken, on the plan's own pathway unless another is asked for.
- * Approvals › Checks and Options › Compare both come through here, so they count the same rows.
+ * Review › Checks and Options › Compare both come through here, so they count the same rows.
  */
-export function checksOf(measures: Measures, planning: PlanningFacts | null, pathway: Pathway = measures.settings.pathway): Checks {
+export function checksOf(plain: Measures, planning: PlanningFacts | null, pathway: Pathway = plain.settings.pathway): Checks {
+  // The maps' height, floor space ratio and lot size feed the rules, so they travel with the measures.
+  const measures = { ...plain, planning }
   const council = activeCouncil(measures.settings)
   // The land's own flags (zone, heritage, hazards) come first: they decide whether the rest apply.
-  const results = [...(planning ? mapChecks(planning, pathway) : []), ...runChecks(measures, pathway, council?.id ?? null)]
+  const results = [...(planning ? mapChecks(planning, pathway, measures) : []), ...runChecks(measures, pathway, council?.id ?? null)]
   return { pathway, council, planning, measures, results, counts: countChecks(results) }
 }
 

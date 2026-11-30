@@ -12,6 +12,7 @@ import { CUT_RGB, FILL_RGB, RAMP_CSS, REFERENCE_POINT, rgbCss, SPOT_LEVEL, WORKS
 import { MORE } from './nav/menu'
 import { canvasOf, formatHash, NEW_PROJECT, pageOf, PROJECTS, ARCHIVED_PROJECTS, resumeRoute, tabRoute } from './nav/route'
 import { hasAppHistory, navigate, startRouter, useRouter } from './nav/router'
+import { onGroundTabs, useParts } from './shell/parts'
 import { upBearing } from './lib/orientation'
 import { loadView, saveView, type ViewSettings } from './lib/storage'
 import type { LayerRole } from './lib/survey'
@@ -162,9 +163,10 @@ export default function App() {
   const setApart = (on: boolean) => {
     if (on !== apart) changePrintPrefs({ apart: on })
   }
-  // Setbacks on the plan: always in Earthworks › Place, elsewhere when the plan's key switches them on.
-  const inEarthworks = route.kind === 'app' && route.area === 'earthworks'
-  const placing = inEarthworks && route.tab === 'place'
+  // Setbacks on the plan: always in Design › Ground › Place, elsewhere when the plan's key switches them on.
+  const inEarthworks = onGroundTabs(route)
+  const groundPart = useParts(s => s.ground)
+  const placing = inEarthworks && route.kind === 'app' && route.tab === 'ground' && groundPart === 'place'
 
   // A project with no plan yet starts an empty one on its block (saved to that project).
   useEffect(() => {
@@ -364,7 +366,8 @@ export default function App() {
           </div>
           <div className="legend" aria-label="Key">
             {/* With the cut and fill shown the ground is plain, so the height ramp's key goes too (NU-15). */}
-            {!earthSolid && (
+            {/* …and on flat ground (a sketch block) a ramp from one RL to the same RL says nothing (U13). */}
+            {!earthSolid && site.terrain.stats.maxRL - site.terrain.stats.minRL >= 0.05 && (
               <div className="legend-ramp">
                 <div className="ramp" style={{ background: RAMP_CSS }} />
                 <div className="ramp-labels">

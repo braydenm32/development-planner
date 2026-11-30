@@ -1,5 +1,5 @@
 // Whether cut and fill are out of balance, judged and said by volume: the one rule the strip,
-// the Overview, the steps and Earthworks › Ground all use. Earth left over that is no more than
+// the Overview, the steps and Design › Ground › Levelling all use. Earth left over that is no more than
 // the slab's own bed (the site scrape under the slab: its area times the bed's depth) is earth
 // any slab displaces, so it isn't out of balance; a pool's or tank's dig is never just the bed.
 
@@ -90,7 +90,7 @@ export function balanceStatus(plan: Pick<Plan, 'earthworks'>, prep: PreparedEart
 
 const m3 = (v: number) => `${Math.abs(v).toFixed(1)} m³`
 
-/** The status in a sentence, as Earthworks › Ground and the strip's tooltip say it. */
+/** The status in a sentence, as Design › Ground › Levelling and the strip's tooltip say it. */
 export function balanceWords(s: BalanceStatus): string {
   const bed = `the slab’s own ${Math.round(s.bed.depth * 1000)} mm bed (about ${m3(s.bed.volume)} across its ${s.bed.area.toFixed(0)} m² of level ground)`
   switch (s.kind) {

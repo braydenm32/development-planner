@@ -9,7 +9,7 @@
 //   three figures, `shortMoney`: "$561k", "$1.06M". A hover on the Costs strip gives the dollars.
 
 import { CAVEAT_LINE } from '../legal/caveat'
-import { areaById } from '../nav/menu'
+import { areaById, TAB_PARTS } from '../nav/menu'
 import type { CostLine, Estimate } from './estimate'
 import { CHOICES, FINISH_GUIDE_SOURCE, finishGuide, NOT_COUNTED, type Unit } from './rates'
 
@@ -196,8 +196,11 @@ export function parseMoney(text: string): number | null {
 
 /** Where a line's quantity lives, in words: "Design › Roofs" for "design/roofs". */
 export function atName(at: string): string {
-  const [area, tab] = at.split('/')
+  const [area, tab, item] = at.split('/')
   const a = areaById(area)
-  const t = a?.tabs.find(x => x.id === tab)
-  return a && t ? `${a.label} › ${t.label}` : at
+  // A More item is named for itself: "Design › Rooms & areas" for "design/more/rooms".
+  const t = tab === 'more' ? a?.more.items.find(x => x.id === item) : a?.tabs.find(x => x.id === tab)
+  // A part of a combined tab is named too: "Design › Ground › Levelling".
+  const part = tab !== 'more' && item ? TAB_PARTS[`${area}/${tab}`]?.find(p => p.id === item) : undefined
+  return a && t ? `${a.label} › ${t.label}${part ? ` › ${part.label}` : ''}` : at
 }

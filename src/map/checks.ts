@@ -1,12 +1,33 @@
-// Rows for Approvals › Checks from the NSW planning maps, once the block is placed: is the land one a
+// Rows for Review › Checks from the NSW planning maps, once the block is placed: is the land one a
 // CDC can be used on, and what extra rules come with it. These are flags, not a planning
 // certificate: the council's section 10.7 certificate is the final word, and every row says so.
 
 import type { CheckResult, CheckStatus, Confidence, Pathway } from '../checks/types'
+import type { Measures } from '../checks/measure'
+import { lotSizeM2 } from '../checks/lep'
 import type { PlanningFacts } from './planning'
 
 /** The zones the Housing Code covers (other rural and large-lot zones have the Rural Housing Code). */
 const HOUSING_CODE_ZONES = ['R1', 'R2', 'R3', 'R4', 'RU5']
+
+/**
+ * Zones whose Standard Instrument land use tables leave no room for a dwelling house: national
+ * parks, industry, infrastructure and special uses, public recreation, and waterways. Other zones
+ * (R4, the centres, C2) vary from LEP to LEP, so they warn instead.
+ */
+export const NO_HOUSE_ZONE = /^(C1|E4|E5|IN[1-4]|SP[12]|RE1|W[1-4])$/
+
+/** Why a dwelling house isn't allowed in a zone, in a few words. */
+const NO_HOUSE_WHY: [RegExp, string][] = [
+  [/^C1$/, 'it’s national park or nature reserve'],
+  [/^(E4|E5|IN)/, 'it’s an industrial zone'],
+  [/^SP/, 'the land is kept for the infrastructure or special use the map names'],
+  [/^RE1$/, 'it’s public open space'],
+  [/^W/, 'it’s a waterway'],
+]
+
+/** What the checks need of the design for the lot size row: the survey's area, and the title area if it's typed. */
+type Lot = Pick<Measures, 'lotArea' | 'settings'>
 
 const day = (iso: string) => {
   const d = new Date(iso)
@@ -15,7 +36,8 @@ const day = (iso: string) => {
 
 const list = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
 
-export function mapChecks(f: PlanningFacts, pathway: Pathway): CheckResult[] {
+/** The NSW planning maps' rows for a lot; with `lot`, its area against the minimum lot size too. */
+export function mapChecks(f: PlanningFacts, pathway: Pathway, lot?: Lot): CheckResult[] {
   const asAt = `NSW planning maps, read ${day(f.at)}`
   const row = (id: string, title: string, status: CheckStatus, value: string, note: string, clause: string, confidence: Confidence): CheckResult => ({
     id: `map:${id}`,
@@ -35,8 +57,24 @@ export function mapChecks(f: PlanningFacts, pathway: Pathway): CheckResult[] {
   else {
     const main = f.zones.find(z => z.middle) ?? f.zones[0]
     const others = f.zones.filter(z => z !== main)
-    const part = others.length ? ` Part of the lot is also in ${list(others.map(z => z.name))}.` : ''
-    if (cdc) {
+    // A road reserve or creek along the lot's edge: the house has to stay out of it.
+    const barred = others.filter(z => NO_HOUSE_ZONE.test(z.code))
+    const keepOut = barred.length && !NO_HOUSE_ZONE.test(main.code) ? ` A house isn’t allowed in ${list(barred.map(z => z.code))}, so keep it on the ${main.code} part.` : ''
+    const part = others.length ? ` Part of the lot is also in ${list(others.map(z => z.name))}.${keepOut}` : ''
+    if (NO_HOUSE_ZONE.test(main.code)) {
+      const why = NO_HOUSE_WHY.find(([re]) => re.test(main.code))?.[1] ?? 'its land use table doesn’t list one'
+      out.push(
+        row(
+          'zone',
+          'Zone: a house isn’t allowed here',
+          'fail',
+          main.name,
+          `A dwelling house is prohibited in this zone (${why}), so neither a CDC nor a DA can approve one.${part} Check the zone on the planning certificate: if the map was read at the wrong spot, place the block again under Site › Map.`,
+          `${f.lep ?? 'LEP'}, land use table (Standard Instrument)`,
+          'unverified',
+        ),
+      )
+    } else if (cdc) {
       const ok = HOUSING_CODE_ZONES.includes(main.code)
       out.push(
         row(
@@ -63,6 +101,35 @@ export function mapChecks(f: PlanningFacts, pathway: Pathway): CheckResult[] {
         ),
       )
     }
+  }
+
+  // Minimum lot size: a fact about the lot. It's for making new lots, so it doesn't stop a house, but it says whether the lot could be split.
+  if (failed('lotSize')) out.push(row('lot-size', 'Minimum lot size', 'info', 'The lot size map didn’t answer', 'Read the planning layers again under Site › Map.', 'LEP lot size map', 'read'))
+  else if (f.lotSize) {
+    const min = lotSizeM2(f.lotSize)
+    const title = lot?.settings.titleArea
+    const area = lot ? (title && title > lot.lotArea + 0.5 ? title : lot.lotArea) : null
+    const has = area !== null ? `; this lot is ${Math.round(area)} m²` : ''
+    const dual = 'A dual occupancy (two dwellings on the lot) can have its own minimum in the LEP, often in a clause rather than on this map: check it before planning a second dwelling.'
+    const note =
+      min === null || area === null
+        ? `The smallest lot a subdivision can make here. ${dual}`
+        : area + 1e-6 < min
+          ? `The lot is smaller than the minimum. That rule is for making new lots, so it doesn’t stop a house on a lot that already exists, but the lot can’t be split. ${dual}`
+          : area + 1e-6 < 2 * min
+            ? `The lot is over the minimum but under twice it, so it can’t be split into two lots of that size. ${dual}`
+            : `The lot is at least twice the minimum, so a subdivision into two lots may be possible (a DA, and the lots’ shape and access count too). ${dual}`
+    out.push(
+      row(
+        'lot-size',
+        'Minimum lot size',
+        'info',
+        `${f.lotSize} on the map${has}`,
+        `From the NSW planning map: LEP lot size, ${f.lotSize}. ${note}`,
+        `${f.lep ?? 'LEP'} cl 4.1, Lot Size Map`,
+        'read',
+      ),
+    )
   }
 
   // Heritage

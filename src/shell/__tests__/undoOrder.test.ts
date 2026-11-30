@@ -42,7 +42,7 @@ describe('one undo order across the project', () => {
     ffl(50)
     // Costs is open (it used to mean only cost changes could be undone there).
     useCosts.setState({ focus: true })
-    useRouter.setState({ route: areaRoute('costs', 'estimate') })
+    useRouter.setState({ route: areaRoute('review', 'estimate') })
     expect(undoTarget('undo').kind).toBe('plan')
     undoTarget('undo').undo()
     expect(plan().placement.ffl).not.toBe(50)
@@ -163,10 +163,10 @@ describe('the step’s name', () => {
   it('says where each kind of step shows', () => {
     const a = garageFloor()
     expect(placeLabel(namePlanStep(a, { ...a, walls: a.walls.slice(1) }))).toBe('Design › Plan')
-    expect(placeLabel(namePlanStep(a, { ...a, placement: { ...a.placement, ffl: 1 } }))).toBe('Earthworks › Place')
+    expect(placeLabel(namePlanStep(a, { ...a, placement: { ...a.placement, ffl: 1 } }))).toBe('Design › Ground › Place')
     const s: SiteData = emptySiteData()
     expect(placeLabel(nameSiteStep(s, { ...s, hidden: ['tree'] }))).toBe('Site › Features')
-    expect(placeLabel(nameCostsStep(emptyCosts(), { ...emptyCosts(), margin: 0.5 }))).toBe('Costs › Estimate')
+    expect(placeLabel(nameCostsStep(emptyCosts(), { ...emptyCosts(), margin: 0.5 }))).toBe('Review › Estimate')
   })
 })
 
@@ -174,13 +174,13 @@ describe('a step taken back on another screen', () => {
   it('is said in a toast, with where it was and the way there', () => {
     ffl(50)
     // LF-19: on Costs, the floor level change that just moved the estimate.
-    useRouter.setState({ route: areaRoute('costs', 'estimate') })
+    useRouter.setState({ route: areaRoute('review', 'estimate') })
     undoTarget('undo').undo()
     expect(plan().placement.ffl).not.toBe(50)
-    expect(toast()?.text).toBe('Undone: change floor level, in Earthworks › Place.')
+    expect(toast()?.text).toBe('Undone: change floor level, in Design › Ground › Place.')
     expect(toast()?.link?.label).toBe('Show')
     undoTarget('redo').redo()
-    expect(toast()?.text).toBe('Redone: change floor level, in Earthworks › Place.')
+    expect(toast()?.text).toBe('Redone: change floor level, in Design › Ground › Place.')
   })
 
   it('covers a plan edit undone from Site (LD-35) and a cost change undone from Design', () => {
@@ -192,7 +192,7 @@ describe('a step taken back on another screen', () => {
     margin(0.3)
     useRouter.setState({ route: areaRoute('design', 'plan') })
     undoTarget('undo').undo()
-    expect(toast()?.text).toBe('Undone: change builder’s margin, in Costs › Estimate.')
+    expect(toast()?.text).toBe('Undone: change builder’s margin, in Review › Estimate.')
   })
 
   it('says nothing when the change shows on the screen that’s open', () => {
@@ -201,11 +201,11 @@ describe('a step taken back on another screen', () => {
     expect(toast()).toBeNull()
     // The plan is drawn in Earthworks too.
     dropWall()
-    useRouter.setState({ route: areaRoute('earthworks', 'place') })
+    useRouter.setState({ route: areaRoute('design', 'ground') })
     undoTarget('undo').undo()
     expect(toast()).toBeNull()
     margin(0.3)
-    useRouter.setState({ route: areaRoute('costs', 'estimate') })
+    useRouter.setState({ route: areaRoute('review', 'estimate') })
     undoTarget('undo').undo()
     expect(toast()).toBeNull()
   })

@@ -52,7 +52,7 @@ export type Go =
       frame?: Vec2[]
       tool?: Tool
     }
-  /** A check: where it's fixed (one to fix), else its row in Approvals › Checks, which says why. */
+  /** A check: where it's fixed (one to fix), else its row in Review › Checks, which says why. */
   | { to: 'check'; id: string; fix: FixLink | null }
   /** A question in the plan's list (src/flow/questions.ts), opened to answer. */
   | { to: 'question'; id: string }
@@ -303,7 +303,7 @@ function groundStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: bool
       text: `Out of balance: ${netText(e.net)}`,
       detail: e.balancedRL !== null ? balanceWords(i.numbers.ffl, e.balancedRL).replace(/^Balance: /, 'Balance would ') : 'Moving the floor up or down can’t balance it.',
       tone: 'todo',
-      go: place('earthworks', 'ground', { view: 'plan' }),
+      go: place('design', 'ground', { view: 'plan', focus: 'levelling' }),
     })
   items.push(...questionItems(i.questions, 'ground'))
   const implied = i.numbers.implied
@@ -313,11 +313,11 @@ function groundStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: bool
       text: `${implied.count === 1 ? 'A wall' : `${implied.count} walls`} the earthworks need, not drawn yet`,
       detail: `Up to ${implied.maxHeight.toFixed(2)} m high, dashed on the plan.`,
       tone: 'todo',
-      go: place('earthworks', 'ground', { view: 'plan' }),
+      go: place('design', 'ground', { view: 'plan', focus: 'levelling' }),
     })
   for (const r of i.retaining) {
     const name = r.name ?? 'A retaining wall'
-    const go = place('earthworks', 'walls', { view: 'plan', level: r.wall.level, sel: { type: 'wall', id: r.wall.id }, frame: wallPts(r.wall) })
+    const go = place('design', 'ground', { focus: 'retaining', view: 'plan', level: r.wall.level, sel: { type: 'wall', id: r.wall.id }, frame: wallPts(r.wall) })
     if (r.height < 0.05) items.push({ id: `flat:${r.wall.id}`, text: `${name} holds back nothing yet`, detail: 'Set its height, or which side the earth is on.', tone: 'todo', go })
     else if (needsEngineer(r.height))
       items.push({ id: `eng:${r.wall.id}`, text: `${name}, ${r.height.toFixed(2)} m, needs an engineer`, detail: `Over ${ENGINEER_TEXT}: it needs a professional engineer’s certificate (${ENGINEER_SOURCE}).`, tone: 'confirm', go })
@@ -386,11 +386,11 @@ function checksStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: bool
       const detail = [r.value, r.limit && `rule: ${r.limit}`].filter(Boolean).join(' · ') || r.note
       items.push({ id: `check:${r.id}`, text: r.title, detail, tone: CHECK_TONE[word]!, go: { to: 'check', id: r.id, fix: word === 'fix' ? fixOf(r) : null } })
     }
-  // The DA pack's title block: only a DA lodges one, and it's put together in Approvals (LF-08, HO-18).
+  // The DA pack's title block: only a DA lodges one, and it's put together in Share (LF-08, HO-18).
   if (c.name === 'DA') {
-    if (!i.da.address) items.push({ id: 'address', text: 'Add the site’s address', detail: 'For the DA pack’s title blocks. It stays on this device.', tone: 'todo', go: place('approvals', 'da-pack', { field: 'da-address' }) })
-    if (!i.da.lot) items.push({ id: 'lot', text: 'Add the Lot and DP', detail: 'For the DA pack’s title blocks.', tone: 'todo', go: place('approvals', 'da-pack', { field: 'da-lot' }) })
-    if (!i.da.preparedBy) items.push({ id: 'by', text: 'Say who prepared the plans', detail: 'Your name or business, on the DA pack.', tone: 'todo', go: place('approvals', 'da-pack', { field: 'da-by' }) })
+    if (!i.da.address) items.push({ id: 'address', text: 'Add the site’s address', detail: 'For the DA pack’s title blocks. It stays on this device.', tone: 'todo', go: place('share', 'da-pack', { field: 'da-address' }) })
+    if (!i.da.lot) items.push({ id: 'lot', text: 'Add the Lot and DP', detail: 'For the DA pack’s title blocks.', tone: 'todo', go: place('share', 'da-pack', { field: 'da-lot' }) })
+    if (!i.da.preparedBy) items.push({ id: 'by', text: 'Say who prepared the plans', detail: 'Your name or business, on the DA pack.', tone: 'todo', go: place('share', 'da-pack', { field: 'da-by' }) })
   }
   return { id: 'checks', title: STEP_TITLES.checks, headline: `${c.name} · ${c.head}`, items, started: true, word: c.word }
 }
@@ -406,7 +406,7 @@ function costsStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: boole
       // A bathroom or a kitchen is a room given that type, not something else to draw.
       detail: c.missing.every(m => m === 'bathroom' || m === 'kitchen') ? 'Give a room that type on its card and its line fills in.' : 'Draw them and their lines fill in.',
       tone: 'todo',
-      go: place('costs', 'estimate'),
+      go: place('review', 'estimate'),
     })
   return { id: 'costs', title: STEP_TITLES.costs, headline: ready ? `About ${shortMoney(c!.total)}` : 'No estimate yet', items, started: ready }
 }

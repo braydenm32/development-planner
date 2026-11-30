@@ -8,6 +8,7 @@ import { FragmentRow, RoofOptions } from '../../components/PlanSections'
 import { buildingHeight } from '../../plan/keyNumbers'
 import { levelById, type Plan } from '../../plan/model'
 import { roofGeometry } from '../../plan/roof'
+import { roofTheHouse } from '../../plan/roofHouse'
 import { coveredRoofWords, roofCoveredBy } from '../../plan/roofline'
 import { usePlan } from '../../plan/store'
 import { pickTool, planShowing, selectOnPlan, showPlan, useLoaded } from '../useSite'
@@ -30,11 +31,11 @@ export function WallsTab() {
   return d ? <WallsDoorsBody plan={d.plan} /> : <Waiting />
 }
 
-const ROOF_NAMES = { hip: 'Hip roof', gable: 'Gable roof', skillion: 'Skillion roof', flat: 'Flat roof' }
+const ROOF_NAMES = { hip: 'Hip roof', gable: 'Gable roof', skillion: 'Skillion roof', flat: 'Flat roof', dutch: 'Dutch gable roof' }
 
 function RoofList({ plan }: { plan: Plan }) {
   const selection = usePlan(s => s.selection)
-  if (!plan.roofs.length) return <p className="muted small">{forTouch('No roofs yet. Pick the Roof tool (F) and click inside the walls to roof the building.')}</p>
+  if (!plan.roofs.length) return <NoRoofs plan={plan} />
   return (
     <ul className="pick-list">
       {plan.roofs.map(r => {
@@ -58,7 +59,32 @@ function RoofList({ plan }: { plan: Plan }) {
   )
 }
 
-/** Building height, the one figure the strip, the Overview and Approvals › Checks give (buildingHeight). */
+/** No roofs yet: with rooms to roof, one button roofs them all (U16); the Roof tool is for one at a time. */
+function NoRoofs({ plan }: { plan: Plan }) {
+  const d = usePlan(s => s.roofDefaults)
+  const roofed = useMemo(() => (plan.rooms.length ? roofTheHouse(plan, d) : plan), [plan, d])
+  if (roofed === plan) return <p className="muted small">{forTouch('No roofs yet. Pick the Roof tool (F) and click inside the walls to roof the building.')}</p>
+  const n = roofed.roofs.length
+  return (
+    <>
+      <p className="muted small">No roofs yet.</p>
+      <button
+        type="button"
+        className="primary"
+        onClick={() => {
+          usePlan.getState().commit(() => roofed)
+          const first = usePlan.getState().plan?.roofs[0]
+          if (first) selectOnPlan(first.level, { type: 'roof', id: first.id })
+        }}
+      >
+        {n > 1 ? `Roof the house (${n} roofs)` : 'Roof the house'}
+      </button>
+      <p className="muted small">{forTouch(`Puts a ${ROOF_NAMES[d.type].toLowerCase()} at ${d.pitch}° over the walls, as set under New roofs. Or pick the Roof tool (F) and click inside the walls to roof one part.`)}</p>
+    </>
+  )
+}
+
+/** Building height, the one figure the strip, the Overview and Review › Checks give (buildingHeight). */
 function BuildingHeight({ d }: { d: NonNullable<ReturnType<typeof useLoaded>> }) {
   const height = useMemo(() => buildingHeight(d.plan, d.survey, d.terrain), [d.plan, d.survey, d.terrain])
   if (height <= 0) return null
@@ -67,7 +93,7 @@ function BuildingHeight({ d }: { d: NonNullable<ReturnType<typeof useLoaded>> })
       <dl className="stats">
         <FragmentRow label="Building height" value={`${height.toFixed(2)} m`} strong />
       </dl>
-      <p className="muted small">The highest point of the roof or walls above the natural ground under it, as Approvals › Checks measures it.</p>
+      <p className="muted small explain">The highest point of the roof or walls above the natural ground under it, as Review › Checks measures it.</p>
     </>
   )
 }
@@ -94,7 +120,7 @@ function NewRoofs({ plan }: { plan: Plan }) {
   return (
     <>
       <h3>New roofs</h3>
-      <p className="muted small">What the next roof you draw starts with. To change a roof already on the plan, pick it below.</p>
+      <p className="muted small explain">What the next roof you draw starts with. To change a roof already on the plan, pick it below.</p>
       <RoofOptions />
       <div className="row">
         <button className="secondary" onClick={() => pickTool('roof')}>

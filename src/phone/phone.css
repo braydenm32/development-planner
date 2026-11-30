@@ -1634,3 +1634,44 @@ body:has(.app-shell.phone) {
   }
 }
 
+
+/* The phone's 3D camera buttons, behind one View button (src/shell/CanvasChrome.tsx, U11). */
+.app-shell.phone .canvas-controls .view-sheet {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(140px + env(safe-area-inset-bottom, 0px));
+  z-index: 8;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px;
+  direction: ltr;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.28);
+  pointer-events: auto;
+}
+
+.app-shell.phone .view-sheet > :not(button) {
+  display: contents;
+}
+
+.app-shell.phone .view-sheet button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: auto;
+  min-height: 54px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #ffffff;
+  font-size: 11px;
+}
+
+.app-shell.phone .view-sheet button span {
+  display: block !important;
+}

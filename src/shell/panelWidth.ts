@@ -11,16 +11,16 @@ export const STEPS_W = 340
 export const WIDE_W = 440
 
 /** The tabs whose panel is wide. A retaining wall's card is wide in the inspector too. */
-export const WIDE_TABS: ReadonlySet<string> = new Set(['site/features', 'earthworks/walls', 'design/sections'])
+export const WIDE_TABS: ReadonlySet<string> = new Set(['site/features', 'design/ground', 'design/driveway', 'design/sections'])
 
 /**
- * Whether a tab's panel is wide: one of WIDE_TABS, or any Earthworks tab, so the plan doesn't jump
- * sideways going from one Earthworks tab to the next (TI-14).
+ * Whether a tab's panel is wide: one of WIDE_TABS. Ground (its Retaining walls list the widest) and
+ * Driveway are both, so the plan doesn't jump sideways going from one to the other (TI-14).
  */
-export const panelIsWide = (tabKey: string) => WIDE_TABS.has(tabKey) || tabKey.startsWith('earthworks/')
+export const panelIsWide = (tabKey: string) => WIDE_TABS.has(tabKey)
 
-/** The Costs area's panels are wider still: an estimate line has its quantity, rate and amount side by side (px). */
+/** Review's cost tabs are wider still: an estimate line has its quantity, rate and amount side by side (px). */
 export const COSTS_W = 560
 
-/** The materials card beside the plan on Costs › Estimate (px). */
+/** The materials card beside the plan on Review › Estimate (px). */
 export const COSTS_ASIDE_W = 360

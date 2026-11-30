@@ -200,7 +200,7 @@ function Row({ q, phone, answer, fold }: { q: Question; phone: boolean; answer: 
         className="q-go"
         onClick={() => {
           const r = useRouter.getState().route
-          navigate(tabRoute(r, 'approvals', 'checks'))
+          navigate(tabRoute(r, 'review', 'checks'))
         }}
       >
         Add them
@@ -209,7 +209,7 @@ function Row({ q, phone, answer, fold }: { q: Question; phone: boolean; answer: 
   else
     action = (
       <button type="button" className="q-go" onClick={answer}>
-        Answer
+        {q.kind === 'floor-type' ? 'Change' : 'Answer'}
       </button>
     )
   return (

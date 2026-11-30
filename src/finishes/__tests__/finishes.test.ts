@@ -79,7 +79,7 @@ describe('changing a finish', () => {
     st.commit(p => pickWallFinish(p, 'weatherboard'))
     expect(usePlan.getState().past).toHaveLength(1)
     const [before, after] = [usePlan.getState().past[0], usePlan.getState().plan!]
-    expect(namePlanStep(before, after)).toMatchObject({ what: 'change finishes', area: 'design', tab: 'finishes' })
+    expect(namePlanStep(before, after)).toMatchObject({ what: 'change finishes', area: 'design', tab: 'interior', item: 'finishes' })
     usePlan.getState().undo()
     expect(usePlan.getState().plan!.finishes).toBeUndefined()
   })
@@ -178,11 +178,11 @@ describe('finishes in 3D', () => {
 })
 
 describe('finding finishes', () => {
-  it('leads colour and texture searches to Design › Finishes, and finds it for material and brick', async () => {
+  it('leads colour and texture searches to Design › Interior › Finishes, and finds it for material and brick', async () => {
     const { buildIndex, search } = await import('../../nav/search')
     const features = (await import('../../nav/features.json')).default
     const index = buildIndex(features)
-    for (const q of ['colour', 'texture']) expect(search(index, q)[0]?.key, q).toBe('tab:design/finishes')
-    for (const q of ['material', 'brick', 'weatherboard', 'roof colour', 'carpet']) expect(search(index, q).some(r => r.key === 'tab:design/finishes'), q).toBe(true)
+    for (const q of ['colour', 'texture']) expect(search(index, q)[0]?.key, q).toBe('tab:design/interior/finishes')
+    for (const q of ['material', 'brick', 'weatherboard', 'roof colour', 'carpet']) expect(search(index, q).some(r => r.key === 'tab:design/interior/finishes'), q).toBe(true)
   })
 })

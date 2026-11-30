@@ -1,0 +1,74 @@
+// The guided first house (R4): six short screens that take a newcomer from the block to plans they
+// can share, each on the tab where its work is done. Pure data and rules here, so the tests read
+// them without drawing; ./FirstHouseGuide.tsx shows them over the canvas.
+
+import type { AppRoute } from '../nav/route'
+import { houseWalls, type Plan } from '../plan/model'
+
+export type GuideStepId = 'block' | 'outline' | 'levels' | 'roof' | 'check' | 'share'
+
+export interface GuideStep {
+  id: GuideStepId
+  title: string
+  /** One or two sentences: what to do here, in everyday words. */
+  says: string
+  /** Where the step's work is done. */
+  at: Pick<AppRoute, 'area' | 'tab' | 'view'> & { item?: string }
+  /** Done from the plan itself; steps without it are done once seen. */
+  done?: (plan: Plan) => boolean
+}
+
+export const GUIDE_STEPS: readonly GuideStep[] = [
+  {
+    id: 'block',
+    title: 'Your block',
+    says: 'Look over the block: its shape, which way is north and how the ground falls. Turn it with a drag. The plan asks which side faces the street once you start drawing.',
+    at: { area: 'site', tab: 'block', view: '3d' },
+  },
+  {
+    id: 'outline',
+    title: 'The outline',
+    says: 'Draw the outside walls: click each corner and click the first one again to close it. Or start from a ready-made house and change it.',
+    at: { area: 'design', tab: 'plan', view: 'plan' },
+    done: plan => plan.rooms.length > 0 && houseWalls(plan.walls).length >= 3,
+  },
+  {
+    id: 'levels',
+    title: 'Levels and ground',
+    says: 'Set how high the floor sits. Balance puts it where the dig and the fill are about equal; the live section under the plan shows the cut and fill.',
+    at: { area: 'design', tab: 'ground', view: 'plan', item: 'place' },
+  },
+  {
+    id: 'roof',
+    title: 'The roof',
+    says: 'Roof the house in one click, then change its type and pitch on its card.',
+    at: { area: 'design', tab: 'roofs', view: 'plan' },
+    done: plan => plan.roofs.length > 0,
+  },
+  {
+    id: 'check',
+    title: 'Check it',
+    says: 'The house against the planning rules: what passes, what to fix and where to fix it.',
+    at: { area: 'review', tab: 'checks', view: 'plan' },
+  },
+  {
+    id: 'share',
+    title: 'Share it',
+    says: 'Download the plans as a PDF, or send a link or the project file to a builder or a designer.',
+    at: { area: 'share', tab: 'plans', view: 'plan' },
+  },
+]
+
+/** Whether a step is done: from the plan where it can tell, else once it has been seen. */
+export const stepDone = (s: GuideStep, plan: Plan | null, seen: readonly string[]): boolean => (s.done && plan ? s.done(plan) : seen.includes(s.id))
+
+/** A plan with nothing drawn yet: where the guide offers itself by its own accord. */
+export const blankPlan = (plan: Plan | null): boolean => !!plan && houseWalls(plan.walls).length === 0 && plan.rooms.length === 0
+
+/** The route for a step, keeping the level from where you are. */
+export function stepRoute(s: GuideStep, from: AppRoute | null): AppRoute {
+  const r: AppRoute = { kind: 'app', area: s.at.area, tab: s.at.tab, view: s.at.view }
+  if (s.at.item) r.item = s.at.item
+  if (from?.level) r.level = from.level
+  return r
+}

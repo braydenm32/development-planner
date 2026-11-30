@@ -1,0 +1,68 @@
+/* The guided first house's card, at the head of the panel column: compact, so the plan stays in view. */
+.float-card.first-house {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 12px 14px;
+  border-left: 3px solid var(--accent);
+}
+.float-card.first-house > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+  border: 0;
+}
+.first-house h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.first-house p {
+  margin: 0;
+}
+.first-house .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.first-house .row > button,
+.first-house > button {
+  width: auto;
+  justify-self: start;
+}
+.fh-dots {
+  display: flex;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fh-dot {
+  display: block;
+  width: 24px;
+  height: 6px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--line);
+  cursor: pointer;
+}
+.fh-dot.done {
+  background: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+.fh-dot.on {
+  background: var(--accent);
+}
+.first-house footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.fh-nav {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}

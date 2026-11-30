@@ -1,5 +1,5 @@
 // Setback dimensions on the plan canvas: a dimension line from the house to each side of the
-// block, with ticks at both ends and its length in mm. Shown in Earthworks › Place, while moving
+// block, with ticks at both ends and its length in mm. Shown in Design › Ground › Place, while moving
 // the house, and anywhere else the plan's Setbacks switch is on. A side the house goes past is
 // drawn in red from the house's furthest corner, "−1.20 m over".
 

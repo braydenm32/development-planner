@@ -24,7 +24,7 @@ export function sitsText(plan: Plan, f: Furniture): string {
   return f.ground?.sits === 'in' ? 'in the ground' : f.ground?.sits === 'above' ? 'on a level base' : 'at its floor, as drawn'
 }
 
-/** Start the Furniture tool on a pool or a tank, in Design › Furniture, to put one on the plan. */
+/** Start the Furniture tool on a pool or a tank, in Design › Interior › Furniture, to put one on the plan. */
 export function startGroundPiece(kind: (typeof GROUND_PIECES)[number]) {
   const st = usePlan.getState()
   st.setFurnitureDefaults({ ...st.furnitureDefaults, kind })

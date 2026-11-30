@@ -256,11 +256,11 @@ export interface Area {
   drive?: DriveLevels
   /**
    * Driveways: its garage and street ends are the other way round from the ones the app works out
-   * (Earthworks › Driveway › Swap ends). Missing means as worked out: from the garage door or the
+   * (Design › Driveway › Swap ends). Missing means as worked out: from the garage door or the
    * house edge it touches, out towards the street (see driveEndPoints in ./driveway).
    */
   swapEnds?: boolean
-  /** Driveways: it runs across the way the app worked out, a quarter turn round (Earthworks › Driveway › Turn it). Missing means as worked out. */
+  /** Driveways: it runs across the way the app worked out, a quarter turn round (Design › Driveway › Turn it). Missing means as worked out. */
   turned?: boolean
   /** Driveways: the street levels its footpath crossing is checked against. Missing until one is given. */
   crossing?: CrossingFacts
@@ -291,7 +291,26 @@ export interface DriveLevels {
   garage?: 'slab' | number
 }
 
-export type RoofType = 'hip' | 'gable' | 'skillion' | 'flat'
+/** `dutch`: a Dutch gable, a hip roof with a small gable (a gablet) at the top of its chosen ends. */
+export type RoofType = 'hip' | 'gable' | 'skillion' | 'flat' | 'dutch'
+
+/**
+ * A dormer standing on one sloping face of a hip, gable or Dutch gable roof: its front wall is
+ * upright, set back a little from the wall line, and its own roof runs back into the main roof.
+ */
+export interface Dormer {
+  id: string
+  /** The edge of the roof's `pts` whose face it stands on. */
+  edge: number
+  /** Where its middle is along that edge's wall line, from the edge's start (0) to its end (1). */
+  at: number
+  /** Width across its front (m). */
+  width: number
+  /** A gable dormer has a little ridge running back into the roof; a shed dormer one flat slope. */
+  type: 'gable' | 'shed'
+  /** Degrees from horizontal. A shed dormer's is lower than the roof's, so it runs back into it. */
+  pitch: number
+}
 
 /** A roof sitting on top of a level's walls. */
 export interface Roof {
@@ -304,8 +323,12 @@ export interface Roof {
   pitch: number
   /** How far the roof reaches past `pts` (m). */
   overhang: number
-  /** Gable roofs: which edges of `pts` are gable ends. */
+  /** Gable roofs: which edges of `pts` are gable ends. Dutch gables: which ends have a gablet. */
   gables: boolean[]
+  /** Dutch gables: how tall the gablet is (m). Missing: DEFAULT_GABLET (src/plan/roof.ts). */
+  gablet?: number
+  /** Dormers on its sloping faces (hip, gable and Dutch gable roofs). Missing on most: none. */
+  dormers?: Dormer[]
   /** Skillion roofs: the edge of `pts` at the low side. */
   lowEdge: number
   /**
@@ -435,7 +458,7 @@ export interface Earthworks {
    */
   keepNet?: boolean
   /**
-   * How each levelled thing's edges meet the natural ground (Earthworks › Ground), by its platform
+   * How each levelled thing's edges meet the natural ground (Design › Ground › Levelling), by its platform
    * id ('pad', 'slab:<area id>', 'grade:<area id>', a driveway's area id), with '*' for any without
    * its own. Missing means 'slope': batters at the slopes above (see src/plan/edges.ts).
    */

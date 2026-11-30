@@ -241,11 +241,11 @@ export function DownloadStlsButton(p: DownloadProps) {
 export function PrintInstructions() {
   return (
     <>
-      <p className="muted small">
+      <p className="muted small explain">
         3MF opens in most slicers (Bambu Studio, PrusaSlicer, Cura) with every part named, coloured and set out side by side: use your
         slicer’s Arrange to fit them to your bed. The STL download is a ZIP with one file per part, and a note of the scale.
       </p>
-      <p className="muted small">
+      <p className="muted small explain">
         Print each part the way up it sits, flat side down; nothing needs supports. The lowest floor drops into a shallow pocket in the
         terrain, walls stand a little proud of their floor and drop into slots under the floor or roof above, so you can lift each one
         off to look inside.
@@ -283,7 +283,7 @@ export function PlansContents({ children }: { children?: ReactNode }) {
   return (
     <details className="sh-whats">
       <summary>{children ? 'What’s in it, and pages to leave out' : 'What’s in it'}</summary>
-      <p className="muted small">
+      <p className="muted small explain">
         A site plan with boundary distances, key numbers and the site features (with a key, and what to check with council), a floor plan for each level with
         wall lengths, a roof plan, the sections and elevations, and a shadow diagram for 21 June at 9 am, 12 pm and 3 pm, all to a printed scale. The plans
         have a north arrow that follows the view.
@@ -427,8 +427,8 @@ export function SendProject({ plan, project, onOpenProject, download = true }: {
       </p>
       <details className="sh-whats">
         <summary>What’s in it</summary>
-        <p className="muted small">
-          The survey, the plan, the site features and your costs, and the site address, Lot and DP and Prepared by from Approvals › DA pack if you
+        <p className="muted small explain">
+          The survey, the plan, the site features and your costs, and the site address, Lot and DP and Prepared by from Share › DA pack if you
           typed them. Drawings go in only where you ticked that under Site features. Your print and view settings stay on this device. A
           project file you open here becomes a new project; this one stays as it is under All projects.
         </p>

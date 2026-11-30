@@ -1,5 +1,5 @@
 /**
- * Earthworks › Walls. A retaining wall that is selected, or just drawn with the Retaining wall tool,
+ * Design › Ground › Retaining walls. A retaining wall that is selected, or just drawn with the Retaining wall tool,
  * shows its own panel here (RetainingWallPanel, the one the plan's inspector shows). With none
  * selected, every wall is in one list, tallest first: the drawn ones and the ones suggested (or
  * implied by the earthworks), dashed with Add (and Dismiss), named by where they are as Checks
@@ -253,10 +253,10 @@ function AddByTyping({ d }: { d: Loaded }) {
                   Cancel
                 </button>
               </div>
-              <p className="muted small">Its panel then asks which side the earth is on and how high it is. To start out from the house, add it, then set its gap to the house in its panel.</p>
+              <p className="muted small explain">Its panel then asks which side the earth is on and how high it is. To start out from the house, add it, then set its gap to the house in its panel.</p>
             </>
           ) : (
-            <p className="muted small">Draw the house first: a typed wall starts at one of its corners, or at the end of another retaining wall.</p>
+            <p className="muted small explain">Draw the house first: a typed wall starts at one of its corners, or at the end of another retaining wall.</p>
           )}
         </div>
       )}

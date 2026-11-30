@@ -1,4 +1,4 @@
-// Earthworks › Ground (was Cut & fill): every levelled thing with its own cut and fill and its
+// Design › Ground › Levelling (was Cut & fill): every levelled thing with its own cut and fill and its
 // edge choice (Slope, Walls, Walls where needed), the totals and whether they balance at the foot,
 // then a pointer to Balance (in Place, with the floor level), the boundary notice (only what the
 // checks count), the slopes, Under the floor, pools and tanks, and the grading brush and how it
@@ -10,7 +10,6 @@ import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { DemFlag } from '../map/DemNotes'
 import { useFoldFocus } from '../nav/foldFocus'
-import { navigate } from '../nav/router'
 import { slabDish } from '../plan/levelGround'
 import { earthworksOf, floorRL, type Earthworks, type Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
@@ -25,6 +24,7 @@ import { BATTER_CHOICES, batterChoiceLabel, batterLabel, fillBatterChoices, fill
 import { BULKING, MOWABLE_BATTER, STEEPEST_FILL_BATTER } from '../plan/builderDefaults'
 import { useBrush } from './store'
 import './grading.css'
+import { goGround } from '../shell/parts'
 
 interface Props {
   plan: Plan
@@ -47,11 +47,11 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
           <GroundThings plan={plan} survey={survey} earth={earth} />
           <DishNote plan={plan} survey={survey} terrain={terrain} earth={earth} />
           <DemFlag what="these volumes" />
-          {/* Balance moves the house's floor, so it lives with the floor level in Earthworks › Place. */}
+          {/* Balance moves the house's floor, so it lives with the floor level in Design › Ground › Place. */}
           <p className="muted small cf-balance-link">
             To balance the cut and fill, move the floor in{' '}
             <button className="link" onClick={askBalance}>
-              Earthworks › Place
+              Design › Ground › Place
             </button>
             .
           </p>
@@ -59,7 +59,7 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
           <HouseEarthNotice plan={plan} survey={survey} earth={earth} />
         </>
       ) : (
-        <p className="muted small">Draw walls on the lowest level, or a concrete slab, or paint ground with the grading brush below, to see cut and fill.</p>
+        <p className="muted small explain">Draw walls on the lowest level, or a concrete slab, or paint ground with the grading brush below, to see cut and fill.</p>
       )}
       <SlopeFields plan={plan} />
       <UnderTheFloor plan={plan} />
@@ -71,8 +71,8 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
         <p className="muted small">
           {suggestions.length > 0 && `${suggestions.length === 1 ? 'One retaining wall is' : `${suggestions.length} retaining walls are`} suggested, dashed on the plan. `}
           {walls.length > 0 && `${walls.length} retaining wall${walls.length > 1 ? 's hold' : ' holds'} back the batters. `}
-          <button className="link" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'walls', view: 'plan' })}>
-            See them under Earthworks › Walls
+          <button className="link" onClick={() => goGround('retaining')}>
+            See them under Retaining walls
           </button>
         </p>
       )}
@@ -149,7 +149,7 @@ function SlopeFields({ plan }: { plan: Plan }) {
 function HowItWorks() {
   return (
     <div className="cf-how">
-      <p className="muted small">
+      <p className="muted small explain">
         The ground is levelled under slab floors and concrete slabs, cut back under floors on piers to leave room underneath, and brought to a level where you paint it
         with the grading brush. Batters slope from there back to the natural ground. A pool or tank set in the ground is dug straight down to its floor; one above the
         ground stands on a level base of its own.
@@ -159,7 +159,7 @@ function HowItWorks() {
         its loose volume too. Topsoil isn’t stripped separately. Retaining walls stop the batters, so the ground behind them stays as it is,
         unless a wall is given a level for that side; then it’s levelled beside the wall and battered back.
       </p>
-      <p className="muted small">On the plan and in the section, cut is orange with − marks and fill is blue with + marks, darker where it’s deeper, only where earth is moved.</p>
+      <p className="muted small explain">On the plan and in the section, cut is orange with − marks and fill is blue with + marks, darker where it’s deeper, only where earth is moved.</p>
     </div>
   )
 }

@@ -50,7 +50,7 @@ export function BearingSection() {
   return (
     <>
       <OrientationControl value={view.up} onChange={changeUp} />
-      <p className="muted small">What sits at the top of the plan and the 3D view. North up on the canvas switches between north and square to the house.</p>
+      <p className="muted small explain">What sits at the top of the plan and the 3D view. North up on the canvas switches between north and square to the house.</p>
     </>
   )
 }
@@ -92,7 +92,7 @@ export function ReplaceSurveySection() {
 export function TracePlanSection() {
   return (
     <>
-      <p className="muted small">Lay a photo, scan or PDF of a floor plan under the plan, line it up by two points, then draw the walls over it here in Design.</p>
+      <p className="muted small explain">Lay a photo, scan or PDF of a floor plan under the plan, line it up by two points, then draw the walls over it here in Design.</p>
       <div className="row">
         <button className="secondary" onClick={() => navigate({ kind: 'app', area: 'site', tab: 'features', view: 'plan' }, { focus: DRAWINGS_ID })}>
           Add a plan picture…
@@ -147,7 +147,7 @@ export function PrintInstructionsSection() {
 export function KeyboardSection() {
   return (
     <>
-      <p className="muted small">Press ? anywhere to see this list over whatever you are doing.</p>
+      <p className="muted small explain">Press ? anywhere to see this list over whatever you are doing.</p>
       <SingleKeysSwitch />
       <ShortcutList />
     </>

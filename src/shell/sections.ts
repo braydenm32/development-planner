@@ -6,19 +6,19 @@ import { BasixTab } from '../basix/BasixTab'
 import { AboutCostsSection, EstimateAside, EstimateTab, MaterialsTab, QuotesTab, RatesSection } from '../costs/CostsTabs'
 import { StormwaterTab } from '../drainage/StormwaterTab'
 import type { Tool } from '../plan/store'
-import { DrivewayTab, CutFillTab, PlaceTab } from './tabs/EarthworksTabs'
+import type { GroundPart, InteriorPart } from './parts'
+import { DrivewayTab } from './tabs/EarthworksTabs'
+import { GroundTab, InteriorTab } from './tabs/GroundTab'
 import { ChecksTab } from './tabs/ChecksTab'
 import { OptionsTab } from '../options/OptionsTab'
-import { FloorsTab, FurnitureTab, RoofsTab, RoomsTab, WallsTab } from './tabs/DesignTabs'
+import { FloorsTab, RoofsTab, RoomsTab, WallsTab } from './tabs/DesignTabs'
 import { FlipPlanSection } from '../components/TransformTools'
 import * as More from './tabs/MoreSections'
 import { ExportTab } from '../export/ExportTab'
-import { RetainingWallsTab } from './tabs/RetainingWallsTab'
 import { DaPackTab, PlansTab, PrintTab, SendTab } from './tabs/ShareTabs'
 import { SiteFeaturesTab } from './tabs/SiteFeaturesTab'
 import { Site3dTab, SiteBlockTab } from './tabs/SiteTabs'
 import { SectionsTab } from '../sections/SectionsTab'
-import { FinishesTab } from '../finishes/FinishesPanel'
 import { SiteSunTab } from '../sun/SunTab'
 import { MapTab } from '../map/MapTab'
 import { StarterHousesSection } from '../starters/StarterCards'
@@ -31,25 +31,20 @@ export const TAB_PANELS: Record<string, ComponentType> = {
   'site/3d': Site3dTab,
   'site/sun': SiteSunTab,
   'design/floors': FloorsTab,
-  'design/rooms': RoomsTab,
-  'design/walls': WallsTab,
+  'design/ground': GroundTab,
+  'design/driveway': DrivewayTab,
   'design/roofs': RoofsTab,
-  'design/furniture': FurnitureTab,
-  'design/finishes': FinishesTab,
+  'design/interior': InteriorTab,
   'design/sections': SectionsTab,
   'design/options': OptionsTab,
-  'earthworks/place': PlaceTab,
-  'earthworks/ground': CutFillTab,
-  'earthworks/walls': RetainingWallsTab,
-  'earthworks/driveway': DrivewayTab,
-  'approvals/checks': ChecksTab,
-  'approvals/basix': BasixTab,
-  'approvals/stormwater': StormwaterTab,
-  'approvals/da-pack': DaPackTab,
-  'costs/estimate': EstimateTab,
-  'costs/materials': MaterialsTab,
-  'costs/quotes': QuotesTab,
+  'review/checks': ChecksTab,
+  'review/estimate': EstimateTab,
+  'review/materials': MaterialsTab,
+  'review/quotes': QuotesTab,
+  'review/basix': BasixTab,
+  'review/stormwater': StormwaterTab,
   'share/plans': PlansTab,
+  'share/da-pack': DaPackTab,
   'share/export': ExportTab,
   'share/send': SendTab,
   'share/3d-print': PrintTab,
@@ -69,6 +64,8 @@ export const MORE_SECTIONS: Record<string, ComponentType> = {
   'stair-defaults': More.StairDefaultsSection,
   'flip-plan': FlipPlanSection,
   'starter-houses': StarterHousesSection,
+  rooms: RoomsTab,
+  walls: WallsTab,
   origin: More.OriginSection,
   'cost-rates': RatesSection,
   'cost-about': AboutCostsSection,
@@ -79,13 +76,16 @@ export const MORE_SECTIONS: Record<string, ComponentType> = {
 /** Tabs whose panel already holds a tool's options, so the tool's own options card stays away. */
 export const TAB_TOOL: Record<string, Tool> = {
   'design/roofs': 'roof',
-  'design/furniture': 'furniture',
-  'earthworks/walls': 'retaining',
-  // Place has Move the house and says how to use it.
-  'earthworks/place': 'move',
+}
+
+/** TAB_TOOL, by the part of a tab shown: Ground's Retaining walls and Place (Move the house), Interior's Furniture. */
+export function tabTool(tabKey: string, parts: { ground: GroundPart; interior: InteriorPart }): Tool | undefined {
+  if (tabKey === 'design/ground') return parts.ground === 'retaining' ? 'retaining' : parts.ground === 'place' ? 'move' : undefined
+  if (tabKey === 'design/interior') return parts.interior === 'furniture' ? 'furniture' : undefined
+  return TAB_TOOL[tabKey]
 }
 
 /** What floats beside the plan on a desktop, on the right, for a tab that has more to show there. */
 export const TAB_ASIDES: Record<string, ComponentType> = {
-  'costs/estimate': EstimateAside,
+  'review/estimate': EstimateAside,
 }

@@ -69,6 +69,12 @@
   outline-offset: -3px;
 }
 
+/* …but not after a click and a shortcut (src/a11y/keyboardRing.ts). */
+:root:not([data-tabbing]) .plan-editor .plan-svg:focus-visible,
+:root:not([data-tabbing]) .scene-keys:focus-visible {
+  outline: none;
+}
+
 /* Design › Walls & doors: rows read name first, size last, and long names wrap. */
 .plan-rows button > span:first-child {
   min-width: 0;

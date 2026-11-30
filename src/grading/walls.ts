@@ -45,7 +45,7 @@ export function sideAndRear(plan: Plan, boundary: Vec2[]): number[] {
 const cache = new WeakMap<Earth, { key: string; value: WallSuggestion[] }>()
 
 /**
- * The one suggester's setting (Suggest retaining walls, at the foot of Earthworks › Walls): on or
+ * The one suggester's setting (Suggest retaining walls, at the foot of Design › Ground › Retaining walls): on or
  * off, and how high earth may stand before a wall is suggested (m). The same switch and height
  * decide the card that offers a wall while rooms are drawn (src/flow/store.ts).
  */

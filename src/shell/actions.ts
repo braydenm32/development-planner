@@ -19,6 +19,7 @@ import { startContourPick } from '../flow/store'
 import { showHintsAgain } from '../guide/hints'
 import { WORDS_ID } from '../guide/sections'
 import { openGuide } from '../guide/store'
+import { startGuide } from '../firsthouse/go'
 import type { ActionId } from '../nav/menu'
 import { NEW_PROJECT, pageRoute, PROJECTS, tabRoute } from '../nav/route'
 import { navigate, useRouter } from '../nav/router'
@@ -47,8 +48,8 @@ export interface ActionContext {
   pickFile: (kind: 'project' | 'plan') => void
 }
 
-/** Whether this area has the live section under its plan: Design and Earthworks. */
-export const stripArea = (r = useRouter.getState().route): boolean => r.kind === 'app' && (r.area === 'design' || r.area === 'earthworks')
+/** Whether this area has the live section under its plan: Design. */
+export const stripArea = (r = useRouter.getState().route): boolean => r.kind === 'app' && r.area === 'design'
 
 /** Run an action. Returns false when it can't run yet (nothing loaded, or the print parts still being made). */
 export function runAction(a: ActionId, c: ActionContext): boolean {
@@ -87,7 +88,7 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
     case 'check-everything':
       openSteps()
       return true
-    // Balance shows what it would move first (Earthworks › Ground); its own button moves the floor.
+    // Balance shows what it would move first (Design › Ground › Levelling); its own button moves the floor.
     case 'balance': {
       if (!shell.earth?.platforms.length) {
         c.toast('Draw walls on the lowest level, or a concrete slab, to see cut and fill.')
@@ -104,6 +105,9 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
       return true
     case 'open-example':
       void openExample()
+      return true
+    case 'first-house':
+      startGuide()
       return true
     case 'guide':
       openGuide()
@@ -248,7 +252,7 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
       beginSectionLine()
       return true
     case 'section-strip':
-      // The section lives under the plan, in Design and Earthworks. From anywhere else it goes to
+      // The section lives under the plan, in Design. From anywhere else it goes to
       // Design › Plan and shows it there, rather than folding something that isn't on screen (FL-12).
       if (!stripArea()) {
         const r = useRouter.getState().route
@@ -260,7 +264,7 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
       toggleStrip()
       return true
     case 'grade-brush':
-      // A drag on the plan paints; Earthworks › Ground opens beside it with the brush's settings.
+      // A drag on the plan paints; Design › Ground › Levelling opens beside it with the brush's settings.
       beginBrush()
       return true
   }

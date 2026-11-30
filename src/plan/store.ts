@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { dismissToast, showToast } from '../safety/store'
 import { findSelection } from '../shell/selection'
 import { roomsForNewSpaces } from './autoRooms'
+import { followWalls } from './roofFollow'
 import { keepFloorTypes } from './floorTypes'
 import { followLevels, linkStairs } from './stairs'
 import type { Vec2 } from '../lib/geom'
@@ -155,7 +156,8 @@ let lastFixes: OpeningFix[] = []
 function tidy(p: Plan, before: Plan, since: Plan = before): Plan {
   const fitted = fitOpenings(adoptOrphans(p), since)
   lastFixes = fitted.fixes
-  const next = keepFloorTypes(before, followLevels(linkStairs(fitted.plan)))
+  // Roofs that fit their walls follow them (src/plan/roofFollow.ts), in the same step.
+  const next = followWalls(keepFloorTypes(before, followLevels(linkStairs(fitted.plan))), before)
   return samePlan(next, before) ? before : next
 }
 

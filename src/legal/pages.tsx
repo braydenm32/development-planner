@@ -205,7 +205,7 @@ export function Accuracy() {
       </S>
       <S id="retaining" title="Retaining walls">
         <p><b>Good for:</b> seeing where walls are likely, and about how tall.</p>
-        <p><b>Limits:</b> heights are measured from the modelled ground. The planner flags any wall holding back over {ENGINEER_TEXT} as needing an engineer’s certificate, the {ENGINEER_SOURCE} figure, and uses it everywhere; a council’s own rule for a DA can differ, and Approvals › Checks says so where it does. Walls under that can still need design, drainage and, in some places, approval. We don’t design walls, footings or drainage.</p>
+        <p><b>Limits:</b> heights are measured from the modelled ground. The planner flags any wall holding back over {ENGINEER_TEXT} as needing an engineer’s certificate, the {ENGINEER_SOURCE} figure, and uses it everywhere; a council’s own rule for a DA can differ, and Review › Checks says so where it does. Walls under that can still need design, drainage and, in some places, approval. We don’t design walls, footings or drainage.</p>
       </S>
       <S id="checks" title="Planning checks">
         <p><b>Good for:</b> a first look at whether the plan is near the NSW Housing Code (Complying Development) limits, or the local rules of {councilsSoFar()}: setbacks, height, floor area, storeys, landscaping, earthworks and retaining walls, tree protection, the driveway and its crossing, winter sun to your living rooms, and where your shadow falls on the neighbours.</p>

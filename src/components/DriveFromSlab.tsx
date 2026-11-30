@@ -1,4 +1,4 @@
-// "Make it a driveway": offered where a driveway is missing (Earthworks › Driveway, and the
+// "Make it a driveway": offered where a driveway is missing (Design › Driveway, and the
 // driveway checks) for a concrete slab that looks like one. One undoable step, with a note.
 
 import type { Survey } from '../lib/survey'
@@ -13,7 +13,7 @@ function makeDriveway(id: string, name: string) {
   st.commit(p => asDriveway(p, id))
   const after = usePlan.getState().plan
   showToast({
-    text: `${name} is a driveway now: its grade, levels and street crossing show in Earthworks › Driveway.`,
+    text: `${name} is a driveway now: its grade, levels and street crossing show in Design › Driveway.`,
     undo: () => {
       if (usePlan.getState().plan === after) usePlan.getState().undo()
     },

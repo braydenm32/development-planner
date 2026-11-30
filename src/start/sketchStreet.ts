@@ -1,6 +1,6 @@
 // A sketch block's street side is part of the sketch: its width runs along the street and its
 // fall goes back from it. So every place that sets the street side on a sketch (Site › Block,
-// Approvals › Checks, Change size) changes this one setting, through Replace survey's review.
+// Review › Checks, Change size) changes this one setting, through Replace survey's review.
 
 import { replaceSurvey } from '../safety/flows'
 import { showToast } from '../safety/store'

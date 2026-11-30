@@ -1,4 +1,4 @@
-// The house's floor level has one home (Earthworks › Place), and every other control that sets a
+// The house's floor level has one home (Design › Ground › Place), and every other control that sets a
 // floor either does the same for the lowest level or moves only its own, and says which (FL-02,
 // TI-09, TI-10). On a made-up three-level split house.
 

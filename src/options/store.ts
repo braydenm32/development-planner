@@ -2,6 +2,7 @@
 // them. The record is loaded with each project (registerRecordKind), like the other features'.
 
 import { create } from 'zustand'
+import type { Plan } from '../plan/model'
 import { flushHistory } from '../projects/undoHistory'
 import { registerRecordKind, swapPlan } from '../projects/session'
 import {
@@ -141,4 +142,35 @@ export async function restoreOption(r: Removed): Promise<void> {
   set({ rec: next })
   await saveRecord(next)
   if (r.wasOpen) await openOption(r.item.id)
+}
+
+/**
+ * Add designs as options without opening any (Best spot's three spots, say): each keeps its own
+ * plan, and the open one stays as it is. As many as there's room for; returns their ids.
+ */
+export async function addOptions(add: { name: string; plan: Plan }[]): Promise<string[]> {
+  const rec = get().rec
+  const room = Math.max(0, MAX_OPTIONS - rec.items.length)
+  const items = [...rec.items]
+  const ids: string[] = []
+  for (const a of add.slice(0, room)) {
+    const id = newOptionId()
+    items.push({ id, name: freeOptionName(items, a.name), plan: structuredClone(a.plan) })
+    ids.push(id)
+  }
+  if (!ids.length) return ids
+  const next = { ...rec, items }
+  set({ rec: next })
+  await saveRecord(next)
+  return ids
+}
+
+/** Take options added by addOptions out again (its Undo). The open one is never taken out this way. */
+export async function dropOptions(ids: string[]): Promise<void> {
+  const rec = get().rec
+  const items = rec.items.filter(i => i.id === rec.current || !ids.includes(i.id))
+  if (items.length === rec.items.length) return
+  const next = { ...rec, items }
+  set({ rec: next })
+  await saveRecord(next)
 }

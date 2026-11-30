@@ -107,7 +107,7 @@ function Options({ d }: { d: Loaded }) {
           <Icon name="layers" size={16} /> Compare options
         </button>
       </div>
-      <p className="muted small">The copy opens straight away, so you can change it while the first stays as it is. The survey, site features and cost choices are shared by every option.</p>
+      <p className="muted small explain">The copy opens straight away, so you can change it while the first stays as it is. The survey, site features and cost choices are shared by every option.</p>
       {comparing && <CompareSheet d={d} onClose={() => setComparing(false)} />}
     </div>
   )
@@ -166,7 +166,7 @@ function useColumns(d: Loaded): Column[] | null {
   const rec = useOptions(s => s.rec)
   const costs = useCosts(s => s.data)
   const features = useCheckTrees()
-  // What Approvals › Checks counts besides the plan, so the checks row agrees with it.
+  // What Review › Checks counts besides the plan, so the checks row agrees with it.
   const planning = useMap(s => s.place?.planning ?? null)
   const dem = !!useProjects().opened?.survey?.dem
   const [cols, setCols] = useState<Column[] | null>(null)
