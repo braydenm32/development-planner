@@ -21,6 +21,7 @@ import { DemFlag } from '../../map/DemNotes'
 import { selectOnPlan, useLoaded, type Loaded } from '../useSite'
 import { pickEarthworksTool } from '../toolHome'
 import { Waiting } from './Waiting'
+import { BestSpot } from '../../bestspot/BestSpotSection'
 
 export function PlaceTab() {
   const d = useLoaded()
@@ -37,6 +38,7 @@ function Place({ d }: { d: Loaded }) {
       <LevelsOnGround plan={d.plan} survey={d.survey} terrain={d.terrain} />
       {info && <GroundUnderHouse plan={d.plan} info={info} />}
       <PlaceHouse plan={d.plan} survey={d.survey} info={info} />
+      <BestSpot plan={d.plan} survey={d.survey} terrain={d.terrain} hasHouse={!!info} />
       {info && <BoundaryDistances plan={d.plan} survey={d.survey} info={info} />}
     </>
   )
