@@ -15,7 +15,10 @@ import {
   downpipeSpots,
   edgeFacing,
   fallReport,
+  KERB_MAX_FLOW,
   litresFromRain,
+  OSD_EXEMPT_BELOW,
+  osdCall,
   rainHeldByTank,
   roofCatchments,
   SOURCES,
@@ -176,5 +179,24 @@ describe('the fall of the sample block', () => {
     expect(r.house).toBeNull()
     expect(r.path).toEqual([])
     expect(r.street).not.toBeNull()
+  })
+})
+
+describe('Wollongong DCP E14 rules', () => {
+  it('carry the clause they come from', () => {
+    expect(OSD_EXEMPT_BELOW).toEqual({ value: 100, clause: 'Wollongong DCP E14 10.1.2(a)(i)' })
+    expect(KERB_MAX_FLOW).toEqual({ value: 55, clause: 'Wollongong DCP E14 9.3.4(a)' })
+    for (const s of SOURCES.filter(s => s.instrument.includes('Chapter E1'))) {
+      expect(s.confidence).toBe('read')
+      expect(s.clause).toBeTruthy()
+      expect(s.url).toMatch(/^https:\/\/wollongong\.nsw\.gov\.au\//)
+    }
+  })
+
+  it('call on-site detention likely from 100 m² of added hard surface', () => {
+    expect(osdCall(99.4).likely).toBe(false)
+    expect(osdCall(100).likely).toBe(true)
+    expect(osdCall(125).text).toContain('125 m²')
+    expect(osdCall(125).clause).toContain('10.1.2(a)(i)')
   })
 })

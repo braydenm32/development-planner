@@ -15,9 +15,9 @@ import { stormwaterOf } from './model'
 // ---------------------------------------------------------------------------
 // Sources. Every number or rule the concept leans on is listed here with how sure it is, in the
 // form docs/research/compliance-and-swept-path-sources.md uses: read | secondary | unverified.
-// There is deliberately no litres-per-m² rule, no suggested tank size and no on-site detention
-// trigger: none was found in the research notes with a clause to cite, so the tank size is the
-// person's own setting and detention is named as something council decides.
+// Wollongong DCP chapters E14 and E15 were read on 30 Nov 2026 (docs/research/councils/wollongong.md).
+// Neither gives a litres-per-m² rule or a tank size for a house: the BASIX certificate sets the tank,
+// so the tank size stays the person's own setting.
 
 export type Confidence = 'read' | 'secondary' | 'unverified'
 
@@ -33,6 +33,22 @@ export interface SourceNote {
   /** What the app takes from it, in plain words. */
   gives: string
 }
+
+const E14_URL = 'https://wollongong.nsw.gov.au/__data/assets/pdf_file/0025/8980/Wollongong-DCP-2009-Chapter-E14-Stormwater-Management.pdf'
+const E15_URL = 'https://wollongong.nsw.gov.au/__data/assets/pdf_file/0026/8981/DCP-Chapter-E15-Water-Sensitive-Urban-Design-In-force-28-November-2025.pdf'
+
+/** A rule with the clause it comes from, the way the checks cite theirs. */
+export interface SourcedRule {
+  value: number
+  clause: string
+}
+
+/** Wollongong DCP E14: a development that adds less impervious area than this (m²) needs no on-site detention, once per lot. */
+export const OSD_EXEMPT_BELOW: SourcedRule = { value: 100, clause: 'Wollongong DCP E14 10.1.2(a)(i)' }
+/** Wollongong DCP E14: the most a site may send to the kerb by gravity (L/s); more needs a pit and pipe connection. */
+export const KERB_MAX_FLOW: SourcedRule = { value: 55, clause: 'Wollongong DCP E14 9.3.4(a)' }
+/** Wollongong DCP E14: pipes to the kerb are 100 mm, at most two at each end of the site. */
+export const KERB_PIPE_MM: SourcedRule = { value: 100, clause: 'Wollongong DCP E14 9.3.4(a)' }
 
 export const SOURCES: SourceNote[] = [
   {
@@ -51,17 +67,63 @@ export const SOURCES: SourceNote[] = [
   },
   {
     instrument: 'Wollongong DCP 2009, Chapter E14 Stormwater Management',
-    asAt: 'dated 26 Mar 2020 in the research notes; the chapter itself was not read',
-    confidence: 'unverified',
-    gives: 'Council’s stormwater rules for a DA, including when on-site detention is needed. No trigger or size is taken from it.',
+    clause: '10.1.1(b), 10.1.2(a)',
+    asAt: 'dated 26 Mar 2020 on the DCP contents page; read 30 Nov 2026',
+    url: E14_URL,
+    confidence: 'read',
+    gives: 'On-site detention applies to single dwellings (10.1.1(b)) unless the work adds less than 100 m² of hard surface, once per lot (10.1.2(a)(i)), or another exclusion fits: land inside the 5 year flood extent, rural and environmental zones, or the lower-catchment areas mapped in Appendix A1.',
+  },
+  {
+    instrument: 'Wollongong DCP 2009, Chapter E14 Stormwater Management',
+    clause: '9.2, 9.3.4(a)',
+    asAt: 'dated 26 Mar 2020 on the DCP contents page; read 30 Nov 2026',
+    url: E14_URL,
+    confidence: 'read',
+    gives: 'Up to 55 L/s may go to the street gutter by gravity through 100 mm pipes, at most two at each end of the site; no charged lines (9.3.4(a)). A civil engineer designs the system unless it carries 55 L/s or less and needs no on-site detention (9.2).',
   },
   {
     instrument: 'Wollongong DCP 2009, Chapter E15 Water Sensitive Urban Design',
-    asAt: 'dated 28 Nov 2025 in the research notes; the chapter itself was not read',
-    confidence: 'unverified',
-    gives: 'Council’s water sensitive design rules, which can ask for rainwater reuse. No number is taken from it.',
+    clause: '1.2, 4.3',
+    asAt: 'Revision 1, in force 28 Nov 2025; read 30 Nov 2026',
+    url: E15_URL,
+    confidence: 'read',
+    gives: 'The controls apply to larger work (20 or more lots or dwellings, and big commercial and industrial sites), not a single house (1.2). Where they apply, the roof area going to a tank is to be maximised and BASIX sets the standard (4.3(1)); no tank size is given.',
+  },
+  {
+    instrument: 'Wollongong City Council, Flooding, stormwater and development',
+    asAt: 'web page, read 30 Nov 2026',
+    url: 'https://wollongong.nsw.gov.au/plan-and-build/development-planning-rules/flooding-stormwater-and-development',
+    confidence: 'secondary',
+    gives: 'A rainwater tank usually can’t count as on-site detention, and a DA without detention needs a written reason.',
   },
 ]
+
+/** Whether on-site detention is likely, from the hard surface the house adds (m²). */
+export interface OsdCall {
+  likely: boolean
+  text: string
+  clause: string
+}
+
+/**
+ * Wollongong DCP E14's on-site detention trigger, for a new house: the roof is the least hard surface
+ * it adds (driveway and paths add more). Only the area test is checked here; the flood, zone and
+ * lower-catchment exclusions are council's call.
+ */
+export function osdCall(addedHardSurface: number): OsdCall {
+  const at = OSD_EXEMPT_BELOW.value
+  if (addedHardSurface >= at)
+    return {
+      likely: true,
+      clause: '10.1.1(b), 10.1.2(a)(i)',
+      text: `The roof alone adds ${Math.round(addedHardSurface)} m² of hard surface, so council will usually ask for on-site detention (it applies from ${at} m²). A hydraulic engineer sizes it; a rainwater tank usually can’t stand in for it.`,
+    }
+  return {
+    likely: false,
+    clause: '10.1.2(a)(i)',
+    text: `The roof adds ${Math.round(addedHardSurface)} m² of hard surface. Under ${at} m² in all, counting the driveway and paths, no on-site detention is needed (once per lot).`,
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Roof catchment

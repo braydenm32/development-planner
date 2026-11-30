@@ -24,7 +24,7 @@ From the contents page dated 28 Nov 2025 (dates are each chapter's latest amendm
 | [E6 Landscaping](https://www.wollongong.nsw.gov.au/__data/assets/pdf_file/0026/8972/Wollongong-DCP-2009-Chapter-E06-Landscaping.pdf) | 14 Dec 2016 | Landscape plan |
 | E7 Waste Management | 12 Jan 2018 | Construction waste |
 | [E12 Geotechnical Assessment of Slope Instability](https://www.wollongong.nsw.gov.au/__data/assets/pdf_file/0032/8978/Wollongong-DCP-2009-Chapter-E12-Geotechnical-Assessment-of-Slope-Instability.PDF) | 19 Jul 2021 | **Sloping land**, if council's records flag the lot |
-| E13 Floodplain Management, E14 Stormwater Management, E15 Water Sensitive Urban Design | 25 Mar 2020, 26 Mar 2020, 28 Nov 2025 | Drainage, on-site detention, flood-affected lots |
+| E13 Floodplain Management, [E14 Stormwater Management](https://wollongong.nsw.gov.au/__data/assets/pdf_file/0025/8980/Wollongong-DCP-2009-Chapter-E14-Stormwater-Management.pdf), [E15 Water Sensitive Urban Design](https://wollongong.nsw.gov.au/__data/assets/pdf_file/0026/8981/DCP-Chapter-E15-Water-Sensitive-Urban-Design-In-force-28-November-2025.pdf) | 25 Mar 2020, 26 Mar 2020, 28 Nov 2025 | Drainage, on-site detention, flood-affected lots (E14 and E15: see Stormwater below) |
 | E16 Bush Fire Management | 19 Aug 2024 | If bushfire prone |
 | [E17 Preservation and Management of Trees and Vegetation](https://www.wollongong.nsw.gov.au/__data/assets/pdf_file/0028/8983/Wollongong-DCP-2009-Chapter-E17-Preservation-and-Management-of-Trees-and-Vegetation.pdf) | In force 1 Jul 2023 | Tree removal, and protecting trees that stay |
 | [E19 Earthworks (Land Reshaping Works)](https://www.wollongong.nsw.gov.au/__data/assets/pdf_file/0020/8921/Wollongong-DCP-2009-Chapter-E19-Earthworks-Land-Reshaping-Works.pdf) | In force 12 Jan 2018 | **Cut and fill** |
@@ -283,6 +283,32 @@ A tree 5 m or taller is a declared tree by height alone, and one 8 m or taller c
 
 What the checker should do: draw each tree's TPZ and SRZ, measure how much of each TPZ the house, slab, driveway, retaining walls, batters and services take, and flag more than 10% (2009) or 20% (2025), any SRZ encroachment, and trees within 3 m of the house (removable after a DA consent, subject to the council officer).
 
+### Stormwater (Chapters E14 and E15)
+
+Read 30 Nov 2026. [Chapter E14](https://wollongong.nsw.gov.au/__data/assets/pdf_file/0025/8980/Wollongong-DCP-2009-Chapter-E14-Stormwater-Management.pdf) (the PDF carries no date of its own; the contents page dates it 26 Mar 2020, **read**), [Chapter E15](https://wollongong.nsw.gov.au/__data/assets/pdf_file/0026/8981/DCP-Chapter-E15-Water-Sensitive-Urban-Design-In-force-28-November-2025.pdf) (Revision 1, adopted 17 Nov 2025, in force 28 Nov 2025, **read**) and council's [flooding, stormwater and development page](https://wollongong.nsw.gov.au/plan-and-build/development-planning-rules/flooding-stormwater-and-development) (**secondary**). The PDFs were read through a web fetch that summarises; the clause wording below was quoted from them. The older E15 file at `.../0026/8981/Wollongong-DCP-2009-Chapter-E15-Water-Sensitive-Urban-Design.pdf` is the 2009 version; don't use it.
+
+| Clause | Rule |
+| --- | --- |
+| E14 10.1.1(b) | On-site detention (OSD) applies to "single dwellings including extensions, additions and improvements", unless an exclusion in 10.1.2 fits. |
+| E14 10.1.2(a)(i) | Not needed for "development that increases the impervious surface area of a site by less than 100m2". Only one such exclusion per lot. |
+| E14 10.1.2(a)(ii), (vi), (viii), (ix) | Also not needed inside the 5 year ARI flood extent; for additions inside the existing house footprint; in RU1 to RU6, E2 to E4 zones (the chapter still uses the old E names); or in the lower-catchment areas mapped in Appendix A1, where OSD gives no downstream benefit. |
+| E14 10.2, Table 6 | Normal residential lots are taken as 60% impervious unless plans show otherwise. |
+| E14 10.2.3, 10.2.4 | Permissible site discharge (PSD) and site storage requirement (SSR) are worked out by formula for the 5 and 100 year ARI storms from the tributary area and rainfall (Appendix charts); no fixed L/s/ha or m³/ha figure. Not for areas over 2 ha (10.1.1(c)). |
+| E14 10.2 item 4, 10.4.6 | Storage sits above the 5 year flood level; ponding at most 0.2 m on paving, 0.6 m in landscaping; base at least 1.5% fall. |
+| E14 10.4.7 | Underground tanks: floor fall 1%, access 600 × 600 mm (900 × 900 mm over 600 mm deep), headroom 900 mm (500 mm for housing where 900 mm can't be had). |
+| E14 9.3.4(a) | Up to 55 L/s from the site may go to the street gutter by gravity through 100 mm pipes, at most two at each end of the site (or two 150 × 100 mm galvanised steel pipes). No charged lines. |
+| E14 9.2 | A civil engineer designs the system, except one carrying 55 L/s or less in the 100 year storm where OSD isn't needed. |
+| E14 9.3.6, 9.3.8 | Interallotment drainage: 150 mm pipe minimum, 10 year ARI, generally within 1 m of the boundary, easement at least 1.0 m wide (1.5 m for 300 to 400 mm pipes). |
+| E14 3.1, 3.2 | Minor system 10 year ARI; overland flow paths checked for the 100 year ARI. |
+| E14 10.2.1, Table 7 | Habitable floors 300 mm and garages 100 mm above the 100 year water level (where OSD ponds near the house). |
+| E14 9.3.12(f) | Absorption or transpiration trenches at least 3 m from boundaries, 5 m from buildings and 1 m from driveways. |
+| E14 | No mention of rainwater tanks counting towards OSD. Council's page (**secondary**): "you can't usually use a rainwater tank as an OSD", and a DA without OSD needs a written reason. |
+| E15 1.2 | The development controls apply to residential subdivisions and medium density or apartment buildings of 20 or more lots or dwellings, and to large commercial and industrial sites. A single dwelling house isn't listed. |
+| E15 4.3(1), (2) | Where E15 applies: the roof area going to a rainwater tank "must be maximised"; 3-star WELS fixtures; BASIX applies where it sets a higher standard. No tank size in litres. |
+| E15 4.2, Table 2 | Pollutant reduction targets (Zone A / Zone B): gross pollutants 90/90%, suspended solids 82/85%, phosphorus 78/60%, nitrogen 67/45%. Not for a single house. |
+
+What the app takes: Review › Stormwater says on-site detention is likely once the roof alone reaches 100 m² (E14 10.1.2(a)(i): for a new house on a bare block the whole roof is new hard surface, and the driveway adds more), and shows the 55 L/s, 100 mm kerb rule (E14 9.3.4(a)) when the water reaches the street by gravity. The tank size stays the person's own setting: for a single house it comes from BASIX, as neither chapter sets one. Not used: PSD and SSR need the Appendix rainfall charts and are for the engineer.
+
 ## Housing Code (CDC) or Wollongong DCP (DA)?
 
 For an R2 lot, the two pathways ask for different things. On a battle-axe lot the Housing Code leaves the handle out of the lot area; for the DCP it isn't clear yet how B1 measures site area, so the checker shows both. The numbers below are for a lot of 600 to 740 m² (without the handle) and 18 to 24 m wide at the building line.
@@ -316,3 +342,4 @@ Complying development can't be used on some land at all (heritage, flood, escarp
 7. **Battle-axe details**: the handle's width (deposited plan), whether a right of carriageway runs over it (88B instrument), and how B1 measures site area and front setback on a battle-axe lot.
 8. The **easement terms** (purpose, width, who benefits) from the section 88B instrument.
 9. **Trees**: the species and where the trunk diameters were measured (for the exempt list and DBH), which AS 4970 edition council's arborists now use, the 2025 NRZ formula, and whether council keeps a significant tree register.
+10. **Stormwater**: whether the lot is in E14's Appendix A1 lower-catchment area, the 5 year flood extent or a rural or environmental zone (no OSD), and the kerb level at the discharge point. The E14 Appendix PSD and SSR charts weren't read as text.

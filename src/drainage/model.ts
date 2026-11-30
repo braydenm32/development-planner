@@ -6,8 +6,8 @@ import type { Plan } from '../plan/model'
 export interface Stormwater {
   /**
    * The tank the person is planning, in litres; 0 means no tank yet. The app never suggests a
-   * size: the BASIX certificate and the council's stormwater rules decide it (see the SOURCES
-   * in ./stormwater.ts for why there is no sourced rule to suggest one from).
+   * size: the BASIX certificate decides it; Wollongong DCP E14 and E15 give no house tank size
+   * (see the SOURCES in ./stormwater.ts).
    */
   tankLitres: number
   /** Which roofs drain to the tank (roof ids). Missing means all of them. */
