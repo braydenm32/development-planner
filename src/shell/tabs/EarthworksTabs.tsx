@@ -11,6 +11,7 @@ import { tabRoute } from '../../nav/route'
 import { DriveFromSlab } from '../../components/DriveFromSlab'
 import { DrivewayCrossing } from '../../components/DrivewayCrossing'
 import { DrivewayLevels } from '../../components/DrivewayLevels'
+import { DrivewaySwept } from '../../components/DrivewaySwept'
 import { CutFillPanel } from '../../grading/CutFillPanel'
 import { DriveVolumes } from '../../grading/GroundThings'
 import { usePlacementInfo } from '../../components/planNumbers'
@@ -101,6 +102,7 @@ export function DrivewayTab() {
             <DrivewayLevels plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} />
             <DriveVolumes plan={d.plan} earth={d.earth} areaId={a.id} />
             <DrivewayCrossing plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} />
+            <DrivewaySwept plan={d.plan} area={a} survey={d.survey} />
             <DrivewayGrade plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} />
           </div>
         )

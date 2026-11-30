@@ -163,7 +163,7 @@ describe('turning in', () => {
     const r = row(rows(line()), 'drive-turn')
     expect(r.status).toBe('warn')
     expect(r.value).toBe('Check with the designer')
-    expect(r.note).toMatch(/Not checked: a full swept path/)
+    expect(r.note).toMatch(/Not checked here: .*swept path row/)
   })
   it('fails a garage door too narrow for the car', () => {
     const r = row(rows(line({ door: { width: 2, skew: 0, offset: 0 } })), 'drive-turn')
@@ -241,7 +241,8 @@ describe('on the sample block', () => {
     expect(ms.drives).toEqual([])
     const all = runChecks(ms, 'cdc')
     const drive = all.filter(r => r.id.startsWith('drive-'))
-    expect(drive.map(r => r.status)).toEqual(['incomplete', 'incomplete', 'incomplete', 'incomplete', 'incomplete', 'incomplete'])
+    // The six crossing rows and the swept path's.
+    expect(drive.map(r => r.status)).toEqual(['incomplete', 'incomplete', 'incomplete', 'incomplete', 'incomplete', 'incomplete', 'incomplete'])
     expect(drive[0].value).toBe('Draw a driveway (Outdoor area tool, type Driveway) to check this.')
     // And the rest are the same as without them.
     expect(crossingChecks([], null).length).toBe(6)

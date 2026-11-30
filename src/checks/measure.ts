@@ -12,6 +12,7 @@ import { buildingOutline, planarFaces } from '../plan/geometry'
 import { buildingHeight, floorAreasOf, levelSummaries, roomsTotal, sideLabel } from '../plan/keyNumbers'
 import { areaKind, earthworksOf, houseWalls, isRetaining, sortedLevels, toSite, type Plan } from '../plan/model'
 import { driveLines, type DriveLine } from '../plan/crossing'
+import { sweptPaths, type SweptPath } from '../plan/swept'
 import { driveGround } from '../plan/driveway'
 import { boundaryClearances, outsideLot, signedClearance, type BoundaryClearance } from '../plan/placement'
 import { retainingProfiles } from '../plan/retaining'
@@ -160,6 +161,8 @@ export interface Measures {
   sun?: SunFacts | null
   /** Each driveway on the lowest level, out to where it meets the street (src/plan/crossing.ts). */
   drives: DriveLine[]
+  /** Each driveway's swept path: the design car driven in, and on a battle-axe lot turned round to leave forwards (src/plan/swept.ts). */
+  swept?: SweptPath[]
   /** A driveway with levels is in the cut and fill, and the earthworks and retaining wall rows leave its works out (see checkedEarth). */
   drivesLeftOut?: boolean
   /** The same for a pool or tank set in or on the ground. */
@@ -476,6 +479,7 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
       battleAxe: settings.battleAxe,
       natural: dem ? undefined : p => terrain.grid.sample(p[0], p[1]),
     }),
+    swept: sweptPaths(plan, survey.origin, b, trees, { battleAxe: settings.battleAxe }),
     ...(checked !== earth && earth?.prep.platforms.some(p => !isPieceId(p.id) && plan.areas.some(a => a.id === p.id && areaKind(a) === 'driveway')) ? { drivesLeftOut: true } : {}),
     ...(checked !== earth && earth?.prep.platforms.some(p => isPieceId(p.id)) ? { piecesLeftOut: true } : {}),
   }

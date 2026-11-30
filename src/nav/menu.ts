@@ -593,6 +593,8 @@ export const AREAS: Area[] = [
           'driveway-kerb-level',
           'driveway-long-section',
           'driveway-crossing-checks',
+          'driveway-swept-path',
+          'driveway-swept-car',
           'driveway-from-slab',
           'driveway-spot-on-line',
           'driveway-direction',

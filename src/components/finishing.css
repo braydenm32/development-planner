@@ -246,3 +246,63 @@ body:has(.app-shell.phone) .drive-chip {
 .piece-ground p {
   margin: 0;
 }
+
+/* The swept path on the plan (SweptPathLayer): the car's body as it drives in, the 300 mm it wants round it, amber where it's tight and red where it hits. */
+.swept {
+  pointer-events: none;
+}
+
+.swept path {
+  stroke: none;
+}
+
+.swept .swept-room {
+  fill: #24486b;
+  fill-opacity: 0.07;
+}
+
+.swept .swept-body {
+  fill: #24486b;
+  fill-opacity: 0.28;
+}
+
+.swept .swept-tight {
+  fill: #c77700;
+  fill-opacity: 0.4;
+}
+
+.swept .swept-hit {
+  fill: var(--danger, #b3261e);
+  fill-opacity: 0.55;
+}
+
+.swept .swept-turn {
+  fill: #6b3fa0;
+  fill-opacity: 0.2;
+}
+
+.swept .swept-axle {
+  fill: none;
+  stroke: #24486b;
+  stroke-width: 1.4;
+  stroke-dasharray: 5 4;
+}
+
+.swept .swept-park {
+  fill: none;
+  stroke: #24486b;
+  stroke-width: 1.6;
+}
+
+.swept .swept-mark {
+  fill: none;
+  stroke-width: 2.4;
+}
+
+.swept .swept-mark.hit {
+  stroke: var(--danger, #b3261e);
+}
+
+.swept .swept-mark.tight {
+  stroke: #c77700;
+}

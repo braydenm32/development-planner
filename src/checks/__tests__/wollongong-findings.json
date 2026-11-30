@@ -229,6 +229,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -443,6 +454,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -678,6 +700,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -897,6 +930,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -1132,6 +1176,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -1351,6 +1406,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -1587,6 +1653,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -1806,6 +1883,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -2041,6 +2129,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -2261,6 +2360,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -2498,6 +2608,28 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-leave",
+    "title": "B85 car can leave forwards",
+    "status": "incomplete",
+    "source": {
+     "clause": "Housing Code cl 3.16(3)",
+     "confidence": "read",
+     "asAt": "Aug 2025 consolidation"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -2729,6 +2861,28 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-leave",
+    "title": "B85 car can leave forwards",
+    "status": "incomplete",
+    "source": {
+     "clause": "Housing Code cl 3.16(3)",
+     "confidence": "read",
+     "asAt": "Aug 2025 consolidation"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -2965,6 +3119,28 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-leave",
+    "title": "B85 car can leave forwards",
+    "status": "incomplete",
+    "source": {
+     "clause": "Housing Code cl 3.16(3)",
+     "confidence": "read",
+     "asAt": "Aug 2025 consolidation"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -3196,6 +3372,28 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-leave",
+    "title": "B85 car can leave forwards",
+    "status": "incomplete",
+    "source": {
+     "clause": "Housing Code cl 3.16(3)",
+     "confidence": "read",
+     "asAt": "Aug 2025 consolidation"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -3431,6 +3629,28 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-leave",
+    "title": "B85 car can leave forwards",
+    "status": "incomplete",
+    "source": {
+     "clause": "Housing Code cl 3.16(3)",
+     "confidence": "read",
+     "asAt": "Aug 2025 consolidation"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -3658,6 +3878,28 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-leave",
+    "title": "B85 car can leave forwards",
+    "status": "incomplete",
+    "source": {
+     "clause": "Housing Code cl 3.16(3)",
+     "confidence": "read",
+     "asAt": "Aug 2025 consolidation"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -3893,6 +4135,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -4112,6 +4365,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -4359,6 +4623,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -4578,6 +4853,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -4828,6 +5114,28 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-leave",
+    "title": "B85 car can leave forwards",
+    "status": "incomplete",
+    "source": {
+     "clause": "Housing Code cl 3.16(3)",
+     "confidence": "read",
+     "asAt": "Aug 2025 consolidation"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -5059,6 +5367,28 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-leave",
+    "title": "B85 car can leave forwards",
+    "status": "incomplete",
+    "source": {
+     "clause": "Housing Code cl 3.16(3)",
+     "confidence": "read",
+     "asAt": "Aug 2025 consolidation"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -5306,6 +5636,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -5520,6 +5861,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -5767,6 +6119,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -5986,6 +6349,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -6233,6 +6607,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -6447,6 +6832,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -6685,6 +7081,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -6926,6 +7333,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -7232,6 +7650,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -7522,6 +7951,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -7830,6 +8270,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -8125,6 +8576,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ]
  },
@@ -8357,6 +8819,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -8575,6 +9048,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -8810,6 +9294,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -9029,6 +9524,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -9263,6 +9769,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -9482,6 +9999,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -9717,6 +10245,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -9931,6 +10470,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -10178,6 +10728,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -10397,6 +10958,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -10646,6 +11218,28 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-leave",
+    "title": "B85 car can leave forwards",
+    "status": "incomplete",
+    "source": {
+     "clause": "Housing Code cl 3.16(3)",
+     "confidence": "read",
+     "asAt": "Aug 2025 consolidation"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -10877,6 +11471,28 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-leave",
+    "title": "B85 car can leave forwards",
+    "status": "incomplete",
+    "source": {
+     "clause": "Housing Code cl 3.16(3)",
+     "confidence": "read",
+     "asAt": "Aug 2025 consolidation"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -11112,6 +11728,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -11331,6 +11958,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -11568,6 +12206,28 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-leave",
+    "title": "B85 car can leave forwards",
+    "status": "incomplete",
+    "source": {
+     "clause": "Housing Code cl 3.16(3)",
+     "confidence": "read",
+     "asAt": "Aug 2025 consolidation"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -11799,6 +12459,28 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-leave",
+    "title": "B85 car can leave forwards",
+    "status": "incomplete",
+    "source": {
+     "clause": "Housing Code cl 3.16(3)",
+     "confidence": "read",
+     "asAt": "Aug 2025 consolidation"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -12036,6 +12718,28 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-leave",
+    "title": "B85 car can leave forwards",
+    "status": "incomplete",
+    "source": {
+     "clause": "Housing Code cl 3.16(3)",
+     "confidence": "read",
+     "asAt": "Aug 2025 consolidation"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -12267,6 +12971,28 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-leave",
+    "title": "B85 car can leave forwards",
+    "status": "incomplete",
+    "source": {
+     "clause": "Housing Code cl 3.16(3)",
+     "confidence": "read",
+     "asAt": "Aug 2025 consolidation"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -12503,6 +13229,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -12722,6 +13459,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
@@ -12957,6 +13705,17 @@
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
   ],
   "cdc": [
@@ -13176,6 +13935,17 @@
      "clause": "AS/NZS 2890.1:2004 cl 2.6.1 and the B85 car (turning circle)",
      "confidence": "secondary",
      "asAt": "from the 2024 draft’s Appendix A and Table 2.6"
+    },
+    "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
+   },
+   {
+    "id": "drive-swept",
+    "title": "B85 car can drive in",
+    "status": "incomplete",
+    "source": {
+     "clause": "AS/NZS 2890.1:2004 design cars (B85, B99) and swept path; Housing Code cl 3.16(2)",
+     "confidence": "unverified",
+     "asAt": "cars’ sizes as commonly quoted, not read; 300 mm clearance from the 2024 draft"
     },
     "value": "Draw a driveway (Outdoor area tool, type Driveway) to check this."
    }
