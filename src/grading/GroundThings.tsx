@@ -9,6 +9,8 @@ import { checkSettingsOf } from '../checks/councils'
 import { ENGINEER_TEXT, needsEngineer } from '../checks/engineer'
 import { Num, Select } from '../components/fields'
 import type { Survey } from '../lib/survey'
+import type { Terrain } from '../lib/terrain'
+import { EdgeChooser, PaintedLevel } from './ChangePreview'
 import { navigate } from '../nav/router'
 import { EDGE_CHOICES, EDGE_LABELS, EDGE_WHY, edgeOf, withEdge } from '../plan/edges'
 import { boundarySides, crossedBoundaries } from '../plan/keyNumbers'
@@ -60,7 +62,7 @@ const FIXED: Partial<Record<LevelledThing['kind'], string>> = {
   bench: 'Held by its retaining wall (Design › Ground › Retaining walls)',
 }
 
-function ThingRow({ plan, survey, earth, t }: { plan: Plan; survey: Survey; earth: Earth; t: LevelledThing }) {
+function ThingRow({ plan, survey, terrain, earth, t }: { plan: Plan; survey: Survey; terrain?: Terrain; earth: Earth; t: LevelledThing }) {
   // A sketch block's RLs are made up: levels are said against the street (NU-11).
   const sketch = !!useProjects().opened?.survey?.sketch
   const painted = t.kind === 'painted' ? plan.grading?.areas.find(a => a.id === t.of) : undefined
@@ -75,7 +77,9 @@ function ThingRow({ plan, survey, earth, t }: { plan: Plan; survey: Survey; eart
         <span>Fill {m3(t.fill)}</span>
         <span className="muted">m³</span>
       </div>
-      {t.choice ? (
+      {t.choice && terrain ? (
+        <EdgeChooser g={{ plan, survey, terrain, earth }} id={t.id} walls={edgeWallsText(survey, earth, t.id)} />
+      ) : t.choice ? (
         <EdgeChoiceField plan={plan} id={t.id} survey={survey} earth={earth} />
       ) : (
         <p className="muted small">
@@ -95,12 +99,16 @@ function ThingRow({ plan, survey, earth, t }: { plan: Plan; survey: Survey; eart
       )}
       {painted && (
         <div className="cf-thing-edit">
-          <Num
-            label={painted.mode === 'cut' ? 'Cut down to' : 'Fill up to'}
-            unit="RL"
-            value={painted.rl}
-            onCommit={rl => commit(p => (p.grading ? { ...p, grading: { ...p.grading, areas: p.grading.areas.map(a => (a.id === painted.id ? { ...a, rl: Math.round(rl * 1000) / 1000 } : a)) } } : p))}
-          />
+          {terrain ? (
+            <PaintedLevel g={{ plan, survey, terrain, earth }} areaId={painted.id} />
+          ) : (
+            <Num
+              label={painted.mode === 'cut' ? 'Cut down to' : 'Fill up to'}
+              unit="RL"
+              value={painted.rl}
+              onCommit={rl => commit(p => (p.grading ? { ...p, grading: { ...p.grading, areas: p.grading.areas.map(a => (a.id === painted.id ? { ...a, rl: Math.round(rl * 1000) / 1000 } : a)) } } : p))}
+            />
+          )}
           <div className="row">
             <button
               className="link"
@@ -123,7 +131,7 @@ function ThingRow({ plan, survey, earth, t }: { plan: Plan; survey: Survey; eart
 }
 
 /** Every levelled thing, with its own cut and fill and its edges, then the totals and whether they balance. */
-export function GroundThings({ plan, survey, earth }: { plan: Plan; survey: Survey; earth: Earth }) {
+export function GroundThings({ plan, survey, terrain, earth }: { plan: Plan; survey: Survey; terrain?: Terrain; earth: Earth }) {
   const things = useMemo(() => levelledThings(plan, earth), [plan, earth])
   const r = earth.result
   const net = r.cut - r.fill
@@ -135,7 +143,7 @@ export function GroundThings({ plan, survey, earth }: { plan: Plan; survey: Surv
     <section className="cf-things" aria-label="What’s levelled">
       <ul className="cf-thing-list">
         {things.map(t => (
-          <ThingRow key={t.id} plan={plan} survey={survey} earth={earth} t={t} />
+          <ThingRow key={t.id} plan={plan} survey={survey} terrain={terrain} earth={earth} t={t} />
         ))}
       </ul>
       <dl className="stats cf-results">

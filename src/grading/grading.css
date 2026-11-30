@@ -552,3 +552,16 @@
 .cf-left-out {
   margin: 6px 0;
 }
+
+/* The edge choices side by side (FL-04): the one picked stands out. */
+.cf-compare th.picked,
+.cf-compare td.picked {
+  font-weight: 600;
+  color: var(--text);
+}
+.cf-compare td.worse {
+  color: var(--warn-ink, #9a4a00);
+}
+.cf-edge-compare {
+  margin-top: 6px;
+}

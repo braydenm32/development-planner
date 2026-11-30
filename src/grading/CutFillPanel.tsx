@@ -44,7 +44,7 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
     <>
       {has ? (
         <>
-          <GroundThings plan={plan} survey={survey} earth={earth} />
+          <GroundThings plan={plan} survey={survey} terrain={terrain} earth={earth} />
           <DishNote plan={plan} survey={survey} terrain={terrain} earth={earth} />
           <DemFlag what="these volumes" />
           {/* Balance moves the house's floor, so it lives with the floor level in Design › Ground › Place. */}
