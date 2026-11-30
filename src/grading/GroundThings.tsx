@@ -69,7 +69,13 @@ function ThingRow({ plan, survey, terrain, earth, t }: { plan: Plan; survey: Sur
   return (
     <li className="cf-thing">
       <div className="cf-thing-head">
-        <strong>{t.name}</strong>
+        {painted ? (
+          <button className="link" onClick={() => usePlan.getState().select({ type: 'grade', id: painted.id })} title="Pick it on the plan (Delete takes it away)">
+            <strong>{t.name}</strong>
+          </button>
+        ) : (
+          <strong>{t.name}</strong>
+        )}
         {t.rl !== null && <span className="muted"> · {levelWords(t.rl, sketch)}</span>}
       </div>
       <div className="cf-thing-vol">

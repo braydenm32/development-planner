@@ -247,7 +247,8 @@ function useFocusBackToPlan(shown: boolean) {
  */
 export function Inspector({ d, readOnly = false, wide = false, elsewhere }: { d: Loaded; readOnly?: boolean; wide?: boolean; elsewhere?: { text: string; label: string; go: () => void } }) {
   const selection = usePlan(s => s.selection)
-  const shown = !!selection && !!findSelection(d.plan, selection.id)
+  // Painted ground has no card yet: it's picked on the plan and in Levelling's list, and Delete takes it away.
+  const shown = !!selection && selection.type !== 'grade' && !!findSelection(d.plan, selection.id)
   useFocusBackToPlan(shown)
   if (!selection || !shown) return null
   const panel = <SelectionPanel plan={d.plan} survey={d.survey} terrain={d.terrain} earth={d.earth} />

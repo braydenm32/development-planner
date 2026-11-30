@@ -38,6 +38,14 @@
 .grade-area.fill .grade-edge {
   stroke: var(--grade-fill);
 }
+/* Picked on the plan (TI-11): its edge in the selection colour, its squares a little stronger. */
+.grade-area.selected .grade-edge {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.grade-area.selected .grade-fill {
+  fill-opacity: 0.36;
+}
 
 .grade-label,
 .grade-cursor text,
@@ -564,4 +572,7 @@
 }
 .cf-edge-compare {
   margin-top: 6px;
+}
+.cf-compare tr.changed td:last-child:not(.picked) {
+  font-weight: 400;
 }
