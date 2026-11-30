@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { inviteCodes, normalizeCode } from '../src/auth'
+import { ipKey } from '../src/session'
 import { softPasskey } from './authenticator'
 import { ORIGIN, post, testServer, type TestServer } from './fakes'
 
@@ -313,6 +314,23 @@ describe('the CSRF guard and request limits', () => {
     const s = testServer()
     const res = await s.fetch('/api/auth/signup/options', post({ name: 'x', pad: 'y'.repeat(70 * 1024) }))
     expect(res.status).toBe(413)
+  })
+
+  it('counts an IPv6 address by its /64, so stepping through one connection’s addresses doesn’t escape a limit', async () => {
+    expect(ipKey('203.0.113.9')).toBe('203.0.113.9')
+    expect(ipKey('2001:db8:aa:bb:1:2:3:4')).toBe('2001:db8:aa:bb::/64')
+    expect(ipKey('2001:0db8:00aa:00bb::9')).toBe('2001:db8:aa:bb::/64')
+    expect(ipKey('2001:db8::1')).toBe('2001:db8:0:0::/64')
+    expect(ipKey('::ffff:203.0.113.9')).toBe('203.0.113.9')
+    expect(ipKey('fe80::1%eth0')).toBe('fe80:0:0:0::/64')
+    expect(ipKey('local')).toBe('local')
+    const s = testServer()
+    let last = 0
+    for (let i = 0; i < 41; i++) {
+      const init = post({})
+      last = (await s.fetch('/api/auth/login/options', { ...init, headers: { ...(init.headers as Record<string, string>), 'cf-connecting-ip': `2001:db8:aa:bb::${i.toString(16)}` } })).status
+    }
+    expect(last).toBe(429)
   })
 
   it('rate-limits the sign-in endpoints', async () => {

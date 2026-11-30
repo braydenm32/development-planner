@@ -8,6 +8,7 @@ import { Icon } from '../nav/icons'
 import { StarterSheet } from '../starters/StarterCards'
 import type { Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
+import { useFirstHouse } from '../firsthouse/store'
 import { hideAllHints, hideHint, nextHint, TIPS, useHintPrefs } from './hints'
 import { openGuide } from './store'
 
@@ -17,7 +18,9 @@ export function PlanHints({ plan, level, phone }: { plan: Plan; level: string; p
   // An empty block's other way in: a starter house to change (src/starters).
   const [starters, setStarters] = useState(false)
   const id = nextHint(plan, level, prefs)
-  if (id !== 'walls') return null
+  // The first-house guide says the same thing in its own card; two cards would overlap.
+  const guiding = useFirstHouse(s => s.open)
+  if (id !== 'walls' || guiding) return null
   const tip = TIPS[id]
   const using = tool === tip.tool
   return (

@@ -37,4 +37,17 @@ describe('the deploy’s preparation', () => {
     expect(step).toContain('--secrets-file')
     expect(step).not.toMatch(/\becho\b|\bcat\b|set -x/)
   })
+
+  it('builds the app with the Turnstile site key and hands the same key to the Worker', () => {
+    const read = name => readFileSync(new URL(`../../.github/workflows/${name}`, import.meta.url), 'utf8')
+    const yml = read('cloudflare.yml')
+    const build = yml.slice(yml.indexOf('- run: npx vite build'), yml.indexOf('- name: Find or make'))
+    expect(build).toContain("VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY || '0x4AAAAAAGZXkbX7XZsGo_fa' }}")
+    const step = yml.slice(yml.indexOf('- name: Deploy the Worker'), yml.indexOf('- name: Say where it is'))
+    expect(step).toContain("TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY || '0x4AAAAAAGZXkbX7XZsGo_fa' }}")
+    expect(step).toContain('--var "TURNSTILE_SITE_KEY:$TURNSTILE_SITE_KEY"')
+    // The secret is never in a workflow: it's set in Cloudflare.
+    expect(yml).not.toContain('TURNSTILE_SECRET }}')
+    for (const name of ['deploy.yml', 'desktop.yml']) expect(read(name), name).toContain("VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY || '0x4AAAAAAGZXkbX7XZsGo_fa' }}")
+  })
 })

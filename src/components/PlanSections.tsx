@@ -61,7 +61,7 @@ import { offsetForGap, openingGaps } from '../pointer/openingGaps'
 import { showMovingEnd } from '../plan/movingEnd'
 import { MIN_WALL, stillerEnd, wallLengthProblem, type WallEnd } from '../plan/wallJoins'
 import type { Earth } from '../plan/useEarthworks'
-import { copySelected, deleteSelected, duplicateSelected } from '../plan/editActions'
+import { copySelected, duplicateSelected } from '../plan/editActions'
 import { selectionCounts } from '../plan/editing'
 import { shortcutText } from '../nav/keys'
 import { Num, Select, TextField } from './fields'
@@ -76,9 +76,11 @@ import { RoomSun } from '../sun/RoomSun'
 import { isRoomType, ROOM_TYPES, roomCountsAs, roomTypeInfo, setRoomType } from '../plan/roomTypes'
 import { FurniturePicker, FurnitureSelection } from './FurniturePanel'
 import { PieceGroundFields } from './PieceGroundFields'
+import { LandSelection, LandToolOptions } from '../landscape/LandscapePanel'
+import { isLandTool } from '../landscape/model'
 import { GlassDoorField, OpeningKindField, ToolOpeningKind } from './OpeningKind'
 import { rememberOpening } from './openingMemory'
-import { openingName, openingStyle } from '../plan/openingStyles'
+import { openingStyle, slidesInWall } from '../plan/openingStyles'
 import { RetainingWallPanel } from './RetainingWallPanel'
 import { WallsHere } from './WallsHere'
 import { areaSizeText, houseOutline, retainedText } from './planNumbers'
@@ -146,6 +148,7 @@ export function ToolOptions({ tool: shown }: { tool?: Tool }) {
   if (tool === 'stair') return <StairOptions />
   if (tool === 'furniture') return <FurniturePicker />
   if (tool === 'sketch') return <SketchOptions />
+  if (isLandTool(tool)) return <LandToolOptions tool={tool} />
   return null
 }
 
@@ -402,7 +405,6 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     const shared = lines.length && lines.every(x => colourOf(x) === colourOf(lines[0])) ? colourOf(lines[0]) : null
     return (
       <section className="selection multi">
-        <h2>{all.length} items selected</h2>
         <p className="muted small">{selectionCounts(all)}</p>
         {lines.length > 0 && (
           <div className="sketch-colour-pick">
@@ -419,9 +421,6 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
           <button className="secondary" onClick={() => duplicateSelected()}>
             Duplicate
           </button>
-          <button className="secondary danger" onClick={() => deleteSelected()}>
-            Delete
-          </button>
         </div>
         <p className="muted small">
           <kbd>{shortcutText('mod+C')}</kbd> copy, <kbd>{shortcutText('mod+V')}</kbd> paste, <kbd>{shortcutText('mod+D')}</kbd> duplicate.
@@ -435,14 +434,8 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     const q = toSite(p, pl, survey.origin)
     return (earth?.result.grid ?? terrain.grid).sample(q[0], q[1])
   }
-  const del = (
-    <button
-      className="secondary danger"
-      onClick={() => deleteSelected()}
-    >
-      Delete
-    </button>
-  )
+
+  if (selection.type === 'land') return <LandSelection plan={plan} survey={survey} terrain={terrain} earth={earth} id={selection.id} />
 
   if (selection.type === 'sketch') {
     const item = plan.sketch?.find(x => x.id === selection.id)
@@ -455,7 +448,6 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     if (isRetaining(w)) return <RetainingWallPanel wall={w} plan={plan} survey={survey} terrain={terrain} earth={earth} />
     return (
       <section className="selection">
-        <h2>{w.kind === 'internal' ? 'Internal wall' : 'External wall'}</h2>
         <WallsHere wall={w} plan={plan} />
         <WallFacts plan={plan} wall={w} groundAt={groundAt} retained={retainingProfiles(plan, survey.origin, earth?.result.grid ?? terrain.grid)} />
         <WallLength key={w.id} plan={plan} wall={w} />
@@ -468,7 +460,6 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
           onChange={kind => st.commit(p => setWallKind(p, w.id, kind, st.wallStyle.kind === kind ? st.wallStyle.thickness : undefined))}
         />
         <WallFinishField plan={plan} walls={[w]} />
-        <div className="row">{del}</div>
       </section>
     )
   }
@@ -490,7 +481,6 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     const gaps = openingGaps(plan.walls, w, o)
     return (
       <section className="selection">
-        <h2>{openingName(o)}</h2>
         <label className="num">
           <span>Type</span>
           <select value={o.kind} onChange={e => set({ kind: e.target.value as OpeningKind, sill: e.target.value === 'window' ? Math.max(o.sill, 0.9) : 0 })}>
@@ -552,7 +542,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         ))}
         <p className="muted small">Each is from its edge to {nib ? 'the inside corner at that end of its wall' : 'that end of its wall'}. Both show on the plan beside it.</p>
         <GlassDoorField plan={plan} opening={o} />
-        {o.kind === 'door' && openingStyle(o) !== 'sliding' && (
+        {o.kind === 'door' && !slidesInWall(openingStyle(o)) && (
           <div className="row">
             {/* A pair of doors is hinged at both sides, so only its swing flips. */}
             {openingStyle(o) !== 'double' && (
@@ -565,7 +555,6 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
             </button>
           </div>
         )}
-        <div className="row">{del}</div>
       </section>
     )
   }
@@ -579,7 +568,6 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     const inside = roomInside(plan, r)
     return (
       <section className="selection">
-        <h2>Room</h2>
         <div className="sel-figure">
           <span>Area</span>
           <b>{area === null ? 'not enclosed' : `${area.toFixed(2)} m²`}</b>
@@ -603,10 +591,11 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
           The room's shape comes from the walls around its label. Drag the label to move it.
           {onNaturalGround(plan, r) && ` ${piersGroundNote(earthworksOf(plan))}`}
         </p>
-        <div className="row">
-          {area !== null && <WalkFromHere room={r.id} />}
-          {del}
-        </div>
+        {area !== null && (
+          <div className="row">
+            <WalkFromHere room={r.id} />
+          </div>
+        )}
       </section>
     )
   }
@@ -628,7 +617,6 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     const over = roofCoveredBy(plan, r)
     return (
       <section className="selection">
-        <h2>Roof</h2>
         {over && (
           <>
             <p className="notice small" role="note">
@@ -676,14 +664,13 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         {!g.error && <DormerFields plan={plan} roof={r} g={g} set={set} />}
         <p className="muted small">Drag its corners to reshape it.</p>
         <RoofWallsNote plan={plan} roof={r} onFit={fitToWalls} />
-        <div className="row">{del}</div>
       </section>
     )
   }
 
   if (selection.type === 'furniture') {
     const f = plan.furniture.find(x => x.id === selection.id)
-    return f ? <FurnitureSelection item={f} del={del} ground={<PieceGroundFields plan={plan} item={f} survey={survey} terrain={terrain} earth={earth} />} /> : null
+    return f ? <FurnitureSelection item={f} plan={plan} ground={<PieceGroundFields plan={plan} item={f} survey={survey} terrain={terrain} earth={earth} />} /> : null
   }
 
   if (selection.type === 'stair') {
@@ -709,7 +696,6 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     }
     return (
       <section className="selection">
-        <h2>Stair</h2>
         <div className="stair-joins">
           <span>
             {joins.joined ? 'Joins' : 'From'} <b>{joins.from}</b> → <b>{joins.to}</b>
@@ -795,7 +781,6 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
           </button>
         </div>
         <p className="muted small explain">Drag the stair to move it. The floor it goes up to gets an opening where the stair arrives, and its top follows that floor's level.</p>
-        <div className="row">{del}</div>
       </section>
     )
   }
@@ -805,8 +790,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
   const kind = areaKind(a)
   return (
     <section className="selection">
-      {/* "Outdoor area", since a room's card has a figure called Area; and its size up top, as a room's is (LD-26). */}
-      <h2>Outdoor area</h2>
+      {/* Its size up top, as a room's is (LD-26); the header says what it is (a pad, a driveway, an outdoor area). */}
       <div className="sel-figure">
         <span>Size</span>
         <b>{areaSizeText(a.pts)}</b>
@@ -833,7 +817,6 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         </p>
       )}
       <p className="muted small">Drag the corner handles to reshape it.</p>
-      <div className="row">{del}</div>
     </section>
   )
 }

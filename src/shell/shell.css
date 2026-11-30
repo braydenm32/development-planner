@@ -1315,6 +1315,13 @@ button.chip:hover .chip-label {
   padding: 16px 16px 16px;
   background: none;
   border: 0;
+  /* One column the card's width: a long choice in a list (a roof's Type, Match roofline with) shrinks
+     to fit instead of widening the column and pushing the number boxes past the card's edge. */
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.inspector .selection .num select {
+  min-width: 0;
 }
 
 .inspector .selection h2 {
@@ -1326,6 +1333,50 @@ button.chip:hover .chip-label {
   top: 10px;
   right: 8px;
   z-index: 1;
+}
+
+/* The one header every picked thing's card has (R3): its kind, its name, Delete and Close. It stays
+   at the top as the card scrolls, so Close is always in reach. */
+.inspector-head,
+.float-card > header.inspector-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  justify-content: flex-start;
+  padding: 12px 44px 8px 16px;
+  background: var(--panel, var(--bg));
+  border-bottom: 1px solid var(--line);
+}
+
+.inspector-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.inspector-kind {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.inspector-head h2 {
+  margin: 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.inspector-head .inspector-delete {
+  flex: none;
+  margin-top: 14px;
+}
+
+.inspector-head .inspector-close {
+  top: 12px;
 }
 
 /* Site › Features and a retaining wall's card have the most to read: a wider panel, so long names
@@ -2762,4 +2813,89 @@ button.ov-verdict:hover {
 
 .tab-parts button {
   flex: 1;
+}
+
+/* Design's rail, grouped (U10): one button a group, with a corner arrow for the group's flyout. */
+.tool-rail .rail-group {
+  position: relative;
+  display: block;
+}
+
+/* Written to outweigh every size the rail's tool buttons are given, phone or not, as .rail-more is. */
+:is(.app-shell, .app-shell:not(.phone)) .tool-rail:is(.full, :not(.full)) .rail-group > button.rail-fly {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: end;
+  width: 12px;
+  height: 12px;
+  padding: 0 2px 2px 0;
+  min-height: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--muted);
+}
+
+.tool-rail .rail-group > button.rail-fly svg {
+  fill: currentColor;
+}
+
+:is(.app-shell, .app-shell:not(.phone)) .tool-rail .rail-group > button.on + button.rail-fly {
+  color: #ffffff;
+}
+
+/* Only the arrow darkens on hover, so the tool's name beside it stays readable. */
+:is(.app-shell, .app-shell:not(.phone)) .tool-rail .rail-group > button.rail-fly:hover {
+  background: none;
+  color: var(--accent);
+}
+
+/* The flyout sits beside the rail, over the canvas, at the group's button. */
+.rail-flyout {
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  min-width: 180px;
+  padding: 6px;
+  gap: 1px;
+}
+
+.rail-flyout-head {
+  padding: 2px 8px 4px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.rail-flyout button {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--r);
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rail-flyout button:hover,
+.rail-flyout button:focus-visible {
+  background: var(--line-soft);
+}
+
+.rail-flyout button.on {
+  background: var(--text);
+  color: #ffffff;
+}
+
+.rail-flyout kbd {
+  font-size: 11px;
+  opacity: 0.75;
 }

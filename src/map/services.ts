@@ -47,6 +47,19 @@ export function setFetch(f: Fetch | null) {
 
 export class MapServiceError extends Error {}
 
+/** A file (an imagery tile) through the same fetch the rest uses, so tests can hand back small fixture images. */
+export async function fetchBlob(url: string, signal?: AbortSignal): Promise<Blob> {
+  let r: Response
+  try {
+    r = await fetcher(url, { signal })
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e
+    throw new MapServiceError('The NSW map service didn’t answer. Check you’re online, then try again.')
+  }
+  if (!r.ok) throw new MapServiceError(`The NSW map service answered with an error (${r.status}). Try again in a minute.`)
+  return r.blob()
+}
+
 async function getJson(url: string, init?: RequestInit, signal?: AbortSignal): Promise<unknown> {
   let r: Response
   try {

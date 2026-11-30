@@ -16,7 +16,7 @@ import { fromSite, toSite, type Plan } from '../plan/model'
 import { usePlan, type Tool } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { showToast } from '../safety/store'
-import { areaLabelAt, areaName, areaOutline, paintPlan, strokeCells } from './model'
+import { areaLabelAt, areaName, areaOutline, paintedAt, paintPlan, strokeCells } from './model'
 import { onGroundTabs, useParts, type GroundPart } from '../shell/parts'
 import { BRUSH_KEY, beginBrush, isGroundTab, isWallsTab, onCutFill, setBrushLevel, stepBrushRadius, stopBrush, stopLevelPick, useBrush } from './store'
 import { addSuggestion, dismissWall } from './actions'
@@ -24,6 +24,7 @@ import { Suggested } from './SuggestedWall'
 import { placeTags } from './tags'
 import { useCovers } from '../phone/covers'
 import { planWallSuggestions } from './walls'
+import { scheduleAddHeights, useAddHeights, withAddHeights } from './addHeights'
 import { useSuggester } from './words'
 import './grading.css'
 
@@ -70,7 +71,11 @@ export function useGradeBrush(a: GradeBrushArgs) {
   const brush = useBrush()
   const trees = useCheckTrees()
   const suggester = useSuggester()
+  useAddHeights(s => s.n)
   const covers = useCovers(a.svg ?? NO_SVG, !!tab)
+  const selection = usePlan(s => s.selection)
+  const extra = usePlan(s => s.extra)
+  const picked = new Set([selection, ...extra].filter(x => x?.type === 'grade').map(x => x!.id))
   const active = brush.on && isGroundTab(tab ?? undefined) && !viewOnly
   const painting = active && !brush.picking && (brush.mode === 'erase' || brush.rl !== null)
   const o = survey.origin
@@ -157,6 +162,18 @@ export function useGradeBrush(a: GradeBrushArgs) {
     return true
   }
 
+  /**
+   * A press on painted ground with nothing else under it, on Ground's tabs with the brush down:
+   * picks that area (TI-11), so Delete takes it away. True when it did.
+   */
+  const pick = (world: Vec2): boolean => {
+    if (!tab || active || !plan.grading?.areas.length) return false
+    const id = paintedAt(plan.grading, toAbs(world))
+    if (!id) return false
+    usePlan.getState().select({ type: 'grade', id })
+    return true
+  }
+
   /** B picks the brush up or puts it down, Esc stops picking or puts it down, [ and ] change its size. True when the key was used. */
   const key = (e: KeyboardEvent): boolean => {
     if (e.metaKey || e.ctrlKey || e.altKey || viewOnly) return false
@@ -206,7 +223,10 @@ export function useGradeBrush(a: GradeBrushArgs) {
   // ---- what it draws ----
   const g = plan.grading
   const path = (pts: Vec2[], close = true) => (pts.length ? `M${pts.map(p => SA(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
-  const suggestions = isGroundTab(tab ?? undefined) || isWallsTab(tab ?? undefined) ? planWallSuggestions(plan, survey, earth ?? null, trees, suggester) : []
+  const found = isGroundTab(tab ?? undefined) || isWallsTab(tab ?? undefined) ? planWallSuggestions(plan, survey, earth ?? null, trees, suggester) : []
+  // Each tag says the height Add will give its wall, once measured (TI-16).
+  if (found.length) scheduleAddHeights(plan, found, survey, earth ?? null)
+  const suggestions = withAddHeights(found, earth ?? null)
   let under: ReactNode = null
   let over: ReactNode = null
   if (tab) {
@@ -217,7 +237,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
           const fill = ar.rows.map(([j, i0, i1]) => path([[i0 * c, j * c], [(i1 + 1) * c, j * c], [(i1 + 1) * c, (j + 1) * c], [i0 * c, (j + 1) * c]])).join('')
           const edge = areaOutline(ar, c).map(([p, q]) => path([p, q], false)).join('')
           return (
-            <g key={ar.id} className={`grade-area ${ar.mode}`}>
+            <g key={ar.id} className={`grade-area ${ar.mode}${picked.has(ar.id) ? ' selected' : ''}`}>
               <path className="grade-fill" d={fill} />
               <path className="grade-edge" d={edge} />
             </g>
@@ -280,5 +300,5 @@ export function useGradeBrush(a: GradeBrushArgs) {
       </g>
     )
   }
-  return { active, painting, down, move, up, cancel, click, key, hint, under, over }
+  return { active, painting, down, move, up, cancel, click, pick, key, hint, under, over }
 }

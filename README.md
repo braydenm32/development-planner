@@ -199,7 +199,7 @@ The same app in its own window for Windows, Mac and Linux (built with [Tauri](ht
 - **Open** uses the computer's own file picker, starting in the projects folder, and reads the file straight from disk, however big.
 - **Open in slicer** (Share › 3D print) saves the 3MF into the exports folder and opens it in your slicer in one go. It finds OrcaSlicer, PrusaSlicer, Bambu Studio, ElegooSlicer, Creality Print, UltiMaker Cura, SuperSlicer, Anycubic Slicer Next and FlashPrint where they're usually installed; pick another app, or your computer's own app for 3MF files, from the list beside it.
 
-**Signing in.** The desktop app signs in to the same account as the website (contourandgable.com), so projects saved there open in the app and changes are saved back. Passkeys belong to the website's address, so **Sign in with your browser** opens the website with a short code; signed in there, you check the code matches the one in the app and choose **Let the app in** (`worker/src/appLink.ts`). The app then holds a session token of its own, sent as `Authorization: Bearer`; it never uses a cookie, and the API answers CORS for the app's origin only. A code by email signs in without the browser. Accounts and passkeys are made on the website. The desktop app has every file with it, so it needs no service worker.
+**Signing in.** The desktop app signs in to the same account as the website (contourandgable.com), so projects saved there open in the app and changes are saved back. Passkeys belong to the website's address, so **Sign in with your browser** opens the website with a short code; signed in there, you check the code matches the one in the app and choose **Let the app in** (`worker/src/appLink.ts`). The app then holds a session token of its own, sent as `Authorization: Bearer`; it never uses a cookie, and the API answers CORS for the app's origin only. A code by email signs in without the browser, except while the bot check below is on: the app's window can't run it, so the email code is asked for on the website, through **Sign in with your browser**. Accounts and passkeys are made on the website. The desktop app has every file with it, so it needs no service worker.
 
 **Getting it**: the **Desktop app** workflow builds the installers for every pull request that changes the desktop app (in the run's **Artifacts**), and puts them on a draft release for a tag like `desktop-v0.5.0`. The Mac app is signed with a Developer ID and notarised by Apple once these repository secrets are set (**Settings › Secrets and variables › Actions**); until then it's signed ad hoc, and you right-click it and choose **Open** the first time. The Windows installer isn't signed: choose **More info › Run anyway**.
 
@@ -222,6 +222,18 @@ npx tauri dev      # the desktop app on the dev server
 npx tauri build    # installers in src-tauri/target/release/bundle
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
+
+## The cloud's bot check
+
+Cloudflare Turnstile checks that a person, not a script, is creating an account, asking for an email sign-in code, or starting a desktop app sign-in from anywhere but the app (`worker/src/turnstile.ts`, `src/cloud/turnstile.ts`). Cloudflare's script loads only for those steps, and its widget shows only if it wants a click. The Worker checks each token with Cloudflare (siteverify): it has to pass, be made on the site's own address and for that step, and it works once. The rate limits stay behind it. Passkey sign-in and view-only links don't use it. The desktop app's own window never runs it (it isn't a website): it starts its sign-in link without it, which does nothing until a signed-in browser approves it, and sends email sign-in to the browser.
+
+The widget is made, for `contourandgable.com`, and its site key (`0x4AAAAAAGZXkbX7XZsGo_fa`) is built in: it's public, it goes into the app (as `VITE_TURNSTILE_SITE_KEY`) and is passed to the Worker. A repository variable `TURNSTILE_SITE_KEY` (**Settings › Secrets and variables › Actions › Variables**) overrides it, for a new widget. The check stays off, and everything works as before, until the Worker also has the secret key:
+
+1. In the Cloudflare dashboard, **Turnstile**, open the widget and copy its **secret key**. Check its hostnames include `contourandgable.com` (and the `*.workers.dev` address if people use that one).
+2. Give it to the Worker in the dashboard under **Workers & Pages › block-and-house-planner › Settings › Variables and secrets › Add › Secret**, named `TURNSTILE_SECRET` (or `wrangler secret put TURNSTILE_SECRET --name block-and-house-planner`, which reads it from the keyboard). Never put it in the repository.
+3. Run the **Deploy to Cloudflare** workflow (or push to main). `/api/health` then says `"human": true`. Until both are in, the Worker's log says once that the check is off, and which key is missing.
+
+Once on, a step with a missing, bad or reused token is refused, and so is every step while Cloudflare's check can't be reached. The tests use Cloudflare's documented test keys (site key `1x00000000000000000000AA`, secret `1x0000000000000000000000000000000AA`) with siteverify stubbed; to try the whole thing, use the real keys on the real address.
 
 ## Development
 

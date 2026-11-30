@@ -3,6 +3,7 @@ import { wallPolygons } from '../../plan/geometry'
 import type { Wall } from '../../plan/model'
 import { snap } from '../../plan/snap'
 import { faceGuides } from '../faceSnap'
+import { FREE_KEY, snapOffText } from '../snapping'
 
 const wall = (id: string, a: [number, number], b: [number, number], thickness = 0.27): Wall => ({ id, level: 'g', a, b, thickness, kind: 'external' })
 
@@ -84,5 +85,12 @@ describe('snapping to wall faces (DB-10)', () => {
     expect(s.kind).toBe('end')
     expect(s.p[0]).toBeCloseTo(0.135, 6)
     expect(s.p[1]).toBeCloseTo(0.135, 6)
+  })
+})
+
+describe('the Snapping off tag says why (TI-19)', () => {
+  it('names the key held, or the switch in the Key', () => {
+    expect(snapOffText(true)).toBe(`Snapping off while ${FREE_KEY} is held`)
+    expect(snapOffText(false)).toBe('Snapping off: switched off in the Key')
   })
 })

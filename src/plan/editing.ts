@@ -1,6 +1,7 @@
 // Working on several things at once: nudging, deleting, copying and picking by box. Pure
 // functions on a plan and a list of selections (src/plan/store.ts has the list), so they can be tested.
 
+import { landById, landName } from '../landscape/model'
 import type { Vec2 } from '../lib/geom'
 import { furnitureName } from './furniture'
 import { newId, wallDir, type Area, type Furniture, type Opening, type Plan, type Roof, type Room, type SketchItem, type Stair, type Wall } from './model'
@@ -92,6 +93,12 @@ export function selectionName(plan: Plan, sels: Selection[]): string {
     }
     case 'sketch':
       return plan.sketch?.find(x => x.id === s.id)?.kind === 'measure' ? 'Measurement' : 'Sketch line'
+    case 'grade':
+      return 'Painted ground'
+    case 'land': {
+      const p = landById(plan, s.id)
+      return p ? landName(p) : 'Landscaping'
+    }
   }
 }
 
@@ -106,6 +113,8 @@ export function selectionCounts(sels: Selection[]): string {
     stair: ['stair', 'stairs'],
     furniture: ['piece of furniture', 'pieces of furniture'],
     sketch: ['sketch line or measurement', 'sketch lines and measurements'],
+    grade: ['painted area of ground', 'painted areas of ground'],
+    land: ['piece of landscaping', 'pieces of landscaping'],
   }
   return (Object.keys(names) as Selection['type'][])
     .map(t => ({ t, n: sels.filter(s => s.type === t).length }))
@@ -174,6 +183,9 @@ export function itemsWhere(plan: Plan, level: string, inside: (v: Vec2) => boole
         return inside(plan.furniture.find(x => x.id === s.id)!.at)
       case 'sketch':
         return plan.sketch!.find(x => x.id === s.id)!.pts.every(inside)
+      case 'grade':
+      case 'land':
+        return false
     }
   })
 }

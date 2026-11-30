@@ -143,6 +143,49 @@ describe('saving projects to the cloud', () => {
     expect((await res.json()).error).toBe('quota')
   })
 
+  it('keeps to the quota when another upload lands between the check and the write', async () => {
+    const s = await signedIn({ QUOTA_MB: '1' })
+    const db = s.env.DB
+    const prepare = db.prepare.bind(db)
+    const user = (db.sqlite.prepare('SELECT id FROM users').get() as { id: string }).id
+    // Right after the early check reads what the account keeps, another 700 KB blob goes in.
+    let raced = false
+    db.prepare = (sql: string) => {
+      const st = prepare(sql)
+      if (!sql.startsWith('SELECT COALESCE(SUM(size)') || raced) return st
+      raced = true
+      return {
+        ...st,
+        bind: (...v: unknown[]) => {
+          const b = st.bind(...v)
+          return {
+            ...b,
+            first: async <T,>() => {
+              const r = await b.first<T>()
+              db.sqlite.prepare("INSERT INTO blobs (user_id, hash, size, parts, got, inline, used) VALUES (?, 'rival', ?, 1, 1, 'x', 0)").run(user, 700 * 1024)
+              return r
+            },
+          }
+        },
+      }
+    }
+    for (const t of [JSON.stringify('k'.repeat(400 * 1024)), JSON.stringify('m'.repeat(600 * 1024))]) {
+      raced = false
+      db.sqlite.prepare("DELETE FROM blobs WHERE hash = 'rival'").run()
+      const res = await s.fetch(`/api/blobs/${hashOf(t)}/0?parts=1&size=${t.length}`, { method: 'PUT', headers: { [CSRF_HEADER]: '1' }, body: t })
+      expect(res.status).toBe(413)
+      expect(db.sqlite.prepare('SELECT COUNT(*) AS n FROM blobs WHERE hash = ?').get(hashOf(t))).toEqual({ n: 0 })
+    }
+    // A blob over INLINE_MAX goes to KV: its part is taken out again.
+    raced = false
+    db.sqlite.prepare("DELETE FROM blobs WHERE hash = 'rival'").run()
+    const big = JSON.stringify('q'.repeat(INLINE_MAX + 1))
+    const before = s.env.BLOBS.deletes
+    const res = await s.fetch(`/api/blobs/${hashOf(big)}/0?parts=1&size=${big.length}`, { method: 'PUT', headers: { [CSRF_HEADER]: '1' }, body: big })
+    expect(res.status).toBe(413)
+    expect(s.env.BLOBS.deletes).toBe(before + 1)
+  })
+
   it('checks the index entry and the record names', async () => {
     const s = await signedIn()
     expect((await commit(s, 'p_v', { base: 0, meta: { name: '' }, records: {} })).status).toBe(400)

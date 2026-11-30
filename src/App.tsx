@@ -1,3 +1,4 @@
+import { useDugInNote } from './grading/dugIn'
 import { ProjectCopyKeeper } from './desktop/DesktopPanel'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useCheckTrees } from './checks/siteTrees'
@@ -24,6 +25,7 @@ import { migrateStoredStreetSide } from './plan/streetSide'
 import { startToolDefaults } from './plan/toolDefaults'
 import { startCostRecords } from './costs/persist'
 import { startMapRecords } from './map/store'
+import { useAerialGround } from './map/aerialGround'
 import { useEarthworks } from './plan/useEarthworks'
 import type { PrintInput } from './print/build'
 import { loadPrintPrefs, savePrintPrefs, type PrintPrefs } from './print/prefs'
@@ -127,7 +129,12 @@ export default function App() {
   const { layers, site } = useBuiltSite(project)
   const plan = usePlan(s => s.plan)
   const earth = useEarthworks(plan, site?.survey ?? null, site?.terrain ?? null)
+  // Placing or changing a pool or tank says what it digs (src/grading/dugIn.ts).
+  useDugInNote(plan, earth)
   useSiteSource(project, site?.survey ?? null, site?.terrain?.grid, earth && earth.result.cut + earth.result.fill > 0.01 ? earth.result.grid : null)
+
+  // The aerial photo on the 3D ground, once the block is on the map (Site › Map; the Show menu turns it off).
+  const aerial = useAerialGround(site?.survey?.origin, site?.terrain?.grid, mode === '3d' && view.showAerial !== false)
 
   // In 3D, show the finished ground once there is any cut or fill.
   const showEarth = mode === '3d' && view.showEarthworks && !!earth && earth.result.cut + earth.result.fill > 0.01
@@ -355,6 +362,7 @@ export default function App() {
             compassRef={compassRef}
             plan={plan}
             upBearing={upBearing(view.up, plan?.placement.rotation ?? 0)}
+            aerial={aerial}
           />
           <div className="compass" aria-label="North arrow">
             <div ref={compassRef} className="needle">
@@ -397,7 +405,8 @@ export default function App() {
               )}
               {view.showContours && (
                 <li>
-                  <i className="line" /> Contour
+                  {/* A file of spot levels only: the contours are the app's, drawn from them (src/lib/madeContours.ts). */}
+                  <i className="line" /> {site.survey.madeContours ? 'Contour, drawn from the spot levels' : 'Contour'}
                 </li>
               )}
               {view.showLevels && (

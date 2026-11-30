@@ -37,5 +37,6 @@ export function printFor(prefs: ProjectPrefs | undefined, device: PrintPrefs): P
     apart: typeof p.apart === 'boolean' ? p.apart : device.apart,
     leaveOut: Array.isArray(p.leaveOut) ? p.leaveOut.filter((k): k is string => typeof k === 'string') : device.leaveOut,
     floorScale: p.floorScale === undefined ? device.floorScale : floorScaleOf(p.floorScale),
+    pdfAerial: typeof p.pdfAerial === 'boolean' ? p.pdfAerial : device.pdfAerial,
   }
 }

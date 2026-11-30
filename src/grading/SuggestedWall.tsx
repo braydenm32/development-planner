@@ -3,7 +3,7 @@
 // fill) says so, and has Add only: it's in the design already.
 
 import type { Vec2 } from '../lib/geom'
-import type { WallSuggestion } from './suggest'
+import { pathLength, type WallSuggestion } from './suggest'
 import { tagSize } from './tags'
 
 /** One suggested wall's tag: its number and height, with Add and Dismiss beside it. Its dashed line is drawn under every tag. */
@@ -11,9 +11,11 @@ export function Suggested({ n, s, at, readOnly, onAdd, onDismiss }: { n: number;
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()
   const implied = s.rule === 'implied'
   const { label, w } = tagSize(s.height, !readOnly, implied)
+  // What Add makes, said before it's pressed (TI-16): its length, turning corners as it does, and the height it'll hold back.
+  const makes = `${pathLength(s.path).toFixed(1)} m${s.path.length > 2 ? ' round the corner' : ''}, holding back ${s.height.toFixed(2)} m`
   return (
     <g className={`grade-suggest ${s.kind}${implied ? ' implied' : ''}`} aria-label={`${implied ? 'Implied' : 'Suggested'} retaining wall ${n}: ${s.why}`}>
-      <title>{s.why}</title>
+      <title>{`${s.why}. Add makes a wall ${makes}.`}</title>
       <g transform={`translate(${at[0].toFixed(1)} ${at[1].toFixed(1)})`}>
         <rect className="grade-suggest-tag" x={-w / 2} y={-10} width={w} height={20} rx={3} />
         <rect className="grade-suggest-n" x={-w / 2 + 3} y={-7} width={14} height={14} rx={2} />
@@ -25,7 +27,7 @@ export function Suggested({ n, s, at, readOnly, onAdd, onDismiss }: { n: number;
         </text>
         {!readOnly && (
           <>
-            <g className="grade-suggest-btn add" role="button" aria-label={implied ? `Add implied wall ${n} as a retaining wall` : `Add suggested wall ${n}`} transform={`translate(${w / 2 + 4} -12)`} onPointerDown={stop} onPointerUp={stop} onClick={onAdd}>
+            <g className="grade-suggest-btn add" role="button" aria-label={implied ? `Add implied wall ${n} as a retaining wall, ${makes}` : `Add suggested wall ${n}, ${makes}`} transform={`translate(${w / 2 + 4} -12)`} onPointerDown={stop} onPointerUp={stop} onClick={onAdd}>
               {/* 24 px high, and Dismiss 24 px square: the least a pointer target should be (WCAG 2.5.8). An unseen
                   band round each takes a finger's tap 44 px tall, the two meeting in the gap between them (AP-15). */}
               <rect width={34} height={24} rx={3} />

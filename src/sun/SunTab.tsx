@@ -12,10 +12,11 @@ import { navigate } from '../nav/router'
 import { useShell } from '../shell/context'
 import { boundaryText, hoursText, OVER_MIN, overText, STUDY_FROM, STUDY_TO, type ShadowDiagram, type SunFacts } from './facts'
 import { activeCouncil, checkSettingsOf } from '../checks/councils'
-import { COUNCIL_TOWN, coordsText, DEFAULT_LOCATION, inNsw, LATITUDE_RANGE, locationOf, LONGITUDE_RANGE, mgaConvergence, NSW_TOWNS, tidyLatitude, tidyLongitude, type SiteLocation } from './location'
+import { COUNCIL_TOWN, coordsText, DEFAULT_LOCATION, inNsw, LATITUDE_RANGE, LONGITUDE_RANGE, mgaConvergence, NSW_TOWNS, tidyLatitude, tidyLongitude, useSiteLocation, type SiteLocation } from './location'
 import { compassPoint, hourText } from './solar'
 import { setLocation, useSun } from './store'
 import { useShadowDiagram, useSunFacts } from './useSun'
+import { mapNorthText } from './mapNorth'
 import './sun.css'
 
 const OTHER = '__other'
@@ -27,10 +28,10 @@ export function SiteSunTab() {
   const planShadows = useSun(s => s.planShadows)
   // The tab is the sun's home, so opening it lights the 3D view by the sun.
   useEffect(() => useSun.getState().setOn(true), [])
-  const location = locationOf(plan)
+  const location = useSiteLocation(plan)
   return (
     <div className="sun-tab">
-      <LocationFields location={location} council={councilHere(plan, location)} />
+      <LocationFields location={location} council={councilHere(plan, location)} ownTurn={!!plan?.location?.trueNorth} />
       <h3>Sun study in 3D</h3>
       <label className="check">
         <input type="checkbox" checked={on} onChange={e => useSun.getState().setOn(e.target.checked)} />
@@ -57,10 +58,11 @@ function councilHere(plan: Plan | null, location: SiteLocation): string | null {
   return c && location.place === COUNCIL_TOWN[c.id] ? c.name : null
 }
 
-function LocationFields({ location, council }: { location: SiteLocation; council: string | null }) {
+/** `ownTurn`: the plan's own north is turned for the MGA grid (what the switch shows while the map gives north). */
+function LocationFields({ location, council, ownTurn }: { location: SiteLocation; council: string | null; ownTurn: boolean }) {
   const town = location.place && NSW_TOWNS.some(t => t.name === location.place) ? location.place : OTHER
   const conv = mgaConvergence(location.lat, location.lon)
-  const turned = !!location.trueNorth
+  const turned = location.northFromMap ? ownTurn : !!location.trueNorth
   // The grid's turn differs from place to place, so a new place works it out again.
   const go = (l: SiteLocation, mga = turned) => setLocation({ ...l, trueNorth: mga ? -Number(mgaConvergence(l.lat, l.lon).toFixed(2)) : undefined })
   return (
@@ -92,13 +94,19 @@ function LocationFields({ location, council }: { location: SiteLocation; council
         {!inNsw(location) && ' This place may keep another time.'}
       </p>
       <h3>North</h3>
-      <p className="muted small">
-        The sun takes the survey&rsquo;s north as true north{turned ? `, turned by ${Math.abs(conv).toFixed(1)}° for the MGA grid` : ''}. The house sits on the survey as placed in Design › Ground › Place.
-      </p>
-      <label className="check">
-        <input type="checkbox" checked={turned} onChange={e => go(location, e.target.checked)} />
-        The survey&rsquo;s north is MGA grid north (it&rsquo;s {Math.abs(conv).toFixed(1)}° {conv >= 0 ? 'clockwise' : 'anticlockwise'} of true north here)
-      </label>
+      {location.northFromMap ? (
+        <p className="muted small sun-north-map">{mapNorthText(location.trueNorth ?? 0)} The house sits on the survey as placed in Design › Ground › Place.</p>
+      ) : (
+        <>
+          <p className="muted small">
+            The sun takes the survey&rsquo;s north as true north{turned ? `, turned by ${Math.abs(conv).toFixed(1)}° for the MGA grid` : ''}. The house sits on the survey as placed in Design › Ground › Place.
+          </p>
+          <label className="check">
+            <input type="checkbox" checked={turned} onChange={e => go(location, e.target.checked)} />
+            The survey&rsquo;s north is MGA grid north (it&rsquo;s {Math.abs(conv).toFixed(1)}° {conv >= 0 ? 'clockwise' : 'anticlockwise'} of true north here)
+          </label>
+        </>
+      )}
     </>
   )
 }

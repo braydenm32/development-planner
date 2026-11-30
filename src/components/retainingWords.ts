@@ -30,8 +30,13 @@ export function benchNote(gap: number, addedCut: number): string {
   return `${base} Levelling those ${gap.toFixed(1)} m is why the wall adds ${addedCut.toFixed(1)} m³ of cut: a gap of 0, the wall against the house, digs least.`
 }
 
-/** The one sentence the panel leads its numbers with: "Holds back 0.60 m of earth; wall 0.70 m high." */
-export const holdsBackSentence = (held: number, exposed: number) => `Holds back ${held.toFixed(2)} m of earth; wall ${exposed.toFixed(2)} m high.`
+/**
+ * The one sentence the panel leads its numbers with: "Holds back 0.60 m of earth; exposed face
+ * 0.70 m, with its posts or footing about as deep again below the low ground." A wall's height
+ * is its face above the lower ground; what holds it up goes below that (CE-16).
+ */
+export const holdsBackSentence = (held: number, exposed: number) =>
+  `Holds back ${held.toFixed(2)} m of earth; exposed face ${exposed.toFixed(2)} m, with its posts or footing about as deep again below the low ground.`
 
 /** What one side of the wall looks like at the section, for its label. */
 export interface SideLook {

@@ -622,3 +622,17 @@ body:has(.app-shell:not(.phone) .shell-main .plan-editor .q-tray):has(.app-shell
     font-size: 15px;
   }
 }
+
+/* A default said in one line, with Change (R5): quieter than a question waiting. */
+.q-list li.q-default {
+  padding: 6px 0;
+}
+
+.q-list li.q-default .q-text b {
+  font-weight: 500;
+}
+
+.q-change {
+  flex: none;
+  min-height: 24px;
+}

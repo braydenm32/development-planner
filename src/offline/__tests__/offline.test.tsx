@@ -43,6 +43,7 @@ const BUILD: BuiltFile[] = [
   'og-image.png',
   'start-example.jpg',
   '.DS_Store',
+  '_headers',
 ].map(path => ({ path, hash: `h-${path}` }))
 
 describe('the precache list', () => {
@@ -58,8 +59,8 @@ describe('the precache list', () => {
     expect(list).not.toContain('index.html')
   })
 
-  it('leaves out the service worker, source maps, dot files and the link-preview picture', () => {
-    for (const f of ['sw.js', 'assets/index-DaYfGf3s.js.map', '.DS_Store', 'og-image.png']) expect(list).not.toContain(f)
+  it('leaves out the service worker, source maps, dot files, the link-preview picture and Cloudflare’s _headers', () => {
+    for (const f of ['sw.js', 'assets/index-DaYfGf3s.js.map', '.DS_Store', 'og-image.png', '_headers']) expect(list).not.toContain(f)
   })
 
   it('is sorted, with each file once', () => {

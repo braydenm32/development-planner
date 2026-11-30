@@ -33,6 +33,8 @@ import { garageDoorSymbol } from '../plan/garageDoor'
 import { styleSymbol } from '../plan/openingStyles'
 import { setbackDims } from '../plan/setbacks'
 import { retainingProfiles } from '../plan/retaining'
+import { stepsOutline } from '../landscape/calc'
+import { landName, landOf } from '../landscape/model'
 import type { Heightfield, Terrain } from '../lib/terrain'
 import { roofGeometry } from '../plan/roof'
 import { stairLayout } from '../plan/stairs'
@@ -42,7 +44,7 @@ import type { SiteWarning } from '../site/warnings'
 import type { StormwaterSheet } from '../drainage/stormwater'
 import type { ShadowDiagram } from '../sun/facts'
 import { drawShadowKey, drawShadowLabels, drawShadows } from '../sun/sheet'
-import { PdfDocument, textWidth, wrapText, type PdfPage, type RGB } from './pdfWriter'
+import { PdfDocument, textWidth, wrapText, type PdfImage, type PdfPage, type RGB } from './pdfWriter'
 import { sectionsOf } from '../sections/lines'
 import { drawingSheets, drawSectionMarks } from '../sections/sheets'
 import { roofCoveredBy, roofEavesRL } from '../plan/roofline'
@@ -85,7 +87,17 @@ export interface PlanSetInput {
   leaveOut?: readonly string[]
   /** The scale of the floor and roof plans: Auto (or missing) fits them, a number prints 1:that. */
   floorScale?: FloorScale
+  /** A faint aerial photo under the site plan (Share › Plans, off unless ticked; never in a shared view). */
+  aerial?: SheetAerial | null
 }
+
+/** The aerial photo for under the site plan: a JPEG square to the survey grid over `box` (survey local frame). */
+export interface SheetAerial extends PdfImage {
+  box: { x0: number; y0: number; x1: number; y1: number }
+}
+
+/** The licence line printed with the photo (as the state's ground levels are credited: src/map/elevation.ts). */
+export const AERIAL_CREDIT = 'Aerial photo © State of New South Wales (Spatial Services, Department of Customer Service), CC BY 4.0'
 
 /** The scale choices for the floor and roof plans in Share › Plans. */
 export type FloorScale = 'auto' | 50 | 100 | 200
@@ -447,6 +459,28 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
     return r.map(view.P)
   }
 
+  /**
+   * Paths, outdoor steps, garden beds and fences (src/landscape), as the site plan shows outdoor
+   * areas: beds and steps filled, paths and fences as their lines, each named once.
+   */
+  function landscaping(pg: PdfPage, view: View, tf: (p: Vec2) => Vec2) {
+    const o = survey.origin
+    const at = (p: Vec2) => tf([p[0] - o[0], p[1] - o[1]])
+    for (const piece of landOf(plan)) {
+      const pts = piece.pts.map(at)
+      if (piece.kind === 'bed') pg.lineWidth(0.3).stroke(GREY).fill(AREA_FILL.garden).shape([ring(view, pts)], 'both')
+      else if (piece.kind === 'steps') {
+        const outline = stepsOutline(pts[0], pts[1], piece.width)
+        pg.lineWidth(0.25).stroke(INK).fill(LIGHT).shape([ring(view, outline)], 'both')
+      } else {
+        pg.lineWidth(piece.kind === 'fence' ? 0.45 : Math.max(0.3, piece.width * view.k * 0.9)).stroke(piece.kind === 'fence' ? INK : LIGHT)
+        for (let i = 1; i < pts.length; i++) pg.line(view.P(pts[i - 1]), view.P(pts[i]))
+      }
+      const c = view.P(piece.kind === 'bed' ? centroidOf(pts) : pts[0])
+      pg.text(c[0], c[1] + 1.2, piece.kind === 'fence' ? `${landName(piece)} ${(piece.height).toFixed(1)} m` : landName(piece), { size: 2, align: 'center', baseline: 'middle', color: GREY })
+    }
+  }
+
   // ---- Site plan ----
   function siteSheet(pg: PdfPage): View {
     const tf = (p: Vec2) => fromSite(p, plan.placement, survey.origin)
@@ -461,6 +495,9 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
       warned: new Set((input.site?.warnings ?? []).filter(w => w.severity === 'attn').map(w => w.feature)),
     }
 
+    // The photo first, under everything, held to the drawing area.
+    if (input.aerial) aerialUnder(pg, view, tf, input.aerial)
+
     const fc = drawContours(pg, view, tf)
 
     drawFeatureAreas(marks, features)
@@ -472,6 +509,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
       const c = view.P(centroidOf(a.pts))
       pg.text(c[0], c[1], a.name, { size: 2.4, align: 'center', baseline: 'middle', color: GREY })
     }
+    landscaping(pg, view, tf)
 
     houseOutline(pg, view, [0.8, 0.8, 0.8])
     // Over the house, so a wall between two split levels still shows with what it holds back.
@@ -541,6 +579,8 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
     // Wide enough for the longest label and value side by side.
     const every = fc ? (fc.minor < 1 ? `${Math.round(fc.minor * 1000)} mm` : `${fc.minor} m`) : ''
     const legend = fc ? [`Contours every ${every}, labelled every ${fc.major} m`, 'Finished ground, proposed', 'Natural ground, existing (dashed where cut or filled)'] : []
+    // A file of spot levels only: its contours are drawn here from them, and the sheet says so.
+    if (survey.madeContours) rows.push(['Contours', 'drawn from the spot levels'])
     const keyW = Math.max(54, ...rows.map(([k, v]) => textWidth(k, 2.6) + textWidth(v, 2.6) + 4), ...legend.map((t, i) => textWidth(t, 2.6) + (i ? 10 : 0)))
     const bx = W - margin - keyW - 8
     let by = H - margin - 8
@@ -570,6 +610,17 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
   }
 
   /** Contours: once the ground is cut or filled, the finished ground's in ink there and the natural ones dashed. Returns the finished ones, if drawn. */
+  function aerialUnder(pg: PdfPage, view: View, tf: (p: Vec2) => Vec2, a: SheetAerial) {
+    const at = view.P(tf([a.box.x0, a.box.y0]))
+    const r = view.P(tf([a.box.x1, a.box.y0]))
+    const u = view.P(tf([a.box.x0, a.box.y1]))
+    pg.save().clip([areaBox])
+    pg.image(a, at, [r[0] - at[0], r[1] - at[1]], [u[0] - at[0], u[1] - at[1]])
+    pg.restore()
+    // The credit along the bottom of the drawing, under the title block's line.
+    pg.text(area.x + 1, area.y + 1.5, AERIAL_CREDIT, { size: 2, color: GREY })
+  }
+
   function drawContours(pg: PdfPage, view: View, tf: (p: Vec2) => Vec2): FinishedContours | null {
     const fc = input.contours?.any ? input.contours : null
     const draw = (runs: ContourRun[], major: boolean) => {
@@ -1089,6 +1140,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
     pg.lineWidth(0.1).stroke(FURNITURE).fill([1, 1, 1])
     for (const part of parts) {
       if (part.closed) pg.shape([ring(view, part.pts)], 'both')
+      else if (part.dashed) pg.dash([0.8, 0.5]).polyline(part.pts.map(view.P)).dash([])
       else pg.polyline(part.pts.map(view.P))
     }
     if (code && Math.min(f.width, f.depth) * view.k >= 5) {

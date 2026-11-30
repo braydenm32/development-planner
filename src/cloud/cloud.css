@@ -259,6 +259,16 @@
   color: inherit;
 }
 
+/* Cloudflare's widget: it stays hidden itself unless it wants a click. */
+.cl-human {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+.cl-human:empty {
+  display: none;
+}
+
 .cl-problem {
   padding: 8px 12px;
   border: 1px solid var(--cl-warn-line);

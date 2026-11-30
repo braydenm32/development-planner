@@ -112,7 +112,9 @@ describe('the example project', () => {
     expect(line.why).toBeUndefined()
     expect(line.floor).toBe(floorRL(plan))
     const rows = runChecks(ms, 'cdc').filter(r => r.id.startsWith('drive-'))
-    expect(rows.map(r => r.status)).toEqual(['pass', 'pass', 'pass', 'pass', 'pass', 'warn'])
+    // The swept path last: the B85 car drives square in through the double garage's door.
+    expect(rows.map(r => r.status)).toEqual(['pass', 'pass', 'pass', 'pass', 'pass', 'warn', 'pass'])
+    expect(rows[6].title).toBe('B85 car can drive in')
     expect(rows[0].value).toBe(`Steepest ${gradeText(design.grade.steepest)}`)
   })
 

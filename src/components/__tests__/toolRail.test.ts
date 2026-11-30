@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DESIGN_RAIL, EARTHWORKS_RAIL, railMore, railName, TOOL_GROUPS, TOOLS } from '../tools'
+import { DESIGN_RAIL, EARTHWORKS_RAIL, railGroups, railMore, railName, shownTool, TOOL_GROUPS, TOOLS } from '../tools'
 
 describe('the tool rail (HO-32, LF-30)', () => {
   it('shows every drawing tool in Design, each once', () => {
@@ -36,5 +36,34 @@ describe('the tool rail (HO-32, LF-30)', () => {
     expect(railMore(0, 206, 318)).toBe('down')
     expect(railMore(112, 206, 318)).toBe('up')
     expect(railMore(0, 320, 318)).toBeNull()
+  })
+})
+
+describe('Design’s rail, grouped (U10)', () => {
+  it('has Select and four groups, each tool in one of them, every key kept', () => {
+    const groups = railGroups()
+    expect(groups.map(g => g.label)).toEqual(['Select', 'Draw', 'Build', 'Site', 'Notes'])
+    expect(groups.flatMap(g => g.tools.map(t => t.id)).sort()).toEqual(DESIGN_RAIL.map(t => t.id).sort())
+    const of = (label: string) => groups.find(g => g.label === label)!.tools.map(t => t.id)
+    expect(of('Draw')).toEqual(['wall', 'door', 'window', 'opening', 'garage', 'room'])
+    expect(of('Build')).toEqual(['roof', 'stair', 'furniture'])
+    // The landscaping tools are the site's too (src/landscape).
+    expect(of('Site')).toEqual(['retaining', 'area', 'path', 'steps', 'bed', 'fence'])
+    expect(of('Notes')).toEqual(['measure', 'note', 'sketch'])
+    // Each still has its own key (the keys pick tools whatever the rail shows).
+    expect(groups.flatMap(g => g.tools.map(t => t.key)).every(Boolean)).toBe(true)
+    const keys = TOOLS.map(t => t.key)
+    expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([])
+  })
+
+  it('leaves the sketch out of a phone’s Notes', () => {
+    expect(railGroups(true).find(g => g.id === 'notes')!.tools.map(t => t.id)).toEqual(['measure', 'note'])
+  })
+
+  it('shows the tool in hand on its group’s button, else the last one picked from it, else its first', () => {
+    const draw = railGroups().find(g => g.id === 'draw')!
+    expect(shownTool(draw, 'window', 'door').id).toBe('window')
+    expect(shownTool(draw, 'roof', 'door').id).toBe('door')
+    expect(shownTool(draw, 'roof', undefined).id).toBe('wall')
   })
 })

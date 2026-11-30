@@ -12,7 +12,7 @@ import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { navigate, useRouter } from '../nav/router'
 import { tabRoute } from '../nav/route'
-import { digWords, farFromGround, setHouseFloor, WALL_LIKELY } from '../plan/floorLevel'
+import { digWords, farFromGround, floorFromHeight, floorReference, setHouseFloor, WALL_LIKELY } from '../plan/floorLevel'
 import type { PlacementInfo } from '../plan/keyNumbers'
 import { groundedLevels, levelFloorWords } from '../plan/levelMenu'
 import { levelGrounds } from '../plan/levelGround'
@@ -20,7 +20,7 @@ import { floorRL, sortedLevels, type Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
 import { useProjects } from '../projects/session'
 import { showToast } from '../safety/store'
-import { aboveStreet, levelWords } from '../start/sketch'
+import { aboveStreet, levelWords, SKETCH_DATUM } from '../start/sketch'
 import { pickTool, type Loaded } from '../shell/useSite'
 import { Num } from './fields'
 import { FragmentRow } from './PlanSections'
@@ -58,6 +58,7 @@ export function FloorLevel({ d, info }: { d: Loaded; info: PlacementInfo | null 
     }
   }
   const name = split ? `${lowest?.name ?? 'Lowest'} floor level (FFL)` : 'Ground floor level (FFL)'
+  const ref = floorReference(sketch, info ? info.centreRL : null, SKETCH_DATUM)
   const mid = info ? midGround(info) : null
   const toMid = () => {
     if (mid === null) return
@@ -70,6 +71,8 @@ export function FloorLevel({ d, info }: { d: Loaded; info: PlacementInfo | null 
   return (
     <div className="place-floor">
       <Num label={sketch ? `${name}, ${aboveStreet(rl)}` : name} unit="RL" value={rl} onCommit={typed} />
+      {/* Or as a height: above the street on a sketch block, above the ground under the house on a survey (NU-11). */}
+      {ref && <Num label={ref.label} unit="m" value={rl - ref.base} onCommit={h => typed(floorFromHeight(ref.base, h))} />}
       {sketch && <p className="muted small explain">The RL is from an assumed RL 100.00 at the street, until a survey gives real levels.</p>}
       {ask && (
         <div className="notice place-ask" role="alert">

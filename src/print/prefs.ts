@@ -15,6 +15,8 @@ export interface PrintPrefs {
   leaveOut?: string[]
   /** The scale of the PDF floor and roof plans (missing: Auto, the one that fits). */
   floorScale?: FloorScale
+  /** A faint aerial photo under the PDF site plan, once the block is on the map (missing: no). */
+  pdfAerial?: boolean
 }
 
 const KEY = 'print-v1'
@@ -24,7 +26,7 @@ export function loadPrintPrefs(): PrintPrefs {
     const raw = localStorage.getItem(KEY)
     const saved = raw ? (JSON.parse(raw) as Partial<PrintPrefs>) : {}
     const leaveOut = Array.isArray(saved.leaveOut) ? saved.leaveOut.filter((k): k is string => typeof k === 'string') : []
-    return { settings: withCurrentBed({ ...DEFAULT_PRINT, ...saved.settings }), paper: saved.paper === 'A4' ? 'A4' : 'A3', pdfFurniture: saved.pdfFurniture !== false, pdfSketch: saved.pdfSketch === true, apart: saved.apart === true, leaveOut, floorScale: floorScaleOf(saved.floorScale) }
+    return { settings: withCurrentBed({ ...DEFAULT_PRINT, ...saved.settings }), paper: saved.paper === 'A4' ? 'A4' : 'A3', pdfFurniture: saved.pdfFurniture !== false, pdfSketch: saved.pdfSketch === true, apart: saved.apart === true, leaveOut, floorScale: floorScaleOf(saved.floorScale), pdfAerial: saved.pdfAerial === true }
   } catch {
     return { settings: DEFAULT_PRINT, paper: 'A3', pdfFurniture: true }
   }

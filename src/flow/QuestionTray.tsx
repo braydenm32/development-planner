@@ -15,9 +15,11 @@ import { groundedLevels } from '../plan/levelMenu'
 import type { Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
 import { StreetAsk } from '../start/StreetAsk'
-import { answerStreet, useStreetPending } from '../start/streetQuestion'
+import { answerStreet, streetChoices, useStreetPending } from '../start/streetQuestion'
+import { stillToName } from '../plan/autoRooms'
+import { askName } from '../components/nameFocus'
 import { FloorTypeCard, OfferCard } from './FlowCards'
-import { openAt, questionOpened, questionsFor, setQuestionsCover, staysInView, useQuestionContext, waiting, type Question } from './questions'
+import { isDefault, openAt, questionOpened, questionsFor, setQuestionsCover, staysInView, useQuestionContext, waiting, type Question } from './questions'
 import { useFlow } from './store'
 import { usePhoneMode } from '../phone/device'
 
@@ -41,9 +43,14 @@ export function QuestionTray({ plan, level, survey, terrain, phone, viewOnly = f
   const tool = usePlan(s => s.tool)
   // A split level that sits on the ground is asked its floor type too, and keeps waiting through a reload.
   const onGround = useMemo(() => groundedLevels(plan, survey, terrain.grid), [plan, survey, terrain])
+  // The side taken as the street until it's chosen: the low side, as the street card starts on.
+  const streetGuess = useMemo(
+    () => (street ? streetChoices(survey, plan.placement, terrain.stats.fallBearing).find(c => c.low)?.label : undefined),
+    [street, survey, plan.placement, terrain],
+  )
   const qs = useMemo(
-    () => questionsFor({ plan, level, street, ask: ask && { level: ask.space.level }, dismissed, onGround, offer, hints, facts }),
-    [plan, level, street, ask, dismissed, onGround, offer, hints, facts],
+    () => questionsFor({ plan, level, street, streetGuess, ask: ask && { level: ask.space.level }, dismissed, onGround, offer, hints, facts }),
+    [plan, level, street, streetGuess, ask, dismissed, onGround, offer, hints, facts],
   )
   const [open, setOpen] = useState(false)
   const [answering, setAnswering] = useState<string | null>(null)
@@ -132,7 +139,7 @@ export function QuestionTray({ plan, level, survey, terrain, phone, viewOnly = f
         aria-expanded={false}
       >
         <i className="q-dot" aria-hidden="true" />
-        {n > 0 ? `${n} question${n > 1 ? 's' : ''} waiting` : 'Next step'}
+        {n > 0 ? `${n} question${n > 1 ? 's' : ''} waiting` : qs.every(isDefault) ? 'Assumed for now' : 'Next step'}
         <Icon name="chevU" size={14} />
       </button>
     )
@@ -149,8 +156,9 @@ export function QuestionTray({ plan, level, survey, terrain, phone, viewOnly = f
             <Icon name="chevL" size={14} /> All questions
           </button>
         ) : (
+          // "Waiting for you" only for what only you can answer (R5); defaults and tips aren't waiting.
           <h2>
-            Waiting for you <span className="q-count">{qs.length}</span>
+            {n > 0 ? 'Waiting for you' : 'Assumed for now'} <span className="q-count">{qs.length}</span>
           </h2>
         )}
         <button type="button" className="q-x" onClick={close} aria-label="Fold the questions away" title="Fold away">
@@ -162,7 +170,7 @@ export function QuestionTray({ plan, level, survey, terrain, phone, viewOnly = f
       ) : (
         <ul className="q-list">
           {qs.map(q => (
-            <Row key={q.id} q={q} phone={phone} answer={() => setAnswering(q.id)} fold={close} />
+            <Row key={q.id} q={q} phone={phone} answer={() => (q.kind === 'room-names' ? renameRooms(plan, level, close) : setAnswering(q.id))} fold={close} />
           ))}
         </ul>
       )}
@@ -170,7 +178,30 @@ export function QuestionTray({ plan, level, survey, terrain, phone, viewOnly = f
   )
 }
 
+/** Room names' Change: the first room still called Room 1 (or nothing) on this level, picked with its Name box ready to type in. */
+function renameRooms(plan: Plan, level: string, fold: () => void) {
+  const room = plan.rooms.find(r => r.level === level && stillToName(r))
+  if (!room) return
+  const st = usePlan.getState()
+  st.setTool('select')
+  st.select({ type: 'room', id: room.id })
+  askName(room.id)
+  fold()
+}
+
 function Row({ q, phone, answer, fold }: { q: Question; phone: boolean; answer: () => void; fold: () => void }) {
+  // A default: one line that says it, with a Change link (R5); what it means is the link's hint.
+  if (isDefault(q))
+    return (
+      <li className="q-default">
+        <div className="q-text">
+          <b>{q.title}</b>
+        </div>
+        <button type="button" className="link q-change" onClick={answer} title={q.detail} aria-label={`Change: ${q.title}`}>
+          Change
+        </button>
+      </li>
+    )
   const tip = q.hint ? TIPS[q.hint] : null
   const detail = tip ? (phone ? tip.phone : tip.desk) : q.detail
   let action
@@ -209,7 +240,7 @@ function Row({ q, phone, answer, fold }: { q: Question; phone: boolean; answer: 
   else
     action = (
       <button type="button" className="q-go" onClick={answer}>
-        {q.kind === 'floor-type' ? 'Change' : 'Answer'}
+        Answer
       </button>
     )
   return (

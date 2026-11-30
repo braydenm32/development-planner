@@ -770,3 +770,29 @@
   color: #b3261e;
   margin: 0;
 }
+
+/* Street side and fall: their defaults in one line, the choices behind Change (R5). */
+.st-defaults > summary {
+  list-style: none;
+  cursor: pointer;
+  font-size: 13.5px;
+}
+
+.st-defaults > summary::-webkit-details-marker {
+  display: none;
+}
+
+.st-defaults > summary .link {
+  margin-left: 6px;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.st-defaults[open] > summary .link {
+  display: none;
+}
+
+.st-defaults[open] {
+  display: grid;
+  gap: 12px;
+}

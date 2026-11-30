@@ -50,7 +50,7 @@ export interface CostHeadline {
   high: number
   /** What the estimate has nothing for yet ("roof"); empty when complete. */
   missing: string[]
-  /** For a complete estimate that sits under the guide for custom-built houses: the guide's range (Review › Estimate's cross-check). */
+  /** For a complete estimate that sits under the guide for new houses: the guide's range (Review › Estimate's cross-check). */
   under?: { low: number; high: number }
 }
 

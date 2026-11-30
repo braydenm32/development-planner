@@ -7,11 +7,21 @@
 //   (list_files).
 // - A print sent straight to the slicer (find_slicers, open_with).
 // - Folder and app pickers, and "Show in folder".
+//
+// Which paths and programs those commands take is decided here, not by the page (./allow.rs):
+// the app's own folders, and what the person picked in the computer's own pickers. The window's
+// Content-Security-Policy (tauri.conf.json) is the website's (public/_headers) plus Tauri's IPC and
+// the cloud's address; Tauri is told not to add nonces to style-src, which would turn off the
+// inline styles the 3D view and the plan set.
 
+mod allow;
+
+use allow::Allowed;
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Mutex;
 use std::time::UNIX_EPOCH;
 use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::Manager;
@@ -30,12 +40,7 @@ struct Info {
 /// Documents/Contour and Gable/Projects and …/Exports.
 #[tauri::command]
 fn desktop_info(app: tauri::AppHandle) -> Result<Info, String> {
-    let docs = app
-        .path()
-        .document_dir()
-        .or_else(|_| app.path().home_dir())
-        .map_err(|e| e.to_string())?;
-    let root = docs.join("Contour and Gable");
+    let root = app_root(&app)?;
     Ok(Info {
         version: app.package_info().version.to_string(),
         os: std::env::consts::OS.to_string(),
@@ -43,6 +48,57 @@ fn desktop_info(app: tauri::AppHandle) -> Result<Info, String> {
         exports_dir: root.join("Exports").display().to_string(),
     })
 }
+
+/// Documents/Contour and Gable: the app's own folder, with Projects and Exports in it.
+fn app_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let docs = app
+        .path()
+        .document_dir()
+        .or_else(|_| app.path().home_dir())
+        .map_err(|e| e.to_string())?;
+    Ok(docs.join("Contour and Gable"))
+}
+
+/// What the commands may touch (./allow.rs), and the file the picked folders and apps are kept in.
+struct Guard {
+    allowed: Mutex<Allowed>,
+    store: Option<PathBuf>,
+    /// No store yet: this is the first run that keeps one, so the settings an older version kept
+    /// in the page may be taken on, once (adopt_settings).
+    fresh: Mutex<bool>,
+}
+
+impl Guard {
+    fn load(app: &tauri::AppHandle) -> Guard {
+        let roots = app_root(app).map(|r| vec![r]).unwrap_or_default();
+        let mut allowed = Allowed::with_roots(roots);
+        let store = app.path().app_config_dir().ok().map(|d| d.join("allowed.txt"));
+        let text = store.as_ref().and_then(|f| fs::read_to_string(f).ok());
+        let fresh = text.is_none();
+        if let Some(t) = text {
+            allowed.read_text(&t);
+        }
+        Guard { allowed: Mutex::new(allowed), store, fresh: Mutex::new(fresh) }
+    }
+
+    fn with<T>(&self, f: impl FnOnce(&mut Allowed) -> T) -> T {
+        let mut a = self.allowed.lock().unwrap_or_else(|e| e.into_inner());
+        f(&mut a)
+    }
+
+    /// Keep the picked folders and apps for next time.
+    fn save(&self) {
+        *self.fresh.lock().unwrap_or_else(|e| e.into_inner()) = false;
+        let Some(file) = &self.store else { return };
+        let text = self.with(|a| a.to_text());
+        if let Some(dir) = file.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
+        let _ = fs::write(file, text);
+    }
+}
+
+const NOT_HERE: &str = "That isn’t in one of the app’s folders, or one you picked.";
 
 /// %XX in a header value back to what it was (file names travel percent-encoded).
 fn percent_decode(s: &str) -> String {
@@ -85,7 +141,7 @@ fn safe_name(name: &str) -> String {
 /// raw, the folder and name in the x-dir and x-name headers. Written beside it first and then
 /// moved into place, so a crash never leaves half a file. Returns where it went.
 #[tauri::command]
-async fn write_file(request: Request<'_>) -> Result<String, String> {
+async fn write_file(guard: tauri::State<'_, Guard>, request: Request<'_>) -> Result<String, String> {
     let header = |k: &str| -> Result<String, String> {
         request
             .headers()
@@ -96,6 +152,9 @@ async fn write_file(request: Request<'_>) -> Result<String, String> {
     };
     let dir = PathBuf::from(header("x-dir")?);
     let name = safe_name(&header("x-name")?);
+    if !guard.with(|a| a.writable(&dir, &name)) {
+        return Err(if allow::name_ok(&name) { NOT_HERE.into() } else { format!("{name} is a kind of file the app doesn’t save.") });
+    }
     let data = match request.body() {
         InvokeBody::Raw(b) => b.clone(),
         InvokeBody::Json(v) => v.as_str().map(|s| s.as_bytes().to_vec()).unwrap_or_default(),
@@ -113,7 +172,10 @@ async fn write_file(request: Request<'_>) -> Result<String, String> {
 
 /// A file's bytes, straight from disk, however big.
 #[tauri::command]
-async fn read_file(path: String) -> Result<Response, String> {
+async fn read_file(guard: tauri::State<'_, Guard>, path: String) -> Result<Response, String> {
+    if !guard.with(|a| a.readable(Path::new(&path))) {
+        return Err(NOT_HERE.into());
+    }
     fs::read(&path)
         .map(Response::new)
         .map_err(|e| format!("Couldn’t read {path}: {e}"))
@@ -130,7 +192,10 @@ struct Listed {
 
 /// The files in a folder whose names end with `ending`, newest first. An empty list if there's no folder yet.
 #[tauri::command]
-async fn list_files(dir: String, ending: String) -> Result<Vec<Listed>, String> {
+async fn list_files(guard: tauri::State<'_, Guard>, dir: String, ending: String) -> Result<Vec<Listed>, String> {
+    if !guard.with(|a| a.in_folders(Path::new(&dir))) {
+        return Err(NOT_HERE.into());
+    }
     let Ok(read) = fs::read_dir(&dir) else {
         return Ok(vec![]);
     };
@@ -161,17 +226,30 @@ async fn list_files(dir: String, ending: String) -> Result<Vec<Listed>, String> 
 
 /// Pick a folder, starting in `start`.
 #[tauri::command]
-async fn pick_folder(app: tauri::AppHandle, start: Option<String>, title: String) -> Option<String> {
+async fn pick_folder(app: tauri::AppHandle, guard: tauri::State<'_, Guard>, start: Option<String>, title: String) -> Result<Option<String>, String> {
     let mut d = app.dialog().file().set_title(title);
     if let Some(s) = start.filter(|s| Path::new(s).exists()) {
         d = d.set_directory(s);
     }
-    d.blocking_pick_folder().and_then(|p| p.into_path().ok()).map(|p| p.display().to_string())
+    let picked = d.blocking_pick_folder().and_then(|p| p.into_path().ok());
+    if let Some(p) = &picked {
+        guard.with(|a| a.add_folder(p));
+        guard.save();
+    }
+    Ok(picked.map(|p| p.display().to_string()))
 }
 
 /// Pick a file to open, starting in `start`, of the kinds named (["Surveys", ["dxf", "xml"]], …).
+/// `app`: it is a slicer to send prints to (kept between runs); otherwise a file to read, this run.
 #[tauri::command]
-async fn pick_file(app: tauri::AppHandle, start: Option<String>, title: String, filters: Vec<(String, Vec<String>)>) -> Option<String> {
+async fn pick_file(
+    app: tauri::AppHandle,
+    guard: tauri::State<'_, Guard>,
+    start: Option<String>,
+    title: String,
+    filters: Vec<(String, Vec<String>)>,
+    kind: Option<String>,
+) -> Result<Option<String>, String> {
     let mut d = app.dialog().file().set_title(title);
     for (name, exts) in &filters {
         let e: Vec<&str> = exts.iter().map(|s| s.as_str()).collect();
@@ -180,7 +258,16 @@ async fn pick_file(app: tauri::AppHandle, start: Option<String>, title: String, 
     if let Some(s) = start.filter(|s| Path::new(s).exists()) {
         d = d.set_directory(s);
     }
-    d.blocking_pick_file().and_then(|p| p.into_path().ok()).map(|p| p.display().to_string())
+    let picked = d.blocking_pick_file().and_then(|p| p.into_path().ok());
+    if let Some(p) = &picked {
+        if kind.as_deref() == Some("app") {
+            guard.with(|a| a.apps.insert(p.display().to_string()));
+            guard.save();
+        } else {
+            guard.with(|a| a.add_file(p));
+        }
+    }
+    Ok(picked.map(|p| p.display().to_string()))
 }
 
 /// Show a file in Finder, Explorer or the file manager.
@@ -191,7 +278,10 @@ async fn reveal(path: String) -> Result<(), String> {
 
 /// Open a file with the computer's own app for it.
 #[tauri::command]
-async fn open_default(path: String) -> Result<(), String> {
+async fn open_default(guard: tauri::State<'_, Guard>, path: String) -> Result<(), String> {
+    if !guard.with(|a| a.openable(Path::new(&path))) {
+        return Err(NOT_HERE.into());
+    }
     tauri_plugin_opener::open_path(&path, None::<&str>).map_err(|e| e.to_string())
 }
 
@@ -272,9 +362,15 @@ fn scan(dir: &Path, depth: u32, found: &mut Vec<Slicer>) {
     }
 }
 
-/// The slicers this computer has, where they're usually installed.
+/// The slicers this computer has, where they're usually installed. Each may be sent prints, this run.
 #[tauri::command]
-async fn find_slicers() -> Vec<Slicer> {
+async fn find_slicers(guard: tauri::State<'_, Guard>) -> Result<Vec<Slicer>, String> {
+    let found = scan_slicers();
+    guard.with(|a| a.found.extend(found.iter().map(|s| s.path.clone())));
+    Ok(found)
+}
+
+fn scan_slicers() -> Vec<Slicer> {
     let mut found = vec![];
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from);
     if cfg!(target_os = "macos") {
@@ -328,7 +424,18 @@ async fn find_slicers() -> Vec<Slicer> {
 
 /// Open `file` in the app at `app` (a slicer): a macOS .app, a program, or "flatpak:<id>".
 #[tauri::command]
-async fn open_with(app: String, file: String) -> Result<(), String> {
+async fn open_with(guard: tauri::State<'_, Guard>, app: String, file: String) -> Result<(), String> {
+    if !guard.with(|a| a.printable(Path::new(&file))) {
+        return Err(NOT_HERE.into());
+    }
+    // Not picked, and not found yet this run: look again (the app may have been installed since).
+    if !guard.with(|a| a.app_ok(&app)) {
+        let found = scan_slicers();
+        guard.with(|a| a.found.extend(found.into_iter().map(|s| s.path)));
+        if !guard.with(|a| a.app_ok(&app)) {
+            return Err("That isn’t a slicer the app found or you picked. Choose it again in the desktop settings.".into());
+        }
+    }
     let mut cmd = if let Some(id) = app.strip_prefix("flatpak:") {
         let mut c = Command::new("flatpak");
         c.args(["run", "--file-forwarding", id, "@@", &file, "@@"]);
@@ -345,12 +452,38 @@ async fn open_with(app: String, file: String) -> Result<(), String> {
     cmd.spawn().map(|_| ()).map_err(|e| format!("Couldn’t open {app}: {e}"))
 }
 
+/// The first run of a version that keeps its own list: take on the folders and slicer an older
+/// version kept in the page's settings, so they go on working. Once only; after that, only the
+/// pickers add to the list.
+#[tauri::command]
+async fn adopt_settings(guard: tauri::State<'_, Guard>, folders: Vec<String>, slicer: Option<String>) -> Result<bool, String> {
+    if !*guard.fresh.lock().unwrap_or_else(|e| e.into_inner()) {
+        return Ok(false);
+    }
+    guard.with(|a| {
+        for f in folders.iter().take(4) {
+            a.add_folder(Path::new(f));
+        }
+        if let Some(s) = slicer.filter(|s| !s.is_empty()) {
+            a.apps.insert(s);
+        }
+    });
+    guard.save();
+    Ok(true)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let guard = Guard::load(app.handle());
+            app.manage(guard);
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
+            adopt_settings,
             desktop_info,
             write_file,
             read_file,

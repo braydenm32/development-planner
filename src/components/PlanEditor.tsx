@@ -85,6 +85,8 @@ import { useMovingEnd } from '../plan/movingEnd'
 import { nextInStack, pickFromStack, stackNotice, wallStackAt } from '../plan/wallStack'
 import { garageDoorSymbol } from '../plan/garageDoor'
 import { SetbackLines, SetbacksKey } from './SetbackLines'
+import { SetbackGuide } from './SetbackGuide'
+import { dormerAtClick, dormerFit, dormerMisfitText, dormerSides, placeDormer, useDormerPlace } from '../plan/dormers'
 import { ShadowPlanLayer, ShadowsKey } from '../sun/ShadowPlan'
 import { BestSpotKey, BestSpotLayer } from '../bestspot/BestSpotPlan'
 import { useTouchCanvas } from '../phone/device'
@@ -111,6 +113,8 @@ import { useMeasureNotes } from '../measure/useMeasure'
 import { useTapMeasure } from '../phone/tapMeasure'
 import { selectionScreenY } from '../phone/selectionPeek'
 import { useSketchGuides, useSketchLayer } from '../sketch/useSketchLayer'
+import { useLandscapeLayer } from '../landscape/useLandscapeLayer'
+import { groundOf } from '../landscape/calc'
 import { useSketch } from '../sketch/store'
 import { SketchKey } from '../sketch/SketchPanel'
 import { roomMade, wallsPlaced } from '../flow/store'
@@ -127,6 +131,7 @@ import { ChecksPlanLayer } from '../checks/ChecksPlanLayer'
 import { useCommentsPlan } from '../comments/PlanComments'
 import { DrainageLayer } from '../drainage/DrainageLayer'
 import { DrivewayArrows } from './DrivewayArrows'
+import { SweptPathLayer } from './SweptPathLayer'
 import { costsUndoKey } from '../costs/store'
 import { KEY_PAN, PLAN_CANVAS } from '../a11y/planCanvas'
 import { PlanWords } from '../a11y/PlanWords'
@@ -193,6 +198,8 @@ type Drag =
   | { type: 'rect' }
   /** A sketch line or kept measurement, or one of its points (src/sketch/useSketchLayer.tsx keeps which). */
   | { type: 'sketch' }
+  /** A path, steps, bed or fence, or one of its points (src/landscape/useLandscapeLayer.tsx keeps which). */
+  | { type: 'land' }
   /**
    * A press with a tool that draws point to point (src/pointer/dragDraw.ts): a click until it moves
    * past `slop`, then a drag that draws from `world` to the release. `pending`: the run under way
@@ -247,6 +254,11 @@ const HINTS: Record<Tool, string> = {
     `Pick a piece from the list and click to place it, or drag it from the list. Its back snaps flush to a nearby wall. Q turns it 90° (Shift+Q the other way), or drag its round handle. Hold ${FREE_KEY} to turn off snapping.`,
   measure: `Click a point, then another to read the distance and height; keep clicking for a chain. It snaps to wall faces and corners. Double-click or Enter finishes. Shift keeps it square, ${FREE_KEY} turns off snapping. Esc ends the tool.`,
   sketch: 'Click to sketch. Sketch lines change nothing; everything snaps to them.',
+  // The landscaping tools say their own (src/landscape/useLandscapeLayer.tsx).
+  path: 'Click the start of the path, then each bend.',
+  steps: 'Click one end of the steps, then the other.',
+  bed: 'Click each corner of the garden bed.',
+  fence: 'Click the start of the fence, then each corner.',
   note: 'Click the plan to add a note; click a note to change or delete it. Esc finishes.',
   move: `Drag to move the house on the block. Shift keeps it straight, ${FREE_KEY} stops it snapping to the boundary, Esc puts it back. Type exact distances to the boundary, rotation and floor level in Design › Ground › Place.`,
 }
@@ -911,7 +923,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     edits: !viewOnly,
     lengths: tool === 'select' && !viewOnly && !guarded && !site.active && !flow.active && !sections.active && !brush.active,
     cursor,
-    snaps: dragKind ? ['joint', 'areaVertex', 'roofVertex', 'furniture', 'sketch'].includes(dragKind) : ['wall', 'retaining', 'area', 'roof', 'stair', 'furniture', 'sketch'].includes(tool),
+    snaps: dragKind ? ['joint', 'areaVertex', 'roofVertex', 'furniture', 'sketch'].includes(dragKind) : ['wall', 'retaining', 'area', 'roof', 'stair', 'furniture', 'sketch', 'path', 'steps', 'bed', 'fence'].includes(tool),
   })
   const path = (pts: Vec2[], close = true) =>
     pts.length ? `M${pts.map(p => S(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : ''
@@ -1553,6 +1565,22 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     if (!group && selection?.type === 'roof') {
       const r = plan.roofs.find(x => x.id === selection.id)
       if (r) {
+        // Placing a dormer from the roof's card: this click puts it on the side nearest, where along it the click was.
+        if (useDormerPlace.getState().roof === r.id) {
+          const dm = dormerAtClick(plan, r, world, 14 / v.k)
+          if (dm) {
+            commit(p => updateRoof(p, r.id, { dormers: [...(r.dormers ?? []), dm] }))
+            placeDormer(null)
+            // On a roof too shallow for it, it's kept but not built: said plainly, with the pitch it needs.
+            const fit = dormerFit(r, dm)
+            if (fit.fits) notify('Dormer added. Its size and pitch are in the roof’s card.')
+            else {
+              notify(null)
+              showToast({ text: `Dormer added, but not built. ${dormerMisfitText(r, fit, 'It')}`, error: true, ms: 9000 })
+            }
+          } else notify(forTouch('Click one of the roof’s sides (not a gable end) to put the dormer there.'))
+          return
+        }
         const i = r.pts.findIndex(p => Math.hypot(S(p)[0] - sx, S(p)[1] - sy) < 9)
         if (i >= 0) {
           beginGesture()
@@ -1577,7 +1605,16 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       drag.current = { type: 'sketch' }
       return
     }
+    if (!group && ld.grabHandle(sx, sy)) {
+      drag.current = { type: 'land' }
+      return
+    }
     const hit = pickAt(world, sx, sy)
+    // Landscaping lies on the ground, over an outdoor area or under a roof's eaves: picked before those.
+    if (!group && (!hit || hit.type === 'area' || hit.type === 'roof') && ld.pick(world)) {
+      drag.current = { type: 'land' }
+      return
+    }
     // A click on one of several picked items moves them all.
     if (group && hit && isSel(hit.type, hit.item.id)) {
       beginGesture()
@@ -1665,6 +1702,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     }
     drag.current = { type: 'pan', sx, sy, start: v }
     if (pickOtherLevelSite(world)) return
+    // Painted ground under nothing else, on Design › Ground: picked, so Delete takes it away (TI-11).
+    if (!group && brush.pick(world)) return
     select(null)
   }
   selectPressNow.current = selectPress
@@ -1676,6 +1715,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     drag.current = null
     setDragKind(null)
     if (d?.type === 'sketch') sk.release()
+    if (d?.type === 'land') ld.release()
     if (d && d.type !== 'pan') {
       endGesture()
       setCursor(null)
@@ -1726,6 +1766,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     if (!group && selection.type === 'roof' && plan.roofs.find(x => x.id === selection.id)?.pts.some(p => at(p, 11))) return true
     if (selFurniture && at(turnHandle(selFurniture))) return true
     if (sk.onHandle(sx, sy)) return true
+    if (ld.onHandle(sx, sy)) return true
     const hit = pickAt(world, sx, sy)
     return !!hit && isSel(hit.type, hit.item.id)
   }
@@ -1837,6 +1878,14 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     }
     if (sk.active) {
       setCursor(sk.move(world, free))
+      return
+    }
+    if (d?.type === 'land') {
+      setCursor(ld.drag(world, free))
+      return
+    }
+    if (ld.active) {
+      setCursor(ld.move(world, free))
       return
     }
     if (d?.type === 'box') {
@@ -2119,7 +2168,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       if (downAt.current && Math.hypot(gx - downAt.current.x, gy - downAt.current.y) <= 4) select(d.solo)
     }
     if (d?.type === 'sketch') sk.release()
-    if (d?.type === 'joint' || d?.type === 'areaVertex' || d?.type === 'roofVertex' || d?.type === 'furniture' || d?.type === 'furnitureTurn' || d?.type === 'sketch') setCursor(null)
+    if (d?.type === 'land') ld.release()
+    if (d?.type === 'joint' || d?.type === 'areaVertex' || d?.type === 'roofVertex' || d?.type === 'furniture' || d?.type === 'furnitureTurn' || d?.type === 'sketch' || d?.type === 'land') setCursor(null)
     const rect = svgRef.current!.getBoundingClientRect()
     const sx = e.clientX - rect.left
     const sy = e.clientY - rect.top
@@ -2148,7 +2198,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     }
     // A press and drag with a tool that draws click by click moved the plan: say how the tool draws.
     if (e.button === 0 && moved > 4 && d?.type === 'pan' && !site.active && !flow.active && !sections.active && !brush.active) {
-      const say = dragHint(tool, { started: chain.length > 0 || areaPts.length > 0 || !!stairStart || sk.drawing || mn.drawing, roofOutline: roofMode === 'outline' })
+      const say = dragHint(tool, { started: chain.length > 0 || areaPts.length > 0 || !!stairStart || sk.drawing || mn.drawing || ld.drawing, roofOutline: roofMode === 'outline' })
       if (say) notify(say)
     }
     if (e.button !== 0 || moved > 4 || (d && d.type !== 'pan')) return
@@ -2169,6 +2219,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     site.deselect()
     if (mn.click(world, free)) return
     if (sk.click(world, free)) return
+    if (ld.click(world, free)) return
     if (rectRoom.click(world, free)) return
     if (tool === 'select' && floorNext.current) {
       // A click on the floor of what's already picked: the next thing under it (the room, a slab, the roof).
@@ -2277,7 +2328,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       site.dblclick()
       return
     }
-    if (mn.dblclick() || sk.dblclick()) return
+    if (mn.dblclick() || sk.dblclick() || ld.dblclick()) return
     // A double-click on a room goes to its name.
     if (tool === 'select' && selection?.type === 'room' && !group && !viewOnly) askName(selection.id)
     if (tool === 'wall' || tool === 'retaining') finishChain()
@@ -2360,6 +2411,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         return
       }
       if (sk.key(e)) {
+        e.preventDefault()
+        return
+      }
+      if (ld.key(e)) {
         e.preventDefault()
         return
       }
@@ -2523,6 +2578,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         e: 'note',
         // The phone has no Sketch tool to pick.
         ...(touch?.phone ? {} : { k: 'sketch' as const }),
+        p: 'path',
+        i: 'steps',
+        y: 'bed',
+        j: 'fence',
       }
       const next = map[e.key.toLowerCase()]
       // In Earthworks its own tools open their tab, and Design's go to Design (TI-19, FL-15).
@@ -2714,7 +2773,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     return (
       <g key={f.id} className={`furniture${cls}`}>
         <path className="furniture-fill" d={parts.filter(p => p.closed).map(p => path(p.pts)).join('')} />
-        <path className="furniture-lines" d={parts.filter(p => !p.closed).map(p => path(p.pts, false)).join('')} />
+        <path className="furniture-lines" d={parts.filter(p => !p.closed && !p.dashed).map(p => path(p.pts, false)).join('')} />
+        {/* What's overhead (wall cupboards, a roof over), dashed as a plan shows it. */}
+        {parts.some(p => p.dashed) && <path className="furniture-lines over" d={parts.filter(p => p.dashed).map(p => path(p.pts, false)).join('')} />}
         {code && Math.min(f.width, f.depth) * k > 24 && (
           <text className="furniture-code" x={x} y={y} transform={`rotate(${ang} ${x} ${y})`} textAnchor="middle" dominantBaseline="middle">
             {code}
@@ -2726,6 +2787,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
   // The sketch layer: drawing it with the Sketch tool, its lines under the walls, kept measurements over them.
   const sk = useSketchLayer({ plan, level, tool, shown: sketchShown, S, k, snapAt: snapHere, cursor, viewOnly, tag, dim: dimLabel })
+  // Landscaping (src/landscape): paths and beds under the walls, steps and fences over them, on the finished ground.
+  const landGround = useMemo(() => groundOf(earth?.result.grid ?? terrain.grid, survey.origin), [earth, terrain, survey.origin])
+  const ld = useLandscapeLayer({ plan, survey, ground: landGround, tool, S, k, snapAt: snapHere, cursor, viewOnly, tag })
 
   // The Wall tool's Rectangle room: four walls and their room from two corners.
   const rectRoom = useRectRoom({
@@ -2749,6 +2813,19 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   // How far the piece being placed, or the selected piece, is from the walls around it.
   const measured = ghost?.item ?? selFurniture
   const furnitureGaps = measured ? wallClearances(measured, wallOutlines).filter(c => c.dist > 0.005) : []
+
+  // The roof a dormer is being placed on, by a click on one of its sides.
+  const dormerPlacing = useDormerPlace(s => s.roof)
+
+  // Setbacks while drawing or dragging walls (U4). Each click puts its wall on the plan, so what's
+  // still a draft is the wall to the pointer.
+  const guideOn = !viewOnly && survey.boundary.length >= 3 && (tool === 'wall' || dragKind === 'wall' || dragKind === 'joint' || dragKind === 'move' || dragKind === 'group')
+  const guideDrawing = (() => {
+    if (!guideOn || tool !== 'wall' || !chain.length || !cursor) return []
+    const a = chain[chain.length - 1]
+    const b = typedEnd(a, cursor.p)
+    return b ? [{ a, b, half: wallStyle.thickness / 2 }] : []
+  })()
 
   const previewWall = (() => {
     if ((tool !== 'wall' && tool !== 'retaining') || !chain.length || !cursor) return null
@@ -3079,6 +3156,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         )}
 
         {habits.under}
+        {/* Garden beds and paths, on the ground */}
+        {ld.under}
         {/* Sketch lines: thin and dashed, under everything built */}
         {sk.under}
 
@@ -3172,6 +3251,13 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           .filter(r => !viewOnly && tool === 'select' && !group && selection?.type === 'roof' && selection.id === r.id)
           .map(r => (
             <g key={`${r.id}-handles`}>
+              {/* Placing a dormer: the sides it can stand on, to click (src/plan/dormers.ts). */}
+              {dormerPlacing === r.id &&
+                dormerSides(plan, r).map(d => {
+                  const a = S(r.pts[d.id])
+                  const b = S(r.pts[(d.id + 1) % r.pts.length])
+                  return <path key={`ds-${d.id}`} className="dormer-side" d={`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`} />
+                })}
               {(r.type === 'gable' || r.type === 'dutch' || r.type === 'skillion') &&
                 roofMarkers(r).map((m, i) => {
                   const [x, y] = S(m)
@@ -3194,6 +3280,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
         {/* Setbacks: the house's distance to each side of the block */}
         {setbacks.length > 0 && <SetbackLines dims={setbacks} toScreen={p => S(fromSite(p, plan.placement, survey.origin))} />}
+        {/* While walls are drawn or dragged: each side's setback, and the walls that cross one (U4) */}
+        {guideOn && <SetbackGuide plan={plan} level={level} survey={survey} drawing={guideDrawing} S={S} />}
 
         {/* Distances from furniture to the walls, and the handle that turns it */}
         {furnitureGaps.map(c => (
@@ -3255,9 +3343,11 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {mn.over}
         {tm.over}
         {sk.over}
+        {ld.over}
         <CostsPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
         <ChecksPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
         <DrainageLayer plan={plan} survey={survey} terrain={terrain} S={S} k={k} />
+        <SweptPathLayer plan={plan} survey={survey} S={S} />
         <DrivewayArrows plan={plan} survey={survey} S={S} />
 
         {/* Drawing in progress */}
@@ -3331,6 +3421,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         <KeyChip>
           <GroundKey on={showGround} onChange={onShowGroundChange} lowest={isLowest} floor={!noFloor && !houseless} works={worksTab && !!earth && earth.result.cut + earth.result.fill > 0.01}>
             {contours?.any && <ContoursKey on={finishedOn} onChange={changeFinished} interval={contours.minor} />}
+            {survey.madeContours && <p className="small muted made-contours">Contours drawn from the spot levels (the file had none)</p>}
             {setbacksSwitch && <SetbacksKey on={setbacksSwitch.on} onChange={setbacksSwitch.onChange} />}
             {comments.key}
             {(!!plan.sketch?.length || tool === 'sketch') && <SketchKey on={sketchShown} onChange={setSketchShown} plan={plan} />}
@@ -3376,7 +3467,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
                             ? onPlaceTab
                               ? PLACE_SELECT_HINT
                               : EARTH_SELECT_HINT
-                            : (rectRoom.hint ?? sk.hint ?? (tool === 'area' && groundTabs && areaDefault === 'driveway' ? DRIVEWAY_HINT : HINTS[tool]))),
+                            : (rectRoom.hint ?? sk.hint ?? ld.hint ?? (tool === 'area' && groundTabs && areaDefault === 'driveway' ? DRIVEWAY_HINT : HINTS[tool]))),
                 )}
           />
         )}

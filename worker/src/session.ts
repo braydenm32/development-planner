@@ -110,5 +110,27 @@ export async function rateLimit(env: Env, key: string, limit: number, windowMs: 
   }
 }
 
-/** The address a request came from (Cloudflare sets it; local runs have none). */
-export const clientIp = (req: Request) => req.headers.get('cf-connecting-ip') ?? 'local'
+/**
+ * The address a request came from (Cloudflare sets it; local runs have none), as the rate limits
+ * count it. An IPv6 address counts by its /64: one connection is usually given a whole /64, so
+ * counting each address alone would let one person step round every per-address limit.
+ */
+export const clientIp = (req: Request) => ipKey(req.headers.get('cf-connecting-ip') ?? 'local')
+
+/** An IPv4 address as it is; an IPv6 one as its first four groups and "::/64". */
+export function ipKey(ip: string): string {
+  if (!ip.includes(':')) return ip
+  // An IPv4 address written as IPv6 (::ffff:1.2.3.4) is that IPv4 address.
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip)
+  if (mapped) return mapped[1]
+  const [head, tail = ''] = ip.toLowerCase().split('%')[0].split('::')
+  const a = head ? head.split(':') : []
+  const b = tail ? tail.split(':') : []
+  const missing = ip.includes('::') ? 8 - a.length - b.length : 0
+  const groups = [...a, ...Array<string>(Math.max(0, missing)).fill('0'), ...b]
+  if (groups.length < 4 || groups.slice(0, 4).some(g => !/^[0-9a-f]{1,4}$/.test(g))) return ip
+  return `${groups
+    .slice(0, 4)
+    .map(g => g.replace(/^0+(?=.)/, ''))
+    .join(':')}::/64`
+}

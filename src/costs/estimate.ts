@@ -16,9 +16,9 @@ import { CHOICE_GROUPS, CHOICES, choiceRate, finishFactor, finishGuide, finishLe
 export interface Target {
   /**
    * floor: the floor being shown; ground: the lowest floor; walls, openings, rooms, areas, roofs,
-   * retaining, stairs: those items by id; cut and fill: where the ground is dug or filled.
+   * retaining, stairs, furniture (a tank, an alfresco): those items by id; cut and fill: where the ground is dug or filled.
    */
-  kind: 'floor' | 'ground' | 'walls' | 'openings' | 'rooms' | 'areas' | 'roofs' | 'retaining' | 'stairs' | 'cut' | 'fill'
+  kind: 'floor' | 'ground' | 'walls' | 'openings' | 'rooms' | 'areas' | 'roofs' | 'retaining' | 'stairs' | 'furniture' | 'cut' | 'fill'
   ids?: string[]
 }
 
@@ -198,9 +198,16 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   const e = q.earth
   const noEarth = 'Nothing levelled yet: draw the house’s walls'
   add('cut', 'cut', e?.cut ?? 0, { label: 'Dig out (cut)', from: 'From Design › Ground', dp: 1, target: { kind: 'cut' }, at: 'design/ground/levelling', missing: e ? null : noEarth })
+  // Paths, steps, beds and fence posts dig and fill earth of their own (src/landscape): lines of
+  // their own, and in the earth that's taken away or brought in with the rest.
+  const land = q.landscape ?? null
+  const landCut = land?.cut ?? 0
+  const landFill = land?.fill ?? 0
+  const moved = !!e || landCut + landFill >= 0.05
+  const net = (e?.net ?? 0) + landCut - landFill
   // Fill comes from the site's own cut as far as that goes, placed and compacted at the fill rate;
   // only the rest is brought in, at the import rate, which already has placing and compacting in it.
-  const imported = e && e.net <= -0.05 ? -e.net : 0
+  const imported = moved && net <= -0.05 ? -net : 0
   add('fill', 'fill', e ? Math.max(0, e.fill - imported) : 0, {
     label: 'Fill from the site, placed and compacted',
     from: imported > 0 ? 'Fill, less what’s brought in, from Design › Ground' : 'From Design › Ground',
@@ -209,11 +216,29 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     at: 'design/ground/levelling',
     missing: e ? null : noEarth,
   })
+  if (landCut >= 0.05)
+    add('land-cut', 'cut', landCut, { label: 'Dig out for paths, steps, garden beds and fence posts', from: 'The landscaping, from Design › Ground › Levelling', dp: 1, at: 'design/ground/levelling' })
+  // What the house's fill doesn't take of what's brought in is the landscaping's.
+  const landFromSite = Math.max(0, landFill - Math.max(0, imported - (e?.fill ?? 0)))
+  if (landFromSite >= 0.05)
+    add('land-fill', 'fill', landFromSite, { label: 'Fill under paths and steps, placed and compacted', from: 'The landscaping, from Design › Ground › Levelling', dp: 1, at: 'design/ground/levelling' })
+  // Topsoil comes off the disturbed ground first (CE-14): stockpiled to spread back, or carted away.
+  const soil = e?.topsoil ?? null
+  if (soil && soil.volume >= 0.05)
+    add('topsoil', 'topsoil', soil.area, {
+      label: `Strip ${Math.round(soil.depth * 1000)} mm of topsoil, ${soil.away ? 'to cart away' : 'kept on site to spread back'}`,
+      from: `The ground the works disturb, ${soil.volume.toFixed(1)} m³ in the ground, from Design › Ground`,
+      dp: 1,
+      target: { kind: 'cut' },
+      at: 'design/ground/levelling',
+    })
   // Spare earth goes on the trucks loose: dug earth bulks up (BULKING), so it's priced at that volume.
-  if (e && e.net >= 0.05)
-    add('spoil', 'spoil', looseVolume(e.net), {
+  const leftOver = moved && net >= 0.05 ? net : 0
+  const away = leftOver + (soil?.away ? soil.volume : 0)
+  if (moved && away >= 0.05)
+    add('spoil', 'spoil', looseVolume(away), {
       label: 'Take away spare earth (loose)',
-      from: `Cut less fill, ${e.net.toFixed(1)} m³ in the ground, bulked up by ${Math.round((BULKING - 1) * 100)}% once dug`,
+      from: `${[leftOver > 0 && `cut less fill, ${leftOver.toFixed(1)} m³`, soil?.away && `topsoil, ${soil.volume.toFixed(1)} m³`].filter(Boolean).join(', and ').replace(/^./, c => c.toUpperCase())} in the ground, bulked up by ${Math.round((BULKING - 1) * 100)}% once dug`,
       dp: 1,
       target: { kind: 'cut' },
       at: 'design/ground/levelling',
@@ -330,6 +355,15 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       target: { kind: 'openings', ids: q.garageDoors.ids },
       at: 'design/plan',
     })
+  const stack = q.stackers
+  if (stack?.count)
+    add('door-stacker', 'door-stacker', stack.area, {
+      label: stack.count === 1 ? 'Glass sliding door' : 'Glass sliding doors',
+      from: `${plural(stack.count, 'stacker, slider or bifold')} in outside walls`,
+      dp: 2,
+      target: { kind: 'openings', ids: stack.ids },
+      at: 'design/plan',
+    })
   add('door-internal', 'door-internal', q.internalDoors.count, {
     label: 'Internal doors',
     from: plural(q.internalDoors.count, 'door'),
@@ -370,7 +404,20 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   // Services
   add('electrical', 'electrical', q.floorArea, { label: 'Electrical, lights and power', from: 'Per m² of floor', dp: 2, target: { kind: 'floor' }, at: 'design/more/rooms' })
   add('drainage', 'drainage', 1, { from: 'Allowance: sewer, stormwater and water' })
+  if (q.windows.count) add('window-coverings', 'window-coverings', 1, { label: 'Window coverings', from: 'Allowance: blinds and curtains' })
   if (wetCount) add('plumbing', 'plumbing', wetCount, { from: plural(wetCount, 'wet room'), target: { kind: 'rooms', ids: wetIds }, at: 'design/more/rooms' })
+  // The library's fixtures, where one is drawn (Design › Interior › Furniture). Kitchens, bathrooms
+  // and laundries are priced by the room above, so the benches, vanities and baths in them aren't.
+  const lib = q.library
+  const pieces = (ids: string[]): Target => ({ kind: 'furniture', ids })
+  const FURNITURE_AT = 'design/interior/furniture'
+  if (lib?.tanks.count)
+    add('rain-tank', 'rain-tank', lib.tanks.count, { label: lib.tanks.count === 1 ? 'Rainwater tank' : 'Rainwater tanks', from: `${plural(lib.tanks.count, 'tank')}, ${lib.tanks.litres.toLocaleString()} L`, target: pieces(lib.tanks.ids), at: FURNITURE_AT })
+  if (lib?.heatPumps.count) add('hot-water-heat-pump', 'hot-water-heat-pump', lib.heatPumps.count, { from: plural(lib.heatPumps.count, 'heat pump'), target: pieces(lib.heatPumps.ids), at: FURNITURE_AT })
+  // Heating and cooling: the drawn split systems where there are any, else an allowance.
+  if (!lib?.airCon.count && q.floorArea > 0) add('heating-cooling', 'heating-cooling', 1, { from: 'Allowance: no air conditioners drawn' })
+  if (lib?.airCon.count)
+    add('air-con', 'air-con', lib.airCon.count, { label: lib.airCon.count === 1 ? 'Split-system air conditioner' : 'Split-system air conditioners', from: plural(lib.airCon.count, 'outdoor unit'), target: pieces(lib.airCon.ids), at: FURNITURE_AT })
 
   // Outside
   const outdoor = [
@@ -383,6 +430,25 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     const c = q.outdoor[kind]
     if (!c.count) continue
     add(id, id, c.area, { label: c.count === 1 && kind !== 'garden' ? label.replace(/s$/, '') : label, from: kind === 'driveway' ? 'From Design › Driveway' : listOf(c.names), dp: 2, target: { kind: 'areas', ids: c.ids }, at })
+  }
+
+  // Landscaping: paths by paving, steps by what they're built of, beds' edges and soil, fences by type.
+  if (land) {
+    const at = 'design/plan'
+    for (const [kind, c] of Object.entries(land.paths)) if (c.count) add(`path-${kind}`, `path-${kind}` as RateId, c.area, { from: c.count === 1 ? '1 path' : `${c.count} paths`, dp: 2, at })
+    for (const [kind, c] of Object.entries(land.steps))
+      if (c.count) add(`steps-${kind}`, `steps-${kind}` as RateId, c.metres, { from: `${plural(c.risers, 'step')} in ${plural(c.count, 'flight')}, each step’s width added up`, dp: 1, at })
+    for (const [kind, c] of Object.entries(land.beds)) if (c.count) add(`bed-${kind}`, `bed-${kind}` as RateId, c.face, { from: plural(c.count, 'garden bed'), dp: 1, at })
+    if (land.soil >= 0.05) add('garden-soil', 'garden-soil', land.soil, { from: 'Raised garden beds, filled to their edges', dp: 1, at })
+    for (const [kind, c] of Object.entries(land.fences)) if (c.count) add(`fence-${kind}`, `fence-${kind}` as RateId, c.length, { from: plural(c.count, 'fence'), dp: 1, at })
+  }
+  if (lib?.alfresco.count) {
+    add('alfresco', 'alfresco', lib.alfresco.area, { label: lib.alfresco.count === 1 ? 'Alfresco roof' : 'Alfresco roofs', from: plural(lib.alfresco.count, 'alfresco'), dp: 2, target: pieces(lib.alfresco.ids), at: FURNITURE_AT })
+    if (lib.alfresco.lined.count) add('alfresco-ceiling', 'alfresco-ceiling', lib.alfresco.lined.area, { from: 'Under the alfresco roof', dp: 2, target: pieces(lib.alfresco.lined.ids), at: FURNITURE_AT })
+  }
+  if (lib?.pergola.count) {
+    add('pergola', 'pergola', lib.pergola.area, { label: lib.pergola.count === 1 ? 'Pergola' : 'Pergolas', from: plural(lib.pergola.count, 'pergola'), dp: 2, target: pieces(lib.pergola.ids), at: FURNITURE_AT })
+    if (lib.pergola.clear.count) add('pergola-cover', 'pergola-cover', lib.pergola.clear.area, { from: 'On the pergola', dp: 2, target: pieces(lib.pergola.clear.ids), at: FURNITURE_AT })
   }
 
   // Fees and allowances
@@ -538,5 +604,5 @@ export const CHOICE_LINES: Record<ChoiceGroup, string[]> = {
   walls: ['cladding'],
   roof: ['roof'],
   windows: ['windows'],
-  finish: ['door-internal', 'linings', 'fix-out', 'floor-finishes', 'kitchen', 'bathroom', 'laundry', 'toilet'],
+  finish: ['windows', 'door-external', 'door-internal', 'linings', 'fix-out', 'floor-finishes', 'kitchen', 'bathroom', 'laundry', 'toilet', 'electrical', 'window-coverings'],
 }

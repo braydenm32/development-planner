@@ -1,9 +1,11 @@
 // A picked roof's newer fields: whether it follows the walls under it (with Fit to walls again
-// when it doesn't), a Dutch gable's gablet, and its dormers.
+// when it doesn't), a Dutch gable's gablet, and its dormers (added in the middle of a free side, or
+// placed by a click on a side of the roof on the plan; each with its own front wall and setback).
 
-import { DEFAULT_GABLET, MAX_GABLET, MIN_GABLET, type RoofGeometry } from '../plan/roof'
+import { useEffect } from 'react'
+import { DEFAULT_GABLET, DORMER_FRONT, DORMER_SETBACK, MAX_GABLET, MIN_GABLET, type RoofGeometry } from '../plan/roof'
 import type { Dormer, Plan, Roof } from '../plan/model'
-import { dormerSides, newDormer } from '../plan/dormers'
+import { dormerFit, dormerMisfitText, dormerSides, newDormer, placeDormer, useDormerPlace } from '../plan/dormers'
 import { roofFollowsWalls } from '../plan/roofFollow'
 import { forTouch } from '../phone/words'
 import { Num, Select } from './fields'
@@ -40,6 +42,9 @@ const TYPES: { id: Dormer['type']; label: string }[] = [
 ]
 
 export function DormerFields({ plan, roof, g, set }: { plan: Plan; roof: Roof; g: RoofGeometry; set: (patch: Partial<Roof>) => void }) {
+  const placing = useDormerPlace(s => s.roof === roof.id)
+  // Placing stops when the card goes (another thing picked, the roof deleted) or shows another roof.
+  useEffect(() => () => placeDormer(null), [roof.id])
   if (roof.type !== 'hip' && roof.type !== 'gable' && roof.type !== 'dutch') return null
   const dormers = roof.dormers ?? []
   const sides = dormerSides(plan, roof)
@@ -52,14 +57,32 @@ export function DormerFields({ plan, roof, g, set }: { plan: Plan; roof: Roof; g
         const side = sides.find(s => s.id === d.edge)
         const options = side ? sides : [{ id: d.edge, label: 'A gable end (move it to a side)', length: 0 }, ...sides]
         const length = side?.length ?? 0
+        // Only asked when the roof leaves one out, so a roof whose dormers fit builds nothing more.
+        const fit = g.issues?.length ? dormerFit(roof, d) : null
         return (
           <fieldset key={d.id} className="dormer">
             <legend>Dormer {k + 1}</legend>
+            {fit && !fit.fits && (
+              <>
+                <p className="notice small" role="note">
+                  {dormerMisfitText(roof, fit, `Dormer ${k + 1}`)}
+                </p>
+                {fit.pitch !== null && (
+                  <div className="row">
+                    <button className="secondary" onClick={() => set({ pitch: fit.pitch! })}>
+                      Make the roof {fit.pitch}°
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
             <Select<number> label="On the" value={d.edge} options={options} onChange={edge => change(d.id, { edge })} />
             <Select<Dormer['type']> label="Type" value={d.type} options={TYPES} onChange={type => change(d.id, { type, ...(type === 'shed' && d.pitch >= roof.pitch ? { pitch: Math.max(3, Math.min(5, roof.pitch - 5)) } : {}) })} />
             <Num label="Width" unit="mm" value={d.width} min={0.6} max={Math.max(0.6, length)} onCommit={width => change(d.id, { width })} />
             {length > 0 && <Num label="Middle, from the left corner" unit="mm" value={d.at * length} min={0} max={length} onCommit={v => change(d.id, { at: v / length })} />}
             <Num label="Pitch" unit="°" value={d.pitch} min={1} max={75} onCommit={pitch => change(d.id, { pitch })} />
+            <Num label="Front wall height" unit="mm" value={d.front ?? DORMER_FRONT} min={0.3} max={3} onCommit={front => change(d.id, { front })} />
+            <Num label="Set back from the wall" unit="mm" value={d.setback ?? DORMER_SETBACK} min={0} max={3} onCommit={setback => change(d.id, { setback })} />
             <div className="row">
               <button className="secondary" onClick={() => set({ dormers: dormers.filter(x => x.id !== d.id) })}>
                 Remove dormer
@@ -68,19 +91,19 @@ export function DormerFields({ plan, roof, g, set }: { plan: Plan; roof: Roof; g
           </fieldset>
         )
       })}
-      {g.issues?.map(t => (
-        <p key={t} className="notice small" role="note">
-          {t}
-        </p>
-      ))}
       {dormers.length > 0 && <p className="muted small explain">The left corner is on your left looking at that side from outside. A dormer’s own roof counts in the roof area, less the roof it stands on.</p>}
       {add && (
         <div className="row">
           <button className="secondary" onClick={() => set({ dormers: [...dormers, add] })}>
             Add a dormer
           </button>
+          {/* Or put it where it goes: a click on one of the roof's sides, along it where the click is. */}
+          <button className="secondary" aria-pressed={placing} onClick={() => placeDormer(placing ? null : roof.id)}>
+            {placing ? 'Stop placing' : forTouch('Click to place')}
+          </button>
         </div>
       )}
+      {placing && <p className="notice small" role="status">{forTouch('Click one of the roof’s sides on the plan, where along it the dormer goes.')}</p>}
     </div>
   )
 }

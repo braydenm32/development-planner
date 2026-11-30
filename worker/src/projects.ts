@@ -32,6 +32,16 @@ export const kvKey = (user: string, hash: string, part: number) => `b:${user}:${
 /** The most one person may keep, in MB, unless QUOTA_MB says otherwise: 20 people fill the free plan's 1 GB of KV. */
 export const QUOTA_MB_DEFAULT = 50
 export const quota = (env: Env) => (Number(env.QUOTA_MB) > 0 ? Number(env.QUOTA_MB) : QUOTA_MB_DEFAULT) * 1024 * 1024
+/** The account's quota, used up. */
+const full = (env: Env) =>
+  new HttpError(413, 'quota', `The cloud is full for this account (${Math.round(quota(env) / 1024 / 1024)} MB). Delete projects you no longer need from Archived, then try again.`)
+
+/**
+ * SQL for a blob going in: what the account keeps besides it, plus its size, is within the quota
+ * (binds: user, hash, size, quota). One statement, so two uploads at once can't both pass.
+ */
+const FITS = '(SELECT COALESCE(SUM(size), 0) FROM blobs WHERE user_id = ? AND hash <> ?) + ? <= ?'
+
 /** How much one person keeps now, in bytes: every blob, in D1 or KV, used or waiting to be tidied. */
 export async function storageUsed(env: Env, user: string): Promise<number> {
   return (await env.DB.prepare('SELECT COALESCE(SUM(size), 0) AS total FROM blobs WHERE user_id = ?').bind(user).first<{ total: number }>())?.total ?? 0
@@ -229,10 +239,8 @@ export async function putBlob(env: Env, req: Request, user: string, hash: string
     return json({ next: got, complete: got >= parts })
   }
   if (part > got) throw new HttpError(409, 'part-order', `Upload part ${got} first.`, { next: got })
-  if (!row) {
-    if ((await storageUsed(env, user)) + size > quota(env))
-      throw new HttpError(413, 'quota', `The cloud is full for this account (${Math.round(quota(env) / 1024 / 1024)} MB). Delete projects you no longer need from Archived, then try again.`)
-  }
+  // Checked here to refuse early, and again as the row goes in (FITS), so uploads at the same moment can't pass it together.
+  if (!row && (await storageUsed(env, user)) + size > quota(env)) throw full(env)
   const want = partLength(size, part)
   const bytes = await readBytes(req, want)
   if (bytes.byteLength !== want) throw bad('The upload was cut short.')
@@ -244,18 +252,27 @@ export async function putBlob(env: Env, req: Request, user: string, hash: string
     } catch {
       throw bad('A record has to be text.')
     }
-    await env.DB.prepare('INSERT INTO blobs (user_id, hash, size, parts, got, inline, used) VALUES (?, ?, ?, 1, 1, ?, ?) ON CONFLICT(user_id, hash) DO UPDATE SET got = 1, inline = excluded.inline, used = excluded.used')
-      .bind(user, hash, size, text, now)
+    const res = await env.DB.prepare(
+      `INSERT INTO blobs (user_id, hash, size, parts, got, inline, used) SELECT ?, ?, ?, 1, 1, ?, ? WHERE ${FITS} ON CONFLICT(user_id, hash) DO UPDATE SET got = 1, inline = excluded.inline, used = excluded.used`,
+    )
+      .bind(user, hash, size, text, now, user, hash, size, quota(env))
       .run()
+    if (!res.meta.changes) throw full(env)
     return json({ next: 1, complete: true })
   }
 
   await env.BLOBS.put(kvKey(user, hash, part), bytes)
-  if (part === 0)
-    await env.DB.prepare('INSERT INTO blobs (user_id, hash, size, parts, got, inline, used) VALUES (?, ?, ?, ?, 1, NULL, ?) ON CONFLICT(user_id, hash) DO UPDATE SET got = MAX(blobs.got, 1), used = excluded.used')
-      .bind(user, hash, size, parts, now)
+  if (part === 0) {
+    const res = await env.DB.prepare(
+      `INSERT INTO blobs (user_id, hash, size, parts, got, inline, used) SELECT ?, ?, ?, ?, 1, NULL, ? WHERE ${FITS} ON CONFLICT(user_id, hash) DO UPDATE SET got = MAX(blobs.got, 1), used = excluded.used`,
+    )
+      .bind(user, hash, size, parts, now, user, hash, size, quota(env))
       .run()
-  else await env.DB.prepare('UPDATE blobs SET got = ?, used = ? WHERE user_id = ? AND hash = ? AND got = ?').bind(part + 1, now, user, hash, part).run()
+    if (!res.meta.changes) {
+      await env.BLOBS.delete(kvKey(user, hash, part))
+      throw full(env)
+    }
+  } else await env.DB.prepare('UPDATE blobs SET got = ?, used = ? WHERE user_id = ? AND hash = ? AND got = ?').bind(part + 1, now, user, hash, part).run()
   return json({ next: part + 1, complete: part + 1 >= parts })
 }
 

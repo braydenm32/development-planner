@@ -10,10 +10,14 @@ import { levelById } from '../plan/model'
 import { pickTool, useLoaded, type Loaded } from '../shell/useSite'
 import { Waiting } from '../shell/tabs/Waiting'
 import { setStormwater, stormwaterOf } from './model'
+import { TankOffer } from './TankOffer'
 import {
   destinationText,
   fallReport,
+  KERB_MAX_FLOW,
+  KERB_PIPE_MM,
   litresFromRain,
+  osdCall,
   rainHeldByTank,
   roofCatchments,
   SOURCES,
@@ -106,6 +110,7 @@ function Stormwater({ d }: { d: Loaded }) {
 
       <h3>Rainwater tank</h3>
       <Num label="Tank size you’re planning" value={sw.tankLitres} unit="L" decimals={0} min={0} onCommit={v => setStormwater({ tankLitres: Math.round(v) })} />
+      <TankOffer plan={plan} />
       {roofs.length > 1 && (
         <>
           <div className="muted small">Roofs that drain to the tank</div>
@@ -149,6 +154,19 @@ function Stormwater({ d }: { d: Loaded }) {
           when it rains, so the real catch is less.
         </p>
       </details>
+
+      <h3>On-site detention</h3>
+      {roofs.length ? (
+        <OsdNote roofArea={total} />
+      ) : (
+        <p className="muted small">Draw a roof to see whether council is likely to ask for on-site detention.</p>
+      )}
+      {report.verdict === 'street' && (
+        <p className="muted small">
+          To the kerb: up to {KERB_MAX_FLOW.value} L/s can go to the street gutter by gravity, through {KERB_PIPE_MM.value} mm pipes, at most two at each end of the
+          site. <span className="muted">({KERB_MAX_FLOW.clause})</span>
+        </p>
+      )}
 
       <h3>Fall of the block</h3>
       <dl className="stats">
@@ -207,7 +225,7 @@ function Stormwater({ d }: { d: Loaded }) {
         </p>
         <ul className="drainage-sources">
           {SOURCES.map(s => (
-            <li key={s.instrument}>
+            <li key={`${s.instrument} ${s.clause ?? ''}`}>
               <div>
                 <span className={`conf ${s.confidence}`} title={CONFIDENCE_TIP[s.confidence]}>
                   {CONFIDENCE_TEXT[s.confidence]}
@@ -229,5 +247,21 @@ function Stormwater({ d }: { d: Loaded }) {
         </ul>
       </details>
     </div>
+  )
+}
+
+/** Wollongong DCP E14's area test for on-site detention, with its clause beside it. */
+function OsdNote({ roofArea }: { roofArea: number }) {
+  const c = osdCall(roofArea)
+  return (
+    <>
+      <p className={c.likely ? 'notice small' : 'small'}>
+        {c.text} <span className="muted">(Wollongong DCP E14 {c.clause})</span>
+      </p>
+      <p className="muted small explain">
+        It isn’t needed on land inside the 5 year flood extent, in rural and environmental zones, or in the lower-catchment areas council maps (E14 10.1.2(a)).
+        Without it, the DA needs a written reason.
+      </p>
+    </>
   )
 }

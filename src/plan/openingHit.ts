@@ -5,7 +5,7 @@
 
 import type { Vec2 } from '../lib/geom'
 import { pointOnWall, wallDir, type Opening, type Wall } from './model'
-import { openingStyle } from './openingStyles'
+import { openingStyle, slidesInWall } from './openingStyles'
 
 /** The opening's own frame: `along` from its near jamb, `out` to the wall's left (as the symbol is drawn). */
 function local(o: Opening, w: Wall, p: Vec2) {
@@ -20,12 +20,12 @@ function local(o: Opening, w: Wall, p: Vec2) {
 /**
  * Whether `p` is on the swing of a door: the quarter circle its leaf sweeps (two of them for a
  * pair), or the panels of a bifold folded back, on the side it opens to. `tol` is the slack in
- * metres. Sliding doors, garage doors, windows and plain openings stay in their wall.
+ * metres. Sliding and stacker doors, garage doors, windows and plain openings stay in their wall.
  */
 export function onSwing(o: Opening, w: Wall, p: Vec2, tol: number): boolean {
   if (o.kind !== 'door') return false
   const style = openingStyle(o)
-  if (style === 'sliding') return false
+  if (slidesInWall(style)) return false
   const { along, out } = local(o, w, p)
   const ht = w.thickness / 2 + 0.005
   const side = o.flipSwing ? -1 : 1

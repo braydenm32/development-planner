@@ -34,12 +34,12 @@ export const BASIX_LINKS: BasixLink[] = [
     note: 'The standards in force from 1 Oct 2023; page updated 10 Mar 2025, read 8 Nov 2026.',
   },
   {
-    // The research notes record the tool as a login-only web form on the planning portal and give no
-    // address for it; this is the portal's BASIX landing page, which could not be opened from here.
+    // The owner chose this page as the way into BASIX on the planning portal (30 Nov 2026). It
+    // could not be opened from here, so it stays marked as not yet confirmed.
     label: 'BASIX on the NSW Planning Portal (the tool needs a login)',
-    url: 'https://www.planningportal.nsw.gov.au/basix',
+    url: 'https://www.planningportal.nsw.gov.au/development-and-assessment/basix',
     confidence: 'unverified',
-    note: 'The official tool. Address not confirmed in the research notes; if it moves, search the portal for BASIX.',
+    note: 'The planning portal\'s BASIX page, which leads to the official tool. If it moves, search the portal for BASIX.',
   },
 ]
 

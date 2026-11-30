@@ -8,7 +8,7 @@ import { navigate } from '../nav/router'
 import { ensureProjects, projectSync } from '../projects/session'
 import type { ProjectMeta } from '../projects/types'
 import { showToast } from '../safety/store'
-import { createCloudApi, isOffline, type CloudApi, type CloudUser, type Signup } from './api'
+import { createCloudApi, isOffline, type CloudApi, type CloudUser, type LinkCheck, type Signup } from './api'
 import { createCloudProjectStore } from './cloudStore'
 import { isDesktop, openUrl } from '../desktop/bridge'
 import { setAppToken } from './endpoint'
@@ -47,6 +47,8 @@ export interface CloudState {
   signup: Signup
   /** Whether this cloud can email sign-in codes; every email option shows only then. */
   email: boolean
+  /** Whether it asks for the Turnstile check on sign-up and email codes (the desktop window then sends email sign-in to the browser). */
+  human: boolean
   user: CloudUser | null
   sync: SyncState
   notices: SyncNotice[]
@@ -61,8 +63,12 @@ export interface CloudState {
   code: { value: string; first: boolean } | null
   /** The desktop app: the sign-in link it is waiting on, with the code to check in the browser. */
   appLink: { code: string; url: string } | null
-  /** The website: the code of a desktop app waiting to be let in (from the link it opened). */
-  approve: string | null
+  /**
+   * The website, opened from a desktop app's link: an app is waiting to be let in. `link` is its
+   * link once the person has typed the code the app shows and it checked out; the address never
+   * carries the code, so a link someone sends can't be let in with a click.
+   */
+  approve: { link: LinkCheck | null } | null
   /** A passkey step is running. */
   busy: boolean
   /** What went wrong in the open sheet, in plain words. */
@@ -75,6 +81,7 @@ export const useCloud = create<CloudState>(() => ({
   phase: 'checking',
   signup: 'closed',
   email: false,
+  human: false,
   user: null,
   sync: IDLE,
   notices: [],
@@ -161,7 +168,7 @@ export function startCloud(): Promise<void> {
       return
     }
     if (!health) return void set({ phase: 'unavailable' })
-    set({ signup: health.signup, email: health.email, approve: takeApproval() })
+    set({ signup: health.signup, email: health.email, human: health.human, approve: takeApproval() })
     const user = await api.session().catch(() => null)
     if (!user) {
       setHint(null)
@@ -175,15 +182,36 @@ export function startCloud(): Promise<void> {
   return starting
 }
 
-/** The desktop app's code in this page's address (?app-link=…), taken out of the address once read. */
-function takeApproval(): string | null {
-  if (typeof location === 'undefined' || isDesktop()) return null
+/**
+ * Whether this page is inside another page's frame. Another site could frame it at
+ * /?app-link=CODE and trick a click on "Let the app in", so a framed page never asks.
+ */
+export function framed(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return window.top !== window.self
+  } catch {
+    return true
+  }
+}
+
+/**
+ * Whether this page was opened from the desktop app's link (?app-link), taken out of the address
+ * once read. Any code in it (older apps put one there) is ignored: the person types it.
+ */
+function takeApproval(): { link: null } | null {
+  if (typeof location === 'undefined' || isDesktop() || framed()) return null
   const u = new URL(location.href)
-  const code = u.searchParams.get('app-link')
-  if (code === null) return null
+  if (!u.searchParams.has('app-link')) return null
   u.searchParams.delete('app-link')
   history.replaceState(history.state, '', u)
-  return /^[A-Za-z0-9 -]{8,12}$/.test(code) ? code.toUpperCase() : null
+  return { link: null }
+}
+
+/** A desktop app's code as typed ("k7qx 3mpa"): upper case, with its dash; null if it can't be one. */
+export function typedLinkCode(raw: string): string | null {
+  const s = raw.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  return /^[A-HJKMNP-Z2-9]{8}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4)}` : null
 }
 
 async function refreshLists() {
@@ -344,9 +372,24 @@ export const cloudActions = {
     if (url) void openUrl(url).catch(() => undefined)
   },
 
-  /** The website, signed in: let the desktop app showing this code in. */
+  /** The website, signed in: check the code the person typed from the desktop app, to show when and where it was asked for. */
+  async checkAppCode(typed: string) {
+    const code = typedLinkCode(typed)
+    if (!code) return void set({ problem: 'A code is 8 letters and numbers, like K7QX-3MPA. Type the one the desktop app shows.' })
+    const link = await step(async () => (await api.linkCheck(code)) ?? false, emailTrouble)
+    if (link === null) return
+    if (link === false) return void set({ problem: 'That code isn’t one a desktop app is showing now. Check it, or start again in the app.' })
+    set({ approve: { link }, problem: null })
+  },
+
+  /** Back to typing the code (it wasn't the right one). */
+  retypeAppCode() {
+    if (get().approve) set({ approve: { link: null }, problem: null })
+  },
+
+  /** The website, signed in: let in the desktop app whose code was typed and checked. */
   async approveApp() {
-    const code = get().approve
+    const code = get().approve?.link?.code
     if (!code) return
     const done = await step(async () => (await api.linkApprove(code), true), emailTrouble)
     if (!done) return

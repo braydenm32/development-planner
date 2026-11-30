@@ -5,6 +5,7 @@ import { normalizeFinishes, normalizeWallFinishList, type Finishes, type WallFin
 import type { Stormwater } from '../drainage/model'
 import type { Vec2 } from '../lib/geom'
 import { normalizeGrading, type Grading } from '../grading/model'
+import { landscapeField, type LandPiece } from '../landscape/model'
 import type { SiteLocation } from '../sun/location'
 import { LEVEL_AREA_PAST_SLAB, STEEPEST_FILL_BATTER } from './builderDefaults'
 import { levelBuildsAs, migrateFloorTypes, type FloorTypeId, type LevelFloor } from './floorTypes'
@@ -62,6 +63,8 @@ export interface Plan {
   sketchNames?: Partial<Record<SketchColour, string>>
   /** Ground painted with the Cut and Fill brushes (src/grading). Missing in plans without any. */
   grading?: Grading
+  /** Paths, outdoor steps, garden beds and fences on the ground (src/landscape). Missing in plans without any. */
+  landscape?: LandPiece[]
   /**
    * Each level keeps its own floor type, wherever it sits. Missing in plans saved before that,
    * whose levels above the lowest were all framed (see migrateFloorTypes); set when loaded.
@@ -275,6 +278,8 @@ export interface CrossingFacts {
   kerb?: { rl: number; from: 'typed' | 'state' }
   /** Kerb to boundary (m); missing takes the council's standard, or the app's. */
   footpath?: number
+  /** The design car the swept path drives in (src/plan/swept.ts); missing is the B85. */
+  car?: 'B85' | 'B99'
 }
 
 /** Where a driveway's street-end level comes from: the kerb, a surveyed spot level, or a typed RL. */
@@ -310,6 +315,10 @@ export interface Dormer {
   type: 'gable' | 'shed'
   /** Degrees from horizontal. A shed dormer's is lower than the roof's, so it runs back into it. */
   pitch: number
+  /** How tall its front wall stands above the roof there (m); missing is DORMER_FRONT (src/plan/roof.ts), 1.2 m. */
+  front?: number
+  /** How far its front wall stands in from the wall line (m); missing is DORMER_SETBACK, 0.6 m. */
+  setback?: number
 }
 
 /** A roof sitting on top of a level's walls. */
@@ -410,6 +419,8 @@ export interface Furniture {
    * Missing in older plans: it stands at its floor level, as drawn, and moves no earth.
    */
   ground?: PieceGround
+  /** Its own settings (a kitchen run's wall cupboards, a shower's screen: src/plan/furnitureCatalog.ts). Missing: the catalogue's. */
+  opts?: Record<string, string | boolean>
 }
 
 /** How a pool or tank sits: dug into the ground, or standing on a level base. Levels are RLs. */
@@ -463,6 +474,10 @@ export interface Earthworks {
    * its own. Missing means 'slope': batters at the slopes above (see src/plan/edges.ts).
    */
   edges?: Record<string, EdgeChoice>
+  /** Topsoil stripped off the ground the works disturb before they start (m); missing means TOPSOIL_STRIP (CE-14). */
+  topsoil?: number
+  /** The stripped topsoil goes off site on the trucks; missing keeps it on site to spread back. */
+  topsoilAway?: boolean
 }
 
 /**
@@ -578,6 +593,7 @@ export function normalizePlan(p: Plan): Plan {
     // Kept only when there are some, so older plans load exactly as they were saved.
     ...(Array.isArray(p.sections) ? { sections: p.sections.filter(isSectionLine) } : {}),
     ...(p.grading !== undefined ? gradingField(p.grading) : {}),
+    ...(p.landscape !== undefined ? landscapeField(p.landscape) : {}),
     ...(Array.isArray(p.sketch) ? { sketch: p.sketch.filter(isSketchItem).map(sketchColourField) } : {}),
     ...(p.sketchNames !== undefined ? { sketchNames: sketchNamesOf(p.sketchNames) } : {}),
     ...(p.finishes !== undefined ? { finishes: normalizeFinishes(p.finishes) } : {}),

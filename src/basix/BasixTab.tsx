@@ -9,6 +9,8 @@ import { projectTitle } from '../share/project'
 import { useLoaded, type Loaded } from '../shell/useSite'
 import { Waiting } from '../shell/tabs/Waiting'
 import { basixOf, setBasix, setBasixDone } from './model'
+import { TankOffer } from '../drainage/TankOffer'
+import { planHotWater } from '../plan/library'
 import { BASIX_LINKS, basixCsv, basixFileName, basixFacts, checklistRows, COOLING, FACADE_NAMES, FACADES, HEATING, HOT_WATER, LIGHTING, readyCount, WHEN_NEEDED } from './basix'
 import './basix.css'
 
@@ -32,6 +34,9 @@ function Basix({ d }: { d: Loaded }) {
   const facts = basixFacts(plan)
   const rows = checklistRows(facts, a)
   const ready = readyCount(rows, a)
+  // What the plan draws (Design › Interior › Furniture), offered as the answer.
+  const hotWater = planHotWater(plan)
+  const split = plan.furniture.some(f => f.kind === 'ac-outdoor')
   const download = () => {
     const title = projectTitle(plan)
     const date = new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -83,12 +88,13 @@ function Basix({ d }: { d: Loaded }) {
               ) : (
                 <div className="basix-value">{r.value}</div>
               )}
+              {r.id === 'roof-tank' && <TankOffer plan={plan} />}
               <p className="muted small">{r.why}</p>
             </li>
           ))}
       </ul>
       <p className="muted small">
-        Windows and glass doors count where they sit on an outside wall: sliding, bifold and double doors are glass unless you untick Glass door on the door’s card, and any other door counts once you tick it. Give a room the Living, Kitchen or Dining type and its orientation shows. Roof and tank come from{' '}
+        Windows and glass doors count where they sit on an outside wall: sliding, stacker, bifold and double doors are glass unless you untick Glass door on the door’s card, and any other door counts once you tick it. Give a room the Living, Kitchen or Dining type and its orientation shows. Roof and tank come from{' '}
         <button className="link" onClick={() => navigate({ kind: 'app', area: 'review', tab: 'stormwater', view: 'plan' })}>
           Review › Stormwater
         </button>
@@ -107,8 +113,24 @@ function Basix({ d }: { d: Loaded }) {
               </label>
               {r.id === 'insulation' && <TextField label="Ceiling, walls, floor (R-values)" value={a.insulation ?? ''} onCommit={v => setBasix({ insulation: v })} />}
               {r.id === 'hot-water' && <Select label="System" value={a.hotWater ?? 'undecided'} options={HOT_WATER} onChange={v => setBasix({ hotWater: v })} />}
+              {r.id === 'hot-water' && hotWater && a.hotWater !== hotWater && (
+                <p className="small">
+                  The plan draws {hotWater === 'heat-pump' ? 'a heat pump' : 'an electric storage unit'}.{' '}
+                  <button className="link" onClick={() => setBasix({ hotWater })}>
+                    Use it
+                  </button>
+                </p>
+              )}
               {r.id === 'heating' && <Select label="Heating" value={a.heating ?? 'undecided'} options={HEATING} onChange={v => setBasix({ heating: v })} />}
               {r.id === 'cooling' && <Select label="Cooling" value={a.cooling ?? 'undecided'} options={COOLING} onChange={v => setBasix({ cooling: v })} />}
+              {r.id === 'cooling' && split && (a.cooling ?? 'undecided') === 'undecided' && (
+                <p className="small">
+                  The plan draws a split system’s outdoor unit.{' '}
+                  <button className="link" onClick={() => setBasix({ cooling: 'reverse-cycle' })}>
+                    Use reverse-cycle
+                  </button>
+                </p>
+              )}
               {r.id === 'lighting' && <Select label="Fittings" value={a.lighting ?? 'undecided'} options={LIGHTING} onChange={v => setBasix({ lighting: v })} />}
               {r.id === 'pool' && (
                 <>

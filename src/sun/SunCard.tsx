@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Icon } from '../nav/icons'
 import { navigate } from '../nav/router'
 import type { Plan } from '../plan/model'
-import { inNsw, locationOf, locationText } from './location'
+import { inNsw, locationText, useSiteLocation } from './location'
 import { clockText, compassPoint, sunAt, sunDay } from './solar'
 import { DAY_END, DAY_START, PLAY_MS, QUICK_DAYS, studyDate, useSun } from './store'
 import './sun.css'
@@ -30,8 +30,8 @@ export function SunCard({ plan, onHeight }: { plan: Plan; onHeight?: (h: number)
       onHeight(0)
     }
   }, [s.on, onHeight])
+  const location = useSiteLocation(plan)
   if (!s.on) return null
-  const location = locationOf(plan)
   const date = studyDate(s)
   const sun = sunAt(location.lat, location.lon, date, s.minutes)
   const day = sunDay(location.lat, location.lon, date)

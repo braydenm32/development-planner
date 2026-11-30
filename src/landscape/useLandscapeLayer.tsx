@@ -1,0 +1,409 @@
+// Landscaping on the plan, kept out of PlanEditor itself (as the sketch layer is): drawing paths,
+// outdoor steps, garden beds and fences with their tools, drawing what's there, and picking and
+// dragging a piece or one of its points with Select. PlanEditor hands this the pointer, clicks and
+// keys and renders what it returns. The pieces are kept in survey coordinates; the plan's frame
+// (the house's) is only how they're drawn, so they stay put when the house moves.
+
+import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { pointInPolygon, type Vec2 } from '../lib/geom'
+import type { Survey } from '../lib/survey'
+import { fromSite, toSite, type Plan } from '../plan/model'
+import type { SnapResult } from '../plan/snap'
+import { usePlan, type Tool } from '../plan/store'
+import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
+import { gradeWords, landFacts, lineLength, LANDING, stepsOutline, type Ground, type LandFacts } from './calc'
+import { addLand, isLandTool, landId, landOf, moveLand, type LandPiece, type LandTool } from './model'
+import { useLandDefaults } from './store'
+import './landscape.css'
+
+export type SnapAt = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean }) => SnapResult
+
+export interface LandArgs {
+  plan: Plan
+  survey: Pick<Survey, 'origin' | 'boundary'>
+  /** The finished ground, read at survey coordinates. */
+  ground: Ground
+  tool: Tool
+  S: (p: Vec2) => Vec2
+  k: number
+  snapAt: SnapAt
+  cursor: SnapResult | null
+  viewOnly: boolean
+  tag: (at: Vec2, lines: string[]) => ReactNode
+}
+
+const HINTS: Record<LandTool, string> = {
+  path: 'Click the start of the path, then each bend. Type a length in mm and press Enter. Double-click, Enter or Esc to finish. Its width, paving and fall are in its card.',
+  steps: 'Click the foot or the head of the steps, then the other end. The risers and goings are worked out from the ground at each end.',
+  bed: 'Click each corner of the garden bed; click the first again, double-click or press Enter to close it. Raised or sunk, its height and edge are in its card.',
+  fence: 'Click the start of the fence, then each corner. It snaps to the boundary’s corners and sides. Double-click, Enter or Esc to finish.',
+}
+
+/** A click this close to the last point (m) is the second click of a double-click. */
+const SAME_POINT = 0.005
+const dist = (a: Vec2, b: Vec2) => Math.hypot(b[0] - a[0], b[1] - a[1])
+const fmtMm = (m: number) => Math.round(m * 1000).toString()
+
+function segDist(p: Vec2, a: Vec2, b: Vec2): { d: number; at: Vec2 } {
+  const dx = b[0] - a[0]
+  const dy = b[1] - a[1]
+  const l2 = dx * dx + dy * dy
+  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
+  const at: Vec2 = [a[0] + t * dx, a[1] + t * dy]
+  return { d: dist(p, at), at }
+}
+
+const lineDist = (p: Vec2, pts: Vec2[]) => pts.slice(1).reduce((m, q, i) => Math.min(m, segDist(p, pts[i], q).d), Infinity)
+
+/** What a piece says on the plan beside it, in a few words. */
+export function landTag(f: LandFacts): string {
+  switch (f.kind) {
+    case 'path':
+      return f.facts.verdict === 'ok' ? `Path ${gradeWords(f.facts.steepest)}` : `Path ${gradeWords(f.facts.steepest)}: ${f.facts.verdict === 'steps' ? 'make it steps' : 'steep'}`
+    case 'steps':
+      return f.facts.risers ? `${f.facts.risers}R up${f.facts.short ? ', too short' : ''}` : 'Steps: level'
+    case 'bed':
+      return `${f.piece.sunk ? 'Sunk' : 'Raised'} bed ${fmtMm(f.piece.height)}`
+    case 'fence':
+      return `Fence ${(f.piece.height).toFixed(1)} m`
+  }
+}
+
+type Drag = { id: string; index: number } | { id: string; from: LandPiece; start: Vec2 }
+
+export function useLandscapeLayer(a: LandArgs) {
+  const { plan, survey, ground, tool, S, k, snapAt, cursor, viewOnly, tag } = a
+  const pl = plan.placement
+  const o = survey.origin
+  // Survey coordinates to the plan's frame and back.
+  const toPlan = (p: Vec2): Vec2 => fromSite([p[0] - o[0], p[1] - o[1]], pl, o)
+  const toAbs = (p: Vec2): Vec2 => {
+    const s = toSite(p, pl, o)
+    return [s[0] + o[0], s[1] + o[1]]
+  }
+  const pieces = landOf(plan)
+  const facts = useMemo(() => pieces.map(p => landFacts(p, ground, survey.boundary.map(b => [b[0] + o[0], b[1] + o[1]] as Vec2))), [pieces, ground, survey.boundary, o])
+  const selection = usePlan(s => s.selection)
+  const extra = usePlan(s => s.extra)
+  const defaults = useLandDefaults()
+  const active = !viewOnly && isLandTool(tool)
+  const key = `${tool}`
+  const [draftState, setDraft] = useState<{ key: string; pts: Vec2[]; typed: string }>({ key, pts: [], typed: '' })
+  const draft = draftState.key === key ? draftState : { key, pts: [], typed: '' }
+  const dragRef = useRef<Drag | null>(null)
+
+  const finish = () => setDraft({ key, pts: [], typed: '' })
+
+  /** Keep what's drawn as a new piece (in the plan's frame here), pick it so its card opens, and start again. */
+  const keep = (pts: Vec2[]) => {
+    const t = tool as LandTool
+    const abs = pts.map(toAbs)
+    let piece: LandPiece | null = null
+    if (t === 'path' && pts.length >= 2) piece = { id: landId('path'), kind: 'path', pts: abs, ...defaults.path }
+    if (t === 'fence' && pts.length >= 2) piece = { id: landId('fence'), kind: 'fence', pts: abs, height: defaults.fence.height, type: defaults.fence.type, ...(defaults.fence.raked ? { raked: true as const } : {}) }
+    if (t === 'steps' && pts.length === 2) piece = { id: landId('steps'), kind: 'steps', pts: [abs[0], abs[1]], ...defaults.steps }
+    if (t === 'bed' && pts.length >= 3) piece = { id: landId('bed'), kind: 'bed', pts: abs, height: defaults.bed.height, edge: defaults.bed.edge, ...(defaults.bed.sunk ? { sunk: true as const } : {}) }
+    finish()
+    if (!piece) return
+    const st = usePlan.getState()
+    st.commit(p => addLand(p, piece))
+    st.select({ type: 'land', id: piece.id })
+  }
+
+  const place = (p: Vec2) => {
+    const pts = draft.pts
+    const last = pts[pts.length - 1]
+    if (last && dist(last, p) < SAME_POINT) return
+    if (tool === 'bed' && pts.length >= 3 && dist(pts[0], p) < 6 / k) return keep(pts)
+    const next = [...pts, p]
+    if (tool === 'steps' && next.length === 2) return keep(next)
+    setDraft({ key, pts: next, typed: '' })
+  }
+
+  /** Snapped as every tool is; a fence snaps to the boundary's corners and sides too. */
+  const move = (world: Vec2, free: boolean): SnapResult => {
+    const s = snapAt(world, { anchor: draft.pts[draft.pts.length - 1] ?? null, points: draft.pts.slice(0, 1), free })
+    if (tool !== 'fence' || free || s.kind === 'end') return s
+    const ring = survey.boundary.map(b => fromSite(b, pl, o))
+    const tol = 8 / k
+    const corner = ring.find(c => dist(c, world) < tol)
+    if (corner) return { p: [corner[0], corner[1]], kind: 'end', guides: [] }
+    let best: Vec2 | null = null
+    let bestD = tol
+    ring.forEach((c, i) => {
+      const r = segDist(world, c, ring[(i + 1) % ring.length])
+      if (r.d < bestD) {
+        bestD = r.d
+        best = r.at
+      }
+    })
+    return best ? { p: best, kind: 'wall', guides: [] } : s
+  }
+
+  const click = (world: Vec2, free: boolean): boolean => {
+    if (!active) return false
+    place(move(world, free).p)
+    return true
+  }
+
+  const dblclick = (): boolean => {
+    if (!active) return false
+    if (draft.pts.length) keep(draft.pts)
+    return true
+  }
+
+  const key_ = (e: KeyboardEvent): boolean => {
+    if (!active) return false
+    const from = draft.pts[draft.pts.length - 1]
+    const next = from ? typedKey(draft.typed, e.key, true) : null
+    if (next !== null) {
+      setDraft({ ...draft, typed: next })
+      return true
+    }
+    if (e.key === 'Backspace' && draft.typed) {
+      setDraft({ ...draft, typed: draft.typed.slice(0, -1) })
+      return true
+    }
+    if (e.key === 'Backspace' && draft.pts.length) {
+      setDraft({ ...draft, pts: draft.pts.slice(0, -1) })
+      return true
+    }
+    if (draft.typed && e.key.length === 1 && !e.ctrlKey && !e.metaKey) return true
+    if (e.key === 'Enter') {
+      if (from && draft.typed) {
+        const p = typedPoint(from, cursor?.p ?? from, draft.typed)
+        if (p) place(p)
+        return true
+      }
+      if (draft.pts.length) {
+        keep(draft.pts)
+        return true
+      }
+      return false
+    }
+    if (e.key === 'Escape' && draft.pts.length) {
+      // A path or fence with two points or more is kept; anything shorter goes.
+      keep(draft.pts)
+      return true
+    }
+    return false
+  }
+
+  // ---- Picking and dragging ----
+
+  /** The piece under a point of the plan, if any: on a path or fence's line, in steps or a bed. */
+  const hit = (world: Vec2): LandPiece | null => {
+    const tol = 6 / k
+    // Fences and steps over paths over beds, as they're drawn.
+    const order = [...pieces].sort((x, y) => rank(y) - rank(x))
+    for (const p of order) {
+      const pts = p.pts.map(toPlan)
+      if (p.kind === 'fence' && lineDist(world, pts) < tol) return p
+      if (p.kind === 'steps' && pointInPolygon(world[0], world[1], stepsOutline(pts[0], pts[1], p.width))) return p
+      if (p.kind === 'path' && lineDist(world, pts) < p.width / 2 + tol) return p
+      if (p.kind === 'bed' && (pointInPolygon(world[0], world[1], pts) || lineDist(world, [...pts, pts[0]]) < tol)) return p
+    }
+    return null
+  }
+
+  /** A press with Select on a piece picks it and starts moving it. True when it took the press. */
+  const pick = (world: Vec2): boolean => {
+    const p = hit(world)
+    if (!p) return false
+    usePlan.getState().select({ type: 'land', id: p.id })
+    if (viewOnly) return true
+    usePlan.getState().beginGesture()
+    dragRef.current = { id: p.id, from: p, start: toAbs(world) }
+    return true
+  }
+
+  const single = !extra.length && selection?.type === 'land' ? pieces.find(p => p.id === selection.id) : undefined
+  const handlesShow = !!single && !viewOnly && tool === 'select'
+  const handleAt = (sx: number, sy: number) => (single && handlesShow ? single.pts.findIndex(p => Math.hypot(S(toPlan(p))[0] - sx, S(toPlan(p))[1] - sy) < 9) : -1)
+
+  const grabHandle = (sx: number, sy: number): boolean => {
+    const i = handleAt(sx, sy)
+    if (!single || i < 0) return false
+    usePlan.getState().beginGesture()
+    dragRef.current = { id: single.id, index: i }
+    return true
+  }
+
+  const drag = (world: Vec2, free: boolean): SnapResult | null => {
+    const d = dragRef.current
+    if (!d) return null
+    const st = usePlan.getState()
+    const set = (fn: (p: LandPiece) => LandPiece) => st.preview(pl => ({ ...pl, landscape: landOf(pl).map(x => (x.id === d.id ? fn(x) : x)) }))
+    if ('index' in d) {
+      const piece = pieces.find(x => x.id === d.id)
+      if (!piece) return null
+      const s = snapAt(world, { points: piece.pts.filter((_, i) => i !== d.index).map(toPlan), free })
+      const at = toAbs(s.p)
+      set(x => ({ ...x, pts: x.pts.map((q, i) => (i === d.index ? at : q)) }) as LandPiece)
+      return s
+    }
+    const now = toAbs(world)
+    const raw: Vec2 = [now[0] - d.start[0], now[1] - d.start[1]]
+    const delta: Vec2 = free ? raw : [Math.round(raw[0] * 100) / 100, Math.round(raw[1] * 100) / 100]
+    set(() => moveLand(d.from, delta))
+    return null
+  }
+
+  /** True when a drag of a piece was under way (PlanEditor ends the gesture). */
+  const release = () => {
+    const had = !!dragRef.current
+    dragRef.current = null
+    return had
+  }
+
+  // ---- Drawing ----
+
+  const isSel = (id: string) => (selection?.type === 'land' && selection.id === id) || extra.some(x => x.type === 'land' && x.id === id)
+  const path = (pts: Vec2[], close = false) => (pts.length ? `M${pts.map(p => S(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
+
+  const mark = (f: LandFacts): ReactNode => {
+    const p = f.piece
+    const pts = p.pts.map(toPlan)
+    const sel = isSel(p.id) ? ' selected' : ''
+    if (f.kind === 'bed') {
+      const piece = f.piece
+      return <path key={p.id} className={`land-bed${piece.sunk ? ' sunk' : ''} edge-${piece.edge}${sel}`} d={path(pts, true)} />
+    }
+    if (f.kind === 'path') {
+      const piece = f.piece
+      return (
+        <g key={p.id} className={`land-path paving-${piece.paving} ${f.facts.verdict}${sel}`}>
+          <path className="land-path-edge" d={path(pts)} style={{ strokeWidth: Math.max(2, piece.width * k + 2) }} />
+          <path className="land-path-fill" d={path(pts)} style={{ strokeWidth: Math.max(1, piece.width * k) }} />
+          {piece.fall && <path className="land-path-fall" d={path(pts)} />}
+        </g>
+      )
+    }
+    if (f.kind === 'steps') {
+      const piece = f.piece
+      const [a, b] = pts
+      const from = f.facts.bottom === 'a' ? a : b
+      const to = f.facts.bottom === 'a' ? b : a
+      const len = dist(a, b) || 1
+      const u: Vec2 = [(to[0] - from[0]) / len, (to[1] - from[1]) / len]
+      const n: Vec2 = [(-u[1] * piece.width) / 2, (u[0] * piece.width) / 2]
+      const lines = f.facts.nosings.slice(1).map(s => {
+        const c: Vec2 = [from[0] + u[0] * s, from[1] + u[1] * s]
+        return path([
+          [c[0] + n[0], c[1] + n[1]],
+          [c[0] - n[0], c[1] - n[1]],
+        ])
+      })
+      // The arrow points up the steps, from the foot.
+      const tip = S(to)
+      const base = S(from)
+      return (
+        <g key={p.id} className={`land-steps${f.facts.short ? ' short' : ''}${sel}`}>
+          <path className="land-steps-outline" d={path(stepsOutline(a, b, piece.width), true)} />
+          <path className="land-steps-treads" d={lines.join('')} />
+          <path className="land-steps-arrow" d={`M${base[0].toFixed(1)} ${base[1].toFixed(1)}L${tip[0].toFixed(1)} ${tip[1].toFixed(1)}`} />
+          <circle className="land-steps-tip" cx={tip[0]} cy={tip[1]} r={2.5} />
+        </g>
+      )
+    }
+    const piece = f.piece
+    const posts = f.facts.panels.flatMap((q, i) => (i === 0 ? [q.a, q.b] : [q.b])).map(toPlan)
+    return (
+      <g key={p.id} className={`land-fence type-${piece.type}${sel}`}>
+        <path className="land-fence-line" d={path(pts)} />
+        {posts.map((q, i) => {
+          const [x, y] = S(q)
+          return <rect key={i} className="land-fence-post" x={x - 2} y={y - 2} width={4} height={4} />
+        })}
+      </g>
+    )
+  }
+
+  const labels = facts.map(f => {
+    const pts = f.piece.pts.map(toPlan)
+    const mid = f.kind === 'bed' ? centre(pts) : midway(pts)
+    const [x, y] = S(mid)
+    return (
+      <text key={`${f.piece.id}-t`} className={`land-tag${f.kind === 'path' && f.facts.verdict !== 'ok' ? ` ${f.facts.verdict}` : ''}${f.kind === 'steps' && f.facts.short ? ' steps' : ''}`} x={x} y={y - 6}>
+        {landTag(f)}
+      </text>
+    )
+  })
+
+  const under: ReactNode = facts.length ? <g className="land-layer">{facts.filter(f => f.kind === 'bed' || f.kind === 'path').map(mark)}</g> : null
+
+  const preview = (() => {
+    if (!active || !cursor) return null
+    const last = draft.pts[draft.pts.length - 1]
+    const c = cursor.p
+    if (!last) return <circle className="land-start" cx={S(c)[0]} cy={S(c)[1]} r={3} />
+    const to = draft.typed ? typedPoint(last, c, draft.typed) : c
+    if (!to) return null
+    const run = [...draft.pts, to]
+    const total = lineLength(run)
+    const words =
+      tool === 'steps'
+        ? (() => {
+            const dz = ground(toAbs(to)) - ground(toAbs(draft.pts[0]))
+            return [`${fmtMm(dist(last, to))} mm long`, `${dz >= 0 ? 'Up' : 'Down'} ${fmtMm(Math.abs(dz))} mm`]
+          })()
+        : [draft.typed ? typedLabel(draft.typed) : `${fmtMm(dist(last, to))} mm`, ...(draft.pts.length > 1 && tool !== 'bed' ? [`${total.toFixed(2)} m in all`] : [])]
+    return (
+      <g className={`land-draft tool-${tool}`}>
+        <path className="land-draft-line" d={path(tool === 'bed' && run.length > 2 ? [...run, run[0]] : run)} />
+        {draft.pts.map((p, i) => (
+          <circle key={i} className="land-start" cx={S(p)[0]} cy={S(p)[1]} r={i === 0 ? 4 : 2.5} />
+        ))}
+        {tag(to, words)}
+      </g>
+    )
+  })()
+
+  const over: ReactNode = (
+    <g className="land-over">
+      {facts.filter(f => f.kind === 'steps' || f.kind === 'fence').map(mark)}
+      {k > 6 && labels}
+      {single && handlesShow && single.pts.map((p, i) => <circle key={i} className="handle land-handle" cx={S(toPlan(p))[0]} cy={S(toPlan(p))[1]} r={5} />)}
+      {preview}
+    </g>
+  )
+
+  return {
+    active,
+    move,
+    click,
+    dblclick,
+    key: key_,
+    hit,
+    pick,
+    grabHandle,
+    onHandle: (sx: number, sy: number) => handleAt(sx, sy) >= 0,
+    drag,
+    release,
+    under,
+    over,
+    hint: active ? HINTS[tool as LandTool] : null,
+    drawing: draft.pts.length > 0,
+    facts,
+    /** Steps need room for a landing this long (m), for the card. */
+    landing: LANDING,
+  }
+}
+
+const rank = (p: LandPiece) => ({ fence: 3, steps: 2, path: 1, bed: 0 })[p.kind]
+
+function midway(pts: Vec2[]): Vec2 {
+  const half = lineLength(pts) / 2
+  let left = half
+  for (let i = 1; i < pts.length; i++) {
+    const len = dist(pts[i - 1], pts[i])
+    if (left <= len) {
+      const t = len ? left / len : 0
+      return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]
+    }
+    left -= len
+  }
+  return pts[0]
+}
+
+const centre = (pts: Vec2[]): Vec2 => [pts.reduce((t, p) => t + p[0], 0) / pts.length, pts.reduce((t, p) => t + p[1], 0) / pts.length]

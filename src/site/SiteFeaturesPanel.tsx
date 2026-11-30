@@ -22,7 +22,7 @@ import {
 import { isPdf, isPicture, loadDrawing, pdfPageCount } from './pdfLoad'
 import { readDrawing, type FoundGroup } from './pdfRead'
 import type { VectorPage } from './pdfVector'
-import { allFeatures, removeFeature, storeExtraDxf, storeOverlayFiles, updateFeature, updateOverlay, useSiteFeatures, useSiteStore, type Overlay, type SiteTool } from './store'
+import { storeExtraDxf, storeOverlayFiles, updateFeature, updateOverlay, useSiteFeatures, useSiteStore, type Overlay, type SiteTool } from './store'
 import { DRAWINGS_ID, TO_CHECK_ID, useSiteWarnings } from './sync'
 import { srzRadius, tpzRadius } from './warnings'
 import { TreeRemoval } from '../checks/TreeRemoval'
@@ -62,7 +62,6 @@ export function SiteFeaturesPanel({ survey, onShowPlan, viewOnly = false }: Pane
     return (
       <div className="sf">
         <Warnings />
-        <Inspector readOnly />
         <FeatureList />
         <NothingYet />
       </div>
@@ -72,7 +71,7 @@ export function SiteFeaturesPanel({ survey, onShowPlan, viewOnly = false }: Pane
       <Warnings />
       {/* The trace buttons first, and staying put as you scroll, so picking a feature doesn't push them down. */}
       <Trace onShowPlan={onShowPlan} />
-      <Inspector />
+      {/* The picked feature's card is the plan's one inspector, on the right (R3): src/shell/CanvasChrome.tsx. */}
       <Drawings survey={survey} onShowPlan={onShowPlan} />
       <FeatureList />
       <ExtraDxf />
@@ -660,13 +659,8 @@ function FeatureList() {
 
 const lengthOf = (pts: Vec2[]) => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0)
 
-function Inspector({ readOnly = false }: { readOnly?: boolean }) {
-  const selected = useSiteStore(s => s.selected)
-  const data = useSiteStore(s => s.data)
-  const main = useSiteStore(s => s.main)
-  const extraDxfText = useSiteStore(s => s.extraDxfText)
-  const f = useMemo(() => (selected ? allFeatures({ data, main, extraDxfText }).find(x => x.id === selected) : undefined), [selected, data, main, extraDxfText])
-  if (!f) return null
+/** A picked site feature's settings: the body of the plan's one inspector (its header has the name, Remove and Close). */
+export function SiteFeatureBody({ f }: { f: SiteFeature }) {
   const set = (patch: Partial<SiteFeature>) => updateFeature(f.id, patch)
   const g = f.geom
   const measure =
@@ -678,12 +672,6 @@ function Inspector({ readOnly = false }: { readOnly?: boolean }) {
   const from = f.source === 'dxf' ? `From the DXF layer ${f.layer ?? ''}` : f.source === 'pdf' ? 'Read off a drawing' : 'Traced'
   return (
     <div className="sf-inspector" role="group" aria-label="Selected feature">
-      <div className="sf-inspector-head">
-        <b>{featureName(f)}</b>
-        <button type="button" className="sf-link" onClick={() => st().select(null)}>
-          Close
-        </button>
-      </div>
       <p className="muted small">
         {from} · {measure}
       </p>
@@ -760,19 +748,7 @@ function Inspector({ readOnly = false }: { readOnly?: boolean }) {
       )}
       {f.type === 'kerb' && <Select label="Kind" value={f.edge ?? 'kerb'} options={EDGES.map(s => ({ id: s.id, label: s.label }))} onChange={edge => set({ edge })} />}
       {f.purpose && f.type !== 'easement' && <p className="muted small">{f.purpose}</p>}
-      {!readOnly && <div className="sf-row">
-        <button
-          type="button"
-          className="sf-btn"
-          onClick={() => {
-            removeFeature(f.id)
-            st().notify('Removed. Undo brings it back.')
-          }}
-        >
-          Remove
-        </button>
-        {f.source !== 'trace' && <span className="muted small">{f.source === 'dxf' ? 'Changes are kept beside the DXF, not in it.' : ''}</span>}
-      </div>}
+      {f.source === 'dxf' && <p className="muted small">Changes are kept beside the DXF, not in it.</p>}
     </div>
   )
 }

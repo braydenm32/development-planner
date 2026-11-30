@@ -3,7 +3,7 @@
 // right-click menu, a wall's length typed on its label, the grid, and the badge that says
 // snapping is off. PlanEditor calls this once and puts what it returns where it belongs.
 
-import type { ReactNode, RefObject } from 'react'
+import { useEffect, useState, type ReactNode, type RefObject } from 'react'
 import type { Vec2 } from '../lib/geom'
 import type { Plan } from '../plan/model'
 import type { SnapResult } from '../plan/snap'
@@ -11,6 +11,7 @@ import { useDimLabels } from './useDimLabels'
 import { PlanGrid } from './PlanGrid'
 import { PlanMenu } from './PlanMenu'
 import { useSpacePan } from './spacePan'
+import { snapOffText, useSnapping } from './snapping'
 import './pointer.css'
 
 interface Args {
@@ -42,7 +43,11 @@ export function usePlanPointer({ plan, svg, S, W, k, size, edits, lengths, curso
       return W(cx - r.left, cy - r.top)
     },
   })
-  const at = cursor && snaps && cursor.kind === 'free' ? S(cursor.p) : null
+  const switchOn = useSnapping(s => s.on)
+  // With the switch on, only while the key is held now: a point placed with it held earlier, or
+  // just before a switch of tool, doesn't leave the tag up (TI-19).
+  const alt = useAltHeld()
+  const at = cursor && snaps && cursor.kind === 'free' && (!switchOn || alt) ? S(cursor.p) : null
   return {
     /** Space and drag: `grab()` as a press starts (true: it pans), `release()` as it ends (true: it was a pan, nothing is clicked). */
     space,
@@ -57,7 +62,7 @@ export function usePlanPointer({ plan, svg, S, W, k, size, edits, lengths, curso
         {dims.ring}
         {at && (
           <text className="snap-off-tag" x={at[0] + 14} y={at[1] + 24}>
-            Snapping off
+            {snapOffText(switchOn)}
           </text>
         )}
       </>
@@ -70,4 +75,24 @@ export function usePlanPointer({ plan, svg, S, W, k, size, edits, lengths, curso
       </>
     ) as ReactNode,
   }
+}
+
+/** Whether Alt (Option) is held now. */
+function useAltHeld(): boolean {
+  const [held, setHeld] = useState(false)
+  useEffect(() => {
+    const on = (e: KeyboardEvent | PointerEvent) => setHeld(e.altKey)
+    const off = () => setHeld(false)
+    window.addEventListener('keydown', on)
+    window.addEventListener('keyup', on)
+    window.addEventListener('pointermove', on)
+    window.addEventListener('blur', off)
+    return () => {
+      window.removeEventListener('keydown', on)
+      window.removeEventListener('keyup', on)
+      window.removeEventListener('pointermove', on)
+      window.removeEventListener('blur', off)
+    }
+  }, [])
+  return held
 }

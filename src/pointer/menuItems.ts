@@ -9,7 +9,7 @@ import { copySelection } from '../plan/editing'
 import { isHanded, mirrorFurniture, normDeg } from '../plan/furniture'
 import { isRetaining, type Plan } from '../plan/model'
 import { setWallKind, updateFurniture, updateOpening, updateStair } from '../plan/ops'
-import { openingStyle } from '../plan/openingStyles'
+import { openingStyle, slidesInWall } from '../plan/openingStyles'
 import { usePlan, type Selection, type Tool } from '../plan/store'
 import { editWallLength } from './dimStore'
 import { useSnapping } from './snapping'
@@ -88,7 +88,7 @@ export function menuItems({ plan, sels, tool, at }: MenuScene): MenuItem[] {
     if (!o) return []
     // As its card does: a sliding door has nothing to flip, and a pair of doors is hinged at both sides.
     const style = openingStyle(o)
-    if (o.kind === 'door' && style !== 'sliding') {
+    if (o.kind === 'door' && !slidesInWall(style)) {
       if (style !== 'double') own.push({ id: 'flip-hinge', label: 'Flip hinge', run: () => st.commit(p => updateOpening(p, o.id, { flipHinge: !o.flipHinge })) })
       own.push({ id: 'flip-swing', label: 'Flip swing', run: () => st.commit(p => updateOpening(p, o.id, { flipSwing: !o.flipSwing })) })
     }

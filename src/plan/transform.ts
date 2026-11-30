@@ -79,8 +79,8 @@ const pickedBy = (sels: Selection[]): Picked => ({
   sections: false,
 })
 
-/** Whether a flip or a turn has anything to work on: a door or window on its own goes with its wall. */
-export const canTransform = (sels: Selection[]): boolean => sels.some(s => s.type !== 'opening')
+/** Whether a flip or a turn has anything to work on: a door or window on its own goes with its wall, and landscaping and painted ground stay where they are on the block. */
+export const canTransform = (sels: Selection[]): boolean => sels.some(s => s.type !== 'opening' && s.type !== 'land' && s.type !== 'grade')
 
 /** A roof flipped: its outline is listed the other way round to stay anticlockwise, and its edges' settings follow their edges. */
 function mirrorRoof(r: Roof, map: (p: Vec2) => Vec2): Roof {

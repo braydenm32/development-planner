@@ -32,6 +32,8 @@ import { FEATURE_FOLDS, SHOWS_WHEN } from '../nav/searchWords'
 import { isRetaining, sortedLevels } from '../plan/model'
 import { usePlan } from '../plan/store'
 import { useSiteStore } from '../site/store'
+import { keepLiveSetbacks } from '../checks/liveSetbacks'
+import { setbackNeeds } from '../checks/rules'
 import { undoTarget } from './undoTarget'
 import { useFileStep } from '../safety/fileUndo'
 import { useSections } from '../sections/store'
@@ -41,6 +43,7 @@ import { runAction } from './actions'
 import { CanvasControls, Inspector, ToolCard, ToolRail } from './CanvasChrome'
 import { FirstHouseGuide } from '../firsthouse/FirstHouseGuide'
 import { hasToolCard } from './toolCard'
+import { BrushCard } from '../grading/BrushCard'
 import { useTipDismiss } from './tips'
 import { CommandPalette, type Choice } from './CommandPalette'
 import { ShellContext, type ShellData } from './context'
@@ -95,6 +98,7 @@ import './shell.css'
 import '../phone/phone.css'
 // After the phone's rules, which it adjusts for a window both short and narrow (400% zoom).
 import '../a11y/reflow.css'
+import { useHasAerial } from '../map/aerialGround'
 
 /** The plan's tool rail and a little room beside it, from the canvas's left edge (px): shell.css's rail at its --gap. */
 const RAIL_CLEAR = { desk: 80, phone: 76 }
@@ -507,6 +511,8 @@ interface AreaViewProps {
 function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKey, presenting, setPresenting, topRight, overview, setOverview, panelHidden, setPanelHidden, run, go }: AreaViewProps) {
   const explainOn = useExplain(s => s.on)
   const toggleExplain = useExplain(s => s.toggle)
+  // The Show menu has an Aerial photo switch once the block is on the map (src/map/aerialGround.ts).
+  const hasAerial = useHasAerial()
   const area = areaById(route.area)!
   const tab = tabOf(area, route.tab)!
   const tabKey = `${area.id}/${tab.id}`
@@ -529,13 +535,13 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const subtitle = forTouch((route.tab === MORE ? area.more.subtitle : noCloud && tab.offlineSubtitle ? tab.offlineSubtitle : tab.subtitle) ?? '')
   const hasPanel = !tab.noPanel && !!Body
   const showPanel = hasPanel && !panelHidden
-  // A retaining wall's panel is Design › Ground › Retaining walls there, and the inspector elsewhere.
   const parts = useParts()
+  // A retaining wall's card is the one inspector on the right, as everything picked is (R3, TI-14), with the
+  // tab's panel left as its list; it's the wider card. A tree or another site feature picked opens it too.
   const selRetaining = !!loaded && selection?.type === 'wall' && loaded.plan.walls.some(w => w.id === selection.id && isRetaining(w))
-  const inTab = selRetaining && tabKey === 'design/ground' && parts.ground === 'retaining' && showPanel
-  // While the tab asks about a wall, the tool's own card steps aside.
-  const toolCard = rail && hasToolCard(tool) && tabTool(tabKey, parts) !== tool && !inTab
-  const inspector = !report && inspectorShows(canvasKind, !!loaded, !!selection, inTab)
+  const siteSel = useSiteStore(s => s.selected)
+  const toolCard = rail && hasToolCard(tool) && tabTool(tabKey, parts) !== tool
+  const inspector = !report && inspectorShows(canvasKind, !!loaded, !!selection || !!siteSel, false)
   // A phone's numbers sit at the bottom of the canvas when nothing else is there: one line while
   // editing or turned sideways, and otherwise the line or the card as it was last pulled (PH-04).
   // Showing people full screen shows the house alone: no cost on screen while presenting.
@@ -671,13 +677,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
     lastDrawingSection.current = drawingSection
     if (phone) setPanelHidden(drawingSection)
   }, [drawingSection, phone, setPanelHidden])
-  // Picking a site feature on the plan elsewhere opens Site › Features, where its details are.
-  const siteSel = useSiteStore(s => s.selected)
-  useEffect(() => {
-    if (!siteSel) return
-    const r = useRouter.getState().route
-    if (r.kind === 'app' && !(r.area === 'site' && r.tab === 'features')) navigate(tabRoute(r, 'site', 'features'))
-  }, [siteSel])
+  // A site feature picked on the plan anywhere opens its card in the inspector there (R3), so nothing moves tab.
 
   // Into another area, a selection goes only where it can be worked on; elsewhere it's put down,
   // so its card doesn't stay open beside a panel that has nothing to do with it.
@@ -766,7 +766,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
               phone={phone}
               presenting={presenting}
               setPresenting={setPresenting}
-              show={{ view: loaded.view, set: patch => loaded.changeView({ ...loaded.view, ...patch }), levels: sortedLevels(loaded.plan) }}
+              show={{ view: loaded.view, set: patch => loaded.changeView({ ...loaded.view, ...patch }), levels: sortedLevels(loaded.plan), aerial: hasAerial }}
               // Approvals and Share show the finishes but leave changing them to Design.
               extra={reads ? undefined : <FinishesButton phone={phone} />}
             />
@@ -777,6 +777,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
             {/* The tab's panel is the subject: a tool's card above it stays one line, its options a tap away, rather than push the panel down. */}
             {loaded && !presenting && <FirstHouseGuide />}
             {toolCard && <ToolCard compact={showPanel} />}
+            {/* The grading brush's card, while it's in hand (src/grading/BrushCard.tsx). */}
+            {rail && <BrushCard />}
             {hasPanel &&
               (showPanel ? (
                 // Keyed by tab, so a new tab's panel starts at its top.
@@ -790,7 +792,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
                   <header>
                     <div>
                       <h2>{tab.label}</h2>
-                      {!inTab && subtitle && <p className="muted">{subtitle}</p>}
+                      {subtitle && <p className="muted">{subtitle}</p>}
                     </div>
                     <button
                       className={`icon-button panel-explain${explainOn ? ' on' : ''}`}
@@ -943,6 +945,8 @@ function NumbersHost({
   // The strip counts the site checks itself; on a phone the peek sheet says them.
   const siteChecks = useSiteWarnings().filter(w => w.severity === 'attn').length
   const checks = useChecks(d.plan, d.survey, d.terrain, d.earth)
+  // The checks' setbacks, for the plan to draw while walls go in (U4).
+  useEffect(() => keepLiveSetbacks(setbackNeeds(checks.measures, checks.pathway, checks.council)), [checks])
   const level = usePlan(s => s.activeLevel)
   const selection = usePlan(s => s.selection)
   // Nothing is counted (or warned about) until a floor is enclosed: one wall is a drawing in progress.

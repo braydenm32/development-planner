@@ -10,7 +10,7 @@
 
 import type { Vec2 } from '../lib/geom'
 import type { Opening } from './model'
-import { openingStyle } from './openingStyles'
+import { openingStyle, stackerPanels } from './openingStyles'
 
 /** What a piece is, which decides its material and its mesh's name. */
 export type DetailPart = 'frame' | 'leaf' | 'glass' | 'track' | 'sill' | 'rib'
@@ -137,6 +137,17 @@ export function openingDetail(o: Pick<Opening, 'kind' | 'style' | 'width' | 'sil
     const mid = w / 2
     glazed(out, 'frame', s0, mid + lap / 2, 0.025, 0.035, zb + 0.01, head)
     glazed(out, 'frame', mid - lap / 2, s1, -0.025, 0.035, zb + 0.01, head)
+    add(box('track', 0, w, -fd, fd, z0, zb + 0.01))
+  } else if (stackerPanels(style)) {
+    // A stacker: its panels on tracks of their own across the frame, each lapping the next.
+    const n = stackerPanels(style)
+    const p = (s1 - s0) / n
+    const lap = Math.min(0.06, p / 8)
+    const span = Math.max(0, fd - 0.02)
+    for (let i = 0; i < n; i++) {
+      const t = n === 1 ? 0 : -span + (2 * span * i) / (n - 1)
+      glazed(out, 'frame', Math.max(s0, s0 + i * p - lap / 2), Math.min(s1, s0 + (i + 1) * p + lap / 2), t, 0.03, zb + 0.01, head)
+    }
     add(box('track', 0, w, -fd, fd, z0, zb + 0.01))
   } else {
     // Bifold: narrow glazed panels, folded a little so they read as a fold-up door.

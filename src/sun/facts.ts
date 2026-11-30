@@ -8,6 +8,7 @@ import type { Heightfield } from '../lib/terrain'
 import type { Plan } from '../plan/model'
 import { andList } from '../plan/keyNumbers'
 import { locationOf, type SiteLocation } from './location'
+import { mapNorthNow } from './mapNorth'
 import { facingOf, isLiving, roomWindows, windowSunny, type RoomSun } from './rooms'
 import { castFaces, dayFrame, polygonMask, shadowOf, shadowRaster, sidesCrossed, sunRay, type Ground, type Shadow } from './shadow'
 import { houseSolids, isEmpty, solidTriangles } from './solids'
@@ -32,6 +33,8 @@ export interface SiteInput {
   /** The ground shadows fall on: finished where it's cut or filled. */
   ground: Heightfield | Ground
   date: SunDate
+  /** Not read: true north from the map fit comes through locationOf. Here so a kept result is worked out again when it turns. */
+  north?: number
 }
 
 export interface DiagramShadow {
@@ -143,9 +146,10 @@ function lastOne<T>(fn: (s: SiteInput) => T): (s: SiteInput) => T {
   let last: { s: SiteInput; out: T } | null = null
   return s => {
     const l = last?.s
-    if (l && l.plan === s.plan && l.boundary === s.boundary && l.origin === s.origin && l.ground === s.ground && l.date.year === s.date.year && l.date.month === s.date.month && l.date.day === s.date.day) return last!.out
+    const north = mapNorthNow()?.trueNorth
+    if (l && l.north === north && l.plan === s.plan && l.boundary === s.boundary && l.origin === s.origin && l.ground === s.ground && l.date.year === s.date.year && l.date.month === s.date.month && l.date.day === s.date.day) return last!.out
     const out = fn(s)
-    last = { s, out }
+    last = { s: { ...s, north }, out }
     return out
   }
 }

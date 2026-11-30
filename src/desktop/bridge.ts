@@ -45,7 +45,16 @@ export const listFiles = (dir: string, ending: string) => invoke<FolderFile[]>('
 
 export const pickFolder = (title: string, start?: string) => invoke<string | null>('pick_folder', { title, start: start ?? null })
 
-export const pickFile = (title: string, filters: [string, string[]][], start?: string) => invoke<string | null>('pick_file', { title, filters, start: start ?? null })
+/** `kind: 'app'`: the file is a slicer to send prints to, which the app then keeps as allowed. */
+export const pickFile = (title: string, filters: [string, string[]][], start?: string, kind?: 'app') =>
+  invoke<string | null>('pick_file', { title, filters, start: start ?? null, kind: kind ?? null })
+
+/**
+ * The first run of a version whose commands keep their own list of folders and apps
+ * (src-tauri/src/allow.rs): hand it the ones an older version kept here, so they go on working.
+ * The app takes them only that once. True if it took them.
+ */
+export const adoptSettings = (folders: string[], slicer: string | null) => invoke<boolean>('adopt_settings', { folders, slicer })
 
 export const reveal = (path: string) => invoke<void>('reveal', { path })
 

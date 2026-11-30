@@ -21,7 +21,7 @@ describe('a suggested wall’s buttons on the plan', () => {
   const [add, dismiss] = buttons(html)
 
   it('are each at least 24 px each way', () => {
-    expect(add.name).toBe('Add suggested wall 1')
+    expect(add.name).toMatch(/^Add suggested wall 1, [0-9.]+ m, holding back [0-9.]+ m$/)
     expect(dismiss.name).toBe('Dismiss suggested wall 1')
     for (const b of [add, dismiss]) {
       expect(b.w).toBeGreaterThanOrEqual(24)

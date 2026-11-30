@@ -6,6 +6,7 @@ import type { Survey } from '../lib/survey'
 import type { Heightfield, Terrain } from '../lib/terrain'
 import type { Plan } from '../plan/model'
 import type { Earth } from '../plan/useEarthworks'
+import { useMapNorth } from './mapNorth'
 import { keptShadowDiagram, keptSunFacts, winterDay, type ShadowDiagram, type SiteInput, type SunFacts } from './facts'
 
 /** How long the design must sit still before the sun is worked out again (ms). */
@@ -30,7 +31,9 @@ function useSettled(input: SiteInput): SiteInput {
 
 function useSiteInput(plan: Plan, survey: Survey, terrain: Terrain, earth: Earth | null | undefined): SiteInput {
   const ground = groundFor(terrain, earth)
-  return useMemo(() => ({ plan, boundary: survey.boundary, origin: survey.origin, ground, date: winterDay() }), [plan, survey, ground])
+  // North from the map fit (src/sun/mapNorth.ts) turns the shadows too.
+  const north = useMapNorth(s => s.north)
+  return useMemo(() => ({ plan, boundary: survey.boundary, origin: survey.origin, ground, date: winterDay(), north: north?.trueNorth }), [plan, survey, ground, north])
 }
 
 /** Hours of sun on the living areas and the shadow over the boundary, on 21 June. */

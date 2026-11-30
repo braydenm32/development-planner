@@ -50,8 +50,10 @@ describe('the tool rail', () => {
     const html = renderToStaticMarkup(<ToolRail />)
     expect(html).toMatch(/role="toolbar" aria-label="Plan tools"/)
     const stops = [...html.matchAll(/<button tabindex="(-?\d)"[^>]*aria-label="([^"]+)"/g)].map(m => [m[1], m[2]])
-    expect(stops.length).toBeGreaterThan(10)
+    // Select and a button a group (U10): Draw, Build, Site, Notes, each opening its flyout.
+    expect(stops.length).toBe(5)
     expect(stops.filter(s => s[0] === '0')).toEqual([['0', 'Select tool (V)']])
+    expect(html.match(/aria-haspopup="menu"/g)?.length).toBe(4)
   })
 
   it('moves along with the arrow keys, wraps at the ends, and jumps with Home and End', () => {

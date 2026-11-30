@@ -20,6 +20,7 @@ import { BrushSection } from './GradingPanel'
 import { BoundaryNotice, GroundThings, HouseEarthNotice } from './GroundThings'
 import { UnderTheFloor } from './UnderTheFloor'
 import { PoolsAndTanks } from './PoolsAndTanks'
+import { LandscapeList } from '../landscape/LandscapePanel'
 import { BATTER_CHOICES, batterChoiceLabel, batterLabel, fillBatterChoices, fillTooSteep, useSuggestions } from './words'
 import { BULKING, MOWABLE_BATTER, STEEPEST_FILL_BATTER } from '../plan/builderDefaults'
 import { useBrush } from './store'
@@ -44,7 +45,8 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
     <>
       {has ? (
         <>
-          <GroundThings plan={plan} survey={survey} earth={earth} />
+          <GroundThings plan={plan} survey={survey} terrain={terrain} earth={earth} />
+          <LandscapeList plan={plan} survey={survey} terrain={terrain} earth={earth} />
           <DishNote plan={plan} survey={survey} terrain={terrain} earth={earth} />
           <DemFlag what="these volumes" />
           {/* Balance moves the house's floor, so it lives with the floor level in Design › Ground › Place. */}
@@ -59,7 +61,10 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
           <HouseEarthNotice plan={plan} survey={survey} earth={earth} />
         </>
       ) : (
-        <p className="muted small explain">Draw walls on the lowest level, or a concrete slab, or paint ground with the grading brush below, to see cut and fill.</p>
+        <>
+          <p className="muted small explain">Draw walls on the lowest level, or a concrete slab, or paint ground with the grading brush below, to see cut and fill.</p>
+          <LandscapeList plan={plan} survey={survey} terrain={terrain} earth={earth} inTotals={false} />
+        </>
       )}
       <SlopeFields plan={plan} />
       <UnderTheFloor plan={plan} />
@@ -156,7 +161,7 @@ function HowItWorks() {
       </p>
       <p className="muted small">
         Volumes are in the ground; dug soil bulks up by about {Math.round((BULKING - 1) * 100)}% once it is loose, so the earth to take away is shown, and priced in Costs, at
-        its loose volume too. Topsoil isn’t stripped separately. Retaining walls stop the batters, so the ground behind them stays as it is,
+        its loose volume too, in truckloads of 10 m³. The topsoil is stripped off the ground the works disturb first (100 mm unless you set it), kept on site to spread back or carted away. Retaining walls stop the batters, so the ground behind them stays as it is,
         unless a wall is given a level for that side; then it’s levelled beside the wall and battered back.
       </p>
       <p className="muted small explain">On the plan and in the section, cut is orange with − marks and fill is blue with + marks, darker where it’s deeper, only where earth is moved.</p>

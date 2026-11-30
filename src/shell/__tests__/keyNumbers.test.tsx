@@ -680,7 +680,8 @@ describe('the panels', () => {
     usePlan.getState().select({ type: 'room', id: room.id })
     Object.assign(usePlan.getInitialState(), usePlan.getState())
     const inspector = words(renderToStaticMarkup(<SelectionPanel plan={plan} survey={survey} terrain={terrain} earth={earth} />))
-    expect(inspector).toMatch(/^Room Area 101\.79 m²/)
+    // The header (kind and name) is the inspector's own (R3): the body leads with the area.
+    expect(inspector).toMatch(/^Area 101\.79 m²/)
     // And its clear size, wall face to wall face (DB-35).
     expect(inspector).toContain('Inside size 11700 × 8700 mm')
     const Rooms = MORE_SECTIONS.rooms
@@ -695,7 +696,7 @@ describe('the panels', () => {
     expect(rooms).toContain('Living 11700 × 8700 · 101.79 m²')
   })
 
-  it("show a retaining wall's own panel in Design › Ground › Retaining walls when it is selected, and the list otherwise", () => {
+  it("keep the list in Design › Ground › Retaining walls, with a selected wall's panel in the one inspector (R3, TI-14)", () => {
     const rw: Wall = { id: 'rw', level: L0, a: [-1, 10.8], b: [13, 10.8], thickness: 0.2, kind: 'retaining' }
     const walled = house({ walls: [...house().walls, rw], earthworks: { margin: 0.5, cutBatter: 2, fillBatter: 2, subfloor: 0.4 } })
     const e = earthOf(walled, survey, terrain)
@@ -718,6 +719,9 @@ describe('the panels', () => {
     expect(list).toMatch(/0\.99 m ⚠ ?, needs an engineer/)
     expect(list).toContain('Draw a retaining wall')
     expect(list).not.toContain('How high is the earth behind it?')
+    // The earthworks' cost has one home, Review › Estimate: the tab links to it rather than say it again (U7).
+    expect(list).toContain('What the digging and walls cost is in Review › Estimate')
+    expect(list).not.toContain('Earthworks cost about')
     // One list with its counts side by side, a typed way to add a wall (AP-02), and when to suggest one at the foot.
     expect(list).toContain('1 wall drawn 14.0 m')
     expect(list).toContain('Add a retaining wall by typing')
@@ -733,8 +737,9 @@ describe('the panels', () => {
     usePlan.getState().select({ type: 'wall', id: 'rw' })
     Object.assign(usePlan.getInitialState(), usePlan.getState())
     const panel = render()
-    expect(panel).toContain('How high is the earth behind it?')
-    // the same panel the plan's inspector shows
+    expect(panel).not.toContain('How high is the earth behind it?')
+    expect(panel).toContain('North wall by Living')
+    // its panel is the plan's inspector
     const inspector = words(renderToStaticMarkup(<SelectionPanel plan={walled} survey={survey} terrain={terrain} earth={e} />))
     expect(inspector).toContain('How high is the earth behind it?')
   })

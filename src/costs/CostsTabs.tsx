@@ -511,7 +511,7 @@ function MaterialRows({ d, detail = false }: { d: Loaded; detail?: boolean }) {
 }
 
 /**
- * The cross-check under the headline: what RLB's guide for the finish picked would make the same
+ * The cross-check under the headline: what the NSW guide for the finish picked would make the same
  * design, where the estimate sits against it, and what to make of that in a sentence. One figure
  * is the estimate; this one only checks it (HO-08). While the estimate is missing things (no
  * windows, say) the house reads cheap for the wrong reason, so it says what to draw instead of
@@ -539,7 +539,7 @@ export function FinishGuide({ e }: { e: Estimate }) {
       <p className="ce-two tnum">
         <span className="ce-guide-k">Cross-check</span>
         <span>
-          Custom-built at a {name.toLowerCase()} finish{' '}
+          A new house at a {name.toLowerCase()} finish{' '}
           <b>
             {shortMoney(e.guide.low)} to {shortMoney(e.guide.high)}
           </b>
@@ -645,7 +645,7 @@ function ChoiceNote({ g, e }: { g: ChoiceGroup; e: Estimate }) {
     <p className="muted small">
       {words}
       {quoted.length > 0 && ` ${quoted.length === lines.length ? 'It is' : 'Part is'} quoted, so a change here doesn’t move the quote.`}
-      {g === 'finish' && ` Rough guides per m² of the house itself: ${guidesText()} (RLB 2026, custom-built houses in Sydney).${e.housePerM2 === null ? '' : ` This design: ${money(e.housePerM2)}.`}`}
+      {g === 'finish' && ` Rough guides per m² of the house itself: ${guidesText()} (co-architecture’s 2026 NSW figures for a new house, fees taken out).${e.housePerM2 === null ? '' : ` This design: ${money(e.housePerM2)}.`}`}
     </p>
   )
 }
@@ -985,8 +985,8 @@ export function AboutCostsSection() {
       </p>
       <h3>The cross-check</h3>
       <p className="small">
-        The estimate prices what is drawn at rough trade rates, so it is a floor, not a budget. Under it is a cross-check: what the same house would come to at RLB’s 2026 figures for
-        one-off houses in Sydney at the finish picked, with everything else as estimated. Where the estimate sits under that, “What’s not in the quantities yet” (under the total)
+        The estimate prices what is drawn at rough trade rates, so it is a floor, not a budget. Under it is a cross-check: what the same house would come to at co-architecture’s 2026 figures for
+        a new NSW house at the finish picked, with everything else as estimated. Where the estimate sits under that, “What’s not in the quantities yet” (under the total)
         is the sum from one to the other: mostly a one-off builder’s prices over the rates here, and things with no line yet ({NOT_COUNTED.join(', ')}).
       </p>
       <h3>How amounts are written</h3>

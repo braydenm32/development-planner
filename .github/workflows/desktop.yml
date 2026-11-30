@@ -22,8 +22,10 @@ on:
         required: false
         default: ''
 
+# Read-only for the builds, which run the branch's code and its packages; only the release job,
+# which runs nothing of the branch's, can write (to make the draft release).
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: desktop-${{ github.ref }}
@@ -105,7 +107,11 @@ jobs:
             echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
             echo "No Developer ID certificate in the secrets: signing ad hoc."
           fi
+      # The same site key as the website's build. The desktop window itself never runs the widget
+      # (its address isn't a website's); sign-up and email codes go through the browser.
       - name: Build
+        env:
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY || '0x4AAAAAAGZXkbX7XZsGo_fa' }}
         run: npx tauri build ${{ matrix.args }}
       - name: Check the Mac signature
         if: matrix.name == 'mac'
@@ -131,6 +137,8 @@ jobs:
     needs: build
     if: startsWith(github.ref, 'refs/tags/desktop-v') || startsWith(inputs.release, 'desktop-v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:

@@ -4,6 +4,8 @@
 import { DaPackSection } from '../../da/DaPackSection'
 import { FloorScaleSelect, PaperSelect, PdfFurnitureToggle, PdfPages, PdfPlans, PdfSketchToggle, PlansCaveat, PlansContents, PrintDownloads, PrintParts, PrintSettingsFields, SendProject } from '../../components/ShareSections'
 import { pdfChoices } from '../../components/printFiles'
+import { PdfAerialToggle } from '../../components/PdfAerialToggle'
+import { useHasAerial, useSheetAerial } from '../../map/aerialGround'
 import { usePhone } from '../../phone/device'
 import { tabRoute } from '../../nav/route'
 import { navigate, useRouter } from '../../nav/router'
@@ -16,13 +18,18 @@ import { Waiting } from './Waiting'
 export function PlansTab() {
   const d = useLoaded()
   const phone = usePhone()
+  // The aerial photo under the site plan: only once the block is on the map, and only when ticked.
+  const placed = useHasAerial()
+  const aerialOn = placed && !!d?.printPrefs.pdfAerial
+  const aerial = useSheetAerial(d?.survey.origin, d?.terrain.grid, aerialOn)
   if (!d) return <Waiting />
   const { printPrefs, changePrintPrefs } = d
-  const pdf = { plan: d.plan, survey: d.survey, terrain: d.terrain, earth: d.earth, up: d.view.up, ...pdfChoices(printPrefs) }
+  const pdf = { plan: d.plan, survey: d.survey, terrain: d.terrain, earth: d.earth, up: d.view.up, ...pdfChoices(printPrefs), aerial: aerialOn ? aerial : null }
   const furniture = (
     <>
       <PdfFurnitureToggle on={printPrefs.pdfFurniture} onChange={pdfFurniture => changePrintPrefs({ pdfFurniture })} />
       {!!d.plan.sketch?.length && <PdfSketchToggle on={!!printPrefs.pdfSketch} onChange={pdfSketch => changePrintPrefs({ pdfSketch })} />}
+      {placed && <PdfAerialToggle on={aerialOn} ready={!!aerial} onChange={pdfAerial => changePrintPrefs({ pdfAerial })} />}
     </>
   )
   // On a phone the plans and the project file go first, to the share sheet, then the 3D print.
@@ -31,7 +38,7 @@ export function PlansTab() {
       <>
         {/* The same caveat and page switches as on a computer (PH-23): the switches fold away under What's in it. */}
         <PlansCaveat />
-        <ShareFirst d={d} />
+        <ShareFirst d={d} aerial={pdf.aerial} />
         <div className="tool-options">
           <PaperSelect paper={printPrefs.paper} onPaper={paper => changePrintPrefs({ paper })} />
           <FloorScaleSelect {...pdf} onFloorScale={floorScale => changePrintPrefs({ floorScale })} />

@@ -2,6 +2,8 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { useRetainingWalls } from '../components/planNumbers'
 import { impliedTotals, impliedWalls } from '../grading/implied'
 import { designQuantities, type DesignQuantities } from '../plan/quantities'
+import { landQuantities } from '../landscape/calc'
+import { useLandFacts } from '../landscape/facts'
 import type { Loaded } from '../shell/useSite'
 import { estimate, type Estimate } from './estimate'
 import { feeContextOf, type FeeContext } from './govFees'
@@ -15,7 +17,9 @@ export function useQuantities(d: Loaded): DesignQuantities {
   const earth = d.earth && d.earth.platforms.length > 0 ? d.earth.result : null
   // With them, the walls the cut and fill imply, while those are counted (src/grading/implied.ts).
   const implied = useMemo(() => impliedTotals(impliedWalls(d.survey, d.earth)), [d.survey, d.earth])
-  return useMemo(() => designQuantities(d.plan, earth, walls, implied), [d.plan, earth, walls, implied])
+  // Paths, steps, beds and fences on the finished ground, each with lines of its own (src/landscape).
+  const land = useLandFacts(d.plan, d.survey, d.terrain, d.earth)
+  return useMemo(() => ({ ...designQuantities(d.plan, earth, walls, implied), landscape: landQuantities(land) }), [d.plan, earth, walls, implied, land])
 }
 
 /** The council and pathway the council and government fees go by (Review › Checks). */

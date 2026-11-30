@@ -1,0 +1,200 @@
+import { describe, expect, it } from 'vitest'
+import type { Vec2 } from '../../lib/geom'
+import { sweptChecks } from '../../checks/swept'
+import { emptyPlan, type Area, type Plan } from '../model'
+import { addOpening, addRoom, addWall } from '../ops'
+import { DESIGN_CARS, followPath, measureRun, minRadius, obstacle, roundCorners, sweptPath, sweptSite } from '../swept'
+
+// A made-up 20 m by 40 m block, the street on its south side; survey origin (1000, 2000).
+const origin: Vec2 = [1000, 2000]
+const boundary: Vec2[] = [
+  [0, 0],
+  [20, 0],
+  [20, 40],
+  [0, 40],
+]
+const L = 'level_ground'
+const style = { kind: 'external' as const, thickness: 0.27 }
+
+/**
+ * A 10 by 8 m house 22 m back from the street, a garage door in its south wall, and a 4 m wide
+ * drive from the street up to it, the garage 3.6 m wide inside (house frame x 2..6; on the block x 7..11, y 0..22).
+ */
+function site(opts: { door?: number; extra?: Area[]; drive?: Vec2[] } = {}): Plan {
+  let plan = emptyPlan({ e: 1005, n: 2022, rotation: 0, ffl: 84 })
+  const c: Vec2[] = [
+    [0, 0],
+    [10, 0],
+    [10, 8],
+    [0, 8],
+  ]
+  for (let i = 0; i < 4; i++) plan = addWall(plan, L, c[i], c[(i + 1) % 4], style)
+  // The garage: 3.6 m wide inside, between walls either side of its door.
+  plan = addWall(plan, L, [2.2, 0], [2.2, 8], { kind: 'internal', thickness: 0.1 })
+  plan = addWall(plan, L, [5.8, 0], [5.8, 8], { kind: 'internal', thickness: 0.1 })
+  plan = addRoom(plan, L, [4, 4], 'Garage')
+  plan = addOpening(plan, plan.walls[0], 'garage', 4, { width: opts.door ?? 2.7, height: 2.1, sill: 0 })
+  const drive: Area = {
+    id: 'drive',
+    level: L,
+    name: 'Driveway',
+    kind: 'driveway',
+    pts: opts.drive ?? [
+      [2, -22],
+      [6, -22],
+      [6, 0],
+      [2, 0],
+    ],
+  }
+  return { ...plan, areas: [drive, ...(opts.extra ?? [])] }
+}
+
+const swept = (plan: Plan, car = DESIGN_CARS.B85, battleAxe = false) => {
+  const s = sweptSite(plan, plan.areas[0], origin, boundary)
+  expect(s).not.toBeNull()
+  return sweptPath(s!, car, { battleAxe })
+}
+
+describe('the design cars', () => {
+  it('turn as tight as their turning circles say', () => {
+    // The outer front corner sweeps the kerb to kerb circle at full lock.
+    for (const car of Object.values(DESIGN_CARS)) {
+      const r = minRadius(car)
+      expect(Math.hypot(r + car.width / 2, car.wheelbase + car.front)).toBeCloseTo(car.circle / 2, 6)
+      expect(car.front + car.wheelbase + car.rear).toBeCloseTo(car.length, 6)
+    }
+    expect(minRadius(DESIGN_CARS.B99)).toBeGreaterThan(minRadius(DESIGN_CARS.B85))
+  })
+})
+
+describe('driving in along the drive', () => {
+  it('a straight drive square into a garage door passes', () => {
+    const r = swept(site())
+    expect(r.site.door).not.toBeNull()
+    expect(r.drive.reached).toBe(true)
+    expect(r.drive.strayed).toBeLessThan(0.02)
+    expect(r.run.worst).toBe('clear')
+    expect(r.run.offPaving).toBeNull()
+    // It starts out past the street boundary and ends inside the garage.
+    expect(r.drive.poses[0].p[1]).toBeLessThan(0)
+    expect(r.park.p[1]).toBeGreaterThan(22)
+  })
+
+  it('a garage door narrower than the car is a hit, and a snug one is tight', () => {
+    expect(swept(site({ door: 1.8 })).run.worst).toBe('hit')
+    const snug = swept(site({ door: 2.1 }))
+    expect(snug.run.worst).toBe('tight')
+    expect(snug.run.hits[0].label).toMatch(/garage door/)
+  })
+
+  it('a tree beside the drive within 300 mm is tight; one on it is a hit', () => {
+    const tree = (x: number) => {
+      const plan = site()
+      const s = sweptSite(plan, plan.areas[0], origin, boundary, [{ at: [x, 10], trunk: 0.4, label: 'T1' }])!
+      return sweptPath(s, DESIGN_CARS.B85).run
+    }
+    expect(tree(9).worst).toBe('hit')
+    expect(tree(9).hits[0].label).toBe('the tree T1')
+    // The car's side is 0.935 m off the centreline (x 9): a trunk edge 0.15 m past it.
+    expect(tree(9 + 0.935 + 0.2 + 0.15).worst).toBe('tight')
+    expect(tree(9 + 0.935 + 0.2 + 0.5).worst).toBe('clear')
+  })
+
+  it('backing out of the drive crosses no boundary at its mouth, but a fence across it is a hit', () => {
+    const plan = site()
+    // A boundary with no opening: the drive's mouth is open, the rest isn't.
+    const s = sweptSite(plan, plan.areas[0], origin, boundary)!
+    expect(s.obstacles.filter(o => o.kind === 'boundary').every(o => Math.max(o.a[0], o.b[0]) <= 7.05 || Math.min(o.a[0], o.b[0]) >= 10.95 || o.a[1] > 0.01 || o.b[1] > 0.01)).toBe(true)
+    const fence = { ...s, obstacles: [...s.obstacles, obstacle('boundary', 'a fence', [6, 5], [12, 5])] }
+    expect(sweptPath(fence, DESIGN_CARS.B85).run.worst).toBe('hit')
+  })
+})
+
+describe('bends', () => {
+  // A drive straight up, then a right-angle bend east; a wall on the outside of the bend.
+  const path = (r: number) => roundCorners([[0, -12], [0, 0], [12, 0]], r)
+  const bend = (outer: number) => ({
+    obstacles: [obstacle('wall', 'the wall', [-5, outer], [15, outer]), obstacle('wall', 'the wall', [-2.5, -12], [-2.5, outer])],
+    paving: [] as Vec2[][],
+    lot: [] as Vec2[],
+  })
+
+  it('a tight corner fails: the car can’t turn sharply enough and runs into the wall', () => {
+    const car = DESIGN_CARS.B85
+    const d = followPath(car, path(2.5))
+    expect(d.strayed).toBeGreaterThan(0.3)
+    expect(measureRun(car, d.poses, bend(2.5)).worst).toBe('hit')
+  })
+
+  it('a bend the ordinary car (B85) makes, the large car (B99) doesn’t', () => {
+    const b85 = followPath(DESIGN_CARS.B85, path(2.5))
+    const b99 = followPath(DESIGN_CARS.B99, path(2.5))
+    expect(measureRun(DESIGN_CARS.B85, b85.poses, bend(3.2)).worst).toBe('clear')
+    expect(measureRun(DESIGN_CARS.B99, b99.poses, bend(3.2)).worst).toBe('hit')
+  })
+
+  it('the large car fails on a real drive where the ordinary one passes: a short garage', () => {
+    // The garage's back wall 5.75 m in from the door's line: room for a B85 with 300 mm to spare, not a B99.
+    let plan = site()
+    plan = addWall(plan, L, [2.2, 5.75 + 0.135 + 0.05], [5.8, 5.75 + 0.135 + 0.05], { kind: 'internal', thickness: 0.1 })
+    expect(swept(plan, DESIGN_CARS.B85).run.worst).toBe('clear')
+    expect(swept(plan, DESIGN_CARS.B99).run.worst).not.toBe('clear')
+  })
+})
+
+describe('leaving forwards (a battle-axe lot)', { timeout: 30000 }, () => {
+  it('a drive just wide enough for the car has nowhere to turn', () => {
+    const r = swept(site(), DESIGN_CARS.B85, true)
+    expect(r.turn).toBeNull()
+  })
+
+  it('a turning bay beside the garage lets it back out, turn and leave forwards', () => {
+    const bay: Area = {
+      id: 'bay',
+      level: L,
+      name: 'Turning bay',
+      kind: 'slab',
+      pts: [
+        [6, -7],
+        [12, -7],
+        [12, 0],
+        [6, 0],
+      ],
+    }
+    const t0 = performance.now()
+    const r = swept(site({ extra: [bay] }), DESIGN_CARS.B85, true)
+    expect(performance.now() - t0).toBeLessThan(5000)
+    expect(r.turn).toBeTruthy()
+    expect(r.turn!.moves).toBeGreaterThanOrEqual(2)
+    expect(r.turn!.run.worst).not.toBe('hit')
+    // It ends facing the street.
+    const last = r.turn!.poses[r.turn!.poses.length - 1]
+    expect(Math.sin(last.h)).toBeLessThan(-0.95)
+  })
+})
+
+describe('the rows in Review › Checks', { timeout: 30000 }, () => {
+  const rows = (plan: Plan, battleAxe = false, car = DESIGN_CARS.B85) => sweptChecks(swept(plan, car, battleAxe), '', battleAxe)
+
+  it('a straight drive passes; a door too narrow fails; a snug one is to confirm', () => {
+    const [r] = rows(site())
+    expect(r.title).toBe('B85 car can drive in')
+    expect(r.status).toBe('pass')
+    expect(r.value).toMatch(/^Drives into the garage with room to spare/)
+    expect(rows(site({ door: 1.8 }))[0].status).toBe('fail')
+    expect(rows(site({ door: 1.8 }))[0].value).toMatch(/^Runs into the side of the garage door/)
+    expect(rows(site({ door: 2.1 }))[0].status).toBe('warn')
+  })
+
+  it('names the car picked', () => {
+    expect(rows(site(), false, DESIGN_CARS.B99)[0].title).toBe('B99 car can drive in')
+  })
+
+  it('asks for leaving forwards only on a battle-axe lot, and fails it with nowhere to turn', () => {
+    expect(rows(site()).map(r => r.id)).toEqual(['drive-swept'])
+    const ba = rows(site(), true)
+    expect(ba.map(r => r.id)).toEqual(['drive-swept', 'drive-leave'])
+    expect(ba[1].status).toBe('fail')
+    expect(ba[1].source.clause).toBe('Housing Code cl 3.16(3)')
+  })
+})

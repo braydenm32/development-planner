@@ -435,7 +435,7 @@ function dutchRoof(m: MeshBuilder, outline: Vec2[], ends: boolean[], tan: number
   return { corners, area, lines, top: upper.top, faces }
 }
 
-/** How far a dormer's front wall stands in from the wall line (m), and how tall it is above the roof there (m). */
+/** How far a dormer's front wall stands in from the wall line (m), and how tall it is above the roof there (m), unless the dormer sets its own. */
 export const DORMER_SETBACK = 0.6
 export const DORMER_FRONT = 1.2
 
@@ -458,8 +458,8 @@ function addDormer(m: MeshBuilder, dm: Dormer, wall: Vec2[], i: number, faces: V
   const half = Math.max(0.1, dm.width) / 2
   const uc = Math.min(1, Math.max(0, dm.at)) * L
   const [u1, u2] = [uc - half, uc + half]
-  const s = DORMER_SETBACK
-  const h = DORMER_FRONT
+  const s = Math.max(0, dm.setback ?? DORMER_SETBACK)
+  const h = Math.max(0.1, dm.front ?? DORMER_FRONT)
   const td = pitchTan(dm.pitch)
   const zf = main(s)
   const zt = zf + h

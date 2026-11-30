@@ -82,7 +82,7 @@ export function crossCheckText(e: Estimate): string {
   const g = finishGuide(e.finish)
   const house = `${money(e.housePerM2)} per m² for the house itself`
   const band = `${money(g.low)} to ${money(g.high)}`
-  const guide = `RLB’s 2026 guide for one-off houses in Sydney at a ${finishName(e).toLowerCase()} finish`
+  const guide = `the 2026 NSW guide for a new house at a ${finishName(e).toLowerCase()} finish`
   const owner = e.who === 'owner' ? ' The guide has a builder’s margin in it.' : ''
   if (e.against === 'under')
     return `Treat the estimate as a floor, not a budget. It prices what’s drawn at rough trade rates: ${house}, against ${band} in ${guide}. Project-home builders often land nearer the estimate.${owner}`
@@ -122,7 +122,7 @@ export function bridgeSteps(e: Estimate): { steps: BridgeStep[]; to: BridgeStep 
   const to = Math.round(b.to)
   const biggest = steps.slice(1).reduce((a, x) => (x.amount > a.amount ? x : a))
   biggest.amount += to - steps.reduce((t, x) => t + x.amount, 0)
-  return { steps, to: { label: `Custom-built at a ${finishName(e).toLowerCase()} finish, low end`, note: FINISH_GUIDE_SOURCE, amount: to } }
+  return { steps, to: { label: `A new house at a ${finishName(e).toLowerCase()} finish, low end`, note: FINISH_GUIDE_SOURCE, amount: to } }
 }
 
 /** The estimate as a CSV file: every line, each group's total, then the totals. Amounts are whole dollars, GST included. */
@@ -167,8 +167,8 @@ export function estimateCsv(e: Estimate, name: string, asAt: string): string {
   // The cross-check and the bridge to it, as the screen has them.
   if (e.against !== null && e.guide) {
     rows.push(blank)
-    rows.push(total(`Cross-check: custom-built at a ${finishName(e).toLowerCase()} finish, low`, e.guide.low))
-    rows.push(total(`Cross-check: custom-built at a ${finishName(e).toLowerCase()} finish, high`, e.guide.high))
+    rows.push(total(`Cross-check: a new house at a ${finishName(e).toLowerCase()} finish, low`, e.guide.low))
+    rows.push(total(`Cross-check: a new house at a ${finishName(e).toLowerCase()} finish, high`, e.guide.high))
     rows.push(['', crossCheckText(e)])
     const bridge = bridgeSteps(e)
     if (bridge) {

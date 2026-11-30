@@ -31,7 +31,7 @@ export function earthworksVerdict(n: Pick<KeyNumbers, 'earth' | 'retaining' | 'b
 }
 
 /** The estimate's earthworks lines: dig, fill, earth taken away or brought in, and retaining walls. */
-const EARTH_LINES = { dig: ['cut'], fill: ['fill'], away: ['spoil', 'import'], walls: ['retaining-sleeper', 'retaining-block', 'retaining-implied'] } as const
+const EARTH_LINES = { dig: ['cut', 'topsoil'], fill: ['fill'], away: ['spoil', 'import'], walls: ['retaining-sleeper', 'retaining-block', 'retaining-implied', 'retaining-implied-sleeper'] } as const
 
 export interface EarthCost {
   total: number

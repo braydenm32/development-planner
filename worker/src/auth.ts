@@ -18,6 +18,7 @@ import {
 } from '@simplewebauthn/server'
 import type { Env } from './env'
 import { b64url, fromB64url, HttpError, json, randomBytes, randomId, readJson, sameSecret, sha256Hex } from './http'
+import { checkHuman } from './turnstile'
 import { clearedCookie, clientIp, endSession, LIVE_ACCOUNT, rateLimit, requireUser, sessionCookie, sessionInsert, type User } from './session'
 
 const RP_NAME = 'Contour & Gable'
@@ -175,6 +176,8 @@ export async function signupOptions(env: Env, req: Request, now: number): Promis
   await limitAuth(env, req, now)
   const body = await readJson<{ name?: unknown; invite?: unknown }>(req)
   const name = cleanName(body.name)
+  // Before the invite code is checked, so a script can't guess at codes. Verify needs this step's challenge.
+  await checkHuman(env, req, 'signup')
   await checkGate(env, body.invite)
   const user = { id: randomId(16), name, deleteAfter: null }
   const options = await registrationOptions(env, req, user)

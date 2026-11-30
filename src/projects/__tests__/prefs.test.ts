@@ -46,6 +46,7 @@ describe('per-project view and print settings', () => {
       apart: true,
       leaveOut: ['roof', 'elevation'],
       floorScale: 200,
+      pdfAerial: true,
     }
     expect(printFor({ print: saved }, dev)).toEqual(saved)
     // And through the project's saved prefs as JSON, as a reload reads them.

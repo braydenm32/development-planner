@@ -1,4 +1,5 @@
-// What floats over the plan and takes taps there: the view buttons, the tool rail, the Key and the section strip. Measured
+// What floats over the plan and takes taps there: the view buttons, the tool rail, the Key, the section strip, and the
+// tool's hint box and the level chip (TI-16). Measured
 // where they really are, since on a phone the view buttons go into two or three columns when the
 // sheet leaves them little height (AP-10), so what the plan puts under a finger (a suggested
 // wall's Add and Dismiss) can keep out from under them.
@@ -13,7 +14,7 @@ export interface Box {
 }
 
 /** What covers the plan, in the plan's own pixels. */
-export const COVERS = '.canvas-controls > *, .tool-rail, .view-edit, .plan-actions > *, .sstrip'
+export const COVERS = '.canvas-controls > *, .tool-rail, .view-edit, .plan-actions > *, .sstrip, .plan-status, .level-chip'
 
 /** The boxes of `els` relative to `to`, those with any size. */
 export function boxesIn(to: { left: number; top: number }, els: { getBoundingClientRect: () => { left: number; top: number; right: number; bottom: number; width: number; height: number } }[]): Box[] {

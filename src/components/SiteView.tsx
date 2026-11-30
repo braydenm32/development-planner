@@ -21,6 +21,7 @@ import type { Plan } from '../plan/model'
 import { SiteFeatures3D } from '../site/SiteFeatures3D'
 import { SceneLights } from '../sun/SceneLights'
 import { House3D } from './House3D'
+import { Landscape3D } from '../landscape/Landscape3D'
 import { SnapshotGrab } from '../export/SnapshotGrab'
 import { sceneProps } from '../a11y/scene'
 import { SceneKeys } from '../a11y/SceneKeys'
@@ -38,6 +39,7 @@ import { SceneLook } from '../look/SceneLook'
 import { footprintSegments, groundShade } from '../look/groundShade'
 import { PresentRig } from '../present/PresentRig'
 import { usePresent } from '../present/store'
+import type { ShownPhoto } from '../map/groundPhoto'
 
 export interface HoverInfo {
   e: number
@@ -62,6 +64,8 @@ interface Props {
   suggested?: WallSuggestion[]
   /** Compass bearing to put at the top of the screen when the camera starts. */
   upBearing: number
+  /** The aerial photo to lay on the natural ground (the owner's placement only: src/map/aerialGround.ts). */
+  aerial?: ShownPhoto | null
 }
 
 /** Scene units are metres: x = east, y = up (RL - refZ), z = south. */
@@ -158,7 +162,7 @@ const TONE_EXPOSURE = 1.1
 /** How many contour RLs are labelled in 3D at most: enough to read the fall, few enough to stay light. */
 const MAX_CONTOUR_LABELS = 10
 
-export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground, cutFill, suggested, onPin, groundShade: shadeOn }: Props & { refZ: number; onPin?: (p: Pin) => void; groundShade?: boolean }) {
+export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground, cutFill, suggested, onPin, groundShade: shadeOn, aerial }: Props & { refZ: number; onPin?: (p: Pin) => void; groundShade?: boolean }) {
   const { grid, stats } = terrain
   const exag = view.exaggeration
   // Survey markers and contour numbers poke up through the floors: not while walking through,
@@ -173,11 +177,13 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
     return new Set(plan.levels.filter(l => !off.has(l.id)).map(l => l.id))
   }, [plan, hidden])
 
-  const { surface, sides, base, xy } = useMemo(() => {
+  const { surface, sides, base, onPhoto, xy } = useMemo(() => {
     const p = solid.positions
     const n = p.length / 3
     const pos = new Float32Array(n * 3)
     const col = new Float32Array(n * 3)
+    // Under the aerial photo: white (the photo as it is), tinted where the ground is cut or filled.
+    const tint = new Float32Array(n * 3).fill(1)
     const c = new THREE.Color()
     for (let i = 0; i < n; i++) {
       pos[3 * i] = p[3 * i]
@@ -191,6 +197,10 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
       col[3 * i] = c.r
       col[3 * i + 1] = c.g
       col[3 * i + 2] = c.b
+      if (dz !== null && Math.abs(dz) > 0.02) {
+        const k = Math.min(0.7, 0.3 + Math.abs(dz) * 0.4)
+        for (let j = 0; j < 3; j++) tint[3 * i + j] = 1 - k + k * col[3 * i + j]
+      }
     }
     const surface = new THREE.BufferGeometry()
     surface.setAttribute('position', new THREE.BufferAttribute(pos, 3))
@@ -209,24 +219,27 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
       xy[2 * i] = p[3 * i]
       xy[2 * i + 1] = p[3 * i + 1]
     }
-    return { surface, sides, base: col.slice(), xy }
+    return { surface, sides, base: col.slice(), onPhoto: tint, xy }
   }, [solid, refZ, stats.minRL, stats.maxRL, cutFill, grid])
 
   // The shade where the house meets the ground (src/look/groundShade.ts), painted into the ground's
   // colours: worked out again only when the outside walls move.
   const segments = useMemo(() => (plan && shadeOn && view.showHouse ? footprintSegments(plan, survey.origin) : []), [plan, shadeOn, view.showHouse, survey.origin])
   const segKey = JSON.stringify(segments)
+  // The aerial photo on the ground (src/map/groundPhoto.ts), in place of the height colours.
+  const photo = useGroundTexture(aerial ?? null, surface, xy)
+  const under = photo ? onPhoto : base
   useEffect(() => {
     const attr = surface.getAttribute('color') as THREE.BufferAttribute
     const out = attr.array as Float32Array
     const shade = groundShade(xy, JSON.parse(segKey))
     for (let i = 0; i < shade.length; i++) {
-      out[3 * i] = base[3 * i] * shade[i]
-      out[3 * i + 1] = base[3 * i + 1] * shade[i]
-      out[3 * i + 2] = base[3 * i + 2] * shade[i]
+      out[3 * i] = under[3 * i] * shade[i]
+      out[3 * i + 1] = under[3 * i + 1] * shade[i]
+      out[3 * i + 2] = under[3 * i + 2] * shade[i]
     }
     attr.needsUpdate = true
-  }, [surface, base, xy, segKey])
+  }, [surface, under, xy, segKey])
 
   const contourLines = useMemo(() => {
     const build = (major: boolean) => {
@@ -315,7 +328,11 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
           onPointerLeave={() => onHover(null)}
           onClick={onPin ? pinSurface : undefined}
         >
-          <meshStandardMaterial vertexColors roughness={0.95} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
+          {photo ? (
+            <meshStandardMaterial key="photo" map={photo} vertexColors roughness={0.95} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
+          ) : (
+            <meshStandardMaterial key="ramp" vertexColors roughness={0.95} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
+          )}
         </mesh>
         {view.showSolid && (
           <mesh name="block sides" geometry={sides} receiveShadow>
@@ -338,6 +355,7 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
         {plan && view.showHouse && (
           <House3D plan={plan} origin={survey.origin} refZ={refZ} showLevels={levelsShown} showRoof={view.showRoof} showFurniture={view.showFurniture} ground={ground} natural={grid} />
         )}
+        {plan?.landscape && <Landscape3D plan={plan} origin={survey.origin} refZ={refZ} ground={ground} />}
       </group>
       {/* Outside the stretched group, so the numbers keep their shape; they place themselves at the stretched height. */}
       {view.showContours && !walking && <ContourLabels3D labels={contourLabels} refZ={refZ} exag={exag} />}
@@ -349,6 +367,49 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
       )}
     </>
   )
+}
+
+/**
+ * The photo as a texture on the ground mesh: its texture coordinates are the ground's own x and y
+ * across the photo's box (the photo is drawn square to the survey grid: src/map/groundPhoto.ts).
+ */
+function useGroundTexture(photo: ShownPhoto | null, surface: THREE.BufferGeometry, xy: Float32Array): THREE.Texture | null {
+  const [tex, setTex] = useState<{ key: string; t: THREE.Texture } | null>(null)
+  useEffect(() => {
+    if (!photo) return
+    const url = URL.createObjectURL(photo.blob)
+    let live = true
+    let made: THREE.Texture | null = null
+    new THREE.TextureLoader().load(url, t => {
+      URL.revokeObjectURL(url)
+      if (!live) return t.dispose()
+      t.colorSpace = THREE.SRGBColorSpace
+      t.anisotropy = 4
+      made = t
+      setTex({ key: photo.key, t })
+    })
+    return () => {
+      live = false
+      made?.dispose()
+      setTex(null)
+    }
+  }, [photo])
+  const box = photo?.box
+  // Worked out as the geometry is made, so a new ground never shows the photo without them.
+  const hasUv = useMemo(() => {
+    if (!box) return false
+    const n = xy.length / 2
+    const uv = new Float32Array(n * 2)
+    const w = box.x1 - box.x0 || 1
+    const h = box.y1 - box.y0 || 1
+    for (let i = 0; i < n; i++) {
+      uv[2 * i] = (xy[2 * i] - box.x0) / w
+      uv[2 * i + 1] = (xy[2 * i + 1] - box.y0) / h
+    }
+    surface.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+    return true
+  }, [surface, xy, box])
+  return tex && photo && hasUv && tex.key === photo.key ? tex.t : null
 }
 
 function BoundaryLine({ survey, ground, refZ }: { survey: Survey; ground: Heightfield; refZ: number }) {

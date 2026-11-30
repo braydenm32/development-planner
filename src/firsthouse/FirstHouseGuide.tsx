@@ -11,6 +11,7 @@ import { askBalance } from '../grading/balanceAsk'
 import { pickTool, selectOnPlan } from '../shell/useSite'
 import { useProjects } from '../projects/session'
 import { blankPlan, GUIDE_STEPS, stepDone, type GuideStep } from './steps'
+import { StepClip } from './StepClip'
 import { closeGuide, guideKnown, loadGuide, openGuide, useFirstHouse } from './store'
 import { showStep } from './go'
 import './first-house.css'
@@ -106,6 +107,7 @@ export function FirstHouseGuide() {
       <h3>{step.title}</h3>
       <p className="small">{step.says}</p>
       <StepAction step={step} />
+      <StepClip key={step.id} id={step.id} title={step.title} />
       <footer>
         <button type="button" className="link" onClick={() => closeGuide(true)}>
           Skip the guide

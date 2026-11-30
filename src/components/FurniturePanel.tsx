@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { CATALOG, catalogItem, furnitureName, furnitureSymbol, FURNITURE_GROUPS, isHanded, mirrorFurniture, normDeg, type CatalogItem, type FurnitureGroup } from '../plan/furniture'
+import { CATALOG, catalogItem, familyOf, furnitureName, furnitureSymbol, FURNITURE_GROUPS, isHanded, mirrorFurniture, normDeg, optionsOf, setFurnitureKind, setFurnitureOption, usualSize, type CatalogItem, type FurnitureGroup } from '../plan/furniture'
 import { CUSTOM_BOX } from '../plan/furnitureCatalog'
 import { searchCatalog } from '../plan/furnitureSearch'
-import type { Furniture } from '../plan/model'
+import type { Furniture, Plan } from '../plan/model'
+import { insideHouse, isTank, tankHeightFor, tankLitres } from '../plan/library'
 import { resizeFurniture, updateFurniture } from '../plan/ops'
 import { usePlan } from '../plan/store'
 import { Num, Select, TextField } from './fields'
@@ -167,20 +168,46 @@ export function FurniturePicker() {
   )
 }
 
+/** What a piece's width is called on its card: a kitchen run's is its length along the wall. */
+const widthLabel = (kind: string) => (kind === 'kitchen-run' ? 'Length' : 'Width')
+
 /** Settings for a selected piece of furniture. */
-export function FurnitureSelection({ item: f, del, ground }: { item: Furniture; del: ReactNode; ground?: ReactNode }) {
+export function FurnitureSelection({ item: f, ground, plan }: { item: Furniture; ground?: ReactNode; plan?: Plan }) {
   const st = usePlan.getState()
   const size = (patch: Partial<Pick<Furniture, 'width' | 'depth' | 'height'>>) => st.commit(p => resizeFurniture(p, f.id, patch))
   const turn = (rotation: number) => st.commit(p => updateFurniture(p, f.id, { rotation: normDeg(rotation) }))
   const item = catalogItem(f.kind)
-  const original = item && (item.size[0] !== f.width || item.size[1] !== f.depth || item.size[2] !== f.height)
+  const opts = optionsOf(item, f.opts)
+  const usual = item && usualSize(item, opts)
+  const original = usual && (usual[0] !== f.width || usual[1] !== f.depth || usual[2] !== f.height)
+  const family = familyOf(item)
   return (
     <section className="selection">
-      <h2>{item?.name ?? 'Furniture'}</h2>
       <TextField label="Name" value={furnitureName(f)} onCommit={label => st.commit(p => updateFurniture(p, f.id, { label: label === item?.name ? undefined : label }))} />
-      <Num label="Width" unit="mm" value={f.width} min={0.05} max={10} onCommit={width => size({ width })} />
+      {/* A round or slimline tank, a single or double vanity: swapped where it stands. */}
+      {family.length > 1 && (
+        <Select label="Type" value={f.kind} options={family.map(c => ({ id: c.key, label: c.variant ?? c.name }))} onChange={kind => st.commit(p => setFurnitureKind(p, f.id, kind))} />
+      )}
+      {item?.options?.map(o =>
+        o.choices ? (
+          <Select key={o.key} label={o.label} value={String(opts[o.key])} options={o.choices} onChange={v => st.commit(p => setFurnitureOption(p, f.id, o.key, v))} />
+        ) : (
+          <label key={o.key} className="check">
+            <input type="checkbox" checked={opts[o.key] === true} onChange={e => st.commit(p => setFurnitureOption(p, f.id, o.key, e.target.checked))} />
+            {o.label}
+          </label>
+        ),
+      )}
+      <Num label={widthLabel(f.kind)} unit="mm" value={f.width} min={0.05} max={10} onCommit={width => size({ width })} />
       <Num label="Depth" unit="mm" value={f.depth} min={0.05} max={10} onCommit={depth => size({ depth })} />
       <Num label="Height" unit="mm" value={f.height} min={0.02} max={5} onCommit={height => size({ height })} />
+      {isTank(f.kind) && (
+        <>
+          {/* What it holds goes with its size: typing litres sets its height. */}
+          <Num label="Holds about" unit="L" decimals={0} value={tankLitres(f)} min={100} max={100000} onCommit={l => size({ height: Math.max(0.3, Math.min(5, tankHeightFor(f, l))) })} />
+          <p className="muted small">From its size. Review › Stormwater and BASIX can use it as the tank you’re planning.</p>
+        </>
+      )}
       {/* Clockwise, as the house's own turn is given (Design › Ground › Place); the plan keeps it anticlockwise. */}
       <Num label="Turned clockwise" unit="°" value={normDeg(-f.rotation)} onCommit={cw => turn(-cw)} />
       <div className="row">
@@ -192,18 +219,38 @@ export function FurnitureSelection({ item: f, del, ground }: { item: Furniture; 
             Mirror
           </button>
         )}
-        {item && original && (
-          <button className="secondary" onClick={() => size({ width: item.size[0], depth: item.size[1], height: item.size[2] })}>
+        {usual && original && (
+          <button className="secondary" onClick={() => size({ width: usual[0], depth: usual[1], height: usual[2] })}>
             Usual size
           </button>
         )}
       </div>
       {ground}
+      <PieceNote item={f} plan={plan} />
       <p className="muted small">
         Drag it to move it; {item?.wall ? 'its back snaps flush to a wall, and into a corner. ' : ''}Drag the round handle to turn it, or press Q. The
         distances to the walls show on the plan. Changing the depth keeps its back where it is.
       </p>
-      <div className="row">{del}</div>
     </section>
   )
+}
+
+/** A word on where a piece goes, for the pieces that belong outside or against the house. */
+function PieceNote({ item: f, plan }: { item: Furniture; plan?: Plan }) {
+  if (f.kind === 'ac-outdoor')
+    return plan && insideHouse(plan, f) ? (
+      <p className="notice small" role="note">
+        It’s inside the house. An outdoor unit goes outside, against an outside wall: drag it out and its back snaps to the wall’s outside face.
+      </p>
+    ) : (
+      <p className="muted small">Keep it 300 mm or so clear of the wall at its sides and a metre clear in front, so it can breathe and be serviced. Its pipes run through the wall to the indoor unit.</p>
+    )
+  if (f.kind === 'alfresco' || f.kind === 'pergola')
+    return (
+      <p className="muted small">
+        Its back snaps to the house wall. Draw the floor under it with the Outdoor area tool (a slab or a deck); the dashed outline is the {f.kind === 'alfresco' ? 'roof' : 'pergola'} over it. Its height is to the top of the roof.
+      </p>
+    )
+  if (f.kind === 'kitchen-run') return <p className="muted small">Its height is to the top of the wall cupboards (dashed on the plan), the benchtop at 900. Mirror it to swap the sink and the cooktop.</p>
+  return null
 }

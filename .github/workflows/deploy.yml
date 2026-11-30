@@ -28,7 +28,10 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npx tsc -b
+      # The same site key as the Cloudflare build. This copy has no cloud, so it never loads the widget.
       - run: npx vite build --base=/${{ github.event.repository.name }}/
+        env:
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY || '0x4AAAAAAGZXkbX7XZsGo_fa' }}
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

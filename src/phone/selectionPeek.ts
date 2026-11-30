@@ -1,6 +1,8 @@
 // What the one-line peek says about the thing tapped on a phone's plan: its name and its one key
 // size, the figure the full card leads with. Pure, so the tests read it without drawing.
 
+import { landById, landName, landSize } from '../landscape/model'
+import { areaM2, areaName } from '../grading/model'
 import { areaSizeText } from '../components/planNumbers'
 import { furnitureName } from '../plan/furniture'
 import { roomArea } from '../plan/keyNumbers'
@@ -59,6 +61,14 @@ export function selectionPeek(plan: Plan, sel: Selection, extra: Selection[] = [
       if (!k) return null
       const len = k.pts.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - k.pts[i][0], p[1] - k.pts[i][1]), 0)
       return { name: k.kind === 'measure' ? 'Measurement' : 'Sketch line', size: k.kind === 'circle' ? null : mm(len) }
+    }
+    case 'grade': {
+      const a = plan.grading?.areas.find(x => x.id === sel.id)
+      return a ? { name: areaName(a), size: `${areaM2(a, plan.grading?.cell).toFixed(0)} m²` } : null
+    }
+    case 'land': {
+      const p = landById(plan, sel.id)
+      return p ? { name: landName(p), size: landSize(p) } : null
     }
   }
 }

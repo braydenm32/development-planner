@@ -100,16 +100,28 @@ describe('signing the desktop app in through the browser', () => {
     const link = app.useCloud.getState().appLink!
     expect(link.code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/)
     expect(h.opened).toEqual([link.url])
-    expect(link.url).toBe(`https://contourandgable.com/?app-link=${link.code}`)
+    // The address doesn't carry the code: the person types it.
+    expect(link.url).toBe('https://contourandgable.com/?app-link')
 
     // The website, opened at that link in the browser where Ana is signed in: let the app in?
     h.desktop = false
-    web = await device(browser, { desktop: false, href: `${ORIGIN}/?app-link=${link.code}` })
+    web = await device(browser, { desktop: false, href: `${ORIGIN}/?app-link` })
     await web.ensureProjects()
     await web.startCloud()
-    expect(web.useCloud.getState()).toMatchObject({ phase: 'signed-in', sheet: 'app-approve', approve: link.code })
-    // The code is taken out of the address.
+    expect(web.useCloud.getState()).toMatchObject({ phase: 'signed-in', sheet: 'app-approve', approve: { link: null } })
+    // Taken out of the address.
     expect(web.page.href).toBe(`${ORIGIN}/`)
+    // Nothing to let in until the code is typed, and a wrong one says so.
+    await web.cloudActions.approveApp()
+    expect((await (await browser(`/api/app/link/${link.code}`)).json()).approved).toBe(false)
+    await web.cloudActions.checkAppCode('ZZZZ-ZZZZ')
+    expect(web.useCloud.getState().problem).toMatch(/isn’t one a desktop app is showing/)
+    await web.cloudActions.checkAppCode('nope')
+    expect(web.useCloud.getState().problem).toMatch(/8 letters and numbers/)
+    // Typed as it might be: lower case, a space for the dash. When it was asked for comes back to show.
+    await web.cloudActions.checkAppCode(link.code.toLowerCase().replace('-', ' '))
+    expect(web.useCloud.getState().approve?.link).toMatchObject({ code: link.code, approved: false })
+    expect(typeof web.useCloud.getState().approve?.link?.created).toBe('number')
     await web.cloudActions.approveApp()
     expect(web.useCloud.getState()).toMatchObject({ approve: null, problem: null })
 
@@ -155,16 +167,33 @@ describe('signing the desktop app in through the browser', () => {
     expect(app.useCloud.getState()).toMatchObject({ sheet: null, appLink: null })
 
     h.desktop = false
+    // An older app's link, with the code in it: the code is ignored, and still has to be typed.
     web = await device(browser, { desktop: false, href: `${ORIGIN}/?app-link=${link.code}` })
     await web.ensureProjects()
     await web.startCloud()
-    expect(web.useCloud.getState()).toMatchObject({ phase: 'signed-out', sheet: 'sign-in', reason: 'app', approve: link.code })
+    expect(web.useCloud.getState()).toMatchObject({ phase: 'signed-out', sheet: 'sign-in', reason: 'app', approve: { link: null } })
     await web.cloudActions.signIn()
     expect(web.useCloud.getState()).toMatchObject({ phase: 'signed-in', sheet: 'app-approve' })
     // Don't: nothing is approved.
     web.cloudActions.close()
     expect(web.useCloud.getState()).toMatchObject({ sheet: null, approve: null })
     expect((await (await browser(`/api/app/link/${link.code}`)).json()).approved).toBe(false)
+  })
+
+  it('never asks to let an app in from a page inside another site’s frame', async () => {
+    const server = testServer()
+    const web = await device(server.browser(), { desktop: false, href: `${ORIGIN}/?app-link=K7QX-3MPA` })
+    expect(web.framed()).toBe(false)
+    // Framed: the page's window isn't the top one. Stubbed after the modules load, which set up page listeners when there is a window.
+    const me = {}
+    vi.stubGlobal('window', { top: {}, self: me })
+    expect(web.framed()).toBe(true)
+    await web.ensureProjects()
+    await web.startCloud()
+    expect(web.useCloud.getState().approve).toBeNull()
+    expect(web.useCloud.getState().sheet).not.toBe('app-approve')
+    vi.stubGlobal('window', { top: me, self: me })
+    expect(web.framed()).toBe(false)
   })
 
   it('says so when the link has run out', async () => {
@@ -179,5 +208,15 @@ describe('signing the desktop app in through the browser', () => {
     const s = app.useCloud.getState()
     expect(s).toMatchObject({ phase: 'signed-out', sheet: 'app-link', appLink: null })
     expect(s.problem).toMatch(/run out|already used/)
+  })
+})
+
+describe('a desktop app’s code as typed', () => {
+  it('reads back however it is typed, and refuses what can’t be one', async () => {
+    const { typedLinkCode } = await import('../state')
+    expect(typedLinkCode('k7qx 3mpa')).toBe('K7QX-3MPA')
+    expect(typedLinkCode(' K7QX-3MPA ')).toBe('K7QX-3MPA')
+    expect(typedLinkCode('K7QX-3MP0')).toBeNull()
+    expect(typedLinkCode('K7QX')).toBeNull()
   })
 })

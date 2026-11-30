@@ -28,6 +28,7 @@ import {
   type TurningCar,
 } from '../plan/crossing'
 import type { Council, RuleSource } from './councils/types'
+import { SWEPT_CHECKS } from './swept'
 import { NEED_FRONT, type CheckResult, type CheckStatus, type Source } from './types'
 
 // ---------------------------------------------------------------------------
@@ -501,7 +502,7 @@ function turnCheck(d: DriveCrossing, id: string, title: string): CheckResult {
       ...fails.slice(1).map(f => `Also, ${f}.`),
       ...checks,
       `The ordinary car is the standard’s B85 car, sized to cover 85 in 100 cars on the road, with an ${B85.circle} m turning circle.`,
-      `Not checked: a full swept path, bends in the drive, reversing out, the far side of the road, parked cars, and poles or street trees by the crossing.${std.width.kerb === null ? ' The crossing’s width at the kerb is taken as a typical one; the council’s drawing has the real one.' : ''}`,
+      `Not checked here: the far side of the road, parked cars, and poles or street trees by the crossing; down the drive and into the garage is the swept path row.${std.width.kerb === null ? ' The crossing’s width at the kerb is taken as a typical one; the council’s drawing has the real one.' : ''}`,
     ].join(' '),
     source: std.width.source ? { ...TURN_SOURCE, clause: `${TURN_SOURCE.clause}; ${std.width.source.clause}` } : TURN_SOURCE,
   }
@@ -527,5 +528,5 @@ export function crossingChecks(lines: DriveLine[], council: Council | null): Che
   return lines.flatMap((l, i) => driveChecks(analyseDrive(l, std), lines.length > 1 ? ` · ${l.name || `Driveway ${i + 1}`}` : ''))
 }
 
-/** Whether a check is one of the driveway crossing checks. */
-export const isDriveCheck = (id: string) => DRIVE_CHECKS.some(k => id === k || id.startsWith(`${k}:`))
+/** Whether a check is one of the driveway checks: the crossing's, or the swept path's (./swept.ts). */
+export const isDriveCheck = (id: string) => [...DRIVE_CHECKS, ...SWEPT_CHECKS].some(k => id === k || id.startsWith(`${k}:`))

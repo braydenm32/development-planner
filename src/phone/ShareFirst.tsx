@@ -7,6 +7,7 @@ import { Icon, type IconName } from '../nav/icons'
 import { navigate, useRouter } from '../nav/router'
 import { tabRoute } from '../nav/route'
 import { projectTitle } from '../share/project'
+import type { SheetAerial } from '../share/plans'
 import { ShareLinkRow } from '../share-links/ShareLinks'
 import { linkTo } from '../shell/links'
 import type { Loaded } from '../shell/useSite'
@@ -17,7 +18,7 @@ const WORDS: Record<ShareKind, { icon: IconName; send: string; save: string; wha
   project: { icon: 'send', send: 'Send project file', save: 'Download project file', what: 'The survey and the plan, to open in this app' },
 }
 
-export function ShareFirst({ d, only }: { d: Loaded; only?: ShareKind }) {
+export function ShareFirst({ d, only, aerial }: { d: Loaded; only?: ShareKind; aerial?: SheetAerial | null }) {
   const route = useRouter(s => s.route)
   const [said, setSaid] = useState<{ kind: ShareKind; text: string; error?: boolean } | null>(null)
   const sharing = canShareFiles()
@@ -28,7 +29,7 @@ export function ShareFirst({ d, only }: { d: Loaded; only?: ShareKind }) {
     try {
       const f =
         kind === 'pdf'
-          ? plansPdfFile({ plan: d.plan, survey: d.survey, terrain: d.terrain, earth: d.earth, up: d.view.up, ...pdfChoices(d.printPrefs) })
+          ? plansPdfFile({ plan: d.plan, survey: d.survey, terrain: d.terrain, earth: d.earth, up: d.view.up, ...pdfChoices(d.printPrefs), aerial })
           : await projectFile(d.project, d.plan)
       const r: Handed = await shareOrSave(f, title)
       if (r === 'saved') setSaid({ kind, text: `Saved ${f.name}` })

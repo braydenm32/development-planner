@@ -80,6 +80,11 @@ const ICONS = {
   ruler: '<path d="M3.5 15.5 15.5 3.5l5 5-12 12z"/><path d="m7.5 11.5 2 2M10.5 8.5l2 2M13.5 5.5l2 2"/>',
   // A dashed construction line and an arc, with a compass point: the sketch layer.
   sketch: '<path d="M3.5 19.5 20.5 6" stroke-dasharray="2.6 2"/><path d="M5 8.5a9 9 0 0 1 11.5 11"/><circle cx="5" cy="19" r="1.6"/>',
+  // Landscaping (src/landscape): a garden path, outdoor steps on a slope, a raised bed, a fence.
+  gardenPath: '<path d="M6.5 20.5c.5-4 3.5-5.5 4.5-8.5s.3-5.5-.5-8"/><path d="M14 20.5c.5-4 3.5-5.5 4.5-8.5s.3-5.5-.5-8"/>',
+  outSteps: '<path d="M3.5 19.5h5v-4h4.5v-4h4.5v-4h3"/><path d="M3.5 19.5 20.5 7.5" stroke-dasharray="1.6 1.8"/>',
+  bed: '<rect x="3.5" y="11" width="17" height="7.5" rx="1"/><path d="M8.5 11c0-3 1.5-4.8 4-5.8M12.5 11c0-2.5 1.2-4 3.8-4.6"/>',
+  fence: '<path d="M5 20V7.5l1.5-2 1.5 2V20M11 20V7.5l1.5-2 1.5 2V20M17 20V7.5l1.5-2 1.5 2V20"/><path d="M3.5 10.5h17M3.5 16h17"/>',
   note: '<path d="M4.5 4.5h15v11h-6l-3.5 4v-4h-5.5z"/><path d="M8 9h8M8 12h5"/>',
   map: '<path d="M3.5 6.5 9 4.5l6 2 5.5-2v13l-5.5 2-6-2-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/>',
   // A camera: View from a photo in 3D (src/photoview).

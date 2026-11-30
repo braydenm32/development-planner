@@ -9,6 +9,7 @@ import { levelBuildsAs } from '../plan/floorTypes'
 import { BENCH_PREFIX, isPadId, isPiersId, PAD_ID, PIERS_ID } from '../plan/platforms'
 import { levelById, sortedLevels, type Plan } from '../plan/model'
 import { isPieceId, pieceIdOf, SURROUND_SUFFIX } from '../plan/groundPieces'
+import { isTank } from '../plan/library'
 
 /** What a platform is, for the earthworks checks: the part of the design that makes it, and where it's changed. */
 export interface EarthSource {
@@ -52,7 +53,7 @@ export function earthSource(plan: Plan, id: string | undefined, how: EarthSource
   if (id.startsWith('grade:')) return { id, kind: 'painted', how, name: 'ground painted with the Cut or Fill brush' }
   if (isPieceId(id)) {
     const f = plan.furniture.find(x => x.id === pieceIdOf(id))
-    const what = f?.kind === 'tank' ? 'tank' : 'pool'
+    const what = f && isTank(f.kind) ? 'tank' : 'pool'
     if (id.endsWith(SURROUND_SUFFIX)) return { id, kind: 'piece', how, name: `the level paving round the ${what}` }
     return { id, kind: 'piece', how, name: f?.ground?.sits === 'above' ? `the level base under the ${what}` : `the hole dug for the ${what}` }
   }

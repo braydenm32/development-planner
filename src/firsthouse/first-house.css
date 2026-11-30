@@ -66,3 +66,41 @@
   gap: 6px;
   margin-left: auto;
 }
+.first-house .fh-watch {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+/* The step's clip, over everything, as large as the window allows. */
+.fh-clip {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 0.55);
+}
+.fh-clip figure {
+  margin: 0;
+  width: min(960px, 100%);
+  background: var(--panel, #fff);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
+}
+.fh-clip figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 8px 14px;
+  font-weight: 600;
+}
+.fh-clip video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
