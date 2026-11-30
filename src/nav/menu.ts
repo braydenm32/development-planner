@@ -67,6 +67,7 @@ export type ActionId =
   | 'check-everything'
   | 'open-example'
   | 'guide'
+  | 'first-house'
   | 'glossary'
   | 'plan-tips'
   | 'about'
@@ -1301,6 +1302,15 @@ export const HOMES: Home[] = [
     label: 'Commands',
     features: [],
     items: [
+      {
+        id: 'cmd-first-house',
+        label: 'Guide me through a first house',
+        icon: 'steps',
+        keywords: ['first house', 'guided', 'walkthrough', 'tutorial', 'getting started', 'how do I start', 'step by step', 'onboarding', 'help me'],
+        features: ['first-house-guide'],
+        action: 'first-house',
+        run: 'now',
+      },
       { id: 'cmd-pdf', label: 'Download PDF plans', icon: 'download', keywords: ['print', 'plan set', 'drawings'], features: [], action: 'download-pdf', run: 'offer', at: 'share/plans' },
       {
         id: 'cmd-da-pack',

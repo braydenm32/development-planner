@@ -39,6 +39,7 @@ import { useSiteWarnings } from '../site/sync'
 import { SunCard } from '../sun/SunCard'
 import { runAction } from './actions'
 import { CanvasControls, Inspector, ToolCard, ToolRail } from './CanvasChrome'
+import { FirstHouseGuide } from '../firsthouse/FirstHouseGuide'
 import { hasToolCard } from './toolCard'
 import { useTipDismiss } from './tips'
 import { CommandPalette, type Choice } from './CommandPalette'
@@ -771,6 +772,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
           {rail && <ToolRail earthworks={onGroundTabs(route)} />}
           <div className={`float-col${wide ? ' wide' : ''}${report ? ' report' : ''}${tall ? ' tall' : ''}${dockCol ? ' docked-col' : ''}`}>
             {/* The tab's panel is the subject: a tool's card above it stays one line, its options a tap away, rather than push the panel down. */}
+            {loaded && !presenting && <FirstHouseGuide />}
             {toolCard && <ToolCard compact={showPanel} />}
             {hasPanel &&
               (showPanel ? (

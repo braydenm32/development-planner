@@ -19,6 +19,7 @@ import { startContourPick } from '../flow/store'
 import { showHintsAgain } from '../guide/hints'
 import { WORDS_ID } from '../guide/sections'
 import { openGuide } from '../guide/store'
+import { startGuide } from '../firsthouse/go'
 import type { ActionId } from '../nav/menu'
 import { NEW_PROJECT, pageRoute, PROJECTS, tabRoute } from '../nav/route'
 import { navigate, useRouter } from '../nav/router'
@@ -104,6 +105,9 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
       return true
     case 'open-example':
       void openExample()
+      return true
+    case 'first-house':
+      startGuide()
       return true
     case 'guide':
       openGuide()
