@@ -9,6 +9,7 @@
 import * as THREE from 'three'
 import type { Aim } from './model'
 export { clampFov, FOV_MAX, FOV_MIN, wrap180, wrap360, type Aim } from './model'
+export { fovFromFocal35, PHONE_FOV_LONG, phoneFov } from './lens'
 
 const D = Math.PI / 180
 
@@ -19,8 +20,6 @@ export interface Shot extends Aim {
   aspect: number
 }
 
-/** A normal phone's main lens, about 65° across its long side, when the photo doesn't say. */
-export const PHONE_FOV_LONG = 65
 
 /** The camera's turn for an aim: yaw by the heading, then tilt, then lean about the line of sight. */
 export function aimQuaternion(a: Pick<Aim, 'heading' | 'tilt' | 'roll'>, out = new THREE.Quaternion()): THREE.Quaternion {
@@ -66,14 +65,3 @@ export function bearingOf(d: THREE.Vector3): { bearing: number; elevation: numbe
   return { bearing, elevation: Math.atan2(d.y, Math.hypot(d.x, d.z)) / D }
 }
 
-/** The lens angle across a photo `w` × `h` px from its 35 mm-equivalent focal length (which is by the frame's diagonal). */
-export function fovFromFocal35(focal35: number, w: number, h: number): number {
-  const tanHalfDiag = Math.hypot(36, 24) / 2 / focal35
-  return (2 * Math.atan((tanHalfDiag * w) / Math.hypot(w, h))) / D
-}
-
-/** A normal phone lens's angle across a photo `w` × `h` px: PHONE_FOV_LONG across its long side. */
-export function phoneFov(w: number, h: number): number {
-  const tanLong = Math.tan((PHONE_FOV_LONG * D) / 2)
-  return (2 * Math.atan((tanLong * w) / Math.max(w, h))) / D
-}

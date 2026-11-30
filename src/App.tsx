@@ -1,15 +1,13 @@
 import { useDugInNote } from './grading/dugIn'
 import { ProjectCopyKeeper } from './desktop/DesktopPanel'
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useCheckTrees } from './checks/siteTrees'
 import { planWallSuggestions } from './grading/walls'
 import { FoldingContext } from './components/folding'
 import { OrientationControl } from './components/OrientationControl'
 import { PlanEditor } from './components/PlanEditor'
-import { PrintPreview } from './components/PrintPreview'
 import { GroundReadout } from './components/GroundReadout'
 import { pointAtGround } from './components/groundPointed'
-import { SiteView } from './components/SiteView'
 import { useBuiltSite } from './lib/builtSite'
 import { CUT_RGB, FILL_RGB, RAMP_CSS, REFERENCE_POINT, rgbCss, SPOT_LEVEL, WORKS_GROUND_RGB } from './lib/colors'
 import { MORE } from './nav/menu'
@@ -54,6 +52,18 @@ import { usePhone } from './phone/device'
 import { ErrorBoundary } from './shell/ErrorBoundary'
 import './App.css'
 
+// The 3D view and the print preview bring the 3D engine with them, a third of the app: fetched when
+// one is first opened, so the plan is on screen sooner (and a visit that only drafts never fetches it).
+const SiteView = lazy(() => import('./components/SiteView').then(m => ({ default: m.SiteView })))
+const PrintPreview = lazy(() => import('./components/PrintPreview').then(m => ({ default: m.PrintPreview })))
+
+/** What shows for the moment the 3D engine takes to arrive, the first time. */
+const opening3d = (
+  <div className="problem" role="status">
+    <p className="muted">Opening the 3D view…</p>
+  </div>
+)
+
 /** The finished ground's solid for each earthworks result, on the site it was made for (dropped with the result). */
 const earthSolids = new WeakMap<object, { site: object; solid: SiteSolid }>()
 
@@ -86,6 +96,13 @@ export default function App() {
   // The Projects home and the start screen for a new project have addresses of their own.
   const page: 'app' | 'projects' | 'new' = route.kind === 'projects' ? (route.show === 'new' ? 'new' : 'projects') : 'app'
   const showArchived = route.kind === 'projects' && route.show === 'archived'
+  // With a project open and the page settled, the 3D engine is fetched ahead, so the first look at 3D doesn't wait for it.
+  useEffect(() => {
+    if (!openedId) return
+    const t = setTimeout(() => void import('./components/SiteView').catch(() => {}), 2500)
+    return () => clearTimeout(t)
+  }, [openedId])
+
   // Once the 3D view has been opened it is kept, asleep, while the plan shows, so coming back to it
   // is at once (not on a phone, where the memory is better spent, nor behind the print preview,
   // which has a 3D canvas of its own).
@@ -329,7 +346,9 @@ export default function App() {
         // Keyed so React doesn't reuse the 3D view's overlays, which the 3D view turns by hand.
         <Fragment key="print">
           {print.model && print.model.parts.length > 0 ? (
-            <PrintPreview model={print.model} apart={apart} />
+            <Suspense fallback={opening3d}>
+              <PrintPreview model={print.model} apart={apart} />
+            </Suspense>
           ) : (
             <div className="problem">
               <p>{print.error ?? (print.model ? 'There is nothing to print yet.' : 'Building the print parts…')}</p>
@@ -375,6 +394,7 @@ export default function App() {
       {site?.survey && site.terrain && site.solid && (mode === '3d' || keep3d) ? (
         // A boundary of its own: a bug in the kept 3D view never takes the plan down with it.
         <ErrorBoundary key="3d" quiet={mode !== '3d'}>
+          <Suspense fallback={mode === '3d' ? opening3d : null}>
           <SiteView
             key={`${openedId}:${cameraKey}`}
             // While the plan shows, the 3D view waits as it was (C: src/components/SiteView.tsx).
@@ -392,6 +412,7 @@ export default function App() {
             upBearing={upBearing(view.up, plan?.placement.rotation ?? 0)}
             aerial={aerial}
           />
+          </Suspense>
           {mode === '3d' && (
             <>
           <div className="compass" aria-label="North arrow">

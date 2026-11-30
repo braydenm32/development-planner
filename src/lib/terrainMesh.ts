@@ -1,4 +1,7 @@
-import { ShapeUtils, Vector2 } from 'three'
+// Straight from three's own files, not its front door: these two alone, so the ground can be built
+// (the plan needs it too) without bringing the whole 3D engine in at the start.
+import { ShapeUtils } from 'three/src/extras/ShapeUtils.js'
+import { Vector2 } from 'three/src/math/Vector2.js'
 import { clipPolygonToRect, pointInPolygon, segmentHitsRect, signedArea, type Rect, type Vec2 } from './geom'
 import type { Heightfield } from './terrain'
 

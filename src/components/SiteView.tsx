@@ -1,3 +1,4 @@
+import '../lib/threeConsole'
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { memo, useEffect, useMemo, useState, type CSSProperties, type RefObject } from 'react'

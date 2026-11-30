@@ -12,6 +12,7 @@
 // Loaded only when a model is asked for (src/export/files.ts imports it lazily), so three's
 // exporters stay out of the main bundle.
 
+import '../lib/threeConsole'
 import { createRoot, extend } from '@react-three/fiber'
 import { Component, createElement as h, type ReactNode } from 'react'
 import * as THREE from 'three'
