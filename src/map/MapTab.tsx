@@ -250,7 +250,9 @@ function Planning({ place }: { place: MapPlace }) {
   const f: PlanningFacts | null = place.planning
   const council = f ? (councilFor(f.lga) ?? councilFor(f.lep)) : null
   const on = activeCouncil(settings)
-  const mapValues = f && (f.height !== null || f.fsr !== null) && (f.height !== (settings.lepHeight ?? null) || f.fsr !== (settings.lepFsr ?? null))
+  // The map's height and floor space ratio feed the checks by themselves; a value typed under Lot facts overrides them.
+  const typedOver = (map: number | null, typed: number | undefined) => map !== null && typed !== undefined && typed !== map
+  const mapValues = f && (typedOver(f.height, settings.lepHeight) || typedOver(f.fsr, settings.lepFsr))
 
   return (
     <section className="map-planning" aria-labelledby="map-planning-head">
@@ -315,12 +317,12 @@ function Planning({ place }: { place: MapPlace }) {
                 className="secondary"
                 onClick={() =>
                   setCheckSettings({
-                    ...(f.height !== null ? { lepHeight: f.height } : {}),
-                    ...(f.fsr !== null ? { lepFsr: f.fsr } : {}),
+                    ...(typedOver(f.height, settings.lepHeight) ? { lepHeight: undefined } : {}),
+                    ...(typedOver(f.fsr, settings.lepFsr) ? { lepFsr: undefined } : {}),
                   })
                 }
               >
-                Use the map’s {[f.height !== null && 'height', f.fsr !== null && 'floor space ratio'].filter(Boolean).join(' and ')} in the checks
+                Use the map’s {[typedOver(f.height, settings.lepHeight) && 'height', typedOver(f.fsr, settings.lepFsr) && 'floor space ratio'].filter(Boolean).join(' and ')} in the checks, not the one typed in
               </button>
             </div>
           )}

@@ -147,6 +147,8 @@ const go = (area: AreaId, tab: string, where: string): FixLink => ({ area, tab, 
 
 /** Where in the app a result is fixed; null where the row itself is the place (a fact to type in). */
 export function fixOf(r: CheckResult): FixLink | null {
+  // The lot's LEP height or floor space ratio isn't known yet: the planning maps give it once the block is placed.
+  if ((r.id === 'da-height' || r.id === 'da-fsr') && r.status === 'unknown') return go('site', 'map', 'Site › Map')
   if (r.id === 'hc-height' || r.id === 'da-height') return go('design', 'roofs', 'Design › Roofs')
   if (r.id === 'hc-landscaped' || r.id === 'da-landscaped' || r.id === 'da-coverage') return go('design', 'rooms', 'Design › Rooms & areas')
   if (r.fixAt === 'driveway') return go('earthworks', 'driveway', 'Earthworks › Driveway')
