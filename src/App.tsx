@@ -20,6 +20,7 @@ import type { LayerRole } from './lib/survey'
 import { buildSiteSolid, type SiteSolid } from './lib/terrainMesh'
 import { emptyPlan } from './plan/model'
 import { defaultPlacement } from './plan/placement'
+import { useSettledPlan } from './plan/settled'
 import { usePlan } from './plan/store'
 import { migrateStoredStreetSide } from './plan/streetSide'
 import { startToolDefaults } from './plan/toolDefaults'
@@ -131,9 +132,11 @@ export default function App() {
 
   const { layers, site } = useBuiltSite(project)
   const plan = usePlan(s => s.plan)
-  const earth = useEarthworks(plan, site?.survey ?? null, site?.terrain ?? null)
+  // The earthworks, the checks and the key numbers follow a drag a beat behind (src/plan/settled.ts).
+  const calcPlan = useSettledPlan(plan)
+  const earth = useEarthworks(calcPlan, site?.survey ?? null, site?.terrain ?? null)
   // Placing or changing a pool or tank says what it digs (src/grading/dugIn.ts).
-  useDugInNote(plan, earth)
+  useDugInNote(calcPlan, earth)
   useSiteSource(project, site?.survey ?? null, site?.terrain?.grid, earth && earth.result.cut + earth.result.fill > 0.01 ? earth.result.grid : null)
 
   // The aerial photo on the 3D ground, once the block is on the map (Site › Map; the Show menu turns it off).
@@ -156,7 +159,7 @@ export default function App() {
 
   // The walls the earthworks suggest or imply, as ghosts in 3D beside the cut and fill (NU-15).
   const trees = useCheckTrees()
-  const suggested = useMemo(() => (earthSolid && plan && site?.survey ? planWallSuggestions(plan, site.survey, earth, trees) : undefined), [earthSolid, plan, site, earth, trees])
+  const suggested = useMemo(() => (earthSolid && calcPlan && site?.survey ? planWallSuggestions(calcPlan, site.survey, earth, trees) : undefined), [earthSolid, calcPlan, site, earth, trees])
 
   // The print parts, made only while Share › 3D print or Share's More (with its STL download) is open.
   const allSiteFeatures = useSiteFeatures()

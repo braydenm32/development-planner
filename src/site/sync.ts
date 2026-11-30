@@ -4,6 +4,7 @@ import type { Survey } from '../lib/survey'
 import type { Heightfield } from '../lib/terrain'
 import type { Vec2 } from '../lib/geom'
 import type { Plan } from '../plan/model'
+import { useSettledPlan } from '../plan/settled'
 import { usePlan } from '../plan/store'
 import { toLocal } from './model'
 import { startSiteRecords } from './persist'
@@ -48,7 +49,8 @@ let cache: { key: unknown[]; out: SiteWarning[] } | null = null
  * into; notes are worth knowing. The summary strip can show these.
  */
 export function useSiteWarnings(): SiteWarning[] {
-  const plan = usePlan(s => s.plan)
+  // A beat behind a drag, with the other numbers (src/plan/settled.ts).
+  const plan = useSettledPlan(usePlan(s => s.plan))
   const data = useSiteStore(s => s.data)
   const main = useSiteStore(s => s.main)
   const extraDxfText = useSiteStore(s => s.extraDxfText)

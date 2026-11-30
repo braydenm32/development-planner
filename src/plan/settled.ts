@@ -1,0 +1,47 @@
+// The plan the slow working-out reads (earthworks, balance, the checks, the key numbers, costs): the
+// plan itself, except while something is being dragged. Each pointer move of a drag changes the
+// plan, and working everything out again on every one made the drag stutter. During a drag this
+// stays at the plan as it was, catches up whenever the pointer rests for a moment, and is the plan
+// again the moment the drag ends. So the wall follows the pointer at once and the numbers follow a
+// beat behind.
+
+import { create } from 'zustand'
+import type { Plan } from './model'
+import { usePlan } from './store'
+
+/** How long the pointer rests mid-drag before the numbers catch up (ms). */
+export const SETTLE_MS = 140
+
+/** The plan as it was when the drag began, or when the pointer last rested. */
+const useRested = create<{ plan: Plan | null }>(() => ({ plan: usePlan.getState().plan }))
+
+let timer: ReturnType<typeof setTimeout> | undefined
+usePlan.subscribe(s => {
+  if (timer !== undefined) {
+    clearTimeout(timer)
+    timer = undefined
+  }
+  if (s.plan === useRested.getState().plan) return
+  if (s.gestureStart === null) useRested.setState({ plan: s.plan })
+  else
+    timer = setTimeout(() => {
+      timer = undefined
+      useRested.setState({ plan: usePlan.getState().plan })
+    }, SETTLE_MS)
+})
+
+/** Outside React: the plan the slow working-out reads now. */
+export function settledPlanNow(): Plan | null {
+  const s = usePlan.getState()
+  return s.gestureStart !== null && s.plan ? (useRested.getState().plan ?? s.plan) : s.plan
+}
+
+/**
+ * `live` (the plan a caller has), but during a drag the plan as it last rested. Everything worked
+ * out from it in one render is worked out from the same plan.
+ */
+export function useSettledPlan<P extends Plan | null>(live: P): P {
+  const dragging = usePlan(s => s.gestureStart !== null)
+  const rested = useRested(s => s.plan)
+  return dragging && live && rested ? (rested as P) : live
+}
