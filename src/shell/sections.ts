@@ -22,6 +22,7 @@ import { SectionsTab } from '../sections/SectionsTab'
 import { SiteSunTab } from '../sun/SunTab'
 import { MapTab } from '../map/MapTab'
 import { StarterHousesSection } from '../starters/StarterCards'
+import { FitPlanSection } from '../fitplan/FitPlanSection'
 
 /** Each tab's panel, by `area/tab`. */
 export const TAB_PANELS: Record<string, ComponentType> = {
@@ -64,6 +65,7 @@ export const MORE_SECTIONS: Record<string, ComponentType> = {
   'stair-defaults': More.StairDefaultsSection,
   'flip-plan': FlipPlanSection,
   'starter-houses': StarterHousesSection,
+  'fit-plan': FitPlanSection,
   rooms: RoomsTab,
   walls: WallsTab,
   origin: More.OriginSection,

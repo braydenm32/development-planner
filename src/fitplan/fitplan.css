@@ -1,0 +1,225 @@
+/* Fit a builder's plan: the steps' sheet (in the cloud sheets' look) and the card in Design › More. */
+
+.fp-sheet {
+  width: min(980px, 100%);
+}
+
+.fp-sheet.fp-over {
+  outline: 2px dashed var(--cl-accent);
+  outline-offset: -6px;
+}
+
+.fp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fp-body > * {
+  flex-shrink: 0;
+}
+
+.fp-body .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.fp-fields {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 8px 12px;
+}
+
+.fp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fp-field input {
+  width: 100%;
+  min-height: var(--cl-tap);
+  padding: 4px 8px;
+  border: 1px solid var(--cl-field-line);
+  border-radius: var(--cl-r);
+}
+
+.fp-h {
+  margin: 6px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.fp-pages {
+  list-style: none;
+  margin: 0;
+  padding: 2px 2px 6px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 132px;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.fp-page {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  background: #ffffff;
+  border: 1px solid var(--cl-line);
+  border-radius: var(--cl-r);
+  cursor: pointer;
+}
+
+.fp-page img {
+  width: 100%;
+  height: 84px;
+  object-fit: contain;
+  background: #ffffff;
+}
+
+.fp-page.on {
+  border-color: var(--cl-accent);
+  box-shadow: 0 0 0 1px var(--cl-accent);
+}
+
+.fp-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.fp-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.fp-step {
+  padding: 8px 10px;
+  border: 1px solid var(--cl-line);
+  border-radius: var(--cl-r);
+  background: var(--cl-accent-soft);
+}
+
+.fp-step p {
+  margin: 0 0 6px;
+}
+
+.fp-view {
+  max-height: min(62vh, 640px);
+  overflow: auto;
+  border: 1px solid var(--cl-line);
+  border-radius: var(--cl-r);
+  background: #ffffff;
+  touch-action: pan-x pan-y;
+}
+
+.fp-view svg {
+  display: block;
+  min-width: 100%;
+  height: auto;
+  user-select: none;
+}
+
+.fp-outline {
+  fill: rgba(35, 70, 208, 0.12);
+  stroke: #2346d0;
+  stroke-linejoin: round;
+}
+
+.fp-trace,
+.fp-measure {
+  fill: none;
+  stroke: #c2410c;
+  stroke-linejoin: round;
+}
+
+.fp-corner {
+  fill: #c2410c;
+}
+
+.fp-corner.fp-first {
+  fill: #ffffff;
+  stroke: #c2410c;
+  stroke-width: 1.5;
+}
+
+.fp-hover {
+  fill: none;
+  stroke: #c2410c;
+}
+
+.fp-zoom .cl-btn.on {
+  border-color: var(--cl-accent);
+  color: var(--cl-accent);
+}
+
+.fp-field span {
+  font-size: 12px;
+  color: var(--cl-muted);
+}
+
+.fp-error {
+  color: var(--cl-danger);
+}
+
+.fp-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 24px 16px;
+  border-top: 1px solid var(--cl-line-soft);
+}
+
+.fp-card {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.fp-card h3 {
+  margin: 0 0 4px;
+}
+
+.fp-card h4 {
+  margin: 14px 0 4px;
+  font-size: 13px;
+}
+
+.fp-spots {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+
+.fp-spots li {
+  margin: 4px 0;
+}
+
+.fp-error {
+  margin: 4px 0;
+}
+
+@media (max-width: 600px) {
+  .fp-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .cl-head,
+  .fp-body,
+  .fp-foot {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
