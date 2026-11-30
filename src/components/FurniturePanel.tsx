@@ -168,7 +168,7 @@ export function FurniturePicker() {
 }
 
 /** Settings for a selected piece of furniture. */
-export function FurnitureSelection({ item: f, del, ground }: { item: Furniture; del: ReactNode; ground?: ReactNode }) {
+export function FurnitureSelection({ item: f, ground }: { item: Furniture; ground?: ReactNode }) {
   const st = usePlan.getState()
   const size = (patch: Partial<Pick<Furniture, 'width' | 'depth' | 'height'>>) => st.commit(p => resizeFurniture(p, f.id, patch))
   const turn = (rotation: number) => st.commit(p => updateFurniture(p, f.id, { rotation: normDeg(rotation) }))
@@ -176,7 +176,6 @@ export function FurnitureSelection({ item: f, del, ground }: { item: Furniture; 
   const original = item && (item.size[0] !== f.width || item.size[1] !== f.depth || item.size[2] !== f.height)
   return (
     <section className="selection">
-      <h2>{item?.name ?? 'Furniture'}</h2>
       <TextField label="Name" value={furnitureName(f)} onCommit={label => st.commit(p => updateFurniture(p, f.id, { label: label === item?.name ? undefined : label }))} />
       <Num label="Width" unit="mm" value={f.width} min={0.05} max={10} onCommit={width => size({ width })} />
       <Num label="Depth" unit="mm" value={f.depth} min={0.05} max={10} onCommit={depth => size({ depth })} />
@@ -203,7 +202,6 @@ export function FurnitureSelection({ item: f, del, ground }: { item: Furniture; 
         Drag it to move it; {item?.wall ? 'its back snaps flush to a wall, and into a corner. ' : ''}Drag the round handle to turn it, or press Q. The
         distances to the walls show on the plan. Changing the depth keeps its back where it is.
       </p>
-      <div className="row">{del}</div>
     </section>
   )
 }

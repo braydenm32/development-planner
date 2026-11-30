@@ -8,6 +8,8 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PlanEditor } from '../components/PlanEditor'
 import { SelectionPanel } from '../components/PlanSections'
+import { InspectorHead } from '../components/InspectorHead'
+import { inspectorHead } from '../components/inspector'
 import { plansPdfFile, savePlansPdf } from '../components/printFiles'
 import { SiteView, type HoverInfo } from '../components/SiteView'
 import { CanvasFrame, type Insets } from '../components/canvasFrame'
@@ -27,6 +29,7 @@ import type { ActionId, NumberId } from '../nav/menu'
 import type { AppRoute } from '../nav/route'
 import { sortedLevels } from '../plan/model'
 import { usePlan } from '../plan/store'
+import type { Plan } from '../plan/model'
 import { useEarthworks, type Earth } from '../plan/useEarthworks'
 import { PresetBar } from '../phone/CanvasBits'
 import { usePresent } from '../present/store'
@@ -375,9 +378,7 @@ export function Viewer({ shared, view: canvas, setView: changeCanvas }: { shared
             {inspector && plan && survey && terrain && (
               <aside className="float-card inspector read-only" aria-label="Selection">
                 <div className="sheet-grab" aria-hidden="true" />
-                <button className="icon-button inspector-close" onClick={() => usePlan.getState().select(null)} aria-label="Close (clear the selection)" title="Close (Esc)">
-                  <Icon name="x" size={16} />
-                </button>
+                <SharedInspectorHead plan={plan} />
                 <ViewLock after>
                   <SelectionPanel plan={plan} survey={survey} terrain={terrain} earth={earth} />
                 </ViewLock>
@@ -520,4 +521,12 @@ export function Trouble({ trouble, retry }: { trouble: SharedTrouble; retry: () 
       </div>
     </div>
   )
+}
+
+/** The one inspector's header, for reading: what is picked and Close, with no Delete (R3). */
+function SharedInspectorHead({ plan }: { plan: Plan }) {
+  const selection = usePlan(s => s.selection)
+  const extra = usePlan(s => s.extra)
+  const head = selection && inspectorHead(plan, selection, extra)
+  return head ? <InspectorHead head={head} onClose={() => usePlan.getState().select(null)} /> : null
 }

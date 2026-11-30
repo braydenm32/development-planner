@@ -1,8 +1,7 @@
 // The earthworks at a glance (NU-09, NU-10, AP-06): under Place's floor level box, what that floor
-// digs and fills and the walls it needs; at the top of Ground and Walls, the verdict
-// and what the digging and walls cost, with a link to the lines in Review › Estimate.
+// digs and fills and the walls it needs; at the top of Ground and Walls, the verdict and a link to
+// what the digging and walls cost, whose one home is Review › Estimate (U7).
 
-import { money } from '../costs/format'
 import { useEstimate } from '../costs/useEstimate'
 import { navigate, useRouter } from '../nav/router'
 import { tabRoute } from '../nav/route'
@@ -34,31 +33,27 @@ export function FloorResult({ d }: { d: Loaded }) {
   )
 }
 
-/** The verdict and the earthworks' cost, at the top of Ground and Walls. */
+/**
+ * The verdict at the top of Ground and Walls, and where the earthworks' cost is. The cost's one home
+ * is Review › Estimate (U7): here it's a link to it, not the figure again, so the numbers can't
+ * drift apart or be read twice.
+ */
 export function EarthworksSummary({ d }: { d: Loaded }) {
   const n = useKeyNumbers(d.plan, d.survey, d.terrain, d.earth)
   const est = useEstimate(d)
   const verdict = earthworksVerdict(n)
   const cost = earthworksCost(est)
   if (!verdict && !cost) return null
-  const parts = cost
-    ? [
-        cost.dig > 0 && `dig ${money(cost.dig)}`,
-        cost.fill > 0 && `fill ${money(cost.fill)}`,
-        cost.away > 0 && `${cost.awayIs === 'bring in' ? 'bring in fill' : 'take away'} ${money(cost.away)}`,
-        cost.walls > 0 && `walls ${money(cost.walls)}`,
-      ].filter(Boolean)
-    : []
   return (
     <section className={`ew-summary${verdict && !verdict.ok ? ' attn' : ' ok'}`} aria-label="Earthworks in short">
       {verdict && <p className="ew-verdict">{verdict.text}</p>}
       {cost && (
         <p className="ew-cost small">
-          Earthworks cost about <b>{money(cost.total)}</b>
-          {parts.length > 0 && <span className="muted"> ({parts.join(', ')})</span>}.{' '}
+          What the digging and walls cost is in{' '}
           <button className="link" onClick={toCosts}>
-            See Review › Estimate
+            Review › Estimate
           </button>
+          .
         </p>
       )}
     </section>

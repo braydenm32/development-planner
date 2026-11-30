@@ -19,25 +19,29 @@ export interface ToolDef {
   group: ToolGroup
 }
 
-/** The rail's groups, top to bottom: pick, the house's shell, its openings, inside it, outside it, and notes on the drawing. */
-export const TOOL_GROUPS = ['select', 'build', 'openings', 'rooms', 'outside', 'notes'] as const
+/**
+ * The rail's groups, top to bottom (U10): pick; draw the house (walls, rooms and the holes in its
+ * walls); build on it (roof, stair, furniture); the site round it; and notes on the drawing. Design's
+ * rail shows one button a group, with the rest of the group in a flyout.
+ */
+export const TOOL_GROUPS = ['select', 'draw', 'build', 'site', 'notes'] as const
 export type ToolGroup = (typeof TOOL_GROUPS)[number]
 
 /** Every plan tool, in order. The tool rail renders from this list. */
 export const TOOLS: ToolDef[] = [
   { id: 'select', label: 'Select', key: 'V', icon: 'select', group: 'select', tip: 'pick, move or change what is drawn' },
-  { id: 'wall', label: 'Wall', key: 'W', icon: 'wall', group: 'build', tip: 'the house’s outside and inside walls, corner by corner' },
-  { id: 'retaining', label: 'Retaining wall', key: 'T', icon: 'retain', short: 'Retaining', group: 'outside', tip: 'a wall in the yard that holds back earth' },
-  { id: 'door', label: 'Door', key: 'D', icon: 'door', group: 'openings', tip: 'click a wall to put a door in it' },
-  { id: 'window', label: 'Window', key: 'N', icon: 'window', group: 'openings', tip: 'click a wall to put a window in it' },
-  { id: 'opening', label: 'Wall opening', key: 'O', icon: 'opening', short: 'Opening', group: 'openings', tip: 'a gap in a wall with no door, such as an archway' },
-  { id: 'garage', label: 'Garage door', key: 'G', icon: 'garage', short: 'Garage', group: 'openings', tip: 'click a wall to put a garage door in it' },
-  { id: 'room', label: 'Room', key: 'R', icon: 'room', group: 'rooms', tip: 'click inside walls to name a room and get its area' },
-  { id: 'area', label: 'Outdoor area', key: 'A', icon: 'area', short: 'Outdoor', group: 'outside', tip: 'a driveway, deck, slab or lawn outside the house' },
+  { id: 'wall', label: 'Wall', key: 'W', icon: 'wall', group: 'draw', tip: 'the house’s outside and inside walls, corner by corner' },
+  { id: 'retaining', label: 'Retaining wall', key: 'T', icon: 'retain', short: 'Retaining', group: 'site', tip: 'a wall in the yard that holds back earth' },
+  { id: 'door', label: 'Door', key: 'D', icon: 'door', group: 'draw', tip: 'click a wall to put a door in it' },
+  { id: 'window', label: 'Window', key: 'N', icon: 'window', group: 'draw', tip: 'click a wall to put a window in it' },
+  { id: 'opening', label: 'Wall opening', key: 'O', icon: 'opening', short: 'Opening', group: 'draw', tip: 'a gap in a wall with no door, such as an archway' },
+  { id: 'garage', label: 'Garage door', key: 'G', icon: 'garage', short: 'Garage', group: 'draw', tip: 'click a wall to put a garage door in it' },
+  { id: 'room', label: 'Room', key: 'R', icon: 'room', group: 'draw', tip: 'click inside walls to name a room and get its area' },
+  { id: 'area', label: 'Outdoor area', key: 'A', icon: 'area', short: 'Outdoor', group: 'site', tip: 'a driveway, deck, slab or lawn outside the house' },
   { id: 'roof', label: 'Roof', key: 'F', icon: 'roof', group: 'build', tip: 'click inside the walls to roof them, or draw its outline' },
   { id: 'stair', label: 'Stair', key: 'S', icon: 'stair', group: 'build', tip: 'steps from this level up to the next' },
-  { id: 'furniture', label: 'Furniture', key: 'U', icon: 'furniture', group: 'rooms', tip: 'beds, sofas, benches and fittings, to check things fit' },
-  { id: 'move', label: 'Move the house', key: 'M', icon: 'move', more: true, short: 'Move house', group: 'outside', tip: 'drag the whole house to another spot on the block' },
+  { id: 'furniture', label: 'Furniture', key: 'U', icon: 'furniture', group: 'build', tip: 'beds, sofas, benches and fittings, to check things fit' },
+  { id: 'move', label: 'Move the house', key: 'M', icon: 'move', more: true, short: 'Move house', group: 'site', tip: 'drag the whole house to another spot on the block' },
   // Measure and Note use the keys L (length) and E (edit a label); every other plan key is taken.
   { id: 'measure', label: 'Measure', key: 'L', icon: 'ruler', group: 'notes', tip: 'a length between two points, which stays on the plan' },
   { id: 'note', label: 'Note', key: 'E', icon: 'note', group: 'notes', tip: 'words on the plan, with an arrow if you like' },
@@ -59,6 +63,25 @@ export const DESIGN_RAIL: ToolDef[] = TOOL_GROUPS.flatMap(g => TOOLS.filter(t =>
  * each a button of its own.
  */
 export const EARTHWORKS_RAIL = ['select', 'move', 'retaining', 'driveway', 'brush', 'measure'] as const
+
+/** Each group's name on the rail and in its flyout. */
+export const GROUP_LABELS: Record<ToolGroup, string> = { select: 'Select', draw: 'Draw', build: 'Build', site: 'Site', notes: 'Notes' }
+
+export interface RailGroup {
+  id: ToolGroup
+  label: string
+  tools: ToolDef[]
+}
+
+/** Design's rail as groups (U10): each group's tools in rail order; a phone leaves out what it can't draw. */
+export function railGroups(phone = false): RailGroup[] {
+  return TOOL_GROUPS.map(id => ({ id, label: GROUP_LABELS[id], tools: DESIGN_RAIL.filter(t => t.group === id && !(phone && t.desk)) })).filter(g => g.tools.length > 0)
+}
+
+/** The tool a group's button shows: the one in hand when it's of this group, else the last one picked from it, else its first. */
+export function shownTool(g: RailGroup, tool: Tool, last: Tool | undefined): ToolDef {
+  return g.tools.find(t => t.id === tool) ?? g.tools.find(t => t.id === last) ?? g.tools[0]
+}
 
 /** Tools whose options show next to the rail. */
 export const TOOLS_WITH_OPTIONS: Tool[] = ['wall', 'retaining', 'door', 'window', 'opening', 'garage', 'room', 'area', 'roof', 'stair', 'furniture', 'sketch']

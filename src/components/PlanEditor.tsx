@@ -85,6 +85,8 @@ import { useMovingEnd } from '../plan/movingEnd'
 import { nextInStack, pickFromStack, stackNotice, wallStackAt } from '../plan/wallStack'
 import { garageDoorSymbol } from '../plan/garageDoor'
 import { SetbackLines, SetbacksKey } from './SetbackLines'
+import { SetbackGuide } from './SetbackGuide'
+import { dormerAtClick, dormerSides, placeDormer, useDormerPlace } from '../plan/dormers'
 import { ShadowPlanLayer, ShadowsKey } from '../sun/ShadowPlan'
 import { BestSpotKey, BestSpotLayer } from '../bestspot/BestSpotPlan'
 import { useTouchCanvas } from '../phone/device'
@@ -1554,6 +1556,16 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     if (!group && selection?.type === 'roof') {
       const r = plan.roofs.find(x => x.id === selection.id)
       if (r) {
+        // Placing a dormer from the roof's card: this click puts it on the side nearest, where along it the click was.
+        if (useDormerPlace.getState().roof === r.id) {
+          const dm = dormerAtClick(plan, r, world, 14 / v.k)
+          if (dm) {
+            commit(p => updateRoof(p, r.id, { dormers: [...(r.dormers ?? []), dm] }))
+            placeDormer(null)
+            notify('Dormer added. Its size and pitch are in the roof’s card.')
+          } else notify(forTouch('Click one of the roof’s sides (not a gable end) to put the dormer there.'))
+          return
+        }
         const i = r.pts.findIndex(p => Math.hypot(S(p)[0] - sx, S(p)[1] - sy) < 9)
         if (i >= 0) {
           beginGesture()
@@ -2751,6 +2763,19 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const measured = ghost?.item ?? selFurniture
   const furnitureGaps = measured ? wallClearances(measured, wallOutlines).filter(c => c.dist > 0.005) : []
 
+  // The roof a dormer is being placed on, by a click on one of its sides.
+  const dormerPlacing = useDormerPlace(s => s.roof)
+
+  // Setbacks while drawing or dragging walls (U4). Each click puts its wall on the plan, so what's
+  // still a draft is the wall to the pointer.
+  const guideOn = !viewOnly && survey.boundary.length >= 3 && (tool === 'wall' || dragKind === 'wall' || dragKind === 'joint' || dragKind === 'move' || dragKind === 'group')
+  const guideDrawing = (() => {
+    if (!guideOn || tool !== 'wall' || !chain.length || !cursor) return []
+    const a = chain[chain.length - 1]
+    const b = typedEnd(a, cursor.p)
+    return b ? [{ a, b, half: wallStyle.thickness / 2 }] : []
+  })()
+
   const previewWall = (() => {
     if ((tool !== 'wall' && tool !== 'retaining') || !chain.length || !cursor) return null
     const a = chain[chain.length - 1]
@@ -3173,6 +3198,13 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           .filter(r => !viewOnly && tool === 'select' && !group && selection?.type === 'roof' && selection.id === r.id)
           .map(r => (
             <g key={`${r.id}-handles`}>
+              {/* Placing a dormer: the sides it can stand on, to click (src/plan/dormers.ts). */}
+              {dormerPlacing === r.id &&
+                dormerSides(plan, r).map(d => {
+                  const a = S(r.pts[d.id])
+                  const b = S(r.pts[(d.id + 1) % r.pts.length])
+                  return <path key={`ds-${d.id}`} className="dormer-side" d={`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`} />
+                })}
               {(r.type === 'gable' || r.type === 'dutch' || r.type === 'skillion') &&
                 roofMarkers(r).map((m, i) => {
                   const [x, y] = S(m)
@@ -3195,6 +3227,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
         {/* Setbacks: the house's distance to each side of the block */}
         {setbacks.length > 0 && <SetbackLines dims={setbacks} toScreen={p => S(fromSite(p, plan.placement, survey.origin))} />}
+        {/* While walls are drawn or dragged: each side's setback, and the walls that cross one (U4) */}
+        {guideOn && <SetbackGuide plan={plan} level={level} survey={survey} drawing={guideDrawing} S={S} />}
 
         {/* Distances from furniture to the walls, and the handle that turns it */}
         {furnitureGaps.map(c => (
