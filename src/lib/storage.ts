@@ -46,6 +46,8 @@ export interface ViewSettings {
   hiddenLevels: string[]
   /** Trees in 3D, from its Show menu. */
   showTrees: boolean
+  /** The aerial photo on the 3D ground, once the block is placed on the map (Show menu). */
+  showAerial: boolean
   /** Show the finished ground after cut and fill instead of the natural ground. */
   showEarthworks: boolean
   /** The Plan / 3D / Print tab the old layout was left on. Nothing sets it now; a first visit with no address still lands there. */
@@ -71,6 +73,7 @@ export const DEFAULT_VIEW: ViewSettings = {
   showFurniture: true,
   hiddenLevels: [],
   showTrees: true,
+  showAerial: true,
   showEarthworks: true,
   mode: 'plan',
   up: 'house',

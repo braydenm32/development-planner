@@ -45,15 +45,17 @@ export interface ShowProps {
   set: (patch: Partial<ViewSettings>) => void
   /** The house's levels, lowest first; one level has no switch of its own. */
   levels: { id: string; name: string }[]
+  /** The block is placed on the map, so there's an aerial photo to lay on the ground (the owner's app only). */
+  aerial?: boolean
 }
 
 /** Roof, each level, trees and furniture: a small list of switches that drops from the bar. */
-export function ShowMenu({ view, set, levels, phone }: ShowProps & { phone: boolean }) {
+export function ShowMenu({ view, set, levels, phone, aerial }: ShowProps & { phone: boolean }) {
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
   const ref = useDismiss(open, close)
   const hidden = new Set(view.hiddenLevels)
-  const off = hiddenCount(view, levels)
+  const off = hiddenCount(view, levels, aerial)
   const toggleLevel = (id: string, on: boolean) => set({ hiddenLevels: on ? view.hiddenLevels.filter(x => x !== id) : [...view.hiddenLevels.filter(x => x !== id), id] })
   return (
     <div className="show-menu" ref={ref}>
@@ -89,6 +91,12 @@ export function ShowMenu({ view, set, levels, phone }: ShowProps & { phone: bool
             <input type="checkbox" checked={view.showFurniture} disabled={!view.showHouse} onChange={e => set({ showFurniture: e.target.checked })} />
             Furniture
           </label>
+          {aerial && (
+            <label className="check" title="From Site › Map: the NSW aerial photo of the block on its ground, tinted where it’s cut or filled">
+              <input type="checkbox" checked={view.showAerial !== false} onChange={e => set({ showAerial: e.target.checked })} />
+              Aerial photo
+            </label>
+          )}
           <QualityPick />
         </div>
       )}
