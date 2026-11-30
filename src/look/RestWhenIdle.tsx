@@ -18,7 +18,7 @@ import { usePresent } from '../present/store'
 import { useSun } from '../sun/store'
 import { useWalk } from '../walk/walkStore'
 
-export function RestWhenIdle() {
+export function RestWhenIdle({ asleep = false }: { /** Not shown at all (the plan is): nothing is drawn and nothing wakes it. */ asleep?: boolean }) {
   const setFrameloop = useThree(s => s.setFrameloop)
   const invalidate = useThree(s => s.invalidate)
   const get = useThree(s => s.get)
@@ -27,6 +27,13 @@ export function RestWhenIdle() {
   const seen = useRef({ camera: new THREE.Matrix4(), lens: new THREE.Matrix4() })
 
   useEffect(() => {
+    if (asleep) {
+      resting.current = false
+      setFrameloop('never')
+      return
+    }
+    setFrameloop('always')
+    invalidate()
     stirred.current = performance.now()
     const stir = () => {
       stirred.current = performance.now()
@@ -46,7 +53,7 @@ export function RestWhenIdle() {
       resting.current = false
       setFrameloop('always')
     }
-  }, [setFrameloop, invalidate])
+  }, [setFrameloop, invalidate, asleep])
 
   // (A camera moved later in this frame by a rig is seen in the next one; no priority is given,
   // as one above zero would hand the drawing itself to this hook.)

@@ -12,6 +12,8 @@ interface Props {
    * panel's body, `float` as a small card in the corner, for a layer over the page.
    */
   variant?: 'page' | 'inline' | 'float'
+  /** Say nothing while this part isn't the one showing (the 3D view kept behind the plan): the note waits until it is. */
+  quiet?: boolean
 }
 
 interface State {
@@ -35,6 +37,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (!this.state.failed) return this.props.children
+    if (this.props.quiet) return null
     return (
       <div className={`error-fallback ${this.props.variant ?? 'page'}`} role="alert">
         <p className="error-fallback-title">{FALLBACK_TITLE}</p>

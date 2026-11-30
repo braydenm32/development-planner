@@ -1,6 +1,6 @@
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
-import { useEffect, useMemo, useState, type RefObject } from 'react'
+import { memo, useEffect, useMemo, useState, type CSSProperties, type RefObject } from 'react'
 import { CameraRig } from '../phone/CameraRig'
 import { useCamera } from '../phone/cameraStore'
 import { useTouchCanvas } from '../phone/device'
@@ -67,10 +67,32 @@ interface Props {
   upBearing: number
   /** The aerial photo to lay on the natural ground (the owner's placement only: src/map/aerialGround.ts). */
   aerial?: ShownPhoto | null
+  /**
+   * Kept but not shown, while the plan is: the scene (its ground, house, shadows and all the
+   * graphics card holds for them) waits as it was, so coming back to 3D doesn't build it again.
+   * Nothing is drawn, nothing listens, and it catches up with the plan when it's shown again.
+   */
+  asleep?: boolean
+}
+
+/** Out of sight and out of reach, but still the size of the canvas, so nothing is measured again on waking. */
+const ASLEEP: CSSProperties = { position: 'absolute', inset: 0, visibility: 'hidden', pointerEvents: 'none' }
+const AWAKE: CSSProperties = { display: 'contents' }
+
+/**
+ * The 3D view. Asleep, it stays as it last showed: what it's given meanwhile (the plan as it's
+ * edited, the ground) waits until it's shown again.
+ */
+export function SiteView(props: Props) {
+  const [shown, setShown] = useState(props)
+  if (!props.asleep && shown !== props) setShown(props)
+  const now = props.asleep ? shown : props
+  return <Scene {...now} asleep={!!props.asleep} />
 }
 
 /** Scene units are metres: x = east, y = up (RL - refZ), z = south. */
-export function SiteView(props: Props) {
+const Scene = memo(function Scene(props: Props) {
+  const asleep = !!props.asleep
   const { terrain } = props
   const refZ = Math.floor(terrain.stats.minRL) - 1
   const { grid } = terrain
@@ -103,9 +125,10 @@ export function SiteView(props: Props) {
   return (
     <>
     {/* Arrows turn and tilt, + and − zoom; the view is a named picture that Tab stops on (src/a11y). */}
-    <SceneKeys />
-    <WalkPanel />
-    <PhotoLayer survey={props.survey} plan={props.plan} exag={props.view.exaggeration} />
+    {!asleep && <SceneKeys />}
+    {!asleep && <WalkPanel />}
+    {!asleep && <PhotoLayer survey={props.survey} plan={props.plan} exag={props.view.exaggeration} />}
+    <div style={asleep ? ASLEEP : AWAKE} aria-hidden={asleep || undefined} inert={asleep}>
     <Canvas
       {...sceneProps(sceneSummary(props.plan, terrain.stats))}
       camera={{ position: camPos, fov: 40, near: 0.1, far: span * 50 }}
@@ -119,7 +142,7 @@ export function SiteView(props: Props) {
       {/* The sky and the haze, matched to the light (src/look). */}
       <SceneLook span={span} />
       {/* Stops drawing while nothing moves (src/look/RestWhenIdle.tsx). */}
-      <RestWhenIdle />
+      <RestWhenIdle asleep={asleep} />
       {/* A fixed light, or the real sun with the sun study on (src/sun). */}
       <SceneLights cx={cx} cy={cy} midY={midY} span={span} exaggeration={props.view.exaggeration} look={look} />
       <OrbitControls
@@ -129,21 +152,22 @@ export function SiteView(props: Props) {
         minDistance={span * 0.15}
         maxDistance={span * 6}
       />
-      <Compass compassRef={props.compassRef} />
-      <SnapshotGrab />
-      {touch && frame && <CameraRig frame={frame} storageKey={touch.projectKey} phone={touch.phone} upBearing={props.upBearing} hasPlan={!!props.plan} />}
+      {!asleep && <Compass compassRef={props.compassRef} />}
+      {!asleep && <SnapshotGrab />}
+      {!asleep && touch && frame && <CameraRig frame={frame} storageKey={touch.projectKey} phone={touch.phone} upBearing={props.upBearing} hasPlan={!!props.plan} />}
       {/* After the camera rig, so a spot is framed with the rig's latest view of the screen. */}
-      <PresentRig />
+      {!asleep && <PresentRig />}
       <Site {...props} refZ={refZ} onPin={touch ? setPin : undefined} groundShade={look.groundShade} />
-      {pin && <GroundPin pin={pin} />}
-      <PhotoRig {...props} refZ={refZ} />
-      {props.plan && (
+      {!asleep && pin && <GroundPin pin={pin} />}
+      {!asleep && <PhotoRig {...props} refZ={refZ} />}
+      {!asleep && props.plan && (
         <WalkRig plan={props.plan} origin={props.survey.origin} refZ={refZ} exag={props.view.exaggeration} ground={props.ground} boundary={props.survey.boundary as Vec2[]} street={street} />
       )}
     </Canvas>
+    </div>
     </>
   )
-}
+})
 
 function Compass({ compassRef }: { compassRef: RefObject<HTMLDivElement | null> }) {
   const controls = useThree(s => s.controls) as unknown as { getAzimuthalAngle(): number } | null

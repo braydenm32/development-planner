@@ -863,7 +863,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
           {/* The canvas after the rail and the panel, as they sit on the screen, left to right: Tab reaches the tools and the
               panel before the plan and its section strip (AP-19). Each is placed by its own position, not by this order. */}
           <CanvasFrame.Provider value={{ insets, toolCard: !!toolCard, rail: rail && !docked ? (phone ? RAIL_CLEAR.phone : RAIL_CLEAR.desk) : 0, sheet: sheetH }}>
-            <ErrorBoundary key={canvasKind}>{canvas}</ErrorBoundary>
+            <ErrorBoundary key={canvasKind === 'print' ? 'print' : 'canvas'}>{canvas}</ErrorBoundary>
           </CanvasFrame.Provider>
           {dockCol && showPanel && <DockHandle base={colBase} width={dockPanelW} />}
           {aside && Aside && <Aside />}

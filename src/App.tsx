@@ -48,6 +48,8 @@ import { isSketch } from './start/sketch'
 import { StartScreen } from './start/StartScreen'
 import { LegalPage } from './legal/LegalPage'
 import { usePageTitle } from './a11y/title'
+import { usePhone } from './phone/device'
+import { ErrorBoundary } from './shell/ErrorBoundary'
 import './App.css'
 
 /** The finished ground's solid for each earthworks result, on the site it was made for (dropped with the result). */
@@ -83,6 +85,16 @@ export default function App() {
   // The Projects home and the start screen for a new project have addresses of their own.
   const page: 'app' | 'projects' | 'new' = route.kind === 'projects' ? (route.show === 'new' ? 'new' : 'projects') : 'app'
   const showArchived = route.kind === 'projects' && route.show === 'archived'
+  // Once the 3D view has been opened it is kept, asleep, while the plan shows, so coming back to it
+  // is at once (not on a phone, where the memory is better spent, nor behind the print preview,
+  // which has a 3D canvas of its own).
+  const phoneSized = usePhone()
+  const [seen3d, setSeen3d] = useState<string | null>(null)
+  const can3d = !!openedId && page === 'app' && !phoneSized && mode !== 'print'
+  if (can3d && mode === '3d' && seen3d !== openedId) setSeen3d(openedId)
+  if (!can3d && seen3d !== null) setSeen3d(null)
+  const keep3d = can3d && seen3d === openedId
+
   const toProjects = (archived = false, replace = false) => navigate(archived ? ARCHIVED_PROJECTS : PROJECTS, { replace })
   const toNewProject = () => navigate(NEW_PROJECT)
   /** Into the project that is open now, back where it was left (Design › Plan for a new one). */
@@ -358,10 +370,14 @@ export default function App() {
             </span>
           </div>
         </Fragment>
-      ) : site?.survey && site.terrain && site.solid ? (
-        <Fragment key="3d">
+      ) : null}
+      {site?.survey && site.terrain && site.solid && (mode === '3d' || keep3d) ? (
+        // A boundary of its own: a bug in the kept 3D view never takes the plan down with it.
+        <ErrorBoundary key="3d" quiet={mode !== '3d'}>
           <SiteView
-            key={cameraKey}
+            key={`${openedId}:${cameraKey}`}
+            // While the plan shows, the 3D view waits as it was (C: src/components/SiteView.tsx).
+            asleep={mode !== '3d'}
             survey={site.survey}
             terrain={site.terrain}
             solid={earthSolid ?? site.solid}
@@ -375,6 +391,8 @@ export default function App() {
             upBearing={upBearing(view.up, plan?.placement.rotation ?? 0)}
             aerial={aerial}
           />
+          {mode === '3d' && (
+            <>
           <div className="compass" aria-label="North arrow">
             <div ref={compassRef} className="needle">
               <span>N</span>
@@ -449,8 +467,10 @@ export default function App() {
               </span>
             )}
           </div>
-        </Fragment>
-      ) : (
+            </>
+          )}
+        </ErrorBoundary>
+      ) : site?.survey && site.terrain && site.solid ? null : (
         <div className="problem">
           <p>{site?.error ?? 'This survey could not be read.'}</p>
           <p className="muted">Check the survey layers under Site › More, or replace the survey.</p>
