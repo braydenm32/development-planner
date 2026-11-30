@@ -11,6 +11,7 @@ import { Num, Select } from '../components/fields'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { EdgeChooser, PaintedLevel } from './ChangePreview'
+import { deepestCutFill } from './deepest'
 import { navigate } from '../nav/router'
 import { EDGE_CHOICES, EDGE_LABELS, EDGE_WHY, edgeOf, withEdge } from '../plan/edges'
 import { boundarySides, crossedBoundaries } from '../plan/keyNumbers'
@@ -144,6 +145,7 @@ export function GroundThings({ plan, survey, terrain, earth }: { plan: Plan; sur
   const status = useMemo(() => balanceStatus(plan, earth.prep, r), [plan, earth, r])
   const ew = earthworksOf(plan)
   const soil = useMemo(() => topsoilStrip(plan, r.grid), [plan, r.grid])
+  const deepest = useMemo(() => deepestCutFill(plan, survey, earth), [plan, survey, earth])
   const away = takeAwayVolume(net >= 0.05 ? net : 0, soil)
   return (
     <section className="cf-things" aria-label="What’s levelled">
@@ -178,7 +180,7 @@ export function GroundThings({ plan, survey, terrain, earth }: { plan: Plan; sur
         <dd>{away >= 0.05 ? takeAwayText(away, net >= 0.05 ? net : 0, soil) : 'none'}</dd>
         <dt>Deepest cut · fill</dt>
         <dd>
-          {r.maxCut.toFixed(2)} · {r.maxFill.toFixed(2)} m
+          {deepest.cut.toFixed(2)} · {deepest.fill.toFixed(2)} m
         </dd>
       </dl>
       <p className={`small cf-status${status.out ? ' warn-text' : ' muted'}`}>{balanceWords(status)}</p>

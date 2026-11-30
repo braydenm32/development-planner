@@ -24,6 +24,7 @@ import { Suggested } from './SuggestedWall'
 import { placeTags } from './tags'
 import { useCovers } from '../phone/covers'
 import { planWallSuggestions } from './walls'
+import { scheduleAddHeights, useAddHeights, withAddHeights } from './addHeights'
 import { useSuggester } from './words'
 import './grading.css'
 
@@ -70,6 +71,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
   const brush = useBrush()
   const trees = useCheckTrees()
   const suggester = useSuggester()
+  useAddHeights(s => s.n)
   const covers = useCovers(a.svg ?? NO_SVG, !!tab)
   const selection = usePlan(s => s.selection)
   const extra = usePlan(s => s.extra)
@@ -221,7 +223,10 @@ export function useGradeBrush(a: GradeBrushArgs) {
   // ---- what it draws ----
   const g = plan.grading
   const path = (pts: Vec2[], close = true) => (pts.length ? `M${pts.map(p => SA(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
-  const suggestions = isGroundTab(tab ?? undefined) || isWallsTab(tab ?? undefined) ? planWallSuggestions(plan, survey, earth ?? null, trees, suggester) : []
+  const found = isGroundTab(tab ?? undefined) || isWallsTab(tab ?? undefined) ? planWallSuggestions(plan, survey, earth ?? null, trees, suggester) : []
+  // Each tag says the height Add will give its wall, once measured (TI-16).
+  if (found.length) scheduleAddHeights(plan, found, survey, earth ?? null)
+  const suggestions = withAddHeights(found, earth ?? null)
   let under: ReactNode = null
   let over: ReactNode = null
   if (tab) {
