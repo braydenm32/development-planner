@@ -1,13 +1,13 @@
 import { useDugInNote } from './grading/dugIn'
 import { ProjectCopyKeeper } from './desktop/DesktopPanel'
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useCheckTrees } from './checks/siteTrees'
 import { planWallSuggestions } from './grading/walls'
 import { FoldingContext } from './components/folding'
 import { OrientationControl } from './components/OrientationControl'
 import { PlanEditor } from './components/PlanEditor'
-import { PrintPreview } from './components/PrintPreview'
-import { SiteView, type HoverInfo } from './components/SiteView'
+import { GroundReadout } from './components/GroundReadout'
+import { pointAtGround } from './components/groundPointed'
 import { useBuiltSite } from './lib/builtSite'
 import { CUT_RGB, FILL_RGB, RAMP_CSS, REFERENCE_POINT, rgbCss, SPOT_LEVEL, WORKS_GROUND_RGB } from './lib/colors'
 import { MORE } from './nav/menu'
@@ -17,16 +17,17 @@ import { onGroundTabs, useParts } from './shell/parts'
 import { upBearing } from './lib/orientation'
 import { loadView, saveView, type ViewSettings } from './lib/storage'
 import type { LayerRole } from './lib/survey'
-import { buildSiteSolid } from './lib/terrainMesh'
+import { buildSiteSolid, type SiteSolid } from './lib/terrainMesh'
 import { emptyPlan } from './plan/model'
 import { defaultPlacement } from './plan/placement'
+import { useSettledPlan } from './plan/settled'
 import { usePlan } from './plan/store'
 import { migrateStoredStreetSide } from './plan/streetSide'
 import { startToolDefaults } from './plan/toolDefaults'
 import { startCostRecords } from './costs/persist'
 import { startMapRecords } from './map/store'
 import { useAerialGround } from './map/aerialGround'
-import { useEarthworks } from './plan/useEarthworks'
+import { setEarthSite, useEarthAway } from './plan/earthAway'
 import type { PrintInput } from './print/build'
 import { loadPrintPrefs, savePrintPrefs, type PrintPrefs } from './print/prefs'
 import { usePrintModel } from './print/usePrintModel'
@@ -47,7 +48,24 @@ import { isSketch } from './start/sketch'
 import { StartScreen } from './start/StartScreen'
 import { LegalPage } from './legal/LegalPage'
 import { usePageTitle } from './a11y/title'
+import { usePhone } from './phone/device'
+import { ErrorBoundary } from './shell/ErrorBoundary'
 import './App.css'
+
+// The 3D view and the print preview bring the 3D engine with them, a third of the app: fetched when
+// one is first opened, so the plan is on screen sooner (and a visit that only drafts never fetches it).
+const SiteView = lazy(() => import('./components/SiteView').then(m => ({ default: m.SiteView })))
+const PrintPreview = lazy(() => import('./components/PrintPreview').then(m => ({ default: m.PrintPreview })))
+
+/** What shows for the moment the 3D engine takes to arrive, the first time. */
+const opening3d = (
+  <div className="problem" role="status">
+    <p className="muted">Opening the 3D view…</p>
+  </div>
+)
+
+/** The finished ground's solid for each earthworks result, on the site it was made for (dropped with the result). */
+const earthSolids = new WeakMap<object, { site: object; solid: SiteSolid }>()
 
 export default function App() {
   // Everything below works on the current project, read through the project store.
@@ -55,7 +73,6 @@ export default function App() {
   const project = projects.opened?.survey ?? null
   const openedId = projects.opened?.id ?? null
   const [view, setView] = useState<ViewSettings>(loadView)
-  const [hover, setHover] = useState<HoverInfo | null>(null)
   const [cameraKey, setCameraKey] = useState(0)
   const compassRef = useRef<HTMLDivElement>(null)
   const [printPrefs, setPrintPrefs] = useState(loadPrintPrefs)
@@ -79,6 +96,23 @@ export default function App() {
   // The Projects home and the start screen for a new project have addresses of their own.
   const page: 'app' | 'projects' | 'new' = route.kind === 'projects' ? (route.show === 'new' ? 'new' : 'projects') : 'app'
   const showArchived = route.kind === 'projects' && route.show === 'archived'
+  // With a project open and the page settled, the 3D engine is fetched ahead, so the first look at 3D doesn't wait for it.
+  useEffect(() => {
+    if (!openedId) return
+    const t = setTimeout(() => void import('./components/SiteView').catch(() => {}), 2500)
+    return () => clearTimeout(t)
+  }, [openedId])
+
+  // Once the 3D view has been opened it is kept, asleep, while the plan shows, so coming back to it
+  // is at once (not on a phone, where the memory is better spent, nor behind the print preview,
+  // which has a 3D canvas of its own).
+  const phoneSized = usePhone()
+  const [seen3d, setSeen3d] = useState<string | null>(null)
+  const can3d = !!openedId && page === 'app' && !phoneSized && mode !== 'print'
+  if (can3d && mode === '3d' && seen3d !== openedId) setSeen3d(openedId)
+  if (!can3d && seen3d !== null) setSeen3d(null)
+  const keep3d = can3d && seen3d === openedId
+
   const toProjects = (archived = false, replace = false) => navigate(archived ? ARCHIVED_PROJECTS : PROJECTS, { replace })
   const toNewProject = () => navigate(NEW_PROJECT)
   /** Into the project that is open now, back where it was left (Design › Plan for a new one). */
@@ -128,9 +162,18 @@ export default function App() {
 
   const { layers, site } = useBuiltSite(project)
   const plan = usePlan(s => s.plan)
-  const earth = useEarthworks(plan, site?.survey ?? null, site?.terrain ?? null)
+  // The earthworks, the checks and the key numbers follow a drag a beat behind (src/plan/settled.ts).
+  const calcPlan = useSettledPlan(plan)
+  // Worked out on a background worker after the first (src/plan/earthAway.ts).
+  const earthSurvey = site?.survey ?? null
+  const earthTerrain = site?.terrain ?? null
+  useLayoutEffect(() => {
+    setEarthSite(earthSurvey, earthTerrain)
+    return () => setEarthSite(null, null)
+  }, [earthSurvey, earthTerrain])
+  const earth = useEarthAway(earthTerrain)
   // Placing or changing a pool or tank says what it digs (src/grading/dugIn.ts).
-  useDugInNote(plan, earth)
+  useDugInNote(calcPlan, earth)
   useSiteSource(project, site?.survey ?? null, site?.terrain?.grid, earth && earth.result.cut + earth.result.fill > 0.01 ? earth.result.grid : null)
 
   // The aerial photo on the 3D ground, once the block is on the map (Site › Map; the Show menu turns it off).
@@ -138,17 +181,22 @@ export default function App() {
 
   // In 3D, show the finished ground once there is any cut or fill.
   const showEarth = mode === '3d' && view.showEarthworks && !!earth && earth.result.cut + earth.result.fill > 0.01
+  // The one made for these earthworks is kept, so going to the plan and back to 3D with nothing changed doesn't make it again.
   const earthSolid = useMemo(() => {
     if (!showEarth || !earth || !site?.survey || !site.terrain) return null
+    const kept = earthSolids.get(earth)
+    if (kept && kept.site === site) return kept.solid
     let min = Infinity
     for (const z of earth.result.grid.z) min = Math.min(min, z)
     const base = Math.min(Math.floor(site.terrain.stats.minRL) - 1, Math.floor(min) - 1)
-    return buildSiteSolid(earth.result.grid, site.survey.boundary, base, earth.strips)
+    const solid = buildSiteSolid(earth.result.grid, site.survey.boundary, base, earth.strips)
+    earthSolids.set(earth, { site, solid })
+    return solid
   }, [showEarth, earth, site])
 
   // The walls the earthworks suggest or imply, as ghosts in 3D beside the cut and fill (NU-15).
   const trees = useCheckTrees()
-  const suggested = useMemo(() => (earthSolid && plan && site?.survey ? planWallSuggestions(plan, site.survey, earth, trees) : undefined), [earthSolid, plan, site, earth, trees])
+  const suggested = useMemo(() => (earthSolid && calcPlan && site?.survey ? planWallSuggestions(calcPlan, site.survey, earth, trees) : undefined), [earthSolid, calcPlan, site, earth, trees])
 
   // The print parts, made only while Share › 3D print or Share's More (with its STL download) is open.
   const allSiteFeatures = useSiteFeatures()
@@ -305,7 +353,9 @@ export default function App() {
         // Keyed so React doesn't reuse the 3D view's overlays, which the 3D view turns by hand.
         <Fragment key="print">
           {print.model && print.model.parts.length > 0 ? (
-            <PrintPreview model={print.model} apart={apart} />
+            <Suspense fallback={opening3d}>
+              <PrintPreview model={print.model} apart={apart} />
+            </Suspense>
           ) : (
             <div className="problem">
               <p>{print.error ?? (print.model ? 'There is nothing to print yet.' : 'Building the print parts…')}</p>
@@ -347,10 +397,15 @@ export default function App() {
             </span>
           </div>
         </Fragment>
-      ) : site?.survey && site.terrain && site.solid ? (
-        <Fragment key="3d">
+      ) : null}
+      {site?.survey && site.terrain && site.solid && (mode === '3d' || keep3d) ? (
+        // A boundary of its own: a bug in the kept 3D view never takes the plan down with it.
+        <ErrorBoundary key="3d" quiet={mode !== '3d'}>
+          <Suspense fallback={mode === '3d' ? opening3d : null}>
           <SiteView
-            key={cameraKey}
+            key={`${openedId}:${cameraKey}`}
+            // While the plan shows, the 3D view waits as it was (C: src/components/SiteView.tsx).
+            asleep={mode !== '3d'}
             survey={site.survey}
             terrain={site.terrain}
             solid={earthSolid ?? site.solid}
@@ -358,12 +413,15 @@ export default function App() {
             cutFill={!!earthSolid}
             suggested={suggested}
             view={view}
-            onHover={setHover}
+            onHover={pointAtGround}
             compassRef={compassRef}
             plan={plan}
             upBearing={upBearing(view.up, plan?.placement.rotation ?? 0)}
             aerial={aerial}
           />
+          </Suspense>
+          {mode === '3d' && (
+            <>
           <div className="compass" aria-label="North arrow">
             <div ref={compassRef} className="needle">
               <span>N</span>
@@ -421,25 +479,11 @@ export default function App() {
               )}
             </ul>
           </div>
-          <div className="readout">
-            {hover ? (
-              <>
-                <span>E {hover.e.toFixed(2)}</span>
-                <span>N {hover.n.toFixed(2)}</span>
-                <span>
-                  <b>RL {hover.rl.toFixed(2)}</b>
-                </span>
-                {hover.label && <span className="muted">{hover.label}</span>}
-              </>
-            ) : (
-              <span className="muted">
-                Point at the ground to read its level.
-                <span className="controls-hint"> Drag to orbit, scroll to zoom, right-drag to pan; or use the arrow keys, + and −.</span>
-              </span>
-            )}
-          </div>
-        </Fragment>
-      ) : (
+          <GroundReadout />
+            </>
+          )}
+        </ErrorBoundary>
+      ) : site?.survey && site.terrain && site.solid ? null : (
         <div className="problem">
           <p>{site?.error ?? 'This survey could not be read.'}</p>
           <p className="muted">Check the survey layers under Site › More, or replace the survey.</p>
@@ -471,7 +515,6 @@ export default function App() {
           printPrefs,
           changePrintPrefs,
           print,
-          hover,
           openProject: openAnyFile,
           replaceSurvey,
         }}

@@ -68,7 +68,7 @@ export function earthFrom(natural: Heightfield, boundary: Survey['boundary'], [h
   const strips = pieces.strips.length ? [...walls, ...pieces.strips] : walls
   // Retaining walls are the lines cut and fill stops at; a pool's shell only holds its own hole.
   const barriers = walls.map((s): Barrier => [s.a, s.b])
-  const prep = prepareEarthworks(natural, boundary, platforms, opts, barriers)
+  const prep = prepareEarthworks(natural, boundary, platforms, opts, barriers, true)
   const earth: Earth = { prep, result: evaluateEarthworks(prep), platforms, strips }
   return edges?.auto.length ? withEdgeWalls(earth, natural, boundary, opts, barriers, edges) : earth
 }
@@ -92,7 +92,7 @@ function withEdgeWalls(earth: Earth, natural: Heightfield, boundary: Survey['bou
   if (!found.length) return { ...earth, edgeWalls: [] }
   const lines = found.flatMap(s => s.path.slice(1).map((b, i): [Vec2, Vec2] => [s.path[i], b]))
   const strips: WallStrip[] = [...earth.strips, ...lines.map(([a, b]) => ({ a, b, half: SUGGESTED_THICKNESS / 2 }))]
-  const prep = prepareEarthworks(natural, boundary, earth.platforms, opts, [...barriers, ...lines])
+  const prep = prepareEarthworks(natural, boundary, earth.platforms, opts, [...barriers, ...lines], true)
   const edgeWalls = found.map(
     (s): WallSuggestion => ({ ...s, key: `edge|${s.key}`, rule: 'implied', edge: 'auto', why: `Set to Walls where needed: ${s.why[0].toLowerCase()}${s.why.slice(1)}` }),
   )

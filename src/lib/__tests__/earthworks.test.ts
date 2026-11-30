@@ -168,3 +168,31 @@ describe('cut and fill', () => {
     expect(g.crossFall).toBeCloseTo(0.05, 4)
   })
 })
+
+describe('remembered platform shapes', () => {
+  it('gives the same earthworks as working every platform out again, as platforms, margins and walls change', () => {
+    const { grid, boundary } = site((x, y) => 10 + 0.05 * x + 0.02 * y)
+    const opts = { margin: 0.5, cutBatter: 2, fillBatter: 2 }
+    const bench: Platform = { include: [square(4, 4, 6)], exclude: [], level: 10.2, fill: true, soft: true }
+    const wall: [Vec2, Vec2] = [[14, 12], [14, 28]]
+    const steps: { platforms: Platform[]; opts: typeof opts; barriers: [Vec2, Vec2][] }[] = [
+      { platforms: [pad(11), bench], opts, barriers: [] },
+      // The pad moves; the bench is as it was.
+      { platforms: [{ ...pad(11), include: [square(16, 15, 10)] }, bench], opts, barriers: [] },
+      // Only a level changes: every shape is as it was.
+      { platforms: [{ ...pad(11.4), include: [square(16, 15, 10)] }, bench], opts, barriers: [] },
+      // A wall goes in, then the margin changes.
+      { platforms: [{ ...pad(11.4), include: [square(16, 15, 10)] }, bench], opts, barriers: [wall] },
+      { platforms: [{ ...pad(11.4), include: [square(16, 15, 10)] }, bench], opts: { ...opts, margin: 1 }, barriers: [wall] },
+      // And back to the start.
+      { platforms: [pad(11), bench], opts, barriers: [] },
+    ]
+    for (const s of steps) {
+      const kept = prepareEarthworks(grid, boundary, s.platforms, s.opts, s.barriers, true)
+      const fresh = prepareEarthworks(grid, boundary, s.platforms, s.opts, s.barriers)
+      kept.platforms.forEach((p, n) => expect(p.dist).toEqual(fresh.platforms[n].dist))
+      expect(evaluateEarthworks(kept).grid.z).toEqual(evaluateEarthworks(fresh).grid.z)
+      expect(balancingShift(kept)).toBe(balancingShift(fresh))
+    }
+  })
+})

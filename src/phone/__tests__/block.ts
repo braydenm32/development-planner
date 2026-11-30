@@ -109,7 +109,6 @@ export function shellData(survey: Survey, terrain: Terrain, earth: Earth | null)
     printPrefs: loadPrintPrefs(),
     changePrintPrefs: () => {},
     print: { model: null, busy: false, error: null },
-    hover: null,
     openProject: async () => '',
     replaceSurvey: () => {},
   }

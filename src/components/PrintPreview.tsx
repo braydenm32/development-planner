@@ -1,3 +1,4 @@
+import '../lib/threeConsole'
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import { useContext, useEffect, useMemo, useRef } from 'react'
@@ -5,6 +6,7 @@ import * as THREE from 'three'
 import type { PrintModel, PrintPart } from '../print/build'
 import { usePrintHover } from '../print/hover'
 import { fitDistance, freeFrame, partOffsets, sceneBox } from '../print/previewFit'
+import { RestWhenIdle } from '../look/RestWhenIdle'
 import { CanvasFrame, type Insets } from './canvasFrame'
 
 const COLORS: Record<PrintPart['kind'], string> = { terrain: '#9dba86', floor: '#eee8dc', roof: '#6d7581' }
@@ -40,6 +42,7 @@ export function PrintPreview({ model, apart }: Props) {
       <hemisphereLight args={['#ffffff', '#8d8270', 1.1]} />
       <directionalLight position={[cx - span * 0.6, midZ + span * 1.6, -cy + span * 1.2]} intensity={2.4} />
       <OrbitControls makeDefault target={[cx, midZ, -cy]} />
+      <RestWhenIdle />
       <FitView model={model} apart={apart} />
       <Parts model={model} apart={apart} />
     </Canvas>

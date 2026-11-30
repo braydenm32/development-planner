@@ -209,6 +209,9 @@ const DIRS: [number, number][] = [
   [-1, 1],
 ]
 
+const STEP_I = DIRS.map(d => d[0])
+const STEP_J = DIRS.map(d => d[1])
+
 const orient = (a: Vec2, b: Vec2, c: Vec2) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 
 /** Do segments pq and ab cross or touch? */
@@ -250,61 +253,80 @@ function blockedSteps(field: Heightfield, barriers: Barrier[]): Uint8Array {
  * neighbouring nodes (8 ways) and never across a blocked step.
  */
 function stepDistance(mask: Uint8Array, nx: number, ny: number, blocked: Uint8Array | null): Float32Array {
-  const dist = new Float32Array(nx * ny).fill(Infinity)
-  // A binary heap of node indices keyed by distance.
-  const heap: number[] = []
-  const push = (k: number) => {
-    heap.push(k)
-    let i = heap.length - 1
+  const total = nx * ny
+  const dist = new Float32Array(total).fill(Infinity)
+  // A binary heap of node indices keyed by the distance each had when pushed (a node can be in
+  // it more than once; the stale entries are skipped as they come out).
+  let cap = Math.max(64, total)
+  let heapK = new Int32Array(cap)
+  let heapD = new Float32Array(cap)
+  let size = 0
+  const push = (k: number, d: number) => {
+    if (size === cap) {
+      cap *= 2
+      const k2 = new Int32Array(cap)
+      const d2 = new Float32Array(cap)
+      k2.set(heapK)
+      d2.set(heapD)
+      heapK = k2
+      heapD = d2
+    }
+    let i = size++
     while (i > 0) {
       const up = (i - 1) >> 1
-      if (dist[heap[up]] <= dist[heap[i]]) break
-      ;[heap[up], heap[i]] = [heap[i], heap[up]]
+      if (heapD[up] <= d) break
+      heapK[i] = heapK[up]
+      heapD[i] = heapD[up]
       i = up
     }
+    heapK[i] = k
+    heapD[i] = d
   }
-  const pop = () => {
-    const top = heap[0]
-    const last = heap.pop()!
-    if (heap.length) {
-      heap[0] = last
+  for (let k = 0; k < total; k++) {
+    if (!mask[k]) continue
+    dist[k] = 0
+    push(k, 0)
+  }
+  const done = new Uint8Array(total)
+  while (size) {
+    const k = heapK[0]
+    // Take the top off: the last entry sinks from the root.
+    size--
+    if (size) {
+      const lk = heapK[size]
+      const ld = heapD[size]
       let i = 0
       for (;;) {
         const l = 2 * i + 1
+        if (l >= size) break
         const r = l + 1
-        let m = i
-        if (l < heap.length && dist[heap[l]] < dist[heap[m]]) m = l
-        if (r < heap.length && dist[heap[r]] < dist[heap[m]]) m = r
-        if (m === i) break
-        ;[heap[m], heap[i]] = [heap[i], heap[m]]
+        const m = r < size && heapD[r] < heapD[l] ? r : l
+        if (heapD[m] >= ld) break
+        heapK[i] = heapK[m]
+        heapD[i] = heapD[m]
         i = m
       }
+      heapK[i] = lk
+      heapD[i] = ld
     }
-    return top
-  }
-  for (let k = 0; k < mask.length; k++) {
-    if (!mask[k]) continue
-    dist[k] = 0
-    push(k)
-  }
-  const done = new Uint8Array(nx * ny)
-  while (heap.length) {
-    const k = pop()
     if (done[k]) continue
     done[k] = 1
     const i = k % nx
     const j = (k - i) / nx
+    const dk = dist[k]
     for (let n = 0; n < 8; n++) {
-      const [di, dj] = n < 4 ? DIRS[n] : [-DIRS[n - 4][0], -DIRS[n - 4][1]]
+      const di = n < 4 ? STEP_I[n] : -STEP_I[n - 4]
+      const dj = n < 4 ? STEP_J[n] : -STEP_J[n - 4]
       const ii = i + di
       const jj = j + dj
       if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue
       const kk = jj * nx + ii
+      if (done[kk]) continue
       if (blocked && (n < 4 ? blocked[k] & (1 << n) : blocked[kk] & (1 << (n - 4)))) continue
-      const d = dist[k] + (di && dj ? Math.SQRT2 : 1)
+      const d = Math.fround(dk + (di && dj ? Math.SQRT2 : 1))
       if (d < dist[kk]) {
         dist[kk] = d
-        push(kk)
+        push(kk, d)
       }
     }
   }
@@ -362,17 +384,24 @@ function markCells(mask: Uint8Array, f: Heightfield, m: CellMask) {
   }
 }
 
+/** Platform shapes kept per ground (see prepareEarthworks' `remember`), and how many. */
+const shapes = new WeakMap<Heightfield, Map<string, { mask: Uint8Array; dist: Float32Array }>>()
+const SHAPES_KEPT = 48
+
 export function prepareEarthworks(
   natural: Heightfield,
   boundary: Vec2[],
   platforms: Platform[],
   opts: EarthworksOptions,
   barriers: Barrier[] = [],
+  /** Keep each platform's shape for the next call on this ground (the plan's own earthworks, reworked at every change). */
+  remember = false,
 ): PreparedEarthworks {
   const { nx, ny, cell, x0, y0 } = natural
   const { inside, edgeNear } = siteMask(natural, boundary)
   const blocked = barriers.length ? blockedSteps(natural, barriers) : null
-  const prepared = platforms.map(pf => {
+  /** Where the platform is level, and how far every node is past its level edge. */
+  const shapeOf = (pf: Platform): { mask: Uint8Array; dist: Float32Array } => {
     const mask = new Uint8Array(nx * ny)
     if (pf.include.length) {
       // Only the nodes within the rings' box can be inside them.
@@ -416,6 +445,26 @@ export function prepareEarthworks(
     // The platform's edge lies about half a cell past its outermost node.
     const margin = pf.margin ?? opts.margin
     for (let k = 0; k < dist.length; k++) dist[k] = dist[k] === 0 ? 0 : pf.sheer ? Infinity : Math.max(0, (dist[k] - 0.5) * cell - margin)
+    return { mask, dist }
+  }
+  // A platform's shape on this ground depends only on its own outline, margin and the barriers: the
+  // ones a change didn't touch are remembered rather than worked out again.
+  const barrierKey = remember && barriers.length ? JSON.stringify(barriers) : ''
+  const shape = (pf: Platform) => {
+    if (!remember) return shapeOf(pf)
+    let kept = shapes.get(natural)
+    if (!kept) shapes.set(natural, (kept = new Map()))
+    const key = JSON.stringify([pf.include, pf.exclude, pf.cells ?? 0, pf.margin ?? opts.margin, !!pf.sheer]) + barrierKey
+    let hit = kept.get(key)
+    if (hit) kept.delete(key)
+    else hit = shapeOf(pf)
+    // Last used, last dropped.
+    kept.set(key, hit)
+    if (kept.size > SHAPES_KEPT) kept.delete(kept.keys().next().value!)
+    return hit
+  }
+  const prepared = platforms.map(pf => {
+    const { mask, dist } = shape(pf)
     const out: PreparedPlatform = {
       id: pf.id,
       level: pf.level,
@@ -694,20 +743,69 @@ export function boundaryEdgesOf(prep: PreparedEarthworks, shift = 0): number[] {
   return [...edges].sort((p, q) => p - q)
 }
 
-/** How far to raise (or lower) every platform (but fixed ones) so cut and fill balance, or null if they can't. */
+/** Balancing shifts already found for these earthworks elsewhere (a background worker), so they aren't searched for again. */
+const balances = new WeakMap<PreparedEarthworks, number | null>()
+
+/** Note the balancing shift of `prep`, as balancingShift(prep) found it. */
+export function rememberBalance(prep: PreparedEarthworks, shift: number | null) {
+  balances.set(prep, shift)
+}
+
+/**
+ * How far to raise (or lower) every platform (but fixed ones) so cut and fill balance, or null if they can't.
+ *
+ * A bisection on fill less cut. The finished ground at a node only rises as the platforms are
+ * raised, so a node left natural at both ends of the bracket is natural everywhere between: it
+ * adds nothing, and is dropped from the tries that follow. The sums are the same numbers in the
+ * same order as volumes(), so the answer is the same one.
+ */
 export function balancingShift(prep: PreparedEarthworks, range = 6): number | null {
+  if (range === 6 && balances.has(prep)) return balances.get(prep)!
   if (!prep.platforms.some(p => !p.fixed)) return null
-  const f = (s: number) => {
-    const v = volumes(prep, s)
-    return v.fill - v.cut
+  const a = prep.natural.cell * prep.natural.cell
+  const g = prep.natural.z
+  const extra = extraOf(prep)
+  const nodes = new Int32Array(prep.inside.length)
+  let count = 0
+  for (let k = 0; k < prep.inside.length; k++) if (prep.inside[k]) nodes[count++] = k
+  /** Fill less cut at shift `s`, and each node's change of level into `dz`. */
+  const f = (s: number, dz: Float64Array) => {
+    let cut = 0
+    let fill = 0
+    for (let n = 0; n < count; n++) {
+      const k = nodes[n]
+      const d = designAt(prep, k, s) - g[k]
+      dz[n] = d
+      if (d < 0) cut -= d * a
+      else fill += d * a
+    }
+    return fill + extra - (cut + extra)
   }
   let lo = -range
   let hi = range
-  if (f(lo) > 0 || f(hi) < 0) return null
+  let dLo = new Float64Array(count)
+  let dHi = new Float64Array(count)
+  let dMid = new Float64Array(count)
+  if (f(lo, dLo) > 0 || f(hi, dHi) < 0) return null
   for (let i = 0; i < 40; i++) {
+    // Drop the nodes natural at both ends.
+    let kept = 0
+    for (let n = 0; n < count; n++) {
+      if (dLo[n] === 0 && dHi[n] === 0) continue
+      nodes[kept] = nodes[n]
+      dLo[kept] = dLo[n]
+      dHi[kept] = dHi[n]
+      kept++
+    }
+    count = kept
     const mid = (lo + hi) / 2
-    if (f(mid) < 0) lo = mid
-    else hi = mid
+    if (f(mid, dMid) < 0) {
+      lo = mid
+      ;[dLo, dMid] = [dMid, dLo]
+    } else {
+      hi = mid
+      ;[dHi, dMid] = [dMid, dHi]
+    }
   }
   return (lo + hi) / 2
 }

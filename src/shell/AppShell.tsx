@@ -30,6 +30,7 @@ import { focusSoon } from '../nav/useModal'
 import { thingItems, type SearchItem } from '../nav/search'
 import { FEATURE_FOLDS, SHOWS_WHEN } from '../nav/searchWords'
 import { isRetaining, sortedLevels } from '../plan/model'
+import { useSettledPlan } from '../plan/settled'
 import { usePlan } from '../plan/store'
 import { useSiteStore } from '../site/store'
 import { keepLiveSetbacks } from '../checks/liveSetbacks'
@@ -862,7 +863,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
           {/* The canvas after the rail and the panel, as they sit on the screen, left to right: Tab reaches the tools and the
               panel before the plan and its section strip (AP-19). Each is placed by its own position, not by this order. */}
           <CanvasFrame.Provider value={{ insets, toolCard: !!toolCard, rail: rail && !docked ? (phone ? RAIL_CLEAR.phone : RAIL_CLEAR.desk) : 0, sheet: sheetH }}>
-            <ErrorBoundary key={canvasKind}>{canvas}</ErrorBoundary>
+            <ErrorBoundary key={canvasKind === 'print' ? 'print' : 'canvas'}>{canvas}</ErrorBoundary>
           </CanvasFrame.Provider>
           {dockCol && showPanel && <DockHandle base={colBase} width={dockPanelW} />}
           {aside && Aside && <Aside />}
@@ -938,19 +939,21 @@ function NumbersHost({
   onPeekSize?: (size: PeekSize) => void
   onPeekHeight: (h: number) => void
 }) {
-  const all = useKeyNumbers(d.plan, d.survey, d.terrain, d.earth)
+  // The numbers read the plan the earthworks were worked out from: a beat behind a drag, never mid-way between the two.
+  const plan = useSettledPlan(d.plan)
+  const all = useKeyNumbers(plan, d.survey, d.terrain, d.earth)
   // While the first outline is still open its walls' own footings aren't earthworks worth a warning:
   // the peek sheet and the Overview hold the cut and fill back too, as the strip does.
-  const numbers = useMemo(() => (floorDrawn(d.plan) && !outlineClosed(d.plan) ? { ...all, earth: null, batters: null, batterSides: [] } : all), [all, d.plan])
+  const numbers = useMemo(() => (floorDrawn(plan) && !outlineClosed(plan) ? { ...all, earth: null, batters: null, batterSides: [] } : all), [all, plan])
   // The strip counts the site checks itself; on a phone the peek sheet says them.
   const siteChecks = useSiteWarnings().filter(w => w.severity === 'attn').length
-  const checks = useChecks(d.plan, d.survey, d.terrain, d.earth)
+  const checks = useChecks(plan, d.survey, d.terrain, d.earth)
   // The checks' setbacks, for the plan to draw while walls go in (U4).
   useEffect(() => keepLiveSetbacks(setbackNeeds(checks.measures, checks.pathway, checks.council)), [checks])
   const level = usePlan(s => s.activeLevel)
   const selection = usePlan(s => s.selection)
   // Nothing is counted (or warned about) until a floor is enclosed: one wall is a drawing in progress.
-  const drawn = useMemo(() => floorDrawn(d.plan) && outlineClosed(d.plan), [d.plan])
+  const drawn = useMemo(() => floorDrawn(plan) && outlineClosed(plan), [plan])
   // The two answers people open the app for: the checks' verdict and the estimate (C02).
   const verdict = useMemo(() => checksHeadline(checks.pathway, checks.results), [checks.pathway, checks.results])
   // The plan's question list asks for the facts the checks can't work out (src/flow/questions.ts).
@@ -969,7 +972,7 @@ function NumbersHost({
   if (showPanel) for (const id of tabShows ?? []) shown[id] = 'in the panel'
   // The level chip on the plan shows the ground floor's RL while you draw on it.
   // (Site's plan has no level chip: it's the block, before the house.)
-  if (!shown.ffl && canvasKind === 'plan' && route.area !== 'site' && sortedLevels(d.plan)[0]?.id === level) shown.ffl = 'on the plan, by the level'
+  if (!shown.ffl && canvasKind === 'plan' && route.area !== 'site' && sortedLevels(plan)[0]?.id === level) shown.ffl = 'on the plan, by the level'
   // The roof's card gives its own height: that's the building's only when the roof is its highest point.
   if (canvasKind === 'plan' && selection?.type === 'roof' && numbers.roof?.roof.id === selection.id && Math.abs(numbers.roof.height - (numbers.height ?? 0)) < 0.005) shown['roof-height'] = 'in the roof’s card'
   // Review's cost tabs have a line of their own: the estimate, per m² and quotes, on a phone too.
@@ -1003,7 +1006,7 @@ function NumbersHost({
           route={route}
           // Nothing to count before a floor is drawn: no floor level of nothing, no checks all "not drawn yet".
           numbers={drawn ? numbers : null}
-          emptyText={stripWaitText(d.plan)}
+          emptyText={stripWaitText(plan)}
           checks={drawn ? { pathway: checks.pathway, council: checks.council, counts: checks.counts } : undefined}
           verdict={drawn ? verdict : undefined}
           cost={drawn ? cost : undefined}

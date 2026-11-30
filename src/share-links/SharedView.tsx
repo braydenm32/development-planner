@@ -5,13 +5,13 @@
 // comment, Add a comment pins one on the plan (src/comments); sending one is the only thing that
 // keeps anything here, a token so this browser can see its own comments again.
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PlanEditor } from '../components/PlanEditor'
 import { SelectionPanel } from '../components/PlanSections'
 import { InspectorHead } from '../components/InspectorHead'
 import { inspectorHead } from '../components/inspector'
 import { plansPdfFile, savePlansPdf } from '../components/printFiles'
-import { SiteView, type HoverInfo } from '../components/SiteView'
+import type { HoverInfo } from '../components/SiteView'
 import { CanvasFrame, type Insets } from '../components/canvasFrame'
 import { useChecks } from '../checks/useChecks'
 import { useBuiltSite } from '../lib/builtSite'
@@ -64,6 +64,9 @@ import '../shell/fonts.css'
 import '../shell/shell.css'
 import '../phone/phone.css'
 import './shared-view.css'
+
+// The 3D engine comes when the 3D view is first opened (as in the app: src/App.tsx).
+const SiteView = lazy(() => import('../components/SiteView').then(m => ({ default: m.SiteView })))
 
 const PRINT_DEFAULTS: PrintPrefs = { settings: DEFAULT_PRINT, paper: 'A3', pdfFurniture: true }
 /** Look again for a newer revision when the page comes back after this long away (ms). */
@@ -322,6 +325,7 @@ export function Viewer({ shared, view: canvas, setView: changeCanvas }: { shared
                 />
               ) : (
                 <Fragment key="3d">
+                  <Suspense fallback={<p className="muted" role="status">Opening the 3D view…</p>}>
                   <SiteView
                     key={cameraKey}
                     survey={survey!}
@@ -335,6 +339,7 @@ export function Viewer({ shared, view: canvas, setView: changeCanvas }: { shared
                     plan={plan}
                     upBearing={upBearing(view.up, plan?.placement.rotation ?? 0)}
                   />
+                  </Suspense>
                   <div className="compass" aria-label="North arrow">
                     <div ref={compassRef} className="needle">
                       <span>N</span>

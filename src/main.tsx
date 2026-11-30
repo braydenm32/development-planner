@@ -1,7 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import './lib/threeConsole'
 import './access.css'
 import './nav/arrowKeys'
 import './a11y/keyboardRing'

@@ -590,7 +590,6 @@ function shellData(earth: Earth | null): ShellData {
     printPrefs: loadPrintPrefs(),
     changePrintPrefs: () => {},
     print: { model: null, busy: false, error: null },
-    hover: null,
     openProject: async () => '',
     replaceSurvey: () => {},
   }

@@ -269,7 +269,16 @@ function earthNumbers(plan: Plan, origin: Vec2, prep: PreparedEarthworks, result
   let fillK = -1
   const cutK = [-1, -1, -1]
   const a = n.cell * n.cell
-  const inHouse = (p: Vec2) => footprint.some(r => pointInPolygon(p[0], p[1], r))
+  // Only a point within the footprint's own box can be in the house: most of the block isn't.
+  let [hx0, hy0, hx1, hy1] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const r of footprint)
+    for (const q of r) {
+      hx0 = Math.min(hx0, q[0])
+      hy0 = Math.min(hy0, q[1])
+      hx1 = Math.max(hx1, q[0])
+      hy1 = Math.max(hy1, q[1])
+    }
+  const inHouse = (p: Vec2) => p[0] >= hx0 && p[0] <= hx1 && p[1] >= hy0 && p[1] <= hy1 && footprint.some(r => pointInPolygon(p[0], p[1], r))
   // Ground under a retaining wall's own body is the wall, not the yard: a node there (on a wall
   // hard against the house, say) isn't fill or cut outside the house.
   const bodies = plan.walls.filter(isRetaining).map(w => ({ a: toSite(w.a, plan.placement, origin), b: toSite(w.b, plan.placement, origin), half: w.thickness / 2 + 0.01 }))
