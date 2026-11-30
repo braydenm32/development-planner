@@ -28,7 +28,7 @@ export interface CostLine {
   /** Its group; the margin and contingency are the summary under the groups. */
   group: GroupId | 'summary'
   label: string
-  /** Where its quantity comes from, in a few words: "From Earthworks › Ground", "3 windows". */
+  /** Where its quantity comes from, in a few words: "From Design › Ground", "3 windows". */
   from: string
   qty: number
   unit: Unit
@@ -191,22 +191,22 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   const choice = (g: ChoiceGroup) => CHOICES[g].options.find(o => o.id === data.choices[g]) ?? CHOICES[g].options[0]
 
   // Preliminaries
-  add('prelims', 'prelims', q.floorArea, { from: 'Per m² of floor', dp: 2, target: { kind: 'floor' }, at: 'design/rooms' })
+  add('prelims', 'prelims', q.floorArea, { from: 'Per m² of floor', dp: 2, target: { kind: 'floor' }, at: 'design/more/rooms' })
 
   // Site works
   add('site-setup', 'site-setup', 1, { from: 'Allowance' })
   const e = q.earth
   const noEarth = 'Nothing levelled yet: draw the house’s walls'
-  add('cut', 'cut', e?.cut ?? 0, { label: 'Dig out (cut)', from: 'From Earthworks › Ground', dp: 1, target: { kind: 'cut' }, at: 'earthworks/ground', missing: e ? null : noEarth })
+  add('cut', 'cut', e?.cut ?? 0, { label: 'Dig out (cut)', from: 'From Design › Ground', dp: 1, target: { kind: 'cut' }, at: 'design/ground/levelling', missing: e ? null : noEarth })
   // Fill comes from the site's own cut as far as that goes, placed and compacted at the fill rate;
   // only the rest is brought in, at the import rate, which already has placing and compacting in it.
   const imported = e && e.net <= -0.05 ? -e.net : 0
   add('fill', 'fill', e ? Math.max(0, e.fill - imported) : 0, {
     label: 'Fill from the site, placed and compacted',
-    from: imported > 0 ? 'Fill, less what’s brought in, from Earthworks › Ground' : 'From Earthworks › Ground',
+    from: imported > 0 ? 'Fill, less what’s brought in, from Design › Ground' : 'From Design › Ground',
     dp: 1,
     target: { kind: 'fill' },
-    at: 'earthworks/ground',
+    at: 'design/ground/levelling',
     missing: e ? null : noEarth,
   })
   // Spare earth goes on the trucks loose: dug earth bulks up (BULKING), so it's priced at that volume.
@@ -216,9 +216,9 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       from: `Cut less fill, ${e.net.toFixed(1)} m³ in the ground, bulked up by ${Math.round((BULKING - 1) * 100)}% once dug`,
       dp: 1,
       target: { kind: 'cut' },
-      at: 'earthworks/ground',
+      at: 'design/ground/levelling',
     })
-  if (imported > 0) add('import', 'import', imported, { label: 'Bring in fill, placed and compacted', from: 'Fill less cut, from Earthworks › Ground', dp: 1, target: { kind: 'fill' }, at: 'earthworks/ground' })
+  if (imported > 0) add('import', 'import', imported, { label: 'Bring in fill, placed and compacted', from: 'Fill less cut, from Design › Ground', dp: 1, target: { kind: 'fill' }, at: 'design/ground/levelling' })
   for (const kind of ['sleeper', 'block'] as const) {
     const r = q.retaining[kind]
     if (!r.count) continue
@@ -226,7 +226,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       from: `${plural(r.count, 'wall')}, ${r.length.toFixed(1)} m long, holding back up to ${r.maxHeight.toFixed(2)} m`,
       dp: 1,
       target: { kind: 'retaining', ids: r.ids },
-      at: 'earthworks/walls',
+      at: 'design/ground/retaining',
     })
   }
   // Walls nobody has drawn yet but the cut and fill need: its vertical edges. Those holding back
@@ -242,7 +242,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
         from,
         dp: 1,
         target: { kind: 'cut' },
-        at: 'earthworks/ground',
+        at: 'design/ground/levelling',
       })
     if (im.face - sleeper >= 0.05 || sleeper < 0.05)
       add('retaining-implied', 'retaining-block', sleeper >= 0.05 ? im.face - sleeper : im.face, {
@@ -250,7 +250,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
         from,
         dp: 1,
         target: { kind: 'cut' },
-        at: 'earthworks/ground',
+        at: 'design/ground/levelling',
       })
   }
 
@@ -280,7 +280,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
 
   // Frame
   const frame = choice('frame')
-  add('frame', choiceRate('frame', frame.id), q.floorArea, { label: `Wall frames and roof trusses, ${frame.label.toLowerCase()}`, from: 'Per m² of floor', dp: 2, target: { kind: 'floor' }, at: 'design/rooms' })
+  add('frame', choiceRate('frame', frame.id), q.floorArea, { label: `Wall frames and roof trusses, ${frame.label.toLowerCase()}`, from: 'Per m² of floor', dp: 2, target: { kind: 'floor' }, at: 'design/more/rooms' })
   if (q.stairs.count) add('stairs', 'stairs', q.stairs.count, { label: q.stairs.count === 1 ? 'Stair' : 'Stairs', from: plural(q.stairs.count, 'stair'), target: { kind: 'stairs', ids: q.stairs.ids }, at: 'design/plan' })
 
   // Roof
@@ -339,8 +339,8 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   })
 
   // Fit-out
-  add('linings', 'linings', q.floorArea, { from: 'Per m² of floor', dp: 2, target: { kind: 'floor' }, at: 'design/rooms' })
-  add('fix-out', 'fix-out', q.floorArea, { label: 'Fix-out: skirting, architraves, wardrobes', from: 'Per m² of floor', dp: 2, target: { kind: 'floor' }, at: 'design/rooms' })
+  add('linings', 'linings', q.floorArea, { from: 'Per m² of floor', dp: 2, target: { kind: 'floor' }, at: 'design/more/rooms' })
+  add('fix-out', 'fix-out', q.floorArea, { label: 'Fix-out: skirting, architraves, wardrobes', from: 'Per m² of floor', dp: 2, target: { kind: 'floor' }, at: 'design/more/rooms' })
   // Spaces with no room in them yet have a floor to finish too.
   const spare = q.unroomed?.count ? q.unroomed : null
   const spaces = spare ? `${plural(spare.count, 'space')} with no room yet` : ''
@@ -349,7 +349,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     from: q.finishes.count ? `Rooms, except a garage${spare ? `, and ${spaces}` : ''}` : spare ? cap(spaces) : 'From Rooms & areas',
     dp: 2,
     target: { kind: 'rooms', ids: q.finishes.ids },
-    at: 'design/rooms',
+    at: 'design/more/rooms',
     missing: q.finishes.count || spare ? null : 'No rooms yet',
   })
   const wetIds: string[] = []
@@ -363,26 +363,26 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       label: cap(c.count === 1 ? w.label : w.plural),
       from: c.count === 1 ? `${c.names[0]}, ${c.area.toFixed(2)} m²` : listOf(c.names),
       target: { kind: 'rooms', ids: c.ids },
-      at: 'design/rooms',
+      at: 'design/more/rooms',
     })
   }
 
   // Services
-  add('electrical', 'electrical', q.floorArea, { label: 'Electrical, lights and power', from: 'Per m² of floor', dp: 2, target: { kind: 'floor' }, at: 'design/rooms' })
+  add('electrical', 'electrical', q.floorArea, { label: 'Electrical, lights and power', from: 'Per m² of floor', dp: 2, target: { kind: 'floor' }, at: 'design/more/rooms' })
   add('drainage', 'drainage', 1, { from: 'Allowance: sewer, stormwater and water' })
-  if (wetCount) add('plumbing', 'plumbing', wetCount, { from: plural(wetCount, 'wet room'), target: { kind: 'rooms', ids: wetIds }, at: 'design/rooms' })
+  if (wetCount) add('plumbing', 'plumbing', wetCount, { from: plural(wetCount, 'wet room'), target: { kind: 'rooms', ids: wetIds }, at: 'design/more/rooms' })
 
   // Outside
   const outdoor = [
-    ['driveway', 'driveway', 'Driveway, concrete', 'earthworks/driveway'],
-    ['slab', 'outdoor-slab', 'Outdoor slabs', 'design/rooms'],
-    ['deck', 'deck', 'Decks', 'design/rooms'],
-    ['garden', 'garden', 'Garden and lawn', 'design/rooms'],
+    ['driveway', 'driveway', 'Driveway, concrete', 'design/driveway'],
+    ['slab', 'outdoor-slab', 'Outdoor slabs', 'design/more/rooms'],
+    ['deck', 'deck', 'Decks', 'design/more/rooms'],
+    ['garden', 'garden', 'Garden and lawn', 'design/more/rooms'],
   ] as const
   for (const [kind, id, label, at] of outdoor) {
     const c = q.outdoor[kind]
     if (!c.count) continue
-    add(id, id, c.area, { label: c.count === 1 && kind !== 'garden' ? label.replace(/s$/, '') : label, from: kind === 'driveway' ? 'From Earthworks › Driveway' : listOf(c.names), dp: 2, target: { kind: 'areas', ids: c.ids }, at })
+    add(id, id, c.area, { label: c.count === 1 && kind !== 'garden' ? label.replace(/s$/, '') : label, from: kind === 'driveway' ? 'From Design › Driveway' : listOf(c.names), dp: 2, target: { kind: 'areas', ids: c.ids }, at })
   }
 
   // Fees and allowances
@@ -405,7 +405,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     'Development application fee',
     fees.da ? daFee(feeBasis) : 0,
     fees.da ? `NSW scale ${DA_FEE_YEAR}, on ${basis} of work` : 'None for complying development (CDC): the certifier’s fee is in Fees',
-    'approvals/checks',
+    'review/checks',
   )
   gov('lsl', 'Long service levy', longServiceLevy(feeBasis), feeBasis >= LSL.from ? `0.25% of ${basis} of work` : `None for work under ${money0(LSL.from)}`)
   const c = contribution(fees.council?.id ?? null, feeBasis)
@@ -417,8 +417,8 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       ? `${c.plan.plan}: ${Number((c.rate * 100).toFixed(2))}% of ${basis}${c.plan.except ? `, ${c.plan.except}` : ''}`
       : fees.council
         ? `No figure for ${fees.council.name} here yet: ask the council and add it`
-        : 'Switch on your council in Approvals › Checks, or ask the council and add it',
-    'approvals/checks',
+        : 'Switch on your council in Review › Checks, or ask the council and add it',
+    'review/checks',
   )
 
   // The summary under the groups: margin and contingency, each a share of what's above it.

@@ -66,7 +66,7 @@ export function GlassDoorField({ plan, opening: o }: { plan: Plan; opening: Open
         <input type="checkbox" checked={on} onChange={e => usePlan.getState().commit(p => updateOpening(p, o.id, { glazed: e.target.checked }))} />
         Glass door (counts as glazing)
       </label>
-      <p className="muted small">{on ? `Its ${(o.width * o.height).toFixed(2)} m² counts towards the glass area under Approvals › BASIX.` : 'Tick it if this door is mostly glass: it then counts towards the glass area under Approvals › BASIX.'}</p>
+      <p className="muted small">{on ? `Its ${(o.width * o.height).toFixed(2)} m² counts towards the glass area under Review › BASIX.` : 'Tick it if this door is mostly glass: it then counts towards the glass area under Review › BASIX.'}</p>
     </>
   )
 }

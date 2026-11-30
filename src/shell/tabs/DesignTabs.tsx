@@ -84,7 +84,7 @@ function NoRoofs({ plan }: { plan: Plan }) {
   )
 }
 
-/** Building height, the one figure the strip, the Overview and Approvals › Checks give (buildingHeight). */
+/** Building height, the one figure the strip, the Overview and Review › Checks give (buildingHeight). */
 function BuildingHeight({ d }: { d: NonNullable<ReturnType<typeof useLoaded>> }) {
   const height = useMemo(() => buildingHeight(d.plan, d.survey, d.terrain), [d.plan, d.survey, d.terrain])
   if (height <= 0) return null
@@ -93,7 +93,7 @@ function BuildingHeight({ d }: { d: NonNullable<ReturnType<typeof useLoaded>> })
       <dl className="stats">
         <FragmentRow label="Building height" value={`${height.toFixed(2)} m`} strong />
       </dl>
-      <p className="muted small explain">The highest point of the roof or walls above the natural ground under it, as Approvals › Checks measures it.</p>
+      <p className="muted small explain">The highest point of the roof or walls above the natural ground under it, as Review › Checks measures it.</p>
     </>
   )
 }

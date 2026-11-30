@@ -188,9 +188,9 @@ describe('a panel in View', () => {
 // LF-12, LD-36, LF-09: Approvals and Share read the house on a computer too. The frame makes the
 // plan view-only there (the same lock as a phone's View: no handles, no drags, no Delete), and the
 // selection's card says where the thing is changed.
-describe('Approvals and Share, which read the house', () => {
-  it('are the two areas where the house is read: Design and Earthworks change it', () => {
-    expect(AREAS.map(a => a.id).filter(readsTheHouse)).toEqual(['approvals', 'share'])
+describe('Review and Share, which read the house', () => {
+  it('are the two areas where the house is read: Design changes it', () => {
+    expect(AREAS.map(a => a.id).filter(readsTheHouse)).toEqual(['review', 'share'])
   })
 
   it('lock the selection’s card, say where it is changed, and offer the way there', () => {

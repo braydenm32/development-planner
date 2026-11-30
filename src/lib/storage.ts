@@ -54,7 +54,7 @@ export interface ViewSettings {
   up: 'house' | number
   /** Tint the plan where the floor being drawn is above or below the natural ground. */
   planGround: boolean
-  /** Draw the house's distance to each side of the block on the plan (always on in Earthworks › Place). */
+  /** Draw the house's distance to each side of the block on the plan (always on in Design › Ground › Place). */
   planSetbacks: boolean
   /** Panels and More headings that have been folded away. */
   collapsed: string[]

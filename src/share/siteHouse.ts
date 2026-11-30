@@ -1,6 +1,6 @@
 // The house as a site plan draws it: every level that sits on the ground filled, each with its
 // own floor level, and only the storeys over another level dashed. The rings are the ones
-// Earthworks › Place and Approvals › Checks measure the setbacks from (every level's outline, to
+// Design › Ground › Place and Review › Checks measure the setbacks from (every level's outline, to
 // the outside of its walls), so the printed setbacks are theirs.
 
 import { stacking } from '../checks/measure'

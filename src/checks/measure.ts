@@ -98,7 +98,7 @@ export interface WallNumbers {
   b: Vec2
   /** Not drawn: a wall the earthworks imply (src/grading/implied.ts). */
   implied?: true
-  /** A drawn wall's name, as Earthworks › Walls lists it ("West wall by Living"): the checks name walls the same way. */
+  /** A drawn wall's name, as Design › Ground › Retaining walls lists it ("West wall by Living"): the checks name walls the same way. */
   name?: string
 }
 

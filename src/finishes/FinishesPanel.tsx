@@ -1,4 +1,4 @@
-// Design › Finishes: what the outside walls and roof are clad in and their colours, the inside
+// Design › Interior › Finishes: what the outside walls and roof are clad in and their colours, the inside
 // wall colour, and the floors by kind of room. Each pick is one undo step; dragging round the
 // custom colour picker is one step too (the store's nudge run). The 3D button "Finishes" opens it.
 
@@ -183,7 +183,7 @@ export function FinishesTab() {
   return d ? <FinishesPanel plan={d.plan} /> : <Waiting />
 }
 
-/** On the 3D view's bar: opens Design › Finishes beside the 3D. */
+/** On the 3D view's bar: opens Design › Interior › Finishes beside the 3D. */
 export function FinishesButton({ phone }: { phone: boolean }) {
   const open = useRouter(s => s.route.kind === 'app' && s.route.area === 'design' && s.route.tab === 'finishes')
   return (
@@ -192,7 +192,7 @@ export function FinishesButton({ phone }: { phone: boolean }) {
       className={`preset-done show-button finishes-button${open ? ' on' : ''}`}
       aria-label={phone ? 'Finishes' : undefined}
       aria-pressed={open}
-      title="Wall cladding, roof and colours in 3D (Design › Finishes)"
+      title="Wall cladding, roof and colours in 3D (Design › Interior › Finishes)"
       onClick={() => {
         const r = useRouter.getState().route
         navigate({ ...tabRoute(r, 'design', 'finishes'), view: '3d' })

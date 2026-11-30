@@ -2,7 +2,7 @@
 // development application. A cover with the checklist of what a DA for a new house usually needs,
 // then the drawings the plan set makes (src/share/plans.ts) in DA order, the cut and fill plan and
 // the stormwater concept, and the table of planning controls: every control checked, grouped as
-// Approvals › Checks groups them, with whether it complies, ready to copy into the SEE. Each sheet
+// Review › Checks groups them, with whether it complies, ready to copy into the SEE. Each sheet
 // carries the pack's title block (./titleBlock.ts). It's a concept pack, never ready to lodge.
 //
 // The pack is a file the owner downloads; it may carry the site's address from the map placement,
@@ -28,7 +28,7 @@ export interface DaPackInput extends PlanSetInput {
   preparedBy?: string | null
   /** What the NSW planning maps say about the lot, for the hazard rows; null when not read. */
   planning: PlanningFacts | null
-  /** The council whose rules are on (Approvals › Checks), for its checklist and the DA checks. */
+  /** The council whose rules are on (Review › Checks), for its checklist and the DA checks. */
   council: Council | null
   /** The checks for a DA: the land's flags, then the council's rules. With no council on, the Housing Code's (see `rules`). */
   checks: CheckResult[]
@@ -195,7 +195,7 @@ function checkCells(r: CheckResult): Cell[] {
 export type ControlLine = { kind: 'group'; title: string } | { kind: 'control'; r: CheckResult } | { kind: 'undrawn'; titles: string[] }
 
 /**
- * The table of planning controls: every control, grouped and ordered as Approvals › Checks lists them,
+ * The table of planning controls: every control, grouped and ordered as Review › Checks lists them,
  * so the compliant ones a planner copies into the SEE (height, setbacks, coverage) are there too.
  * The controls waiting for a part of the design fold into one line per group.
  */
@@ -337,7 +337,7 @@ function coverSheet(pg: PdfPage, f: SheetFrame, input: DaPackInput, rows: Checkl
     const council = input.council
     const whose = council
       ? `Checklist for ${council.lga}: its DA lodgement checklist and the NSW application requirements.`
-      : 'No council is switched on under Approvals › Checks, so this is the NSW application requirements and what the councils in the app commonly ask for.'
+      : 'No council is switched on under Review › Checks, so this is the NSW application requirements and what the councils in the app commonly ask for.'
     pg.text(x, y, whose, { size: 2.6, color: GREY })
     y -= 4
     const hazards = input.planning
@@ -399,17 +399,17 @@ function checksSheet(pg: PdfPage, f: SheetFrame, input: DaPackInput, listed: Con
     const against = input.council
       ? `Checked against ${input.council.rules} for a development application.`
       : input.rules === 'cdc'
-        ? 'No council is switched on, so these are the Housing Code checks for complying development (CDC), not a council’s DA rules. Switch on your council under Approvals › Checks.'
-        : 'No council’s rules are switched on, so the DA rules weren’t checked: switch on your council under Approvals › Checks.'
+        ? 'No council is switched on, so these are the Housing Code checks for complying development (CDC), not a council’s DA rules. Switch on your council under Review › Checks.'
+        : 'No council’s rules are switched on, so the DA rules weren’t checked: switch on your council under Review › Checks.'
     pg.text(x, y - 13, against, { size: 2.8 })
     const tally = countChecks(input.checks)
-    // Approvals › Checks' words, zeros too, so "0 to fix" reads as checked rather than left out.
+    // Review › Checks' words, zeros too, so "0 to fix" reads as checked rather than left out.
     const counts = countsWords(tally, true).join(' · ')
     pg.text(x, y - 18.5, counts, { size: 2.8, font: 'bold', color: tally.fail ? RED : INK })
     const what =
       !input.council && input.rules === 'cdc'
-        ? 'Every Housing Code control the app checks, grouped as in Approvals › Checks, with whether the design complies. A DA’s Statement of Environmental Effects needs your council’s controls.'
-        : 'Every control the app checks, grouped as in Approvals › Checks, with whether the design complies: for the table in the Statement of Environmental Effects.'
+        ? 'Every Housing Code control the app checks, grouped as in Review › Checks, with whether the design complies. A DA’s Statement of Environmental Effects needs your council’s controls.'
+        : 'Every control the app checks, grouped as in Review › Checks, with whether the design complies: for the table in the Statement of Environmental Effects.'
     pg.text(x, y - 23, what, { size: 2.5, color: GREY })
     y -= CHECKS_HEAD
   } else y -= 4

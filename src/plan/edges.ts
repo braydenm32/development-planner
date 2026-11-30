@@ -1,4 +1,4 @@
-// Each levelled thing's edge choice (Earthworks › Ground): how its level ground meets the natural
+// Each levelled thing's edge choice (Design › Ground › Levelling): how its level ground meets the natural
 // ground. One idea, "stop the levelled ground with a wall instead of a slope", in one control per
 // thing, in place of a slope set to Retaining wall for everything at once, "Retain the edges" and
 // walls drawn by hand round a pad:

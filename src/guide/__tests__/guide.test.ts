@@ -126,7 +126,7 @@ describe('the words explained', () => {
   it('each have a ⌘K entry that opens the guide at the word, without outranking the places they name', () => {
     const index = buildIndex(features)
     for (const t of TERMS) expect(search(index, t.short).some(r => r.action === `term:${t.id}`), t.id).toBe(true)
-    expect(search(index, 'retaining walls')[0]).toMatchObject({ kind: 'tab', key: 'tab:earthworks/walls' })
+    expect(search(index, 'retaining walls')[0]).toMatchObject({ kind: 'tab', key: 'tab:design/ground/retaining' })
     expect(termById('ffl')?.long).toBe('Finished floor level')
   })
 })

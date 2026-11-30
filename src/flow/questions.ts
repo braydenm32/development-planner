@@ -43,7 +43,7 @@ export interface QuestionInput {
   onGround?: ReadonlySet<string>
   offer: OfferState | null
   hints: HintPrefs
-  /** Facts the checks can't work out from the plan (Approvals › Checks' "Add a fact"). */
+  /** Facts the checks can't work out from the plan (Review › Checks' "Add a fact"). */
   facts: number
 }
 

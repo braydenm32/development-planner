@@ -1,4 +1,4 @@
-// Approvals › Checks' layout and what it points at, on the made-up sample block with the made-up garage
+// Review › Checks' layout and what it points at, on the made-up sample block with the made-up garage
 // floor: the three words, the topic groups (worst first, passes folded), the verdict card, the pins'
 // numbers and places on the plan, where each row is fixed, why CDC and DA differ, and the spacing
 // between retaining walls the Housing Code asks for.
@@ -108,9 +108,9 @@ describe('where a row is on the plan', () => {
   })
 
   it('every row to fix says where it’s fixed', () => {
-    expect(fixOf(by('da-front'))).toMatchObject({ area: 'earthworks', tab: 'place' })
-    expect(fixOf(by('da-batters'))).toMatchObject({ area: 'earthworks', tab: 'ground' })
-    expect(fixOf(by('da-retaining'))).toMatchObject({ area: 'earthworks', tab: 'walls' })
+    expect(fixOf(by('da-front'))).toMatchObject({ area: 'design', tab: 'ground' })
+    expect(fixOf(by('da-batters'))).toMatchObject({ area: 'design', tab: 'ground' })
+    expect(fixOf(by('da-retaining'))).toMatchObject({ area: 'design', tab: 'ground' })
     expect(fixOf(by('tree:near'))).toMatchObject({ area: 'site', tab: 'features' })
     expect(fixOf(by('da-height'))).toMatchObject({ area: 'design', tab: 'roofs' })
     for (const r of da) expect(fixOf(r)).not.toBeNull()
@@ -166,7 +166,7 @@ describe('retaining walls 2 m apart (Housing Code cl 3.30)', () => {
   it('fails two walls side by side closer than 2 m, and names them', () => {
     const r = gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [0, -2.7], [12, -2.7])])!
     expect(r.status).toBe('fail')
-    // Named as Earthworks › Walls lists them, the one naming scheme (not 'Walls 1 and 2').
+    // Named as Design › Ground › Retaining walls lists them, the one naming scheme (not 'Walls 1 and 2').
     expect(r.value).toBe('South wall by Study and South boundary wall, 1.20 m apart')
     expect(r.walls).toEqual(['a', 'b'])
   })

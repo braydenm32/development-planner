@@ -2,7 +2,7 @@
 // each keep their own history, but there is one order across them: the most recent change
 // anywhere in the project is what Undo takes back, whichever screen is open, and a new change
 // ends Redo everywhere. The order is kept here by watching the three histories, so a step made
-// or undone from anywhere (a tree marked for removal from Approvals › Checks, say) is in it.
+// or undone from anywhere (a tree marked for removal from Review › Checks, say) is in it.
 // A file change just made (Replace survey, opening the example: src/safety/fileUndo.ts) comes
 // before them all, until anything else changes.
 //
@@ -174,7 +174,7 @@ function say(step: StepName | null, word: 'Undone' | 'Redone') {
   }
   showToast({
     text: `${word}: ${step.what}, in ${placeLabel(step)}.`,
-    link: { label: 'Show', go: () => navigate(tabRoute(useRouter.getState().route, step.area, step.tab)) },
+    link: { label: 'Show', go: () => navigate({ ...tabRoute(useRouter.getState().route, step.area, step.tab), item: step.item }) },
   })
 }
 

@@ -194,7 +194,7 @@ function groundFloors(plan: Plan, levels: ReturnType<typeof levelSummaries>): No
 /**
  * Everything a cost estimate counts in the design. `earth` is the earthworks result when there
  * is something levelled (as the strip's cut and fill); `retaining` the retaining walls' profiles
- * against the finished ground (as Earthworks › Walls measures them).
+ * against the finished ground (as Design › Ground › Retaining walls measures them).
  */
 export function designQuantities(
   plan: Plan,

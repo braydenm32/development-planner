@@ -24,18 +24,19 @@ import { waitingWords, type CheckCounts } from '../checks/rules'
 import { checkedAgainst } from '../checks/settings'
 import type { Pathway } from '../checks/types'
 import { ScrollCue } from './ScrollCue'
+import { onGroundTabs } from './parts'
 
 /** Where each number lives. */
-const HOME: Record<NumberId, [AppRoute['area'], string]> = {
-  'floor-area': ['design', 'rooms'],
-  ffl: ['earthworks', 'place'],
-  'cut-fill': ['earthworks', 'ground'],
-  retaining: ['earthworks', 'walls'],
+const HOME: Record<NumberId, [AppRoute['area'], string, string?]> = {
+  'floor-area': ['design', 'more', 'rooms'],
+  ffl: ['design', 'ground', 'place'],
+  'cut-fill': ['design', 'ground', 'levelling'],
+  retaining: ['design', 'ground', 'retaining'],
   'roof-height': ['design', 'roofs'],
-  warnings: ['earthworks', 'ground'],
-  checks: ['approvals', 'checks'],
+  warnings: ['design', 'ground', 'levelling'],
+  checks: ['review', 'checks'],
   'site-checks': ['site', 'features'],
-  cost: ['costs', 'estimate'],
+  cost: ['review', 'estimate'],
 }
 
 interface Props {
@@ -43,7 +44,7 @@ interface Props {
   numbers: KeyNumbers | null
   /** The compliance checks' tally for the chosen pathway. */
   checks?: { pathway: Pathway; council: Council | null; counts: CheckCounts }
-  /** The same checks' verdict, in Approvals › Checks' words. */
+  /** The same checks' verdict, in Review › Checks' words. */
   verdict?: ChecksHeadline
   /** The estimate's total, where there is one. */
   cost?: CostHeadline
@@ -63,8 +64,8 @@ interface Props {
 }
 
 function Chip({ id, label, shown, children, title, term, route, readOnly }: { id: NumberId; label: string; shown?: string; children: ReactNode; title?: string; term?: string; route: AppRoute; readOnly?: boolean }) {
-  const [area, tab] = HOME[id]
-  const go = () => navigate({ kind: 'app', area, tab, view: areaById(area)!.tabs.find(t => t.id === tab)?.view ?? route.view, level: route.level, sel: route.sel })
+  const [area, tab, item] = HOME[id]
+  const go = () => navigate({ kind: 'app', area, tab, item, view: areaById(area)!.tabs.find(t => t.id === tab)?.view ?? route.view, level: route.level, sel: route.sel })
   // A chip whose label is a planning word says what it means (src/guide/Term.tsx), with its own note under that.
   const note = shown ? [title, `Also ${shown}.`].filter(Boolean).join(' ') : title
   const tip = term ? { 'data-term': term, 'data-term-note': note } : { title: note }
@@ -97,15 +98,15 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
   // Easements and tree zones the plan reaches into: the amber ones only, as Site features counts them.
   const siteChecks = useSiteWarnings().filter(w => w.severity === 'attn').length
   const share = variant === 'share'
-  // In Share nothing is changed from the strip: the earthworks' fix waits in Earthworks.
+  // In Share nothing is changed from the strip: the earthworks' fix waits in Design › Ground.
   const calm = readOnly || share
   // A house of several levels: the floor being drawn first, then all of them.
   const here = n && n.levels.length > 1 && level ? n.levels.find(l => l.id === level) : undefined
   // Walls drawn with a gap in them enclose no floor: the Floor and Estimate chips stay and say so (LD-34).
   const openAll = !!n && n.floorArea === null && !!n.open?.length
   const openHere = !!here && !!n?.open?.includes(here.id)
-  // The earthworks numbers lead in Earthworks, where they're what each change moves.
-  const earthworksFirst = route.area === 'earthworks' && !share
+  // The earthworks numbers lead on Design's ground tabs, where they're what each change moves.
+  const earthworksFirst = onGroundTabs(route) && !share
   // Each chip, set out once; the order follows below.
   const verdictChip = (
     n && (
@@ -170,7 +171,7 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
   const heightChip = (
     n && (
       <Fragment key="heightChip">{n.height != null && (
-      <Chip id="roof-height" label="Building height" shown={shown['roof-height']} route={route} readOnly={readOnly} term="height" title="The highest point of the roof or walls above the natural ground under it, as Approvals › Checks measures it">
+      <Chip id="roof-height" label="Building height" shown={shown['roof-height']} route={route} readOnly={readOnly} term="height" title="The highest point of the roof or walls above the natural ground under it, as Review › Checks measures it">
         <b>{n.height.toFixed(2)} m</b>
       </Chip>
     )}</Fragment>
@@ -182,7 +183,7 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
       (n.earth.outOfBalance && !shown['cut-fill'] && !calm ? (
         <span className="chip attn">
           <Icon name="warn" size={14} />
-          <button className="attn-text" data-term="out-of-balance" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'ground', view: 'plan', level: route.level, sel: route.sel })}>
+          <button className="attn-text" data-term="out-of-balance" onClick={() => navigate({ kind: 'app', area: 'design', tab: 'ground', item: 'levelling', view: 'plan', level: route.level, sel: route.sel })}>
             Out of balance<span className="attn-net"> · {netText(n.earth.net)}</span>
           </button>
           <button className="act" onClick={onBalance} title={`Move the floor to RL ${n.earth.balancedRL?.toFixed(2)}, where cut and fill are about equal, so less earth is trucked away or brought in`}>
@@ -242,7 +243,7 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
       ) : (
         <button
           className="chip warn"
-          onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'ground', view: 'plan', level: route.level, sel: route.sel })}
+          onClick={() => navigate({ kind: 'app', area: 'design', tab: 'ground', item: 'levelling', view: 'plan', level: route.level, sel: route.sel })}
           data-term="batter"
           data-term-note={`The earthworks run past ${n.batters}: the slopes of earth at the edges of the cut and fill. Hold them back with a retaining wall, or move the house.`}
         >
@@ -332,11 +333,11 @@ const BASICS = new Set(['outside walls', 'rooms', 'roof'])
 /** The estimate's total, to its tab. */
 function CostChip({ cost, route, readOnly }: { cost: CostHeadline; route: AppRoute; readOnly: boolean }) {
   if (!cost.ready) return null
-  // Under the guide for custom-built houses, the figure is a floor: said here as on Costs › Estimate (HO-08).
-  const floor = cost.under ? `. A floor, not a budget: custom-built houses like it run ${shortMoney(cost.under.low)} to ${shortMoney(cost.under.high)} (Costs › Estimate)` : ''
+  // Under the guide for custom-built houses, the figure is a floor: said here as on Review › Estimate (HO-08).
+  const floor = cost.under ? `. A floor, not a budget: custom-built houses like it run ${shortMoney(cost.under.low)} to ${shortMoney(cost.under.high)} (Review › Estimate)` : ''
   const title = `Likely ${shortMoney(cost.low)} to ${shortMoney(cost.high)}${cost.missing.length ? `. Incomplete: no ${cost.missing.join(', no ')}` : ''}${floor}`
   // Until the house has its walls, rooms and a roof, a dollar figure for a bare box misleads (U15):
-  // the strip says what it still needs; Costs › Estimate keeps the working.
+  // the strip says what it still needs; Review › Estimate keeps the working.
   const needs = cost.missing.filter(m => BASICS.has(m))
   const body = needs.length ? (
     <>
@@ -356,7 +357,7 @@ function CostChip({ cost, route, readOnly }: { cost: CostHeadline; route: AppRou
       </span>
     )
   return (
-    <button className="chip" title={title} onClick={() => navigate(tabRoute(route, 'costs', 'estimate'))}>
+    <button className="chip" title={title} onClick={() => navigate(tabRoute(route, 'review', 'estimate'))}>
       {body}
     </button>
   )
@@ -378,7 +379,7 @@ function VerdictChip({ verdict, route, readOnly }: { verdict: ChecksHeadline; ro
       </span>
     )
   return (
-    <button className={cls} data-term={verdict.term} data-term-note={verdict.rest} onClick={() => navigate(tabRoute(route, 'approvals', 'checks'))}>
+    <button className={cls} data-term={verdict.term} data-term-note={verdict.rest} onClick={() => navigate(tabRoute(route, 'review', 'checks'))}>
       {body}
     </button>
   )
@@ -388,7 +389,7 @@ function VerdictChip({ verdict, route, readOnly }: { verdict: ChecksHeadline; ro
 export function ChecksChip({ checks: { pathway, council, counts }, shown, route, readOnly = false }: { checks: { pathway: Pathway; council: Council | null; counts: CheckCounts }; shown?: string; route: AppRoute; readOnly?: boolean }) {
   const name = checksName(pathway === 'cdc' ? 'CDC' : 'DA')
   const term = pathway === 'cdc' ? 'cdc' : 'da'
-  const go = () => navigate({ kind: 'app', area: 'approvals', tab: 'checks', view: route.view, level: route.level, sel: route.sel })
+  const go = () => navigate({ kind: 'app', area: 'review', tab: 'checks', view: route.view, level: route.level, sel: route.sel })
   const loud = counts.fail + counts.warn > 0
   const against = checkedAgainst(pathway, council)
   const note = shown ? `${against} Also ${shown}.` : against

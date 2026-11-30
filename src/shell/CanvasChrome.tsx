@@ -28,7 +28,7 @@ import { setTapMeasure, useTapMeasureOn } from '../phone/tapMeasure'
 import { findSelection } from './selection'
 import { hasToolCard } from './toolCard'
 import { pickEarthworksTool, toolCardLabel } from './toolHome'
-import { useRouter } from '../nav/router'
+import { useOnGroundTabs } from './parts'
 import type { Loaded } from './useSite'
 
 /** A button on the rail: a plan tool, or (in Earthworks) the driveway and the grading brush. */
@@ -63,8 +63,8 @@ function toolButton(t: ToolDef, tool: Tool): RailButton {
 }
 
 /**
- * The rail's buttons for an area. Design has every drawing tool, a group at a time. Earthworks has
- * the ground's own: Move house, Retaining wall, Driveway (the Area tool, set to a driveway), the
+ * The rail's buttons. Design has every drawing tool, a group at a time. Its Ground and Driveway tabs
+ * have the ground's own: Move house, Retaining wall, Driveway (the Area tool, set to a driveway), the
  * grading brush and Measure (LF-30, HO-32).
  */
 function railButtons(earthworks: boolean, tool: Tool, brushOn: boolean, areaKind: string): RailButton[] {
@@ -179,9 +179,9 @@ export function ToolCard({ compact = false }: { compact?: boolean }) {
   const [nextOpen, setNextOpen] = useState(false)
   const def = TOOLS.find(t => t.id === tool)
   const areaKind = usePlan(s => s.areaDefault)
-  const area = useRouter(s => (s.route.kind === 'app' ? s.route.area : null))
+  const ground = useOnGroundTabs()
   if (!def || !hasToolCard(tool)) return null
-  const label = toolCardLabel(tool, areaKind, area)
+  const label = toolCardLabel(tool, areaKind, ground)
   const shown = !compact || open
   const folded = !nextOpen && selected !== null && selected === drawsKind(tool)
   const word = selected ? (KIND_WORDS[selected] ?? 'item') : 'item'

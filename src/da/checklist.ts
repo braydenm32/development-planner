@@ -152,7 +152,7 @@ export const DA_ITEMS: DaItem[] = [
     id: 'cut-fill',
     title: 'Cut and fill plan',
     sheets: ['cutFill'],
-    toDraw: 'No cut or fill is worked out yet. Set the floor level under Earthworks › Place; if the ground isn’t cut or filled, this plan isn’t needed.',
+    toDraw: 'No cut or fill is worked out yet. Set the floor level under Design › Ground › Place; if the ground isn’t cut or filled, this plan isn’t needed.',
     sources: ['blue-mountains', 'central-coast'],
     says: { 'blue-mountains': 'With retaining wall details, levels as RLs.', 'central-coast': 'Excavation and fill beyond the footings.' },
   },
@@ -168,7 +168,7 @@ export const DA_ITEMS: DaItem[] = [
     id: 'controls',
     title: 'Table of the planning controls (for the SEE)',
     sheets: ['checks'],
-    toDraw: 'Switch on your council under Approvals › Checks, so its controls can be checked.',
+    toDraw: 'Switch on your council under Review › Checks, so its controls can be checked.',
     sources: ['state', 'blue-mountains'],
   },
   {
@@ -303,7 +303,7 @@ export interface ChecklistRow {
 }
 
 export interface ChecklistInput {
-  /** The council whose rules are switched on (Approvals › Checks), if any. */
+  /** The council whose rules are switched on (Review › Checks), if any. */
   council: CouncilId | null
   /** What the NSW planning maps say about the placed lot; null when it isn't on the map. */
   planning: PlanningFacts | null
@@ -352,7 +352,7 @@ export function checklistRows(input: ChecklistInput): ChecklistRow[] {
     const base = { id: item.id, title: item.title, sources: item.sources, unverified: !!item.unverified }
     if (item.sheets) {
       const nums = item.sheets.flatMap(s => input.sheets[s] ?? [])
-      const cdc = item.id === 'controls' && input.housingCode ? 'The Housing Code (CDC) checks, as no council is switched on. Switch yours on under Approvals › Checks for its DA controls.' : undefined
+      const cdc = item.id === 'controls' && input.housingCode ? 'The Housing Code (CDC) checks, as no council is switched on. Switch yours on under Review › Checks for its DA controls.' : undefined
       if (nums.length) rows.push({ ...base, status: 'in-pack', sheets: sheetRange(nums), detail: cdc ?? says ?? '' })
       else rows.push({ ...base, status: 'not-drawn', detail: item.toDraw ?? 'Not in the plan yet.' })
       continue

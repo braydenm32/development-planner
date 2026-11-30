@@ -1,4 +1,4 @@
-// Earthworks › Place: the house's floor level, the one place it's set (with Pick a contour, Floor at
+// Design › Ground › Place: the house's floor level, the one place it's set (with Pick a contour, Floor at
 // mid-ground and Balance beside it, and what that floor digs and fills right under it), a line for
 // each level, the ground under the house in dig and build-up words, then where the house sits
 // (move it, turn it, centre it, square it to the block) and its distance to each boundary.
@@ -26,6 +26,7 @@ import { Num } from './fields'
 import { FragmentRow } from './PlanSections'
 import '../grading/grading.css'
 import { centreOnBlock, clockwiseOf, rotationFromClockwise, squareToBoundary, turnHouse } from './placeActions'
+import { goGround } from '../shell/parts'
 
 const setFfl = (rl: number) => usePlan.getState().commit(p => setHouseFloor(p, rl))
 
@@ -172,7 +173,7 @@ export function GroundUnderHouse({ plan, info }: { plan: Plan; info: PlacementIn
       {w.wallLikely && (
         <p className="muted small">
           Over {WALL_LIKELY} m, a retaining wall is likely.{' '}
-          <button className="link" onClick={() => navigate({ ...tabRoute(useRouter.getState().route, 'earthworks', 'ground'), view: 'plan' })}>
+          <button className="link" onClick={() => goGround('levelling')}>
             See the cut and fill
           </button>
         </p>

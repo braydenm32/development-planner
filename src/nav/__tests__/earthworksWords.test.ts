@@ -1,10 +1,10 @@
-// Earthworks' four tabs (FL-22): Place, Ground, Walls and Driveway, with More gone and its settings
-// beside what they change; old links still land; and ⌘K finds earthworks by the words people use
-// for it (NU-16, FL-10), landing where the thing is (FL-11, FL-12).
+// Earthworks folded into Design (R1): Design › Ground is Place, Levelling and Retaining walls, a part
+// at a time, beside Design › Driveway; old links still land; and ⌘K finds earthworks by the words people
+// use for it (NU-16, FL-10), landing where the thing is (FL-11, FL-12).
 
 import { describe, expect, it, vi } from 'vitest'
 import features from '../features.json'
-import { areaById, MORE, TAB_FOLDS, tabIds } from '../menu'
+import { areaById, MORE, TAB_FOLDS, TAB_PARTS } from '../menu'
 import { navigate, useRouter } from '../router'
 import { areaRoute, currentTab, parseHash, tabRoute, unknownHash } from '../route'
 import { buildIndex, search } from '../search'
@@ -14,61 +14,68 @@ import { tintIsWorks } from '../../plan/groundOverlay'
 import { findTerm, LABEL_TERMS, termById } from '../../guide/glossary'
 import { sourceWords } from '../../checks/earthSources'
 
-const earth = areaById('earthworks')!
+const design = areaById('design')!
 
-describe('Earthworks’ tabs', () => {
-  it('are Place, Ground, Walls and Driveway, with no More', () => {
-    expect(earth.tabs.map(t => [t.id, t.label])).toEqual([
+describe('Design › Ground', () => {
+  it('is Place, Levelling and Retaining walls, with Driveway its own tab beside it', () => {
+    expect(areaById('earthworks' as never)).toBeUndefined()
+    expect(TAB_PARTS['design/ground'].map(p => [p.id, p.label])).toEqual([
       ['place', 'Place'],
-      ['ground', 'Ground'],
-      ['walls', 'Walls'],
-      ['driveway', 'Driveway'],
+      ['levelling', 'Levelling'],
+      ['retaining', 'Retaining walls'],
     ])
-    expect(tabIds(earth)).not.toContain(MORE)
+    const ids = design.tabs.map(t => t.id)
+    expect(ids.indexOf('driveway')).toBe(ids.indexOf('ground') + 1)
   })
 
-  it('put the survey coordinates in Site › More, and the ground’s and walls’ settings on their tabs (NU-23, FL-21)', () => {
+  it('put the survey coordinates in Site › More, and the ground’s and walls’ settings on their parts (NU-23, FL-21)', () => {
     expect(areaById('site')!.more.items.find(i => i.id === 'origin')?.features).toEqual(['placement-easting', 'placement-northing'])
-    const ground = earth.tabs.find(t => t.id === 'ground')!
-    for (const f of ['earthworks-margin', 'earthworks-slab-bed', 'earthworks-subfloor-gap']) expect(ground.features).toContain(f)
-    expect(earth.tabs.find(t => t.id === 'walls')!.features).toContain('retaining-offer-settings')
+    const part = (id: string) => TAB_PARTS['design/ground'].find(p => p.id === id)!
+    for (const f of ['earthworks-margin', 'earthworks-slab-bed', 'earthworks-subfloor-gap']) expect(part('levelling').features).toContain(f)
+    expect(part('retaining').features).toContain('retaining-offer-settings')
+    // Every part's features are the tab's too, so each has its home in the menu.
+    const tab = design.tabs.find(t => t.id === 'ground')!
+    for (const p of TAB_PARTS['design/ground']) for (const f of p.features) expect(tab.features, f).toContain(f)
     const where = (id: string) => features.find(f => f.id === id)!.where
     expect(where('placement-easting')).toBe('Site › More › Easting and northing of plan origin')
-    expect(where('earthworks-slab-bed')).toBe('Earthworks › Ground (Under the floor)')
-    expect(features.filter(f => /Earthworks › More/.test(f.where)).map(f => f.id)).toEqual([])
+    expect(where('earthworks-slab-bed')).toBe('Design › Ground › Levelling (Under the floor)')
+    expect(features.filter(f => /Earthworks › /.test(f.where)).map(f => f.id)).toEqual([])
   })
 
-  it('keep old links working: Cut & fill, Retaining walls and More', () => {
-    expect(parseHash('#/earthworks/cut-fill?view=3d&level=L1')).toEqual({ kind: 'app', area: 'earthworks', tab: 'ground', view: '3d', level: 'L1' })
-    expect(parseHash('#/earthworks/retaining-walls?view=plan&sel=w1')).toEqual({ kind: 'app', area: 'earthworks', tab: 'walls', view: 'plan', sel: 'w1' })
-    expect(parseHash('#/earthworks/more?view=plan')).toMatchObject({ area: 'earthworks', tab: 'ground' })
+  it('keeps old links working: every Earthworks tab, Cut & fill, Retaining walls and More', () => {
+    expect(parseHash('#/earthworks/cut-fill?view=3d&level=L1')).toEqual({ kind: 'app', area: 'design', tab: 'ground', item: 'levelling', view: '3d', level: 'L1' })
+    expect(parseHash('#/earthworks/retaining-walls?view=plan&sel=w1')).toEqual({ kind: 'app', area: 'design', tab: 'ground', item: 'retaining', view: 'plan', sel: 'w1' })
+    expect(parseHash('#/earthworks/place?view=plan')).toMatchObject({ area: 'design', tab: 'ground', item: 'place' })
+    expect(parseHash('#/earthworks/walls?view=plan')).toMatchObject({ area: 'design', tab: 'ground', item: 'retaining' })
+    expect(parseHash('#/earthworks/driveway?view=plan')).toMatchObject({ area: 'design', tab: 'driveway' })
+    expect(parseHash('#/earthworks/more?view=plan')).toMatchObject({ area: 'design', tab: 'ground' })
     // More's items go where they are now.
     expect(parseHash('#/earthworks/more/origin?view=plan')).toMatchObject({ area: 'site', tab: MORE, item: 'origin' })
-    expect(parseHash('#/earthworks/more/slab-bed?view=plan')).toMatchObject({ area: 'earthworks', tab: 'ground', item: 'under-floor' })
-    expect(parseHash('#/earthworks/more/retaining-offer?view=plan')).toMatchObject({ area: 'earthworks', tab: 'walls' })
-    for (const h of ['#/earthworks/cut-fill', '#/earthworks/retaining-walls', '#/earthworks/more', '#/earthworks/more/origin']) expect(unknownHash(h), h).toBe(false)
+    expect(parseHash('#/earthworks/more/slab-bed?view=plan')).toMatchObject({ area: 'design', tab: 'ground', item: 'under-floor' })
+    expect(parseHash('#/earthworks/more/retaining-offer?view=plan')).toMatchObject({ area: 'design', tab: 'ground', item: 'retaining' })
+    for (const h of ['#/earthworks/cut-fill', '#/earthworks/retaining-walls', '#/earthworks/more', '#/earthworks/more/origin', '#/earthworks/place']) expect(unknownHash(h), h).toBe(false)
   })
 
-  it('take code that still names an old tab to the new one', () => {
-    expect(currentTab('earthworks', 'cut-fill')).toEqual(['earthworks', 'ground'])
-    expect(currentTab('earthworks', 'retaining-walls')).toEqual(['earthworks', 'walls'])
-    expect(currentTab('design', 'walls')).toEqual(['design', 'walls'])
-    expect(areaRoute('earthworks', 'cut-fill')).toMatchObject({ tab: 'ground' })
-    expect(tabRoute(areaRoute('site'), 'earthworks', 'retaining-walls')).toMatchObject({ tab: 'walls' })
+  it('takes code that still names an old tab to the new one', () => {
+    expect(currentTab('earthworks' as never, 'cut-fill')).toEqual(['design', 'ground'])
+    expect(currentTab('earthworks' as never, 'walls')).toEqual(['design', 'ground'])
+    expect(currentTab('design', 'rooms')).toEqual(['design', 'more'])
+    expect(tabRoute(areaRoute('site'), 'earthworks' as never, 'retaining-walls')).toMatchObject({ area: 'design', tab: 'ground' })
     const pushed: string[] = []
     vi.stubGlobal('location', { hash: '' })
     vi.stubGlobal('history', { state: null, length: 1, pushState: (_s: unknown, _t: string, h: string) => pushed.push(h), replaceState: () => {} })
-    navigate({ kind: 'app', area: 'earthworks', tab: 'cut-fill', view: 'plan' })
-    expect(useRouter.getState().route).toMatchObject({ area: 'earthworks', tab: 'ground' })
-    expect(pushed).toEqual(['#/earthworks/ground?view=plan'])
+    navigate({ kind: 'app', area: 'design', tab: 'ground', item: 'levelling', view: 'plan' })
+    expect(useRouter.getState().route).toMatchObject({ area: 'design', tab: 'ground', item: 'levelling' })
+    expect(pushed).toEqual(['#/design/ground/levelling?view=plan'])
     vi.unstubAllGlobals()
   })
 
-  it('open a fold in a tab’s panel from a link (FL-11)', () => {
-    expect(TAB_FOLDS['earthworks/ground']).toContain('under-floor')
-    expect(parseHash('#/earthworks/ground/under-floor?view=plan')).toMatchObject({ tab: 'ground', item: 'under-floor' })
+  it('opens a part or a fold in it from a link (FL-11)', () => {
+    expect(TAB_FOLDS['design/ground']).toContain('under-floor')
+    expect(parseHash('#/design/ground/under-floor?view=plan')).toMatchObject({ tab: 'ground', item: 'under-floor' })
+    expect(parseHash('#/design/ground/retaining?view=plan')).toMatchObject({ tab: 'ground', item: 'retaining' })
     // A word that isn't one of the tab's folds is no item.
-    expect(parseHash('#/earthworks/ground/nonsense?view=plan')).not.toHaveProperty('item')
+    expect(parseHash('#/design/ground/nonsense?view=plan')).not.toHaveProperty('item')
   })
 })
 
@@ -77,23 +84,23 @@ describe('⌘K for earthworks', () => {
   const first = (q: string) => search(index, q)[0]
 
   it('takes the everyday words for the floor’s height to Place (NU-16, FL-10)', () => {
-    for (const q of ['raise the floor', 'lower the floor', 'floor height', 'how high', 'raise the house', 'raise floor']) expect(first(q)?.key, q).toBe('tab:earthworks/place')
+    for (const q of ['raise the floor', 'lower the floor', 'floor height', 'how high', 'raise the house', 'raise floor']) expect(first(q)?.key, q).toBe('tab:design/ground/place')
   })
 
-  it('takes the words for its price to Costs › Estimate', () => {
-    for (const q of ['earthworks cost', 'cost of earthworks', 'site costs', 'wall cost', 'retaining wall cost', 'tip fees']) expect(first(q)?.key, q).toBe('tab:costs/estimate')
+  it('takes the words for its price to Review › Estimate', () => {
+    for (const q of ['earthworks cost', 'cost of earthworks', 'site costs', 'wall cost', 'retaining wall cost', 'tip fees']) expect(first(q)?.key, q).toBe('tab:review/estimate')
   })
 
   it('takes digging, dirt and levelling words to Ground', () => {
     const words = ['soil', 'spoil', 'dirt', 'slope', 'truck', 'excavate', 'excavator', 'excavation', 'digging', 'earthmoving', 'embankment', 'flatten', 'platform', 'cubic metres', 'compaction', 'bulking', 'swell', 'mound', 'angle of slope', 'pad', 'house pad', 'import fill', 'build up', 'level the block', 'cut and fill']
-    for (const q of words) expect(first(q)?.key, q).toBe('tab:earthworks/ground')
+    for (const q of words) expect(first(q)?.key, q).toBe('tab:design/ground/levelling')
     // Where the ground's settings went, their words follow them.
-    for (const q of ['slab bed', 'waffle pod', 'subfloor', 'working space']) expect(search(index, q).some(r => r.key === 'tab:earthworks/ground'), q).toBe(true)
+    for (const q of ['slab bed', 'waffle pod', 'subfloor', 'working space']) expect(search(index, q).some(r => r.key === 'tab:design/ground/levelling'), q).toBe(true)
   })
 
   it('takes retaining walls and the suggester’s settings to Walls', () => {
-    expect(first('retaining walls')?.key).toBe('tab:earthworks/walls')
-    expect(search(index, 'when to suggest').some(r => r.key === 'tab:earthworks/walls')).toBe(true)
+    expect(first('retaining walls')?.key).toBe('tab:design/ground/retaining')
+    expect(search(index, 'when to suggest').some(r => r.key === 'tab:design/ground/retaining')).toBe(true)
   })
 
   it('says plainly what it doesn’t work out: rock, soil type and drainage behind walls', () => {
@@ -102,15 +109,17 @@ describe('⌘K for earthworks', () => {
   })
 
   it('finds a pool or tank by the words for one: Ground lists them with their dig, and Furniture has them too', () => {
-    for (const q of ['pool', 'swimming pool', 'pool dig', 'water tank', 'tank dig']) expect(first(q)?.key, q).toBe('tab:earthworks/ground')
-    expect(search(index, 'plunge pool').some(r => r.key === 'tab:design/furniture')).toBe(true)
+    for (const q of ['pool', 'swimming pool', 'pool dig', 'water tank', 'tank dig']) expect(first(q)?.key, q).toBe('tab:design/ground/levelling')
+    expect(search(index, 'plunge pool').some(r => r.key === 'tab:design/interior/furniture')).toBe(true)
   })
 })
 
 describe('the plan’s ground tint', () => {
-  it('means the cut and fill itself on every Earthworks tab, and the floor against the ground in Design (FL-09)', () => {
-    expect(tintIsWorks('earthworks')).toBe(true)
-    for (const a of ['design', 'site', 'approvals', null]) expect(tintIsWorks(a), String(a)).toBe(false)
+  it('means the cut and fill itself on Ground and Driveway, and the floor against the ground on Design’s other tabs (FL-09)', () => {
+    expect(tintIsWorks('design', 'ground')).toBe(true)
+    expect(tintIsWorks('design', 'driveway')).toBe(true)
+    for (const t of ['plan', 'floors', 'roofs']) expect(tintIsWorks('design', t), t).toBe(false)
+    for (const a of ['site', 'review', null]) expect(tintIsWorks(a, 'ground'), String(a)).toBe(false)
   })
 })
 
@@ -160,8 +169,8 @@ describe('⌘K lands where the thing is (FL-11)', () => {
 
   it('names the tab a canvas command opens, not “On the canvas”', () => {
     const where = (q: string, key: string) => search(index, q).find(r => r.key === key)?.where
-    expect(where('suggested retaining walls', 'command:suggested-walls')).toBe('Earthworks › Walls')
-    expect(where('finished contours', 'command:finished-contours')).toBe('Earthworks › Ground')
+    expect(where('suggested retaining walls', 'command:suggested-walls')).toBe('Design › Ground › Retaining walls')
+    expect(where('finished contours', 'command:finished-contours')).toBe('Design › Ground › Levelling')
   })
 })
 
@@ -169,14 +178,15 @@ describe('the guide’s earthworks steps (FL-18)', () => {
   const steps = (id: string) => SECTIONS.find(s => s.id === id)!.steps.join(' ')
 
   it('give one home for how high the house sits', () => {
-    expect(steps('levels')).toMatch(/one place: Earthworks › Place/)
+    expect(steps('levels')).toMatch(/one place: Design › Ground › Place/)
     expect(steps('levels')).not.toMatch(/each with its floor level/)
   })
 
-  it('finish a retaining wall the way the tool does, and name every Earthworks tab', () => {
+  it('finish a retaining wall the way the tool does, and name every part of Ground', () => {
     expect(steps('earthworks')).toMatch(/click each corner, double-click to finish, then click the side the earth is on/)
     expect(steps('earthworks')).not.toMatch(/two ends/)
-    for (const tab of earth.tabs) expect(steps('earthworks'), tab.label).toContain(`Earthworks › ${tab.label}`)
+    for (const part of TAB_PARTS['design/ground']) expect(steps('earthworks'), part.label).toContain(`Design › Ground › ${part.label}`)
+    expect(steps('earthworks')).toContain('Design › Driveway')
     expect(steps('earthworks')).toMatch(/grading brush/)
   })
 })
@@ -194,7 +204,7 @@ describe('features.json on earthworks (FL-13)', () => {
   })
 
   it('puts each setting where it is, under the names the app uses', () => {
-    expect(byId('retaining-offer-settings').where).toBe('Earthworks › Walls (at the foot of the list)')
+    expect(byId('retaining-offer-settings').where).toBe('Design › Ground › Retaining walls (at the foot of the list)')
     expect(byId('finished-contours-toggle').name).toMatch(/under Cut and fill in Earthworks/)
     expect(byId('tool-move').name).toMatch(/Move on site in Design/)
     expect(features.filter(f => /Cut & fill|Retaining walls tab|Earthworks › Retaining walls/.test(`${f.name} ${f.where}`)).map(f => f.id)).toEqual([])

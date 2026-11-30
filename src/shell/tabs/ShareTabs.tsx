@@ -1,5 +1,5 @@
 // Share › Plans (PDF), Send and 3D print, from Share's sections (src/components/ShareSections.tsx),
-// and Approvals › DA pack (src/da), which Plans points to.
+// and Share › DA pack (src/da), which Plans points to.
 
 import { DaPackSection } from '../../da/DaPackSection'
 import { FloorScaleSelect, PaperSelect, PdfFurnitureToggle, PdfPages, PdfPlans, PdfSketchToggle, PlansCaveat, PlansContents, PrintDownloads, PrintParts, PrintSettingsFields, SendProject } from '../../components/ShareSections'
@@ -54,20 +54,20 @@ export function PlansTab() {
 function DaPackPointer() {
   const go = () => {
     const r = useRouter.getState().route
-    navigate(tabRoute(r, 'approvals', 'da-pack'))
+    navigate(tabRoute(r, 'share', 'da-pack'))
   }
   return (
     <>
       <h3>DA pack (PDF)</h3>
       <p className="muted small explain">A concept pack to start a development application with, with title blocks and a checklist. It’s with the checks now.</p>
       <button className="secondary" onClick={go}>
-        Open Approvals › DA pack
+        Open Share › DA pack
       </button>
     </>
   )
 }
 
-/** Approvals › DA pack: the details for the title blocks, and the download. */
+/** Share › DA pack: the details for the title blocks, and the download. */
 export function DaPackTab() {
   const d = useLoaded()
   if (!d) return <Waiting />

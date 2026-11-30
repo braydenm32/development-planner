@@ -100,8 +100,8 @@ export function usePlanFlow(a: PlanFlowArgs) {
   const features = useSiteFeatures()
   const phone = usePhone()
   const sketch = !!useProjects().opened?.survey?.sketch
-  // The questions are about the house: they wait in Design and Earthworks, where it's drawn.
-  const drawing = useRouter(s => s.route.kind === 'app' && (s.route.area === 'design' || s.route.area === 'earthworks'))
+  // The questions are about the house: they wait in Design, where it's drawn.
+  const drawing = useRouter(s => s.route.kind === 'app' && s.route.area === 'design')
   const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null)
   const [hover, setHover] = useState<{ world: Vec2; sx: number; sy: number } | null>(null)
   const timer = useRef(0)

@@ -4,7 +4,7 @@
 // comparing the plan (or the site features, or the costs) before and after finds what it did.
 
 import type { CostsData } from '../costs/model'
-import { areaById, tabOf, type AreaId } from '../nav/menu'
+import { areaById, MORE, TAB_PARTS, tabOf, type AreaId } from '../nav/menu'
 import type { Plan } from '../plan/model'
 import type { SiteData } from '../site/store'
 import { typeInfo } from '../site/model'
@@ -15,15 +15,23 @@ export interface StepName {
   /** The tab it shows on. */
   area: AreaId
   tab: string
-  /** Other areas that show the change just as well (the plan is drawn in Design and Earthworks alike). */
+  /** The tab's part, for Design › Ground (Place, Levelling, Retaining walls). */
+  item?: string
+  /** Other areas that show the change just as well. */
   also?: AreaId[]
 }
 
 /** "Design › Plan": a tab's place as the menu names it. */
-export function placeLabel(s: Pick<StepName, 'area' | 'tab'>): string {
+export function placeLabel(s: Pick<StepName, 'area' | 'tab' | 'item'>): string {
   const area = areaById(s.area)
-  const tab = area && tabOf(area, s.tab)
-  return area ? (tab ? `${area.label} › ${tab.label}` : area.label) : ''
+  if (!area) return ''
+  // A More item is named for itself: "Design › Rooms & areas".
+  const more = s.tab === MORE ? area.more.items.find(i => i.id === s.item) : undefined
+  if (more) return `${area.label} › ${more.label}`
+  const tab = tabOf(area, s.tab)
+  // A part of a combined tab is named too: "Design › Ground › Place".
+  const part = s.item ? TAB_PARTS[`${s.area}/${s.tab}`]?.find(p => p.id === s.item) : undefined
+  return tab ? `${area.label} › ${tab.label}${part ? ` › ${part.label}` : ''}` : area.label
 }
 
 /** Whether a step's change shows on the screen open now. */
@@ -59,8 +67,9 @@ const OPENING: Record<string, [string, string]> = { door: ['door', 'doors'], win
 
 /** Leaves a wall's finish out when comparing the rest of it. */
 const noFinish = (k: string, v: unknown) => (k === 'finish' ? undefined : v)
-const DESIGN: Pick<StepName, 'area' | 'tab' | 'also'> = { area: 'design', tab: 'plan', also: ['earthworks'] }
-const PLACE: Pick<StepName, 'area' | 'tab' | 'also'> = { area: 'earthworks', tab: 'place', also: ['design'] }
+type Place = Pick<StepName, 'area' | 'tab' | 'item' | 'also'>
+const DESIGN: Place = { area: 'design', tab: 'plan' }
+const PLACE: Place = { area: 'design', tab: 'ground', item: 'place' }
 
 /** A plan step, from the plan before it and after. */
 export function namePlanStep(a: Plan, b: Plan): StepName {
@@ -78,13 +87,13 @@ export function namePlanStep(a: Plan, b: Plan): StepName {
 
   const retaining = (w: { kind: string }) => w.kind === 'retaining'
   const wallNoun = (ws: { kind: string }[]): [string, string] => (ws.length && ws.every(retaining) ? ['retaining wall', 'retaining walls'] : ['wall', 'walls'])
-  const wallPlace = (ws: { kind: string }[]) => (ws.length && ws.every(retaining) ? { area: 'earthworks' as const, tab: 'walls', also: ['design' as const] } : DESIGN)
+  const wallPlace = (ws: { kind: string }[]) => (ws.length && ws.every(retaining) ? ({ area: 'design', tab: 'ground', item: 'retaining' } as Place) : DESIGN)
   const openingNoun = (os: { kind: string }[]): [string, string] => (os.every(o => o.kind === os[0]?.kind) ? (OPENING[os[0]?.kind] ?? OPENING.opening) : ['opening', 'openings'])
 
   // What each kind of thing is called, most telling first: a room drawn as a box adds walls too,
   // and it is the room that was added.
-  const things: { d: Diff<{ id: string }>; noun: [string, string]; place: Pick<StepName, 'area' | 'tab' | 'also'> }[] = [
-    { d: levels, noun: ['floor', 'floors'], place: { area: 'design', tab: 'floors', also: ['earthworks'] } },
+  const things: { d: Diff<{ id: string }>; noun: [string, string]; place: Place }[] = [
+    { d: levels, noun: ['floor', 'floors'], place: { area: 'design', tab: 'floors' } },
     { d: roofs, noun: ['roof', 'roofs'], place: DESIGN },
     { d: stairs, noun: ['stairs', 'stairs'], place: DESIGN },
     { d: rooms, noun: ['room', 'rooms'], place: DESIGN },
@@ -123,7 +132,7 @@ export function namePlanStep(a: Plan, b: Plan): StepName {
   if (levels.changed.length) {
     const [x, y] = levels.changed[0]
     const what = x.name !== y.name ? 'rename level' : x.elevation !== y.elevation ? 'change floor level' : x.height !== y.height ? 'change ceiling height' : 'change level'
-    return { what, area: 'design', tab: 'floors', also: ['earthworks'] }
+    return { what, area: 'design', tab: 'floors' }
   }
   if (furniture.changed.length) return { what: furniture.changed.some(([x, y]) => differ(x.at, y.at) || x.rotation !== y.rotation) ? 'move furniture' : 'change furniture', ...DESIGN }
   if (openings.changed.length && !walls.changed.length) {
@@ -139,11 +148,11 @@ export function namePlanStep(a: Plan, b: Plan): StepName {
     const ws = walls.changed.map(c => c[1])
     return { what: `${moved ? 'move' : 'change'} ${wallNoun(ws)[0]}`, ...wallPlace(ws) }
   }
-  if (roofs.changed.length) return { what: 'change roof', area: 'design', tab: 'roofs', also: ['earthworks'] }
+  if (roofs.changed.length) return { what: 'change roof', area: 'design', tab: 'roofs' }
   if (stairs.changed.length) return { what: 'change stairs', ...DESIGN }
   if (rooms.changed.length) {
     const [x, y] = rooms.changed[0]
-    return { what: x.name !== y.name ? 'rename room' : differ(x.at, y.at) ? 'move room label' : 'change room', area: 'design', tab: 'rooms', also: ['earthworks'] }
+    return { what: x.name !== y.name ? 'rename room' : differ(x.at, y.at) ? 'move room label' : 'change room', area: 'design', tab: 'more', item: 'rooms' }
   }
   if (areas.changed.length) return { what: 'change outdoor area', ...DESIGN }
   if (notes.changed.length) return { what: 'change note', ...DESIGN }
@@ -155,15 +164,15 @@ export function namePlanStep(a: Plan, b: Plan): StepName {
   const q = b.placement
   if (p.ffl !== q.ffl && p.e === q.e && p.n === q.n && p.rotation === q.rotation) return { what: 'change floor level', ...PLACE }
   if (differ(p, q)) return { what: p.rotation !== q.rotation && p.e === q.e && p.n === q.n ? 'turn the house' : 'move the house', ...PLACE }
-  if (differ(a.grading, b.grading)) return { what: 'shape the ground', area: 'earthworks', tab: 'ground', also: ['design'] }
-  if (differ(a.earthworks, b.earthworks)) return { what: 'change earthworks setting', area: 'earthworks', tab: 'ground' }
-  if (differ(a.checks, b.checks)) return { what: 'change planning check setting', area: 'approvals', tab: 'checks' }
-  if (differ(a.stormwater, b.stormwater)) return { what: 'change stormwater setting', area: 'approvals', tab: 'stormwater' }
-  if (differ(a.basix, b.basix)) return { what: 'change BASIX answer', area: 'approvals', tab: 'basix' }
-  if (differ(a.da, b.da)) return { what: 'change DA pack revision', area: 'approvals', tab: 'da-pack' }
+  if (differ(a.grading, b.grading)) return { what: 'shape the ground', area: 'design', tab: 'ground', item: 'levelling' }
+  if (differ(a.earthworks, b.earthworks)) return { what: 'change earthworks setting', area: 'design', tab: 'ground', item: 'levelling' }
+  if (differ(a.checks, b.checks)) return { what: 'change planning check setting', area: 'review', tab: 'checks' }
+  if (differ(a.stormwater, b.stormwater)) return { what: 'change stormwater setting', area: 'review', tab: 'stormwater' }
+  if (differ(a.basix, b.basix)) return { what: 'change BASIX answer', area: 'review', tab: 'basix' }
+  if (differ(a.da, b.da)) return { what: 'change DA pack revision', area: 'share', tab: 'da-pack' }
   if (differ(a.location, b.location)) return { what: 'change where the block is', area: 'site', tab: 'sun' }
   if (differ(a.sketchNames, b.sketchNames)) return { what: 'name sketch colour', ...DESIGN }
-  if (differ(a.finishes, b.finishes)) return { what: 'change finishes', area: 'design', tab: 'finishes' }
+  if (differ(a.finishes, b.finishes)) return { what: 'change finishes', area: 'design', tab: 'interior', item: 'finishes' }
   if (differ(a.name, b.name)) return { what: 'rename project', ...DESIGN }
   return { what: 'change to the plan', ...DESIGN }
 }
@@ -198,7 +207,7 @@ export function nameSiteStep(a: SiteData, b: SiteData): StepName {
 
 /** A costs step. */
 export function nameCostsStep(a: CostsData, b: CostsData): StepName {
-  const at = (tab: string, what: string): StepName => ({ what, area: 'costs', tab })
+  const at = (tab: string, what: string): StepName => ({ what, area: 'review', tab })
   if (differ(a.quotes, b.quotes)) {
     const n = Object.keys(b.quotes).length - Object.keys(a.quotes).length
     return at('estimate', n > 0 ? 'add quote' : n < 0 ? 'remove quote' : 'change quote')

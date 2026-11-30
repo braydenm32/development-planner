@@ -47,7 +47,7 @@ export function nearestContour(p: Vec2, lines: readonly ContourLine[], tol: numb
 
 /**
  * Put a level's floor at `rl`, to the millimetre: for the lowest level that's the house's floor
- * level, and every other floor moves with it, as Earthworks › Place's box does; for another
+ * level, and every other floor moves with it, as Design › Ground › Place's box does; for another
  * level, only that level moves (src/plan/floorLevel.ts).
  */
 export function floorFromContour(plan: Plan, levelId: string, rl: number): Plan {

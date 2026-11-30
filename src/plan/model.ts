@@ -256,11 +256,11 @@ export interface Area {
   drive?: DriveLevels
   /**
    * Driveways: its garage and street ends are the other way round from the ones the app works out
-   * (Earthworks › Driveway › Swap ends). Missing means as worked out: from the garage door or the
+   * (Design › Driveway › Swap ends). Missing means as worked out: from the garage door or the
    * house edge it touches, out towards the street (see driveEndPoints in ./driveway).
    */
   swapEnds?: boolean
-  /** Driveways: it runs across the way the app worked out, a quarter turn round (Earthworks › Driveway › Turn it). Missing means as worked out. */
+  /** Driveways: it runs across the way the app worked out, a quarter turn round (Design › Driveway › Turn it). Missing means as worked out. */
   turned?: boolean
   /** Driveways: the street levels its footpath crossing is checked against. Missing until one is given. */
   crossing?: CrossingFacts
@@ -435,7 +435,7 @@ export interface Earthworks {
    */
   keepNet?: boolean
   /**
-   * How each levelled thing's edges meet the natural ground (Earthworks › Ground), by its platform
+   * How each levelled thing's edges meet the natural ground (Design › Ground › Levelling), by its platform
    * id ('pad', 'slab:<area id>', 'grade:<area id>', a driveway's area id), with '*' for any without
    * its own. Missing means 'slope': batters at the slopes above (see src/plan/edges.ts).
    */

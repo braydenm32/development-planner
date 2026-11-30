@@ -1,9 +1,8 @@
-// The grading brush's part of Earthworks › Ground: Cut, Fill or the eraser, the level and the
+// The grading brush's part of Design › Ground › Levelling: Cut, Fill or the eraser, the level and the
 // brush size; the painted areas with their own cut and fill; the suggested retaining walls; and the
 // walls the cut and fill imply (vertical edges).
 
 import { useEffect, useMemo, useRef } from 'react'
-import { navigate } from '../nav/router'
 import { Num } from '../components/fields'
 import type { Survey } from '../lib/survey'
 import type { Plan } from '../plan/model'
@@ -21,6 +20,7 @@ import { brushNow, sideOf, useSuggestions } from './words'
 import { forTouch } from '../phone/words'
 import { usePhone } from '../phone/device'
 import './grading.css'
+import { goGround } from '../shell/parts'
 
 const MODES: { id: BrushMode; label: string }[] = [
   { id: 'cut', label: 'Cut' },
@@ -154,7 +154,7 @@ export function BrushSection({ plan, earth }: { plan: Plan; earth: Earth | null 
   )
 }
 
-/** The suggested retaining walls, each with why, Add and Dismiss (listed with Add and Dismiss on Earthworks › Walls). */
+/** The suggested retaining walls, each with why, Add and Dismiss (listed with Add and Dismiss on Design › Ground › Retaining walls). */
 export function SuggestedWalls({ plan, survey, earth }: { plan: Plan; survey: Survey; earth: Earth | null }) {
   const suggestions = useSuggestions(plan, survey, earth)
   const dismissed = plan.grading?.dismissed?.length ?? 0
@@ -240,14 +240,14 @@ export function ImpliedWalls({ survey, earth }: { survey: Survey; earth: Earth |
   )
 }
 
-/** On Earthworks › Walls: how many walls are suggested (dashed on the plan), and where to add them. */
+/** On Design › Ground › Retaining walls: how many walls are suggested (dashed on the plan), and where to add them. */
 export function SuggestionsNote({ plan, survey, earth }: { plan: Plan; survey: Survey; earth: Earth | null }) {
   const n = useSuggestions(plan, survey, earth).length
   if (!n) return null
   return (
     <p className="muted small">
       {n === 1 ? 'One wall is' : `${n} walls are`} suggested where the batters need one, dashed on the plan with Add beside {n === 1 ? 'it' : 'each'}.{' '}
-      <button className="link" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'ground', view: 'plan' })}>
+      <button className="link" onClick={() => goGround('levelling')}>
         See why
       </button>
     </p>

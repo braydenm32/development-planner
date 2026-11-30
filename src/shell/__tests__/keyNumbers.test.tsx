@@ -28,7 +28,9 @@ import { floorDrawn, outlineClosed, stripWaitText } from '../drawn'
 import { ShellContext, type ShellData } from '../context'
 import { andList, m2, netText } from '../format'
 import { OverviewSheet } from '../OverviewSheet'
-import { MORE_SECTIONS, TAB_PANELS, TAB_TOOL } from '../sections'
+import { MORE_SECTIONS, TAB_PANELS, tabTool } from '../sections'
+import { CutFillTab } from '../tabs/EarthworksTabs'
+import { RetainingWallsTab } from '../tabs/RetainingWallsTab'
 import { whereShown } from '../format'
 import { SummaryStrip } from '../SummaryStrip'
 import { useKeyNumbers, type KeyNumbers } from '../useKeyNumbers'
@@ -461,7 +463,7 @@ describe('roof height above the ground', () => {
 
 describe('one building height', () => {
   // A two-storey house, with its roof left on the ground floor (inside the upper storey) or with none:
-  // the strip, the Overview and Design › Roofs give the figure Approvals › Checks and Sections do.
+  // the strip, the Overview and Design › Roofs give the figure Review › Checks and Sections do.
   const hip: Roof = {
     id: 'roof1',
     level: L0,
@@ -628,8 +630,8 @@ describe('the panels', () => {
           </ShellContext.Provider>,
         ),
       )
-    const cutFill = inShell(TAB_PANELS['earthworks/ground'])
-    const rooms = inShell(TAB_PANELS['design/rooms'])
+    const cutFill = inShell(CutFillTab)
+    const rooms = inShell(MORE_SECTIONS.rooms)
     const overview = words(
       renderToStaticMarkup(
         <ShellContext.Provider value={data}>
@@ -658,7 +660,7 @@ describe('the panels', () => {
     const e = earthOf(near, survey, terrain)
     const n = numbersOf(near, survey, terrain, e)
     const data = shellData(e)
-    const Tab = TAB_PANELS['earthworks/ground']
+    const Tab = CutFillTab
     const tab = words(
       renderToStaticMarkup(
         <ShellContext.Provider value={data}>
@@ -681,7 +683,7 @@ describe('the panels', () => {
     expect(inspector).toMatch(/^Room Area 101\.79 m²/)
     // And its clear size, wall face to wall face (DB-35).
     expect(inspector).toContain('Inside size 11700 × 8700 mm')
-    const Rooms = TAB_PANELS['design/rooms']
+    const Rooms = MORE_SECTIONS.rooms
     const rooms = words(
       renderToStaticMarkup(
         <ShellContext.Provider value={shellData(earth)}>
@@ -693,11 +695,11 @@ describe('the panels', () => {
     expect(rooms).toContain('Living 11700 × 8700 · 101.79 m²')
   })
 
-  it("show a retaining wall's own panel in Earthworks › Walls when it is selected, and the list otherwise", () => {
+  it("show a retaining wall's own panel in Design › Ground › Retaining walls when it is selected, and the list otherwise", () => {
     const rw: Wall = { id: 'rw', level: L0, a: [-1, 10.8], b: [13, 10.8], thickness: 0.2, kind: 'retaining' }
     const walled = house({ walls: [...house().walls, rw], earthworks: { margin: 0.5, cutBatter: 2, fillBatter: 2, subfloor: 0.4 } })
     const e = earthOf(walled, survey, terrain)
-    const Tab = TAB_PANELS['earthworks/walls']
+    const Tab = RetainingWallsTab
     const render = () =>
       words(
         renderToStaticMarkup(
@@ -721,7 +723,7 @@ describe('the panels', () => {
     expect(list).toContain('Add a retaining wall by typing')
     expect(list.indexOf('When to suggest a wall')).toBeGreaterThan(list.indexOf('Draw a retaining wall'))
     // While the tool draws, the tab holds its options, so the tool's own card stays off the plan.
-    expect(TAB_TOOL['earthworks/walls']).toBe('retaining')
+    expect(tabTool('design/ground', { ground: 'retaining', interior: 'furniture' })).toBe('retaining')
     usePlan.getState().setTool('retaining')
     Object.assign(usePlan.getInitialState(), usePlan.getState())
     const drawing = render()

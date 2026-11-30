@@ -428,7 +428,7 @@ export function SendProject({ plan, project, onOpenProject, download = true }: {
       <details className="sh-whats">
         <summary>What’s in it</summary>
         <p className="muted small explain">
-          The survey, the plan, the site features and your costs, and the site address, Lot and DP and Prepared by from Approvals › DA pack if you
+          The survey, the plan, the site features and your costs, and the site address, Lot and DP and Prepared by from Share › DA pack if you
           typed them. Drawings go in only where you ticked that under Site features. Your print and view settings stay on this device. A
           project file you open here becomes a new project; this one stays as it is under All projects.
         </p>

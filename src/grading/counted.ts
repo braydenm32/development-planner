@@ -1,7 +1,7 @@
 // What the earthworks warnings count, as the checks do: the owner's call is that a driveway's
 // own cut and fill, and a pool's or tank's, never fail or warn a check (they still count in the
 // volumes and costs). So "Earth slopes (batters) cross the south boundary" in the strip, the
-// Overview and Earthworks › Ground speaks only of the rest, and a driveway or pool that reaches a
+// Overview and Design › Ground › Levelling speaks only of the rest, and a driveway or pool that reaches a
 // boundary is said separately and plainly: a driveway meets the street by design.
 
 import { boundaryEdgesOf, prepWithout, type EarthworksResult } from '../lib/earthworks'

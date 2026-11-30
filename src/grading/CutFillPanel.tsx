@@ -1,4 +1,4 @@
-// Earthworks › Ground (was Cut & fill): every levelled thing with its own cut and fill and its
+// Design › Ground › Levelling (was Cut & fill): every levelled thing with its own cut and fill and its
 // edge choice (Slope, Walls, Walls where needed), the totals and whether they balance at the foot,
 // then a pointer to Balance (in Place, with the floor level), the boundary notice (only what the
 // checks count), the slopes, Under the floor, pools and tanks, and the grading brush and how it
@@ -10,7 +10,6 @@ import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { DemFlag } from '../map/DemNotes'
 import { useFoldFocus } from '../nav/foldFocus'
-import { navigate } from '../nav/router'
 import { slabDish } from '../plan/levelGround'
 import { earthworksOf, floorRL, type Earthworks, type Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
@@ -25,6 +24,7 @@ import { BATTER_CHOICES, batterChoiceLabel, batterLabel, fillBatterChoices, fill
 import { BULKING, MOWABLE_BATTER, STEEPEST_FILL_BATTER } from '../plan/builderDefaults'
 import { useBrush } from './store'
 import './grading.css'
+import { goGround } from '../shell/parts'
 
 interface Props {
   plan: Plan
@@ -47,11 +47,11 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
           <GroundThings plan={plan} survey={survey} earth={earth} />
           <DishNote plan={plan} survey={survey} terrain={terrain} earth={earth} />
           <DemFlag what="these volumes" />
-          {/* Balance moves the house's floor, so it lives with the floor level in Earthworks › Place. */}
+          {/* Balance moves the house's floor, so it lives with the floor level in Design › Ground › Place. */}
           <p className="muted small cf-balance-link">
             To balance the cut and fill, move the floor in{' '}
             <button className="link" onClick={askBalance}>
-              Earthworks › Place
+              Design › Ground › Place
             </button>
             .
           </p>
@@ -71,8 +71,8 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
         <p className="muted small">
           {suggestions.length > 0 && `${suggestions.length === 1 ? 'One retaining wall is' : `${suggestions.length} retaining walls are`} suggested, dashed on the plan. `}
           {walls.length > 0 && `${walls.length} retaining wall${walls.length > 1 ? 's hold' : ' holds'} back the batters. `}
-          <button className="link" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'walls', view: 'plan' })}>
-            See them under Earthworks › Walls
+          <button className="link" onClick={() => goGround('retaining')}>
+            See them under Retaining walls
           </button>
         </p>
       )}

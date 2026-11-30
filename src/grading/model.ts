@@ -1,4 +1,4 @@
-// Grading painted with the Cut and Fill brushes (Earthworks › Ground): ground brought down,
+// Grading painted with the Cut and Fill brushes (Design › Ground › Levelling): ground brought down,
 // or up, to a level. Each target level is one area of painted squares on a coarse grid fixed to
 // the survey's eastings and northings, so the painting stays put when the house moves, and is
 // kept small as runs along each row. The areas feed the earthworks as platforms (see

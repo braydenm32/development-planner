@@ -1,41 +1,48 @@
-// Where a plan tool lives in Earthworks (FL-15, TI-19). Each tool on the Earthworks rail opens the
-// tab whose panel goes with it, as the grading brush opens Ground: Move house opens Place (its
-// distances to the boundary), Retaining wall opens Walls and Driveway opens Driveway. Design's
-// drawing tools aren't on the Earthworks rail: their keys, pressed in Earthworks, go to Design
-// with the tool in hand and say so, as B goes the other way.
+// Where a plan tool lives on Design's ground tabs (FL-15, TI-19). Each tool on the ground's rail opens
+// the part whose panel goes with it, as the grading brush opens Levelling: Move house opens Place (its
+// distances to the boundary), Retaining wall opens Retaining walls and Driveway opens the Driveway tab.
+// The house's drawing tools aren't on that rail: their keys, pressed there, go to Design › Plan with the
+// tool in hand and say so, as B goes the other way.
 
 import { navigate, useRouter } from '../nav/router'
-import { tabRoute } from '../nav/route'
+import { tabRoute, type Route } from '../nav/route'
 import { TOOLS } from '../components/tools'
 import { usePlan, type Tool } from '../plan/store'
 import { stopBrush } from '../grading/store'
 import { showToast } from '../safety/store'
+import { groundRoute, onGroundTabs, useParts, type GroundPart } from './parts'
 
-/** The plan tools on the Earthworks rail (its Driveway button is the Area tool, set to a driveway). */
+/** The plan tools on the ground's rail (its Driveway button is the Area tool, set to a driveway). */
 export const EARTHWORKS_TOOLS: readonly Tool[] = ['select', 'move', 'retaining', 'area', 'measure']
 
-/** The Earthworks tab each rail tool opens, by the rail's button id. Select and Measure stay where they are. */
-export const EARTHWORKS_TOOL_TAB: Readonly<Record<string, string>> = { move: 'place', retaining: 'walls', driveway: 'driveway', brush: 'ground' }
+/** Where on the ground's tabs each rail tool opens, by the rail's button id: a part of Ground, or the Driveway tab. Select and Measure stay where they are. */
+export const EARTHWORKS_TOOL_TAB: Readonly<Record<string, GroundPart | 'driveway'>> = { move: 'place', retaining: 'retaining', driveway: 'driveway', brush: 'levelling' }
 
-/** Where a tool picked in an area goes: picked here, or, for one of Design's tools picked in Earthworks, in Design. */
-export function toolGoes(tool: Tool, area: string | null): 'here' | 'design' {
-  return area === 'earthworks' && !EARTHWORKS_TOOLS.includes(tool) ? 'design' : 'here'
+/** Where on the ground's tabs a route is: the Driveway tab, or the part of Ground shown; null elsewhere. */
+export function groundSpot(r: Route): GroundPart | 'driveway' | null {
+  if (!onGroundTabs(r) || r.kind !== 'app') return null
+  return r.tab === 'driveway' ? 'driveway' : useParts.getState().ground
 }
 
-/** A tool card's title: in Earthworks the Area tool set to a driveway is the rail's Driveway, and says so (TI-21, FL-15). */
-export function toolCardLabel(tool: Tool, areaKind: string, area: string | null): string {
-  if (tool === 'area' && areaKind === 'driveway' && area === 'earthworks') return 'Driveway'
+/** Where a tool picked goes: picked here, or, for one of the house's tools picked on the ground's tabs, in Design › Plan. */
+export function toolGoes(tool: Tool, ground: boolean): 'here' | 'design' {
+  return ground && !EARTHWORKS_TOOLS.includes(tool) ? 'design' : 'here'
+}
+
+/** A tool card's title: on the ground's tabs the Area tool set to a driveway is the rail's Driveway, and says so (TI-21, FL-15). */
+export function toolCardLabel(tool: Tool, areaKind: string, ground: boolean): string {
+  if (tool === 'area' && areaKind === 'driveway' && ground) return 'Driveway'
   return TOOLS.find(t => t.id === tool)?.label ?? tool
 }
 
-/** The tab an Earthworks rail button opens, when it isn't open already; null to stay. */
-export function earthworksTabFor(button: string, tab: string | null): string | null {
+/** Where a ground rail button goes, when it isn't there already; null to stay. */
+export function earthworksTabFor(button: string, at: string | null): GroundPart | 'driveway' | null {
   const home = EARTHWORKS_TOOL_TAB[button]
-  return home && home !== tab ? home : null
+  return home && home !== at ? home : null
 }
 
 /**
- * Pick one of the Earthworks rail's tools, on the plan of the tab that goes with it. `driveway` is
+ * Pick one of the ground rail's tools, on the plan of the part that goes with it. `driveway` is
  * the Area tool set to a driveway.
  */
 export function pickEarthworksTool(button: 'select' | 'move' | 'retaining' | 'driveway' | 'measure', toggle = false) {
@@ -46,20 +53,19 @@ export function pickEarthworksTool(button: 'select' | 'move' | 'retaining' | 'dr
   st.setTool(toggle && st.tool === tool ? 'select' : tool)
   const r = useRouter.getState().route
   if (r.kind !== 'app') return
-  const to = earthworksTabFor(button, r.area === 'earthworks' ? r.tab : null)
-  if (to) navigate({ ...tabRoute(r, 'earthworks', to), view: 'plan' })
+  const to = earthworksTabFor(button, groundSpot(r))
+  if (to) navigate({ ...(to === 'driveway' ? tabRoute(r, 'design', 'driveway') : groundRoute(r, to)), view: 'plan' })
   else if (r.view !== 'plan') navigate({ ...r, view: 'plan' }, { replace: true })
 }
 
 /**
- * A tool's key pressed on the plan. In Earthworks, its own tools open their tab (A is the
- * driveway there, as the rail says); Design's go to Design › Plan, with a line that says so.
+ * A tool's key pressed on the plan. On the ground's tabs, its own tools open their part (A is the
+ * driveway there, as the rail says); the house's go to Design › Plan, with a line that says so.
  */
 export function pickToolByKey(tool: Tool) {
   const r = useRouter.getState().route
-  const area = r.kind === 'app' ? r.area : null
-  if (area !== 'earthworks') return usePlan.getState().setTool(tool)
-  if (toolGoes(tool, area) === 'here') {
+  if (!onGroundTabs(r)) return usePlan.getState().setTool(tool)
+  if (toolGoes(tool, true) === 'here') {
     if (tool === 'select' || tool === 'measure') return usePlan.getState().setTool(tool)
     return pickEarthworksTool(tool === 'area' ? 'driveway' : (tool as 'move' | 'retaining'))
   }
@@ -67,5 +73,5 @@ export function pickToolByKey(tool: Tool) {
   stopBrush()
   usePlan.getState().setTool(tool)
   if (r.kind === 'app') navigate({ ...tabRoute(r, 'design', 'plan'), view: 'plan' })
-  showToast({ text: `${def?.label ?? 'That'} is one of Design’s tools, so this is Design › Plan now. Earthworks has the ground’s tools.` })
+  showToast({ text: `${def?.label ?? 'That'} draws the house, so this is Design › Plan now. Ground has the ground’s tools.` })
 }

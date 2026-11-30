@@ -176,7 +176,7 @@ describe('Ground & walls', () => {
       ['flat:rw2', 'A retaining wall holds back nothing yet'],
     ])
     expect(g.items[0].detail).toBe('Balance would raise the floor 0.70 m')
-    expect(g.items[3]).toMatchObject({ tone: 'confirm', go: { area: 'earthworks', tab: 'walls', sel: { type: 'wall', id: 'rw' }, frame: [wall.a, wall.b] } })
+    expect(g.items[3]).toMatchObject({ tone: 'confirm', go: { area: 'design', tab: 'ground', sel: { type: 'wall', id: 'rw' }, frame: [wall.a, wall.b] } })
     expect(plan.walls.length).toBeGreaterThan(0)
   })
 })
@@ -232,7 +232,7 @@ describe('Checks', () => {
     const blank = { address: false, lot: true, preparedBy: false }
     const da = step(stepsOf(input(finished(), { checks: { name: 'DA', head: 'Nothing to fix', word: 'ok', results: [row('da-front', 'pass')] }, da: blank })), 'checks')
     expect(da.items.map(i => i.text)).toEqual(['Add the site’s address', 'Say who prepared the plans'])
-    expect(da.items[0].go).toEqual({ to: 'place', area: 'approvals', tab: 'da-pack', field: 'da-address' })
+    expect(da.items[0].go).toEqual({ to: 'place', area: 'share', tab: 'da-pack', field: 'da-address' })
     expect(statusText(da)).toBe('2 to do')
     const cdc = stepsOf(input(finished(), { da: blank }))
     expect(cdc.flatMap(s => s.items)).toEqual([])

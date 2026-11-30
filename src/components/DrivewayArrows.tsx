@@ -1,6 +1,6 @@
 // Each driveway's direction on the plan: an arrow down its middle from the garage end to the
 // street end, the one direction its levels, grades, cut and fill and checks run along
-// (driveEndPoints in src/plan/driveway.ts). Shown while Earthworks › Driveway is open, and on a
+// (driveEndPoints in src/plan/driveway.ts). Shown while Design › Driveway is open, and on a
 // driveway while it is selected; Swap ends in the panel turns it round.
 
 import { useMemo } from 'react'
@@ -22,7 +22,7 @@ interface Props {
 export function DrivewayArrows({ plan, survey, S }: Props) {
   const route = useRouter(s => s.route)
   const selection = usePlan(s => s.selection)
-  const tab = route.kind === 'app' && route.area === 'earthworks' && route.tab === 'driveway'
+  const tab = route.kind === 'app' && route.area === 'design' && route.tab === 'driveway'
   const picked = selection?.type === 'area' ? selection.id : null
   const drives = useMemo(
     () =>

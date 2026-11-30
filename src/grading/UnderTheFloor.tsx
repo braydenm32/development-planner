@@ -1,4 +1,4 @@
-// Earthworks › Ground › Under the floor: what each floor type does to the ground under the house,
+// Design › Ground › Levelling › Under the floor: what each floor type does to the ground under the house,
 // one line per level, and the settings that go with them: how deep the ground is dug under a slab on
 // ground and under a waffle pod slab, the gap kept under floors on piers and framed floors, and the
 // level area past a slab's edges. Each depth starts at its floor type's own (src/plan/model.ts) and

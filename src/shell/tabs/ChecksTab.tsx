@@ -1,4 +1,4 @@
-// Approvals › Checks: the design against the Housing Code (CDC), or a council's LEP and DCP (DA),
+// Review › Checks: the design against the Housing Code (CDC), or a council's LEP and DCP (DA),
 // live. A verdict card first ("4 to fix · 5 to confirm"), then the rows grouped by topic, each
 // group's worst first, with what was measured beside what's allowed on every row. Rows to fix or
 // confirm get a numbered pin on the plan, and pointing at a row draws what it measures there.
@@ -292,7 +292,7 @@ export function CheckRow({ r, n, placed = false, differ, children }: { r: CheckR
           </div>
           {fix && (word === 'fix' || word === 'confirm' || word === 'draw') && (
             <div>
-              <button className="link" onClick={() => navigate({ kind: 'app', area: fix.area, tab: fix.tab, view: 'plan' })}>
+              <button className="link" onClick={() => navigate({ kind: 'app', area: fix.area, tab: fix.tab, item: fix.item, view: 'plan' })}>
                 Go to fix: {fix.where}
               </button>
             </div>

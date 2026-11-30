@@ -4,7 +4,7 @@
 
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { areaRoute } from '../../nav/route'
+import { areaRoute, tabRoute } from '../../nav/route'
 import { moreText, overflowOf, pageTo, type Span } from '../overflow'
 import { SummaryStrip } from '../SummaryStrip'
 
@@ -209,7 +209,7 @@ describe('the summary strip', () => {
     }
     const html = renderToStaticMarkup(
       <SummaryStrip
-        route={areaRoute('earthworks')}
+        route={tabRoute(areaRoute('design'), 'design', 'ground')}
         numbers={full as never}
         cost={{ ready: true, total: 561000, low: 449000, high: 673000, missing: [] } as never}
         shown={{}}
@@ -238,7 +238,7 @@ describe('the summary strip', () => {
       )!
     const under = chip({ ...cost, under: { low: 1_058_766, high: 1_468_000 } })
     expect(words(under[2])).toBe('Estimate $561k or more')
-    expect(under[1]).toBe('Likely $449k to $673k. A floor, not a budget: custom-built houses like it run $1.06M to $1.47M (Costs › Estimate)')
+    expect(under[1]).toBe('Likely $449k to $673k. A floor, not a budget: custom-built houses like it run $1.06M to $1.47M (Review › Estimate)')
     const plain = chip(cost)
     expect(words(plain[2])).toBe('Estimate $561k')
     expect(plain[1]).toBe('Likely $449k to $673k')

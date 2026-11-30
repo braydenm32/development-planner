@@ -1,4 +1,4 @@
-// Where a check's result is on the plan, so Approvals › Checks can pin it there and point it out:
+// Where a check's result is on the plan, so Review › Checks can pin it there and point it out:
 // the boundary a setback is measured to, the tree and its protection zone, the walls over the
 // limit, the house, the cut and fill, the driveway's crossing. And where in the app it's fixed.
 // Everything is in the survey's local (site) frame, as Measures has it.
@@ -139,31 +139,33 @@ export function targetOf(r: CheckResult, ms: Measures): CheckTarget | null {
 export interface FixLink {
   area: AreaId
   tab: string
-  /** Where it goes, as the menu names it: "Earthworks › Place". */
+  /** A part of the tab (Design › Ground's Place, Levelling or Retaining walls). */
+  item?: string
+  /** Where it goes, as the menu names it: "Design › Ground". */
   where: string
 }
 
-const go = (area: AreaId, tab: string, where: string): FixLink => ({ area, tab, where })
+const go = (area: AreaId, tab: string, where: string, item?: string): FixLink => (item ? { area, tab, where, item } : { area, tab, where })
 
 /** Where in the app a result is fixed; null where the row itself is the place (a fact to type in). */
 export function fixOf(r: CheckResult): FixLink | null {
   if (r.id === 'hc-height' || r.id === 'da-height') return go('design', 'roofs', 'Design › Roofs')
-  if (r.id === 'hc-landscaped' || r.id === 'da-landscaped' || r.id === 'da-coverage') return go('design', 'rooms', 'Design › Rooms & areas')
-  if (r.fixAt === 'driveway') return go('earthworks', 'driveway', 'Earthworks › Driveway')
-  if (r.walls || r.fixAt === 'walls' || r.id.endsWith('-retaining')) return go('earthworks', 'walls', 'Earthworks › Walls')
+  if (r.id === 'hc-landscaped' || r.id === 'da-landscaped' || r.id === 'da-coverage') return go('design', 'more', 'Design › More › Rooms & areas', 'rooms')
+  if (r.fixAt === 'driveway') return go('design', 'driveway', 'Design › Driveway')
+  if (r.walls || r.fixAt === 'walls' || r.id.endsWith('-retaining')) return go('design', 'ground', 'Design › Ground › Retaining walls', 'retaining')
   switch (topicOf(r.id)) {
     case 'land':
       return go('site', 'map', 'Site › Map')
     case 'setbacks':
-      return go('earthworks', 'place', 'Earthworks › Place')
+      return go('design', 'ground', 'Design › Ground › Place', 'place')
     case 'earth':
-      return go('earthworks', 'ground', 'Earthworks › Ground')
+      return go('design', 'ground', 'Design › Ground › Levelling', 'levelling')
     case 'trees':
       return go('site', 'features', 'Site › Features')
     case 'sun':
       return go('site', 'sun', 'Site › Sun')
     case 'driveway':
-      return go('earthworks', 'driveway', 'Earthworks › Driveway')
+      return go('design', 'driveway', 'Design › Driveway')
     case 'size':
       return go('design', 'floors', 'Design › Levels')
   }

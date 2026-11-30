@@ -1,6 +1,6 @@
 // An outside wall's own finish, on its card (one wall, or several selected at once): the house's
 // finish, one of its own, or two with a height where they change, from the same choices and
-// colours as Design › Finishes. Every change is one undo step for all the walls; a drag round the
+// colours as Design › Interior › Finishes. Every change is one undo step for all the walls; a drag round the
 // custom colour picker is one too. Only the 3D picture changes.
 
 import { Num, Select } from '../components/fields'

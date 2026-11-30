@@ -98,16 +98,17 @@ describe('two taps to every number on a phone', () => {
     for (const r of appRoutes) {
       const key = `${r.area}/${r.tab}`
       // Design › Sections only shows drawings in View; its line tools wait for Edit (src/sections/SectionsTab.tsx).
-      // Approvals › DA pack only takes the title block's details and downloads, so it stays open too.
-      const changes = (r.area === 'design' && key !== 'design/sections') || r.area === 'earthworks' || (r.area === 'approvals' && key !== 'approvals/da-pack') || key === 'site/features'
+      // Share › DA pack only takes the title block's details and downloads, so it stays open too.
+      const reads = ['review/checks', 'review/basix', 'review/stormwater'].includes(key)
+      const changes = (r.area === 'design' && key !== 'design/sections') || reads || key === 'site/features'
       expect(panelLocked(true, false, key), key).toBe(changes)
       expect(panelLocked(true, true, key), key).toBe(false)
       expect(panelLocked(false, false, key), key).toBe(false)
     }
   })
 
-  it('keeps Approvals’ locked panels open to read: only those (PH-07)', () => {
-    for (const r of appRoutes) expect(panelReads(`${r.area}/${r.tab}`), `${r.area}/${r.tab}`).toBe(r.area === 'approvals')
+  it('keeps Review’s checks panels open to read: only those (PH-07)', () => {
+    for (const r of appRoutes) expect(panelReads(`${r.area}/${r.tab}`), `${r.area}/${r.tab}`).toBe(r.area === 'review' && ['checks', 'basix', 'stormwater'].includes(r.tab))
   })
 
   it('covers every area', () => {

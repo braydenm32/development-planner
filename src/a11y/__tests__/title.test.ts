@@ -10,9 +10,9 @@ const at = (area: AppRoute['area'], tab: string): AppRoute => ({ kind: 'app', ar
 
 describe('the browser tab title', () => {
   it('says the tab, the area, the project and the app', () => {
-    expect(titleFor(at('approvals', 'basix'), 'Hill house')).toBe('BASIX · Approvals · Hill house · Contour & Gable')
+    expect(titleFor(at('review', 'basix'), 'Hill house')).toBe('BASIX · Review · Hill house · Contour & Gable')
     expect(titleFor(at('design', 'plan'), 'Hill house')).toBe('Plan · Design · Hill house · Contour & Gable')
-    expect(titleFor(at('costs', MORE), 'Hill house')).toBe('More · Costs · Hill house · Contour & Gable')
+    expect(titleFor(at('review', MORE), 'Hill house')).toBe('More · Review · Hill house · Contour & Gable')
   })
 
   it('leaves the project out when it has no name yet', () => {
@@ -46,8 +46,8 @@ describe('the browser tab title', () => {
   })
 
   it('says the place in a few words for the live region', () => {
-    expect(placeWords(at('approvals', 'checks'))).toBe('Checks, Approvals')
-    expect(placeWords(at('design', 'walls'))).toBe('Walls & doors, Design')
+    expect(placeWords(at('review', 'checks'))).toBe('Checks, Review')
+    expect(placeWords(at('design', 'ground'))).toBe('Ground, Design')
     expect(placeWords(PROJECTS)).toBe('All projects')
   })
 })

@@ -1,4 +1,4 @@
-// Design › Walls & doors, and the list under Design › Furniture: the plan's walls, doors and
+// Design › Walls & doors, and the list under Design › Interior › Furniture: the plan's walls, doors and
 // windows, stairs and furniture as lists whose rows pick the item (as Rooms & areas' rows do), with
 // ways to add a wall, a door or window and a piece of furniture by typing instead of clicking on the
 // plan. With these, everything drawn can be reached, picked, changed and deleted from the keyboard
@@ -303,7 +303,7 @@ export function WallsDoorsBody({ plan }: { plan: Plan }) {
   )
 }
 
-/** Under Design › Furniture's catalogue: put the piece in a room without clicking, and the furniture already on this level. */
+/** Under Design › Interior › Furniture's catalogue: put the piece in a room without clicking, and the furniture already on this level. */
 export function FurnitureOnPlan({ plan }: { plan: Plan }) {
   const level = usePlan(s => s.activeLevel)
   const kind = usePlan(s => s.furnitureDefaults.kind)

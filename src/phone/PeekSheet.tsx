@@ -29,7 +29,7 @@ interface Props {
   onHeight?: (h: number) => void
   /** Easements and tree zones the plan reaches into (Site features' amber warnings). */
   checks?: number
-  /** The DA or CDC checks' verdict, in Approvals › Checks' words. */
+  /** The DA or CDC checks' verdict, in Review › Checks' words. */
   verdict?: ChecksHeadline
   /** The estimate's total; left out where there's no estimate (a shared view). */
   cost?: CostHeadline

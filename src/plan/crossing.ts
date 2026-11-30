@@ -56,7 +56,7 @@ export interface DriveLine {
   crossFall: number | null
   /** Whether that ground is the drive built to its own levels, or the ground it follows. */
   built: boolean
-  /** The kerb's level as chosen for the drive's street end (Earthworks › Driveway › Street end: Kerb), so the crossing starts from the same one. */
+  /** The kerb's level as chosen for the drive's street end (Design › Driveway › Street end: Kerb), so the crossing starts from the same one. */
   chosenKerb?: number
   door: DoorFacts | null
   facts: CrossingFacts

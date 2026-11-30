@@ -1,6 +1,6 @@
-// "Pick the street side", in the panel that waits for it (Earthworks › Driveway, Approvals ›
+// "Pick the street side", in the panel that waits for it (Design › Driveway, Approvals ›
 // Stormwater). It is the plan's one street side (src/plan/streetSide.ts), the same setting as
-// Site › Block's and Approvals › Checks' "Faces the street", so every panel works from the same
+// Site › Block's and Review › Checks' "Faces the street", so every panel works from the same
 // street once it is picked; until then none of them assumes one.
 
 import type { Survey } from '../lib/survey'

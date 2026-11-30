@@ -208,7 +208,7 @@ export function stairsOnLevel(plan: Plan, levelId: string): string[] {
  * The plan with a level's floor at `rl`, as a band drag leaves it. On its own (the plain drag) the
  * level moves alone but never past the level either side of it, so a split level can't be turned
  * upside down by accident (TI-09); with `house` (Shift and drag) every level moves with it, as the
- * floor level box in Earthworks › Place does.
+ * floor level box in Design › Ground › Place does.
  */
 export function moveLevel(plan: Plan, levelId: string, rl: number, house = false): Plan {
   if (house) return raiseHouse(plan, rl - floorRL(plan, levelId))

@@ -1,6 +1,6 @@
 // Pools and tanks from Earthworks (TI-17, FL-14): every pool and tank set in or on the ground, each
 // with its own dig and a button that picks it (its card opens, with Sits and Depth), and a way to
-// add one. A pool or tank is still a piece of furniture (Design › Furniture); adding one here starts
+// add one. A pool or tank is still a piece of furniture (Design › Interior › Furniture); adding one here starts
 // that tool on it, so it's placed the same way.
 
 import { useMemo } from 'react'

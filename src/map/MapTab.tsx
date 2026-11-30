@@ -2,7 +2,7 @@
 // the aerial), fit the survey's boundary to it, nudge it if needed, and read what the NSW planning
 // maps say about the lot. While the lot is being found the aerial fills the canvas, beside the
 // panel; once it's placed the photo and the lot's lines show under the plan, and the land's flags
-// join Approvals › Checks.
+// join Review › Checks.
 
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -330,7 +330,7 @@ function Planning({ place }: { place: MapPlace }) {
               onClick={() =>
                 navigate({
                   kind: 'app',
-                  area: 'approvals',
+                  area: 'review',
                   tab: 'checks',
                   view: 'plan',
                 })

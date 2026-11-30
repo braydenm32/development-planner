@@ -146,7 +146,7 @@ export function driveEndPoints(plan: Plan, area: Area, origin: Vec2, boundary: V
       streetIsA = ba < ab
     }
   }
-  // The person's own say: turned a quarter (Earthworks › Driveway › Turn it), and its ends swapped.
+  // The person's own say: turned a quarter (Design › Driveway › Turn it), and its ends swapped.
   if (area.turned && short) {
     crosswise = !crosswise
     const e = crosswise ? short : long

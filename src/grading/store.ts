@@ -2,7 +2,7 @@
 // and its size. Kept for the session, not with the plan; what it paints goes into the plan.
 
 import { create } from 'zustand'
-import { tabRoute } from '../nav/route'
+import { groundRoute, onGround } from '../shell/parts'
 import { navigate, useRouter } from '../nav/router'
 import { housePadRL } from '../plan/platforms'
 import type { Plan } from '../plan/model'
@@ -29,17 +29,17 @@ export const useBrush = create<BrushUi>(() => ({ on: false, mode: 'cut', rl: nul
 /** The level to start from: the house pad's, to the 10 mm. */
 const startLevel = (plan: Plan | null) => (plan ? Math.round(housePadRL(plan) * 100) / 100 : null)
 
-/** Earthworks › Ground (was Cut & fill; old routes are mapped to it in ../nav/route.ts). */
-export const isGroundTab = (tab: string | undefined) => tab === 'ground'
-/** Earthworks › Walls (was Retaining walls). */
-export const isWallsTab = (tab: string | undefined) => tab === 'walls'
-/** Whether Earthworks › Ground is open. */
-export const onCutFill = (r: ReturnType<typeof useRouter.getState>['route']) => r.kind === 'app' && r.area === 'earthworks' && isGroundTab(r.tab)
+/** Design › Ground › Levelling (was Earthworks' Ground tab, and before that Cut & fill; old routes are mapped in ../nav/route.ts). */
+export const isGroundTab = (part: string | undefined) => part === 'levelling'
+/** Design › Ground › Retaining walls (was Earthworks' Walls tab). */
+export const isWallsTab = (part: string | undefined) => part === 'retaining'
+/** Whether Design › Ground › Levelling is open. */
+export const onCutFill = (r: ReturnType<typeof useRouter.getState>['route']) => onGround(r, 'levelling')
 
-/** Pick up the brush: from the panel, the B key or search. Opens Earthworks › Ground on the plan, where the brush lives. */
+/** Pick up the brush: from the panel, the B key or search. Opens Design › Ground › Levelling on the plan, where the brush lives. */
 export function beginBrush(mode?: BrushMode) {
   const r = useRouter.getState().route
-  if (!onCutFill(r) || (r.kind === 'app' && r.view !== 'plan')) navigate({ ...tabRoute(r, 'earthworks', 'ground'), view: 'plan' })
+  if (!onCutFill(r) || (r.kind === 'app' && r.view !== 'plan')) navigate({ ...groundRoute(r, 'levelling'), view: 'plan' })
   const st = usePlan.getState()
   if (st.tool !== 'select') st.setTool('select')
   useBrush.setState(s => ({ on: true, picking: false, mode: mode ?? s.mode, rl: s.rl ?? startLevel(st.plan) }))

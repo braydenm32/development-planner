@@ -17,6 +17,7 @@ import { usePlan, type Tool } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { showToast } from '../safety/store'
 import { areaLabelAt, areaName, areaOutline, paintPlan, strokeCells } from './model'
+import { onGroundTabs, useParts, type GroundPart } from '../shell/parts'
 import { BRUSH_KEY, beginBrush, isGroundTab, isWallsTab, onCutFill, setBrushLevel, stepBrushRadius, stopBrush, stopLevelPick, useBrush } from './store'
 import { addSuggestion, dismissWall } from './actions'
 import { Suggested } from './SuggestedWall'
@@ -54,16 +55,18 @@ export interface GradeBrushArgs {
 
 const NO_SVG: RefObject<SVGSVGElement | null> = { current: null }
 
-/** Which Earthworks tab is open, if any. */
-function earthTab(r: ReturnType<typeof useRouter.getState>['route']): string | null {
-  return r.kind === 'app' && r.area === 'earthworks' ? (r.tab ?? 'ground') : null
+/** Which of the ground's tabs is open, if any: a part of Design › Ground, or the driveway. */
+function earthTab(r: ReturnType<typeof useRouter.getState>['route'], part: GroundPart): string | null {
+  if (!onGroundTabs(r) || r.kind !== 'app') return null
+  return r.tab === 'driveway' ? 'driveway' : part
 }
 
 export function useGradeBrush(a: GradeBrushArgs) {
   const { plan, survey, terrain, earth, S, k, viewOnly } = a
   const frame = useContext(CanvasFrame)
   const route = useRouter(s => s.route)
-  const tab = earthTab(route)
+  const part = useParts(s => s.ground)
+  const tab = earthTab(route, part)
   const brush = useBrush()
   const trees = useCheckTrees()
   const suggester = useSuggester()
@@ -165,7 +168,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
         // One key took you to another area: say where, with the way back.
         if (!onCutFill(from))
           showToast({
-            text: 'Grading brush: you’re now in Earthworks › Ground.',
+            text: 'Grading brush: you’re now in Design › Ground › Levelling.',
             link: {
               label: 'Back',
               go: () => {

@@ -75,7 +75,7 @@ describe('the cover checklist', () => {
     const rs = rows({ sheets: { site: ['DA-02'], checks: ['DA-03'] } })
     expect(row(rs, 'floor-plans')).toMatchObject({ status: 'not-drawn', detail: 'Draw the walls under Design › Plan.' })
     expect(row(rs, 'shadows')?.status).toBe('not-drawn')
-    expect(row(rs, 'cut-fill')?.detail).toMatch(/Earthworks › Place/)
+    expect(row(rs, 'cut-fill')?.detail).toMatch(/Design › Ground › Place/)
     expect(row(rs, 'stormwater')?.status).toBe('not-drawn')
     expect(row(rs, 'site-plan')?.status).toBe('in-pack')
     // Elevations come from the walls, sections only from a section line.
@@ -186,7 +186,7 @@ describe('the DA pack', () => {
       ['DA-02', 'site'],
     ])
     expect(rows.find(r => r.id === 'floor-plans')?.status).toBe('not-drawn')
-    expect(rows.find(r => r.id === 'controls')).toMatchObject({ status: 'not-drawn', detail: 'Switch on your council under Approvals › Checks, so its controls can be checked.' })
+    expect(rows.find(r => r.id === 'controls')).toMatchObject({ status: 'not-drawn', detail: 'Switch on your council under Review › Checks, so its controls can be checked.' })
     const pdf = text(daPackPdf(input))
     expect(pdf).toContain('/Count 2')
     expect(pdf).toContain('(DA document pack) Tj')
@@ -198,7 +198,7 @@ describe('the DA pack', () => {
     expect(pdf).not.toContain('(Planning controls) Tj')
   })
 
-  it('with no council on, carries the Housing Code checks Approvals › Checks shows, named as CDC', () => {
+  it('with no council on, carries the Housing Code checks Review › Checks shows, named as CDC', () => {
     const plan: Plan = { ...garageFloor(), placement }
     // The route as a new project has it: CDC, no council.
     expect(packRoute(plan)).toMatchObject({ pick: true })

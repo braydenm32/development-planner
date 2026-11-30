@@ -1,4 +1,4 @@
-// Earthworks › Ground's list of levelled things (src/grading/things.ts): each house pad per level,
+// Design › Ground › Levelling's list of levelled things (src/grading/things.ts): each house pad per level,
 // each slab, painted area, driveway, pool or tank, with its own cut and fill adding up to the
 // totals. On the made-up example (a split level with a driveway).
 

@@ -144,7 +144,7 @@ export function tallestRoof(plan: Plan, survey: Survey, terrain: Terrain): { roo
 /**
  * Building height: the highest point of the house above the natural ground straight under it,
  * read at every roof's corners and ridges and at the tops of the walls. The one figure for the
- * summary strip, the Overview, Design › Roofs, Approvals › Checks and Design › Sections, so a
+ * summary strip, the Overview, Design › Roofs, Review › Checks and Design › Sections, so a
  * storey with no roof yet (or a roof left on the storey below) still counts. 0 with nothing drawn.
  */
 export function buildingHeight(plan: Plan, survey: Survey, terrain: Terrain): number {

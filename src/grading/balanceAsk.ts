@@ -1,17 +1,17 @@
-// Balance asks first: the strip's Balance, ⌘K and the Overview open Earthworks › Place, the floor
+// Balance asks first: the strip's Balance, ⌘K and the Overview open Design › Ground › Place, the floor
 // level's home, with Balance's preview showing what would move, and only its own button moves the floor.
 
 import { create } from 'zustand'
-import { tabRoute } from '../nav/route'
 import { navigate, useRouter } from '../nav/router'
 import { usePlan } from '../plan/store'
+import { groundRoute, onGround } from '../shell/parts'
 
 export const useBalanceAsk = create<{ open: boolean }>(() => ({ open: false }))
 
 /** Open Place on the plan with Balance's preview. */
 export function askBalance() {
   const r = useRouter.getState().route
-  if (!(r.kind === 'app' && r.area === 'earthworks' && r.tab === 'place' && r.view === 'plan')) navigate({ ...tabRoute(r, 'earthworks', 'place'), view: 'plan' })
+  if (!(onGround(r, 'place') && r.kind === 'app' && r.view === 'plan')) navigate({ ...groundRoute(r, 'place'), view: 'plan' })
   useBalanceAsk.setState({ open: true })
 }
 

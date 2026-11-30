@@ -22,8 +22,8 @@ import { Icon, Logo } from '../nav/icons'
 import { nameWithKey, shortcutAllowed, shortcutText } from '../nav/keys'
 import { KeyboardHelp } from './KeyboardHelp'
 import { openKeyboardHelp } from './keyboardHelpStore'
-import { areaById, HOMES, MORE, tabOf, type ActionId, type Entry, type NumberId, type Place } from '../nav/menu'
-import { canvasOf, carriesSelection, readsTheHouse, tabRoute, type AppRoute, type Route } from '../nav/route'
+import { areaById, HOMES, MORE, partOfFeature, tabOf, type ActionId, type Entry, type NumberId, type Place } from '../nav/menu'
+import { canvasOf, carriesSelection, readsTheHouse, reportsOn, tabRoute, type AppRoute, type Route } from '../nav/route'
 import { useBackCloses } from '../nav/backCloses'
 import { navigate, useRouter } from '../nav/router'
 import { focusSoon } from '../nav/useModal'
@@ -46,7 +46,8 @@ import { ShellContext, type ShellData } from './context'
 import { AreaNav, TabBar } from './Nav'
 import { OverviewSheet } from './OverviewSheet'
 import { ProjectMenu } from './ProjectMenu'
-import { MORE_SECTIONS, TAB_ASIDES, TAB_PANELS, TAB_TOOL } from './sections'
+import { MORE_SECTIONS, TAB_ASIDES, TAB_PANELS, tabTool } from './sections'
+import { groundRoute, onGround, onGroundTabs, useParts } from './parts'
 import { BRUSH_KEY, beginBrush, stopBrush } from '../grading/store'
 import { useChecks } from '../checks/useChecks'
 import { SummaryStrip } from './SummaryStrip'
@@ -244,8 +245,8 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
         openKeyboardHelp()
         return
       }
-      // B in Earthworks' 3D view brings the plan back with the grading brush in hand, as it is on the plan (TI-21).
-      if (canvasKind === '3d' && !mod && !e.altKey && e.key.toUpperCase() === BRUSH_KEY && route.kind === 'app' && route.area === 'earthworks' && shortcutAllowed(e)) {
+      // B in Design › Ground's 3D view brings the plan back with the grading brush in hand, as it is on the plan (TI-21).
+      if (canvasKind === '3d' && !mod && !e.altKey && e.key.toUpperCase() === BRUSH_KEY && onGroundTabs(route) && shortcutAllowed(e)) {
         e.preventDefault()
         beginBrush()
         return
@@ -322,7 +323,7 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
       return 'done'
     }
     // A feature in a closed fold opens it; one that shows only once something is so says what first (FL-11).
-    const fold = item.featureId ? FEATURE_FOLDS[item.featureId] : undefined
+    const fold = item.featureId ? (FEATURE_FOLDS[item.featureId] ?? partOfFeature(item.featureId)) : undefined
     const when = item.featureId ? SHOWS_WHEN[item.featureId] : undefined
     if (fold && place.kind === 'tab') navigate(tabRoute(route, place.area.id, place.tab.id), { focus: fold })
     else if (e.at) goTo(e.at, null)
@@ -372,8 +373,8 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
           ))}
         </div>
       )}
-      {/* View on a phone changes nothing (only Costs' prices can change there): the tabs get Undo and Redo's room (PH-34). */}
-      {!(phone && mode === 'view' && route.kind === 'app' && route.area !== 'costs') && <UndoRedo />}
+      {/* View on a phone changes nothing (only Review's prices can change there): the tabs get Undo and Redo's room (PH-34). */}
+      {!(phone && mode === 'view' && route.kind === 'app' && !reportsOn(route)) && <UndoRedo />}
       {route.kind === 'app' && !phone && <StepsButton />}
       <button className="search-button" onClick={openPalette} aria-label={nameWithKey('Search', 'mod+K', phone || isTouch())} title={`Search (${shortcutText('mod+K')})`} aria-keyshortcuts="Meta+K Control+K">
         <Icon name="search" size={16} />
@@ -508,8 +509,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const tab = tabOf(area, route.tab)!
   const tabKey = `${area.id}/${tab.id}`
   const view = loaded?.view
-  // Costs reports on the design: the plan is for looking at, and on a phone the panel takes the screen.
-  const report = !!area.report
+  // Review's cost tabs report on the design: the plan is for looking at, and on a phone the panel takes the screen.
+  const report = !!area.report || !!tab.report
   // Approvals and Share read the house too: it's selected to read its numbers and changed in Design
   // (LF-12, LD-36, LF-09). What those tabs set themselves (a check's facts, the plans' sheets) still changes.
   const reads = readsTheHouse(area.id)
@@ -526,11 +527,12 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const subtitle = forTouch((route.tab === MORE ? area.more.subtitle : noCloud && tab.offlineSubtitle ? tab.offlineSubtitle : tab.subtitle) ?? '')
   const hasPanel = !tab.noPanel && !!Body
   const showPanel = hasPanel && !panelHidden
-  // A retaining wall's panel is the Walls tab in Earthworks, and the inspector elsewhere.
+  // A retaining wall's panel is Design › Ground › Retaining walls there, and the inspector elsewhere.
+  const parts = useParts()
   const selRetaining = !!loaded && selection?.type === 'wall' && loaded.plan.walls.some(w => w.id === selection.id && isRetaining(w))
-  const inTab = selRetaining && tabKey === 'earthworks/walls' && showPanel
+  const inTab = selRetaining && tabKey === 'design/ground' && parts.ground === 'retaining' && showPanel
   // While the tab asks about a wall, the tool's own card steps aside.
-  const toolCard = rail && hasToolCard(tool) && TAB_TOOL[tabKey] !== tool && !inTab
+  const toolCard = rail && hasToolCard(tool) && tabTool(tabKey, parts) !== tool && !inTab
   const inspector = !report && inspectorShows(canvasKind, !!loaded, !!selection, inTab)
   // A phone's numbers sit at the bottom of the canvas when nothing else is there: one line while
   // editing or turned sideways, and otherwise the line or the card as it was last pulled (PH-04).
@@ -576,7 +578,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const dockRight = dockInsp ? (wideInspector ? WIDE_W : INSPECTOR_W) : 0
   const dockSteps = docked && steps ? STEPS_W : 0
   const dockRail = docked && rail ? RAIL_CLEAR.desk - 6 : 0
-  // What floats on the right of the plan for this tab (Costs › Estimate's materials), on a window wide enough.
+  // What floats on the right of the plan for this tab (Review › Estimate's materials), on a window wide enough.
   const Aside = TAB_ASIDES[tabKey]
   const wideWindow = useWideForAside()
   const aside = !!Aside && !phone && showPanel && wideWindow && !!loaded && canvasKind !== 'print' && !steps
@@ -634,8 +636,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
     useSiteStore.setState({ focus: false, highlight: null, selected: null })
   }, [siteTab])
   useEffect(() => () => useSiteStore.setState({ focus: false }), [])
-  // While Costs is open, Undo works on costs and its lines point things out on the plan.
-  const costsArea = area.id === 'costs'
+  // While a cost tab is open, Undo works on costs and its lines point things out on the plan.
+  const costsArea = report && area.id === 'review'
   useEffect(() => {
     useCosts.setState(costsArea ? { focus: true } : { focus: false, hover: null, opened: null })
   }, [costsArea])
@@ -681,23 +683,26 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
     lastRoute.current = route
     const st = usePlan.getState()
     const sel = st.selection
-    if (!sel || !st.plan || from.area === route.area) return
+    if (!sel || !st.plan) return
+    // A cost tab has no selection (src/costs): going to one puts it down, even from Review › Checks.
+    if (from.area === route.area && reportsOn(route) && !reportsOn(from)) return st.select(null)
+    if (from.area === route.area) return
     const retaining = sel.type === 'wall' && st.plan.walls.some(w => w.id === sel.id && isRetaining(w))
     if (!carriesSelection(from, route, retaining ? 'retaining' : sel.type)) st.select(null)
   }, [route])
 
-  // Drawing or picking a retaining wall in Earthworks opens its tab. Only a new selection does,
+  // Drawing or picking a retaining wall on Design's ground tabs opens Retaining walls. Only a new selection does,
   // so Back from the tab, or a reload, stays where it was.
   const selId = selection?.id
   const lastSel = useRef(selId)
   useEffect(() => {
     if (lastSel.current === selId) return
     lastSel.current = selId
-    if (!selRetaining || area.id !== 'earthworks') return
     const r = useRouter.getState().route
-    if (r.kind === 'app' && r.tab !== 'walls') navigate(tabRoute(r, 'earthworks', 'walls'))
+    if (!selRetaining || !onGroundTabs(r)) return
+    if (!onGround(r, 'retaining')) navigate(groundRoute(r, 'retaining'))
     else setPanelHidden(false)
-  }, [selId, selRetaining, area.id, setPanelHidden])
+  }, [selId, selRetaining, setPanelHidden])
 
   return (
     <>
@@ -763,7 +768,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
             />
           )}
           {canvasKind === '3d' && loaded && !presenting && <SunCard plan={loaded.plan} onHeight={setSunH} />}
-          {rail && <ToolRail earthworks={area.id === 'earthworks'} />}
+          {rail && <ToolRail earthworks={onGroundTabs(route)} />}
           <div className={`float-col${wide ? ' wide' : ''}${report ? ' report' : ''}${tall ? ' tall' : ''}${dockCol ? ' docked-col' : ''}`}>
             {/* The tab's panel is the subject: a tool's card above it stays one line, its options a tap away, rather than push the panel down. */}
             {toolCard && <ToolCard compact={showPanel} />}
@@ -878,15 +883,14 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   )
 }
 
-/** Where a thing read in Approvals or Share is changed, and the way there with it still selected. */
+/** Where a thing read in Review or Share is changed, and the way there with it still selected. */
 function changedIn(retaining: boolean) {
-  const [area, tab] = retaining ? (['earthworks', 'walls'] as const) : (['design', 'plan'] as const)
   return {
-    text: retaining ? 'This is for reading here. Retaining walls are changed in Earthworks.' : 'This is for reading here. The house is changed in Design.',
-    label: retaining ? 'Go to Earthworks' : 'Go to Design',
+    text: retaining ? 'This is for reading here. Retaining walls are changed in Design › Ground.' : 'This is for reading here. The house is changed in Design.',
+    label: retaining ? 'Go to Retaining walls' : 'Go to Design',
     go: () => {
       const r = useRouter.getState().route
-      if (r.kind === 'app') navigate({ ...tabRoute(r, area, tab), view: 'plan' })
+      if (r.kind === 'app') navigate({ ...(retaining ? groundRoute(r, 'retaining') : tabRoute(r, 'design', 'plan')), view: 'plan' })
     },
   }
 }
@@ -959,8 +963,8 @@ function NumbersHost({
   if (!shown.ffl && canvasKind === 'plan' && route.area !== 'site' && sortedLevels(d.plan)[0]?.id === level) shown.ffl = 'on the plan, by the level'
   // The roof's card gives its own height: that's the building's only when the roof is its highest point.
   if (canvasKind === 'plan' && selection?.type === 'roof' && numbers.roof?.roof.id === selection.id && Math.abs(numbers.roof.height - (numbers.height ?? 0)) < 0.005) shown['roof-height'] = 'in the roof’s card'
-  // Costs has a line of its own: the estimate, per m² and quotes, on a phone too.
-  if (route.area === 'costs')
+  // Review's cost tabs have a line of their own: the estimate, per m² and quotes, on a phone too.
+  if (reportsOn(route))
     return (
       <>
         <CostsStrip d={d} route={route} shown={shown} onOverview={() => setOverview(!overview)} overviewOpen={overview} />
@@ -982,7 +986,7 @@ function NumbersHost({
             checks={siteChecks}
             verdict={drawn ? verdict : undefined}
             cost={drawn ? cost : undefined}
-            earthworks={route.area === 'earthworks'}
+            earthworks={onGroundTabs(route)}
           />
         )
       ) : (

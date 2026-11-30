@@ -2,7 +2,7 @@
 // words, and every feature (features.json) by its name, each leading to its home. Places and
 // actions rank first, then features (by a short label), then what a word means (C35).
 
-import { allPlaces, areaById, homeOf, placeName, tabOf, type ActionId, type Entry, type Place } from './menu'
+import { allPlaces, areaById, homeOf, placeName, TAB_PARTS, tabOf, type ActionId, type Entry, type Place } from './menu'
 import { LEADS, MORE_WORDS, NOT_HERE } from './searchWords'
 
 export interface Feature {
@@ -52,18 +52,20 @@ export function words(text: string): string[] {
 }
 
 /**
- * Where a command is done, when that's one tab: "Approvals › DA pack" says more than "Commands"
- * (LF-14), and "Earthworks › Walls" more than "On the canvas" for what lives on a tab (FL-11).
+ * Where a command is done, when that's one tab: "Share › DA pack" says more than "Commands"
+ * (LF-14), and "Design › Ground › Retaining walls" more than "On the canvas" for what lives on a tab (FL-11).
  */
 function commandAt(entry: Entry, place: Place): string | null {
   if (place.kind !== 'home' || (place.home.id !== 'commands' && place.home.id !== 'canvas') || !entry.at) return null
-  const [a, t] = entry.at.split('/')
+  const [a, t, item] = entry.at.split('/')
   const area = areaById(a)
   const tab = area && (t === 'more' ? area.more : tabOf(area, t))
-  return area && tab ? `${area.label} › ${tab.label}` : null
+  // A part of a combined tab is named too: "Design › Ground › Retaining walls".
+  const part = item ? TAB_PARTS[`${a}/${t}`]?.find(p => p.id === item) : undefined
+  return area && tab ? `${area.label} › ${tab.label}${part ? ` › ${part.label}` : ''}` : null
 }
 
-/** An entry's extra words: by its id, and for a tab also by `area/tab` (Design › Walls and Earthworks › Walls share the id `walls`). */
+/** An entry's extra words: by its id, and for a tab also by `area/tab` (Design › Walls and Design › Ground › Retaining walls share the id `walls`). */
 const moreWords = (entry: Entry, place: Place): string[] => [...(MORE_WORDS[entry.id] ?? []), ...(place.kind === 'tab' ? (MORE_WORDS[`${place.area.id}/${entry.id}`] ?? []) : [])]
 
 /** The search index for the menu, with each feature named as features.json names it. */
@@ -87,6 +89,22 @@ export function buildIndex(features: Feature[]): SearchItem[] {
       shortcut: entry.shortcut,
       tiers: [words(entry.label), words([...(entry.keywords ?? []), ...moreWords(entry, place)].join(' ')), words(entry.features.map(f => names.get(f) ?? '').join(' '))],
     })
+  }
+  // The parts of Design's combined tabs (Ground's Retaining walls, Interior's Finishes…) are places too:
+  // each lands on its tab at that part (its entry's `at`).
+  for (const [key, parts] of Object.entries(TAB_PARTS)) {
+    const tabItem = out.find(i => i.key === `tab:${key}`)
+    if (!tabItem || tabItem.place.kind !== 'tab') continue
+    for (const part of parts)
+      out.push({
+        key: `tab:${key}/${part.id}`,
+        kind: 'tab',
+        label: part.label,
+        where: `${tabItem.place.area.label} › ${tabItem.label}`,
+        entry: part,
+        place: tabItem.place,
+        tiers: [words(part.label), words([...(part.keywords ?? []), ...(MORE_WORDS[part.id] ?? [])].join(' ')), words(part.features.map(f => names.get(f) ?? '').join(' '))],
+      })
   }
   // What the app doesn't do, said plainly (./searchWords.ts): found by its words only.
   const nowhere = allPlaces().find(p => p.place.kind === 'home' && !p.place.item && p.entry.id === 'help')!
@@ -244,8 +262,8 @@ export function thingItems(t: ProjectThings): SearchItem[] {
     tiers: [words(label), words(extra), []],
   })
   return [
-    ...t.rooms.filter(r => r.name.trim()).map(r => row('room', r.id, r.level, r.name.trim(), `Room on ${levelName(r.level)}`, 'rooms', 'room')),
-    ...t.areas.filter(a => a.name.trim()).map(a => row('area', a.id, a.level, a.name.trim(), `Area on ${levelName(a.level)}`, 'rooms', 'area')),
+    ...t.rooms.filter(r => r.name.trim()).map(r => row('room', r.id, r.level, r.name.trim(), `Room on ${levelName(r.level)}`, 'plan', 'room')),
+    ...t.areas.filter(a => a.name.trim()).map(a => row('area', a.id, a.level, a.name.trim(), `Area on ${levelName(a.level)}`, 'plan', 'area')),
     ...t.levels.map(l => row('level', l.id, l.id, l.name, 'Level in this project', 'floors', 'level floor storey')),
     ...t.roofs.map(r => row('roof', r.id, r.level, `Roof over ${levelName(r.level)}`, 'Roof in this project', 'roofs', 'roof')),
   ]

@@ -28,7 +28,7 @@ function suggestion(plan: Plan, origin: [number, number], key: string, a: [numbe
   return { key, source: 'house', kind: 'cut', rule, path: [A, B], a: A, b: B, level: 83, height, face: height * 5, why: 'Because', engineer: needsEngineer(height) }
 }
 
-describe('Earthworks › Walls lists every wall in one list', () => {
+describe('Design › Ground › Retaining walls lists every wall in one list', () => {
   it('drawn, suggested and implied together, tallest first, named by one scheme', () => {
     const { plan: base, survey, terrain } = setup()
     const plan = { ...base, walls: [...base.walls, rw('rw', [-1, 17], [10, 17])] }

@@ -1,4 +1,4 @@
-// Approvals › Stormwater: the roof's catchment, the tank the person is planning and what it holds,
+// Review › Stormwater: the roof's catchment, the tank the person is planning and what it holds,
 // which way the block falls and where the water would have to go. A concept for the DA's
 // stormwater sketch; the plan draws the path as a dashed line while this tab is open.
 
@@ -34,7 +34,7 @@ const CONFIDENCE_TIP = {
   unverified: 'Not confirmed yet: check before relying on it',
 }
 const STREET_FROM: Record<StreetFrom, string> = {
-  set: 'as set for the plan (Site › Block, or Approvals › Checks › Lot facts): the driveway’s crossing uses the same side',
+  set: 'as set for the plan (Site › Block, or Review › Checks › Lot facts): the driveway’s crossing uses the same side',
 }
 
 const fmt = (n: number, d = 1) => n.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d })

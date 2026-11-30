@@ -1,4 +1,4 @@
-// Earthworks › Ground's table: every levelled thing with its own cut and fill and its edge choice
+// Design › Ground › Levelling's table: every levelled thing with its own cut and fill and its edge choice
 // (Slope, Walls, Walls where needed), the totals and whether they're in balance at the foot; and
 // the edge choice on its own, for a slab's card on the plan. The boundary notice says only what
 // the checks count, and what only a driveway or a pool reaches is said apart, plainly.
@@ -32,7 +32,7 @@ function edgeWallsText(survey: Pick<Survey, 'boundary'>, earth: Earth | null, id
   const walls = impliedWalls(survey, earth).filter(w => w.source === id && w.edge)
   if (!walls.length) return null
   const top = Math.max(...walls.map(w => w.height))
-  return `${walls.length === 1 ? 'One wall' : `${walls.length} walls`}, up to ${top.toFixed(2)} m${needsEngineer(top) ? ` (over ${ENGINEER_TEXT}: an engineer’s design)` : ''}. Listed under Earthworks › Walls.`
+  return `${walls.length === 1 ? 'One wall' : `${walls.length} walls`}, up to ${top.toFixed(2)} m${needsEngineer(top) ? ` (over ${ENGINEER_TEXT}: an engineer’s design)` : ''}. Listed under Design › Ground › Retaining walls.`
 }
 
 /** A levelled thing's edge choice, with what it does and the walls it makes. */
@@ -56,7 +56,7 @@ const FIXED: Partial<Record<LevelledThing['kind'], string>> = {
   piers: 'Dug down under the floor only',
   driveway: 'Built to its own levels',
   piece: 'Dug straight down',
-  bench: 'Held by its retaining wall (Earthworks › Walls)',
+  bench: 'Held by its retaining wall (Design › Ground › Retaining walls)',
 }
 
 function ThingRow({ plan, survey, earth, t }: { plan: Plan; survey: Survey; earth: Earth; t: LevelledThing }) {
@@ -83,8 +83,8 @@ function ThingRow({ plan, survey, earth, t }: { plan: Plan; survey: Survey; eart
             <>
               {' '}
               (
-              <button className="link" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'driveway', view: 'plan' })}>
-                Earthworks › Driveway
+              <button className="link" onClick={() => navigate({ kind: 'app', area: 'design', tab: 'driveway', view: 'plan' })}>
+                Design › Driveway
               </button>
               ). Not counted in the checks.
             </>
@@ -187,8 +187,8 @@ export function BoundaryNotice({ plan, survey, earth }: { plan: Plan; survey: Su
         <div className="notice small">
           <p>
             Earth slopes (batters) cross {crossed}.{' '}
-            {held && 'Set the edges of what reaches it (below) to Walls where needed, in the list above, or move the house under Earthworks › Place.'}
-            {walls && ' A retaining wall’s level ground reaches it: move that wall, or change its level, under Earthworks › Walls.'}
+            {held && 'Set the edges of what reaches it (below) to Walls where needed, in the list above, or move the house under Design › Ground › Place.'}
+            {walls && ' A retaining wall’s level ground reaches it: move that wall, or change its level, under Design › Ground › Retaining walls.'}
           </p>
           {culprits.length > 0 && (
             <>
@@ -210,7 +210,7 @@ export function BoundaryNotice({ plan, survey, earth }: { plan: Plan; survey: Su
             {w.source.kind === 'driveway'
               ? street
                 ? `${cap(sourceWords(w.source))} meets the ${side} boundary, at the street: usual for a driveway, and not counted in the checks.`
-                : `${cap(sourceWords(w.source))} reaches the ${side} boundary. Driveways aren’t counted in the checks, but earth over that boundary is on the neighbour’s side: change the driveway’s levels under Earthworks › Driveway.`
+                : `${cap(sourceWords(w.source))} reaches the ${side} boundary. Driveways aren’t counted in the checks, but earth over that boundary is on the neighbour’s side: change the driveway’s levels under Design › Driveway.`
               : `${cap(sourceWords(w.source))} comes up to the ${side} boundary: not counted in the earthworks checks, as a pool or tank is assessed under its own rules.`}
           </p>
         )
@@ -219,7 +219,7 @@ export function BoundaryNotice({ plan, survey, earth }: { plan: Plan; survey: Su
   )
 }
 
-/** A driveway's own share of the cut and fill (Earthworks › Driveway), as Ground lists it. */
+/** A driveway's own share of the cut and fill (Design › Driveway), as Ground lists it. */
 export function DriveVolumes({ plan, earth, areaId }: { plan: Plan; earth: Earth | null; areaId: string }) {
   const t = useMemo(() => levelledThings(plan, earth).find(x => x.id === areaId), [plan, earth, areaId])
   if (!t) return null

@@ -1,7 +1,7 @@
 // The one retaining wall suggester's setting: on or off, and how high earth may stand before a
 // wall is suggested, for both the walls dashed on the plan (src/grading/walls.ts) and the card
 // while rooms are drawn (src/flow/store.ts); and the rooms told "Don't ask for this room". Kept in
-// this browser; shown at the foot of Earthworks › Walls.
+// this browser; shown at the foot of Design › Ground › Retaining walls.
 
 import { Num } from '../components/fields'
 import { setFlowSettings, useFlow } from './store'

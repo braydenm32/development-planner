@@ -489,7 +489,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
     })
 
     // Setbacks: a dimension line from the house to each side, ticked at both ends. From every level's
-    // outline, as Earthworks › Place and the checks measure them (the plan draws the same ones).
+    // outline, as Design › Ground › Place and the checks measure them (the plan draws the same ones).
     for (const c of setbackDims(house.rings, plan.placement, survey)) {
       const a = tf(c.from)
       const b = tf(c.to)
@@ -522,7 +522,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
     const drives = plan.areas.filter(a => areaKind(a) === 'driveway')
     for (const a of drives) {
       const name = drives.length > 1 ? `${a.name}: ` : ''
-      // Built to its own levels: the grade between them, as Earthworks › Driveway shows it.
+      // Built to its own levels: the grade between them, as Design › Driveway shows it.
       const ends = input.ground ? driveEndPoints(plan, a, survey.origin, survey.boundary) : null
       const drive = input.drive ?? (input.ground ? driveGround(null, input.ground) : null)
       const design = ends && drive ? driveDesign(plan, a, ends, drive) : null
@@ -752,7 +752,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
       rows.push(['Retaining walls', `${profiles.reduce((t, p) => t + p.length, 0).toFixed(1)} m`])
       rows.push(['Tallest retaining wall', `holds back ${mm(Math.max(...profiles.map(p => p.maxHeight)))} mm`])
     }
-    const key = keyBox(pg, rows, ['Volumes are estimates from the survey’s ground model, as Earthworks › Cut and fill works them out. An engineer or builder confirms them.'])
+    const key = keyBox(pg, rows, ['Volumes are estimates from the survey’s ground model, as Design › Ground works them out. An engineer or builder confirms them.'])
     const swatch = (c: RGB) => (x: number, y: number) => {
       pg.lineWidth(0.15).stroke(GREY).fill(c).rect(x, y - 0.4, 8, 2.8, 'both')
     }

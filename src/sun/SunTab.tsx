@@ -85,7 +85,7 @@ function LocationFields({ location, council }: { location: SiteLocation; council
       <p className="muted small">
         The survey doesn&rsquo;t say where on the map it is, so the sun works from {town === OTHER ? coordsText(location) : `${location.place} (${coordsText(location)})`}. A town nearby is close enough: 10 km moves the sun by about a tenth of a
         degree.{location === DEFAULT_LOCATION && ' Projects start in Sydney.'}
-        {council && ` ${council.endsWith('s') ? `${council}’` : `${council}’s`} rules are on in Approvals › Checks, so the sun works from there too.`}
+        {council && ` ${council.endsWith('s') ? `${council}’` : `${council}’s`} rules are on in Review › Checks, so the sun works from there too.`}
       </p>
       <p className="muted small">
         Times are Australian Eastern Standard Time (UTC+10), with no daylight saving. On 21 June that&rsquo;s the time on the clock; from October to April, clocks in NSW read an hour later.
@@ -93,7 +93,7 @@ function LocationFields({ location, council }: { location: SiteLocation; council
       </p>
       <h3>North</h3>
       <p className="muted small">
-        The sun takes the survey&rsquo;s north as true north{turned ? `, turned by ${Math.abs(conv).toFixed(1)}° for the MGA grid` : ''}. The house sits on the survey as placed in Earthworks › Place.
+        The sun takes the survey&rsquo;s north as true north{turned ? `, turned by ${Math.abs(conv).toFixed(1)}° for the MGA grid` : ''}. The house sits on the survey as placed in Design › Ground › Place.
       </p>
       <label className="check">
         <input type="checkbox" checked={turned} onChange={e => go(location, e.target.checked)} />
@@ -147,7 +147,7 @@ function LivingSun({ facts }: { facts: SunFacts }) {
             </p>
           ))}
           <p className="muted small">
-            Hours of direct sun on the windows between {hourText(STUDY_FROM)} and {hourText(STUDY_TO)} on 21 June, with the house&rsquo;s own walls, roof and the ground in the way. Councils ask for different hours; see Approvals › Checks.
+            Hours of direct sun on the windows between {hourText(STUDY_FROM)} and {hourText(STUDY_TO)} on 21 June, with the house&rsquo;s own walls, roof and the ground in the way. Councils ask for different hours; see Review › Checks.
           </p>
         </>
       ) : (

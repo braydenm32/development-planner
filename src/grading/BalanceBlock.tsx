@@ -1,4 +1,4 @@
-// Balance, beside the house's floor level in Earthworks › Place (it moves that floor): what moving
+// Balance, beside the house's floor level in Design › Ground › Place (it moves that floor): what moving
 // the floor would change, before and after, and only then the move. A design that cuts or fills on
 // purpose can say so, and the strip's "Out of balance" goes quiet.
 
@@ -38,7 +38,7 @@ function useCountFails(plan: Plan, survey: Survey, terrain: Terrain, earth: Eart
 /**
  * Balance, which asks first: what moving the floor would change (the floor, cut and fill, the
  * tallest wall, the roof, the batters and the checks), before and after, and only then moves it.
- * (A design that cuts or fills on purpose says so at the foot of Earthworks › Ground's totals.)
+ * (A design that cuts or fills on purpose says so at the foot of Design › Ground › Levelling's totals.)
  */
 export function BalanceBlock({ plan, survey, terrain, earth }: Props) {
   const open = useBalanceAsk(s => s.open)

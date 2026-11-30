@@ -1,4 +1,4 @@
-// Each level's floor against the natural ground under it, for Earthworks › Place: on a split level
+// Each level's floor against the natural ground under it, for Design › Ground › Place: on a split level
 // every level sits on its own part of the block, so one "ground floor level" says too little. And
 // the level a new house's first floor starts at: the mean ground under its first walls.
 

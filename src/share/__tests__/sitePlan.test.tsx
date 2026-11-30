@@ -1,6 +1,6 @@
 // The site plan (PDF and DA pack) and the plan's setback lines draw the whole building footprint:
 // every level that sits on the ground, not the lowest level alone, and measure to the boundary
-// from the same outlines Earthworks › Place and Approvals › Checks use. A made-up split level on
+// from the same outlines Design › Ground › Place and Review › Checks use. A made-up split level on
 // the tilted-plane test block.
 
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -63,11 +63,11 @@ describe('a split level beside the lowest level', () => {
   const plan = splitBeside()
   const input: PlanSetInput = { plan, survey, siteArea: terrain.stats.area, earthworks: null, up: 'house', paper: 'A3', title: 'Split', date: '27 November 2026' }
 
-  // Earthworks › Place: each side from the nearest level.
+  // Design › Ground › Place: each side from the nearest level.
   const house = houseOutline(plan)
   const place = placementInfo(house.rings, plan.placement, survey, terrain, house.names)!
   const placeWest = place.sides.find(s => s.name === 'west')!
-  // Approvals › Checks.
+  // Review › Checks.
   const checks = measure({ plan, survey, terrain, earth: null })
   // What the lowest level alone would give: 3 m more.
   const lowestOnly = setbackDims(house.rings.slice(0, 1), plan.placement, survey).find(d => d.name === 'west')!

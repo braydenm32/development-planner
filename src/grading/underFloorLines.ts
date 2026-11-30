@@ -1,4 +1,4 @@
-// The lines Earthworks › Ground › Under the floor (./UnderTheFloor.tsx) says about each level: what
+// The lines Design › Ground › Levelling › Under the floor (./UnderTheFloor.tsx) says about each level: what
 // its floor type does to the ground under it.
 
 import { floorTypeInfo, FRAMED_FLOOR, isLowestLevel, levelBuildsAs, levelFloorType } from '../plan/floorTypes'

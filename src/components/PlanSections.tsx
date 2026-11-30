@@ -822,8 +822,8 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
       {kind === 'driveway' && (
         <p className="muted small">
           Its levels, grade and street crossing are in{' '}
-          <button className="link" onClick={() => navigate({ kind: 'app', area: 'earthworks', tab: 'driveway', view: 'plan' })}>
-            Earthworks › Driveway
+          <button className="link" onClick={() => navigate({ kind: 'app', area: 'design', tab: 'driveway', view: 'plan' })}>
+            Design › Driveway
           </button>
           .
         </p>
@@ -1004,7 +1004,7 @@ export function SlabBedField({ plan }: { plan: Plan }) {
       <Num label="Depth dug under a slab" unit="mm" value={padDepthFor(plan, 'slab')} min={0} max={1} onCommit={slabBed => setEarthworks({ slabBed })} />
       <p className="muted small">
         The house pad sits this far below the finished floor: the slab and its bed (the site scrape under it). {Math.round(DEFAULT_SLAB_BED * 1000)} mm unless you change it. A
-        waffle pod slab has its own, deeper pad, set under the floor in Earthworks › Ground.
+        waffle pod slab has its own, deeper pad, set under the floor in Design › Ground › Levelling.
       </p>
     </>
   )

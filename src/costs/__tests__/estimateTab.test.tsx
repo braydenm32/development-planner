@@ -1,11 +1,11 @@
-// Costs › Estimate and the Costs strip as drawn, on the example project (a made-up house on the
+// Review › Estimate and the Costs strip as drawn, on the example project (a made-up house on the
 // made-up sample block): one headline with the cross-check under it and the bridge between them
 // under the total, the estimate marked up as a table, and the strip rounded as every strip is.
 
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { exampleProjectText } from '../../example/exampleProject'
-import { areaRoute } from '../../nav/route'
+import { areaRoute, tabRoute } from '../../nav/route'
 import { earthFrom, earthInputs } from '../../plan/useEarthworks'
 import { readSite } from '../../safety/files'
 import { parseProjectFile } from '../../share/project'
@@ -48,7 +48,7 @@ const text = (html: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-describe('Costs › Estimate', () => {
+describe('Review › Estimate', () => {
   setCosts({ open: ['site'] })
   const html = renderToStaticMarkup(<EstimateTab />)
 
@@ -82,7 +82,7 @@ describe('Costs › Estimate', () => {
     const cut = e.lines.find(l => l.id === 'cut')!
     expect(html).toMatch(
       new RegExp(
-        `<div role="row" class="ce-ln-main"><span role="rowheader" class="ce-what"><button class="ce-fold" aria-expanded="false"[^>]*>Dig out \\(cut\\)<small>From Earthworks › Ground</small></button></span><span role="cell" class="ce-qty tnum">${cut.qty.toFixed(1)} m³</span><span role="cell" class="ce-rate tnum">\\$55/m³</span><span role="cell" class="ce-amt tnum">\\${money(cut.amount)}</span></div>`,
+        `<div role="row" class="ce-ln-main"><span role="rowheader" class="ce-what"><button class="ce-fold" aria-expanded="false"[^>]*>Dig out \\(cut\\)<small>From Design › Ground</small></button></span><span role="cell" class="ce-qty tnum">${cut.qty.toFixed(1)} m³</span><span role="cell" class="ce-rate tnum">\\$55/m³</span><span role="cell" class="ce-amt tnum">\\${money(cut.amount)}</span></div>`,
       ),
     )
     // The totals are rows of the same table.
@@ -102,7 +102,7 @@ describe('Costs › Estimate', () => {
 })
 
 describe('the Costs strip', () => {
-  const strip = (shown = {}) => renderToStaticMarkup(<CostsStrip d={d} route={areaRoute('costs')} shown={shown} onOverview={() => {}} overviewOpen={false} />)
+  const strip = (shown = {}) => renderToStaticMarkup(<CostsStrip d={d} route={tabRoute(areaRoute('review'), 'review', 'estimate')} shown={shown} onOverview={() => {}} overviewOpen={false} />)
 
   it('rounds the total as every strip and the Overview do, with the dollars on a hover (LD-27, AX-35)', () => {
     const t = text(strip())

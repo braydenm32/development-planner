@@ -1,4 +1,4 @@
-// Approvals › BASIX: a checklist that gets the person ready for the official BASIX tool. It reads what
+// Review › BASIX: a checklist that gets the person ready for the official BASIX tool. It reads what
 // it can off the plan (orientation, glazing, floor and roof areas, the tank) and asks for the rest
 // (insulation, hot water, heating, cooling, lighting, pool). No score, no stars, no certificate.
 
@@ -89,8 +89,8 @@ function Basix({ d }: { d: Loaded }) {
       </ul>
       <p className="muted small">
         Windows and glass doors count where they sit on an outside wall: sliding, bifold and double doors are glass unless you untick Glass door on the door’s card, and any other door counts once you tick it. Give a room the Living, Kitchen or Dining type and its orientation shows. Roof and tank come from{' '}
-        <button className="link" onClick={() => navigate({ kind: 'app', area: 'approvals', tab: 'stormwater', view: 'plan' })}>
-          Approvals › Stormwater
+        <button className="link" onClick={() => navigate({ kind: 'app', area: 'review', tab: 'stormwater', view: 'plan' })}>
+          Review › Stormwater
         </button>
         .
       </p>

@@ -2753,3 +2753,13 @@ button.ov-verdict:hover {
 .panel-explain.on {
   color: var(--accent, #2346d0);
 }
+
+/* Ground's and Interior's parts, under the panel's title (src/shell/tabs/GroundTab.tsx). */
+.tab-parts {
+  display: flex;
+  margin: 0 0 12px;
+}
+
+.tab-parts button {
+  flex: 1;
+}

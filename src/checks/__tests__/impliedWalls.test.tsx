@@ -28,7 +28,7 @@ describe('implied walls in the checks (LF-05)', () => {
     expect(row.note).toContain('Implied walls aren’t drawn yet')
     // Nothing to point at on the plan (no drawn wall), and it's fixed where the walls are listed.
     expect(row.walls).toEqual([])
-    expect(fixOf(row)!.where).toBe('Earthworks › Walls')
+    expect(fixOf(row)!.where).toBe('Design › Ground › Retaining walls')
   })
 
   it('and on a DA, against the council’s heights', () => {

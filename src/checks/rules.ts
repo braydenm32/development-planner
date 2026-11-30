@@ -584,8 +584,8 @@ function fillFixWords(e: EarthNumbers): string {
   const over = Math.ceil((e.fillOutside - 1) * 100) / 100
   const k = e.fillOutsideAt?.source?.kind
   if (k === 'driveway' || k === 'piece') return ''
-  if (k === 'bench') return `What would fix it: lower that retaining wall’s level ground by ${m(over)} or more, under Earthworks › Walls.`
-  return `What would fix it: lower the floor by about ${m(over)} (Earthworks › Place), put that part of the house on piers, or move the house uphill. A retaining wall there doesn’t: the ground it holds up is still fill.`
+  if (k === 'bench') return `What would fix it: lower that retaining wall’s level ground by ${m(over)} or more, under Design › Ground › Retaining walls.`
+  return `What would fix it: lower the floor by about ${m(over)} (Design › Ground › Place), put that part of the house on piers, or move the house uphill. A retaining wall there doesn’t: the ground it holds up is still fill.`
 }
 
 /** The cut that breaks its band's limit (or comes nearest to it), in words. */
@@ -625,7 +625,7 @@ function segGap(a: Vec2, b: Vec2, c: Vec2, d: Vec2): number {
 /**
  * hc-retaining-gap: the Housing Code's walls at least 2 m apart (cl 3.30), for walls side by side
  * (tiered down a slope, say). Walls that touch are one wall turning a corner, so they don't count.
- * Walls are named as Earthworks › Walls lists them ("West wall by Living"), the one naming scheme.
+ * Walls are named as Design › Ground › Retaining walls lists them ("West wall by Living"), the one naming scheme.
  */
 /** The drawn retaining walls with the implied ones: what the retaining wall rows measure. */
 const allWalls = (ms: Measures): WallNumbers[] => [...ms.walls, ...ms.implied]
@@ -661,7 +661,7 @@ const noCutFill = (ms: Measures): string =>
 
 /** What an implied wall is, once, where a row counts any. */
 const impliedNote = (ms: Measures): string =>
-  ms.implied.length ? 'Implied walls aren’t drawn yet: the vertical edges of the cut and fill, or the step between two floor levels on the ground, that someone has to build. Earthworks › Walls lists them.' : ''
+  ms.implied.length ? 'Implied walls aren’t drawn yet: the vertical edges of the cut and fill, or the step between two floor levels on the ground, that someone has to build. Design › Ground › Retaining walls lists them.' : ''
 
 /**
  * Which walls are one wall: those that touch, end to end or in a corner, and so on along the chain.
@@ -699,7 +699,7 @@ function wallSpacing(ms: Measures): CheckResult {
     value: close.length ? `${pairs.slice(0, 3).join('; ')}${pairs.length > 3 ? `; and ${pairs.length - 3} more` : ''} apart` : 'Every pair at least 2 m apart, or joined',
     limit: `At least ${m(CDC_WALL_SPACING)} apart`,
     note: close.length
-      ? 'Move the walls apart, or join them into one wall, under Earthworks › Walls. Walls that meet, end to end or at a corner, count as one wall, however far they run.'
+      ? 'Move the walls apart, or join them into one wall, under Design › Ground › Retaining walls. Walls that meet, end to end or at a corner, count as one wall, however far they run.'
       : 'Walls that meet, end to end or at a corner, count as one wall, however far they run.',
     source: HC('cl 3.30'),
     walls: [...new Set(close.flatMap(c => [ms.walls[c.i].id, ms.walls[c.j].id]))],
@@ -962,7 +962,7 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
       status: steep ? 'fail' : 'pass',
       value: e ? battersText(e.cutBatter, e.fillBatter) : noCutFill(ms),
       limit: `No steeper than 1 in ${num(run)}${c.batters.prefer ? ` (1 in ${num(c.batters.prefer)} preferred)` : ''}`,
-      note: steep ? `Set the batters to 1 in ${num(run)} under Earthworks › Ground. The volumes grow.` : undefined,
+      note: steep ? `Set the batters to 1 in ${num(run)} under Design › Ground › Levelling. The volumes grow.` : undefined,
       source: cite(c, c.batters.source),
     })
   }
@@ -1130,7 +1130,7 @@ function lotCheck(ms: Measures): CheckResult {
     status: 'fail',
     value: over.length ? over.map(e => toEdge(e.clearance!, e)).join(', ') : 'A corner of the lot is inside the house',
     limit: 'All of the building inside the lot',
-    note: 'Move the house under Earthworks › Place: type a distance to a side there to slide the house square to it.',
+    note: 'Move the house under Design › Ground › Place: type a distance to a side there to slide the house square to it.',
     source: LOT,
   }
 }
@@ -1181,7 +1181,7 @@ export function waitingWords(c: CheckCounts): string[] {
 }
 
 /**
- * The counts in Approvals › Checks' words, in its order: "1 to fix · 2 to confirm · 1 fact to add ·
+ * The counts in Review › Checks' words, in its order: "1 to fix · 2 to confirm · 1 fact to add ·
  * 2 to remove · 9 OK". Every status is there, so the parts add up to the rows listed; the summary
  * strip, Options › Compare and the DA pack word them the same. With `zeros`, the fixes,
  * confirmations, facts, drawings and OKs show even at 0, so "0 to fix" reads as checked rather than left out.

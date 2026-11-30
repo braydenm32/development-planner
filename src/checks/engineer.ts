@@ -28,4 +28,4 @@ export const needsEngineer = (h: number) => h > ENGINEER_HEIGHT + AT_THE_FIGURE
 export const ENGINEER_NOTE = `Over ${ENGINEER_TEXT}: needs a professional engineer’s certificate.`
 
 /** The same, for a tooltip or a page that should say whose rule it is and that a council's can differ. */
-export const ENGINEER_RULE = `A retaining wall holding back over ${ENGINEER_TEXT} needs a professional engineer’s certificate (${ENGINEER_SOURCE}). A council’s own rule for a DA can differ; Approvals › Checks says so where it does.`
+export const ENGINEER_RULE = `A retaining wall holding back over ${ENGINEER_TEXT} needs a professional engineer’s certificate (${ENGINEER_SOURCE}). A council’s own rule for a DA can differ; Review › Checks says so where it does.`

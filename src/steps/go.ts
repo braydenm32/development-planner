@@ -1,5 +1,5 @@
 // Going to where a step's item is fixed (./model.ts says where): its tab, on its level, with the
-// thing picked and framed on the plan or the tool out; a check's own fix (Approvals › Checks' "Go to
+// thing picked and framed on the plan or the tool out; a check's own fix (Review › Checks' "Go to
 // fix"), or its row; a question opened in the plan's list to answer. The same helpers the panels'
 // own links use: the router, the plan's selection, src/plan/planFocus.ts and the checks' pins.
 
@@ -33,17 +33,17 @@ function focusField(id: string) {
 export function goTo(g: Go) {
   const r = useRouter.getState().route
   if (g.to === 'question') {
-    // The question list sits at the foot of the plan in Design and Earthworks.
-    const here = r.kind === 'app' && (r.area === 'design' || r.area === 'earthworks') && canvasOf(r) === 'plan'
+    // The question list sits at the foot of the plan in Design.
+    const here = r.kind === 'app' && r.area === 'design' && canvasOf(r) === 'plan'
     if (!here) navigate({ ...tabRoute(r, 'design', 'plan'), view: 'plan' })
     askQuestion(g.id)
     return
   }
   if (g.to === 'check') {
-    if (g.fix) navigate({ ...tabRoute(r, g.fix.area, g.fix.tab), view: 'plan' })
+    if (g.fix) navigate({ ...tabRoute(r, g.fix.area, g.fix.tab), item: g.fix.item, view: 'plan' })
     else {
       // Whatever the last step picked is put down: its card would cover this check's pin (LF-09).
-      navigate({ ...tabRoute(r, 'approvals', 'checks'), view: 'plan', sel: undefined })
+      navigate({ ...tabRoute(r, 'review', 'checks'), view: 'plan', sel: undefined })
       // Its row opens in the list and its pin, where it has one, lights on the plan.
       revealCheck(g.id)
     }
