@@ -18,7 +18,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 3.78 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 3.78 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -43,7 +43,7 @@
     "status": "unknown",
     "value": "0.08:1 on an 810 m² lot (gross floor area 62.39 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -467,7 +467,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 3.78 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 3.78 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -492,7 +492,7 @@
     "status": "unknown",
     "value": "0.08:1 on an 810 m² lot (gross floor area 62.39 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -921,7 +921,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 3.78 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 3.78 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -946,7 +946,7 @@
     "status": "unknown",
     "value": "0.08:1 on an 810 m² lot (gross floor area 62.39 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -1375,7 +1375,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 3.78 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 3.78 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -1400,7 +1400,7 @@
     "status": "unknown",
     "value": "0.08:1 on an 810 m² lot (gross floor area 62.39 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -1830,7 +1830,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 3.78 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 3.78 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -1855,7 +1855,7 @@
     "status": "unknown",
     "value": "0.08:1 on an 810 m² lot (gross floor area 62.39 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -2753,7 +2753,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 3.78 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 3.78 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -2997,8 +2997,8 @@
     "title": "Gross floor area",
     "status": "pass",
     "value": "62.39 m² inside the outside walls, one garage space of 18.00 m² left out (92.36 m² to the outside of the walls)",
-    "limit": "352.6 m² on an 810 m² lot",
-    "note": "Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. Check the table against the current text.",
+    "limit": "352.6 m² on an 810 m² lot; the LEP’s 0.3:1 (243.1 m²) is for a DA",
+    "note": "Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. Check the table against the current text. Entered under Lot facts: 0.3:1, or 243.1 m² on this lot: less than the Housing Code allows, but a CDC goes by the Housing Code’s own table. A DA would be held to the LEP.",
     "source": {
      "clause": "Housing Code cl 3.9 (table)",
      "confidence": "read",
@@ -3220,7 +3220,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 3.78 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 3.78 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -3245,7 +3245,7 @@
     "status": "unknown",
     "value": "0.08:1 on an 810 m² lot (gross floor area 62.39 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. The LEP measures this against the whole lot, handle included: enter the title area under Lot facts. Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. The LEP measures this against the whole lot, handle included: enter the title area under Lot facts. Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -3682,7 +3682,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 3.78 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 3.78 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -3707,7 +3707,7 @@
     "status": "unknown",
     "value": "0.08:1 on an 810 m² lot (gross floor area 62.39 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -4136,7 +4136,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 6.78 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 6.78 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -4173,7 +4173,7 @@
     "status": "unknown",
     "value": "0.15:1 on an 810 m² lot (gross floor area 118.67 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -4602,7 +4602,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 6.78 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 6.78 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -4640,7 +4640,7 @@
     "status": "unknown",
     "value": "0.14:1 on 860.0 m² (gross floor area 118.67 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -5083,7 +5083,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 6.78 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 6.78 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -5120,7 +5120,7 @@
     "status": "unknown",
     "value": "0.15:1 on an 810 m² lot (gross floor area 118.67 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -5581,7 +5581,7 @@
     "status": "unknown",
     "value": "0.15:1 on an 810 m² lot (gross floor area 118.67 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -6010,7 +6010,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 8.58 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 8.58 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -6047,7 +6047,7 @@
     "status": "unknown",
     "value": "0.15:1 on an 810 m² lot (gross floor area 118.67 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -6471,7 +6471,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 3.78 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 3.78 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -6496,7 +6496,7 @@
     "status": "unknown",
     "value": "0.08:1 on an 810 m² lot (gross floor area 62.39 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -6950,7 +6950,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 3.78 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 3.78 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -6975,7 +6975,7 @@
     "status": "unknown",
     "value": "0.08:1 on an 810 m² lot (gross floor area 62.39 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -7546,7 +7546,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 3.78 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 3.78 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -7571,7 +7571,7 @@
     "status": "unknown",
     "value": "0.08:1 on an 810 m² lot (gross floor area 62.39 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -8147,7 +8147,7 @@
     "status": "incomplete",
     "value": "Draw the outside walls as a closed outline to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -8172,7 +8172,7 @@
     "status": "unknown",
     "value": "0.00:1 on an 810 m² lot (gross floor area 0.00 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -8624,7 +8624,7 @@
     "status": "unknown",
     "value": "0.08:1 on an 810 m² lot (gross floor area 62.39 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -8842,8 +8842,8 @@
     "title": "Building height",
     "status": "incomplete",
     "value": "Add a roof to check this.",
-    "limit": "8.5 m",
-    "note": "So far: 3.78 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "limit": "8.5 m; the LEP’s 3 m is for a DA",
+    "note": "So far: 3.78 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls. Entered under Lot facts: 3 m: lower than the Housing Code’s 8.5 m, but a CDC goes by the Housing Code’s own limit. A DA would be held to 3 m, which this house is over by 0.78 m.",
     "source": {
      "clause": "Housing Code cl 3.8",
      "confidence": "read",
@@ -9053,7 +9053,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 2.88 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 2.88 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -9078,7 +9078,7 @@
     "status": "unknown",
     "value": "0.08:1 on an 810 m² lot (gross floor area 62.39 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -9506,7 +9506,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 2.88 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 2.88 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -9531,7 +9531,7 @@
     "status": "unknown",
     "value": "0.08:1 on an 810 m² lot (gross floor area 62.39 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -9955,7 +9955,7 @@
     "status": "fail",
     "value": "9.35 m above existing ground",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -9992,7 +9992,7 @@
     "status": "unknown",
     "value": "0.12:1 on an 810 m² lot (gross floor area 95.11 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -10421,7 +10421,7 @@
     "status": "fail",
     "value": "9.35 m above existing ground",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -10459,7 +10459,7 @@
     "status": "unknown",
     "value": "0.12:1 on an 810 m² lot (gross floor area 95.11 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. The LEP measures this against the whole lot, handle included: enter the title area under Lot facts. Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. The LEP measures this against the whole lot, handle included: enter the title area under Lot facts. Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -10901,7 +10901,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 5.33 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 5.33 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -10926,7 +10926,7 @@
     "status": "unknown",
     "value": "0.53:1 on an 810 m² lot (gross floor area 427.49 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -11355,7 +11355,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 5.33 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 5.33 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -11380,7 +11380,7 @@
     "status": "unknown",
     "value": "0.48:1 on 890.0 m² (gross floor area 427.49 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -11823,7 +11823,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 5.33 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 5.33 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -12291,7 +12291,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 3.78 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 3.78 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -12316,7 +12316,7 @@
     "status": "unknown",
     "value": "0.07:1 on 860.0 m² (gross floor area 62.39 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",
@@ -12746,7 +12746,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "9.00 m (B1’s figure for R2; look up this lot’s map value)",
-    "note": "So far: 3.78 m above existing ground. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
+    "note": "So far: 3.78 m above existing ground. Not looked up yet: place the block under Site › Map to read this lot’s Height of Buildings Map, or enter it under Lot facts. Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.",
     "source": {
      "clause": "Wollongong DCP B1 4.1 (LEP map value not looked up)",
      "confidence": "secondary",
@@ -12771,7 +12771,7 @@
     "status": "unknown",
     "value": "0.08:1 on an 810 m² lot (gross floor area 62.39 m²)",
     "limit": "The Floor Space Ratio Map value for this lot",
-    "note": "Enter the map value here once it’s looked up. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
+    "note": "Not looked up yet: place the block under Site › Map to read this lot’s Floor Space Ratio Map, or enter it under Lot facts. Measured against the whole lot, handle included (cl 4.5(3)). Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to 18 m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here. A council may leave out more parking than that.",
     "source": {
      "clause": "Wollongong LEP 2009 cl 4.4(2), 4.5(3)",
      "confidence": "read",

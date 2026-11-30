@@ -50,7 +50,7 @@ export function PlansTab() {
   )
 }
 
-/** The DA pack lives in Approvals now; the plan set still says where, since people look for it here. */
+/** The DA pack is its own Share tab; the plan set still says where, since people look for it here. */
 function DaPackPointer() {
   const go = () => {
     const r = useRouter.getState().route

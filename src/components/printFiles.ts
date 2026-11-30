@@ -156,13 +156,13 @@ export function daPackFile(p: PdfInput): OutFile {
   // The checks as Review › Checks works them out, but always for a DA: the land's flags, then the council's rules.
   const trees = checkTreesOf(localFeatures(undefined, true), p.survey.boundary)
   const sun = keptSunFacts({ plan: p.plan, boundary: p.survey.boundary, origin: p.survey.origin, ground: e?.grid ?? p.terrain.grid, date: winterDay() })
-  const measures = measure({ plan: p.plan, survey: p.survey, terrain: p.terrain, earth: p.earth, trees, sun, dem: !!projectsNow().opened?.survey?.dem })
+  const measures = { ...measure({ plan: p.plan, survey: p.survey, terrain: p.terrain, earth: p.earth, trees, sun, dem: !!projectsNow().opened?.survey?.dem }), planning }
   const council = activeCouncil(measures.settings)
   // A DA is checked against a council's rules. With no council switched on there are none, so the
   // pack carries the checks the app does have, the Housing Code's (as Review › Checks lists
   // them on the CDC route), and its controls sheet is named for them, not left empty.
   const rules = council ? 'da' : 'cdc'
-  const checks = [...(planning ? mapChecks(planning, rules) : []), ...runChecks(measures, rules, council?.id ?? null)]
+  const checks = [...(planning ? mapChecks(planning, rules, measures) : []), ...runChecks(measures, rules, council?.id ?? null)]
   const pdf = daPackPdf({
     ...base,
     earthworks: base.earthworks && e ? { ...base.earthworks, maxCut: e.maxCut, maxFill: e.maxFill } : base.earthworks,

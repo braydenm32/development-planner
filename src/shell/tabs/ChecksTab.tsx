@@ -17,6 +17,7 @@ import { useChecks, type Checks as ChecksData } from '../../checks/useChecks'
 import { Termed } from '../../guide/Term'
 import { foldedText, groupBadges, groupChecks, isLoud, pinNumbers, verdictOf, WORD_OF, WORD_TEXT, type Group } from '../../checks/topics'
 import { fixOf, targetOf, type CheckTarget } from '../../checks/targets'
+import { lepValue } from '../../checks/lep'
 import { routeDifferences } from '../../checks/differ'
 import { clearCheckPins, hoverCheck, pickCheck, pointedRow, setCheckPins, useChecksPointing, type Pin } from '../../checks/pointStore'
 import { MiniPlan } from '../../checks/MiniPlan'
@@ -142,7 +143,7 @@ function Checks({ d }: { d: Loaded }) {
               <CheckRow key={r.id} r={r} n={numbers.get(r.id)} placed={!!targets[r.id]} differ={differs.get(r.id)}>
                 {r.id === askStreet && <StreetPick m={c.measures} s={s} />}
                 {r.id === 'da-fsr' && r.status === 'unknown' && <MapFact what="fsr" />}
-                {r.id === 'da-height' && r.status !== 'incomplete' && s.lepHeight === undefined && <MapFact what="height" />}
+                {r.id === 'da-height' && r.status !== 'incomplete' && !lepValue(c.measures, 'height') && <MapFact what="height" />}
               </CheckRow>
             )}
           />
@@ -400,7 +401,7 @@ function MapFact({ what }: { what: 'fsr' | 'height' }) {
           </button>
         ) : (
           <button className="link" onClick={() => navigate({ kind: 'app', area: 'site', tab: 'map', view: 'plan' })}>
-            Look it up: put the block on Site › Map
+            {facts ? 'Read the planning maps again under Site › Map' : 'Not looked up yet: put the block on Site › Map'}
           </button>
         )}
       </div>
@@ -414,11 +415,14 @@ function LotFacts({ m, s, council, pathway, open, onToggle }: { m: Measures; s: 
   const needsFront = s.frontEdge === undefined
   const sketch = useProjects().opened?.survey?.sketch
   const da = pathway === 'da' && !!council
-  const missing = [needsFront, da && !!council?.fsr && s.lepFsr === undefined, da && !!council?.height && s.lepHeight === undefined].filter(Boolean).length
+  // The planning maps fill in the LEP's values once the block is placed; typing one here overrides the map.
+  const lepH = lepValue(m, 'height')
+  const lepF = lepValue(m, 'fsr')
+  const missing = [needsFront, da && !!council?.fsr && !lepF, da && !!council?.height && !lepH].filter(Boolean).length
   const shown = open ?? needsFront
   // Until the map value is entered, the council's own figure if its DCP has one; blank (0) for a council whose DCP has none.
   const k = activeCouncil(s)
-  const height = s.lepHeight ?? (k ? (k.height?.fallback?.max ?? 0) : 9)
+  const height = lepH?.value ?? (k ? (k.height?.fallback?.max ?? 0) : 9)
   const edgeOptions = [{ id: -1, label: 'Not set' }, ...m.edges.map(e => ({ id: e.index, label: `${e.label} · ${e.length.toFixed(2)} m` }))]
   return (
     <section className={`check-group lot-facts${missing ? ' fact' : ''}${shown ? ' open' : ''}`}>
@@ -465,7 +469,8 @@ function LotFacts({ m, s, council, pathway, open, onToggle }: { m: Measures; s: 
           <div className="muted small">Survey boundary {m.lotArea.toFixed(1)} m²</div>
           <Num label="Title area" value={s.titleArea ?? m.lotArea} unit="m²" decimals={1} min={1} onCommit={v => setCheckSettings({ titleArea: v })} />
           <Num label="LEP height limit" value={height} unit="m" decimals={1} min={0} onCommit={v => setCheckSettings({ lepHeight: v > 0 ? v : undefined })} />
-          <Num label="LEP floor space ratio" value={s.lepFsr ?? 0} unit=":1" decimals={2} min={0} onCommit={v => setCheckSettings({ lepFsr: v > 0 ? v : undefined })} />
+          <Num label="LEP floor space ratio" value={lepF?.value ?? 0} unit=":1" decimals={2} min={0} onCommit={v => setCheckSettings({ lepFsr: v > 0 ? v : undefined })} />
+          {(lepH?.from === 'map' || lepF?.from === 'map') && <div className="muted small">From the NSW planning map for your lot. Type a value to use your own instead.</div>}
         </div>
       )}
     </section>

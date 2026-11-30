@@ -23,6 +23,7 @@ import {
   type SetbackRule,
 } from './councils/types'
 import { WOLLONGONG } from './councils/wollongong'
+import { lepValue, lepSource, noMapWords } from './lep'
 import { crossingChecks, isDriveCheck } from './crossing'
 import { battersText, isRetained } from '../plan/batters'
 import { GFA_CAR_SPACE } from '../plan/keyNumbers'
@@ -373,6 +374,12 @@ function housingCode(ms: Measures): CheckResult[] {
   }
 
   const gfa = hcMaxGfa(area)
+  // The LEP's mapped controls don't bind a CDC, but they're shown beside the Housing Code's own where they're stricter.
+  const lepFsr = lepValue(ms, 'fsr')
+  const fsrArea = s.titleArea && s.titleArea > area + 0.5 ? s.titleArea : area
+  const lepGfa = lepFsr && lepFsr.value * fsrArea < gfa - 1e-6 ? { fsr: lepFsr, area: lepFsr.value * fsrArea } : null
+  const lepHeight = lepValue(ms, 'height')
+  const lepH = lepHeight && lepHeight.value < 8.5 - 1e-6 ? lepHeight : null
   // Over the limit with no garage named: one car space could still come off, so naming the rooms decides it.
   const garageDecides = ms.gfa > gfa && ms.garageSpace === 0 && ms.gfa - GFA_CAR_SPACE <= gfa
   out.push({
@@ -384,8 +391,13 @@ function housingCode(ms: Measures): CheckResult[] {
       : garageDecides
         ? `${gfaText(ms)}. ${ms.hasRooms ? `Over by ${floorM2(ms.gfa - gfa)} unless a garage comes off: give its room the type Garage or carport` : DRAW.rooms}`
         : gfaText(ms),
-    limit: `${m2(gfa)} on ${lotM2(area)}`,
-    note: GFA_NOTE + ' Check the table against the current text.',
+    limit: `${m2(gfa)} on ${lotM2(area)}${lepGfa ? `; the LEP’s ${lepGfa.fsr.value}:1 (${m2(lepGfa.area)}) is for a DA` : ''}`,
+    note:
+      GFA_NOTE +
+      ' Check the table against the current text.' +
+      (lepGfa
+        ? ` ${lepGfa.fsr.says}, or ${m2(lepGfa.area)} on this lot: less than the Housing Code allows, but a CDC goes by the Housing Code’s own table. A DA would be held to the LEP${ms.hasHouse && ms.gfa > lepGfa.area + 1e-6 ? `, which this house is over by ${floorM2(ms.gfa - lepGfa.area)}` : ''}.`
+        : ''),
     source: HC_TABLE('cl 3.9'),
   })
 
@@ -394,8 +406,12 @@ function housingCode(ms: Measures): CheckResult[] {
     title: 'Building height',
     status: !ms.hasHouse ? 'pass' : atMost(H, 8.5),
     value: ms.hasHouse ? `${m(H)} above existing ground` : undefined,
-    limit: '8.5 m',
-    note: 'Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.',
+    limit: lepH ? `8.5 m; the LEP’s ${num(lepH.value)} m is for a DA` : '8.5 m',
+    note:
+      'Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.' +
+      (lepH
+        ? ` ${lepH.says}: lower than the Housing Code’s 8.5 m, but a CDC goes by the Housing Code’s own limit. A DA would be held to ${num(lepH.value)} m${ms.hasHouse && H > lepH.value + 1e-6 ? `, which this house is over by ${m(H - lepH.value)}` : ''}.`
+        : ''),
     source: HC('cl 3.8'),
   })
 
@@ -833,17 +849,23 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
   const title = s.titleArea && s.titleArea > lot + 0.5 ? s.titleArea : null
 
   if (c.height) {
-    // Until the lot's map value is entered, the DCP's own figure if it has one.
-    const fallback = s.lepHeight === undefined ? c.height.fallback : undefined
-    const lepH = s.lepHeight ?? fallback?.max
+    // The lot's own map value (read from the NSW planning maps, or typed), and until there is one the DCP's figure if it has one.
+    const lep = lepValue(ms, 'height')
+    const fallback = lep ? undefined : c.height.fallback
+    const lepH = lep?.value ?? fallback?.max
+    const base = cite(c, c.height.source)
+    const said = !lep ? `${noMapWords(ms, 'height')} ` : lep.from === 'map' ? `From the ${lep.says}${c.height.fallback ? `, in place of ${c.height.fallback.says} (${m(c.height.fallback.max)})` : ''}. ` : lep.map !== null ? `${lep.says}. ` : ''
     out.push({
       id: 'da-height',
       title: 'Building height',
       status: lepH === undefined ? 'unknown' : !ms.hasHouse ? 'pass' : atMost(H, lepH),
       value: ms.hasHouse ? `${m(H)} above existing ground` : undefined,
-      limit: lepH === undefined ? 'The Height of Buildings Map value for this lot' : `${m(lepH)}${fallback ? ` (${fallback.says}; look up this lot’s map value)` : ' (Height of Buildings Map)'}`,
-      note: `${lepH === undefined ? 'Enter the map value here once it’s looked up. ' : ''}Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.`,
-      source: fallback ? cite(c, fallback.source, ' (LEP map value not looked up)') : cite(c, c.height.source),
+      limit:
+        lepH === undefined
+          ? 'The Height of Buildings Map value for this lot'
+          : `${m(lepH)}${fallback ? ` (${fallback.says}; look up this lot’s map value)` : lep?.from === 'map' ? ' (NSW planning map)' : ' (Height of Buildings Map)'}`,
+      note: `${said}Measured straight down to the natural ground at the roof’s corners and ridges and the tops of the walls.`,
+      source: fallback ? cite(c, fallback.source, ' (LEP map value not looked up)') : lep && (lep.from === 'map' || lep.map !== null) ? lepSource(base, 'height', lep, ms.planning) : base,
     })
   }
 
@@ -879,17 +901,20 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
     const fsrArea = title ?? lot
     // The same gross floor area as the Housing Code row: one definition wherever it is shown.
     const ratio = ms.gfa / fsrArea
+    const lep = lepValue(ms, 'fsr')
+    const base = cite(c, c.fsr.source)
+    const said = !lep ? `${noMapWords(ms, 'fsr')} ` : lep.from === 'map' || lep.map !== null ? `${lep.from === 'map' ? 'From the ' : ''}${lep.says}: ${floorM2(lep.value * fsrArea)} of floor on this lot. ` : ''
     out.push({
       id: 'da-fsr',
       title: 'Floor space ratio',
-      status: s.lepFsr === undefined ? 'unknown' : atMost(ratio, s.lepFsr),
+      status: !lep ? 'unknown' : atMost(ratio, lep.value),
       value: `${ratio.toFixed(2)}:1 on ${title ? m2(title) : lotM2(lot)} (gross floor area ${floorM2(ms.gfa)})`,
-      limit: s.lepFsr === undefined ? 'The Floor Space Ratio Map value for this lot' : `${s.lepFsr.toFixed(2)}:1`,
+      limit: !lep ? 'The Floor Space Ratio Map value for this lot' : `${lep.value.toFixed(2)}:1${lep.from === 'map' ? ' (NSW planning map)' : ''}`,
       note:
-        (s.lepFsr === undefined ? 'Enter the map value here once it’s looked up. ' : '') +
+        said +
         (s.battleAxe && !title ? 'The LEP measures this against the whole lot, handle included: enter the title area under Lot facts.' : 'Measured against the whole lot, handle included (cl 4.5(3)).') +
         ` ${GFA_NOTE} A council may leave out more parking than that.`,
-      source: cite(c, c.fsr.source),
+      source: lep && (lep.from === 'map' || lep.map !== null) ? lepSource(base, 'fsr', lep, ms.planning) : base,
     })
   }
 
@@ -1208,7 +1233,7 @@ export const CDC_LAND =
 
 /** The same note once the planning maps have been read for the placed lot. */
 export const CDC_LAND_MAPPED =
-  'Zone, heritage, bushfire, flood and landslide are read from the NSW planning maps for your lot (below). Other exclusions aren’t checked: the council’s section 10.7 planning certificate says for sure.'
+  'Zone, heritage, bushfire, flood and landslide are read from the NSW planning maps for your lot (below), with the LEP’s height, floor space ratio and minimum lot size. Other exclusions aren’t checked: the council’s section 10.7 planning certificate says for sure.'
 
 /** What the Housing Code checks don't cover yet: shown under the list so a clean run isn't read as approval. */
 export const NOT_CHECKED: { cdc: string[] } = {
