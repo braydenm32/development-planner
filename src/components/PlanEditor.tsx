@@ -127,6 +127,7 @@ import { ChecksPlanLayer } from '../checks/ChecksPlanLayer'
 import { useCommentsPlan } from '../comments/PlanComments'
 import { DrainageLayer } from '../drainage/DrainageLayer'
 import { DrivewayArrows } from './DrivewayArrows'
+import { SweptPathLayer } from './SweptPathLayer'
 import { costsUndoKey } from '../costs/store'
 import { KEY_PAN, PLAN_CANVAS } from '../a11y/planCanvas'
 import { PlanWords } from '../a11y/PlanWords'
@@ -3258,6 +3259,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         <CostsPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
         <ChecksPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
         <DrainageLayer plan={plan} survey={survey} terrain={terrain} S={S} k={k} />
+        <SweptPathLayer plan={plan} survey={survey} S={S} />
         <DrivewayArrows plan={plan} survey={survey} S={S} />
 
         {/* Drawing in progress */}

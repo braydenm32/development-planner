@@ -25,6 +25,7 @@ import {
 import { WOLLONGONG } from './councils/wollongong'
 import { lepValue, lepSource, noMapWords } from './lep'
 import { crossingChecks, isDriveCheck } from './crossing'
+import { allSweptChecks } from './swept'
 import { battersText, isRetained } from '../plan/batters'
 import { GFA_CAR_SPACE } from '../plan/keyNumbers'
 import { m2 as floorM2, siteM2 } from '../shell/format'
@@ -1124,6 +1125,9 @@ const NEEDS: Record<string, Part[]> = {
   'drive-transitions': ['driveway'],
   'drive-scrape': ['driveway'],
   'drive-turn': ['driveway'],
+  // The swept path (./swept.ts).
+  'drive-swept': ['driveway'],
+  'drive-leave': ['driveway'],
 }
 
 /** A tree is measured against the house; retaining walls once there are some, house or not. */
@@ -1169,7 +1173,7 @@ function lotCheck(ms: Measures): CheckResult {
 export function runChecks(ms: Measures, pathway: Pathway, council: CouncilId | null = activeCouncil(ms.settings)?.id ?? null): CheckResult[] {
   const rs = pathway === 'cdc' ? housingCode(ms) : council ? councilChecks(ms, COUNCIL_TABLES[council]) : []
   const crossingCouncil = pathway === 'da' && council ? COUNCIL_TABLES[council] : activeCouncil(ms.settings)
-  const drive = rs.length ? crossingChecks(ms.drives ?? [], crossingCouncil) : []
+  const drive = rs.length ? [...crossingChecks(ms.drives ?? [], crossingCouncil), ...(ms.swept ? allSweptChecks(ms.swept, ms.settings.battleAxe) : [])] : []
   return [...rs, ...drive].map(r => waitForDesign(r, ms))
 }
 

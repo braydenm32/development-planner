@@ -275,6 +275,8 @@ export interface CrossingFacts {
   kerb?: { rl: number; from: 'typed' | 'state' }
   /** Kerb to boundary (m); missing takes the council's standard, or the app's. */
   footpath?: number
+  /** The design car the swept path drives in (src/plan/swept.ts); missing is the B85. */
+  car?: 'B85' | 'B99'
 }
 
 /** Where a driveway's street-end level comes from: the kerb, a surveyed spot level, or a typed RL. */
