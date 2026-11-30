@@ -1,7 +1,6 @@
 /**
  * Design › Ground › Retaining walls. A retaining wall that is selected, or just drawn with the Retaining wall tool,
- * shows its own panel here (RetainingWallPanel, the one the plan's inspector shows). With none
- * selected, every wall is in one list, tallest first: the drawn ones and the ones suggested (or
+ * shows its own panel (RetainingWallPanel) in the plan's one inspector, on the right. Here, every wall is in one list, tallest first: the drawn ones and the ones suggested (or
  * implied by the earthworks), dashed with Add (and Dismiss), named by where they are as Checks
  * name them (a row lights its wall on the plan; on a phone a tap zooms to it). Then a way to add a
  * wall by typing, Draw a wall (while the tool is drawing, its options take the button's place),
@@ -18,14 +17,13 @@ import { undismissAll } from '../../grading/walls'
 import { useSuggestions } from '../../grading/words'
 import { FragmentRow, RetainingToolOptions } from '../../components/PlanSections'
 import { retainedText, useRetainingWalls } from '../../components/planNumbers'
-import { RetainingWallPanel } from '../../components/RetainingWallPanel'
 import { Num, Select } from '../../components/fields'
 import { levelLabel } from '../../components/retainingWords'
 import { ENGINEER_TEXT, needsEngineer } from '../../checks/engineer'
 import { focusLost } from '../../a11y/rowFocus'
 import { OfferSettings } from '../../flow/OfferSettings'
 import { usePhone } from '../../phone/device'
-import { isRetaining, levelById, padLevelOf, sortedLevels } from '../../plan/model'
+import { levelById, padLevelOf, sortedLevels } from '../../plan/model'
 import { usePlan } from '../../plan/store'
 import { hoverWall, takeLastOpened, zoomToWall } from '../../plan/wallFocus'
 import { TYPED_DIRECTIONS, typedEnd, typedStarts, wallCounts, wallRows, type WallRow } from '../../plan/wallList'
@@ -35,10 +33,8 @@ import { Waiting } from './Waiting'
 
 export function RetainingWallsTab() {
   const d = useLoaded()
-  const selection = usePlan(s => s.selection)
   if (!d) return <Waiting />
-  const wall = selection?.type === 'wall' ? d.plan.walls.find(w => w.id === selection.id && isRetaining(w)) : undefined
-  if (wall) return <RetainingWallPanel wall={wall} plan={d.plan} survey={d.survey} terrain={d.terrain} earth={d.earth} />
+  // A wall picked opens its card in the plan's one inspector, on the right (R3, TI-14); the list stays here.
   return (
     <>
       <EarthworksSummary d={d} />

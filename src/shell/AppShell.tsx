@@ -529,13 +529,13 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const subtitle = forTouch((route.tab === MORE ? area.more.subtitle : noCloud && tab.offlineSubtitle ? tab.offlineSubtitle : tab.subtitle) ?? '')
   const hasPanel = !tab.noPanel && !!Body
   const showPanel = hasPanel && !panelHidden
-  // A retaining wall's panel is Design › Ground › Retaining walls there, and the inspector elsewhere.
   const parts = useParts()
+  // A retaining wall's card is the one inspector on the right, as everything picked is (R3, TI-14), with the
+  // tab's panel left as its list; it's the wider card. A tree or another site feature picked opens it too.
   const selRetaining = !!loaded && selection?.type === 'wall' && loaded.plan.walls.some(w => w.id === selection.id && isRetaining(w))
-  const inTab = selRetaining && tabKey === 'design/ground' && parts.ground === 'retaining' && showPanel
-  // While the tab asks about a wall, the tool's own card steps aside.
-  const toolCard = rail && hasToolCard(tool) && tabTool(tabKey, parts) !== tool && !inTab
-  const inspector = !report && inspectorShows(canvasKind, !!loaded, !!selection, inTab)
+  const siteSel = useSiteStore(s => s.selected)
+  const toolCard = rail && hasToolCard(tool) && tabTool(tabKey, parts) !== tool
+  const inspector = !report && inspectorShows(canvasKind, !!loaded, !!selection || !!siteSel, false)
   // A phone's numbers sit at the bottom of the canvas when nothing else is there: one line while
   // editing or turned sideways, and otherwise the line or the card as it was last pulled (PH-04).
   // Showing people full screen shows the house alone: no cost on screen while presenting.
@@ -671,13 +671,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
     lastDrawingSection.current = drawingSection
     if (phone) setPanelHidden(drawingSection)
   }, [drawingSection, phone, setPanelHidden])
-  // Picking a site feature on the plan elsewhere opens Site › Features, where its details are.
-  const siteSel = useSiteStore(s => s.selected)
-  useEffect(() => {
-    if (!siteSel) return
-    const r = useRouter.getState().route
-    if (r.kind === 'app' && !(r.area === 'site' && r.tab === 'features')) navigate(tabRoute(r, 'site', 'features'))
-  }, [siteSel])
+  // A site feature picked on the plan anywhere opens its card in the inspector there (R3), so nothing moves tab.
 
   // Into another area, a selection goes only where it can be worked on; elsewhere it's put down,
   // so its card doesn't stay open beside a panel that has nothing to do with it.
@@ -790,7 +784,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
                   <header>
                     <div>
                       <h2>{tab.label}</h2>
-                      {!inTab && subtitle && <p className="muted">{subtitle}</p>}
+                      {subtitle && <p className="muted">{subtitle}</p>}
                     </div>
                     <button
                       className={`icon-button panel-explain${explainOn ? ' on' : ''}`}

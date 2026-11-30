@@ -6,14 +6,14 @@ import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { Select } from '../components/fields'
 import { AREA_KINDS, SKETCH_COLOURS, SKETCH_NAME_MAX, WALL_PRESETS, levelById, type Plan, type SketchColour, type SketchItem } from '../plan/model'
-import { copySelected, deleteSelected } from '../plan/editActions'
+import { copySelected } from '../plan/editActions'
 import { usePlan } from '../plan/store'
 import { clearSketchWithReview, colourSketch, makeArea, makeRetainingWall, makeWalls } from './actions'
 import { sketchCentre, sketchClosed, sketchLength, sketchToOutline, sketchToSegments } from './geometry'
 import { colourOf, sketchLegend, SKETCH_PAINT } from './colours'
 import { setSketchName, sketchOf } from './ops'
 import { useSketch, type SketchMode } from './store'
-import { paintStyle, SKETCH_NAMES } from './useSketchLayer'
+import { paintStyle } from './useSketchLayer'
 import '../components/finishing.css'
 import './sketch.css'
 
@@ -181,7 +181,6 @@ export function SketchSelection({ item, plan, survey, terrain }: { item: SketchI
   const preset = housePresets.find(p => p.kind === wallStyle.kind && p.thickness === wallStyle.thickness)
   return (
     <section className="selection sketch-selection">
-      <h2>{SKETCH_NAMES[item.kind]}</h2>
       <dl className="stats">
         {facts(item).map(([label, value]) => (
           <Fragment key={label}>
@@ -246,9 +245,6 @@ export function SketchSelection({ item, plan, survey, terrain }: { item: SketchI
       <div className="row">
         <button className="secondary" onClick={() => copySelected()}>
           Copy
-        </button>
-        <button className="secondary danger" onClick={() => deleteSelected()}>
-          Delete
         </button>
       </div>
       <div className="row">

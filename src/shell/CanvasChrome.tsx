@@ -27,6 +27,14 @@ import { PhotoViewButton } from '../photoview/PhotoLayer'
 import { useWalk } from '../walk/walkStore'
 import { setTapMeasure, useTapMeasureOn } from '../phone/tapMeasure'
 import { findSelection } from './selection'
+import { InspectorHead } from '../components/InspectorHead'
+import { inspectorHead, retainingTitle } from '../components/inspector'
+import { deleteSelected } from '../plan/editActions'
+import { cancelNewRetaining, useRetaining } from '../plan/retainingSession'
+import { SiteFeatureBody } from '../site/SiteFeaturesPanel'
+import { removePickedFeature, useSelectedFeature } from '../site/picked'
+import { featureName } from '../site/model'
+import { useSiteStore } from '../site/store'
 import { hasToolCard } from './toolCard'
 import { pickEarthworksTool, toolCardLabel } from './toolHome'
 import { useOnGroundTabs } from './parts'
@@ -247,16 +255,26 @@ function useFocusBackToPlan(shown: boolean) {
  */
 export function Inspector({ d, readOnly = false, wide = false, elsewhere }: { d: Loaded; readOnly?: boolean; wide?: boolean; elsewhere?: { text: string; label: string; go: () => void } }) {
   const selection = usePlan(s => s.selection)
-  const shown = !!selection && !!findSelection(d.plan, selection.id)
+  const extra = usePlan(s => s.extra)
+  const newWall = useRetaining(s => s.newWall)
+  const pieces = useRetaining(s => s.run.length)
+  const feature = useSelectedFeature()
+  const onPlan = !!selection && !!findSelection(d.plan, selection.id)
+  const shown = onPlan || (!selection && !!feature)
   useFocusBackToPlan(shown)
-  if (!selection || !shown) return null
-  const panel = <SelectionPanel plan={d.plan} survey={d.survey} terrain={d.terrain} earth={d.earth} />
+  if (!shown) return null
+  // One header for whatever is picked (R3): what kind of thing, its name, Delete and Close.
+  const isNew = onPlan && selection!.type === 'wall' && newWall === selection!.id && !extra.length
+  const head = onPlan ? inspectorHead(d.plan, selection!, extra, retainingTitle(isNew, pieces)) : feature ? { kind: 'Site feature', name: featureName(feature) } : null
+  if (!head) return null
+  const close = () => (onPlan ? usePlan.getState().select(null) : useSiteStore.getState().select(null))
+  const del = readOnly ? undefined : onPlan ? (isNew ? cancelNewRetaining : () => void deleteSelected()) : () => removePickedFeature(feature!)
+  const delLabel = onPlan ? (isNew && pieces > 1 ? `Delete all ${pieces} pieces` : 'Delete') : 'Remove'
+  const panel = onPlan ? <SelectionPanel plan={d.plan} survey={d.survey} terrain={d.terrain} earth={d.earth} /> : <SiteFeatureBody f={feature!} />
   return (
     <aside className={`float-card inspector${wide ? ' wide' : ''}${readOnly ? ' read-only' : ''}`} aria-label="Selection" tabIndex={-1} data-esc-owner>
       <div className="sheet-grab" aria-hidden="true" />
-      <button className="icon-button inspector-close" onClick={() => usePlan.getState().select(null)} aria-label="Close (clear the selection)" title="Close (Esc)">
-        <Icon name="x" size={16} />
-      </button>
+      <InspectorHead head={head} onDelete={del} deleteLabel={delLabel} onClose={close} />
       {readOnly ? (
         <ViewLock after why={elsewhere}>
           {panel}
@@ -264,7 +282,7 @@ export function Inspector({ d, readOnly = false, wide = false, elsewhere }: { d:
       ) : (
         <>
           {panel}
-          <TransformTools plan={d.plan} />
+          {onPlan && <TransformTools plan={d.plan} />}
         </>
       )}
     </aside>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
 import { DEFAULT_BENCH, earthworksOf, levelById, padLevelOf, sortedLevels, wallLength, type Plan, type Retain, type SideLevel, type Wall } from '../plan/model'
-import { deleteSelection, moveWall, setWallLength, updateWall } from '../plan/ops'
+import { moveWall, setWallLength, updateWall } from '../plan/ops'
 import { wallLengthProblem } from '../plan/wallJoins'
 import { housePadRL, MIN_BENCH, sideRL } from '../plan/platforms'
 import { gapShift, HOUSE_WALL_NOTE } from '../plan/retainOffer'
@@ -28,7 +28,8 @@ import {
   type RetainingSection,
   type Side,
 } from '../plan/retaining'
-import { answerRunHeight, cancelNewRetaining, keepAskedHeights, keepNewRetaining, setEarthSide, startSidePick, stopSidePick, tidyRetain, useRetaining } from '../plan/retainingSession'
+import { retainingTitle } from './inspector'
+import { answerRunHeight, keepAskedHeights, keepNewRetaining, setEarthSide, startSidePick, stopSidePick, tidyRetain, useRetaining } from '../plan/retainingSession'
 import { wallChange, wallChangeText } from '../plan/wallChange'
 import { showChanged } from '../plan/wallFocus'
 import { useCosts } from '../costs/store'
@@ -82,10 +83,11 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
   useEffect(() => () => showChanged(null), [])
   // Opened from the keyboard (a list row, Add wall, typed add), focus would drop to the page as the
   // list goes: it lands on the panel's heading instead (AP-08).
-  const headRef = useRef<HTMLHeadingElement>(null)
+  // The heading is the inspector's own (src/components/InspectorHead.tsx), above this panel.
+  const ref = useRef<HTMLElement>(null)
   useEffect(() => {
     wallPanelOpened(w.id)
-    if (focusLost()) headRef.current?.focus()
+    if (focusLost()) ref.current?.closest('.inspector')?.querySelector<HTMLElement>('.inspector-head h2')?.focus()
   }, [w.id])
   const change = useMemo(() => (earth && !insideHouse(w, plan) ? wallChange(plan, w, survey, terrain.grid, earth, costs) : null), [plan, w, survey, terrain, earth, costs])
 
@@ -112,7 +114,8 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
   const compass = (s: Side) => bearingName(sideBearing(w, s, plan))
   // A new run that turns corners: one compass name can't hold for every piece, so its sides are
   // named by the bend (TI-15), the same for each piece; uphill still shows by the arrow.
-  const run = useRetaining(s => (s.newWall === w.id ? s.run : []))
+  // The same empty list each time, or the store's selector never settles (React loops on a new array).
+  const run = useRetaining(s => (s.newWall === w.id ? s.run : NO_RUN))
   const bend = useMemo(() => runBend(run.map(id => plan.walls.find(x => x.id === id)).filter((x): x is Wall => !!x)), [run, plan])
   const sideName = (s: Side) =>
     bend ? `${s === bend ? 'Inside' : 'Outside'} of the bend` : uphill ? `${s === uphill ? 'Uphill' : 'Downhill'} (${compass(s)})` : `${cap(compass(s))} side`
@@ -234,9 +237,8 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
   }
 
   return (
-    <section className="rw-panel" aria-label={isNew ? 'New retaining wall' : 'Retaining wall'}>
+    <section ref={ref} className="rw-panel" aria-label={retainingTitle(isNew, pieces)}>
       <header className="rw-head">
-        <h2 ref={headRef} tabIndex={-1}>{isNew ? (pieces > 1 ? `New retaining wall · ${pieces} pieces` : 'New retaining wall') : 'Retaining wall'}</h2>
         <p>
           {picking
             ? forTouch('Click the plan on the side the earth is on.')
@@ -433,24 +435,11 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
             <button type="button" className="rw-btn rw-pri" onClick={keepNewRetaining}>
               Done
             </button>
-            <button type="button" className="rw-btn rw-danger" onClick={cancelNewRetaining}>
-              {pieces > 1 ? `Delete all ${pieces} pieces` : 'Delete'}
-            </button>
           </>
         ) : (
           <>
             <button type="button" className="rw-btn rw-pri" onClick={() => st.select(null)}>
               Done
-            </button>
-            <button
-              type="button"
-              className="rw-btn rw-danger"
-              onClick={() => {
-                st.commit(p => deleteSelection(p, { type: 'wall', id: w.id }))
-                st.select(null)
-              }}
-            >
-              Delete
             </button>
           </>
         )}
@@ -460,6 +449,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
 }
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
+const NO_RUN: string[] = []
 
 
 /** A side's two-line label under the section. */

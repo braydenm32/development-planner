@@ -1328,6 +1328,50 @@ button.chip:hover .chip-label {
   z-index: 1;
 }
 
+/* The one header every picked thing's card has (R3): its kind, its name, Delete and Close. It stays
+   at the top as the card scrolls, so Close is always in reach. */
+.inspector-head,
+.float-card > header.inspector-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  justify-content: flex-start;
+  padding: 12px 44px 8px 16px;
+  background: var(--panel, var(--bg));
+  border-bottom: 1px solid var(--line);
+}
+
+.inspector-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.inspector-kind {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.inspector-head h2 {
+  margin: 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.inspector-head .inspector-delete {
+  flex: none;
+  margin-top: 14px;
+}
+
+.inspector-head .inspector-close {
+  top: 12px;
+}
+
 /* Site › Features and a retaining wall's card have the most to read: a wider panel, so long names
    and the card's choices sit on one line or wrap, never scroll sideways (AppShell keeps the plan clear of it). */
 .float-col.wide {
