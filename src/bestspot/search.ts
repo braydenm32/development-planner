@@ -4,7 +4,9 @@
 // them, and the top three that aren't the same spot twice are kept.
 
 import type { Vec2 } from '../lib/geom'
-import { fullyChecked, scoreSpot, spotsToTry, turnsToTry, type SpotScore, type SpotSetup } from './score'
+import { scoreChunk } from './chunk'
+import { scoreOnWorkers, workersHere } from './pool'
+import { fullyChecked, spotsToTry, turnsToTry, type SpotScore, type SpotSetup } from './score'
 
 /** At most this many spot-and-turn tries: a few seconds on an ordinary laptop. */
 export const MAX_TRIES = 12000
@@ -51,6 +53,8 @@ export interface SearchOptions {
   /** Override the grid step (tests). */
   step?: number
   timeLimit?: number
+  /** Score on the page's own thread even where background workers could be used. */
+  onPage?: boolean
 }
 
 /** The grid step that keeps the tries within MAX_TRIES. */
@@ -91,33 +95,50 @@ export async function findBestSpots(setup: SpotSetup, o: SearchOptions = {}): Pr
   const limit = o.timeLimit ?? TIME_LIMIT
   const start = now()
   let mark = start
-  const cells: HeatCell[] = []
-  const scored: SpotScore[] = []
+  let cells: HeatCell[] = []
+  let scored: SpotScore[] = []
   let tried = 0
   let stopped = false
-  for (const at of spots) {
-    let best: number | null = null
-    for (const r of turns) {
-      const s = scoreSpot(setup, at, r)
-      tried++
-      if ('total' in s) {
-        scored.push(s)
-        if (best === null || s.total > best) best = s.total
-      }
-    }
-    cells.push({ at, score: best })
-    if (now() - mark > slice) {
-      // Most of the work, out of 0.9: the finalists' checks are the rest.
-      o.onProgress?.((0.9 * tried) / total)
-      await pause()
+  // On the computer's spare cores where it has them: the same scores, sooner, and the page stays free.
+  let spread = false
+  if (!o.onPage && workersHere() > 0) {
+    try {
+      const r = await scoreOnWorkers(setup, spots, turns, {
+        timeLimit: limit,
+        cancelled: o.cancelled,
+        onDone: n => o.onProgress?.((0.9 * n) / Math.max(1, spots.length)),
+      })
+      if (!r) return null
+      cells = r.best.map((score, i) => ({ at: spots[i], score }))
+      scored = r.scored
+      tried = r.spots * turns.length
+      stopped = r.stopped
+      spread = true
+    } catch {
+      // No workers after all (an old browser, a blocked script): score on the page, as before.
       if (o.cancelled?.()) return null
-      mark = now()
-      if (mark - start > limit) {
-        stopped = true
-        break
+    }
+  }
+  if (!spread) {
+    for (const at of spots) {
+      const one = scoreChunk(setup, [at], turns)
+      tried += turns.length
+      for (const s of one.scored) scored.push(s)
+      cells.push({ at, score: one.best[0] })
+      if (now() - mark > slice) {
+        // Most of the work, out of 0.9: the finalists' checks are the rest.
+        o.onProgress?.((0.9 * tried) / total)
+        await pause()
+        if (o.cancelled?.()) return null
+        mark = now()
+        if (mark - start > limit) {
+          stopped = true
+          break
+        }
       }
     }
   }
+  mark = now()
   // Every check on the best few, which can change their order.
   const finalists = bestDistinct(scored, FINALISTS)
   const checked: SpotScore[] = []
