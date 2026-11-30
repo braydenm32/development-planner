@@ -364,7 +364,8 @@ export default function App() {
           </div>
           <div className="legend" aria-label="Key">
             {/* With the cut and fill shown the ground is plain, so the height ramp's key goes too (NU-15). */}
-            {!earthSolid && (
+            {/* …and on flat ground (a sketch block) a ramp from one RL to the same RL says nothing (U13). */}
+            {!earthSolid && site.terrain.stats.maxRL - site.terrain.stats.minRL >= 0.05 && (
               <div className="legend-ramp">
                 <div className="ramp" style={{ background: RAMP_CSS }} />
                 <div className="ramp-labels">

@@ -88,6 +88,7 @@ import { SetbackLines, SetbacksKey } from './SetbackLines'
 import { ShadowPlanLayer, ShadowsKey } from '../sun/ShadowPlan'
 import { useTouchCanvas } from '../phone/device'
 import { forTouch } from '../phone/words'
+import { FoldingHint } from './FoldingHint'
 import { fingerPress, type SelectPress } from '../pointer/fingerPress'
 import { HOLD_MS } from '../phone/holdDrag'
 import { boundsOf, clampToBounds, clearOfSheet, DOUBLE_TAP_ZOOM, isDoubleTap, panBy, PHONE_FIT, pinchView, TAP_SLOP, TOUCH_PICK_PX, zoomAbout, zoomStep, type Pt, type Tap } from '../phone/gestures'
@@ -3352,8 +3353,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {site.notice || notice ? (
           <span className={`notice${site.notice && site.noticeOk ? ' ok' : ''}`}>{site.notice || notice}</span>
         ) : (
-          <span className="muted">
-            {viewOnly
+          <FoldingHint
+            text={viewOnly
               ? (readHint ?? VIEW_HINT[touch?.phone ? 'phone' : 'desk'])
               : forTouch(
                   sections.hint ??
@@ -3370,7 +3371,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
                               : EARTH_SELECT_HINT
                             : (rectRoom.hint ?? sk.hint ?? (tool === 'area' && area === 'earthworks' && areaDefault === 'driveway' ? DRIVEWAY_HINT : HINTS[tool]))),
                 )}
-          </span>
+          />
         )}
       </div>
     </div>

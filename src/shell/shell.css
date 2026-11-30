@@ -558,7 +558,7 @@ body:has(.app-shell) {
   display: flex;
   align-items: center;
   gap: 6px;
-  max-width: 220px;
+  max-width: 280px;
   height: 34px;
   padding: 0 8px 0 12px;
   border: 1px solid var(--line);

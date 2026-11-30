@@ -326,13 +326,23 @@ function OpenOutlineChip({ route, readOnly }: { route: AppRoute; readOnly: boole
   )
 }
 
+/** What the strip waits for before it shows a figure. */
+const BASICS = new Set(['outside walls', 'rooms', 'roof'])
+
 /** The estimate's total, to its tab. */
 function CostChip({ cost, route, readOnly }: { cost: CostHeadline; route: AppRoute; readOnly: boolean }) {
   if (!cost.ready) return null
   // Under the guide for custom-built houses, the figure is a floor: said here as on Costs › Estimate (HO-08).
   const floor = cost.under ? `. A floor, not a budget: custom-built houses like it run ${shortMoney(cost.under.low)} to ${shortMoney(cost.under.high)} (Costs › Estimate)` : ''
   const title = `Likely ${shortMoney(cost.low)} to ${shortMoney(cost.high)}${cost.missing.length ? `. Incomplete: no ${cost.missing.join(', no ')}` : ''}${floor}`
-  const body = (
+  // Until the house has its walls, rooms and a roof, a dollar figure for a bare box misleads (U15):
+  // the strip says what it still needs; Costs › Estimate keeps the working.
+  const needs = cost.missing.filter(m => BASICS.has(m))
+  const body = needs.length ? (
+    <>
+      <span className="chip-label">Estimate</span> <span className="chip-note">needs {needs.length > 1 ? `${needs.slice(0, -1).join(', ')} and ${needs.at(-1)}` : needs[0]}</span>
+    </>
+  ) : (
     <>
       <span className="chip-label">Estimate</span> <b>{shortMoney(cost.total)}</b>
       {cost.under && <span className="chip-note">or more</span>}
