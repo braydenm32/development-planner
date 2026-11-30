@@ -29,6 +29,7 @@ import { sortedLevels } from '../plan/model'
 import { usePlan } from '../plan/store'
 import { useEarthworks, type Earth } from '../plan/useEarthworks'
 import { PresetBar } from '../phone/CanvasBits'
+import { usePresent } from '../present/store'
 import { useCamera } from '../phone/cameraStore'
 import { TouchCanvas, usePhone } from '../phone/device'
 import { useNativeFeel } from '../phone/native'
@@ -187,9 +188,10 @@ export function Viewer({ shared, view: canvas, setView: changeCanvas }: { shared
   }, [showEarth, earth, survey, terrain])
 
   const [overview, setOverview] = useState(false)
-  const [present, setPresenting] = useState(false)
-  const presenting = present && canvas === '3d'
-  // Full screen is for 3D: leaving it ends it.
+  // Present (src/present): full screen is for 3D: leaving it ends it.
+  const presenting = usePresent(s => s.on) && canvas === '3d'
+  const setPresenting = (on: boolean) => (on ? usePresent.getState().start() : usePresent.getState().stop())
+  useEffect(() => () => usePresent.getState().stop(), [])
   const setView = (v: SharedCanvas) => {
     if (v !== '3d') setPresenting(false)
     changeCanvas(v)

@@ -1559,7 +1559,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           drag.current = { type: 'roofVertex', id: r.id, index: i }
           return
         }
-        const m = r.type === 'gable' || r.type === 'skillion' ? roofMarkers(r).findIndex(p => Math.hypot(S(p)[0] - sx, S(p)[1] - sy) < 11) : -1
+        const m = r.type === 'gable' || r.type === 'dutch' || r.type === 'skillion' ? roofMarkers(r).findIndex(p => Math.hypot(S(p)[0] - sx, S(p)[1] - sy) < 11) : -1
         if (m >= 0) {
           if (r.type === 'skillion') commit(p => updateRoof(p, r.id, { lowEdge: m }))
           else {
@@ -3172,11 +3172,11 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           .filter(r => !viewOnly && tool === 'select' && !group && selection?.type === 'roof' && selection.id === r.id)
           .map(r => (
             <g key={`${r.id}-handles`}>
-              {(r.type === 'gable' || r.type === 'skillion') &&
+              {(r.type === 'gable' || r.type === 'dutch' || r.type === 'skillion') &&
                 roofMarkers(r).map((m, i) => {
                   const [x, y] = S(m)
-                  const on = r.type === 'gable' ? !!r.gables[i] : r.lowEdge === i
-                  const label = r.type === 'gable' ? (on ? 'G' : 'H') : on ? 'low' : ''
+                  const on = r.type === 'skillion' ? r.lowEdge === i : !!r.gables[i]
+                  const label = r.type === 'skillion' ? (on ? 'low' : '') : on ? 'G' : 'H'
                   return (
                     <g key={i} className={`roof-marker${on ? ' on' : ''}`}>
                       <circle cx={x} cy={y} r={r.type === 'skillion' && on ? 13 : 9} />

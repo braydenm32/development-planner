@@ -32,7 +32,7 @@ export function toolWords(tool: Tool): string {
   return def ? `${def.label} tool` : ''
 }
 
-const ROOFS = { hip: 'Hip roof', gable: 'Gable roof', skillion: 'Skillion roof', flat: 'Flat roof' }
+const ROOFS = { hip: 'Hip roof', gable: 'Gable roof', skillion: 'Skillion roof', flat: 'Flat roof', dutch: 'Dutch gable roof' }
 const WALLS = { external: 'External wall', internal: 'Internal wall', retaining: 'Retaining wall' }
 
 /** What a selected thing is called: a room's or area's own name, otherwise what it is. */

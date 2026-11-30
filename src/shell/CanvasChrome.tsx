@@ -22,6 +22,7 @@ import { PLAN_NAME_ID } from '../a11y/planCanvas'
 import { toolbarStep } from '../a11y/toolbar'
 import { useCamera } from '../phone/cameraStore'
 import { WalkButton } from '../walk/WalkPanel'
+import { usePresent } from '../present/store'
 import { PhotoViewButton } from '../photoview/PhotoLayer'
 import { useWalk } from '../walk/walkStore'
 import { setTapMeasure, useTapMeasureOn } from '../phone/tapMeasure'
@@ -394,6 +395,8 @@ function PhoneViewSheet({ up, run }: Pick<ControlsProps, 'up' | 'run'>) {
           <ZoomButtons onZoom={dir => useCamera.getState().nudge({ zoom: dir })} />
           <TurnButtons />
           <Ctl icon="rotate" label="Reset camera" onClick={() => run('reset-camera')} />
+          {/* Full screen for showing people (src/present), also on the bar above. */}
+          <Ctl icon="people" label="Present" onClick={() => usePresent.getState().start()} />
           <WalkButton />
           <PhotoViewButton />
           <SunCtl />

@@ -301,7 +301,7 @@ export const AREAS: Area[] = [
         icon: 'cube',
         view: '3d',
         subtitle: 'What the 3D view shows.',
-        keywords: ['view', 'show', 'hide', 'contours', 'spot levels', 'model', 'camera', 'orbit', 'solid'],
+        keywords: ['view', 'show', 'hide', 'contours', 'spot levels', 'model', 'camera', 'orbit', 'solid', 'present', 'full screen', 'quality'],
         features: [
           'show-contours-3d',
           'show-spot-levels-3d',
@@ -327,6 +327,9 @@ export const AREAS: Area[] = [
           'photo-view-sun',
           'photo-view-picture',
           'photo-view-in-file',
+          'present-3d',
+          'look-quality-3d',
+          'look-sky-shadows-3d',
         ],
       },
       {
@@ -602,8 +605,8 @@ export const AREAS: Area[] = [
         label: 'Roofs',
         icon: 'roof',
         subtitle: 'New roofs, and the roofs on the plan.',
-        keywords: ['pitch', 'hip', 'gable', 'skillion', 'eaves', 'overhang'],
-        features: ['new-roof-type', 'new-roof-pitch', 'new-roof-overhang', 'roofs-on-plan', 'roofs-building-height'],
+        keywords: ['pitch', 'hip', 'gable', 'skillion', 'eaves', 'overhang', 'dutch gable', 'gablet', 'dormer'],
+        features: ['new-roof-type', 'new-roof-pitch', 'new-roof-overhang', 'roofs-on-plan', 'roofs-building-height', 'roof-follows-walls', 'roof-dutch-gable', 'roof-dormers'],
       },
       {
         // Furniture and Finishes, one tab (R1), a part at a time.

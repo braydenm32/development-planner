@@ -1,0 +1,86 @@
+// A picked roof's newer fields: whether it follows the walls under it (with Fit to walls again
+// when it doesn't), a Dutch gable's gablet, and its dormers.
+
+import { DEFAULT_GABLET, MAX_GABLET, MIN_GABLET, type RoofGeometry } from '../plan/roof'
+import type { Dormer, Plan, Roof } from '../plan/model'
+import { dormerSides, newDormer } from '../plan/dormers'
+import { roofFollowsWalls } from '../plan/roofFollow'
+import { forTouch } from '../phone/words'
+import { Num, Select } from './fields'
+
+/** Follows the walls, or was reshaped by hand: then a way back. */
+export function RoofWallsNote({ plan, roof, onFit }: { plan: Plan; roof: Roof; onFit: () => void }) {
+  if (roofFollowsWalls(plan, roof)) return <p className="muted small explain">It follows the walls under it: move, add or delete an outside wall and the roof moves with it.</p>
+  return (
+    <>
+      <p className="notice small" role="note">
+        Its outline was changed by hand, so it no longer follows the walls under it.
+      </p>
+      <div className="row">
+        <button className="secondary" onClick={onFit}>
+          Fit to walls again
+        </button>
+      </div>
+    </>
+  )
+}
+
+export function GabletField({ roof, set }: { roof: Roof; set: (patch: Partial<Roof>) => void }) {
+  return (
+    <>
+      <Num label="Gablet height" unit="mm" value={roof.gablet ?? DEFAULT_GABLET} min={MIN_GABLET} max={MAX_GABLET} onCommit={gablet => set({ gablet })} />
+      <p className="muted small">{forTouch('Click')} the G and H markers on the plan to choose which ends have a gablet (G) and which are hipped (H).</p>
+    </>
+  )
+}
+
+const TYPES: { id: Dormer['type']; label: string }[] = [
+  { id: 'gable', label: 'Gable' },
+  { id: 'shed', label: 'Shed (one slope)' },
+]
+
+export function DormerFields({ plan, roof, g, set }: { plan: Plan; roof: Roof; g: RoofGeometry; set: (patch: Partial<Roof>) => void }) {
+  if (roof.type !== 'hip' && roof.type !== 'gable' && roof.type !== 'dutch') return null
+  const dormers = roof.dormers ?? []
+  const sides = dormerSides(plan, roof)
+  const change = (id: string, patch: Partial<Dormer>) => set({ dormers: dormers.map(d => (d.id === id ? { ...d, ...patch } : d)) })
+  const add = newDormer(plan, roof)
+  return (
+    <div className="dormers">
+      <h3>Dormers</h3>
+      {dormers.map((d, k) => {
+        const side = sides.find(s => s.id === d.edge)
+        const options = side ? sides : [{ id: d.edge, label: 'A gable end (move it to a side)', length: 0 }, ...sides]
+        const length = side?.length ?? 0
+        return (
+          <fieldset key={d.id} className="dormer">
+            <legend>Dormer {k + 1}</legend>
+            <Select<number> label="On the" value={d.edge} options={options} onChange={edge => change(d.id, { edge })} />
+            <Select<Dormer['type']> label="Type" value={d.type} options={TYPES} onChange={type => change(d.id, { type, ...(type === 'shed' && d.pitch >= roof.pitch ? { pitch: Math.max(3, Math.min(5, roof.pitch - 5)) } : {}) })} />
+            <Num label="Width" unit="mm" value={d.width} min={0.6} max={Math.max(0.6, length)} onCommit={width => change(d.id, { width })} />
+            {length > 0 && <Num label="Middle, from the left corner" unit="mm" value={d.at * length} min={0} max={length} onCommit={v => change(d.id, { at: v / length })} />}
+            <Num label="Pitch" unit="°" value={d.pitch} min={1} max={75} onCommit={pitch => change(d.id, { pitch })} />
+            <div className="row">
+              <button className="secondary" onClick={() => set({ dormers: dormers.filter(x => x.id !== d.id) })}>
+                Remove dormer
+              </button>
+            </div>
+          </fieldset>
+        )
+      })}
+      {g.issues?.map(t => (
+        <p key={t} className="notice small" role="note">
+          {t}
+        </p>
+      ))}
+      {dormers.length > 0 && <p className="muted small explain">The left corner is on your left looking at that side from outside. A dormer’s own roof counts in the roof area, less the roof it stands on.</p>}
+      {add && (
+        <div className="row">
+          <button className="secondary" onClick={() => set({ dormers: [...dormers, add] })}>
+            Add a dormer
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -62,6 +62,7 @@ import { switchView, type Loaded } from './useSite'
 import { forgetPose, projectKey } from '../phone/camera'
 import { useCamera } from '../phone/cameraStore'
 import { PresetBar, ViewEditSwitch } from '../phone/CanvasBits'
+import { usePresent } from '../present/store'
 import { FinishesButton } from '../finishes/FinishesPanel'
 import { canEdit, TouchCanvas, usePhone, usePhoneMode, useSideways } from '../phone/device'
 import { useStripRoom } from '../sectionStrip/store'
@@ -142,11 +143,11 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
   const mode = usePhoneMode(s => s.mode)
 
   const canvasKind = route.kind === 'app' ? canvasOf(route) : null
-  // Full screen 3D, for showing people: it lasts until Done, or until you go somewhere else.
+  // Present: full screen 3D, for showing people (src/present): it lasts until Done, or until you go somewhere else.
   const where = route.kind === 'app' ? `${route.area}/${route.tab}/${route.view}` : ''
-  const [presentingAt, setPresentingAt] = useState<string | null>(null)
-  const presenting = phone && canvasKind === '3d' && presentingAt === where
-  const setPresenting = (on: boolean) => setPresentingAt(on ? where : null)
+  const presenting = usePresent(s => s.on) && canvasKind === '3d'
+  const setPresenting = (on: boolean) => (on ? usePresent.getState().start() : usePresent.getState().stop())
+  useEffect(() => () => usePresent.getState().stop(), [where])
 
   // The Overview belongs to the area and tab it was opened in: going elsewhere (the phone's bottom
   // bar stays in reach under it) puts it away.
@@ -592,6 +593,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const insets: Insets = useMemo(() => {
     // Turned sideways, a phone's panel and selection dock at the right (phone.css): the plan fits beside them.
     const side = phone && sideways && !report && (showPanel || toolCard || inspector) ? Math.min(360, (typeof window === 'undefined' ? 800 : window.innerWidth) * 0.46) : 0
+    // Presenting, nothing but the camera spots covers the view.
+    if (presenting) return { l: 0, r: 0, t: phone ? 62 : 64, b: 16 }
     if (phone) return { l: rail ? RAIL_CLEAR.phone - 4 : 0, r: (presenting ? 0 : 60) + side, t: 62, b: Math.max((peek ? (peekH || (slim ? 52 : 190)) + 12 : 16) + sunClear, canvasKind === 'print' ? sheetH + 8 : panelClear) }
     if (docked) return { l: 14, r: inspector && !dockInsp ? (wideInspector ? WIDE_W : INSPECTOR_W) + 30 : 16, t: 56, b: Math.max(56, sunClear) }
     const col = showPanel || toolCard ? (report ? COSTS_W : wide ? WIDE_W : PANEL_W) + 14 : 0

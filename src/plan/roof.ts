@@ -1,7 +1,7 @@
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { triangulate } from '../lib/triangulate'
 import { buildingOutline, planarFaces } from './geometry'
-import type { Roof, Wall } from './model'
+import type { Dormer, Roof, Wall } from './model'
 import { straightSkeleton } from './skeleton'
 
 /** Depth of the roof at its edge (fascia and roof sheeting), m. */
@@ -27,6 +27,8 @@ export interface RoofGeometry {
   area: number
   /** Why the roof could not be built, if it couldn't. */
   error: string | null
+  /** What was left off a roof that built (a dormer that doesn't fit), to say beside it. */
+  issues?: string[]
 }
 
 const sub = (a: Vec2, b: Vec2): Vec2 => [a[0] - b[0], a[1] - b[1]]
@@ -189,6 +191,13 @@ class MeshBuilder {
   polygon(ids: number[], flat: Vec2[], out: [number, number, number]) {
     for (const [a, b, c] of triangulate(flat)) this.tri(ids[a], ids[b], ids[c], out)
   }
+  /** A planar polygon given in 3D: flattened onto the plane it's in, then triangulated. */
+  polygon3(ids: number[], pts: [number, number, number][], out: [number, number, number]) {
+    // Drop the axis the plane faces most along.
+    const ax = Math.abs(out[0]) >= Math.abs(out[1]) && Math.abs(out[0]) >= Math.abs(out[2]) ? 0 : Math.abs(out[1]) >= Math.abs(out[2]) ? 1 : 2
+    const keep = [0, 1, 2].filter(k => k !== ax)
+    this.polygon(ids, pts.map(p => [p[keep[0]], p[keep[1]]] as Vec2), out)
+  }
   /** Bottom face and vertical sides of a prism whose top corners are `top`. */
   base(ring: Vec2[], top: number[]) {
     const bottom = ring.map(p => this.add(p[0], p[1], 0))
@@ -276,28 +285,70 @@ function buildRoof(roof: Roof, edge: number): RoofGeometry {
     return { outline, lines: [], mesh: m, height: Math.max(...heights), area, error: null }
   }
 
-  // Hip and gable roofs: every edge slopes at the pitch, except gable ends which stand upright.
-  const gable = simple.edges.map(e => roof.type === 'gable' && !!roof.gables[e])
-  for (let i = 0; i < n; i++) if (gable[i] && gable[(i + 1) % n]) gable[(i + 1) % n] = false
-  const speeds = gable.map(g => (g ? 0 : 1 / tan))
-  let sk
-  try {
-    sk = straightSkeleton(outline, speeds)
-  } catch (e) {
-    return failed(outline, (e as Error).message)
-  }
-  const ids = sk.nodes.map(nd => m.add(nd.p[0], nd.p[1], edge + nd.t + shift))
+  // Hip, gable and Dutch gable roofs: every edge slopes at the pitch, except gable ends which stand upright.
+  const z0 = edge + shift
+  const ends = simple.edges.map(e => (roof.type === 'gable' || roof.type === 'dutch') && !!roof.gables[e])
+  for (let i = 0; i < n; i++) if (ends[i] && ends[(i + 1) % n]) ends[(i + 1) % n] = false
+  let built: SkeletonRoof | string
+  if (roof.type === 'dutch' && ends.some(Boolean)) built = dutchRoof(m, outline, ends, tan, z0, roof.gablet ?? DEFAULT_GABLET)
+  else built = skeletonRoof(m, outline, ends, tan, z0)
+  if (typeof built === 'string') return failed(outline, built)
   m.under(
     simple.pts,
     outline,
-    ids.slice(0, n),
-    outline.map(() => edge + shift),
+    built.corners,
+    outline.map(() => z0),
     edge,
   )
+  // Dormers on the sloping faces: each adds its own roof and covers a little of the main one.
+  let area = built.area
+  const lines = [...built.lines]
+  const issues: string[] = []
+  ;(roof.dormers ?? []).forEach((d, k) => {
+    const i = keptEdge(simple.edges, d.edge)
+    const r = ends[i] ? 'It’s on a gable end: put it on a sloping side.' : addDormer(m, d, simple.pts, i, built.faces[i], tan, z0 + Math.max(0, roof.overhang) * tan)
+    if (typeof r === 'string') issues.push(`Dormer ${k + 1} is left out. ${r}`)
+    else {
+      area += r.area
+      lines.push(...r.lines)
+    }
+  })
+  return { outline, lines, mesh: m, height: built.top, area, error: null, ...(issues.length ? { issues } : {}) }
+}
+
+/** The kept edge (of simplifyRing's) that the plan's edge `e` became part of. */
+function keptEdge(edges: number[], e: number): number {
+  let k = edges.length - 1
+  for (let j = 0; j < edges.length; j++) if (edges[j] <= e) k = j
+  return k
+}
+
+interface SkeletonRoof {
+  /** Mesh ids of the outline's corners, at the eaves, for the underside to join. */
+  corners: number[]
+  area: number
+  lines: [Vec2, Vec2][]
+  top: number
+  /** Each outline edge's sloping face as plan polygons (none for a gable end), for dormers to stand in. */
+  faces: Vec2[][][]
+}
+
+/** A hip or gable roof on `poly` (counter-clockwise), its eaves at height z0; `ends` are upright gable ends. */
+function skeletonRoof(m: MeshBuilder, poly: Vec2[], ends: boolean[], tan: number, z0: number, corners?: number[]): SkeletonRoof | string {
+  const n = poly.length
+  const speeds = ends.map(g => (g ? 0 : 1 / tan))
+  let sk
+  try {
+    sk = straightSkeleton(poly, speeds)
+  } catch (e) {
+    return (e as Error).message
+  }
+  const ids = sk.nodes.map((nd, k) => (corners && k < n ? corners[k] : m.add(nd.p[0], nd.p[1], z0 + nd.t)))
   let area = 0
+  const faces: Vec2[][][] = poly.map(() => [])
   sk.faces.forEach((face, i) => {
-    const p = outline[i]
-    const d = unit(sub(outline[(i + 1) % n], p))
+    const p = poly[i]
+    const d = unit(sub(poly[(i + 1) % n], p))
     const inward: Vec2 = [-d[1], d[0]]
     const out: [number, number, number] = [-inward[0], -inward[1], speeds[i]]
     const flat = face.map(k => [dot(sub(sk.nodes[k].p, p), d), sk.nodes[k].t] as Vec2)
@@ -306,7 +357,11 @@ function buildRoof(roof: Roof, edge: number): RoofGeometry {
       flat,
       out,
     )
-    if (speeds[i] > 0) area += Math.abs(signedArea(face.map(k => sk.nodes[k].p))) / Math.cos(Math.atan(tan))
+    if (speeds[i] > 0) {
+      const plan = face.map(k => sk.nodes[k].p)
+      area += Math.abs(signedArea(plan)) / Math.cos(Math.atan(tan))
+      faces[i].push(plan)
+    }
   })
 
   // Lines worth drawing: skip ones on a gable end, or between two faces in one plane.
@@ -314,16 +369,152 @@ function buildRoof(roof: Roof, edge: number): RoofGeometry {
   const lines: [Vec2, Vec2][] = []
   for (const [a, b] of sk.arcs) {
     const fs = facesOf(a, b)
-    if (fs.some(i => gable[i])) continue
+    if (fs.some(i => ends[i])) continue
     if (fs.length === 2) {
       const [i, j] = fs
-      const di = unit(sub(outline[(i + 1) % n], outline[i]))
-      const dj = unit(sub(outline[(j + 1) % n], outline[j]))
-      const inPlane = dot(di, dj) > 0.9999 && Math.abs(cross(di, sub(outline[j], outline[i]))) < 1e-6
+      const di = unit(sub(poly[(i + 1) % n], poly[i]))
+      const dj = unit(sub(poly[(j + 1) % n], poly[j]))
+      const inPlane = dot(di, dj) > 0.9999 && Math.abs(cross(di, sub(poly[j], poly[i]))) < 1e-6
       if (inPlane) continue
     }
     lines.push([sk.nodes[a].p, sk.nodes[b].p])
   }
-  const height = edge + Math.max(...sk.nodes.map(nd => nd.t)) + shift
-  return { outline, lines, mesh: m, height, area, error: null }
+  return { corners: ids.slice(0, n), area, lines, top: z0 + Math.max(...sk.nodes.map(nd => nd.t)), faces }
+}
+
+/** How tall a Dutch gable's gablet is when the roof doesn't say (m). */
+export const DEFAULT_GABLET = 0.8
+/** The smallest and largest gablet the panel takes (m). */
+export const MIN_GABLET = 0.2
+export const MAX_GABLET = 3
+
+/**
+ * A Dutch gable: a hip roof up to a little below where its hips would first meet, and on top of
+ * that a gable roof whose chosen ends stand upright as small gables (gablets) `gablet` m tall.
+ * Its long faces run on in one plane, so seen from above it covers just what the hip roof would.
+ * A gablet as tall as the roof is a plain gable roof.
+ */
+function dutchRoof(m: MeshBuilder, outline: Vec2[], ends: boolean[], tan: number, z0: number, gablet: number): SkeletonRoof | string {
+  const n = outline.length
+  let hip
+  try {
+    hip = straightSkeleton(outline, outline.map(() => 1 / tan))
+  } catch (e) {
+    return (e as Error).message
+  }
+  // Where the hips first meet: below that, the hip roof is a plain ring round the outline.
+  const first = Math.min(...hip.nodes.slice(n).map(nd => nd.t))
+  const cut = first - Math.max(MIN_GABLET, gablet)
+  if (!(cut > 1e-3)) return skeletonRoof(m, outline, ends, tan, z0)
+  const inner = growRing(outline, -cut / tan)
+  const upper = skeletonRoof(m, inner, ends, tan, z0 + cut)
+  if (typeof upper === 'string') return upper
+  const corners = outline.map(p => m.add(p[0], p[1], z0))
+  const cos = Math.cos(Math.atan(tan))
+  let area = upper.area
+  const lines: [Vec2, Vec2][] = [...upper.lines]
+  const faces = upper.faces.map(f => [...f])
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n
+    const p = outline[i]
+    const d = unit(sub(outline[j], p))
+    const inward: Vec2 = [-d[1], d[0]]
+    const quad = [outline[i], outline[j], inner[j], inner[i]]
+    const ids = [corners[i], corners[j], upper.corners[j], upper.corners[i]]
+    m.polygon(
+      ids,
+      quad.map((q, k) => [dot(sub(q, p), d), k < 2 ? 0 : cut] as Vec2),
+      [-inward[0], -inward[1], 1 / tan],
+    )
+    area += Math.abs(signedArea(quad)) / cos
+    faces[i].push(quad)
+    // The hips up to the cut, and the foot of each gablet.
+    lines.push([outline[i], inner[i]])
+    if (ends[i]) lines.push([inner[i], inner[j]])
+  }
+  return { corners, area, lines, top: upper.top, faces }
+}
+
+/** How far a dormer's front wall stands in from the wall line (m), and how tall it is above the roof there (m). */
+export const DORMER_SETBACK = 0.6
+export const DORMER_FRONT = 1.2
+
+type P3 = [number, number, number]
+
+/**
+ * A dormer on the face of wall-line edge `i` (`wall` is the roof's eaves line, `faces` that
+ * face's plan polygons), as a closed solid standing on the face, whose height at the wall line
+ * is `zWall`. Returns the roof area it adds (its own roof less the main roof it covers) and its
+ * lines for the plan, or why it doesn't fit.
+ */
+function addDormer(m: MeshBuilder, dm: Dormer, wall: Vec2[], i: number, faces: Vec2[][], tan: number, zWall: number): { area: number; lines: [Vec2, Vec2][] } | string {
+  const A = wall[i]
+  const B = wall[(i + 1) % wall.length]
+  const L = Math.hypot(B[0] - A[0], B[1] - A[1])
+  const d = unit(sub(B, A))
+  const nrm: Vec2 = [-d[1], d[0]]
+  const at = (u: number, v: number): Vec2 => [A[0] + d[0] * u + nrm[0] * v, A[1] + d[1] * u + nrm[1] * v]
+  const main = (v: number) => zWall + v * tan
+  const half = Math.max(0.1, dm.width) / 2
+  const uc = Math.min(1, Math.max(0, dm.at)) * L
+  const [u1, u2] = [uc - half, uc + half]
+  const s = DORMER_SETBACK
+  const h = DORMER_FRONT
+  const td = pitchTan(dm.pitch)
+  const zf = main(s)
+  const zt = zf + h
+  const P = (u: number, v: number, z: number): P3 => [...at(u, v), z]
+  let pts: P3[]
+  let solids: { f: number[]; out: P3 }[]
+  let foot: Vec2[]
+  let own: number
+  let lines: [Vec2, Vec2][]
+  const up: P3 = [-nrm[0] * tan, -nrm[1] * tan, 1]
+  if (dm.type === 'shed') {
+    if (td >= tan - 1e-3) return 'A shed dormer’s pitch must be lower than the roof’s.'
+    const vb = s + h / (tan - td)
+    const zb = zt + (vb - s) * td
+    // 0 F1, 1 F2, 2 T1, 3 T2, 4 B1, 5 B2
+    pts = [P(u1, s, zf), P(u2, s, zf), P(u1, s, zt), P(u2, s, zt), P(u1, vb, zb), P(u2, vb, zb)]
+    solids = [
+      { f: [0, 1, 3, 2], out: [-nrm[0], -nrm[1], 0] },
+      { f: [0, 2, 4], out: [-d[0], -d[1], 0] },
+      { f: [1, 5, 3], out: [d[0], d[1], 0] },
+      { f: [2, 3, 5, 4], out: [-nrm[0] * td, -nrm[1] * td, 1] },
+      { f: [0, 4, 5, 1], out: [-up[0], -up[1], -up[2]] },
+    ]
+    foot = [at(u1, s), at(u2, s), at(u2, vb), at(u1, vb)]
+    own = (2 * half * (vb - s)) / Math.cos(Math.atan(td))
+    lines = foot.map((p, k) => [p, foot[(k + 1) % 4]] as [Vec2, Vec2])
+  } else {
+    const zr = zt + half * td
+    const ve = s + h / tan
+    const vr = s + (zr - zf) / tan
+    // 0 F1, 1 F2, 2 T1, 3 T2, 4 R, 5 E1, 6 E2, 7 Rb
+    pts = [P(u1, s, zf), P(u2, s, zf), P(u1, s, zt), P(u2, s, zt), P(uc, s, zr), P(u1, ve, zt), P(u2, ve, zt), P(uc, vr, zr)]
+    solids = [
+      { f: [0, 1, 3, 4, 2], out: [-nrm[0], -nrm[1], 0] },
+      { f: [0, 2, 5], out: [-d[0], -d[1], 0] },
+      { f: [1, 6, 3], out: [d[0], d[1], 0] },
+      { f: [2, 4, 7, 5], out: [-d[0] * td, -d[1] * td, 1] },
+      { f: [3, 6, 7, 4], out: [d[0] * td, d[1] * td, 1] },
+      { f: [0, 5, 7, 6, 1], out: [-up[0], -up[1], -up[2]] },
+    ]
+    foot = [at(u1, s), at(u2, s), at(u2, ve), at(uc, vr), at(u1, ve)]
+    const side = Math.abs(signedArea([at(u1, s), at(uc, s), at(uc, vr), at(u1, ve)]))
+    own = (2 * side) / Math.cos(Math.atan(td))
+    const ridge: [Vec2, Vec2] = [at(uc, s), at(uc, vr)]
+    lines = [...foot.map((p, k) => [p, foot[(k + 1) % foot.length]] as [Vec2, Vec2]), ridge]
+  }
+  // It stands wholly on its face: every corner of its footprint (a hair inside) on that face.
+  const c = foot.reduce((t, p) => [t[0] + p[0] / foot.length, t[1] + p[1] / foot.length], [0, 0] as Vec2)
+  const inside = foot.every(p => {
+    const q: Vec2 = [p[0] + (c[0] - p[0]) * 0.01, p[1] + (c[1] - p[1]) * 0.01]
+    return faces.some(f => pointInPolygon(q[0], q[1], f))
+  })
+  if (!inside) return 'It doesn’t fit on its side of the roof: make it narrower or its pitch lower, or move it along. A steeper roof has more room for one.'
+  const ids = pts.map(p => m.add(p[0], p[1], p[2]))
+  for (const { f, out } of solids) m.polygon3(f.map(k => ids[k]), f.map(k => pts[k]), out)
+  const covered = Math.abs(signedArea(foot)) / Math.cos(Math.atan(tan))
+  return { area: own - covered, lines }
 }

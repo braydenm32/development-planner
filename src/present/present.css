@@ -1,0 +1,62 @@
+/* Present (src/present): the 3D view full screen for showing people. */
+
+/* The way in, beside the camera presets (a phone has it in the View sheet too). */
+.app-shell .preset-bar .present-button {
+  display: inline-flex;
+}
+
+.app-shell .present-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.app-shell .present-bar .preset-done {
+  display: inline-flex;
+}
+
+.app-shell .present-bar .present-step {
+  padding: 0 9px;
+}
+
+.app-shell .present-hint {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text);
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
+  pointer-events: none;
+}
+
+/* The canvas takes the whole window: the bars, the panels and everything floating on the view go,
+   all but the camera spots and the north arrow. */
+.app-shell.presenting {
+  --top-h: 0px;
+  --strip-h: 0px;
+  grid-template-columns: 0 minmax(0, 1fr);
+  padding-top: 0;
+}
+
+.app-shell.presenting :is(.area-rail, .top-bar, .summary-strip, .bottom-bar),
+.app-shell.presenting .shell-main > :not(.scene-keys, .preset-bar, .compass) {
+  display: none;
+}
+
+.app-shell.phone.presenting .present-bar {
+  flex-wrap: nowrap;
+  width: 100%;
+}
+
+.app-shell.phone.presenting .present-bar .present-step {
+  display: none;
+}
+
+.app-shell.phone.presenting .present-hint {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 14px);
+}

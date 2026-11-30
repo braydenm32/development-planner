@@ -31,7 +31,7 @@ export function WallsTab() {
   return d ? <WallsDoorsBody plan={d.plan} /> : <Waiting />
 }
 
-const ROOF_NAMES = { hip: 'Hip roof', gable: 'Gable roof', skillion: 'Skillion roof', flat: 'Flat roof' }
+const ROOF_NAMES = { hip: 'Hip roof', gable: 'Gable roof', skillion: 'Skillion roof', flat: 'Flat roof', dutch: 'Dutch gable roof' }
 
 function RoofList({ plan }: { plan: Plan }) {
   const selection = usePlan(s => s.selection)

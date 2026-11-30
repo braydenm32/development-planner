@@ -33,6 +33,11 @@ import { useWalk } from '../walk/walkStore'
 import { PhotoLayer } from '../photoview/PhotoLayer'
 import { PhotoRig } from '../photoview/PhotoRig'
 import { usePhotoView } from '../photoview/store'
+import { deviceHints, lookOf, pickQuality, useQuality } from '../look/quality'
+import { SceneLook } from '../look/SceneLook'
+import { footprintSegments, groundShade } from '../look/groundShade'
+import { PresentRig } from '../present/PresentRig'
+import { usePresent } from '../present/store'
 
 export interface HoverInfo {
   e: number
@@ -85,6 +90,10 @@ export function SiteView(props: Props) {
   const street = useMemo(() => streetBearingOf(props.plan, props.survey.boundary as Vec2[], terrain.stats.fallBearing), [props.plan, props.survey, terrain])
   // A camera view starts clean: the level read off the ground goes with the old view.
   useEffect(() => useCamera.subscribe((s, prev) => s.command !== prev.command && setPin(null)), [])
+  // How good the picture is against how fast it draws (src/look/quality.ts).
+  const phone = !!touch?.phone
+  const setting = useQuality(s => s.setting)
+  const look = useMemo(() => lookOf(pickQuality(setting, deviceHints(phone)), phone), [setting, phone])
 
   return (
     <>
@@ -95,14 +104,17 @@ export function SiteView(props: Props) {
     <Canvas
       {...sceneProps(sceneSummary(props.plan, terrain.stats))}
       camera={{ position: camPos, fov: 40, near: 0.1, far: span * 50 }}
+      // Soft-edged shadows (each light's shadow radius), and a filmic curve so bright walls and sky
+      // roll off gently instead of clipping to white.
       shadows="percentage"
-      flat
-      dpr={[1, 2]}
+      gl={{ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: TONE_EXPOSURE }}
+      dpr={look.dpr}
       onPointerMissed={touch ? () => setPin(null) : undefined}
     >
-      <color attach="background" args={['#eef1f4']} />
+      {/* The sky and the haze, matched to the light (src/look). */}
+      <SceneLook span={span} />
       {/* A fixed light, or the real sun with the sun study on (src/sun). */}
-      <SceneLights cx={cx} cy={cy} midY={midY} span={span} exaggeration={props.view.exaggeration} phone={!!touch?.phone} />
+      <SceneLights cx={cx} cy={cy} midY={midY} span={span} exaggeration={props.view.exaggeration} look={look} />
       <OrbitControls
         makeDefault
         target={[cx, midY, -cy]}
@@ -113,7 +125,9 @@ export function SiteView(props: Props) {
       <Compass compassRef={props.compassRef} />
       <SnapshotGrab />
       {touch && frame && <CameraRig frame={frame} storageKey={touch.projectKey} phone={touch.phone} upBearing={props.upBearing} hasPlan={!!props.plan} />}
-      <Site {...props} refZ={refZ} onPin={touch ? setPin : undefined} />
+      {/* After the camera rig, so a spot is framed with the rig's latest view of the screen. */}
+      <PresentRig />
+      <Site {...props} refZ={refZ} onPin={touch ? setPin : undefined} groundShade={look.groundShade} />
       {pin && <GroundPin pin={pin} />}
       <PhotoRig {...props} refZ={refZ} />
       {props.plan && (
@@ -138,14 +152,19 @@ function Compass({ compassRef }: { compassRef: RefObject<HTMLDivElement | null> 
   return null
 }
 
+/** The filmic curve's exposure: a little over 1 keeps the finishes' colours near what was picked. */
+const TONE_EXPOSURE = 1.1
+
 /** How many contour RLs are labelled in 3D at most: enough to read the fall, few enough to stay light. */
 const MAX_CONTOUR_LABELS = 10
 
-export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground, cutFill, suggested, onPin }: Props & { refZ: number; onPin?: (p: Pin) => void }) {
+export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground, cutFill, suggested, onPin, groundShade: shadeOn }: Props & { refZ: number; onPin?: (p: Pin) => void; groundShade?: boolean }) {
   const { grid, stats } = terrain
   const exag = view.exaggeration
-  // Survey markers and contour numbers poke up through the floors: not while walking through.
-  const walking = useWalk(s => s.active)
+  // Survey markers and contour numbers poke up through the floors: not while walking through,
+  // and not while presenting, which shows the house and not the survey.
+  const presenting = usePresent(s => s.on)
+  const walking = useWalk(s => s.active) || presenting
   // The levels the Show menu leaves on (null: all of them), kept stable so the house isn't rebuilt each frame.
   const hidden = view.hiddenLevels.join(',')
   const levelsShown = useMemo(() => {
@@ -154,7 +173,7 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
     return new Set(plan.levels.filter(l => !off.has(l.id)).map(l => l.id))
   }, [plan, hidden])
 
-  const { surface, sides } = useMemo(() => {
+  const { surface, sides, base, xy } = useMemo(() => {
     const p = solid.positions
     const n = p.length / 3
     const pos = new Float32Array(n * 3)
@@ -185,8 +204,29 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
     const sides = sidesIndexed.toNonIndexed()
     sides.computeVertexNormals()
     sidesIndexed.dispose()
-    return { surface, sides }
+    const xy = new Float32Array(n * 2)
+    for (let i = 0; i < n; i++) {
+      xy[2 * i] = p[3 * i]
+      xy[2 * i + 1] = p[3 * i + 1]
+    }
+    return { surface, sides, base: col.slice(), xy }
   }, [solid, refZ, stats.minRL, stats.maxRL, cutFill, grid])
+
+  // The shade where the house meets the ground (src/look/groundShade.ts), painted into the ground's
+  // colours: worked out again only when the outside walls move.
+  const segments = useMemo(() => (plan && shadeOn && view.showHouse ? footprintSegments(plan, survey.origin) : []), [plan, shadeOn, view.showHouse, survey.origin])
+  const segKey = JSON.stringify(segments)
+  useEffect(() => {
+    const attr = surface.getAttribute('color') as THREE.BufferAttribute
+    const out = attr.array as Float32Array
+    const shade = groundShade(xy, JSON.parse(segKey))
+    for (let i = 0; i < shade.length; i++) {
+      out[3 * i] = base[3 * i] * shade[i]
+      out[3 * i + 1] = base[3 * i + 1] * shade[i]
+      out[3 * i + 2] = base[3 * i + 2] * shade[i]
+    }
+    attr.needsUpdate = true
+  }, [surface, base, xy, segKey])
 
   const contourLines = useMemo(() => {
     const build = (major: boolean) => {
@@ -282,7 +322,7 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
             <meshStandardMaterial color="#b49a7c" roughness={1} />
           </mesh>
         )}
-        {view.showContours && (
+        {view.showContours && !presenting && (
           <>
             <lineSegments geometry={contourLines.minor}>
               <lineBasicMaterial color="#5a4a40" transparent opacity={0.35} />
@@ -293,7 +333,7 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
           </>
         )}
         <BoundaryLine survey={survey} ground={ground} refZ={refZ} />
-        {cutFill && suggested && <SuggestedGhosts suggestions={suggested} refZ={refZ} />}
+        {cutFill && suggested && !presenting && <SuggestedGhosts suggestions={suggested} refZ={refZ} />}
         <SiteFeatures3D boundary={survey.boundary} ground={ground} refZ={refZ} trees={view.showTrees} />
         {plan && view.showHouse && (
           <House3D plan={plan} origin={survey.origin} refZ={refZ} showLevels={levelsShown} showRoof={view.showRoof} showFurniture={view.showFurniture} ground={ground} natural={grid} />

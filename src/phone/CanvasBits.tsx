@@ -5,6 +5,8 @@
 import { useCallback, useState, type ReactNode } from 'react'
 import type { ViewSettings } from '../lib/storage'
 import { Icon } from '../nav/icons'
+import { QUALITY_CHOICES, useQuality } from '../look/quality'
+import { PresentBar } from '../present/PresentBar'
 import { PRESETS } from './camera'
 import { useCamera } from './cameraStore'
 import { usePhoneMode } from './device'
@@ -29,7 +31,7 @@ export function ViewEditSwitch() {
 
 interface PresetProps {
   phone: boolean
-  /** Full screen, for showing people (phone only). */
+  /** Present: full screen, for showing people (src/present). */
   presenting: boolean
   setPresenting: (on: boolean) => void
   /** What the Show menu turns on and off; left out, there is no menu. */
@@ -87,9 +89,26 @@ export function ShowMenu({ view, set, levels, phone }: ShowProps & { phone: bool
             <input type="checkbox" checked={view.showFurniture} disabled={!view.showHouse} onChange={e => set({ showFurniture: e.target.checked })} />
             Furniture
           </label>
+          <QualityPick />
         </div>
       )}
     </div>
+  )
+}
+
+/** How good the 3D view looks against how fast it draws (src/look/quality.ts). */
+function QualityPick() {
+  const setting = useQuality(s => s.setting)
+  return (
+    <fieldset className="show-quality">
+      <legend>Picture quality</legend>
+      {QUALITY_CHOICES.map(c => (
+        <label className="check" key={c.id} title={c.tip}>
+          <input type="radio" name="look-quality" checked={setting === c.id} onChange={() => useQuality.getState().set(c.id)} />
+          {c.label}
+        </label>
+      ))}
+    </fieldset>
   )
 }
 
@@ -97,18 +116,18 @@ export function ShowMenu({ view, set, levels, phone }: ShowProps & { phone: bool
 export function PresetBar({ phone, presenting, setPresenting, show, extra }: PresetProps) {
   const active = useCamera(s => s.active)
   const go = useCamera(s => s.go)
+  if (presenting)
+    return (
+      <div className="preset-bar presenting">
+        <PresentBar phone={phone} />
+      </div>
+    )
   return (
-    <div className={`preset-bar${presenting ? ' presenting' : ''}`}>
-      {phone &&
-        (presenting ? (
-          <button className="preset-done" onClick={() => setPresenting(false)}>
-            <Icon name="chevL" size={17} /> Done
-          </button>
-        ) : (
-          <button className="preset-done" onClick={() => setPresenting(true)} aria-label="Show people: full screen" title="Full screen">
-            <Icon name="people" size={18} />
-          </button>
-        ))}
+    <div className="preset-bar">
+      <button className="preset-done present-button" onClick={() => setPresenting(true)} aria-label="Present: full screen, for showing people" title="Present: full screen, for showing people">
+        <Icon name="people" size={18} />
+        {!phone && <span>Present</span>}
+      </button>
       <div className="preset-group" role="group" aria-label="Camera">
         {PRESETS.map(p => (
           <button key={p.id} className={active === p.id ? 'on' : ''} aria-pressed={active === p.id} onClick={() => go(p.id)} title={p.long}>
@@ -117,8 +136,8 @@ export function PresetBar({ phone, presenting, setPresenting, show, extra }: Pre
           </button>
         ))}
       </div>
-      {show && !presenting && <ShowMenu {...show} phone={phone} />}
-      {!presenting && extra}
+      {show && <ShowMenu {...show} phone={phone} />}
+      {extra}
     </div>
   )
 }
