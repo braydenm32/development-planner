@@ -384,17 +384,24 @@ function markCells(mask: Uint8Array, f: Heightfield, m: CellMask) {
   }
 }
 
+/** Platform shapes kept per ground (see prepareEarthworks' `remember`), and how many. */
+const shapes = new WeakMap<Heightfield, Map<string, { mask: Uint8Array; dist: Float32Array }>>()
+const SHAPES_KEPT = 48
+
 export function prepareEarthworks(
   natural: Heightfield,
   boundary: Vec2[],
   platforms: Platform[],
   opts: EarthworksOptions,
   barriers: Barrier[] = [],
+  /** Keep each platform's shape for the next call on this ground (the plan's own earthworks, reworked at every change). */
+  remember = false,
 ): PreparedEarthworks {
   const { nx, ny, cell, x0, y0 } = natural
   const { inside, edgeNear } = siteMask(natural, boundary)
   const blocked = barriers.length ? blockedSteps(natural, barriers) : null
-  const prepared = platforms.map(pf => {
+  /** Where the platform is level, and how far every node is past its level edge. */
+  const shapeOf = (pf: Platform): { mask: Uint8Array; dist: Float32Array } => {
     const mask = new Uint8Array(nx * ny)
     if (pf.include.length) {
       // Only the nodes within the rings' box can be inside them.
@@ -438,6 +445,26 @@ export function prepareEarthworks(
     // The platform's edge lies about half a cell past its outermost node.
     const margin = pf.margin ?? opts.margin
     for (let k = 0; k < dist.length; k++) dist[k] = dist[k] === 0 ? 0 : pf.sheer ? Infinity : Math.max(0, (dist[k] - 0.5) * cell - margin)
+    return { mask, dist }
+  }
+  // A platform's shape on this ground depends only on its own outline, margin and the barriers: the
+  // ones a change didn't touch are remembered rather than worked out again.
+  const barrierKey = remember && barriers.length ? JSON.stringify(barriers) : ''
+  const shape = (pf: Platform) => {
+    if (!remember) return shapeOf(pf)
+    let kept = shapes.get(natural)
+    if (!kept) shapes.set(natural, (kept = new Map()))
+    const key = JSON.stringify([pf.include, pf.exclude, pf.cells ?? 0, pf.margin ?? opts.margin, !!pf.sheer]) + barrierKey
+    let hit = kept.get(key)
+    if (hit) kept.delete(key)
+    else hit = shapeOf(pf)
+    // Last used, last dropped.
+    kept.set(key, hit)
+    if (kept.size > SHAPES_KEPT) kept.delete(kept.keys().next().value!)
+    return hit
+  }
+  const prepared = platforms.map(pf => {
+    const { mask, dist } = shape(pf)
     const out: PreparedPlatform = {
       id: pf.id,
       level: pf.level,
@@ -716,20 +743,60 @@ export function boundaryEdgesOf(prep: PreparedEarthworks, shift = 0): number[] {
   return [...edges].sort((p, q) => p - q)
 }
 
-/** How far to raise (or lower) every platform (but fixed ones) so cut and fill balance, or null if they can't. */
+/**
+ * How far to raise (or lower) every platform (but fixed ones) so cut and fill balance, or null if they can't.
+ *
+ * A bisection on fill less cut. The finished ground at a node only rises as the platforms are
+ * raised, so a node left natural at both ends of the bracket is natural everywhere between: it
+ * adds nothing, and is dropped from the tries that follow. The sums are the same numbers in the
+ * same order as volumes(), so the answer is the same one.
+ */
 export function balancingShift(prep: PreparedEarthworks, range = 6): number | null {
   if (!prep.platforms.some(p => !p.fixed)) return null
-  const f = (s: number) => {
-    const v = volumes(prep, s)
-    return v.fill - v.cut
+  const a = prep.natural.cell * prep.natural.cell
+  const g = prep.natural.z
+  const extra = extraOf(prep)
+  const nodes = new Int32Array(prep.inside.length)
+  let count = 0
+  for (let k = 0; k < prep.inside.length; k++) if (prep.inside[k]) nodes[count++] = k
+  /** Fill less cut at shift `s`, and each node's change of level into `dz`. */
+  const f = (s: number, dz: Float64Array) => {
+    let cut = 0
+    let fill = 0
+    for (let n = 0; n < count; n++) {
+      const k = nodes[n]
+      const d = designAt(prep, k, s) - g[k]
+      dz[n] = d
+      if (d < 0) cut -= d * a
+      else fill += d * a
+    }
+    return fill + extra - (cut + extra)
   }
   let lo = -range
   let hi = range
-  if (f(lo) > 0 || f(hi) < 0) return null
+  let dLo = new Float64Array(count)
+  let dHi = new Float64Array(count)
+  let dMid = new Float64Array(count)
+  if (f(lo, dLo) > 0 || f(hi, dHi) < 0) return null
   for (let i = 0; i < 40; i++) {
+    // Drop the nodes natural at both ends.
+    let kept = 0
+    for (let n = 0; n < count; n++) {
+      if (dLo[n] === 0 && dHi[n] === 0) continue
+      nodes[kept] = nodes[n]
+      dLo[kept] = dLo[n]
+      dHi[kept] = dHi[n]
+      kept++
+    }
+    count = kept
     const mid = (lo + hi) / 2
-    if (f(mid) < 0) lo = mid
-    else hi = mid
+    if (f(mid, dMid) < 0) {
+      lo = mid
+      ;[dLo, dMid] = [dMid, dLo]
+    } else {
+      hi = mid
+      ;[dHi, dMid] = [dMid, dHi]
+    }
   }
   return (lo + hi) / 2
 }
