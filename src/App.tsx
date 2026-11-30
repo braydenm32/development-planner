@@ -17,7 +17,7 @@ import { onGroundTabs, useParts } from './shell/parts'
 import { upBearing } from './lib/orientation'
 import { loadView, saveView, type ViewSettings } from './lib/storage'
 import type { LayerRole } from './lib/survey'
-import { buildSiteSolid } from './lib/terrainMesh'
+import { buildSiteSolid, type SiteSolid } from './lib/terrainMesh'
 import { emptyPlan } from './plan/model'
 import { defaultPlacement } from './plan/placement'
 import { usePlan } from './plan/store'
@@ -48,6 +48,9 @@ import { StartScreen } from './start/StartScreen'
 import { LegalPage } from './legal/LegalPage'
 import { usePageTitle } from './a11y/title'
 import './App.css'
+
+/** The finished ground's solid for each earthworks result, on the site it was made for (dropped with the result). */
+const earthSolids = new WeakMap<object, { site: object; solid: SiteSolid }>()
 
 export default function App() {
   // Everything below works on the current project, read through the project store.
@@ -138,12 +141,17 @@ export default function App() {
 
   // In 3D, show the finished ground once there is any cut or fill.
   const showEarth = mode === '3d' && view.showEarthworks && !!earth && earth.result.cut + earth.result.fill > 0.01
+  // The one made for these earthworks is kept, so going to the plan and back to 3D with nothing changed doesn't make it again.
   const earthSolid = useMemo(() => {
     if (!showEarth || !earth || !site?.survey || !site.terrain) return null
+    const kept = earthSolids.get(earth)
+    if (kept && kept.site === site) return kept.solid
     let min = Infinity
     for (const z of earth.result.grid.z) min = Math.min(min, z)
     const base = Math.min(Math.floor(site.terrain.stats.minRL) - 1, Math.floor(min) - 1)
-    return buildSiteSolid(earth.result.grid, site.survey.boundary, base, earth.strips)
+    const solid = buildSiteSolid(earth.result.grid, site.survey.boundary, base, earth.strips)
+    earthSolids.set(earth, { site, solid })
+    return solid
   }, [showEarth, earth, site])
 
   // The walls the earthworks suggest or imply, as ghosts in 3D beside the cut and fill (NU-15).

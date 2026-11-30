@@ -209,6 +209,9 @@ const DIRS: [number, number][] = [
   [-1, 1],
 ]
 
+const STEP_I = DIRS.map(d => d[0])
+const STEP_J = DIRS.map(d => d[1])
+
 const orient = (a: Vec2, b: Vec2, c: Vec2) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 
 /** Do segments pq and ab cross or touch? */
@@ -250,61 +253,80 @@ function blockedSteps(field: Heightfield, barriers: Barrier[]): Uint8Array {
  * neighbouring nodes (8 ways) and never across a blocked step.
  */
 function stepDistance(mask: Uint8Array, nx: number, ny: number, blocked: Uint8Array | null): Float32Array {
-  const dist = new Float32Array(nx * ny).fill(Infinity)
-  // A binary heap of node indices keyed by distance.
-  const heap: number[] = []
-  const push = (k: number) => {
-    heap.push(k)
-    let i = heap.length - 1
+  const total = nx * ny
+  const dist = new Float32Array(total).fill(Infinity)
+  // A binary heap of node indices keyed by the distance each had when pushed (a node can be in
+  // it more than once; the stale entries are skipped as they come out).
+  let cap = Math.max(64, total)
+  let heapK = new Int32Array(cap)
+  let heapD = new Float32Array(cap)
+  let size = 0
+  const push = (k: number, d: number) => {
+    if (size === cap) {
+      cap *= 2
+      const k2 = new Int32Array(cap)
+      const d2 = new Float32Array(cap)
+      k2.set(heapK)
+      d2.set(heapD)
+      heapK = k2
+      heapD = d2
+    }
+    let i = size++
     while (i > 0) {
       const up = (i - 1) >> 1
-      if (dist[heap[up]] <= dist[heap[i]]) break
-      ;[heap[up], heap[i]] = [heap[i], heap[up]]
+      if (heapD[up] <= d) break
+      heapK[i] = heapK[up]
+      heapD[i] = heapD[up]
       i = up
     }
+    heapK[i] = k
+    heapD[i] = d
   }
-  const pop = () => {
-    const top = heap[0]
-    const last = heap.pop()!
-    if (heap.length) {
-      heap[0] = last
+  for (let k = 0; k < total; k++) {
+    if (!mask[k]) continue
+    dist[k] = 0
+    push(k, 0)
+  }
+  const done = new Uint8Array(total)
+  while (size) {
+    const k = heapK[0]
+    // Take the top off: the last entry sinks from the root.
+    size--
+    if (size) {
+      const lk = heapK[size]
+      const ld = heapD[size]
       let i = 0
       for (;;) {
         const l = 2 * i + 1
+        if (l >= size) break
         const r = l + 1
-        let m = i
-        if (l < heap.length && dist[heap[l]] < dist[heap[m]]) m = l
-        if (r < heap.length && dist[heap[r]] < dist[heap[m]]) m = r
-        if (m === i) break
-        ;[heap[m], heap[i]] = [heap[i], heap[m]]
+        const m = r < size && heapD[r] < heapD[l] ? r : l
+        if (heapD[m] >= ld) break
+        heapK[i] = heapK[m]
+        heapD[i] = heapD[m]
         i = m
       }
+      heapK[i] = lk
+      heapD[i] = ld
     }
-    return top
-  }
-  for (let k = 0; k < mask.length; k++) {
-    if (!mask[k]) continue
-    dist[k] = 0
-    push(k)
-  }
-  const done = new Uint8Array(nx * ny)
-  while (heap.length) {
-    const k = pop()
     if (done[k]) continue
     done[k] = 1
     const i = k % nx
     const j = (k - i) / nx
+    const dk = dist[k]
     for (let n = 0; n < 8; n++) {
-      const [di, dj] = n < 4 ? DIRS[n] : [-DIRS[n - 4][0], -DIRS[n - 4][1]]
+      const di = n < 4 ? STEP_I[n] : -STEP_I[n - 4]
+      const dj = n < 4 ? STEP_J[n] : -STEP_J[n - 4]
       const ii = i + di
       const jj = j + dj
       if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue
       const kk = jj * nx + ii
+      if (done[kk]) continue
       if (blocked && (n < 4 ? blocked[k] & (1 << n) : blocked[kk] & (1 << (n - 4)))) continue
-      const d = dist[k] + (di && dj ? Math.SQRT2 : 1)
+      const d = Math.fround(dk + (di && dj ? Math.SQRT2 : 1))
       if (d < dist[kk]) {
         dist[kk] = d
-        push(kk)
+        push(kk, d)
       }
     }
   }

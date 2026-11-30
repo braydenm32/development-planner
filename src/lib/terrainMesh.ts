@@ -70,7 +70,12 @@ export function buildSiteSolid(grid: Heightfield, boundary: Vec2[], baseZ: numbe
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) inside[j * nx + i] = pointInPolygon(x0 + i * cell, y0 + j * cell, boundary) ? 1 : 0
   }
-  const nodeIndex = (i: number, j: number) => vertex(x0 + i * cell, y0 + j * cell, grid.at(i, j))
+  // Each grid node's vertex, remembered by its place in the grid: most squares share their corners.
+  const nodeVertex = new Int32Array(nx * ny).fill(-1)
+  const nodeIndex = (i: number, j: number) => {
+    const n = j * nx + i
+    return nodeVertex[n] >= 0 ? nodeVertex[n] : (nodeVertex[n] = vertex(x0 + i * cell, y0 + j * cell, grid.at(i, j)))
+  }
 
   const edges = boundary.map((a, k) => {
     const b = boundary[(k + 1) % boundary.length]
@@ -109,12 +114,26 @@ export function buildSiteSolid(grid: Heightfield, boundary: Vec2[], baseZ: numbe
   const across = (w: W, x: number, y: number) => -(x - w.a[0]) * w.uy + (y - w.a[1]) * w.ux
   const along = (w: W, x: number, y: number) => (x - w.a[0]) * w.ux + (y - w.a[1]) * w.uy
   const edgeCache = new Map<number, EdgePoint[]>()
+  // The grid nodes a wall's faces can come near: its ends, out by its half thickness, and a node more.
+  let [wi0, wj0, wi1, wj1] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const w of walls) {
+    for (const t of [0, w.len]) {
+      const x = w.a[0] + w.ux * t
+      const y = w.a[1] + w.uy * t
+      wi0 = Math.min(wi0, Math.floor((x - w.half - x0) / cell) - 1)
+      wi1 = Math.max(wi1, Math.ceil((x + w.half - x0) / cell) + 1)
+      wj0 = Math.min(wj0, Math.floor((y - w.half - y0) / cell) - 1)
+      wj1 = Math.max(wj1, Math.ceil((y + w.half - y0) / cell) + 1)
+    }
+  }
   /**
    * Where the walls' faces cross the grid edge from node (i, j) to the next node east (dir 0) or north
    * (dir 1), in order along it. Worked out once per edge, so the squares either side share the points;
    * and only between two whole squares, so a clipped square never meets a point it doesn't have.
    */
   const edgePoints = (i: number, j: number, dir: 0 | 1): EdgePoint[] => {
+    // Nowhere near a wall (most of the block): nothing to work out or remember.
+    if (i < wi0 || i > wi1 || j < wj0 || j > wj1) return NO_POINTS
     const key = (j * nx + i) * 2 + dir
     const hit = edgeCache.get(key)
     if (hit) return hit
@@ -229,18 +248,21 @@ export function buildSiteSolid(grid: Heightfield, boundary: Vec2[], baseZ: numbe
   }
 
   // Edges used by exactly one surface triangle form the outline of the top surface.
-  const edgeCount = new Map<string, number>()
+  const edgeCount = new Map<number, number>()
   const directed: [number, number][] = []
+  // An edge's key: its two vertices, lower first, as one number.
+  const span = pos.length / 3
+  const edgeKey = (a: number, b: number) => (a < b ? a * span + b : b * span + a)
   for (let t = 0; t < surface.length; t += 3) {
     for (let k = 0; k < 3; k++) {
       const a = surface[t + k]
       const b = surface[t + ((k + 1) % 3)]
-      const key = a < b ? `${a},${b}` : `${b},${a}`
+      const key = edgeKey(a, b)
       edgeCount.set(key, (edgeCount.get(key) ?? 0) + 1)
       directed.push([a, b])
     }
   }
-  const outline = directed.filter(([a, b]) => edgeCount.get(a < b ? `${a},${b}` : `${b},${a}`) === 1)
+  const outline = directed.filter(([a, b]) => edgeCount.get(edgeKey(a, b)) === 1)
 
   const solid: number[] = []
   const bottom = new Map<number, number>()
@@ -268,10 +290,19 @@ export function buildSiteSolid(grid: Heightfield, boundary: Vec2[], baseZ: numbe
 
   return {
     positions: new Float32Array(pos),
-    indices: new Uint32Array([...surface, ...solid]),
+    indices: joined(surface, solid),
     surfaceIndexCount: surface.length,
     baseZ,
   }
+}
+
+const NO_POINTS: EdgePoint[] = []
+
+function joined(a: number[], b: number[]): Uint32Array {
+  const out = new Uint32Array(a.length + b.length)
+  out.set(a)
+  out.set(b, a.length)
+  return out
 }
 
 /** Every edge shared by exactly two triangles, in opposite directions: the solid is closed and consistently wound. */
