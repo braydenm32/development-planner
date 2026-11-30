@@ -85,6 +85,7 @@ import { useMovingEnd } from '../plan/movingEnd'
 import { nextInStack, pickFromStack, stackNotice, wallStackAt } from '../plan/wallStack'
 import { garageDoorSymbol } from '../plan/garageDoor'
 import { SetbackLines, SetbacksKey } from './SetbackLines'
+import { SetbackGuide } from './SetbackGuide'
 import { ShadowPlanLayer, ShadowsKey } from '../sun/ShadowPlan'
 import { BestSpotKey, BestSpotLayer } from '../bestspot/BestSpotPlan'
 import { useTouchCanvas } from '../phone/device'
@@ -2750,6 +2751,16 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const measured = ghost?.item ?? selFurniture
   const furnitureGaps = measured ? wallClearances(measured, wallOutlines).filter(c => c.dist > 0.005) : []
 
+  // Setbacks while drawing or dragging walls (U4). Each click puts its wall on the plan, so what's
+  // still a draft is the wall to the pointer.
+  const guideOn = !viewOnly && survey.boundary.length >= 3 && (tool === 'wall' || dragKind === 'wall' || dragKind === 'joint' || dragKind === 'move' || dragKind === 'group')
+  const guideDrawing = (() => {
+    if (!guideOn || tool !== 'wall' || !chain.length || !cursor) return []
+    const a = chain[chain.length - 1]
+    const b = typedEnd(a, cursor.p)
+    return b ? [{ a, b, half: wallStyle.thickness / 2 }] : []
+  })()
+
   const previewWall = (() => {
     if ((tool !== 'wall' && tool !== 'retaining') || !chain.length || !cursor) return null
     const a = chain[chain.length - 1]
@@ -3194,6 +3205,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
         {/* Setbacks: the house's distance to each side of the block */}
         {setbacks.length > 0 && <SetbackLines dims={setbacks} toScreen={p => S(fromSite(p, plan.placement, survey.origin))} />}
+        {/* While walls are drawn or dragged: each side's setback, and the walls that cross one (U4) */}
+        {guideOn && <SetbackGuide plan={plan} level={level} survey={survey} drawing={guideDrawing} S={S} />}
 
         {/* Distances from furniture to the walls, and the handle that turns it */}
         {furnitureGaps.map(c => (

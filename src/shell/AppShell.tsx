@@ -32,6 +32,8 @@ import { FEATURE_FOLDS, SHOWS_WHEN } from '../nav/searchWords'
 import { isRetaining, sortedLevels } from '../plan/model'
 import { usePlan } from '../plan/store'
 import { useSiteStore } from '../site/store'
+import { keepLiveSetbacks } from '../checks/liveSetbacks'
+import { setbackNeeds } from '../checks/rules'
 import { undoTarget } from './undoTarget'
 import { useFileStep } from '../safety/fileUndo'
 import { useSections } from '../sections/store'
@@ -937,6 +939,8 @@ function NumbersHost({
   // The strip counts the site checks itself; on a phone the peek sheet says them.
   const siteChecks = useSiteWarnings().filter(w => w.severity === 'attn').length
   const checks = useChecks(d.plan, d.survey, d.terrain, d.earth)
+  // The checks' setbacks, for the plan to draw while walls go in (U4).
+  useEffect(() => keepLiveSetbacks(setbackNeeds(checks.measures, checks.pathway, checks.council)), [checks])
   const level = usePlan(s => s.activeLevel)
   const selection = usePlan(s => s.selection)
   // Nothing is counted (or warned about) until a floor is enclosed: one wall is a drawing in progress.

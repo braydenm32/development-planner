@@ -1270,3 +1270,54 @@ export function notChecked(pathway: Pathway, council: Council | null): string[] 
   const whose = council.name.endsWith('s') ? `${council.name}’` : `${council.name}’s`
   return [...missingControls(council).map(k => `${title(k)}: ${whose} own rule isn’t in the app yet`), ...council.notChecked]
 }
+
+// ---------------------------------------------------------------------------
+// The setbacks as distances, side by side, for the plan to draw while walls go in (U4)
+
+/** The setback a side of the block asks for, by the same numbers the checks hold the house to. */
+export interface EdgeNeed {
+  /** The side, by its index in the boundary. */
+  index: number
+  role: 'front' | 'side' | 'rear'
+  /** How far in from this side the house has to stay (m). */
+  need: number
+}
+
+/**
+ * Each side's setback, as the pathway's checks set it: the Housing Code's on a CDC, the council's own
+ * on a DA (none without a council). The least the check passes at: a side setback that depends on how
+ * the lot width is read takes the smaller one, as the check only fails below it. Until the front is
+ * picked every side is held to the side setback, as the council checks do.
+ */
+export function setbackNeeds(ms: Measures, pathway: Pathway, council: Council | null): EdgeNeed[] {
+  const H = ms.height
+  const f = front(ms)
+  const out: EdgeNeed[] = []
+  if (pathway === 'cdc') {
+    const area = ms.lotArea
+    const widths = lotWidths(ms)
+    const side = widths.length ? Math.min(...widths.map(w => hcSideSetback(w.width, H))) : hcSideSetback(0, H)
+    const [rearLow, rearHigh] = hcRearSetback(area)
+    for (const e of ms.edges) {
+      if (!f) out.push({ index: e.index, role: 'side', need: side })
+      else if (e.role === 'front') out.push({ index: e.index, role: 'front', need: ms.settings.battleAxe ? 3 : hcRoadSetback(area) })
+      else if (e.role === 'rear') out.push({ index: e.index, role: 'rear', need: ms.storeys <= 1 && H > 4.5 ? rearHigh : rearLow })
+      else out.push({ index: e.index, role: 'side', need: side })
+    }
+    return out
+  }
+  if (!council) return out
+  for (const e of ms.edges) {
+    if (f && e.role === 'front') {
+      const fr = council.front
+      if (!fr) continue
+      const ba = fr.battleAxe
+      out.push({ index: e.index, role: 'front', need: ms.settings.battleAxe && 'min' in ba ? ba.min : bandOf(fr.bands, ms.lotArea).min })
+      continue
+    }
+    const role = !f ? 'side' : e.role === 'rear' ? 'rear' : 'side'
+    const rule = council.sideRear ?? (role === 'rear' ? council.rear : council.side) ?? council.side
+    if (rule) out.push({ index: e.index, role, need: setbackNeed(rule, H) })
+  }
+  return out
+}
