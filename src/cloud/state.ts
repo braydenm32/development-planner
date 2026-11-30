@@ -47,6 +47,8 @@ export interface CloudState {
   signup: Signup
   /** Whether this cloud can email sign-in codes; every email option shows only then. */
   email: boolean
+  /** Whether it asks for the Turnstile check on sign-up and email codes (the desktop window then sends email sign-in to the browser). */
+  human: boolean
   user: CloudUser | null
   sync: SyncState
   notices: SyncNotice[]
@@ -79,6 +81,7 @@ export const useCloud = create<CloudState>(() => ({
   phase: 'checking',
   signup: 'closed',
   email: false,
+  human: false,
   user: null,
   sync: IDLE,
   notices: [],
@@ -165,7 +168,7 @@ export function startCloud(): Promise<void> {
       return
     }
     if (!health) return void set({ phase: 'unavailable' })
-    set({ signup: health.signup, email: health.email, approve: takeApproval() })
+    set({ signup: health.signup, email: health.email, human: health.human, approve: takeApproval() })
     const user = await api.session().catch(() => null)
     if (!user) {
       setHint(null)

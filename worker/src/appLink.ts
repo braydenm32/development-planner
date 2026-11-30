@@ -14,7 +14,8 @@
 
 import type { Env } from './env'
 import { HttpError, json, randomBytes, readJson, sha256Hex } from './http'
-import { clientIp, LIVE_ACCOUNT, rateLimit, readSession, sessionInsert } from './session'
+import { clientIp, fromApp, LIVE_ACCOUNT, rateLimit, readSession, sessionInsert } from './session'
+import { checkHuman } from './turnstile'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -50,6 +51,10 @@ export function countryOf(req: Request): string | null {
 /** The app asks for a link. */
 export async function linkStart(env: Env, req: Request, now: number): Promise<Response> {
   await rateLimit(env, `app-link:${clientIp(req)}`, 20, HOUR, now)
+  // The desktop app's own window can't run Turnstile (its address isn't a website's), so a request
+  // from it goes on with the limit above; a link does nothing until a signed-in browser approves
+  // it. Anything else asking needs a token, as a web page would have.
+  if (!fromApp(req)) await checkHuman(env, req, 'app-link')
   await env.DB.prepare('DELETE FROM app_links WHERE expires < ?').bind(now).run()
   const secretBytes = randomBytes(32)
   const secret = [...secretBytes].map(b => b.toString(16).padStart(2, '0')).join('')

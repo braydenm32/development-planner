@@ -107,7 +107,11 @@ jobs:
             echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
             echo "No Developer ID certificate in the secrets: signing ad hoc."
           fi
+      # The same site key as the website's build. The desktop window itself never runs the widget
+      # (its address isn't a website's); sign-up and email codes go through the browser.
       - name: Build
+        env:
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: npx tauri build ${{ matrix.args }}
       - name: Check the Mac signature
         if: matrix.name == 'mac'

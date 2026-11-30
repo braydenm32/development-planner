@@ -18,6 +18,7 @@ import { accountGone, limitAuth, signedIn } from './auth'
 import { emailOn, sendCode, SendError, type CodePurpose } from './email'
 import type { Env, WaitUntil } from './env'
 import { HttpError, json, readJson, sameSecret, sha256Hex } from './http'
+import { checkHuman } from './turnstile'
 import { clientIp, fromApp, LIVE_ACCOUNT, rateLimit, requireUser, sessionInsert, type User } from './session'
 
 const MINUTE = 60 * 1000
@@ -179,6 +180,8 @@ export const tidyEmailCodes = (env: Env, now: number) => env.DB.prepare('DELETE 
 export async function emailSigninStart(env: Env, req: Request, now: number, ctx?: WaitUntil): Promise<Response> {
   await limitAuth(env, req, now)
   if (!emailOn(env)) throw emailOff()
+  // Before anything else is looked at, so a script can't send email or learn anything.
+  await checkHuman(env, req, 'email-signin')
   const email = needEmail((await readJson<{ email?: unknown }>(req)).email)
   await limitAsks(env, req, email, now)
   // An account past its 30 days after asking to delete it has no address any more, as far as this goes.
