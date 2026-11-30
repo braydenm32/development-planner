@@ -1,8 +1,12 @@
 # Cloudflare Workers static assets read this file (it is never served). Every page of the app:
-# no other site may show it in a frame (a framed page could be clicked into approving a desktop
-# app's sign-in, or anything else), and the browser takes each file as the type it is sent as.
+# - Content-Security-Policy: scripts only from the app itself (and Cloudflare's analytics beacon,
+#   if it is turned on), WebAssembly for the 3D print maths, workers for the PDF reader, and
+#   network reads only from this site, the NSW map and planning services and GitHub's releases
+#   (the desktop app's update check). No other site may show the app in a frame (a framed page
+#   could be clicked into approving a desktop app's sign-in, or anything else).
+# - The browser takes each file as the type it is sent as, and other sites get only the origin.
 /*
-  Content-Security-Policy: frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.six.nsw.gov.au https://mapprod3.environment.nsw.gov.au https://api.apps1.nsw.gov.au; font-src 'self' data:; connect-src 'self' data: blob: https://maps.six.nsw.gov.au https://mapprod3.environment.nsw.gov.au https://api.apps1.nsw.gov.au https://api.github.com https://cloudflareinsights.com; worker-src 'self' blob:; media-src 'self' data: blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
