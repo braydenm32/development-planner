@@ -26,3 +26,8 @@ dist-ssr
 # Cloudflare Worker: local state, and the deploy copy of wrangler.toml the workflow writes
 .wrangler
 wrangler.deploy.toml
+
+# Local secrets: wrangler dev reads .dev.vars; never commit either
+.dev.vars*
+.env
+.env.*

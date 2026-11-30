@@ -22,8 +22,10 @@ on:
         required: false
         default: ''
 
+# Read-only for the builds, which run the branch's code and its packages; only the release job,
+# which runs nothing of the branch's, can write (to make the draft release).
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: desktop-${{ github.ref }}
@@ -131,6 +133,8 @@ jobs:
     needs: build
     if: startsWith(github.ref, 'refs/tags/desktop-v') || startsWith(inputs.release, 'desktop-v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:

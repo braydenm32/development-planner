@@ -175,9 +175,22 @@ export function startCloud(): Promise<void> {
   return starting
 }
 
+/**
+ * Whether this page is inside another page's frame. Another site could frame it at
+ * /?app-link=CODE and trick a click on "Let the app in", so a framed page never asks.
+ */
+export function framed(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return window.top !== window.self
+  } catch {
+    return true
+  }
+}
+
 /** The desktop app's code in this page's address (?app-link=…), taken out of the address once read. */
 function takeApproval(): string | null {
-  if (typeof location === 'undefined' || isDesktop()) return null
+  if (typeof location === 'undefined' || isDesktop() || framed()) return null
   const u = new URL(location.href)
   const code = u.searchParams.get('app-link')
   if (code === null) return null

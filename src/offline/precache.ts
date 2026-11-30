@@ -9,10 +9,11 @@ export interface BuiltFile {
 }
 
 /**
- * Left out: the service worker itself, source maps, dot files, and the link-preview picture
- * (only other sites' crawlers fetch it, from the public address).
+ * Left out: the service worker itself, source maps, dot files, the link-preview picture (only
+ * other sites' crawlers fetch it, from the public address), and Cloudflare's _headers file, which
+ * Cloudflare reads and never serves, so fetching it would fail the install.
  */
-const SKIP = [/^sw\.js$/, /\.map$/, /(^|\/)\./, /^og-image\.png$/]
+const SKIP = [/^sw\.js$/, /\.map$/, /(^|\/)\./, /^og-image\.png$/, /^_headers$/, /^_redirects$/]
 
 /** Built by Vite with a hash in the name, so a file at that address never changes. */
 export const isHashed = (path: string) => /^assets\//.test(path)

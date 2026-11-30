@@ -209,10 +209,11 @@ function AppApproveSheet() {
       <p className="cl-muted">If you didn’t just choose Sign in in the desktop app, or the code is different, choose Don’t.</p>
       <Problem />
       <div className="cl-actions pair">
-        <button className="cl-btn primary big" data-autofocus disabled={busy} onClick={() => void cloudActions.approveApp()}>
+        {/* The focus starts on Don't, so a page that sent someone here can't have Enter let its own app in. */}
+        <button className="cl-btn primary big" disabled={busy} onClick={() => void cloudActions.approveApp()}>
           {busy ? 'Letting it in…' : 'Let the app in'}
         </button>
-        <button className="cl-btn big" disabled={busy} onClick={cloudActions.close}>
+        <button className="cl-btn big" data-autofocus disabled={busy} onClick={cloudActions.close}>
           Don’t
         </button>
       </div>

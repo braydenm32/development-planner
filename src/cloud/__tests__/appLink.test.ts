@@ -167,6 +167,22 @@ describe('signing the desktop app in through the browser', () => {
     expect((await (await browser(`/api/app/link/${link.code}`)).json()).approved).toBe(false)
   })
 
+  it('never asks to let an app in from a page inside another site’s frame', async () => {
+    const server = testServer()
+    const web = await device(server.browser(), { desktop: false, href: `${ORIGIN}/?app-link=K7QX-3MPA` })
+    expect(web.framed()).toBe(false)
+    // Framed: the page's window isn't the top one. Stubbed after the modules load, which set up page listeners when there is a window.
+    const me = {}
+    vi.stubGlobal('window', { top: {}, self: me })
+    expect(web.framed()).toBe(true)
+    await web.ensureProjects()
+    await web.startCloud()
+    expect(web.useCloud.getState().approve).toBeNull()
+    expect(web.useCloud.getState().sheet).not.toBe('app-approve')
+    vi.stubGlobal('window', { top: me, self: me })
+    expect(web.framed()).toBe(false)
+  })
+
   it('says so when the link has run out', async () => {
     const server = testServer()
     const app = await device(appFetch(server), { desktop: true })
