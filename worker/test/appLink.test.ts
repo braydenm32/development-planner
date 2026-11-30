@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { CSRF_HEADER } from '../src/api'
-import { cleanLinkCode, LINK_MINUTES, newLinkCode } from '../src/appLink'
+import { cleanLinkCode, countryOf, LINK_MINUTES, newLinkCode } from '../src/appLink'
 import { ORIGIN, post } from './fakes'
 import { DAY, person, server } from './people'
 
@@ -28,7 +28,8 @@ function desktop(s: ReturnType<typeof server>, origin = APP) {
     fetch: call,
     setToken: (t: string | null) => void (token = t),
     async start() {
-      const res = await call('/api/app/link', post({}))
+      const init = post({})
+      const res = await call('/api/app/link', { ...init, headers: { ...(init.headers as Record<string, string>), 'cf-ipcountry': 'AU' } })
       expect(res.status).toBe(200)
       return (await res.json()) as { code: string; secret: string; url: string; expires: number }
     },
@@ -47,6 +48,15 @@ describe('link codes', () => {
     expect(cleanLinkCode('ABC')).toBeNull()
     expect(cleanLinkCode(42)).toBeNull()
   })
+
+  it('keep only a two-letter country for where they were asked for', () => {
+    const req = (c?: string) => new Request(ORIGIN, c ? { headers: { 'cf-ipcountry': c } } : {})
+    expect(countryOf(req('AU'))).toBe('AU')
+    expect(countryOf(req('T1'))).toBe('T1')
+    expect(countryOf(req('<b>'))).toBeNull()
+    expect(countryOf(req('Australia'))).toBeNull()
+    expect(countryOf(req())).toBeNull()
+  })
 })
 
 describe('signing the desktop app in', () => {
@@ -56,11 +66,12 @@ describe('signing the desktop app in', () => {
     await ana.save('p1', 'Shed', {})
     const app = desktop(s)
     const link = await app.start()
-    expect(link.url).toBe(`${ORIGIN}/?app-link=${encodeURIComponent(link.code)}`)
+    // The address never carries the code: the person types it from the app.
+    expect(link.url).toBe(`${ORIGIN}/?app-link`)
     // Not yet approved: the app waits.
     expect((await app.claim(link.code, link.secret)).status).toBe(202)
-    // The browser checks it, then approves it.
-    expect(await (await ana.fetch(`/api/app/link/${link.code}`)).json()).toMatchObject({ code: link.code, approved: false })
+    // The browser checks it (when and roughly where it was asked for), then approves it.
+    expect(await (await ana.fetch(`/api/app/link/${link.code}`)).json()).toMatchObject({ code: link.code, approved: false, created: s.clock.now, country: 'AU' })
     expect((await ana.fetch(`/api/app/link/${link.code}/approve`, post({}))).status).toBe(200)
     const got = await app.claim(link.code, link.secret)
     expect(got.status).toBe(200)
@@ -102,15 +113,17 @@ describe('signing the desktop app in', () => {
     const ben = await person(s, 'Ben')
     const app = desktop(s)
     const link = await app.start()
-    // Signed out: no.
+    // Signed out: no, and it can't even look the code up.
     const stranger = s.browser()
     expect((await stranger(`/api/app/link/${link.code}/approve`, post({}))).status).toBe(401)
+    expect((await stranger(`/api/app/link/${link.code}`)).status).toBe(401)
     // With a Bearer token: no.
     const res = await stranger(`/api/app/link/${link.code}/approve`, { ...post({}), headers: { ...post({}).headers, authorization: 'Bearer abc' } })
     expect(res.status).toBe(403)
     // Ana approves; Ben can't take it over.
     expect((await ana.fetch(`/api/app/link/${link.code}/approve`, post({}))).status).toBe(200)
     expect((await ben.fetch(`/api/app/link/${link.code}/approve`, post({}))).status).toBe(404)
+    expect((await ben.fetch(`/api/app/link/${link.code}`)).status).toBe(404)
     const { user } = await (await app.claim(link.code, link.secret)).json()
     expect(user.id).toBe(ana.id)
   })

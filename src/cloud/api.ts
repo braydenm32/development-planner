@@ -97,6 +97,17 @@ export interface AppLink {
   expires: number
 }
 
+/** A desktop app's link as the browser checks it before letting the app in. */
+export interface LinkCheck {
+  code: string
+  /** When the app asked for it (ms). */
+  created: number
+  expires: number
+  /** The country the request came from, roughly (two letters), or null. */
+  country: string | null
+  approved: boolean
+}
+
 export interface CloudApi {
   health(): Promise<Health | null>
   session(): Promise<CloudUser | null>
@@ -117,8 +128,8 @@ export interface CloudApi {
   linkStart(): Promise<AppLink>
   /** The desktop app: has the browser approved it yet? The session token and who, once it has; null while waiting. */
   linkClaim(code: string, secret: string): Promise<{ token: string; user: CloudUser } | null>
-  /** The browser: is this link still good? Null when it ran out or was used. */
-  linkCheck(code: string): Promise<{ code: string; expires: number } | null>
+  /** The browser, signed in, with the code typed: is this link still good, and when and roughly where was it asked for? Null when it ran out, was used or isn't one. */
+  linkCheck(code: string): Promise<LinkCheck | null>
   /** The browser, signed in: let the desktop app showing this code in. */
   linkApprove(code: string): Promise<void>
   /** Signed in: email a code to an address being added, to check it's theirs. The address as kept. */
@@ -209,7 +220,7 @@ export function createCloudApi(opts: ApiOptions = {}): CloudApi {
     },
     async linkCheck(code) {
       try {
-        return await json<{ code: string; expires: number }>(`app/link/${enc(code)}`)
+        return await json<LinkCheck>(`app/link/${enc(code)}`)
       } catch (e) {
         if (e instanceof CloudError && e.status === 404) return null
         throw e

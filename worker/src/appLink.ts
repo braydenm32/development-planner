@@ -2,8 +2,10 @@
 // them; instead it borrows a browser that is (or gets) signed in:
 //
 // 1. The app asks for a link (start): a short code to show, and a secret only it keeps.
-// 2. It opens the website at /?app-link=CODE. The person, signed in there, checks the code
-//    matches the one in the app and approves it (approve, with the browser's cookie).
+// 2. It opens the website at /?app-link. The person, signed in there, types the code the app
+//    shows (the address never carries it, so a link someone sends can't be approved with one
+//    click), sees when and roughly where it was asked for (check), and approves it (approve,
+//    with the browser's cookie).
 // 3. The app, asking every couple of seconds with its secret (claim), then gets a session token
 //    of its own: the same 30-day sessions as browsers have, sent as `Authorization: Bearer`
 //    instead of a cookie (./session.ts).
@@ -39,6 +41,12 @@ export function cleanLinkCode(raw: unknown): string | null {
 
 const GONE = () => new HttpError(404, 'link-gone', 'That sign-in link has run out or was already used. Start again from the desktop app.')
 
+/** The country Cloudflare places a request in (two letters), or null. */
+export function countryOf(req: Request): string | null {
+  const c = (req as Request & { cf?: { country?: unknown } }).cf?.country ?? req.headers.get('cf-ipcountry')
+  return typeof c === 'string' && /^[A-Z][A-Z0-9]$/.test(c) ? c : null
+}
+
 /** The app asks for a link. */
 export async function linkStart(env: Env, req: Request, now: number): Promise<Response> {
   await rateLimit(env, `app-link:${clientIp(req)}`, 20, HOUR, now)
@@ -47,25 +55,33 @@ export async function linkStart(env: Env, req: Request, now: number): Promise<Re
   const secret = [...secretBytes].map(b => b.toString(16).padStart(2, '0')).join('')
   const code = newLinkCode()
   const expires = now + LINK_MINUTES * MINUTE
-  await env.DB.prepare('INSERT INTO app_links (code, secret_hash, user_id, created, expires) VALUES (?, ?, NULL, ?, ?)').bind(code, await sha256Hex(secret), now, expires).run()
+  await env.DB.prepare('INSERT INTO app_links (code, secret_hash, user_id, created, expires, country) VALUES (?, ?, NULL, ?, ?, ?)')
+    .bind(code, await sha256Hex(secret), now, expires, countryOf(req))
+    .run()
   const url = new URL(req.url)
-  return json({ code, secret, expires, url: `${url.origin}/?app-link=${encodeURIComponent(code)}` })
+  return json({ code, secret, expires, url: `${url.origin}/?app-link` })
 }
 
 async function liveLink(env: Env, raw: unknown, now: number) {
   const code = cleanLinkCode(raw)
   if (!code) throw GONE()
-  const row = await env.DB.prepare('SELECT code, secret_hash, user_id, expires FROM app_links WHERE code = ?')
+  const row = await env.DB.prepare('SELECT code, secret_hash, user_id, created, expires, country FROM app_links WHERE code = ?')
     .bind(code)
-    .first<{ code: string; secret_hash: string; user_id: string | null; expires: number }>()
+    .first<{ code: string; secret_hash: string; user_id: string | null; created: number; expires: number; country: string | null }>()
   if (!row || row.expires < now) throw GONE()
   return row
 }
 
-/** The browser, before approving: is the link still good? */
-export async function linkCheck(env: Env, _req: Request, now: number, code: string): Promise<Response> {
+/** The signed-in browser, with the code typed in: is the link still good, and when and roughly where was it asked for? */
+export async function linkCheck(env: Env, req: Request, now: number, code: string): Promise<Response> {
+  if (req.headers.get('authorization')) throw new HttpError(403, 'browser-only', 'Approve the desktop app from your browser.')
+  // Shares the approvals' limit, so codes can't be tried faster this way.
+  await rateLimit(env, `app-approve:${clientIp(req)}`, 30, HOUR, now)
+  const user = await readSession(env, req, now)
+  if (!user) throw new HttpError(401, 'signed-out', 'Sign in first, then approve the desktop app.')
   const row = await liveLink(env, code, now)
-  return json({ code: row.code, expires: row.expires, approved: !!row.user_id })
+  if (row.user_id && row.user_id !== user.id) throw GONE()
+  return json({ code: row.code, created: row.created, expires: row.expires, country: row.country, approved: !!row.user_id })
 }
 
 /** A signed-in browser approves the link (with its cookie; a desktop app's token can't). */
