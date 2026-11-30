@@ -175,8 +175,15 @@ describe('the checklist', () => {
     expect(lines[2]).toBe('Item,From the plan or you,What BASIX asks for,Ready')
     expect(lines).toHaveLength(3 + 10 + BASIX_LINKS.length)
     expect(csv).toContain('https://www.planningportal.nsw.gov.au/BASIX-standards')
+    expect(csv).toContain('https://www.planningportal.nsw.gov.au/development-and-assessment/basix')
     // Commas inside a cell are quoted.
     expect(lines[4]).toMatch(/^Glass area by facade,"North/)
+  })
+
+  it('links to the planning portal\'s BASIX page the owner chose', () => {
+    const urls = BASIX_LINKS.map(l => l.url)
+    expect(urls).toContain('https://www.planningportal.nsw.gov.au/development-and-assessment/basix')
+    expect(urls).not.toContain('https://www.planningportal.nsw.gov.au/basix')
   })
 
   it('loads an old plan with no answers', () => {
