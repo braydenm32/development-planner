@@ -21,6 +21,7 @@ import type { Plan } from '../plan/model'
 import { SiteFeatures3D } from '../site/SiteFeatures3D'
 import { SceneLights } from '../sun/SceneLights'
 import { House3D } from './House3D'
+import { Landscape3D } from '../landscape/Landscape3D'
 import { SnapshotGrab } from '../export/SnapshotGrab'
 import { sceneProps } from '../a11y/scene'
 import { SceneKeys } from '../a11y/SceneKeys'
@@ -354,6 +355,7 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
         {plan && view.showHouse && (
           <House3D plan={plan} origin={survey.origin} refZ={refZ} showLevels={levelsShown} showRoof={view.showRoof} showFurniture={view.showFurniture} ground={ground} natural={grid} />
         )}
+        {plan?.landscape && <Landscape3D plan={plan} origin={survey.origin} refZ={refZ} ground={ground} />}
       </group>
       {/* Outside the stretched group, so the numbers keep their shape; they place themselves at the stretched height. */}
       {view.showContours && !walking && <ContourLabels3D labels={contourLabels} refZ={refZ} exag={exag} />}

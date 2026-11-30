@@ -26,6 +26,7 @@ import { boundaryCrossings, leftOutOfChecks } from './counted'
 import { impliedWalls } from './implied'
 import { earthAgainstHouse, levelledThings, removePainted, type LevelledThing } from './things'
 import { setBrushLevel, setBrushMode, beginBrush } from './store'
+import { landTotals, useLandFacts } from '../landscape/facts'
 
 const m3 = (v: number) => (v < 0.05 ? '–' : v.toFixed(1))
 const commit = (f: (p: Plan) => Plan) => usePlan.getState().commit(f)
@@ -141,7 +142,12 @@ function ThingRow({ plan, survey, terrain, earth, t }: { plan: Plan; survey: Sur
 export function GroundThings({ plan, survey, terrain, earth }: { plan: Plan; survey: Survey; terrain?: Terrain; earth: Earth }) {
   const things = useMemo(() => levelledThings(plan, earth), [plan, earth])
   const r = earth.result
-  const net = r.cut - r.fill
+  // Paths, steps, beds and fences move earth of their own (src/landscape), listed under this: in the totals too.
+  const landFacts = useLandFacts(plan, survey, terrain ?? null, earth)
+  const land = useMemo(() => landTotals(landFacts), [landFacts])
+  const cut = r.cut + land.cut
+  const fill = r.fill + land.fill
+  const net = cut - fill
   const status = useMemo(() => balanceStatus(plan, earth.prep, r), [plan, earth, r])
   const ew = earthworksOf(plan)
   const soil = useMemo(() => topsoilStrip(plan, r.grid), [plan, r.grid])
@@ -156,9 +162,9 @@ export function GroundThings({ plan, survey, terrain, earth }: { plan: Plan; sur
       </ul>
       <dl className="stats cf-results">
         <dt className="strong">Cut</dt>
-        <dd className="strong">{r.cut.toFixed(1)} m³</dd>
+        <dd className="strong">{cut.toFixed(1)} m³</dd>
         <dt className="strong">Fill</dt>
-        <dd className="strong">{r.fill.toFixed(1)} m³</dd>
+        <dd className="strong">{fill.toFixed(1)} m³</dd>
         {soil && (
           <>
             <dt>Topsoil stripped first</dt>

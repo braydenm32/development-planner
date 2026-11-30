@@ -33,6 +33,8 @@ import { garageDoorSymbol } from '../plan/garageDoor'
 import { styleSymbol } from '../plan/openingStyles'
 import { setbackDims } from '../plan/setbacks'
 import { retainingProfiles } from '../plan/retaining'
+import { stepsOutline } from '../landscape/calc'
+import { landName, landOf } from '../landscape/model'
 import type { Heightfield, Terrain } from '../lib/terrain'
 import { roofGeometry } from '../plan/roof'
 import { stairLayout } from '../plan/stairs'
@@ -457,6 +459,28 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
     return r.map(view.P)
   }
 
+  /**
+   * Paths, outdoor steps, garden beds and fences (src/landscape), as the site plan shows outdoor
+   * areas: beds and steps filled, paths and fences as their lines, each named once.
+   */
+  function landscaping(pg: PdfPage, view: View, tf: (p: Vec2) => Vec2) {
+    const o = survey.origin
+    const at = (p: Vec2) => tf([p[0] - o[0], p[1] - o[1]])
+    for (const piece of landOf(plan)) {
+      const pts = piece.pts.map(at)
+      if (piece.kind === 'bed') pg.lineWidth(0.3).stroke(GREY).fill(AREA_FILL.garden).shape([ring(view, pts)], 'both')
+      else if (piece.kind === 'steps') {
+        const outline = stepsOutline(pts[0], pts[1], piece.width)
+        pg.lineWidth(0.25).stroke(INK).fill(LIGHT).shape([ring(view, outline)], 'both')
+      } else {
+        pg.lineWidth(piece.kind === 'fence' ? 0.45 : Math.max(0.3, piece.width * view.k * 0.9)).stroke(piece.kind === 'fence' ? INK : LIGHT)
+        for (let i = 1; i < pts.length; i++) pg.line(view.P(pts[i - 1]), view.P(pts[i]))
+      }
+      const c = view.P(piece.kind === 'bed' ? centroidOf(pts) : pts[0])
+      pg.text(c[0], c[1] + 1.2, piece.kind === 'fence' ? `${landName(piece)} ${(piece.height).toFixed(1)} m` : landName(piece), { size: 2, align: 'center', baseline: 'middle', color: GREY })
+    }
+  }
+
   // ---- Site plan ----
   function siteSheet(pg: PdfPage): View {
     const tf = (p: Vec2) => fromSite(p, plan.placement, survey.origin)
@@ -485,6 +509,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
       const c = view.P(centroidOf(a.pts))
       pg.text(c[0], c[1], a.name, { size: 2.4, align: 'center', baseline: 'middle', color: GREY })
     }
+    landscaping(pg, view, tf)
 
     houseOutline(pg, view, [0.8, 0.8, 0.8])
     // Over the house, so a wall between two split levels still shows with what it holds back.

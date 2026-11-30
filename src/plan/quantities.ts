@@ -6,6 +6,7 @@
 // measures yet (the outside walls' area, the openings, wet rooms) is worked out here.
 
 import type { EarthworksResult } from '../lib/earthworks'
+import type { LandQuantities } from '../landscape/calc'
 import { centroidOf, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { levelBuildsAs, roomFloorType, type FloorTypeId } from './floorTypes'
 import { faceAround, levelsBeside, offsetPolygon, planarFaces, type Face } from './geometry'
@@ -83,6 +84,8 @@ export interface DesignQuantities {
   retaining: { sleeper: RetainingSet; block: RetainingSet }
   /** Walls the earthworks imply but nobody has drawn: vertical edges of the cut and fill (src/grading/implied.ts). */
   impliedRetaining?: ImpliedTotals | null
+  /** Paths, outdoor steps, garden beds and fences, and their own cut and fill (src/landscape/calc.ts). Missing or null with none. */
+  landscape?: LandQuantities | null
 }
 
 /** The part of an opening that is in its wall: no higher than the wall (m²). */

@@ -1,0 +1,222 @@
+/* Landscaping on the plan (src/landscape/useLandscapeLayer.tsx): beds and paths under the walls,
+   steps and fences over them, each in a colour of its own, and its card in the inspector. */
+
+:root {
+  --land-bed: #6f9a4a;
+  --land-bed-fill: rgba(111, 154, 74, 0.22);
+  --land-edge: #7a5a3a;
+  --land-path: #b9a98f;
+  --land-path-edge: #6e604c;
+  --land-steep: #c98a12;
+  --land-steps-warn: #c0392b;
+  --land-steps: #5b5248;
+  --land-fence: #3f4a55;
+  --land-pool: #2f7fc1;
+  --land-paling: #8a6438;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --land-bed-fill: rgba(111, 154, 74, 0.3);
+    --land-path: #8d7f68;
+    --land-fence: #b9c3cc;
+    --land-steps: #cfc6bb;
+  }
+}
+
+:root[data-theme='dark'] {
+  --land-bed-fill: rgba(111, 154, 74, 0.3);
+  --land-path: #8d7f68;
+  --land-fence: #b9c3cc;
+  --land-steps: #cfc6bb;
+}
+
+.land-layer,
+.land-over > g,
+.land-tag {
+  pointer-events: none;
+}
+
+.land-bed {
+  fill: var(--land-bed-fill);
+  stroke: var(--land-bed);
+  stroke-width: 1.2;
+}
+
+.land-bed.edge-sleeper,
+.land-bed.edge-block {
+  stroke: var(--land-edge);
+  stroke-width: 3;
+}
+
+.land-bed.edge-steel {
+  stroke: var(--land-fence);
+  stroke-width: 1.6;
+}
+
+.land-bed.sunk {
+  stroke-dasharray: 5 3;
+}
+
+.land-bed.selected {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.land-path path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.land-path-edge {
+  stroke: var(--land-path-edge);
+}
+
+.land-path-fill {
+  stroke: var(--land-path);
+}
+
+.land-path.paving-gravel .land-path-fill {
+  stroke-dasharray: 2 2;
+}
+
+.land-path.paving-stepping .land-path-fill {
+  stroke-dasharray: 6 4;
+}
+
+.land-path.steep .land-path-edge {
+  stroke: var(--land-steep);
+}
+
+.land-path.steps .land-path-edge {
+  stroke: var(--land-steps-warn);
+}
+
+.land-path.selected .land-path-edge {
+  stroke: var(--accent);
+}
+
+.land-path-fall {
+  stroke: var(--land-path-edge);
+  stroke-width: 1;
+  stroke-dasharray: 1 5;
+}
+
+.land-steps-outline {
+  fill: var(--land-path);
+  stroke: var(--land-steps);
+  stroke-width: 1.4;
+}
+
+.land-steps-treads,
+.land-steps-arrow {
+  fill: none;
+  stroke: var(--land-steps);
+  stroke-width: 1;
+}
+
+.land-steps-tip {
+  fill: var(--land-steps);
+}
+
+.land-steps.short .land-steps-outline {
+  stroke: var(--land-steps-warn);
+  stroke-dasharray: 4 2;
+}
+
+.land-steps.selected .land-steps-outline {
+  stroke: var(--accent);
+  stroke-width: 2.4;
+}
+
+.land-fence-line {
+  fill: none;
+  stroke: var(--land-fence);
+  stroke-width: 2;
+}
+
+.land-fence-post {
+  fill: var(--land-fence);
+}
+
+.land-fence.type-pool .land-fence-line,
+.land-fence.type-pool .land-fence-post {
+  stroke: var(--land-pool);
+  fill: var(--land-pool);
+}
+
+.land-fence.type-pool .land-fence-line {
+  fill: none;
+}
+
+.land-fence.type-paling .land-fence-line {
+  stroke: var(--land-paling);
+}
+
+.land-fence.selected .land-fence-line {
+  stroke: var(--accent);
+  stroke-width: 3.2;
+}
+
+.land-tag {
+  font-size: 10px;
+  fill: var(--muted);
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+}
+
+.land-tag.steep {
+  fill: var(--land-steep);
+}
+
+.land-tag.steps {
+  fill: var(--land-steps-warn);
+}
+
+.land-draft-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-dasharray: 5 3;
+  pointer-events: none;
+}
+
+.land-start {
+  fill: var(--bg);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.land-handle {
+  stroke: var(--accent);
+}
+
+/* The card */
+.land-card .land-facts {
+  margin: 0.4rem 0;
+}
+
+.land-card .land-volumes {
+  display: flex;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.land-list {
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0;
+}
+
+.land-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 0.8rem;
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--line);
+}

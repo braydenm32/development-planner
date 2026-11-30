@@ -47,10 +47,13 @@ describe('Design’s rail, grouped (U10)', () => {
     const of = (label: string) => groups.find(g => g.label === label)!.tools.map(t => t.id)
     expect(of('Draw')).toEqual(['wall', 'door', 'window', 'opening', 'garage', 'room'])
     expect(of('Build')).toEqual(['roof', 'stair', 'furniture'])
-    expect(of('Site')).toEqual(['retaining', 'area'])
+    // The landscaping tools are the site's too (src/landscape).
+    expect(of('Site')).toEqual(['retaining', 'area', 'path', 'steps', 'bed', 'fence'])
     expect(of('Notes')).toEqual(['measure', 'note', 'sketch'])
     // Each still has its own key (the keys pick tools whatever the rail shows).
     expect(groups.flatMap(g => g.tools.map(t => t.key)).every(Boolean)).toBe(true)
+    const keys = TOOLS.map(t => t.key)
+    expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([])
   })
 
   it('leaves the sketch out of a phone’s Notes', () => {

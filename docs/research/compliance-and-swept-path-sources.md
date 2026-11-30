@@ -380,6 +380,20 @@ Still wanted from a licensed copy of AS/NZS 2890.1:2004 (or a council that resta
 3. Swept path along a drawn path for B85 and B99, shown as an envelope in plan and 3D, with clearance breaches marked.
 4. Automatic "in and out forwards" search with Reeds–Shepp or Hybrid A*.
 
+## Landscaping: paths, outdoor steps, fences and pool barriers
+
+What src/landscape/calc.ts uses, and how sure each figure is. None of it is checked clause by clause yet: the app says these as notes, not as pass or fail checks in Review › Checks.
+
+| Figure | Used for | Source | How sure |
+|---|---|---|---|
+| Ramp no steeper than 1 in 14 | A path over it is "steep" | AS 1428.1 (accessible ramps), called up by the NCC for access. Paid standard. | **secondary**, from memory; a house path needn't meet it |
+| Ramp no steeper than 1 in 8 | A path over it "should be steps" | NCC Housing Provisions Part 11.2 (stairway and ramp construction) | **secondary**; confirm the clause number in the 2022 Housing Provisions |
+| Risers 115–190 mm, goings 240–355 mm, 2R + G 550–700 mm | Outdoor steps are checked against these, the same limits as the house's stairs (src/plan/stairs.ts) | NCC Housing Provisions 11.2.2, Table 11.2.2a | as for the stair check above |
+| Risers 150–180 mm, goings 280 mm or more | What outdoor steps are worked out to: comfort, inside the NCC's range | The brief's own comfort figures, common landscape practice | **judgement**, not a rule |
+| At most 18 risers a flight; landings at least 750 mm | The app puts a 900 mm landing every 12 risers outside, kinder than the limit | NCC Housing Provisions 11.2.2 | **secondary** |
+| Side and rear boundary fences up to 1.8 m are exempt development | A fence on the boundary taller than that is said to need approval | Codes SEPP Part 2, the fences subdivisions (general, rural and residential zones) | **secondary**; the subdivisions differ by zone, material and the front boundary, and some allow more on a slope. Check the current text before turning this into a check |
+| Pool barrier at least 1.2 m high, no more than 100 mm under it, a 900 mm non-climbable zone, self-closing and self-latching gate | A pool fence's notes; a stepped pool fence's gap under each panel's low end is checked | AS 1926.1, called up by the Swimming Pools Act 1992 (NSW) and the Swimming Pools Regulation | **secondary**; AS 1926.1 is a paid standard (see the licences above) |
+
 ## What the app can already check, and what it's missing
 
 Mapped against the plan model in `src/plan/model.ts` and the existing calculations (`boundaryClearances` in `src/plan/placement.ts`, `steepestGrade` in `src/lib/drape.ts`, cut and fill in `src/lib/earthworks.ts`, retaining walls in `src/plan/retaining.ts`).

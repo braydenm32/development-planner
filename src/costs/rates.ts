@@ -51,7 +51,7 @@ export const GROUPS: { id: GroupId; label: string }[] = [
 export const WORKS_GROUPS: GroupId[] = ['prelims', 'site', 'floor', 'frame', 'roof', 'walls', 'openings', 'fitout', 'services', 'outside']
 
 /** The unit a rate is per: an area, a volume, one of something, or a lump sum. */
-export type Unit = 'm²' | 'm³' | 'm² face' | 'each' | 'room' | 'item'
+export type Unit = 'm²' | 'm³' | 'm² face' | 'm' | 'each' | 'room' | 'item'
 
 export interface StartingRate {
   id: string
@@ -134,6 +134,22 @@ export const STARTING_RATES = [
   { id: 'outdoor-slab', group: 'outside', label: 'Outdoor concrete slabs', unit: 'm²', rate: 115, materials: 0.45, source: 'Yellow Pages slab guide, May 2026: $60–90/m² plain, $100–170/m² decorative.' },
   { id: 'deck', group: 'outside', label: 'Decks on posts, hardwood', unit: 'm²', rate: 690, materials: 0.5, source: 'Rough figure.' },
   { id: 'garden', group: 'outside', label: 'Garden and lawn', unit: 'm²', rate: 70, materials: 0.5, source: 'Rough figure: soil, turf or planting.' },
+  // Landscaping (src/landscape): paths by their paving, outdoor steps by what they're built of (per
+  // metre of each step's width), garden beds' edges and soil, and fences by the metre.
+  { id: 'path-concrete', group: 'outside', label: 'Paths, concrete', unit: 'm²', rate: 110, materials: 0.45, source: 'Rough figure, near an outdoor slab: Yellow Pages slab guide, May 2026, $60–90/m² plain.' },
+  { id: 'path-pavers', group: 'outside', label: 'Paths, pavers on sand and a crushed rock base', unit: 'm²', rate: 150, materials: 0.5, source: 'Rough figure for concrete pavers laid; natural stone costs more.' },
+  { id: 'path-gravel', group: 'outside', label: 'Paths, gravel or crushed rock with an edge', unit: 'm²', rate: 55, materials: 0.55, source: 'Rough figure.' },
+  { id: 'path-stepping', group: 'outside', label: 'Paths, stepping stones in gravel', unit: 'm²', rate: 95, materials: 0.55, source: 'Rough figure.' },
+  { id: 'steps-concrete', group: 'outside', label: 'Outdoor steps, concrete, per step a metre wide', unit: 'm', rate: 420, materials: 0.4, source: 'Rough figure: formed and poured, with a broom finish.' },
+  { id: 'steps-sleeper', group: 'outside', label: 'Outdoor steps, sleepers, per step a metre wide', unit: 'm', rate: 260, materials: 0.45, source: 'Rough figure: a sleeper riser pinned with steel, gravel treads.' },
+  { id: 'steps-stone', group: 'outside', label: 'Outdoor steps, stone or block, per step a metre wide', unit: 'm', rate: 600, materials: 0.5, source: 'Rough figure.' },
+  { id: 'bed-sleeper', group: 'outside', label: 'Garden bed edges, sleepers', unit: 'm² face', rate: 300, materials: 0.5, source: 'Rough figure, below a sleeper retaining wall: low and with no drainage behind it.' },
+  { id: 'bed-block', group: 'outside', label: 'Garden bed edges, blocks', unit: 'm² face', rate: 380, materials: 0.5, source: 'Rough figure.' },
+  { id: 'bed-steel', group: 'outside', label: 'Garden bed edges, steel edging', unit: 'm² face', rate: 260, materials: 0.6, source: 'Rough figure.' },
+  { id: 'garden-soil', group: 'outside', label: 'Garden soil for raised beds, delivered and spread', unit: 'm³', rate: 95, materials: 0.65, source: 'Rough figure for a garden mix in Sydney.' },
+  { id: 'fence-colorbond', group: 'outside', label: 'Fences, Colorbond, 1.8 m', unit: 'm', rate: 140, materials: 0.55, source: 'Rough figure for a Colorbond boundary fence; a neighbour usually pays half of a dividing fence (Dividing Fences Act 1991).' },
+  { id: 'fence-paling', group: 'outside', label: 'Fences, timber paling, 1.8 m', unit: 'm', rate: 170, materials: 0.5, source: 'Rough figure for a lapped and capped paling fence.' },
+  { id: 'fence-pool', group: 'outside', label: 'Pool fences, aluminium, 1.2 m, with a gate', unit: 'm', rate: 330, materials: 0.6, source: 'Rough figure; frameless glass costs two to three times as much.' },
   // Fees and allowances
   { id: 'fees', group: 'fees', label: 'Engineer, certifier, BASIX, surveys and approvals', unit: 'item', rate: 14000, materials: 1, source: 'Rough allowance.' },
   { id: 'permit', group: 'fees', label: 'Owner-builder permit and course', unit: 'item', rate: 500, materials: 1, source: OB_PERMIT },

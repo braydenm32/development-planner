@@ -4,6 +4,7 @@
 // SketchUp's Entity Info is. Pure, so the tests read it without drawing.
 
 import { furnitureName } from '../plan/furniture'
+import { LAND_NAMES, landById, landName } from '../landscape/model'
 import { areaKind, isRetaining, type AreaKind, type Plan, type RoofType } from '../plan/model'
 import { openingName } from '../plan/openingStyles'
 import { selectionCounts } from '../plan/editing'
@@ -77,6 +78,10 @@ export function inspectorHead(plan: Plan, sel: Selection, extra: Selection[] = [
     // Painted ground has no card: Levelling lists it.
     case 'grade':
       return null
+    case 'land': {
+      const p = landById(plan, sel.id)
+      return p ? { kind: LAND_NAMES[p.kind], name: landName(p) } : null
+    }
   }
 }
 

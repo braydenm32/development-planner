@@ -76,6 +76,8 @@ import { RoomSun } from '../sun/RoomSun'
 import { isRoomType, ROOM_TYPES, roomCountsAs, roomTypeInfo, setRoomType } from '../plan/roomTypes'
 import { FurniturePicker, FurnitureSelection } from './FurniturePanel'
 import { PieceGroundFields } from './PieceGroundFields'
+import { LandSelection, LandToolOptions } from '../landscape/LandscapePanel'
+import { isLandTool } from '../landscape/model'
 import { GlassDoorField, OpeningKindField, ToolOpeningKind } from './OpeningKind'
 import { rememberOpening } from './openingMemory'
 import { openingStyle } from '../plan/openingStyles'
@@ -146,6 +148,7 @@ export function ToolOptions({ tool: shown }: { tool?: Tool }) {
   if (tool === 'stair') return <StairOptions />
   if (tool === 'furniture') return <FurniturePicker />
   if (tool === 'sketch') return <SketchOptions />
+  if (isLandTool(tool)) return <LandToolOptions tool={tool} />
   return null
 }
 
@@ -431,6 +434,8 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     const q = toSite(p, pl, survey.origin)
     return (earth?.result.grid ?? terrain.grid).sample(q[0], q[1])
   }
+
+  if (selection.type === 'land') return <LandSelection plan={plan} survey={survey} terrain={terrain} earth={earth} id={selection.id} />
 
   if (selection.type === 'sketch') {
     const item = plan.sketch?.find(x => x.id === selection.id)

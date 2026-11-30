@@ -5,6 +5,7 @@ import { normalizeFinishes, normalizeWallFinishList, type Finishes, type WallFin
 import type { Stormwater } from '../drainage/model'
 import type { Vec2 } from '../lib/geom'
 import { normalizeGrading, type Grading } from '../grading/model'
+import { landscapeField, type LandPiece } from '../landscape/model'
 import type { SiteLocation } from '../sun/location'
 import { LEVEL_AREA_PAST_SLAB, STEEPEST_FILL_BATTER } from './builderDefaults'
 import { levelBuildsAs, migrateFloorTypes, type FloorTypeId, type LevelFloor } from './floorTypes'
@@ -62,6 +63,8 @@ export interface Plan {
   sketchNames?: Partial<Record<SketchColour, string>>
   /** Ground painted with the Cut and Fill brushes (src/grading). Missing in plans without any. */
   grading?: Grading
+  /** Paths, outdoor steps, garden beds and fences on the ground (src/landscape). Missing in plans without any. */
+  landscape?: LandPiece[]
   /**
    * Each level keeps its own floor type, wherever it sits. Missing in plans saved before that,
    * whose levels above the lowest were all framed (see migrateFloorTypes); set when loaded.
@@ -588,6 +591,7 @@ export function normalizePlan(p: Plan): Plan {
     // Kept only when there are some, so older plans load exactly as they were saved.
     ...(Array.isArray(p.sections) ? { sections: p.sections.filter(isSectionLine) } : {}),
     ...(p.grading !== undefined ? gradingField(p.grading) : {}),
+    ...(p.landscape !== undefined ? landscapeField(p.landscape) : {}),
     ...(Array.isArray(p.sketch) ? { sketch: p.sketch.filter(isSketchItem).map(sketchColourField) } : {}),
     ...(p.sketchNames !== undefined ? { sketchNames: sketchNamesOf(p.sketchNames) } : {}),
     ...(p.finishes !== undefined ? { finishes: normalizeFinishes(p.finishes) } : {}),

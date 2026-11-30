@@ -28,6 +28,7 @@ import { PhotoViewButton } from '../photoview/PhotoLayer'
 import { useWalk } from '../walk/walkStore'
 import { setTapMeasure, useTapMeasureOn } from '../phone/tapMeasure'
 import { findSelection } from './selection'
+import { isLandTool } from '../landscape/model'
 import { InspectorHead } from '../components/InspectorHead'
 import { inspectorHead, retainingTitle } from '../components/inspector'
 import { deleteSelected } from '../plan/editActions'
@@ -320,10 +321,10 @@ function useRailMore() {
 
 /** What a tool draws, as the selection names it: the Roof tool draws roofs, the Door tool openings. */
 const drawsKind = (tool: Tool): Selection['type'] | null =>
-  isOpeningTool(tool) ? 'opening' : tool === 'roof' || tool === 'stair' || tool === 'area' || tool === 'wall' || tool === 'furniture' ? tool : null
+  isOpeningTool(tool) ? 'opening' : tool === 'roof' || tool === 'stair' || tool === 'area' || tool === 'wall' || tool === 'furniture' ? tool : isLandTool(tool) ? 'land' : null
 
 /** "roof", "stair": the thing in words, for the card's note. */
-const KIND_WORDS: Partial<Record<Selection['type'], string>> = { roof: 'roof', stair: 'stair', area: 'area', wall: 'wall', furniture: 'piece of furniture', opening: 'opening' }
+const KIND_WORDS: Partial<Record<Selection['type'], string>> = { roof: 'roof', stair: 'stair', area: 'area', wall: 'wall', furniture: 'piece of furniture', opening: 'opening', land: 'piece of landscaping' }
 
 /**
  * The current tool's settings for what it draws next, in a small card beside the rail.

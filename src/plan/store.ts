@@ -25,7 +25,7 @@ import {
   type WallKind,
 } from './model'
 
-export type Tool = 'select' | 'wall' | 'retaining' | 'door' | 'window' | 'opening' | 'garage' | 'room' | 'area' | 'roof' | 'stair' | 'furniture' | 'move' | 'measure' | 'note' | 'sketch'
+export type Tool = 'select' | 'wall' | 'retaining' | 'door' | 'window' | 'opening' | 'garage' | 'room' | 'area' | 'roof' | 'stair' | 'furniture' | 'move' | 'measure' | 'note' | 'sketch' | 'path' | 'steps' | 'bed' | 'fence'
 
 /** Tools that put an opening in a wall, each of its own kind. */
 export const OPENING_TOOLS = ['door', 'window', 'opening', 'garage'] as const
@@ -43,6 +43,8 @@ export type Selection =
   | { type: 'sketch'; id: string }
   /** Ground painted with the grading brush (src/grading): it's on the ground, so on every level. */
   | { type: 'grade'; id: string }
+  /** A path, outdoor steps, a garden bed or a fence (src/landscape): on the ground, so on every level. */
+  | { type: 'land'; id: string }
 
 export interface OpeningDefaults {
   width: number
@@ -140,7 +142,7 @@ let nudgeRun: { key: string; base: Plan; result: Plan; at: number } | null = nul
 function keepSelection(plan: Plan, st: { selection: Selection | null; extra: Selection[]; activeLevel: string }) {
   const all = (st.selection ? [st.selection, ...st.extra] : []).filter(s => {
     const f = findSelection(plan, s.id)
-    return !!f && (f.level === st.activeLevel || f.sel.type === 'sketch' || f.sel.type === 'grade')
+    return !!f && (f.level === st.activeLevel || f.sel.type === 'sketch' || f.sel.type === 'grade' || f.sel.type === 'land')
   })
   return { selection: all[0] ?? null, extra: all.slice(1) }
 }

@@ -20,6 +20,8 @@ import { roofEavesRL } from '../plan/roofline'
 import { stairLayout } from '../plan/stairs'
 import { sectionsOf } from '../sections/lines'
 import { DxfWriter, layerName } from './dxfWriter'
+import { groundOf, stepsFacts, stepsOutline } from '../landscape/calc'
+import { landName, landOf } from '../landscape/model'
 import { EXPORT_CAVEAT } from './exportCaveat'
 
 export const LAYERS = {
@@ -33,6 +35,7 @@ export const LAYERS = {
   sections: 'SECTIONS',
   levels: 'LEVELS',
   notes: 'NOTES',
+  landscape: 'LANDSCAPE',
 } as const
 
 /**
@@ -168,6 +171,26 @@ export function planDxf({ plan, survey, finished, ground, pads, title, date }: P
     dxf.text(LAYERS.sections, fromHouse(s.b), s.label, 0.5)
   }
   for (const a of plan.areas) dxf.polyline(areaKind(a) === 'driveway' ? LAYERS.driveway : LAYERS.areas, a.pts.map(fromHouse), { closed: true })
+  // Paths, steps, beds and fences (src/landscape): held in eastings and northings already.
+  const land = landOf(plan)
+  if (land.length) {
+    dxf.addLayer(LAYERS.landscape, 3)
+    const g = ground ? groundOf(ground, survey.origin) : null
+    for (const piece of land) {
+      if (piece.kind === 'steps') {
+        dxf.polyline(LAYERS.landscape, stepsOutline(piece.pts[0], piece.pts[1], piece.width), { closed: true })
+        const f = g ? stepsFacts(piece, g) : null
+        const words = f && f.risers ? `Steps ${f.risers}R ${mm(f.riser)} / G ${mm(f.going)}` : 'Steps'
+        dxf.text(LAYERS.landscape, piece.pts[0], words, 0.25)
+        continue
+      }
+      dxf.polyline(LAYERS.landscape, piece.pts, { closed: piece.kind === 'bed' })
+      const at = piece.pts[0]
+      if (piece.kind === 'path') dxf.text(LAYERS.landscape, at, `${landName(piece)} ${mm(piece.width)} wide, ${piece.paving}${piece.fall ? `, fall 1 in ${piece.fall}` : ''}`, 0.25)
+      if (piece.kind === 'bed') dxf.text(LAYERS.landscape, at, `${landName(piece)}, ${piece.sunk ? 'sunk' : 'raised'} ${mm(piece.height)}`, 0.25)
+      if (piece.kind === 'fence') dxf.text(LAYERS.landscape, at, `${landName(piece)} ${mm(piece.height)} high, ${piece.type}${piece.raked ? ', raked' : ''}`, 0.25)
+    }
+  }
 
   for (const n of notesOf(plan)) dxf.text(LAYERS.notes, fromHouse(n.at), n.text, 0.4)
   // A title block under the boundary: what this is, and the caveat.

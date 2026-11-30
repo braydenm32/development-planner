@@ -25,7 +25,7 @@ export function useRouteSync() {
     const found = route.sel ? findSelection(plan, route.sel) : null
     const routeLevel = route.level && plan.levels.some(l => l.id === route.level) ? route.level : st.activeLevel
     // The sketch and painted ground show on every level, so they're picked on the level the address names.
-    const level = found && found.sel.type !== 'sketch' && found.sel.type !== 'grade' ? found.level : routeLevel
+    const level = found && found.sel.type !== 'sketch' && found.sel.type !== 'grade' && found.sel.type !== 'land' ? found.level : routeLevel
     if (level !== st.activeLevel) st.setActiveLevel(level)
     if ((usePlan.getState().selection?.id ?? null) !== (found?.sel.id ?? null)) st.select(found?.sel ?? null)
     applied.current = true

@@ -1,3 +1,4 @@
+import { removeLand } from '../landscape/model'
 import { signedArea, type Vec2 } from '../lib/geom'
 import {
   FLOOR_STRUCTURE,
@@ -244,6 +245,8 @@ export function deleteSelection(plan: Plan, sel: Selection): Plan {
       return { ...plan, sketch: (plan.sketch ?? []).filter(s => s.id !== sel.id) }
     case 'grade':
       return removePainted(plan, sel.id)
+    case 'land':
+      return removeLand(plan, sel.id)
   }
 }
 

@@ -41,6 +41,12 @@ export const TOOLS: ToolDef[] = [
   { id: 'roof', label: 'Roof', key: 'F', icon: 'roof', group: 'build', tip: 'click inside the walls to roof them, or draw its outline' },
   { id: 'stair', label: 'Stair', key: 'S', icon: 'stair', group: 'build', tip: 'steps from this level up to the next' },
   { id: 'furniture', label: 'Furniture', key: 'U', icon: 'furniture', group: 'build', tip: 'beds, sofas, benches and fittings, to check things fit' },
+  // Landscaping on the ground (src/landscape). P, I, Y and J were the plan's free keys: P for Path,
+  // I for the steps' rIse, Y for the Yard's beds, J for the fence's Joins of panels.
+  { id: 'path', label: 'Path', key: 'P', icon: 'gardenPath', group: 'site', tip: 'a path on the ground, or to a set fall, with its own dig' },
+  { id: 'steps', label: 'Outdoor steps', key: 'I', icon: 'outSteps', short: 'Steps', group: 'site', tip: 'steps between two levels of the yard, worked out to a comfortable size' },
+  { id: 'bed', label: 'Garden bed', key: 'Y', icon: 'bed', short: 'Bed', group: 'site', tip: 'a raised bed with its edge and soil, or one sunk into the ground' },
+  { id: 'fence', label: 'Fence', key: 'J', icon: 'fence', group: 'site', tip: 'a fence along or inside the boundary, stepped or raked with the ground' },
   { id: 'move', label: 'Move the house', key: 'M', icon: 'move', more: true, short: 'Move house', group: 'site', tip: 'drag the whole house to another spot on the block' },
   // Measure and Note use the keys L (length) and E (edit a label); every other plan key is taken.
   { id: 'measure', label: 'Measure', key: 'L', icon: 'ruler', group: 'notes', tip: 'a length between two points, which stays on the plan' },
@@ -84,7 +90,7 @@ export function shownTool(g: RailGroup, tool: Tool, last: Tool | undefined): Too
 }
 
 /** Tools whose options show next to the rail. */
-export const TOOLS_WITH_OPTIONS: Tool[] = ['wall', 'retaining', 'door', 'window', 'opening', 'garage', 'room', 'area', 'roof', 'stair', 'furniture', 'sketch']
+export const TOOLS_WITH_OPTIONS: Tool[] = ['wall', 'retaining', 'door', 'window', 'opening', 'garage', 'room', 'area', 'roof', 'stair', 'furniture', 'sketch', 'path', 'steps', 'bed', 'fence']
 
 /**
  * A rail button's spoken name, which holds the word shown under its icon (WCAG 2.5.3, AP-12), so

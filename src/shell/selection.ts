@@ -18,6 +18,8 @@ export function findSelection(plan: Plan, id: string): { sel: Selection; level: 
   }
   // Painted ground is on the ground, so on every level: it's found on whichever is open.
   if (plan.grading?.areas.some(a => a.id === id)) return { sel: { type: 'grade', id }, level: '' }
+  // So is landscaping: paths, steps, beds and fences (src/landscape).
+  if (plan.landscape?.some(a => a.id === id)) return { sel: { type: 'land', id }, level: '' }
   const o = plan.openings.find(x => x.id === id)
   const w = o && plan.walls.find(x => x.id === o.wall)
   return o && w ? { sel: { type: 'opening', id }, level: w.level } : null

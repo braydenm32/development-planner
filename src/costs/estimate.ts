@@ -198,9 +198,16 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   const e = q.earth
   const noEarth = 'Nothing levelled yet: draw the house’s walls'
   add('cut', 'cut', e?.cut ?? 0, { label: 'Dig out (cut)', from: 'From Design › Ground', dp: 1, target: { kind: 'cut' }, at: 'design/ground/levelling', missing: e ? null : noEarth })
+  // Paths, steps, beds and fence posts dig and fill earth of their own (src/landscape): lines of
+  // their own, and in the earth that's taken away or brought in with the rest.
+  const land = q.landscape ?? null
+  const landCut = land?.cut ?? 0
+  const landFill = land?.fill ?? 0
+  const moved = !!e || landCut + landFill >= 0.05
+  const net = (e?.net ?? 0) + landCut - landFill
   // Fill comes from the site's own cut as far as that goes, placed and compacted at the fill rate;
   // only the rest is brought in, at the import rate, which already has placing and compacting in it.
-  const imported = e && e.net <= -0.05 ? -e.net : 0
+  const imported = moved && net <= -0.05 ? -net : 0
   add('fill', 'fill', e ? Math.max(0, e.fill - imported) : 0, {
     label: 'Fill from the site, placed and compacted',
     from: imported > 0 ? 'Fill, less what’s brought in, from Design › Ground' : 'From Design › Ground',
@@ -209,6 +216,12 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     at: 'design/ground/levelling',
     missing: e ? null : noEarth,
   })
+  if (landCut >= 0.05)
+    add('land-cut', 'cut', landCut, { label: 'Dig out for paths, steps, garden beds and fence posts', from: 'The landscaping, from Design › Ground › Levelling', dp: 1, at: 'design/ground/levelling' })
+  // What the house's fill doesn't take of what's brought in is the landscaping's.
+  const landFromSite = Math.max(0, landFill - Math.max(0, imported - (e?.fill ?? 0)))
+  if (landFromSite >= 0.05)
+    add('land-fill', 'fill', landFromSite, { label: 'Fill under paths and steps, placed and compacted', from: 'The landscaping, from Design › Ground › Levelling', dp: 1, at: 'design/ground/levelling' })
   // Topsoil comes off the disturbed ground first (CE-14): stockpiled to spread back, or carted away.
   const soil = e?.topsoil ?? null
   if (soil && soil.volume >= 0.05)
@@ -220,9 +233,9 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       at: 'design/ground/levelling',
     })
   // Spare earth goes on the trucks loose: dug earth bulks up (BULKING), so it's priced at that volume.
-  const leftOver = e && e.net >= 0.05 ? e.net : 0
+  const leftOver = moved && net >= 0.05 ? net : 0
   const away = leftOver + (soil?.away ? soil.volume : 0)
-  if (e && away >= 0.05)
+  if (moved && away >= 0.05)
     add('spoil', 'spoil', looseVolume(away), {
       label: 'Take away spare earth (loose)',
       from: `${[leftOver > 0 && `cut less fill, ${leftOver.toFixed(1)} m³`, soil?.away && `topsoil, ${soil.volume.toFixed(1)} m³`].filter(Boolean).join(', and ').replace(/^./, c => c.toUpperCase())} in the ground, bulked up by ${Math.round((BULKING - 1) * 100)}% once dug`,
@@ -395,6 +408,17 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     const c = q.outdoor[kind]
     if (!c.count) continue
     add(id, id, c.area, { label: c.count === 1 && kind !== 'garden' ? label.replace(/s$/, '') : label, from: kind === 'driveway' ? 'From Design › Driveway' : listOf(c.names), dp: 2, target: { kind: 'areas', ids: c.ids }, at })
+  }
+
+  // Landscaping: paths by paving, steps by what they're built of, beds' edges and soil, fences by type.
+  if (land) {
+    const at = 'design/plan'
+    for (const [kind, c] of Object.entries(land.paths)) if (c.count) add(`path-${kind}`, `path-${kind}` as RateId, c.area, { from: c.count === 1 ? '1 path' : `${c.count} paths`, dp: 2, at })
+    for (const [kind, c] of Object.entries(land.steps))
+      if (c.count) add(`steps-${kind}`, `steps-${kind}` as RateId, c.metres, { from: `${plural(c.risers, 'step')} in ${plural(c.count, 'flight')}, each step’s width added up`, dp: 1, at })
+    for (const [kind, c] of Object.entries(land.beds)) if (c.count) add(`bed-${kind}`, `bed-${kind}` as RateId, c.face, { from: plural(c.count, 'garden bed'), dp: 1, at })
+    if (land.soil >= 0.05) add('garden-soil', 'garden-soil', land.soil, { from: 'Raised garden beds, filled to their edges', dp: 1, at })
+    for (const [kind, c] of Object.entries(land.fences)) if (c.count) add(`fence-${kind}`, `fence-${kind}` as RateId, c.length, { from: plural(c.count, 'fence'), dp: 1, at })
   }
 
   // Fees and allowances

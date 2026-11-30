@@ -20,6 +20,7 @@ import { BrushSection } from './GradingPanel'
 import { BoundaryNotice, GroundThings, HouseEarthNotice } from './GroundThings'
 import { UnderTheFloor } from './UnderTheFloor'
 import { PoolsAndTanks } from './PoolsAndTanks'
+import { LandscapeList } from '../landscape/LandscapePanel'
 import { BATTER_CHOICES, batterChoiceLabel, batterLabel, fillBatterChoices, fillTooSteep, useSuggestions } from './words'
 import { BULKING, MOWABLE_BATTER, STEEPEST_FILL_BATTER } from '../plan/builderDefaults'
 import { useBrush } from './store'
@@ -45,6 +46,7 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
       {has ? (
         <>
           <GroundThings plan={plan} survey={survey} terrain={terrain} earth={earth} />
+          <LandscapeList plan={plan} survey={survey} terrain={terrain} earth={earth} />
           <DishNote plan={plan} survey={survey} terrain={terrain} earth={earth} />
           <DemFlag what="these volumes" />
           {/* Balance moves the house's floor, so it lives with the floor level in Design › Ground › Place. */}
@@ -59,7 +61,10 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
           <HouseEarthNotice plan={plan} survey={survey} earth={earth} />
         </>
       ) : (
-        <p className="muted small explain">Draw walls on the lowest level, or a concrete slab, or paint ground with the grading brush below, to see cut and fill.</p>
+        <>
+          <p className="muted small explain">Draw walls on the lowest level, or a concrete slab, or paint ground with the grading brush below, to see cut and fill.</p>
+          <LandscapeList plan={plan} survey={survey} terrain={terrain} earth={earth} inTotals={false} />
+        </>
       )}
       <SlopeFields plan={plan} />
       <UnderTheFloor plan={plan} />

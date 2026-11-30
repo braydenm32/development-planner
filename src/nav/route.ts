@@ -224,7 +224,7 @@ export function tabRoute(from: Route, area: AreaId, tab: string): AppRoute {
 }
 
 /** What can be selected on the plan, with a retaining wall told apart from the house's walls. */
-export type SelectionKind = 'wall' | 'retaining' | 'opening' | 'room' | 'area' | 'roof' | 'stair' | 'furniture' | 'sketch' | 'grade'
+export type SelectionKind = 'wall' | 'retaining' | 'opening' | 'room' | 'area' | 'roof' | 'stair' | 'furniture' | 'sketch' | 'grade' | 'land'
 
 /** The tabs (other than Design › Plan, which edits everything) whose panels work on each kind. */
 const EDITED_IN: Partial<Record<SelectionKind, string[]>> = {
@@ -235,6 +235,7 @@ const EDITED_IN: Partial<Record<SelectionKind, string[]>> = {
   roof: ['design/roofs'],
   furniture: ['design/interior'],
   grade: ['design/ground'],
+  land: ['design/*'],
 }
 
 /**

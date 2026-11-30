@@ -6,6 +6,7 @@
 //
 // The words are worked out by pure functions, so the tests read them without a page.
 
+import { landById, landName } from '../landscape/model'
 import { areaName } from '../grading/model'
 import { create } from 'zustand'
 import { furnitureName } from '../plan/furniture'
@@ -61,6 +62,10 @@ export function selectionName(plan: Plan, sel: Selection): string {
   if (sel.type === 'grade') {
     const a = plan.grading?.areas.find(x => x.id === id)
     return a ? `Painted ground, ${areaName(a).toLowerCase()}` : 'Painted ground'
+  }
+  if (sel.type === 'land') {
+    const p = landById(plan, id)
+    return p ? landName(p) : 'Landscaping'
   }
   return 'Sketch line'
 }
