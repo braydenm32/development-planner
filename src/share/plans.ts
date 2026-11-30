@@ -42,7 +42,7 @@ import type { SiteWarning } from '../site/warnings'
 import type { StormwaterSheet } from '../drainage/stormwater'
 import type { ShadowDiagram } from '../sun/facts'
 import { drawShadowKey, drawShadowLabels, drawShadows } from '../sun/sheet'
-import { PdfDocument, textWidth, wrapText, type PdfPage, type RGB } from './pdfWriter'
+import { PdfDocument, textWidth, wrapText, type PdfImage, type PdfPage, type RGB } from './pdfWriter'
 import { sectionsOf } from '../sections/lines'
 import { drawingSheets, drawSectionMarks } from '../sections/sheets'
 import { roofCoveredBy, roofEavesRL } from '../plan/roofline'
@@ -85,7 +85,17 @@ export interface PlanSetInput {
   leaveOut?: readonly string[]
   /** The scale of the floor and roof plans: Auto (or missing) fits them, a number prints 1:that. */
   floorScale?: FloorScale
+  /** A faint aerial photo under the site plan (Share › Plans, off unless ticked; never in a shared view). */
+  aerial?: SheetAerial | null
 }
+
+/** The aerial photo for under the site plan: a JPEG square to the survey grid over `box` (survey local frame). */
+export interface SheetAerial extends PdfImage {
+  box: { x0: number; y0: number; x1: number; y1: number }
+}
+
+/** The licence line printed with the photo (as the state's ground levels are credited: src/map/elevation.ts). */
+export const AERIAL_CREDIT = 'Aerial photo © State of New South Wales (Spatial Services, Department of Customer Service), CC BY 4.0'
 
 /** The scale choices for the floor and roof plans in Share › Plans. */
 export type FloorScale = 'auto' | 50 | 100 | 200
@@ -461,6 +471,9 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
       warned: new Set((input.site?.warnings ?? []).filter(w => w.severity === 'attn').map(w => w.feature)),
     }
 
+    // The photo first, under everything, held to the drawing area.
+    if (input.aerial) aerialUnder(pg, view, tf, input.aerial)
+
     const fc = drawContours(pg, view, tf)
 
     drawFeatureAreas(marks, features)
@@ -570,6 +583,17 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
   }
 
   /** Contours: once the ground is cut or filled, the finished ground's in ink there and the natural ones dashed. Returns the finished ones, if drawn. */
+  function aerialUnder(pg: PdfPage, view: View, tf: (p: Vec2) => Vec2, a: SheetAerial) {
+    const at = view.P(tf([a.box.x0, a.box.y0]))
+    const r = view.P(tf([a.box.x1, a.box.y0]))
+    const u = view.P(tf([a.box.x0, a.box.y1]))
+    pg.save().clip([areaBox])
+    pg.image(a, at, [r[0] - at[0], r[1] - at[1]], [u[0] - at[0], u[1] - at[1]])
+    pg.restore()
+    // The credit along the bottom of the drawing, under the title block's line.
+    pg.text(area.x + 1, area.y + 1.5, AERIAL_CREDIT, { size: 2, color: GREY })
+  }
+
   function drawContours(pg: PdfPage, view: View, tf: (p: Vec2) => Vec2): FinishedContours | null {
     const fc = input.contours?.any ? input.contours : null
     const draw = (runs: ContourRun[], major: boolean) => {

@@ -11,7 +11,7 @@ import { driveGround } from '../plan/driveway'
 import type { Earth } from '../plan/useEarthworks'
 import type { PrintModel, PrintSettings } from '../print/build'
 import { fileSafe, to3mf, toStlZip } from '../print/export'
-import { planSetPdf, type FloorScale, type Paper, type PlanSetInput } from '../share/plans'
+import { planSetPdf, type FloorScale, type Paper, type PlanSetInput, type SheetAerial } from '../share/plans'
 import { showToast } from '../safety/store'
 import { useOptions } from '../options/store'
 import { projectFileText, projectTitle } from '../share/project'
@@ -78,6 +78,8 @@ export interface PdfInput {
   leaveOut?: readonly string[]
   /** The scale of the floor and roof plans (missing: Auto). */
   floorScale?: FloorScale
+  /** The faint aerial photo under the site plan (the owner's Share › Plans only, when ticked). */
+  aerial?: SheetAerial | null
 }
 
 /** What the plan set and the DA pack take from the print choices kept in this browser (src/print/prefs.ts). */
@@ -127,6 +129,7 @@ function planSetInput(p: PdfInput): PlanSetInput {
     sketch: p.pdfSketch === true,
     leaveOut: p.leaveOut,
     floorScale: p.floorScale,
+    aerial: p.aerial ?? null,
     title,
     date: new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }),
     site: { features: localFeatures(), warnings: siteWarningsNow() },
