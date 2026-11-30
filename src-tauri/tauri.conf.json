@@ -24,7 +24,9 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://maps.six.nsw.gov.au https://mapprod3.environment.nsw.gov.au https://api.apps1.nsw.gov.au; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost data: blob: https://contourandgable.com https://maps.six.nsw.gov.au https://mapprod3.environment.nsw.gov.au https://api.apps1.nsw.gov.au https://api.github.com; worker-src 'self' blob:; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'",
+      "devCsp": null,
+      "dangerousDisableAssetCspModification": ["style-src"]
     }
   },
   "bundle": {

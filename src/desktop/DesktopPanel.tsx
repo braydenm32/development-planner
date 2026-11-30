@@ -101,7 +101,7 @@ export function SlicerPicker() {
   const options: Slicer[] = [...(found ?? [])]
   if (chosen && chosen !== 'default' && !options.some(o => o.path === chosen.path)) options.push(chosen)
   const other = async () => {
-    const path = await pickFile('Choose your slicer', APP_FILTER[s.info?.os ?? 'windows'] ?? [], s.info?.os === 'macos' ? '/Applications' : undefined)
+    const path = await pickFile('Choose your slicer', APP_FILTER[s.info?.os ?? 'windows'] ?? [], s.info?.os === 'macos' ? '/Applications' : undefined, 'app')
     if (!path) return
     const name = (path.split(/[\\/]/).pop() ?? path).replace(/\.(app|exe|AppImage)$/i, '')
     setDesktop({ slicer: { name, path } })

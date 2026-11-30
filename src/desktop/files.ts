@@ -12,7 +12,7 @@ import { setFileSaver } from '../lib/download'
 import { openFile } from '../safety/flows'
 import { handlePicked, setOwnPicker, showToast, type PickMode } from '../safety/store'
 import { sayFileError } from '../safety/surveyor'
-import { baseName, desktopInfo, findSlicers, isDesktop, openDefault, openWith, pickFile, readFile, reveal, writeFile, type Slicer } from './bridge'
+import { adoptSettings, baseName, desktopInfo, findSlicers, isDesktop, openDefault, openWith, pickFile, readFile, reveal, writeFile, type Slicer } from './bridge'
 import { exportsDir, folderLabel, projectsDir, setInfo, useDesktop } from './settings'
 
 /** Project files go in the projects folder; anything else in the exports folder. */
@@ -113,6 +113,19 @@ export function startDesktop(): void {
   setFileSaver((name, data) => void saveToFolder(name, data))
   setOwnPicker(mode => void openFromDisk(mode))
   void desktopInfo()
-    .then(setInfo)
+    .then(info => {
+      setInfo(info)
+      return adoptOlderSettings()
+    })
     .catch(() => undefined)
+}
+
+/**
+ * The folders and slicer this computer's settings name, for the app's own list of what it may
+ * touch (it takes them only on its first run with that list; after, only its pickers add).
+ */
+export function adoptOlderSettings(): Promise<boolean> {
+  const { projectsDir, exportsDir, slicer } = useDesktop.getState()
+  const folders = [projectsDir, exportsDir].filter((d): d is string => !!d)
+  return adoptSettings(folders, slicer && slicer !== 'default' ? slicer.path : null)
 }

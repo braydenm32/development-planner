@@ -25,9 +25,10 @@ vi.mock('../bridge', () => ({
   openWith: async (app: string, file: string) => void calls.push({ cmd: 'openWith', args: [app, file] }),
   openDefault: async (file: string) => void calls.push({ cmd: 'openDefault', args: [file] }),
   reveal: async () => undefined,
+  adoptSettings: async (folders: string[], slicer: string | null) => (calls.push({ cmd: 'adopt', args: [folders, slicer] }), true),
 }))
 
-const { startDesktop, folderFor, sendToSlicer } = await import('../files')
+const { adoptOlderSettings, startDesktop, folderFor, sendToSlicer } = await import('../files')
 const { saveFile, savesElsewhere } = await import('../../lib/download')
 const { pickFile, registerPicked, useSafety } = await import('../../safety/store')
 const { setDesktop, setInfo, useDesktop } = await import('../settings')
@@ -83,5 +84,15 @@ describe('the desktop app', () => {
     setDesktop({ slicer: 'default' })
     await sendToSlicer({ name: 'c.3mf', data: new Uint8Array([1]) })
     expect(calls.find(c => c.cmd === 'openDefault')?.args[0]).toBe('C:\\Docs\\Contour and Gable\\Exports\\c.3mf')
+  })
+
+  it('hands the app the folders and slicer its settings name, for the app’s own list of what it may touch', async () => {
+    setDesktop({ projectsDir: 'D:\\Jobs', slicer: slicers[0] })
+    await adoptOlderSettings()
+    expect(calls.find(c => c.cmd === 'adopt')?.args).toEqual([['D:\\Jobs', 'C:\\Docs\\Contour and Gable\\Exports'], slicers[0].path])
+    calls.length = 0
+    setDesktop({ slicer: 'default' })
+    await adoptOlderSettings()
+    expect(calls.find(c => c.cmd === 'adopt')?.args[1]).toBeNull()
   })
 })
