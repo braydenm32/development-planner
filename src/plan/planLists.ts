@@ -8,7 +8,8 @@
 import { pointInPolygon, type Vec2 } from '../lib/geom'
 import { bearingName } from '../lib/terrain'
 import { doorWindowSchedule } from '../export/schedule'
-import { furnitureCorners, furnitureName, newFurniture } from './furniture'
+import { furnitureCorners, furnitureName } from './furniture'
+import { pieceInRoom } from './furnitureSpot'
 import { buildingOutline, faceAround, planarFaces, roomShape } from './geometry'
 import { houseWalls, levelById, pointOnWall, toSite, wallDir, wallLength, type OpeningKind, type Plan, type Room, type Wall } from './model'
 import { addFurniture, addOpening, drawWall, wallAlreadyThere, wallStyleAt } from './ops'
@@ -203,8 +204,9 @@ export function addFurnitureIn(plan: Plan, roomId: string, kind: string, rotatio
   // The middle of the room's outline; a room not closed in yet takes it at its label.
   const at: Vec2 = face ? [face.pts.reduce((t, p) => t + p[0], 0) / face.pts.length, face.pts.reduce((t, p) => t + p[1], 0) / face.pts.length] : room.at
   const inside = face && !pointInPolygon(at[0], at[1], face.pts) ? room.at : at
-  // To the nearest 10 mm, as a piece dropped with the pointer is.
-  const f = newFurniture(kind, room.level, [Math.round(inside[0] * 100) / 100, Math.round(inside[1] * 100) / 100], rotation)
+  // Against a wall if it stands against one, clear of doors and the furniture there (./furnitureSpot.ts);
+  // where nothing clear is found, the middle, to the nearest 10 mm as a piece dropped with the pointer is.
+  const f = pieceInRoom(plan, room, kind, rotation, [Math.round(inside[0] * 100) / 100, Math.round(inside[1] * 100) / 100])
   if (!f) return { plan, id: null, why: 'Pick a piece of furniture first.' }
   return { plan: addFurniture(plan, f), id: f.id }
 }
