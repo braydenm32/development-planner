@@ -95,7 +95,7 @@ export function DrivewayTab() {
         return (
           <div key={a.id} className={`drive${on ? ' on' : ''}`}>
             <h3>
-              <button className="link" onClick={() => selectOnPlan(a.level, { type: 'area', id: a.id })}>
+              <button className="link" onClick={() => selectOnPlan(usePlan.getState().activeLevel, { type: 'area', id: a.id })}>
                 {a.name}
               </button>
             </h3>

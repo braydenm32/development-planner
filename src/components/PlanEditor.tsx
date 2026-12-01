@@ -8,8 +8,10 @@ import type { Terrain } from '../lib/terrain'
 import { buildingOutline, closestOnSegment, faceAround, planarFaces, roomShape, wallPolygons, type Face } from '../plan/geometry'
 import { cornerOffsets, floorVsGround, groundAtPlan, groundOverlay, isNear, levelFloorRL, NEAR_FADE, NEAR_HOUSE, nearRings, nearShapes, tintIsWorks, worksOverlay, type NearShapes } from '../plan/groundOverlay'
 import { fitFurniture, furnitureContains, furnitureName, furnitureSymbol, furnitureToPlan, isHanded, mirrorFurniture, newFurniture, normDeg, snapRotation, wallClearances } from '../plan/furniture'
+import { newAreaFields } from '../plan/areaLevel'
 import {
   areaKind,
+  areaTopRL,
   fromSite,
   houseWalls,
   isRetaining,
@@ -506,18 +508,14 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         }),
     [plan.walls, levelMenu],
   )
-  // Retaining walls, driveways and lawns are on the site, not a floor: those drawn on other levels
-  // show on this one too, greyed with their level's name, and a click goes to them there.
+  // Retaining walls are on the site, not a floor: those drawn on other levels show on this one too,
+  // greyed with their level's name, and a click goes to them there. Outdoor areas are on the ground
+  // too, and show and change the same on every level (drawn with the rest below).
   const siteLayer = useMemo(() => {
     const names = new Map(plan.levels.map(l => [l.id, l.name]))
     const ws = plan.walls.filter(w => w.level !== level && isRetaining(w))
-    return {
-      names,
-      walls: ws,
-      polys: wallPolygons(ws),
-      areas: plan.areas.filter(a => a.level !== level && a.pts.length > 2 && (areaKind(a) === 'driveway' || areaKind(a) === 'garden')),
-    }
-  }, [plan.walls, plan.areas, plan.levels, level])
+    return { names, walls: ws, polys: wallPolygons(ws) }
+  }, [plan.walls, plan.levels, level])
   // What drawing snaps to: this level's walls, the ghosts showing, and the site layer's walls.
   const snapWalls = useMemo(() => [...walls, ...ghostLevels.flatMap(g => g.walls), ...siteLayer.walls], [walls, ghostLevels, siteLayer])
   // The sketch layer (src/sketch): on every level while it shows. A shared view keeps its own switch, off to start.
@@ -1064,12 +1062,19 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   }
 
   const AREA_NAMES = { slab: 'Concrete slab', driveway: 'Driveway', deck: 'Deck', garden: 'Garden' } as const
+  /**
+   * An area from its corners: it goes with the site, or the level whose walls it touches, and its
+   * top starts from the natural ground under it, or a step below the floor it touches (src/plan/areaLevel.ts).
+   */
   const closeArea = (pts: Vec2[]) => {
     if (pts.length >= 3) {
       const ccw = signedArea(pts) < 0 ? [...pts].reverse() : pts
-      commit(pl => addArea(pl, level, ccw, AREA_NAMES[areaDefault], areaDefault))
+      const kind = areaDefault
+      const place = newAreaFields(plan, kind, ccw, level, survey.origin, terrain.grid)
+      commit(pl => addArea(pl, level, ccw, AREA_NAMES[kind], kind, place))
       const created = usePlan.getState().plan!.areas.at(-1)
       if (created) select({ type: 'area', id: created.id })
+      if (place.said) notify(place.said)
     }
     setAreaPts([])
   }
@@ -1356,7 +1361,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     // A door's leaf and swing arc, out past its wall (an outward door's lie over bare ground): src/plan/openingHit.ts.
     const swing = doorSwingAt(plan.openings, walls, world, 4 / v.k)
     if (swing) return { type: 'opening', item: swing }
-    const area =plan.areas.find(a => a.level === level && pointInPolygon(world[0], world[1], a.pts))
+    const area = plan.areas.find(a => pointInPolygon(world[0], world[1], a.pts))
     if (area) return { type: 'area', item: area }
     if (insideRooms) {
       const shape = roomShape({ id: 'probe', level, name: '', at: world }, faces)
@@ -1755,15 +1760,13 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     clickAt(f.world, free, false)
   }
 
-  /** A retaining wall, driveway or lawn drawn on another level, under a point: the site layer. */
+  /** A retaining wall drawn on another level, under a point: the site layer. */
   const siteItemAt = (world: Vec2): { level: string; sel: Selection } | null => {
     const w = siteLayer.walls.find(x => {
       const poly = siteLayer.polys.get(x.id)
       return (poly && pointInPolygon(world[0], world[1], poly)) || closestOnSegment(world, x.a, x.b).dist < x.thickness / 2 + 3 / v.k
     })
-    if (w) return { level: w.level, sel: { type: 'wall', id: w.id } }
-    const a = siteLayer.areas.find(x => pointInPolygon(world[0], world[1], x.pts))
-    return a ? { level: a.level, sel: { type: 'area', id: a.id } } : null
+    return w ? { level: w.level, sel: { type: 'wall', id: w.id } } : null
   }
 
   /** Go to the site item under a point on its own level, and pick it there. */
@@ -3004,18 +3007,19 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     [nearFade, viewSig],
   )
 
-  // How far the floor is above the ground at the corners being drawn or dragged: walls, and slabs and decks.
-  const corners = ((): { pts: Vec2[]; closed: boolean; atPointer: boolean; top: number } | null => {
+  // How far the floor is above the ground at the corners being drawn or dragged: walls, and slabs and
+  // decks being reshaped, from their own top. A new area's top comes from the ground once it's closed.
+  const corners = ((): { pts: Vec2[]; closed: boolean; atPointer: boolean; rl: number } | null => {
     if (!ground) return null
     const built = (kind: string) => kind === 'slab' || kind === 'deck'
-    const drawn = tool === 'wall' ? chain : tool === 'area' && built(areaDefault) ? areaPts : []
+    const drawn = tool === 'wall' ? chain : []
     if (drawn.length) {
       const end = cursor && typedEnd(drawn[drawn.length - 1], cursor.p)
-      return { pts: end ? [...drawn, end] : drawn, closed: false, atPointer: !!end, top: 0 }
+      return { pts: end ? [...drawn, end] : drawn, closed: false, atPointer: !!end, rl: floorRL }
     }
-    if ((dragKind === 'wall' || dragKind === 'joint') && selWall) return { pts: [selWall.a, selWall.b], closed: false, atPointer: false, top: 0 }
+    if ((dragKind === 'wall' || dragKind === 'joint') && selWall) return { pts: [selWall.a, selWall.b], closed: false, atPointer: false, rl: floorRL }
     const a = dragKind === 'areaVertex' && !group && selection?.type === 'area' ? plan.areas.find(x => x.id === selection.id) : undefined
-    return a && built(areaKind(a)) ? { pts: a.pts, closed: true, atPointer: false, top: a.top ?? 0 } : null
+    return a && built(areaKind(a)) ? { pts: a.pts, closed: true, atPointer: false, rl: areaTopRL(plan, a) } : null
   })()
   const probe = cursor?.p ?? pointer
   const probeGround = probe ? groundAtPlan(probe, plan.placement, survey, terrain.grid) : null
@@ -3127,19 +3131,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           </g>
         ))}
 
-        {/* The site layer: retaining walls, driveways and lawns drawn on other levels */}
+        {/* The site layer: retaining walls drawn on other levels */}
         <g className="site-layer">
-          {siteLayer.areas.map(a => {
-            const [x, y] = S(centroid(a.pts))
-            return (
-              <g key={a.id}>
-                <path className={`area kind-${areaKind(a)} other-level`} d={path(a.pts)} />
-                <text className="other-level-tag" x={x} y={y} textAnchor="middle">
-                  {a.name} · on {siteLayer.names.get(a.level)}
-                </text>
-              </g>
-            )
-          })}
           {siteLayer.walls.map(w => {
             const p = siteLayer.polys.get(w.id)
             return p ? (
@@ -3150,9 +3143,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           })}
         </g>
 
-        {/* Outdoor areas */}
+        {/* Outdoor areas: on the ground, so the same whichever level is showing */}
         {plan.areas
-          .filter(a => a.level === level)
           .map(a => {
             const sel = isSel('area', a.id)
             const c = centroid(a.pts)
@@ -3198,7 +3190,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             subtle={!isLowest}
             avoid={p => {
               const q = fromSite(p, plan.placement, survey.origin)
-              return [...faces.filter(f => f.area > 0), ...plan.areas.filter(a => a.level === level)].some(f => pointInPolygon(q[0], q[1], f.pts))
+              return [...faces.filter(f => f.area > 0), ...plan.areas].some(f => pointInPolygon(q[0], q[1], f.pts))
             }}
           />
         )}
@@ -3278,7 +3270,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
         {/* Side lengths of outdoor areas, while drawing them or when one is selected */}
         {plan.areas
-          .filter(a => a.level === level && (tool === 'area' || (!group && selection?.type === 'area' && selection.id === a.id)))
+          .filter(a => tool === 'area' || (!group && selection?.type === 'area' && selection.id === a.id))
           .map(a => (
             <g key={`${a.id}-dims`}>{outlineDims(a.pts, `${a.id}-dim`)}</g>
           ))}
@@ -3415,7 +3407,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {corners && (
           <CornerOffsets
             pts={corners.pts}
-            offsets={cornerOffsets(corners.pts, floorRL + corners.top, plan.placement, survey, terrain.grid)}
+            offsets={cornerOffsets(corners.pts, corners.rl, plan.placement, survey, terrain.grid)}
             closed={corners.closed}
             atPointer={corners.atPointer}
             toScreen={S}

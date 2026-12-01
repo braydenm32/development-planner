@@ -150,11 +150,11 @@ const HISTORY = 200
 const NUDGE_RUN_MS = 900
 let nudgeRun: { key: string; base: Plan; result: Plan; at: number } | null = null
 
-/** Undo and redo keep what is selected when it's still there (on this level, or the sketch, which is on every level), and drop the rest. */
+/** Undo and redo keep what is selected when it's still there (on this level, or the sketch or an outdoor area, which are on every level), and drop the rest. */
 function keepSelection(plan: Plan, st: { selection: Selection | null; extra: Selection[]; activeLevel: string }) {
   const all = (st.selection ? [st.selection, ...st.extra] : []).filter(s => {
     const f = findSelection(plan, s.id)
-    return !!f && (f.level === st.activeLevel || f.sel.type === 'sketch' || f.sel.type === 'grade' || f.sel.type === 'land')
+    return !!f && (f.level === st.activeLevel || f.sel.type === 'sketch' || f.sel.type === 'grade' || f.sel.type === 'land' || f.sel.type === 'area')
   })
   return { selection: all[0] ?? null, extra: all.slice(1) }
 }

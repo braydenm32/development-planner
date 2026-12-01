@@ -275,7 +275,7 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
 
   // Search finds the project's own rooms, levels, roofs and named areas by name (LD-21).
   const things = useMemo(
-    () => (plan ? thingItems({ levels: sortedLevels(plan), rooms: plan.rooms, areas: plan.areas.map(a => ({ id: a.id, name: a.name ?? '', level: a.level })), roofs: plan.roofs }) : undefined),
+    () => (plan ? thingItems({ levels: sortedLevels(plan), rooms: plan.rooms, areas: plan.areas.map(a => ({ id: a.id, name: a.name ?? '', level: a.level, site: !!a.site })), roofs: plan.roofs }) : undefined),
     [plan],
   )
 
@@ -308,7 +308,7 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
     // One of the project's own things: its tab, on the plan, on its level, with it picked.
     if (item.thing && place.kind === 'tab') {
       const t = item.thing
-      navigate({ ...tabRoute(route, place.area.id, place.tab.id), view: 'plan', level: t.level, sel: t.type === 'level' ? undefined : t.id })
+      navigate({ ...tabRoute(route, place.area.id, place.tab.id), view: 'plan', level: t.level || undefined, sel: t.type === 'level' ? undefined : t.id })
       return 'done'
     }
     if (e.action && e.run) {

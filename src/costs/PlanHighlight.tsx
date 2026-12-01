@@ -87,7 +87,7 @@ export function Highlight({ plan, level, survey, terrain, earth, S, k, target }:
     }
     case 'areas':
       // As for walls: areas drawn on other floors (a split level's slab under its rooms) as outlines.
-      for (const a of plan.areas) if (ids.has(a.id)) shapes.push({ d: path(a.pts, S), cls: a.level === level ? 'fill' : 'line' })
+      for (const a of plan.areas) if (ids.has(a.id)) shapes.push({ d: path(a.pts, S), cls: a.site || a.level === level ? 'fill' : 'line' })
       break
     case 'roofs':
       // Every roof, whatever floor it sits on: a roof plan over the floor plan.

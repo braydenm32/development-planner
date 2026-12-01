@@ -139,23 +139,11 @@
   white-space: normal;
 }
 
-/* ---- On the plan: other levels' site items ---- */
-
-.area.other-level {
-  opacity: 0.45;
-  stroke-dasharray: 3 3;
-}
+/* ---- On the plan: other levels' retaining walls ---- */
 
 .wall.retaining.other-level {
   opacity: 0.45;
   cursor: pointer;
-}
-
-.other-level-tag {
-  fill: #6b737d;
-  font-size: 11px;
-  font-style: italic;
-  pointer-events: none;
 }
 
 /* ---- Design › Floors ---- */

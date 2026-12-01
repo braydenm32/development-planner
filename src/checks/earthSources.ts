@@ -7,7 +7,7 @@ import { groundSourceAt, type EarthworksResult, type GroundSource, type Prepared
 import type { Vec2 } from '../lib/geom'
 import { levelBuildsAs } from '../plan/floorTypes'
 import { BENCH_PREFIX, isPadId, isPiersId, PAD_ID, PIERS_ID } from '../plan/platforms'
-import { levelById, sortedLevels, type Plan } from '../plan/model'
+import { areaKind, levelById, sortedLevels, type Plan } from '../plan/model'
 import { isPieceId, pieceIdOf, SURROUND_SUFFIX } from '../plan/groundPieces'
 import { isTank } from '../plan/library'
 
@@ -44,7 +44,8 @@ export function earthSource(plan: Plan, id: string | undefined, how: EarthSource
   }
   if (id.startsWith('slab:')) {
     const a = plan.areas.find(x => x.id === id.slice(5))
-    return { id, kind: 'slab', how, name: a ? `the slab “${a.name}”` : 'a slab', ...(a ? { areaId: a.id } : {}) }
+    const name = !a ? 'a slab' : areaKind(a) === 'garden' ? `the levelled “${a.name}”` : `the slab “${a.name}”`
+    return { id, kind: 'slab', how, name, ...(a ? { areaId: a.id } : {}) }
   }
   if (id.startsWith(BENCH_PREFIX)) {
     const wallId = id.slice(BENCH_PREFIX.length).split(':')[0]

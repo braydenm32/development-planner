@@ -5,7 +5,7 @@ import { askReview, dismissToast, showToast } from '../safety/store'
 import type { Vec2 } from '../lib/geom'
 import { allOnLevel, clipCount, copySelection, deleteSelections, pasteClip, selectedList, selectionName, translateSelection, type Clip } from './editing'
 import { deleteLevel } from './ops'
-import { floorRL, type Plan } from './model'
+import { areaGoesWith, floorRL, type Plan } from './model'
 import { usePlan } from './store'
 import { levelLeftAbove } from './storeys'
 import { useSketch } from '../sketch/store'
@@ -184,7 +184,7 @@ export function levelContents(plan: Plan, id: string): string[] {
     ...count(walls.size, 'wall'),
     ...count(plan.openings.filter(o => walls.has(o.wall)).length, 'door or window', 'doors and windows'),
     ...count(plan.rooms.filter(r => r.level === id).length, 'room'),
-    ...count(plan.areas.filter(a => a.level === id).length, 'area'),
+    ...count(plan.areas.filter(a => areaGoesWith(a, id)).length, 'area'),
     ...count(plan.roofs.filter(r => r.level === id).length, 'roof', 'roofs'),
     ...count(plan.stairs.filter(s => s.level === id).length, 'stair'),
     ...count(plan.furniture.filter(f => f.level === id).length, 'piece of furniture', 'pieces of furniture'),

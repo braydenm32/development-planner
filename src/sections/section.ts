@@ -8,6 +8,7 @@ import type { Heightfield } from '../lib/terrain'
 import { buildingOutline, planarFaces, wallPolygons } from '../plan/geometry'
 import {
   areaKind,
+  areaTopRL,
   DECK_DEPTH,
   FLOOR_STRUCTURE,
   floorRL,
@@ -291,8 +292,8 @@ export function sectionDrawing(line: SectionLine, input: DrawingInput): SectionD
   // Outdoor slabs and decks, at their own levels.
   for (const ar of plan.areas) {
     const kind = areaKind(ar)
-    if ((kind !== 'slab' && kind !== 'deck') || ar.pts.length < 3 || !levelById(plan, ar.level)) continue
-    const top = floorRL(plan, ar.level) + (ar.top ?? 0)
+    if ((kind !== 'slab' && kind !== 'deck') || ar.pts.length < 3 || (ar.rl === undefined && !levelById(plan, ar.level))) continue
+    const top = areaTopRL(plan, ar)
     for (const [s0, s1] of spansInside(a, b, [ar.pts])) {
       if (kind === 'slab') slabs.push({ s0, s1, z0: top - SLAB_THICKNESS, z1: top })
       else {

@@ -10,6 +10,7 @@ import { levelSummaries } from '../plan/keyNumbers'
 import { buildingFootprint, buildingOutline, planarFaces, roomShape, sliceAlong, wallPolygons } from '../plan/geometry'
 import {
   areaKind,
+  areaGoesWith,
   floorRL,
   fromSite,
   houseWalls,
@@ -235,7 +236,7 @@ function floorExtent(plan: Plan, level: string, furniture: boolean): Vec2[] {
   const house = [...walls.flatMap(w => [w.a, w.b]), ...buildingOutline(planarFaces(walls)).outlines.flat(), ...plan.stairs.filter(x => x.level === level).flatMap(x => stairLayout(x).outline)]
   if (house.length) return house
   const rest = [
-    ...plan.areas.filter(a => a.level === level).flatMap(a => a.pts),
+    ...plan.areas.filter(a => areaGoesWith(a, level)).flatMap(a => a.pts),
     ...plan.walls.filter(w => w.level === level).flatMap(w => [w.a, w.b]),
     ...(furniture ? plan.furniture.filter(f => f.level === level).flatMap(furnitureCorners) : []),
   ]
@@ -254,7 +255,7 @@ function floorExtent(plan: Plan, level: string, furniture: boolean): Vec2[] {
 export function autoFloorScale(plan: Plan, up: 'house' | number, area: SheetFrame['area'], furniture = true): number {
   const rho = planTurn(up, plan.placement.rotation)
   const scales = sortedLevels(plan)
-    .filter(l => [...plan.walls, ...plan.areas, ...plan.stairs].some(x => x.level === l.id))
+    .filter(l => [...plan.walls, ...plan.stairs].some(x => x.level === l.id) || plan.areas.some(a => areaGoesWith(a, l.id)))
     .map(l => makeView(floorExtent(plan, l.id, furniture), rho, area, 50).scale)
   const roofs = plan.roofs.map(r => roofGeometry(r)).filter(g => !g.error && g.outline.length >= 3)
   if (roofs.length) scales.push(makeView(roofs.flatMap(g => g.outline), rho, area, 50).scale)
@@ -403,7 +404,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
   const sheets: PlanSheet[] = []
   sheets.push({ kind: 'site', key: 'site', name: 'Site plan', north: true, draw: pg => siteSheet(pg) })
   for (const l of levels) {
-    const empty = ![...plan.walls, ...plan.areas, ...plan.stairs].some(x => x.level === l.id)
+    const empty = ![...plan.walls, ...plan.stairs].some(x => x.level === l.id) && !plan.areas.some(a => areaGoesWith(a, l.id))
     sheets.push({ kind: 'floor', key: pageKey('floor', l.id), name: `${l.name} plan`, north: true, empty, draw: pg => floorSheet(pg, l) })
   }
   if (roofs.length) sheets.push({ kind: 'roof', key: 'roof', name: 'Roof plan', north: true, draw: pg => roofSheet(pg) })
@@ -499,7 +500,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
 
     drawFeatureAreas(marks, features)
 
-    // Outdoor areas, whichever level they were drawn on: the floor plans show only what is near the house.
+    // Every outdoor area, whichever level it goes with: a level's own plan shows only those that go with it.
     for (const a of plan.areas) {
       const kind = areaKind(a)
       pg.lineWidth(0.2).stroke(GREY).fill(AREA_FILL[kind]).shape([ring(view, a.pts)], 'both')
@@ -922,7 +923,8 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
     const walls = houseWalls(plan.walls.filter(w => w.level === level.id))
     const faces = planarFaces(walls)
     const outlines = buildingOutline(faces).outlines
-    const areas = plan.areas.filter(a => a.level === level.id)
+    // The outdoor areas that go with this level; those that go with the site are on the site plan.
+    const areas = plan.areas.filter(a => areaGoesWith(a, level.id))
     const stairs = plan.stairs.filter(s => s.level === level.id)
     const furniture = input.furniture === false ? [] : plan.furniture.filter(f => f.level === level.id)
     const rooms = plan.rooms.filter(x => x.level === level.id)

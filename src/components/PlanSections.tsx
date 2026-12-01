@@ -2,8 +2,8 @@
 // fill, and the plan file. Design, Earthworks and their More render them (src/shell/tabs), and
 // the plan's floating card shows the selection (src/shell/CanvasChrome.tsx).
 
-import { EdgeChoiceField } from '../grading/GroundThings'
-import { slabPlatformId } from '../plan/platforms'
+import { kindPatch } from '../plan/areaLevel'
+import { AreaLevelFields } from './AreaFields'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DRIVE_RUN, driveVerdict, drivewayGrade, gradeText, MAX_CROSS_FALL, MAX_DRIVE_GRADE } from '../lib/drape'
 import type { Vec2 } from '../lib/geom'
@@ -795,17 +795,8 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         <b>{areaSizeText(a.pts)}</b>
       </div>
       <TextField label="Name" value={a.name} onCommit={name => st.commit(p => updateArea(p, a.id, { name }))} />
-      <Select<AreaKind> label="Type" value={kind} options={AREA_KINDS} onChange={k => st.commit(p => updateArea(p, a.id, { kind: k }))} />
-      {(kind === 'slab' || kind === 'deck') && (
-        <Num
-          label="Top level"
-          unit="RL"
-          value={floorRL(plan, a.level) + (a.top ?? 0)}
-          onCommit={rl => st.commit(p => updateArea(p, a.id, { top: Math.round((rl - floorRL(plan, a.level)) * 1000) / 1000 }))}
-        />
-      )}
-      {kind === 'slab' && <p className="muted small explain">The ground under a slab is levelled as part of the cut and fill.</p>}
-      {kind === 'slab' && <EdgeChoiceField plan={plan} id={slabPlatformId(a.id)} />}
+      <Select<AreaKind> label="Type" value={kind} options={AREA_KINDS} onChange={k => st.commit(p => updateArea(p, a.id, kindPatch(p, a, k, survey.origin, terrain.grid)))} />
+      <AreaLevelFields plan={plan} area={a} survey={survey} terrain={terrain} earth={earth} />
       {kind === 'driveway' && (
         <p className="muted small">
           Its levels, grade and street crossing are in{' '}

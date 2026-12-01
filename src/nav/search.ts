@@ -243,7 +243,8 @@ export function search(index: SearchItem[], query: string, limit = 40): SearchIt
 export interface ProjectThings {
   levels: { id: string; name: string }[]
   rooms: { id: string; name: string; level: string }[]
-  areas: { id: string; name: string; level: string }[]
+  /** `site`: it goes with the site, not a level. */
+  areas: { id: string; name: string; level: string; site?: boolean }[]
   roofs: { id: string; level: string }[]
 }
 
@@ -263,7 +264,8 @@ export function thingItems(t: ProjectThings): SearchItem[] {
   })
   return [
     ...t.rooms.filter(r => r.name.trim()).map(r => row('room', r.id, r.level, r.name.trim(), `Room on ${levelName(r.level)}`, 'plan', 'room')),
-    ...t.areas.filter(a => a.name.trim()).map(a => row('area', a.id, a.level, a.name.trim(), `Area on ${levelName(a.level)}`, 'plan', 'area')),
+    // An outdoor area is on the ground, so it's picked on whichever level is showing.
+    ...t.areas.filter(a => a.name.trim()).map(a => row('area', a.id, '', a.name.trim(), a.site ? 'Outdoor area' : `Outdoor area, with ${levelName(a.level)}`, 'plan', 'area')),
     ...t.levels.map(l => row('level', l.id, l.id, l.name, 'Level in this project', 'floors', 'level floor storey')),
     ...t.roofs.map(r => row('roof', r.id, r.level, `Roof over ${levelName(r.level)}`, 'Roof in this project', 'roofs', 'roof')),
   ]
