@@ -64,6 +64,12 @@ export interface DriveEndPoints {
   crosswise: boolean
   /** Whether the garage end is at the house, where the ground is the pad levelled under the slab. */
   atHouse: boolean
+  /**
+   * A drive that bends (down a battle-axe lot's access handle, say): its centreline from the garage
+   * end to the street end, in the survey's local frame. Missing for a straight drive, which runs
+   * straight from `garage` to `street`.
+   */
+  path?: Vec2[]
 }
 
 /** A garage end within this (m) of the house, past the pad's margin, is at the house. */

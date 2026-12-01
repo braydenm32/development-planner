@@ -83,6 +83,8 @@ import { FOCUS_WAIT_MS, usePlanFocus } from '../plan/planFocus'
 import { OrientationControl } from './OrientationControl'
 import { RetainingMarks } from './RetainingMarks'
 import { clockwiseOf, floorToFirstWalls } from './placeActions'
+import { sayKept } from './houseMove'
+import { moveHouse, type HouseMove } from '../plan/moveHouse'
 import { houseOutline, rotateHouse } from './planNumbers'
 import { useWallFocus } from '../plan/wallFocus'
 import { useMovingEnd } from '../plan/movingEnd'
@@ -191,7 +193,7 @@ type Drag =
   | { type: 'room'; id: string; offset: Vec2 }
   | { type: 'areaVertex'; id: string; index: number }
   /** `rings`: the house's outline in its own frame, for the snap to the boundary; it doesn't change as the house moves. */
-  | { type: 'move'; startWorld: Vec2; startPlacement: Plan['placement']; start: View; rings: Vec2[][] }
+  | { type: 'move'; startWorld: Vec2; startPlacement: Plan['placement']; start: View; rings: Vec2[][]; plan: Plan }
   | { type: 'roofVertex'; id: string; index: number }
   /** The house turned by its handle (TI-12), about its middle at `at` on the screen, from a pointer at `a0` (radians); `sides`: the block's sides' directions, to square to. */
   | { type: 'houseTurn'; startPlacement: Plan['placement']; start: View; plan: Plan; at: Pt; a0: number; sides: number[] }
@@ -472,6 +474,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const shift = useRef(false)
   // Esc ended the drag under way: the release that follows is neither a click nor a drop.
   const escaped = useRef(false)
+  /** Driveways the house move being dragged has left where they were (src/plan/moveHouse.ts), to say once it's let go. */
+  const houseKept = useRef<HouseMove['kept']>([])
   // Fingers on the plan, a pinch in progress, and the last tap (for a double tap).
   const fingers = useRef(new Map<number, Pt>())
   // A finger's press with Select that waits to see if it is a tap, a drag (a pan) or a hold (AP-01).
@@ -1482,7 +1486,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     if (tool === 'move' && grabHouseTurn(sx, sy)) return
     if (tool === 'move') {
       beginGesture()
-      drag.current = { type: 'move', startWorld: world, startPlacement: plan.placement, start: v, rings: houseOutline(plan).rings }
+      drag.current = { type: 'move', startWorld: world, startPlacement: plan.placement, start: v, rings: houseOutline(plan).rings, plan }
       return
     }
 
@@ -1666,7 +1670,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       if (onHouse) {
         if (onPlaceTab) {
           beginGesture()
-          drag.current = { type: 'move', startWorld: world, startPlacement: plan.placement, start: v, rings: houseOutline(plan).rings }
+          drag.current = { type: 'move', startWorld: world, startPlacement: plan.placement, start: v, rings: houseOutline(plan).rings, plan }
           return
         }
         if (hit) select({ type: hit.type, id: hit.item.id } as Selection)
@@ -2017,7 +2021,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       const snapped = snapTurn(d.startPlacement.rotation - turned, d.sides, snapFree(e))
       const to = rotateHouse(d.plan, snapped.rotation)
       const [cx, cy] = centreWithBlockStill([d.start.cx, d.start.cy], d.startPlacement, to)
-      preview(p => ({ ...p, placement: to }))
+      // What belongs with the house turns with it; the driveway keeps its street end (src/plan/moveHouse.ts).
+      const m = moveHouse(d.plan, to, survey)
+      houseKept.current = m.kept
+      preview(() => m.plan)
       setView({ ...d.start, cx, cy })
       notify(`Turned ${clockwiseOf(snapped.rotation)}° clockwise${snapped.squared ? ', square to a side of the block' : ''}. ${FREE_KEY} for any angle, Esc to put it back.`)
       return
@@ -2033,7 +2040,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       // (Not while Shift holds it straight: sitting it on a side could take it off its line.)
       const to = snapFree(e) || e.shiftKey ? draggedPlacement(pl, by) : snapToBoundary(d.rings, draggedPlacement(pl, by), survey, MOVE_SNAP_PX / v.k)
       const [cx, cy] = centreWithBlockStill([d.start.cx, d.start.cy], pl, to)
-      preview(p => ({ ...p, placement: to }))
+      const m = moveHouse(d.plan, to, survey)
+      houseKept.current = m.kept
+      preview(() => m.plan)
       setView({ ...d.start, cx, cy })
       return
     }
@@ -2197,6 +2206,11 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       return
     }
     if (d && d.type !== 'pan') endGesture()
+    // A driveway that couldn't follow the house stayed where it was: say so, with Undo.
+    if (d?.type === 'move' || d?.type === 'houseTurn') {
+      if (usePlan.getState().plan !== d.plan) sayKept(houseKept.current)
+      houseKept.current = []
+    }
     if (d?.type === 'group') {
       const [gx, gy] = local(e)
       if (downAt.current && Math.hypot(gx - downAt.current.x, gy - downAt.current.y) <= 4) select(d.solo)

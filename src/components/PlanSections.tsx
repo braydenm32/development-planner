@@ -7,6 +7,7 @@ import { AreaLevelFields } from './AreaFields'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DRIVE_RUN, driveVerdict, drivewayGrade, gradeText, MAX_CROSS_FALL, MAX_DRIVE_GRADE } from '../lib/drape'
 import { driveHeadline, type DriveCrossing } from '../checks/crossing'
+import { moveHouseTo } from './houseMove'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
@@ -999,16 +1000,15 @@ export function SubfloorField({ plan }: { plan: Plan }) {
 // ---------------------------------------------------------------------------
 // Position on site
 
-const setPlacement = (patch: Partial<Plan['placement']>) => usePlan.getState().commit(p => ({ ...p, placement: { ...p.placement, ...patch } }))
 
 
 
-export function PlacementOriginFields({ plan }: { plan: Plan }) {
+export function PlacementOriginFields({ plan, survey }: { plan: Plan; survey: Survey }) {
   const pl = plan.placement
   return (
     <>
-      <Num label="Easting of plan origin" unit="m" value={pl.e} onCommit={e => setPlacement({ e })} />
-      <Num label="Northing of plan origin" unit="m" value={pl.n} onCommit={n => setPlacement({ n })} />
+      <Num label="Easting of plan origin" unit="m" value={pl.e} onCommit={e => moveHouseTo(p => ({ ...p.placement, e }), survey)} />
+      <Num label="Northing of plan origin" unit="m" value={pl.n} onCommit={n => moveHouseTo(p => ({ ...p.placement, n }), survey)} />
     </>
   )
 }
@@ -1032,7 +1032,7 @@ export function BoundaryDistances({ plan, survey, info }: { plan: Plan; survey: 
             unit="mm"
             value={Math.round(signedClearance(s) * 1000) / 1000}
             min={0}
-            onCommit={d => setPlacement(placeAtClearance(gross, plan.placement, survey, i, d))}
+            onCommit={d => moveHouseTo(p => placeAtClearance(gross, p.placement, survey, i, d), survey)}
           />
           {s.over > 0 && <p className="over-note small">{overText(s.over)} the boundary: part of the house is outside the lot.</p>}
         </div>

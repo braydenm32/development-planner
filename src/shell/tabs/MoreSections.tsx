@@ -128,7 +128,7 @@ export function StairDefaultsSection() {
 
 export function OriginSection() {
   const d = useLoaded()
-  return d ? <PlacementOriginFields plan={d.plan} /> : <Waiting />
+  return d ? <PlacementOriginFields plan={d.plan} survey={d.survey} /> : <Waiting />
 }
 
 // Share

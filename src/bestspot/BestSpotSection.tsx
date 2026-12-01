@@ -40,7 +40,7 @@ export function BestSpot({ plan, survey, terrain, hasHouse }: { plan: Plan; surv
   const save = async (spots: { spot: SpotScore; index: number }[]) => {
     setSaving(true)
     try {
-      await saveSpots(plan, spots)
+      await saveSpots(plan, spots, survey)
     } finally {
       setSaving(false)
     }
@@ -108,7 +108,7 @@ export function BestSpot({ plan, survey, terrain, hasHouse }: { plan: Plan; surv
                   <button className={`secondary${st.preview === i ? ' on' : ''}`} aria-pressed={st.preview === i} onClick={() => setPreview(st.preview === i ? null : i)}>
                     {st.preview === i ? 'Showing on the plan' : 'Show on the plan'}
                   </button>
-                  <button className="secondary" onClick={() => moveToSpot(s)}>
+                  <button className="secondary" onClick={() => moveToSpot(s, survey)}>
                     Move the house here
                   </button>
                   <button className="secondary" disabled={saving} onClick={() => void save([{ spot: s, index: i }])}>
