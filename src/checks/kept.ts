@@ -3,6 +3,7 @@
 // worked out once between them. A background worker's answer for a design can be put here before
 // the page asks (src/plan/earthAway.ts), so the page doesn't work it out again.
 
+import { sweptPaths } from '../plan/swept'
 import { span } from '../speed/readout'
 import { measure, type MeasureInput, type Measures } from './measure'
 import type { CheckTree } from './types'
@@ -30,14 +31,25 @@ function treesKey(trees: CheckTree[] | undefined): string {
   return k
 }
 
-const fits = (k: Kept, i: Input) => k.plan === i.plan && k.survey === i.survey && k.terrain === i.terrain && k.earth === i.earth && k.dem === !!i.dem && k.trees === treesKey(i.trees)
+const sameDesign = (k: Kept, i: Input) => k.plan === i.plan && k.survey === i.survey && k.terrain === i.terrain && k.earth === i.earth && k.dem === !!i.dem
+const fits = (k: Kept, i: Input) => sameDesign(k, i) && k.trees === treesKey(i.trees)
 
 /** `measure` (without the sun), kept for the last design asked about. */
 export function keptMeasure(input: Input): Measures {
   if (last && fits(last, input)) return last.out
-  const out = span('Checks measured on the page', () => measure(input))
+  // Only the trees have changed (one added or moved on Site › Features): they change nothing the
+  // checks measure but the trees themselves and the paths swept past them.
+  const out =
+    last && sameDesign(last, input)
+      ? withTrees(last.out, input)
+      : span('Checks measured on the page', () => measure(input))
   last = { plan: input.plan, survey: input.survey, terrain: input.terrain, earth: input.earth, trees: treesKey(input.trees), dem: !!input.dem, out }
   return out
+}
+
+/** The measures for the same design with other trees: the same as `measure` gives with them. */
+function withTrees(out: Measures, { plan, survey, trees = [] }: Input): Measures {
+  return { ...out, trees, swept: sweptPaths(plan, survey.origin, survey.boundary, trees, { battleAxe: out.settings.battleAxe }) }
 }
 
 /** Measures worked out elsewhere for this design, the same as `measure` gives: the next to ask gets them. */
