@@ -8,6 +8,7 @@ import { floorToFirstWalls } from '../components/placeActions'
 import { wallsPlaced } from '../flow/store'
 import type { AreaKind, SketchColour, SketchItem } from '../plan/model'
 import { closesFirstOutline } from '../plan/autoRooms'
+import { newAreaFields } from '../plan/areaLevel'
 import { undoToastFor } from '../plan/editActions'
 import { extendRun, newRetainingWall, placeRetainingWall, useRetaining } from '../plan/retainingSession'
 import { usePlan } from '../plan/store'
@@ -56,14 +57,22 @@ export function makeRetainingWall(item: SketchItem, survey: Pick<Survey, 'origin
   return segs.length
 }
 
-/** An area with the sketch item's outline, of the Area tool's kind; it's selected. False when it has no inside. */
-export function makeArea(item: SketchItem, kind: AreaKind): boolean {
+/**
+ * An area with the sketch item's outline, of the Area tool's kind, going where the Area tool would
+ * put it (src/plan/areaLevel.ts); it's selected. False when it has no inside.
+ */
+export function makeArea(item: SketchItem, kind: AreaKind, survey: Pick<Survey, 'origin'>, natural: Heightfield): boolean {
   const st = usePlan.getState()
   if (!st.plan) return false
   const level = st.activeLevel
   let id: string | null = null
+  let said: string | null = null
   st.commit(p => {
-    const r = sketchToArea(p, item, level, kind)
+    const r = sketchToArea(p, item, level, kind, ring => {
+      const f = newAreaFields(p, kind, ring, level, survey.origin, natural)
+      said = f.said
+      return f
+    })
     id = r?.id ?? null
     return r?.plan ?? p
   })
@@ -72,7 +81,7 @@ export function makeArea(item: SketchItem, kind: AreaKind): boolean {
     return false
   }
   st.select({ type: 'area', id })
-  undoToastFor('Outdoor area made from the sketch. The sketch line stays.')
+  undoToastFor(`Outdoor area made from the sketch. The sketch line stays.${said ? ` ${said}` : ''}`)
   return true
 }
 

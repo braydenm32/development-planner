@@ -92,7 +92,15 @@ interface PlanStore {
   roofDefaults: RoofDefaults
   roofMode: RoofMode
   stairDefaults: StairDefaults
+  /** The Area tool's type: what the next outdoor area is. */
   areaDefault: AreaKind
+  /**
+   * While the ground's Driveway button has the Area tool drawing driveways, the type the person
+   * picked for it, which comes back once the tool is put down or the ground's tabs are left
+   * (endDriveway): a driveway drawn from there never changes the Outdoor area tool's own type.
+   * Null otherwise.
+   */
+  areaReturn: AreaKind | null
   /** The type the Room tool gives the next room; null leaves it to be picked after placing. */
   roomTypeDefault: RoomTypeId | null
   furnitureDefaults: FurnitureDefaults
@@ -126,6 +134,10 @@ interface PlanStore {
   setRoofMode: (m: RoofMode) => void
   setStairDefaults: (d: StairDefaults) => void
   setAreaDefault: (k: AreaKind) => void
+  /** The Area tool draws driveways for now (the ground's Driveway button), keeping the type picked for it (areaReturn). */
+  drawDriveways: () => void
+  /** The Area tool goes back to the type picked for it, after drawing driveways for the ground's Driveway button. */
+  endDriveway: () => void
   setRoomTypeDefault: (t: RoomTypeId | null) => void
   setFurnitureDefaults: (d: FurnitureDefaults) => void
   notify: (msg: string | null) => void
@@ -138,11 +150,11 @@ const HISTORY = 200
 const NUDGE_RUN_MS = 900
 let nudgeRun: { key: string; base: Plan; result: Plan; at: number } | null = null
 
-/** Undo and redo keep what is selected when it's still there (on this level, or the sketch, which is on every level), and drop the rest. */
+/** Undo and redo keep what is selected when it's still there (on this level, or the sketch or an outdoor area, which are on every level), and drop the rest. */
 function keepSelection(plan: Plan, st: { selection: Selection | null; extra: Selection[]; activeLevel: string }) {
   const all = (st.selection ? [st.selection, ...st.extra] : []).filter(s => {
     const f = findSelection(plan, s.id)
-    return !!f && (f.level === st.activeLevel || f.sel.type === 'sketch' || f.sel.type === 'grade' || f.sel.type === 'land')
+    return !!f && (f.level === st.activeLevel || f.sel.type === 'sketch' || f.sel.type === 'grade' || f.sel.type === 'land' || f.sel.type === 'area')
   })
   return { selection: all[0] ?? null, extra: all.slice(1) }
 }
@@ -230,6 +242,7 @@ export const usePlan = create<PlanStore>((setState, getState) => ({
   roofMode: 'building',
   stairDefaults: { shape: 'straight', width: 0.9, turn: 'left' },
   areaDefault: 'garden',
+  areaReturn: null,
   roomTypeDefault: null,
   furnitureDefaults: { kind: 'bed-queen', rotation: 0 },
   notice: null,
@@ -294,7 +307,11 @@ export const usePlan = create<PlanStore>((setState, getState) => ({
     setState({ plan: future[0], past: [...past, plan], future: future.slice(1), activeLevel, notice: null, ...keepSelection(future[0], { ...getState(), activeLevel }) })
   },
 
-  setTool: tool => setState({ tool, notice: null }),
+  setTool: tool => {
+    const { areaReturn } = getState()
+    // Putting the Area tool down after the ground's Driveway button: it goes back to its own type.
+    setState({ tool, notice: null, ...(tool !== 'area' && areaReturn ? { areaDefault: areaReturn, areaReturn: null } : {}) })
+  },
   select: selection => setState({ selection, extra: [] }),
   selectMany: items => setState({ selection: items[0] ?? null, extra: items.slice(1) }),
   toggleSelect: s => {
@@ -326,7 +343,15 @@ export const usePlan = create<PlanStore>((setState, getState) => ({
   setRoofDefaults: roofDefaults => setState({ roofDefaults }),
   setRoofMode: roofMode => setState({ roofMode, notice: null }),
   setStairDefaults: stairDefaults => setState({ stairDefaults }),
-  setAreaDefault: areaDefault => setState({ areaDefault }),
+  setAreaDefault: areaDefault => setState({ areaDefault, areaReturn: null }),
+  drawDriveways: () => {
+    const { areaDefault, areaReturn } = getState()
+    setState({ areaDefault: 'driveway', areaReturn: areaReturn ?? (areaDefault === 'driveway' ? null : areaDefault) })
+  },
+  endDriveway: () => {
+    const { areaReturn } = getState()
+    if (areaReturn) setState({ areaDefault: areaReturn, areaReturn: null })
+  },
   setRoomTypeDefault: roomTypeDefault => setState({ roomTypeDefault }),
   setFurnitureDefaults: furnitureDefaults => setState({ furnitureDefaults }),
   notify: notice => setState({ notice }),

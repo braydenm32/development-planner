@@ -84,7 +84,12 @@ function syntheticPlan() {
       { id: 'garage', level: L, name: 'Garage', at: [3, 4.5] },
       { id: 'living', level: L, name: 'Living', at: [9, 4.5] },
     ],
-    areas: [{ id: 'drive', level: L, name: 'Driveway', kind: 'driveway', top: 0, pts: [[0.6, -0.2], [5.4, -0.2], [5.4, -9.5], [0.6, -9.5]] }],
+    areas: [
+      { id: 'drive', level: L, name: 'Driveway', kind: 'driveway', top: 0, pts: [[0.6, -0.2], [5.4, -0.2], [5.4, -9.5], [0.6, -9.5]] },
+      // Against the house, a step down; and a lawn off to the side, levelled, with the site.
+      { id: 'patio', level: L, name: 'Patio paving', kind: 'slab', top: -0.15, pts: [[12.15, 1], [15, 1], [15, 5], [12.15, 5]] },
+      { id: 'lawn', level: L, site: true, name: 'Side lawn', kind: 'garden', rl: 83.2, pts: [[-8, 0], [-3, 0], [-3, 8], [-8, 8]] },
+    ],
     roofs: [{ id: 'roof', level: L, pts: [[-0.45, -0.45], [12.45, -0.45], [12.45, 9.45], [-0.45, 9.45]], type: 'hip', pitch: 22.5, overhang: 0.45 }],
     stairs: [],
     furniture: [],
@@ -275,6 +280,8 @@ async function everyPlace(browser, survey, phone, size) {
     ['opening', 'gd'],
     ['room', 'garage'],
     ['area', 'drive'],
+    ['area', 'patio'],
+    ['area', 'lawn'],
     ['roof', 'roof'],
   ]) {
     await select(page, { type, id })

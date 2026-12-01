@@ -49,7 +49,8 @@ export function pickEarthworksTool(button: 'select' | 'move' | 'retaining' | 'dr
   stopBrush()
   const st = usePlan.getState()
   const tool: Tool = button === 'driveway' ? 'area' : button
-  if (button === 'driveway') st.setAreaDefault('driveway')
+  // Driveways for now: the Outdoor area tool's own type comes back when it's put down or Ground is left.
+  if (button === 'driveway') st.drawDriveways()
   st.setTool(toggle && st.tool === tool ? 'select' : tool)
   const r = useRouter.getState().route
   if (r.kind !== 'app') return
@@ -75,3 +76,15 @@ export function pickToolByKey(tool: Tool) {
   if (r.kind === 'app') navigate({ ...tabRoute(r, 'design', 'plan'), view: 'plan' })
   showToast({ text: `${def?.label ?? 'That'} draws the house, so this is Design › Plan now. Ground has the ground’s tools.` })
 }
+
+/**
+ * Leaving the ground's tabs puts the Area tool back to the type picked for it, after the Driveway
+ * button had it drawing driveways: the Outdoor area tool never comes up on Driveway by itself.
+ */
+export function leaveGroundTabs(from: Route, to: Route) {
+  if (onGroundTabs(from) && !onGroundTabs(to)) usePlan.getState().endDriveway()
+}
+
+useRouter.subscribe((s, prev) => {
+  if (s.route !== prev.route) leaveGroundTabs(prev.route, s.route)
+})

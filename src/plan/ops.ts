@@ -1,6 +1,8 @@
 import { removeLand } from '../landscape/model'
 import { signedArea, type Vec2 } from '../lib/geom'
 import {
+  areaKind,
+  areaTopRL,
   FLOOR_STRUCTURE,
   floorRL,
   houseWalls,
@@ -138,13 +140,28 @@ export function updateRoom(plan: Plan, id: string, patch: Partial<Room>): Plan {
   return { ...plan, rooms: plan.rooms.map(r => (r.id === id ? { ...r, ...patch } : r)) }
 }
 
-export function addArea(plan: Plan, level: string, pts: Vec2[], name: string, kind: AreaKind = 'slab'): Plan {
-  const area: Area = { id: newId('area'), level, name, pts, kind, top: 0 }
+/**
+ * A new area on `level`. `place` is where it goes (src/plan/areaLevel.ts newAreaFields): the site
+ * or a level, and its top; without one it goes with `level` with its top at that floor, as before.
+ */
+export function addArea(plan: Plan, level: string, pts: Vec2[], name: string, kind: AreaKind = 'slab', place?: Pick<Area, 'level' | 'site' | 'top' | 'rl'>): Plan {
+  const area: Area = place
+    ? { id: newId('area'), level: place.level, name, pts, kind, ...(place.site ? { site: true } : {}), ...(place.rl !== undefined ? { rl: place.rl } : { top: place.top ?? 0 }) }
+    : { id: newId('area'), level, name, pts, kind, top: 0 }
   return { ...plan, areas: [...plan.areas, area] }
 }
 
+/** Change an area's fields; a field given as undefined is taken off it. */
 export function updateArea(plan: Plan, id: string, patch: Partial<Area>): Plan {
-  return { ...plan, areas: plan.areas.map(a => (a.id === id ? { ...a, ...patch } : a)) }
+  return {
+    ...plan,
+    areas: plan.areas.map(a => {
+      if (a.id !== id) return a
+      const next = { ...a, ...patch }
+      for (const k of Object.keys(patch) as (keyof Area)[]) if (patch[k] === undefined) delete next[k]
+      return next
+    }),
+  }
 }
 
 /** A roof over an outline, with gable ends and the low side guessed from its shape. */
@@ -387,7 +404,8 @@ function removeLevel(plan: Plan, id: string): Plan {
     walls: plan.walls.filter(w => w.level !== id),
     openings: plan.openings.filter(o => !walls.has(o.wall)),
     rooms: plan.rooms.filter(r => r.level !== id),
-    areas: plan.areas.filter(a => a.level !== id),
+    // An area that goes with the site stays, measured from a level that stays; one that goes with this level goes with it.
+    areas: plan.areas.flatMap(a => (a.level !== id ? [a] : a.site ? [{ ...a, level: sortedLevels(plan).find(l => l.id !== id)!.id, ...(a.rl === undefined && areaKind(a) !== 'garden' ? { rl: areaTopRL(plan, a) } : {}) }] : [])),
     roofs: plan.roofs.filter(r => r.level !== id),
     stairs: plan.stairs.filter(s => s.level !== id),
     furniture: plan.furniture.filter(f => f.level !== id),

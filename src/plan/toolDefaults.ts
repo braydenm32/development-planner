@@ -36,7 +36,8 @@ export function currentToolDefaults(): ToolDefaults {
     roofDefaults: s.roofDefaults,
     roofMode: s.roofMode,
     stairDefaults: s.stairDefaults,
-    areaDefault: s.areaDefault,
+    // The type picked for the Area tool, not driveways drawn for the ground's Driveway button for now.
+    areaDefault: s.areaReturn ?? s.areaDefault,
     furnitureDefaults: s.furnitureDefaults,
   }
 }
@@ -114,7 +115,7 @@ export function startToolDefaults() {
       if (value === undefined) return
       applying = true
       try {
-        usePlan.setState(applyToolDefaults(currentToolDefaults(), value))
+        usePlan.setState({ ...applyToolDefaults(currentToolDefaults(), value), areaReturn: null })
       } finally {
         applying = false
       }

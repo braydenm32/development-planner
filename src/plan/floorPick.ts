@@ -16,7 +16,8 @@ import type { Selection } from './store'
 export function floorStack(plan: Pick<Plan, 'rooms' | 'areas'>, level: string, faces: Face[], roofs: Roof[], at: Vec2, edge: number): Selection[] {
   const face = faceAround(at, faces)
   const room = face && plan.rooms.find(r => r.level === level && faceAround(r.at, faces) === face)
-  const area = plan.areas.find(a => a.level === level && pointInPolygon(at[0], at[1], a.pts))
+  // Outdoor areas are on the ground: the same on every level.
+  const area = plan.areas.find(a => pointInPolygon(at[0], at[1], a.pts))
   const roof = roofAtPoint(roofs, at, edge)
   return [...(room ? [{ type: 'room' as const, id: room.id }] : []), ...(area ? [{ type: 'area' as const, id: area.id }] : []), ...(roof ? [{ type: 'roof' as const, id: roof.id }] : [])]
 }

@@ -124,8 +124,8 @@ export function selectionCounts(sels: Selection[]): string {
 }
 
 /**
- * Everything drawn on a level that can be picked, and the sketch layer, which shows on every level
- * (left out with `sketch: false`, while it's hidden).
+ * Everything drawn on a level that can be picked, the outdoor areas, which are on the ground and
+ * show on every level, and the sketch layer, which does too (left out with `sketch: false`, while it's hidden).
  */
 export function allOnLevel(plan: Plan, level: string, { sketch = true }: { sketch?: boolean } = {}): Selection[] {
   const walls = plan.walls.filter(w => w.level === level)
@@ -134,7 +134,7 @@ export function allOnLevel(plan: Plan, level: string, { sketch = true }: { sketc
     ...walls.map(w => ({ type: 'wall' as const, id: w.id })),
     ...plan.openings.filter(o => ids.has(o.wall)).map(o => ({ type: 'opening' as const, id: o.id })),
     ...plan.rooms.filter(r => r.level === level).map(r => ({ type: 'room' as const, id: r.id })),
-    ...plan.areas.filter(a => a.level === level).map(a => ({ type: 'area' as const, id: a.id })),
+    ...plan.areas.map(a => ({ type: 'area' as const, id: a.id })),
     ...plan.roofs.filter(r => r.level === level).map(r => ({ type: 'roof' as const, id: r.id })),
     ...plan.stairs.filter(s => s.level === level).map(s => ({ type: 'stair' as const, id: s.id })),
     ...plan.furniture.filter(f => f.level === level).map(f => ({ type: 'furniture' as const, id: f.id })),
@@ -243,7 +243,8 @@ export function pasteClip(plan: Plan, clip: Clip, level: string, offset: Vec2, i
   const walls = clip.walls.map(w => ({ ...w, id: wallIds.get(w.id)!, level, a: shift(w.a), b: shift(w.b) }))
   const openings = clip.openings.map(o => ({ ...o, id: newId('opening'), wall: wallIds.get(o.wall)! }))
   const rooms = clip.rooms.map(r => ({ ...r, id: newId('room'), level, at: shift(r.at) }))
-  const areas = clip.areas.map(a => ({ ...a, id: newId('area'), level, pts: a.pts.map(shift) }))
+  // An area that goes with the site stays with it; one that goes with a level goes with this one.
+  const areas = clip.areas.map(a => ({ ...a, id: newId('area'), level: a.site ? a.level : level, pts: a.pts.map(shift) }))
   const roofs = clip.roofs.map(r => ({ ...r, id: newId('roof'), level, pts: r.pts.map(shift) }))
   const stairs = clip.stairs.map(s => ({ ...s, id: newId('stair'), level, at: shift(s.at) }))
   const furniture = clip.furniture.map(f => ({ ...f, id: newId('furniture'), level, at: shift(f.at) }))

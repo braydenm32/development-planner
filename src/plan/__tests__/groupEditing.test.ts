@@ -141,7 +141,8 @@ describe('picking several', () => {
     const st = usePlan.getState()
     const all = [st.selection!, ...st.extra]
     expect(all).toHaveLength(allOnLevel(plan(), L).length)
-    expect(all.every(s => findSelection(plan(), s.id)?.level === L)).toBe(true)
+    // Outdoor areas are on the ground, so on every level (found on level ''), as the sketch is.
+    expect(all.every(s => ['', L].includes(findSelection(plan(), s.id)?.level ?? 'none'))).toBe(true)
     expect(all.some(s => s.type === 'opening')).toBe(true)
   })
 

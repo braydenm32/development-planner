@@ -49,7 +49,7 @@ export function ChecksTab() {
 
 /** Draw a driveway: the Area tool, kind Driveway, on the plan. */
 function drawDriveway() {
-  usePlan.getState().setAreaDefault('driveway')
+  usePlan.getState().drawDriveways()
   pickTool('area')
 }
 

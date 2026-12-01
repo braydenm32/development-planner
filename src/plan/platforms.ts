@@ -5,6 +5,7 @@ import { floorTypeInfo, levelBuildsAs, onNaturalGround } from './floorTypes'
 import { buildingOutline, faceAround, offsetPolygon, planarFaces, wallPolygons, type Face } from './geometry'
 import {
   areaKind,
+  areaTopRL,
   DEFAULT_BENCH,
   earthworksOf,
   FLOOR_STRUCTURE,
@@ -12,6 +13,7 @@ import {
   houseWalls,
   isRetaining,
   levelById,
+  levelsGround,
   padLevelOf,
   SLAB_THICKNESS,
   slabBedOf,
@@ -247,11 +249,12 @@ export function earthworksPlatforms(plan: Plan, origin: Vec2): Platform[] {
     }
     below.push(...outlines)
   }
+  // Concrete slabs, on their bed; a levelled lawn or garden bed is its own finished ground.
   for (const a of plan.areas) {
-    if (areaKind(a) !== 'slab' || a.pts.length < 3) continue
-    const lv = levelById(plan, a.level)
-    if (!lv) continue
-    out.push({ id: slabPlatformId(a.id), include: [site(a.pts)], exclude: [], level: floorRL(plan, lv.id) + (a.top ?? 0) - SLAB_THICKNESS, fill: true })
+    if (!levelsGround(a) || a.pts.length < 3) continue
+    if (a.rl === undefined && !levelById(plan, a.level)) continue
+    const top = areaTopRL(plan, a)
+    out.push({ id: slabPlatformId(a.id), include: [site(a.pts)], exclude: [], level: areaKind(a) === 'slab' ? top - SLAB_THICKNESS : top, fill: true })
   }
   out.push(...retainingBenches(plan, origin))
   return out

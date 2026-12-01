@@ -7,6 +7,7 @@ import type { Heightfield } from '../lib/terrain'
 import { buildingOutline, planarFaces, postGrid, sliceAlong, wallPolygons } from '../plan/geometry'
 import {
   areaKind,
+  areaTopRL,
   DECK_DEPTH,
   FLOOR_STRUCTURE,
   slabBedOf,
@@ -105,6 +106,24 @@ export function House3D({ plan, origin, refZ, showLevels, showRoof, showFurnitur
       if (g) posts.push(g)
     }
 
+    // Outdoor areas, at their own tops: with their level when it shows, or always when they go with the site.
+    for (const a of plan.areas) {
+      if (!a.site && !shown(a.level)) continue
+      const kind = areaKind(a)
+      const top = areaTopRL(plan, a) - refZ
+      if (kind === 'slab') {
+        const g = prism(a.pts.map(site), top - SLAB_THICKNESS, top)
+        if (g) concrete.push(g)
+      } else if (kind === 'deck') {
+        const g = prism(a.pts.map(site), top - DECK_DEPTH, top)
+        if (g) timber.push(g)
+        for (const p of postGrid(a.pts, 1.8)) post(p, top - DECK_DEPTH, 0.1)
+      } else {
+        const tris = drapePolygon(ground, a.pts.map(site), kind === 'driveway' ? 0.05 : 0.02)
+        ;(kind === 'driveway' ? draped.concrete : draped.garden).push(...tris)
+      }
+    }
+
     for (const level of plan.levels) {
       if (!shown(level.id)) continue
       const floorY = floorRL(plan, level.id) - refZ
@@ -171,22 +190,6 @@ export function House3D({ plan, origin, refZ, showLevels, showRoof, showFurnitur
 
       // Piers under the parts of each floor built on the ground that aren't a slab.
       for (const ring of pierOutlines(plan, level.id)) for (const p of postGrid(ring, 1.8)) post(p, floorY - FLOOR_STRUCTURE, 0.2)
-
-      for (const a of plan.areas.filter(x => x.level === level.id)) {
-        const kind = areaKind(a)
-        const top = floorY + (a.top ?? 0)
-        if (kind === 'slab') {
-          const g = prism(a.pts.map(site), top - SLAB_THICKNESS, top)
-          if (g) concrete.push(g)
-        } else if (kind === 'deck') {
-          const g = prism(a.pts.map(site), top - DECK_DEPTH, top)
-          if (g) timber.push(g)
-          for (const p of postGrid(a.pts, 1.8)) post(p, top - DECK_DEPTH, 0.1)
-        } else {
-          const tris = drapePolygon(ground, a.pts.map(site), kind === 'driveway' ? 0.05 : 0.02)
-          ;(kind === 'driveway' ? draped.concrete : draped.garden).push(...tris)
-        }
-      }
 
       for (const st of plan.stairs.filter(x => x.level === level.id)) {
         const base = floorY + st.base

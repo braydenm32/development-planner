@@ -234,7 +234,7 @@ export function SketchSelection({ item, plan, survey, terrain }: { item: SketchI
           </div>
           <Select label="Outdoor area type" value={areaDefault} options={AREA_KINDS} onChange={k => st.setAreaDefault(k)} />
           <div className="row">
-            <button className="secondary" disabled={!outline} onClick={() => makeArea(item, areaDefault)} title={outline ? undefined : 'Needs a closed shape, or a line with three or more corners'}>
+            <button className="secondary" disabled={!outline} onClick={() => makeArea(item, areaDefault, survey, terrain.grid)} title={outline ? undefined : 'Needs a closed shape, or a line with three or more corners'}>
               Make an outdoor area
             </button>
           </div>

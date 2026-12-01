@@ -4,7 +4,7 @@
 
 import type { Vec2 } from '../lib/geom'
 import { addArea, addWall } from '../plan/ops'
-import { newId, sketchNamesOf, SKETCH_NAME_MAX, type AreaKind, type Plan, type SketchColour, type SketchItem, type SketchKind, type WallKind } from '../plan/model'
+import { newId, sketchNamesOf, SKETCH_NAME_MAX, type Area, type AreaKind, type Plan, type SketchColour, type SketchItem, type SketchKind, type WallKind } from '../plan/model'
 import { sketchToOutline, sketchToSegments } from './geometry'
 
 export const sketchOf = (plan: Plan): SketchItem[] => plan.sketch ?? []
@@ -83,10 +83,14 @@ export function sketchToWalls(plan: Plan, item: SketchItem, level: string, style
 
 const AREA_NAMES: Record<AreaKind, string> = { slab: 'Concrete slab', driveway: 'Driveway', deck: 'Deck', garden: 'Garden' }
 
-/** An area on `level` with the sketch item's outline (an open line is closed back to its start). Null when it has no inside. */
-export function sketchToArea(plan: Plan, item: SketchItem, level: string, kind: AreaKind): { plan: Plan; id: string } | null {
+/**
+ * An area with the sketch item's outline (an open line is closed back to its start), drawn with
+ * `level` showing. With `place` it goes where the Area tool would put it (src/plan/areaLevel.ts),
+ * else with `level` at its floor. Null when it has no inside.
+ */
+export function sketchToArea(plan: Plan, item: SketchItem, level: string, kind: AreaKind, place?: (ring: Vec2[]) => Pick<Area, 'level' | 'site' | 'top' | 'rl'>): { plan: Plan; id: string } | null {
   const ring = sketchToOutline(item)
   if (!ring) return null
-  const next = addArea(plan, level, ring, AREA_NAMES[kind], kind)
+  const next = addArea(plan, level, ring, AREA_NAMES[kind], kind, place?.(ring))
   return { plan: next, id: next.areas[next.areas.length - 1].id }
 }

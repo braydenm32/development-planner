@@ -334,6 +334,38 @@ describe('print model', () => {
   })
 })
 
+describe('outdoor areas in the print', () => {
+  /** The made-up split level without its top storey, with a slab out past the middle wing: none, going with the middle level, or with the site. */
+  function withSlab(how: 'none' | 'level' | 'site') {
+    const base = setup()
+    const sp = splitLevels()
+    const yard = { id: 'yard', level: 'level_mid', name: 'Courtyard', kind: 'slab' as const, rl: 85, pts: [[0, 14], [6, 14], [6, 18], [0, 18]] as [number, number][] }
+    const plan: Plan = {
+      ...sp,
+      levels: sp.levels.filter(l => l.id !== 'level_top'),
+      walls: sp.walls.filter(w => w.level !== 'level_top'),
+      rooms: sp.rooms.filter(r => r.level !== 'level_top'),
+      placement: { e: 1006, n: 1006, rotation: 5, ffl: 84 },
+      areas: [...sp.areas, ...(how === 'none' ? [] : [{ ...yard, ...(how === 'site' ? { site: true as const } : {}) }])],
+    }
+    return buildPrintModel(wasm, { plan, survey: base.survey, ground: base.ground }, { ...SOLID, tiles: false })
+  }
+
+  it('puts an area that goes with the site in the ground’s part, never in a level’s', () => {
+    const part = (m: PrintModel, name: string) => m.parts.find(p => p.name === name)!
+    const box = (m: PrintModel, name: string) => [...part(m, name).min, ...part(m, name).max].map(v => Math.round(v * 10) / 10)
+    const none = withSlab('none')
+    const onLevel = withSlab('level')
+    const onSite = withSlab('site')
+    expect(onSite.parts.map(p => p.name)).toEqual(['Terrain', 'Lower level', 'Middle level'])
+    // With the site, the middle level's part is just the wing; the slab adds to the ground's.
+    expect(box(onSite, 'Middle level')).toEqual(box(none, 'Middle level'))
+    expect(part(onSite, 'Terrain').volume).toBeGreaterThan(part(none, 'Terrain').volume + 1)
+    // Going with the middle level (as an older area drawn there does), it's in that level's part.
+    expect(part(onLevel, 'Middle level').volume).toBeGreaterThan(part(none, 'Middle level').volume + 1)
+  })
+})
+
 describe('roofs on their eaves line', () => {
   /** The made-up split level without its top storey, on the plane survey, with a roof over each wing. */
   function split(match: boolean) {

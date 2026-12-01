@@ -2,8 +2,8 @@
 // fill, and the plan file. Design, Earthworks and their More render them (src/shell/tabs), and
 // the plan's floating card shows the selection (src/shell/CanvasChrome.tsx).
 
-import { EdgeChoiceField } from '../grading/GroundThings'
-import { slabPlatformId } from '../plan/platforms'
+import { kindPatch } from '../plan/areaLevel'
+import { AreaLevelFields } from './AreaFields'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DRIVE_RUN, driveVerdict, drivewayGrade, gradeText, MAX_CROSS_FALL, MAX_DRIVE_GRADE } from '../lib/drape'
 import type { Vec2 } from '../lib/geom'
@@ -229,10 +229,10 @@ export function OpeningOptions({ kind: tool }: { kind: OpeningKind }) {
 
 /** What each kind of area does, so a new slab's levelled ground is never a surprise. */
 const AREA_NOTES: Record<AreaKind, string> = {
-  slab: 'A concrete slab levels the ground under it: it adds to the cut and fill.',
+  slab: 'A concrete slab levels the ground under it: it adds to the cut and fill. Its top starts where its own cut and fill balance, or a step below the floor of the room it’s drawn against.',
   driveway: 'Follows the finished ground, so it leaves the ground as it is.',
-  deck: 'Stands on posts, so it leaves the ground as it is.',
-  garden: 'An outline on the ground for a lawn or garden bed. It leaves the ground as it is.',
+  deck: 'Stands on posts, so it leaves the ground as it is. Its top starts just clear of the ground, or a step below the floor of the room it’s drawn against.',
+  garden: 'An outline on the ground for a lawn or garden bed. It leaves the ground as it is, until you pick Level this area on its card.',
 }
 
 export function AreaOptions() {
@@ -795,17 +795,8 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         <b>{areaSizeText(a.pts)}</b>
       </div>
       <TextField label="Name" value={a.name} onCommit={name => st.commit(p => updateArea(p, a.id, { name }))} />
-      <Select<AreaKind> label="Type" value={kind} options={AREA_KINDS} onChange={k => st.commit(p => updateArea(p, a.id, { kind: k }))} />
-      {(kind === 'slab' || kind === 'deck') && (
-        <Num
-          label="Top level"
-          unit="RL"
-          value={floorRL(plan, a.level) + (a.top ?? 0)}
-          onCommit={rl => st.commit(p => updateArea(p, a.id, { top: Math.round((rl - floorRL(plan, a.level)) * 1000) / 1000 }))}
-        />
-      )}
-      {kind === 'slab' && <p className="muted small explain">The ground under a slab is levelled as part of the cut and fill.</p>}
-      {kind === 'slab' && <EdgeChoiceField plan={plan} id={slabPlatformId(a.id)} />}
+      <Select<AreaKind> label="Type" value={kind} options={AREA_KINDS} onChange={k => st.commit(p => updateArea(p, a.id, kindPatch(p, a, k, survey.origin, terrain.grid)))} />
+      <AreaLevelFields plan={plan} area={a} survey={survey} terrain={terrain} earth={earth} />
       {kind === 'driveway' && (
         <p className="muted small">
           Its levels, grade and street crossing are in{' '}
