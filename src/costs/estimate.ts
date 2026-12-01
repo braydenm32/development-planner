@@ -10,7 +10,7 @@ import { WET_ROOMS, type DesignQuantities } from '../plan/quantities'
 import { BULKING, looseVolume, SLEEPER_MAX_RETAINED } from '../plan/builderDefaults'
 import { contribution, DA_FEE_YEAR, daFee, LSL, longServiceLevy, NO_FEE_CONTEXT, type FeeContext } from './govFees'
 import type { CostsData, Quote, Who } from './model'
-import { CHOICE_GROUPS, CHOICES, choiceRate, finishFactor, finishGuide, finishLevel, GROUPS, HOUSE_GROUPS, RANGE, rateInfo, WORKS_GROUPS, type ChoiceGroup, type FinishLevel, type GroupId, type RateId, type Unit } from './rates'
+import { CHOICE_GROUPS, CHOICES, choiceRate, finishFactor, finishGuide, finishLevel, GROUPS, HOUSE_GROUPS, MASONRY_CHOICE, RANGE, rateInfo, WORKS_GROUPS, type ChoiceGroup, type FinishLevel, type GroupId, type RateId, type Unit } from './rates'
 
 /** What a line measures, to point out on the plan. */
 export interface Target {
@@ -40,6 +40,11 @@ export interface CostLine {
   /** Quantity times rate. */
   estimate: number
   quote: Quote | null
+  /**
+   * Its quote is its group's (a quote for the whole group, on the lines without one of their own):
+   * the line's amount is its share of that quote, by its estimate.
+   */
+  byGroup?: boolean
   /** The quote where there is one, else the estimate. */
   amount: number
   /** The share of the amount that is materials (and fees). */
@@ -51,6 +56,8 @@ export interface CostLine {
   at: string | null
   /** Nothing to count yet: what to draw. */
   missing: string | null
+  /** A link beside its words, to what it counts in the app (area/tab): "Show them". */
+  link?: { label: string; at: string } | null
   /** A share of other lines (margin, contingency): it can't be quoted. */
   computed: boolean
 }
@@ -61,6 +68,8 @@ export interface CostGroup {
   lines: CostLine[]
   total: number
   quoted: number
+  /** It has a quote for the whole group, on its lines that have none of their own. */
+  whole: boolean
 }
 
 export interface Estimate {
@@ -146,6 +155,12 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 const listOf = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`)
 
+/** Where a quote for a whole group is kept, among the quotes by line. */
+export const groupQuoteId = (g: GroupId) => `group:${g}`
+
+/** The group a quote is for, when it's a quote for a whole group. */
+export const quotedGroup = (id: string): GroupId | null => (id.startsWith('group:') && GROUPS.some(g => g.id === id.slice(6)) ? (id.slice(6) as GroupId) : null)
+
 /** A rate as the project has it: its own, or the starting rate. */
 export const rateFor = (data: Pick<CostsData, 'rates'>, id: RateId): number => data.rates[id] ?? rateInfo(id).rate
 
@@ -159,7 +174,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     id: string,
     rateId: RateId,
     qty: number,
-    o: { label?: string; from: string; dp?: number; target?: Target | null; at?: string | null; missing?: string | null },
+    o: { label?: string; from: string; dp?: number; target?: Target | null; at?: string | null; missing?: string | null; link?: CostLine['link'] },
   ) => {
     const info = rateInfo(rateId)
     const rate = rateFor(data, rateId) * (info.finish ? finish : 1)
@@ -185,8 +200,23 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       target: o.target ?? null,
       at: o.at ?? null,
       missing: o.missing ?? null,
+      ...(o.link ? { link: o.link } : {}),
       computed: false,
     })
+  }
+  // A quote for a whole group goes on its lines that have no quote of their own, each its share by its estimate.
+  const groupQuote = (g: GroupId) => {
+    const quote = data.quotes[groupQuoteId(g)]
+    const covered = quote ? lines.filter(l => l.group === g && !l.quote) : []
+    if (!quote || !covered.length) return
+    const est = covered.reduce((t, l) => t + l.estimate, 0)
+    for (const l of covered) {
+      l.quote = quote
+      l.byGroup = true
+      l.amount = est > 0 ? (quote.amount * l.estimate) / est : quote.amount / covered.length
+      l.materials = l.amount * l.share
+      l.labour = l.amount - l.materials
+    }
   }
   const choice = (g: ChoiceGroup) => CHOICES[g].options.find(o => o.id === data.choices[g]) ?? CHOICES[g].options[0]
 
@@ -260,7 +290,9 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   const im = q.impliedRetaining
   if (im?.count) {
     const sleeper = Math.min(im.face, im.sleeperFace ?? 0)
-    const from = `${plural(im.count, 'implied wall')}, ${im.length.toFixed(1)} m long, holding back up to ${im.maxHeight.toFixed(2)} m`
+    // Said on the line, with a link to them: they're priced, but nobody has drawn them.
+    const from = `Includes ${plural(im.count, 'wall')} the pad edges need that ${im.count === 1 ? 'isn’t' : 'aren’t'} drawn yet, ${im.length.toFixed(1)} m long, holding back up to ${im.maxHeight.toFixed(2)} m`
+    const link = { label: im.count === 1 ? 'Show it' : 'Show them', at: 'design/ground/retaining' }
     if (sleeper >= 0.05)
       add('retaining-implied-sleeper', 'retaining-sleeper', sleeper, {
         label: `Retaining walls the cut and fill imply (not drawn), sleepers up to ${SLEEPER_MAX_RETAINED.toFixed(1)} m`,
@@ -268,6 +300,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
         dp: 1,
         target: { kind: 'cut' },
         at: 'design/ground/levelling',
+        link,
       })
     if (im.face - sleeper >= 0.05 || sleeper < 0.05)
       add('retaining-implied', 'retaining-block', sleeper >= 0.05 ? im.face - sleeper : im.face, {
@@ -276,6 +309,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
         dp: 1,
         target: { kind: 'cut' },
         at: 'design/ground/levelling',
+        link,
       })
   }
 
@@ -320,16 +354,28 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     missing: q.roofs.count ? null : 'No roof drawn yet',
   })
 
-  // Walls and cladding
+  // Walls and cladding: walls drawn as masonry are double brick whatever Materials picks for the
+  // rest, on a line of their own that says so.
   const walls = choice('walls')
-  add('cladding', choiceRate('walls', walls.id), q.walls.net, {
-    label: `External walls, ${walls.label.toLowerCase()}`,
-    from: 'Outside walls, less windows and doors',
-    dp: 1,
-    target: { kind: 'walls', ids: q.walls.ids },
-    at: 'design/plan',
-    missing: q.walls.net > 0 ? null : 'No outside walls yet',
-  })
+  const mas = q.walls.masonry?.count && walls.id !== MASONRY_CHOICE ? q.walls.masonry : null
+  const clad = mas ? Math.max(0, q.walls.net - mas.net) : q.walls.net
+  if (!mas || clad >= 0.05)
+    add('cladding', choiceRate('walls', walls.id), clad, {
+      label: `External walls, ${walls.label.toLowerCase()}`,
+      from: mas ? 'The other outside walls, less windows and doors' : 'Outside walls, less windows and doors',
+      dp: 1,
+      target: { kind: 'walls', ids: mas ? q.walls.ids.filter(id => !mas.ids.includes(id)) : q.walls.ids },
+      at: 'design/plan',
+      missing: q.walls.net > 0 ? null : 'No outside walls yet',
+    })
+  if (mas)
+    add('cladding-masonry', choiceRate('walls', MASONRY_CHOICE), mas.net, {
+      label: `External walls, ${CHOICES.walls.options.find(o => o.id === MASONRY_CHOICE)!.label.toLowerCase()}`,
+      from: `${plural(mas.count, 'wall')} priced as masonry, as drawn, less windows and doors`,
+      dp: 1,
+      target: { kind: 'walls', ids: mas.ids },
+      at: 'design/plan',
+    })
 
   // Windows and doors
   const win = choice('windows')
@@ -451,10 +497,13 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     if (lib.pergola.clear.count) add('pergola-cover', 'pergola-cover', lib.pergola.clear.area, { from: 'On the pergola', dp: 2, target: pieces(lib.pergola.clear.ids), at: FURNITURE_AT })
   }
 
+  for (const g of WORKS_GROUPS) groupQuote(g)
+
   // Fees and allowances
   const works = lines.filter(l => WORKS_GROUPS.includes(l.group as GroupId)).reduce((t, l) => t + l.amount, 0)
   add('fees', 'fees', 1, { from: 'Allowance' })
   if (data.who === 'owner') add('permit', 'permit', 1, { from: 'NSW permit and the approved course', at: null })
+  groupQuote('fees')
 
   // Council and government fees, on what the building work would cost: with the builder's margin
   // when a builder builds it, as a contract price would have it.
@@ -522,7 +571,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   const materials = lines.reduce((t, l) => t + l.materials, 0)
   const groups = GROUPS.map(g => {
     const ls = lines.filter(l => l.group === g.id)
-    return { id: g.id, label: g.label, lines: ls, total: ls.reduce((t, l) => t + l.amount, 0), quoted: ls.filter(l => l.quote).length }
+    return { id: g.id, label: g.label, lines: ls, total: ls.reduce((t, l) => t + l.amount, 0), quoted: ls.filter(l => l.quote).length, whole: ls.some(l => l.byGroup) }
   }).filter(g => g.lines.length > 0)
   const open = lines.filter(l => !l.computed)
   // What's priced at nothing because it isn't drawn: the total leaves it out, so it says so.
@@ -601,7 +650,7 @@ export function choiceDeltas(q: DesignQuantities, data: CostsData, fees: FeeCont
 /** The lines a choice changes, by id. */
 export const CHOICE_LINES: Record<ChoiceGroup, string[]> = {
   frame: ['frame'],
-  walls: ['cladding'],
+  walls: ['cladding', 'cladding-masonry'],
   roof: ['roof'],
   windows: ['windows'],
   finish: ['windows', 'door-external', 'door-internal', 'linings', 'fix-out', 'floor-finishes', 'kitchen', 'bathroom', 'laundry', 'toilet', 'electrical', 'window-coverings'],

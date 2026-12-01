@@ -19,7 +19,7 @@ import { m2 } from '../shell/format'
 import { ScrollCue } from '../shell/ScrollCue'
 import { useLoaded, type Loaded } from '../shell/useSite'
 import { Waiting } from '../shell/tabs/Waiting'
-import { CHOICE_LINES, choiceDeltas, rateFor, type CostLine, type Estimate } from './estimate'
+import { CHOICE_LINES, choiceDeltas, groupQuoteId, quotedGroup, rateFor, type CostLine, type Estimate } from './estimate'
 import { atName, bridgeSteps, crossCheckText, dateText, delta, estimateCsv, finishName, incompleteText, money, NO_TOTAL, parseMoney, qtyText, rateText, shortMoney } from './format'
 import { today, type CostsData } from './model'
 import {
@@ -62,6 +62,14 @@ function goAt(at: string) {
 }
 
 const commit = (fn: (d: CostsData) => CostsData) => useCosts.getState().commit(fn)
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+
+/** Open More › Rates, at one rate when it's given (its group unfolded, its box ready to type in). */
+function openRates(id: RateId | null = null) {
+  useCosts.setState({ rateAt: id })
+  go(MORE, 'cost-rates')
+}
 
 /** What a line points out, in words, for the card over the plan. */
 const pointedOf = (l: CostLine): Pointed => ({
@@ -163,11 +171,7 @@ function EstimateBody({ d }: { d: Loaded }) {
                       <Icon name="chevR" size={14} />
                       {g.label}
                     </button>
-                    {g.quoted > 0 && (
-                      <span className="ce-qchip">
-                        {g.quoted} {g.id === 'gov' ? 'from council' : 'quoted'}
-                      </span>
-                    )}
+                    {g.quoted > 0 && <span className="ce-qchip">{g.whole ? 'Group quoted' : `${g.quoted} ${g.id === 'gov' ? 'from council' : 'quoted'}`}</span>}
                   </span>
                   <Tail ob={ob}>{money(g.total)}</Tail>
                 </div>
@@ -195,7 +199,13 @@ function EstimateBody({ d }: { d: Loaded }) {
         <BridgeTable e={e} />
       </div>
       <div className="ce-foot">
-        <p className="muted">Starting rates are rough NSW {RATES_AS_AT.slice(-4)} figures. Add a quote and it replaces the estimate on its line.</p>
+        <p className="muted">
+          Starting rates are rough NSW {RATES_AS_AT.slice(-4)} figures:{' '}
+          <button className="link" onClick={() => openRates()}>
+            Change rates
+          </button>
+          . Add a quote and it replaces the estimate on its line.
+        </p>
         <button className="secondary" onClick={download}>
           <Icon name="download" size={15} /> Download CSV
         </button>
@@ -345,7 +355,7 @@ function Line({ l, ob, on }: { l: CostLine; ob: boolean; on: boolean }) {
   const what = (
     <>
       {l.label}
-      <small>{l.quote ? `${l.group === 'gov' ? 'Your figure' : 'Quote'} · ${l.quote.from || 'no name given'}` : (l.missing ?? l.from)}</small>
+      <small>{l.quote ? `${l.group === 'gov' ? 'Your figure' : l.byGroup ? 'Part of the group’s quote' : 'Quote'} · ${l.quote.from || 'no name given'}` : (l.missing ?? l.from)}</small>
     </>
   )
   // The line's name opens it (a quote, where its quantity comes from); a click anywhere on the row does too.
@@ -356,8 +366,19 @@ function Line({ l, ob, on }: { l: CostLine; ob: boolean; on: boolean }) {
           {l.computed ? (
             what
           ) : (
-            <button className="ce-fold" aria-expanded={on} onFocus={point} onBlur={unpoint} title={on ? undefined : l.group === 'gov' ? 'Put in the council’s own figure' : l.quote ? 'Change or remove the quote' : 'Add a quote for this line'}>
+            <button className="ce-fold" aria-expanded={on} onFocus={point} onBlur={unpoint} title={on ? undefined : l.group === 'gov' ? 'Put in the council’s own figure' : l.quote && !l.byGroup ? 'Change or remove the quote' : 'Add a quote for this line'}>
               {what}
+            </button>
+          )}
+          {l.link && (
+            <button
+              className="link ce-ln-link"
+              onClick={ev => {
+                ev.stopPropagation()
+                goAt(l.link!.at)
+              }}
+            >
+              {l.link.label}
             </button>
           )}
         </span>
@@ -375,8 +396,21 @@ function Line({ l, ob, on }: { l: CostLine; ob: boolean; on: boolean }) {
           </>
         ) : (
           <>
-            <span role="cell" className="ce-rate tnum">
-              {l.rate === null || l.unit === 'item' ? '' : rateText(l.rate, l.unit)}
+            <span role="cell" className={`ce-rate tnum${l.unit === 'item' ? ' item' : ''}`}>
+              {/* The line's rate opens it in More › Rates, ready to change. */}
+              {l.rate !== null && l.rateId && (
+                <button
+                  className="ce-rate-link"
+                  title="Change this rate"
+                  aria-label={`${l.unit === 'item' ? 'Rate' : rateText(l.rate, l.unit)}: change the rate for ${l.label}`}
+                  onClick={ev => {
+                    ev.stopPropagation()
+                    openRates(l.rateId)
+                  }}
+                >
+                  {l.unit === 'item' ? 'rate' : rateText(l.rate, l.unit)}
+                </button>
+              )}
             </span>
             <span role="cell" className={`ce-amt tnum${l.quote ? ' quoted' : ''}`}>
               {money(l.amount)}
@@ -396,13 +430,15 @@ function Line({ l, ob, on }: { l: CostLine; ob: boolean; on: boolean }) {
 
 /** A quote for a line: what it is and who it's from. It replaces the line's estimate. */
 function QuoteForm({ l, onDone }: { l: CostLine; onDone: () => void }) {
-  const [amount, setAmount] = useState(l.quote ? String(Math.round(l.quote.amount * 100) / 100) : '')
-  const [from, setFrom] = useState(l.quote?.from ?? '')
+  // A line under its group's quote has none of its own: a quote here is its own, in place of its share.
+  const own = l.byGroup ? null : l.quote
+  const [amount, setAmount] = useState(own ? String(Math.round(own.amount * 100) / 100) : '')
+  const [from, setFrom] = useState(own?.from ?? '')
   const value = parseMoney(amount)
   const save = (ev: FormEvent) => {
     ev.preventDefault()
     if (value === null) return
-    commit(d => ({ ...d, quotes: { ...d.quotes, [l.id]: { amount: value, from: from.trim(), date: l.quote?.date ?? today() } } }))
+    commit(d => ({ ...d, quotes: { ...d.quotes, [l.id]: { amount: value, from: from.trim(), date: own?.date ?? today() } } }))
     onDone()
   }
   const remove = () => {
@@ -428,16 +464,17 @@ function QuoteForm({ l, onDone }: { l: CostLine; onDone: () => void }) {
         />
         <input aria-label={fee ? 'Where the figure is from' : 'Who the quote is from'} placeholder={fee ? 'From (council)' : 'From'} value={from} onChange={e => setFrom(e.target.value)} />
         <button type="submit" className="secondary" disabled={value === null}>
-          {fee ? (l.quote ? 'Update' : 'Use this figure') : l.quote ? 'Update quote' : 'Use this quote'}
+          {fee ? (own ? 'Update' : 'Use this figure') : own ? 'Update quote' : 'Use this quote'}
         </button>
-        {l.quote && (
+        {own && (
           <button type="button" className="link" onClick={remove}>
             {fee ? 'Back to the rough figure' : 'Remove quote'}
           </button>
         )}
       </div>
       <p className="muted small">
-        {l.quote ? `${fee ? 'Added' : 'Quoted'} ${dateText(l.quote.date)}. ` : ''}
+        {own ? `${fee ? 'Added' : 'Quoted'} ${dateText(own.date)}. ` : ''}
+        {l.byGroup && `Its share of the quote for the whole group, from ${l.quote!.from || 'no name given'}: a quote here takes its place. `}
         {fee && `Rough figure ${money(l.estimate)}. `}
         {l.missing ? `${l.missing}. ` : ''}
         {l.at && (
@@ -451,12 +488,12 @@ function QuoteForm({ l, onDone }: { l: CostLine; onDone: () => void }) {
             </span>{' '}
           </>
         )}
-        {l.rateId && (
+        {l.rateId && l.rate !== null && (
           <>
-            Rate in{' '}
+            Rate {rateText(l.rate, l.unit)}:{' '}
             <span className="ce-nowrap">
-              <button type="button" className="link" onClick={() => go(MORE, 'cost-rates')}>
-                More › Rates
+              <button type="button" className="link" onClick={() => openRates(l.rateId)}>
+                change it
               </button>
               .
             </span>
@@ -644,7 +681,16 @@ function ChoiceNote({ g, e }: { g: ChoiceGroup; e: Estimate }) {
   const words =
     g === 'finish'
       ? `Scales ${lines.map(l => l.label.toLowerCase()).join(', ')}: ${money(lines.reduce((t, l) => t + l.amount, 0))} now.`
-      : lines.map(l => (l.missing ? `${l.label}: ${l.missing.toLowerCase()}.` : `${l.label}: ${qtyText(l)} at ${l.rate === null ? '' : rateText(l.rate, l.unit)}, ${money(l.amount)}.`)).join(' ')
+      : lines
+          .map(l =>
+            l.missing
+              ? `${l.label}: ${l.missing.toLowerCase()}.`
+              : // Walls drawn as masonry keep their own price whatever is picked here: said in a few words.
+                l.id === 'cladding-masonry'
+                ? `${cap(l.from.split(' priced')[0])} drawn as masonry stay ${l.label.replace('External walls, ', '')}, ${money(l.amount)}.`
+                : `${l.label}: ${qtyText(l)} at ${l.rate === null ? '' : rateText(l.rate, l.unit)}, ${money(l.amount)}.`,
+          )
+          .join(' ')
   return (
     // Two lines kept for it, whatever is picked: a shorter or longer note never moves the rows below.
     <p className={`muted small${g === 'finish' ? '' : ' cm-note'}`}>
@@ -705,8 +751,13 @@ function QuotesBody({ d }: { d: Loaded }) {
   const e = useEstimate(d)
   const quotes = useCosts(s => s.data.quotes)
   const [editing, setEditing] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
   const quoted = e.lines.filter(l => l.quote)
-  const elsewhere = Object.entries(quotes).filter(([id]) => !e.lines.some(l => l.id === id))
+  // Each quote once: a line's own, or a whole group's (on its lines without one of their own).
+  const own = quoted.filter(l => !l.byGroup)
+  const whole = e.groups.filter(g => g.whole)
+  const inUse = new Set([...own.map(l => l.id), ...whole.map(g => groupQuoteId(g.id))])
+  const elsewhere = Object.entries(quotes).filter(([id]) => !inUse.has(id))
   const sum = quoted.reduce((t, l) => t + l.amount, 0)
   const est = quoted.reduce((t, l) => t + l.estimate, 0)
   const remove = (id: string) =>
@@ -728,15 +779,53 @@ function QuotesBody({ d }: { d: Loaded }) {
           </span>
         )}
       </p>
-      {quoted.length === 0 && (
-        <div className="cq-empty">
-          <p className="muted">No quotes yet. When someone gives you a price, open its line in the estimate and add it: the quote replaces the estimate on that line.</p>
-          <button className="secondary" onClick={() => go('estimate')}>
-            Open the estimate
+      {adding ? (
+        <AddQuote e={e} onDone={() => setAdding(false)} />
+      ) : (
+        <div className={quoted.length === 0 ? 'cq-empty' : 'cq-add-row'}>
+          {quoted.length === 0 && <p className="muted">No quotes yet. When someone gives you a price, add it for the line or group it covers: it replaces the estimate there.</p>}
+          <button className="secondary" onClick={() => setAdding(true)}>
+            <Icon name="plus" size={15} /> Add a quote
           </button>
         </div>
       )}
-      {quoted.map(l => (
+      {whole.map(g => {
+        const id = groupQuoteId(g.id)
+        const covered = g.lines.filter(l => l.byGroup)
+        const q = covered[0].quote!
+        const estimated = covered.reduce((t, l) => t + l.estimate, 0)
+        return (
+          <div key={id} className="cq-row">
+            <div className="cq-head">
+              <div className="cq-what">
+                <b>{g.label}, the whole group</b>
+                <small className="muted">
+                  {covered.length === g.lines.length ? `All ${covered.length} lines` : `${covered.length} of its ${g.lines.length} lines, the rest quoted on their own`} · {q.from || 'no name given'}
+                  {q.date && ` · ${dateText(q.date)}`}
+                </small>
+              </div>
+              <div className="cq-amt tnum">
+                <span className="quoted">{money(q.amount)}</span>
+                <s>{money(estimated)}</s>
+                <small className="muted">{delta(q.amount - estimated)}</small>
+              </div>
+            </div>
+            {editing === id ? (
+              <AddQuote e={e} at={id} onDone={() => setEditing(null)} />
+            ) : (
+              <div className="cq-actions">
+                <button className="link" onClick={() => setEditing(id)}>
+                  Change
+                </button>
+                <button className="link" onClick={() => remove(id)}>
+                  Remove
+                </button>
+              </div>
+            )}
+          </div>
+        )
+      })}
+      {own.map(l => (
         <div key={l.id} className="cq-row">
           <div className="cq-head">
             <div className="cq-what">
@@ -769,7 +858,7 @@ function QuotesBody({ d }: { d: Loaded }) {
       {elsewhere.length > 0 && (
         <>
           <h3>Not in the estimate now</h3>
-          <p className="muted small explain">The design has nothing for these lines at the moment (a door type removed, say). Their quotes are kept until you remove them.</p>
+          <p className="muted small explain">The design has nothing for these at the moment (a door type removed, say, or a group whose lines all have quotes of their own). Their quotes are kept until you remove them.</p>
           {elsewhere.map(([id, q]) => (
             <div key={id} className="cq-row">
               <div className="cq-head">
@@ -795,11 +884,89 @@ function QuotesBody({ d }: { d: Loaded }) {
   )
 }
 
+/**
+ * Add a quote from the Quotes tab (or change a whole group's): the line or group it replaces, the
+ * price, who it's from and when. A group's quote covers its lines that have no quote of their own.
+ */
+function AddQuote({ e, at, onDone }: { e: Estimate; at?: string; onDone: () => void }) {
+  const quotes = useCosts(s => s.data.quotes)
+  const groups = e.groups.filter(g => g.id !== 'gov')
+  const [key, setKey] = useState(at ?? '')
+  const had = key ? (quotes[key] ?? null) : null
+  const [amount, setAmount] = useState(had ? String(Math.round(had.amount * 100) / 100) : '')
+  const [from, setFrom] = useState(had?.from ?? '')
+  const [date, setDate] = useState(had?.date || today())
+  const value = parseMoney(amount)
+  const group = quotedGroup(key)
+  const line = group ? null : (e.lines.find(l => l.id === key) ?? null)
+  const pick = (k: string) => {
+    setKey(k)
+    // A line or group that has a quote already: change that one.
+    const q = quotes[k]
+    if (q) {
+      setAmount(String(Math.round(q.amount * 100) / 100))
+      setFrom(q.from)
+      setDate(q.date || today())
+    }
+  }
+  const save = (ev: FormEvent) => {
+    ev.preventDefault()
+    if (value === null || !key) return
+    commit(d => ({ ...d, quotes: { ...d.quotes, [key]: { amount: value, from: from.trim(), date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : today() } } }))
+    onDone()
+  }
+  const estimated = group ? (groups.find(g => g.id === group)?.lines.filter(l => !l.quote || l.byGroup).reduce((t, l) => t + l.estimate, 0) ?? 0) : (line?.estimate ?? null)
+  return (
+    <form className="cq-add" onSubmit={save} aria-label={at ? 'Change the quote' : 'Add a quote'}>
+      <label className="num cq-for">
+        <span>What it’s for</span>
+        <select value={key} onChange={ev => pick(ev.target.value)} disabled={!!at} autoFocus={!at}>
+          <option value="">Pick a line or a group…</option>
+          {groups.map(g => (
+            <optgroup key={g.id} label={g.label}>
+              <option value={groupQuoteId(g.id)}>All of {g.label.toLowerCase()}</option>
+              {g.lines
+                .filter(l => !l.computed)
+                .map(l => (
+                  <option key={l.id} value={l.id}>
+                    {l.label}
+                  </option>
+                ))}
+            </optgroup>
+          ))}
+        </select>
+      </label>
+      <div className="ce-quote-row">
+        <input aria-label="Quote, dollars, GST included" placeholder="Quote, $" inputMode="decimal" value={amount} onChange={ev => setAmount(ev.target.value)} autoFocus={!!at} />
+        <input aria-label="Who the quote is from" placeholder="From" value={from} onChange={ev => setFrom(ev.target.value)} />
+        <input aria-label="Date of the quote" type="date" value={date} onChange={ev => setDate(ev.target.value)} />
+      </div>
+      <p className="muted small cq-add-note">
+        {group
+          ? `It covers every line in the group without a quote of its own, shared out by their estimates${estimated ? ` (${money(estimated)} now)` : ''}.`
+          : line
+            ? `It replaces this line’s estimate of ${money(line.estimate)}.`
+            : 'It replaces the estimate for what it covers.'}
+      </p>
+      <div className="cq-actions">
+        <button type="submit" className="secondary" disabled={value === null || !key}>
+          {had ? 'Update quote' : 'Add quote'}
+        </button>
+        <button type="button" className="link" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}
+
 /** A line's name from its id, for a quote whose line has gone. */
 function lineName(id: string): string {
   const r = STARTING_RATES.find(x => x.id === id)
   if (r) return r.label
-  const names: Record<string, string> = { frame: 'Wall frames and roof trusses', roof: 'Roofing', cladding: 'External walls', windows: 'Windows' }
+  const group = quotedGroup(id)
+  if (group) return `${GROUPS.find(g => g.id === group)!.label}, the whole group`
+  const names: Record<string, string> = { frame: 'Wall frames and roof trusses', roof: 'Roofing', cladding: 'External walls', 'cladding-masonry': 'External walls drawn as masonry', windows: 'Windows' }
   return names[id] ?? id
 }
 
@@ -814,6 +981,24 @@ export function RatesSection() {
   const data = useCosts(s => s.data)
   const [open, setOpen] = useState<string[]>([])
   const [onlyChanged, setOnlyChanged] = useState(false)
+  // A rate asked for from the estimate: its group unfolds, and its box is brought into view, ready to type in.
+  const rateAt = useCosts(s => s.rateAt)
+  const [asked, setAsked] = useState<RateId | null>(null)
+  if (rateAt && rateAt !== asked) {
+    const g = STARTING_RATES.find(r => r.id === rateAt)!.group
+    setAsked(rateAt)
+    setOnlyChanged(false)
+    setOpen(o => (o.includes(g) ? o : [...o, g]))
+  }
+  useEffect(() => {
+    if (rateAt) useCosts.setState({ rateAt: null })
+  }, [rateAt])
+  useEffect(() => {
+    if (!asked) return
+    const row = document.getElementById(rateRowId(asked))
+    reveal(row)
+    row?.querySelector('input')?.focus({ preventScroll: true })
+  }, [asked])
   const changedRate = (id: RateId, start: number) => Math.abs(rateFor(data, id) - start) > 1e-9
   const extras = [
     {
@@ -881,6 +1066,8 @@ export function RatesSection() {
                   .map(r => (
                     <RateRow
                       key={r.id}
+                      id={rateRowId(r.id)}
+                      asked={asked === r.id}
                       label={r.label + ('finish' in r && r.finish ? ' (mid finish)' : '')}
                       unit={r.unit === 'item' ? '' : r.unit === 'each' ? 'each' : r.unit === 'room' ? 'a room' : `/${r.unit === 'm² face' ? 'm² of face' : r.unit}`}
                       value={rateFor(data, r.id)}
@@ -913,7 +1100,11 @@ function setRate(id: RateId, v: number) {
   })
 }
 
+const rateRowId = (id: RateId) => `rate-${id}`
+
 function RateRow({
+  id,
+  asked = false,
   label,
   unit,
   value,
@@ -922,6 +1113,8 @@ function RateRow({
   percent = false,
   onCommit,
 }: {
+  id?: string
+  asked?: boolean
   label: string
   unit: string
   value: number
@@ -944,7 +1137,7 @@ function RateRow({
     if (Math.abs(v - value) > 1e-9) onCommit(v)
   }
   return (
-    <div className={`cr-row${changed ? ' changed' : ''}`}>
+    <div id={id} className={`cr-row${changed ? ' changed' : ''}${asked ? ' asked' : ''}`}>
       <label className="cr-label">
         <span>{label}</span>
         <span className="cr-input">

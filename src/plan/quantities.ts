@@ -28,6 +28,15 @@ import { insideEdgeMid, roofCoveredBy, wallTopAt } from './roofline'
 // A room's kind (wet rooms, garages) is its type's, or for a room with none its name's: src/plan/roomTypes.ts.
 export { isGarageRoom, WET_ROOMS, wetRoomOf, type WetRoom }
 
+/**
+ * Outside walls this thick or more are masonry (the Wall tool's "External (masonry, 300 mm)"):
+ * priced as masonry whatever Materials picks for the rest of the house (m).
+ */
+export const MASONRY_MIN_THICKNESS = 0.295
+
+/** An outside wall drawn as masonry. */
+export const isMasonryWall = (w: Pick<Wall, 'kind' | 'thickness'>) => w.kind === 'external' && w.thickness >= MASONRY_MIN_THICKNESS
+
 /** Retaining walls thinner than this (the 150 mm sleeper preset) are sleeper walls; thicker ones (the 200 mm preset) are concrete block (m). */
 export const SLEEPER_MAX_THICKNESS = 0.175
 
@@ -76,7 +85,18 @@ export interface DesignQuantities {
   /** Rooms with a fit-out of their own, by kind, with their names. */
   wet: Record<WetRoom, Counted & { names: string[] }>
   /** The outside walls: the outline's perimeter times each level's height, less the openings in them (m, m²). */
-  walls: { perimeter: number; gross: number; openings: number; net: number; ids: string[] }
+  walls: {
+    perimeter: number
+    gross: number
+    openings: number
+    net: number
+    ids: string[]
+    /**
+     * The part of them drawn as masonry (isMasonryWall), already in the figures above: how many
+     * walls, their area, the openings in them and what's left. Missing in quantities made before it.
+     */
+    masonry?: { count: number; gross: number; openings: number; net: number; ids: string[] }
+  }
   windows: Counted
   externalDoors: Counted
   internalDoors: Counted
@@ -121,7 +141,16 @@ const SHARED_PROBE = 0.02
  * house against a spot rises to (read just past the edge and just inside it), or -Infinity where
  * there is none; the wall is outside only above that.
  */
-function outsideRun(p: Vec2, q: Vec2, ccw: boolean, high: number, floor: number, coverAt: (out: Vec2, inn: Vec2) => number): { length: number; area: number } {
+function outsideRun(
+  p: Vec2,
+  q: Vec2,
+  ccw: boolean,
+  high: number,
+  floor: number,
+  coverAt: (out: Vec2, inn: Vec2) => number,
+  /** Where along the edge to add up apart (`part`): the masonry walls. */
+  apart?: (at: Vec2) => boolean,
+): { length: number; area: number; part: number } {
   const len = Math.hypot(q[0] - p[0], q[1] - p[1])
   const d: Vec2 = [(q[0] - p[0]) / len, (q[1] - p[1]) / len]
   // Outward is to the right of a counter-clockwise ring.
@@ -130,6 +159,7 @@ function outsideRun(p: Vec2, q: Vec2, ccw: boolean, high: number, floor: number,
   const each = len / steps
   let length = 0
   let area = 0
+  let part = 0
   for (let k = 0; k < steps; k++) {
     const t = (k + 0.5) * each
     const m: Vec2 = [p[0] + d[0] * t, p[1] + d[1] * t]
@@ -137,8 +167,80 @@ function outsideRun(p: Vec2, q: Vec2, ccw: boolean, high: number, floor: number,
     const shows = Math.max(0, Math.min(high, floor + high - cover))
     if (shows > 0.01) length += each
     area += each * shows
+    if (shows > 0 && apart?.(m)) part += each * shows
   }
-  return { length, area }
+  return { length, area, part }
+}
+
+/** How far a point is from a wall's centreline, run on past each end by half its thickness to reach its outside corners (m). */
+function fromCentreline(m: Vec2, w: Pick<Wall, 'a' | 'b' | 'thickness'>): number {
+  const dx = w.b[0] - w.a[0]
+  const dy = w.b[1] - w.a[1]
+  const len = Math.hypot(dx, dy)
+  if (len < 1e-9) return Math.hypot(m[0] - w.a[0], m[1] - w.a[1])
+  const run = w.thickness / 2 / len
+  const t = Math.max(-run, Math.min(1 + run, ((m[0] - w.a[0]) * dx + (m[1] - w.a[1]) * dy) / (len * len)))
+  return Math.hypot(m[0] - w.a[0] - t * dx, m[1] - w.a[1] - t * dy)
+}
+
+/** The wall whose outside face a point on a level's outline is on: the one it is half a wall's thickness from. */
+function wallOnOutline(walls: Wall[], m: Vec2): Wall | null {
+  let best: Wall | null = null
+  let off = 0.05
+  for (const w of walls) {
+    if (w.kind === 'retaining') continue
+    const d = Math.abs(fromCentreline(m, w) - w.thickness / 2)
+    if (d < off) {
+      off = d
+      best = w
+    }
+  }
+  return best
+}
+
+/** How far out from a wall's face an opening's sides are read (m). */
+const OPENING_PROBE = 0.05
+
+/**
+ * Whether an opening is in an outside wall: along its width, one side of its wall is out in the
+ * open on its own level. `open` says whether a spot is, for an opening whose bottom is at an RL.
+ * Decided where the opening is, not for its whole wall: a wall can be inside the house along part
+ * of its length (where a split level stands against it) and outside along the rest.
+ */
+function openingOutside(o: Pick<Opening, 'offset' | 'width'>, w: Pick<Wall, 'a' | 'b' | 'thickness'>, open: (p: Vec2) => boolean): boolean {
+  const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1])
+  if (len < 1e-9) return false
+  const d: Vec2 = [(w.b[0] - w.a[0]) / len, (w.b[1] - w.a[1]) / len]
+  const n: Vec2 = [-d[1], d[0]]
+  const off = w.thickness / 2 + OPENING_PROBE
+  for (const f of [0.25, 0.5, 0.75]) {
+    const t = Math.max(0, Math.min(len, o.offset + (f - 0.5) * o.width))
+    const m: Vec2 = [w.a[0] + d[0] * t, w.a[1] + d[1] * t]
+    if (open([m[0] + n[0] * off, m[1] + n[1] * off]) || open([m[0] - n[0] * off, m[1] - n[1] * off])) return true
+  }
+  return false
+}
+
+/**
+ * A level's courtyards: spaces its walls close in all round that are outside all the same, with
+ * an outdoor area drawn in them (a lawn, a slab, a deck) and no room, or a room called a courtyard.
+ */
+function courtyards(plan: Plan, levelId: string, faces: Face[], claimed: Set<string>): Face[] {
+  const out = new Set<Face>()
+  const roomed = new Set<Face>()
+  for (const r of plan.rooms) {
+    if (r.level !== levelId) continue
+    const f = faceAround(r.at, faces)
+    if (!f) continue
+    if (/courtyard/i.test(r.name)) out.add(f)
+    else roomed.add(f)
+  }
+  for (const a of plan.areas) {
+    if (claimed.has(a.id) || a.pts.length < 3 || (a.level !== levelId && !a.site) || areaKind(a) === 'driveway') continue
+    const f = faceAround(centroidOf(a.pts), faces)
+    if (f && !roomed.has(f)) out.add(f)
+  }
+  return [...out].filter(f => !roomed.has(f))
 }
 
 /** Is this wall between two parts of the house: this level's floor on one side, a level beside it on the other? */
@@ -297,6 +399,8 @@ export function designQuantities(
 
   // The outside walls and the openings in them, level by level.
   const walls = { perimeter: 0, gross: 0, openings: 0, net: 0, ids: [] as string[] }
+  const masonry = { count: 0, gross: 0, openings: 0, net: 0, ids: [] as string[] }
+  const masonryIds = new Set<string>()
   const windows = counted()
   const externalDoors = counted()
   const internalDoors = counted()
@@ -304,6 +408,7 @@ export function designQuantities(
   const stackers = counted()
   for (const s of summaries) {
     const height = s.level.height
+    const levelWalls = plan.walls.filter(w => w.level === s.level.id)
     // Split levels are drawn as separate closed outlines, so the wall where two meet is on the
     // outside of both. It's inside the house: only what rises above the part beside it is an
     // outside wall, and the strip the two outlines share is the lower level's to count.
@@ -312,6 +417,14 @@ export function designQuantities(
       let top = -Infinity
       for (const o of others) if (o.rings.some(r => pointInPolygon(out[0], out[1], r) || (o.lower && pointInPolygon(inn[0], inn[1], r)))) top = Math.max(top, o.top)
       return top
+    }
+    // Walls drawn as masonry, priced as masonry: where along the outline they are.
+    const masonryOn = levelWalls.some(isMasonryWall)
+    const onMasonry = (m: Vec2) => {
+      const w = wallOnOutline(levelWalls, m)
+      if (!w || !isMasonryWall(w)) return false
+      masonryIds.add(w.id)
+      return true
     }
     // Each face to its own top: up to a roof whose eaves sit above the ceiling, else the ceiling.
     const floor = floorRL(plan, s.level.id)
@@ -325,27 +438,46 @@ export function designQuantities(
         if (!others.length || len < 1e-9) {
           walls.perimeter += len
           walls.gross += len * high
+          if (masonryOn && len >= 1e-9) masonry.gross += outsideRun(p, q, ccw, high, floor, () => -Infinity, onMasonry).part
           continue
         }
-        const open = outsideRun(p, q, ccw, high, floor, coverAt)
+        const open = outsideRun(p, q, ccw, high, floor, coverAt, masonryOn ? onMasonry : undefined)
         walls.perimeter += open.length
         walls.gross += open.area
+        masonry.gross += open.part
       }
     }
-    const levelWalls = plan.walls.filter(w => w.level === s.level.id)
-    const outside = outsideWallIds(planarFaces(levelWalls))
+    const faces = planarFaces(levelWalls)
+    const outside = outsideWallIds(faces)
+    const outer = new Set(outside)
     if (others.length) {
       const own = (p: Vec2) => s.gross.outlines.some(r => pointInPolygon(p[0], p[1], r))
       const inHouse = (p: Vec2) => others.some(o => o.rings.some(r => pointInPolygon(p[0], p[1], r)))
       for (const w of levelWalls) if (outside.has(w.id) && betweenParts(w, own, inHouse)) outside.delete(w.id)
     }
     walls.ids.push(...outside)
+    // An opening is in an outside wall where one side of it is out in the open on its own level:
+    // outside this level's outline, or in a courtyard its walls close in, and not against a split
+    // level beside it, unless it sits wholly above that level's ceiling. What other storeys over
+    // or under it do makes no difference.
+    const yards = courtyards(plan, s.level.id, faces, claimed)
+    const inside = (p: Vec2) => s.gross.outlines.some(r => pointInPolygon(p[0], p[1], r)) && !yards.some(f => pointInPolygon(p[0], p[1], f.pts))
     for (const o of plan.openings) {
       const w = levelWalls.find(x => x.id === o.wall)
       if (!w) continue
       const a = openingArea(o, height)
-      const out = outside.has(w.id)
-      if (out) walls.openings += a
+      const bottom = floor + o.sill
+      const out = openingOutside(o, w, p => {
+        if (inside(p)) return false
+        let top = -Infinity
+        for (const x of others) if (x.rings.some(r => pointInPolygon(p[0], p[1], r))) top = Math.max(top, x.top)
+        return bottom >= top - 0.1
+      })
+      // Its area comes off the outside walls' where its wall is one of them.
+      if (out && outer.has(w.id)) {
+        walls.openings += a
+        if (isMasonryWall(w)) masonry.openings += a
+      }
       const add = (c: Counted) => {
         c.count++
         c.area += a
@@ -360,6 +492,9 @@ export function designQuantities(
     }
   }
   walls.net = Math.max(0, walls.gross - walls.openings)
+  masonry.net = Math.max(0, masonry.gross - masonry.openings)
+  masonry.ids = [...masonryIds]
+  masonry.count = masonry.ids.length
 
   const stairs = { count: plan.stairs.length, area: 0, ids: plan.stairs.map(s => s.id) }
 
@@ -412,7 +547,7 @@ export function designQuantities(
     finishes,
     unroomed,
     wet,
-    walls,
+    walls: { ...walls, masonry },
     windows,
     externalDoors,
     internalDoors,

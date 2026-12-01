@@ -140,8 +140,8 @@ export function estimateCsv(e: Estimate, name: string, asAt: string): string {
         l.unit === 'item' ? '' : l.unit,
         l.rate === null ? '' : dollars(l.rate),
         dollars(l.estimate),
-        l.quote ? dollars(l.quote.amount) : '',
-        l.quote?.from ?? '',
+        l.quote && !l.byGroup ? dollars(l.quote.amount) : '',
+        l.byGroup ? `Its share of ${g.label.toLowerCase()}’s quote${l.quote!.from ? ` from ${l.quote!.from}` : ''}` : (l.quote?.from ?? ''),
         dollars(l.amount),
         ...(ob ? [dollars(l.materials), dollars(l.labour)] : []),
       ])

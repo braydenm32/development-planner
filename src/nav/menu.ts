@@ -785,8 +785,8 @@ export const AREAS: Area[] = [
         report: true,
         subtitle: 'What the design would cost to build, from its own quantities.',
         shows: ['cost'],
-        keywords: ['cost', 'estimate', 'budget', 'total', 'per m2', 'square metre', 'owner-builder', 'builder', 'labour', 'contingency', 'csv', 'spreadsheet', 'range', 'finish', 'guide', 'basic', 'high end', 'incomplete', 'margin', 'subtotal', 'DA fee', 'council fees', 'long service levy', 'section 7.12', 'contributions', 'preliminaries', 'all in', 'house only', 'cross-check', 'custom built', 'not in the quantities', 'floor not a budget', 'no bathroom', 'no kitchen'],
-        features: ['cost-incomplete', 'cost-estimate', 'cost-line-source', 'cost-range', 'cost-finish-guide', 'cost-bridge', 'cost-who-builds', 'cost-owner-builder-split', 'cost-quote-add', 'cost-plan-highlight', 'cost-csv', 'cost-summary', 'cost-gov-fees', 'cost-materials-fold'],
+        keywords: ['cost', 'estimate', 'budget', 'total', 'per m2', 'square metre', 'owner-builder', 'builder', 'labour', 'contingency', 'csv', 'spreadsheet', 'range', 'finish', 'guide', 'basic', 'high end', 'incomplete', 'margin', 'subtotal', 'DA fee', 'council fees', 'long service levy', 'section 7.12', 'contributions', 'preliminaries', 'all in', 'house only', 'cross-check', 'custom built', 'not in the quantities', 'floor not a budget', 'no bathroom', 'no kitchen', 'change rates', 'edit rate'],
+        features: ['cost-incomplete', 'cost-estimate', 'cost-line-source', 'cost-range', 'cost-finish-guide', 'cost-bridge', 'cost-who-builds', 'cost-owner-builder-split', 'cost-quote-add', 'cost-plan-highlight', 'cost-csv', 'cost-summary', 'cost-gov-fees', 'cost-materials-fold', 'cost-masonry-walls', 'cost-rate-links', 'cost-implied-walls-said'],
       },
       {
         id: 'materials',
@@ -794,7 +794,7 @@ export const AREAS: Area[] = [
         icon: 'layers',
         report: true,
         subtitle: 'What it’s built from, and what each choice adds or saves.',
-        keywords: ['frame', 'timber', 'steel', 'cladding', 'brick veneer', 'weatherboard', 'fibre cement', 'Colorbond', 'tile', 'terracotta', 'double glazed', 'finish', 'specification'],
+        keywords: ['frame', 'timber', 'steel', 'cladding', 'brick veneer', 'weatherboard', 'fibre cement', 'double brick', 'masonry', 'Colorbond', 'tile', 'terracotta', 'double glazed', 'finish', 'specification'],
         features: ['cost-materials', 'cost-floor-linked'],
       },
       {
@@ -803,8 +803,8 @@ export const AREAS: Area[] = [
         icon: 'pencil',
         report: true,
         subtitle: 'Prices people have given you; each replaces its line’s estimate.',
-        keywords: ['quote', 'tradie', 'trades', 'price', 'compare', 'tender'],
-        features: ['cost-quotes-list'],
+        keywords: ['quote', 'tradie', 'trades', 'price', 'compare', 'tender', 'add a quote', 'group quote'],
+        features: ['cost-quotes-list', 'cost-quote-group'],
       },
       {
         id: 'basix',
