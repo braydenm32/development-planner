@@ -74,7 +74,7 @@ import { finishedContours, finishedShown, planContours, readFinishedPref, saveFi
 import { ContoursKey, FinishedContourLayer } from './FinishedContours'
 import { CornerOffsets, GroundKey, GroundOverlay, GroundReadout, WorksTint } from './GroundOverlay'
 import { LevelMenu } from './LevelMenu'
-import { askName } from './nameFocus'
+import { askName, askNameIfUnnamed } from './nameFocus'
 import { nextRoomName, roomsMadeNote, stillToName } from '../plan/autoRooms'
 import { floorStack, menuPick, nextOnFloor } from '../plan/floorPick'
 import { useWallMode } from '../plan/wallMode'
@@ -2363,15 +2363,16 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         // them: one nobody has named yet takes the card's type, and what is typed next is its name.
         if (type && stillToName(existing)) commit(p => setRoomType(p, existing.id, type))
         select({ type: 'room', id: existing.id })
-        if (!touch?.phone) askName(existing.id)
+        // Only a room still to be named takes the cursor; a named one keeps the keyboard for shortcuts.
+        askNameIfUnnamed(usePlan.getState().plan!.rooms.find(r => r.id === existing.id), !!touch?.phone)
         notify(null)
         return
       }
       commit(p => (type ? addRoom(p, level, world, suggestedRoomName(p, type), type) : addRoom(p, level, world, nextRoomName(p))))
       const created = usePlan.getState().plan!.rooms.at(-1)
       if (created) select({ type: 'room', id: created.id })
-      // What is typed next names it (a phone would only have its keyboard cover the plan).
-      if (created && !touch?.phone) askName(created.id)
+      // What is typed next names one still called "Room 3"; one the card's type named keeps the keyboard.
+      askNameIfUnnamed(created, !!touch?.phone)
       notify(null)
       // A new room asks its level's floor type once, or offers a retaining wall where it cuts or fills.
       if (created) roomMade(created.id)
