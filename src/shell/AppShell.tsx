@@ -96,6 +96,7 @@ import { closeSteps, openSteps, toggleSteps, useStepsPanel } from '../steps/stor
 import { useExplain } from './explain'
 // After the phone's rules, which it adjusts for a window both short and narrow (400% zoom).
 import { useHasAerial } from '../map/aerialGround'
+import { useKeptScroll } from './keptScroll'
 
 // Opened now and then, so fetched when first opened (./lazily.tsx) rather than with the frame.
 const CommandPalette = lazily(() => import('./CommandPalette').then(m => m.CommandPalette), null)
@@ -572,6 +573,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const slim = oneLine || peekSize === 'line'
   // View on a phone locks the panels that change the plan, with a way to Edit.
   const locked = panelLocked(phone, editing, tabKey)
+  // The panel keeps its place if it's drawn afresh while in use (./keptScroll.ts).
+  const panelBody = useKeptScroll<HTMLDivElement>(`panel:${tabKey}`)
 
   // Fitting the plan, and framing the 3D presets, keeps clear of what floats over it.
   const [peekH, setPeekH] = useState(0)
@@ -846,7 +849,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
                       </button>
                     )}
                   </header>
-                  <div className="panel-body">
+                  <div className="panel-body" ref={panelBody}>
                     <ErrorBoundary variant="inline">
                       {locked ? (
                         <ViewLock reading={panelReads(tabKey)}>

@@ -457,7 +457,7 @@ export const AREAS: Area[] = [
           'place-room',
           'rooms-from-walls',
           'click-room-floor',
-          'first-outline-fit',
+          'plan-holds-still',
           'draw-area',
           'draw-roof',
           'place-stair',

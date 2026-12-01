@@ -639,18 +639,28 @@ div.ce-guide {
 }
 
 .cm-chips {
-  display: flex;
-  flex-wrap: wrap;
+  /* Each choice has a cell of its own, its name over what it adds or saves: picking one, and the
+     sums changing, never moves a chip or the rows below, and none runs past the panel's edge. */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
   gap: 6px;
 }
 
 .cm-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
   min-height: 28px;
   padding: 3px 9px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 10px;
   background: #ffffff;
   font-size: 12.5px;
+  line-height: 1.25;
+  text-align: left;
+  overflow-wrap: break-word;
   cursor: pointer;
 }
 
@@ -665,7 +675,6 @@ div.ce-guide {
 }
 
 .cm-chip em {
-  margin-left: 4px;
   color: var(--muted);
   font-size: 11.5px;
   font-style: normal;
@@ -673,6 +682,10 @@ div.ce-guide {
 
 .cm-rows.detail .muted.small {
   margin-top: 6px;
+}
+
+.cm-note {
+  min-height: 2lh;
 }
 
 /* ---- Over the plan on a desktop ---- */
@@ -1173,7 +1186,7 @@ div.ce-guide {
 .app-shell.phone .cm-chip {
   min-height: 44px;
   padding: 6px 12px;
-  border-radius: 22px;
+  border-radius: 14px;
   font-size: 15px;
 }
 

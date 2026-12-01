@@ -1,8 +1,8 @@
 // Design › Ground › Levelling (was Cut & fill): every levelled thing with its own cut and fill and its
 // edge choice (Slope, Walls, Walls where needed), the totals and whether they balance at the foot,
-// then a pointer to Balance (in Place, with the floor level), the boundary notice (only what the
-// checks count), the slopes, Under the floor, pools and tanks, and the grading brush and how it
-// all works folded away underneath. On a phone the peek shows the numbers.
+// the cut and fill slopes right under them, then a pointer to Balance (in Place, with the floor
+// level), the boundary notice (only what the checks count), Under the floor, pools and tanks, and
+// the grading brush and how it all works folded away underneath. On a phone the peek shows the numbers.
 import { useMemo, useState, type ReactNode } from 'react'
 import { Select } from '../components/fields'
 import { useRetainingWalls } from '../components/planNumbers'
@@ -45,6 +45,8 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
       {has ? (
         <>
           <GroundThings plan={plan} survey={survey} terrain={terrain} earth={earth} />
+          {/* The slopes the edges are cut and filled at, just under the edge choices they go with. */}
+          <SlopeFields plan={plan} />
           <LandscapeList plan={plan} survey={survey} terrain={terrain} earth={earth} />
           <DishNote plan={plan} survey={survey} terrain={terrain} earth={earth} />
           <DemFlag what="these volumes" />
@@ -63,9 +65,9 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
         <>
           <p className="muted small explain">Draw walls on the lowest level, or a concrete slab, or paint ground with the grading brush below, to see cut and fill.</p>
           <LandscapeList plan={plan} survey={survey} terrain={terrain} earth={earth} inTotals={false} />
+          <SlopeFields plan={plan} />
         </>
       )}
-      <SlopeFields plan={plan} />
       <UnderTheFloor plan={plan} />
       <PoolsAndTanks plan={plan} earth={earth} />
       <Fold id="brush" title="Grading brush" open={brushOn || (plan.grading?.areas.length ?? 0) > 0}>
