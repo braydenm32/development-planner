@@ -10,6 +10,7 @@ import { earthFrom, earthInputs } from '../plan/useEarthworks'
 import { showToast } from '../safety/store'
 import type { WallSuggestion } from './suggest'
 import { addSuggestedWall, dismissSuggestion } from './walls'
+import { joinNewWalls } from '../plan/retainJoin'
 
 /**
  * What the toast says once a suggestion's walls are in: their height measured on the finished ground
@@ -36,7 +37,10 @@ export function addedText(plan: Plan, walls: Wall[], survey: Pick<Survey, 'origi
 export function addSuggestion(s: WallSuggestion, survey: Pick<Survey, 'origin' | 'boundary'>, natural: Heightfield | null) {
   const st = usePlan.getState()
   if (!st.plan) return
-  const { plan, walls } = addSuggestedWall(st.plan, s, survey.origin)
+  const added = addSuggestedWall(st.plan, s, survey.origin)
+  // Where it starts or ends on the end of a wall already there, holding back the same side, it joins it.
+  const plan = joinNewWalls(added.plan, added.walls.map(w => w.id))
+  const walls = added.walls.map(w => plan.walls.find(x => x.id === w.id) ?? w)
   st.commit(() => plan)
   const main = walls.length ? walls.reduce((a, b) => (wallLength(b) > wallLength(a) ? b : a), walls[0]) : null
   if (main) usePlan.getState().select({ type: 'wall', id: main.id })
@@ -53,4 +57,43 @@ export function addSuggestion(s: WallSuggestion, survey: Pick<Survey, 'origin' |
 /** Turn a suggestion down (one undo step). */
 export function dismissWall(s: WallSuggestion, origin: Vec2) {
   usePlan.getState().commit(p => dismissSuggestion(p, s, origin))
+}
+
+/**
+ * The plan with every suggestion in `list` added as real retaining walls (FL-30): each one's
+ * pieces, joined where they start or end on the end of another wall holding back the same side.
+ */
+export function withAllSuggestions(plan: Plan, list: Pick<WallSuggestion, 'path' | 'kind' | 'height' | 'step'>[], origin: Vec2): { plan: Plan; walls: Wall[] } {
+  let next = plan
+  const walls: Wall[] = []
+  for (const s of list) {
+    const r = addSuggestedWall(next, s, origin)
+    next = r.plan
+    walls.push(...r.walls)
+  }
+  next = joinNewWalls(next, walls.map(w => w.id))
+  return { plan: next, walls: walls.map(w => next.walls.find(x => x.id === w.id) ?? w) }
+}
+
+/** What Add all says once the walls are in: how many, and how long together. */
+export function addedAllText(n: number, walls: Pick<Wall, 'a' | 'b'>[]): string {
+  const m = walls.reduce((t, w) => t + wallLength(w), 0)
+  return `${n === 1 ? 'Added 1 retaining wall' : `Added ${n} retaining walls`}, ${m.toFixed(1)} m in all. Undo takes ${n === 1 ? 'it' : 'them all'} back.`
+}
+
+/** Add every suggested and implied wall on offer, as one undo step, and say how many. */
+export function addAllSuggestions(list: WallSuggestion[], survey: Pick<Survey, 'origin'>) {
+  const st = usePlan.getState()
+  if (!st.plan || !list.length) return
+  const { plan, walls } = withAllSuggestions(st.plan, list, survey.origin)
+  if (!walls.length) return
+  st.commit(() => plan)
+  st.select(null)
+  const after = usePlan.getState().plan
+  showToast({
+    text: addedAllText(list.length, walls),
+    undo: () => {
+      if (usePlan.getState().plan === after) usePlan.getState().undo()
+    },
+  })
 }

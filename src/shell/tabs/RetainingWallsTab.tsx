@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { DemFlag } from '../../map/DemNotes'
 import { EarthworksSummary } from '../../grading/EarthworksSummary'
 import { addSuggestion, dismissWall } from '../../grading/actions'
+import { AddAllWalls } from '../../grading/AddAllWalls'
 import { impliedWalls } from '../../grading/implied'
 import { ENGINEER_NOTE } from '../../grading/suggest'
 import { undismissAll } from '../../grading/walls'
@@ -103,11 +104,12 @@ function Walls({ d }: { d: Loaded }) {
               {tall === 1 ? 'it needs' : 'they need'} a professional engineer’s certificate.
             </p>
           )}
+          <AddAllWalls list={rows.flatMap(r => (r.kind === 'drawn' ? [] : [r.suggestion]))} survey={d.survey} />
           <ul className="pick-list rw-list" ref={list} onPointerLeave={() => hoverWall(null)}>
             {rows.map(r => (r.kind === 'drawn' ? <DrawnRow key={r.id} r={r} d={d} split={split} phone={phone} /> : <SuggestedRow key={r.id} r={r} d={d} natural={natural} />))}
           </ul>
           <p className="muted small">
-            Tallest first; each height is the earth it holds back, and its exposed face stands about {Math.round(RETAINING_FREEBOARD * 1000)} mm more, with its posts or footing below the low ground. Pick a drawn wall to set which side it holds back and how high{phone ? '; the plan zooms to it' : ''}. Suggested walls are dashed on the plan: Add draws one, and Undo takes it back.
+            Tallest first; each height is the earth it holds back, and its exposed face stands about {Math.round(RETAINING_FREEBOARD * 1000)} mm more, with its posts or footing below the low ground. Pick a drawn wall to set which side it holds back and how high{phone ? '; the plan zooms to it' : ''}. Suggested walls are dashed on the plan: Add draws one, Add all draws every one, and Undo takes them back.
           </p>
         </>
       ) : (

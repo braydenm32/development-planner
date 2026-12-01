@@ -83,3 +83,29 @@ describe('3D shows only suggestions outside the house', () => {
     expect(ghostBoxes([along, step], 0).map(b => b.key)).toEqual(['k:0'])
   })
 })
+
+describe('Add all suggested walls (FL-30)', () => {
+  it('adds every suggestion on offer as one undo step, joined where they meet, and says how many', async () => {
+    const { usePlan } = await import('../../plan/store')
+    const { addAllSuggestions, addedAllText, withAllSuggestions } = await import('../actions')
+    const { retainingRuns } = await import('../../plan/retainJoin')
+    const { garageFloor } = await import('../../plan/__tests__/fixtures')
+    const base = { ...garageFloor(), placement: { e: 0, n: 0, rotation: 0, ffl: 50 } }
+    // Two suggestions whose ends stop 0.2 m short of each other round a corner, and one apart.
+    const s1: WallSuggestion = { ...along, key: 's1', path: [[20, 0], [30, 0]] }
+    const s2: WallSuggestion = { ...along, key: 's2', path: [[30.2, -0.2], [30.2, -8]] }
+    const s3: WallSuggestion = { ...along, key: 's3', path: [[20, -20], [30, -20]] }
+    const { plan, walls } = withAllSuggestions(base, [s1, s2, s3], [0, 0])
+    expect(walls).toHaveLength(3)
+    const runs = retainingRuns(plan).filter(r => r.some(id => walls.some(w => w.id === id)))
+    expect(runs.map(r => r.length).sort()).toEqual([1, 2])
+    expect(addedAllText(3, walls)).toMatch(/^Added 3 retaining walls, 2\d\.\d m in all\. Undo takes them all back\.$/)
+
+    usePlan.getState().load(base)
+    const before = usePlan.getState().plan!
+    addAllSuggestions([s1, s2, s3], { origin: [0, 0] })
+    expect(usePlan.getState().plan!.walls.length).toBe(before.walls.length + 3)
+    usePlan.getState().undo()
+    expect(usePlan.getState().plan!.walls).toEqual(before.walls)
+  })
+})
