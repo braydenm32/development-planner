@@ -198,3 +198,50 @@ describe('the rows in Review › Checks', { timeout: 30000 }, () => {
     expect(ba[1].source.clause).toBe('Housing Code cl 3.16(3)')
   })
 })
+
+describe('what’s in the way is named, and picked by Go to fix', { timeout: 30000 }, () => {
+  const rw = (id: string, a: Vec2, b: Vec2) => ({ id, level: L, a, b, thickness: 0.2, kind: 'retaining' as const, retain: { high: 'left' as const } })
+
+  it('names the retaining wall the car runs into, as the walls list does, and points at it', async () => {
+    const { retainingNames } = await import('../wallNames')
+    const { fixOf } = await import('../../checks/targets')
+    // A wall across the drive, 10 m out from the garage (house frame y -10).
+    const base = site()
+    const plan = { ...base, walls: [...base.walls, rw('across', [1, -10], [7, -10])] }
+    const names = retainingNames(plan, { origin, boundary })
+    const s = sweptSite(plan, plan.areas[0], origin, boundary, [], { names })!
+    const [r] = sweptChecks(sweptPath(s, DESIGN_CARS.B85), '', false)
+    expect(r.status).toBe('fail')
+    expect(r.value).toBe(`Runs into the ${names.get('across')} on the way into the garage`)
+    expect(r.walls).toEqual(['across'])
+    expect(fixOf(r)).toMatchObject({ where: 'Design › Ground › Retaining walls', sel: 'across' })
+  })
+
+  it('says which side or corner of the house is in the way', () => {
+    // Each face of the house by the side it's on, each end by its corner; the wall with the door is the door's.
+    const plan = site({ door: 1.8 })
+    const s = sweptSite(plan, plan.areas[0], origin, boundary)!
+    expect(s.obstacles.some(o => o.label === 'the house’s east wall')).toBe(true)
+    expect(s.obstacles.some(o => o.label === 'the side of the garage door')).toBe(true)
+    expect(s.obstacles.some(o => /^the house’s (south-east|south-west|north-east|north-west) corner$/.test(o.label))).toBe(true)
+  })
+
+  it('counts a wall the earthworks need but nobody has drawn, and says so', () => {
+    const plan = site()
+    // An implied wall across the drive, on the block (survey frame) 10 m out from the garage.
+    const s = sweptSite(plan, plan.areas[0], origin, boundary, [], { implied: [{ path: [[6, 12], [12, 12]], name: 'South yard wall' }] })!
+    const [r] = sweptChecks(sweptPath(s, DESIGN_CARS.B85), '', false)
+    expect(r.status).toBe('fail')
+    expect(r.value).toBe('Runs into the South yard wall the earthworks need (not drawn yet) on the way into the garage')
+    expect(r.note).toContain('That wall isn’t drawn, but the earthworks need it there')
+    expect(r.fixAt).toBe('walls')
+    // Without it, the same drive passes: the check no longer passes only because the wall isn't drawn.
+    expect(sweptChecks(sweptPath(sweptSite(plan, plan.areas[0], origin, boundary)!, DESIGN_CARS.B85), '', false)[0].status).toBe('pass')
+  })
+
+  it('on a battle-axe lot with nowhere to turn, says what hems the car in', () => {
+    const [, leave] = sweptChecks(swept(site(), DESIGN_CARS.B85, true), '', true)
+    expect(leave.status).toBe('fail')
+    expect(leave.value).toMatch(/: hemmed in by .+ and .+$/)
+  })
+})

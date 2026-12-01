@@ -6,10 +6,16 @@ import { useCheckTrees } from '../checks/siteTrees'
 import type { Survey } from '../lib/survey'
 import type { Plan } from '../plan/model'
 import { sweptPaths, type SweptPath } from '../plan/swept'
+import type { Earth } from '../plan/useEarthworks'
+import { impliedWalls } from '../grading/implied'
 
-/** Every drive's swept path, as the checks work it out (the trees from Site › Features). */
-export function useSweptPaths(plan: Plan, survey: Survey): SweptPath[] {
+/**
+ * Every drive's swept path, as the checks work it out (the trees from Site › Features, and the
+ * walls the earthworks need that aren't drawn yet, from `earth`).
+ */
+export function useSweptPaths(plan: Plan, survey: Survey, earth: Earth | null = null): SweptPath[] {
   const trees = useCheckTrees()
   const battleAxe = checkSettingsOf(plan.checks).battleAxe
-  return useMemo(() => sweptPaths(plan, survey.origin, survey.boundary, trees, { battleAxe }), [plan, survey, trees, battleAxe])
+  const implied = useMemo(() => impliedWalls(survey, earth).flatMap(w => (w.step ? [] : [{ path: w.path }])), [survey, earth])
+  return useMemo(() => sweptPaths(plan, survey.origin, survey.boundary, trees, { battleAxe, implied }), [plan, survey, trees, battleAxe, implied])
 }

@@ -17,6 +17,7 @@ import { useChecks, type Checks as ChecksData } from '../../checks/useChecks'
 import { Termed } from '../../guide/Term'
 import { foldedText, groupBadges, groupChecks, isLoud, pinNumbers, verdictOf, WORD_OF, WORD_TEXT, type Group } from '../../checks/topics'
 import { fixOf, targetOf, type CheckTarget } from '../../checks/targets'
+import { goToFix } from '../../checks/goFix'
 import { lepValue } from '../../checks/lep'
 import { routeDifferences } from '../../checks/differ'
 import { clearCheckPins, hoverCheck, pickCheck, pointedRow, setCheckPins, useChecksPointing, type Pin } from '../../checks/pointStore'
@@ -141,7 +142,7 @@ function Checks({ d }: { d: Loaded }) {
             unfolded={!!unfolded[g.id]}
             onUnfold={() => setUnfolded(u => ({ ...u, [g.id]: !u[g.id] }))}
             row={r => (
-              <CheckRow key={r.id} r={r} n={numbers.get(r.id)} placed={!!targets[r.id]} differ={differs.get(r.id)}>
+              <CheckRow key={r.id} r={r} n={numbers.get(r.id)} placed={!!targets[r.id]} differ={differs.get(r.id)} measures={c.measures}>
                 {r.id === askStreet && <StreetPick m={c.measures} s={s} />}
                 {r.id === 'da-fsr' && r.status === 'unknown' && <MapFact what="fsr" />}
                 {r.id === 'da-height' && r.status !== 'incomplete' && !lepValue(c.measures, 'height') && <MapFact what="height" />}
@@ -234,11 +235,11 @@ function TopicGroup({ g, open, onToggle, unfolded, onUnfold, row }: { g: Group; 
  * and why CDC and DA differ where they do. Opened, the reasoning, the clause and where it's fixed.
  * With `n`, its pin's number; pointing at it (or tapping) draws it on the plan when it's `placed` there.
  */
-export function CheckRow({ r, n, placed = false, differ, children }: { r: CheckResult; n?: number; placed?: boolean; differ?: string; children?: ReactNode }) {
+export function CheckRow({ r, n, placed = false, differ, children, measures }: { r: CheckResult; n?: number; placed?: boolean; differ?: string; children?: ReactNode; measures?: Pick<Measures, 'drives'> }) {
   const [open, setOpen] = useState(false)
   const pointed = useChecksPointing(st => pointedRow(st) === r.id)
   const word = WORD_OF[r.status]
-  const fix = fixOf(r)
+  const fix = fixOf(r, measures)
   const point = placed ? { onMouseEnter: () => hoverCheck(r.id), onMouseLeave: () => hoverCheck(null) } : {}
   return (
     <li className={`check-row ${r.status} w-${word}${pointed ? ' pointed' : ''}`} data-check={r.id} {...point}>
@@ -291,7 +292,7 @@ export function CheckRow({ r, n, placed = false, differ, children }: { r: CheckR
           </div>
           {fix && (word === 'fix' || word === 'confirm' || word === 'draw') && (
             <div>
-              <button className="link" onClick={() => navigate({ kind: 'app', area: fix.area, tab: fix.tab, item: fix.item, view: 'plan' })}>
+              <button className="link" onClick={() => goToFix(fix)}>
                 Go to fix: {fix.where}
               </button>
             </div>

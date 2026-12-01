@@ -13,7 +13,7 @@ import { showToast } from '../safety/store'
 const corners = (n: number) => (n === 1 ? 'one corner' : `${n} corners`)
 
 /** "It lies along the West wall by Living": the words for a wall drawn twice, from the copy's side or the other's. */
-export function copyWords(isCopy: boolean, other: string): string {
+function copyWords(isCopy: boolean, other: string): string {
   return isCopy
     ? `This wall lies along ${other}: it looks drawn twice, and both are counted in the estimate.`
     : `${other} lies along this wall: it looks drawn twice, and both are counted in the estimate.`

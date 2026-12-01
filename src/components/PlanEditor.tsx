@@ -3392,7 +3392,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         <CostsPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
         <ChecksPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
         <DrainageLayer plan={plan} survey={survey} terrain={terrain} S={S} k={k} />
-        <SweptPathLayer plan={plan} survey={survey} S={S} />
+        <SweptPathLayer plan={plan} survey={survey} earth={earth ?? null} S={S} />
         <DrivewayArrows plan={plan} survey={survey} S={S} />
 
         {habits.over}

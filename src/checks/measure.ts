@@ -19,7 +19,7 @@ import { retainingProfiles } from '../plan/retaining'
 import { retainingNames } from '../plan/wallNames'
 import { wallCopies } from '../plan/retainJoin'
 import { impliedWalls } from '../grading/implied'
-import { suggestedWalls } from '../grading/walls'
+import { clipSuggestions, keepOutOf, suggestedWalls } from '../grading/walls'
 import type { WallStrip } from '../lib/terrainMesh'
 import type { Earth } from '../plan/useEarthworks'
 import { segmentsOf } from '../grading/suggest'
@@ -436,7 +436,9 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
 
   // The earthworks as the app holds them (with the retaining walls' strips); a bare result has no walls drawn.
   const whole = checked ? (checked.strips ? (checked as Earth) : ({ ...checked, strips: [] } as Earth)) : null
-  const impliedList = impliedWalls(survey, whole)
+  // With the drives left out of these earthworks, their outlines still say where a wall can't be: across a drive.
+  const full = earth && earth !== checked && earth.strips ? (earth as Earth) : null
+  const impliedList = full ? clipSuggestions(impliedWalls(survey, whole), { ...keepOutOf(full), house: [], drawn: [] }) : impliedWalls(survey, whole)
   // Named as Design › Ground › Retaining walls names them, as they'd be once added.
   const impliedMain = impliedList.map(s => suggestedWalls(plan, s, survey.origin).reduce<Wall | null>((a, b) => (!a || wallLength(b) > wallLength(a) ? b : a), null))
   const impliedNames = impliedList.length ? retainingNames({ ...plan, walls: [...plan.walls, ...impliedMain.filter((w): w is Wall => !!w)] }, survey) : new Map<string, string>()
@@ -498,7 +500,8 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
       battleAxe: settings.battleAxe,
       natural: dem ? undefined : p => terrain.grid.sample(p[0], p[1]),
     }),
-    swept: sweptPaths(plan, survey.origin, b, trees, { battleAxe: settings.battleAxe }),
+    // The walls the earthworks need but nobody has drawn are in the car's way as a drawn one would be.
+    swept: sweptPaths(plan, survey.origin, b, trees, { battleAxe: settings.battleAxe, implied: impliedList.flatMap((w, i) => (w.step ? [] : [{ path: w.path, ...(implied[i]?.name ? { name: implied[i].name } : {}) }])) }),
     ...(checked !== earth && earth?.prep.platforms.some(p => !isPieceId(p.id) && plan.areas.some(a => a.id === p.id && areaKind(a) === 'driveway')) ? { drivesLeftOut: true } : {}),
     ...(checked !== earth && earth?.prep.platforms.some(p => isPieceId(p.id)) ? { piecesLeftOut: true } : {}),
   }

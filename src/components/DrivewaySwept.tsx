@@ -12,6 +12,7 @@ import { usePlan } from '../plan/store'
 import { DESIGN_CARS, type CarId } from '../plan/swept'
 import { CheckRow } from '../shell/tabs/ChecksTab'
 import { useSweptPaths } from './useSweptPaths'
+import type { Earth } from '../plan/useEarthworks'
 
 const setCar = (area: Area, car: CarId) => {
   const next: CrossingFacts = { ...(area.crossing ?? {}), car }
@@ -19,8 +20,8 @@ const setCar = (area: Area, car: CarId) => {
   usePlan.getState().commit(p => updateArea(p, area.id, { crossing: Object.keys(next).length ? next : undefined }))
 }
 
-export function DrivewaySwept({ plan, area, survey }: { plan: Plan; area: Area; survey: Survey }) {
-  const paths = useSweptPaths(plan, survey)
+export function DrivewaySwept({ plan, area, survey, earth = null }: { plan: Plan; area: Area; survey: Survey; earth?: Earth | null }) {
+  const paths = useSweptPaths(plan, survey, earth)
   const s = paths.find(p => p.site.id === area.id)
   const battleAxe = checkSettingsOf(plan.checks).battleAxe
   const car = area.crossing?.car ?? 'B85'

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { parseDxf } from '../lib/dxf'
 import { signedArea, type Vec2 } from '../lib/geom'
 import { analyzeLayers, FEATURE_ROLES, guessRoles, isFeatureRole, ROLE_LABELS, type LayerRole, type Survey } from '../lib/survey'
@@ -613,13 +613,22 @@ function FeatureList() {
   const selected = useSiteStore(s => s.selected)
   const warnings = useSiteWarnings()
   const [open, setOpen] = useState<FeatureType[]>([])
+  const list = useRef<HTMLDivElement>(null)
+  // A feature picked from elsewhere (a check's Go to fix, the plan): its group opens and its row comes into view.
+  const pickedType = features.find(f => f.id === selected)?.type
+  useEffect(() => {
+    if (!selected || !pickedType) return
+    setOpen(o => (o.includes(pickedType) ? o : [...o, pickedType]))
+    const t = setTimeout(() => list.current?.querySelector<HTMLElement>(`[data-feature="${CSS.escape(selected)}"]`)?.scrollIntoView?.({ block: 'nearest' }), 30)
+    return () => clearTimeout(t)
+  }, [selected, pickedType])
   const warned = new Set(warnings.filter(w => w.severity === 'attn').map(w => w.feature))
   const byType = FEATURE_TYPES.map(t => ({ ...t, items: features.filter(f => f.type === t.type) })).filter(t => t.items.length)
   if (!byType.length) return null
   const toggleHidden = (t: FeatureType, show: boolean) =>
     st().preview(d => ({ ...d, hidden: show ? d.hidden.filter(x => x !== t) : [...d.hidden, t] }))
   return (
-    <div className="sf-section">
+    <div className="sf-section" ref={list}>
       <h3>On the site</h3>
       <ul className="sf-types">
         {byType.map(t => {
@@ -640,7 +649,7 @@ function FeatureList() {
                 <ul className="sf-items">
                   {t.items.map(f => (
                     <li key={f.id}>
-                      <button type="button" className={f.id === selected ? 'on' : ''} onClick={() => st().select(f.id === selected ? null : f.id)}>
+                      <button type="button" data-feature={f.id} className={f.id === selected ? 'on' : ''} onClick={() => st().select(f.id === selected ? null : f.id)}>
                         <span>{featureName(f)}</span>
                         {warned.has(f.id) && <span className="attn-dot" title="Something to check">!</span>}
                       </button>

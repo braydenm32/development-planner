@@ -15,7 +15,9 @@
 import { driveWidth } from '../lib/drape'
 import { pointInPolygon, type Vec2 } from '../lib/geom'
 import { driveEndPoints, houseRings } from './driveway'
-import { areaKind, floorRL, isRetaining, pointOnWall, toSite, type Area, type Plan } from './model'
+import { areaKind, floorRL, isRetaining, pointOnWall, toSite, wallLength, type Area, type Plan } from './model'
+import { retainingNames } from './wallNames'
+import { bearingName } from '../lib/terrain'
 import { roomIsGarage } from './roomTypes'
 
 // ---------------------------------------------------------------------------
@@ -118,8 +120,12 @@ export type ObstacleKind = 'wall' | 'boundary' | 'tree' | 'retaining'
 /** Something the car mustn't touch: a line (a wall's face, a piece of boundary) or a circle (a trunk), with the room it wants. */
 export interface Obstacle {
   kind: ObstacleKind
-  /** In plain words, for the check's row: "the boundary", "a retaining wall", "the tree T3". */
+  /** In plain words, for the check's row: "the boundary", "the West yard wall", "the tree T3". */
   label: string
+  /** The retaining wall it is, so Checks can pick it. */
+  id?: string
+  /** A wall the earthworks need that isn't drawn yet. */
+  implied?: boolean
   a: Vec2
   b: Vec2
   /** Round it out by this (m): a trunk's radius; 0 for a line. */
@@ -264,6 +270,9 @@ export interface SweptTree {
   remove?: boolean
 }
 
+/** Half a wall the earthworks need, as thick as a block wall (m). */
+const IMPLIED_HALF = 0.1
+
 /** A garage door (or a wide opening at floor level, as older plans drew them). */
 const isCarDoor = (o: Plan['openings'][number]) => o.kind === 'garage' || (o.kind === 'opening' && o.width >= 2.1 && (o.sill ?? 0) <= 0.01)
 
@@ -275,7 +284,25 @@ const OVERHEAD = 1.8
  * an obstacle everywhere except across the drive's mouth (where its centreline runs out past the
  * street end, as wide as the drive there), so the car can come in from the street.
  */
-export function sweptSite(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[], trees: SweptTree[] = []): SweptSite | null {
+/** A wall the earthworks need but nobody has drawn, as the swept path sees it: its line (survey frame) and name. */
+export interface SweptImplied {
+  path: Vec2[]
+  name?: string
+}
+
+/** What else the car is measured against: the retaining walls' names, and the walls the earthworks need that aren't drawn yet. */
+export interface SweptExtras {
+  names?: Map<string, string>
+  implied?: SweptImplied[]
+}
+
+/** A house wall face or end, in words, by where it is from the middle of the house: "the house’s south wall". */
+function houseWords(centre: Vec2 | null, at: Vec2, what: 'wall' | 'corner'): string {
+  if (!centre || Math.hypot(at[0] - centre[0], at[1] - centre[1]) < 0.5) return what === 'wall' ? 'a wall of the house' : 'a corner of the house'
+  return `the house’s ${bearingName(((Math.atan2(at[0] - centre[0], at[1] - centre[1]) * 180) / Math.PI + 360) % 360)} ${what}`
+}
+
+export function sweptSite(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[], trees: SweptTree[] = [], extras: SweptExtras = {}): SweptSite | null {
   const ends = driveEndPoints(plan, area, origin, boundary)
   if (!ends) return null
   const run = sub(ends.street, ends.garage)
@@ -312,6 +339,12 @@ export function sweptSite(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[]
   const garageLevel = doorWall?.level ?? garageRoom?.level ?? area.level
   const floor = floorRL(plan, garageLevel)
   const obstacles: Obstacle[] = []
+  // The middle of the house on the garage's level, to say which wall or corner is in the way.
+  const rings = houseRings({ ...plan, levels: plan.levels.filter(l => l.id === garageLevel) }, origin)
+  const ringPts = rings.flat()
+  const houseMid: Vec2 | null = ringPts.length
+    ? [(Math.min(...ringPts.map(p => p[0])) + Math.max(...ringPts.map(p => p[0]))) / 2, (Math.min(...ringPts.map(p => p[1])) + Math.max(...ringPts.map(p => p[1]))) / 2]
+    : null
   for (const w of plan.walls) {
     const retaining = isRetaining(w)
     if (!retaining && floorRL(plan, w.level) > floor + OVERHEAD) continue
@@ -329,7 +362,9 @@ export function sweptSite(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[]
     }
     if (L > t + 1e-6) pieces.push([t, L])
     const kind: ObstacleKind = retaining ? 'retaining' : 'wall'
-    const label = retaining ? 'a retaining wall' : gaps.length ? 'the side of the garage door' : 'a wall of the house'
+    const name = retaining ? extras.names?.get(w.id) : undefined
+    const label = retaining ? (name ? `the ${name}` : 'a retaining wall') : gaps.length ? 'the side of the garage door' : houseWords(houseMid, site(pointOnWall(w, wallLength(w) / 2)), 'wall')
+    const id = retaining ? { id: w.id } : {}
     // At the garage door the car creeps straight in: the door's own clearance there.
     const clear = gaps.length && !retaining ? DOOR_CLEARANCE : CLEARANCE
     const a = site(w.a)
@@ -343,7 +378,30 @@ export function sweptSite(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[]
       const r0: Vec2 = [s0[0] - nrm[0], s0[1] - nrm[1]]
       const l1: Vec2 = [s1[0] + nrm[0], s1[1] + nrm[1]]
       const r1: Vec2 = [s1[0] - nrm[0], s1[1] - nrm[1]]
-      obstacles.push(obstacle(kind, label, l0, l1, 0, clear), obstacle(kind, label, r0, r1, 0, clear), obstacle(kind, label, l0, r0, 0, clear), obstacle(kind, label, l1, r1, 0, clear))
+      // A house wall's ends are its corners: said as the corner, so a driver knows which to round.
+      const endLabel = (p: Vec2) => (retaining || gaps.length ? label : houseWords(houseMid, p, 'corner'))
+      obstacles.push(
+        { ...obstacle(kind, label, l0, l1, 0, clear), ...id },
+        { ...obstacle(kind, label, r0, r1, 0, clear), ...id },
+        { ...obstacle(kind, endLabel(s0), l0, r0, 0, clear), ...id },
+        { ...obstacle(kind, endLabel(s1), l1, r1, 0, clear), ...id },
+      )
+    }
+  }
+
+  // The walls the earthworks need that aren't drawn: in the way just as a drawn one would be.
+  for (const im of extras.implied ?? []) {
+    const label = im.name ? `the ${im.name} the earthworks need (not drawn yet)` : 'a retaining wall the earthworks need (not drawn yet)'
+    for (let i = 0; i + 1 < im.path.length; i++) {
+      const a = im.path[i]
+      const b = im.path[i + 1]
+      const d = unit(sub(b, a))
+      const half = IMPLIED_HALF
+      const n: Vec2 = [-d[1] * half, d[0] * half]
+      obstacles.push(
+        { ...obstacle('retaining', label, [a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]]), implied: true },
+        { ...obstacle('retaining', label, [a[0] - n[0], a[1] - n[1]], [b[0] - n[0], b[1] - n[1]]), implied: true },
+      )
     }
   }
 
@@ -383,10 +441,7 @@ export function sweptSite(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[]
     [far[0] - side[0], far[1] - side[1]],
     [ends.street[0] - side[0], ends.street[1] - side[1]],
   ]
-  const paving = [
-    ...plan.areas.filter(a => areaKind(a) === 'driveway' || areaKind(a) === 'slab').map(a => a.pts.map(site)),
-    ...houseRings({ ...plan, levels: plan.levels.filter(l => l.id === garageLevel) }, origin),
-  ]
+  const paving = [...plan.areas.filter(a => areaKind(a) === 'driveway' || areaKind(a) === 'slab').map(a => a.pts.map(site)), ...rings]
   return { id: area.id, name: area.name, poly: ends.poly, street: ends.street, garage: ends.garage, u, length, width, mouth, door: door && { at: door.at, n: door.n, width: door.width, thickness: door.thickness }, obstacles, paving, lot: boundary }
 }
 
@@ -582,6 +637,10 @@ export type PoseState = 'clear' | 'tight' | 'hit'
 export interface SweptHit {
   kind: ObstacleKind
   label: string
+  /** The retaining wall it is, when it's a drawn one. */
+  id?: string
+  /** A wall the earthworks need that isn't drawn yet. */
+  implied?: boolean
   /** The closest the bare body came (m); negative where it runs into it. */
   gap: number
   /** The clearance it wants (m). */
@@ -627,7 +686,7 @@ export function measureRun(car: DesignCar, poses: Pose[], site: Pick<SweptSite, 
       const was = worstBy.get(key)
       if (!was || g.short < was.short) {
         const mid = corners(car, pose).reduce<Vec2>((t, c) => [t[0] + c[0] / 4, t[1] + c[1] / 4], [0, 0])
-        worstBy.set(key, { kind: g.ob.kind, label: g.ob.label, gap: g.gap, clear: g.ob.clear, at: nearestOn(g.ob, mid), short: g.short })
+        worstBy.set(key, { kind: g.ob.kind, label: g.ob.label, ...(g.ob.id ? { id: g.ob.id } : {}), ...(g.ob.implied ? { implied: true } : {}), gap: g.gap, clear: g.ob.clear, at: nearestOn(g.ob, mid), short: g.short })
       }
     }
     if (!offPaving) {
@@ -836,10 +895,13 @@ function turnCached(car: DesignCar, site: SweptSite, park: Pose): (TurnRound & {
 }
 
 /** Each driveway's swept path, for a car (each drive's own pick, else B85). */
-export function sweptPaths(plan: Plan, origin: Vec2, boundary: Vec2[], trees: SweptTree[], opts: { battleAxe?: boolean } = {}): SweptPath[] {
+export function sweptPaths(plan: Plan, origin: Vec2, boundary: Vec2[], trees: SweptTree[], opts: { battleAxe?: boolean; implied?: SweptImplied[] } = {}): SweptPath[] {
+  if (!plan.areas.some(a => areaKind(a) === 'driveway')) return []
+  // The retaining walls by the names Design › Ground › Retaining walls gives them.
+  const names = plan.walls.some(isRetaining) ? retainingNames(plan, { origin, boundary }) : undefined
   return plan.areas.flatMap(a => {
     if (areaKind(a) !== 'driveway') return []
-    const site = sweptSite(plan, a, origin, boundary, trees)
+    const site = sweptSite(plan, a, origin, boundary, trees, { names, implied: opts.implied })
     return site ? [sweptPath(site, DESIGN_CARS[a.crossing?.car ?? 'B85'], opts)] : []
   })
 }

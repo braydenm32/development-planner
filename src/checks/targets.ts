@@ -143,12 +143,33 @@ export interface FixLink {
   item?: string
   /** Where it goes, as the menu names it: "Design › Ground". */
   where: string
+  /** What the row is about, picked on the plan once there: a retaining wall, a driveway. */
+  sel?: string
+  /** A site feature (a tree) to pick in Site › Features. */
+  feature?: string
 }
 
 const go = (area: AreaId, tab: string, where: string, item?: string): FixLink => (item ? { area, tab, where, item } : { area, tab, where })
 
-/** Where in the app a result is fixed; null where the row itself is the place (a fact to type in). */
-export function fixOf(r: CheckResult): FixLink | null {
+/**
+ * Where in the app a result is fixed, with the wall, tree or driveway it's about to pick there;
+ * null where the row itself is the place (a fact to type in). `ms` gives the drive a driveway row
+ * is about when the row's id doesn't say.
+ */
+export function fixOf(r: CheckResult, ms?: Pick<Measures, 'drives'>): FixLink | null {
+  const at = placeOf(r)
+  if (!at) return null
+  // The thing it's about: the first wall it names (the tallest, the closest pair, the copy), the tree, or the drive.
+  if (r.walls?.length) return { ...at, sel: r.walls[0] }
+  if (r.tree) return { ...at, feature: r.tree }
+  if (isDriveCheck(r.id)) {
+    const id = r.id.includes(':') ? r.id.split(':')[1] : ms?.drives[0]?.id
+    return id ? { ...at, sel: id } : at
+  }
+  return at
+}
+
+function placeOf(r: CheckResult): FixLink | null {
   // The lot's LEP height or floor space ratio isn't known yet: the planning maps give it once the block is placed.
   if ((r.id === 'da-height' || r.id === 'da-fsr') && r.status === 'unknown') return go('site', 'map', 'Site › Map')
   if (r.id === 'hc-height' || r.id === 'da-height') return go('design', 'roofs', 'Design › Roofs')
