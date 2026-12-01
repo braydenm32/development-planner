@@ -4,6 +4,8 @@ import { buildingOutline, planarFaces } from '../geometry'
 import { Heightfield } from '../../lib/terrain'
 import {
   BAND_STEP,
+  NEAR_FADE,
+  nearRings,
   bandOf,
   cornerOffsets,
   floorVsGround,
@@ -304,5 +306,46 @@ describe('the tint keeps near the house', () => {
     const ground = nearShapes(empty, base.levels[0].id, outline(empty), [])!
     expect(s.filled.length).toBe(ground.filled.length)
     expect(s.lines.length).toBe(ground.lines.length)
+  })
+})
+
+describe('the rings the tint fades out in round the house', () => {
+  const house: Vec2[] = [
+    [0, 0],
+    [10, 0],
+    [10, 8],
+    [0, 8],
+  ]
+  const area = (rings: Vec2[][]) => Math.abs(rings.reduce((t, r) => t + r.reduce((a, p, i) => a + p[0] * r[(i + 1) % r.length][1] - r[(i + 1) % r.length][0] * p[1], 0) / 2, 0))
+
+  it('are the house grown by each distance, each inside the next', () => {
+    const dists = NEAR_FADE.map(f => f.to * NEAR_HOUSE)
+    const rings = nearRings({ filled: [house], lines: [] }, dists)
+    expect(rings.length).toBe(dists.length)
+    rings.forEach((r, i) => {
+      // A rectangle grown by d: its area, the strips along its sides, and the quarter circles at its corners.
+      const d = dists[i]
+      const exact = 80 + 2 * (10 + 8) * d + Math.PI * d * d
+      expect(area(r) / exact).toBeGreaterThan(0.985)
+      expect(area(r) / exact).toBeLessThan(1.005)
+      if (i) expect(area(r)).toBeGreaterThan(area(rings[i - 1]))
+    })
+  })
+
+  it('reach round a wall being drawn, and a single point', () => {
+    const [line] = nearRings({ filled: [], lines: [[[0, 0], [6, 0]]] }, [2])
+    expect(area(line) / (6 * 4 + Math.PI * 4)).toBeGreaterThan(0.97)
+    expect(area(line) / (6 * 4 + Math.PI * 4)).toBeLessThan(1.01)
+    const [dot] = nearRings({ filled: [], lines: [[[3, 3]]] }, [2])
+    expect(area(dot) / (Math.PI * 4)).toBeGreaterThan(0.95)
+    expect(nearRings({ filled: [], lines: [] }, [2])).toEqual([[]])
+  })
+
+  it('fade from full strength to nothing, as the soft edge did', () => {
+    expect(NEAR_FADE[0].weight).toBe(1)
+    for (let i = 1; i < NEAR_FADE.length; i++) {
+      expect(NEAR_FADE[i].weight).toBeLessThan(NEAR_FADE[i - 1].weight)
+      expect(NEAR_FADE[i].to).toBeGreaterThan(NEAR_FADE[i - 1].to)
+    }
   })
 })

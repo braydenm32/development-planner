@@ -1,11 +1,11 @@
-import { useMemo, type ReactNode } from 'react'
+import { Fragment, useMemo, type ReactNode } from 'react'
 import { CUT_RGB, FILL_RGB, rgbCss } from '../lib/colors'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { onNaturalGround, roomFloorType } from '../plan/floorTypes'
 import { planarFaces, roomShape } from '../plan/geometry'
-import { floorVsGround, formatOffset, groundRange, groundUnder, levelFloorRL, type GroundOverlay as Overlay, type WorksOverlay as Works } from '../plan/groundOverlay'
+import { floorVsGround, formatOffset, groundRange, groundUnder, levelFloorRL, NEAR_FADE, type GroundOverlay as Overlay, type WorksOverlay as Works } from '../plan/groundOverlay'
 import type { Plan, Room } from '../plan/model'
 
 const FILL = rgbCss(FILL_RGB)
@@ -38,10 +38,10 @@ interface OverlayProps {
   /** Inside the house or an outdoor area, in the site frame; the label keeps out of them where it can. */
   avoid: (p: Vec2) => boolean
   /**
-   * Keep the tint near the house: screen-space shapes it fades out around, `reach` pixels
-   * past them. Null tints the whole block.
+   * Keep the tint near the house: for each step of NEAR_FADE, everywhere within that step's
+   * distance of the house, as screen-space path data to fill even-odd. Null tints the whole block.
    */
-  near: { filled: string; lines: string; reach: number } | null
+  near: string[] | null
   /** Whether a site point is within the tinted area, so the line's label stays on it. */
   within: (p: Vec2) => boolean
 }
@@ -54,46 +54,48 @@ export function GroundOverlay({ overlay: o, toScreen, size, subtle, avoid, near,
   const ey = toScreen([o.x0, o.y0 + o.cell])
   const matrix = [ex[0] - at[0], ex[1] - at[1], ey[0] - at[0], ey[1] - at[1], at[0], at[1]].map(n => n.toFixed(4)).join(' ')
   const label = meetsLabel(o.meets, toScreen, size, avoid, within)
-  const box = { x: 0, y: 0, width: size.w, height: size.h }
   // Hatched as well as shaded, so this tint (the floor against the ground, over the whole block)
   // never reads as the cut and fill itself, which Design › Ground › Levelling shows solid.
   const unit = Math.hypot(ex[0] - at[0], ex[1] - at[1]) || 1
   const gap = 12 / unit
+  // The tint fades out round the house in a few steps, each the band between two distances and
+  // painted a little fainter (NEAR_FADE): plain clipped shapes, which are cheap to draw again.
+  // (A blurred mask did this once, and had the whole plan blurred again on every pointer move.)
+  const steps = near ? NEAR_FADE.map((f, i) => ({ weight: f.weight, band: (i ? near[i - 1] : '') + near[i] })) : [{ weight: 1, band: null }]
   return (
-    <g className="ground-overlay" mask={near ? 'url(#ground-near)' : undefined}>
-      {near && (
-        <>
-          {/* A soft edge, so the tint fades out rather than stopping at a hard line. */}
-          <filter id="ground-near-soft" filterUnits="userSpaceOnUse" {...box}>
-            <feGaussianBlur stdDeviation={(near.reach * 0.2).toFixed(1)} />
-          </filter>
-          <mask id="ground-near" maskUnits="userSpaceOnUse" {...box}>
-            <g filter="url(#ground-near-soft)" fill="none" stroke="#fff" strokeWidth={(near.reach * 2).toFixed(1)} strokeLinejoin="round" strokeLinecap="round">
-              <path d={near.filled} fill="#fff" />
-              <path d={near.lines} />
-            </g>
-          </mask>
-        </>
-      )}
-      <g transform={`matrix(${matrix})`} clipPath="url(#ground-clip)">
+    <g className="ground-overlay">
+      <defs>
         <clipPath id="ground-clip">
           <path d={o.clip} />
         </clipPath>
-        <defs>
-          {/* The two lean opposite ways, so above and below are told apart without their colours (greyscale, a print, forced colours). */}
-          {(['above', 'below'] as const).map(side => (
-            <pattern key={side} id={`ground-hatch-${side}`} patternUnits="userSpaceOnUse" width={gap} height={gap} patternTransform={`rotate(${side === 'above' ? 45 : -45})`}>
-              <line x1={0} y1={0} x2={0} y2={gap} stroke={side === 'above' ? FLOOR_ABOVE : FLOOR_BELOW} strokeWidth={1.2 / unit} strokeOpacity={subtle ? 0.18 : 0.32} />
-            </pattern>
-          ))}
-        </defs>
-        {o.above.map((d, k) => d && <path key={`above-${k}`} d={d} fill={FLOOR_ABOVE} fillOpacity={layerOpacity(k, subtle)} fillRule="evenodd" />)}
-        {o.below.map((d, k) => d && <path key={`below-${k}`} d={d} fill={FLOOR_BELOW} fillOpacity={layerOpacity(k, subtle)} fillRule="evenodd" />)}
-        {o.above[0] && <path d={o.above[0]} fill="url(#ground-hatch-above)" fillRule="evenodd" />}
-        {o.below[0] && <path d={o.below[0]} fill="url(#ground-hatch-below)" fillRule="evenodd" />}
-        <path className="ground-meets-halo" d={o.meetsPath} />
-        <path className="ground-meets" d={o.meetsPath} />
-      </g>
+        {steps.map((s, i) => (
+          <Fragment key={i}>
+            {s.band !== null && (
+              <clipPath id={`ground-near-${i}`}>
+                <path d={s.band} clipRule="evenodd" />
+              </clipPath>
+            )}
+            {/* The two lean opposite ways, so above and below are told apart without their colours (greyscale, a print, forced colours). */}
+            {(['above', 'below'] as const).map(side => (
+              <pattern key={side} id={`ground-hatch-${side}-${i}`} patternUnits="userSpaceOnUse" width={gap} height={gap} patternTransform={`rotate(${side === 'above' ? 45 : -45})`}>
+                <line x1={0} y1={0} x2={0} y2={gap} stroke={side === 'above' ? FLOOR_ABOVE : FLOOR_BELOW} strokeWidth={1.2 / unit} strokeOpacity={(subtle ? 0.18 : 0.32) * s.weight} />
+              </pattern>
+            ))}
+          </Fragment>
+        ))}
+      </defs>
+      {steps.map((s, i) => (
+        <g key={i} clipPath={s.band !== null ? `url(#ground-near-${i})` : undefined}>
+          <g transform={`matrix(${matrix})`} clipPath="url(#ground-clip)">
+            {o.above.map((d, k) => d && <path key={`above-${k}`} d={d} fill={FLOOR_ABOVE} fillOpacity={layerOpacity(k, subtle) * s.weight} fillRule="evenodd" />)}
+            {o.below.map((d, k) => d && <path key={`below-${k}`} d={d} fill={FLOOR_BELOW} fillOpacity={layerOpacity(k, subtle) * s.weight} fillRule="evenodd" />)}
+            {o.above[0] && <path d={o.above[0]} fill={`url(#ground-hatch-above-${i})`} fillRule="evenodd" />}
+            {o.below[0] && <path d={o.below[0]} fill={`url(#ground-hatch-below-${i})`} fillRule="evenodd" />}
+            <path className="ground-meets-halo" d={o.meetsPath} strokeOpacity={s.weight} />
+            <path className="ground-meets" d={o.meetsPath} strokeOpacity={s.weight} />
+          </g>
+        </g>
+      ))}
       {label && (
         <text className="ground-meets-label" x={label.x} y={label.y} transform={`rotate(${label.angle} ${label.x} ${label.y})`} textAnchor="middle">
           Ground meets floor (RL {o.rl.toFixed(2)})
