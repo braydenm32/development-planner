@@ -3,7 +3,7 @@ import { signedArea, type Vec2 } from '../../lib/geom'
 import { isWatertight } from '../../lib/terrainMesh'
 import type { Roof, RoofType } from '../model'
 import { addRoof, updateRoof } from '../ops'
-import { defaultGables, levelOutlines, outlineAround, ROOF_EDGE, roofGeometry, roofPlateLift } from '../roof'
+import { defaultGables, fallText, FLAT_ROOF, slopeAsDegrees, levelOutlines, outlineAround, ROOF_EDGE, roofGeometry, roofPlateLift } from '../roof'
 import { straightSkeleton } from '../skeleton'
 import { garageFloor } from './fixtures'
 
@@ -208,5 +208,70 @@ describe('roofs', () => {
     const g = roofGeometry(p.roofs[0])
     expect(g.error).toBeNull()
     expect(isWatertight(g.mesh.tris)).toBe(true)
+  })
+})
+
+describe('a flat roof’s fall', () => {
+  const flat = (patch: Partial<Roof> = {}) => roof(rect, 'flat', { overhang: 0.3, lowEdge: 0, ...patch })
+
+  it('is dead level when it has none, as flat roofs always were', () => {
+    const before = roofGeometry(flat())
+    const none = roofGeometry(flat({ fall: 0 }))
+    expect(before.height).toBeCloseTo(FLAT_ROOF, 9)
+    expect(none.height).toBe(before.height)
+    expect(none.area).toBe(before.area)
+    expect(none.mesh.pos).toEqual(before.mesh.pos)
+  })
+
+  it('falls towards its low side, and its sloping area grows a little with it', () => {
+    const level = roofGeometry(flat())
+    const g = roofGeometry(flat({ fall: 2 }))
+    // Across 4 m plus the overhang both sides, from the low side (y = 0) up.
+    const run = 4 + 0.6
+    expect(g.height).toBeCloseTo(FLAT_ROOF + run * Math.tan((2 * Math.PI) / 180), 9)
+    expect(g.area).toBeCloseTo(level.area / Math.cos((2 * Math.PI) / 180), 9)
+    expect(isWatertight(g.mesh.tris)).toBe(true)
+    // The other way round when its low side is the far edge.
+    const back = roofGeometry(flat({ fall: 2, lowEdge: 2 }))
+    const zAt = (geo: typeof g, y: number) => Math.max(...geo.outline.flatMap((p, i) => (Math.abs(p[1] - y) < 1e-6 ? [geo.mesh.pos[3 * i + 2]] : [])))
+    expect(zAt(back, -0.3)).toBeGreaterThan(zAt(back, 4.3))
+  })
+
+  it('reads 1 in N as degrees and says it back that way', () => {
+    expect(Number(slopeAsDegrees('1 in 60'))).toBeCloseTo((Math.atan(1 / 60) * 180) / Math.PI, 2)
+    expect(Number(slopeAsDegrees('1:50'))).toBeCloseTo((Math.atan(1 / 50) * 180) / Math.PI, 2)
+    expect(slopeAsDegrees('1.5')).toBe('1.5')
+    expect(fallText(1)).toBe('1 in 57')
+  })
+
+  it('is what a new flat roof takes from New roofs', () => {
+    const p = addRoof(garageFloor(), 'level_ground', rect, { type: 'flat', pitch: 22.5, overhang: 0.3, fall: 1.5 })
+    expect(p.roofs[0].fall).toBe(1.5)
+    const hip = addRoof(garageFloor(), 'level_ground', rect, { type: 'hip', pitch: 22.5, overhang: 0.3, fall: 1.5 })
+    expect(hip.roofs[0].fall).toBeUndefined()
+  })
+})
+
+describe('a roof that meets a storey', () => {
+  it('has no overhang on that side, rises to the wall there, and builds closed whatever its type', () => {
+    for (const type of ['hip', 'gable', 'skillion', 'flat', 'dutch'] as const) {
+      const r = roof(rect, type, { pitch: 22.5, overhang: 0.45, lowEdge: 0, sides: ['eaves', 'eaves', 'wall', 'eaves'] })
+      const g = roofGeometry(r)
+      expect(g.error, type).toBeNull()
+      expect(isWatertight(g.mesh.tris), type).toBe(true)
+      // The back edge (y = 4) stays on the wall line; the others reach out by the overhang.
+      expect(Math.max(...g.outline.map(p => p[1])), type).toBeCloseTo(4, 9)
+      expect(Math.min(...g.outline.map(p => p[1])), type).toBeCloseTo(-0.45, 9)
+    }
+    // A hip that dies into the wall: its front face runs all the way up to it.
+    const hip = roofGeometry(roof(rect, 'hip', { pitch: 45, overhang: 0, sides: ['eaves', 'eaves', 'wall', 'eaves'] }))
+    expect(hip.height).toBeCloseTo(4 + ROOF_EDGE, 9)
+  })
+
+  it('leaves a roof with every side open just as it was', () => {
+    const open = roof(L, 'hip', { overhang: 0.45, plateLift: 0 })
+    const said = { ...open, sides: L.map(() => 'eaves' as const) }
+    expect(roofGeometry(said).mesh.pos).toEqual(roofGeometry(open).mesh.pos)
+    expect(roofGeometry(said).area).toBe(roofGeometry(open).area)
   })
 })

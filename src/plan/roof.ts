@@ -1,7 +1,7 @@
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { triangulate } from '../lib/triangulate'
 import { buildingOutline, planarFaces } from './geometry'
-import type { Dormer, Roof, Wall } from './model'
+import type { Dormer, Roof, RoofSide, Wall } from './model'
 import { straightSkeleton } from './skeleton'
 
 /** Depth of the roof at its edge (fascia and roof sheeting), m. */
@@ -66,10 +66,11 @@ export function simplifyRing(pts: Vec2[]): { pts: Vec2[]; edges: number[] } {
   return { pts: idx.map(i => pts[i]), edges: idx }
 }
 
-/** Move every edge of a counter-clockwise ring outwards by d. */
-export function growRing(pts: Vec2[], d: number): Vec2[] {
-  if (Math.abs(d) < 1e-9) return pts.map(p => [p[0], p[1]] as Vec2)
+/** Move every edge of a counter-clockwise ring outwards by d, or each edge i by d[i]. */
+export function growRing(pts: Vec2[], d: number | number[]): Vec2[] {
   const n = pts.length
+  const by = (i: number) => (typeof d === 'number' ? d : (d[i] ?? 0))
+  if (typeof d === 'number' ? Math.abs(d) < 1e-9 : d.every(x => Math.abs(x) < 1e-9)) return pts.map(p => [p[0], p[1]] as Vec2)
   return pts.map((p, i) => {
     const prev = pts[(i - 1 + n) % n]
     const next = pts[(i + 1) % n]
@@ -77,15 +78,29 @@ export function growRing(pts: Vec2[], d: number): Vec2[] {
     const v = unit(sub(next, p))
     const nu: Vec2 = [u[1], -u[0]] // right of the edge = outside
     const nv: Vec2 = [v[1], -v[0]]
+    const du = by((i - 1 + n) % n)
+    const dv = by(i)
     const den = cross(u, v)
-    if (Math.abs(den) < 1e-9) return [p[0] + nu[0] * d, p[1] + nu[1] * d] as Vec2
+    if (Math.abs(den) < 1e-9) return [p[0] + nu[0] * Math.max(du, dv), p[1] + nu[1] * Math.max(du, dv)] as Vec2
     // intersection of the two shifted edge lines
-    const a: Vec2 = [p[0] + nu[0] * d, p[1] + nu[1] * d]
-    const b: Vec2 = [p[0] + nv[0] * d, p[1] + nv[1] * d]
+    const a: Vec2 = [p[0] + nu[0] * du, p[1] + nu[1] * du]
+    const b: Vec2 = [p[0] + nv[0] * dv, p[1] + nv[1] * dv]
     const s = cross(sub(b, a), v) / den
     return [a[0] + u[0] * s, a[1] + u[1] * s] as Vec2
   })
 }
+
+/** How each edge of a roof's outline meets its wall line (see Roof.sides): open eaves unless it says. */
+export const roofSide = (roof: Pick<Roof, 'sides'>, i: number): RoofSide => roof.sides?.[i] ?? 'eaves'
+
+/** A roof with a low side to choose on the plan: a skillion, or a flat roof with a fall. */
+export const hasLowSide = (roof: Pick<Roof, 'type' | 'fall'>) => roof.type === 'skillion' || fallTan(roof) > 0
+
+/** A roof with markers on its edges to click: gable or hipped ends, or the low side. */
+export const hasRoofMarkers = (roof: Pick<Roof, 'type' | 'fall'>) => roof.type === 'gable' || roof.type === 'dutch' || hasLowSide(roof)
+
+/** Whether a roof meets a storey on any side, so it has no overhang there. */
+export const meetsStorey = (roof: Pick<Roof, 'sides'>) => !!roof.sides?.some(s => s === 'wall' || s === 'gutter')
 
 /** Outer outlines (outside face of the walls) of the buildings on one level, counter-clockwise. */
 export function levelOutlines(walls: Wall[]): Vec2[][] {
@@ -139,6 +154,23 @@ export function toggleGable(gables: boolean[], n: number, m: number): { gables: 
         hipped++
       }
   return { gables: g, hipped }
+}
+
+/** The steepest fall a flat roof takes (degrees): any more and it's a skillion. */
+export const MAX_FALL = 10
+
+/** A flat roof's fall as a slope (rise over run); 0 for one that's dead level, as flat roofs were drawn before falls. */
+export const fallTan = (roof: Pick<Roof, 'type' | 'fall'>) =>
+  roof.type === 'flat' && typeof roof.fall === 'number' && Number.isFinite(roof.fall) && roof.fall > 0 ? Math.tan((Math.min(roof.fall, MAX_FALL) * Math.PI) / 180) : 0
+
+/** "1 in 57": a fall in degrees as people say it. */
+export const fallText = (deg: number) => `1 in ${Math.round(1 / Math.tan((Math.min(deg, MAX_FALL) * Math.PI) / 180))}`
+
+/** A slope typed as "1 in 60" (or "1:60") read as degrees; anything else is left for the box to read. */
+export function slopeAsDegrees(typed: string): string {
+  const m = typed.match(/^\s*1\s*(?:in|:)\s*(\d+(?:\.\d+)?)\s*$/i)
+  const n = m ? Number(m[1]) : NaN
+  return n > 0 ? ((Math.atan(1 / n) * 180) / Math.PI).toFixed(2) : typed
 }
 
 const pitchTan = (pitch: number) => Math.tan((Math.min(Math.max(pitch, 1), 75) * Math.PI) / 180)
@@ -257,41 +289,50 @@ function buildRoof(roof: Roof, edge: number): RoofGeometry {
   const simple = simplifyRing(roof.pts)
   if (simple.pts.length < 3) return failed(roof.pts, 'The roof outline needs at least three corners.')
   if (signedArea(simple.pts) <= 0) return failed(roof.pts, 'The roof outline crosses itself.')
-  const outline = growRing(simple.pts, roof.overhang)
+  // Each kept edge's side: where it meets a storey there's no overhang.
+  const sides = simple.edges.map(e => roofSide(roof, e))
+  const outline = growRing(simple.pts, roof.sides ? sides.map(sd => (sd === 'eaves' ? roof.overhang : 0)) : roof.overhang)
   if (signedArea(outline) <= 0) return failed(outline, 'The roof outline crosses itself.')
   const n = outline.length
   const m = new MeshBuilder()
   const tan = pitchTan(roof.pitch)
   // The roof is built up from the outer edge of its overhang; this puts its surface over the wall
   // line where it belongs (the roof's depth above the eaves line, plus any lift an older roof keeps).
-  const shift = roofPlateLift(roof) - eaveDrop(roof)
+  // A roof that meets a storey on some side sits on its walls with a level soffit all round, its
+  // surface its own depth above the eaves line at the edge of each overhang: so it's as deep where
+  // it meets that storey's wall, with no overhang, as at its eaves.
+  const shift = meetsStorey(roof) ? 0 : roofPlateLift(roof) - eaveDrop(roof)
 
   if (roof.type === 'flat' || roof.type === 'skillion') {
     let heights = outline.map(() => Math.max(FLAT_ROOF, edge))
-    if (roof.type === 'skillion') {
+    const fall = roof.type === 'flat' ? fallTan(roof) : tan
+    if (roof.type === 'skillion' || fall > 0) {
       // the kept edge that the chosen low edge became part of
-      let low = simple.edges.length - 1
-      for (let k = 0; k < simple.edges.length; k++) if (simple.edges[k] <= roof.lowEdge) low = k
+      const low = keptEdge(simple.edges, roof.lowEdge)
       const a = outline[low]
       const nrm = unit(sub(outline[(low + 1) % n], a))
       const inward: Vec2 = [-nrm[1], nrm[0]]
-      heights = outline.map(p => edge + dot(sub(p, a), inward) * tan + shift)
+      if (roof.type === 'skillion') heights = outline.map(p => edge + dot(sub(p, a), inward) * tan + shift)
+      else heights = outline.map((p, i) => heights[i] + dot(sub(p, a), inward) * fall)
     }
     const top = outline.map((p, i) => m.add(p[0], p[1], heights[i]))
     m.under(simple.pts, outline, top, heights, edge)
     const normal: [number, number, number] = [0, 0, 1]
     m.polygon(top, outline, normal)
-    const area = roof.type === 'flat' ? Math.abs(signedArea(outline)) : Math.abs(signedArea(outline)) / Math.cos(Math.atan(tan))
+    const area = Math.abs(signedArea(outline)) / Math.cos(Math.atan(fall))
     return { outline, lines: [], mesh: m, height: Math.max(...heights), area, error: null }
   }
 
-  // Hip, gable and Dutch gable roofs: every edge slopes at the pitch, except gable ends which stand upright.
+  // Hip, gable and Dutch gable roofs: every edge slopes at the pitch, except gable ends which stand
+  // upright, and sides against the wall of a storey above, which the roof rises to and stops at.
   const z0 = edge + shift
   const ends = simple.edges.map(e => (roof.type === 'gable' || roof.type === 'dutch') && !!roof.gables[e])
   for (let i = 0; i < n; i++) if (ends[i] && ends[(i + 1) % n]) ends[(i + 1) % n] = false
+  const walls = sides.map(sd => sd === 'wall')
+  const upright = ends.map((g, i) => g || walls[i])
   let built: SkeletonRoof | string
-  if (roof.type === 'dutch' && ends.some(Boolean)) built = dutchRoof(m, outline, ends, tan, z0, roof.gablet ?? DEFAULT_GABLET)
-  else built = skeletonRoof(m, outline, ends, tan, z0)
+  if (roof.type === 'dutch' && ends.some(Boolean) && !walls.some(Boolean)) built = dutchRoof(m, outline, ends, tan, z0, roof.gablet ?? DEFAULT_GABLET)
+  else built = skeletonRoof(m, outline, upright, tan, z0)
   if (typeof built === 'string') return failed(outline, built)
   m.under(
     simple.pts,
@@ -306,7 +347,7 @@ function buildRoof(roof: Roof, edge: number): RoofGeometry {
   const issues: string[] = []
   ;(roof.dormers ?? []).forEach((d, k) => {
     const i = keptEdge(simple.edges, d.edge)
-    const r = ends[i] ? 'It’s on a gable end: put it on a sloping side.' : addDormer(m, d, simple.pts, i, built.faces[i], tan, z0 + Math.max(0, roof.overhang) * tan)
+    const r = walls[i] ? 'That side meets the wall of the storey above: put it on a sloping side.' : ends[i] ? 'It’s on a gable end: put it on a sloping side.' : addDormer(m, d, simple.pts, i, built.faces[i], tan, z0 + Math.max(0, roof.overhang) * tan)
     if (typeof r === 'string') issues.push(`Dormer ${k + 1} is left out. ${r}`)
     else {
       area += r.area

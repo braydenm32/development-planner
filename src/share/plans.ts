@@ -36,7 +36,7 @@ import { retainingProfiles } from '../plan/retaining'
 import { stepsOutline } from '../landscape/calc'
 import { landName, landOf } from '../landscape/model'
 import type { Heightfield, Terrain } from '../lib/terrain'
-import { roofGeometry } from '../plan/roof'
+import { fallText, roofGeometry } from '../plan/roof'
 import { stairLayout } from '../plan/stairs'
 import type { SiteFeature } from '../site/model'
 import { drawFeatureAreas, drawFeatureLegend, drawFeatureMarks, sheetFeatures, type SheetArgs } from '../site/sheet'
@@ -1246,7 +1246,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
       const c = view.P(centroidOf(g.outline))
       const kind = { hip: 'Hip roof', gable: 'Gable roof', skillion: 'Skillion roof', flat: 'Flat roof', dutch: 'Dutch gable roof' }[roof.type]
       const rl = level ? roofEavesRL(plan, roof) + g.height : null
-      pg.text(c[0], c[1] + 1.2, roof.type === 'flat' ? kind : `${kind}, ${roof.pitch.toFixed(1)}°`, { size: 2.8, font: 'bold', align: 'center' })
+      pg.text(c[0], c[1] + 1.2, roof.type === 'flat' ? (roof.fall ? `${kind}, fall ${fallText(roof.fall)}` : kind) : `${kind}, ${roof.pitch.toFixed(1)}°`, { size: 2.8, font: 'bold', align: 'center' })
       pg.text(c[0], c[1] - 2.6, `${g.area.toFixed(1)} m²${rl !== null ? `, top RL ${rl.toFixed(2)}` : ''}, eaves ${mm(roof.overhang)} mm`, {
         size: 2.4,
         align: 'center',

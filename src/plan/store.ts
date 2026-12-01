@@ -58,6 +58,8 @@ export interface RoofDefaults {
   type: RoofType
   pitch: number
   overhang: number
+  /** Flat roofs: their fall, degrees. Missing: dead level. */
+  fall?: number
 }
 
 /** What a click with the Roof tool does: roof the building it lands in, or put down a corner of an outline. */

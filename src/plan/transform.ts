@@ -91,6 +91,7 @@ function mirrorRoof(r: Roof, map: (p: Vec2) => Vec2): Roof {
     pts: r.pts.map((_, j) => map(r.pts[n - 1 - j])),
     gables: r.pts.map((_, j) => !!r.gables[from(j)]),
     lowEdge: from(r.lowEdge),
+    ...(r.sides ? { sides: r.pts.map((_, j) => r.sides![from(j)] ?? 'eaves') } : {}),
     ...(r.dormers ? { dormers: r.dormers.map(d => ({ ...d, edge: from(d.edge), at: 1 - d.at })) } : {}),
   }
 }
