@@ -189,7 +189,9 @@ export const AREAS: Area[] = [
     icon: 'site',
     keywords: ['block', 'survey', 'land', 'terrain', 'lot'],
     features: [],
-    view: '3d',
+    // Site opens on its plan: the 3D view is built only when it's asked for (the 2D/3D switch,
+    // the 3D and Sun tabs, a camera view), as it is the slowest thing the app draws.
+    view: 'plan',
     rail: false,
     // Site opens on the block's facts (and the street side) rather than the 3D view's settings.
     defaultTab: 'block',
@@ -198,8 +200,7 @@ export const AREAS: Area[] = [
         id: 'block',
         label: 'Block',
         icon: 'block',
-        // Its own canvas, so Site in a phone's bottom bar still lands where nothing covers the numbers.
-        view: '3d',
+        // No canvas of its own: from another area it opens on Site's plan, and within Site it keeps the view you're on.
         subtitle: 'Its size, levels and fall.',
         keywords: ['site facts', 'area', 'perimeter', 'slope', 'fall', 'levels', 'RL range', 'aspect', 'size', 'sketch block', 'block size', 'street side', 'front', 'faces the street', 'low side'],
         features: ['site-area-perimeter', 'site-levels-fall', 'site-slope-aspect', 'sketch-block-notice', 'sketch-change-size', 'dem-block-notice', 'street-side-block', 'survey-layers-badge'],

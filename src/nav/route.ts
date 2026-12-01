@@ -206,11 +206,13 @@ export function defaultRoute(legacyMode?: string | null): AppRoute {
 
 /**
  * Where a project opens: the place it was last left (a hash this file wrote, kept with the
- * project), or Design › Plan for a new one, or when that place is no longer in the menu.
+ * project), or Design › Plan for a new one, or when that place is no longer in the menu. It
+ * opens on the plan even when it was left in 3D: the 3D view is built when it's asked for, so
+ * opening a project (or a file) never waits on it.
  */
 export function resumeRoute(place?: string | null): AppRoute {
   const r = place ? parseHash(place) : null
-  return r?.kind === 'app' ? r : areaRoute('design', 'plan')
+  return r?.kind === 'app' ? { ...r, view: 'plan' } : areaRoute('design', 'plan')
 }
 
 /** Going to a tab: the same canvas within an area, the tab's own canvas from another area; the level and selection stay. */
