@@ -616,9 +616,13 @@ function FeatureList() {
   const list = useRef<HTMLDivElement>(null)
   // A feature picked from elsewhere (a check's Go to fix, the plan): its group opens and its row comes into view.
   const pickedType = features.find(f => f.id === selected)?.type
+  const [seen, setSeen] = useState(selected)
+  if (selected !== seen) {
+    setSeen(selected)
+    if (pickedType && !open.includes(pickedType)) setOpen([...open, pickedType])
+  }
   useEffect(() => {
     if (!selected || !pickedType) return
-    setOpen(o => (o.includes(pickedType) ? o : [...o, pickedType]))
     const t = setTimeout(() => list.current?.querySelector<HTMLElement>(`[data-feature="${CSS.escape(selected)}"]`)?.scrollIntoView?.({ block: 'nearest' }), 30)
     return () => clearTimeout(t)
   }, [selected, pickedType])
