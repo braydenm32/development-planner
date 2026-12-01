@@ -10,6 +10,7 @@ import { runAction, type ActionContext } from '../actions'
 import { setStripOpen, useStrip } from '../../sectionStrip/store'
 import { examplePlan } from '../../example/examplePlan'
 import { earthworksTabFor, pickEarthworksTool, pickToolByKey, toolCardLabel, toolGoes } from '../toolHome'
+import { currentToolDefaults } from '../../plan/toolDefaults'
 
 const at = (area: 'design', tab: string, view: 'plan' | '3d' = 'plan') => useRouter.setState({ route: { kind: 'app', area, tab, view }, focus: null })
 const route = () => useRouter.getState().route
@@ -47,6 +48,46 @@ describe('the Earthworks rail', () => {
     expect(route()).toMatchObject({ tab: 'ground', item: 'place' })
     pickEarthworksTool('retaining')
     expect(route()).toMatchObject({ tab: 'ground', item: 'retaining' })
+  })
+})
+
+describe('the Outdoor area tool’s type', () => {
+  // An audit builder's next area after a concrete slab came out as a driveway: the ground's
+  // Driveway button (or A on the ground's tabs) used to set the Area tool's own type and leave it.
+  it('never falls back to Driveway by itself after the ground’s Driveway button', () => {
+    at('design', 'plan')
+    usePlan.getState().setAreaDefault('slab')
+    at('design', 'ground')
+    pickToolByKey('area')
+    expect(usePlan.getState()).toMatchObject({ tool: 'area', areaDefault: 'driveway' })
+    // Saved with the project as the type picked, not the driveway drawn for now.
+    expect(currentToolDefaults().areaDefault).toBe('slab')
+    // Leaving the ground's tabs with the tool still in hand: the Outdoor area tool is a slab again.
+    at('design', 'plan')
+    expect(usePlan.getState()).toMatchObject({ tool: 'area', areaDefault: 'slab' })
+  })
+
+  it('goes back to its own type once the tool is put down', () => {
+    at('design', 'plan')
+    usePlan.getState().setAreaDefault('deck')
+    at('design', 'ground')
+    pickEarthworksTool('driveway')
+    usePlan.getState().setTool('select')
+    expect(usePlan.getState()).toMatchObject({ areaDefault: 'deck', areaReturn: null })
+  })
+
+  it('keeps a type picked on the card while drawing driveways', () => {
+    at('design', 'ground')
+    usePlan.getState().setAreaDefault('garden')
+    pickEarthworksTool('driveway')
+    usePlan.getState().setAreaDefault('slab')
+    usePlan.getState().setTool('select')
+    expect(usePlan.getState().areaDefault).toBe('slab')
+    // A driveway picked as the type stays one.
+    usePlan.getState().setAreaDefault('driveway')
+    pickEarthworksTool('driveway')
+    usePlan.getState().setTool('select')
+    expect(usePlan.getState().areaDefault).toBe('driveway')
   })
 })
 
