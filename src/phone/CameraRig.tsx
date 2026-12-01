@@ -78,6 +78,8 @@ class Rig {
     controls.target.set(...p.target)
     controls.update()
     this.moving = false
+    // Drawn even while the view rests (src/look/RestWhenIdle.tsx).
+    this.get().invalidate()
   }
 
   remember(p: Pose) {
@@ -261,7 +263,11 @@ export function CameraRig({ frame, storageKey, upBearing, phone, hasPlan }: Prop
 
   useEffect(() => rig.update({ frame, aspect: open.aspect, freeHeight: open.freeHeight, storageKey, upBearing, phone }))
 
-  useEffect(() => rig.offset(size.width, size.height, open.dx, open.dy), [rig, size.width, size.height, open.dx, open.dy])
+  // Moving the picture is drawn at once, even while the view rests (src/look/RestWhenIdle.tsx).
+  useEffect(() => {
+    rig.offset(size.width, size.height, open.dx, open.dy)
+    get().invalidate()
+  }, [rig, get, size.width, size.height, open.dx, open.dy])
 
   useEffect(() => (ready && phone ? rig.tune() : undefined), [rig, ready, phone])
 
