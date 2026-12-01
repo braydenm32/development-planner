@@ -23,6 +23,7 @@ import { SiteSunTab } from '../sun/SunTab'
 import { MapTab } from '../map/MapTab'
 import { StarterHousesSection } from '../starters/StarterCards'
 import { FitPlanSection } from '../fitplan/FitPlanSection'
+import { SpeedSection } from '../speed/SpeedSection'
 
 /** Each tab's panel, by `area/tab`. */
 export const TAB_PANELS: Record<string, ComponentType> = {
@@ -62,6 +63,7 @@ export const MORE_SECTIONS: Record<string, ComponentType> = {
   'plan-file': More.PlanFileSection,
   'wall-preset': More.WallPresetSection,
   'keyboard-shortcuts': More.KeyboardSection,
+  speed: SpeedSection,
   'stair-defaults': More.StairDefaultsSection,
   'flip-plan': FlipPlanSection,
   'starter-houses': StarterHousesSection,

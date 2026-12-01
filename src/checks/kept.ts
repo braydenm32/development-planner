@@ -3,6 +3,7 @@
 // worked out once between them. A background worker's answer for a design can be put here before
 // the page asks (src/plan/earthAway.ts), so the page doesn't work it out again.
 
+import { span } from '../speed/readout'
 import { measure, type MeasureInput, type Measures } from './measure'
 import type { CheckTree } from './types'
 
@@ -34,7 +35,7 @@ const fits = (k: Kept, i: Input) => k.plan === i.plan && k.survey === i.survey &
 /** `measure` (without the sun), kept for the last design asked about. */
 export function keptMeasure(input: Input): Measures {
   if (last && fits(last, input)) return last.out
-  const out = measure(input)
+  const out = span('Checks measured on the page', () => measure(input))
   last = { plan: input.plan, survey: input.survey, terrain: input.terrain, earth: input.earth, trees: treesKey(input.trees), dem: !!input.dem, out }
   return out
 }

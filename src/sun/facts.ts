@@ -8,6 +8,7 @@ import type { Heightfield } from '../lib/terrain'
 import type { Plan } from '../plan/model'
 import { andList } from '../plan/keyNumbers'
 import { locationOf, type SiteLocation } from './location'
+import { span } from '../speed/readout'
 import { mapNorthNow } from './mapNorth'
 import { facingOf, isLiving, roomWindows, windowSunny, type RoomSun } from './rooms'
 import { castFaces, dayFrame, polygonMask, shadowOf, shadowRaster, sidesCrossed, sunRay, type Ground, type Shadow } from './shadow'
@@ -150,7 +151,7 @@ interface Kept<T> {
   seed(s: SiteInput, out: T): void
 }
 
-function lastOne<T>(fn: (s: SiteInput) => T): Kept<T> {
+function lastOne<T>(what: string, fn: (s: SiteInput) => T): Kept<T> {
   let last: { s: SiteInput; out: T } | null = null
   const has = (s: SiteInput) => {
     const l = last?.s
@@ -159,7 +160,7 @@ function lastOne<T>(fn: (s: SiteInput) => T): Kept<T> {
   }
   const kept = (s: SiteInput) => {
     if (has(s)) return last!.out
-    const out = fn(s)
+    const out = span(what, () => fn(s))
     last = { s: { ...s, north: mapNorthNow()?.trueNorth }, out }
     return out
   }
@@ -170,8 +171,8 @@ function lastOne<T>(fn: (s: SiteInput) => T): Kept<T> {
   return kept
 }
 
-export const keptShadowDiagram = lastOne(shadowDiagram)
-export const keptSunFacts = lastOne(sunFacts)
+export const keptShadowDiagram = lastOne('Shadow diagram worked out on the page', shadowDiagram)
+export const keptSunFacts = lastOne('Winter sun worked out on the page', sunFacts)
 
 // ---------------------------------------------------------------------------
 // In words

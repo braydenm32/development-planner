@@ -699,6 +699,13 @@ export const AREAS: Area[] = [
           shortcut: '?',
         },
         {
+          id: 'speed',
+          label: 'Speed',
+          icon: 'sliders',
+          keywords: ['speed', 'slow', 'lag', 'laggy', 'performance', 'fast', 'faster', 'live', 'live numbers', 'live calculations', 'pause numbers', 'update numbers', 'numbers paused', 'calculations', 'stutter', 'jerky', 'frame rate', 'readout', 'speed report'],
+          features: ['live-calculations', 'speed-readout'],
+        },
+        {
           id: 'stair-defaults',
           label: 'L- and U-shaped stairs',
           icon: 'stair',

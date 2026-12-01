@@ -127,5 +127,8 @@ self.onmessage = (e: MessageEvent<EarthJob>) => {
     return
   }
   newest = m.id
-  void work(m)
+  // Started a moment later, so of several changes that queued up while it was busy only the last is worked out.
+  setTimeout(() => {
+    if (newest === m.id) void work(m)
+  }, 0)
 }

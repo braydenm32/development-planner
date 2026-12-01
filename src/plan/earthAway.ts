@@ -21,6 +21,8 @@ import { keptSunFacts, winterDay } from '../sun/facts'
 import { locationOf } from '../sun/location'
 import { mapNorthNow } from '../sun/mapNorth'
 import type { Plan } from './model'
+import { calcModeNow } from '../speed/mode'
+import { span } from '../speed/readout'
 import { useHeld, useRested } from './settled'
 import { usePlan } from './store'
 import { earthFrom, earthInputs, type Earth, type EarthInputs } from './useEarthworks'
@@ -70,7 +72,7 @@ function show(plan: Plan | null, key: string, earth: Earth | null) {
 function here(plan: Plan, key: string) {
   let earth: Earth | null = null
   try {
-    earth = earthFrom(site!.terrain.grid, site!.survey.boundary, JSON.parse(key) as EarthInputs)
+    earth = span('Earthworks worked out on the page', () => earthFrom(site!.terrain.grid, site!.survey.boundary, JSON.parse(key) as EarthInputs))
   } catch (e) {
     console.error(e)
   }
@@ -200,7 +202,8 @@ function sync() {
   if (!rested || !site) return show(rested, '', null)
   const live = usePlan.getState()
   // A change the numbers haven't caught up to, made with the pointer on the move: asked for now, shown when they do.
-  const ahead = live.gestureStart === null && live.plan && live.plan !== rested ? live.plan : null
+  // (Not when the numbers wait until asked, src/speed/mode.ts: then nothing is worked out meanwhile.)
+  const ahead = live.gestureStart === null && live.plan && live.plan !== rested && calcModeNow() !== 'ask' ? live.plan : null
   const now = useShown.getState()
   const sameGround = now.terrain === site.terrain
   // The first for a block on the page; changes after it on the worker.

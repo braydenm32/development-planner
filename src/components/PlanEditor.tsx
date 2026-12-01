@@ -1,3 +1,4 @@
+import { spanDone, spanStart } from '../speed/readout'
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { planTurn, upBearing } from '../lib/orientation'
@@ -301,6 +302,9 @@ interface PlanEditorProps {
 const WHEEL_SETTLE_MS = 250
 
 export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShowGroundChange, earth, viewKey = null, showSetbacks = false, setbacksSwitch, earthworks = false, shared = false }: PlanEditorProps) {
+  // Timed for the speed readout while it's on (src/speed/readout.ts).
+  const drawStart = spanStart()
+  useLayoutEffect(() => spanDone('Plan drawn', drawStart))
   const plan = usePlan(s => s.plan)!
   const tool = usePlan(s => s.tool)
   const level = usePlan(s => s.activeLevel)

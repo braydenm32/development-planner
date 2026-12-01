@@ -3,7 +3,7 @@
 // with the tab's panel, the tools and the selection floating on it. Everything it shows
 // comes from the menu config (src/nav/menu.ts) and the section components in src/components.
 
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FoldingContext, foldKey, isUnfolded } from '../components/folding'
 import { LocalSaveChip } from '../cloud/LocalSave'
 import { saveNow } from '../cloud/saveState'
@@ -31,6 +31,9 @@ import { thingItems, type SearchItem } from '../nav/search'
 import { FEATURE_FOLDS, SHOWS_WHEN } from '../nav/searchWords'
 import { isRetaining, sortedLevels } from '../plan/model'
 import { useSettledPlan } from '../plan/settled'
+import { updateIfAsked } from '../speed/ask'
+import { spanDone, spanStart } from '../speed/readout'
+import { PausedChip } from '../speed/PausedChip'
 import { usePlan } from '../plan/store'
 import { useSiteStore } from '../site/store'
 import { keepLiveSetbacks } from '../checks/liveSetbacks'
@@ -939,6 +942,9 @@ function NumbersHost({
   onPeekSize?: (size: PeekSize) => void
   onPeekHeight: (h: number) => void
 }) {
+  // Timed for the speed readout while it's on (src/speed/readout.ts).
+  const shownStart = spanStart()
+  useLayoutEffect(() => spanDone('Key numbers and checks shown', shownStart))
   // The numbers read the plan the earthworks were worked out from: a beat behind a drag, never mid-way between the two.
   const plan = useSettledPlan(d.plan)
   const all = useKeyNumbers(plan, d.survey, d.terrain, d.earth)
@@ -961,6 +967,10 @@ function NumbersHost({
   useEffect(() => setQuestionFacts(facts), [facts])
   const estimate = useEstimate(d)
   const cost = useMemo(() => costHeadline(estimate), [estimate])
+  // The Overview is read for its numbers: they are brought up to date for it (src/speed/ask.ts).
+  useEffect(() => {
+    if (overview) updateIfAsked()
+  }, [overview])
   // What changed after an edit is said to screen readers, once it holds still (src/a11y/announce.ts).
   useAnnounceResults(
     drawn
@@ -985,6 +995,7 @@ function NumbersHost({
     )
   return (
     <>
+      {phone && <PausedChip float />}
       {phone ? (
         peek && (
           <PeekSheet

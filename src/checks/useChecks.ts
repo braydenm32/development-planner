@@ -3,6 +3,7 @@ import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import type { Plan } from '../plan/model'
 import { useSettledPlan } from '../plan/settled'
+import { span } from '../speed/readout'
 import type { Earth } from '../plan/useEarthworks'
 import { useSunFacts } from '../sun/useSun'
 import { keptMeasure } from './kept'
@@ -60,5 +61,5 @@ export function useChecks(live: Plan, survey: Survey, terrain: Terrain, earth: E
   // Kept for the last design (./kept.ts): the strip and Review › Checks share it, and a background worker's answer is used as it is.
   const base = useMemo(() => keptMeasure({ plan, survey, terrain, earth, trees, dem }), [plan, survey, terrain, earth, trees, dem])
   const measures = useMemo(() => ({ ...base, sun }), [base, sun])
-  return useMemo(() => checksOf(measures, planning), [measures, planning])
+  return useMemo(() => span('Checks run', () => checksOf(measures, planning)), [measures, planning])
 }
