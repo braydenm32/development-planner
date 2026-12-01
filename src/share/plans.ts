@@ -1,7 +1,7 @@
 import { pageKey } from './pages'
 import { houseOnSite } from './siteHouse'
 import { CAVEAT_LINE } from '../legal/caveat'
-import { DRIVE_RUN, driveVerdict, drivewayGrade, gradeText } from '../lib/drape'
+import { DRIVE_RUN, driveVerdict, gradeText } from '../lib/drape'
 import { centroidOf, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { planTurn } from '../lib/orientation'
 import type { Survey } from '../lib/survey'
@@ -29,7 +29,7 @@ import {
 import { CHANGED, contourText, labelPoint, type ContourRun, type FinishedContours } from '../plan/finishedContours'
 import { superlevel } from '../plan/groundOverlay'
 import { onNaturalGround, roomFloorNote } from '../plan/floorTypes'
-import { driveDesign, driveEndPoints, driveGround, type DriveGround } from '../plan/driveway'
+import { driveDesign, driveEndPoints, driveGround, gradeOf, type DriveGround } from '../plan/driveway'
 import { garageDoorSymbol } from '../plan/garageDoor'
 import { styleSymbol } from '../plan/openingStyles'
 import { setbackDims } from '../plan/setbacks'
@@ -568,7 +568,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
         continue
       }
       // Along the drive's one direction, garage end to street end, as its panel measures it.
-      const g = input.ground && ends ? drivewayGrade(input.ground, ends.poly, undefined, ends.along) : null
+      const g = input.ground && ends ? gradeOf(input.ground, ends) : null
       if (!g) continue
       rows.push([`${name}Average grade along the drive`, gradeText(g.average)])
       rows.push([`${name}Steepest ${DRIVE_RUN} m along the drive`, gradeText(g.steepest)])

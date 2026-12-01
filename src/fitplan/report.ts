@@ -6,10 +6,10 @@
 // without a PDF.
 
 import { CAVEAT_LINE } from '../legal/caveat'
-import { driveVerdict, drivewayGrade, gradeText } from '../lib/drape'
+import { driveVerdict, gradeText } from '../lib/drape'
 import type { Vec2 } from '../lib/geom'
 import { boundaryClearances, signedClearance } from '../plan/placement'
-import { driveDesign, driveEndPoints, driveGround } from '../plan/driveway'
+import { driveDesign, driveEndPoints, driveGround, gradeOf } from '../plan/driveway'
 import { areaKind, floorRL, houseWalls, sortedLevels, toSite, type Plan } from '../plan/model'
 import { RETAINING_FREEBOARD, retainingProfiles } from '../plan/retaining'
 import type { CheckResult } from '../checks/types'
@@ -99,7 +99,7 @@ function driveRows(input: PlanSetInput): string[] {
       rows.push(`${name}${gradeText(design.grade.average)} street to garage${design.tooSteep ? `, ${driveVerdict(design.grade).toLowerCase()}` : ''}`)
       continue
     }
-    const g = input.ground && ends ? drivewayGrade(input.ground, ends.poly, undefined, ends.along) : null
+    const g = input.ground && ends ? gradeOf(input.ground, ends) : null
     rows.push(g ? `${name}${gradeText(g.average)} on average, steepest ${gradeText(g.steepest)}` : `${name}its grade can’t be measured on this ground`)
   }
   return rows

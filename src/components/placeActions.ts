@@ -14,8 +14,8 @@ import { projectsNow } from '../projects/session'
 import { aboveStreet } from '../start/sketch'
 import { dismissToast, showToast } from '../safety/store'
 import { rotateHouse } from './planNumbers'
+import { moveHouseTo } from './houseMove'
 
-const setPlacement = (patch: Partial<Plan['placement']>) => usePlan.getState().commit(p => ({ ...p, placement: { ...p.placement, ...patch } }))
 
 /** The placement's turn (anticlockwise from east) as the panel shows it: degrees clockwise, 0 to 360. */
 export const clockwiseOf = (rotation: number) => {
@@ -32,8 +32,8 @@ export const rotationFromClockwise = (cw: number) => {
 }
 
 /** Turn the house about its own middle, then fit the plan to it again: the view turns with a house-square plan. */
-export function turnHouse(plan: Plan, rotation: number) {
-  setPlacement(rotateHouse(plan, rotation))
+export function turnHouse(rotation: number, survey: Survey) {
+  moveHouseTo(p => rotateHouse(p, rotation), survey)
   usePlan.getState().requestFit('house')
 }
 
@@ -41,17 +41,17 @@ export function turnHouse(plan: Plan, rotation: number) {
 export function centreOnBlock(plan: Plan, survey: Survey) {
   const b = planBounds(plan)
   if (!b) return
-  setPlacement(centredPlacement(plan.placement, [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2], survey))
+  moveHouseTo(p => centredPlacement(p.placement, [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2], survey), survey)
 }
 
 /** Turn the house the least way that squares it to the nearest side of the block. */
-export function squareToBoundary(plan: Plan, info: PlacementInfo | null) {
+export function squareToBoundary(info: PlacementInfo | null, survey: Survey) {
   if (!info?.sides.length) return
   const closest = [...info.sides].sort((a, b) => a.dist - b.dist)[0]
   let r = closest.angle
   while (r > 45) r -= 90
   while (r <= -45) r += 90
-  turnHouse(plan, Math.round(r * 10) / 10)
+  turnHouse(Math.round(r * 10) / 10, survey)
 }
 
 /**

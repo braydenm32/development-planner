@@ -1,0 +1,216 @@
+// A driveway on a battle-axe lot (made-up blocks): it bends across an apron from the garage door
+// and runs down the access handle to the street. Its street end is the end of the handle, where
+// the crossing checks are judged, and its grade is read along its whole length. Where the survey
+// leaves the handle out, the person says how far on the street is.
+
+import { describe, expect, it } from 'vitest'
+import { analyseDrive, crossingStandard, driveChecks } from '../../checks/crossing'
+import type { Surface } from '../../lib/drape'
+import { evaluateEarthworks, prepareEarthworks } from '../../lib/earthworks'
+import type { Vec2 } from '../../lib/geom'
+import { Heightfield } from '../../lib/terrain'
+import { driveLines } from '../crossing'
+import { accessHandle, pathLength } from '../drivePath'
+import { driveEndPoints, driveGround, drivewayPlatforms } from '../driveway'
+import { earthworksOf, emptyPlan, type Area, type Opening, type Plan } from '../model'
+import { moveHouse } from '../moveHouse'
+import { addRoom, addWall } from '../ops'
+import { earthworksPlatforms } from '../platforms'
+
+const origin: Vec2 = [2000, 3000]
+const L = 'level_ground'
+
+/** The lot 20 m by 25 m (y 30 to 55) behind the lot in front, with a 4 m handle (x 8 to 12) running 30 m down to the street at y 0. */
+const withHandle: Vec2[] = [
+  [8, 0],
+  [12, 0],
+  [12, 30],
+  [20, 30],
+  [20, 55],
+  [0, 55],
+  [0, 30],
+  [8, 30],
+]
+/** The same lot as a survey that leaves the handle out: its front side (edge 0) faces the lot in front. */
+const noHandle: Vec2[] = [
+  [0, 30],
+  [20, 30],
+  [20, 55],
+  [0, 55],
+]
+
+/** Ground rising 1 in 10 to the north, from RL 50 at the street. */
+const north: Surface = { cell: 0.5, sample: (_x, y) => 50 + 0.1 * y }
+
+/**
+ * A 10 m by 8 m house on the lot (x 5 to 15, y 40 to 48) with its garage door in the south wall at
+ * x 13, and a drive from the door across a 6.5 m apron and down the handle's middle 3 m.
+ */
+function battleAxe(extra: Partial<Area> = {}, checks: Plan['checks'] = undefined, pts?: Vec2[]): { plan: Plan; area: Area } {
+  let plan = emptyPlan({ e: 2005, n: 3040, rotation: 0, ffl: 54.2 })
+  const c: Vec2[] = [
+    [0, 0],
+    [10, 0],
+    [10, 8],
+    [0, 8],
+  ]
+  for (let i = 0; i < 4; i++) plan = addWall(plan, L, c[i], c[(i + 1) % 4], { kind: 'external', thickness: 0.27 })
+  plan = addRoom(plan, L, [5, 4], 'Garage')
+  const door: Opening = { id: 'door', wall: plan.walls[0].id, kind: 'garage', offset: 8, width: 2.7, height: 2.1, sill: 0, flipHinge: false, flipSwing: false }
+  // In the house's frame: the block's x less 5, y less 40.
+  const drive: Vec2[] = pts ?? [
+    [3.5, -40],
+    [6.5, -40],
+    [6.5, -6],
+    [10, -6],
+    [10, 0],
+    [3.5, 0],
+  ]
+  const area: Area = { id: 'drive', level: L, name: 'Driveway', kind: 'driveway', pts: drive, ...extra }
+  return { plan: { ...plan, openings: [door], areas: [area], ...(checks ? { checks } : {}) }, area }
+}
+
+const close = (a: Vec2, b: Vec2, digits = 1) => {
+  expect(a[0]).toBeCloseTo(b[0], digits)
+  expect(a[1]).toBeCloseTo(b[1], digits)
+}
+const AS = crossingStandard(null)
+const row = (id: string, line: ReturnType<typeof driveLines>[number]) => driveChecks(analyseDrive(line, AS)).find(r => r.id === id)!
+
+describe('a narrow handle in the boundary', () => {
+  it('is found, with the street at its end', () => {
+    expect(accessHandle(withHandle)).toEqual({ edge: 0, width: 4, length: 30 })
+  })
+  it('isn’t there on an ordinary lot', () => {
+    expect(accessHandle(noHandle)).toBeNull()
+    expect(
+      accessHandle([
+        [0, 0],
+        [20, 0],
+        [20, 40],
+        [12, 40],
+        [12, 38],
+        [0, 38],
+      ]),
+    ).toBeNull()
+  })
+})
+
+describe('a drive down the handle, with the handle in the survey', () => {
+  const { plan, area } = battleAxe()
+  const ends = driveEndPoints(plan, area, origin, withHandle)!
+
+  it('runs along its bend from the garage door to the end of the handle', () => {
+    expect(ends.path).toBeDefined()
+    close(ends.garage, [13, 40])
+    close(ends.street, [10, 0])
+    // Across the apron and down the middle of the handle: about 3 m across and 37 m down.
+    expect(ends.length).toBeGreaterThan(39.5)
+    expect(ends.length).toBeLessThan(42)
+    for (const p of ends.path!.filter(q => q[1] < 33)) expect(Math.abs(p[0] - 10)).toBeLessThan(0.3)
+    expect(ends.atHouse).toBe(true)
+  })
+
+  it('is checked where the handle meets the street, along its whole length', () => {
+    const [line] = driveLines(plan, origin, withHandle, driveGround(null, north), { frontEdge: 6, natural: p => north.sample(p[0], p[1]) })
+    expect(line.why).toBeUndefined()
+    close(line.boundary!, [10, 0])
+    expect(line.edge).toBe(0)
+    close(line.out!, [0, -1], 6)
+    expect(line.along[line.along.length - 1].x).toBeCloseTo(pathLength(ends.path!), 1)
+    expect(line.width.street).toBeCloseTo(3, 1)
+    // Down the handle the ground rises 1 in 10 all the way: the grade check reads it there.
+    expect(row('drive-grade', line).value).toMatch(/1 in 10\.0 \(10%\)/)
+    expect(row('drive-footpath', line).status).not.toBe('unknown')
+  })
+
+  it('grades a drive with levels along its bend, not straight across the lot', () => {
+    const typed = battleAxe({ drive: { street: { rl: 50, from: 'typed' }, garage: 'slab' } })
+    const platforms = [...earthworksPlatforms(typed.plan, origin), ...drivewayPlatforms(typed.plan, origin, withHandle)]
+    const ramp = platforms.find(p => p.id === 'drive')!.ramp!
+    expect(ramp.path).toBeDefined()
+    const cell = 0.5
+    const nx = 50
+    const ny = 120
+    const z = new Float32Array(nx * ny)
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) z[j * nx + i] = north.sample(-2 + i * cell, -2 + j * cell)
+    const natural = new Heightfield(-2, -2, cell, nx, ny, z)
+    const prep = prepareEarthworks(natural, withHandle, platforms, earthworksOf(typed.plan))
+    const result = evaluateEarthworks(prep)
+    // Half way along the drive's centreline, the level is half way between the slab and the street.
+    const total = pathLength(ramp.path!)
+    const half = 54.2 - (54.2 - 50) * 0.5
+    // Somewhere down the handle's middle (x 10) the ground is at that level.
+    let best = Infinity
+    for (let yy = 0; yy <= 37; yy += 0.25) {
+      const g = result.grid.sample(10, yy)
+      best = Math.min(best, Math.abs(g - half))
+    }
+    expect(best).toBeLessThan(0.05)
+    // And it rises evenly down the handle: 1 in about 9.5 (4.2 m over its whole length).
+    const a = result.grid.sample(10, 10)
+    const b = result.grid.sample(10, 20)
+    expect((b - a) / 10).toBeCloseTo(4.2 / total, 2)
+  })
+
+  it('keeps the street end at the end of the handle when the house moves', () => {
+    const m = moveHouse(plan, { ...plan.placement, n: plan.placement.n + 2 }, { origin, boundary: withHandle })
+    expect(m.kept).toEqual([])
+    const after = driveEndPoints(m.plan, m.plan.areas[0], origin, withHandle)!
+    close(after.street, [10, 0])
+    close(after.garage, [13, 42])
+  })
+})
+
+describe('a survey that leaves the handle out', () => {
+  // The drive stops where the handle leaves the lot (y 30); the street is 30 m further on.
+  const short: Vec2[] = [
+    [3.5, -10],
+    [6.5, -10],
+    [6.5, -6],
+    [10, -6],
+    [10, 0],
+    [3.5, 0],
+  ]
+  const checks = { pathway: 'cdc' as const, battleAxe: true, frontEdge: 0 }
+
+  it('waits to be told where the street is when the drive stops at the boundary', () => {
+    const { plan } = battleAxe({}, checks, short)
+    const [line] = driveLines(plan, origin, noHandle, driveGround(null, north), { frontEdge: 0, battleAxe: true })
+    expect(line.why).toBe('battle-axe')
+    const r = row('drive-footpath', line)
+    expect(r.status).toBe('unknown')
+    expect(r.note).toMatch(/type how far past the drive’s end the street is under Design › Driveway/)
+  })
+
+  it('runs on to the street it’s told of, straight out of the boundary, and is judged there along the whole length', () => {
+    const { plan, area } = battleAxe({ streetPast: 30, drive: { street: { rl: 47, from: 'typed' } } }, checks, short)
+    const ends = driveEndPoints(plan, area, origin, noHandle)!
+    close(ends.street, [10, 0])
+    const [line] = driveLines(plan, origin, noHandle, driveGround(null, north), { frontEdge: 0, battleAxe: true })
+    expect(line.why).toBeUndefined()
+    close(line.boundary!, [10, 0])
+    expect(line.along[line.along.length - 1].x).toBeGreaterThan(40)
+    // Past the survey's ground the level runs straight to the street end's: RL 47 at the street.
+    expect(line.along[line.along.length - 1].z).toBeCloseTo(47, 6)
+    expect(line.beyondSurvey).toMatchObject({ level: true })
+    // From about RL 53 at the lot's edge down to 47 over 30 m, about 1 in 5: the grade check reads it there, at the street.
+    expect(row('drive-grade', line).value).toMatch(/1 in 4\.9 \(20%\) over the first 3 m inside the boundary/)
+  })
+
+  it('takes a drive drawn out past the boundary down the handle to end at the street', () => {
+    const { plan } = battleAxe({}, checks)
+    const [line] = driveLines(plan, origin, noHandle, driveGround(null, north), { frontEdge: 0, battleAxe: true })
+    expect(line.why).toBeUndefined()
+    close(line.boundary!, [10, 0])
+    expect(line.beyondSurvey).toMatchObject({ level: false })
+  })
+})
+
+describe('an ordinary lot', () => {
+  it('reads a drive straight along its axis, as before', () => {
+    const { plan, area } = battleAxe()
+    const ends = driveEndPoints(plan, area, origin, noHandle)!
+    expect(ends.path).toBeUndefined()
+  })
+})
