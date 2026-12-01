@@ -2,8 +2,10 @@ import { useMemo } from 'react'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import type { Plan } from '../plan/model'
+import { useSettledPlan } from '../plan/settled'
 import type { Earth } from '../plan/useEarthworks'
 import { useSunFacts } from '../sun/useSun'
+import { keptMeasure } from './kept'
 import { measure, type MeasureInput, type Measures } from './measure'
 import { countChecks, runChecks, type CheckCounts } from './rules'
 import { useCheckTrees } from './siteTrees'
@@ -43,15 +45,20 @@ export function checksFor(input: MeasureInput & { planning?: PlanningFacts | nul
   return checksOf(measure(input), input.planning ?? null)
 }
 
-/** Every check for the plan's chosen pathway, worked out again when the design changes. */
-export function useChecks(plan: Plan, survey: Survey, terrain: Terrain, earth: Earth | null): Checks {
+/**
+ * Every check for the plan's chosen pathway, worked out again when the design changes: a beat
+ * behind a drag, and with the earthworks that belong to it (src/plan/settled.ts).
+ */
+export function useChecks(live: Plan, survey: Survey, terrain: Terrain, earth: Earth | null): Checks {
+  const plan = useSettledPlan(live)
   const trees = useCheckTrees()
   const planning = useMap(s => s.place?.planning ?? null)
   // The sun waits for the design to settle (src/sun/useSun.ts), so it joins the rest afterwards.
   const sun = useSunFacts(plan, survey, terrain, earth)
   // Ground from the state's elevation data gives no survey level at the street boundary.
   const dem = !!useProjects().opened?.survey?.dem
-  const base = useMemo(() => measure({ plan, survey, terrain, earth, trees, dem }), [plan, survey, terrain, earth, trees, dem])
+  // Kept for the last design (./kept.ts): the strip and Review › Checks share it, and a background worker's answer is used as it is.
+  const base = useMemo(() => keptMeasure({ plan, survey, terrain, earth, trees, dem }), [plan, survey, terrain, earth, trees, dem])
   const measures = useMemo(() => ({ ...base, sun }), [base, sun])
   return useMemo(() => checksOf(measures, planning), [measures, planning])
 }

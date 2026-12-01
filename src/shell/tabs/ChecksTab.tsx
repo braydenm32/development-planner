@@ -80,7 +80,9 @@ function Checks({ d }: { d: Loaded }) {
   useEffect(() => setCheckPins(pins, targets), [pins, targets])
   useEffect(() => clearCheckPins, [])
   const differs = useMemo(() => routeDifferences(c.results, c.measures, c.pathway, c.council), [c.results, c.measures, c.pathway, c.council])
-  const s = c.measures.settings
+  // The controls read the plan itself, so they answer at once; the rows follow when the checks are worked out (src/plan/settled.ts).
+  const s = useMemo(() => checkSettingsOf(d.plan.checks), [d.plan.checks])
+  const live = useMemo(() => ({ pathway: s.pathway, council: activeCouncil(s) }), [s])
   // The street side is asked once, in the first row that waits for it.
   const askStreet = c.results.find(r => r.status === 'unknown' && r.note === NEED_FRONT)?.id ?? null
 
@@ -108,7 +110,7 @@ function Checks({ d }: { d: Loaded }) {
     <div className="checks">
       <DemFlag what="the checks that use ground levels (height, cut and fill, retaining walls)" />
       {/* A phone's sheet shows a few lines: the verdict leads them, and the route picker follows it (PH-33). */}
-      {!phone && <RouteControl c={c} />}
+      {!phone && <RouteControl c={live} />}
       <section className="checks-verdict" aria-live="polite" aria-label="What the checks say">
         <h3>
           <span className="cv-route">{route}:</span>{' '}
@@ -123,7 +125,7 @@ function Checks({ d }: { d: Loaded }) {
         <MiniPlan ms={c.measures} />
         {pins.length > 0 && <p className="muted small checks-mini-hint">Tap a pin to see that check in the list.</p>}
       </section>
-      {phone && <RouteControl c={c} />}
+      {phone && <RouteControl c={live} />}
       {c.pathway === 'cdc' && (
         <p className="checks-land" role="note">
           {/* "section 10.7 planning certificate" explains itself on hover, focus or a tap. */}
@@ -302,7 +304,7 @@ export function CheckRow({ r, n, placed = false, differ, children }: { r: CheckR
 }
 
 /** The approval route as one control: "CDC | DA with [council]". */
-function RouteControl({ c }: { c: ChecksData }) {
+function RouteControl({ c }: { c: Pick<ChecksData, 'pathway' | 'council'> }) {
   const fromMap = useMap(st => mapCouncil(st.place?.planning))
   const pick = useRef<HTMLSelectElement>(null)
   // DA was picked with no council to check against: the switch can't move, so it says why (it used to do nothing visible).

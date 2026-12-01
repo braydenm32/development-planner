@@ -64,11 +64,21 @@ export function finishedContours(survey: Survey, natural: Heightfield, finished:
   return value
 }
 
+/** The contours without the one thing that isn't plain data, so they can come from a background worker. */
+export type PlainContours = Omit<FinishedContours, 'changedAt'>
+
+const changedOn = (natural: Heightfield, finished: Heightfield) => (x: number, y: number) => Math.abs(finished.sample(x, y) - natural.sample(x, y)) > CHANGED
+
+/** Contours worked out elsewhere for this finished ground (src/plan/earth.worker.ts), the same as working them out here: the next to ask gets them. */
+export function seedFinishedContours(survey: Survey, natural: Heightfield, finished: Heightfield, walls: WallStrip[], plain: PlainContours): void {
+  cache.set(finished, { survey, natural, walls, value: { ...plain, changedAt: changedOn(natural, finished) } })
+}
+
 function build(survey: Survey, natural: Heightfield, finished: Heightfield, walls: WallStrip[]): FinishedContours {
   const { minor, major } = contourInterval(survey)
   const isMajor = (z: number) => Math.abs(z / major - Math.round(z / major)) < 1e-6
   const inside = (p: Vec2) => pointInPolygon(p[0], p[1], survey.boundary)
-  const changedAt = (x: number, y: number) => Math.abs(finished.sample(x, y) - natural.sample(x, y)) > CHANGED
+  const changedAt = changedOn(natural, finished)
 
   // The survey's contours, split where they pass in and out of the works, in pieces of half a grid cell.
   const keep: ContourRun[] = []

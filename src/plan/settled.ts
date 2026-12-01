@@ -70,13 +70,16 @@ export function settledPlanNow(): Plan | null {
 /**
  * `live` (the plan a caller has), but during a drag the plan as it last rested, and for the moment
  * new earthworks take to arrive, the plan the ones on show belong to. Everything worked
- * out from it in one render is worked out from the same plan.
+ * out from it in one render is worked out from the same plan. A plan that isn't the one being
+ * drawn (a shared view's, another option's, one already settled) comes back as it is.
  */
 export function useSettledPlan<P extends Plan | null>(live: P): P {
+  const now = usePlan(s => s.plan)
   const dragging = usePlan(s => s.gestureStart !== null)
   const rested = useRested(s => s.plan)
   const behind = useRested(s => s.behind)
   const held = useHeld(s => s.plan)
+  if (live !== now) return live
   if (live && held) return held as P
   return (dragging || behind) && live && rested ? (rested as P) : live
 }

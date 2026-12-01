@@ -142,16 +142,32 @@ export function sunFacts(s: SiteInput): SunFacts {
 // ---------------------------------------------------------------------------
 // Kept results: the last one worked out for each, by the identity of what went in.
 
-function lastOne<T>(fn: (s: SiteInput) => T): (s: SiteInput) => T {
+interface Kept<T> {
+  (s: SiteInput): T
+  /** Whether the result for this input is already here. */
+  has(s: SiteInput): boolean
+  /** A result worked out elsewhere for this input (a background worker's, src/plan/earthAway.ts), the same as working it out here. */
+  seed(s: SiteInput, out: T): void
+}
+
+function lastOne<T>(fn: (s: SiteInput) => T): Kept<T> {
   let last: { s: SiteInput; out: T } | null = null
-  return s => {
+  const has = (s: SiteInput) => {
     const l = last?.s
     const north = mapNorthNow()?.trueNorth
-    if (l && l.north === north && l.plan === s.plan && l.boundary === s.boundary && l.origin === s.origin && l.ground === s.ground && l.date.year === s.date.year && l.date.month === s.date.month && l.date.day === s.date.day) return last!.out
+    return !!l && l.north === north && l.plan === s.plan && l.boundary === s.boundary && l.origin === s.origin && l.ground === s.ground && l.date.year === s.date.year && l.date.month === s.date.month && l.date.day === s.date.day
+  }
+  const kept = (s: SiteInput) => {
+    if (has(s)) return last!.out
     const out = fn(s)
-    last = { s: { ...s, north }, out }
+    last = { s: { ...s, north: mapNorthNow()?.trueNorth }, out }
     return out
   }
+  kept.has = has
+  kept.seed = (s: SiteInput, out: T) => {
+    last = { s: { ...s, north: mapNorthNow()?.trueNorth }, out }
+  }
+  return kept
 }
 
 export const keptShadowDiagram = lastOne(shadowDiagram)
