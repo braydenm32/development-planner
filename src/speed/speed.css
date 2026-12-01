@@ -27,12 +27,12 @@
 
 .paused-chip.float {
   position: fixed;
-  top: calc(env(safe-area-inset-top, 0px) + 56px);
-  left: 50%;
+  /* Under the level and View/Edit chips, between the tool rail and the view buttons. */
+  top: calc(env(safe-area-inset-top, 0px) + 118px);
+  left: 82px;
   z-index: 7;
   height: 32px;
   margin: 0;
-  transform: translateX(-50%);
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.18);
 }
 
