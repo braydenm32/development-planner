@@ -165,6 +165,44 @@ export function zoneCover(at: Vec2, trunk: number, works: Works[], ground?: Work
   const all: Works[] = [...works]
   const dug = ground ? levelChanges(ground.natural, ground.finished, box) : []
   if (dug.length) all.push({ name: 'Cut and fill', polys: dug })
+  // Most edits (an inside wall, a door, a room's name) change nothing near a tree: the same outlines
+  // round the same tree give the answer worked out last time.
+  const key = coverKey(at, trunk, box, all)
+  const kept = coverMemo.get(key)
+  if (kept) return kept
+  const cover = zoneCoverOf(at, tpz, srz, zone, zoneArea, all)
+  if (coverMemo.size >= COVER_MEMO_MAX) coverMemo.clear()
+  coverMemo.set(key, cover)
+  return cover
+}
+
+/** Answers kept by what they were worked out from (a tree, and the outlines that reach its zone's box). */
+const coverMemo = new Map<string, ZoneCover>()
+const COVER_MEMO_MAX = 256
+
+function coverKey(at: Vec2, trunk: number, box: { minX: number; minY: number; maxX: number; maxY: number }, all: Works[]): string {
+  const reaches = (poly: Vec2[]) => {
+    let x0 = Infinity
+    let y0 = Infinity
+    let x1 = -Infinity
+    let y1 = -Infinity
+    for (const [x, y] of poly) {
+      if (x < x0) x0 = x
+      if (x > x1) x1 = x
+      if (y < y0) y0 = y
+      if (y > y1) y1 = y
+    }
+    return x0 <= box.maxX && x1 >= box.minX && y0 <= box.maxY && y1 >= box.minY
+  }
+  const parts: string[] = [`${at[0]},${at[1]},${trunk}`]
+  for (const w of all) {
+    const near = w.polys.filter(reaches)
+    if (near.length) parts.push(`${w.name}:${near.map(poly => poly.map(q => `${q[0]},${q[1]}`).join(' ')).join('/')}`)
+  }
+  return parts.join(';')
+}
+
+function zoneCoverOf(at: Vec2, tpz: number, srz: number, zone: Vec2[], zoneArea: number, all: Works[]): ZoneCover {
   const hits = all.map(w => ({ w, overlap: overlapArea(zone, w.polys) })).filter(x => x.overlap >= 0.01)
   const parts: ZoneCover['parts'] = []
   let covered = 0
