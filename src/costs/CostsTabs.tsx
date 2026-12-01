@@ -496,8 +496,9 @@ function MaterialRows({ d, detail = false }: { d: Loaded; detail?: boolean }) {
                 const dv = deltas[g][o.id]
                 return (
                   <button key={o.id} className={`cm-chip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => commit(x => ({ ...x, choices: { ...x.choices, [g]: o.id } }))}>
-                    {o.label}
-                    {!on && Math.round(dv) !== 0 && <em className="tnum">{delta(dv)}</em>}
+                    <span>{o.label}</span>
+                    {/* Its line is kept when there's nothing to say, so the chips stay the same size. */}
+                    {!on && Math.round(dv) !== 0 ? <em className="tnum">{delta(dv)}</em> : <em aria-hidden="true">{'\u00a0'}</em>}
                   </button>
                 )
               })}
@@ -642,7 +643,8 @@ function ChoiceNote({ g, e }: { g: ChoiceGroup; e: Estimate }) {
       ? `Scales ${lines.map(l => l.label.toLowerCase()).join(', ')}: ${money(lines.reduce((t, l) => t + l.amount, 0))} now.`
       : lines.map(l => (l.missing ? `${l.label}: ${l.missing.toLowerCase()}.` : `${l.label}: ${qtyText(l)} at ${l.rate === null ? '' : rateText(l.rate, l.unit)}, ${money(l.amount)}.`)).join(' ')
   return (
-    <p className="muted small">
+    // Two lines kept for it, whatever is picked: a shorter or longer note never moves the rows below.
+    <p className={`muted small${g === 'finish' ? '' : ' cm-note'}`}>
       {words}
       {quoted.length > 0 && ` ${quoted.length === lines.length ? 'It is' : 'Part is'} quoted, so a change here doesn’t move the quote.`}
       {g === 'finish' && ` Rough guides per m² of the house itself: ${guidesText()} (co-architecture’s 2026 NSW figures for a new house, fees taken out).${e.housePerM2 === null ? '' : ` This design: ${money(e.housePerM2)}.`}`}

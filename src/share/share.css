@@ -46,6 +46,18 @@
   margin: 0;
 }
 
+/* A note that turns into another in the same room (DA pack's site address): the two share one cell. */
+.app-shell .sh-callout.steady-note {
+  display: grid;
+}
+
+.app-shell .sh-callout.steady-note > [role='note'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
 /* ---- Plans (PDF) ---- */
 
 .app-shell .pdf-pages {

@@ -6,7 +6,7 @@
 
 import { DemFlag } from '../../map/DemNotes'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Num, Select } from '../../components/fields'
+import { Num, Select, SteadyNote } from '../../components/fields'
 import type { Measures } from '../../checks/measure'
 import { CDC_LAND, CDC_LAND_MAPPED, controlCount, NEED_FRONT, notChecked } from '../../checks/rules'
 import { setTreeRemoval, useUnsizedTrees } from '../../checks/siteTrees'
@@ -463,7 +463,7 @@ function LotFacts({ m, s, council, pathway, open, onToggle }: { m: Measures; s: 
             onChange={v => setCheckSettings({ rearEdge: v < 0 ? undefined : v })}
           />
           <Num label="Lot width at the building line" value={s.lotWidth ?? 0} unit="m" decimals={2} min={0} unset="Not set" onCommit={v => setCheckSettings({ lotWidth: v > 0 ? v : undefined })} />
-          {s.lotWidth === undefined && <div className="muted small">Not set: side setbacks show the result for both ways of reading it.</div>}
+          <SteadyNote which={s.lotWidth === undefined ? 0 : 1} notes={['Not set: side setbacks show the result for both ways of reading it.', 'Side setbacks are read at this width.']} />
           <div className="muted small">Survey boundary {m.lotArea.toFixed(1)} m²</div>
           <Num label="Title area" value={s.titleArea ?? m.lotArea} unit="m²" decimals={1} min={1} onCommit={v => setCheckSettings({ titleArea: v })} />
           <Num label="LEP height limit" value={height} unit="m" decimals={1} min={0} onCommit={v => setCheckSettings({ lepHeight: v > 0 ? v : undefined })} />

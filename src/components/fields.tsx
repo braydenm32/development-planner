@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Termed } from '../guide/Term'
 import { announce, typedWords } from '../a11y/announce'
 import { settled } from './fieldKeys'
@@ -254,5 +254,22 @@ export function TextField({ label, value, onCommit, selectOn = 0 }: { label: str
         }}
       />
     </label>
+  )
+}
+
+/**
+ * Notes that take turns in one place (one while a value isn't set, another once it is): the place
+ * keeps the room of the longest, so a note coming or going never moves the fields under it.
+ * `which` is the one showing; the others are kept out of sight and unread.
+ */
+export function SteadyNote({ which, notes, className = 'muted small' }: { which: number; notes: ReactNode[]; className?: string }) {
+  return (
+    <div className={`steady-note ${className}`}>
+      {notes.map((n, i) => (
+        <div key={i} className={i === which ? undefined : 'off'} aria-hidden={i === which ? undefined : true}>
+          {n}
+        </div>
+      ))}
+    </div>
   )
 }

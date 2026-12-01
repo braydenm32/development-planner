@@ -16,6 +16,40 @@
   color: var(--muted);
 }
 
+/* Notes that take turns in one place keep the room of the longest (fields.tsx, SteadyNote). */
+.steady-note {
+  display: grid;
+}
+
+.steady-note > * {
+  grid-area: 1 / 1;
+}
+
+.steady-note > .off {
+  visibility: hidden;
+}
+
+/* What a box will do ("= 900 mm") or why it can't take a value floats just under the box, over the
+   gap to the next field, instead of taking a line of its own: it never moves the fields below it,
+   so a click aimed at the next box lands there. Clicks go through it. */
+.num {
+  position: relative;
+}
+
+.num > .num-hint {
+  position: absolute;
+  top: calc(100% + 1px);
+  right: 0;
+  z-index: 3;
+  max-width: 100%;
+  padding: 0 4px;
+  border-radius: var(--r, 3px);
+  background: var(--panel, #ffffff);
+  font-size: 11.5px;
+  line-height: 14px;
+  pointer-events: none;
+}
+
 .num-hint.bad {
   color: var(--danger);
   font-weight: 600;
