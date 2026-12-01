@@ -19,12 +19,15 @@ export interface GhostBox {
 
 /**
  * Each straight run of each suggestion as a box. A cut wall rises from the levelled ground to the
- * ground it holds back; a fill wall drops from the levelled ground by its height.
+ * ground it holds back; a fill wall drops from the levelled ground by its height. The step between
+ * two of the house's own pads stands under the house, so it has no box: a box there would stand in
+ * the rooms. (Suggestions across a driveway or inside the house are already taken out where
+ * they're worked out, src/grading/walls.ts.)
  */
-export function ghostBoxes(suggestions: Pick<WallSuggestion, 'key' | 'path' | 'kind' | 'level' | 'height' | 'engineer'>[], refZ: number): GhostBox[] {
+export function ghostBoxes(suggestions: Pick<WallSuggestion, 'key' | 'path' | 'kind' | 'level' | 'height' | 'engineer' | 'step'>[], refZ: number): GhostBox[] {
   const out: GhostBox[] = []
   for (const s of suggestions) {
-    if (s.height < 0.05) continue
+    if (s.height < 0.05 || s.step) continue
     const base = s.kind === 'cut' ? s.level : s.level - s.height
     for (let i = 0; i + 1 < s.path.length; i++) {
       const [a, b]: [Vec2, Vec2] = [s.path[i], s.path[i + 1]]

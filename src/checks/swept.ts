@@ -3,7 +3,7 @@
 // path and the search are src/plan/swept.ts; the rows read its results the way the crossing
 // checks read src/plan/crossing.ts. Each says it plainly first, the standard's car after.
 
-import { CLEARANCE, DOOR_CLEARANCE, MAX_MOVES, type DesignCar, type SweptHit, type SweptPath } from '../plan/swept'
+import { CLEARANCE, DOOR_CLEARANCE, MAX_MOVES, minRadius, type DesignCar, type Obstacle, type SweptHit, type SweptPath } from '../plan/swept'
 import type { CheckResult, CheckStatus, Source } from './types'
 
 export const SWEPT_CHECKS = ['drive-swept', 'drive-leave'] as const
@@ -57,7 +57,11 @@ export function sweptChecks(s: SweptPath, suffix = '', battleAxe = false): Check
       limit: LIMIT,
       note: [
         hit && hit.kind === 'tree' ? 'Move the drive, or mark the tree for removal (Site › Features).' : null,
-        hit && hit.kind !== 'tree' ? 'Widen the drive or the door, or move what’s in the way: the red on the plan (Design › Driveway) shows where.' : null,
+        hit?.implied
+          ? 'That wall isn’t drawn, but the earthworks need it there: where the levelled ground stops in a vertical edge, someone has to build a wall. Change the levels or the edge so it isn’t needed, or move the drive.'
+          : hit && hit.kind !== 'tree'
+            ? 'Widen the drive or the door, or move what’s in the way: the red on the plan (Design › Driveway) shows where.'
+            : null,
         !hit && tight.length > 1 ? `Also ${tight.slice(1).map(hitText).join('; ')}.` : null,
         run.offPaving ? 'A tyre leaves the paving on the lot: widen the drive where the plan shows it, or pave the corner.' : null,
         `${first(carText(car))} driven from the street end down the drive’s centreline${site.door ? ', square in through the garage door and parked with its back bumper clear of the door' : ', parked on the drive just short of its garage end (no garage door found at its garage end)'}. Backing out retraces the same path, so it clears the same way.`,
@@ -67,6 +71,8 @@ export function sweptChecks(s: SweptPath, suffix = '', battleAxe = false): Check
         .filter(Boolean)
         .join(' '),
       source: SWEPT_SOURCE,
+      // The retaining wall in the way, so Go to fix picks it; an implied one is fixed where the walls are listed.
+      ...(hit?.id ? { walls: [hit.id] } : hit?.implied ? { fixAt: 'walls' as const } : {}),
     },
   ]
   if (battleAxe) rows.push(leaveCheck(s, id('drive-leave'), `${car.id} car can leave forwards${suffix}`))
@@ -74,27 +80,55 @@ export function sweptChecks(s: SweptPath, suffix = '', battleAxe = false): Check
 }
 
 /** A battle-axe lot: the car turns round on the lot and leaves forwards (cl 3.16(3)). */
+/**
+ * What hems the car in where it has to turn round: the walls, corners, boundary and trees nearest
+ * where it parks (within a turning circle and a car length), nearest first, each named once.
+ */
+export function hemmedBy(s: SweptPath, most = 2): Obstacle[] {
+  const reach = minRadius(s.car) + s.car.length
+  const p = s.park.p
+  const near = (o: Obstacle) => {
+    const d: [number, number] = [o.b[0] - o.a[0], o.b[1] - o.a[1]]
+    const l2 = d[0] * d[0] + d[1] * d[1]
+    const t = l2 ? Math.max(0, Math.min(1, ((p[0] - o.a[0]) * d[0] + (p[1] - o.a[1]) * d[1]) / l2)) : 0
+    return Math.hypot(p[0] - o.a[0] - t * d[0], p[1] - o.a[1] - t * d[1]) - o.r
+  }
+  const seen = new Set<string>()
+  return s.site.obstacles
+    .map(o => ({ o, d: near(o) }))
+    .filter(x => x.d < reach)
+    .sort((a, b) => a.d - b.d)
+    .filter(x => (seen.has(x.o.label) ? false : (seen.add(x.o.label), true)))
+    .slice(0, most)
+    .map(x => x.o)
+}
+
 function leaveCheck(s: SweptPath, id: string, title: string): CheckResult {
   const { car } = s
   const t = s.turn
   const limit = 'Vehicles can leave the lot in a forward direction'
-  if (!t)
+  if (!t) {
+    const hem = hemmedBy(s)
+    const wall = hem.find(o => o.id)
     return {
       id,
       title,
       status: 'fail',
-      value: `No way found to turn ${car.id === 'B85' ? 'an ordinary' : 'a large'} car round on the paving in up to ${MAX_MOVES} moves`,
+      value: `No way found to turn ${car.id === 'B85' ? 'an ordinary' : 'a large'} car round on the paving in up to ${MAX_MOVES} moves${hem.length ? `: hemmed in by ${hem.map(o => o.label).join(' and ')}` : ''}`,
       limit,
       note: `On a battle-axe lot the car has to be able to turn round and drive out forwards. Draw a turning bay beside the garage or the drive (an Outdoor area, type Slab or Driveway) big enough for ${carText(car)} to back into and drive out of. Searched: backing out of the garage and shuffling forwards and back at up to full lock, its tyres on the paving and clear of walls, the boundary, trees and retaining walls.`,
       source: LEAVE_SOURCE,
+      ...(wall?.id ? { walls: [wall.id] } : {}),
     }
+  }
   const many = t.moves > 3
   const status: CheckStatus = t.tight || many ? 'warn' : 'pass'
+  const tightBy = t.tight ? t.run.hits[0] : undefined
   return {
     id,
     title,
     status,
-    value: `Backs out, turns and drives out forwards in ${t.moves} moves${t.tight ? ', but only passing closer than the room to leave' : ''}`,
+    value: `Backs out, turns and drives out forwards in ${t.moves} moves${t.tight ? `, but only passing closer than the room to leave${tightBy ? ` to ${tightBy.label}` : ''}` : ''}`,
     limit,
     note: [
       t.tight ? `It only fits passing something closer than ${mm(CLEARANCE)}: give the turning bay more room.` : null,
@@ -104,6 +138,7 @@ function leaveCheck(s: SweptPath, id: string, title: string): CheckResult {
       .filter(Boolean)
       .join(' '),
     source: LEAVE_SOURCE,
+    ...(tightBy?.id ? { walls: [tightBy.id] } : {}),
   }
 }
 

@@ -6,7 +6,8 @@ import { pointInPolygon, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { bearingName } from '../lib/terrain'
 import { buildingOutline, planarFaces } from './geometry'
-import { houseWalls, isRetaining, sortedLevels, toSite, type Plan, type Wall } from './model'
+import { houseWalls, isRetaining, sortedLevels, toSite, wallLength, type Plan, type Wall } from './model'
+import { runsById } from './retainJoin'
 import { ringsCentre } from './placement'
 
 /** A wall this close to the boundary (m) is a boundary wall. */
@@ -36,18 +37,31 @@ export function retainingNames(plan: Plan, survey: Pick<Survey, 'origin' | 'boun
     const face = planarFaces(plan.walls.filter(w => w.level === r.level)).find(f => f.area > 0 && pointInPolygon(r.at[0], r.at[1], f.pts))
     return { name: r.name, level: r.level, ring: face?.pts ?? null, at: r.at }
   })
-  const names = new Map<string, string>()
-  for (const w of walls) names.set(w.id, nameOf(w))
+  // A wall turning corners (pieces joined end to end, src/plan/retainJoin.ts) is one wall, with one
+  // name: its longest stretch's.
+  const runs = runsById(plan)
+  const byWall = new Map(walls.map(w => [w.id, w]))
+  const named = new Map<string, string>()
+  const keyOf = (id: string) => (runs.get(id) ?? [id])[0]
+  for (const w of walls) {
+    const k = keyOf(w.id)
+    if (named.has(k)) continue
+    const pieces = (runs.get(w.id) ?? [w.id]).map(id => byWall.get(id)!).filter(Boolean)
+    const longest = pieces.reduce((a, b) => (wallLength(b) > wallLength(a) ? b : a), pieces[0] ?? w)
+    named.set(k, nameOf(longest))
+  }
   // Number any that read the same, in the order they were drawn.
   const counts = new Map<string, number>()
-  for (const n of names.values()) counts.set(n, (counts.get(n) ?? 0) + 1)
+  for (const n of named.values()) counts.set(n, (counts.get(n) ?? 0) + 1)
   const seen = new Map<string, number>()
-  for (const [id, n] of names)
+  for (const [k, n] of named)
     if ((counts.get(n) ?? 0) > 1) {
-      const k = (seen.get(n) ?? 0) + 1
-      seen.set(n, k)
-      names.set(id, `${n} (${k})`)
+      const c = (seen.get(n) ?? 0) + 1
+      seen.set(n, c)
+      named.set(k, `${n} (${c})`)
     }
+  const names = new Map<string, string>()
+  for (const w of walls) names.set(w.id, named.get(keyOf(w.id))!)
   return names
 
   function nameOf(w: Wall): string {

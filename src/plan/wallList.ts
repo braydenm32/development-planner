@@ -12,10 +12,25 @@ import { ringsCentre } from './placement'
 import type { RetainingProfile, Side } from './retaining'
 import { houseRings } from './retaining'
 import { retainingNames } from './wallNames'
+import { runsById, wallCopies } from './retainJoin'
 
 /** One row of the list: a wall that's drawn, or one suggested (or implied by the earthworks) that Add would draw. */
 export type WallRow =
-  | { kind: 'drawn'; id: string; name: string; height: number; length: number; profile: RetainingProfile }
+  | {
+      kind: 'drawn'
+      /** Its tallest stretch: the one a click picks. */
+      id: string
+      name: string
+      height: number
+      length: number
+      profile: RetainingProfile
+      /** Every stretch of it, in order: a wall turning corners is one wall (src/plan/retainJoin.ts). */
+      ids: string[]
+      /** How many corners it turns. */
+      corners: number
+      /** A stretch of it lies along another wall for most of its length (drawn twice): which, and that wall's id. */
+      copy?: { id: string; of: string }
+    }
   | {
       kind: 'suggested' | 'implied'
       id: string
@@ -41,8 +56,36 @@ export function wallRows(plan: Plan, survey: Pick<Survey, 'origin' | 'boundary'>
   // Named with the drawn walls, as they would be once added.
   const temp = extra.flatMap(x => (x.main ? [x.main] : []))
   const names = retainingNames({ ...plan, walls: [...plan.walls, ...temp] }, survey)
+  // The drawn walls, one row for each wall however many corners it turns.
+  const runs = runsById(plan)
+  const copies = new Map(wallCopies(plan).map(c => [c.copy, c.of]))
+  const byId = new Map(drawn.map(p => [p.wall.id, p]))
+  const done = new Set<string>()
+  const drawnRows: WallRow[] = []
+  for (const p of drawn) {
+    if (done.has(p.wall.id)) continue
+    const run = (runs.get(p.wall.id) ?? [p.wall.id]).filter(id => byId.has(id))
+    for (const id of run) done.add(id)
+    const profs = run.map(id => byId.get(id)!)
+    const top = profs.reduce((a, b) => (b.maxHeight > a.maxHeight ? b : a))
+    const first = profs[0].wall
+    const last = profs[profs.length - 1].wall
+    const closed = profs.length > 2 && Math.hypot(first.a[0] - last.b[0], first.a[1] - last.b[1]) < 0.01
+    const copyId = run.find(id => copies.has(id))
+    drawnRows.push({
+      kind: 'drawn',
+      id: top.wall.id,
+      name: names.get(top.wall.id) ?? 'Retaining wall',
+      height: top.maxHeight,
+      length: profs.reduce((t, x) => t + x.length, 0),
+      profile: top,
+      ids: run,
+      corners: closed ? profs.length : profs.length - 1,
+      ...(copyId ? { copy: { id: copyId, of: copies.get(copyId)! } } : {}),
+    })
+  }
   const rows: WallRow[] = [
-    ...drawn.map((p): WallRow => ({ kind: 'drawn', id: p.wall.id, name: names.get(p.wall.id) ?? 'Retaining wall', height: p.maxHeight, length: p.length, profile: p })),
+    ...drawnRows,
     ...extra.map(
       (x): WallRow => ({
         kind: x.kind,
@@ -58,7 +101,7 @@ export function wallRows(plan: Plan, survey: Pick<Survey, 'origin' | 'boundary'>
   return rows.sort((a, b) => b.height - a.height)
 }
 
-/** What the list's head counts: drawn, suggested and implied walls side by side (FL-08). */
+/** What the list's head counts: drawn, suggested and implied walls side by side (FL-08). A wall turning corners counts once. */
 export function wallCounts(rows: WallRow[], over: (h: number) => boolean) {
   const of = (k: WallRow['kind']) => rows.filter(r => r.kind === k)
   const count = (k: WallRow['kind']) => ({ n: of(k).length, length: of(k).reduce((t, r) => t + r.length + (r.kind === 'drawn' ? 0 : r.returns.reduce((u, v) => u + v, 0)), 0), tall: of(k).filter(r => over(r.height)).length })

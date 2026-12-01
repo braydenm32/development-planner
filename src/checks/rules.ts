@@ -26,6 +26,7 @@ import { WOLLONGONG } from './councils/wollongong'
 import { lepValue, lepSource, noMapWords } from './lep'
 import { crossingChecks, isDriveCheck } from './crossing'
 import { allSweptChecks } from './swept'
+import { meetAtEnds, sideBySide } from '../plan/retainJoin'
 import { battersText, isRetained } from '../plan/batters'
 import { GFA_CAR_SPACE } from '../plan/keyNumbers'
 import { m2 as floorM2, siteM2 } from '../shell/format'
@@ -560,9 +561,9 @@ function housingCode(ms: Measures): CheckResult[] {
     status: tall.length ? 'warn' : 'pass',
     value: wallsValue(ms),
     limit: `Over ${ENGINEER_TEXT} needs a professional engineer’s certificate; no taller than the cut or fill they hold`,
-    note: [tall.length ? `${tall.length} wall${tall.length > 1 ? 's' : ''} over ${ENGINEER_TEXT}${impliedWords(tall)}: allowed with an engineer’s certificate.` : '', impliedNote(ms), drivesNote(ms)].filter(Boolean).join(' ') || undefined,
+    note: [tall.length ? `${tall.length} wall${tall.length > 1 ? 's' : ''} over ${ENGINEER_TEXT}${impliedWords(tall)}: allowed with an engineer’s certificate. ${wallList(tall)}.` : '', impliedNote(ms), drivesNote(ms)].filter(Boolean).join(' ') || undefined,
     source: HC('cl 3.30'),
-    walls: tall.filter(w => !w.implied).map(w => w.id),
+    walls: [...tall].sort((a, b) => b.height - a.height).filter(w => !w.implied).map(w => w.id),
   })
   if (ms.walls.length > 1) out.push(wallSpacing(ms))
 
@@ -653,7 +654,16 @@ function wallsValue(ms: Measures): string {
   if (!every.length) return 'None'
   const top = every.reduce((a, b) => (b.height > a.height ? b : a))
   const n = ms.implied.length
-  return `Tallest holds back ${m(top.height)}${top.implied ? ' (implied)' : n ? `; ${n} more implied` : ''}`
+  // Which wall it is, by the name Design › Ground › Retaining walls gives it.
+  const name = top.name ? `: ${top.name}` : ''
+  return `Tallest holds back ${m(top.height)}${top.implied ? ` (implied)${name}` : `${name}${n ? `; ${n} more implied` : ''}`}`
+}
+
+/** Walls by name, tallest first, with what each holds back: "West wall by Living, 1.48 m; North yard wall, 0.90 m (implied)". */
+function wallList(walls: WallNumbers[], most = 4): string {
+  const sorted = [...walls].sort((a, b) => b.height - a.height)
+  const one = (w: WallNumbers) => `${w.name ?? 'A retaining wall'}, ${m(w.height)}${w.implied ? ' (implied, not drawn yet)' : ''}`
+  return `${sorted.slice(0, most).map(one).join('; ')}${sorted.length > most ? `; and ${sorted.length - most} more` : ''}`
 }
 
 /** ", 2 of them implied" after a count of walls, where some (or all) aren't drawn. */
@@ -690,7 +700,9 @@ export function wallChains(walls: Pick<WallNumbers, 'a' | 'b'>[]): number[] {
   const root = (i: number): number => (chain[i] === i ? i : (chain[i] = root(chain[i])))
   walls.forEach((w, i) =>
     walls.forEach((v, j) => {
-      if (j > i && segGap(w.a, w.b, v.a, v.b) <= TOUCHING) chain[root(j)] = root(i)
+      // Touching, or an end stopping just short of the other at a corner (or end to end): one
+      // structure there. Walls running side by side never are, however close.
+      if (j > i && !sideBySide(w, v) && (segGap(w.a, w.b, v.a, v.b) <= TOUCHING || meetAtEnds(w, v, walls))) chain[root(j)] = root(i)
     }),
   )
   return walls.map((_, i) => root(i))
@@ -699,27 +711,50 @@ export function wallChains(walls: Pick<WallNumbers, 'a' | 'b'>[]): number[] {
 function wallSpacing(ms: Measures): CheckResult {
   const close: { i: number; j: number; gap: number }[] = []
   const chains = wallChains(ms.walls)
+  const copyOf = (i: number, j: number) => ms.walls[i].copyOf === ms.walls[j].id || ms.walls[j].copyOf === ms.walls[i].id
+  const copies: { copy: number; of: number }[] = []
   ms.walls.forEach((w, i) =>
     ms.walls.forEach((v, j) => {
-      if (j <= i || chains[i] === chains[j]) return
+      if (j <= i) return
+      // A wall drawn twice is said as that, whatever the gap: its card has Remove the copy.
+      if (copyOf(i, j)) {
+        copies.push(ms.walls[i].copyOf === v.id ? { copy: i, of: j } : { copy: j, of: i })
+        return
+      }
+      if (chains[i] === chains[j]) return
       const gap = segGap(w.a, w.b, v.a, v.b)
       if (gap > TOUCHING && gap + 1e-6 < CDC_WALL_SPACING) close.push({ i, j, gap })
     }),
   )
   close.sort((x, y) => x.gap - y.gap)
+  // One line per pair of walls: a wall turning corners is one wall, however many pieces of it come close.
+  const seen = new Set<string>()
+  const closest = close.filter(c => {
+    const key = [chains[c.i], chains[c.j]].sort().join(':')
+    return !seen.has(key) && !!seen.add(key)
+  })
   const name = (i: number) => ms.walls[i].name ?? `Wall ${i + 1}`
-  const pairs = close.map(c => `${name(c.i)} and ${name(c.j)}, ${m(c.gap)}`)
+  const pairs = closest.map(c => `${name(c.i)} and ${name(c.j)}, ${m(c.gap)}`)
+  const twice = copies.map(c => `${name(c.copy)} lies along ${name(c.of)}, drawn twice`)
+  const value = [close.length ? `${pairs.slice(0, 3).join('; ')}${pairs.length > 3 ? `; and ${pairs.length - 3} more` : ''} apart` : '', ...twice].filter(Boolean).join('; ')
+  const bad = close.length + copies.length > 0
   return {
     id: 'hc-retaining-gap',
     title: 'Space between retaining walls',
-    status: close.length ? 'fail' : 'pass',
-    value: close.length ? `${pairs.slice(0, 3).join('; ')}${pairs.length > 3 ? `; and ${pairs.length - 3} more` : ''} apart` : 'Every pair at least 2 m apart, or joined',
+    status: bad ? 'fail' : 'pass',
+    value: bad ? value : 'Every pair at least 2 m apart, or joined',
     limit: `At least ${m(CDC_WALL_SPACING)} apart`,
-    note: close.length
-      ? 'Move the walls apart, or join them into one wall, under Design › Ground › Retaining walls. Walls that meet, end to end or at a corner, count as one wall, however far they run.'
-      : 'Walls that meet, end to end or at a corner, count as one wall, however far they run.',
+    note: [
+      close.length
+        ? 'Move the walls apart, or join them into one wall, under Design › Ground › Retaining walls. Walls that meet, end to end or at a corner, count as one wall, however far they run.'
+        : 'Walls that meet, end to end or at a corner, count as one wall, however far they run.',
+      copies.length ? `A wall drawn twice is counted twice in the estimate: ${copies.length === 1 ? 'its card has' : 'each copy’s card has'} Remove the copy.` : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
     source: HC('cl 3.30'),
-    walls: [...new Set(close.flatMap(c => [ms.walls[c.i].id, ms.walls[c.j].id]))],
+    // The copies first, then the closest pair: Go to fix picks the first.
+    walls: [...new Set([...copies.map(c => ms.walls[c.copy].id), ...close.flatMap(c => [ms.walls[c.i].id, ms.walls[c.j].id])])],
   }
 }
 
@@ -1046,8 +1081,8 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
           !bad.length
             ? ''
             : rw.engineer
-              ? `${bad.length} wall${many} over these heights${impliedWords(bad)}, so ${bad.length > 1 ? 'they need' : 'it needs'} a professional engineer’s design.`
-              : `${bad.length} wall${many} over the limit${impliedWords(bad)}${eng.length ? `; walls over ${len(rw.tall!.over)} ${rw.tall!.note}` : ''}.`,
+              ? `${bad.length} wall${many} over these heights${impliedWords(bad)}, so ${bad.length > 1 ? 'they need' : 'it needs'} a professional engineer’s design. ${wallList(bad)}.`
+              : `${bad.length} wall${many} over the limit${impliedWords(bad)}${eng.length ? `; walls over ${len(rw.tall!.over)} ${rw.tall!.note}` : ''}. ${wallList(bad)}.`,
           flagged.length
             ? `${flagged.length === 1 ? 'One wall holds' : `${flagged.length} walls hold`} back over ${ENGINEER_TEXT} and ${flagged.length === 1 ? 'is' : 'are'} within this council’s heights: the planner still flags ${flagged.length === 1 ? 'it' : 'them'} for an engineer, the ${ENGINEER_SOURCE} figure it uses everywhere.`
             : '',
@@ -1057,7 +1092,7 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
           .filter(Boolean)
           .join(' ') || undefined,
       source: cite(c, rw.source),
-      walls: bad.filter(w => !w.implied).map(w => w.id),
+      walls: [...bad].sort((a, b) => b.height - a.height).filter(w => !w.implied).map(w => w.id),
     })
   }
 

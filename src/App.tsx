@@ -484,9 +484,9 @@ export default function App() {
                   <li>
                     <i style={{ background: rgbCss(WORKS_GROUND_RGB) }} /> Ground left as it is
                   </li>
-                  {!!suggested?.length && (
+                  {suggested?.some(s => !s.step) && (
                     <li>
-                      <i style={{ background: '#a85f00', opacity: 0.55 }} /> Suggested retaining wall
+                      <i style={{ background: '#a85f00', opacity: 0.55 }} /> Retaining wall suggested, not added yet
                     </li>
                   )}
                   <li>

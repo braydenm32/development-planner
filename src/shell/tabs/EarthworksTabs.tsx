@@ -103,7 +103,7 @@ export function DrivewayTab() {
             <DrivewayLevels plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} />
             <DriveVolumes plan={d.plan} earth={d.earth} areaId={a.id} />
             <DrivewayCrossing plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} />
-            <DrivewaySwept plan={d.plan} area={a} survey={d.survey} />
+            <DrivewaySwept plan={d.plan} area={a} survey={d.survey} earth={d.earth} />
             <DrivewayGrade plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} />
           </div>
         )

@@ -176,6 +176,33 @@ describe('retaining walls 2 m apart (Housing Code cl 3.30)', () => {
     expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [12, -1.5], [12, -8])])!.status).toBe('pass')
   })
 
+  it('passes walls whose ends stop just short of each other at a corner: they’re one structure there', () => {
+    // Ends 0.11 m and 0.13 m apart, as walls drawn round a pad's corners often are.
+    expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [12.13, -1.61], [12.13, -8])])!.status).toBe('pass')
+    expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [12.3, -1.5], [20, -1.5])])!.status).toBe('pass')
+    // Round a corner, both stopping short of it (ends 1.1 m apart), as walls added round a pad's corner do.
+    expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [13.02, -1.97], [13.04, -8])])!.status).toBe('pass')
+    // Side by side they still fail, however their ends line up.
+    expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [0.2, -2.9], [12.2, -2.9])])!.status).toBe('fail')
+  })
+
+  it('names a pair once, however many pieces of a wall turning corners come close', () => {
+    // A U-shaped wall of three pieces, and a straight one 1.2 m inside it near two of them.
+    const u = [rw('u1', [0, -1.5], [0, -9]), rw('u2', [0, -9], [12, -9]), rw('u3', [12, -9], [12, -1.5])]
+    const r = gap([...u, rw('in', [1.2, -2], [1.2, -7.8])])!
+    expect(r.status).toBe('fail')
+    expect(r.value).not.toContain(';')
+    expect(r.value).toMatch(/, 1\.20 m apart$/)
+  })
+
+  it('says a wall drawn twice is drawn twice, and points at the copy', () => {
+    const r = gap([rw('a', [0, -1.5], [12, -1.5]), rw('copy', [0, -1.62], [12, -1.62])])!
+    expect(r.status).toBe('fail')
+    expect(r.value).toMatch(/lies along .*, drawn twice$/)
+    expect(r.walls![0]).toBe('copy')
+    expect(r.note).toContain('Remove the copy')
+  })
+
   it('isn’t a row with one wall or none', () => {
     expect(gap([rw('a', [0, -1.5], [12, -1.5])])).toBeUndefined()
     expect(gap([])).toBeUndefined()

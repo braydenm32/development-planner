@@ -13,6 +13,7 @@ import { faceAround, levelsBeside, offsetPolygon, planarFaces, type Face } from 
 import { levelSummaries } from './keyNumbers'
 import { areaKind, floorRL, type AreaKind, type Opening, type Plan, type Roof, type Wall } from './model'
 import type { RetainingProfile } from './retaining'
+import { wallCopies } from './retainJoin'
 import { topsoilStrip, type Topsoil } from './topsoil'
 import type { ImpliedTotals } from '../grading/implied'
 import { isGarageRoom, roomIsGarage, roomWet, WET_ROOMS, wetRoomOf, type WetRoom } from './roomTypes'
@@ -43,6 +44,8 @@ export interface RetainingSet extends Counted {
   length: number
   /** Most ground held back, ground to ground (m). */
   maxHeight: number
+  /** Walls here that lie along another, drawn twice (wallCopies): both are counted. */
+  copies?: number
 }
 
 export interface DesignQuantities {
@@ -392,6 +395,13 @@ export function designQuantities(
     c.length += p.length
     c.maxHeight = Math.max(c.maxHeight, p.maxHeight)
     c.ids.push(p.wall.id)
+  }
+  for (const { copy } of wallCopies(plan)) {
+    const w = retaining.find(p => p.wall.id === copy)?.wall
+    if (w) {
+      const c = w.thickness < SLEEPER_MAX_THICKNESS ? retain.sleeper : retain.block
+      c.copies = (c.copies ?? 0) + 1
+    }
   }
 
   return {

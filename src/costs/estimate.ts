@@ -248,7 +248,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     const r = q.retaining[kind]
     if (!r.count) continue
     add(`retaining-${kind}`, `retaining-${kind}`, r.area, {
-      from: `${plural(r.count, 'wall')}, ${r.length.toFixed(1)} m long, holding back up to ${r.maxHeight.toFixed(2)} m`,
+      from: `${plural(r.count, 'wall')}, ${r.length.toFixed(1)} m long, holding back up to ${r.maxHeight.toFixed(2)} m${r.copies ? `; ${r.copies === 1 ? 'one looks' : `${r.copies} look`} drawn twice and counted twice: Remove the copy on its card in Design › Ground › Retaining walls` : ''}`,
       dp: 1,
       target: { kind: 'retaining', ids: r.ids },
       at: 'design/ground/retaining',

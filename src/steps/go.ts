@@ -3,6 +3,7 @@
 // fix"), or its row; a question opened in the plan's list to answer. The same helpers the panels'
 // own links use: the router, the plan's selection, src/plan/planFocus.ts and the checks' pins.
 
+import { goToFix } from '../checks/goFix'
 import { revealCheck } from '../checks/pointStore'
 import { askQuestion } from '../flow/questions'
 import { canvasOf, tabRoute, type AppRoute } from '../nav/route'
@@ -40,7 +41,8 @@ export function goTo(g: Go) {
     return
   }
   if (g.to === 'check') {
-    if (g.fix) navigate({ ...tabRoute(r, g.fix.area, g.fix.tab), item: g.fix.item, view: 'plan' })
+    if (g.fix?.sel || g.fix?.feature) goToFix(g.fix)
+    else if (g.fix) navigate({ ...tabRoute(r, g.fix.area, g.fix.tab), item: g.fix.item, view: 'plan' })
     else {
       // Whatever the last step picked is put down: its card would cover this check's pin (LF-09).
       navigate({ ...tabRoute(r, 'review', 'checks'), view: 'plan', sel: undefined })

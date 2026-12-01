@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { DemFlag } from '../../map/DemNotes'
 import { EarthworksSummary } from '../../grading/EarthworksSummary'
 import { addSuggestion, dismissWall } from '../../grading/actions'
+import { AddAllWalls } from '../../grading/AddAllWalls'
 import { impliedWalls } from '../../grading/implied'
 import { ENGINEER_NOTE } from '../../grading/suggest'
 import { undismissAll } from '../../grading/walls'
@@ -24,7 +25,11 @@ import { ENGINEER_TEXT, needsEngineer } from '../../checks/engineer'
 import { focusLost } from '../../a11y/rowFocus'
 import { OfferSettings } from '../../flow/OfferSettings'
 import { usePhone } from '../../phone/device'
-import { levelById, padLevelOf, sortedLevels } from '../../plan/model'
+import { levelById, sortedLevels } from '../../plan/model'
+import { besideLevel } from '../../plan/retaining'
+import { removeCopy } from '../../plan/retainJoin'
+import { retainingNames } from '../../plan/wallNames'
+import { showToast } from '../../safety/store'
 import { usePlan } from '../../plan/store'
 import { hoverWall, takeLastOpened, zoomToWall } from '../../plan/wallFocus'
 import { TYPED_DIRECTIONS, typedEnd, typedStarts, wallCounts, wallRows, type WallRow } from '../../plan/wallList'
@@ -73,6 +78,14 @@ function Walls({ d }: { d: Loaded }) {
     const row = list.current?.querySelector<HTMLElement>(`[data-wall="${CSS.escape(back)}"]`)
     ;(row ?? head.current)?.focus()
   }, [])
+  const names = useMemo(() => retainingNames(d.plan, d.survey), [d.plan, d.survey])
+  // A wall picked (on the plan, or by Go to fix from Checks): its row comes into view.
+  const picked = usePlan(s => (s.selection?.type === 'wall' ? s.selection.id : null))
+  useEffect(() => {
+    if (!picked) return
+    const row = [...(list.current?.querySelectorAll<HTMLElement>('[data-walls]') ?? [])].find(el => el.dataset.walls?.split(' ').includes(picked))
+    row?.scrollIntoView?.({ block: 'nearest' })
+  }, [picked])
   const counts = wallCounts(rows, needsEngineer)
   const tall = counts.drawn.tall + counts.suggested.tall + counts.implied.tall
   const split = d.plan.levels.length > 1
@@ -103,11 +116,12 @@ function Walls({ d }: { d: Loaded }) {
               {tall === 1 ? 'it needs' : 'they need'} a professional engineer’s certificate.
             </p>
           )}
+          <AddAllWalls list={rows.flatMap(r => (r.kind === 'drawn' ? [] : [r.suggestion]))} survey={d.survey} />
           <ul className="pick-list rw-list" ref={list} onPointerLeave={() => hoverWall(null)}>
-            {rows.map(r => (r.kind === 'drawn' ? <DrawnRow key={r.id} r={r} d={d} split={split} phone={phone} /> : <SuggestedRow key={r.id} r={r} d={d} natural={natural} />))}
+            {rows.map(r => (r.kind === 'drawn' ? <DrawnRow key={r.id} r={r} d={d} split={split} phone={phone} names={names} /> : <SuggestedRow key={r.id} r={r} d={d} natural={natural} />))}
           </ul>
           <p className="muted small">
-            Tallest first; each height is the earth it holds back, and its exposed face stands about {Math.round(RETAINING_FREEBOARD * 1000)} mm more, with its posts or footing below the low ground. Pick a drawn wall to set which side it holds back and how high{phone ? '; the plan zooms to it' : ''}. Suggested walls are dashed on the plan: Add draws one, and Undo takes it back.
+            Tallest first; each height is the earth it holds back, and its exposed face stands about {Math.round(RETAINING_FREEBOARD * 1000)} mm more, with its posts or footing below the low ground. Pick a drawn wall to set which side it holds back and how high{phone ? '; the plan zooms to it' : ''}. Suggested walls are dashed on the plan: Add draws one, Add all draws every one, and Undo takes them back.
           </p>
         </>
       ) : (
@@ -128,14 +142,19 @@ function Walls({ d }: { d: Loaded }) {
   )
 }
 
-function DrawnRow({ r, d, split, phone }: { r: Extract<WallRow, { kind: 'drawn' }>; d: Loaded; split: boolean; phone: boolean }) {
+function DrawnRow({ r, d, split, phone, names }: { r: Extract<WallRow, { kind: 'drawn' }>; d: Loaded; split: boolean; phone: boolean; names: Map<string, string> }) {
   const eng = needsEngineer(r.height)
   const wall = r.profile.wall
-  const level = split ? levelById(d.plan, padLevelOf(d.plan, wall))?.name : undefined
+  // The part of the house it's beside, when it's near one: not the level it happened to be drawn on.
+  const beside = split ? besideLevel(d.plan, wall) : null
+  const level = beside?.near ? levelById(d.plan, beside.level)?.name : undefined
+  const picked = usePlan(s => s.selection?.type === 'wall' && r.ids.includes(s.selection.id))
   return (
-    <li>
+    <li className={picked ? 'on' : undefined}>
       <button
         data-wall={r.id}
+        data-walls={r.ids.join(' ')}
+        aria-current={picked || undefined}
         onPointerEnter={() => hoverWall(r.id)}
         onFocus={() => hoverWall(r.id)}
         onBlur={() => hoverWall(null)}
@@ -148,7 +167,7 @@ function DrawnRow({ r, d, split, phone }: { r: Extract<WallRow, { kind: 'drawn' 
         <span className="rw-row-name">
           {r.name}
           <span className="muted">
-            {level ? ` · ${levelLabel(level)}` : ''} · {r.length.toFixed(1)} m
+            {level ? ` · ${levelLabel(level)}` : ''} · {r.length.toFixed(1)} m{r.corners ? ` round ${r.corners === 1 ? 'a corner' : `${r.corners} corners`}` : ''}
           </span>
         </span>
         <span className={eng ? 'warn-text' : 'muted'} title={`Holds back up to ${retainedText(r.height)}${eng ? `: an engineer is needed over ${ENGINEER_TEXT}` : ''}`}>
@@ -156,8 +175,29 @@ function DrawnRow({ r, d, split, phone }: { r: Extract<WallRow, { kind: 'drawn' 
           {eng && <span className="sr-only">, needs an engineer</span>}
         </span>
       </button>
+      {r.copy && (
+        <p className="small warn-text rw-copy">
+          Drawn twice: it lies along {names.get(r.copy.of) ?? 'another wall'}, and both are counted in the estimate.{' '}
+          <button type="button" className="link" onClick={() => removeCopyNow(r.copy!.id)}>
+            Remove the copy
+          </button>
+        </p>
+      )}
     </li>
   )
+}
+
+/** Take a wall drawn twice off the plan (one undo step), and say so. */
+function removeCopyNow(id: string) {
+  const st = usePlan.getState()
+  st.commit(p => removeCopy(p, id))
+  const after = usePlan.getState().plan
+  showToast({
+    text: 'Removed the copy. Undo brings it back.',
+    undo: () => {
+      if (usePlan.getState().plan === after) usePlan.getState().undo()
+    },
+  })
 }
 
 /** A suggested wall (or one the earthworks imply) in the list: dashed, with what Add makes, Add and Dismiss. */

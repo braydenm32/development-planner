@@ -11,10 +11,12 @@ import { useRouter } from '../nav/router'
 import { fromSite, type Plan } from '../plan/model'
 import { CLEARANCE, corners, type DesignCar, type Pose, type PoseState, type SweptPath } from '../plan/swept'
 import { useSweptPaths } from './useSweptPaths'
+import type { Earth } from '../plan/useEarthworks'
 
 interface Props {
   plan: Plan
   survey: Survey
+  earth?: Earth | null
   /** Plan frame to screen pixels. */
   S: (p: Vec2) => Vec2
 }
@@ -25,8 +27,8 @@ export function SweptPathLayer(props: Props) {
   return tab ? <Layer {...props} /> : null
 }
 
-function Layer({ plan, survey, S }: Props) {
-  const paths = useSweptPaths(plan, survey)
+function Layer({ plan, survey, earth = null, S }: Props) {
+  const paths = useSweptPaths(plan, survey, earth)
   const toScreen = (p: Vec2) => S(fromSite(p, plan.placement, survey.origin))
   /** The car's outline at each pose, as one path (one path fills their union once, without darker overlaps). */
   const outline = (car: DesignCar, poses: Pose[], grow = 0, every = 2) =>
