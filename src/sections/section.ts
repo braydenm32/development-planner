@@ -199,15 +199,47 @@ export function roofProfile(mesh: RoofMesh, a: Vec2, b: Vec2): Pt[][] {
   return runs
 }
 
-/** The ground along a line inside the block: runs of points about `step` apart (m). */
-function groundRuns(f: Heightfield, a: Vec2, b: Vec2, inside: [number, number][], step: number): Pt[][] {
+/**
+ * The ground along a line inside the block: runs of points about `step` apart (m), with a point
+ * at each face of a retaining wall the line crosses (`walls`, as spans along it), so the natural
+ * and finished runs share their stations.
+ *
+ * The finished ground is a grid, and sampling it across a retaining wall smears the wall's step
+ * over a cell or so each side: fill held level to the wall's back face would be drawn dropping
+ * away before it gets there. So within `reach` of a wall's face the finished ground carries on
+ * as it runs just beyond that (`held`), and the step falls inside the wall, where it is.
+ */
+function groundRuns(f: Heightfield, a: Vec2, b: Vec2, inside: [number, number][], step: number, walls: [number, number][] = [], reach = 0): Pt[][] {
   const len = Math.hypot(b[0] - a[0], b[1] - a[1])
-  return inside.map(([s0, s1]) =>
-    stations(s0, s1, step).map((s): Pt => {
-      const t = s / len
-      return [s, f.sample(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)]
-    }),
-  )
+  const z = (s: number) => {
+    const t = s / len
+    return f.sample(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+  }
+  return inside.map(([s0, s1]) => {
+    const faces = walls.flatMap(w => w).filter(s => s > s0 + 1e-6 && s < s1 - 1e-6)
+    const all = [...stations(s0, s1, step), ...faces].sort((p, q) => p - q).filter((s, i, xs) => i === 0 || s - xs[i - 1] > 1e-6)
+    const held = (s: number): number => {
+      const w = walls.find(([w0, w1]) => s > w0 - reach && s < w1 + reach)
+      if (!w) return z(s)
+      const [w0, w1] = w
+      // The side of the wall this point is on, and the ground just past the smear on that side.
+      const left = s <= (w0 + w1) / 2
+      const ref = left ? w0 - reach : w1 + reach
+      const back = left ? ref - step : ref + step
+      if (ref < s0 || ref > s1 || back < s0 || back > s1) return z(s)
+      // Carried on in a straight line from there to the face (and level inside the wall).
+      const to = left ? Math.min(s, w0) : Math.max(s, w1)
+      const zr = z(ref)
+      return zr + ((zr - z(back)) * Math.abs(to - ref)) / step
+    }
+    return all.map((s): Pt => [s, held(s)])
+  })
+}
+
+/** The natural ground along the same stations as the finished ground (see groundRuns). */
+function stationsOf(f: Heightfield, a: Vec2, b: Vec2, runs: Pt[][]): Pt[][] {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1])
+  return runs.map(run => run.map(([s]): Pt => [s, f.sample(a[0] + ((b[0] - a[0]) * s) / len, a[1] + ((b[1] - a[1]) * s) / len)]))
 }
 
 /** How thick the retained step between two of the house's pads is drawn (m). */
@@ -233,8 +265,6 @@ export function sectionDrawing(line: SectionLine, input: DrawingInput): SectionD
   // The ground, on the block only: outside it there is no survey to read.
   const inside = spansInside(sa, sb, [survey.boundary])
   const step = Math.max(Math.min(0.25, natural.cell / 2), len / 800)
-  const nat = groundRuns(natural, sa, sb, inside, step)
-  const fin = groundRuns(finished, sa, sb, inside, step)
   const boundaries: SectionDrawing['boundaries'] = []
   for (const [s0, s1] of inside) {
     if (s0 > 1e-6) boundaries.push({ s: s0, rl: groundAt(natural, s0) })
@@ -346,6 +376,18 @@ export function sectionDrawing(line: SectionLine, input: DrawingInput): SectionD
     if (retaining.some(r => s > r.s0 - STEP_WALL * 3 && s < r.s1 + STEP_WALL * 3)) continue
     retaining.push({ s0: s - STEP_WALL / 2, s1: s + STEP_WALL / 2, z0: st.low - 0.3, z1: st.high })
   }
+
+  // The ground, the finished ground held to the retaining walls' faces (see groundRuns).
+  const fin = groundRuns(
+    finished,
+    sa,
+    sb,
+    inside,
+    step,
+    retaining.map(r => [r.s0, r.s1]),
+    finished === natural ? 0 : finished.cell * 1.5,
+  )
+  const nat = stationsOf(natural, sa, sb, fin)
 
   // Roofs: the cut through each, from the top of its walls.
   const roofs: Pt[][] = []
