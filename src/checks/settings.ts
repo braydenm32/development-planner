@@ -34,7 +34,7 @@ export function checkedAgainst(pathway: Pathway, council: Council | null): strin
  * council list takes the focus: a DA has only the council's rules to check against, so the switch
  * stays on CDC until one is picked (LF-22, PH-32).
  */
-export const NEED_COUNCIL = 'Pick your council in the list: a DA is checked against its rules, so the route stays on CDC until you do.'
+export const NEED_COUNCIL = 'Pick your council first: a DA is checked against its rules.'
 
 /** Change the checks' settings as one undoable step. */
 export function setCheckSettings(patch: Partial<CheckSettings>) {

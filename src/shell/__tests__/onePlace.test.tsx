@@ -28,9 +28,7 @@ describe('an outdoor area', () => {
 })
 
 describe('a DA with no council picked', () => {
-  it('says in one line what to do and why the switch stays on CDC', () => {
-    expect(NEED_COUNCIL).toMatch(/^Pick your council in the list: a DA is checked against its rules/)
-    expect(NEED_COUNCIL).toMatch(/stays on CDC until you do\.$/)
-    expect(NEED_COUNCIL.length).toBeLessThan(120)
+  it('says in one short line what to do, and why', () => {
+    expect(NEED_COUNCIL).toBe('Pick your council first: a DA is checked against its rules.')
   })
 })
