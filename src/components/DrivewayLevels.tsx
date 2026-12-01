@@ -124,6 +124,7 @@ export function DrivewayLevels({ plan, area, survey, terrain, earth, crossing }:
           <div className="drive-grade">
             <span>
               {head?.lead ?? 'Grade'} <b>{head?.grade ?? gradeText(design.grade.average)}</b>
+              {head?.where}
             </span>
             {head && (
               <span className={`drive-chip ${bad ? 'warn' : 'ok'}`} role={bad ? 'alert' : undefined}>

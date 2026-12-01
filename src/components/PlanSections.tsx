@@ -929,7 +929,7 @@ export function DrivewayGrade({ plan, area: a, survey, terrain, earth, crossing 
   const tilted = !!grade && grade.crossFall > MAX_CROSS_FALL + 1e-6
   // Following the ground, its verdict is the Driveway grade check's, so the panel gives one answer.
   const head = grade && crossing ? driveHeadline(crossing, grade.average) : null
-  const verdict = head ? (head.lead === 'Steepest' ? `${head.chip}: steepest ${head.grade}` : head.chip) : grade ? driveVerdict(grade) : ''
+  const verdict = head ? (head.lead === 'Steepest' ? `${head.chip}: steepest ${head.grade}${head.where}` : head.chip) : grade ? driveVerdict(grade) : ''
   return (
     <>
       {levelled && grade !== null && <h4 className="drive-ground">The ground there now, before the works</h4>}

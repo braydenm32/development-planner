@@ -104,13 +104,14 @@ describe('the Driveway panel’s headline agrees with its grade check', () => {
     expect(h.bad).toBe(true)
     expect(h.lead).toBe('Steepest')
     // The same grade and place as the check.
-    expect(check.value).toContain(h.grade)
-    expect(h.grade).toMatch(/^1 in 3\.5 \(29%\), the 2\.0 m inside the boundary/)
+    expect(check.value).toContain(`${h.grade}${h.where}`)
+    expect(h.grade).toBe('1 in 3.5 (29%)')
+    expect(h.where).toBe(', the 2.0 m inside the boundary')
   })
   it('says OK to drive, with the grade end to end, when the check passes', () => {
     const ok = analyseDrive(line({ grade: 0.1 }), AS)
     expect(row(driveChecks(ok), 'drive-grade').status).toBe('pass')
-    expect(driveHeadline(ok, 0.1)).toEqual({ chip: 'OK to drive', bad: false, lead: 'Grade', grade: '1 in 10.0 (10%)' })
+    expect(driveHeadline(ok, 0.1)).toEqual({ chip: 'OK to drive', bad: false, lead: 'Grade', grade: '1 in 10.0 (10%)', where: '' })
   })
   it('warns when the check warns', () => {
     const steep = analyseDrive(line({ grade: 0.22 }), AS)

@@ -325,6 +325,8 @@ export interface DriveHeadline {
   lead: string
   /** The grade it leads with. */
   grade: string
+  /** Where that grade is: ", 18.7 m to 20.0 m in from the boundary", or ''. */
+  where: string
 }
 
 /**
@@ -341,11 +343,12 @@ export function driveHeadline(d: DriveCrossing, average: number): DriveHeadline 
       chip: v.status === 'fail' ? 'Too steep for a car' : over ? `Steeper than ${gradeText(d.std.maxGrade.max)}: needs a case` : 'Steep: needs a non-slip finish',
       bad: true,
       lead: 'Steepest',
-      grade: `${gradeText(v.grade)}${v.where}`,
+      grade: gradeText(v.grade),
+      where: v.where,
     }
   }
-  if (tilted) return { chip: 'Worth checking: tilts over 1 in 16 across', bad: true, lead: 'Grade', grade: gradeText(average) }
-  return { chip: 'OK to drive', bad: false, lead: 'Grade', grade: gradeText(average) }
+  if (tilted) return { chip: 'Worth checking: tilts over 1 in 16 across', bad: true, lead: 'Grade', grade: gradeText(average), where: '' }
+  return { chip: 'OK to drive', bad: false, lead: 'Grade', grade: gradeText(average), where: '' }
 }
 
 /**
