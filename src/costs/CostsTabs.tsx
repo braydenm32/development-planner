@@ -43,6 +43,7 @@ import {
 import { useCosts, type Pointed } from './store'
 import { keepAndStay, settled } from '../components/fieldKeys'
 import { useEstimate, useFeeContext, useQuantities } from './useEstimate'
+import { useKeptScroll } from '../shell/keptScroll'
 
 /** The route now: links from here keep its floor and selection. */
 const here = (): AppRoute => {
@@ -84,6 +85,8 @@ function EstimateBody({ d }: { d: Loaded }) {
   const opened = useCosts(s => s.opened?.line ?? null)
   const phone = usePhone()
   const ob = e.who === 'owner'
+  // The list keeps its place if it's drawn afresh while in use (src/shell/keptScroll.ts).
+  const list = useKeptScroll<HTMLDivElement>('estimate-list')
   // Leaving the estimate stops pointing at its lines (a hovered line unmounts without a mouseleave).
   useEffect(() => () => useCosts.setState({ hover: null, opened: null }), [])
   const download = () => {
@@ -138,7 +141,7 @@ function EstimateBody({ d }: { d: Loaded }) {
         )}
       </div>
       <WhoBuilds />
-      <div className="ce-list">
+      <div className="ce-list" ref={list}>
         <MaterialsFold d={d} />
         {/* A table to a screen reader (item, quantity, rate, amount), with the look of a folded list (AX-24). */}
         <div role="table" aria-label="Estimate" className="ce-table">
