@@ -30,6 +30,8 @@ const RULES: [RegExp, string][] = [
   // The plan's Select hint (AP-01): a finger moves only what is picked; anything else it pans past, or holds to pick up.
   [/(^| )Drag a wall to move it, or its end handles to reshape\./g, '$1Drag what is picked to move it, or press and hold anything to pick it up and move it; drag a wall’s end handles to reshape.'],
   [/(^| )Drag empty space to pan\./g, '$1Any other drag moves the plan.'],
+  // A drawing tool's way to move the plan (src/pointer/dragDraw.ts): no right button or Space under a finger.
+  [/\s*To move the plan as you draw, drag with the right or middle button, or hold Space and drag\./g, ''],
   [/ Esc stops\./g, ''],
   [/ Esc finishes\./g, ''],
   // Site features: on a phone the panel is the sheet underneath, and Done ends tracing.

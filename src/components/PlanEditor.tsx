@@ -153,7 +153,7 @@ import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
 import { wheelPan } from '../pointer/wheel'
 import { dragHint, isDragHint } from '../pointer/dragHint'
 import { doorSwingAt } from '../plan/openingHit'
-import { continuesRun, DRAW_SLOP, dragDraws, pastSlop } from '../pointer/dragDraw'
+import { continuesRun, DRAW_SLOP, dragDraws, PAN_WHILE_DRAWING, pastSlop } from '../pointer/dragDraw'
 import { startSectionLine, useSections } from '../sections/store'
 import { faceGuides } from '../pointer/faceSnap'
 import { openingGapDims } from '../pointer/openingGaps'
@@ -251,7 +251,7 @@ const VIEW_HINT = {
 
 const HINTS: Record<Tool, string> = {
   select: 'Click to select: a room by its floor, and again for its slab or roof. Where walls sit on one another, click again for the next. Drag a wall to move it, or its end handles to reshape. Delete removes; right-click for more. Drag empty space to pan.',
-  wall: `Click to start a wall, click again for each corner. Type a length in mm and press Enter (3000<45 sets the angle too). Double-click or Esc to finish. Walls that close round a space make a room. Hold Shift to keep it square, ${FREE_KEY} to turn off snapping. Or press and drag to draw a wall from end to end. For a whole room in one go, Shift+W.`,
+  wall: `Click to start a wall, click again for each corner. Type a length in mm and press Enter (3000<45 sets the angle too). Double-click or Esc to finish. Walls that close round a space make a room. Hold Shift to keep it square, ${FREE_KEY} to turn off snapping. For a whole room in one go, Shift+W. Or press and drag to draw a wall from end to end.`,
   retaining: "Click the retaining wall's start, then each corner (or type a length in mm and press Enter). Double-click or Esc to finish. Its panel asks once which side it holds back and how high.",
   door: 'Click on a wall to add a door.',
   window: 'Click on a wall to add a window.',
@@ -2170,8 +2170,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       }
     }
     const pressed = drag.current
-    // A drawing press that never moved is a click, as any press that doesn't move is.
-    const d: Drag | null = pressed?.type === 'draw' && !pressed.started ? { type: 'pan', sx: pressed.sx, sy: pressed.sy, start: v } : pressed
+    // A drawing press that never moved past the draw slop is a click, as any press that doesn't move
+    // is: a shaky hand doesn't draw a wall. The click goes where it was pressed.
+    const shaky = pressed?.type === 'draw' && !pressed.started ? pressed : null
+    const d: Drag | null = shaky ? { type: 'pan', sx: shaky.sx, sy: shaky.sy, start: v } : pressed
     drag.current = null
     setDragKind(null)
     setBox(null)
@@ -2242,7 +2244,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const rect = svgRef.current!.getBoundingClientRect()
     const sx = e.clientX - rect.left
     const sy = e.clientY - rect.top
-    const moved = downAt.current ? Math.hypot(sx - downAt.current.x, sy - downAt.current.y) : 0
+    const moved = shaky ? 0 : downAt.current ? Math.hypot(sx - downAt.current.x, sy - downAt.current.y) : 0
     downAt.current = null
     if ((d?.type === 'pan' || d?.type === 'move' || d?.type === 'houseTurn') && moved > 4) settle()
     // Space and drag only ever pans: nothing is clicked, even if Space lifted first.
@@ -2271,7 +2273,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       if (say) notify(say)
     }
     if (e.button !== 0 || moved > 4 || (d && d.type !== 'pan')) return
-    clickAt(W(sx, sy), snapFree(e), e.shiftKey)
+    clickAt(shaky ? shaky.world : W(sx, sy), snapFree(e), e.shiftKey)
   }
 
   /** A click on the plan at a point (or the press and the release of a drag that draws), with snapping held off or not. */
@@ -3538,7 +3540,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             text={viewOnly
               ? (readHint ?? VIEW_HINT[touch?.phone ? 'phone' : 'desk'])
               : forTouch(
-                  sections.hint ??
+                  (sections.hint ??
                     brush.hint ??
                     (site.active
                       ? site.hint
@@ -3550,7 +3552,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
                             ? onPlaceTab
                               ? PLACE_SELECT_HINT
                               : EARTH_SELECT_HINT
-                            : (rectRoom.hint ?? sk.hint ?? ld.hint ?? (tool === 'area' && groundTabs && areaDefault === 'driveway' ? DRIVEWAY_HINT : HINTS[tool]))),
+                            : (rectRoom.hint ?? sk.hint ?? ld.hint ?? (tool === 'area' && groundTabs && areaDefault === 'driveway' ? DRIVEWAY_HINT : HINTS[tool])))) +
+                    // A drag draws with this tool: say how the plan moves instead.
+                    (!site.active && !brush.active && !flow.active && !guarded && dragDraws({ tool, wallMode, sketchMode, sectionLine: sections.active }) ? ` ${PAN_WHILE_DRAWING}` : ''),
                 )}
           />
         )}
