@@ -91,10 +91,46 @@ const OVER_CELL = 0.2
 const OVER_STEP = 30
 const ROOM_STEP = 15
 
+/**
+ * Each ground's last sun facts, by everything else they were worked out from: the place and north,
+ * the day, the boundary, the house's solid shape and the living areas' windows. An edit that leaves
+ * all of those as they are (a door, furniture, a name, a cost choice) gets the same answer back
+ * without working out the shadows again.
+ */
+let keptFacts = new WeakMap<object, { key: string; facts: SunFacts }>()
+
+/** For tests: forget the kept sun facts. */
+export function forgetSunFacts() {
+  keptFacts = new WeakMap()
+}
+
 /** The day's sun facts for the checks, the Overview and the rooms. */
 export function sunFacts(s: SiteInput): SunFacts {
   const location = locationOf(s.plan)
   const solids = houseSolids(s.plan, s.origin)
+  const living = s.plan.rooms.filter(isLiving)
+  const windows = living.map(r => roomWindows(s.plan, r, s.origin))
+  const key = JSON.stringify([location, s.date.year, s.date.month, s.date.day, s.boundary, solids, living.map((r, i) => [r.id, r.level, windows[i]])])
+  const last = keptFacts.get(s.ground)
+  if (last?.key === key) {
+    // The rooms' names aren't in the key: only which rooms they are.
+    const { facts } = last
+    const rooms = facts.rooms.every((r, i) => r.name === living[i].name) ? facts.rooms : facts.rooms.map((r, i) => ({ ...r, name: living[i].name }))
+    return { ...facts, location, date: s.date, rooms }
+  }
+  const facts = workOutSunFacts(s, location, solids, living, windows)
+  keptFacts.set(s.ground, { key, facts })
+  return facts
+}
+
+/** The sun facts worked out afresh, from what sunFacts found (or found again) for the design. */
+export function workOutSunFacts(
+  s: SiteInput,
+  location = locationOf(s.plan),
+  solids = houseSolids(s.plan, s.origin),
+  living = s.plan.rooms.filter(isLiving),
+  windows = living.map(r => roomWindows(s.plan, r, s.origin)),
+): SunFacts {
   const empty = isEmpty(solids)
   const sun = (m: number) => sunAt(location.lat, location.lon, s.date, m)
 
@@ -117,7 +153,6 @@ export function sunFacts(s: SiteInput): SunFacts {
     }
   }
 
-  const living = s.plan.rooms.filter(isLiving)
   const rooms: RoomSun[] = []
   if (living.length) {
     const tris = solidTriangles(solids)
@@ -128,8 +163,8 @@ export function sunFacts(s: SiteInput): SunFacts {
     const rays: (ReturnType<typeof sunRay>)[] = []
     for (let m = STUDY_FROM + ROOM_STEP / 2; m < STUDY_TO; m += ROOM_STEP) rays.push(sunRay(sun(m), location))
     const tn = location.trueNorth ?? 0
-    for (const r of living) {
-      const wins = roomWindows(s.plan, r, s.origin)
+    for (const [i, r] of living.entries()) {
+      const wins = windows[i]
       const lit = wins.map(w => rays.map(ray => !!ray && windowSunny(w, ray, tris, s.ground, ceiling)))
       const any = rays.map((_, i) => lit.some(l => l[i]))
       rooms.push({
