@@ -155,23 +155,55 @@ export function convexHull(points: Vec2[]): Vec2[] {
  * length varies linearly across it and its value at the strip's middle gives the strip's area.
  */
 export function unionArea(polys: Vec2[][]): number {
-  const edges: { a: Vec2; b: Vec2; poly: number }[] = []
+  interface Edge {
+    a: Vec2
+    b: Vec2
+    poly: number
+  }
+  const edges: Edge[] = []
+  // Each polygon's own edges, in order, and its reach in x: a strip only asks the polygons it crosses.
+  const own: Edge[][] = polys.map(() => [])
+  const from = polys.map(() => Infinity)
+  const to = polys.map(() => -Infinity)
   polys.forEach((p, k) => {
     if (p.length < 3) return
-    for (let i = 0; i < p.length; i++) edges.push({ a: p[i], b: p[(i + 1) % p.length], poly: k })
+    for (let i = 0; i < p.length; i++) {
+      const e = { a: p[i], b: p[(i + 1) % p.length], poly: k }
+      edges.push(e)
+      own[k].push(e)
+      if (p[i][0] < from[k]) from[k] = p[i][0]
+      if (p[i][0] > to[k]) to[k] = p[i][0]
+    }
   })
+  const n = edges.length
+  // Edges whose boxes are clear of each other can't cross (the margin is far wider than any rounding).
+  const CLEAR = 1e-9
+  const bx0 = new Float64Array(n)
+  const bx1 = new Float64Array(n)
+  const by0 = new Float64Array(n)
+  const by1 = new Float64Array(n)
+  for (let i = 0; i < n; i++) {
+    const { a, b } = edges[i]
+    bx0[i] = Math.min(a[0], b[0]) - CLEAR
+    bx1[i] = Math.max(a[0], b[0]) + CLEAR
+    by0[i] = Math.min(a[1], b[1]) - CLEAR
+    by1[i] = Math.max(a[1], b[1]) + CLEAR
+  }
   const xs = edges.map(e => e.a[0])
-  for (let i = 0; i < edges.length; i++) {
-    for (let j = i + 1; j < edges.length; j++) {
-      const { a: p, b: p2 } = edges[i]
+  for (let i = 0; i < n; i++) {
+    const { a: p, b: p2 } = edges[i]
+    const rx = p2[0] - p[0]
+    const ry = p2[1] - p[1]
+    for (let j = i + 1; j < n; j++) {
+      if (bx1[i] < bx0[j] || bx1[j] < bx0[i] || by1[i] < by0[j] || by1[j] < by0[i]) continue
       const { a: q, b: q2 } = edges[j]
-      const r: Vec2 = [p2[0] - p[0], p2[1] - p[1]]
-      const s: Vec2 = [q2[0] - q[0], q2[1] - q[1]]
-      const den = r[0] * s[1] - r[1] * s[0]
+      const sx = q2[0] - q[0]
+      const sy = q2[1] - q[1]
+      const den = rx * sy - ry * sx
       if (Math.abs(den) < 1e-12) continue
-      const t = ((q[0] - p[0]) * s[1] - (q[1] - p[1]) * s[0]) / den
-      const u = ((q[0] - p[0]) * r[1] - (q[1] - p[1]) * r[0]) / den
-      if (t > 0 && t < 1 && u > 0 && u < 1) xs.push(p[0] + t * r[0])
+      const t = ((q[0] - p[0]) * sy - (q[1] - p[1]) * sx) / den
+      const u = ((q[0] - p[0]) * ry - (q[1] - p[1]) * rx) / den
+      if (t > 0 && t < 1 && u > 0 && u < 1) xs.push(p[0] + t * rx)
     }
   }
   xs.sort((a, b) => a - b)
@@ -183,9 +215,11 @@ export function unionArea(polys: Vec2[][]): number {
     // Each polygon's inside along the line at x, by even-odd pairs of crossings.
     const spans: [number, number][] = []
     for (let k = 0; k < polys.length; k++) {
+      // Wholly to one side of the line: none of its edges cross it.
+      if (x <= from[k] || x > to[k]) continue
       const ys: number[] = []
-      for (const e of edges) {
-        if (e.poly !== k || e.a[0] < x === e.b[0] < x) continue
+      for (const e of own[k]) {
+        if (e.a[0] < x === e.b[0] < x) continue
         ys.push(e.a[1] + ((x - e.a[0]) / (e.b[0] - e.a[0])) * (e.b[1] - e.a[1]))
       }
       ys.sort((a, b) => a - b)
