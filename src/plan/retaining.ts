@@ -292,13 +292,14 @@ export function padLevelDistances(plan: Plan, w: Pick<Wall, 'a' | 'b'>): Map<str
  * The part of the house a retaining wall's card says it's beside: the level whose pad its levels
  * follow when it has any ('pad' on a side, or a level picked), else the nearest part of the house
  * on the ground, wherever it was drawn. `near` is false when that part is further than HOUSE_REACH
- * away: the wall is out in the yard, beside no part of the house.
+ * away (and the wall isn't levelled to a pad): the wall is out in the yard, beside no part of the house.
  */
 export function besideLevel(plan: Plan, w: Pick<Wall, 'a' | 'b' | 'level' | 'retain'>): { level: string; near: boolean; follows: boolean } {
   const follows = !!w.retain && (w.retain.pad !== undefined || w.retain.highLevel === 'pad' || w.retain.lowLevel === 'pad')
   const dist = padLevelDistances(plan, w)
   const level = follows ? padLevelOf(plan, w) : nearestPadLevel(plan, w)
-  return { level, near: (dist.get(level) ?? Infinity) <= HOUSE_REACH, follows }
+  // A wall levelled to a pad is beside that pad, wherever its outline is measured from.
+  return { level, near: follows || (dist.get(level) ?? Infinity) <= HOUSE_REACH, follows }
 }
 
 /** How far into the house a wall's face has to reach before the house counts as being on that side (m). */

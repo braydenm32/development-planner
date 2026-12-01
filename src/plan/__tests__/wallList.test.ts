@@ -129,5 +129,7 @@ describe('the part of the house a wall is beside (Beside on its card)', () => {
     expect(besideLevel(plan, cut)).toMatchObject({ level: 'level_low', follows: true })
     // Out in the yard it's beside no part of the house.
     expect(besideLevel(plan, { ...north, a: [0, 40], b: [8, 40] }).near).toBe(false)
+    // Levelled to a pad, it's beside that pad wherever it stands.
+    expect(besideLevel(plan, { ...cut, a: [0, 40], b: [8, 40] })).toMatchObject({ level: 'level_low', near: true })
   })
 })
