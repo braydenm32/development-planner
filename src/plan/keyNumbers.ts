@@ -41,8 +41,23 @@ function insideArea(faces: Face[], rawOutside: number, floorArea: number): numbe
   return Math.min(floorArea, Math.max(0, inside + (rawOutside - floorArea)))
 }
 
+/**
+ * The last summaries, by the parts of the plan they're worked out from: the strip, the checks,
+ * Costs and the plan's own words all ask after each change, and most changes (a slope, a floor
+ * level, a cost choice) leave the levels, walls, rooms and outdoor areas as they were.
+ */
+let lastSummaries: { of: [Plan['levels'], Plan['walls'], Plan['rooms'], Plan['areas']]; out: LevelSummary[] } | null = null
+
 /** Rooms, outdoor areas and floor area of each level, lowest first. */
 export function levelSummaries(plan: Plan): LevelSummary[] {
+  const of: [Plan['levels'], Plan['walls'], Plan['rooms'], Plan['areas']] = [plan.levels, plan.walls, plan.rooms, plan.areas]
+  if (lastSummaries && lastSummaries.of.every((x, i) => x === of[i])) return lastSummaries.out
+  const out = summariesOf(plan)
+  lastSummaries = { of, out }
+  return out
+}
+
+function summariesOf(plan: Plan): LevelSummary[] {
   const floor = levelFloorAreas(plan)
   return sortedLevels(plan).map(l => {
     const walls = plan.walls.filter(w => w.level === l.id)

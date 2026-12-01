@@ -1,7 +1,7 @@
 // The tree protection zone's cover is worked out once for the same tree and the same works in its reach.
 
 import { describe, expect, it } from 'vitest'
-import { zoneCover } from '../trees'
+import { forgetCovers, overlapArea, zoneCover } from '../trees'
 
 describe('a tree zone’s cover is kept while nothing near the tree changes', () => {
   const at: [number, number] = [10, 10]
@@ -23,5 +23,44 @@ describe('a tree zone’s cover is kept while nothing near the tree changes', ()
     expect(next.share).not.toBeCloseTo(first.share, 6)
     // And a tree of another size is another answer.
     expect(zoneCover(at, 0.5, [slab]).tpz).toBeGreaterThan(first.tpz)
+  })
+})
+
+describe('an easement’s overlap is kept while the outlines reaching it stay the same', () => {
+  const easement: [number, number][] = [
+    [0, 0],
+    [3, 0],
+    [3, 20],
+    [0, 20],
+  ]
+  const house = (x: number): [number, number][] => [
+    [x, 4],
+    [x + 10, 4],
+    [x + 10, 12],
+    [x, 12],
+  ]
+  const shed: [number, number][] = [
+    [40, 40],
+    [44, 40],
+    [44, 43],
+    [40, 43],
+  ]
+
+  it('is the answer worked out afresh, again for the same outlines drawn anew', () => {
+    forgetCovers()
+    const first = overlapArea(easement, [house(2), shed])
+    expect(first).toBeCloseTo(8, 9)
+    // Only the house reaches the easement: the shed moving changes nothing.
+    expect(overlapArea(easement.map(p => [...p] as [number, number]), [house(2), shed.map(([x, y]) => [x + 5, y] as [number, number])])).toBe(first)
+    forgetCovers()
+    expect(overlapArea(easement, [house(2), shed])).toBe(first)
+  })
+
+  it('works it out afresh when what reaches it moves', () => {
+    forgetCovers()
+    const first = overlapArea(easement, [house(2)])
+    expect(overlapArea(easement, [house(1)])).toBeCloseTo(16, 9)
+    expect(overlapArea(easement, [house(2)])).toBe(first)
+    expect(overlapArea(easement, [house(5)])).toBe(0)
   })
 })

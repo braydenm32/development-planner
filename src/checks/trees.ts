@@ -73,9 +73,21 @@ export function overlapArea(a: Vec2[], with_: Vec2[][]): number {
   }
   const ws = with_.filter(w => w.length >= 3 && near(w))
   if (!ws.length) return 0
+  // Most edits leave the outlines that reach A as they were (an easement and the house beside it):
+  // the same outlines give the answer worked out last time.
+  const key = JSON.stringify([a, ws])
+  const kept = overlapMemo.get(key)
+  if (kept !== undefined) return kept
   const v = Math.abs(signedArea(a)) + unionArea(ws) - unionArea([a, ...ws])
-  return v > 1e-6 ? v : 0
+  const out = v > 1e-6 ? v : 0
+  overlapMemo.set(key, out)
+  if (overlapMemo.size > OVERLAP_MEMO_MAX) overlapMemo.delete(overlapMemo.keys().next().value!)
+  return out
 }
+
+/** overlapArea's answers, by the outlines they were worked out from. */
+const overlapMemo = new Map<string, number>()
+const OVERLAP_MEMO_MAX = 256
 
 export interface Works {
   name: string
@@ -192,6 +204,7 @@ function keepCover(key: string, cover: ZoneCover) {
 /** For tests: forget the zones kept. */
 export function forgetCovers(): void {
   coverMemo.clear()
+  overlapMemo.clear()
 }
 
 /** Zones worked out elsewhere with the same outlines (zoneCoverEntry): kept as if worked out here. */

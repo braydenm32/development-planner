@@ -395,13 +395,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   // Ground and Driveway tint the plan with the cut and fill itself, so orange and blue mean one thing there (FL-09).
   const worksTab = useRouter(s => s.route.kind === 'app' && tintIsWorks(s.route.area, s.route.tab))
   const onPlaceTab = useOnGround('place')
-  // On the ground's tabs the plan's name for a screen reader says what it shows of the ground (AP-14).
-  const earthWords = useMemo<EarthWords | null>(() => {
-    if (!groundTabs || !earth) return null
-    const r = earth.result
-    const walls = retainingProfiles(plan, survey.origin, r.grid).map(w => ({ height: w.maxHeight, engineer: needsEngineer(w.maxHeight) }))
-    return { cut: r.cut, fill: r.fill, maxCut: r.maxCut, maxFill: r.maxFill, boundarySides: r.boundaryEdges.length, walls }
-  }, [groundTabs, earth, plan, survey.origin])
   const wallHover = useWallFocus(s => s.hover)
   const movingEnd = useMovingEnd(s => s.at)
   const wallChanged = useWallFocus(s => s.changed)
@@ -488,6 +481,14 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const spotDrawn = useSpotDrawn(s => s.any)
   const gesturing = usePlan(s => s.gestureStart !== null)
   const calmPlan = useSettledPlan(plan)
+  // On the ground's tabs the plan's name for a screen reader says what it shows of the ground (AP-14):
+  // the earthworks on show, with the plan they belong to.
+  const earthWords = useMemo<EarthWords | null>(() => {
+    if (!groundTabs || !earth) return null
+    const r = earth.result
+    const walls = retainingProfiles(calmPlan, survey.origin, r.grid).map(w => ({ height: w.maxHeight, engineer: needsEngineer(w.maxHeight) }))
+    return { cut: r.cut, fill: r.fill, maxCut: r.maxCut, maxFill: r.maxFill, boundarySides: r.boundaryEdges.length, walls }
+  }, [groundTabs, earth, calmPlan, survey.origin])
   const walls = useMemo(() => plan.walls.filter(w => w.level === level), [plan.walls, level])
   const polys = useMemo(() => wallPolygons(walls), [walls])
   const faces = useMemo(() => planarFaces(walls), [walls])
