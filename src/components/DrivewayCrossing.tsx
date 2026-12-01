@@ -4,9 +4,9 @@
 // footpath's width; the long section from the garage to the gutter with each grade; and the
 // crossing checks, the same rows Review › Checks lists (src/checks/crossing.ts).
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { checkSettingsOf, activeCouncil } from '../checks/councils'
-import { analyseDrive, crossingStandard, driveChecks, fallText, kerbText, type DriveCrossing } from '../checks/crossing'
+import { driveChecks, fallText, kerbText, type DriveCrossing } from '../checks/crossing'
 import { gradeText } from '../lib/drape'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
@@ -14,13 +14,11 @@ import type { Terrain } from '../lib/terrain'
 import { DEM, ElevationError, groundAt } from '../map/elevation'
 import { gridToMga } from '../map/fit'
 import { useMap } from '../map/store'
-import { driveLines, kerbFromBoundary, kerbPoint, segmentsOf, type DriveProfile, type ProfilePoint } from '../plan/crossing'
-import { driveGround } from '../plan/driveway'
+import { kerbFromBoundary, kerbPoint, segmentsOf, type DriveProfile, type ProfilePoint } from '../plan/crossing'
 import type { Area, CrossingFacts, Plan } from '../plan/model'
 import { updateArea } from '../plan/ops'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
-import { useProjects } from '../projects/session'
 import { navigate } from '../nav/router'
 import { CheckRow } from '../shell/tabs/ChecksTab'
 import { Num } from './fields'
@@ -38,21 +36,6 @@ const setCrossing = (id: string, now: CrossingFacts, patch: Partial<CrossingFact
   const next: CrossingFacts = { ...now, ...patch }
   for (const k of Object.keys(next) as (keyof CrossingFacts)[]) if (next[k] === undefined) delete next[k]
   usePlan.getState().commit(p => updateArea(p, id, { crossing: Object.keys(next).length ? next : undefined }))
-}
-
-/** The drive's crossing, worked out as the checks do: worked out once per drive and given to each of its panels, so they agree. */
-export function useDriveCrossing({ plan, area, survey, terrain, earth }: Props): DriveCrossing | null {
-  const dem = !!useProjects().opened?.survey?.dem
-  return useMemo(() => {
-    const s = checkSettingsOf(plan.checks)
-    const ground = driveGround(earth, terrain.grid)
-    const lines = driveLines({ ...plan, areas: [area] }, survey.origin, survey.boundary, ground, {
-      frontEdge: s.frontEdge,
-      battleAxe: s.battleAxe,
-      natural: dem ? undefined : p => terrain.grid.sample(p[0], p[1]),
-    })
-    return lines[0] ? analyseDrive(lines[0], crossingStandard(activeCouncil(s))) : null
-  }, [plan, area, survey, terrain, earth, dem])
 }
 
 export function DrivewayCrossing(props: Props & { crossing: DriveCrossing | null }) {
