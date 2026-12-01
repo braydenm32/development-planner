@@ -46,8 +46,33 @@ export function circlePolygon(c: Vec2, r: number, n = 96): Vec2[] {
 
 /** Area where a polygon and a set of polygons overlap: |A| + |∪W| − |A ∪ W|, all exact. */
 export function overlapArea(a: Vec2[], with_: Vec2[][]): number {
-  const ws = with_.filter(w => w.length >= 3)
-  if (a.length < 3 || !ws.length) return 0
+  if (a.length < 3) return 0
+  // Outlines whose box misses A's box can't overlap it, and would only add the same area to both unions.
+  let ax0 = Infinity
+  let ay0 = Infinity
+  let ax1 = -Infinity
+  let ay1 = -Infinity
+  for (const [x, y] of a) {
+    if (x < ax0) ax0 = x
+    if (x > ax1) ax1 = x
+    if (y < ay0) ay0 = y
+    if (y > ay1) ay1 = y
+  }
+  const near = (w: Vec2[]) => {
+    let x0 = Infinity
+    let y0 = Infinity
+    let x1 = -Infinity
+    let y1 = -Infinity
+    for (const [x, y] of w) {
+      if (x < x0) x0 = x
+      if (x > x1) x1 = x
+      if (y < y0) y0 = y
+      if (y > y1) y1 = y
+    }
+    return x0 < ax1 && x1 > ax0 && y0 < ay1 && y1 > ay0
+  }
+  const ws = with_.filter(w => w.length >= 3 && near(w))
+  if (!ws.length) return 0
   const v = Math.abs(signedArea(a)) + unionArea(ws) - unionArea([a, ...ws])
   return v > 1e-6 ? v : 0
 }
