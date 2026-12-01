@@ -11,7 +11,24 @@ import type { Plan, Room } from './model'
 /** Rooms that need their own fit-out and plumbing. */
 export type WetRoom = 'kitchen' | 'bathroom' | 'laundry' | 'toilet'
 
-export type RoomTypeId = 'bedroom' | 'living' | 'kitchen' | 'open' | 'dining' | 'bathroom' | 'ensuite' | 'toilet' | 'laundry' | 'study' | 'hall' | 'garage' | 'other'
+export type RoomTypeId =
+  | 'bedroom'
+  | 'robe'
+  | 'living'
+  | 'rumpus'
+  | 'kitchen'
+  | 'pantry'
+  | 'open'
+  | 'dining'
+  | 'bathroom'
+  | 'ensuite'
+  | 'toilet'
+  | 'laundry'
+  | 'study'
+  | 'hall'
+  | 'stair'
+  | 'garage'
+  | 'other'
 
 export interface RoomTypeInfo {
   id: RoomTypeId
@@ -27,20 +44,30 @@ export interface RoomTypeInfo {
   sun?: true
   /** A living area whose windows BASIX's orientation line reads. */
   basix?: true
+  /** Its floor finish goes with the bedrooms' (Design › Finishes), not the living areas'. */
+  bedroomFloor?: true
 }
 
 export const ROOM_TYPES: RoomTypeInfo[] = [
-  { id: 'bedroom', label: 'Bedroom', name: 'Bedroom' },
+  { id: 'bedroom', label: 'Bedroom', name: 'Bedroom', bedroomFloor: true },
+  // A walk-in robe: not a bedroom (it isn't counted as one), floored as the bedrooms are.
+  { id: 'robe', label: 'Robe (walk-in robe)', name: 'Robe', bedroomFloor: true },
   { id: 'living', label: 'Living or family', name: 'Living', sun: true, basix: true },
+  // A rumpus is a living area, as Living or family is: the winter sun and BASIX count it.
+  { id: 'rumpus', label: 'Rumpus', name: 'Rumpus', sun: true, basix: true },
   { id: 'kitchen', label: 'Kitchen', name: 'Kitchen', wet: 'kitchen', basix: true },
+  // A pantry has no plumbing of its own: it's priced by its floor, as a hall is.
+  { id: 'pantry', label: 'Pantry', name: 'Pantry' },
   { id: 'open', label: 'Kitchen and living, open plan', name: 'Kitchen and living', wet: 'kitchen', sun: true, basix: true },
   { id: 'dining', label: 'Dining', name: 'Dining', sun: true, basix: true },
   { id: 'bathroom', label: 'Bathroom', name: 'Bathroom', wet: 'bathroom' },
   { id: 'ensuite', label: 'Ensuite', name: 'Ensuite', wet: 'bathroom' },
   { id: 'toilet', label: 'Toilet or powder room', name: 'Toilet', wet: 'toilet' },
   { id: 'laundry', label: 'Laundry', name: 'Laundry', wet: 'laundry' },
-  { id: 'study', label: 'Study', name: 'Study' },
+  { id: 'study', label: 'Study', name: 'Study', bedroomFloor: true },
   { id: 'hall', label: 'Hall or entry', name: 'Hall' },
+  // The room a stair stands in, floored and priced as a hall; the stair itself is drawn with the Stair tool.
+  { id: 'stair', label: 'Stair or stair hall', name: 'Stair' },
   { id: 'garage', label: 'Garage or carport', name: 'Garage', garage: true },
   { id: 'other', label: 'Other', name: 'Room' },
 ]

@@ -8,7 +8,9 @@ import { isLiving } from '../../sun/rooms'
 import { garageSlab } from '../driveway'
 import { addRoom } from '../ops'
 import { designQuantities } from '../quantities'
-import { isRoomType, ROOM_TYPES, roomCountsAs, roomIsGarage, roomTypeInfo, roomWet, setRoomType, suggestedRoomName } from '../roomTypes'
+import { floorZoneOf } from '../../finishes/model'
+import { starterFacts } from '../../starters/facts'
+import { isRoomType, ROOM_TYPES, roomCountsAs, roomIsGarage, roomTypeInfo, roomWet, setRoomType, suggestedRoomName, type RoomTypeId } from '../roomTypes'
 import { garageFloor } from './fixtures'
 
 describe('a room’s type', () => {
@@ -133,6 +135,36 @@ describe('picking a type', () => {
     expect(roomCountsAs({ name: 'Garage' })).toMatch(/^Going by its name, a garage has no floor finish/)
     expect(roomCountsAs({ name: 'Bed 1' })).toMatch(/^No type yet: pick one/)
     expect(roomCountsAs({ name: 'Bed 1', type: 'bedroom' })).toMatch(/^The estimate prices its floor finish/)
+  })
+
+  it('has Robe, Rumpus, Pantry and Stair, each doing what its kind of room does', () => {
+    const room = (type: RoomTypeId) => ({ name: 'A room', type })
+    // A rumpus is a living area, as Living or family is, for the winter sun and BASIX.
+    expect([isLiving(room('rumpus')), isBasixLiving(room('rumpus'))]).toEqual([isLiving(room('living')), isBasixLiving(room('living'))])
+    expect(isLiving(room('rumpus'))).toBe(true)
+    for (const t of ['robe', 'pantry', 'stair'] as const) {
+      // None is a living area, a wet room with plumbing, or a garage, and none counts as a bedroom.
+      expect([isLiving(room(t)), isBasixLiving(room(t)), roomWet(room(t)), roomIsGarage(room(t))]).toEqual([false, false, null, false])
+      expect(starterFacts({ ...garageFloor(), rooms: [{ id: 'r', level: 'level_ground', at: [1, 1], ...room(t) }] }).bedrooms).toBe(0)
+    }
+    // A walk-in robe is floored as the bedrooms are; a pantry, a stair hall and a rumpus as the living areas.
+    expect(floorZoneOf(room('robe'))).toBe('bedrooms')
+    expect([floorZoneOf(room('pantry')), floorZoneOf(room('stair')), floorZoneOf(room('rumpus'))]).toEqual(['living', 'living', 'living'])
+    expect(ROOM_TYPES.filter(t => ['robe', 'rumpus', 'pantry', 'stair'].includes(t.id)).map(t => [t.label, t.name])).toEqual([
+      ['Robe (walk-in robe)', 'Robe'],
+      ['Rumpus', 'Rumpus'],
+      ['Pantry', 'Pantry'],
+      ['Stair or stair hall', 'Stair'],
+    ])
+    expect(isRoomType('pantry')).toBe(true)
+  })
+
+  it('leaves the zones of the types there were before as they were', () => {
+    expect(floorZoneOf({ name: 'x', type: 'bedroom' })).toBe('bedrooms')
+    expect(floorZoneOf({ name: 'x', type: 'study' })).toBe('bedrooms')
+    expect(floorZoneOf({ name: 'x', type: 'hall' })).toBe('living')
+    expect(floorZoneOf({ name: 'x', type: 'other' })).toBe('living')
+    expect(floorZoneOf({ name: 'Walk-in robe' })).toBe('living')
   })
 
   it('offers each type once, with a name to start from', () => {
