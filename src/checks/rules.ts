@@ -702,7 +702,7 @@ export function wallChains(walls: Pick<WallNumbers, 'a' | 'b'>[]): number[] {
     walls.forEach((v, j) => {
       // Touching, or an end stopping just short of the other at a corner (or end to end): one
       // structure there. Walls running side by side never are, however close.
-      if (j > i && !sideBySide(w, v) && (segGap(w.a, w.b, v.a, v.b) <= TOUCHING || meetAtEnds(w, v))) chain[root(j)] = root(i)
+      if (j > i && !sideBySide(w, v) && (segGap(w.a, w.b, v.a, v.b) <= TOUCHING || meetAtEnds(w, v, walls))) chain[root(j)] = root(i)
     }),
   )
   return walls.map((_, i) => root(i))

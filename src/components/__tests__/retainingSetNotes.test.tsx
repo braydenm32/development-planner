@@ -14,12 +14,14 @@ const card = (p: Plan, id: string) => renderToStaticMarkup(<RetainingSetNotes wa
 describe('a retaining wall’s card and the walls round it', () => {
   it('offers Join these walls where its end stops just short of another’s', () => {
     const html = card(plan([rw('a', [0, 0], [10, 0]), rw('b', [10.12, 0.1], [10.12, 6])]), 'a')
-    expect(html).toContain('Its end touches the end of')
+    expect(html).toMatch(/Its end is 156 mm from the start of [^.]+\. /)
     expect(html).toContain('Join these walls')
   })
 
   it('says why two walls that touch stay two walls', () => {
     expect(card(plan([rw('a', [0, 0], [10, 0]), rw('b', [10.12, 0.1], [10.12, 6], 'right')]), 'a')).toContain('they hold back opposite sides, so they stay two walls')
+    // Round a corner, both stopping short of it, metres apart.
+    expect(card(plan([rw('a', [0, 0], [10, 0]), rw('b', [11, 0.5], [11, 6])]), 'a')).toMatch(/Its end is 1\.12 m from the start of .*Join these walls/)
   })
 
   it('says it’s one wall turning a corner once joined', () => {

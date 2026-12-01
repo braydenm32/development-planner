@@ -1,5 +1,5 @@
 // What a retaining wall's card says about the walls round it: the one wall it's part of when it
-// turns corners, the walls it touches at its ends (with Join these walls), and a wall drawn twice
+// turns corners, the walls whose ends its ends stop short of (with Join these walls), and a wall drawn twice
 // (with Remove the copy). Worked out in src/plan/retainJoin.ts.
 
 import { useMemo } from 'react'
@@ -10,6 +10,8 @@ import { usePlan } from '../plan/store'
 import { retainingNames } from '../plan/wallNames'
 import { showToast } from '../safety/store'
 
+/** A gap between two walls' ends: "120 mm", "1.13 m". */
+const gapWords = (m: number) => (m < 1 ? `${Math.round(m * 1000)} mm` : `${m.toFixed(2)} m`)
 const corners = (n: number) => (n === 1 ? 'one corner' : `${n} corners`)
 
 /** "It lies along the West wall by Living": the words for a wall drawn twice, from the copy's side or the other's. */
@@ -69,22 +71,25 @@ export function RetainingSetNotes({ wall: w, plan, survey }: { wall: Wall; plan:
           </button>
         </p>
       )}
-      {offers.map(o => (
-        <p key={o.id} className="rw-note rw-join">
-          {o.why === null ? (
-            <>
-              Its {o.end === 'a' ? 'start' : 'end'} touches the end of {name(o.id)}, {Math.round(o.gap * 1000)} mm apart.{' '}
-              <button type="button" className="rw-link" onClick={() => join(o.id)}>
-                Join these walls
-              </button>
-            </>
-          ) : o.why === 'side' ? (
-            `Its ${o.end === 'a' ? 'start' : 'end'} touches the end of ${name(o.id)}, but they hold back opposite sides, so they stay two walls.`
-          ) : (
-            `Its ${o.end === 'a' ? 'start' : 'end'} touches the end of ${name(o.id)}, but they’re built differently (sleepers and block), so they stay two walls.`
-          )}
-        </p>
-      ))}
+      {offers.map(o => {
+        const near = `Its ${o.end === 'a' ? 'start' : 'end'} is ${gapWords(o.gap)} from the ${o.otherEnd === 'a' ? 'start' : 'end'} of ${name(o.id)}`
+        return (
+          <p key={o.id} className="rw-note rw-join">
+            {o.why === null ? (
+              <>
+                {near}.{' '}
+                <button type="button" className="rw-link" onClick={() => join(o.id)}>
+                  Join these walls
+                </button>
+              </>
+            ) : o.why === 'side' ? (
+              `${near}, but they hold back opposite sides, so they stay two walls.`
+            ) : (
+              `${near}, but they’re built differently (sleepers and block), so they stay two walls.`
+            )}
+          </p>
+        )
+      })}
     </div>
   )
 }

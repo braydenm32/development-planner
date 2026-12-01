@@ -2,8 +2,8 @@
 //
 // A retaining wall is drawn corner by corner, and each straight run is its own piece in the plan.
 // Pieces that meet end to end (sharing a corner), hold back the same side and are built the same
-// way are one wall turning corners: a run. A piece whose end stops just short of another's end can
-// be joined to it, which moves both ends onto the one corner. Nothing here joins walls by itself on
+// way are one wall turning corners: a run. A piece whose end stops just short of another's end, or
+// of the corner they turn, can be joined to it, which moves both ends onto the one corner. Nothing here joins walls by itself on
 // load: an older plan opens as it was saved.
 
 import type { Vec2 } from '../lib/geom'
@@ -13,6 +13,13 @@ import { isRetaining, type Plan, type Wall } from './model'
 export const SAME_END = 0.005
 /** Ends this close (m) but not on one corner touch: they can be joined. */
 export const JOIN_REACH = 0.5
+/**
+ * Walls at a corner whose ends both stop this close (m) to where their lines cross meet there:
+ * pieces added round a pad's corner often stop a metre or so short of it.
+ */
+export const CORNER_REACH = 1.5
+/** Walls this far off parallel (degrees) or more turn a corner, rather than running on. */
+const CORNER_DEG = 45
 /** Thicknesses this close (m) are the same kind of wall. */
 const SAME_THICKNESS = 0.005
 /** Walls whose lines are closer to parallel than this (degrees) run the same way. */
@@ -65,13 +72,50 @@ export function sideBySide(w: Seg, v: Seg): boolean {
   return angleBetween(w, v) < PARALLEL_DEG && Math.min(overlapAlong(w, v), overlapAlong(v, w)) > JOIN_REACH
 }
 
+/** Where two walls' lines cross, or null for walls about parallel. */
+function crossing(w: Seg, v: Seg): Vec2 | null {
+  const d1: Vec2 = [w.b[0] - w.a[0], w.b[1] - w.a[1]]
+  const d2: Vec2 = [v.b[0] - v.a[0], v.b[1] - v.a[1]]
+  const den = d1[0] * d2[1] - d1[1] * d2[0]
+  if (angleBetween(w, v) < 10 || Math.abs(den) < 1e-12) return null
+  const t = ((v.a[0] - w.a[0]) * d2[1] - (v.a[1] - w.a[1]) * d2[0]) / den
+  return [w.a[0] + d1[0] * t, w.a[1] + d1[1] * t]
+}
+
+/**
+ * Two walls turning a corner whose ends stop short of it: they're well off parallel, and an end of
+ * each is within CORNER_REACH of where their lines cross. The ends, and that corner.
+ */
+export function cornerGap(w: Seg, v: Seg): { wEnd: End; vEnd: End; at: Vec2 } | null {
+  if (angleBetween(w, v) < CORNER_DEG) return null
+  const x = crossing(w, v)
+  if (!x) return null
+  const wEnd: End = dist(w.a, x) <= dist(w.b, x) ? 'a' : 'b'
+  const vEnd: End = dist(v.a, x) <= dist(v.b, x) ? 'a' : 'b'
+  if (dist(w[wEnd], x) > CORNER_REACH || dist(v[vEnd], x) > CORNER_REACH) return null
+  // The corner is past (or about at) each end, not back along the wall: a wall isn't cut short to join.
+  const past = (s: Seg, e: End) => {
+    const o = s[other(e)]
+    return dist(o, x) >= dist(o, s[e]) - JOIN_REACH
+  }
+  return past(w, wEnd) && past(v, vEnd) ? { wEnd, vEnd, at: x } : null
+}
+
 /**
  * Two walls meet end to end or at a corner (or a T): an end of one is within JOIN_REACH of the
- * other, and they don't run side by side. They're one structure there, however close they come.
+ * other, or both stop short of one corner (cornerGap) with nothing else at those ends, and they
+ * don't run side by side. They're one structure there, however close they come. `all` is every
+ * wall, to tell a free end from one another wall already meets.
  */
-export function meetAtEnds(w: Seg, v: Seg): boolean {
+export function meetAtEnds(w: Seg, v: Seg, all: Seg[] = []): boolean {
   if (sideBySide(w, v)) return false
-  return Math.min(toSegment(w.a, v.a, v.b), toSegment(w.b, v.a, v.b), toSegment(v.a, w.a, w.b), toSegment(v.b, w.a, w.b)) <= JOIN_REACH
+  if (Math.min(toSegment(w.a, v.a, v.b), toSegment(w.b, v.a, v.b), toSegment(v.a, w.a, w.b), toSegment(v.b, w.a, w.b)) <= JOIN_REACH) return true
+  const c = cornerGap(w, v)
+  if (!c) return false
+  // A corner only between free ends: an end another wall already meets has its corner (a wall
+  // beside a ring of walls isn't joined to the ring by where one of its sides would run on to).
+  const free = (p: Vec2) => !all.some(u => u !== w && u !== v && toSegment(p, u.a, u.b) <= JOIN_REACH)
+  return free(w[c.wEnd]) && free(v[c.vEnd])
 }
 
 /** The same kind of wall: built the same way (sleepers or block, by thickness). */
@@ -187,7 +231,8 @@ export interface JoinOffer {
 
 /**
  * The walls the wall `id` touches at its ends without being joined to them: an end of each within
- * JOIN_REACH of the other's, neither end on another corner, not side by side. Each says why it
+ * JOIN_REACH of the other's, or both stopping short of one corner (cornerGap), neither end on
+ * another corner, not side by side. Each says why it
  * can't be joined when they hold back opposite sides or are built differently.
  */
 export function joinOffers(plan: Pick<Plan, 'walls'>, id: string): JoinOffer[] {
@@ -197,9 +242,12 @@ export function joinOffers(plan: Pick<Plan, 'walls'>, id: string): JoinOffer[] {
   const out: JoinOffer[] = []
   for (const v of walls) {
     if (v.id === id || sideBySide(w, v)) continue
-    const n = nearestEnds(w, v)
-    if (n.gap <= SAME_END || n.gap > JOIN_REACH) continue
+    const near = nearestEnds(w, v)
+    const c = near.gap > JOIN_REACH ? cornerGap(w, v) : null
+    const n = c ? { wEnd: c.wEnd, vEnd: c.vEnd, gap: dist(w[c.wEnd], v[c.vEnd]) } : near
+    if (n.gap <= SAME_END || (n.gap > JOIN_REACH && !c)) continue
     if (!freeEnd(walls, w, n.wEnd) || !freeEnd(walls, v, n.vEnd)) continue
+    if (c && !meetAtEnds(w, v, walls)) continue
     const why = !sameKind(w, v) ? 'kind' : !sidesAgree(w, n.wEnd, v, n.vEnd) ? 'side' : null
     out.push({ id: v.id, end: n.wEnd, otherEnd: n.vEnd, gap: n.gap, why })
   }
@@ -213,13 +261,8 @@ function cornerOf(w: Seg, wEnd: End, v: Seg, vEnd: End): Vec2 {
   const p = w[wEnd]
   const q = v[vEnd]
   const mid: Vec2 = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
-  const d1: Vec2 = [w.b[0] - w.a[0], w.b[1] - w.a[1]]
-  const d2: Vec2 = [v.b[0] - v.a[0], v.b[1] - v.a[1]]
-  const den = d1[0] * d2[1] - d1[1] * d2[0]
-  if (angleBetween(w, v) < 10 || Math.abs(den) < 1e-12) return r3(mid)
-  const t = ((v.a[0] - w.a[0]) * d2[1] - (v.a[1] - w.a[1]) * d2[0]) / den
-  const x: Vec2 = [w.a[0] + d1[0] * t, w.a[1] + d1[1] * t]
-  return r3(dist(x, p) <= 2 * JOIN_REACH && dist(x, q) <= 2 * JOIN_REACH ? x : mid)
+  const x = crossing(w, v)
+  return r3(x && dist(x, p) <= CORNER_REACH && dist(x, q) <= CORNER_REACH ? x : mid)
 }
 
 /**

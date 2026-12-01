@@ -61,7 +61,24 @@ describe('joining walls that touch at their ends', () => {
 
   it('doesn’t offer walls side by side, or ends too far apart', () => {
     expect(joinOffers(plan([rw('a', [0, 0], [10, 0]), rw('b', [0.3, 0.3], [10.3, 0.3])]), 'a')).toEqual([])
-    expect(joinOffers(plan([rw('a', [0, 0], [10, 0]), rw('b', [11, 0], [11, 6])]), 'a')).toEqual([])
+    // End to end, 1 m apart; and at a corner, 2 m short of it.
+    expect(joinOffers(plan([rw('a', [0, 0], [10, 0]), rw('b', [11, 0], [20, 0])]), 'a')).toEqual([])
+    expect(joinOffers(plan([rw('a', [0, 0], [10, 0]), rw('b', [12, 0], [12, 6])]), 'a')).toEqual([])
+  })
+
+  it('joins walls round a corner whose ends both stop short of it, as pieces added round a pad do', () => {
+    // a stops 1.02 m short of the corner, b 0.47 m: their ends 1.1 m apart.
+    const p = plan([rw('a', [0, 0], [6, 0], 'right'), rw('b', [7.02, 0.47], [7.04, 4.2], 'right')])
+    expect(joinOffers(p, 'a').map(o => [o.id, o.why])).toEqual([['b', null]])
+    expect(meetAtEnds(p.walls[0], p.walls[1])).toBe(true)
+    const joined = joinWalls(p, 'a', 'b')
+    const [a, b] = joined.walls
+    expect(a.b).toEqual(b.a)
+    expect(a.b[0]).toBeCloseTo(7.02, 2)
+    expect(a.b[1]).toBeCloseTo(0, 2)
+    expect(retainingRuns(joined)).toEqual([['a', 'b']])
+    // Not when the corner lies back along a wall: that would cut it short.
+    expect(joinOffers(plan([rw('a', [0, 0], [10, 0]), rw('b', [9, 0.8], [9, 6])]), 'a').map(o => o.id)).toEqual([])
   })
 
   it('joins a new wall to the one it stops by, and leaves an older plan’s walls alone', () => {

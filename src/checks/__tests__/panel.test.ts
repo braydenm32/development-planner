@@ -180,6 +180,8 @@ describe('retaining walls 2 m apart (Housing Code cl 3.30)', () => {
     // Ends 0.11 m and 0.13 m apart, as walls drawn round a pad's corners often are.
     expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [12.13, -1.61], [12.13, -8])])!.status).toBe('pass')
     expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [12.3, -1.5], [20, -1.5])])!.status).toBe('pass')
+    // Round a corner, both stopping short of it (ends 1.1 m apart), as walls added round a pad's corner do.
+    expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [13.02, -1.97], [13.04, -8])])!.status).toBe('pass')
     // Side by side they still fail, however their ends line up.
     expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [0.2, -2.9], [12.2, -2.9])])!.status).toBe('fail')
   })
