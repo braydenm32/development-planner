@@ -30,11 +30,11 @@ export function checkedAgainst(pathway: Pathway, council: Council | null): strin
 }
 
 /**
- * Said under the route switch when DA is picked before a council: a DA has only the council's
- * rules to check against, so the switch stays on CDC and says why (LF-22, PH-32).
+ * Said in one line right under the route switch when DA is picked before a council, as the
+ * council list takes the focus: a DA has only the council's rules to check against, so the switch
+ * stays on CDC until one is picked (LF-22, PH-32).
  */
-export const NEED_COUNCIL =
-  'Still on CDC. A DA is checked against your council’s rules: pick your council in the list first. If yours isn’t listed, only the state-wide Housing Code (CDC) checks are here so far.'
+export const NEED_COUNCIL = 'Pick your council in the list: a DA is checked against its rules, so the route stays on CDC until you do.'
 
 /** Change the checks' settings as one undoable step. */
 export function setCheckSettings(patch: Partial<CheckSettings>) {

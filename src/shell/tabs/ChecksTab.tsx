@@ -340,9 +340,16 @@ function RouteControl({ c }: { c: Pick<ChecksData, 'pathway' | 'council'> }) {
             </button>
           ))}
         </div>
-        <label className="cr-council">
+        <label className={`cr-council${needCouncil && !c.council ? ' need' : ''}`}>
           <span>{c.pathway === 'da' ? 'with' : 'DA with'}</span>
-          <select ref={pick} value={c.council?.id ?? ''} onChange={e => setRoute('da', e.target.value ? (e.target.value as Council['id']) : null)} aria-label="Council for a DA">
+          <select
+            ref={pick}
+            value={c.council?.id ?? ''}
+            onChange={e => setRoute('da', e.target.value ? (e.target.value as Council['id']) : null)}
+            aria-label="Council for a DA"
+            aria-describedby={needCouncil && !c.council ? 'cr-need' : undefined}
+            aria-invalid={needCouncil && !c.council ? true : undefined}
+          >
             <option value="">{c.council ? 'No council (CDC only)' : 'Pick your council'}</option>
             {COUNCILS.map(k => (
               <option key={k.id} value={k.id}>
@@ -353,12 +360,13 @@ function RouteControl({ c }: { c: Pick<ChecksData, 'pathway' | 'council'> }) {
           </select>
         </label>
       </div>
-      <p className="muted small">{PATHWAY_MEANS[c.pathway]}</p>
+      {/* Right under the switch and the list it points to, before the words about the route. */}
       {needCouncil && !c.council && (
-        <p className="notice small cr-need" role="status">
+        <p id="cr-need" className="notice small cr-need" role="status">
           {NEED_COUNCIL}
         </p>
       )}
+      <p className="muted small">{PATHWAY_MEANS[c.pathway]}</p>
       <p className="muted small">
         {checkedAgainst(c.pathway, c.council)}
         {c.pathway === 'da' && coverage && coverage.have < coverage.of ? `: ${coverage.have} of its ${coverage.of} controls so far` : ''}.
