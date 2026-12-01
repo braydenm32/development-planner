@@ -1,6 +1,6 @@
 /* Box select, invalid number boxes and the keyboard shortcuts sheet. */
 
-.plan-svg .marquee {
+.plan-over .marquee {
   fill: var(--accent);
   fill-opacity: 0.12;
   stroke: var(--accent);

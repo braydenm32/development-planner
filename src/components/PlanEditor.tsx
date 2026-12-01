@@ -2949,7 +2949,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const northDeg = plan.placement.rotation - (rho * 180) / Math.PI
 
   // The tint keeps to the house and what's being drawn, fading out NEAR_HOUSE metres past them.
-  const drafts: Vec2[][] = tool === 'wall' ? [cursor && chain.length ? [...chain, cursor.p] : chain] : tool === 'area' || tool === 'roof' ? [areaPts] : []
+  // The wall to the pointer joins them when the pointer rests: the tint is part of the plan's own
+  // drawing, and redrawing it on every move is what made the line following the pointer slow.
+  const draftTo = useRestedPoint(tool === 'wall' && chain.length && cursor ? cursor.p : null)
+  const drafts: Vec2[][] = tool === 'wall' ? [draftTo && chain.length ? [...chain, draftTo] : chain] : tool === 'area' || tool === 'roof' ? [areaPts] : []
   const nearHouse = ground
     ? nearShapes(plan, level, id => (id === level ? buildingOutline(faces).outlines : buildingOutline(planarFaces(plan.walls.filter(w => w.level === id))).outlines), drafts)
     : null
@@ -3284,8 +3287,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
         {/* Setbacks: the house's distance to each side of the block */}
         {setbacks.length > 0 && <SetbackLines dims={setbacks} toScreen={p => S(fromSite(p, plan.placement, survey.origin))} />}
-        {/* While walls are drawn or dragged: each side's setback, and the walls that cross one (U4) */}
-        {guideOn && <SetbackGuide plan={plan} level={level} survey={survey} drawing={guideDrawing} S={S} />}
 
         {/* Distances from furniture to the walls, and the handle that turns it */}
         {furnitureGaps.map(c => (
@@ -3312,10 +3313,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             </g>
           )
         })()}
-        {ghost && cursor && tag(cursor.p, [`${furnitureName(ghost.item)}  ${fmtMm(ghost.item.width)} × ${fmtMm(ghost.item.depth)}`])}
-        {ghost?.fit.touch && <SnapMarker p={S(ghost.fit.touch)} kind="wall" />}
-        {box && <rect className="marquee" x={Math.min(box.a[0], box.b[0])} y={Math.min(box.a[1], box.b[1])} width={Math.abs(box.a[0] - box.b[0])} height={Math.abs(box.a[1] - box.b[1])} />}
-        {dragKind === 'furnitureTurn' && selFurniture && cursor && tag(cursor.p, [`${normDeg(-selFurniture.rotation).toFixed(0)}°`])}
 
         {/* Retaining walls: how much the selected or new one holds back, and a flag on tall ones */}
         <RetainingMarks
@@ -3354,6 +3351,20 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         <SweptPathLayer plan={plan} survey={survey} S={S} />
         <DrivewayArrows plan={plan} survey={survey} S={S} />
 
+        {habits.over}
+      </svg>
+      {/*
+        What follows the pointer (the wall being drawn, its length tag, guides, snap marks, the
+        setback guide) is drawn on a layer of its own over the plan, so a pointer move redraws
+        this layer and not the whole plan under it. It takes no clicks: they go to the plan.
+      */}
+      <svg className={`plan-over tool-${tool}`} aria-hidden="true" focusable="false">
+        {/* While walls are drawn or dragged: each side's setback, and the walls that cross one (U4) */}
+        {guideOn && <SetbackGuide plan={plan} level={level} survey={survey} drawing={guideDrawing} S={S} />}
+        {ghost && cursor && tag(cursor.p, [`${furnitureName(ghost.item)}  ${fmtMm(ghost.item.width)} × ${fmtMm(ghost.item.depth)}`])}
+        {ghost?.fit.touch && <SnapMarker p={S(ghost.fit.touch)} kind="wall" />}
+        {box && <rect className="marquee" x={Math.min(box.a[0], box.b[0])} y={Math.min(box.a[1], box.b[1])} width={Math.abs(box.a[0] - box.b[0])} height={Math.abs(box.a[1] - box.b[1])} />}
+        {dragKind === 'furnitureTurn' && selFurniture && cursor && tag(cursor.p, [`${normDeg(-selFurniture.rotation).toFixed(0)}°`])}
         {/* Drawing in progress */}
         {chain.length > 1 && <path className="chain" d={path(chain, false)} />}
         {previewWall}
@@ -3385,7 +3396,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             dragKind === 'furniture') && (
           <SnapMarker p={S(cursor.p)} kind={cursor.kind} />
         )}
-        {habits.over}
       </svg>
       {comments.pins}
       {habits.html}
@@ -3492,6 +3502,21 @@ function centroid(pts: Vec2[]): Vec2 {
     y += p[1]
   }
   return [x / pts.length, y / pts.length]
+}
+
+/** How long the pointer rests before the ground tint reaches out to it (ms). */
+const TINT_REST_MS = 140
+
+/** A point that follows `p` only once it has stayed put for a beat; null as soon as `p` is. */
+function useRestedPoint(p: Vec2 | null): Vec2 | null {
+  const [rested, setRested] = useState<Vec2 | null>(p)
+  const x = p?.[0]
+  const y = p?.[1]
+  useEffect(() => {
+    const t = setTimeout(() => setRested(x === undefined || y === undefined ? null : [x, y]), x === undefined ? 0 : TINT_REST_MS)
+    return () => clearTimeout(t)
+  }, [x, y])
+  return p ? rested : null
 }
 
 function SnapMarker({ p, kind }: { p: Vec2; kind: string }) {
