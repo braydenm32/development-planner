@@ -10,7 +10,7 @@ import { WET_ROOMS, type DesignQuantities } from '../plan/quantities'
 import { BULKING, looseVolume, SLEEPER_MAX_RETAINED } from '../plan/builderDefaults'
 import { contribution, DA_FEE_YEAR, daFee, LSL, longServiceLevy, NO_FEE_CONTEXT, type FeeContext } from './govFees'
 import type { CostsData, Quote, Who } from './model'
-import { CHOICE_GROUPS, CHOICES, choiceRate, finishFactor, finishGuide, finishLevel, GROUPS, HOUSE_GROUPS, RANGE, rateInfo, WORKS_GROUPS, type ChoiceGroup, type FinishLevel, type GroupId, type RateId, type Unit } from './rates'
+import { CHOICE_GROUPS, CHOICES, choiceRate, finishFactor, finishGuide, finishLevel, GROUPS, HOUSE_GROUPS, MASONRY_CHOICE, RANGE, rateInfo, WORKS_GROUPS, type ChoiceGroup, type FinishLevel, type GroupId, type RateId, type Unit } from './rates'
 
 /** What a line measures, to point out on the plan. */
 export interface Target {
@@ -320,16 +320,28 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     missing: q.roofs.count ? null : 'No roof drawn yet',
   })
 
-  // Walls and cladding
+  // Walls and cladding: walls drawn as masonry are double brick whatever Materials picks for the
+  // rest, on a line of their own that says so.
   const walls = choice('walls')
-  add('cladding', choiceRate('walls', walls.id), q.walls.net, {
-    label: `External walls, ${walls.label.toLowerCase()}`,
-    from: 'Outside walls, less windows and doors',
-    dp: 1,
-    target: { kind: 'walls', ids: q.walls.ids },
-    at: 'design/plan',
-    missing: q.walls.net > 0 ? null : 'No outside walls yet',
-  })
+  const mas = q.walls.masonry?.count && walls.id !== MASONRY_CHOICE ? q.walls.masonry : null
+  const clad = mas ? Math.max(0, q.walls.net - mas.net) : q.walls.net
+  if (!mas || clad >= 0.05)
+    add('cladding', choiceRate('walls', walls.id), clad, {
+      label: `External walls, ${walls.label.toLowerCase()}`,
+      from: mas ? 'The other outside walls, less windows and doors' : 'Outside walls, less windows and doors',
+      dp: 1,
+      target: { kind: 'walls', ids: mas ? q.walls.ids.filter(id => !mas.ids.includes(id)) : q.walls.ids },
+      at: 'design/plan',
+      missing: q.walls.net > 0 ? null : 'No outside walls yet',
+    })
+  if (mas)
+    add('cladding-masonry', choiceRate('walls', MASONRY_CHOICE), mas.net, {
+      label: `External walls, ${CHOICES.walls.options.find(o => o.id === MASONRY_CHOICE)!.label.toLowerCase()}`,
+      from: `${plural(mas.count, 'wall')} priced as masonry, as drawn, less windows and doors`,
+      dp: 1,
+      target: { kind: 'walls', ids: mas.ids },
+      at: 'design/plan',
+    })
 
   // Windows and doors
   const win = choice('windows')
@@ -601,7 +613,7 @@ export function choiceDeltas(q: DesignQuantities, data: CostsData, fees: FeeCont
 /** The lines a choice changes, by id. */
 export const CHOICE_LINES: Record<ChoiceGroup, string[]> = {
   frame: ['frame'],
-  walls: ['cladding'],
+  walls: ['cladding', 'cladding-masonry'],
   roof: ['roof'],
   windows: ['windows'],
   finish: ['windows', 'door-external', 'door-internal', 'linings', 'fix-out', 'floor-finishes', 'kitchen', 'bathroom', 'laundry', 'toilet', 'electrical', 'window-coverings'],

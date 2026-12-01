@@ -110,6 +110,15 @@ export const STARTING_RATES = [
   { id: 'wall-brick', group: 'walls', label: 'External walls, brick veneer', unit: 'm²', rate: 240, materials: 0.45, source: 'Rough figure, with wrap and insulation.' },
   { id: 'wall-weatherboard', group: 'walls', label: 'External walls, weatherboard', unit: 'm²', rate: 190, materials: 0.55, source: 'Rough figure, painted, with wrap and insulation.' },
   { id: 'wall-fibre-cement', group: 'walls', label: 'External walls, fibre cement', unit: 'm²', rate: 150, materials: 0.5, source: 'Rough figure, painted, with wrap and insulation.' },
+  {
+    id: 'wall-double-brick',
+    group: 'walls',
+    label: 'External walls, double brick (masonry)',
+    unit: 'm²',
+    rate: 330,
+    materials: 0.45,
+    source: 'Rough figure: two skins of face brick with a cavity, ties, insulation and lintels, about a third over brick veneer. Walls drawn as masonry (300 mm) are priced at it whatever Materials picks. The frame line is left as it is.',
+  },
   // Windows and doors
   { id: 'win-aluminium', group: 'openings', label: 'Windows, aluminium', unit: 'm²', rate: 940, materials: 0.8, source: 'Rough figure, supplied and installed.', finish: true },
   { id: 'win-double', group: 'openings', label: 'Windows, double glazed', unit: 'm²', rate: 1300, materials: 0.8, source: 'Rough figure: about 40% over single glazed.', finish: true },
@@ -200,6 +209,7 @@ export const CHOICES: Record<ChoiceGroup, { label: string; options: Choice[] }> 
       { id: 'brick', label: 'Brick veneer', rate: 'wall-brick' },
       { id: 'weatherboard', label: 'Weatherboard', rate: 'wall-weatherboard' },
       { id: 'fibre-cement', label: 'Fibre cement', rate: 'wall-fibre-cement' },
+      { id: 'double-brick', label: 'Double brick', rate: 'wall-double-brick' },
     ],
   },
   roof: {
@@ -233,6 +243,9 @@ export const CHOICE_GROUPS = Object.keys(CHOICES) as ChoiceGroup[]
 export type Choices = Record<ChoiceGroup, string>
 
 export const DEFAULT_CHOICES: Choices = { frame: 'timber', walls: 'brick', roof: 'colorbond', windows: 'aluminium', finish: 'mid' }
+
+/** The Walls choice that walls drawn as masonry are priced as, whatever is picked for the rest. */
+export const MASONRY_CHOICE = 'double-brick'
 
 /** The rate a choice uses, or the first option's when the choice isn't one of them. */
 export function choiceRate(group: Exclude<ChoiceGroup, 'finish'>, id: string): RateId {

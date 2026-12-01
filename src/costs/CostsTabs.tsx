@@ -644,7 +644,16 @@ function ChoiceNote({ g, e }: { g: ChoiceGroup; e: Estimate }) {
   const words =
     g === 'finish'
       ? `Scales ${lines.map(l => l.label.toLowerCase()).join(', ')}: ${money(lines.reduce((t, l) => t + l.amount, 0))} now.`
-      : lines.map(l => (l.missing ? `${l.label}: ${l.missing.toLowerCase()}.` : `${l.label}: ${qtyText(l)} at ${l.rate === null ? '' : rateText(l.rate, l.unit)}, ${money(l.amount)}.`)).join(' ')
+      : lines
+          .map(l =>
+            l.missing
+              ? `${l.label}: ${l.missing.toLowerCase()}.`
+              : // Walls drawn as masonry keep their own price whatever is picked here: said in a few words.
+                l.id === 'cladding-masonry'
+                ? `${cap(l.from.split(' priced')[0])} drawn as masonry stay ${l.label.replace('External walls, ', '')}, ${money(l.amount)}.`
+                : `${l.label}: ${qtyText(l)} at ${l.rate === null ? '' : rateText(l.rate, l.unit)}, ${money(l.amount)}.`,
+          )
+          .join(' ')
   return (
     // Two lines kept for it, whatever is picked: a shorter or longer note never moves the rows below.
     <p className={`muted small${g === 'finish' ? '' : ' cm-note'}`}>
@@ -795,11 +804,13 @@ function QuotesBody({ d }: { d: Loaded }) {
   )
 }
 
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+
 /** A line's name from its id, for a quote whose line has gone. */
 function lineName(id: string): string {
   const r = STARTING_RATES.find(x => x.id === id)
   if (r) return r.label
-  const names: Record<string, string> = { frame: 'Wall frames and roof trusses', roof: 'Roofing', cladding: 'External walls', windows: 'Windows' }
+  const names: Record<string, string> = { frame: 'Wall frames and roof trusses', roof: 'Roofing', cladding: 'External walls', 'cladding-masonry': 'External walls drawn as masonry', windows: 'Windows' }
   return names[id] ?? id
 }
 
