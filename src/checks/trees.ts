@@ -157,6 +157,15 @@ export interface ZoneCover {
 
 /** How much of a tree's protection zone the works (and any cut and fill) cover, worked out exactly from the outlines. */
 export function zoneCover(at: Vec2, trunk: number, works: Works[], ground?: WorksGround): ZoneCover {
+  return zoneCoverEntry(at, trunk, works, ground)[1]
+}
+
+/**
+ * The same, with what it's kept by: the earthworks worker works the trees' zones out with the
+ * earthworks (src/plan/earthSeeds.ts) and the page keeps them (seedCovers), so the page's own
+ * zoneCover finds them waiting.
+ */
+export function zoneCoverEntry(at: Vec2, trunk: number, works: Works[], ground?: WorksGround): [string, ZoneCover] {
   const tpz = tpzRadius(trunk)
   const srz = srzRadius(trunk)
   const zone = circlePolygon(at, tpz)
@@ -169,11 +178,25 @@ export function zoneCover(at: Vec2, trunk: number, works: Works[], ground?: Work
   // round the same tree give the answer worked out last time.
   const key = coverKey(at, trunk, box, all)
   const kept = coverMemo.get(key)
-  if (kept) return kept
+  if (kept) return [key, kept]
   const cover = zoneCoverOf(at, tpz, srz, zone, zoneArea, all)
+  keepCover(key, cover)
+  return [key, cover]
+}
+
+function keepCover(key: string, cover: ZoneCover) {
   if (coverMemo.size >= COVER_MEMO_MAX) coverMemo.clear()
   coverMemo.set(key, cover)
-  return cover
+}
+
+/** For tests: forget the zones kept. */
+export function forgetCovers(): void {
+  coverMemo.clear()
+}
+
+/** Zones worked out elsewhere with the same outlines (zoneCoverEntry): kept as if worked out here. */
+export function seedCovers(entries: [string, ZoneCover][]): void {
+  for (const [key, cover] of entries) if (!coverMemo.has(key)) keepCover(key, cover)
 }
 
 /** Answers kept by what they were worked out from (a tree, and the outlines that reach its zone's box). */

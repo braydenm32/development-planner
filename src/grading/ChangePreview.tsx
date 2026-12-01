@@ -8,13 +8,16 @@ import { Num, Select } from '../components/fields'
 import { useCosts } from '../costs/store'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
-import { EDGE_CHOICES, EDGE_LABELS, EDGE_WHY, edgeOf } from '../plan/edges'
+import { EDGE_CHOICES, EDGE_LABELS, EDGE_WHY, edgeOf, withEdge } from '../plan/edges'
 import type { EdgeChoice, Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { showToast } from '../safety/store'
+import { workAside } from '../plan/earthAway'
+import type { PlainColumn } from '../plan/earthAside'
 import { changeRows, compareEdges, previewChange, type ChangeColumn } from './previewFigures'
-import { useCountFails } from './countFails'
+import { failsCounter } from './balance'
+import { useFailsContext } from './countFails'
 
 interface Ground {
   plan: Plan
@@ -35,18 +38,36 @@ function applyColumn(col: ChangeColumn, text: string) {
   })
 }
 
-/** Works the columns out a moment after the card opens (so it draws at once), again whenever the plan changes. */
-function useColumns(open: boolean, plan: Plan, work: () => ChangeColumn[]): ChangeColumn[] | null {
+/** Hands the columns to the earthworks worker: null where there is none, otherwise a way to call it off. */
+type Away = (done: (cols: ChangeColumn[] | null) => void) => (() => void) | null
+
+/**
+ * Works the columns out a moment after the card opens (so it draws at once), again whenever the
+ * plan changes: on the earthworks worker where there is one (src/plan/earthAside.ts), so the page
+ * doesn't stop while each choice's ground is worked out, and otherwise here.
+ */
+function useColumns(open: boolean, plan: Plan, work: () => ChangeColumn[], away: Away): ChangeColumn[] | null {
   const [cols, setCols] = useState<{ plan: Plan; cols: ChangeColumn[] } | null>(null)
   useEffect(() => {
     if (!open) return
-    const t = setTimeout(() => setCols({ plan, cols: work() }), 30)
-    return () => clearTimeout(t)
-    // The columns follow the plan; `work` is made fresh each render from the same inputs.
+    let off: (() => void) | null = null
+    const here = () => setCols({ plan, cols: work() })
+    const t = setTimeout(() => {
+      off = away(got => (got ? setCols({ plan, cols: got }) : here()))
+      if (!off) here()
+    }, 30)
+    return () => {
+      clearTimeout(t)
+      off?.()
+    }
+    // The columns follow the plan; `work` and `away` are made fresh each render from the same inputs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, plan])
   return open && cols?.plan === plan ? cols.cols : null
 }
+
+/** The page's own plan for each column the worker sent back. */
+const withPlans = (plan: Plan, id: string, cols: PlainColumn[]): ChangeColumn[] => cols.map(c => ({ ...c, plan: c.now ? plan : withEdge(plan, id, c.key as EdgeChoice) }))
 
 /** The columns side by side, the one picked in bold, what got worse than now flagged. */
 export function ChangeTable({ cols, picked }: { cols: ChangeColumn[]; picked?: string }) {
@@ -89,8 +110,13 @@ export function EdgeChooser({ g, id, label = 'Edges', walls }: { g: Ground; id: 
   const [picked, setPicked] = useState<EdgeChoice | null>(null)
   const [open, setOpen] = useState(false)
   const costs = useCosts(s => s.data)
-  const fails = useCountFails(g.plan, g.survey, g.terrain, g.earth)
-  const cols = useColumns(open, g.plan, () => compareEdges(g.plan, id, now, g.survey, g.terrain, g.earth, costs, fails))
+  const ctx = useFailsContext(g.plan, g.survey, g.terrain, g.earth)
+  const cols = useColumns(
+    open,
+    g.plan,
+    () => compareEdges(g.plan, id, now, g.survey, g.terrain, g.earth, costs, failsCounter(ctx, g.survey, g.terrain)),
+    done => workAside({ kind: 'edges', plan: g.plan, id, current: now, costs, fails: ctx }, got => done(got && withPlans(g.plan, id, got))),
+  )
   const options = EDGE_CHOICES.some(c => c.id === now) ? EDGE_CHOICES : [...EDGE_CHOICES, { id: now, label: EDGE_LABELS[now] }]
   const close = () => {
     setOpen(false)
@@ -150,10 +176,25 @@ export function PaintedLevel({ g, areaId }: { g: Ground; areaId: string }) {
   const area = g.plan.grading?.areas.find(a => a.id === areaId)
   const [to, setTo] = useState<number | null>(null)
   const costs = useCosts(s => s.data)
-  const fails = useCountFails(g.plan, g.survey, g.terrain, g.earth)
+  const ctx = useFailsContext(g.plan, g.survey, g.terrain, g.earth)
   const next = (rl: number): Plan =>
     g.plan.grading ? { ...g.plan, grading: { ...g.plan.grading, areas: g.plan.grading.areas.map(a => (a.id === areaId ? { ...a, rl } : a)) } } : g.plan
-  const cols = useColumns(to !== null, g.plan, () => previewChange(g.plan, next(to!), g.survey, g.terrain, g.earth, costs, fails))
+  const cols = useColumns(
+    to !== null,
+    g.plan,
+    () => previewChange(g.plan, next(to!), g.survey, g.terrain, g.earth, costs, failsCounter(ctx, g.survey, g.terrain)),
+    done => {
+      const after = next(to!)
+      return workAside({ kind: 'change', plan: g.plan, next: after, costs, fails: ctx }, got =>
+        done(
+          got && [
+            { key: 'now', label: 'Now', plan: g.plan, facts: got[0], now: true },
+            { key: 'after', label: 'After', plan: after, facts: got[1], now: false },
+          ],
+        ),
+      )
+    },
+  )
   if (!area) return null
   return (
     <>

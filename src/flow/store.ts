@@ -104,6 +104,12 @@ const get = useFlow.getState
 const set = useFlow.setState
 const plan = () => usePlan.getState().plan
 
+/** The suggester's setting as this browser has it now, outside React (the earthworks worker is sent it). */
+export function suggesterNow(): { offers: boolean; offerAt: number } {
+  const { offers, offerAt } = useFlow.getState().settings
+  return { offers, offerAt }
+}
+
 export function setFlowSettings(patch: Partial<FlowSettings>) {
   const settings = { ...get().settings, ...patch }
   set({ settings })

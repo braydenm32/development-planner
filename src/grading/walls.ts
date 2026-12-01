@@ -212,3 +212,19 @@ export function undismissAll(plan: Plan): Plan {
   }
   return { ...plan, grading: rest }
 }
+
+/**
+ * The suggestions, the implied walls and the steps as they were worked out for an earthworks result
+ * (with the key the suggestions were asked with): the earthworks worker works them out with the
+ * earthworks (src/plan/earthSeeds.ts) and the page keeps them for its own copy, so it needn't.
+ */
+export function keptWalls(earth: Earth): { suggested?: { key: string; value: WallSuggestion[] }; implied?: WallSuggestion[]; steps?: WallSuggestion[] } {
+  return { suggested: cache.get(earth), implied: impliedCache.get(earth), steps: stepCache.get(earth) }
+}
+
+/** Keep those for this earthworks result, as if worked out here. */
+export function seedWalls(earth: Earth, kept: ReturnType<typeof keptWalls>): void {
+  if (kept.suggested) cache.set(earth, kept.suggested)
+  if (kept.implied) impliedCache.set(earth, kept.implied)
+  if (kept.steps) stepCache.set(earth, kept.steps)
+}

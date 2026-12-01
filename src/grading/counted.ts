@@ -49,3 +49,11 @@ export function boundaryCrossings(plan: Plan, earth: Earth, survey: Pick<Survey,
   cache.set(earth, { key, value })
   return value
 }
+
+/** Which boundaries the earthworks cross, as kept for an earthworks result (and the key it was kept by). */
+export const keptCrossings = (earth: Earth): { key: string; value: BoundaryCrossings } | undefined => cache.get(earth)
+
+/** Keep that for this earthworks result, as if worked out here (src/plan/earthSeeds.ts). */
+export function seedCrossings(earth: Earth, kept: { key: string; value: BoundaryCrossings }): void {
+  cache.set(earth, kept)
+}
