@@ -11,7 +11,8 @@ import { FLOOR_STRUCTURE, floorRL, normalizePlan, type Plan, type Roof, type Wal
 import { addLevelAbove, addLevelAt, addLevelBelow, addRoof, deleteLevel, newLevelName, setLevelRL, updateLevel } from '../ops'
 import { designQuantities } from '../quantities'
 import { levelOutlines } from '../roof'
-import { coveredRoofs, moveRoofUp, roofCoveredBy, roofEavesRL, roofTarget } from '../roofline'
+import { coveredRoofs, moveRoofUp, roofCoveredBy, roofEavesRL } from '../roofline'
+import { roofTheHouse } from '../roofHouse'
 import { levelLeftAbove, levelsStacked, storeyWarnings } from '../storeys'
 import { usePlan } from '../store'
 import { garageFloor, splitLevels } from './fixtures'
@@ -126,15 +127,17 @@ describe('a roof left under the storey above', () => {
   it('is never made by Roof this building: a click under a storey roofs the top storey over it', () => {
     const up = addLevelAbove(boxHouse()).plan
     const top = up.levels[1].id
-    expect(roofTarget(up, G, [5, 4])?.level).toBe(top)
-    expect(roofTarget(up, top, [5, 4])?.level).toBe(top)
+    const levels = (p: Plan, level: string, at: [number, number]) => roofTheHouse(p, HIP, { level, at }).roofs.map(r => r.level)
+    expect(levels(up, G, [5, 4])).toEqual([top])
+    expect(levels(up, top, [5, 4])).toEqual([top])
     // One storey: its own walls. Outside any walls: nothing.
-    expect(roofTarget(boxHouse(), G, [5, 4])?.level).toBe(G)
-    expect(roofTarget(up, G, [50, 40])).toBeNull()
+    expect(levels(boxHouse(), G, [5, 4])).toEqual([G])
+    expect(roofTheHouse(up, HIP, { level: G, at: [50, 40] })).toBe(up)
     // Split levels: the lower wing is under the top level; the middle wing beside it is in the open.
     const s = normalizePlan(splitLevels())
-    expect(roofTarget(s, 'level_low', [4, 3])?.level).toBe('level_top')
-    expect(roofTarget(s, 'level_mid', [4, 9])?.level).toBe('level_mid')
+    expect(levels(s, 'level_low', [4, 3])).toContain('level_top')
+    expect(levels(s, 'level_low', [4, 3])).not.toContain('level_low')
+    expect(levels(s, 'level_mid', [4, 9])).toContain('level_mid')
   })
 
   it('isn’t counted in the quantities the estimate prices', () => {

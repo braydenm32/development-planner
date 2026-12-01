@@ -3,7 +3,7 @@
 // placed by a click on a side of the roof on the plan; each with its own front wall and setback).
 
 import { useEffect } from 'react'
-import { DEFAULT_GABLET, DORMER_FRONT, DORMER_SETBACK, MAX_GABLET, MIN_GABLET, type RoofGeometry } from '../plan/roof'
+import { DEFAULT_GABLET, DORMER_FRONT, DORMER_SETBACK, fallText, MAX_FALL, MAX_GABLET, slopeAsDegrees, MIN_GABLET, type RoofGeometry } from '../plan/roof'
 import type { Dormer, Plan, Roof } from '../plan/model'
 import { dormerFit, dormerMisfitText, dormerSides, newDormer, placeDormer, useDormerPlace } from '../plan/dormers'
 import { roofFollowsWalls } from '../plan/roofFollow'
@@ -13,6 +13,8 @@ import { Num, Select } from './fields'
 /** Follows the walls, or was reshaped by hand: then a way back. */
 export function RoofWallsNote({ plan, roof, onFit }: { plan: Plan; roof: Roof; onFit: () => void }) {
   if (roofFollowsWalls(plan, roof)) return <p className="muted small explain">It follows the walls under it: move, add or delete an outside wall and the roof moves with it.</p>
+  // Made by Roof this building over the part of a level no storey covers: made again, not fitted.
+  if (roof.auto) return <p className="muted small explain">Roof this building made it over the part of the level with nothing built over it. If the walls change, click inside them again with the Roof tool to remake it.</p>
   return (
     <>
       <p className="notice small" role="note">
@@ -105,5 +107,31 @@ export function DormerFields({ plan, roof, g, set }: { plan: Plan; roof: Roof; g
       )}
       {placing && <p className="notice small" role="status">{forTouch('Click one of the roof’s sides on the plan, where along it the dormer goes.')}</p>}
     </div>
+  )
+}
+
+/** Where the roof meets a storey instead of open eaves: said once, beside its fields. */
+export function RoofSidesNote({ roof }: { roof: Roof }) {
+  const walls = roof.sides?.filter(sd => sd === 'wall').length ?? 0
+  const gutters = roof.sides?.filter(sd => sd === 'gutter').length ?? 0
+  if (!walls && !gutters) return null
+  return (
+    <p className="muted small explain">
+      {walls > 0 && `It rises to the wall of the storey above on ${walls === 1 ? 'one side' : `${walls} sides`} and stops there, with no overhang. `}
+      {gutters > 0 && `It meets the wall of a higher level beside it on ${gutters === 1 ? 'one side' : `${gutters} sides`}, with no overhang there.`}
+    </p>
+  )
+}
+
+/** A flat roof's fall, in degrees or typed as 1 in N, and which way it falls. */
+export function FallField({ value, onCommit, picked }: { value: number; onCommit: (fall: number) => void; picked?: boolean }) {
+  return (
+    <>
+      <Num label="Fall" unit="°" decimals={2} value={value} min={0} max={MAX_FALL} tidy={slopeAsDegrees} onCommit={onCommit} />
+      <p className="muted small explain">
+        {value > 0 ? `${fallText(value)}. ` : 'Dead level. '}Type degrees, or a slope such as 1 in 60.
+        {picked && value > 0 && ` ${forTouch('Click')} a marker on the plan to choose the low side. The roof falls towards it.`}
+      </p>
+    </>
   )
 }

@@ -3,13 +3,13 @@
 import { FurnitureOnPlan, WallsDoorsBody } from '../../a11y/PlanLists'
 import { FurniturePicker } from '../../components/FurniturePanel'
 import { AreasBody, LevelsBody } from '../../components/LevelsPanel'
-import { useMemo } from 'react'
+import { useDeferredValue, useMemo } from 'react'
 import { FragmentRow, RoofOptions } from '../../components/PlanSections'
 import { buildingHeight } from '../../plan/keyNumbers'
-import { levelById, type Plan } from '../../plan/model'
+import { type Plan } from '../../plan/model'
 import { roofGeometry } from '../../plan/roof'
 import { roofTheHouse } from '../../plan/roofHouse'
-import { coveredRoofWords, roofCoveredBy } from '../../plan/roofline'
+import { coveredRoofWords, roofCoveredBy, roofName } from '../../plan/roofline'
 import { usePlan } from '../../plan/store'
 import { pickTool, planShowing, selectOnPlan, showPlan, useLoaded } from '../useSite'
 import { Waiting } from './Waiting'
@@ -37,6 +37,7 @@ function RoofList({ plan }: { plan: Plan }) {
   const selection = usePlan(s => s.selection)
   if (!plan.roofs.length) return <NoRoofs plan={plan} />
   return (
+    <>
     <ul className="pick-list">
       {plan.roofs.map(r => {
         const g = roofGeometry(r)
@@ -47,15 +48,47 @@ function RoofList({ plan }: { plan: Plan }) {
           <li key={r.id}>
             <button className={on ? 'on' : ''} aria-pressed={on} title={over ? coveredRoofWords(over) : undefined} onClick={() => selectOnPlan(r.level, { type: 'roof', id: r.id })}>
               <span>
-                {ROOF_NAMES[r.type]} <span className="muted">· {levelById(plan, r.level)?.name}</span>
+                {roofName(plan, r)} <span className="muted">· {ROOF_NAMES[r.type]}</span>
                 {over && <span className="notice"> · under {over.name}: not counted</span>}
               </span>
-              <span className="muted">{g.error ? 'won’t build' : r.type === 'flat' ? `${g.area.toFixed(1)} m²` : `${r.pitch.toFixed(1)}° · ${g.area.toFixed(1)} m²`}</span>
+              <span className="muted">{g.error ? 'won’t build' : r.type === 'flat' ? `${r.fall ? `${r.fall.toFixed(1)}° · ` : ''}${g.area.toFixed(1)} m²` : `${r.pitch.toFixed(1)}° · ${g.area.toFixed(1)} m²`}</span>
             </button>
           </li>
         )
       })}
     </ul>
+    <RoofAgain plan={plan} />
+    </>
+  )
+}
+
+/**
+ * Roofs on the plan, and Roof this building would now make others (a level added, walls moved, an
+ * upper floor drawn): one button makes them again, replacing the roofs it made and keeping those drawn by hand.
+ */
+function RoofAgain({ plan }: { plan: Plan }) {
+  const d = usePlan(s => s.roofDefaults)
+  // Worked out when the plan settles, so a drag elsewhere doesn't wait on it.
+  const later = useDeferredValue(plan)
+  const again = useMemo(() => (later.rooms.length ? roofTheHouse(later, d) : later), [later, d])
+  if (again === later || later !== plan) return null
+  return (
+    <>
+      <div className="row">
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => {
+            usePlan.getState().commit(() => again)
+            const made = again.roofs.find(r => !plan.roofs.some(b => b.id === r.id)) ?? again.roofs[0]
+            if (made) selectOnPlan(made.level, { type: 'roof', id: made.id })
+          }}
+        >
+          Roof the house again
+        </button>
+      </div>
+      <p className="muted small">The roofs Roof this building made no longer match the levels and walls. This makes them again over every level, replacing the ones it made; roofs you drew are kept.</p>
+    </>
   )
 }
 
@@ -109,7 +142,7 @@ function NewRoofs({ plan }: { plan: Plan }) {
     return (
       <p className="notice small">
         <b>
-          {ROOF_NAMES[roof.type]} · {levelById(plan, roof.level)?.name ?? 'level'}
+          {roofName(plan, roof)} · {ROOF_NAMES[roof.type]}
         </b>{' '}
         is picked: change its type, pitch and overhang in its card on the plan.{' '}
         <button className="link" onClick={() => usePlan.getState().select(null)}>

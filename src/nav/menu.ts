@@ -608,8 +608,8 @@ export const AREAS: Area[] = [
         label: 'Roofs',
         icon: 'roof',
         subtitle: 'New roofs, and the roofs on the plan.',
-        keywords: ['pitch', 'hip', 'gable', 'skillion', 'eaves', 'overhang', 'dutch gable', 'gablet', 'dormer'],
-        features: ['new-roof-type', 'new-roof-pitch', 'new-roof-overhang', 'roofs-on-plan', 'roofs-building-height', 'roof-follows-walls', 'roof-dutch-gable', 'roof-dormers'],
+        keywords: ['pitch', 'hip', 'gable', 'skillion', 'eaves', 'overhang', 'dutch gable', 'gablet', 'dormer', 'fall', 'lower roof', 'roof the house'],
+        features: ['new-roof-type', 'new-roof-pitch', 'new-roof-overhang', 'roofs-on-plan', 'roofs-building-height', 'roof-follows-walls', 'roof-dutch-gable', 'roof-dormers', 'roof-under-upper-floor', 'roof-the-house-again', 'new-roof-fall'],
       },
       {
         // Furniture and Finishes, one tab (R1), a part at a time.
@@ -1642,7 +1642,7 @@ export const HOMES: Home[] = [
         features: ['selection-move-by', 'selection-turn', 'selection-flip', 'selection-align'],
       },
       { id: 'inspect-room', at: 'design/plan', hint: 'Click a room’s name on the plan: its settings open on the right.', label: 'Selected room', icon: 'room', keywords: ['rename', 'slab', 'piers', 'ground under', 'living area', 'winter sun', 'sunlight', 'room type', 'bedroom', 'bathroom', 'kitchen', 'ensuite', 'laundry'], features: ['room-name', 'room-type', 'room-floor-type', 'room-ground-range', 'room-living-area'] },
-      { id: 'inspect-roof', at: 'design/plan', hint: 'Click anywhere inside a roof on the plan: its settings open on the right.', label: 'Selected roof', icon: 'roof', keywords: ['pitch', 'height above ground', 'fit to walls', 'eaves', 'roofline', 'match roofline', 'split level'], features: ['roof-type', 'roof-pitch', 'roof-overhang', 'roof-stats', 'roof-fit-to-walls', 'roof-click-inside', 'roof-eaves-rl', 'roof-match-roofline', 'roof-under-storey', 'roof-lower-onto-walls', 'roof-over-lined-up-levels', 'walls-rise-to-roof'] },
+      { id: 'inspect-roof', at: 'design/plan', hint: 'Click anywhere inside a roof on the plan: its settings open on the right.', label: 'Selected roof', icon: 'roof', keywords: ['pitch', 'height above ground', 'fit to walls', 'eaves', 'roofline', 'match roofline', 'split level'], features: ['roof-type', 'roof-pitch', 'roof-overhang', 'roof-stats', 'roof-fit-to-walls', 'roof-click-inside', 'roof-eaves-rl', 'roof-match-roofline', 'roof-under-storey', 'roof-lower-onto-walls', 'roof-over-lined-up-levels', 'walls-rise-to-roof', 'roof-flat-fall'] },
       {
         id: 'inspect-stair', at: 'design/plan', hint: 'Click a stair on the plan: its settings open on the right.',
         label: 'Selected stair',

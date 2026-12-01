@@ -50,8 +50,9 @@ import {
 } from '../plan/ops'
 import { setbackDims } from '../plan/setbacks'
 import { useSitePlan } from '../site/SitePlanLayer'
-import { roofGeometry, toggleGable } from '../plan/roof'
-import { moveRoofUp, roofCoveredBy, roofsOverLevel, roofTarget } from '../plan/roofline'
+import { hasLowSide, hasRoofMarkers, roofGeometry, roofSide, toggleGable } from '../plan/roof'
+import { moveRoofUp, roofCoveredBy, roofEavesRL, roofName, roofsOverLevel } from '../plan/roofline'
+import { madeByRoofTool, reshapedByHand, roofTheHouse } from '../plan/roofHouse'
 import { roofAtPoint } from '../plan/roofPick'
 import { showToast } from '../safety/store'
 import { setRoomType, suggestedRoomName } from '../plan/roomTypes'
@@ -1106,24 +1107,48 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   }
 
   /**
-   * Roof this building, clicked on a level with a storey built over all of it: the roof goes on
-   * that storey (`up`), which shows, and a toast says so with Undo. A roof already there is picked.
+   * Roof this building: a click inside the walls roofs every level of the building clicked, each
+   * over the part with no other level built over it (roofTheHouse), as one undo step. The roof
+   * under the click is picked; when that's on a storey built over these walls, that storey shows
+   * and a toast says so with Undo. Run again, it replaces the roofs it made before.
    */
-  const roofStoreyAbove = (up: string, outline: Vec2[], at: Vec2) => {
+  const roofThisBuilding = (at: Vec2) => {
     const st = usePlan.getState()
-    const name = levelById(plan, up)?.name ?? 'The level above'
-    const there = roofAtPoint(roofsOverLevel(plan, up), at, 0)
-    st.setActiveLevel(up)
-    if (there) {
+    const before = st.plan!
+    const next = roofTheHouse(before, roofDefaults, { level, at })
+    // The roof over the click: on this level, else the highest one over it.
+    const over = (p: Plan) =>
+      roofAtPoint(roofsOverLevel(p, level), at, 0) ??
+      [...p.roofs].filter(r => r.pts.length >= 3 && pointInPolygon(at[0], at[1], r.pts)).sort((x, y) => roofEavesRL(p, y) - roofEavesRL(p, x))[0]
+    if (next === before) {
+      const there = over(before)
+      if (!there) {
+        notify('Click inside a building’s walls to roof it. To draw a roof of any shape, choose Draw roof outline.')
+        return
+      }
+      if (there.level !== level) st.setActiveLevel(there.level)
       st.select({ type: 'roof', id: there.id })
-      showToast({ text: `${name} is built over these walls and already has a roof, so that roof is selected.` })
+      notify(`This building is roofed already, so ${roofName(before, there)} is selected. Change it in its settings.`)
       return
     }
-    const before = plan.roofs.length
-    st.commit(pl => addRoof(pl, up, outline, roofDefaults))
-    const after = usePlan.getState().plan!.roofs
-    if (after.length === before) return
-    st.select({ type: 'roof', id: after.at(-1)!.id })
+    commit(() => next)
+    const made = next.roofs.filter(r => !before.roofs.some(b => b.id === r.id))
+    const replaced = before.roofs.some(b => !next.roofs.some(r => r.id === b.id))
+    const names = made.map(r => roofName(next, r))
+    const said = `${names.length > 1 ? `Roofed: ${names.join('; ')}.` : ''}${replaced ? ' The roofs it made here before are replaced; roofs you drew are kept.' : ''}`.trim()
+    const there = over(next)
+    if (!there) {
+      notify(said || null)
+      return
+    }
+    st.select({ type: 'roof', id: there.id })
+    if (roofsOverLevel(next, level).some(r => r.id === there.id)) {
+      notify(said || null)
+      return
+    }
+    const name = levelById(next, there.level)?.name ?? 'The level above'
+    st.setActiveLevel(there.level)
+    notify(said || null)
     undoToastFor(`${name} is built over these walls, so the roof is on ${name}, which is showing now.`, () => usePlan.getState().setActiveLevel(level))
   }
 
@@ -1527,9 +1552,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
   /** A press on one of the selected roof's end markers (G, H or the skillion's low side) switches that end. */
   const roofMarkerPress = (r: Roof, sx: number, sy: number): boolean => {
-    const m = r.type === 'gable' || r.type === 'dutch' || r.type === 'skillion' ? roofMarkers(r).findIndex(p => Math.hypot(S(p)[0] - sx, S(p)[1] - sy) < 11) : -1
+    const m = hasRoofMarkers(r) ? roofMarkers(r).findIndex((p, i) => roofSide(r, i) === 'eaves' && Math.hypot(S(p)[0] - sx, S(p)[1] - sy) < 11) : -1
     if (m < 0) return false
-    if (r.type === 'skillion') commit(p => updateRoof(p, r.id, { lowEdge: m }))
+    if (hasLowSide(r)) commit(p => updateRoof(p, r.id, { lowEdge: m }))
     else {
       // Two gable ends can't share a corner: a new gable hips its neighbours, and says so.
       const { gables, hipped } = toggleGable(r.gables, r.pts.length, m)
@@ -1983,7 +2008,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       setCursor(s)
       preview(p => ({
         ...p,
-        roofs: p.roofs.map(x => (x.id === d.id ? { ...x, pts: x.pts.map((q, i) => (i === d.index ? s.p : q)) } : x)),
+        roofs: p.roofs.map(x => (x.id === d.id ? reshapedByHand(x, x.pts.map((q, i) => (i === d.index ? s.p : q))) : x)),
       }))
       return
     }
@@ -2269,25 +2294,16 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       else setAreaPts([...areaPts, s.p])
     } else if (tool === 'roof' && roofMode === 'building') {
       // Roof this building: a click inside the walls roofs them, and nothing else.
+      // A roof drawn by hand is picked; one Roof this building made is made again (and picked if nothing changed).
       const existing = roofAt(world)
-      if (existing) {
+      if (existing && !madeByRoofTool(plan, existing)) {
         select({ type: 'roof', id: existing.id })
         notify('This part already has a roof, so it is selected. Change it in its settings.')
         return
       }
-      // The walls of every level whose ceiling lines up with this one's, so one roof goes over them all.
-      // With a storey built over all of them, the roof goes on that storey, never inside it.
-      const target = roofTarget(plan, level, world)
-      if (!target) {
-        notify('Click inside a building’s walls to roof it. To draw a roof of any shape, choose Draw roof outline.')
-        return
-      }
-      if (target.level !== level) {
-        roofStoreyAbove(target.level, target.outline, world)
-        return
-      }
-      closeRoof(target.outline)
-      notify(null)
+      // Every level of the building: each roofed where no other level is built over it, at its own
+      // ceiling, the walls of levels whose ceilings line up under one roof.
+      roofThisBuilding(world)
     } else if (tool === 'roof') {
       // Draw roof outline: every click is a corner.
       const s = snapHere(world, { anchor: areaPts.at(-1) ?? null, points: areaPts, free })
@@ -3306,14 +3322,17 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
                   const b = S(r.pts[(d.id + 1) % r.pts.length])
                   return <path key={`ds-${d.id}`} className="dormer-side" d={`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`} />
                 })}
-              {(r.type === 'gable' || r.type === 'dutch' || r.type === 'skillion') &&
+              {hasRoofMarkers(r) &&
                 roofMarkers(r).map((m, i) => {
+                  // A side against a storey has no end or low side to choose.
+                  if (roofSide(r, i) !== 'eaves') return null
                   const [x, y] = S(m)
-                  const on = r.type === 'skillion' ? r.lowEdge === i : !!r.gables[i]
-                  const label = r.type === 'skillion' ? (on ? 'low' : '') : on ? 'G' : 'H'
+                  const low = hasLowSide(r)
+                  const on = low ? r.lowEdge === i : !!r.gables[i]
+                  const label = low ? (on ? 'low' : '') : on ? 'G' : 'H'
                   return (
                     <g key={i} className={`roof-marker${on ? ' on' : ''}`}>
-                      <circle cx={x} cy={y} r={r.type === 'skillion' && on ? 13 : 9} />
+                      <circle cx={x} cy={y} r={low && on ? 13 : 9} />
                       <text x={x} y={y} textAnchor="middle" dominantBaseline="central">
                         {label}
                       </text>

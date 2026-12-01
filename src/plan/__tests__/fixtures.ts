@@ -57,7 +57,7 @@ export function garageFloor(): Plan {
 }
 
 /** Four outside walls round a box, on a level. */
-const box = (level: string, id: string, x0: number, y0: number, x1: number, y1: number): Wall[] =>
+export const box = (level: string, id: string, x0: number, y0: number, x1: number, y1: number): Wall[] =>
   (
     [
       [[x0, y0], [x1, y0]],
@@ -95,5 +95,36 @@ export function splitLevels(): Plan {
     ],
     furniture: [],
     placement: { e: 1006, n: 1004, rotation: 0, ffl: 82 },
+  }
+}
+
+/**
+ * A made-up two-storey house for tests: a 12 × 10 m ground floor (a garage across the front,
+ * y 0..3, and a living room behind it) with a smaller upper floor over the back 7 m only, so the
+ * garage sticks out from under it. 270 mm outside walls. It isn't anyone's house.
+ */
+export function partUpper(): Plan {
+  return {
+    version: 1,
+    levels: [
+      { id: 'level_ground', name: 'Ground floor', elevation: 0, height: 2.7 },
+      { id: 'level_up', name: 'Upper level', elevation: 3.0, height: 2.55 },
+    ],
+    walls: [
+      ...box('level_ground', 'g', 0, 0, 12, 10),
+      { id: 'g_garage', level: 'level_ground', a: [0, 3], b: [12, 3], thickness: 0.11, kind: 'internal' },
+      ...box('level_up', 'u', 0, 3, 12, 10),
+    ],
+    openings: [],
+    rooms: [
+      { id: 'r_garage', level: 'level_ground', name: 'Garage', at: [6, 1.5] },
+      { id: 'r_living', level: 'level_ground', name: 'Living', at: [6, 6] },
+      { id: 'r_bed', level: 'level_up', name: 'Bedroom', at: [6, 6] },
+    ],
+    areas: [],
+    roofs: [],
+    stairs: [],
+    furniture: [],
+    placement: { e: 1005, n: 1000, rotation: 0, ffl: 84 },
   }
 }
