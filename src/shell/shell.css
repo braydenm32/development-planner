@@ -1066,6 +1066,31 @@ button.chip:hover .chip-label {
   right: var(--gap);
 }
 
+/* The 3D view's first build: the plan stays in sight (but out of reach) with a small note, and
+   the page keeps answering meanwhile (src/App.tsx). */
+.building-3d {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 72px;
+  pointer-events: auto;
+}
+
+.building-3d p {
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--overlay-line);
+  border-radius: var(--r);
+  background: var(--overlay);
+  color: var(--text);
+  font-size: 13px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
+}
+
 .app-shell .canvas-3d .legend {
   top: 82px;
   right: 20px;
