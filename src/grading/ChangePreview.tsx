@@ -9,11 +9,12 @@ import { Num, Select } from '../components/fields'
 import { useCosts } from '../costs/store'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
-import { EDGE_CHOICES, EDGE_LABELS, EDGE_WHY, edgeOf, withEdge } from '../plan/edges'
+import { EDGE_CHOICES, EDGE_LABELS, EDGE_WHY, edgeOf } from '../plan/edges'
 import type { EdgeChoice, Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { showToast } from '../safety/store'
+import { chooseEdge, edgeBack, type EdgeChange } from './edgePick'
 import { changeMade, changeRows, compareEdges, previewChange, type ChangeColumn } from './previewFigures'
 import { useCountFails } from './countFails'
 
@@ -79,14 +80,6 @@ export function ChangeTable({ cols, picked }: { cols: ChangeColumn[]; picked?: s
       </tbody>
     </table>
   )
-}
-
-/** An edge choice just made from the list: the choice and plan before it, and the plan it made. */
-export interface EdgeChange {
-  from: EdgeChoice
-  to: EdgeChoice
-  before: Plan
-  after: Plan
 }
 
 /**
@@ -170,36 +163,6 @@ export function EdgeChooser({ g, id, label = 'Edges', walls }: { g: Ground; id: 
       )}
     </div>
   )
-}
-
-/** Set a thing's edge choice as one undo step, with Undo in the toast; the plan it made. */
-function setEdge(plan: Plan, id: string, choice: EdgeChoice, text: string): Plan | null {
-  usePlan.getState().commit(() => withEdge(plan, id, choice))
-  const after = usePlan.getState().plan
-  showToast({
-    text,
-    undo: () => {
-      if (usePlan.getState().plan === after) usePlan.getState().undo()
-    },
-  })
-  return after
-}
-
-/** The edge choice picked from the list, set at once (one undo step, a toast to undo it); null when it's the one it has. */
-export function chooseEdge(id: string, choice: EdgeChoice): EdgeChange | null {
-  const before = usePlan.getState().plan
-  if (!before) return null
-  const from = edgeOf(before, id)
-  if (choice === from) return null
-  const after = setEdge(before, id, choice, `Edges set to ${EDGE_LABELS[choice]}.`)
-  return after ? { from, to: choice, before, after } : null
-}
-
-/** "Back to …": straight back when nothing else has changed since; else the choice alone goes back, as a step of its own. */
-export function edgeBack(id: string, change: EdgeChange) {
-  const st = usePlan.getState()
-  if (st.plan === change.after) st.undo()
-  else if (st.plan && edgeOf(st.plan, id) === change.to) setEdge(st.plan, id, change.from, `Edges back to ${EDGE_LABELS[change.from]}.`)
 }
 
 /** A painted area's level: a new one is shown before and after, and set with "Change the level". */

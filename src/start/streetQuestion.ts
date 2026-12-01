@@ -40,6 +40,8 @@ interface StreetAsk {
    * taken), kept in this browser: it's put once, then waits in the plan's question list.
    */
   shown: string[]
+  /** The project whose question the Site area's plan put (src/start/StreetAsk.tsx): it stays there, this visit, until answered or put off. */
+  siteAsk: string | null
 }
 
 const KEY = 'street-ask-v1'
@@ -67,7 +69,7 @@ function keepIds(key: string, ids: string[]): string[] {
 
 const keepWaiting = (ids: string[]) => keepIds(KEY, ids)
 
-export const useStreetAsk = create<StreetAsk>(() => ({ project: null, chosen: null, hover: null, answering: false, waiting: loadIds(KEY), shown: loadIds(SHOWN_KEY) }))
+export const useStreetAsk = create<StreetAsk>(() => ({ project: null, chosen: null, hover: null, answering: false, waiting: loadIds(KEY), shown: loadIds(SHOWN_KEY), siteAsk: null }))
 
 export const askStreetSide = (project: string | null) => {
   const was = useStreetAsk.getState().waiting
@@ -85,7 +87,7 @@ export const streetAsked = () => {
   const st = useStreetAsk.getState()
   const done = [st.project, projectsNow().currentId]
   const waiting = st.waiting.some(id => done.includes(id)) ? keepWaiting(st.waiting.filter(id => !done.includes(id))) : st.waiting
-  useStreetAsk.setState({ project: null, chosen: null, hover: null, answering: false, waiting })
+  useStreetAsk.setState({ project: null, chosen: null, hover: null, answering: false, waiting, siteAsk: null })
 }
 /** Open or close the question in the list. */
 export const answerStreet = (answering: boolean) => useStreetAsk.setState({ answering, ...(answering ? {} : { hover: null }) })

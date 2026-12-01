@@ -7,11 +7,12 @@
 // The card sits beside the block rather than over it. Each side can be set again later in
 // Site › Block or Review › Checks.
 
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { withFrontEdge } from '../plan/streetSide'
 import { usePlan } from '../plan/store'
+import { projectsNow } from '../projects/session'
 import { showToast } from '../safety/store'
 import { localFeatures, useSiteStore } from '../site/store'
 import { answerStreet, chooseStreetEdge, hoverStreetEdge, settleStreetSide, streetAsked, streetChoices, useStreetAsk, useStreetAskOpen, useStreetPending } from './streetQuestion'
@@ -26,11 +27,12 @@ export function SiteStreetPrompt({ survey, terrain, phone }: { survey: Survey; t
   const pending = useStreetPending(plan, survey.boundary)
   // The site's features (the survey's kerbs and roads) are read in once the survey is.
   const ready = useSiteStore(s => s.origin !== null)
-  const [open, setOpen] = useState(false)
+  const project = projectsNow().currentId
+  const open = useStreetAsk(s => s.siteAsk !== null && s.siteAsk === project)
   useEffect(() => {
-    if (!pending || !ready || open) return
-    if (settleStreetSide(survey, localFeatures(undefined, true)) === 'ask') setOpen(true)
-  }, [pending, ready, open, survey])
+    if (!pending || !ready) return
+    if (settleStreetSide(survey, localFeatures(undefined, true)) === 'ask') useStreetAsk.setState({ siteAsk: projectsNow().currentId })
+  }, [pending, ready, survey])
   useEffect(() => {
     if (!open) return
     answerStreet(true)
