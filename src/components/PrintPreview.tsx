@@ -74,6 +74,8 @@ function FitView({ model, apart }: Props) {
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) camera.clearViewOffset()
     else camera.setViewOffset(size.width, size.height, dx, dy, size.width, size.height)
     camera.updateProjectionMatrix()
+    // Drawn even while the view rests (src/look/RestWhenIdle.tsx).
+    get().invalidate()
   }, [get, size.width, size.height, l, r, t, b])
 
   useEffect(() => {
@@ -95,6 +97,7 @@ function FitView({ model, apart }: Props) {
     camera.updateProjectionMatrix()
     controls.target.copy(centre)
     controls.update()
+    state.invalidate()
   }, [apart, hasControls, get])
   return null
 }

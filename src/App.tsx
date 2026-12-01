@@ -9,6 +9,7 @@ import { PlanEditor } from './components/PlanEditor'
 import { GroundReadout } from './components/GroundReadout'
 import { pointAtGround } from './components/groundPointed'
 import { siteSolidOf, useBuiltSite } from './lib/builtSite'
+import { letGoIn } from './look/letGo'
 import { CUT_RGB, FILL_RGB, RAMP_CSS, REFERENCE_POINT, rgbCss, SPOT_LEVEL, WORKS_GROUND_RGB } from './lib/colors'
 import { MORE } from './nav/menu'
 import { canvasOf, formatHash, NEW_PROJECT, pageOf, PROJECTS, ARCHIVED_PROJECTS, resumeRoute, tabRoute } from './nav/route'
@@ -125,6 +126,14 @@ export default function App() {
   if (can3d && mode === '3d' && seen3d !== openedId) setSeen3d(openedId)
   if (!can3d && seen3d !== null) setSeen3d(null)
   const keep3d = can3d && seen3d === openedId
+  // …but not for ever: left unseen behind the plan for a few minutes it is let go, renderer, ground,
+  // house and textures, and the next look at 3D builds it again (src/look/letGo.ts).
+  const letGo = letGoIn(keep3d, mode === '3d')
+  useEffect(() => {
+    if (letGo === null) return
+    const t = setTimeout(() => setSeen3d(null), letGo)
+    return () => clearTimeout(t)
+  }, [letGo])
   // The 3D view is built (out of sight, a part at a time) when it's first asked for, and shown once
   // it has drawn: until then the plan stays, with a note (src/components/SiteView.tsx).
   const sceneKey = `${openedId}:${cameraKey}`
