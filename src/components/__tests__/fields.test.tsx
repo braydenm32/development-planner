@@ -18,3 +18,16 @@ describe('a box with nothing typed since its value was kept', () => {
     expect(settled('25', '22.5')).toBeUndefined()
   })
 })
+
+describe('a number box whose 0 means nothing is set', () => {
+  it('is empty with the words in grey, not a 0 that reads as a limit of zero', () => {
+    const html = renderToStaticMarkup(<Num label="LEP floor space ratio" unit=":1" decimals={2} value={0} unset="Not set" onCommit={() => {}} />)
+    expect(html).toContain('placeholder="Not set"')
+    expect(html).toContain('value=""')
+  })
+
+  it('shows a value that is set, and a plain box still shows its 0', () => {
+    expect(renderToStaticMarkup(<Num label="LEP floor space ratio" unit=":1" decimals={2} value={0.5} unset="Not set" onCommit={() => {}} />)).toContain('value="0.5"')
+    expect(renderToStaticMarkup(<Num label="Sill height" unit="mm" value={0} onCommit={() => {}} />)).toContain('value="0"')
+  })
+})
