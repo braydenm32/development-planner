@@ -6,7 +6,7 @@ import { usePlan, type RoofMode } from '../plan/store'
 import { forTouch } from '../phone/words'
 
 const ROOF_MODES: { id: RoofMode; label: string; help: string }[] = [
-  { id: 'building', label: 'Roof this building', help: 'Click inside the walls: the roof follows their outside, with its overhang, and covers every level whose ceiling lines up. Where another level is built over them, the roof goes on that level.' },
+  { id: 'building', label: 'Roof this building', help: 'Click inside the walls: each level of the building gets a roof over the part with nothing built over it, at its own ceiling. A lower roof rises to the wall of the storey above. Click again to remake the roofs it made; roofs you drew are kept.' },
   { id: 'outline', label: 'Draw roof outline', help: 'Click each corner of the roof, then the first corner again (or press Enter) to close it.' },
 ]
 

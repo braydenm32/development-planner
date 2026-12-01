@@ -78,6 +78,11 @@ describe('flipping a selection', () => {
     expect(gableYs(f)).toEqual(gableYs(roof))
     expect(edge(f, f.lowEdge)).toBe(edge(roof, roof.lowEdge))
     expect(f.gables.filter(Boolean)).toHaveLength(2)
+    // A side that meets a storey stays on its edge too.
+    const met: Plan = { ...p, roofs: [{ ...roof, sides: ['eaves', 'eaves', 'wall', 'eaves', 'eaves', 'eaves'] }] }
+    const g = flipSelection(met, [{ type: 'roof', id: 'roof1' }], 'x').roofs[0]
+    expect(edge(g, g.sides!.indexOf('wall'))).toBe(edge(roof, 2))
+    expect(g.sides!.filter(sd => sd === 'wall')).toHaveLength(1)
   })
 
   it('a retaining wall holds back the mirrored side', () => {

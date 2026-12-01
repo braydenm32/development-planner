@@ -54,6 +54,12 @@ describe('tool settings read back', () => {
     expect(out.areaDefault).toBe('slab')
   })
 
+  it('keeps a flat roof’s fall, and none when it says none', () => {
+    const flat = { ...base(), roofDefaults: { type: 'flat' as const, pitch: 22.5, overhang: 0.3, fall: 1.5 } }
+    expect(applyToolDefaults(base(), toolDefaultsRecord(flat)).roofDefaults).toEqual(flat.roofDefaults)
+    expect(applyToolDefaults(base(), { version: 1, roofDefaults: { type: 'flat', pitch: 22.5, overhang: 0.3, fall: 40 } }).roofDefaults).toEqual({ type: 'flat', pitch: 22.5, overhang: 0.3 })
+  })
+
   it('ignores a record from another version, or none', () => {
     const cur = base()
     expect(applyToolDefaults(cur, { version: 2, roofMode: 'outline' })).toBe(cur)

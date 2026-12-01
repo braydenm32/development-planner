@@ -78,7 +78,8 @@ export function applyToolDefaults(cur: ToolDefaults, saved: unknown): ToolDefaul
   const type = oneOf(rf?.type, ROOF_TYPES)
   const pitch = num(rf?.pitch, 1, 75)
   const overhang = num(rf?.overhang, 0, 5)
-  if (type && pitch !== undefined && overhang !== undefined) out.roofDefaults = { type, pitch, overhang }
+  const fall = num(rf?.fall, 0, 10)
+  if (type && pitch !== undefined && overhang !== undefined) out.roofDefaults = { type, pitch, overhang, ...(fall ? { fall } : {}) }
   out.roofMode = oneOf(r.roofMode, ['building', 'outline'] as const) ?? cur.roofMode
 
   const st = obj(r.stairDefaults)

@@ -373,7 +373,24 @@ export interface Roof {
    * they sit overhang × tan(pitch) higher at the wall and keep that look (see roofPlateLift).
    */
   plateLift?: number
+  /**
+   * Per edge of `pts`, where the roof meets a storey instead of ending in open eaves. Missing (or
+   * 'eaves' for an edge): open eaves with the overhang, as on every roof drawn by hand. 'wall': a
+   * storey above stands on this edge, so the roof rises to its wall and stops there, with no
+   * overhang (a lean-to on the storey above). 'gutter': a level beside it stands higher than
+   * these eaves, so the roof slopes up away from that wall, with no overhang poking into it.
+   */
+  sides?: RoofSide[]
+  /** Flat roofs: the fall towards the low side (`lowEdge`), degrees. Missing: dead level, as flat roofs were drawn before. */
+  fall?: number
+  /** Made by Roof this building, which replaces it when it's run again. Reshaping it by hand makes it the person's own. */
+  auto?: boolean
+  /** What the roof covers when it isn't a whole level ("Lower roof over Garage"). Missing: named by its level (roofName). */
+  name?: string
 }
+
+/** How a roof meets the wall line on one edge (see Roof.sides). */
+export type RoofSide = 'eaves' | 'wall' | 'gutter'
 
 /**
  * A roof's eaves line: a typed RL, another level's ceiling (it follows that level), or another

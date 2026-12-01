@@ -181,6 +181,7 @@ export function addRoof(plan: Plan, level: string, outline: Vec2[], d: RoofDefau
     lowEdge: len.indexOf(Math.max(...len)),
     // The eaves level is taken at the wall plate: a wider overhang never lifts the ridge.
     plateLift: 0,
+    ...(d.type === 'flat' && d.fall ? { fall: d.fall } : {}),
   }
   return { ...plan, roofs: [...plan.roofs, roof] }
 }

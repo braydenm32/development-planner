@@ -65,7 +65,7 @@ import { copySelected, duplicateSelected } from '../plan/editActions'
 import { selectionCounts } from '../plan/editing'
 import { shortcutText } from '../nav/keys'
 import { Num, Select, TextField } from './fields'
-import { DormerFields, GabletField, RoofWallsNote } from './RoofExtras'
+import { DormerFields, FallField, GabletField, RoofSidesNote, RoofWallsNote } from './RoofExtras'
 import { refitRoof, wallOutlineFor } from '../plan/roofFollow'
 import { RETAINING_TYPES } from './retainingWords'
 import { focusLost } from '../a11y/rowFocus'
@@ -295,7 +295,11 @@ export function RoofOptions() {
     <div className="tool-options">
       <RoofModeSwitch />
       <Select label="Type" value={roofDefaults.type} options={ROOF_TYPES} onChange={type => st.setRoofDefaults({ ...roofDefaults, type })} />
-      <Num label="Pitch" unit="°" value={roofDefaults.pitch} min={1} max={MAX_PITCH} onCommit={pitch => st.setRoofDefaults({ ...roofDefaults, pitch })} />
+      {roofDefaults.type === 'flat' ? (
+        <FallField value={roofDefaults.fall ?? 0} onCommit={fall => st.setRoofDefaults({ ...roofDefaults, fall })} />
+      ) : (
+        <Num label="Pitch" unit="°" value={roofDefaults.pitch} min={1} max={MAX_PITCH} onCommit={pitch => st.setRoofDefaults({ ...roofDefaults, pitch })} />
+      )}
       <Num label="Overhang" unit="mm" value={roofDefaults.overhang} min={0} max={MAX_OVERHANG} onCommit={overhang => st.setRoofDefaults({ ...roofDefaults, overhang })} />
     </div>
   )
@@ -643,7 +647,9 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
           onChange={type => set({ type, ...(type === 'dutch' && !r.gables.some(Boolean) ? { gables: defaultGables(r.pts) } : {}) })}
         />
         {r.type !== 'flat' && <Num label="Pitch" unit="°" value={r.pitch} min={1} max={MAX_PITCH} onCommit={pitch => set({ pitch })} />}
+        {r.type === 'flat' && <FallField value={r.fall ?? 0} picked onCommit={fall => set({ fall })} />}
         <Num label="Overhang" unit="mm" value={r.overhang} min={0} max={MAX_OVERHANG} onCommit={overhang => set({ overhang })} />
+        <RoofSidesNote roof={r} />
         <RoofLineFields plan={plan} roof={r} />
         {r.type === 'dutch' && <GabletField roof={r} set={set} />}
         {r.type === 'gable' && <p className="muted small">{forTouch('Click')} the G and H markers on the plan to choose which ends are gables (G) and which are hipped (H).</p>}
