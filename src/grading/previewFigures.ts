@@ -105,11 +105,24 @@ export function changeMade(
 
 /** Each edge choice for one levelled thing, side by side: the one it has now, and what each other would do. */
 export function compareEdges(plan: Plan, id: string, current: EdgeChoice, survey: Survey, terrain: Terrain, earth: Earth, costs: CostsData, fails?: CountFails): ChangeColumn[] {
-  return EDGE_CHOICES.map(c => {
-    if (c.id === current) return { key: c.id, label: c.label, plan, facts: changeFacts(plan, survey, earth, costs, fails), now: true }
-    const p = withEdge(plan, id, c.id)
-    return { key: c.id, label: c.label, plan: p, facts: changeFacts(p, survey, earthFrom(terrain.grid, survey.boundary, earthInputs(p, survey)), costs, fails), now: false }
-  })
+  return EDGE_CHOICES.map(c => edgeColumn(plan, id, c, current, survey, terrain, earth, costs, fails))
+}
+
+/** One edge choice's column: the plan as it is for the one it has now, otherwise with that choice. */
+export function edgeColumn(
+  plan: Plan,
+  id: string,
+  c: { id: EdgeChoice; label: string },
+  current: EdgeChoice,
+  survey: Survey,
+  terrain: Terrain,
+  earth: Earth,
+  costs: CostsData,
+  fails?: CountFails,
+): ChangeColumn {
+  if (c.id === current) return { key: c.id, label: c.label, plan, facts: changeFacts(plan, survey, earth, costs, fails), now: true }
+  const p = withEdge(plan, id, c.id)
+  return { key: c.id, label: c.label, plan: p, facts: changeFacts(p, survey, earthFrom(terrain.grid, survey.boundary, earthInputs(p, survey)), costs, fails), now: false }
 }
 
 export interface ChangeRow {

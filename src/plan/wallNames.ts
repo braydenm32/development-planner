@@ -33,8 +33,11 @@ export function retainingNames(plan: Plan, survey: Pick<Survey, 'origin' | 'boun
   const levels = sortedLevels(plan)
   const rings = levels.flatMap(l => buildingOutline(planarFaces(houseWalls(plan.walls.filter(w => w.level === l.id)))).outlines)
   const centre = ringsCentre(rings)
+  // Each level's faces once, however many rooms it has.
+  const faces = new Map<string, ReturnType<typeof planarFaces>>()
+  const facesOf = (level: string) => faces.get(level) ?? faces.set(level, planarFaces(plan.walls.filter(w => w.level === level))).get(level)!
   const rooms = plan.rooms.map(r => {
-    const face = planarFaces(plan.walls.filter(w => w.level === r.level)).find(f => f.area > 0 && pointInPolygon(r.at[0], r.at[1], f.pts))
+    const face = facesOf(r.level).find(f => f.area > 0 && pointInPolygon(r.at[0], r.at[1], f.pts))
     return { name: r.name, level: r.level, ring: face?.pts ?? null, at: r.at }
   })
   // A wall turning corners (pieces joined end to end, src/plan/retainJoin.ts) is one wall, with one

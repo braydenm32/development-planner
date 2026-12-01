@@ -481,6 +481,11 @@ export interface WorksOverlay {
 
 const worksCache = new WeakMap<Heightfield, WorksOverlay>()
 
+/** The cut and fill tint for these finished grounds, worked out elsewhere (src/plan/earthSeeds.ts): kept as if worked out here. */
+export function seedWorksOverlay(finished: Heightfield, o: WorksOverlay): void {
+  worksCache.set(finished, o)
+}
+
 /** The cut and fill tint for one earthworks result: `natural` and `finished` share a grid. */
 export function worksOverlay(natural: Heightfield, finished: Heightfield, boundary: Vec2[]): WorksOverlay {
   const hit = worksCache.get(finished)

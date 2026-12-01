@@ -214,6 +214,13 @@ function groundRuns(f: Heightfield, a: Vec2, b: Vec2, inside: [number, number][]
 const STEP_WALL = 0.2
 
 /** What a section line cuts through. */
+/** Which way a section line runs, from its start to its end, in compass words ("north-west", "south-east"), on a plan turned `rotation`. */
+export function sectionEnds(a: Vec2, b: Vec2, rotation: number): [string, string] {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1])
+  const dir: Vec2 = len > 1e-9 ? [(b[0] - a[0]) / len, (b[1] - a[1]) / len] : [1, 0]
+  return [compassWord([-dir[0], -dir[1]], rotation), compassWord(dir, rotation)]
+}
+
 export function sectionDrawing(line: SectionLine, input: DrawingInput): SectionDrawing {
   const { plan, survey } = input
   const natural = input.terrain.grid
@@ -393,7 +400,7 @@ export function sectionDrawing(line: SectionLine, input: DrawingInput): SectionD
     roofs,
     stairs,
     levels: marks,
-    ends: [compassWord([-dir[0], -dir[1]], rot), compassWord(dir, rot)],
+    ends: sectionEnds(a, b, rot),
     looking: compassWord([-dir[1], dir[0]], rot),
     zMin,
     zMax,

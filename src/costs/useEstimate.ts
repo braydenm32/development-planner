@@ -1,10 +1,14 @@
 import { useMemo, useSyncExternalStore } from 'react'
-import { useRetainingWalls } from '../components/planNumbers'
 import { impliedTotals, impliedWalls } from '../grading/implied'
+import type { Survey } from '../lib/survey'
+import type { Terrain } from '../lib/terrain'
 import { useSettledPlan } from '../plan/settled'
+import type { Plan } from '../plan/model'
 import { designQuantities, type DesignQuantities } from '../plan/quantities'
+import { retainingProfiles } from '../plan/retaining'
+import type { Earth } from '../plan/useEarthworks'
 import { landQuantities } from '../landscape/calc'
-import { useLandFacts } from '../landscape/facts'
+import { landFactsOf } from '../landscape/facts'
 import type { Loaded } from '../shell/useSite'
 import { estimate, type Estimate } from './estimate'
 import { feeContextOf, type FeeContext } from './govFees'
@@ -14,15 +18,28 @@ import { useCosts } from './store'
 export function useQuantities(d: Loaded): DesignQuantities {
   // The plan the earthworks were worked out from: a beat behind a drag (src/plan/settled.ts).
   const plan = useSettledPlan(d.plan)
+  return useMemo(() => quantitiesFor(plan, d.survey, d.terrain, d.earth), [plan, d.survey, d.terrain, d.earth])
+}
+
+/** The last quantities, by what they're worked out from: the strip, Costs and the Ground panel all ask. */
+let lastQuantities: { plan: Plan; survey: Survey; terrain: Terrain; earth: Earth | null; out: DesignQuantities } | null = null
+
+/** The design's quantities for a plan and the earthworks worked out from it. */
+export function quantitiesFor(plan: Plan, survey: Survey, terrain: Terrain, earth: Earth | null): DesignQuantities {
+  const l = lastQuantities
+  if (l && l.plan === plan && l.survey === survey && l.terrain === terrain && l.earth === earth) return l.out
+  const grid = earth?.result.grid ?? terrain.grid
   // Retaining walls against the finished ground, as Design › Ground › Retaining walls measures them.
-  const walls = useRetainingWalls(plan, d.survey, d.terrain, d.earth)
+  const walls = retainingProfiles(plan, survey.origin, grid)
   // Cut and fill only once something is levelled, as the strip shows them.
-  const earth = d.earth && d.earth.platforms.length > 0 ? d.earth.result : null
+  const result = earth && earth.platforms.length > 0 ? earth.result : null
   // With them, the walls the cut and fill imply, while those are counted (src/grading/implied.ts).
-  const implied = useMemo(() => impliedTotals(impliedWalls(d.survey, d.earth)), [d.survey, d.earth])
+  const implied = impliedTotals(impliedWalls(survey, earth))
   // Paths, steps, beds and fences on the finished ground, each with lines of its own (src/landscape).
-  const land = useLandFacts(plan, d.survey, d.terrain, d.earth)
-  return useMemo(() => ({ ...designQuantities(plan, earth, walls, implied), landscape: landQuantities(land) }), [plan, earth, walls, implied, land])
+  const land = plan.landscape?.length ? landFactsOf({ landscape: plan.landscape }, survey, grid) : []
+  const out = { ...designQuantities(plan, result, walls, implied), landscape: landQuantities(land) }
+  lastQuantities = { plan, survey, terrain, earth, out }
+  return out
 }
 
 /** The council and pathway the council and government fees go by (Review › Checks). */

@@ -14,7 +14,7 @@ import type { Terrain } from '../lib/terrain'
 import { Icon } from '../nav/icons'
 import { paintSectionBody, spread } from '../sections/paint'
 import { svgPainter } from '../sections/svgPainter'
-import { sectionDrawing } from '../sections/section'
+import { sectionDrawing, sectionEnds } from '../sections/section'
 import { rlText } from '../sections/common'
 import { addSection, sectionAlong, sectionName } from '../sections/lines'
 import { showToast } from '../safety/store'
@@ -107,9 +107,10 @@ export function SectionStrip(props: SectionStripProps) {
   const bx = oriented.b[0]
   const by = oriented.b[1]
   const grid = earth?.result.grid
+  // Folded, the strip shows only which way the line runs: the drawing is worked out once it opens.
   const drawing = useMemo(
-    () => sectionDrawing({ id: 'strip', label: 'S', a: [ax, ay], b: [bx, by] }, { plan, survey, terrain, finished: grid }),
-    [plan, survey, terrain, grid, ax, ay, bx, by],
+    () => (open ? sectionDrawing({ id: 'strip', label: 'S', a: [ax, ay], b: [bx, by] }, { plan, survey, terrain, finished: grid }) : null),
+    [open, plan, survey, terrain, grid, ax, ay, bx, by],
   )
   const roofs = useMemo(() => roofCuts(plan, { a: [ax, ay], b: [bx, by] }), [plan, ax, ay, bx, by])
   // The live section is this viewer's slice, not one of the plan's drawings, until its line is kept as one.
@@ -152,17 +153,16 @@ export function SectionStrip(props: SectionStripProps) {
   }, [height])
 
   const bodyH = Math.max(0, height - HEAD_H)
-  const range = heightRange(drawing)
   const activeRL = floorRL(plan, level)
   const activeH = levelById(plan, level)?.height ?? 2.7
-  const zTop = hold ?? topRL(range, activeRL + activeH / 2, bodyH - 20, k, pan) + 14 / k
+  const zTop = hold ?? (drawing ? topRL(heightRange(drawing), activeRL + activeH / 2, bodyH - 20, k, pan) : activeRL + activeH / 2) + 14 / k
   // The plan's x, in the strip's own box.
   const x0 = frame.x0 - from
   const X = (s: number) => x0 + s * k
   const Y = (z: number) => (zTop - z) * k
 
   const painted = useMemo(() => {
-    if (!open || bodyH <= 0) return null
+    if (!open || !drawing || bodyH <= 0) return null
     // A phone's labels stay at 12 px (PH-27).
     const p = svgPainter(phone ? 'phone' : true)
     paintSectionBody(p, drawing, s => x0 + s * k, z => (zTop - z) * k, bodyH, k)
@@ -283,11 +283,11 @@ export function SectionStrip(props: SectionStripProps) {
     if (now) setSaid(floorSaid(name, floorRL(now, id)))
   }
 
-  const ends = drawing.ends
+  const ends = drawing?.ends ?? sectionEnds([ax, ay], [bx, by], plan.placement.rotation)
   const showDrag = editable && open
 
   let body: ReactNode = null
-  if (open && bodyH > 0) {
+  if (open && drawing && bodyH > 0) {
     body = (
       <div className="sstrip-body" style={{ height: bodyH }}>
         <svg
@@ -459,7 +459,7 @@ export function SectionStrip(props: SectionStripProps) {
         <span className="grow" />
         {open && editable && <span className="muted hint">{forTouch('Click')} a level to draw on it · drag it to move that floor (Shift: the whole house) · drag an eave to snap</span>}
         {open && kept && <span className="muted hint">Kept as {sectionName(kept)}</span>}
-        {open && editable && !kept && drawing.walls.length > 0 && (
+        {open && editable && !kept && !!drawing?.walls.length && (
           <button type="button" className="plain small" onClick={keepAsDrawing} title="Keep this line as a section drawing: it is listed in Design › Sections and prints with the PDF plans">
             Add to drawings
           </button>
@@ -491,7 +491,7 @@ export function SectionStrip(props: SectionStripProps) {
         </button>
       </header>
       {body}
-      {large && <StripLarge drawing={drawing} onClose={() => setLarge(false)} />}
+      {large && drawing && <StripLarge drawing={drawing} onClose={() => setLarge(false)} />}
     </section>
   )
 }

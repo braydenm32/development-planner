@@ -223,6 +223,22 @@ const HOUSE_TOUCH = 0.15
  * strip and the checks count. A wall drawn inside the house holds no earth, so it isn't one of them.
  */
 export function retainingProfiles(plan: Plan, origin: Vec2, ground: Heightfield): RetainingProfile[] {
+  // The strip, Costs, the checks and the plan all ask for the same plan on the same ground: kept for each plan.
+  const mine = keptProfiles.get(plan)
+  const kept = mine?.find(k => k.origin === origin && k.ground === ground)
+  if (kept) return kept.out
+  const out = profilesOf(plan, origin, ground)
+  const list = mine ?? []
+  list.push({ origin, ground, out })
+  if (list.length > 3) list.shift()
+  if (!mine) keptProfiles.set(plan, list)
+  return out
+}
+
+/** Each plan's profiles, by the origin and the ground (the finished ground, or without the drives for the checks). */
+const keptProfiles = new WeakMap<Plan, { origin: Vec2; ground: Heightfield; out: RetainingProfile[] }[]>()
+
+function profilesOf(plan: Plan, origin: Vec2, ground: Heightfield): RetainingProfile[] {
   const rings = new Map<string, Vec2[][]>()
   const ringsOf = (level: string) => rings.get(level) ?? rings.set(level, houseRings(plan, level)).get(level)!
   return plan.walls

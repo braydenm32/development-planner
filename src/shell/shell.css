@@ -718,6 +718,17 @@ body:has(.app-shell) {
   white-space: nowrap;
 }
 
+/* While a change's earthworks are worked out (src/plan/settled.ts), the numbers on show are the
+   last plan's: after a moment they fade a little, until the new ones land. */
+.summary-strip .chips {
+  transition: opacity 0.12s;
+}
+
+.summary-strip.updating .chips {
+  opacity: 0.55;
+  transition: opacity 0.2s ease 0.25s;
+}
+
 .chips {
   display: flex;
   align-items: center;

@@ -403,13 +403,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   // Ground and Driveway tint the plan with the cut and fill itself, so orange and blue mean one thing there (FL-09).
   const worksTab = useRouter(s => s.route.kind === 'app' && tintIsWorks(s.route.area, s.route.tab))
   const onPlaceTab = useOnGround('place')
-  // On the ground's tabs the plan's name for a screen reader says what it shows of the ground (AP-14).
-  const earthWords = useMemo<EarthWords | null>(() => {
-    if (!groundTabs || !earth) return null
-    const r = earth.result
-    const walls = retainingProfiles(plan, survey.origin, r.grid).map(w => ({ height: w.maxHeight, engineer: needsEngineer(w.maxHeight) }))
-    return { cut: r.cut, fill: r.fill, maxCut: r.maxCut, maxFill: r.maxFill, boundarySides: r.boundaryEdges.length, walls }
-  }, [groundTabs, earth, plan, survey.origin])
   const wallHover = useWallFocus(s => s.hover)
   const movingEnd = useMovingEnd(s => s.at)
   const wallChanged = useWallFocus(s => s.changed)
@@ -502,6 +495,14 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const spotDrawn = useSpotDrawn(s => s.any)
   const gesturing = usePlan(s => s.gestureStart !== null)
   const calmPlan = useSettledPlan(plan)
+  // On the ground's tabs the plan's name for a screen reader says what it shows of the ground (AP-14):
+  // the earthworks on show, with the plan they belong to.
+  const earthWords = useMemo<EarthWords | null>(() => {
+    if (!groundTabs || !earth) return null
+    const r = earth.result
+    const walls = retainingProfiles(calmPlan, survey.origin, r.grid).map(w => ({ height: w.maxHeight, engineer: needsEngineer(w.maxHeight) }))
+    return { cut: r.cut, fill: r.fill, maxCut: r.maxCut, maxFill: r.maxFill, boundarySides: r.boundaryEdges.length, walls }
+  }, [groundTabs, earth, calmPlan, survey.origin])
   const walls = useMemo(() => plan.walls.filter(w => w.level === level), [plan.walls, level])
   const polys = useMemo(() => wallPolygons(walls), [walls])
   const faces = useMemo(() => planarFaces(walls), [walls])
@@ -552,7 +553,12 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   // Before the house has a wall there's no floor to compare the ground with: the block shows as surveyed,
   // not tinted in the cut and fill colours as if all of it were to be dug or filled (NU-21).
   const houseless = !plan.walls.some(w => !isRetaining(w))
-  const ground = useMemo(() => (showGround && !noFloor && !houseless ? groundOverlay(terrain.grid, survey.boundary, floorRL) : null), [showGround, noFloor, houseless, terrain, survey, floorRL])
+  const groundOn = showGround && !noFloor && !houseless
+  // In Earthworks the tint is the cut and fill itself, only where the earth is moved, in place of
+  // the floor against the ground over the whole block (which reads as cut far past the batters).
+  const worksOn = !!(worksTab && showGround && earth && earth.result.cut + earth.result.fill > 0.01)
+  // The floor's tint is only worked out where it's drawn: not under the cut and fill's own.
+  const ground = useMemo(() => (groundOn && !worksOn ? groundOverlay(terrain.grid, survey.boundary, floorRL) : null), [groundOn, worksOn, terrain, survey, floorRL])
   const furniture = useMemo(() => plan.furniture.filter(f => f.level === level), [plan.furniture, level])
   const wallOutlines = useMemo(() => [...polys.values()], [polys])
   // What Measure and Sketch snap to besides: the faces of the walls and their corners (src/pointer/faceSnap.ts).
@@ -611,12 +617,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     () => (earth && earth.result.cut + earth.result.fill > 0.01 ? finishedContours(survey, terrain.grid, earth.result.grid, earth.strips) : null),
     [earth, survey, terrain],
   )
-  // In Earthworks the tint is the cut and fill itself, only where the earth is moved, in place of
-  // the floor against the ground over the whole block (which reads as cut far past the batters).
-  const works = useMemo(
-    () => (worksTab && showGround && earth && earth.result.cut + earth.result.fill > 0.01 ? worksOverlay(earth.prep.natural, earth.result.grid, survey.boundary) : null),
-    [worksTab, showGround, earth, survey],
-  )
+  const works = useMemo(() => (worksOn && earth ? worksOverlay(earth.prep.natural, earth.result.grid, survey.boundary) : null), [worksOn, earth, survey])
   // Drawn as the user last chose; until then only in Earthworks, where the ground is the subject.
   const [finishedPref, setFinishedPref] = useState(readFinishedPref)
   const finishedOn = finishedShown(finishedPref, earthworks)
@@ -3058,7 +3059,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   // How far the floor is above the ground at the corners being drawn or dragged: walls, and slabs and
   // decks being reshaped, from their own top. A new area's top comes from the ground once it's closed.
   const corners = ((): { pts: Vec2[]; closed: boolean; atPointer: boolean; rl: number } | null => {
-    if (!ground) return null
+    if (!groundOn) return null
     const built = (kind: string) => kind === 'slab' || kind === 'deck'
     const drawn = tool === 'wall' ? chain : []
     if (drawn.length) {

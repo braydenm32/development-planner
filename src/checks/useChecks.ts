@@ -7,48 +7,12 @@ import { span } from '../speed/readout'
 import type { Earth } from '../plan/useEarthworks'
 import { useSunFacts } from '../sun/useSun'
 import { keptMeasure } from './kept'
-import { withConfirmations } from './confirm'
-import { drawingChecks } from './drawing'
-import { measure, type MeasureInput, type Measures } from './measure'
-import { countChecks, runChecks, type CheckCounts } from './rules'
+import { checksOf, type Checks } from './checksOf'
 import { useCheckTrees } from './siteTrees'
-import { activeCouncil, type Council } from './councils'
-import type { CheckResult, Pathway } from './types'
-import { mapChecks } from '../map/checks'
 import { useMap } from '../map/store'
-import type { PlanningFacts } from '../map/planning'
 import { useProjects } from '../projects/session'
 
-export interface Checks {
-  pathway: Pathway
-  /** What the NSW planning maps say about the placed lot (Site › Map), if it's placed and read. */
-  planning: PlanningFacts | null
-  /** The council whose rules are on (for the DA checks), if any. */
-  council: Council | null
-  measures: Measures
-  results: CheckResult[]
-  counts: CheckCounts
-}
-
-/**
- * The checks for measures already taken, on the plan's own pathway unless another is asked for.
- * Review › Checks and Options › Compare both come through here, so they count the same rows.
- */
-export function checksOf(plain: Measures, planning: PlanningFacts | null, pathway: Pathway = plain.settings.pathway): Checks {
-  // The maps' height, floor space ratio and lot size feed the rules, so they travel with the measures.
-  const measures = { ...plain, planning }
-  const council = activeCouncil(measures.settings)
-  // The land's own flags (zone, heritage, hazards) come first: they decide whether the rest apply.
-  // The person's ticks on the rows the app can't judge (./confirm.ts), and the drawing's own problems last.
-  const ruled = [...(planning ? mapChecks(planning, pathway, measures) : []), ...runChecks(measures, pathway, council?.id ?? null)]
-  const results = [...withConfirmations(ruled, measures.settings), ...drawingChecks(measures.drawing)]
-  return { pathway, council, planning, measures, results, counts: countChecks(results) }
-}
-
-/** Every check for a plan, outside React: give it the sun facts, planning maps and DEM flag the panel has. */
-export function checksFor(input: MeasureInput & { planning?: PlanningFacts | null }): Checks {
-  return checksOf(measure(input), input.planning ?? null)
-}
+export { checksFor, checksOf, type Checks } from './checksOf'
 
 /**
  * Every check for the plan's chosen pathway, worked out again when the design changes: a beat

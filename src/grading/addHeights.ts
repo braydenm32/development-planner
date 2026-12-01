@@ -6,34 +6,19 @@
 
 import { create } from 'zustand'
 import type { Survey } from '../lib/survey'
-import { wallLength, type Plan } from '../plan/model'
-import { retainingProfile } from '../plan/retaining'
-import { earthFrom, earthInputs, type Earth } from '../plan/useEarthworks'
+import type { Plan } from '../plan/model'
+import { workAside } from '../plan/earthAway'
+import type { Earth } from '../plan/useEarthworks'
+import { measureAdd, worth, type AddedWall } from './addMeasure'
 import type { WallSuggestion } from './suggest'
-import { addSuggestedWall } from './walls'
 
-/** What Add will make of a suggestion: its height on the ground worked out again with it in, and its pieces' lengths (m). */
-export interface AddedWall {
-  height: number
-  lengths: number[]
-}
-
-/** Measure what Add would make of a suggestion, without changing the plan. */
-export function measureAdd(plan: Plan, s: WallSuggestion, survey: Pick<Survey, 'origin' | 'boundary'>, earth: Earth): AddedWall | null {
-  const { plan: next, walls } = addSuggestedWall(plan, s, survey.origin)
-  if (!walls.length) return null
-  const ground = earthFrom(earth.prep.natural, survey.boundary, earthInputs(next, survey)).result.grid
-  return { height: Math.max(...walls.map(w => retainingProfile(w, next, survey.origin, ground).maxHeight)), lengths: walls.map(wallLength) }
-}
+export { measureAdd, type AddedWall } from './addMeasure'
 
 /** Heights measured so far, for each earthworks result, by suggestion. */
 const measured = new WeakMap<Earth, Map<string, AddedWall | null>>()
 
 /** Bumped as heights come in, so what shows them draws again. */
 export const useAddHeights = create<{ n: number }>(() => ({ n: 0 }))
-
-/** Which suggestions are worth measuring: not the steps between the house's own pads, which are in the design already. */
-const worth = (s: WallSuggestion) => !s.step
 
 /** The suggestions with the heights Add will give them, where measured; the rest as they are. */
 export function withAddHeights(list: WallSuggestion[], earth: Earth | null): WallSuggestion[] {
@@ -54,21 +39,46 @@ export function measureAll(plan: Plan, list: WallSuggestion[], survey: Pick<Surv
 
 let timer: ReturnType<typeof setTimeout> | null = null
 let waiting: Earth | null = null
+/** Calls off the trial out on the earthworks worker. */
+let callOff: (() => void) | null = null
 
 /**
  * Measure the suggestions a moment after they show, then draw them again. Only the latest
- * earthworks are measured: while a drag changes them, each new one puts the work off again.
+ * earthworks are measured: while a drag changes them, each new one puts the work off again. The
+ * trials run on the earthworks worker where there is one (src/plan/earthAside.ts), the same trials
+ * off the page; otherwise here.
  */
 export function scheduleAddHeights(plan: Plan, list: WallSuggestion[], survey: Pick<Survey, 'origin' | 'boundary'>, earth: Earth | null) {
   if (!earth || typeof window === 'undefined' || waiting === earth) return
   const m = measured.get(earth)
   if (list.every(s => !worth(s) || m?.has(s.key))) return
   if (timer) clearTimeout(timer)
+  callOff?.()
+  callOff = null
   waiting = earth
+  const drawn = () => useAddHeights.setState(s => ({ n: s.n + 1 }))
+  const here = () => {
+    measureAll(plan, list, survey, earth)
+    drawn()
+  }
   timer = setTimeout(() => {
     timer = null
-    waiting = null
-    measureAll(plan, list, survey, earth)
-    useAddHeights.setState(s => ({ n: s.n + 1 }))
+    const have = measured.get(earth)
+    const off = workAside({ kind: 'addHeights', plan, list: list.filter(s => worth(s) && !have?.has(s.key)) }, got => {
+      callOff = null
+      const ours = waiting === earth
+      if (ours) waiting = null
+      // The worker couldn't: worked out here, unless newer earthworks have taken its place.
+      if (!got) return ours ? here() : undefined
+      const kept = measured.get(earth) ?? new Map<string, AddedWall | null>()
+      for (const [key, added] of got) if (!kept.has(key)) kept.set(key, added)
+      measured.set(earth, kept)
+      drawn()
+    })
+    if (off) callOff = off
+    else {
+      waiting = null
+      here()
+    }
   }, 250)
 }

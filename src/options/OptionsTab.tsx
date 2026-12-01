@@ -17,6 +17,9 @@ import { Waiting } from '../shell/tabs/Waiting'
 import { bestIn, differs, ROWS } from './compare'
 import { MAX_NAME, MAX_OPTIONS, plansOf } from './model'
 import { earthOfPlan, optionNumbers, type OptionNumbers } from './numbers'
+import { workAside } from '../plan/earthAway'
+import { groundFor, keptSunFacts, winterDay } from '../sun/facts'
+import { mapNorthNow } from '../sun/mapNorth'
 import { copyOption, openOption, removeOption, renameOption, restoreOption, useOptions } from './store'
 
 const fail = (e: unknown) => showToast({ text: (e as Error)?.message || 'That didn’t work.' })
@@ -171,19 +174,27 @@ function useColumns(d: Loaded): Column[] | null {
   const [cols, setCols] = useState<Column[] | null>(null)
   const plans = useMemo(() => plansOf(rec, d.plan), [rec, d.plan])
   useEffect(() => {
-    // A moment after the sheet draws, so it opens at once even when the ground takes a while to work out.
+    let off: (() => void) | null = null
+    const shown = (nums: OptionNumbers[]) =>
+      setCols(plans.map((p, i) => ({ id: p.id, name: p.name, open: p.id === rec.current, nums: nums[i], thumb: projectThumbnail(d.survey, p.plan) })))
+    const here = () =>
+      shown(plans.map(p => optionNumbers(p.plan, d.survey, d.terrain, costs, features, p.id === rec.current ? (d.earth ?? earthOfPlan(p.plan, d.survey, d.terrain)) : undefined, { planning, dem })))
+    // A moment after the sheet draws, so it opens at once even when the ground takes a while to work
+    // out: on the earthworks worker where there is one (src/plan/earthAside.ts), otherwise here.
     const t = setTimeout(() => {
-      setCols(
-        plans.map(p => ({
-          id: p.id,
-          name: p.name,
-          open: p.id === rec.current,
-          nums: optionNumbers(p.plan, d.survey, d.terrain, costs, features, p.id === rec.current ? (d.earth ?? earthOfPlan(p.plan, d.survey, d.terrain)) : undefined, { planning, dem }),
-          thumb: projectThumbnail(d.survey, p.plan),
-        })),
-      )
+      const open = d.earth ? plans.findIndex(p => p.id === rec.current) : -1
+      const date = winterDay()
+      // The open option's sun, where the page has it already.
+      const input = open >= 0 ? { plan: plans[open].plan, boundary: d.survey.boundary, origin: d.survey.origin, ground: groundFor(d.terrain, d.earth), date } : null
+      const openSun = input && keptSunFacts.has(input) ? keptSunFacts(input) : undefined
+      const north = mapNorthNow()?.trueNorth ?? null
+      off = workAside({ kind: 'options', plans: plans.map(p => p.plan), open, openSun, costs, trees: features, planning, dem, north, date }, got => (got ? shown(got) : here()))
+      if (!off) here()
     }, 20)
-    return () => clearTimeout(t)
+    return () => {
+      clearTimeout(t)
+      off?.()
+    }
   }, [plans, rec, d.survey, d.terrain, d.earth, costs, features, planning, dem])
   return cols
 }

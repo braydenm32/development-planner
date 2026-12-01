@@ -141,3 +141,8 @@ export function earthAgainstHouse(plan: Plan, origin: Vec2, earth: Earth | null)
   }
   return out.sort((a, b) => b.above - a.above)
 }
+
+/** The levelled things for this plan, worked out elsewhere (src/plan/earthSeeds.ts) on the same earthworks: kept as if worked out here. */
+export function seedLevelledThings(plan: Plan, earth: Earth, value: LevelledThing[]): void {
+  cache.set(earth, { plan, value })
+}

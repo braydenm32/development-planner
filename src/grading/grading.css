@@ -305,6 +305,20 @@
 
 /* ---- Earthworks › Ground: what's levelled, its totals, then folds ---- */
 
+/* The last plan's numbers while a change's earthworks are worked out: faded after a moment. */
+.cf-things .cf-thing-vol,
+.cf-things .cf-results,
+.cf-things .cf-status {
+  transition: opacity 0.12s;
+}
+
+.cf-things.updating .cf-thing-vol,
+.cf-things.updating .cf-results,
+.cf-things.updating .cf-status {
+  opacity: 0.55;
+  transition: opacity 0.2s ease 0.25s;
+}
+
 .cf-results {
   margin-bottom: 4px;
 }
