@@ -6,6 +6,7 @@ import { kindPatch } from '../plan/areaLevel'
 import { AreaLevelFields } from './AreaFields'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DRIVE_RUN, driveVerdict, drivewayGrade, gradeText, MAX_CROSS_FALL, MAX_DRIVE_GRADE } from '../lib/drape'
+import { driveHeadline, type DriveCrossing } from '../checks/crossing'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
@@ -915,7 +916,7 @@ function stairRuleAdvice(rules: StairRule[]): string {
 }
 
 /** A driveway's grade along its direction (garage end to street end) and the tilt across it, with whether a car can manage it. */
-export function DrivewayGrade({ plan, area: a, survey, terrain, earth }: { plan: Plan; area: Area; survey: Survey; terrain: Terrain; earth: Earth | null }) {
+export function DrivewayGrade({ plan, area: a, survey, terrain, earth, crossing }: { plan: Plan; area: Area; survey: Survey; terrain: Terrain; earth: Earth | null; crossing?: DriveCrossing | null }) {
   const ends = driveEndPoints(plan, a, survey.origin, survey.boundary)
   if (!ends) return null
   // With levels of its own the finished ground under it is the drive itself, which Levels reads;
@@ -925,6 +926,9 @@ export function DrivewayGrade({ plan, area: a, survey, terrain, earth }: { plan:
   const grade = drivewayGrade(levelled ? terrain.grid : (earth?.result.grid ?? terrain.grid), ends.poly, undefined, ends.along)
   const tooSteep = !!grade && grade.steepest > MAX_DRIVE_GRADE
   const tilted = !!grade && grade.crossFall > MAX_CROSS_FALL + 1e-6
+  // Following the ground, its verdict is the Driveway grade check's, so the panel gives one answer.
+  const head = grade && crossing ? driveHeadline(crossing, grade.average) : null
+  const verdict = head ? (head.lead === 'Steepest' ? `${head.chip}: steepest ${head.grade}` : head.chip) : grade ? driveVerdict(grade) : ''
   return (
     <>
       {levelled && grade !== null && <h4 className="drive-ground">The ground there now, before the works</h4>}
@@ -935,7 +939,7 @@ export function DrivewayGrade({ plan, area: a, survey, terrain, earth }: { plan:
             <FragmentRow label={`Steepest ${DRIVE_RUN} m along the drive`} value={gradeText(grade.steepest)} strong={tooSteep} />
             <FragmentRow label="Tilt across the drive (cross-fall), steepest" value={gradeText(grade.crossFall)} strong={!levelled && tilted} />
           </dl>
-          {!levelled && <p className={tooSteep || tilted ? 'notice small' : 'muted small'}>{driveVerdict(grade)}.</p>}
+          {!levelled && <p className={(head ? head.bad : tooSteep || tilted) ? 'notice small' : 'muted small'}>{verdict}.</p>}
         </>
       )}
       <p className="muted small">

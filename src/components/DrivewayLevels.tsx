@@ -5,7 +5,8 @@
 // the app's limits.
 
 import { useMemo } from 'react'
-import { DRIVE_RUN, driveVerdict, gradeText } from '../lib/drape'
+import { driveHeadline, type DriveCrossing } from '../checks/crossing'
+import { gradeText } from '../lib/drape'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
@@ -23,6 +24,8 @@ interface Props {
   survey: Survey
   terrain: Terrain
   earth: Earth | null
+  /** The drive's crossing as the checks work it out: the headline says what its Driveway grade check says. */
+  crossing: DriveCrossing | null
 }
 
 const rlText = (rl: number) => `RL ${rl.toFixed(2)}`
@@ -33,7 +36,7 @@ function useKerbs(): Vec2[][] {
   return useMemo(() => features.flatMap(f => (f.type === 'kerb' && f.geom.kind === 'line' ? [f.geom.pts] : [])), [features])
 }
 
-export function DrivewayLevels({ plan, area, survey, terrain, earth }: Props) {
+export function DrivewayLevels({ plan, area, survey, terrain, earth, crossing }: Props) {
   const kerbs = useKerbs()
   // The finished ground, with this drive graded into it once it has a level.
   const ground = useMemo(() => driveGround(earth, terrain.grid), [earth, terrain])
@@ -88,8 +91,9 @@ export function DrivewayLevels({ plan, area, survey, terrain, earth }: Props) {
   }
 
   const design = driveDesign(plan, area, ends, ground)
-  const verdict = design ? driveVerdict(design.grade) : ''
-  const bad = !!design && verdict !== 'OK to drive'
+  // One answer: the headline is the Driveway grade check's, read off the same long section.
+  const head = design && crossing ? driveHeadline(crossing, design.grade.average) : null
+  const bad = !!head?.bad
   // Which way the plan's arrow points: north is up the survey's y.
   const heading = bearingName(((Math.atan2(ends.street[0] - ends.garage[0], ends.street[1] - ends.garage[1]) * 180) / Math.PI + 360) % 360)
   return (
@@ -119,17 +123,19 @@ export function DrivewayLevels({ plan, area, survey, terrain, earth }: Props) {
         <>
           <div className="drive-grade">
             <span>
-              Grade <b>{gradeText(design.grade.average)}</b>
+              {head?.lead ?? 'Grade'} <b>{head?.grade ?? gradeText(design.grade.average)}</b>
             </span>
-            <span className={`drive-chip ${bad ? 'warn' : 'ok'}`} role={bad ? 'alert' : undefined}>
-              {verdict}
-            </span>
+            {head && (
+              <span className={`drive-chip ${bad ? 'warn' : 'ok'}`} role={bad ? 'alert' : undefined}>
+                {head.chip}
+              </span>
+            )}
           </div>
           <p className={bad ? 'notice small' : 'muted small'}>
-            {rlText(design.street)} at the street to {rlText(design.garage)} at the garage, over {design.grade.length.toFixed(2)} m.
-            {gradeText(design.grade.steepest) !== gradeText(design.grade.average) && ` Steepest ${DRIVE_RUN} m: ${gradeText(design.grade.steepest)}.`}
-            {design.tooSteep && ' Steeper than 1 in 4 (25%) is hard to drive on: lower the garage, or lengthen the drive.'}
-            {bad && !design.tooSteep && ` It tilts ${gradeText(design.grade.crossFall)} across, more than about 1 in 16: worth checking with whoever designs the drive. See Tilt across the drive below.`}
+            {rlText(design.street)} at the street to {rlText(design.garage)} at the garage, over {design.grade.length.toFixed(2)} m: {gradeText(design.grade.average)} on average.
+            {head?.chip === 'Too steep for a car' && ' Lower the garage, raise the street end or lengthen the drive. See Driveway grade below.'}
+            {head && head.lead === 'Steepest' && head.chip !== 'Too steep for a car' && ' See Driveway grade below.'}
+            {head?.lead === 'Grade' && bad && ` It tilts ${gradeText(crossing?.line.crossFall ?? design.grade.crossFall)} across, more than about 1 in 16: worth checking with whoever designs the drive. See Tilt across the drive below.`}
           </p>
         </>
       ) : (

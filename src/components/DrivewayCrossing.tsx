@@ -40,8 +40,8 @@ const setCrossing = (id: string, now: CrossingFacts, patch: Partial<CrossingFact
   usePlan.getState().commit(p => updateArea(p, id, { crossing: Object.keys(next).length ? next : undefined }))
 }
 
-/** The drive's crossing, worked out as the checks do. */
-function useDriveCrossing({ plan, area, survey, terrain, earth }: Props): DriveCrossing | null {
+/** The drive's crossing, worked out as the checks do: worked out once per drive and given to each of its panels, so they agree. */
+export function useDriveCrossing({ plan, area, survey, terrain, earth }: Props): DriveCrossing | null {
   const dem = !!useProjects().opened?.survey?.dem
   return useMemo(() => {
     const s = checkSettingsOf(plan.checks)
@@ -55,9 +55,8 @@ function useDriveCrossing({ plan, area, survey, terrain, earth }: Props): DriveC
   }, [plan, area, survey, terrain, earth, dem])
 }
 
-export function DrivewayCrossing(props: Props) {
-  const { plan, area, survey, terrain } = props
-  const d = useDriveCrossing(props)
+export function DrivewayCrossing(props: Props & { crossing: DriveCrossing | null }) {
+  const { plan, area, survey, terrain, crossing: d } = props
   // Say why rather than leave the panel silent: the checks skip it too.
   if (!d)
     return (

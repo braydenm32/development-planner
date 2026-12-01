@@ -285,6 +285,69 @@ function cantCheck(line: DriveLine, kerb: Kerb | null): Pick<CheckResult, 'statu
   return null
 }
 
+/** The steepest stretch along a drive, as its Driveway grade check judges it. */
+export interface GradeVerdict {
+  status: CheckStatus
+  /** The steepest grade (rise over run, positive). */
+  grade: number
+  /** Where it is, as ", 18.7 m to 20.0 m in from the boundary" ('' when it is most of the drive). */
+  where: string
+  /** The first 3 m in from the street, when that reads differently: "; 1 in 9.1 (11%) over the first 3 m inside the boundary". */
+  entry: string
+}
+
+/**
+ * The drive's grade as its Driveway grade check judges it: the steepest of its own grades (pieces
+ * under 0.5 m left out unless that's all there is), against the council's limit or the
+ * standard's. The Driveway panel's headline says the same (driveHeadline). Null with no grades.
+ */
+export function gradeVerdict(d: DriveCrossing): GradeVerdict | null {
+  const { line, std } = d
+  const max = std.maxGrade.max
+  const long = d.own.filter(s => s.x1 - s.x0 >= 0.5)
+  const steep = (long.length ? long : d.own).reduce<Segment | null>((b, s) => (!b || Math.abs(s.grade) > Math.abs(b.grade) ? s : b), null)
+  if (!steep) return null
+  const end = line.along[line.along.length - 1]?.x ?? 0
+  const first = d.own.filter(s => s.x1 > end - 3 + 1e-6).reduce((g, s) => Math.max(g, Math.abs(s.grade)), 0)
+  const g = Math.abs(steep.grade)
+  const status: CheckStatus = g > max + 1e-6 ? (std.maxGrade.generally ? 'warn' : 'fail') : g > NON_SLIP_GRADE + 1e-6 ? 'warn' : 'pass'
+  // Where, unless it's most of the drive; and the first 3 m in from the street when that's different.
+  const where = steep.x1 - steep.x0 < 0.8 * end ? `, ${steep.x1 > end - 0.6 ? `the ${(steep.x1 - steep.x0).toFixed(1)} m ${line.boundary ? 'inside the boundary' : 'at the street end'}` : `${metres(end - steep.x1)} to ${metres(end - steep.x0)} in from the ${line.boundary ? 'boundary' : 'street end'}`}` : ''
+  const entry = gradeText(first) !== gradeText(g) ? `; ${gradeText(first)} over the first 3 m ${line.boundary ? 'inside the boundary' : 'at the street end'}` : ''
+  return { status, grade: g, where, entry }
+}
+
+/** The Driveway panel's headline: what its chip says, whether that's a warning, and the line beside it. */
+export interface DriveHeadline {
+  chip: string
+  bad: boolean
+  /** "Steepest 1 in 3.6 (28%), 18.7 m to 20.0 m in from the boundary", or "Grade 1 in 10.7 (9%)" when it's all fine. */
+  lead: string
+  /** The grade it leads with. */
+  grade: string
+}
+
+/**
+ * One answer for the Driveway panel: its headline agrees with the Driveway grade check under it.
+ * Steeper than the limit anywhere, it leads with the steepest grade and where it is, and never
+ * says it is OK to drive. `average` is the grade end to end, which leads when nothing is too steep.
+ */
+export function driveHeadline(d: DriveCrossing, average: number): DriveHeadline {
+  const v = gradeVerdict(d)
+  const tilted = d.line.crossFall !== null && d.line.crossFall > MAX_CROSS_FALL + 1e-6
+  if (v && v.status !== 'pass') {
+    const over = v.grade > d.std.maxGrade.max + 1e-6
+    return {
+      chip: v.status === 'fail' ? 'Too steep for a car' : over ? `Steeper than ${gradeText(d.std.maxGrade.max)}: needs a case` : 'Steep: needs a non-slip finish',
+      bad: true,
+      lead: 'Steepest',
+      grade: `${gradeText(v.grade)}${v.where}`,
+    }
+  }
+  if (tilted) return { chip: 'Worth checking: tilts over 1 in 16 across', bad: true, lead: 'Grade', grade: gradeText(average) }
+  return { chip: 'OK to drive', bad: false, lead: 'Grade', grade: gradeText(average) }
+}
+
 /**
  * The crossing checks for one drive. `suffix` tells drives apart when there's more than one. A
  * council's "generally" warns rather than fails, as the other checks do.
@@ -299,21 +362,15 @@ export function driveChecks(d: DriveCrossing, suffix = ''): CheckResult[] {
 
   // Grade along the drive, on the property.
   const max = std.maxGrade.max
-  const long = d.own.filter(s => s.x1 - s.x0 >= 0.5)
-  const steep = (long.length ? long : d.own).reduce<Segment | null>((b, s) => (!b || Math.abs(s.grade) > Math.abs(b.grade) ? s : b), null)
   const end = line.along[line.along.length - 1]?.x ?? 0
-  const first = d.own.filter(s => s.x1 > end - 3 + 1e-6).reduce((g, s) => Math.max(g, Math.abs(s.grade)), 0)
-  if (steep) {
-    const g = Math.abs(steep.grade)
-    const status: CheckStatus = g > max + 1e-6 ? (std.maxGrade.generally ? 'warn' : 'fail') : g > NON_SLIP_GRADE + 1e-6 ? 'warn' : 'pass'
-    // Where, unless it's most of the drive; and the first 3 m in from the street when that's different.
-    const where = steep.x1 - steep.x0 < 0.8 * end ? `, ${steep.x1 > end - 0.6 ? `the ${(steep.x1 - steep.x0).toFixed(1)} m ${line.boundary ? 'inside the boundary' : 'at the street end'}` : `${metres(end - steep.x1)} to ${metres(end - steep.x0)} in from the ${line.boundary ? 'boundary' : 'street end'}`}` : ''
-    const entry = gradeText(first) !== gradeText(g) ? `; ${gradeText(first)} over the first 3 m ${line.boundary ? 'inside the boundary' : 'at the street end'}` : ''
+  const v = gradeVerdict(d)
+  if (v) {
+    const { status, grade: g } = v
     out.push({
       id: id('drive-grade'),
       title: title('drive-grade'),
       status,
-      value: `${status === 'fail' ? 'Too steep for a car:' : 'Steepest'} ${gradeText(g)}${where}${entry}`,
+      value: `${status === 'fail' ? 'Too steep for a car:' : 'Steepest'} ${gradeText(g)}${v.where}${v.entry}`,
       limit: `Up to ${gradeText(max)}; steeper than 1 in 5 (20%) needs a non-slip finish`,
       note:
         [
