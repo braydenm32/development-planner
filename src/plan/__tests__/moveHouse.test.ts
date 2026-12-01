@@ -199,6 +199,17 @@ describe('what goes with the house', () => {
     expect(usePlan.getState().plan).toBe(plan)
   })
 
+  it('keeps a front path’s street end at the street, as the driveway does, and stretches it to the house', () => {
+    // From the front wall (y 10 on the block) out to the street boundary (y 0), clear of the driveway.
+    const front: LandPiece = { id: 'front', kind: 'path', pts: [abs(8, 0), abs(8, -10)], width: 1, paving: 'pavers' }
+    const p = house([], [front])
+    const m = moveHouse(p, { ...p.placement, e: p.placement.e + 1, n: p.placement.n + 2 }, site)
+    expect(m.carried).toEqual(['front'])
+    const moved = landOf(m.plan)[0].pts
+    close(moved[0], [1014, 2012])
+    close(moved[1], [1013, 2000])
+  })
+
   it('leaves a plan whose house stays put as it was', () => {
     expect(moveHouse(plan, { ...plan.placement }, site).plan).toBe(plan)
   })

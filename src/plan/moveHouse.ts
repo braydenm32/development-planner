@@ -82,6 +82,12 @@ function gap(p: Pick<Shape, 'pts' | 'closed'>, q: Pick<Shape, 'pts' | 'closed'>)
   return best
 }
 
+/** How far a point is from an outline: 0 inside it. */
+function pointGap(q: Vec2, ring: Vec2[]): number {
+  if (ring.length >= 3 && pointInPolygon(q[0], q[1], ring)) return 0
+  return Math.min(...ring.map((a, i) => closestOnSegment(q, a, ring[(i + 1) % ring.length]).dist))
+}
+
 /** The house's outline on every level, in its own frame. */
 function houseOutlines(plan: Plan): Vec2[][] {
   return plan.levels.flatMap(l => buildingOutline(planarFaces(houseWalls(plan.walls.filter(w => w.level === l.id)))).outlines)
@@ -220,11 +226,39 @@ export function moveHouse(plan: Plan, to: Placement, site: SiteFrame): HouseMove
     return { ...a, pts: a.pts.map(stay) }
   })
   const land = landOf(plan)
+  // A path from the house out to the street (or to the driveway) keeps its far end there, as the
+  // driveway does: its points go with the house by how near its house end they are along it.
+  const houseNow = houseOutlines(plan)
+  const drives = plan.areas.filter(a => areaKind(a) === 'driveway' && a.pts.length >= 3).map(a => ({ pts: a.pts, closed: true }))
+  const toStreet = (p: LandPiece): Vec2[] | null => {
+    const h = p.pts.map(q => fromSite(q, from, [0, 0]))
+    const r = 'width' in p ? p.width / 2 : 0
+    const touches = (q: Vec2) => houseNow.some(ring => pointGap(q, ring) <= r + TOUCH_HOUSE)
+    const [a, b] = [h[0], h[h.length - 1]]
+    const houseEnd = touches(a) ? 0 : touches(b) ? 1 : null
+    if (houseEnd === null) return null
+    const far = houseEnd === 0 ? p.pts[p.pts.length - 1] : p.pts[0]
+    const farLocal: Vec2 = [far[0] - o[0], far[1] - o[1]]
+    const farHouse = houseEnd === 0 ? b : a
+    const atStreet = site.boundary.length >= 2 && site.boundary.some((q, i) => closestOnSegment(farLocal, q, site.boundary[(i + 1) % site.boundary.length]).dist <= r + 1)
+    const atDrive = drives.some(d => pointGap(farHouse, d.pts) <= r + TOUCH_THING)
+    if (!atStreet && !atDrive) return null
+    const runs = p.pts.slice(1).map((q, i) => Math.hypot(q[0] - p.pts[i][0], q[1] - p.pts[i][1]))
+    const total = runs.reduce((t, l) => t + l, 0)
+    if (total < 1e-6) return null
+    let run = 0
+    return p.pts.map((q, i) => {
+      if (i) run += runs[i - 1]
+      const t = houseEnd === 0 ? 1 - run / total : run / total
+      const m = toSite(fromSite(q, from, [0, 0]), to, [0, 0])
+      return [q[0] + (m[0] - q[0]) * t, q[1] + (m[1] - q[1]) * t] as Vec2
+    })
+  }
   const landscape = land.map(p => {
     if (!carried.has(p.id)) return p
     const pts = p.pts.map(q => toSite(fromSite(q, from, [0, 0]), to, [0, 0]))
     if (p.kind === 'steps') return { ...p, pts: pts as [Vec2, Vec2], ...(p.at && up ? { at: { ...(p.at.a !== undefined ? { a: lift(p.at.a) } : {}), ...(p.at.b !== undefined ? { b: lift(p.at.b) } : {}) } } : {}) }
-    if (p.kind === 'path') return { ...p, pts, ...(p.from !== undefined && up ? { from: lift(p.from) } : {}) }
+    if (p.kind === 'path') return { ...p, pts: toStreet(p) ?? pts, ...(p.from !== undefined && up ? { from: lift(p.from) } : {}) }
     return { ...p, pts } as LandPiece
   })
   return {
