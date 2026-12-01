@@ -84,3 +84,50 @@ describe('a new run that turns a corner', () => {
     expect(runBend([{ a: [0, 0], b: [0, -5] }])).toBeNull()
   })
 })
+
+describe('a wall turning corners is one wall in the list (FL-31)', () => {
+  it('lists pieces joined end to end as one row, with one name, its corners and its whole length', () => {
+    const { plan: base, survey, terrain } = setup()
+    const a: Wall = { ...rw('a', [-1, 17], [10, 17]), retain: { high: 'left' } }
+    const b: Wall = { ...rw('b', [10, 17], [10, 22]), retain: { high: 'left' } }
+    const plan = { ...base, walls: [...base.walls, a, b] }
+    const rows = wallRows(plan, survey, retainingProfiles(plan, survey.origin, terrain.grid), [], [])
+    const drawn = rows.filter(r => r.kind === 'drawn')
+    expect(drawn).toHaveLength(1)
+    const r = drawn[0] as Extract<(typeof rows)[number], { kind: 'drawn' }>
+    expect(r.ids).toEqual(['a', 'b'])
+    expect(r.corners).toBe(1)
+    expect(r.length).toBeCloseTo(16, 6)
+    // Both stretches carry the one name, the checks' too, with no "(1)" and "(2)".
+    const names = retainingNames(plan, survey)
+    expect(names.get('a')).toBe(names.get('b'))
+    expect(names.get('a')).not.toMatch(/\(\d\)$/)
+    expect(wallCounts(rows, needsEngineer).drawn.n).toBe(1)
+  })
+
+  it('flags a wall drawn twice on its row', () => {
+    const { plan: base, survey, terrain } = setup()
+    const plan = { ...base, walls: [...base.walls, rw('a', [-1, 17], [10, 17]), rw('copy', [-1, 17.1], [10, 17.1])] }
+    const rows = wallRows(plan, survey, retainingProfiles(plan, survey.origin, terrain.grid), [], [])
+    const copy = rows.find(r => r.kind === 'drawn' && r.ids.includes('copy'))
+    expect(copy?.kind === 'drawn' && copy.copy).toEqual({ id: 'copy', of: 'a' })
+  })
+})
+
+describe('the part of the house a wall is beside (Beside on its card)', () => {
+  it('is the nearest part of the house, not the level the wall happened to be drawn on', async () => {
+    const { splitLevels } = await import('./fixtures')
+    const { besideLevel } = await import('../retaining')
+    const base = splitLevels()
+    // The middle wing's floor is a slab on the ground: a part of the house a wall can be beside.
+    const plan = { ...base, levels: base.levels.map(l => (l.id === 'level_mid' ? { ...l, floorType: 'slab' as const } : l)) }
+    // Drawn on the lower level, but along the middle wing's north side.
+    const north: Wall = { ...rw('n', [0, 13], [8, 13]), level: 'level_low', retain: { high: 'left' } }
+    expect(besideLevel(plan, north)).toMatchObject({ level: 'level_mid', near: true, follows: false })
+    // A wall whose open side is cut to the lower level's pad stays beside it, as its numbers are.
+    const cut: Wall = { ...north, retain: { high: 'left', lowLevel: 'pad' } }
+    expect(besideLevel(plan, cut)).toMatchObject({ level: 'level_low', follows: true })
+    // Out in the yard it's beside no part of the house.
+    expect(besideLevel(plan, { ...north, a: [0, 40], b: [8, 40] }).near).toBe(false)
+  })
+})

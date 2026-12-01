@@ -1059,7 +1059,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     if (Math.hypot(p[0] - a[0], p[1] - a[1]) < 0.05) return
     const w = newRetainingWall(plan, level, a, p, retainingThickness, survey.origin, terrain.grid)
     if (chain.length < 2 || !extendRun(w, survey.origin, terrain.grid)) placeRetainingWall(w)
-    updateDraft(() => ({ chain: [...chain, p], typed: '' }))
+    // An end that stopped just short of another wall's end was joined to it: the run carries on from the corner.
+    const made = usePlan.getState().plan?.walls.find(x => x.id === w.id)
+    const at = made && Math.hypot(made.b[0] - p[0], made.b[1] - p[1]) < 0.6 ? made.b : p
+    updateDraft(() => ({ chain: [...chain, at], typed: '' }))
     notify(null)
   }
 

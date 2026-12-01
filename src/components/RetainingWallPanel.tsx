@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
-import { DEFAULT_BENCH, earthworksOf, levelById, padLevelOf, sortedLevels, wallLength, type Plan, type Retain, type SideLevel, type Wall } from '../plan/model'
+import { DEFAULT_BENCH, earthworksOf, levelById, sortedLevels, wallLength, type Plan, type Retain, type SideLevel, type Wall } from '../plan/model'
 import { moveWall, setWallLength, updateWall } from '../plan/ops'
 import { wallLengthProblem } from '../plan/wallJoins'
 import { housePadRL, MIN_BENCH, sideRL } from '../plan/platforms'
 import { gapShift, HOUSE_WALL_NOTE } from '../plan/retainOffer'
 import { ENGINEER_TEXT, needsEngineer } from '../checks/engineer'
 import {
+  besideLevel,
   engineerNote,
   exposedHeight,
   heightNote,
@@ -40,6 +41,7 @@ import { Num, Select } from './fields'
 import { benchNote, retainingTypes } from './retainingWords'
 import { holdsBackSentence, levelLabel, SIDE_WORDS, sideLabel as sideWords } from './retainingWords'
 import { WallsHere } from './WallsHere'
+import { RetainingSetNotes } from './RetainingSetNotes'
 import { keepAndStay, settled } from './fieldKeys'
 import { forTouch } from '../phone/words'
 import { runBend } from '../plan/wallList'
@@ -93,8 +95,11 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
   // Walls from older plans have no levels: show the side the ground says, and write nothing until asked.
   const r: Retain = w.retain ?? { high: prof.high ?? 'left' }
   const low = otherSide(r.high)
-  // The pad of the level the wall is beside (by where it was drawn, or picked here): beside an upper split level, that level's.
-  const wl = padLevelOf(plan, w)
+  // The part of the house the wall is beside: the level whose pad its levels follow, when they follow
+  // one; otherwise the nearest part of the house, wherever it was drawn (a wall by the garage on an
+  // upper split level is beside that level, not the lowest).
+  const beside = useMemo(() => besideLevel(plan, w), [plan, w])
+  const wl = beside.level
   const pad = housePadRL(plan, wl)
   // The parts of the house on the ground it could be beside: asked only when there's more than one.
   const besides = padLevels(plan)
@@ -128,7 +133,9 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
 
   const levelOf = (s: Side): SideLevel | undefined => (s === r.high ? r.highLevel : r.lowLevel)
   const benchOf = (s: Side): number | undefined => (s === r.high ? r.highBench : r.lowBench)
-  const setLevel = (s: Side, v: SideLevel | undefined) => setExact(s === r.high ? { ...r, highLevel: v } : { ...r, lowLevel: v })
+  // A side taken to the pad takes the pad of the part of the house it's beside.
+  const padPick = (v: SideLevel | undefined): Partial<Retain> => (v === 'pad' && r.pad === undefined && wl !== w.level ? { pad: wl } : {})
+  const setLevel = (s: Side, v: SideLevel | undefined) => setExact(s === r.high ? { ...r, ...padPick(v), highLevel: v } : { ...r, ...padPick(v), lowLevel: v })
   const setBench = (s: Side, v: number) => set(s === r.high ? { ...r, highBench: v } : { ...r, lowBench: v })
   /** How a side's ground is finished at the wall, against the natural ground there. */
   const depth = (s: Side): string => {
@@ -243,10 +250,11 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
             ? forTouch('Click the plan on the side the earth is on.')
             : isNew
               ? `${pieces > 1 ? 'Drawn end to end: the answers here go to every piece. ' : ''}It’s on the plan with the side and height the ground gives. Check which side the earth is on and how high it is.`
-              : `${len.toFixed(1)} m long${split ? ` · beside the ${levelLabel(levelById(plan, wl)?.name ?? 'house')}` : ''}.`}
+              : `${len.toFixed(1)} m long${split && beside.near ? ` · beside the ${levelLabel(levelById(plan, wl)?.name ?? 'house')}` : ''}.`}
         </p>
       </header>
       {!isNew && <WallsHere wall={w} plan={plan} />}
+      <RetainingSetNotes wall={w} plan={plan} survey={survey} />
 
       {inside && <p className="rw-note rw-warn-text rw-inside">{INSIDE_HOUSE_NOTE}</p>}
 
@@ -275,7 +283,8 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
             </button>
           ))}
         </div>
-        {besides.length > 1 && (
+        {/* Asked only where it matters: the wall's levels follow a pad, and there's more than one part of the house it could be. */}
+        {besides.length > 1 && beside.follows && (
           <div className="rw-beside">
             <Select
               label="Beside"
