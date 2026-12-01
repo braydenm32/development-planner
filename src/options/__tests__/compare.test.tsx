@@ -29,6 +29,9 @@ const piers = option('Piers', 46.3)
 /** Checked for a DA with a council's rules on, so the sun to the neighbours is one of the checks. */
 const da: Plan = { ...slab, name: 'DA', checks: { pathway: 'da', battleAxe: false, councils: { wollongong: true } } }
 
+/** With a front path, whose paving is a line of the estimate. */
+const withPath: Plan = { ...slab, name: 'Path', landscape: [{ id: 'land_path', kind: 'path', pts: [[5002, 7996], [5002, 8003]], width: 1.2, paving: 'concrete' }] }
+
 /** What the app's own hooks give for a plan, as the strip, Checks and Costs call them. */
 function appNumbers(plan: Plan) {
   const box: { key?: ReturnType<typeof useKeyNumbers>; checks?: ReturnType<typeof useChecks>; est?: ReturnType<typeof useEstimate> } = {}
@@ -60,6 +63,7 @@ describe('an option’s numbers', () => {
     ['slab', slab],
     ['piers', piers],
     ['DA', da],
+    ['path', withPath],
   ])('the %s column matches the strip, Checks and Costs for that plan', (_n, plan) => {
     const n = optionNumbers(plan, survey, terrain, emptyCosts(), [])
     const app = appNumbers(plan)
@@ -72,6 +76,10 @@ describe('an option’s numbers', () => {
     expect(n.cost.low).toBe(app.est.low)
     expect(n.cost.high).toBe(app.est.high)
     expect(n.cost.incomplete).toBe(app.est.lines.some(l => l.missing))
+  })
+
+  it('counts the landscaping, as the estimate does', () => {
+    expect(optionNumbers(withPath, survey, terrain, emptyCosts(), []).cost.total).toBeGreaterThan(optionNumbers(slab, survey, terrain, emptyCosts(), []).cost.total)
   })
 
   it('says Incomplete where the estimate has gaps (no roof is drawn on the garage floor)', () => {
