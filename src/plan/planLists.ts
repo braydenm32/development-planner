@@ -11,7 +11,7 @@ import { doorWindowSchedule } from '../export/schedule'
 import { furnitureCorners, furnitureName, newFurniture } from './furniture'
 import { buildingOutline, faceAround, planarFaces, roomShape } from './geometry'
 import { houseWalls, levelById, pointOnWall, toSite, wallDir, wallLength, type OpeningKind, type Plan, type Room, type Wall } from './model'
-import { addFurniture, addOpening, addWall, wallAlreadyThere, wallStyleAt } from './ops'
+import { addFurniture, addOpening, drawWall, wallAlreadyThere, wallStyleAt } from './ops'
 import { wallClear } from './openingFit'
 import { ringsCentre } from './placement'
 import type { OpeningDefaults, Selection } from './store'
@@ -178,7 +178,7 @@ export function addWallFrom(plan: Plan, level: string, from: Vec2, length: numbe
   if (!(length >= 0.05)) return { plan, id: null, why: 'A wall needs a length of 50 mm or more.' }
   const to = wallEndFrom(from, length, angle)
   if (wallAlreadyThere(plan, level, from, to, style.kind)) return { plan, id: null, why: 'There’s already a wall there, so no new one was added.' }
-  const next = addWall(plan, level, from, to, wallStyleAt(plan, level, from, to, style))
+  const next = drawWall(plan, level, from, to, wallStyleAt(plan, level, from, to, style))
   const made = next.walls.at(-1)
   return made && next !== plan ? { plan: next, id: made.id } : { plan, id: null, why: 'That wall could not be added.' }
 }

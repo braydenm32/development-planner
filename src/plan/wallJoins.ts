@@ -237,3 +237,72 @@ export function insideHouse(walls: Wall[], level: string, a: Vec2, b: Vec2): boo
   const at = (t: number): Vec2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
   return within(a, false) && within(b, false) && [0.25, 0.5, 0.75].some(t => within(at(t), true)) && [0.25, 0.5, 0.75].every(t => within(at(t), false))
 }
+
+/** An end can't be pulled further than this to meet a wall, however thick that wall is (m). */
+const JOIN_REACH = 0.15
+
+/** Where the line through `p` along `u` meets the line through `q` along `v`; null when they run parallel. */
+function linesMeet(p: Vec2, u: Vec2, q: Vec2, v: Vec2): Vec2 | null {
+  const den = cross(u, v)
+  if (Math.abs(den) < PARALLEL) return null
+  const s = cross(sub(q, p), v) / den
+  return [p[0] + u[0] * s, p[1] + u[1] * s]
+}
+
+/**
+ * A wall just drawn whose end stops inside another wall's thickness, a few mm short of its middle
+ * or past it, is joined to it: the end slides along the new wall's own line onto the other wall's
+ * centreline. The same for an older wall's loose end that stops inside the new wall. Without it
+ * the two look joined on the plan but no room forms (a typed length from a clicked start is
+ * rarely exact to the mm). Ends already joined to something are left where they are.
+ */
+export function joinNearWalls(plan: Plan, id: string): Plan {
+  const made = plan.walls.find(w => w.id === id)
+  if (!made || isRetaining(made)) return plan
+  const house = (w: Wall) => w.level === made.level && !isRetaining(w)
+  /** The end is on some other wall already (at its end or along it). */
+  const joined = (p: Vec2, self: string, walls: Wall[]) => walls.some(o => o.id !== self && house(o) && closestOnSegment(p, o.a, o.b).dist <= TOL)
+  /** Where `end` of wall `w` goes to meet `onto`, or null when it doesn't stop inside it. */
+  const pulled = (w: Wall, end: WallEnd, onto: Wall): Vec2 | null => {
+    const p = w[end]
+    const near = closestOnSegment(p, onto.a, onto.b)
+    const reach = Math.min(onto.thickness / 2, JOIN_REACH)
+    if (near.dist <= TOL || near.dist > reach) return null
+    const x = linesMeet(p, unit(sub(w.b, w.a)), onto.a, unit(sub(onto.b, onto.a)))
+    if (!x || closestOnSegment(x, onto.a, onto.b).dist > TOL) return null
+    // Walls meeting at a shallow angle would slide a long way: that isn't a near miss.
+    if (Math.hypot(x[0] - p[0], x[1] - p[1]) > 2 * reach) return null
+    const other = end === 'a' ? w.b : w.a
+    return Math.hypot(x[0] - other[0], x[1] - other[1]) >= MIN_WALL ? x : null
+  }
+  let walls = plan.walls
+  let changed = false
+  const move = (w: Wall, end: WallEnd, to: Vec2) => {
+    walls = walls.map(x => (x.id === w.id ? { ...x, [end]: [to[0], to[1]] as Vec2 } : x))
+    changed = true
+  }
+  // The new wall's own ends, onto the walls they stop inside.
+  for (const end of ['a', 'b'] as const) {
+    const w = walls.find(x => x.id === id)!
+    if (joined(w[end], id, walls)) continue
+    for (const o of walls) {
+      if (o.id === id || !house(o)) continue
+      const to = pulled(w, end, o)
+      if (to) {
+        move(w, end, to)
+        break
+      }
+    }
+  }
+  // Older walls' loose ends that stop inside the new wall.
+  const now = walls.find(x => x.id === id)!
+  for (const o of walls) {
+    if (o.id === id || !house(o)) continue
+    for (const end of ['a', 'b'] as const) {
+      if (joined(o[end], o.id, walls)) continue
+      const to = pulled(o, end, now)
+      if (to) move(o, end, to)
+    }
+  }
+  return changed ? { ...plan, walls } : plan
+}

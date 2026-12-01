@@ -26,7 +26,7 @@ import { furnitureCorners, resized } from './furniture'
 import { closestOnSegment, planarFaces } from './geometry'
 import { wallClear } from './openingFit'
 import { stylesFor } from './openingStyles'
-import { followTees, insideHouse, resizeWall, shiftJoint, type WallEnd } from './wallJoins'
+import { followTees, insideHouse, joinNearWalls, resizeWall, shiftJoint, type WallEnd } from './wallJoins'
 import { defaultGables, keepPlateLift, simplifyRing } from './roof'
 import type { RoomTypeId } from './roomTypes'
 import { roofCoveredBy, roofEavesRL, setEavesRL } from './roofline'
@@ -70,6 +70,13 @@ export function addWall(plan: Plan, level: string, a: Vec2, b: Vec2, style: { ki
   if (wallAlreadyThere(plan, level, a, b, style.kind)) return plan
   const wall: Wall = { id: newId('wall'), level, a: [a[0], a[1]], b: [b[0], b[1]], ...style }
   return { ...plan, walls: [...plan.walls, wall] }
+}
+
+/** Add a wall as the Wall tool draws one: an end that stops inside another wall's thickness is joined to it (src/plan/wallJoins.ts). */
+export function drawWall(plan: Plan, level: string, a: Vec2, b: Vec2, style: { kind: WallKind; thickness: number }): Plan {
+  const next = addWall(plan, level, a, b, style)
+  const made = next === plan ? null : next.walls[next.walls.length - 1]
+  return made ? joinNearWalls(next, made.id) : next
 }
 
 /** Move every wall end on the level that sits at `from`, so joined walls stay joined; walls butting into one that moves follow it. */
