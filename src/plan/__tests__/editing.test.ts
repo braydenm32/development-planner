@@ -95,4 +95,35 @@ describe('snapping', () => {
   it('does nothing when snapping is turned off', () => {
     expect(snap([0.17, 3.95], { walls, tol: 0.1, free: true }).p).toEqual([0.17, 3.95])
   })
+
+  describe('to another level’s faint walls', () => {
+    // A wall of the level below, running north–south at x = 20, and nothing of this level near it.
+    const below = [{ id: 'c', level: 'level_low', a: [20, 0] as [number, number], b: [20, 10] as [number, number], thickness: 0.27, kind: 'external' as const }]
+    const faint = [{ walls: below, label: 'Courtyard level wall' }]
+
+    it('snaps, and says whose wall it is, from half as far as this level’s', () => {
+      // 40 mm off its line: onto it, named.
+      expect(snap([20.04, 5.02], { walls, faint, tol: 0.1 })).toMatchObject({ kind: 'wall', p: [20, 5.02], on: 'Courtyard level wall' })
+      // 80 mm off: this level's wall would take it, a faint one doesn't.
+      const off = snap([20.08, 5.0], { walls, faint, tol: 0.1 })
+      expect(off.on).toBeUndefined()
+      expect(off.p[0]).not.toBe(20)
+      expect(snap([20.08, 5.0], { walls: below, tol: 0.1 })).toMatchObject({ kind: 'wall', p: [20, 5] })
+      // A run from the left stops on it only near it, and says so.
+      expect(snap([19.97, 3.0], { walls, faint, anchor: [12, 3], tol: 0.1 })).toMatchObject({ kind: 'wall', p: [20, 3], on: 'Courtyard level wall' })
+      expect(snap([19.93, 3.0], { walls, faint, anchor: [12, 3], tol: 0.1 }).on).toBeUndefined()
+    })
+
+    it('gives way to this level’s walls', () => {
+      // A wall end of this level and a faint one both in reach: this level's wins, unnamed.
+      const near = [{ ...below[0], a: [0.2, 4.2] as [number, number], b: [0.2, 9] as [number, number] }]
+      const r = snap([0.17, 4.24], { walls, faint: [{ walls: near, label: 'Courtyard level wall' }], tol: 0.1 })
+      expect(r).toMatchObject({ kind: 'end', p: [0.15, 4.25] })
+      expect(r.on).toBeUndefined()
+      // Snapping off: neither.
+      const free = snap([20.04, 5.02], { walls, faint, tol: 0.1, free: true })
+      expect(free.kind).toBe('free')
+      expect(free.on).toBeUndefined()
+    })
+  })
 })

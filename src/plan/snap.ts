@@ -15,6 +15,15 @@ export interface SnapResult {
   kind: SnapKind
   /** Dashed guide lines to draw (alignment with other points). */
   guides: [Vec2, Vec2][]
+  /** Snapped to another level's faint wall: its words, "Courtyard level wall", for the label by the pointer. */
+  on?: string
+}
+
+/** Another level's walls, shown faintly, that drawing can snap to more weakly than this level's. */
+export interface FaintWalls {
+  walls: Wall[]
+  /** What the snap says: "Courtyard level wall". */
+  label: string
 }
 
 export interface SnapContext {
@@ -31,7 +40,12 @@ export interface SnapContext {
   ortho?: boolean
   /** The sketch layer: its points snap as wall ends do, and its lines as walls do. */
   guides?: Guides
+  /** Other levels' faint walls: snapped to only where nothing on this level is, and from half as far. */
+  faint?: FaintWalls[]
 }
+
+/** How much nearer a faint wall of another level has to be than one of this level's to be snapped to. */
+export const FAINT_REACH = 0.5
 
 const round = (v: number, step: number) => Math.round(v / step) * step
 
@@ -52,7 +66,32 @@ export function typedLengthEnd(a: Vec2, toward: Vec2, len: number, free: boolean
   return [a[0] + tidy(c) * len, a[1] + tidy(s) * len]
 }
 
+/**
+ * Where a point drawn at `raw` goes. This level's walls, the points given and the sketch's guides
+ * come first. Another level's faint walls (`faint`) are weaker: only where the point would
+ * otherwise just step along an angle, line up or sit on the grid does one of their corners or
+ * lines take it, and only from half as far (FAINT_REACH). Such a snap says whose wall it is (`on`):
+ * a corner pulled onto a wall of another level with only a small marker to show for it surprised
+ * people.
+ */
 export function snap(raw: Vec2, ctx: SnapContext): SnapResult {
+  const own = snapTo(raw, ctx)
+  if (ctx.free || !ctx.faint?.length || own.kind === 'end' || own.kind === 'wall') return own
+  let best: SnapResult | null = null
+  let bestD = Infinity
+  for (const f of ctx.faint) {
+    const s = snapTo(raw, { ...ctx, walls: f.walls, points: [], guides: undefined, faint: undefined, tol: ctx.tol * FAINT_REACH })
+    if (s.kind !== 'end' && s.kind !== 'wall') continue
+    const d = Math.hypot(s.p[0] - raw[0], s.p[1] - raw[1])
+    if (d < bestD) {
+      bestD = d
+      best = { ...s, on: f.label }
+    }
+  }
+  return best ?? own
+}
+
+function snapTo(raw: Vec2, ctx: SnapContext): SnapResult {
   // Square wins over free: Shift is asked for on purpose, and still means a straight line with snapping off.
   if (ctx.ortho && ctx.anchor) return square(raw, ctx.anchor, ctx)
   if (ctx.free) return { p: [round(raw[0], 0.001), round(raw[1], 0.001)], kind: 'free', guides: [] }

@@ -522,8 +522,13 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const ws = plan.walls.filter(w => w.level !== level && isRetaining(w))
     return { names, walls: ws, polys: wallPolygons(ws) }
   }, [plan.walls, plan.levels, level])
-  // What drawing snaps to: this level's walls, the ghosts showing, and the site layer's walls.
-  const snapWalls = useMemo(() => [...walls, ...ghostLevels.flatMap(g => g.walls), ...siteLayer.walls], [walls, ghostLevels, siteLayer])
+  // What drawing snaps to: this level's walls and the site layer's walls; and, more weakly and
+  // saying so ("Courtyard level wall"), the ghosts showing (src/plan/snap.ts).
+  const snapWalls = useMemo(() => [...walls, ...siteLayer.walls], [walls, siteLayer])
+  const faintWalls = useMemo(
+    () => ghostLevels.map(g => ({ walls: g.walls, label: `${plan.levels.find(l => l.id === g.id)?.name ?? 'Another level'} wall` })),
+    [ghostLevels, plan.levels],
+  )
   // The sketch layer (src/sketch): on every level while it shows. A shared view keeps its own switch, off to start.
   const sketchPref = useSketch(s => s.shown)
   const [sharedSketch, setSharedSketch] = useState(false)
@@ -1413,7 +1418,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
    * Sketch, wall faces too. Shift (kept in `shift` as the pointer moves) holds the line square.
    */
   const snapHere = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean }) =>
-    snap(raw, { walls: snapWalls, guides: tool === 'measure' || tool === 'sketch' || byFace ? faceSnaps : guides, tol, ortho: shift.current, ...o })
+    snap(raw, { walls: snapWalls, faint: faintWalls, guides: tool === 'measure' || tool === 'sketch' || byFace ? faceSnaps : guides, tol, ortho: shift.current, ...o })
 
   /** The run a drag would draw on from, with the tool out now: its last point, ending it, and dropping a lone first point. */
   const drawRun = (): { last: Vec2 | null; end: () => void; drop: () => void } => {
@@ -2719,6 +2724,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     // Drawn by a face, the length is that face's: say so.
     if (byFace && before === chain) lines.push(`along the ${faceWord(wallFace)}`)
     if (before.length > 1) lines.push(`Total ${fmtMm(polylineLength(before) + len)} mm`)
+    // Snapped to another level's faint wall: say whose, as the snap marker alone didn't.
+    if (cursor?.on) lines.push(`to the ${cursor.on}`)
     return tag(b, lines)
   }
 
@@ -3452,7 +3459,11 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             dragKind === 'areaVertex' ||
             dragKind === 'roofVertex' ||
             dragKind === 'furniture') && (
-          <SnapMarker p={S(cursor.p)} kind={cursor.kind} />
+          <>
+            <SnapMarker p={S(cursor.p)} kind={cursor.kind} faint={!!cursor.on} />
+            {/* Another level's wall, before a line is being drawn (its tag says so then). */}
+            {cursor.on && !previewWall && !outlinePreview && tag(cursor.p, [cursor.on])}
+          </>
         )}
       </svg>
       {comments.pins}
@@ -3588,10 +3599,12 @@ function useRestedWhile(value: string, hold: boolean): string {
   return hold ? kept : value
 }
 
-function SnapMarker({ p, kind }: { p: Vec2; kind: string }) {
+/** Where the pointer snapped: a square on a corner, a diamond on a wall, dashed for another level's faint wall. */
+function SnapMarker({ p, kind, faint = false }: { p: Vec2; kind: string; faint?: boolean }) {
   const [x, y] = p
-  if (kind === 'end') return <rect className="snap" x={x - 5} y={y - 5} width={10} height={10} />
-  if (kind === 'wall') return <path className="snap" d={`M${x} ${y - 6}L${x + 6} ${y}L${x} ${y + 6}L${x - 6} ${y}Z`} />
+  const cls = faint ? 'snap faint' : 'snap'
+  if (kind === 'end') return <rect className={cls} x={x - 5} y={y - 5} width={10} height={10} />
+  if (kind === 'wall') return <path className={cls} d={`M${x} ${y - 6}L${x + 6} ${y}L${x} ${y + 6}L${x - 6} ${y}Z`} />
   return <path className="snap cross" d={`M${x - 5} ${y}H${x + 5}M${x} ${y - 5}V${y + 5}`} />
 }
 
