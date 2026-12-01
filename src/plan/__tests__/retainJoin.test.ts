@@ -90,6 +90,8 @@ describe('a wall drawn twice', () => {
     expect(wallCopies(p)).toEqual([{ copy: 'c', of: 'a' }])
     // A shorter one along a longer is the copy, whichever was drawn first.
     expect(wallCopies(plan([rw('short', [2, 0.1], [6, 0.1]), rw('long', [0, 0], [10, 0])]))).toEqual([{ copy: 'short', of: 'long' }])
+    // Even when most of the longer one lies along the shorter, drawn first, the shorter is the copy.
+    expect(wallCopies(plan([rw('short', [0.1, 0.1], [7.6, 0.1]), rw('long', [0, 0], [12, 0])]))).toEqual([{ copy: 'short', of: 'long' }])
   })
 
   it('leaves walls that only come close, or cross', () => {

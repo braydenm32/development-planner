@@ -429,7 +429,9 @@ export function sweptSite(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[]
 
   for (const t of trees) {
     if (t.remove || !(t.trunk > 0)) continue
-    obstacles.push(obstacle('tree', t.label ? `the tree ${t.label}` : 'a tree', t.at, t.at, t.trunk / 2))
+    // "the tree T3"; a label that already says it's a tree ("Planted tree") reads "the planted tree".
+    const label = !t.label ? 'a tree' : /\btree\b/i.test(t.label) ? `the ${t.label[0].toLowerCase()}${t.label.slice(1)}` : `the tree ${t.label}`
+    obstacles.push(obstacle('tree', label, t.at, t.at, t.trunk / 2))
   }
 
   // Past the street end, out to the street: the crossing, which the drive runs on to wherever it stops short of the boundary.

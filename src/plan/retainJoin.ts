@@ -293,8 +293,10 @@ export function wallCopies(plan: Pick<Plan, 'walls'>): WallCopy[] {
       const wOnV = shareAlong(w, v, COPY_NEAR) >= COPY_SHARE
       const vOnW = shareAlong(v, w, COPY_NEAR) >= COPY_SHARE
       if (!wOnV && !vOnW) continue
-      // A wall lying along a longer one is its copy; of two the same, the later.
-      const copy = vOnW ? v : w
+      // A wall lying along a longer one is its copy; of two much the same length, the later.
+      const wl = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1])
+      const vl = Math.hypot(v.b[0] - v.a[0], v.b[1] - v.a[1])
+      const copy = wOnV && vOnW ? (wl < vl * 0.95 ? w : v) : vOnW ? v : w
       const of = copy === v ? w : v
       if (taken.has(copy.id)) continue
       taken.add(copy.id)

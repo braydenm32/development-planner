@@ -727,8 +727,14 @@ function wallSpacing(ms: Measures): CheckResult {
     }),
   )
   close.sort((x, y) => x.gap - y.gap)
+  // One line per pair of walls: a wall turning corners is one wall, however many pieces of it come close.
+  const seen = new Set<string>()
+  const closest = close.filter(c => {
+    const key = [chains[c.i], chains[c.j]].sort().join(':')
+    return !seen.has(key) && !!seen.add(key)
+  })
   const name = (i: number) => ms.walls[i].name ?? `Wall ${i + 1}`
-  const pairs = close.map(c => `${name(c.i)} and ${name(c.j)}, ${m(c.gap)}`)
+  const pairs = closest.map(c => `${name(c.i)} and ${name(c.j)}, ${m(c.gap)}`)
   const twice = copies.map(c => `${name(c.copy)} lies along ${name(c.of)}, drawn twice`)
   const value = [close.length ? `${pairs.slice(0, 3).join('; ')}${pairs.length > 3 ? `; and ${pairs.length - 3} more` : ''} apart` : '', ...twice].filter(Boolean).join('; ')
   const bad = close.length + copies.length > 0

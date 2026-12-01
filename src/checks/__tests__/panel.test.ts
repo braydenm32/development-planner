@@ -184,6 +184,15 @@ describe('retaining walls 2 m apart (Housing Code cl 3.30)', () => {
     expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [0.2, -2.9], [12.2, -2.9])])!.status).toBe('fail')
   })
 
+  it('names a pair once, however many pieces of a wall turning corners come close', () => {
+    // A U-shaped wall of three pieces, and a straight one 1.2 m inside it near two of them.
+    const u = [rw('u1', [0, -1.5], [0, -9]), rw('u2', [0, -9], [12, -9]), rw('u3', [12, -9], [12, -1.5])]
+    const r = gap([...u, rw('in', [1.2, -2], [1.2, -7.8])])!
+    expect(r.status).toBe('fail')
+    expect(r.value).not.toContain(';')
+    expect(r.value).toMatch(/, 1\.20 m apart$/)
+  })
+
   it('says a wall drawn twice is drawn twice, and points at the copy', () => {
     const r = gap([rw('a', [0, -1.5], [12, -1.5]), rw('copy', [0, -1.62], [12, -1.62])])!
     expect(r.status).toBe('fail')

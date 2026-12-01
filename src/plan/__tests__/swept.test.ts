@@ -88,13 +88,15 @@ describe('driving in along the drive', () => {
   })
 
   it('a tree beside the drive within 300 mm is tight; one on it is a hit', () => {
-    const tree = (x: number) => {
+    const tree = (x: number, label = 'T1') => {
       const plan = site()
-      const s = sweptSite(plan, plan.areas[0], origin, boundary, [{ at: [x, 10], trunk: 0.4, label: 'T1' }])!
+      const s = sweptSite(plan, plan.areas[0], origin, boundary, [{ at: [x, 10], trunk: 0.4, label }])!
       return sweptPath(s, DESIGN_CARS.B85).run
     }
     expect(tree(9).worst).toBe('hit')
     expect(tree(9).hits[0].label).toBe('the tree T1')
+    // A label that says it's a tree isn't "the tree Planted tree".
+    expect(tree(9, 'Planted tree').hits[0].label).toBe('the planted tree')
     // The car's side is 0.935 m off the centreline (x 9): a trunk edge 0.15 m past it.
     expect(tree(9 + 0.935 + 0.2 + 0.15).worst).toBe('tight')
     expect(tree(9 + 0.935 + 0.2 + 0.5).worst).toBe('clear')
