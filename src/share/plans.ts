@@ -52,6 +52,7 @@ import { roofCoveredBy, roofEavesRL } from '../plan/roofline'
 import { sketchPolyline } from '../sketch/geometry'
 import { sketchOf } from '../sketch/ops'
 import { colourOf, sketchLegend, SKETCH_PAINT } from '../sketch/colours'
+import { FLOOR_AREA_SHORT } from '../plan/floorAreaWords'
 
 import type { FloorScale, Paper } from './floorScale'
 
@@ -543,8 +544,11 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
 
     // Key numbers
     const footprint = buildingFootprint(plan)
+    // The app's one floor area (the strip, Overview, Costs): every level to the outside of its walls.
+    const floorArea = levelSummaries(plan).reduce((t, s) => t + s.gross.area, 0)
     const rows: [string, string][] = [
       ['Site area', `${input.siteArea.toFixed(0)} m²`],
+      ...(floorArea > 0 ? [[`Floor area, all levels (${FLOOR_AREA_SHORT})`, `${floorArea.toFixed(2)} m²`] as [string, string]] : []),
       ['Building footprint, seen from above (all levels)', `${footprint.toFixed(2)} m²`],
       ['Site coverage', `${((footprint / Math.max(input.siteArea, 1)) * 100).toFixed(1)}%`],
       ...fflRows(),

@@ -26,6 +26,7 @@ import { checkedAgainst } from '../checks/settings'
 import type { Pathway } from '../checks/types'
 import { ScrollCue } from './ScrollCue'
 import { onGroundTabs } from './parts'
+import { FLOOR_AREA_HOW } from '../plan/floorAreaWords'
 
 /** Where each number lives. */
 const HOME: Record<NumberId, [AppRoute['area'], string, string?]> = {
@@ -128,7 +129,7 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
         shown={shown['floor-area']}
         route={route}
         readOnly={readOnly}
-        title={n.levels.map(l => `${l.name}: ${m2(l.area)}`).join('\n')}
+        title={[FLOOR_AREA_HOW, ...n.levels.map(l => `${l.name}: ${m2(l.area)}`)].join('\n')}
       >
         {openHere ? (
           <>

@@ -24,6 +24,7 @@ import type { ProjectMeta, ProjectThumbnail } from './types'
 import { isDesktop } from '../desktop/bridge'
 import { FolderProjects } from '../desktop/DesktopPanel'
 import { pickFromDisk } from '../desktop/files'
+import { FLOOR_AREA_HOW } from '../plan/floorAreaWords'
 
 interface Props {
   /** Inside the app's frame, which brings its own top bar: no logo bar here, the actions sit by the heading. */
@@ -158,7 +159,7 @@ function Numbers({ m }: { m: ProjectMeta }) {
     )
   if (floorArea)
     parts.push(
-      <span key="floor">
+      <span key="floor" title={FLOOR_AREA_HOW}>
         Floor <b>{floorArea.toFixed(2)} m²</b>
       </span>,
     )

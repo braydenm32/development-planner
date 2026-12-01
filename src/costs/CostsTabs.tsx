@@ -43,6 +43,7 @@ import {
 import { useCosts, type Pointed } from './store'
 import { keepAndStay, settled } from '../components/fieldKeys'
 import { useEstimate, useFeeContext, useQuantities } from './useEstimate'
+import { FLOOR_AREA_HOW } from '../plan/floorAreaWords'
 
 /** The route now: links from here keep its floor and selection. */
 const here = (): AppRoute => {
@@ -111,7 +112,7 @@ function EstimateBody({ d }: { d: Loaded }) {
           </div>
         )}
         <dl className="ce-right tnum">
-          <div>
+          <div title={FLOOR_AREA_HOW}>
             <dt>Floor area</dt>
             <dd>{e.floorArea > 0 ? m2(e.floorArea) : '—'}</dd>
           </div>
