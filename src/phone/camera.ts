@@ -153,24 +153,70 @@ function streetPose(f: Frame, fovDeg: number, aspect: number, freeHeight: number
   const front = f.houseEdge ?? 0
   const inside = f.streetEdge !== undefined ? Math.max(f.streetEdge - STREET_INSET, front + STREET_ROOM) : fitDistance(f.radius * 1.2, fovDeg, aspect)
   let d = inside
+  let eye: number | null = null
   if (f.streetEdge !== undefined) {
-    // Then back until the whole front fits the view, sides and top, with a margin: a two-storey
-    // house 9 m behind its boundary was one blank wall, and a door and a strip of wall on a phone
-    // held upright. Looking level the lens is the wide one and the eye line sits low (levelLens).
-    // The wide lens is the whole view's; the open part of it shows `freeHeight` of that.
-    const v = Math.max(Math.tan((fovDeg / 2) * RAD), Math.tan((LEVEL_FOV / 2) * RAD) * freeHeight)
-    const h = v * Math.max(aspect, 0.1)
-    const forWidth = f.width !== undefined ? ((f.width / 2) * STREET_MARGIN) / h : 0
-    const forTop = (at: number) => (f.top !== undefined ? (((f.top - (groundAt(at) + EYE_HEIGHT * exag)) / exag) * STREET_MARGIN) / (2 * v * (0.5 + RISE_SHARE)) : 0)
-    // The ground where it stands sets how tall the house looks: settle on it in two goes.
-    for (let i = 0; i < 2; i++) d = Math.max(inside, front + Math.max(STREET_ROOM, forWidth, forTop(d)))
-    // No further than across the road: past that the survey's ground is long gone.
-    d = Math.min(d, Math.max(inside, f.streetEdge + (aspect < 1 ? STREET_REACH_UPRIGHT : STREET_REACH)))
+    // Then back until the whole front fits the view, sides, top and foot, with a margin: a
+    // two-storey house 9 m behind its boundary was one blank wall, and a door and a strip of wall
+    // on a phone held upright. Where the street is above the house, it looks down at it with the
+    // view's own lens, not the wide one it has looking level (levelLens), and it was measured as
+    // if it had that: it stood a few metres from the garage door. So each place is tried with
+    // the lens it will have there. No further than across the road: past that the survey's
+    // ground is long gone.
+    const reach = Math.max(inside, f.streetEdge + (aspect < 1 ? STREET_REACH_UPRIGHT : STREET_REACH))
+    d = reach
+    for (let at = inside; at < reach; at += 0.25) {
+      const there = groundAt(at) + EYE_HEIGHT * exag
+      if (frontFits(f, at, there, fovDeg, aspect, freeHeight)) {
+        d = at
+        eye = there
+        break
+      }
+    }
   }
   const x = t[0] + dir[0] * d
   const z = t[2] + dir[2] * d
-  const eye = groundAt(d) + EYE_HEIGHT * exag
+  eye ??= groundAt(d) + EYE_HEIGHT * exag
   return { position: [x, eye, z], target: [t[0], Math.min(t[1], eye - d * 0.02), t[2]] }
+}
+
+/**
+ * Does the front of the house fit Street view's picture from `d` out, eyes at `eye`: its sides,
+ * its top and its foot (the ground floor), each inside the open part of the view with STREET_MARGIN
+ * to spare, seen through the lens the 3D view has there (levelLens) and with its picture risen.
+ */
+function frontFits(f: Frame, d: number, eye: number, fovDeg: number, aspect: number, freeHeight: number): boolean {
+  const t = f.target
+  const exag = f.exaggeration ?? 1
+  const front = f.houseEdge ?? 0
+  // Nothing known of the house's size (no walls yet): nothing to fit.
+  if (f.width === undefined && f.top === undefined) return true
+  const D = d - front
+  if (D <= 0) return false
+  // Where it looks (streetPose) and how far down that is.
+  const look = Math.min(t[1], eye - d * 0.02)
+  const down = Math.atan2(eye - look, d)
+  // The lens there: the view's own (`fovDeg` is the open part's), widening as the view comes level.
+  const k = Math.min(Math.max((LENS_FROM * RAD - down) / (LENS_FROM * RAD), 0), 1)
+  const e = k * k
+  const own = 2 * Math.atan(Math.tan((fovDeg / 2) * RAD) / Math.max(freeHeight, 0.05))
+  const lens = own + (Math.max(own, LEVEL_FOV * RAD) - own) * e
+  const v = Math.tan(lens / 2) * freeHeight
+  const h = v * Math.max(aspect, 0.1)
+  // The picture rises by this much (in the same measure as v) as the view comes level.
+  const rise = 2 * v * RISE_SHARE * e
+  const cos = Math.cos(down)
+  const sin = Math.sin(down)
+  // A point on the house's front, `z` high (view units), as the camera sees it: across and up, over ahead.
+  const seen = (z: number) => {
+    const dz = z - eye
+    const ahead = D * cos - dz * sin
+    return { up: (D * sin + dz * cos) / ahead, across: f.width !== undefined ? f.width / 2 / ahead : 0, ahead }
+  }
+  const foot = seen(t[1] - 1.5 * exag)
+  const top = seen(f.top ?? t[1])
+  if (foot.ahead <= 0 || top.ahead <= 0) return false
+  const sides = Math.max(foot.across, top.across) * STREET_MARGIN <= h
+  return f.top === undefined ? sides : sides && top.up <= rise + v / STREET_MARGIN && foot.up >= rise - v / STREET_MARGIN
 }
 
 /** Looking level, the picture rises by this share of the view's height (see levelLens). */
