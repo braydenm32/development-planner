@@ -96,6 +96,29 @@ describe('copying, opening, renaming and deleting', () => {
     expect(ffl(again.st().plan)).toBe(47)
   })
 
+  it('starts Undo afresh on a switch, everywhere: an old Estimate change is not the next Undo, and a line says so', async () => {
+    const app = await load()
+    const { undoTarget } = await import('../../shell/undoTarget')
+    const { useCosts } = await import('../../costs/store')
+    const toasts = await import('../../safety/store')
+    await app.actions.create({ survey: survey(), plan: withFfl(45) })
+    // Long before: a rate changed in Estimate. Then work on the design.
+    useCosts.getState().commit(d => ({ ...d, contingency: d.contingency + 0.01 }))
+    app.st().commit(p => ({ ...p, placement: { ...p.placement, ffl: 46 } }))
+    expect(undoTarget().kind).toBe('plan')
+    await app.settle()
+    const first = app.rec().current
+    await app.options.copyOption('Piers')
+    // In the copy, Undo has nothing: not the rate, not the design's steps.
+    expect(undoTarget().kind).toBeNull()
+    app.st().commit(p => ({ ...p, placement: { ...p.placement, ffl: 47 } }))
+    await app.settle()
+    await app.options.openOption(first)
+    expect(undoTarget().kind).toBeNull()
+    expect(useCosts.getState().past).toHaveLength(0)
+    expect(toasts.useSafety.getState().toast?.text).toMatch(/Undo starts afresh/)
+  })
+
   it('never writes a waiting edit to the wrong option when switching', async () => {
     const app = await load()
     await app.actions.create({ survey: survey(), plan: withFfl(45) })
