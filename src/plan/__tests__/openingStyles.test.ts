@@ -2,8 +2,9 @@
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import { doorWindowSchedule } from '../../export/schedule'
-import { DOOR_DEFAULT, normalizePlan, WINDOW_DEFAULT, type Opening } from '../model'
-import { DOOR_STYLES, isGlassDoor, openingName, openingStyle, setOpeningStyle, styleSize, styleSymbol, WINDOW_STYLES } from '../openingStyles'
+import { rememberOpening } from '../../components/openingMemory'
+import { DOOR_DEFAULT, emptyPlan, normalizePlan, WINDOW_DEFAULT, type Opening } from '../model'
+import { DOOR_STYLES, isGlassDoor, NEW_WINDOW_STYLE, openingName, openingStyle, setOpeningStyle, styleSize, styleSymbol, WINDOW_STYLES } from '../openingStyles'
 import { addOpening } from '../ops'
 import { usePlan } from '../store'
 import { applyToolDefaults, currentToolDefaults, toolDefaultsRecord } from '../toolDefaults'
@@ -119,7 +120,22 @@ describe('the tools', () => {
     const saved = toolDefaultsRecord({ ...cur, openingDefaults: { ...cur.openingDefaults, door: { width: 2.1, height: 2.1, sill: 0, style: 'sliding' }, window: { ...WINDOW_DEFAULT, style: 'bifold' } } })
     const back = applyToolDefaults(cur, JSON.parse(JSON.stringify(saved)))
     expect(back.openingDefaults.door).toEqual({ width: 2.1, height: 2.1, sill: 0, style: 'sliding' })
-    expect(back.openingDefaults.window).toEqual(WINDOW_DEFAULT)
+    // A kind that doesn't suit a window is dropped: the tool goes on drawing sliding windows.
+    expect(back.openingDefaults.window).toEqual({ ...WINDOW_DEFAULT, style: 'sliding' })
+  })
+
+  it('draws a sliding window to start, and a window of no kind keeps the tool’s kind', () => {
+    expect(usePlan.getState().openingDefaults.window).toEqual({ ...WINDOW_DEFAULT, style: NEW_WINDOW_STYLE })
+    expect(NEW_WINDOW_STYLE).toBe('sliding')
+    const wall = { id: 'w1', level: 'level_ground', a: [0, 0] as [number, number], b: [6, 0] as [number, number], thickness: 0.27, kind: 'external' as const }
+    const old = { id: 'o1', wall: 'w1', kind: 'window' as const, offset: 3, width: 1.5, height: 1.2, sill: 0.9, flipHinge: false, flipSwing: false }
+    usePlan.getState().load({ ...emptyPlan({ e: 0, n: 0, rotation: 0, ffl: 0 }), walls: [wall], openings: [old] })
+    usePlan.getState().setOpeningDefaults('window', { ...WINDOW_DEFAULT, style: 'awning' })
+    rememberOpening('o1')
+    expect(usePlan.getState().openingDefaults.window).toEqual({ width: 1.5, height: 1.2, sill: 0.9, style: 'awning' })
+    // The old window itself is left as it was: no kind.
+    expect(usePlan.getState().plan!.openings[0].style).toBeUndefined()
+    usePlan.getState().setOpeningDefaults('window', { ...WINDOW_DEFAULT, style: NEW_WINDOW_STYLE })
   })
 })
 

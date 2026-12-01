@@ -37,6 +37,9 @@ export const WINDOW_STYLES: StyleInfo<WindowStyle>[] = [
   { id: 'fixed', label: 'Fixed (doesn’t open)', name: 'Fixed window', size: { width: 1.2, height: 1.2, sill: 0.9 } },
 ]
 
+/** The kind a new window is, until another is picked in the project: the commonest. */
+export const NEW_WINDOW_STYLE: WindowStyle = 'sliding'
+
 /** The kinds a door or a window comes in; none for a plain opening or a garage door. */
 export function stylesFor(kind: OpeningKind): StyleInfo[] {
   return kind === 'door' ? DOOR_STYLES : kind === 'window' ? WINDOW_STYLES : []

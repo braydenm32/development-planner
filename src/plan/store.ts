@@ -6,7 +6,7 @@ import { followWalls } from './roofFollow'
 import { keepFloorTypes } from './floorTypes'
 import { followLevels, linkStairs } from './stairs'
 import type { Vec2 } from '../lib/geom'
-import type { OpeningStyle } from './openingStyles'
+import { NEW_WINDOW_STYLE, type OpeningStyle } from './openingStyles'
 import type { RoomTypeId } from './roomTypes'
 import { fitOpenings, fixesText, type OpeningFix } from './openingFit'
 import {
@@ -50,7 +50,7 @@ export interface OpeningDefaults {
   width: number
   height: number
   sill: number
-  /** The kind of door or window the tool draws (src/plan/openingStyles.ts); missing draws a hinged door, or a window of no kind. */
+  /** The kind of door or window the tool draws (src/plan/openingStyles.ts); missing draws a hinged door, or (in older settings) a window of no kind. */
   style?: OpeningStyle
 }
 
@@ -239,7 +239,8 @@ export const usePlan = create<PlanStore>((setState, getState) => ({
   selection: null,
   extra: [],
   wallStyle: { kind: 'external', thickness: 0.27 },
-  openingDefaults: { door: DOOR_DEFAULT, window: WINDOW_DEFAULT, opening: OPENING_DEFAULT, garage: GARAGE_DOOR_DEFAULT },
+  // A new window is a sliding one, at the window's usual size, until another kind is picked.
+  openingDefaults: { door: DOOR_DEFAULT, window: { ...WINDOW_DEFAULT, style: NEW_WINDOW_STYLE }, opening: OPENING_DEFAULT, garage: GARAGE_DOOR_DEFAULT },
   roofDefaults: { type: 'hip', pitch: 22.5, overhang: 0.45 },
   roofMode: 'building',
   stairDefaults: { shape: 'straight', width: 0.9, turn: 'left' },
