@@ -36,10 +36,11 @@ function Place({ d }: { d: Loaded }) {
       {!info && <NoHouseYet what="levels, ground and boundary distances" />}
       <FloorLevel d={d} info={info} />
       <DemFlag what="these levels" />
-      <LevelsOnGround plan={d.plan} survey={d.survey} terrain={d.terrain} />
-      {info && <GroundUnderHouse plan={d.plan} info={info} />}
+      {/* Placing the house first (moving it, Best spot on the block), where they show without a long scroll; then what each level meets. */}
       <PlaceHouse plan={d.plan} survey={d.survey} info={info} />
       <BestSpot plan={d.plan} survey={d.survey} terrain={d.terrain} hasHouse={!!info} />
+      <LevelsOnGround plan={d.plan} survey={d.survey} terrain={d.terrain} />
+      {info && <GroundUnderHouse plan={d.plan} info={info} />}
       {info && <BoundaryDistances plan={d.plan} survey={d.survey} info={info} />}
     </>
   )

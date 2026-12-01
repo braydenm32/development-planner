@@ -15,6 +15,7 @@ import type { Earth } from '../plan/useEarthworks'
 import { showToast } from '../safety/store'
 import { changeRows, compareEdges, previewChange, type ChangeColumn } from './previewFigures'
 import { useCountFails } from './countFails'
+import { useShowActions } from './showActions'
 
 interface Ground {
   plan: Plan
@@ -97,6 +98,7 @@ export function EdgeChooser({ g, id, label = 'Edges', walls }: { g: Ground; id: 
     setPicked(null)
   }
   const shown = picked ?? now
+  const actions = useShowActions<HTMLDivElement>(open && !!cols)
   return (
     <div className="edge-choice">
       <Select<EdgeChoice>
@@ -123,7 +125,7 @@ export function EdgeChooser({ g, id, label = 'Edges', walls }: { g: Ground; id: 
             <>
               <ChangeTable cols={cols} picked={picked ?? undefined} />
               <p className="muted small">Walls count those the edges make and any drawn ones. Nothing changes until you pick one.</p>
-              <div className="row">
+              <div className="row cf-actions" ref={actions}>
                 {cols
                   .filter(c => !c.now)
                   .map(c => (
@@ -154,6 +156,7 @@ export function PaintedLevel({ g, areaId }: { g: Ground; areaId: string }) {
   const next = (rl: number): Plan =>
     g.plan.grading ? { ...g.plan, grading: { ...g.plan.grading, areas: g.plan.grading.areas.map(a => (a.id === areaId ? { ...a, rl } : a)) } } : g.plan
   const cols = useColumns(to !== null, g.plan, () => previewChange(g.plan, next(to!), g.survey, g.terrain, g.earth, costs, fails))
+  const actions = useShowActions<HTMLDivElement>(to !== null && !!cols)
   if (!area) return null
   return (
     <>
@@ -169,7 +172,7 @@ export function PaintedLevel({ g, areaId }: { g: Ground; areaId: string }) {
       {to !== null && (
         <section className="cf-balance-card" aria-label="New level, before and after" onKeyDown={e => e.key === 'Escape' && setTo(null)}>
           {cols ? <ChangeTable cols={cols} picked="after" /> : <p className="muted small">Working out what would change…</p>}
-          <div className="row">
+          <div className="row cf-actions" ref={actions}>
             {cols && (
               <button className="primary" onClick={() => (setTo(null), applyColumn(cols[1], `Level changed to RL ${to.toFixed(2)}.`))}>
                 Change the level

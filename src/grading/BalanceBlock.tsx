@@ -14,6 +14,7 @@ import { levelWords } from '../start/sketch'
 import { balancePreview, balanceRows, type BalancePreview } from './balance'
 import { useCountFails } from './countFails'
 import { balanceKey, closeBalance, useBalanceAsk } from './balanceAsk'
+import { useShowActions } from './showActions'
 
 interface Props {
   plan: Plan
@@ -51,6 +52,7 @@ export function BalanceBlock({ plan, survey, terrain, earth }: Props) {
     if ((open || wasOpen.current) && (!at || at === document.body || box.current?.contains(at))) box.current?.querySelector<HTMLElement>('button')?.focus()
     wasOpen.current = open
   }, [open])
+  const actions = useShowActions<HTMLDivElement>(open && preview !== null && preview !== 'working')
   const sketch = !!useProjects().opened?.survey?.sketch
   const apply = (p: BalancePreview) => {
     closeBalance()
@@ -82,7 +84,7 @@ export function BalanceBlock({ plan, survey, terrain, earth }: Props) {
           ) : (
             <BalanceTable p={preview} sketch={sketch} />
           )}
-          <div className="row">
+          <div className="row cf-actions" ref={actions}>
             {preview && typeof preview === 'object' && (
               <button className="primary" onClick={() => apply(preview)}>
                 Move the floor

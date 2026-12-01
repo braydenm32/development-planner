@@ -76,7 +76,16 @@
 }
 
 .sstrip-head .ends {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-transform: none;
+}
+
+/* Its name and its button keep their words; the ends and hints give way first, so nothing runs
+   past the window's edge on a narrow screen with a panel open. */
+.sstrip-head h2 {
+  flex: none;
 }
 
 .sstrip-head .grow {
