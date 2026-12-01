@@ -7,6 +7,8 @@ import { span } from '../speed/readout'
 import type { Earth } from '../plan/useEarthworks'
 import { useSunFacts } from '../sun/useSun'
 import { keptMeasure } from './kept'
+import { withConfirmations } from './confirm'
+import { drawingChecks } from './drawing'
 import { measure, type MeasureInput, type Measures } from './measure'
 import { countChecks, runChecks, type CheckCounts } from './rules'
 import { useCheckTrees } from './siteTrees'
@@ -37,7 +39,9 @@ export function checksOf(plain: Measures, planning: PlanningFacts | null, pathwa
   const measures = { ...plain, planning }
   const council = activeCouncil(measures.settings)
   // The land's own flags (zone, heritage, hazards) come first: they decide whether the rest apply.
-  const results = [...(planning ? mapChecks(planning, pathway, measures) : []), ...runChecks(measures, pathway, council?.id ?? null)]
+  // The person's ticks on the rows the app can't judge (./confirm.ts), and the drawing's own problems last.
+  const ruled = [...(planning ? mapChecks(planning, pathway, measures) : []), ...runChecks(measures, pathway, council?.id ?? null)]
+  const results = [...withConfirmations(ruled, measures.settings), ...drawingChecks(measures.drawing)]
   return { pathway, council, planning, measures, results, counts: countChecks(results) }
 }
 

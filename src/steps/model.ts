@@ -383,6 +383,8 @@ function checksStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: bool
       if (WORD_OF[r.status] !== word) continue
       // The street side is asked once, under Block.
       if (!i.site.streetSet && r.note === NEED_FRONT) continue
+      // A stair that can't be walked is listed once, where it lands, under Levels & rooms.
+      if (r.id.startsWith('stair-walk:')) continue
       // A wall that needs an engineer is listed once, by name, under Ground & walls (LF-08).
       if (word === 'confirm' && r.id.endsWith('-retaining') && i.retaining.some(w => needsEngineer(w.height))) continue
       const detail = [r.value, r.limit && `rule: ${r.limit}`].filter(Boolean).join(' · ') || r.note

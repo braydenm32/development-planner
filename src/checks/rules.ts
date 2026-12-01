@@ -1039,6 +1039,8 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
       id: 'da-geotech',
       title: 'Geotechnical report',
       status: hit ? 'warn' : 'pass',
+      // A block this steep needs the report whatever is drawn: the person ticks it once it's arranged. Deep cut or fill alone can be designed out, so it can't be ticked.
+      ...(steep ? { confirmable: true, about: `slope ${ms.slopePct.toFixed(1)}`, aboutWhat: 'the block’s slope' } : {}),
       value: `Deepest cut or fill ${m(deep)}; block slope ${ms.slopePct.toFixed(1)}%`,
       limit: `Needed for earthworks over ${num(g.depth)} m high or on land of ${num(g.slope)}% or more`,
       note: [`${hit ? `Not a fail: ${g.why}. ` : ''}${g.also ?? ''}`, drivesNote(ms)].filter(Boolean).join(' ') || undefined,

@@ -1,6 +1,7 @@
 // Saving the print parts, the plan set, the DA pack and the project file: what the download
 // buttons in Share, and ⌘K, call.
 
+import { withConfirmations } from '../checks/confirm'
 import { saveFile, savesElsewhere } from '../lib/download'
 import type { SavedProject } from '../lib/storage'
 import type { Survey } from '../lib/survey'
@@ -165,7 +166,8 @@ export function daPackFile(p: PdfInput): OutFile {
   // pack carries the checks the app does have, the Housing Code's (as Review › Checks lists
   // them on the CDC route), and its controls sheet is named for them, not left empty.
   const rules = council ? 'da' : 'cdc'
-  const checks = [...(planning ? mapChecks(planning, rules, measures) : []), ...runChecks(measures, rules, council?.id ?? null)]
+  // With the person's ticks on the rows the app can't judge: the pack prints them as confirmed by the designer.
+  const checks = withConfirmations([...(planning ? mapChecks(planning, rules, measures) : []), ...runChecks(measures, rules, council?.id ?? null)], measures.settings)
   const pdf = daPackPdf({
     ...base,
     earthworks: base.earthworks && e ? { ...base.earthworks, maxCut: e.maxCut, maxFill: e.maxFill } : base.earthworks,

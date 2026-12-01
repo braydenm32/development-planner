@@ -37,6 +37,7 @@ import {
   type Wall,
 } from '../plan/model'
 import {
+  levelAbove,
   setWallKind,
   setWallLength,
   updateArea,
@@ -47,8 +48,10 @@ import {
   updateWall,
 } from '../plan/ops'
 import { defaultGables, roofGeometry } from '../plan/roof'
-import { mm1, stairCounts, stairJoins, stairLayout, stairMeetsNoFloor, stairRules, type StairRule } from '../plan/stairs'
-import { stairLandingIssues } from '../plan/stairLanding'
+import { mm1, stairArrivalLevel, stairCounts, stairJoins, stairLayout, stairMeetsNoFloor, stairRules, type StairRule } from '../plan/stairs'
+import { stairLandingIssues, UNWALKABLE } from '../plan/stairLanding'
+import { DrawnTwiceNote } from './DrawnTwiceNote'
+import { openingOutlook } from '../plan/openingOutlook'
 import { isOpeningTool, usePlan, type Tool } from '../plan/store'
 import { placeAtClearance, signedClearance } from '../plan/placement'
 import { overText } from '../plan/setbacks'
@@ -309,9 +312,31 @@ export function RoofOptions() {
 
 export function StairOptions() {
   const stairDefaults = usePlan(s => s.stairDefaults)
+  const plan = usePlan(s => s.plan)
+  const level = usePlan(s => s.activeLevel)
   const st = usePlan.getState()
+  // On a level with nothing above it a stair has no floor to go up to: say so, and offer the levels a stair can start from.
+  const here = plan ? levelById(plan, level) : undefined
+  const top = !!plan && !!here && !levelAbove(plan, level)
+  const starts = plan && top ? sortedLevels(plan).filter(l => levelAbove(plan, l.id)) : []
   return (
     <div className="tool-options">
+      {top && (
+        <div className="notice small stair-top-level" role="note">
+          <p>
+            Nothing is above {here!.name}, so a stair drawn here has no floor to go up to. A stair is drawn on the level it starts from{starts.length ? ':' : '. Add a level above under Design › Levels first.'}
+          </p>
+          {starts.length > 0 && (
+            <div className="row">
+              {starts.map(l => (
+                <button key={l.id} className="secondary" onClick={() => st.setActiveLevel(l.id)}>
+                  From {l.name} up to {levelAbove(plan!, l.id)!.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       <Select label="Shape" value={stairDefaults.shape} options={STAIR_SHAPES} onChange={shape => st.setStairDefaults({ ...stairDefaults, shape })} />
       <Num label="Width" unit="mm" value={stairDefaults.width} min={0.6} max={MAX_STAIR_WIDTH} onCommit={width => st.setStairDefaults({ ...stairDefaults, width })} />
       {stairDefaults.shape !== 'straight' && (
@@ -453,6 +478,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     if (isRetaining(w)) return <RetainingWallPanel wall={w} plan={plan} survey={survey} terrain={terrain} earth={earth} />
     return (
       <section className="selection">
+        <DrawnTwiceNote plan={plan} kind="wall" id={w.id} />
         <WallsHere wall={w} plan={plan} />
         <WallFacts plan={plan} wall={w} groundAt={groundAt} retained={retainingProfiles(plan, survey.origin, earth?.result.grid ?? terrain.grid)} />
         <WallLength key={w.id} plan={plan} wall={w} />
@@ -484,8 +510,16 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     const nib = run.from > 0.0005 || run.to < wallLength(w) - 0.0005
     const head = o.sill + o.height
     const gaps = openingGaps(plan.walls, w, o)
+    // A window or glass door with another level or the ground on the other side of its wall.
+    const outlook = openingOutlook(plan, o, { at: groundAt, retained: retainingProfiles(plan, survey.origin, earth?.result.grid ?? terrain.grid) })
     return (
       <section className="selection">
+        <DrawnTwiceNote plan={plan} kind="opening" id={o.id} />
+        {outlook && (
+          <p className="notice small" role="note">
+            <b>{outlook.why === 'level' ? 'It can’t see out.' : 'Below the ground outside.'}</b> {outlook.text}
+          </p>
+        )}
         <label className="num">
           <span>Type</span>
           <select value={o.kind} onChange={e => set({ kind: e.target.value as OpeningKind, sill: e.target.value === 'window' ? Math.max(o.sill, 0.9) : 0 })}>
@@ -694,8 +728,13 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     // The floors it can go up to: any above its bottom step, or a top typed in by hand.
     const from = levelById(plan, s.level)
     const ups = sortedLevels(plan).filter(l => l.id !== s.level && l.elevation > (from?.elevation ?? 0) + s.base + 0.1)
-    const joined = typeof s.toLevel === 'string' ? s.toLevel : CUSTOM_TOP
-    const goesTo = [...ups.map(l => ({ id: l.id, label: l.name })), { id: CUSTOM_TOP, label: 'Custom top RL' }]
+    // A stair that comes up to its own floor from a level below it (drawn on the upper of two split levels) goes up to its own level.
+    const toOwn = typeof s.toLevel !== 'string' && stairArrivalLevel(plan, s)?.id === s.level
+    const joined = typeof s.toLevel === 'string' ? s.toLevel : toOwn ? s.level : CUSTOM_TOP
+    const goesTo = [...(toOwn && from ? [{ id: from.id, label: from.name }] : []), ...ups.map(l => ({ id: l.id, label: l.name })), { id: CUSTOM_TOP, label: 'Custom top RL' }]
+    // What stops anyone walking it: a wall at its foot or top or across it, or arriving off the floor.
+    const landing = stairLandingIssues(plan, s)
+    const unwalkable = landing.filter(i => UNWALKABLE.includes(i.id)).sort((a, b) => UNWALKABLE.indexOf(a.id) - UNWALKABLE.indexOf(b.id))
     const typedTop = (t: number) => {
       // Typing the joined floor's own level keeps it joined; any other top is the person's own.
       const keep = typeof s.toLevel === 'string' && Math.abs(floorRL(plan, s.toLevel) - t) < 0.0005
@@ -705,10 +744,22 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
       <section className="selection">
         <div className="stair-joins">
           <span>
-            {joins.joined ? 'Joins' : 'From'} <b>{joins.from}</b> → <b>{joins.to}</b>
+            Up from <b>{joins.from}</b> to <b>{joins.to}</b>
           </span>
           <strong>{joins.risers}</strong>
         </div>
+        <DrawnTwiceNote plan={plan} kind="stair" id={s.id} />
+        {/* Said before the NCC's ticks, so a stair nobody can walk doesn't read as all green. */}
+        {unwalkable.length > 0 && (
+          <div className="notice small stair-blocked" role="note">
+            <p>
+              <b>Nobody can walk this stair yet.</b>
+            </p>
+            {unwalkable.map(issue => (
+              <p key={issue.id}>{issue.text}</p>
+            ))}
+          </div>
+        )}
         <ul className="stair-rules" aria-label="NCC stair limits">
           {rules.map(r => (
             <li key={r.id} className={r.ok ? 'ok' : 'bad'}>
@@ -731,7 +782,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         )}
         <Num label="Width" unit="mm" value={s.width} min={0.5} max={MAX_STAIR_WIDTH} onCommit={width => set({ width })} />
         <Num label="Tread depth (going)" unit="mm" value={s.going} min={0.15} max={MAX_GOING} onCommit={going => set({ going })} />
-        <Select label="Goes up to" value={joined} options={goesTo} onChange={id => set({ toLevel: id === CUSTOM_TOP ? null : id })} />
+        <Select label="Goes up to" value={joined} options={goesTo} onChange={id => (id === s.level ? undefined : set({ toLevel: id === CUSTOM_TOP ? null : id }))} />
         <Num
           label="Bottom"
           unit="RL"
@@ -761,7 +812,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         {stairMeetsNoFloor(plan, s) && (
           <p className="notice small">Its top (RL {top.toFixed(2)}) meets no floor. Pick the level it goes up to, or add a level above.</p>
         )}
-        {stairLandingIssues(plan, s).map(issue => (
+        {landing.filter(i => !UNWALKABLE.includes(i.id)).map(issue => (
           <p key={issue.id} className="notice small" role="note">
             {issue.text}
           </p>

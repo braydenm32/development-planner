@@ -31,7 +31,7 @@ describe('the stair panel', () => {
     const j = stairJoins(p, loose)
     expect(j.to).toBe('RL 83.00')
     expect(j.joined).toBe(false)
-    expect(stairJoins(p, { ...s, base: -0.4, rise: 1.6 }).from).toBe('RL 81.60 (Lower level)')
+    expect(stairJoins(p, { ...s, base: -0.4, rise: 1.6 }).from).toBe('RL 81.60 (0.40 m below Lower level)')
   })
 
   it('puts the risers and where it goes on the plan, both ways', () => {

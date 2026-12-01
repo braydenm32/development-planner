@@ -17,7 +17,6 @@ import { useChecks, type Checks as ChecksData } from '../../checks/useChecks'
 import { Termed } from '../../guide/Term'
 import { foldedText, groupBadges, groupChecks, isLoud, pinNumbers, verdictOf, WORD_OF, WORD_TEXT, type Group } from '../../checks/topics'
 import { fixOf, targetOf, type CheckTarget } from '../../checks/targets'
-import { goToFix } from '../../checks/goFix'
 import { lepValue } from '../../checks/lep'
 import { routeDifferences } from '../../checks/differ'
 import { clearCheckPins, hoverCheck, pickCheck, pointedRow, setCheckPins, useChecksPointing, type Pin } from '../../checks/pointStore'
@@ -35,6 +34,10 @@ import { Waiting } from './Waiting'
 import { usePhone } from '../../phone/device'
 import { goToStreetSide } from '../../phone/streetSideWords'
 import { DriveFromSlab } from '../../components/DriveFromSlab'
+import { ConfirmTick } from '../../checks/ConfirmTick'
+import { drawnTwice } from '../../plan/drawnTwice'
+import { removeTheCopy } from '../../plan/twiceActions'
+import { goToFix } from '../../steps/go'
 
 const CONFIDENCE_TEXT = { read: 'Read', secondary: 'Summary', unverified: 'Unverified' }
 const CONFIDENCE_TIP = {
@@ -261,7 +264,7 @@ export function CheckRow({ r, n, placed = false, differ, children, measures }: {
           <span className={`check-dot ${r.status}`} aria-hidden />
         )}
         <span className="check-title">{r.title}</span>
-        <span className={`check-badge ${word}`}>{WORD_TEXT[word]}</span>
+        <span className={`check-badge ${word}`}>{r.confirmed ? 'Confirmed' : WORD_TEXT[word]}</span>
       </button>
       {(r.value || r.limit) && (
         <div className="check-value">
@@ -279,17 +282,22 @@ export function CheckRow({ r, n, placed = false, differ, children, measures }: {
       {differ && <div className="check-differ">{differ}</div>}
       {children}
       {r.tree && r.removable && <TreeRemoval remove={r.status === 'pending'} onChange={v => setTreeRemoval(r.tree!, v)} />}
+      <ConfirmTick r={r} />
+      {r.pick?.copy && <RemoveCopy id={r.pick.sel.id} />}
       {open && (
         <div className="check-detail">
           {r.note && <p>{r.note}</p>}
-          <div className="check-source">
-            <span className={`conf ${r.source.confidence}`} title={CONFIDENCE_TIP[r.source.confidence]}>
-              {CONFIDENCE_TEXT[r.source.confidence]}
-            </span>
-            <span className="muted">
-              {r.source.clause} · {r.source.asAt}
-            </span>
-          </div>
+          {/* The drawing's own rows aren't a rule from anywhere. */}
+          {!r.pick && (
+            <div className="check-source">
+              <span className={`conf ${r.source.confidence}`} title={CONFIDENCE_TIP[r.source.confidence]}>
+                {CONFIDENCE_TEXT[r.source.confidence]}
+              </span>
+              <span className="muted">
+                {r.source.clause} · {r.source.asAt}
+              </span>
+            </div>
+          )}
           {fix && (word === 'fix' || word === 'confirm' || word === 'draw') && (
             <div>
               <button className="link" onClick={() => goToFix(fix)}>
@@ -300,6 +308,25 @@ export function CheckRow({ r, n, placed = false, differ, children, measures }: {
         </div>
       )}
     </li>
+  )
+}
+
+/** "Remove the copy": a stair, door, window or wall drawn on top of another goes, with Undo. */
+function RemoveCopy({ id }: { id: string }) {
+  const remove = () => {
+    const plan = usePlan.getState().plan
+    const t = plan && drawnTwice(plan).find(x => x.id === id)
+    // From Checks the plan stays as it is: nothing is picked.
+    if (t) removeTheCopy(t, false)
+  }
+  return (
+    <div className="check-fact">
+      <div className="row">
+        <button className="secondary" onClick={remove}>
+          Remove the copy
+        </button>
+      </div>
+    </div>
   )
 }
 

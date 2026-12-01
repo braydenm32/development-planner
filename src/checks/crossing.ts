@@ -30,6 +30,7 @@ import {
 import type { Council, RuleSource } from './councils/types'
 import { SWEPT_CHECKS } from './swept'
 import { NEED_FRONT, type CheckResult, type CheckStatus, type Source } from './types'
+import type { Vec2 } from '../lib/geom'
 
 // ---------------------------------------------------------------------------
 // AS/NZS 2890.1 and the design cars, as the research has them
@@ -264,10 +265,22 @@ const CROSS_SOURCE = AS('cl 2.4.6 (1 in 16 across where cars park)', 'unverified
 const SCRAPE_SOURCE = AS('Appendix C (ground clearance template)', 'unverified', '120 mm clearance read (foreword); the car’s size and angles not read')
 const TURN_SOURCE = AS('cl 2.6.1 and the B85 car (turning circle)', 'secondary', 'from the 2024 draft’s Appendix A and Table 2.6')
 
+/** What a tick on a driveway's row is about: where it runs and how wide it is, and its garage door. Moving the drive clears the tick. */
+export function driveAbout(line: DriveLine): string {
+  const r = (v: number) => Math.round(v * 100)
+  const p = (v: Vec2 | null) => (v ? `${r(v[0])},${r(v[1])}` : '-')
+  const door = line.door ? `${r(line.door.width)},${r(line.door.offset)},${Math.round(line.door.skew)}` : '-'
+  return `drive ${p(line.garage)} ${p(line.boundary)} ${r(line.width.min)},${r(line.width.street)} door ${door}`
+}
+
 /** Why the crossing can't be checked, as a row: the battle-axe handle, no street side picked, the drive not reaching the street, or no kerb level. */
-function cantCheck(line: DriveLine, kerb: Kerb | null): Pick<CheckResult, 'status' | 'value' | 'note'> | null {
+function cantCheck(line: DriveLine, kerb: Kerb | null): Pick<CheckResult, 'status' | 'value' | 'note' | 'confirmable' | 'about' | 'aboutWhat'> | null {
   if (line.why === 'battle-axe')
     return {
+      // Nothing drawn can answer it: the handle isn't in the survey. The person can tick it once they've checked.
+      confirmable: true,
+      about: driveAbout(line),
+      aboutWhat: 'the driveway',
       status: 'unknown',
       value: 'Say where the drive meets the street, at the end of the access handle',
       note: 'On a battle-axe lot the drive meets the street at the end of the handle. Draw the drive down the handle to the street, or if the survey leaves the handle out, type how far past the drive’s end the street is under Design › Driveway, and this is checked there.',
@@ -556,6 +569,8 @@ function turnCheck(d: DriveCrossing, id: string, title: string): CheckResult {
     id,
     title,
     status,
+    // A simple check can't pass the turn in: once it finds nothing wrong, the person checks it and ticks it.
+    ...(status === 'warn' ? { confirmable: true, about: driveAbout(line), aboutWhat: 'the driveway' } : {}),
     value: fails.length ? `${fails[0][0].toUpperCase()}${fails[0].slice(1)}` : 'Check with the designer',
     limit: `An ordinary car (${B85.length.toFixed(1)} × ${B85.width.toFixed(1)} m) can turn in from the road and into the garage; driveways at least ${MIN_WIDTH.toFixed(1)} m wide`,
     note: [

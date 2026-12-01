@@ -198,6 +198,17 @@ describe('turning in', () => {
     expect(r.value).toBe('Check with the designer')
     expect(r.note).toMatch(/Not checked here: .*swept path row/)
   })
+  it('can be ticked as checked while it can only say "check with the designer", and the tick is about where the drive runs', () => {
+    const r = row(rows(line()), 'drive-turn')
+    expect(r.confirmable).toBe(true)
+    expect(r.aboutWhat).toBe('the driveway')
+    // Moved along the street, the same drive is about something else.
+    const moved = { ...line(), garage: [1, 12] as Vec2, boundary: [1, 0] as Vec2 }
+    expect(row(rows(moved), 'drive-turn').about).not.toBe(r.about)
+    // A car that can't turn in is the app's own finding: no tick.
+    expect(row(rows(line({ width: 1.8 })), 'drive-turn').confirmable).toBeUndefined()
+  })
+
   it('fails a garage door too narrow for the car', () => {
     const r = row(rows(line({ door: { width: 2, skew: 0, offset: 0 } })), 'drive-turn')
     expect(r.status).toBe('fail')
