@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import type { Survey } from '../lib/survey'
+import { whenStill } from '../pointer/still'
 import type { Heightfield, Terrain } from '../lib/terrain'
 import type { Plan } from '../plan/model'
 import type { Earth } from '../plan/useEarthworks'
@@ -23,8 +24,13 @@ function useSettled(input: SiteInput): SiteInput {
   useEffect(() => {
     if (settled === input) return
     // Another site shows at once (see `shown`); this only catches the kept input up.
-    const t = setTimeout(() => setSettled(input), sameSite ? SETTLE_MS : 0)
-    return () => clearTimeout(t)
+    // The same site waits for the design, and then the pointer (src/pointer/still.ts), to rest: the shadows take a moment.
+    let callOff: (() => void) | undefined
+    const t = setTimeout(() => (callOff = sameSite ? whenStill(() => setSettled(input)) : (setSettled(input), undefined)), sameSite ? SETTLE_MS : 0)
+    return () => {
+      clearTimeout(t)
+      callOff?.()
+    }
   }, [input, settled, sameSite])
   return shown
 }

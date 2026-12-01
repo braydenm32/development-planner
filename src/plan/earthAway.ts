@@ -11,6 +11,7 @@ import { rememberBalance } from '../lib/earthworks'
 import type { Survey } from '../lib/survey'
 import { Heightfield, type Terrain } from '../lib/terrain'
 import type { EarthAnswer, EarthJob } from './earth.worker'
+import { whenStill } from '../pointer/still'
 import type { Plan } from './model'
 import { useHeld, useRested } from './settled'
 import { earthFrom, earthInputs, type Earth, type EarthInputs } from './useEarthworks'
@@ -37,8 +38,12 @@ let worker: Worker | null = null
 let failed = false
 let sited: Site | null = null
 let giveUp: ReturnType<typeof setTimeout> | undefined
+/** Calls off earthworks that have arrived and are waiting for the pointer to rest before they show. */
+let callOff: (() => void) | undefined
 
 function drop() {
+  callOff?.()
+  callOff = undefined
   job = null
   waiting = null
   if (giveUp !== undefined) clearTimeout(giveUp)
@@ -103,7 +108,16 @@ function arrived(a: EarthAnswer) {
   grid.natural = natural
   const earth: Earth = { ...a.earth, prep: { ...a.earth.prep, natural }, result: { ...a.earth.result, grid } }
   rememberBalance(earth.prep, a.shift)
-  show(waiting, job.key, earth)
+  // Showing them works the checks and the numbers out again, so that waits for the pointer to rest
+  // (src/pointer/still.ts): a change made meanwhile calls it off (drop) and asks afresh.
+  const key = job.key
+  if (giveUp !== undefined) clearTimeout(giveUp)
+  giveUp = undefined
+  callOff = whenStill(() => {
+    callOff = undefined
+    // The newest plan these earthworks are for: one changed meanwhile in a way that leaves them as they are.
+    if (waiting) show(waiting, key, earth)
+  })
 }
 
 function sync() {
@@ -122,13 +136,18 @@ function sync() {
     w.postMessage({ site: { ground: { x0, y0, cell, nx, ny, z }, boundary: site.survey.boundary } } satisfies EarthJob)
     sited = site
   }
+  // Earthworks that arrived for an older change and were waiting to show are out of date now.
+  callOff?.()
+  callOff = undefined
   job = { id: ++ids, key }
   w.postMessage(job satisfies EarthJob)
   if (giveUp !== undefined) clearTimeout(giveUp)
   giveUp = setTimeout(lose, GIVE_UP_MS)
 }
 
-useRested.subscribe(sync)
+useRested.subscribe((s, was) => {
+  if (s.plan !== was.plan) sync()
+})
 
 /** The block the earthworks are for: the app says when it opens one, and when it closes it. */
 export function setEarthSite(survey: Survey | null, terrain: Terrain | null) {
