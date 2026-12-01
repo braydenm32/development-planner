@@ -262,6 +262,36 @@ export function autoFloorScale(plan: Plan, up: 'house' | number, area: SheetFram
   return Math.max(50, ...scales)
 }
 
+/** Room a floor plan keeps beside the house for its overall dimensions (mm on the paper, each side). */
+const DIMENSION_ROOM = 12
+
+/**
+ * The floor and roof plan sheets that would really be cut off at a picked scale: what each one
+ * draws (and, on a floor plan with a house, its overall dimensions) runs past the drawing area.
+ * Auto keeps a tenth of the sheet spare around them, so a scale finer than Auto's can still fit:
+ * this is the test for the warning, not Auto's. Names are the levels' and "roof".
+ */
+export function floorScaleCutOff(plan: Plan, up: 'house' | number, area: SheetFrame['area'], scale: number, furniture = true): string[] {
+  const rho = planTurn(up, plan.placement.rotation)
+  const c = Math.cos(rho)
+  const s = Math.sin(rho)
+  const runsPast = (points: Vec2[], room: number) => {
+    const xs = points.map(p => p[0] * c - p[1] * s)
+    const ys = points.map(p => p[0] * s + p[1] * c)
+    const k = 1000 / scale
+    return (Math.max(...xs) - Math.min(...xs)) * k + 2 * room > area.w + 1e-6 || (Math.max(...ys) - Math.min(...ys)) * k + 2 * room > area.h + 1e-6
+  }
+  const out: string[] = []
+  for (const l of sortedLevels(plan)) {
+    if (![...plan.walls, ...plan.stairs].some(x => x.level === l.id) && !plan.areas.some(a => areaGoesWith(a, l.id))) continue
+    const hasHouse = houseWalls(plan.walls.filter(w => w.level === l.id)).length > 0
+    if (runsPast(floorExtent(plan, l.id, furniture), hasHouse ? DIMENSION_ROOM : 0)) out.push(l.name)
+  }
+  const roofs = plan.roofs.map(r => roofGeometry(r)).filter(g => !g.error && g.outline.length >= 3)
+  if (roofs.length && runsPast(roofs.flatMap(g => g.outline), 0)) out.push('roof')
+  return out
+}
+
 /** Where the drawings go on a sheet: the paper, its frame, and the strip the title block takes at the bottom. */
 export interface SheetFrame {
   paper: Paper
