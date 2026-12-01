@@ -22,7 +22,11 @@ describe('implied walls in the checks (LF-05)', () => {
     expect(needsEngineer(tallest)).toBe(true)
     const row = runChecks(ms, 'cdc').find(r => r.id === 'hc-retaining')!
     expect(row.status).toBe('warn')
-    expect(row.value).toBe(`Tallest holds back ${tallest.toFixed(2)} m (implied)`)
+    // Named as Design › Ground › Retaining walls will name it once added, so it can be found there.
+    const top = ms.implied.find(w => w.height === tallest)!
+    expect(top.name).toBeTruthy()
+    expect(row.value).toBe(`Tallest holds back ${tallest.toFixed(2)} m (implied): ${top.name}`)
+    expect(row.note).toContain(`${top.name}, ${tallest.toFixed(2)} m (implied, not drawn yet)`)
     expect(row.note).toContain(`over ${ENGINEER_TEXT}`)
     expect(row.note).toContain('implied')
     expect(row.note).toContain('Implied walls aren’t drawn yet')
@@ -50,7 +54,9 @@ describe('implied walls in the checks (LF-05)', () => {
   it('keeps drawn walls as they were, and says how many more are implied', () => {
     const drawn = measureSample({ checks: { frontEdge: 0 }, plan: withRetaining, earth: { cutBatter: 2, fillBatter: 2 } })
     expect(drawn.implied).toHaveLength(0)
-    expect(runChecks(drawn, 'cdc').find(r => r.id === 'hc-retaining')!.value).toMatch(/^Tallest holds back \d+\.\d\d m$/)
+    // The tallest is named, as the walls list names it, with no "implied" anywhere.
+    const name = drawn.walls.reduce((a, b) => (b.height > a.height ? b : a)).name!
+    expect(runChecks(drawn, 'cdc').find(r => r.id === 'hc-retaining')!.value).toBe(`Tallest holds back ${Math.max(...drawn.walls.map(w => w.height)).toFixed(2)} m: ${name}`)
   })
 })
 

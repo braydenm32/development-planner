@@ -10,14 +10,16 @@ import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { buildingOutline, planarFaces } from '../plan/geometry'
 import { buildingHeight, floorAreasOf, levelSummaries, roomsTotal, sideLabel } from '../plan/keyNumbers'
-import { areaKind, earthworksOf, houseWalls, isRetaining, sortedLevels, toSite, type Plan } from '../plan/model'
+import { areaKind, earthworksOf, houseWalls, isRetaining, sortedLevels, toSite, wallLength, type Plan, type Wall } from '../plan/model'
 import { driveLines, type DriveLine } from '../plan/crossing'
 import { sweptPaths, type SweptPath } from '../plan/swept'
 import { driveGround } from '../plan/driveway'
 import { boundaryClearances, outsideLot, signedClearance, type BoundaryClearance } from '../plan/placement'
 import { retainingProfiles } from '../plan/retaining'
 import { retainingNames } from '../plan/wallNames'
+import { wallCopies } from '../plan/retainJoin'
 import { impliedWalls } from '../grading/implied'
+import { suggestedWalls } from '../grading/walls'
 import type { WallStrip } from '../lib/terrainMesh'
 import type { Earth } from '../plan/useEarthworks'
 import { segmentsOf } from '../grading/suggest'
@@ -102,6 +104,8 @@ export interface WallNumbers {
   implied?: true
   /** A drawn wall's name, as Design › Ground › Retaining walls lists it ("West wall by Living"): the checks name walls the same way. */
   name?: string
+  /** A drawn wall lying along another for most of its length (src/plan/retainJoin.ts): drawn twice, the other's id. */
+  copyOf?: string
 }
 
 export interface Measures {
@@ -416,6 +420,7 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
   const checked = earth && checkedEarth(plan, earth)
   const ground = checked?.result.grid ?? terrain.grid
   const wallNames = retainingNames(plan, survey)
+  const copies = new Map(wallCopies(plan).map(c => [c.copy, c.of]))
   const walls = retainingProfiles(plan, survey.origin, ground).map(p => {
     const a = toSite(p.wall.a, pl, survey.origin)
     const z = toSite(p.wall.b, pl, survey.origin)
@@ -426,18 +431,23 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
       d = Math.min(d, distToRing([a[0] + (z[0] - a[0]) * t, a[1] + (z[1] - a[1]) * t], b))
     }
     // The wall's face is half its thickness nearer the boundary than its centreline.
-    return { id: p.wall.id, height: p.maxHeight, toBoundary: Math.max(0, d - p.wall.thickness / 2), a, b: z, name: wallNames.get(p.wall.id) }
+    return { id: p.wall.id, height: p.maxHeight, toBoundary: Math.max(0, d - p.wall.thickness / 2), a, b: z, name: wallNames.get(p.wall.id), ...(copies.has(p.wall.id) ? { copyOf: copies.get(p.wall.id) } : {}) }
   })
 
   // The earthworks as the app holds them (with the retaining walls' strips); a bare result has no walls drawn.
   const whole = checked ? (checked.strips ? (checked as Earth) : ({ ...checked, strips: [] } as Earth)) : null
-  const implied = impliedWalls(survey, whole).map((w, i): WallNumbers => {
+  const impliedList = impliedWalls(survey, whole)
+  // Named as Design › Ground › Retaining walls names them, as they'd be once added.
+  const impliedMain = impliedList.map(s => suggestedWalls(plan, s, survey.origin).reduce<Wall | null>((a, b) => (!a || wallLength(b) > wallLength(a) ? b : a), null))
+  const impliedNames = impliedList.length ? retainingNames({ ...plan, walls: [...plan.walls, ...impliedMain.filter((w): w is Wall => !!w)] }, survey) : new Map<string, string>()
+  const implied = impliedList.map((w, i): WallNumbers => {
     let d = Infinity
     for (const [p, q] of segmentsOf(w.path)) {
       const steps = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.25))
       for (let s = 0; s <= steps; s++) d = Math.min(d, distToRing([p[0] + ((q[0] - p[0]) * s) / steps, p[1] + ((q[1] - p[1]) * s) / steps], b))
     }
-    return { id: `implied:${i}`, height: w.height, toBoundary: Math.max(0, d), a: w.a, b: w.b, implied: true }
+    const name = impliedMain[i] && impliedNames.get(impliedMain[i]!.id)
+    return { id: `implied:${i}`, height: w.height, toBoundary: Math.max(0, d), a: w.a, b: w.b, implied: true, ...(name ? { name } : {}) }
   })
 
   const footprintSite = all.map(site)

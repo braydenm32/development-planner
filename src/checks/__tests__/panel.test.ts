@@ -176,6 +176,22 @@ describe('retaining walls 2 m apart (Housing Code cl 3.30)', () => {
     expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [12, -1.5], [12, -8])])!.status).toBe('pass')
   })
 
+  it('passes walls whose ends stop just short of each other at a corner: they’re one structure there', () => {
+    // Ends 0.11 m and 0.13 m apart, as walls drawn round a pad's corners often are.
+    expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [12.13, -1.61], [12.13, -8])])!.status).toBe('pass')
+    expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [12.3, -1.5], [20, -1.5])])!.status).toBe('pass')
+    // Side by side they still fail, however their ends line up.
+    expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [0.2, -2.9], [12.2, -2.9])])!.status).toBe('fail')
+  })
+
+  it('says a wall drawn twice is drawn twice, and points at the copy', () => {
+    const r = gap([rw('a', [0, -1.5], [12, -1.5]), rw('copy', [0, -1.62], [12, -1.62])])!
+    expect(r.status).toBe('fail')
+    expect(r.value).toMatch(/lies along .*, drawn twice$/)
+    expect(r.walls![0]).toBe('copy')
+    expect(r.note).toContain('Remove the copy')
+  })
+
   it('isn’t a row with one wall or none', () => {
     expect(gap([rw('a', [0, -1.5], [12, -1.5])])).toBeUndefined()
     expect(gap([])).toBeUndefined()

@@ -16,13 +16,15 @@ import type { Earth } from '../plan/useEarthworks'
 import { needsEngineer } from '../checks/engineer'
 import { proposedWallThickness, SLEEPER_WALL_THICKNESS } from '../plan/builderDefaults'
 import { pathLength, type WallSuggestion } from './suggest'
-import { planImpliedWalls, stepWalls } from './walls'
+import { clipSuggestions, keepOutOf, planImpliedWalls, stepWalls } from './walls'
 
 /** The plan's implied walls: the steps between the house's pads, and the vertical edges its earthworks leave. */
 export function impliedWalls(survey: Pick<Survey, 'boundary'>, earth: Earth | null): WallSuggestion[] {
   if (!earth || !earth.platforms.length) return []
   const steps = stepWalls(earth)
-  const auto = earth.edgeWalls ?? []
+  // Walls where needed's own walls, less any stretch across a driveway or inside the house (the
+  // earthworks still hold their lines; these are the walls listed and priced).
+  const auto = clipSuggestions(earth.edgeWalls ?? [], keepOutOf(earth))
   const { cutBatter, fillBatter } = earth.prep.opts
   if (cutBatter > 0 && fillBatter > 0 && !earth.prep.platforms.some(p => p.wallCut || p.wallFill)) return auto.length ? [...steps, ...auto] : steps
   // A vertical edge of a thing set to Walls is one of its walls.
