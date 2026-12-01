@@ -1,3 +1,4 @@
+import { useSettledPlan } from '../plan/settled'
 import { spanDone, spanStart } from '../speed/readout'
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
@@ -476,6 +477,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const lastTap = useRef<Tap | null>(null)
   const zoomFrame = useRef(0)
 
+  // A drag in progress: what only reads the plan (the live section, the words for screen readers,
+  // the tint's edge, the labels' sorting out) follows when the pointer rests, not on every move.
+  const gesturing = usePlan(s => s.gestureStart !== null)
+  const calmPlan = useSettledPlan(plan)
   const walls = useMemo(() => plan.walls.filter(w => w.level === level), [plan.walls, level])
   const polys = useMemo(() => wallPolygons(walls), [walls])
   const faces = useMemo(() => planarFaces(walls), [walls])
@@ -877,7 +882,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   // The live section strip: its cut on the plan, and the strip under it.
   const strip = useSectionStrip({
     shows: stripShows,
-    plan,
+    plan: calmPlan,
     survey,
     terrain,
     earth,
@@ -2598,7 +2603,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   // ---- rendering ----
   const k = v.k
   // Labels that would pile up hide the lower of each pair; a phone zoomed out drops the small numbers (C20).
-  useLabelDeclutter(svgRef, !!touch?.phone && k < PHONE_LABELS_K)
+  useLabelDeclutter(svgRef, !!touch?.phone && k < PHONE_LABELS_K, gesturing)
   const selWall = !group && selection?.type === 'wall' ? walls.find(w => w.id === selection.id) : undefined
   // A label in a space another label already names says so, in place of the same area twice.
   const firstIn = new Map<Face, string>()
@@ -2957,10 +2962,24 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     ? nearShapes(plan, level, id => (id === level ? buildingOutline(faces).outlines : buildingOutline(planarFaces(plan.walls.filter(w => w.level === id))).outlines), drafts)
     : null
   // Each step of the fade, as rings in the plan frame: worked out again only when what the tint keeps near changes.
-  const nearKey = nearHouse ? JSON.stringify(nearHouse) : ''
+  const nearKey = useRestedWhile(nearHouse ? JSON.stringify(nearHouse) : '', gesturing)
   const nearFade = useMemo(
     () => (nearKey ? nearRings(JSON.parse(nearKey) as NearShapes, NEAR_FADE.map(f => f.to * NEAR_HOUSE)) : null),
     [nearKey],
+  )
+
+  // The survey's contours and the tint's fade as path data: the same until the view or what they
+  // are drawn from changes, so a drag or a pointer move doesn't write them out again.
+  const viewSig = `${v.cx} ${v.cy} ${v.k} ${rho} ${size.w} ${size.h}`
+  const contourPaths = useMemo(
+    () => ({ minor: underlay.minor.map(s => path(s, false)).join(''), major: underlay.major.map(s => path(s, false)).join('') }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [underlay, viewSig],
+  )
+  const nearPaths = useMemo(
+    () => nearFade && nearFade.map(rings => rings.map(r => path(r)).join('')),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [nearFade, viewSig],
   )
 
   // How far the floor is above the ground at the corners being drawn or dragged: walls, and slabs and decks.
@@ -2994,7 +3013,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
   return (
     <div className={`plan-editor${viewOnly ? ' view-only' : ''}`}>
-      <PlanWords plan={plan} level={level} changes={!viewOnly} earth={earthWords} />
+      <PlanWords plan={gesturing ? calmPlan : plan} level={level} changes={!viewOnly} earth={earthWords} />
       <svg
         ref={svgRef}
         {...PLAN_CANVAS}
@@ -3047,11 +3066,11 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             return <line key={k} className={`street-edge${k === 1 ? ' picked' : ''}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />
           })}
         {planContourLines ? (
-          <FinishedContourLayer contours={planContourLines} S={S} viewKey={`${v.cx} ${v.cy} ${v.k} ${rho} ${size.w} ${size.h}`} />
+          <FinishedContourLayer contours={planContourLines} S={S} viewKey={viewSig} />
         ) : (
           <>
-            <path className="contour-minor" d={underlay.minor.map(s => path(s, false)).join('')} />
-            <path className="contour-major" d={underlay.major.map(s => path(s, false)).join('')} />
+            <path className="contour-minor" d={contourPaths.minor} />
+            <path className="contour-major" d={contourPaths.major} />
             {underlay.labels.map((l, i) => {
               const [x, y] = S(l.p)
               return (
@@ -3149,7 +3168,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {works && <WorksTint overlay={works} toScreen={p => S(fromSite(p, plan.placement, survey.origin))} />}
         {ground && !works && (
           <GroundOverlay
-            near={nearFade && nearFade.map(rings => rings.map(r => path(r)).join(''))}
+            near={nearPaths}
             within={p => !nearHouse || isNear(fromSite(p, plan.placement, survey.origin), nearHouse, NEAR_HOUSE * 0.8)}
             overlay={ground}
             toScreen={p => S(fromSite(p, plan.placement, survey.origin))}
@@ -3517,6 +3536,17 @@ function useRestedPoint(p: Vec2 | null): Vec2 | null {
     return () => clearTimeout(t)
   }, [x, y])
   return p ? rested : null
+}
+
+/** `value`, but while `hold` (a drag) only as it was when it last stayed the same for a beat. */
+function useRestedWhile(value: string, hold: boolean): string {
+  const [kept, setKept] = useState(value)
+  useEffect(() => {
+    if (kept === value) return
+    const t = setTimeout(() => setKept(value), hold ? TINT_REST_MS : 0)
+    return () => clearTimeout(t)
+  }, [value, hold, kept])
+  return hold ? kept : value
 }
 
 function SnapMarker({ p, kind }: { p: Vec2; kind: string }) {

@@ -74,35 +74,44 @@ function written(n: Element, root: Element): string {
  * Hide the plan's crowded labels after every drawing of it; `far` hides the small numbers altogether.
  * Measuring a label makes the browser lay the plan out there and then, so it is only done when a
  * label has changed or moved since the last pass: moving the pointer over the plan redraws it many
- * times a second with every label where it was.
+ * times a second with every label where it was. While `busy` (a drag in progress, when every move
+ * shifts a label) the pass waits for the drawing to stay as it is for a beat.
  */
-export function useLabelDeclutter(svg: RefObject<SVGSVGElement | null>, far: boolean) {
+export function useLabelDeclutter(svg: RefObject<SVGSVGElement | null>, far: boolean, busy = false) {
   const last = useRef('')
   useLayoutEffect(() => {
     const el = svg.current
     if (!el) return
     el.classList.toggle('labels-far', far)
-    const nodes: Element[] = []
-    const priorities: number[] = []
-    LABEL_PRIORITY.forEach((sel, priority) => {
-      el.querySelectorAll(sel).forEach(n => {
-        nodes.push(n)
-        priorities.push(priority)
+    const pass = () => {
+      const nodes: Element[] = []
+      const priorities: number[] = []
+      LABEL_PRIORITY.forEach((sel, priority) => {
+        el.querySelectorAll(sel).forEach(n => {
+          nodes.push(n)
+          priorities.push(priority)
+        })
       })
-    })
-    // The plan's own classes and the fonts being in decide sizes too.
-    const now = `${el.getAttribute('class') ?? ''}|${typeof document !== 'undefined' && document.fonts ? document.fonts.status : ''}|${nodes.map(n => written(n, el)).join('\n')}`
-    if (now === last.current) return
-    last.current = now
-    const labels = nodes.map((n, i) => {
-      // Already hidden for the zoom (display: none) measures as nothing.
-      const r = n.getBoundingClientRect()
-      return { priority: priorities[i], box: { x: r.left, y: r.top, w: r.width, h: r.height }, own: n.closest('.room-label') ?? undefined }
-    })
-    const hide = crowded(labels)
-    nodes.forEach((n, i) => n.classList.toggle('crowded', hide.has(i)))
+      // The plan's own classes and the fonts being in decide sizes too.
+      const now = `${el.getAttribute('class') ?? ''}|${typeof document !== 'undefined' && document.fonts ? document.fonts.status : ''}|${nodes.map(n => written(n, el)).join('\n')}`
+      if (now === last.current) return
+      last.current = now
+      const labels = nodes.map((n, i) => {
+        // Already hidden for the zoom (display: none) measures as nothing.
+        const r = n.getBoundingClientRect()
+        return { priority: priorities[i], box: { x: r.left, y: r.top, w: r.width, h: r.height }, own: n.closest('.room-label') ?? undefined }
+      })
+      const hide = crowded(labels)
+      nodes.forEach((n, i) => n.classList.toggle('crowded', hide.has(i)))
+    }
+    if (!busy) return pass()
+    const t = setTimeout(pass, BUSY_REST_MS)
+    return () => clearTimeout(t)
   })
 }
+
+/** How long the plan stays as drawn, mid-drag, before its labels are sorted out again. */
+const BUSY_REST_MS = 140
 
 /** About how wide one character of a room's name is on the plan (12 px, semibold), in px. */
 export const NAME_CHAR_PX = 7
