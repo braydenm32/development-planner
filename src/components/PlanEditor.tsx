@@ -1136,13 +1136,17 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const replaced = before.roofs.some(b => !next.roofs.some(r => r.id === b.id))
     const names = made.map(r => roofName(next, r))
     const said = `${names.length > 1 ? `Roofed: ${names.join('; ')}.` : ''}${replaced ? ' The roofs it made here before are replaced; roofs you drew are kept.' : ''}`.trim()
-    const there = over(next)
+    // The roof under the click on this level, else one just made on it (a lower roof beside the
+    // storey above), else the one over the click on the storey above.
+    const here = roofsOverLevel(next, level)
+    const under = over(next)
+    const there = under && here.some(r => r.id === under.id) ? under : (made.find(r => here.some(h => h.id === r.id)) ?? under)
     if (!there) {
       notify(said || null)
       return
     }
     st.select({ type: 'roof', id: there.id })
-    if (roofsOverLevel(next, level).some(r => r.id === there.id)) {
+    if (here.some(r => r.id === there.id)) {
       notify(said || null)
       return
     }

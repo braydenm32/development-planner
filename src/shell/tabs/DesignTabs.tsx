@@ -7,7 +7,7 @@ import { useDeferredValue, useMemo } from 'react'
 import { FragmentRow, RoofOptions } from '../../components/PlanSections'
 import { buildingHeight } from '../../plan/keyNumbers'
 import { type Plan } from '../../plan/model'
-import { roofGeometry } from '../../plan/roof'
+import { fallText, roofGeometry } from '../../plan/roof'
 import { roofTheHouse } from '../../plan/roofHouse'
 import { coveredRoofWords, roofCoveredBy, roofName } from '../../plan/roofline'
 import { usePlan } from '../../plan/store'
@@ -51,7 +51,7 @@ function RoofList({ plan }: { plan: Plan }) {
                 {roofName(plan, r)} <span className="muted">· {ROOF_NAMES[r.type]}</span>
                 {over && <span className="notice"> · under {over.name}: not counted</span>}
               </span>
-              <span className="muted">{g.error ? 'won’t build' : r.type === 'flat' ? `${r.fall ? `${r.fall.toFixed(1)}° · ` : ''}${g.area.toFixed(1)} m²` : `${r.pitch.toFixed(1)}° · ${g.area.toFixed(1)} m²`}</span>
+              <span className="muted">{g.error ? 'won’t build' : r.type === 'flat' ? `${r.fall ? `fall ${fallText(r.fall)} · ` : ''}${g.area.toFixed(1)} m²` : `${r.pitch.toFixed(1)}° · ${g.area.toFixed(1)} m²`}</span>
             </button>
           </li>
         )

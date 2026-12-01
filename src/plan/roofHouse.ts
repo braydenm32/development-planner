@@ -99,12 +99,13 @@ function cutHoles(outer: Vec2[], holes: Vec2[][], inside: (p: Vec2) => boolean, 
   })
 }
 
+const piecesCache = new WeakMap<Plan, RoofPiece[]>()
+
 /**
  * Every roof Roof this building makes for the whole house: for each level (or levels whose
  * ceilings line up), the part of each of its buildings with rooms in it that no level above
- * covers, and how each edge of it meets what's beside it.
+ * covers, and how each edge of it meets what's beside it. Worked out once per plan.
  */
-const piecesCache = new WeakMap<Plan, RoofPiece[]>()
 export function houseRoofPieces(plan: Plan): RoofPiece[] {
   let hit = piecesCache.get(plan)
   if (!hit) piecesCache.set(plan, (hit = findPieces(plan)))
