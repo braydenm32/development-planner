@@ -3,14 +3,20 @@
 // circle, a measurement, a stair's direction, a section line), a press that moves past a few
 // pixels puts the first point down where it was pressed, and the release is the next click: the
 // same snapping, Shift square, Alt free, a typed length, one undo step, and a run carries on from
-// where it was let go. A press that doesn't move is a click, exactly as before. PlanEditor asks
-// `dragDraws` as a press starts and `pastSlop` as it moves.
+// where it was let go. A press that doesn't move far (DRAW_SLOP) is a click where it was pressed,
+// exactly as before: a shaky click doesn't draw a short wall. PlanEditor asks `dragDraws` as a
+// press starts and `pastSlop` as it moves. The plan moves, while drawing, with a drag of the right
+// or middle button, or with Space held: the tools' hint lines say so.
 
 import type { Tool } from '../plan/store'
 import type { SketchMode } from '../sketch/store'
 
-/** How far a mouse or pen has to move (px) before a press is a drag: the plan's click slop. */
-export const DRAW_SLOP = 4
+/**
+ * How far a mouse or pen has to move (px) before a press draws: about 3 mm on a screen, well past
+ * a hand's wobble as it clicks (the plan's other presses take 4 px), and short of any wall worth
+ * drawing by dragging.
+ */
+export const DRAW_SLOP = 12
 
 export interface DragDrawScene {
   tool: Tool
@@ -20,6 +26,9 @@ export interface DragDrawScene {
   /** A section line is being drawn (Design › Sections, X). */
   sectionLine: boolean
 }
+
+/** Said after a drawing tool's hint: how the plan moves while a press and drag draws. A finger's words leave it out (src/phone/words.ts). */
+export const PAN_WHILE_DRAWING = 'To move the plan as you draw, drag with the right or middle button, or hold Space and drag.'
 
 /**
  * Whether a press with the left button (or one finger) and a drag draws, rather than moving the

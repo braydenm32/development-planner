@@ -2,7 +2,8 @@
 // drag, and when it carries on the run under way.
 
 import { describe, expect, it } from 'vitest'
-import { continuesRun, DRAW_SLOP, dragDraws, pastSlop } from '../dragDraw'
+import { touchWords } from '../../phone/words'
+import { continuesRun, DRAW_SLOP, dragDraws, PAN_WHILE_DRAWING, pastSlop } from '../dragDraw'
 
 const scene = { tool: 'select' as const, wallMode: 'line' as const, sketchMode: 'line' as const, sectionLine: false }
 
@@ -18,9 +19,11 @@ describe('drawing with a press, a drag and a release', () => {
     expect(dragDraws({ ...scene, sectionLine: true })).toBe(true)
   })
 
-  it('is a click until it moves past the slop', () => {
+  it('is a click until it moves past the slop, which a shaky click does not', () => {
     expect(pastSlop({ x: 10, y: 10 }, { x: 10 + DRAW_SLOP, y: 10 })).toBe(false)
-    expect(pastSlop({ x: 10, y: 10 }, { x: 15, y: 10 })).toBe(true)
+    // A hand that wobbles 6 to 8 px as it clicks doesn't draw a wall.
+    expect(pastSlop({ x: 10, y: 10 }, { x: 16, y: 15 })).toBe(false)
+    expect(pastSlop({ x: 10, y: 10 }, { x: 25, y: 10 })).toBe(true)
     // A finger's slop is larger.
     expect(pastSlop({ x: 10, y: 10 }, { x: 18, y: 10 }, 10)).toBe(false)
   })
@@ -29,5 +32,12 @@ describe('drawing with a press, a drag and a release', () => {
     expect(continuesRun({ x: 100, y: 100 }, { x: 106, y: 104 })).toBe(true)
     expect(continuesRun({ x: 100, y: 100 }, { x: 140, y: 100 })).toBe(false)
     expect(continuesRun({ x: 100, y: 100 }, null)).toBe(false)
+  })
+
+  it('says how to move the plan while a drag draws, with a mouse only', () => {
+    expect(PAN_WHILE_DRAWING).toMatch(/right or middle button/)
+    expect(PAN_WHILE_DRAWING).toMatch(/Space/)
+    // A finger has neither: its hint leaves the sentence out.
+    expect(touchWords(`Click to start a wall. ${PAN_WHILE_DRAWING}`)).toBe('Tap to start a wall.')
   })
 })

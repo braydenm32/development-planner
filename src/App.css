@@ -691,6 +691,11 @@ button.secondary:hover {
   stroke-width: 1.6;
 }
 
+/* A snap to another level's faint wall: dashed, and named in the tag beside it. */
+.snap.faint {
+  stroke-dasharray: 2 2;
+}
+
 .tag rect {
   fill: rgba(29, 35, 43, 0.85);
 }

@@ -9,7 +9,7 @@ import { useSafety } from '../../safety/store'
 import { runAction, type ActionContext } from '../actions'
 import { setStripOpen, useStrip } from '../../sectionStrip/store'
 import { examplePlan } from '../../example/examplePlan'
-import { earthworksTabFor, pickEarthworksTool, pickToolByKey, toolCardLabel, toolGoes } from '../toolHome'
+import { earthworksTabFor, pickEarthworksTool, pickToolByKey, toolCardLabel, toolDone, toolGoes } from '../toolHome'
 import { currentToolDefaults } from '../../plan/toolDefaults'
 
 const at = (area: 'design', tab: string, view: 'plan' | '3d' = 'plan') => useRouter.setState({ route: { kind: 'app', area, tab, view }, focus: null })
@@ -110,7 +110,36 @@ describe('tool keys in Earthworks (TI-19)', () => {
     expect(usePlan.getState().tool).toBe('wall')
     expect(route()).toMatchObject({ area: 'design', tab: 'plan', view: 'plan' })
     expect(useBrush.getState().on).toBe(false)
-    expect(JSON.stringify(useSafety.getState())).toMatch(/Wall draws the house, so this is Design › Plan now/)
+    expect(JSON.stringify(useSafety.getState())).toMatch(/Wall draws the house, so this is Design › Plan now\. Its Done takes you back to Ground\./)
+  })
+
+  it('come back to the panel they were pressed in with the tool’s Done', () => {
+    useRouter.setState({ route: { kind: 'app', area: 'design', tab: 'ground', view: 'plan', item: 'levelling', level: 'level_ground' }, focus: null })
+    pickToolByKey('wall')
+    expect(route()).toMatchObject({ area: 'design', tab: 'plan' })
+    toolDone()
+    expect(usePlan.getState().tool).toBe('select')
+    expect(route()).toMatchObject({ area: 'design', tab: 'ground', item: 'levelling', view: 'plan' })
+    // From Driveway, back to Driveway.
+    at('design', 'driveway')
+    pickToolByKey('roof')
+    expect(JSON.stringify(useSafety.getState())).toMatch(/Its Done takes you back to Driveway\./)
+    toolDone()
+    expect(route()).toMatchObject({ area: 'design', tab: 'driveway' })
+  })
+
+  it('stay put on Done once they have gone somewhere else since, or were picked in Design', () => {
+    at('design', 'ground')
+    pickToolByKey('wall')
+    at('design', 'roofs')
+    at('design', 'plan')
+    toolDone()
+    expect(route()).toMatchObject({ area: 'design', tab: 'plan' })
+    // Picked on Design › Plan: Done only puts the tool down.
+    pickToolByKey('door')
+    toolDone()
+    expect(usePlan.getState().tool).toBe('select')
+    expect(route()).toMatchObject({ area: 'design', tab: 'plan' })
   })
 
   it('leave Design alone', () => {

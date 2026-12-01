@@ -5,9 +5,11 @@
 // (WCAG 2.1.1): a row picks, the Selection panel beside the plan changes and deletes.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { create } from 'zustand'
 import { Num, Select } from '../components/fields'
 import { catalogItem } from '../plan/furniture'
-import { OPENING_NAMES, sortedLevels, wallLength, type OpeningKind, type Plan } from '../plan/model'
+import { OPENING_NAMES, sortedLevels, wallLength, type OpeningKind, type Plan, type Room } from '../plan/model'
+import { roomFor } from '../plan/furnitureSpot'
 import { addFurnitureIn, addOpeningAt, addWallFrom, furnitureRows, headingAngle, openingRows, openingRun, stairRows, wallEndOf, wallRows, type Added, type Heading, type PlanRow } from '../plan/planLists'
 import { focusPlan } from '../plan/planFocus'
 import { OPENING_TOOLS, usePlan, type Selection } from '../plan/store'
@@ -302,28 +304,56 @@ export function WallsDoorsBody({ plan }: { plan: Plan }) {
   )
 }
 
+/**
+ * The room the person last picked for each group of furniture (beds, sofas…), kept while the app is
+ * open: their choice stands over the room the piece would go to by itself.
+ */
+const useRoomPicks = create<Partial<Record<string, string>>>(() => ({}))
+
 /** Under Design › Interior › Furniture's catalogue: put the piece in a room without clicking, and the furniture already on this level. */
 export function FurnitureOnPlan({ plan }: { plan: Plan }) {
   const level = usePlan(s => s.activeLevel)
   const kind = usePlan(s => s.furnitureDefaults.kind)
   const rotation = usePlan(s => s.furnitureDefaults.rotation)
   const rows = useMemo(() => furnitureRows(plan, level), [plan, level])
-  const rooms = plan.rooms.filter(r => r.level === level)
-  const [room, setRoom] = useState('')
+  // Every level's rooms, under their level's name, the level drawn on first.
+  const levels = sortedLevels(plan)
+  const ordered = [...levels.filter(l => l.id === level), ...[...levels].reverse().filter(l => l.id !== level)]
+  const rooms = ordered.flatMap(l => plan.rooms.filter(r => r.level === l.id).map(r => ({ room: r, level: l })))
+  const group = catalogItem(kind)?.group ?? ''
+  const picked = useRoomPicks(s => s[group])
   const [problem, setProblem] = useState<string | null>(null)
-  const into = rooms.find(r => r.id === room) ?? rooms[0]
+  // The one picked for this kind of piece, else the one that suits it (a bed goes to a bedroom with no bed yet).
+  const suggested = useMemo(() => roomFor(plan, kind, level), [plan, kind, level])
+  const into = rooms.find(r => r.room.id === picked)?.room ?? suggested
   const piece = catalogItem(kind)?.name ?? 'Furniture'
+  const where = (r: Room) => (levels.length > 1 ? `${r.name} (${levels.find(l => l.id === r.level)?.name ?? ''})` : r.name)
+  const onWall = !!catalogItem(kind)?.wall
   return (
     <>
       <h3>Put it in a room</h3>
       {into ? (
         <div className="tool-options add-by-typing">
-          <Select label="Room" value={into.id} options={rooms.map(r => ({ id: r.id, label: r.name }))} onChange={setRoom} />
+          <Select
+            label="Room"
+            value={into.id}
+            options={rooms.map(r => ({ id: r.room.id, label: r.room.name, group: levels.length > 1 ? r.level.name : undefined }))}
+            onChange={id => useRoomPicks.setState({ [group]: id })}
+          />
           <div className="row">
             <button
               type="button"
               className="secondary"
-              onClick={() => setProblem(commitAdded(p => addFurnitureIn(p, into.id, kind, rotation), 'furniture', () => `${piece} added in the middle of ${into.name}. It is picked: its size and turn are in the Selection panel, and the arrow keys move it when the plan is in focus.`))}
+              onClick={() => {
+                if (into.level !== level) usePlan.getState().setActiveLevel(into.level)
+                setProblem(
+                  commitAdded(
+                    p => addFurnitureIn(p, into.id, kind, rotation),
+                    'furniture',
+                    () => `${piece} added to ${where(into)}${onWall ? ', against a wall' : ''}. It is picked: its size and turn are in the Selection panel, and the arrow keys move it when the plan is in focus.`,
+                  ),
+                )
+              }}
             >
               Add {piece.toLowerCase()} to {into.name}
             </button>
@@ -333,10 +363,13 @@ export function FurnitureOnPlan({ plan }: { plan: Plan }) {
               {problem}
             </p>
           )}
-          <p className="muted small explain">It goes in the middle of the room, with no need to click on the plan.</p>
+          <p className="muted small explain">
+            No need to click on the plan. A piece that stands against a wall (a bed, a wardrobe, a TV unit) goes flush to one, clear of doors; anything else goes in the middle of the room, clear of
+            what is there.
+          </p>
         </div>
       ) : (
-        <p className="muted small explain">Name a room on this level first (the Room tool, R), then a piece can go into it without clicking on the plan.</p>
+        <p className="muted small explain">Name a room first (the Room tool, R), then a piece can go into it without clicking on the plan.</p>
       )}
       <h3>Furniture on this level ({rows.length})</h3>
       <PickRows rows={rows} level={level} label="Furniture on this level" empty="No furniture on this level yet." />

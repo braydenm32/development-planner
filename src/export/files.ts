@@ -1,7 +1,8 @@
 // The exports that aren't PDF or 3D print: the DXF for a surveyor, pictures of the plan and the 3D
 // view, the door and window schedule, and the 3D model (.glb or OBJ). What the buttons in Share › Export and ⌘K call.
 
-import { saveFile } from '../lib/download'
+import { saveFile, savesElsewhere } from '../lib/download'
+import { showToast } from '../safety/store'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { finishedContours } from '../plan/finishedContours'
@@ -84,19 +85,27 @@ export async function saveModel(i: ExportInput & { format: ModelFormat; ground?:
 
 /** Save a picture of the plan or the 3D view, whichever is open. Returns a sentence to show when it can't. */
 export async function savePicture(plan: Plan, which: 'plan' | '3d'): Promise<string | null> {
+  // Said by its name once it's saved, as every download is: a picture saved with no sign looked like nothing happened.
+  const saved = (name: string, data: Uint8Array) => {
+    saveFile(name, data, 'image/png')
+    // The desktop app says where it saved the file itself, once it has.
+    if (!savesElsewhere()) showToast({ text: `Downloaded ${name}` })
+    return null
+  }
   try {
     if (which === 'plan') {
       const svg = document.querySelector<SVGSVGElement>('svg.plan-svg')
       if (!svg) return 'The plan isn’t showing. Open the plan first.'
-      saveFile(`${fileSafe(projectTitle(plan))}-plan.png`, await planPicture(svg), 'image/png')
-      return null
+      return saved(pictureName(plan, 'plan'), await planPicture(svg))
     }
     if (!has3dView()) return 'The 3D view isn’t showing. Open it from the top bar, then save the picture.'
     const png = await view3dPicture()
     if (!png) return 'The 3D view isn’t showing. Open it from the top bar, then save the picture.'
-    saveFile(`${fileSafe(projectTitle(plan))}-3d.png`, png, 'image/png')
-    return null
+    return saved(pictureName(plan, '3d'), png)
   } catch (err) {
     return (err as Error).message || 'The picture could not be saved.'
   }
 }
+
+/** A picture's file name: the project's, then what it shows. */
+export const pictureName = (plan: Plan, which: 'plan' | '3d') => `${fileSafe(projectTitle(plan))}-${which}.png`

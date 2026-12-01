@@ -560,9 +560,15 @@ interface MarkerProps {
   onHover: (h: HoverInfo | null) => void
 }
 
+/**
+ * A survey mark's ball (m): small, about a peg's head, so the marks in front of Street view don't
+ * read as metre-wide balls. It grows while pointed at, to show which one the level is.
+ */
+const MARKER_RADIUS = 0.05
+
 function Markers({ points, color, kind, survey, terrain, refZ, exag, onHover }: MarkerProps) {
   const [hovered, setHovered] = useState<number | null>(null)
-  const sphere = useMemo(() => new THREE.SphereGeometry(0.14, 12, 8), [])
+  const sphere = useMemo(() => new THREE.SphereGeometry(MARKER_RADIUS, 12, 8), [])
   const inside = useMemo(
     () => points.filter(p => pointInPolygon(p.x, p.y, survey.boundary)),
     [points, survey.boundary],
@@ -589,8 +595,8 @@ function Markers({ points, color, kind, survey, terrain, refZ, exag, onHover }: 
         <mesh
           key={i}
           geometry={sphere}
-          position={[p.x, (p.z - refZ) * exag + 0.14, -p.y]}
-          scale={hovered === i ? 1.6 : 1}
+          position={[p.x, (p.z - refZ) * exag + MARKER_RADIUS, -p.y]}
+          scale={hovered === i ? 2.5 : 1}
           onPointerOver={e => {
             e.stopPropagation()
             setHovered(i)

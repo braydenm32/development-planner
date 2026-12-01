@@ -74,7 +74,7 @@ import { finishedContours, finishedShown, planContours, readFinishedPref, saveFi
 import { ContoursKey, FinishedContourLayer } from './FinishedContours'
 import { CornerOffsets, GroundKey, GroundOverlay, GroundReadout, WorksTint } from './GroundOverlay'
 import { LevelMenu } from './LevelMenu'
-import { askName } from './nameFocus'
+import { askName, askNameIfUnnamed } from './nameFocus'
 import { nextRoomName, roomsMadeNote, stillToName } from '../plan/autoRooms'
 import { floorStack, menuPick, nextOnFloor } from '../plan/floorPick'
 import { useWallMode } from '../plan/wallMode'
@@ -157,7 +157,7 @@ import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
 import { wheelPan } from '../pointer/wheel'
 import { dragHint, isDragHint } from '../pointer/dragHint'
 import { doorSwingAt } from '../plan/openingHit'
-import { continuesRun, DRAW_SLOP, dragDraws, pastSlop } from '../pointer/dragDraw'
+import { continuesRun, DRAW_SLOP, dragDraws, PAN_WHILE_DRAWING, pastSlop } from '../pointer/dragDraw'
 import { startSectionLine, useSections } from '../sections/store'
 import { faceGuides } from '../pointer/faceSnap'
 import { openingGapDims } from '../pointer/openingGaps'
@@ -259,7 +259,7 @@ const VIEW_HINT = {
 
 const HINTS: Record<Tool, string> = {
   select: 'Click to select: a room by its floor, and again for its slab or roof. Where walls sit on one another, click again for the next. Drag a wall to move it, or its end handles to reshape. Delete removes; right-click for more. Drag empty space to pan.',
-  wall: `Click to start a wall, click again for each corner. Type a length in mm and press Enter (3000<45 sets the angle too). Double-click or Esc to finish. Walls that close round a space make a room. Hold Shift to keep it square, ${FREE_KEY} to turn off snapping. Or press and drag to draw a wall from end to end. For a whole room in one go, Shift+W.`,
+  wall: `Click to start a wall, click again for each corner. Type a length in mm and press Enter (3000<45 sets the angle too). Double-click or Esc to finish. Walls that close round a space make a room. Hold Shift to keep it square, ${FREE_KEY} to turn off snapping. For a whole room in one go, Shift+W. Or press and drag to draw a wall from end to end.`,
   retaining: "Click the retaining wall's start, then each corner (or type a length in mm and press Enter). Double-click or Esc to finish. Its panel asks once which side it holds back and how high.",
   door: 'Click on a wall to add a door.',
   window: 'Click on a wall to add a window.',
@@ -529,8 +529,13 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const ws = plan.walls.filter(w => w.level !== level && isRetaining(w))
     return { names, walls: ws, polys: wallPolygons(ws) }
   }, [plan.walls, plan.levels, level])
-  // What drawing snaps to: this level's walls, the ghosts showing, and the site layer's walls.
-  const snapWalls = useMemo(() => [...walls, ...ghostLevels.flatMap(g => g.walls), ...siteLayer.walls], [walls, ghostLevels, siteLayer])
+  // What drawing snaps to: this level's walls and the site layer's walls; and, more weakly and
+  // saying so ("Courtyard level wall"), the ghosts showing (src/plan/snap.ts).
+  const snapWalls = useMemo(() => [...walls, ...siteLayer.walls], [walls, siteLayer])
+  const faintWalls = useMemo(
+    () => ghostLevels.map(g => ({ walls: g.walls, label: `${plan.levels.find(l => l.id === g.id)?.name ?? 'Another level'} wall` })),
+    [ghostLevels, plan.levels],
+  )
   // The sketch layer (src/sketch): on every level while it shows. A shared view keeps its own switch, off to start.
   const sketchPref = useSketch(s => s.shown)
   const [sharedSketch, setSharedSketch] = useState(false)
@@ -1421,7 +1426,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
    * Sketch, wall faces too. Shift (kept in `shift` as the pointer moves) holds the line square.
    */
   const snapHere = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean }) =>
-    snap(raw, { walls: snapWalls, guides: tool === 'measure' || tool === 'sketch' || byFace ? faceSnaps : guides, tol, ortho: shift.current, ...o })
+    snap(raw, { walls: snapWalls, faint: faintWalls, guides: tool === 'measure' || tool === 'sketch' || byFace ? faceSnaps : guides, tol, ortho: shift.current, ...o })
 
   /** The run a drag would draw on from, with the tool out now: its last point, ending it, and dropping a lone first point. */
   const drawRun = (): { last: Vec2 | null; end: () => void; drop: () => void } => {
@@ -2178,8 +2183,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       }
     }
     const pressed = drag.current
-    // A drawing press that never moved is a click, as any press that doesn't move is.
-    const d: Drag | null = pressed?.type === 'draw' && !pressed.started ? { type: 'pan', sx: pressed.sx, sy: pressed.sy, start: v } : pressed
+    // A drawing press that never moved past the draw slop is a click, as any press that doesn't move
+    // is: a shaky hand doesn't draw a wall. The click goes where it was pressed.
+    const shaky = pressed?.type === 'draw' && !pressed.started ? pressed : null
+    const d: Drag | null = shaky ? { type: 'pan', sx: shaky.sx, sy: shaky.sy, start: v } : pressed
     drag.current = null
     setDragKind(null)
     setBox(null)
@@ -2255,7 +2262,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const rect = svgRef.current!.getBoundingClientRect()
     const sx = e.clientX - rect.left
     const sy = e.clientY - rect.top
-    const moved = downAt.current ? Math.hypot(sx - downAt.current.x, sy - downAt.current.y) : 0
+    const moved = shaky ? 0 : downAt.current ? Math.hypot(sx - downAt.current.x, sy - downAt.current.y) : 0
     downAt.current = null
     if ((d?.type === 'pan' || d?.type === 'move' || d?.type === 'houseTurn') && moved > 4) settle()
     // Space and drag only ever pans: nothing is clicked, even if Space lifted first.
@@ -2284,7 +2291,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       if (say) notify(say)
     }
     if (e.button !== 0 || moved > 4 || (d && d.type !== 'pan')) return
-    clickAt(W(sx, sy), snapFree(e), e.shiftKey)
+    clickAt(shaky ? shaky.world : W(sx, sy), snapFree(e), e.shiftKey)
   }
 
   /** A click on the plan at a point (or the press and the release of a drag that draws), with snapping held off or not. */
@@ -2388,15 +2395,16 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         // them: one nobody has named yet takes the card's type, and what is typed next is its name.
         if (type && stillToName(existing)) commit(p => setRoomType(p, existing.id, type))
         select({ type: 'room', id: existing.id })
-        if (!touch?.phone) askName(existing.id)
+        // Only a room still to be named takes the cursor; a named one keeps the keyboard for shortcuts.
+        askNameIfUnnamed(usePlan.getState().plan!.rooms.find(r => r.id === existing.id), !!touch?.phone)
         notify(null)
         return
       }
       commit(p => (type ? addRoom(p, level, world, suggestedRoomName(p, type), type) : addRoom(p, level, world, nextRoomName(p))))
       const created = usePlan.getState().plan!.rooms.at(-1)
       if (created) select({ type: 'room', id: created.id })
-      // What is typed next names it (a phone would only have its keyboard cover the plan).
-      if (created && !touch?.phone) askName(created.id)
+      // What is typed next names one still called "Room 3"; one the card's type named keeps the keyboard.
+      askNameIfUnnamed(created, !!touch?.phone)
       notify(null)
       // A new room asks its level's floor type once, or offers a retaining wall where it cuts or fills.
       if (created) roomMade(created.id)
@@ -2746,6 +2754,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     // Drawn by a face, the length is that face's: say so.
     if (byFace && before === chain) lines.push(`along the ${faceWord(wallFace)}`)
     if (before.length > 1) lines.push(`Total ${fmtMm(polylineLength(before) + len)} mm`)
+    // Snapped to another level's faint wall: say whose, as the snap marker alone didn't.
+    if (cursor?.on) lines.push(`to the ${cursor.on}`)
     return tag(b, lines)
   }
 
@@ -3484,7 +3494,11 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             dragKind === 'areaVertex' ||
             dragKind === 'roofVertex' ||
             dragKind === 'furniture') && (
-          <SnapMarker p={S(cursor.p)} kind={cursor.kind} />
+          <>
+            <SnapMarker p={S(cursor.p)} kind={cursor.kind} faint={!!cursor.on} />
+            {/* Another level's wall, before a line is being drawn (its tag says so then). */}
+            {cursor.on && !previewWall && !outlinePreview && tag(cursor.p, [cursor.on])}
+          </>
         )}
       </svg>
       {comments.pins}
@@ -3559,7 +3573,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             text={viewOnly
               ? (readHint ?? VIEW_HINT[touch?.phone ? 'phone' : 'desk'])
               : forTouch(
-                  sections.hint ??
+                  (sections.hint ??
                     brush.hint ??
                     (site.active
                       ? site.hint
@@ -3571,7 +3585,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
                             ? onPlaceTab
                               ? PLACE_SELECT_HINT
                               : EARTH_SELECT_HINT
-                            : (rectRoom.hint ?? sk.hint ?? ld.hint ?? (tool === 'area' && groundTabs && areaDefault === 'driveway' ? DRIVEWAY_HINT : HINTS[tool]))),
+                            : (rectRoom.hint ?? sk.hint ?? ld.hint ?? (tool === 'area' && groundTabs && areaDefault === 'driveway' ? DRIVEWAY_HINT : HINTS[tool])))) +
+                    // A drag draws with this tool: say how the plan moves instead.
+                    (!site.active && !brush.active && !flow.active && !guarded && dragDraws({ tool, wallMode, sketchMode, sectionLine: sections.active }) ? ` ${PAN_WHILE_DRAWING}` : ''),
                 )}
           />
         )}
@@ -3620,10 +3636,12 @@ function useRestedWhile(value: string, hold: boolean): string {
   return hold ? kept : value
 }
 
-function SnapMarker({ p, kind }: { p: Vec2; kind: string }) {
+/** Where the pointer snapped: a square on a corner, a diamond on a wall, dashed for another level's faint wall. */
+function SnapMarker({ p, kind, faint = false }: { p: Vec2; kind: string; faint?: boolean }) {
   const [x, y] = p
-  if (kind === 'end') return <rect className="snap" x={x - 5} y={y - 5} width={10} height={10} />
-  if (kind === 'wall') return <path className="snap" d={`M${x} ${y - 6}L${x + 6} ${y}L${x} ${y + 6}L${x - 6} ${y}Z`} />
+  const cls = faint ? 'snap faint' : 'snap'
+  if (kind === 'end') return <rect className={cls} x={x - 5} y={y - 5} width={10} height={10} />
+  if (kind === 'wall') return <path className={cls} d={`M${x} ${y - 6}L${x + 6} ${y}L${x} ${y + 6}L${x - 6} ${y}Z`} />
   return <path className="snap cross" d={`M${x - 5} ${y}H${x + 5}M${x} ${y - 5}V${y + 5}`} />
 }
 

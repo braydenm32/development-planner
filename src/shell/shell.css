@@ -957,8 +957,11 @@ button.chip:hover .chip-label {
   white-space: normal;
 }
 
-/* The hint's own link (Go to Design, where the plan only reads the house) takes a click; the rest lets it through to the plan. */
-.app-shell .readout button.link {
+/* The hint is a card over the plan, and the compass a disc: each takes its own clicks, so a click
+   on one never draws on the plan hidden under it. So does the hint's own link (Go to Design). */
+.app-shell .readout,
+.app-shell .readout button.link,
+.app-shell .plan-compass {
   pointer-events: auto;
 }
 

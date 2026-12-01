@@ -12,9 +12,21 @@ export function Select<T extends string | number>({
 }: {
   label: string
   value: T
-  options: { id: T; label: string }[]
+  /** `group`: options in a row with the same group go under it as a heading (each level's rooms, say). */
+  options: { id: T; label: string; group?: string }[]
   onChange: (v: T) => void
 }) {
+  const option = (o: { id: T; label: string }) => (
+    <option key={String(o.id)} value={String(o.id)}>
+      {o.label}
+    </option>
+  )
+  const groups: { group: string; options: typeof options }[] = []
+  for (const o of options) {
+    const last = groups[groups.length - 1]
+    if (last && last.group === o.group) last.options.push(o)
+    else groups.push({ group: o.group ?? '', options: [o] })
+  }
   return (
     <label className="num">
       <span>
@@ -27,11 +39,15 @@ export function Select<T extends string | number>({
           if (o) onChange(o.id)
         }}
       >
-        {options.map(o => (
-          <option key={String(o.id)} value={String(o.id)}>
-            {o.label}
-          </option>
-        ))}
+        {groups.map(g =>
+          g.group ? (
+            <optgroup key={`g:${g.group}`} label={g.group}>
+              {g.options.map(option)}
+            </optgroup>
+          ) : (
+            g.options.map(option)
+          ),
+        )}
       </select>
     </label>
   )

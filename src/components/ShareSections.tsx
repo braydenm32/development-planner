@@ -9,7 +9,7 @@ import { fitsBed, leastWidth, thinnest, type PrintInput, type PrintSettings } fr
 import { aroundHouseVolume, LITRE, partGroups, plasticOf, scaleThatFits, scaleUnder, type PartGroup } from '../print/fit'
 import { pointAtParts, usePrintHover } from '../print/hover'
 import { planPages } from '../share/pages'
-import { autoFloorScale, FLOOR_SCALES, floorScaleOf, sheetFrame, type FloorScale, type Paper } from '../share/plans'
+import { autoFloorScale, FLOOR_SCALES, floorScaleCutOff, floorScaleOf, sheetFrame, type FloorScale, type Paper } from '../share/plans'
 import { projectsNow } from '../projects/session'
 import { showToast } from '../safety/store'
 import { keepStripSection } from '../sectionStrip/keep'
@@ -294,10 +294,48 @@ export function PlansContents({ children }: { children?: ReactNode }) {
 
 const scaleLabel = (s: FloorScale) => (s === 'auto' ? 'Auto' : `1:${s}`)
 
-/** The scale of the floor and roof plans: Auto fits them all at one scale; a picked scale prints that, and says when it won't fit. */
-export function FloorScaleSelect(p: Pick<PdfInput, 'plan' | 'up' | 'paper' | 'pdfFurniture' | 'floorScale'> & { onFloorScale: (s: FloorScale) => void }) {
+type FloorScaleInput = Pick<PdfInput, 'plan' | 'up' | 'paper' | 'pdfFurniture' | 'floorScale'>
+
+/** The scale Auto prints at, and the sheets the picked scale would really cut off. */
+function useFloorScaleFit(p: FloorScaleInput) {
   const picked = p.floorScale ?? 'auto'
   const auto = useMemo(() => autoFloorScale(p.plan, p.up, sheetFrame(p.paper).area, p.pdfFurniture), [p.plan, p.up, p.paper, p.pdfFurniture])
+  const cut = useMemo(
+    () => (picked === 'auto' || picked >= auto ? [] : floorScaleCutOff(p.plan, p.up, sheetFrame(p.paper).area, picked, p.pdfFurniture)),
+    [picked, auto, p.plan, p.up, p.paper, p.pdfFurniture],
+  )
+  return { picked, auto, cut }
+}
+
+/** "the Main level plan", "the Ground floor and Upper floor plans and the roof plan". */
+function cutOffSheets(names: string[]): string {
+  const floors = names.filter(n => n !== 'roof')
+  const parts = []
+  if (floors.length) parts.push(`the ${floors.length === 1 ? floors[0] : `${floors.slice(0, -1).join(', ')} and ${floors[floors.length - 1]}`} plan${floors.length === 1 ? '' : 's'}`)
+  if (names.includes('roof')) parts.push('the roof plan')
+  return parts.join(' and ')
+}
+
+/**
+ * Under the plan set's buttons: a picked scale that would cut a plan off says which, and what Auto
+ * prints at. It sits below Download, so the button doesn't move when it shows.
+ */
+export function FloorScaleNote(p: FloorScaleInput) {
+  const { picked, auto, cut } = useFloorScaleFit(p)
+  if (picked === 'auto' || !cut.length) return null
+  return (
+    <p className="muted small pdf-scale-note">
+      At 1:{picked} {cutOffSheets(cut)} won’t fit on the {p.paper} sheet and will be cut off at the edges. Auto prints them at 1:{auto}.
+    </p>
+  )
+}
+
+/**
+ * The scale of the floor and roof plans: Auto fits them all at one scale; a picked scale prints
+ * that, and says when it won't fit (`note`: the note shows here; the plan set puts it under its button).
+ */
+export function FloorScaleSelect(p: FloorScaleInput & { onFloorScale: (s: FloorScale) => void; note?: boolean }) {
+  const { picked, auto } = useFloorScaleFit(p)
   return (
     <>
       <label className="pdf-paper">
@@ -310,11 +348,7 @@ export function FloorScaleSelect(p: Pick<PdfInput, 'plan' | 'up' | 'paper' | 'pd
           ))}
         </select>
       </label>
-      {picked !== 'auto' && picked < auto && (
-        <p className="muted small pdf-scale-note">
-          At 1:{picked} the house is bigger than the {p.paper} sheet, so the floor plans will be cut off at its edges. Auto prints them at 1:{auto}.
-        </p>
-      )}
+      {p.note !== false && <FloorScaleNote {...p} />}
     </>
   )
 }
@@ -404,10 +438,11 @@ export function PdfPlans(p: PdfInput & { onLeaveOut: (keys: string[]) => void; o
             ))}
           </select>
         </label>
-        <FloorScaleSelect {...p} />
+        <FloorScaleSelect {...p} note={false} />
         <button className="secondary" onClick={downloadPdf} disabled={ticked === 0}>
           Download PDF
         </button>
+        <FloorScaleNote {...p} />
       </div>
       {pdfError && <p className="error">{pdfError}</p>}
       <PlansContents />

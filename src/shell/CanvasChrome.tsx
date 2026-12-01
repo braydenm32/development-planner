@@ -36,7 +36,7 @@ import { removePickedFeature, useSelectedFeature } from '../site/picked'
 import { featureName } from '../site/model'
 import { useSiteStore } from '../site/store'
 import { hasToolCard } from './toolCard'
-import { pickEarthworksTool, toolCardLabel } from './toolHome'
+import { pickEarthworksTool, toolCardLabel, toolDone } from './toolHome'
 import { useOnGroundTabs } from './parts'
 import { lazily } from './lazily'
 import type { Loaded } from './useSite'
@@ -376,7 +376,7 @@ export function ToolCard({ compact = false }: { compact?: boolean }) {
             {open ? 'Hide options' : 'Options'}
           </button>
         )}
-        <button className="plain small" onClick={() => usePlan.getState().setTool('select')} title="Back to Select (V)">
+        <button className="plain small" onClick={toolDone} title="Back to Select (V)">
           Done
         </button>
       </header>

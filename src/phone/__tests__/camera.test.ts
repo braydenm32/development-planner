@@ -143,6 +143,41 @@ describe('the presets', () => {
     expect(elevationOf(desk)).toBeGreaterThanOrEqual(0)
   })
 
+  it('looking down from a street above the house, stands back until the front fits the lens it has there', () => {
+    // The street 4 m above the floor: Street view looks down at the house, so the 3D view keeps
+    // its own 40° lens, not the wide one it has looking level. Measured as if it had that, it
+    // stood about 7 m from the garage door and saw a door and a strip of wall.
+    const floor = frame.target[1] - 1.5
+    const up: Frame = { ...frame, ground: () => floor + 4, streetEdge: 14, houseEdge: 5, width: 12.2, top: floor + 6 }
+    const aspect = 1.9
+    const p = presetPose('street', up, 40, aspect)
+    // The lens the view will have there, and what it shows (levelLens: a picture height of 1).
+    const o = offset(p)
+    const lens = levelLens(toSpherical(o).phi, 40, 1)
+    const v = Math.tan((lens.fov / 2) * DEG)
+    const rise = 2 * v * lens.rise
+    const len = Math.hypot(...o)
+    const fwd: Vec3 = [-o[0] / len, -o[1] / len, -o[2] / len]
+    const right: Vec3 = [-fwd[2], 0, fwd[0]].map(x => x / Math.hypot(fwd[0], fwd[2])) as Vec3
+    const upv: Vec3 = [right[1] * fwd[2] - right[2] * fwd[1], right[2] * fwd[0] - right[0] * fwd[2], right[0] * fwd[1] - right[1] * fwd[0]]
+    const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    // The front of the house: the street is north (-z), its face 5 m that way from the middle.
+    const z = frame.target[2] - 5
+    for (const x of [frame.target[0] - 6.1, frame.target[0] + 6.1])
+      for (const y of [floor, floor + 6]) {
+        const d: Vec3 = [x - p.position[0], y - p.position[1], z - p.position[2]]
+        const ahead = dot(d, fwd)
+        expect(Math.abs(dot(d, right) / ahead)).toBeLessThanOrEqual(v * aspect)
+        expect(dot(d, upv) / ahead).toBeLessThanOrEqual(v + rise)
+        expect(dot(d, upv) / ahead).toBeGreaterThanOrEqual(-v + rise)
+      }
+    // It looks down at the house from eye height on the street side, no further than across the road.
+    expect(p.position[1]).toBeCloseTo(floor + 4 + EYE_HEIGHT, 6)
+    expect(p.target[1]).toBeLessThan(p.position[1])
+    expect(Math.hypot(o[0], o[2])).toBeLessThanOrEqual(14 + STREET_REACH + 1e-6)
+    expect(bearingOf(p)).toBeCloseTo(0, 6)
+  })
+
   it('open framed on the house, not the block, from a little above and off square', () => {
     const p = presetPose('house', { ...frame, street: 90 }, FOV, 0.56)
     expect(p.target).toEqual(frame.target)
