@@ -165,8 +165,11 @@ function stretchDrive(plan: Plan, area: Area, to: Placement, site: SiteFrame): {
   const length = lengthOf(line)
   if (length < 1e-6) return null
   const carry = (q: Vec2): Vec2 => toSite(fromSite(q, plan.placement, o), to, o)
+  const before = houseOutlines(plan).map(r => r.map(p => toSite(p, plan.placement, o)))
   const moved = ends.poly.map(q => {
-    const t = Math.min(1, Math.max(0, 1 - chainage(q, line) / length))
+    // Corners up against the house go with it; the rest by how near the garage end they are along the drive.
+    const atHouse = before.some(r => pointInPolygon(q[0], q[1], r) || r.some((a, i) => closestOnSegment(q, a, r[(i + 1) % r.length]).dist <= TOUCH_HOUSE))
+    const t = atHouse ? 1 : Math.min(1, Math.max(0, 1 - chainage(q, line) / length))
     const m = carry(q)
     return [q[0] + (m[0] - q[0]) * t, q[1] + (m[1] - q[1]) * t] as Vec2
   })
@@ -175,7 +178,6 @@ function stretchDrive(plan: Plan, area: Area, to: Placement, site: SiteFrame): {
   const a1 = signedArea(moved)
   if (Math.sign(a0) !== Math.sign(a1) || Math.abs(a1) < 0.5) return { why: 'short' }
   // Through the house: further into its outline than it was.
-  const before = houseOutlines(plan).map(r => r.map(p => toSite(p, plan.placement, o)))
   const now = houseOutlines(plan).map(r => r.map(p => toSite(p, to, o)))
   if (intoHouse(moved, now) > intoHouse(ends.poly, before) + INTO_HOUSE) return { why: 'house' }
   const next: Plan = { ...plan, placement: to, areas: plan.areas.map(a => (a.id === area.id ? { ...a, pts: moved.map(q => fromSite(q, to, o)) } : a)) }

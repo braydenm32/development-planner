@@ -269,8 +269,8 @@ function cantCheck(line: DriveLine, kerb: Kerb | null): Pick<CheckResult, 'statu
   if (line.why === 'battle-axe')
     return {
       status: 'unknown',
-      value: 'The crossing is at the end of the access handle',
-      note: 'On a battle-axe lot the drive meets the street at the end of the handle, which the survey leaves out. Check it against the council’s crossing drawing.',
+      value: 'Say where the drive meets the street, at the end of the access handle',
+      note: 'On a battle-axe lot the drive meets the street at the end of the handle. Draw the drive down the handle to the street, or if the survey leaves the handle out, type how far past the drive’s end the street is under Design › Driveway, and this is checked there.',
     }
   // The same wait as the setbacks': Checks asks which side in the first row that needs it.
   if (line.why === 'no-street-side') return { status: 'unknown', value: 'Pick the street side', note: NEED_FRONT }

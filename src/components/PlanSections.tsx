@@ -5,13 +5,13 @@
 import { kindPatch } from '../plan/areaLevel'
 import { AreaLevelFields } from './AreaFields'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { DRIVE_RUN, driveVerdict, drivewayGrade, gradeText, MAX_CROSS_FALL, MAX_DRIVE_GRADE } from '../lib/drape'
+import { DRIVE_RUN, driveVerdict, gradeText, MAX_CROSS_FALL, MAX_DRIVE_GRADE } from '../lib/drape'
 import { driveHeadline, type DriveCrossing } from '../checks/crossing'
 import { moveHouseTo } from './houseMove'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
-import { driveEndPoints, driveLevelsOf, garageRL, streetRL } from '../plan/driveway'
+import { driveEndPoints, driveLevelsOf, garageRL, gradeOf, streetRL } from '../plan/driveway'
 import {
   AREA_KINDS,
   areaKind,
@@ -924,7 +924,7 @@ export function DrivewayGrade({ plan, area: a, survey, terrain, earth, crossing 
   // these are the natural ground's grades along it, for comparison.
   const levels = driveLevelsOf(plan, a, ends)
   const levelled = streetRL(levels) !== null || garageRL(plan, levels) !== null
-  const grade = drivewayGrade(levelled ? terrain.grid : (earth?.result.grid ?? terrain.grid), ends.poly, undefined, ends.along)
+  const grade = gradeOf(levelled ? terrain.grid : (earth?.result.grid ?? terrain.grid), ends)
   const tooSteep = !!grade && grade.steepest > MAX_DRIVE_GRADE
   const tilted = !!grade && grade.crossFall > MAX_CROSS_FALL + 1e-6
   // Following the ground, its verdict is the Driveway grade check's, so the panel gives one answer.

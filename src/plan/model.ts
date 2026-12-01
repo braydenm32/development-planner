@@ -284,6 +284,12 @@ export interface Area {
   swapEnds?: boolean
   /** Driveways: it runs across the way the app worked out, a quarter turn round (Design › Driveway › Turn it). Missing means as worked out. */
   turned?: boolean
+  /**
+   * Driveways on a battle-axe lot: how far past its drawn street end it runs on, straight, to the
+   * street (m), down an access handle the survey leaves out (Design › Driveway › Where it meets the
+   * street). Missing means its drawn end is where it meets the street, or the lot's boundary.
+   */
+  streetPast?: number
   /** Driveways: the street levels its footpath crossing is checked against. Missing until one is given. */
   crossing?: CrossingFacts
 }

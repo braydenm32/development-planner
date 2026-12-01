@@ -18,6 +18,11 @@ export interface Ramp {
   /** How much of a balancing shift each end follows: 1 for an end at the floor's slab, 0 (the default) for a fixed level. */
   followA?: number
   followB?: number
+  /**
+   * A ramp that bends: its centreline from `a` to `b`. A point takes the level at the nearest point
+   * on it, by how far along it that is, instead of how far along `u`.
+   */
+  path?: Vec2[]
 }
 
 /** A piece of ground to be levelled, in the survey's local frame. */
@@ -500,15 +505,46 @@ export function prepareEarthworks(
     // batters start from the ramp's edge at the same station.
     const sa = r.a[0] * r.u[0] + r.a[1] * r.u[1]
     const span = r.b[0] * r.u[0] + r.b[1] * r.u[1] - sa
+    const bend = r.path && r.path.length >= 2 ? stationsOf(r.path) : null
     for (let j = 0; j < ny; j++) {
       for (let i = 0; i < nx; i++) {
-        const t = span > 1e-9 ? Math.min(Math.max(((x0 + i * cell) * r.u[0] + (y0 + j * cell) * r.u[1] - sa) / span, 0), 1) : 0
+        const t = bend
+          ? bend([x0 + i * cell, y0 + j * cell])
+          : span > 1e-9
+            ? Math.min(Math.max(((x0 + i * cell) * r.u[0] + (y0 + j * cell) * r.u[1] - sa) / span, 0), 1)
+            : 0
         p.levels[j * nx + i] = za + (zb - za) * t
         p.follow[j * nx + i] = (r.followA ?? 0) + ((r.followB ?? 0) - (r.followA ?? 0)) * t
       }
     }
   })
   return prep
+}
+
+/** For a bent ramp: how far along its centreline (0 to 1) the point on it nearest a point is. */
+function stationsOf(path: Vec2[]): (p: Vec2) => number {
+  const lens = path.slice(1).map((q, i) => Math.hypot(q[0] - path[i][0], q[1] - path[i][1]))
+  const total = lens.reduce((t, l) => t + l, 0)
+  return p => {
+    if (total < 1e-9) return 0
+    let best = Infinity
+    let at = 0
+    let run = 0
+    for (let i = 0; i + 1 < path.length; i++) {
+      const a = path[i]
+      const dx = path[i + 1][0] - a[0]
+      const dy = path[i + 1][1] - a[1]
+      const l2 = dx * dx + dy * dy
+      const t = l2 ? Math.min(1, Math.max(0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
+      const d = Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+      if (d < best - 1e-9) {
+        best = d
+        at = run + t * lens[i]
+      }
+      run += lens[i]
+    }
+    return at / total
+  }
 }
 
 /**
