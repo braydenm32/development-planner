@@ -578,6 +578,12 @@ body:has(.app-shell.phone) {
   pointer-events: auto;
 }
 
+/* The floor chip is a button wherever it shows (Review and Share on a computer too), though the
+   plan's chips that only read take no clicks. */
+.level-chip.phone-level {
+  pointer-events: auto;
+}
+
 .level-chip-button {
   display: flex;
   align-items: center;
