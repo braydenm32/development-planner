@@ -1,8 +1,9 @@
-// The plan's zoom and pan, remembered for each project and each floor, so a reload, Back or a
-// trip to the 3D view comes back to where you were. Like the 3D camera (src/phone/camera.ts) it
-// lives on this device, in localStorage: a phone and a desktop each keep their own, and moving
-// around never counts as an edit to the project. It's written when a gesture or the wheel ends,
-// never on every frame.
+// The plan's zoom and pan, remembered for each project, so a reload, Back or a trip to the 3D
+// view comes back to where you were. One view serves every floor: switching level leaves the
+// plan where it is on screen (src/plan/holdStill.ts). Like the 3D camera (src/phone/camera.ts)
+// it lives on this device, in localStorage: a phone and a desktop each keep their own, and
+// moving around never counts as an edit to the project. It's written when a gesture or the
+// wheel ends, never on every frame.
 //
 // Also here: the zoom step the mouse wheel and the + and − buttons take, and the buttons' orders.
 
@@ -18,14 +19,16 @@ export interface SavedPlanView {
   k: number
 }
 
-/** A floor's view: where it was left, or a fit (Fit house, Fit block) that frames afresh. */
+/** The plan's view: where it was left, or a fit (Fit house, Fit block) that frames afresh. */
 export type LevelView = SavedPlanView | { fit: 'house' | 'block' }
 
+/**
+ * What is kept for a project. Version 1 kept a view for each floor as well as the last one
+ * saved (`last`); a version 1 record is read as its `last`, the view the person saw last.
+ */
 interface Stored {
-  version: 1
-  levels: Record<string, LevelView>
-  /** The view saved last, on whichever floor: a floor not looked at yet opens here. */
-  last?: LevelView
+  version: 2
+  view?: LevelView
 }
 
 interface Store {
@@ -57,50 +60,58 @@ function valid(v: unknown): LevelView | null {
   return null
 }
 
-function read(project: string, s: Store | null): Stored {
-  const had = memory.get(project)
-  if (had) return had
-  const out: Stored = { version: 1, levels: {} }
+/** A kept record, of either version, as the one view it holds (null: none, or unreadable). */
+export function readStored(raw: string | null): LevelView | null {
   try {
-    const raw = s?.getItem(keyOf(project))
-    const p = raw ? (JSON.parse(raw) as Partial<Stored>) : null
-    if (p && p.version === 1 && p.levels && typeof p.levels === 'object') {
-      for (const [level, v] of Object.entries(p.levels)) {
-        const ok = valid(v)
-        if (ok) out.levels[level] = ok
-      }
+    const p = raw ? (JSON.parse(raw) as { version?: number; view?: unknown; last?: unknown; levels?: Record<string, unknown> } | null) : null
+    if (!p || typeof p !== 'object') return null
+    if (p.version === 2) return valid(p.view)
+    if (p.version === 1) {
       const last = valid(p.last)
-      if (last) out.last = last
+      if (last) return last
+      // No last view: the first floor's that reads.
+      for (const v of Object.values(p.levels && typeof p.levels === 'object' ? p.levels : {})) {
+        const ok = valid(v)
+        if (ok) return ok
+      }
     }
   } catch {
     // Unreadable: start afresh.
   }
+  return null
+}
+
+function read(project: string, s: Store | null): Stored {
+  const had = memory.get(project)
+  if (had) return had
+  let raw: string | null = null
+  try {
+    raw = s?.getItem(keyOf(project)) ?? null
+  } catch {
+    // Blocked: nothing kept.
+  }
+  const view = readStored(raw)
+  const out: Stored = view ? { version: 2, view } : { version: 2 }
   memory.set(project, out)
   return out
 }
 
-/** Whether a floor's view is where it was left (not a fit). */
+/** Whether a view is where the plan was left (not a fit). */
 export const isPlace = (v: LevelView | null | undefined): v is SavedPlanView => !!v && 'k' in v
 
-/**
- * The view to open a floor at: its own, or (for a floor not looked at yet) the last one saved
- * in the project. `own` asks for the floor's own only. Null when there's none: it fits, as before.
- */
-export function loadPlanView(project: string, level: string, own = false, s: Store | null = device()): LevelView | null {
-  const st = read(project, s)
-  return st.levels[level] ?? (own ? null : (st.last ?? null))
+/** The view to open a project's plan at. Null when there's none: it fits, as before. */
+export function loadPlanView(project: string, s: Store | null = device()): LevelView | null {
+  return read(project, s).view ?? null
 }
 
 const round = (v: LevelView): LevelView => (isPlace(v) ? { cx: Math.round(v.cx * 1000) / 1000, cy: Math.round(v.cy * 1000) / 1000, k: Math.round(v.k * 1000) / 1000 } : v)
 
-const same = (a: LevelView | undefined, b: LevelView) => !!a && JSON.stringify(a) === JSON.stringify(b)
-
-/** Remember a floor's view. Returns whether anything changed (nothing is written when it's the same). */
-export function savePlanView(project: string, level: string, v: LevelView, s: Store | null = device()): boolean {
+/** Remember a project's view. Returns whether anything changed (nothing is written when it's the same). */
+export function savePlanView(project: string, v: LevelView, s: Store | null = device()): boolean {
   const st = read(project, s)
   const r = round(v)
-  if (same(st.levels[level], r) && same(st.last, r)) return false
-  const next: Stored = { version: 1, levels: { ...st.levels, [level]: r }, last: r }
+  if (st.view && JSON.stringify(st.view) === JSON.stringify(r)) return false
+  const next: Stored = { version: 2, view: r }
   memory.set(project, next)
   try {
     s?.setItem(keyOf(project), JSON.stringify(next))
@@ -110,7 +121,7 @@ export function savePlanView(project: string, level: string, v: LevelView, s: St
   return true
 }
 
-/** Forget a project's views, so its plan fits afresh. */
+/** Forget a project's view, so its plan fits afresh. */
 export function forgetPlanViews(project: string, s: Store | null = device()): void {
   memory.delete(project)
   try {
@@ -121,12 +132,12 @@ export function forgetPlanViews(project: string, s: Store | null = device()): vo
 }
 
 // A fit asked for (Fit house, Fit block, or a review that moved the house) is remembered as a
-// fit for the floor showing, so the plan opens framed the same way next time. A project
-// opening (its plan loading) isn't one: it opens where it was left.
+// fit, so the plan opens framed the same way next time. A project opening (its plan loading)
+// isn't one: it opens where it was left.
 usePlan.subscribe((s, prev) => {
   if (s.fitToken === prev.fitToken || s.plan !== prev.plan || !s.plan) return
   const id = projectsNow().currentId
-  if (id) savePlanView(id, s.activeLevel, { fit: s.fitTarget })
+  if (id) savePlanView(id, { fit: s.fitTarget })
 })
 
 // ---------------------------------------------------------------------------
