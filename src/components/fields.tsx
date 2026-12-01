@@ -60,6 +60,8 @@ interface NumProps {
   tidy?: (typed: string) => string
   /** The range in words, said instead of "Max 44 °" when the value is outside it. */
   range?: string
+  /** 0 means nothing is set: the box is then empty with these words in grey ("Not set"), and emptying it sets 0. */
+  unset?: string
 }
 
 /**
@@ -67,7 +69,7 @@ interface NumProps {
  * where a bare number is mm and "0.9" or "9m" are metres (said back as "= 900 mm" while typing). A value
  * that can't be used stays in the box, in red with a reason, until it's fixed or Esc puts the old one back.
  */
-export function Num({ label, value, unit, onCommit, min, max, check, decimals, tidy, range }: NumProps) {
+export function Num({ label, value, unit, onCommit, min, max, check, decimals, tidy, range, unset }: NumProps) {
   const exact = decimals !== undefined
   const show = (v: number) =>
     exact
@@ -77,7 +79,7 @@ export function Num({ label, value, unit, onCommit, min, max, check, decimals, t
         : unit === '°'
           ? v.toFixed(1)
           : v.toFixed(2)
-  const shown = show(value)
+  const shown = unset !== undefined && value === 0 ? '' : show(value)
   // Once something is typed, the box shows that; until then the current value, so an Undo made
   // from the box shows in it, and leaving it untouched changes nothing.
   const [editing, setEditing] = useState<string | null>(null)
@@ -92,7 +94,9 @@ export function Num({ label, value, unit, onCommit, min, max, check, decimals, t
     const r = readNumber(tidy ? tidy(typed) : typed, unit, exact, min, max, check)
     return !r.ok && range && /^(Min|Max) /.test(r.hint) ? { ok: false as const, hint: range } : r
   }
-  const reading = editing === null ? null : read(editing)
+  // An emptied box that can be unset is its own answer, not a number to read.
+  const cleared = unset !== undefined && editing !== null && editing.trim() === ''
+  const reading = editing === null || cleared ? null : read(editing)
   // A box still being typed in only says what it will do; once it's left (or Enter is pressed), a bad value is flagged.
   const bad = reading && !reading.ok && (!focused || tried)
   /** Keep what was typed, if it can be used. */
@@ -100,6 +104,14 @@ export function Num({ label, value, unit, onCommit, min, max, check, decimals, t
     // Left as it was shown: nothing to read, and a value already out of range isn't flagged for a visit.
     if (editing === null || editing === shown) {
       setEditing(null)
+      return true
+    }
+    if (cleared) {
+      setEditing(null)
+      if (value !== 0) {
+        onCommit(0)
+        announce(`${label}: ${unset}`)
+      }
       return true
     }
     const r = read(editing)
@@ -142,6 +154,7 @@ export function Num({ label, value, unit, onCommit, min, max, check, decimals, t
           aria-invalid={bad ? true : undefined}
           aria-describedby={reading && (reading.ok ? reading.said : bad) ? hintId : undefined}
           value={editing ?? shown}
+          placeholder={unset}
           onFocus={() => setFocused(true)}
           // Nothing typed since the value was kept: Undo here is the app's, not the box's own (src/nav/keys.ts).
           data-settled={settled(editing, shown)}
@@ -186,6 +199,7 @@ export function Num({ label, value, unit, onCommit, min, max, check, decimals, t
 export function TextField({ label, value, onCommit, selectOn = 0 }: { label: string; value: string; onCommit: (v: string) => void; selectOn?: number }) {
   const [editing, setEditing] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
+  const cancelled = useRef(false)
   useEffect(() => {
     if (!selectOn) return
     input.current?.focus()
@@ -206,9 +220,23 @@ export function TextField({ label, value, onCommit, selectOn = 0 }: { label: str
         onBlur={() => {
           const t = editing?.trim()
           setEditing(null)
+          if (cancelled.current) {
+            cancelled.current = false
+            return
+          }
           if (t && t !== value) onCommit(t)
         }}
-        onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+        onKeyDown={e => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+          // Esc puts the old text back and leaves the box, as it does in a number box.
+          if (e.key === 'Escape' && editing !== null) {
+            cancelled.current = true
+            const box = e.target as HTMLInputElement
+            const owner = escOwner(box)
+            if (owner) owner.focus()
+            else box.blur()
+          }
+        }}
       />
     </label>
   )

@@ -6,7 +6,7 @@ import type { Vec2 } from '../../lib/geom'
 import { translateSelection } from '../editing'
 import { planarFaces } from '../geometry'
 import { emptyPlan, wallLength, type Plan, type Wall, type WallKind } from '../model'
-import { addLevelAbove, addOpening, addWall, moveJoint, moveWall, setWallKind, setWallLength, wallAlreadyThere, wallStyleAt } from '../ops'
+import { addLevelAbove, addOpening, addWall, drawWall, moveJoint, moveWall, setWallKind, setWallLength, wallAlreadyThere, wallStyleAt } from '../ops'
 import { insideHouse, stillerEnd, wallLengthProblem } from '../wallJoins'
 
 const L = 'level_ground'
@@ -227,5 +227,59 @@ describe('a wall drawn on top of another (LD-33)', () => {
     expect(addWall(p, L, [5, 0], [5, 8], int).walls).toHaveLength(5)
     // A retaining wall can sit under a house wall.
     expect(wallAlreadyThere(p, L, [0, 0], [10, 0], 'retaining')).toBe(false)
+  })
+})
+
+describe('a drawn wall that stops just short of another (a typed length from a clicked start)', () => {
+  /** Spaces more than the bare box has. */
+  const faces = (p: Plan) => planarFaces(p.walls).length - planarFaces(box().walls).length + 1
+
+  it('is joined to the wall it stops inside, so the room forms', () => {
+    // From the west wall, 13 mm short of the east wall's middle: inside its 270 mm thickness.
+    const p = drawWall(box(), L, [0, 4], [9.987, 4], int)
+    const made = p.walls.at(-1)!
+    close(made.a, [0, 4])
+    close(made.b, [10, 4])
+    expect(faces(p)).toBe(2)
+    // As it was drawn, the two sides are one space.
+    expect(faces(addWall(box(), L, [0, 4], [9.987, 4], int))).toBe(1)
+  })
+
+  it('is trimmed back when it runs a little past the wall’s middle', () => {
+    const p = drawWall(box(), L, [0, 4], [10.04, 4], int)
+    close(p.walls.at(-1)!.b, [10, 4])
+    expect(faces(p)).toBe(2)
+  })
+
+  it('keeps its own line when the other wall isn’t square to it', () => {
+    const skew: Plan = { ...box(), walls: [wall('s', [0, 0], [10, 0]), wall('e', [10, 0], [11, 8]), wall('n', [11, 8], [0, 8]), wall('w', [0, 8], [0, 0])] }
+    const p = drawWall(skew, L, [0, 4], [10.49, 4], int)
+    close(p.walls.at(-1)!.b, [10.5, 4])
+  })
+
+  it('pulls in an older wall’s loose end that stops inside the new wall', () => {
+    // An inside wall drawn first, ending 8 mm short of where the cross wall will run.
+    const first = addWall(box(), L, [5, 0], [5, 3.992], int)
+    const p = drawWall(first, L, [0, 4], [10, 4], int)
+    close(by(p, first.walls.at(-1)!.id).b, [5, 4])
+    expect(faces(p)).toBe(3)
+  })
+
+  it('leaves alone an end that is clear of every wall, and one already joined', () => {
+    // 300 mm short of the east wall: a gap that was meant.
+    const gap = drawWall(box(), L, [0, 4], [9.7, 4], int)
+    close(gap.walls.at(-1)!.b, [9.7, 4])
+    // Exactly on the wall: nothing to do, and nothing else moves.
+    const exact = drawWall(box(), L, [0, 4], [10, 4], int)
+    expect(exact.walls.slice(0, 4)).toEqual(box().walls)
+    close(exact.walls.at(-1)!.b, [10, 4])
+  })
+
+  it('never joins a retaining wall, or a wall on another level', () => {
+    // A level with no walls of its own: the ground floor's east wall is not its wall.
+    const other = drawWall(box(), 'level_upper', [0, 4], [9.987, 4], int)
+    close(other.walls.at(-1)!.b, [9.987, 4])
+    const ret = drawWall(box(), L, [0, 4], [9.987, 4], { kind: 'retaining', thickness: 0.2 })
+    close(ret.walls.at(-1)!.b, [9.987, 4])
   })
 })

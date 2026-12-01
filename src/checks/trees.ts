@@ -46,8 +46,33 @@ export function circlePolygon(c: Vec2, r: number, n = 96): Vec2[] {
 
 /** Area where a polygon and a set of polygons overlap: |A| + |∪W| − |A ∪ W|, all exact. */
 export function overlapArea(a: Vec2[], with_: Vec2[][]): number {
-  const ws = with_.filter(w => w.length >= 3)
-  if (a.length < 3 || !ws.length) return 0
+  if (a.length < 3) return 0
+  // Outlines whose box misses A's box can't overlap it, and would only add the same area to both unions.
+  let ax0 = Infinity
+  let ay0 = Infinity
+  let ax1 = -Infinity
+  let ay1 = -Infinity
+  for (const [x, y] of a) {
+    if (x < ax0) ax0 = x
+    if (x > ax1) ax1 = x
+    if (y < ay0) ay0 = y
+    if (y > ay1) ay1 = y
+  }
+  const near = (w: Vec2[]) => {
+    let x0 = Infinity
+    let y0 = Infinity
+    let x1 = -Infinity
+    let y1 = -Infinity
+    for (const [x, y] of w) {
+      if (x < x0) x0 = x
+      if (x > x1) x1 = x
+      if (y < y0) y0 = y
+      if (y > y1) y1 = y
+    }
+    return x0 < ax1 && x1 > ax0 && y0 < ay1 && y1 > ay0
+  }
+  const ws = with_.filter(w => w.length >= 3 && near(w))
+  if (!ws.length) return 0
   const v = Math.abs(signedArea(a)) + unionArea(ws) - unionArea([a, ...ws])
   return v > 1e-6 ? v : 0
 }
@@ -140,6 +165,44 @@ export function zoneCover(at: Vec2, trunk: number, works: Works[], ground?: Work
   const all: Works[] = [...works]
   const dug = ground ? levelChanges(ground.natural, ground.finished, box) : []
   if (dug.length) all.push({ name: 'Cut and fill', polys: dug })
+  // Most edits (an inside wall, a door, a room's name) change nothing near a tree: the same outlines
+  // round the same tree give the answer worked out last time.
+  const key = coverKey(at, trunk, box, all)
+  const kept = coverMemo.get(key)
+  if (kept) return kept
+  const cover = zoneCoverOf(at, tpz, srz, zone, zoneArea, all)
+  if (coverMemo.size >= COVER_MEMO_MAX) coverMemo.clear()
+  coverMemo.set(key, cover)
+  return cover
+}
+
+/** Answers kept by what they were worked out from (a tree, and the outlines that reach its zone's box). */
+const coverMemo = new Map<string, ZoneCover>()
+const COVER_MEMO_MAX = 256
+
+function coverKey(at: Vec2, trunk: number, box: { minX: number; minY: number; maxX: number; maxY: number }, all: Works[]): string {
+  const reaches = (poly: Vec2[]) => {
+    let x0 = Infinity
+    let y0 = Infinity
+    let x1 = -Infinity
+    let y1 = -Infinity
+    for (const [x, y] of poly) {
+      if (x < x0) x0 = x
+      if (x > x1) x1 = x
+      if (y < y0) y0 = y
+      if (y > y1) y1 = y
+    }
+    return x0 <= box.maxX && x1 >= box.minX && y0 <= box.maxY && y1 >= box.minY
+  }
+  const parts: string[] = [`${at[0]},${at[1]},${trunk}`]
+  for (const w of all) {
+    const near = w.polys.filter(reaches)
+    if (near.length) parts.push(`${w.name}:${near.map(poly => poly.map(q => `${q[0]},${q[1]}`).join(' ')).join('/')}`)
+  }
+  return parts.join(';')
+}
+
+function zoneCoverOf(at: Vec2, tpz: number, srz: number, zone: Vec2[], zoneArea: number, all: Works[]): ZoneCover {
   const hits = all.map(w => ({ w, overlap: overlapArea(zone, w.polys) })).filter(x => x.overlap >= 0.01)
   const parts: ZoneCover['parts'] = []
   let covered = 0

@@ -388,9 +388,9 @@ function MapFact({ what }: { what: 'fsr' | 'height' }) {
   return (
     <div className="check-fact">
       {what === 'fsr' ? (
-        <Num label="Floor space ratio from the LEP map" value={value ?? 0} unit=":1" decimals={2} min={0} onCommit={v => setCheckSettings({ lepFsr: v > 0 ? v : undefined })} />
+        <Num label="Floor space ratio from the LEP map" value={value ?? 0} unit=":1" decimals={2} min={0} unset="Not set" onCommit={v => setCheckSettings({ lepFsr: v > 0 ? v : undefined })} />
       ) : (
-        <Num label="Height limit from the LEP map" value={value ?? 0} unit="m" decimals={1} min={0} onCommit={v => setCheckSettings({ lepHeight: v > 0 ? v : undefined })} />
+        <Num label="Height limit from the LEP map" value={value ?? 0} unit="m" decimals={1} min={0} unset="Not set" onCommit={v => setCheckSettings({ lepHeight: v > 0 ? v : undefined })} />
       )}
       <div className="row">
         {fromMap !== null ? (
@@ -462,12 +462,12 @@ function LotFacts({ m, s, council, pathway, open, onToggle }: { m: Measures; s: 
             options={edgeOptions}
             onChange={v => setCheckSettings({ rearEdge: v < 0 ? undefined : v })}
           />
-          <Num label="Lot width at the building line" value={s.lotWidth ?? 0} unit="m" decimals={2} min={0} onCommit={v => setCheckSettings({ lotWidth: v > 0 ? v : undefined })} />
+          <Num label="Lot width at the building line" value={s.lotWidth ?? 0} unit="m" decimals={2} min={0} unset="Not set" onCommit={v => setCheckSettings({ lotWidth: v > 0 ? v : undefined })} />
           {s.lotWidth === undefined && <div className="muted small">Not set: side setbacks show the result for both ways of reading it.</div>}
           <div className="muted small">Survey boundary {m.lotArea.toFixed(1)} m²</div>
           <Num label="Title area" value={s.titleArea ?? m.lotArea} unit="m²" decimals={1} min={1} onCommit={v => setCheckSettings({ titleArea: v })} />
           <Num label="LEP height limit" value={height} unit="m" decimals={1} min={0} onCommit={v => setCheckSettings({ lepHeight: v > 0 ? v : undefined })} />
-          <Num label="LEP floor space ratio" value={lepF?.value ?? 0} unit=":1" decimals={2} min={0} onCommit={v => setCheckSettings({ lepFsr: v > 0 ? v : undefined })} />
+          <Num label="LEP floor space ratio" value={lepF?.value ?? 0} unit=":1" decimals={2} min={0} unset="Not set" onCommit={v => setCheckSettings({ lepFsr: v > 0 ? v : undefined })} />
           {(lepH?.from === 'map' || lepF?.from === 'map') && <div className="muted small">From the NSW planning map for your lot. Type a value to use your own instead.</div>}
         </div>
       )}

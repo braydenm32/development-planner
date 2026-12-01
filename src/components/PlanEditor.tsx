@@ -35,7 +35,7 @@ import {
   addRoof,
   addRoom,
   addStair,
-  addWall,
+  drawWall,
   moveJoint,
   moveWall,
   wallAlreadyThere,
@@ -1011,7 +1011,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const last = chain[chain.length - 1]
     const first = chain[0]
     const closes = chain.length > 1 && Math.hypot(p[0] - first[0], p[1] - first[1]) < 0.002
-    const end: Vec2 = closes ? first : p
+    let end: Vec2 = closes ? first : p
     chainStart.current ??= { plan: usePlan.getState().plan!, level }
     const now = usePlan.getState().plan!
     // Drawn by a face: the run's walls so far take the new corner, and the new wall goes in, as one step.
@@ -1026,7 +1026,13 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       if (step) {
         commit(() => step.plan)
         faceRun.current = step.run
-      } else commit(pl => addWall(pl, level, last, end, style))
+      } else {
+        const to = end
+        commit(pl => drawWall(pl, level, last, to, style))
+        // An end that stopped just short of a wall was joined to it: the run carries on from where the wall now ends.
+        const made = usePlan.getState().plan!.walls.at(-1)
+        if (!closes && made && !now.walls.some(w => w.id === made.id) && Math.hypot(made.b[0] - to[0], made.b[1] - to[1]) < 0.5) end = made.b
+      }
       // A wall that closed round a space made its room in the same step (src/plan/autoRooms.ts): say so.
       const room = roomsMadeNote(now, usePlan.getState().plan!)
       notify(style === wallStyle ? room : `Inside the house, so it’s an internal wall (${Math.round(style.thickness * 1000)} mm). Its Kind can be changed.${room ? ` ${room}` : ''}`)
@@ -1519,8 +1525,27 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     selectPress(world, sx, sy, e)
   }
 
+  /** A press on one of the selected roof's end markers (G, H or the skillion's low side) switches that end. */
+  const roofMarkerPress = (r: Roof, sx: number, sy: number): boolean => {
+    const m = r.type === 'gable' || r.type === 'dutch' || r.type === 'skillion' ? roofMarkers(r).findIndex(p => Math.hypot(S(p)[0] - sx, S(p)[1] - sy) < 11) : -1
+    if (m < 0) return false
+    if (r.type === 'skillion') commit(p => updateRoof(p, r.id, { lowEdge: m }))
+    else {
+      // Two gable ends can't share a corner: a new gable hips its neighbours, and says so.
+      const { gables, hipped } = toggleGable(r.gables, r.pts.length, m)
+      commit(p => updateRoof(p, r.id, { gables }))
+      notify(hipped ? `Two gable ends can’t share a corner, so the ${hipped > 1 ? 'ends either side are' : 'end next to it is'} hipped now.` : null)
+    }
+    return true
+  }
+
   /** A press on the plan with Select, and what it picks or starts to drag: a mouse's at once, a finger's on a tap or a hold. */
   const selectPress = (world: Vec2, sx: number, sy: number, e: SelectPress) => {
+    // The selected roof's end markers sit over the walls' length labels: a press on one is the marker's, not the label's.
+    if (!group && selection?.type === 'roof' && !modKey(e) && !e.shiftKey && !guarded && useDormerPlace.getState().roof !== selection.id) {
+      const r = plan.roofs.find(x => x.id === selection.id)
+      if (r && roofMarkerPress(r, sx, sy)) return
+    }
     // A press on a wall's length types it, there (src/pointer/useDimLabels.tsx).
     if (habits.dimPress(e)) return
     // Ctrl/⌘ and a click adds an item to the group, or takes it out.
@@ -1603,17 +1628,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           drag.current = { type: 'roofVertex', id: r.id, index: i }
           return
         }
-        const m = r.type === 'gable' || r.type === 'dutch' || r.type === 'skillion' ? roofMarkers(r).findIndex(p => Math.hypot(S(p)[0] - sx, S(p)[1] - sy) < 11) : -1
-        if (m >= 0) {
-          if (r.type === 'skillion') commit(p => updateRoof(p, r.id, { lowEdge: m }))
-          else {
-            // Two gable ends can't share a corner: a new gable hips its neighbours, and says so.
-            const { gables, hipped } = toggleGable(r.gables, r.pts.length, m)
-            commit(p => updateRoof(p, r.id, { gables }))
-            notify(hipped ? `Two gable ends can’t share a corner, so the ${hipped > 1 ? 'ends either side are' : 'end next to it is'} hipped now.` : null)
-          }
-          return
-        }
+        if (roofMarkerPress(r, sx, sy)) return
       }
     }
     if (grabTurnHandle(sx, sy)) return
