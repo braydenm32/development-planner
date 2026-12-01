@@ -46,6 +46,9 @@ export function mapChecks(f: PlanningFacts, pathway: Pathway, lot?: Lot): CheckR
     value,
     note,
     source: { clause, confidence, asAt },
+    // A flag on the land itself can't be fixed by drawing: once it's looked into (the report, the
+    // certificate), the person ticks it as checked. A fail (a CDC that can't be used) stays.
+    ...(status === 'warn' ? { confirmable: true, aboutWhat: 'what the planning maps say' } : {}),
   })
   const failed = (k: PlanningFacts['failed'][number]) => f.failed.includes(k)
   const out: CheckResult[] = []
@@ -207,8 +210,8 @@ export function mapChecks(f: PlanningFacts, pathway: Pathway, lot?: Lot): CheckR
       ),
     )
   else if (unmappedFlood)
-    out.push(
-      row(
+    out.push({
+      ...row(
         'flood',
         'Flood planning',
         'unknown',
@@ -217,7 +220,10 @@ export function mapChecks(f: PlanningFacts, pathway: Pathway, lot?: Lot): CheckR
         'Wollongong LEP 2009 cl 5.21',
         'read',
       ),
-    )
+      // No fact typed here answers it: the council's flood certificate does, so it can be ticked once that's in hand.
+      confirmable: true,
+      aboutWhat: 'what the planning maps say',
+    })
   else out.push(row('flood', 'Flood planning', 'pass', 'Not on the flood planning map', 'Nothing on the LEP flood planning map at this lot. The planning certificate is the final word.', 'LEP flood planning map', 'read'))
 
   // Landslide

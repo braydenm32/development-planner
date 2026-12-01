@@ -34,6 +34,7 @@ import { Waiting } from './Waiting'
 import { usePhone } from '../../phone/device'
 import { goToStreetSide } from '../../phone/streetSideWords'
 import { DriveFromSlab } from '../../components/DriveFromSlab'
+import { ConfirmTick } from '../../checks/ConfirmTick'
 import { drawnTwice } from '../../plan/drawnTwice'
 import { removeTheCopy } from '../../plan/twiceActions'
 import { goToFix } from '../../steps/go'
@@ -263,7 +264,7 @@ export function CheckRow({ r, n, placed = false, differ, children }: { r: CheckR
           <span className={`check-dot ${r.status}`} aria-hidden />
         )}
         <span className="check-title">{r.title}</span>
-        <span className={`check-badge ${word}`}>{WORD_TEXT[word]}</span>
+        <span className={`check-badge ${word}`}>{r.confirmed ? 'Confirmed' : WORD_TEXT[word]}</span>
       </button>
       {(r.value || r.limit) && (
         <div className="check-value">
@@ -281,6 +282,7 @@ export function CheckRow({ r, n, placed = false, differ, children }: { r: CheckR
       {differ && <div className="check-differ">{differ}</div>}
       {children}
       {r.tree && r.removable && <TreeRemoval remove={r.status === 'pending'} onChange={v => setTreeRemoval(r.tree!, v)} />}
+      <ConfirmTick r={r} />
       {r.pick?.copy && <RemoveCopy id={r.pick.sel.id} />}
       {open && (
         <div className="check-detail">

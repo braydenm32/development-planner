@@ -120,6 +120,21 @@ describe('checks from the maps', () => {
     expect(da['map:landslide'].status).toBe('warn')
   })
 
+  it('lets the person tick a flag on the land as checked, but never a fail', () => {
+    const f: PlanningFacts = {
+      ...clean(),
+      heritage: [{ name: 'Row Of Shops', kind: 'Item - General', item: '6240', middle: true }],
+      bushfire: [{ name: 'Vegetation Buffer', middle: false }],
+    }
+    const cdc = byId(mapChecks(f, 'cdc'))
+    expect(cdc['map:bushfire'].confirmable).toBe(true)
+    expect(cdc['map:heritage'].confirmable).toBeUndefined()
+    expect(cdc['map:zone'].confirmable).toBeUndefined()
+    expect(byId(mapChecks(f, 'da'))['map:heritage'].confirmable).toBe(true)
+    // Wollongong's flood land isn't on a map: only the council's certificate answers it.
+    expect(byId(mapChecks(clean(), 'cdc'))['map:flood'].confirmable).toBe(true)
+  })
+
   it('warns when the Housing Code doesn’t cover the zone, or the lot is split', () => {
     const f = factsFrom({ zone: { middle: ZONE_ROWS.mangertonEdge, inside: [...ZONE_ROWS.mangertonEdge, ...ZONE_ROWS.mangerton] } })
     const r = byId(mapChecks(f, 'cdc'))['map:zone']

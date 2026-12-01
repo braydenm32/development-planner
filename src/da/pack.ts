@@ -12,6 +12,7 @@ import type { CheckResult, CheckStatus } from '../checks/types'
 import type { Council } from '../checks/councils'
 import { countChecks, countsWords } from '../checks/rules'
 import { groupChecks } from '../checks/topics'
+import { CONFIRMED_PRINT } from '../checks/confirm'
 import type { PlanningFacts } from '../map/planning'
 import { areaKind } from '../plan/model'
 import { PdfDocument, textWidth, wrapText, type Font, type PdfPage, type RGB } from '../share/pdfWriter'
@@ -186,9 +187,12 @@ function coverCells(r: ChecklistRow): Cell[] {
   return [{ text: `${r.title}${r.unverified ? ' *' : ''}` }, { text: STATUS_WORDS[r.status], color: ROW_INK[r.status], font: 'bold' }, { text: r.sheets ?? '' }, { text: r.detail, color: r.status === 'in-pack' ? GREY : INK }]
 }
 
-function checkCells(r: CheckResult): Cell[] {
+export function checkCells(r: CheckResult): Cell[] {
   const why = [r.note, `${r.source.clause} (${r.source.asAt})`].filter(Boolean).join(' ')
-  return [{ text: r.title }, { text: r.value?.replace(/\.$/, '') ?? '' }, { text: r.limit ?? '' }, { text: COMPLIES[r.status], color: COMPLIES_INK[r.status] ?? INK }, { text: why, color: GREY }]
+  // A row the person ticked as checked is theirs to answer for, not a pass by the app.
+  const complies = r.confirmed ? { text: CONFIRMED_PRINT, color: AMBER } : { text: COMPLIES[r.status], color: COMPLIES_INK[r.status] ?? INK }
+  const said = r.confirmed ? [r.confirmed.note ? `Designer’s note: ${r.confirmed.note}` : null, why].filter(Boolean).join(' ') : why
+  return [{ text: r.title }, { text: r.value?.replace(/\.$/, '') ?? '' }, { text: r.limit ?? '' }, complies, { text: said, color: GREY }]
 }
 
 /** A line of the controls table: a group's heading, a control, or a group's controls not drawn yet, folded to one line. */
@@ -402,9 +406,11 @@ function checksSheet(pg: PdfPage, f: SheetFrame, input: DaPackInput, listed: Con
         ? 'No council is switched on, so these are the Housing Code checks for complying development (CDC), not a council’s DA rules. Switch on your council under Review › Checks.'
         : 'No council’s rules are switched on, so the DA rules weren’t checked: switch on your council under Review › Checks.'
     pg.text(x, y - 13, against, { size: 2.8 })
-    const tally = countChecks(input.checks)
+    // The rows the designer confirmed aren't the app's passes: they're counted on their own.
+    const confirmed = input.checks.filter(r => r.confirmed).length
+    const tally = countChecks(input.checks.filter(r => !r.confirmed))
     // Review › Checks' words, zeros too, so "0 to fix" reads as checked rather than left out.
-    const counts = countsWords(tally, true).join(' · ')
+    const counts = [...countsWords(tally, true), ...(confirmed ? [`${confirmed} ${CONFIRMED_PRINT.toLowerCase()}`] : [])].join(' · ')
     pg.text(x, y - 18.5, counts, { size: 2.8, font: 'bold', color: tally.fail ? RED : INK })
     const what =
       !input.council && input.rules === 'cdc'

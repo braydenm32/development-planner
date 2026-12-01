@@ -524,6 +524,23 @@
   margin-left: 17px;
 }
 
+/* "I've checked this" on a row the app can't judge (src/checks/ConfirmTick.tsx). */
+.app-shell .check-confirm {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0 17px;
+}
+
+.app-shell .check-confirm p {
+  margin: 0;
+}
+
+.app-shell .check-confirm label.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .app-shell .lot-facts-body {
   display: grid;
   gap: 6px;
