@@ -1,6 +1,9 @@
-// The one question after a survey import: which side of the block faces the street. The survey
-// doesn't say, and both the checks and the 3D Street view need it, so it's asked once, for the
-// project just made, and never again once answered or put off.
+// The one question after a survey import: which side of the block faces the street. Both the
+// checks and the 3D Street view need it. Where the survey shows it (a kerb, road or footpath drawn
+// along a side, a driveway crossing, a battle-axe handle: src/plan/streetFromSurvey.ts) that side
+// is taken, and said; where it doesn't, the plan asks, once, when the first wall is drawn or the
+// Site area is first opened, and never again once answered or put off. The low side is never
+// taken for the street without asking.
 
 import { create } from 'zustand'
 import type { Survey } from '../lib/survey'
@@ -8,13 +11,17 @@ import { streetBearing } from '../phone/camera'
 import { sideLabel } from '../plan/keyNumbers'
 import type { Placement, Plan } from '../plan/model'
 import { boundaryClearances } from '../plan/placement'
-import { edgeFacing, frontEdgeOf } from '../plan/streetSide'
+import { edgeFacing, frontEdgeOf, withFrontEdge } from '../plan/streetSide'
+import { STREET_CLUE_WORDS, streetFromSurvey, type StreetLine } from '../plan/streetFromSurvey'
+import { usePlan } from '../plan/store'
 import { projectsNow } from '../projects/session'
+import { showToast } from '../safety/store'
+import type { SiteFeature } from '../site/model'
 
 interface StreetAsk {
   /** The project to ask about, until it's answered or put off. */
   project: string | null
-  /** The side (its boundary index) picked on the card or the plan, before it's confirmed: the low side to start. */
+  /** The side (its boundary index) picked on the card or the plan, before it's confirmed: none to start. */
   chosen: number | null
   /** The side the pointer is over, on the card or the plan, shown on the plan. */
   hover: number | null
@@ -28,36 +35,50 @@ interface StreetAsk {
    * reload (or another day) until it's answered or put off with "Not sure yet".
    */
   waiting: string[]
+  /**
+   * The projects it has been put to already (its card opened by itself, or the survey's side
+   * taken), kept in this browser: it's put once, then waits in the plan's question list.
+   */
+  shown: string[]
 }
 
 const KEY = 'street-ask-v1'
+const SHOWN_KEY = 'street-ask-shown-v1'
 
-function loadWaiting(): string[] {
+function loadIds(key: string): string[] {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '[]') as unknown
+    const v = JSON.parse(localStorage.getItem(key) ?? '[]') as unknown
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(-50) : []
   } catch {
     return []
   }
 }
 
-function keepWaiting(ids: string[]): string[] {
-  const waiting = ids.slice(-50)
+function keepIds(key: string, ids: string[]): string[] {
+  const kept = ids.slice(-50)
   try {
-    if (waiting.length) localStorage.setItem(KEY, JSON.stringify(waiting))
-    else localStorage.removeItem(KEY)
+    if (kept.length) localStorage.setItem(key, JSON.stringify(kept))
+    else localStorage.removeItem(key)
   } catch {
     // Kept for this visit only.
   }
-  return waiting
+  return kept
 }
 
-export const useStreetAsk = create<StreetAsk>(() => ({ project: null, chosen: null, hover: null, answering: false, waiting: loadWaiting() }))
+const keepWaiting = (ids: string[]) => keepIds(KEY, ids)
+
+export const useStreetAsk = create<StreetAsk>(() => ({ project: null, chosen: null, hover: null, answering: false, waiting: loadIds(KEY), shown: loadIds(SHOWN_KEY) }))
 
 export const askStreetSide = (project: string | null) => {
   const was = useStreetAsk.getState().waiting
   const waiting = project ? keepWaiting([...was.filter(id => id !== project), project]) : was
   useStreetAsk.setState({ project, chosen: null, hover: null, answering: false, waiting })
+}
+
+/** The question has been put to this project (its card opened by itself, or the survey's side taken): not again. */
+function markShown(project: string) {
+  const was = useStreetAsk.getState().shown
+  if (!was.includes(project)) useStreetAsk.setState({ shown: keepIds(SHOWN_KEY, [...was, project]) })
 }
 /** Answered, or put off: the question goes for the project it was asked about, and the one open. */
 export const streetAsked = () => {
@@ -121,4 +142,46 @@ export function streetChoices(survey: Pick<Survey, 'boundary' | 'origin'>, place
     })
     .filter(c => c.length >= 0.5)
     .sort((x, y) => y.length - x.length)
+}
+
+/** The survey's kerbs, road edges, footpaths and driveway crossings, as lines to read the street side from. */
+export function streetLines(features: Pick<SiteFeature, 'type' | 'geom' | 'edge' | 'layer' | 'label'>[]): StreetLine[] {
+  return features.flatMap((f): StreetLine[] => {
+    if (f.geom.kind === 'point') return []
+    if (f.type === 'kerb') return [{ kind: f.edge ?? 'kerb', pts: f.geom.pts }]
+    // A crossing (crossover, vehicle crossing) drawn as paving.
+    if (f.type === 'paving' && /cross/i.test(`${f.layer ?? ''} ${f.label ?? ''}`)) return [{ kind: 'crossing', pts: f.geom.pts }]
+    return []
+  })
+}
+
+/**
+ * The moment the street side is first needed (the first wall is drawn, or the Site area opened):
+ * once for a project that waits on it. Where the survey shows the side, it's taken, as one undo
+ * step, and said ('set'); where it doesn't, the question is to open ('ask'). Null when it isn't
+ * waiting, or has been put already.
+ */
+export function settleStreetSide(survey: Pick<Survey, 'boundary' | 'origin'>, features: Pick<SiteFeature, 'type' | 'geom' | 'edge' | 'layer' | 'label'>[]): 'set' | 'ask' | null {
+  const plan = usePlan.getState().plan
+  const project = projectsNow().currentId
+  const st = useStreetAsk.getState()
+  if (!plan || !project || frontEdgeOf(plan, survey.boundary) !== undefined) return null
+  if (!(st.project === project || st.waiting.includes(project)) || st.shown.includes(project)) return null
+  markShown(project)
+  const found = streetFromSurvey(survey.boundary, streetLines(features))
+  if (!found) return 'ask'
+  usePlan.getState().commit(p => withFrontEdge(p, found.edge))
+  const after = usePlan.getState().plan
+  streetAsked()
+  const side = streetChoices(survey, plan.placement, 0).find(c => c.index === found.edge)?.label.toLowerCase() ?? 'that side'
+  showToast({
+    text: `The street is taken as the ${side}, from ${STREET_CLUE_WORDS[found.from]}. Change it any time in Site › Block.`,
+    undo: () => {
+      if (usePlan.getState().plan !== after) return
+      usePlan.getState().undo()
+      // Undone: the question waits in the plan's list again, to answer there.
+      askStreetSide(project)
+    },
+  })
+  return 'set'
 }

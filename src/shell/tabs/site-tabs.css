@@ -11,6 +11,18 @@
   text-align: right;
 }
 
+/* Under it while it's not set: what Street view in 3D looks from meanwhile. */
+.app-shell .stats .street-side-unset {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: right;
+  white-space: normal;
+}
+
 .app-shell .stats dt label {
   cursor: pointer;
 }

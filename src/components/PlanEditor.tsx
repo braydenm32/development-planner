@@ -130,7 +130,7 @@ import { EmptyPlanCard } from '../phone/EmptyPlanCard'
 import { fitName, PHONE_LABELS_K, useLabelDeclutter } from './declutter'
 import { navigate, useRouter } from '../nav/router'
 import { readsTheHouse, tabRoute } from '../nav/route'
-import { chooseStreetEdge, edgeNear, hoverStreetEdge, streetChoices, useStreetAsk, useStreetAskOpen } from '../start/streetQuestion'
+import { chooseStreetEdge, edgeNear, hoverStreetEdge, useStreetAsk, useStreetAskOpen } from '../start/streetQuestion'
 import { onNaturalGround, roomFloorNote } from '../plan/floorTypes'
 import { CostsPlanLayer } from '../costs/PlanHighlight'
 import { ChecksPlanLayer } from '../checks/ChecksPlanLayer'
@@ -156,6 +156,8 @@ import { continuesRun, DRAW_SLOP, dragDraws, pastSlop } from '../pointer/dragDra
 import { startSectionLine, useSections } from '../sections/store'
 import { faceGuides } from '../pointer/faceSnap'
 import { openingGapDims } from '../pointer/openingGaps'
+import { frontEdgeOf } from '../plan/streetSide'
+import { StreetMark } from './StreetMark'
 
 // Best spot on the block (src/bestspot) brings its search with it: fetched when the Key is first
 // opened or a search has a result to draw (src/shell/lazily.tsx).
@@ -382,14 +384,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     ) : null
   // One thing at a time: the next-step tip waits while the street question is up.
   const askingStreet = useStreetAskOpen(plan, survey.boundary)
-  // While it's asked, the side picked (the low side to start) and the one pointed at show on the block.
+  // While it's asked, the side picked (none to start) and the one pointed at show on the block.
   const streetPicked = useStreetAsk(s => s.chosen)
   const streetHover = useStreetAsk(s => s.hover)
-  const streetLow = useMemo(() => {
-    if (!askingStreet) return null
-    const cs = streetChoices(survey, plan.placement, terrain.stats.fallBearing)
-    return (cs.find(c => c.low) ?? cs[0])?.index ?? null
-  }, [askingStreet, survey, plan.placement, terrain.stats.fallBearing])
+  const streetEdge = frontEdgeOf(plan, survey.boundary)
   /** A press on a side of the block while the street question is up: a click (not a drag) picks it. */
   const streetPress = useRef<number | null>(null)
   const newRetaining = useRetaining(s => s.newWall)
@@ -3101,12 +3099,14 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {site.backdrop}
         {/* Site */}
         <path className="site-boundary" d={path(underlay.boundary)} />
+        {/* The street side, once it's set: "Street" outside the side that faces it. */}
+        {!askingStreet && streetEdge !== undefined && <StreetMark pts={underlay.boundary.map(S)} edge={streetEdge} />}
         {askingStreet &&
           frame &&
           // A phone answers the street question in View (PH-15), so the side picked shows there too.
           (!viewOnly || touch?.phone) &&
-          [streetHover, streetPicked ?? streetLow].map((i, k) => {
-            if (i === null || i === undefined || (k === 0 && i === (streetPicked ?? streetLow))) return null
+          [streetHover, streetPicked].map((i, k) => {
+            if (i === null || i === undefined || (k === 0 && i === streetPicked)) return null
             const a = S(underlay.boundary[i])
             const b = S(underlay.boundary[(i + 1) % underlay.boundary.length])
             return <line key={k} className={`street-edge${k === 1 ? ' picked' : ''}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />
