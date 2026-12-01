@@ -220,6 +220,17 @@ export const fileSafe = (s: string) =>
     .replace(/^-|-$/g, '') || 'part'
 
 /**
+ * A backup's file name: the project's name and when it was made, to the minute, in this
+ * device's time ("my-house-2026-12-02-0754.project.json"), so backups made on one day don't
+ * collide or take one another's place.
+ */
+export function backupFileName(title: string, at: Date): string {
+  const two = (n: number) => String(n).padStart(2, '0')
+  const stamp = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}`
+  return `${fileSafe(title)}-${stamp}.project.json`
+}
+
+/**
  * What the README beside the STLs says. STL carries no units and no scale, so the note says both:
  * the scale the parts were made at (the same one as in the ZIP's name) and that sizes are millimetres.
  */

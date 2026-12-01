@@ -119,9 +119,10 @@ describe('pulling a tab panel up', () => {
 describe('the street side', () => {
   const { survey, terrain } = loadBlock()
 
-  it('starts on the low side, and says which way that faces', () => {
+  it('starts as not set, and says 3D looks from the low side meanwhile', () => {
     const html = renderToStaticMarkup(<dl><StreetSideField survey={survey} terrain={terrain} /></dl>)
-    expect(html).toMatch(/<option value="auto" selected="">Auto \(low side: north\)<\/option>/)
+    expect(html).toMatch(/<option value="auto" selected="">Not set<\/option>/)
+    expect(words(html)).toContain('Not set yet: Street view in 3D looks from the low side (north) until it is.')
     expect(words(renderToStaticMarkup(<StreetSideLink survey={survey} terrain={terrain} />))).toContain('Street view looks from the north side (the low side, until you set it).')
   })
 

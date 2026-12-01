@@ -84,9 +84,19 @@ export function railGroups(phone = false): RailGroup[] {
   return TOOL_GROUPS.map(id => ({ id, label: GROUP_LABELS[id], tools: DESIGN_RAIL.filter(t => t.group === id && !(phone && t.desk)) })).filter(g => g.tools.length > 0)
 }
 
-/** The tool a group's button shows: the one in hand when it's of this group, else the last one picked from it, else its first. */
-export function shownTool(g: RailGroup, tool: Tool, last: Tool | undefined): ToolDef {
-  return g.tools.find(t => t.id === tool) ?? g.tools.find(t => t.id === last) ?? g.tools[0]
+/**
+ * The tool a group's button shows: the one last picked from its menu, else its first (Wall, for
+ * Draw: the tool a new house starts with). It never changes by itself: a tool picked by its key
+ * shows on a button of its own while it's in hand (heldTool), so the button stays where it was.
+ */
+export function shownTool(g: RailGroup, last: Tool | undefined): ToolDef {
+  return g.tools.find(t => t.id === last) ?? g.tools[0]
+}
+
+/** The tool in hand when it's one of this group's but not the one its button shows: it shows on a button of its own under it. */
+export function heldTool(g: RailGroup, tool: Tool, last: Tool | undefined): ToolDef | null {
+  const shown = shownTool(g, last)
+  return shown.id === tool ? null : (g.tools.find(t => t.id === tool) ?? null)
 }
 
 /** Tools whose options show next to the rail. */

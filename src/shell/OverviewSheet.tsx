@@ -20,6 +20,7 @@ import { balanceWords, checksName, type ChecksHeadline, type CostHeadline } from
 import type { KeyNumbers, RoofNumbers } from './useKeyNumbers'
 import { hoursText, overText as shadowText, type SunFacts } from '../sun/facts'
 import { selectOnPlan } from './useSite'
+import { FLOOR_AREA_SHORT } from '../plan/floorAreaWords'
 
 const ROOF_NAMES = { hip: 'Hip', gable: 'Gable', skillion: 'Skillion', flat: 'Flat', dutch: 'Dutch gable' }
 
@@ -119,9 +120,9 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
               <Group icon="design" title="House" to={at('design', 'rooms')}>
                 <dl className="stats">
                   {n.levels.map(l => (
-                    <FragmentRow key={l.id} label={n.levels.length > 1 ? `Floor area, ${l.name}` : 'Floor area (outside of walls)'} value={m2(l.area)} strong />
+                    <FragmentRow key={l.id} label={n.levels.length > 1 ? `Floor area, ${l.name}` : `Floor area (${FLOOR_AREA_SHORT})`} value={m2(l.area)} strong />
                   ))}
-                  {n.levels.length > 1 && n.floorArea !== null && <FragmentRow label="Floor area, all levels" value={m2(n.floorArea)} strong />}
+                  {n.levels.length > 1 && n.floorArea !== null && <FragmentRow label={`Floor area, all levels (${FLOOR_AREA_SHORT})`} value={m2(n.floorArea)} strong />}
                   {n.levels.some(l => l.rooms > 0) && <FragmentRow label="Rooms total" value={m2(n.levels.reduce((t, l) => t + l.roomsTotal, 0))} />}
                   {n.floors.length > 1 ? (
                     n.floors.map(f => <FragmentRow key={f.id} label={`Floor level (FFL), ${f.name}`} value={`RL ${f.rl.toFixed(2)}`} />)

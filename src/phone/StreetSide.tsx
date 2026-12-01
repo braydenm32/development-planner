@@ -11,7 +11,7 @@ import { useProjects } from '../projects/session'
 import { isLevel } from '../components/siteWords'
 import { setSketchStreet } from '../start/sketchStreet'
 import { bearingWord, streetBearing, STREET_SIDES, type StreetSide } from './camera'
-import { goToStreetSide, STREET_SIDE_ID, streetSideLabel } from './streetSideWords'
+import { goToStreetSide, STREET_SIDE_ID, streetSideLabel, streetUnsetNote } from './streetSideWords'
 
 /**
  * Site › Block's street side: a choice beside "Falls towards", as a row of the facts. On a sketch
@@ -47,10 +47,11 @@ export function StreetSideField({ survey, terrain }: { survey: Survey; terrain: 
         >
           {STREET_SIDES.filter(s => !sketch || s !== 'auto').map(s => (
             <option key={s} value={s}>
-              {streetSideLabel(s, low, isLevel(terrain.stats))}
+              {streetSideLabel(s)}
             </option>
           ))}
         </select>
+        {side === 'auto' && <span className="street-side-unset">{streetUnsetNote(low, isLevel(terrain.stats))}</span>}
       </dd>
     </>
   )

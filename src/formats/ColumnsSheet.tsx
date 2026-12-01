@@ -2,6 +2,7 @@
 // It opens only when the file's columns aren't certain, with the best guess already picked.
 
 import { useEffect, useRef, useState } from 'react'
+import { enterSubmits } from '../nav/enterSubmits'
 import { COLUMN_LABELS, type ColumnRole } from '../lib/pointsCsv'
 import { useModal } from '../nav/useModal'
 import { useColumns, type ColumnsAsk } from './columns'
@@ -28,7 +29,7 @@ function Sheet({ ask }: { ask: ColumnsAsk }) {
 
   return (
     <div className="sf-scrim" onPointerDown={e => e.target === e.currentTarget && ask.answer(null)}>
-      <div ref={sheet} className="sf-sheet fm-columns" role="dialog" aria-modal="true" aria-labelledby="fm-title">
+      <div ref={sheet} className="sf-sheet fm-columns" role="dialog" aria-modal="true" aria-labelledby="fm-title" onKeyDown={enterSubmits}>
         <div className="sf-grab" aria-hidden="true" />
         <header className="sf-head">
           <span className="sf-step">Check before it opens</span>

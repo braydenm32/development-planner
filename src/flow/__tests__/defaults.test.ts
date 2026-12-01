@@ -1,5 +1,5 @@
-// Defaults instead of questions (R5, U3): room names, the street side and the floor type are said in
-// one line with a Change link, and only what the user alone knows (the council's facts) waits.
+// Defaults instead of questions (R5, U3): room names and the floor type are said in one line with a
+// Change link, and only what the user alone knows (the street side, the council's facts) waits.
 
 import { describe, expect, it } from 'vitest'
 import { NO_PREFS } from '../../guide/hints'
@@ -27,12 +27,12 @@ describe('defaults instead of questions', () => {
     expect(waiting(qs)).toBe(0)
   })
 
-  it('takes the low side as the street, said in one line, and keeps the council’s facts waiting', () => {
-    const qs = base({ street: true, streetGuess: 'North-east side', facts: 1 })
-    expect(qs[0]).toMatchObject({ kind: 'street', title: 'Street: the north-east side for now' })
-    expect(isDefault(qs[0])).toBe(true)
+  it('asks which side is the street, rather than taking the low side, and keeps the council’s facts waiting', () => {
+    const qs = base({ street: true, facts: 1 })
+    expect(qs[0]).toMatchObject({ kind: 'street', title: 'Which side is the street?' })
+    expect(isDefault(qs[0])).toBe(false)
     expect(qs.find(q => q.kind === 'facts')).toBeTruthy()
-    expect(waiting(qs)).toBe(1)
+    expect(waiting(qs)).toBe(2)
   })
 
   it('states the sketch block’s street side and fall in one line', () => {

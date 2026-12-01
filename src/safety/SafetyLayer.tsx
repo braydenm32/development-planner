@@ -2,6 +2,7 @@
 // app in both layouts (and over the start screen and the Projects home).
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { enterSubmits } from '../nav/enterSubmits'
 import { useModal } from '../nav/useModal'
 import { useRouter } from '../nav/router'
 import type { ProjectThumbnail } from '../projects/types'
@@ -35,7 +36,7 @@ function ReviewSheet() {
   const choice = review.choices?.find(c => c.id === review.choice)
   return (
     <div className="sf-scrim" onPointerDown={e => e.target === e.currentTarget && review.answer(null)}>
-      <div ref={sheet} className={`sf-sheet sf-${review.kind}`} role="dialog" aria-modal="true" aria-labelledby="sf-title">
+      <div ref={sheet} className={`sf-sheet sf-${review.kind}`} role="dialog" aria-modal="true" aria-labelledby="sf-title" onKeyDown={enterSubmits}>
         <div className="sf-grab" aria-hidden="true" />
         <header className="sf-head">
           <span className="sf-step">{review.replaces ? 'Review before it changes' : 'Check before it opens'}</span>

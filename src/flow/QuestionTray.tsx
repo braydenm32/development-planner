@@ -12,10 +12,11 @@ import { Icon } from '../nav/icons'
 import { tabRoute } from '../nav/route'
 import { navigate, useRouter } from '../nav/router'
 import { groundedLevels } from '../plan/levelMenu'
-import type { Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
 import { StreetAsk } from '../start/StreetAsk'
-import { answerStreet, streetChoices, useStreetPending } from '../start/streetQuestion'
+import { answerStreet, settleStreetSide, useStreetPending } from '../start/streetQuestion'
+import { localFeatures } from '../site/store'
+import { isRetaining, type Plan } from '../plan/model'
 import { stillToName } from '../plan/autoRooms'
 import { askName } from '../components/nameFocus'
 import { FloorTypeCard, OfferCard } from './FlowCards'
@@ -43,14 +44,9 @@ export function QuestionTray({ plan, level, survey, terrain, phone, viewOnly = f
   const tool = usePlan(s => s.tool)
   // A split level that sits on the ground is asked its floor type too, and keeps waiting through a reload.
   const onGround = useMemo(() => groundedLevels(plan, survey, terrain.grid), [plan, survey, terrain])
-  // The side taken as the street until it's chosen: the low side, as the street card starts on.
-  const streetGuess = useMemo(
-    () => (street ? streetChoices(survey, plan.placement, terrain.stats.fallBearing).find(c => c.low)?.label : undefined),
-    [street, survey, plan.placement, terrain],
-  )
   const qs = useMemo(
-    () => questionsFor({ plan, level, street, streetGuess, ask: ask && { level: ask.space.level }, dismissed, onGround, offer, hints, facts }),
-    [plan, level, street, streetGuess, ask, dismissed, onGround, offer, hints, facts],
+    () => questionsFor({ plan, level, street, ask: ask && { level: ask.space.level }, dismissed, onGround, offer, hints, facts }),
+    [plan, level, street, ask, dismissed, onGround, offer, hints, facts],
   )
   const [open, setOpen] = useState(false)
   const [answering, setAnswering] = useState<string | null>(null)
@@ -74,6 +70,17 @@ export function QuestionTray({ plan, level, survey, terrain, phone, viewOnly = f
     // Only a new ask opens it; the list changing under it doesn't.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked])
+
+  // The street side, once the first wall is drawn and the tool put down (not while drawing, when a
+  // click on the block's side is a wall's): taken from the survey where it shows it, else asked
+  // here, open at its card. Once for a project; after that it waits in the list.
+  const hasWall = plan.walls.some(w => !isRetaining(w))
+  useEffect(() => {
+    if (!street || !hasWall || tool !== 'select' || viewOnly) return
+    if (settleStreetSide(survey, localFeatures(undefined, true)) !== 'ask') return
+    setOpen(true)
+    setAnswering('street')
+  }, [street, hasWall, tool, viewOnly, survey])
 
   // Picking up a drawing tool folds the list (its own "Add a roof" button does, and so does a key):
   // open, it sits beside the tool's card over the house and would take the clicks meant for the plan (HO-15).

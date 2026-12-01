@@ -1,7 +1,8 @@
-// Before and after, on Design › Ground › Levelling (NU-02, NU-06, FL-04, NU-07): picking another edge
-// choice for a levelled thing shows the three choices side by side first (cut and fill, the earth
-// to take away, the walls, the tallest, the cost and the checks), and only "Use" changes the plan.
-// A painted area's new level is shown before and after the same way. Nothing changes until asked.
+// Before and after, on Design › Ground › Levelling (NU-02, NU-06, FL-04, NU-07): a levelled thing's
+// edge choice is set the moment it's picked from the list, and what it changed shows before and
+// after (cut and fill, the earth to take away, the walls, the tallest, the cost and the checks),
+// with a way back. "Compare the choices" sets the three side by side first, where "Use" changes
+// the plan. A painted area's new level is shown before and after, and changes only when asked.
 
 import { useEffect, useState } from 'react'
 import { Num, Select } from '../components/fields'
@@ -13,7 +14,8 @@ import type { EdgeChoice, Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { showToast } from '../safety/store'
-import { changeRows, compareEdges, previewChange, type ChangeColumn } from './previewFigures'
+import { chooseEdge, edgeBack, type EdgeChange } from './edgePick'
+import { changeMade, changeRows, compareEdges, previewChange, type ChangeColumn } from './previewFigures'
 import { useCountFails } from './countFails'
 import { useShowActions } from './showActions'
 
@@ -82,59 +84,77 @@ export function ChangeTable({ cols, picked }: { cols: ChangeColumn[]; picked?: s
 }
 
 /**
- * A levelled thing's edge choice. Picking another opens the three side by side, with the picked one
- * marked; "Use" makes the change. "Compare the choices" opens them without picking.
+ * A levelled thing's edge choice. Picking one from the list sets it at once, as one undo step, with
+ * a toast to undo it; then what it changed shows before and after, with a button back to the choice
+ * it had. The list only ever shows the choice that's saved. "Compare the choices" sets the three
+ * side by side, where "Use" makes the change.
  */
 export function EdgeChooser({ g, id, label = 'Edges', walls }: { g: Ground; id: string; label?: string; walls?: string | null }) {
   const now = edgeOf(g.plan, id)
-  const [picked, setPicked] = useState<EdgeChoice | null>(null)
   const [open, setOpen] = useState(false)
+  const [made, setMade] = useState<EdgeChange | null>(null)
   const costs = useCosts(s => s.data)
   const fails = useCountFails(g.plan, g.survey, g.terrain, g.earth)
+  // "What this changed" stays only while the plan is the one the change made: another edit (or Undo) closes it.
+  const change = made && made.after === g.plan ? made : null
   const cols = useColumns(open, g.plan, () => compareEdges(g.plan, id, now, g.survey, g.terrain, g.earth, costs, fails))
+  const changeCols = useColumns(!!change, g.plan, () =>
+    change ? changeMade(change.before, change.after, { before: `Before (${EDGE_LABELS[change.from]})`, after: `Now (${EDGE_LABELS[change.to]})` }, g.survey, g.terrain, g.earth, costs, fails) : [],
+  )
   const options = EDGE_CHOICES.some(c => c.id === now) ? EDGE_CHOICES : [...EDGE_CHOICES, { id: now, label: EDGE_LABELS[now] }]
-  const close = () => {
+  const pick = (c: EdgeChoice) => {
     setOpen(false)
-    setPicked(null)
+    setMade(chooseEdge(id, c))
   }
-  const shown = picked ?? now
-  const actions = useShowActions<HTMLDivElement>(open && !!cols)
+  const back = (c: EdgeChange) => {
+    setMade(null)
+    edgeBack(id, c)
+  }
+  const actions = useShowActions<HTMLDivElement>(open && !change && !!cols)
   return (
     <div className="edge-choice">
-      <Select<EdgeChoice>
-        label={label}
-        value={shown}
-        options={options}
-        onChange={c => {
-          setPicked(c === now ? null : c)
-          setOpen(c !== now || open)
-        }}
-      />
+      <Select<EdgeChoice> label={label} value={now} options={options} onChange={pick} />
       <p className="muted small">
-        {EDGE_WHY[shown]}
-        {walls && !picked ? ` ${walls}` : ''}{' '}
-        {!open && (
+        {EDGE_WHY[now]}
+        {walls ? ` ${walls}` : ''}{' '}
+        {!open && !change && (
           <button className="link" onClick={() => setOpen(true)}>
             Compare the choices
           </button>
         )}
       </p>
-      {open && (
-        <section className="cf-balance-card cf-edge-compare" aria-label="Edge choices compared" onKeyDown={e => e.key === 'Escape' && close()}>
+      {change && (
+        <section className="cf-balance-card cf-edge-compare" aria-label="What this changed" onKeyDown={e => e.key === 'Escape' && setMade(null)}>
+          <p className="small">
+            <strong>What this changed</strong>
+          </p>
+          {changeCols ? <ChangeTable cols={changeCols} picked="after" /> : <p className="muted small">Working out what changed…</p>}
+          <div className="row">
+            <button className="secondary" onClick={() => back(change)}>
+              Back to {EDGE_LABELS[change.from]}
+            </button>
+            <button className="secondary" onClick={() => setMade(null)}>
+              Close
+            </button>
+          </div>
+        </section>
+      )}
+      {open && !change && (
+        <section className="cf-balance-card cf-edge-compare" aria-label="Edge choices compared" onKeyDown={e => e.key === 'Escape' && setOpen(false)}>
           {cols ? (
             <>
-              <ChangeTable cols={cols} picked={picked ?? undefined} />
+              <ChangeTable cols={cols} />
               <p className="muted small">Walls count those the edges make and any drawn ones. Nothing changes until you pick one.</p>
               <div className="row cf-actions" ref={actions}>
                 {cols
                   .filter(c => !c.now)
                   .map(c => (
-                    <button key={c.key} className={c.key === picked ? 'primary' : 'secondary'} onClick={() => (close(), applyColumn(c, `Edges set to ${c.label}.`))}>
+                    <button key={c.key} className="secondary" onClick={() => (setOpen(false), applyColumn(c, `Edges set to ${c.label}.`))}>
                       Use {c.label}
                     </button>
                   ))}
-                <button className="secondary" onClick={close}>
-                  {picked ? 'Keep ' + EDGE_LABELS[now] : 'Close'}
+                <button className="secondary" onClick={() => setOpen(false)}>
+                  Close
                 </button>
               </div>
             </>

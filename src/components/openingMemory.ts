@@ -11,6 +11,7 @@ export function rememberOpening(id: string) {
   const st = usePlan.getState()
   const o = st.plan?.openings.find(x => x.id === id)
   if (!o) return
-  const style = stylesFor(o.kind).find(s => s.id === o.style)?.id
+  // A window of no kind (drawn before new windows were sliding ones) leaves the tool's kind as it is.
+  const style = stylesFor(o.kind).find(s => s.id === o.style)?.id ?? (o.kind === 'window' ? st.openingDefaults.window.style : undefined)
   st.setOpeningDefaults(o.kind, { width: o.width, height: o.height, sill: o.kind === 'window' ? o.sill : 0, ...(style ? { style } : {}) })
 }

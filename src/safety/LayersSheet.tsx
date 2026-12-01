@@ -3,6 +3,7 @@
 // survey opens once they give some ground; until then Use these layers waits. Cancel opens nothing.
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { enterSubmits } from '../nav/enterSubmits'
 import { useModal } from '../nav/useModal'
 import { SurveyLayers } from '../components/SiteSections'
 import { parseDxf } from '../lib/dxf'
@@ -38,7 +39,7 @@ function LayersReview({ ask }: { ask: LayersAsk }) {
   const setRole = (layer: string, role: LayerRole) => setRoles(r => ({ ...r, [layer]: role }))
   return (
     <div className="sf-scrim" onPointerDown={e => e.target === e.currentTarget && ask.answer(null)}>
-      <div ref={sheet} className="sf-sheet sf-layers" role="dialog" aria-modal="true" aria-labelledby="sf-layers-title">
+      <div ref={sheet} className="sf-sheet sf-layers" role="dialog" aria-modal="true" aria-labelledby="sf-layers-title" onKeyDown={enterSubmits}>
         <div className="sf-grab" aria-hidden="true" />
         <header className="sf-head">
           <span className="sf-step">Pick the survey layers</span>

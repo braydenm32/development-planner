@@ -5,7 +5,7 @@
 import { onOutsideWall } from '../basix/basix'
 import type { Opening, OpeningKind, Plan } from '../plan/model'
 import { updateOpening } from '../plan/ops'
-import { isGlassDoor, openingStyle, setOpeningStyle, styleSize, stylesFor, type OpeningStyle } from '../plan/openingStyles'
+import { isGlassDoor, NEW_WINDOW_STYLE, openingStyle, setOpeningStyle, styleSize, stylesFor, type OpeningStyle } from '../plan/openingStyles'
 import { usePlan } from '../plan/store'
 import { Select } from './fields'
 import { rememberOpening } from './openingMemory'
@@ -13,14 +13,16 @@ import { rememberOpening } from './openingMemory'
 /** The list's line for a window that isn't said to be any kind (every window drawn before kinds). */
 const NOT_SET = ''
 
-const choices = (kind: OpeningKind) => [...(kind === 'window' ? [{ id: NOT_SET, label: 'Not set' }] : []), ...stylesFor(kind).map(s => ({ id: s.id as string, label: s.label }))]
+/** The kinds to pick from; "Not set" only for a window that already has none (drawn before new windows were sliding ones). */
+const choices = (kind: OpeningKind, notSet = false) => [...(notSet ? [{ id: NOT_SET, label: 'Not set' }] : []), ...stylesFor(kind).map(s => ({ id: s.id as string, label: s.label }))]
 const label = (kind: OpeningKind) => (kind === 'window' ? 'Kind of window' : 'Kind of door')
 
 /** On the Door or Window tool's card: the kind the next one is, which also sets its usual size. */
 export function ToolOpeningKind({ kind }: { kind: OpeningKind }) {
   const defaults = usePlan(s => s.openingDefaults[kind])
   if (!stylesFor(kind).length) return null
-  const now = openingStyle({ kind, style: defaults.style })
+  // A window tool with no kind (settings kept from before) draws sliding windows, as a new one does.
+  const now = openingStyle({ kind, style: defaults.style }) ?? (kind === 'window' ? NEW_WINDOW_STYLE : undefined)
   return (
     <Select
       label={label(kind)}
@@ -42,7 +44,7 @@ export function OpeningKindField({ opening: o }: { opening: Opening }) {
     <Select
       label={label(o.kind)}
       value={openingStyle(o) ?? NOT_SET}
-      options={choices(o.kind)}
+      options={choices(o.kind, openingStyle(o) === undefined)}
       onChange={id => {
         usePlan.getState().commit(p => setOpeningStyle(p, o.id, (id || undefined) as OpeningStyle | undefined))
         rememberOpening(o.id)

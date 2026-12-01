@@ -3,7 +3,7 @@ import { readSite } from '../../safety/files'
 import { analyzeLayers } from '../../lib/survey'
 import { parseDxf } from '../../lib/dxf'
 import { isLevel, slopeText } from '../../components/siteWords'
-import { streetSideLabel } from '../../phone/streetSideWords'
+import { streetSideLabel, streetUnsetNote } from '../../phone/streetSideWords'
 import { guessCount, madeBlock } from '../../site/layersSeen'
 import { chipFit, aboveStreet, describeSketch, fallChoiceOf, fallNumbers, FLAT, ROUGH_SIZE, sketchDxf, readSketchSize, sketchGround, sketchName, sketchProblems, sketchSurvey, SKETCH_DATUM, type SketchBlock } from '../sketch'
 
@@ -117,9 +117,11 @@ describe('a sketch block has no survey leftovers (HO-17, CB-31, LD-16, DB-33, HO
     expect(slopeText(0.4)).toBe('Level')
     expect(slopeText(4)).toBe('1 in 25.0 (4%)')
     expect(isLevel(terrain.stats)).toBe(true)
-    expect(streetSideLabel('auto', 'south', true)).toBe('Auto (taken as south)')
-    expect(streetSideLabel('auto', 'south')).toBe('Auto (low side: south)')
-    expect(streetSideLabel('S', 'south', true)).toBe('South side')
+    // Until it's set it says so: the low side isn't quietly taken for the street.
+    expect(streetSideLabel('auto')).toBe('Not set')
+    expect(streetUnsetNote('south')).toBe('Not set yet: Street view in 3D looks from the low side (south) until it is.')
+    expect(streetUnsetNote('south', true)).toBe('Not set yet: Street view in 3D looks from the south until it is.')
+    expect(streetSideLabel('S')).toBe('South side')
   })
 
   it('gives heights above the street, not off the made-up RL 100', () => {

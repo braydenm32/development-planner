@@ -535,7 +535,8 @@ describe('chips step back when the number is already in view (CALM 5)', () => {
 
   it('keeps the number, dimmed, with where else it shows in its tooltip (C33)', () => {
     const html = strip(n, { 'floor-area': 'in the panel', ffl: 'on the plan' })
-    expect(html).toContain('class="chip echo" title="Ground floor: 114.39 m² Also in the panel."')
+    // It says first how the floor area is measured (to the outside of the walls).
+    expect(html).toContain('class="chip echo" title="Measured to the outside of the walls. A wall shared with a level beside it counts once.\nGround floor: 114.39 m² Also in the panel."')
     expect(words(html)).toContain('Floor 114.39 m²')
     expect(words(html)).toContain('Floor level (FFL) RL 63.20')
     expect(words(html)).not.toContain('→')

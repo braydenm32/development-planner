@@ -36,8 +36,6 @@ export interface QuestionInput {
   level: string
   /** The street side is still to answer for this project. */
   street: boolean
-  /** The side taken as the street until it's answered: the low side ("South side"). */
-  streetGuess?: string
   /** The flow's floor type question (just asked), and levels whose question was put off. */
   ask: { level: string } | null
   dismissed: ReadonlySet<string>
@@ -53,13 +51,14 @@ export interface QuestionInput {
 export function questionsFor(q: QuestionInput): Question[] {
   const out: Question[] = []
   const { plan } = q
-  // A default, said, not a question that waits (R5, U3): the low side is the street until it's changed.
+  // A question that waits: the survey doesn't show the street, and the low side is often the wrong
+  // side to take (the blocks it was tried on had the street on another side).
   if (q.street)
     out.push({
       id: 'street',
       kind: 'street',
-      title: `Street: the ${(q.streetGuess ?? 'low side').toLowerCase()} for now`,
-      detail: 'Taken as the low side until you choose. The checks measure the front setback from it.',
+      title: 'Which side is the street?',
+      detail: 'The survey doesn’t show it. The checks measure the front setback from it.',
     })
   // Floor types: every ground level with walls round a space and no type yet, whether or not
   // it was put off: "Floor type not chosen" stays until it is, through a reload too.
@@ -105,7 +104,7 @@ export function questionsFor(q: QuestionInput): Question[] {
 }
 
 /** What has a default the app states in one line with a Change link (R5): it never waits for an answer. */
-const DEFAULT_KINDS = new Set<QuestionKind>(['street', 'floor-type', 'room-names'])
+const DEFAULT_KINDS = new Set<QuestionKind>(['floor-type', 'room-names'])
 export const isDefault = (q: Pick<Question, 'kind'>) => DEFAULT_KINDS.has(q.kind)
 
 /** How many of them want an answer (a tip is only a suggestion, and a default is already answered). */

@@ -2885,6 +2885,11 @@ button.ov-verdict:hover {
   color: var(--accent);
 }
 
+/* A tool of the group picked by its key: lit on a button of its own under the group's, only while it's in hand. */
+.tool-rail .rail-group > button.rail-held {
+  margin-top: 2px;
+}
+
 /* The flyout sits beside the rail, over the canvas, at the group's button. */
 .rail-flyout {
   position: fixed;
