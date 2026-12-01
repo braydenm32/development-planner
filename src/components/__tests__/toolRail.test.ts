@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DESIGN_RAIL, EARTHWORKS_RAIL, railGroups, railMore, railName, shownTool, TOOL_GROUPS, TOOLS } from '../tools'
+import { DESIGN_RAIL, EARTHWORKS_RAIL, heldTool, railGroups, railMore, railName, shownTool, TOOL_GROUPS, TOOLS } from '../tools'
 
 describe('the tool rail (HO-32, LF-30)', () => {
   it('shows every drawing tool in Design, each once', () => {
@@ -60,10 +60,21 @@ describe('Design’s rail, grouped (U10)', () => {
     expect(railGroups(true).find(g => g.id === 'notes')!.tools.map(t => t.id)).toEqual(['measure', 'note'])
   })
 
-  it('shows the tool in hand on its group’s button, else the last one picked from it, else its first', () => {
+  it('shows Wall on the Draw button, or the one last picked from its menu, whatever tool is in hand', () => {
     const draw = railGroups().find(g => g.id === 'draw')!
-    expect(shownTool(draw, 'window', 'door').id).toBe('window')
-    expect(shownTool(draw, 'roof', 'door').id).toBe('door')
-    expect(shownTool(draw, 'roof', undefined).id).toBe('wall')
+    // The button doesn't follow the tool in hand: Room picked by its key leaves it on Wall.
+    expect(shownTool(draw, undefined).id).toBe('wall')
+    expect(shownTool(draw, 'door').id).toBe('door')
+  })
+
+  it('shows a tool of the group picked by its key on a button of its own while it’s in hand', () => {
+    const draw = railGroups().find(g => g.id === 'draw')!
+    expect(heldTool(draw, 'room', undefined)?.id).toBe('room')
+    expect(heldTool(draw, 'wall', undefined)).toBeNull()
+    expect(heldTool(draw, 'select', undefined)).toBeNull()
+    // Another group's tool isn't this group's to show.
+    expect(heldTool(draw, 'measure', undefined)).toBeNull()
+    expect(heldTool(draw, 'door', 'door')).toBeNull()
+    expect(heldTool(draw, 'wall', 'door')?.id).toBe('wall')
   })
 })
