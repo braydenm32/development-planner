@@ -1,4 +1,4 @@
-import { pointInPolygon, type Vec2 } from '../lib/geom'
+import { bounds, pointInPolygon, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Heightfield } from '../lib/terrain'
 import { levelById, toSite, type Placement, type Plan } from './model'
@@ -371,6 +371,79 @@ export function isNear(p: Vec2, s: NearShapes, reach: number): boolean {
     return false
   }
   return s.filled.some(r => near(r, true)) || s.lines.some(l => near(l, false))
+}
+
+/**
+ * How the tint fades out round the house: rings by distance from it, each `to` times the reach
+ * across at its outer edge, painted `weight` as strongly. They follow the soft edge the tint
+ * has always had (full strength to 0.6 of the reach, half at the reach, gone by 1.4 of it) in
+ * five small steps. Drawn as plain clipped shapes they cost next to nothing to redraw, where a
+ * blurred edge had the whole plan blurred again on every pointer move.
+ */
+export const NEAR_FADE: { to: number; weight: number }[] = [
+  { to: 0.72, weight: 1 },
+  { to: 0.87, weight: 0.84 },
+  { to: 1, weight: 0.62 },
+  { to: 1.13, weight: 0.38 },
+  { to: 1.28, weight: 0.16 },
+]
+
+/**
+ * Everywhere within each of `dists` metres of the shapes (inside a filled one counts), in the
+ * plan frame: one set of rings per distance, to fill even-odd. Each lies inside the next, so
+ * two together, filled even-odd, are the band between them. Worked out on a grid of `cell`
+ * metres round the shapes; the distances are exact, so the rings are smooth at any cell.
+ */
+export function nearRings(s: NearShapes, dists: number[], cell = 0.5): Vec2[][][] {
+  const segs: [Vec2, Vec2][] = []
+  for (const r of s.filled) for (let i = 0; i < r.length; i++) segs.push([r[i], r[(i + 1) % r.length]])
+  for (const l of s.lines) {
+    if (l.length === 1) segs.push([l[0], l[0]])
+    for (let i = 0; i + 1 < l.length; i++) segs.push([l[i], l[i + 1]])
+  }
+  if (!segs.length) return dists.map(() => [])
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (const [a, b] of segs)
+    for (const p of [a, b]) {
+      if (p[0] < minX) minX = p[0]
+      if (p[0] > maxX) maxX = p[0]
+      if (p[1] < minY) minY = p[1]
+      if (p[1] > maxY) maxY = p[1]
+    }
+  const pad = Math.max(...dists) + 2 * cell
+  const x0 = minX - pad
+  const y0 = minY - pad
+  const nx = Math.ceil((maxX + pad - x0) / cell) + 1
+  const ny = Math.ceil((maxY + pad - y0) / cell) + 1
+  const boxes = s.filled.map(bounds)
+  // Less the distance, so "at least" (superlevel) is "within".
+  const vals = new Float64Array(nx * ny)
+  for (let j = 0; j < ny; j++) {
+    const y = y0 + j * cell
+    for (let i = 0; i < nx; i++) {
+      const x = x0 + i * cell
+      let d = Infinity
+      for (let n = 0; n < s.filled.length; n++) {
+        const b = boxes[n]
+        if (x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY && pointInPolygon(x, y, s.filled[n])) {
+          d = 0
+          break
+        }
+      }
+      if (d > 0) {
+        const p: Vec2 = [x, y]
+        for (const [a, b] of segs) {
+          const q = segDist(p, a, b)
+          if (q < d) d = q
+        }
+      }
+      vals[j * nx + i] = -d
+    }
+  }
+  return dists.map(d => superlevel(vals, nx, ny, -d).rings.map(r => r.map(([u, v]): Vec2 => [x0 + u * cell, y0 + v * cell])))
 }
 
 // ---------------------------------------------------------------------------

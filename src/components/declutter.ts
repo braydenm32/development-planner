@@ -11,7 +11,7 @@
 //
 // It works on what was drawn, by class, so the plan's own drawing code stays as it is.
 
-import { useLayoutEffect, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
 
 /** The labels, highest priority first, by the selector that finds them. */
 export const LABEL_PRIORITY = [
@@ -56,21 +56,48 @@ export function crowded(labels: { priority: number; box: Box; own?: unknown }[],
 /** On a phone, below this many pixels to the metre the contour numbers and wall lengths hide. */
 export const PHONE_LABELS_K = 26
 
-/** Hide the plan's crowded labels after every drawing of it; `far` hides the small numbers altogether. */
+/**
+ * What decides where a label sits and how big it is, read without making the browser lay the plan
+ * out: its own markup (with the mark this pass leaves on it, so a label drawn afresh without it is
+ * measured again) and the transforms of the groups it is in.
+ */
+function written(n: Element, root: Element): string {
+  let out = n.outerHTML
+  for (let p = n.parentElement; p && p !== root; p = p.parentElement) {
+    const t = p.getAttribute('transform')
+    if (t) out += `|${t}`
+  }
+  return out
+}
+
+/**
+ * Hide the plan's crowded labels after every drawing of it; `far` hides the small numbers altogether.
+ * Measuring a label makes the browser lay the plan out there and then, so it is only done when a
+ * label has changed or moved since the last pass: moving the pointer over the plan redraws it many
+ * times a second with every label where it was.
+ */
 export function useLabelDeclutter(svg: RefObject<SVGSVGElement | null>, far: boolean) {
+  const last = useRef('')
   useLayoutEffect(() => {
     const el = svg.current
     if (!el) return
     el.classList.toggle('labels-far', far)
     const nodes: Element[] = []
-    const labels: { priority: number; box: Box; own?: unknown }[] = []
+    const priorities: number[] = []
     LABEL_PRIORITY.forEach((sel, priority) => {
       el.querySelectorAll(sel).forEach(n => {
-        // Already hidden for the zoom (display: none) measures as nothing.
-        const r = n.getBoundingClientRect()
         nodes.push(n)
-        labels.push({ priority, box: { x: r.left, y: r.top, w: r.width, h: r.height }, own: n.closest('.room-label') ?? undefined })
+        priorities.push(priority)
       })
+    })
+    // The plan's own classes and the fonts being in decide sizes too.
+    const now = `${el.getAttribute('class') ?? ''}|${typeof document !== 'undefined' && document.fonts ? document.fonts.status : ''}|${nodes.map(n => written(n, el)).join('\n')}`
+    if (now === last.current) return
+    last.current = now
+    const labels = nodes.map((n, i) => {
+      // Already hidden for the zoom (display: none) measures as nothing.
+      const r = n.getBoundingClientRect()
+      return { priority: priorities[i], box: { x: r.left, y: r.top, w: r.width, h: r.height }, own: n.closest('.room-label') ?? undefined }
     })
     const hide = crowded(labels)
     nodes.forEach((n, i) => n.classList.toggle('crowded', hide.has(i)))

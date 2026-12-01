@@ -4,7 +4,7 @@ import { planTurn, upBearing } from '../lib/orientation'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { buildingOutline, closestOnSegment, faceAround, planarFaces, roomShape, wallPolygons, type Face } from '../plan/geometry'
-import { cornerOffsets, floorVsGround, groundAtPlan, groundOverlay, isNear, levelFloorRL, NEAR_HOUSE, nearShapes, tintIsWorks, worksOverlay } from '../plan/groundOverlay'
+import { cornerOffsets, floorVsGround, groundAtPlan, groundOverlay, isNear, levelFloorRL, NEAR_FADE, NEAR_HOUSE, nearRings, nearShapes, tintIsWorks, worksOverlay, type NearShapes } from '../plan/groundOverlay'
 import { fitFurniture, furnitureContains, furnitureName, furnitureSymbol, furnitureToPlan, isHanded, mirrorFurniture, newFurniture, normDeg, snapRotation, wallClearances } from '../plan/furniture'
 import {
   areaKind,
@@ -2949,6 +2949,12 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const nearHouse = ground
     ? nearShapes(plan, level, id => (id === level ? buildingOutline(faces).outlines : buildingOutline(planarFaces(plan.walls.filter(w => w.level === id))).outlines), drafts)
     : null
+  // Each step of the fade, as rings in the plan frame: worked out again only when what the tint keeps near changes.
+  const nearKey = nearHouse ? JSON.stringify(nearHouse) : ''
+  const nearFade = useMemo(
+    () => (nearKey ? nearRings(JSON.parse(nearKey) as NearShapes, NEAR_FADE.map(f => f.to * NEAR_HOUSE)) : null),
+    [nearKey],
+  )
 
   // How far the floor is above the ground at the corners being drawn or dragged: walls, and slabs and decks.
   const corners = ((): { pts: Vec2[]; closed: boolean; atPointer: boolean; top: number } | null => {
@@ -3136,13 +3142,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {works && <WorksTint overlay={works} toScreen={p => S(fromSite(p, plan.placement, survey.origin))} />}
         {ground && !works && (
           <GroundOverlay
-            near={
-              nearHouse && {
-                filled: nearHouse.filled.map(r => path(r)).join(''),
-                lines: nearHouse.lines.map(l => path(l, false)).join(''),
-                reach: NEAR_HOUSE * k,
-              }
-            }
+            near={nearFade && nearFade.map(rings => rings.map(r => path(r)).join(''))}
             within={p => !nearHouse || isNear(fromSite(p, plan.placement, survey.origin), nearHouse, NEAR_HOUSE * 0.8)}
             overlay={ground}
             toScreen={p => S(fromSite(p, plan.placement, survey.origin))}
