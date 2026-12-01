@@ -1,7 +1,7 @@
 import '../lib/threeConsole'
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
-import { memo, useEffect, useMemo, useState, type CSSProperties, type RefObject } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { CameraRig } from '../phone/CameraRig'
 import { useCamera } from '../phone/cameraStore'
 import { useTouchCanvas } from '../phone/device'
@@ -37,6 +37,8 @@ import { PhotoRig } from '../photoview/PhotoRig'
 import { usePhotoView } from '../photoview/store'
 import { deviceHints, lookOf, pickQuality, useQuality } from '../look/quality'
 import { RestWhenIdle } from '../look/RestWhenIdle'
+import { warmUp } from '../look/warmUp'
+import { drawsTheSame } from '../look/drawnPlan'
 import { SceneLook } from '../look/SceneLook'
 import { footprintSegments, groundShade } from '../look/groundShade'
 import { PresentRig } from '../present/PresentRig'
@@ -74,7 +76,15 @@ interface Props {
    * Nothing is drawn, nothing listens, and it catches up with the plan when it's shown again.
    */
   asleep?: boolean
+  /**
+   * Build the scene out of sight a part at a time, and say when its first frame is drawn (the app
+   * shows the plan until then, src/App.tsx). Without it the scene is built in one go, as shown.
+   */
+  onReady?: () => void
 }
+
+/** The parts of the scene built one after another the first time: the ground, the house, then the rest. */
+const STAGES = 2
 
 /** Out of sight and out of reach, but still the size of the canvas, so nothing is measured again on waking. */
 const ASLEEP: CSSProperties = { position: 'absolute', inset: 0, visibility: 'hidden', pointerEvents: 'none' }
@@ -93,7 +103,16 @@ export function SiteView(props: Props) {
 
 /** Scene units are metres: x = east, y = up (RL - refZ), z = south. */
 const Scene = memo(function Scene(props: Props) {
-  const asleep = !!props.asleep
+  // Out of sight: asleep behind the plan, or still being built the first time.
+  const [ready, setReady] = useState(!props.onReady)
+  const hidden = !!props.asleep || !ready
+  // Built a part at a time (each its own task), only where someone waits for it to be ready.
+  const [stage, setStage] = useState(props.onReady ? 0 : STAGES)
+  useEffect(() => {
+    if (stage >= STAGES) return
+    const t = setTimeout(() => setStage(s => s + 1), 0)
+    return () => clearTimeout(t)
+  }, [stage])
   const { terrain } = props
   const refZ = Math.floor(terrain.stats.minRL) - 1
   const { grid } = terrain
@@ -126,10 +145,10 @@ const Scene = memo(function Scene(props: Props) {
   return (
     <>
     {/* Arrows turn and tilt, + and − zoom; the view is a named picture that Tab stops on (src/a11y). */}
-    {!asleep && <SceneKeys />}
-    {!asleep && <WalkPanel />}
-    {!asleep && <PhotoLayer survey={props.survey} plan={props.plan} exag={props.view.exaggeration} />}
-    <div style={asleep ? ASLEEP : AWAKE} aria-hidden={asleep || undefined} inert={asleep}>
+    {!hidden && <SceneKeys />}
+    {!hidden && <WalkPanel />}
+    {!hidden && <PhotoLayer survey={props.survey} plan={props.plan} exag={props.view.exaggeration} />}
+    <div style={hidden ? ASLEEP : AWAKE} aria-hidden={hidden || undefined} inert={hidden}>
     <Canvas
       {...sceneProps(sceneSummary(props.plan, terrain.stats))}
       camera={{ position: camPos, fov: 40, near: 0.1, far: span * 50 }}
@@ -138,14 +157,18 @@ const Scene = memo(function Scene(props: Props) {
       shadows="percentage"
       gl={{ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: TONE_EXPOSURE }}
       dpr={look.dpr}
+      // Nothing drawn while out of sight, from the first moment (src/look/RestWhenIdle.tsx then takes over).
+      frameloop={hidden ? 'never' : 'always'}
       onPointerMissed={touch ? () => setPin(null) : undefined}
     >
       {/* The sky and the haze, matched to the light (src/look). */}
       <SceneLook span={span} />
       {/* Stops drawing while nothing moves (src/look/RestWhenIdle.tsx). */}
-      <RestWhenIdle asleep={asleep} />
+      <RestWhenIdle asleep={hidden} />
       {/* A fixed light, or the real sun with the sun study on (src/sun). */}
       <SceneLights cx={cx} cy={cy} midY={midY} span={span} exaggeration={props.view.exaggeration} look={look} />
+      {/* A new Top of view turns the camera to it, without building the scene again. */}
+      <StartView position={camPos} target={[cx, midY, -cy]} upBearing={props.upBearing} />
       <OrbitControls
         makeDefault
         target={[cx, midY, -cy]}
@@ -153,15 +176,24 @@ const Scene = memo(function Scene(props: Props) {
         minDistance={span * 0.15}
         maxDistance={span * 6}
       />
-      {!asleep && <Compass compassRef={props.compassRef} />}
-      {!asleep && <SnapshotGrab />}
-      {!asleep && touch && frame && <CameraRig frame={frame} storageKey={touch.projectKey} phone={touch.phone} upBearing={props.upBearing} hasPlan={!!props.plan} />}
+      {!hidden && <Compass compassRef={props.compassRef} />}
+      {!hidden && <SnapshotGrab />}
+      {!props.asleep && touch && frame && <CameraRig frame={frame} storageKey={touch.projectKey} phone={touch.phone} upBearing={props.upBearing} hasPlan={!!props.plan} />}
       {/* After the camera rig, so a spot is framed with the rig's latest view of the screen. */}
-      {!asleep && <PresentRig />}
-      <Site {...props} refZ={refZ} onPin={touch ? setPin : undefined} groundShade={look.groundShade} />
-      {!asleep && pin && <GroundPin pin={pin} />}
-      {!asleep && <PhotoRig {...props} refZ={refZ} />}
-      {!asleep && props.plan && (
+      {!hidden && <PresentRig />}
+      <Site {...props} refZ={refZ} onPin={touch ? setPin : undefined} groundShade={look.groundShade} stage={stage} />
+      {props.onReady && (
+        <WarmUp
+          go={stage >= STAGES}
+          onReady={() => {
+            setReady(true)
+            props.onReady?.()
+          }}
+        />
+      )}
+      {!hidden && pin && <GroundPin pin={pin} />}
+      {!hidden && <PhotoRig {...props} refZ={refZ} />}
+      {!hidden && props.plan && (
         <WalkRig plan={props.plan} origin={props.survey.origin} refZ={refZ} exag={props.view.exaggeration} ground={props.ground} boundary={props.survey.boundary as Vec2[]} street={street} />
       )}
     </Canvas>
@@ -169,6 +201,51 @@ const Scene = memo(function Scene(props: Props) {
     </>
   )
 })
+
+/** Once every part is in the scene: its shaders, its first frame (src/look/warmUp.ts), then `onReady`. */
+function WarmUp({ go, onReady }: { go: boolean; onReady: () => void }) {
+  const get = useThree(s => s.get)
+  const done = useRef(false)
+  const ready = useRef(onReady)
+  useEffect(() => {
+    ready.current = onReady
+  })
+  useEffect(() => {
+    if (!go || done.current) return
+    let live = true
+    void warmUp(get, () => live).then(ok => {
+      if (!ok || !live) return
+      done.current = true
+      ready.current()
+    })
+    return () => {
+      live = false
+    }
+  }, [go, get])
+  return null
+}
+
+/** Puts the camera at the view's start again when Top of view changes (the first start is the Canvas's own). */
+function StartView({ position, target, upBearing }: { position: [number, number, number]; target: [number, number, number]; upBearing: number }) {
+  const get = useThree(s => s.get)
+  const applied = useRef(upBearing)
+  const [x, y, z] = position
+  const [tx, ty, tz] = target
+  useEffect(() => {
+    // Only a new bearing: the start moving with the height stretch leaves the camera be.
+    if (applied.current === upBearing) return
+    applied.current = upBearing
+    const { camera, controls, invalidate } = get()
+    camera.position.set(x, y, z)
+    const orbit = controls as unknown as { target: THREE.Vector3; update(): void } | null
+    if (orbit) {
+      orbit.target.set(tx, ty, tz)
+      orbit.update()
+    } else camera.lookAt(tx, ty, tz)
+    invalidate()
+  }, [get, upBearing, x, y, z, tx, ty, tz])
+  return null
+}
 
 function Compass({ compassRef }: { compassRef: RefObject<HTMLDivElement | null> }) {
   const controls = useThree(s => s.controls) as unknown as { getAzimuthalAngle(): number } | null
@@ -190,7 +267,15 @@ const TONE_EXPOSURE = 1.1
 /** How many contour RLs are labelled in 3D at most: enough to read the fall, few enough to stay light. */
 const MAX_CONTOUR_LABELS = 10
 
-export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground, cutFill, suggested, onPin, groundShade: shadeOn, aerial }: Props & { refZ: number; onPin?: (p: Pin) => void; groundShade?: boolean }) {
+export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground, cutFill, suggested, onPin, groundShade: shadeOn, aerial, stage = STAGES }: Props & { refZ: number; onPin?: (p: Pin) => void; groundShade?: boolean; stage?: number }) {
+  // Built first: the ground. Then the house; then the contours, the features and the markers.
+  const withHouse = stage >= 1
+  const withRest = stage >= 2
+  // The house is built again only for a change it shows (src/look/drawnPlan.ts).
+  const [drawn, setDrawn] = useState(plan)
+  const same = !!plan && !!drawn && drawsTheSame(plan, drawn)
+  if (plan !== drawn && !same) setDrawn(plan)
+  const housePlan = same ? drawn : plan
   const { grid, stats } = terrain
   const exag = view.exaggeration
   // Survey markers and contour numbers poke up through the floors: not while walking through,
@@ -199,11 +284,12 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
   const walking = useWalk(s => s.active) || presenting
   // The levels the Show menu leaves on (null: all of them), kept stable so the house isn't rebuilt each frame.
   const hidden = view.hiddenLevels.join(',')
+  const levels = housePlan?.levels
   const levelsShown = useMemo(() => {
-    if (!plan || !hidden) return null
+    if (!levels || !hidden) return null
     const off = new Set(hidden.split(','))
-    return new Set(plan.levels.filter(l => !off.has(l.id)).map(l => l.id))
-  }, [plan, hidden])
+    return new Set(levels.filter(l => !off.has(l.id)).map(l => l.id))
+  }, [levels, hidden])
 
   const { surface, sides, base, onPhoto, xy } = useMemo(() => {
     const p = solid.positions
@@ -270,6 +356,7 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
   }, [surface, under, xy, segKey])
 
   const contourLines = useMemo(() => {
+    if (!withRest) return null
     const build = (major: boolean) => {
       const verts: number[] = []
       for (const c of survey.contours) {
@@ -291,11 +378,12 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
       return g
     }
     return { major: build(true), minor: build(false) }
-  }, [survey, grid, ground, refZ])
+  }, [survey, grid, ground, refZ, withRest])
 
   // One RL label on each major contour (its longest run on unchanged ground, at the middle), at most
   // MAX_CONTOUR_LABELS of them spread over the range, so the 3D view stays light (ContourLabels3D draws them).
   const contourLabels = useMemo(() => {
+    if (!withRest) return []
     const byZ = new Map<number, { p: [number, number]; len: number }>()
     for (const c of survey.contours) {
       if (!c.major) continue
@@ -322,7 +410,7 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
     const all = [...byZ.entries()].sort((a, b) => a[0] - b[0])
     const step = Math.max(1, Math.ceil(all.length / MAX_CONTOUR_LABELS))
     return all.filter((_, i) => i % step === 0).map(([z, { p }]) => ({ z, x: p[0], y: p[1], rl: ground.sample(p[0], p[1]) }))
-  }, [survey, grid, ground])
+  }, [survey, grid, ground, withRest])
 
   const hoverSurface = (e: ThreeEvent<PointerEvent>) => {
     const x = e.point.x
@@ -367,7 +455,7 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
             <meshStandardMaterial color="#b49a7c" roughness={1} />
           </mesh>
         )}
-        {view.showContours && !presenting && (
+        {view.showContours && !presenting && contourLines && (
           <>
             <lineSegments geometry={contourLines.minor}>
               <lineBasicMaterial color="#5a4a40" transparent opacity={0.35} />
@@ -378,19 +466,19 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
           </>
         )}
         <BoundaryLine survey={survey} ground={ground} refZ={refZ} />
-        {cutFill && suggested && !presenting && <SuggestedGhosts suggestions={suggested} refZ={refZ} />}
-        <SiteFeatures3D boundary={survey.boundary} ground={ground} refZ={refZ} trees={view.showTrees} />
-        {plan && view.showHouse && (
-          <House3D plan={plan} origin={survey.origin} refZ={refZ} showLevels={levelsShown} showRoof={view.showRoof} showFurniture={view.showFurniture} ground={ground} natural={grid} />
+        {withRest && cutFill && suggested && !presenting && <SuggestedGhosts suggestions={suggested} refZ={refZ} />}
+        {withRest && <SiteFeatures3D boundary={survey.boundary} ground={ground} refZ={refZ} trees={view.showTrees} />}
+        {withHouse && housePlan && view.showHouse && (
+          <House3D plan={housePlan} origin={survey.origin} refZ={refZ} showLevels={levelsShown} showRoof={view.showRoof} showFurniture={view.showFurniture} ground={ground} natural={grid} />
         )}
-        {plan?.landscape && <Landscape3D plan={plan} origin={survey.origin} refZ={refZ} ground={ground} />}
+        {withHouse && housePlan?.landscape && <Landscape3D plan={housePlan} origin={survey.origin} refZ={refZ} ground={ground} />}
       </group>
       {/* Outside the stretched group, so the numbers keep their shape; they place themselves at the stretched height. */}
-      {view.showContours && !walking && <ContourLabels3D labels={contourLabels} refZ={refZ} exag={exag} />}
-      {view.showLevels && !walking && (
+      {withRest && view.showContours && !walking && <ContourLabels3D labels={contourLabels} refZ={refZ} exag={exag} />}
+      {withRest && view.showLevels && !walking && (
         <Markers points={survey.levels} color={SPOT_LEVEL} kind="Spot level" {...{ survey, terrain, refZ, exag, onHover }} />
       )}
-      {view.showReference && !walking && (
+      {withRest && view.showReference && !walking && (
         <Markers points={survey.reference} color={REFERENCE_POINT} kind="Reference point" {...{ survey, terrain, refZ, exag, onHover }} />
       )}
     </>

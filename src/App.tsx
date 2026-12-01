@@ -8,7 +8,7 @@ import { OrientationControl } from './components/OrientationControl'
 import { PlanEditor } from './components/PlanEditor'
 import { GroundReadout } from './components/GroundReadout'
 import { pointAtGround } from './components/groundPointed'
-import { useBuiltSite } from './lib/builtSite'
+import { siteSolidOf, useBuiltSite } from './lib/builtSite'
 import { CUT_RGB, FILL_RGB, RAMP_CSS, REFERENCE_POINT, rgbCss, SPOT_LEVEL, WORKS_GROUND_RGB } from './lib/colors'
 import { MORE } from './nav/menu'
 import { canvasOf, formatHash, NEW_PROJECT, pageOf, PROJECTS, ARCHIVED_PROJECTS, resumeRoute, tabRoute } from './nav/route'
@@ -50,7 +50,7 @@ import { usePhone } from './phone/device'
 import { ErrorBoundary } from './shell/ErrorBoundary'
 
 // The 3D view and the print preview bring the 3D engine with them, a third of the app: fetched when
-// one is first opened, so the plan is on screen sooner (and a visit that only drafts never fetches it).
+// one is first asked for, never ahead, so a visit that only drafts on the plan never loads or runs it.
 const SiteView = lazy(() => import('./components/SiteView').then(m => ({ default: m.SiteView })))
 const PrintPreview = lazy(() => import('./components/PrintPreview').then(m => ({ default: m.PrintPreview })))
 
@@ -65,6 +65,13 @@ const ProjectsSearch = lazily(() => import('./shell/ProjectsSearch').then(m => m
 const opening3d = (
   <div className="problem" role="status">
     <p className="muted">Opening the 3D view…</p>
+  </div>
+)
+
+/** Over the plan while the 3D view is built the first time: the page still answers meanwhile. */
+const building3d = (
+  <div className="building-3d">
+    <p role="status">Building the 3D view…</p>
   </div>
 )
 
@@ -100,14 +107,12 @@ export default function App() {
   // The Projects home and the start screen for a new project have addresses of their own.
   const page: 'app' | 'projects' | 'new' = route.kind === 'projects' ? (route.show === 'new' ? 'new' : 'projects') : 'app'
   const showArchived = route.kind === 'projects' && route.show === 'archived'
-  // With a project open and the page settled, the 3D engine and the other parts are fetched ahead, so the first look at each doesn't wait for it.
+  // With a project open and the page settled, every panel, sheet and page that is fetched when
+  // first opened is fetched ahead, one at a time in quiet moments. Not the 3D engine: it's loaded
+  // only when the 3D view is asked for.
   useEffect(() => {
     if (!openedId) return
-    const t = setTimeout(() => {
-      void import('./components/SiteView').catch(() => {})
-      // And every panel, sheet and page that is fetched when first opened, one at a time in quiet moments.
-      void warmParts()
-    }, 2500)
+    const t = setTimeout(() => void warmParts(), 2500)
     return () => clearTimeout(t)
   }, [openedId])
 
@@ -120,6 +125,13 @@ export default function App() {
   if (can3d && mode === '3d' && seen3d !== openedId) setSeen3d(openedId)
   if (!can3d && seen3d !== null) setSeen3d(null)
   const keep3d = can3d && seen3d === openedId
+  // The 3D view is built (out of sight, a part at a time) when it's first asked for, and shown once
+  // it has drawn: until then the plan stays, with a note (src/components/SiteView.tsx).
+  const sceneKey = `${openedId}:${cameraKey}`
+  const [ready3d, setReady3d] = useState<string | null>(null)
+  const scene3d = mode === '3d' || keep3d
+  if (!scene3d && ready3d !== null) setReady3d(null)
+  const building = mode === '3d' && ready3d !== sceneKey
 
   const toProjects = (archived = false, replace = false) => navigate(archived ? ARCHIVED_PROJECTS : PROJECTS, { replace })
   const toNewProject = () => navigate(NEW_PROJECT)
@@ -169,6 +181,8 @@ export default function App() {
   }
 
   const { layers, site } = useBuiltSite(project)
+  // The solid block for the 3D view: made only once the 3D view is asked for.
+  const siteSolid = useMemo(() => (scene3d && site ? siteSolidOf(site) : null), [scene3d, site])
   const plan = usePlan(s => s.plan)
   // The earthworks, the checks and the key numbers follow a drag a beat behind (src/plan/settled.ts).
   const calcPlan = useSettledPlan(plan)
@@ -204,7 +218,11 @@ export default function App() {
 
   // The walls the earthworks suggest or imply, as ghosts in 3D beside the cut and fill (NU-15).
   const trees = useCheckTrees()
-  const suggested = useMemo(() => (earthSolid && calcPlan && site?.survey ? planWallSuggestions(calcPlan, site.survey, earth, trees) : undefined), [earthSolid, calcPlan, site, earth, trees])
+  const suggestedNow = useMemo(() => (earthSolid && calcPlan && site?.survey ? planWallSuggestions(calcPlan, site.survey, earth, trees) : undefined), [earthSolid, calcPlan, site, earth, trees])
+  // The same walls worked out again for an edit that doesn't move them are the ones the 3D view has: not built again.
+  const [keptWalls, keepWalls] = useState({ from: suggestedNow, walls: suggestedNow })
+  if (keptWalls.from !== suggestedNow) keepWalls({ from: suggestedNow, walls: JSON.stringify(keptWalls.walls) === JSON.stringify(suggestedNow) ? keptWalls.walls : suggestedNow })
+  const suggested = keptWalls.from === suggestedNow ? keptWalls.walls : suggestedNow
 
   // The print parts, made only while Share › 3D print or Share's More (with its STL download) is open.
   const allSiteFeatures = useSiteFeatures()
@@ -279,10 +297,8 @@ export default function App() {
     toggle: (id: string) =>
       changeView({ ...view, collapsed: view.collapsed.includes(id) ? view.collapsed.filter(x => x !== id) : [...view.collapsed, id] }),
   }
-  const changeUp = (up: 'house' | number) => {
-    changeView({ ...view, up })
-    if (mode === '3d') setCameraKey(k => k + 1)
-  }
+  // The 3D view turns its camera to a new Top of view itself (src/components/SiteView.tsx).
+  const changeUp = (up: 'house' | number) => changeView({ ...view, up })
 
   /** Check the layers, after an import: Site › More › Survey layers (going to it there unfolds it). */
   const toLayers = () => navigate(tabRoute(useRouter.getState().route, 'site', MORE), { focus: 'survey-layers' })
@@ -340,7 +356,7 @@ export default function App() {
             : 'Your last change hasn’t saved yet. It’s kept and will be tried again.'}
         </p>
       )}
-      {site?.survey && site.terrain && site.solid && mode === 'plan' ? (
+      {site?.survey && site.terrain && (mode === 'plan' || building) ? (
         plan ? (
           <PlanEditor
             survey={site.survey}
@@ -357,7 +373,7 @@ export default function App() {
             earthworks={inEarthworks}
           />
         ) : null
-      ) : site?.survey && site.terrain && site.solid && mode === 'print' ? (
+      ) : site?.survey && site.terrain && mode === 'print' ? (
         // Keyed so React doesn't reuse the 3D view's overlays, which the 3D view turns by hand.
         <Fragment key="print">
           {print.model && print.model.parts.length > 0 ? (
@@ -406,17 +422,20 @@ export default function App() {
           </div>
         </Fragment>
       ) : null}
-      {site?.survey && site.terrain && site.solid && (mode === '3d' || keep3d) ? (
+      {site?.survey && site.terrain && building && (earthSolid ?? siteSolid) && building3d}
+      {site?.survey && site.terrain && scene3d && (earthSolid ?? siteSolid) ? (
         // A boundary of its own: a bug in the kept 3D view never takes the plan down with it.
         <ErrorBoundary key="3d" quiet={mode !== '3d'}>
-          <Suspense fallback={mode === '3d' ? opening3d : null}>
+          <Suspense fallback={null}>
           <SiteView
-            key={`${openedId}:${cameraKey}`}
+            key={sceneKey}
             // While the plan shows, the 3D view waits as it was (C: src/components/SiteView.tsx).
+            // Asked for the first time, it builds out of sight and says when it's ready.
             asleep={mode !== '3d'}
+            onReady={() => setReady3d(sceneKey)}
             survey={site.survey}
             terrain={site.terrain}
-            solid={earthSolid ?? site.solid}
+            solid={(earthSolid ?? siteSolid)!}
             ground={earthSolid && earth ? earth.result.grid : site.terrain.grid}
             cutFill={!!earthSolid}
             suggested={suggested}
@@ -428,7 +447,7 @@ export default function App() {
             aerial={aerial}
           />
           </Suspense>
-          {mode === '3d' && (
+          {mode === '3d' && !building && (
             <>
           <div className="compass" aria-label="North arrow">
             <div ref={compassRef} className="needle">
@@ -491,7 +510,7 @@ export default function App() {
             </>
           )}
         </ErrorBoundary>
-      ) : site?.survey && site.terrain && site.solid ? null : (
+      ) : site?.survey && site.terrain ? null : (
         <div className="problem">
           <p>{site?.error ?? 'This survey could not be read.'}</p>
           <p className="muted">Check the survey layers under Site › More, or replace the survey.</p>
