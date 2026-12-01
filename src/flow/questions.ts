@@ -153,3 +153,18 @@ export function openAt(qs: Pick<Question, 'id' | 'kind'>[], phone: boolean): str
 
 /** Whether a phone in View can answer what waits without switching to Edit: only the street question does. */
 export const staysInView = (qs: Pick<Question, 'kind'>[]) => qs.length > 0 && qs.every(q => q.kind === 'street')
+
+/**
+ * How high the questions' pill keeps above the plan's hint: the tallest the hint has been since
+ * `tallest` was made (one per tool). The hint shrinks while the pointer is on the plan and grows
+ * when it leaves; a pill that followed it moved from under a pointer on its way to it. Returns the
+ * height to keep, or null while that hasn't changed.
+ */
+export function tallestSoFar(): (h: number) => number | null {
+  let most = 0
+  return h => {
+    if (h <= most) return null
+    most = h
+    return h
+  }
+}

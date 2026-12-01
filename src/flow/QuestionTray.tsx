@@ -19,7 +19,7 @@ import { answerStreet, streetChoices, useStreetPending } from '../start/streetQu
 import { stillToName } from '../plan/autoRooms'
 import { askName } from '../components/nameFocus'
 import { FloorTypeCard, OfferCard } from './FlowCards'
-import { isDefault, openAt, questionOpened, questionsFor, setQuestionsCover, staysInView, useQuestionContext, waiting, type Question } from './questions'
+import { isDefault, openAt, questionOpened, questionsFor, setQuestionsCover, staysInView, tallestSoFar, useQuestionContext, waiting, type Question } from './questions'
 import { useFlow } from './store'
 import { usePhoneMode } from '../phone/device'
 
@@ -101,14 +101,22 @@ export function QuestionTray({ plan, level, survey, terrain, phone, viewOnly = f
   }, [phone, open])
 
   // On a computer the pill and the open list sit above the plan's hint at the foot, however many
-  // lines it has just grown to ("The walls close round a space…"): its height, for flow.css.
+  // lines it has just grown to ("The walls close round a space…"): its height, for flow.css. The
+  // hint grows and shrinks as the pointer comes onto the plan and leaves it, and the pill moved
+  // with it, out from under a pointer heading for it: the click landed on the plan and started a
+  // wall. So the pill keeps to the tallest the hint has been with this tool, and only moves down
+  // when the tool changes.
   const pill = useRef<HTMLButtonElement>(null)
   const shown = qs.length > 0
   useLayoutEffect(() => {
     const editor = (tray.current ?? pill.current)?.closest<HTMLElement>('.plan-editor')
     const hint = editor?.querySelector<HTMLElement>(':scope > .readout')
     if (phone || !editor || !hint) return
-    const measure = () => editor.style.setProperty('--readout-h', `${Math.round(hint.getBoundingClientRect().height)}px`)
+    const tallest = tallestSoFar()
+    const measure = () => {
+      const h = tallest(Math.round(hint.getBoundingClientRect().height))
+      if (h !== null) editor.style.setProperty('--readout-h', `${h}px`)
+    }
     measure()
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     ro?.observe(hint)
@@ -116,7 +124,7 @@ export function QuestionTray({ plan, level, survey, terrain, phone, viewOnly = f
       ro?.disconnect()
       editor.style.removeProperty('--readout-h')
     }
-  }, [phone, open, shown])
+  }, [phone, open, shown, tool])
 
   if (!qs.length) return null
   const n = waiting(qs)
