@@ -30,7 +30,7 @@ export function ShareFirst({ d, only, aerial }: { d: Loaded; only?: ShareKind; a
       const f =
         kind === 'pdf'
           ? plansPdfFile({ plan: d.plan, survey: d.survey, terrain: d.terrain, earth: d.earth, up: d.view.up, ...pdfChoices(d.printPrefs), aerial })
-          : await projectFile(d.project, d.plan)
+          : await projectFile(d.project, d.plan, new Date())
       const r: Handed = await shareOrSave(f, title)
       if (r === 'saved') setSaid({ kind, text: `Saved ${f.name}` })
       else if (r === 'shared') setSaid({ kind, text: 'Sent' })

@@ -7,7 +7,7 @@ import { LegalFooter } from '../legal/LegalFooter'
 import { focusSoon, useModal } from '../nav/useModal'
 import type { SavedProject } from '../lib/storage'
 import type { Plan } from '../plan/model'
-import { fileSafe } from '../print/export'
+import { backupFileName } from '../print/export'
 import { projectFileText } from '../share/project'
 import { deleteWithUndo, duplicateWithUndo, openFile as openAnyFile } from '../safety/flows'
 import { ACCEPT, showToast } from '../safety/store'
@@ -177,7 +177,7 @@ async function downloadProject(m: ProjectMeta, read: (id: string) => Promise<Rec
   const survey = r?.survey as SavedProject | undefined
   const plan = r?.plan as Plan | undefined
   if (!survey || !plan) throw new Error('This project has no survey and plan to put in a file yet.')
-  saveFile(`${fileSafe(m.name)}.project.json`, projectFileText(survey, { ...plan, name: m.name }, projectSiteFromRecords(r), costsFromRecords(r), r?.options, mapFromRecords(r), daFromRecords(r)), 'application/json')
+  saveFile(backupFileName(m.name, new Date()), projectFileText(survey, { ...plan, name: m.name }, projectSiteFromRecords(r), costsFromRecords(r), r?.options, mapFromRecords(r), daFromRecords(r)), 'application/json')
 }
 
 // ---------------------------------------------------------------------------

@@ -10,7 +10,7 @@ import type { Plan } from '../plan/model'
 import { driveGround } from '../plan/driveway'
 import type { Earth } from '../plan/useEarthworks'
 import type { PrintModel, PrintSettings } from '../print/build'
-import { fileSafe, to3mf, toStlZip } from '../print/export'
+import { backupFileName, fileSafe, to3mf, toStlZip } from '../print/export'
 import { planSetPdf, type FloorScale, type Paper, type PlanSetInput, type SheetAerial } from '../share/plans'
 import { showToast } from '../safety/store'
 import { useOptions } from '../options/store'
@@ -188,13 +188,17 @@ export function saveDaPack(p: PdfInput): string {
   return f.name
 }
 
-/** Save the project file: the survey, the plan, the site features (with the drawings ticked to go in) and the costs. */
+/** Save the project file as a backup: the survey, the plan, the site features (with the drawings ticked to go in) and the costs, named with the date and time. */
 export async function saveProjectFile(project: SavedProject, plan: Plan) {
-  const f = await projectFile(project, plan)
+  const f = await projectFile(project, plan, new Date())
   saveFile(f.name, f.data, f.type)
 }
 
-/** The project file: the survey, the plan, the site features (with the drawings ticked to go in), the costs and the DA pack's site details. */
-export async function projectFile(project: SavedProject, plan: Plan): Promise<OutFile> {
-  return { name: `${fileSafe(projectTitle(plan))}.project.json`, data: projectFileText(project, plan, await siteForProject(), costsForProject(), useOptions.getState().rec, mapForProject(), daForProject()), type: 'application/json' }
+/**
+ * The project file: the survey, the plan, the site features (with the drawings ticked to go in),
+ * the costs and the DA pack's site details. A backup (`at` given) has the date and time in its
+ * name; the copy kept in a folder by the desktop app keeps one name, so it's updated in place.
+ */
+export async function projectFile(project: SavedProject, plan: Plan, at?: Date): Promise<OutFile> {
+  return { name: at ? backupFileName(projectTitle(plan), at) : `${fileSafe(projectTitle(plan))}.project.json`, data: projectFileText(project, plan, await siteForProject(), costsForProject(), useOptions.getState().rec, mapForProject(), daForProject()), type: 'application/json' }
 }

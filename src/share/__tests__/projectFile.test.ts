@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { projectFile } from '../../components/printFiles'
+import { backupFileName } from '../../print/export'
 import { DA_DETAILS_KIND, setDaDetail, useDaDetails } from '../../da/details'
 import { planeSurvey } from '../../lib/__tests__/fixtures'
 import { parseDxf } from '../../lib/dxf'
@@ -46,6 +47,8 @@ describe('the DA pack’s site details in the project file', () => {
     try {
       const f = await projectFile(saved(), plan())
       expect(f.name).toBe('test-house.project.json')
+      // A backup has the date and time in its name, so two made the same day don't collide.
+      expect((await projectFile(saved(), plan(), new Date(2026, 11, 2, 7, 54))).name).toBe('test-house-2026-12-02-0754.project.json')
       expect(parseProjectFile(f.data as string).da).toEqual(DETAILS)
     } finally {
       for (const k of ['address', 'lot', 'preparedBy'] as const) setDaDetail(k, '')
@@ -139,5 +142,13 @@ describe('a project file with broken entries', () => {
     expect(back.plan.areas).toEqual(plan().areas)
     expect(projectReview({ file: 'x.project.json', name: 'Test house', survey: back.survey, plan: back.plan, siteFeatures: 0, current: null }).warning).toBeNull()
     expect(droppedWords([{ thing: 'piece of furniture', count: 2 }])).toBe('2 pieces of furniture')
+  })
+})
+
+describe('a backup’s file name', () => {
+  it('has the project’s name and the date and time it was made, to the minute', () => {
+    expect(backupFileName('My house', new Date(2026, 11, 2, 7, 54))).toBe('my-house-2026-12-02-0754.project.json')
+    expect(backupFileName('My house', new Date(2026, 0, 9, 18, 5))).toBe('my-house-2026-01-09-1805.project.json')
+    expect(backupFileName('My house', new Date(2026, 11, 2, 7, 55))).not.toBe(backupFileName('My house', new Date(2026, 11, 2, 7, 54)))
   })
 })
