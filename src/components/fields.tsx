@@ -200,11 +200,23 @@ export function TextField({ label, value, onCommit, selectOn = 0 }: { label: str
   const [editing, setEditing] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const cancelled = useRef(false)
+  // Enter's name has been drawn: select it, so the next key typed goes in the box and never picks a tool.
+  const kept = useRef(false)
   useEffect(() => {
     if (!selectOn) return
     input.current?.focus()
     input.current?.select()
   }, [selectOn])
+  useEffect(() => {
+    if (!kept.current) return
+    kept.current = false
+    if (document.activeElement === input.current) input.current?.select()
+  })
+  const keep = () => {
+    const t = editing?.trim()
+    setEditing(null)
+    if (t && t !== value) onCommit(t)
+  }
   return (
     <label className="num">
       <span>
@@ -218,16 +230,19 @@ export function TextField({ label, value, onCommit, selectOn = 0 }: { label: str
         value={editing ?? value}
         onChange={e => setEditing(e.target.value)}
         onBlur={() => {
-          const t = editing?.trim()
-          setEditing(null)
           if (cancelled.current) {
             cancelled.current = false
+            setEditing(null)
             return
           }
-          if (t && t !== value) onCommit(t)
+          keep()
         }}
         onKeyDown={e => {
-          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+          // Enter keeps the name and stays in the box, as a number box does.
+          if (e.key === 'Enter') {
+            keep()
+            kept.current = true
+          }
           // Esc puts the old text back and leaves the box, as it does in a number box.
           if (e.key === 'Escape' && editing !== null) {
             cancelled.current = true
