@@ -229,10 +229,10 @@ export function OpeningOptions({ kind: tool }: { kind: OpeningKind }) {
 
 /** What each kind of area does, so a new slab's levelled ground is never a surprise. */
 const AREA_NOTES: Record<AreaKind, string> = {
-  slab: 'A concrete slab levels the ground under it: it adds to the cut and fill.',
+  slab: 'A concrete slab levels the ground under it: it adds to the cut and fill. Its top starts where its own cut and fill balance, or a step below the floor of the room it’s drawn against.',
   driveway: 'Follows the finished ground, so it leaves the ground as it is.',
-  deck: 'Stands on posts, so it leaves the ground as it is.',
-  garden: 'An outline on the ground for a lawn or garden bed. It leaves the ground as it is.',
+  deck: 'Stands on posts, so it leaves the ground as it is. Its top starts just clear of the ground, or a step below the floor of the room it’s drawn against.',
+  garden: 'An outline on the ground for a lawn or garden bed. It leaves the ground as it is, until you pick Level this area on its card.',
 }
 
 export function AreaOptions() {
