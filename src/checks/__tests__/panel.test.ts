@@ -153,6 +153,25 @@ describe('why CDC and DA differ', () => {
     expect(routeDifferences(da, ms, 'da', COUNCIL_TABLES.wollongong).get('da-retaining')).toBe(onDa)
   })
 
+  it('a wall drawn as two stretches that meet counts once, as the wall list counts it', () => {
+    // The same tall wall, drawn as two stretches end to end.
+    const halves = (p: Plan): Plan => {
+      const rw = (id: string, a: [number, number], b: [number, number]): Wall => ({ id, level: L0, a, b, thickness: 0.2, kind: 'retaining', retain: { high: 'right', lowLevel: 'pad' } })
+      return { ...p, walls: [...p.walls, rw('rw_a', [-1, -1.5], [5, -1.5]), rw('rw_b', [5, -1.5], [11, -1.5])] }
+    }
+    const one = measureSample({ checks: { frontEdge: 0 }, plan: tallWall, earth: { cutBatter: 2, fillBatter: 2 } })
+    const ms = measureSample({ checks: { frontEdge: 0 }, plan: halves, earth: { cutBatter: 2, fillBatter: 2 } })
+    // Measured as one wall: both stretches carry the same run.
+    expect(new Set(ms.walls.filter(w => w.id === 'rw_a' || w.id === 'rw_b').map(w => w.run))).toEqual(new Set(['rw_a']))
+    expect(one.walls.find(w => w.id === 'rw_tall')!.run).toBeUndefined()
+    // Two tall stretches of one wall: the rows count one wall, not two.
+    const two = { ...one, walls: one.walls.flatMap(w => (w.id === 'rw_tall' ? [{ ...w, id: 'rw_a', run: 'rw_a' }, { ...w, id: 'rw_b', run: 'rw_a' }] : [w])) }
+    const count = (m: typeof one, id: string, route: 'cdc' | 'da') => Number(/^(\d+) wall/.exec(runChecks(m, route, route === 'da' ? 'wollongong' : undefined).find(r => r.id === id)!.note ?? '')?.[1])
+    expect(count(one, 'hc-retaining', 'cdc')).toBeGreaterThan(0)
+    expect(count(two, 'hc-retaining', 'cdc')).toBe(count(one, 'hc-retaining', 'cdc'))
+    expect(count(two, 'da-retaining', 'da')).toBe(count(one, 'da-retaining', 'da'))
+  })
+
   it('says nothing without a council to compare with', () => {
     const ms = measureSample({ checks: { frontEdge: 0 } })
     expect(routeDifferences(runChecks(ms, 'cdc'), ms, 'cdc', null).size).toBe(0)

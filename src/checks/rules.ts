@@ -555,13 +555,14 @@ function housingCode(ms: Measures): CheckResult[] {
   // strip, the engineer note and Costs count those, so this row does too, and says they're implied.
   const every = allWalls(ms)
   const tall = every.filter(w => needsEngineer(w.height))
+  const whole = wholeWalls(tall)
   out.push({
     id: 'hc-retaining',
     title: 'Retaining walls',
     status: tall.length ? 'warn' : 'pass',
     value: wallsValue(ms),
     limit: `Over ${ENGINEER_TEXT} needs a professional engineer’s certificate; no taller than the cut or fill they hold`,
-    note: [tall.length ? `${tall.length} wall${tall.length > 1 ? 's' : ''} over ${ENGINEER_TEXT}${impliedWords(tall)}: allowed with an engineer’s certificate. ${wallList(tall)}.` : '', impliedNote(ms), drivesNote(ms)].filter(Boolean).join(' ') || undefined,
+    note: [tall.length ? `${whole.length} wall${whole.length > 1 ? 's' : ''} over ${ENGINEER_TEXT}${impliedWords(whole)}: allowed with an engineer’s certificate. ${wallList(whole)}.` : '', impliedNote(ms), drivesNote(ms)].filter(Boolean).join(' ') || undefined,
     source: HC('cl 3.30'),
     walls: [...tall].sort((a, b) => b.height - a.height).filter(w => !w.implied).map(w => w.id),
   })
@@ -657,6 +658,17 @@ function wallsValue(ms: Measures): string {
   // Which wall it is, by the name Design › Ground › Retaining walls gives it.
   const name = top.name ? `: ${top.name}` : ''
   return `Tallest holds back ${m(top.height)}${top.implied ? ` (implied)${name}` : `${name}${n ? `; ${n} more implied` : ''}`}`
+}
+
+/** One of each wall, its tallest stretch: a wall turning corners is drawn as several stretches and counts once, as Design › Ground › Retaining walls lists it. */
+function wholeWalls(walls: WallNumbers[]): WallNumbers[] {
+  const top = new Map<string, WallNumbers>()
+  for (const w of walls) {
+    const k = w.run ?? w.id
+    const had = top.get(k)
+    if (!had || w.height > had.height) top.set(k, w)
+  }
+  return [...top.values()]
 }
 
 /** Walls by name, tallest first, with what each holds back: "West wall by Living, 1.48 m; North yard wall, 0.90 m (implied)". */
@@ -1068,10 +1080,13 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
     const bad = every.filter(w => w.height > (near && w.toBoundary <= near.within ? near.max : rw.max) + 1e-6)
     const eng = rw.tall ? every.filter(w => w.height > rw.tall!.over) : []
     const heights = near ? `${len(near.max)} within ${len(near.within)} of ${rw.nearWhat ?? 'a side or rear boundary'}, ${len(rw.max)} elsewhere` : `${len(rw.max)}`
-    const many = bad.length > 1 ? 's are' : ' is'
+    // A wall turning corners is several stretches: it counts once, as the list counts it.
+    const badW = wholeWalls(bad)
+    const many = badW.length > 1 ? 's are' : ' is'
     // The app's own engineer flag (the strip, the wall list, Check everything) is the Housing Code's
     // figure whatever the route: where this council's rule lets such a wall through, the row says so.
-    const flagged = every.filter(w => needsEngineer(w.height) && !bad.includes(w))
+    const badRuns = new Set(bad.map(w => w.run ?? w.id))
+    const flagged = wholeWalls(every.filter(w => needsEngineer(w.height) && !badRuns.has(w.run ?? w.id)))
     out.push({
       id: 'da-retaining',
       title: 'Retaining walls',
@@ -1083,8 +1098,8 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
           !bad.length
             ? ''
             : rw.engineer
-              ? `${bad.length} wall${many} over these heights${impliedWords(bad)}, so ${bad.length > 1 ? 'they need' : 'it needs'} a professional engineer’s design. ${wallList(bad)}.`
-              : `${bad.length} wall${many} over the limit${impliedWords(bad)}${eng.length ? `; walls over ${len(rw.tall!.over)} ${rw.tall!.note}` : ''}. ${wallList(bad)}.`,
+              ? `${badW.length} wall${many} over these heights${impliedWords(badW)}, so ${badW.length > 1 ? 'they need' : 'it needs'} a professional engineer’s design. ${wallList(badW)}.`
+              : `${badW.length} wall${many} over the limit${impliedWords(badW)}${eng.length ? `; walls over ${len(rw.tall!.over)} ${rw.tall!.note}` : ''}. ${wallList(badW)}.`,
           flagged.length
             ? `${flagged.length === 1 ? 'One wall holds' : `${flagged.length} walls hold`} back over ${ENGINEER_TEXT} and ${flagged.length === 1 ? 'is' : 'are'} within this council’s heights: the planner still flags ${flagged.length === 1 ? 'it' : 'them'} for an engineer, the ${ENGINEER_SOURCE} figure it uses everywhere.`
             : '',

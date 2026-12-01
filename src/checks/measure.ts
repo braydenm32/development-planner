@@ -18,7 +18,7 @@ import { driveGround } from '../plan/driveway'
 import { boundaryClearances, outsideLot, signedClearance, type BoundaryClearance } from '../plan/placement'
 import { retainingProfiles } from '../plan/retaining'
 import { retainingNames } from '../plan/wallNames'
-import { wallCopies } from '../plan/retainJoin'
+import { runsById, wallCopies } from '../plan/retainJoin'
 import { impliedWalls } from '../grading/implied'
 import { clipSuggestions, keepOutOf, suggestedWalls } from '../grading/walls'
 import type { WallStrip } from '../lib/terrainMesh'
@@ -107,6 +107,8 @@ export interface WallNumbers {
   name?: string
   /** A drawn wall lying along another for most of its length (src/plan/retainJoin.ts): drawn twice, the other's id. */
   copyOf?: string
+  /** A drawn wall that turns a corner is several stretches: the first stretch's id, the same on each, so counts say one wall as the list does. */
+  run?: string
 }
 
 export interface Measures {
@@ -424,6 +426,11 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
   const ground = checked?.result.grid ?? terrain.grid
   const wallNames = retainingNames(plan, survey)
   const copies = new Map(wallCopies(plan).map(c => [c.copy, c.of]))
+  const runs = runsById(plan)
+  const runOf = (id: string) => {
+    const r = runs.get(id)
+    return r && r.length > 1 ? { run: r[0] } : {}
+  }
   const walls = retainingProfiles(plan, survey.origin, ground).map(p => {
     const a = toSite(p.wall.a, pl, survey.origin)
     const z = toSite(p.wall.b, pl, survey.origin)
@@ -434,7 +441,7 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
       d = Math.min(d, distToRing([a[0] + (z[0] - a[0]) * t, a[1] + (z[1] - a[1]) * t], b))
     }
     // The wall's face is half its thickness nearer the boundary than its centreline.
-    return { id: p.wall.id, height: p.maxHeight, toBoundary: Math.max(0, d - p.wall.thickness / 2), a, b: z, name: wallNames.get(p.wall.id), ...(copies.has(p.wall.id) ? { copyOf: copies.get(p.wall.id) } : {}) }
+    return { id: p.wall.id, height: p.maxHeight, toBoundary: Math.max(0, d - p.wall.thickness / 2), a, b: z, name: wallNames.get(p.wall.id), ...(copies.has(p.wall.id) ? { copyOf: copies.get(p.wall.id) } : {}), ...runOf(p.wall.id) }
   })
 
   // The earthworks as the app holds them (with the retaining walls' strips); a bare result has no walls drawn.
