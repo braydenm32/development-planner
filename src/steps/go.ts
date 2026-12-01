@@ -9,6 +9,7 @@ import { canvasOf, tabRoute, type AppRoute } from '../nav/route'
 import { navigate, useRouter } from '../nav/router'
 import { focusPlan } from '../plan/planFocus'
 import { usePlan } from '../plan/store'
+import type { FixLink } from '../checks/targets'
 import type { Go } from './model'
 
 /** How long to wait for a field to show in its panel (ms). */
@@ -40,7 +41,8 @@ export function goTo(g: Go) {
     return
   }
   if (g.to === 'check') {
-    if (g.fix) navigate({ ...tabRoute(r, g.fix.area, g.fix.tab), item: g.fix.item, view: 'plan' })
+    if (g.fix?.pick) goToFix(g.fix)
+    else if (g.fix) navigate({ ...tabRoute(r, g.fix.area, g.fix.tab), item: g.fix.item, view: 'plan' })
     else {
       // Whatever the last step picked is put down: its card would cover this check's pin (LF-09).
       navigate({ ...tabRoute(r, 'review', 'checks'), view: 'plan', sel: undefined })
@@ -58,4 +60,10 @@ export function goTo(g: Go) {
   navigate(route, g.focus ? { focus: g.focus } : {})
   if (g.frame?.length) focusPlan(g.frame)
   if (g.field) focusField(g.field)
+}
+
+/** Review › Checks' "Go to fix": its tab, and the stair, door or wall it's about picked on its level when it names one. */
+export function goToFix(fix: FixLink) {
+  if (fix.pick) return goTo({ to: 'place', area: fix.area, tab: fix.tab, view: 'plan', level: fix.pick.level, sel: fix.pick.sel, frame: fix.pick.frame })
+  navigate({ kind: 'app', area: fix.area, tab: fix.tab, item: fix.item, view: 'plan' })
 }

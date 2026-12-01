@@ -34,6 +34,9 @@ import { Waiting } from './Waiting'
 import { usePhone } from '../../phone/device'
 import { goToStreetSide } from '../../phone/streetSideWords'
 import { DriveFromSlab } from '../../components/DriveFromSlab'
+import { drawnTwice } from '../../plan/drawnTwice'
+import { removeTheCopy } from '../../plan/twiceActions'
+import { goToFix } from '../../steps/go'
 
 const CONFIDENCE_TEXT = { read: 'Read', secondary: 'Summary', unverified: 'Unverified' }
 const CONFIDENCE_TIP = {
@@ -278,20 +281,24 @@ export function CheckRow({ r, n, placed = false, differ, children }: { r: CheckR
       {differ && <div className="check-differ">{differ}</div>}
       {children}
       {r.tree && r.removable && <TreeRemoval remove={r.status === 'pending'} onChange={v => setTreeRemoval(r.tree!, v)} />}
+      {r.pick?.copy && <RemoveCopy id={r.pick.sel.id} />}
       {open && (
         <div className="check-detail">
           {r.note && <p>{r.note}</p>}
-          <div className="check-source">
-            <span className={`conf ${r.source.confidence}`} title={CONFIDENCE_TIP[r.source.confidence]}>
-              {CONFIDENCE_TEXT[r.source.confidence]}
-            </span>
-            <span className="muted">
-              {r.source.clause} · {r.source.asAt}
-            </span>
-          </div>
+          {/* The drawing's own rows aren't a rule from anywhere. */}
+          {!r.pick && (
+            <div className="check-source">
+              <span className={`conf ${r.source.confidence}`} title={CONFIDENCE_TIP[r.source.confidence]}>
+                {CONFIDENCE_TEXT[r.source.confidence]}
+              </span>
+              <span className="muted">
+                {r.source.clause} · {r.source.asAt}
+              </span>
+            </div>
+          )}
           {fix && (word === 'fix' || word === 'confirm' || word === 'draw') && (
             <div>
-              <button className="link" onClick={() => navigate({ kind: 'app', area: fix.area, tab: fix.tab, item: fix.item, view: 'plan' })}>
+              <button className="link" onClick={() => goToFix(fix)}>
                 Go to fix: {fix.where}
               </button>
             </div>
@@ -299,6 +306,25 @@ export function CheckRow({ r, n, placed = false, differ, children }: { r: CheckR
         </div>
       )}
     </li>
+  )
+}
+
+/** "Remove the copy": a stair, door, window or wall drawn on top of another goes, with Undo. */
+function RemoveCopy({ id }: { id: string }) {
+  const remove = () => {
+    const plan = usePlan.getState().plan
+    const t = plan && drawnTwice(plan).find(x => x.id === id)
+    // From Checks the plan stays as it is: nothing is picked.
+    if (t) removeTheCopy(t, false)
+  }
+  return (
+    <div className="check-fact">
+      <div className="row">
+        <button className="secondary" onClick={remove}>
+          Remove the copy
+        </button>
+      </div>
+    </div>
   )
 }
 

@@ -87,6 +87,8 @@ const SETBACK_EDGES: Record<string, (ms: Measures) => Edge[]> = {
 /** Where a result is on the plan; null for one with no place there (the zone, a fact not given yet). */
 export function targetOf(r: CheckResult, ms: Measures): CheckTarget | null {
   if (r.status === 'unknown' || r.id.startsWith('map:')) return null
+  // A stair, door, window or wall in the drawing (./drawing.ts): pinned where it is.
+  if (r.pick) return { at: r.pick.at, lines: [], gaps: [], circles: [], plan: null }
   const house = houseMiddle(ms)
   const atHouse = (plan: Target | null): CheckTarget | null => (house ? { at: house, lines: [], gaps: [], circles: [], plan } : null)
 
@@ -143,12 +145,16 @@ export interface FixLink {
   item?: string
   /** Where it goes, as the menu names it: "Design › Ground". */
   where: string
+  /** A thing to pick on the plan when it's there (a stair, a door, a wall), on its level, framed. */
+  pick?: { level: string; sel: { type: 'stair' | 'opening' | 'wall'; id: string }; frame: Vec2[] }
 }
 
 const go = (area: AreaId, tab: string, where: string, item?: string): FixLink => (item ? { area, tab, where, item } : { area, tab, where })
 
 /** Where in the app a result is fixed; null where the row itself is the place (a fact to type in). */
 export function fixOf(r: CheckResult): FixLink | null {
+  // A stair, door, window or wall in the drawing: picked on the plan, on its level.
+  if (r.pick) return { ...go('design', 'plan', 'Design › Plan'), pick: { level: r.pick.level, sel: r.pick.sel, frame: r.pick.frame } }
   // The lot's LEP height or floor space ratio isn't known yet: the planning maps give it once the block is placed.
   if ((r.id === 'da-height' || r.id === 'da-fsr') && r.status === 'unknown') return go('site', 'map', 'Site › Map')
   if (r.id === 'hc-height' || r.id === 'da-height') return go('design', 'roofs', 'Design › Roofs')
@@ -170,5 +176,7 @@ export function fixOf(r: CheckResult): FixLink | null {
       return go('design', 'driveway', 'Design › Driveway')
     case 'size':
       return go('design', 'floors', 'Design › Levels')
+    case 'drawing':
+      return go('design', 'plan', 'Design › Plan')
   }
 }

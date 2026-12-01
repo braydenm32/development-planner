@@ -134,6 +134,8 @@ import { chooseStreetEdge, edgeNear, hoverStreetEdge, streetChoices, useStreetAs
 import { onNaturalGround, roomFloorNote } from '../plan/floorTypes'
 import { CostsPlanLayer } from '../costs/PlanHighlight'
 import { ChecksPlanLayer } from '../checks/ChecksPlanLayer'
+import { DrawingFlags } from './DrawingFlags'
+import { sayIfPlacedTwice } from '../plan/twiceActions'
 import { useCommentsPlan } from '../comments/PlanComments'
 import { DrainageLayer } from '../drainage/DrainageLayer'
 import { DrivewayArrows } from './DrivewayArrows'
@@ -238,6 +240,8 @@ function toEarthworks() {
 /** The Area tool as Design › Driveway's (FL-15). */
 const DRIVEWAY_HINT = 'Click the corners of the driveway, from the garage to the street. Type a length in mm and press Enter for an exact side. Click the first point or press Enter to close it.'
 const GUARDED_HINT = 'Drag to pan, scroll to zoom. Click something to select it; once selected, it can be dragged.'
+/** Said after the stair tool's first click. */
+const STAIR_NEXT = 'Now click which way it goes up.'
 /** Select in Earthworks: the house's shape stays as Design drew it (TI-04). */
 const PLACE_SELECT_HINT = 'Drag the house to move it, whole (Shift keeps it straight, Esc puts it back). Drag empty ground to pan. The house’s shape is changed in Design.'
 const EARTH_SELECT_HINT = 'Click to select. Retaining walls, slabs and pools can be dragged here; the house’s shape is changed in Design. Drag empty ground to pan.'
@@ -1035,6 +1039,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       // A wall that closed round a space made its room in the same step (src/plan/autoRooms.ts): say so.
       const room = roomsMadeNote(now, usePlan.getState().plan!)
       notify(style === wallStyle ? room : `Inside the house, so it’s an internal wall (${Math.round(style.thickness * 1000)} mm). Its Kind can be changed.${room ? ` ${room}` : ''}`)
+      sayIfPlacedTwice(now)
     }
     // Walls that close round a space make a room: its floor type, or a retaining wall, is asked
     // about when the run ends (finishChain).
@@ -2320,25 +2325,32 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       const s = snapHere(world, { free })
       if (!stairStart) {
         updateDraft(() => ({ stairStart: s.p }))
+        // The start shows at once, and what to do next (the preview follows the pointer once it moves).
+        notify(STAIR_NEXT)
         return
       }
       const angle = stairAngle(stairStart, world, free)
       if (angle === null) return
       const st = newStair(plan, level, stairStart, angle, stairDefaults)
+      const before = usePlan.getState().plan!
       commit(p => addStair(p, st))
       select({ type: 'stair', id: st.id })
       updateDraft(() => ({ stairStart: null }))
       notify(null)
+      // Placed on top of another: said, not refused (src/plan/drawnTwice.ts).
+      sayIfPlacedTwice(before)
     } else if (isOpeningTool(tool)) {
       const h = nearestWall(world)
       if (!h) {
         notify('Click on a wall to place it.')
         return
       }
+      const before = usePlan.getState().plan!
       commit(p => addOpening(p, h.wall, tool, h.offset, openingDefaults[tool]))
       const created = usePlan.getState().plan!.openings.at(-1)
       if (created && created.wall === h.wall.id) select({ type: 'opening', id: created.id })
       notify(null)
+      sayIfPlacedTwice(before)
     } else if (tool === 'furniture') {
       const f = newFurniture(furnitureDefaults.kind, level, world, furnitureDefaults.rotation)
       if (!f) return
@@ -2565,7 +2577,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       if (e.key === 'Escape') {
         if (chain.length) finishChain()
         else if (areaPts.length) setAreaPts([])
-        else if (stairStart) updateDraft(() => ({ stairStart: null }))
+        else if (stairStart) {
+          updateDraft(() => ({ stairStart: null }))
+          if (notice === STAIR_NEXT) notify(null)
+        }
         // With nothing under way, Esc goes back to Select from any tool; from Select it clears the selection.
         else if (tool !== 'select') st.setTool('select')
         else st.select(null)
@@ -3402,6 +3417,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {sk.over}
         {ld.over}
         <CostsPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
+        <DrawingFlags plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} />
         <ChecksPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
         <DrainageLayer plan={plan} survey={survey} terrain={terrain} S={S} k={k} />
         <SweptPathLayer plan={plan} survey={survey} S={S} />
@@ -3427,6 +3443,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {rectRoom.over}
         {outlinePreview}
         {stairPreview}
+        {/* The bottom step's middle, from the first click until the second. */}
+        {tool === 'stair' && stairStart && <circle className="stair-start" cx={S(stairStart)[0]} cy={S(stairStart)[1]} r={5} />}
         {corners && (
           <CornerOffsets
             pts={corners.pts}

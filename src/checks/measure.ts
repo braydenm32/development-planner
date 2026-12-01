@@ -3,6 +3,7 @@
 // roofAboveGround, distances to the boundary from boundaryClearances, retaining walls from
 // retainingProfiles and the finished ground from the cut and fill.
 
+import { drawingFacts, type DrawingFact } from './drawing'
 import type { PlanningFacts } from '../map/planning'
 import { evaluateEarthworks, groundSourceAt, prepWithout, type EarthworksResult, type PreparedEarthworks } from '../lib/earthworks'
 import { bounds, pointInPolygon, signedArea, unionArea, type Vec2 } from '../lib/geom'
@@ -172,6 +173,8 @@ export interface Measures {
    * its mapped height, floor space ratio and lot size feed the checks (src/checks/lep.ts).
    */
   planning?: PlanningFacts | null
+  /** What's wrong with the drawing itself: things drawn twice, stairs that can't be walked (./drawing.ts). */
+  drawing?: DrawingFact[]
 }
 
 /** The nearest point to p on the segment a–b. */
@@ -491,5 +494,6 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
     swept: sweptPaths(plan, survey.origin, b, trees, { battleAxe: settings.battleAxe }),
     ...(checked !== earth && earth?.prep.platforms.some(p => !isPieceId(p.id) && plan.areas.some(a => a.id === p.id && areaKind(a) === 'driveway')) ? { drivesLeftOut: true } : {}),
     ...(checked !== earth && earth?.prep.platforms.some(p => isPieceId(p.id)) ? { piecesLeftOut: true } : {}),
+    drawing: drawingFacts(plan, survey.origin),
   }
 }

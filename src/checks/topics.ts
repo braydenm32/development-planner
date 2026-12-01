@@ -22,7 +22,7 @@ export const rankOf = (w: Word) => RANK.indexOf(w)
 const LOUD: Word[] = ['fix', 'confirm', 'fact']
 export const isLoud = (r: CheckResult) => LOUD.includes(WORD_OF[r.status])
 
-export type TopicId = 'land' | 'size' | 'setbacks' | 'earth' | 'trees' | 'sun' | 'driveway'
+export type TopicId = 'land' | 'size' | 'setbacks' | 'earth' | 'trees' | 'sun' | 'driveway' | 'drawing'
 
 /** The topics, in the order they list when nothing in them needs doing. */
 export const TOPICS: { id: TopicId; title: string }[] = [
@@ -33,6 +33,8 @@ export const TOPICS: { id: TopicId; title: string }[] = [
   { id: 'trees', title: 'Trees' },
   { id: 'sun', title: 'Sun & neighbours' },
   { id: 'driveway', title: 'Driveway' },
+  // Not a planning rule: the drawing itself (./drawing.ts).
+  { id: 'drawing', title: 'The drawing' },
 ]
 
 const SETBACKS = ['lot-inside', 'hc-front', 'hc-side', 'hc-rear', 'da-front', 'da-side-rear', 'da-side', 'da-rear', 'da-rear-upper']
@@ -43,6 +45,7 @@ const SUN = ['sun-living', 'da-sun-neighbours', 'da-shadow-diagrams']
 export function topicOf(id: string): TopicId {
   if (id.startsWith('map:') || id === 'hc-lot-shape') return 'land'
   if (id.startsWith('tree:')) return 'trees'
+  if (id.startsWith('twice:') || id.startsWith('stair-walk:')) return 'drawing'
   if (isDriveCheck(id)) return 'driveway'
   if (SUN.includes(id)) return 'sun'
   if (SETBACKS.includes(id)) return 'setbacks'
