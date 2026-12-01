@@ -7,6 +7,7 @@
 // Share has a strip of its own (`variant="share"`): the numbers that go on the plans, with
 // nothing to change from there. Costs has its own too (src/costs/CostsTabs.tsx).
 
+import { PausedChip } from '../speed/PausedChip'
 import { Fragment, type ReactNode, type RefObject } from 'react'
 import { retainedText } from '../components/planNumbers'
 import { shortMoney } from '../costs/format'
@@ -277,6 +278,7 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
   )
   return (
     <div className={`summary-strip${share ? ' share-strip' : ''}`} role="region" aria-label="Key numbers">
+      {!readOnly && <PausedChip />}
       <ScrollCue
         className="chips-cue"
         label="numbers"

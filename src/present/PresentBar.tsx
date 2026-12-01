@@ -5,7 +5,6 @@
 
 import { useEffect } from 'react'
 import { Icon } from '../nav/icons'
-import './present.css'
 import { shortcutAllowed } from '../nav/keys'
 import { presentKey, SPOTS } from './spots'
 import { usePresent } from './store'

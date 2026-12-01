@@ -11,7 +11,6 @@ import { usePlan } from '../plan/store'
 import { Card, CommentsKey, ComposeCard, OwnerBody, PlacingBar, SentBar, ViewerBody } from './CommentCards'
 import { floorOf, numbered, spotAt, surveyToPlan, wholeFloorSpot, whoWrote, type OwnerComment, type ViewerComment } from './model'
 import { commentActions, useComments } from './store'
-import './comments.css'
 
 /** Shown for a few seconds once a comment has gone. */
 const SENT_MS = 5000

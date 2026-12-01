@@ -6,7 +6,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { findTerm, LABEL_TERMS, termById, termTitle } from './glossary'
 import { openGuide } from './store'
-import './guide.css'
 
 /** A word with its meaning a hover or tap away. Inside a label, a tap shows it without focusing the field. */
 export function TermWord({ id, children }: { id: string; children: ReactNode }) {

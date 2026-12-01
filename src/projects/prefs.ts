@@ -1,7 +1,7 @@
 import type { ViewSettings } from '../lib/storage'
-import { DEFAULT_PRINT, withCurrentBed } from '../print/build'
+import { DEFAULT_PRINT, withCurrentBed } from '../print/settings'
 import type { PrintPrefs } from '../print/prefs'
-import { floorScaleOf } from '../share/plans'
+import { floorScaleOf } from '../share/floorScale'
 import type { ProjectPrefs } from './session'
 
 /**

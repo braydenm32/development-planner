@@ -1,0 +1,93 @@
+/* The numbers are waiting to be asked for (src/speed/PausedChip.tsx). */
+.paused-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 24px;
+  margin-left: 6px;
+  padding: 0 10px;
+  border: 1px solid rgb(122 83 0 / 0.35);
+  border-radius: 12px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.paused-chip b {
+  font-weight: 600;
+}
+
+.paused-chip span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.paused-chip.float {
+  position: fixed;
+  /* Under the level and View/Edit chips, between the tool rail and the view buttons. */
+  top: calc(env(safe-area-inset-top, 0px) + 118px);
+  left: 82px;
+  z-index: 7;
+  height: 32px;
+  margin: 0;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.18);
+}
+
+/* Design › More › Speed (src/speed/SpeedSection.tsx). */
+.speed-modes {
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.speed-modes legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.speed-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.speed-choice input {
+  margin: 3px 0 0;
+  flex: none;
+}
+
+.speed-choice b,
+.speed-choice .muted {
+  display: block;
+}
+
+.speed-record {
+  margin-top: 12px;
+}
+
+.speed-stops {
+  margin: 6px 0;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+}
+
+.speed-stops li + li {
+  margin-top: 4px;
+}
+
+.speed-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}

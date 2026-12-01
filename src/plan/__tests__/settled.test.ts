@@ -4,7 +4,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { normalizePlan } from '../model'
 import { markPointer, STILL_CAP_MS, STILL_MS } from '../../pointer/still'
-import { SETTLE_MS, settledPlanNow } from '../settled'
+import { setCalcMode } from '../../speed/mode'
+import { catchUpNow, SETTLE_MS, settledPlanNow, useRested } from '../settled'
 import { usePlan } from '../store'
 import { garageFloor } from './fixtures'
 
@@ -103,5 +104,64 @@ describe('a change made with the pointer on the move', () => {
     markPointer()
     usePlan.getState().load(normalizePlan({ ...garageFloor(), name: 'Another project' }))
     expect(settledPlanNow()?.name).toBe('Another project')
+  })
+
+  // Design › More › Speed: when the numbers follow (src/speed/mode.ts).
+  describe('with the numbers set to follow at another time', () => {
+    afterEach(() => {
+      markPointer(false)
+      setCalcMode('pause')
+    })
+
+    it('Only when I ask: nothing catches up until asked, however long the pointer rests', () => {
+      setCalcMode('ask')
+      const before = usePlan.getState().plan
+      usePlan.getState().commit(p => ({ ...p, name: 'A wall placed' }))
+      usePlan.getState().commit(p => ({ ...p, name: 'And another' }))
+      vi.advanceTimersByTime(STILL_CAP_MS * 3)
+      expect(settledPlanNow()).toBe(before)
+      expect(useRested.getState().behind).toBe(true)
+      // A drag is the same.
+      usePlan.getState().beginGesture()
+      moved(0.1)
+      vi.advanceTimersByTime(SETTLE_MS * 4)
+      usePlan.getState().endGesture()
+      expect(settledPlanNow()).toBe(before)
+      catchUpNow()
+      expect(settledPlanNow()).toBe(usePlan.getState().plan)
+      expect(useRested.getState().behind).toBe(false)
+    })
+
+    it('Only when I ask: another project still shows at once, and Undo back to the numbers’ plan needs no asking', () => {
+      setCalcMode('ask')
+      const before = usePlan.getState().plan
+      usePlan.getState().commit(p => ({ ...p, name: 'Changed' }))
+      expect(settledPlanNow()).toBe(before)
+      usePlan.getState().undo()
+      expect(useRested.getState().behind).toBe(false)
+      expect(settledPlanNow()).toBe(usePlan.getState().plan)
+      usePlan.getState().commit(p => ({ ...p, name: 'Changed again' }))
+      usePlan.getState().load(normalizePlan({ ...garageFloor(), name: 'Another project' }))
+      expect(settledPlanNow()?.name).toBe('Another project')
+    })
+
+    it('Only when I ask: going back to the usual setting catches up', () => {
+      setCalcMode('ask')
+      usePlan.getState().commit(p => ({ ...p, name: 'Changed' }))
+      expect(settledPlanNow()?.name).not.toBe('Changed')
+      setCalcMode('pause')
+      expect(settledPlanNow()?.name).toBe('Changed')
+    })
+
+    it('Live: a change shows at once with the pointer on the move, and a drag follows each move', () => {
+      setCalcMode('live')
+      markPointer()
+      usePlan.getState().commit(p => ({ ...p, name: 'A wall placed' }))
+      expect(settledPlanNow()).toBe(usePlan.getState().plan)
+      usePlan.getState().beginGesture()
+      moved(0.1)
+      vi.advanceTimersByTime(1)
+      expect(useRested.getState().plan).toBe(usePlan.getState().plan)
+    })
   })
 })

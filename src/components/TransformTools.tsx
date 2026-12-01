@@ -13,7 +13,6 @@ import { alignSelection, canTransform, flipPlan, flipSelection, rotateSelection,
 import { showToast } from '../safety/store'
 import { ShellContext } from '../shell/context'
 import { Num } from './fields'
-import './copy-kinds.css'
 
 /** The furthest one typed move goes (m): a slip of a nought is said, not made. */
 const MAX_MOVE = 100

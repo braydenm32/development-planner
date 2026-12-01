@@ -6,7 +6,6 @@ import { useState } from 'react'
 import { Icon } from '../nav/icons'
 import { cloudActions, useCloud } from './state'
 import { chipLook, projects } from './words'
-import './cloud.css'
 
 const HIDE = 'cloud-card-hidden-v1'
 const hiddenBefore = () => {

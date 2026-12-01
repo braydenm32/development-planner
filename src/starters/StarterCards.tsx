@@ -10,10 +10,8 @@ import { Icon } from '../nav/icons'
 import { useModal } from '../nav/useModal'
 import { useSafety } from '../safety/store'
 import { startFromHouse } from './flow'
-import '../cloud/cloud.css'
 import { factsLine, sizeLine, starterFacts } from './facts'
 import { starters } from './houses'
-import './starters.css'
 
 /** The house's ground: its lowest level and any beside it (a split level), front at the bottom. */
 export function StarterThumb({ plan, size = 132 }: { plan: Plan; size?: number }) {

@@ -3,7 +3,6 @@ import type { Vec2 } from '../lib/geom'
 import type { Heightfield } from '../lib/terrain'
 import { fromSite, isRetaining, wallDir, wallLength, type Plan, type Wall } from '../plan/model'
 import { engineerNote, needsEngineer, retainingProfile } from '../plan/retaining'
-import './retaining.css'
 
 interface Props {
   plan: Plan

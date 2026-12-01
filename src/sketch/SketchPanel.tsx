@@ -14,8 +14,6 @@ import { colourOf, sketchLegend, SKETCH_PAINT } from './colours'
 import { setSketchName, sketchOf } from './ops'
 import { useSketch, type SketchMode } from './store'
 import { paintStyle } from './useSketchLayer'
-import '../components/finishing.css'
-import './sketch.css'
 
 const MODES: { id: SketchMode; label: string; help: string }[] = [
   { id: 'line', label: 'Line', help: 'Click each corner; type a length in mm (or 3000<45 for a length and angle) and press Enter. Double-click or Enter to finish.' },

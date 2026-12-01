@@ -10,7 +10,6 @@ import { tileLonLat, tileXY, toMga, fromMga } from './geo'
 import type { MapPlace } from './model'
 import { imageryTile, IMAGERY_CREDIT } from './services'
 import { useMap } from './store'
-import './map.css'
 
 /** How much ground around the lot gets photo (m). */
 const MARGIN = 40

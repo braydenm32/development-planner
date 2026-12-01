@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Termed } from '../guide/Term'
 import { announce, typedWords } from '../a11y/announce'
-import './editing.css'
 import { settled } from './fieldKeys'
 import { readNumber, type NumUnit } from './readNumber'
 

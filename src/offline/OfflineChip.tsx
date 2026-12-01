@@ -5,8 +5,6 @@ import { useEffect, useRef, useState } from 'react'
 import { useCloud } from '../cloud/state'
 import { Icon } from '../nav/icons'
 import { useOnline } from './state'
-import '../cloud/cloud.css'
-import './offline.css'
 
 export const OFFLINE_DETAIL =
   'You’re offline. Everything you draw, check and print still works, and your work keeps saving on this device. Signing in, cloud saves, share links, comments and the NSW map need a connection, and come back when it does.'

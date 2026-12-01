@@ -4,7 +4,7 @@
 
 import type { ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { SelectionPanel } from '../../components/PlanSections'
 import { balanceCutFill, retainedText } from '../../components/planNumbers'
 import { parseDxf } from '../../lib/dxf'
@@ -34,6 +34,10 @@ import { RetainingWallsTab } from '../tabs/RetainingWallsTab'
 import { whereShown } from '../format'
 import { SummaryStrip } from '../SummaryStrip'
 import { useKeyNumbers, type KeyNumbers } from '../useKeyNumbers'
+import { loadParts } from '../lazily'
+
+// The panels arrive when first opened (src/shell/lazily.tsx): here they are all fetched first.
+beforeAll(loadParts)
 
 // ---------------------------------------------------------------------------
 // The block: z = 60 + 0.04 (E − 5000) + 0.12 (N − 8000), spot levels every 2 m.

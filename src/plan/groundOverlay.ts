@@ -392,27 +392,29 @@ export const NEAR_FADE: { to: number; weight: number }[] = [
  * Everywhere within each of `dists` metres of the shapes (inside a filled one counts), in the
  * plan frame: one set of rings per distance, to fill even-odd. Each lies inside the next, so
  * two together, filled even-odd, are the band between them. Worked out on a grid of `cell`
- * metres round the shapes; the distances are exact, so the rings are smooth at any cell.
+ * metres round the shapes; the distances are exact, so the rings are smooth even at a coarse cell
+ * (it runs on every pointer move while a wall is drawn or dragged, so it is kept quick).
  */
-export function nearRings(s: NearShapes, dists: number[], cell = 0.5): Vec2[][][] {
-  const segs: [Vec2, Vec2][] = []
-  for (const r of s.filled) for (let i = 0; i < r.length; i++) segs.push([r[i], r[(i + 1) % r.length]])
+export function nearRings(s: NearShapes, dists: number[], cell = 1): Vec2[][][] {
+  // Each segment as its start and its run, flat, for the inner loop.
+  const segs: number[] = []
+  const add = (a: Vec2, b: Vec2) => segs.push(a[0], a[1], b[0] - a[0], b[1] - a[1])
+  for (const r of s.filled) for (let i = 0; i < r.length; i++) add(r[i], r[(i + 1) % r.length])
   for (const l of s.lines) {
-    if (l.length === 1) segs.push([l[0], l[0]])
-    for (let i = 0; i + 1 < l.length; i++) segs.push([l[i], l[i + 1]])
+    if (l.length === 1) add(l[0], l[0])
+    for (let i = 0; i + 1 < l.length; i++) add(l[i], l[i + 1])
   }
   if (!segs.length) return dists.map(() => [])
   let minX = Infinity
   let minY = Infinity
   let maxX = -Infinity
   let maxY = -Infinity
-  for (const [a, b] of segs)
-    for (const p of [a, b]) {
-      if (p[0] < minX) minX = p[0]
-      if (p[0] > maxX) maxX = p[0]
-      if (p[1] < minY) minY = p[1]
-      if (p[1] > maxY) maxY = p[1]
-    }
+  for (let k = 0; k < segs.length; k += 4) {
+    minX = Math.min(minX, segs[k], segs[k] + segs[k + 2])
+    maxX = Math.max(maxX, segs[k], segs[k] + segs[k + 2])
+    minY = Math.min(minY, segs[k + 1], segs[k + 1] + segs[k + 3])
+    maxY = Math.max(maxY, segs[k + 1], segs[k + 1] + segs[k + 3])
+  }
   const pad = Math.max(...dists) + 2 * cell
   const x0 = minX - pad
   const y0 = minY - pad
@@ -425,22 +427,26 @@ export function nearRings(s: NearShapes, dists: number[], cell = 0.5): Vec2[][][
     const y = y0 + j * cell
     for (let i = 0; i < nx; i++) {
       const x = x0 + i * cell
-      let d = Infinity
-      for (let n = 0; n < s.filled.length; n++) {
+      let inside = false
+      for (let n = 0; n < s.filled.length && !inside; n++) {
         const b = boxes[n]
-        if (x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY && pointInPolygon(x, y, s.filled[n])) {
-          d = 0
-          break
-        }
+        inside = x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY && pointInPolygon(x, y, s.filled[n])
       }
-      if (d > 0) {
-        const p: Vec2 = [x, y]
-        for (const [a, b] of segs) {
-          const q = segDist(p, a, b)
-          if (q < d) d = q
-        }
+      if (inside) continue
+      let d2 = Infinity
+      for (let k = 0; k < segs.length; k += 4) {
+        const dx = segs[k + 2]
+        const dy = segs[k + 3]
+        const l2 = dx * dx + dy * dy
+        const px = x - segs[k]
+        const py = y - segs[k + 1]
+        const t = l2 > 0 ? Math.max(0, Math.min(1, (px * dx + py * dy) / l2)) : 0
+        const ex = px - t * dx
+        const ey = py - t * dy
+        const q = ex * ex + ey * ey
+        if (q < d2) d2 = q
       }
-      vals[j * nx + i] = -d
+      vals[j * nx + i] = -Math.sqrt(d2)
     }
   }
   return dists.map(d => superlevel(vals, nx, ny, -d).rings.map(r => r.map(([u, v]): Vec2 => [x0 + u * cell, y0 + v * cell])))

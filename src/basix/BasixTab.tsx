@@ -12,7 +12,6 @@ import { basixOf, setBasix, setBasixDone } from './model'
 import { TankOffer } from '../drainage/TankOffer'
 import { planHotWater } from '../plan/library'
 import { BASIX_LINKS, basixCsv, basixFileName, basixFacts, checklistRows, COOLING, FACADE_NAMES, FACADES, HEATING, HOT_WATER, LIGHTING, readyCount, WHEN_NEEDED } from './basix'
-import './basix.css'
 
 const CONFIDENCE_TEXT = { read: 'Read', secondary: 'Summary', unverified: 'Unverified' }
 const CONFIDENCE_TIP = {

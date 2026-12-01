@@ -28,7 +28,6 @@ import { StateGround } from './StateGround'
 import { PLANNING_CREDIT, type Lot } from './services'
 import { adjustPlace, placeOnLot, refreshPlanning, removePlace, setMapOptions, useMap, type SurveyOutline } from './store'
 import { fitWords, pointWord } from './words'
-import './map.css'
 
 /** Wollongong, where the app starts looking. */
 const START: MapViewState = { center: [150.8931, -34.4248], zoom: 15 }

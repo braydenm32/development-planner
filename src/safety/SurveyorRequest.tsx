@@ -5,7 +5,6 @@ import { useRef, useState } from 'react'
 import { Icon } from '../nav/icons'
 import { SURVEYOR_REQUEST } from './files'
 import { copyText } from './surveyor'
-import './safety.css'
 
 export function SurveyorRequest({ lead = 'To ask your surveyor for a file that reads:' }: { lead?: string }) {
   const [copied, setCopied] = useState(false)

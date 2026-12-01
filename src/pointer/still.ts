@@ -3,7 +3,9 @@
 // and the sun out again in the middle of that move made the line following the pointer stop and
 // start. So work that can take a tenth of a second or more is handed to whenStill: it runs at
 // once when the pointer isn't moving (typing a length, Undo, a test), and otherwise the moment
-// the pointer has rested for a beat.
+// the pointer has rested for a beat. With the numbers set to Live (src/speed/mode.ts) nothing waits.
+
+import { calcModeNow } from '../speed/mode'
 
 /** How long the pointer rests before waiting work runs (ms). */
 export const STILL_MS = 140
@@ -34,7 +36,7 @@ export function markPointer(moving = true) {
  * STILL_MS, or after `cap` at the latest. Returns a way to call it off.
  */
 export function whenStill(work: () => void, cap = STILL_CAP_MS): () => void {
-  if (!pointerMoving()) {
+  if (!pointerMoving() || calcModeNow() === 'live') {
     work()
     return () => {}
   }

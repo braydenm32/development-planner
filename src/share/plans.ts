@@ -52,7 +52,9 @@ import { sketchPolyline } from '../sketch/geometry'
 import { sketchOf } from '../sketch/ops'
 import { colourOf, sketchLegend, SKETCH_PAINT } from '../sketch/colours'
 
-export type Paper = 'A3' | 'A4'
+import type { FloorScale, Paper } from './floorScale'
+
+export { FLOOR_SCALES, floorScaleOf, type FloorScale, type Paper } from './floorScale'
 
 export interface PlanSetInput {
   plan: Plan
@@ -99,11 +101,6 @@ export interface SheetAerial extends PdfImage {
 /** The licence line printed with the photo (as the state's ground levels are credited: src/map/elevation.ts). */
 export const AERIAL_CREDIT = 'Aerial photo © State of New South Wales (Spatial Services, Department of Customer Service), CC BY 4.0'
 
-/** The scale choices for the floor and roof plans in Share › Plans. */
-export type FloorScale = 'auto' | 50 | 100 | 200
-export const FLOOR_SCALES: readonly FloorScale[] = ['auto', 50, 100, 200]
-/** A saved choice read back: anything else is Auto. */
-export const floorScaleOf = (v: unknown): FloorScale => (v === 50 || v === 100 || v === 200 ? v : 'auto')
 
 const PAPER: Record<Paper, [number, number]> = { A3: [420, 297], A4: [297, 210] }
 const SCALES = [20, 50, 100, 200, 250, 500, 1000, 2000]

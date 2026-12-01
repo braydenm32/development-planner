@@ -11,7 +11,6 @@ import { LegalFooter } from './LegalFooter'
 import { About, Accuracy, Privacy, Terms } from './pages'
 import { startAtTop } from './startAtTop'
 import { PAGE_TITLES } from './titles'
-import './legal.css'
 
 const PAGE_BODIES: Record<PageId, () => ReactNode> = { about: About, privacy: Privacy, terms: Terms, accuracy: Accuracy }
 

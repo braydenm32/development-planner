@@ -25,8 +25,6 @@ import { navigate } from '../nav/router'
 import { CheckRow } from '../shell/tabs/ChecksTab'
 import { Num } from './fields'
 import { StreetSidePick } from './StreetSidePick'
-import '../checks/checks.css'
-import './finishing.css'
 
 interface Props {
   plan: Plan

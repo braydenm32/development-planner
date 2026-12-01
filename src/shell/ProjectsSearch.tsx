@@ -13,7 +13,6 @@ import { WORDS_ID } from '../guide/sections'
 import { useProjects } from '../projects/session'
 import { pickFile } from '../safety/store'
 import { CommandPalette } from './CommandPalette'
-import './shell.css'
 
 /** What can be done from the Projects home, with nothing open. */
 const HERE: Partial<Record<ActionId, () => void>> = {

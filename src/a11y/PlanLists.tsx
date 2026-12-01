@@ -16,7 +16,6 @@ import { selectOnPlan } from '../shell/useSite'
 import { forTouch } from '../phone/words'
 import { announce } from './announce'
 import { focusLost, rowFocusAfter } from './rowFocus'
-import './a11y.css'
 
 /** The first thing to change in the Selection panel, for the row's "Change it" button. */
 const toSelectionPanel = () => focusSoon('.inspector input:not([type="hidden"])', '.inspector select', '.inspector button:not(.inspector-close)')

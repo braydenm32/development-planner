@@ -19,7 +19,6 @@ import { linkTo } from '../shell/links'
 import { EXTEND_DAYS, LINK_DAYS, MAX_DAYS, type ShareLink } from './api'
 import { lengthName, worksUntil } from './length'
 import { shareLinkActions, useShareLinks, type ShareLinksState } from './store'
-import './share-links.css'
 
 /** The one line that says what a link gives away. */
 export const WHO_SEES = 'Anyone with the link can see this project, including the block’s survey. They can’t change anything.'

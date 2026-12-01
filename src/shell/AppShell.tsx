@@ -3,7 +3,7 @@
 // with the tab's panel, the tools and the selection floating on it. Everything it shows
 // comes from the menu config (src/nav/menu.ts) and the section components in src/components.
 
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FoldingContext, foldKey, isUnfolded } from '../components/folding'
 import { LocalSaveChip } from '../cloud/LocalSave'
 import { saveNow } from '../cloud/saveState'
@@ -14,7 +14,6 @@ import { Panel } from '../components/Panel'
 import { CanvasFrame, type Insets } from '../components/canvasFrame'
 import { useFlow } from '../flow/store'
 import { COSTS_ASIDE_W, COSTS_W, INSPECTOR_W, PANEL_W, panelIsWide, STEPS_W, WIDE_W } from './panelWidth'
-import { CostsStrip } from '../costs/CostsTabs'
 import { useCosts } from '../costs/store'
 import { useEstimate, useWideForAside } from '../costs/useEstimate'
 import { importPlanFile } from '../components/planFile'
@@ -31,6 +30,9 @@ import { thingItems, type SearchItem } from '../nav/search'
 import { FEATURE_FOLDS, SHOWS_WHEN } from '../nav/searchWords'
 import { isRetaining, sortedLevels } from '../plan/model'
 import { useSettledPlan } from '../plan/settled'
+import { updateIfAsked } from '../speed/ask'
+import { spanDone, spanStart } from '../speed/readout'
+import { PausedChip } from '../speed/PausedChip'
 import { usePlan } from '../plan/store'
 import { useSiteStore } from '../site/store'
 import { keepLiveSetbacks } from '../checks/liveSetbacks'
@@ -39,18 +41,17 @@ import { undoTarget } from './undoTarget'
 import { useFileStep } from '../safety/fileUndo'
 import { useSections } from '../sections/store'
 import { useSiteWarnings } from '../site/sync'
-import { SunCard } from '../sun/SunCard'
 import { runAction } from './actions'
 import { CanvasControls, Inspector, ToolCard, ToolRail } from './CanvasChrome'
 import { FirstHouseGuide } from '../firsthouse/FirstHouseGuide'
 import { hasToolCard } from './toolCard'
 import { BrushCard } from '../grading/BrushCard'
 import { useTipDismiss } from './tips'
-import { CommandPalette, type Choice } from './CommandPalette'
+import type { Choice } from './CommandPalette'
 import { ShellContext, type ShellData } from './context'
 import { AreaNav, TabBar } from './Nav'
-import { OverviewSheet } from './OverviewSheet'
 import { ProjectMenu } from './ProjectMenu'
+import { lazily } from './lazily'
 import { MORE_SECTIONS, TAB_ASIDES, TAB_PANELS, tabTool } from './sections'
 import { groundRoute, onGround, onGroundTabs, useParts } from './parts'
 import { BRUSH_KEY, beginBrush, stopBrush } from '../grading/store'
@@ -89,17 +90,19 @@ import { Announcer } from '../a11y/Announcer'
 import { useAnnounceResults } from '../a11y/announceResults'
 import { SkipLinks } from '../a11y/SkipLinks'
 import { netText } from './format'
-import { StepsPanel } from '../steps/StepsPanel'
 import { dockedWidth, toggleDocked, useDock, useDockable, useDocked } from './dock'
 import { DockHandle } from './DockHandle'
 import { closeSteps, openSteps, toggleSteps, useStepsPanel } from '../steps/store'
-import './fonts.css'
 import { useExplain } from './explain'
-import './shell.css'
-import '../phone/phone.css'
 // After the phone's rules, which it adjusts for a window both short and narrow (400% zoom).
-import '../a11y/reflow.css'
 import { useHasAerial } from '../map/aerialGround'
+
+// Opened now and then, so fetched when first opened (./lazily.tsx) rather than with the frame.
+const CommandPalette = lazily(() => import('./CommandPalette').then(m => m.CommandPalette), null)
+const OverviewSheet = lazily(() => import('./OverviewSheet').then(m => m.OverviewSheet), null)
+const StepsPanel = lazily(() => import('../steps/StepsPanel').then(m => m.StepsPanel), null)
+const CostsStrip = lazily(() => import('../costs/CostsTabs').then(m => m.CostsStrip), null)
+const SunCard = lazily(() => import('../sun/SunCard').then(m => m.SunCard), null)
 
 /** The plan's tool rail and a little room beside it, from the canvas's left edge (px): shell.css's rail at its --gap. */
 const RAIL_CLEAR = { desk: 80, phone: 76 }
@@ -939,6 +942,9 @@ function NumbersHost({
   onPeekSize?: (size: PeekSize) => void
   onPeekHeight: (h: number) => void
 }) {
+  // Timed for the speed readout while it's on (src/speed/readout.ts).
+  const shownStart = spanStart()
+  useLayoutEffect(() => spanDone('Key numbers and checks shown', shownStart))
   // The numbers read the plan the earthworks were worked out from: a beat behind a drag, never mid-way between the two.
   const plan = useSettledPlan(d.plan)
   const all = useKeyNumbers(plan, d.survey, d.terrain, d.earth)
@@ -961,6 +967,10 @@ function NumbersHost({
   useEffect(() => setQuestionFacts(facts), [facts])
   const estimate = useEstimate(d)
   const cost = useMemo(() => costHeadline(estimate), [estimate])
+  // The Overview is read for its numbers: they are brought up to date for it (src/speed/ask.ts).
+  useEffect(() => {
+    if (overview) updateIfAsked()
+  }, [overview])
   // What changed after an edit is said to screen readers, once it holds still (src/a11y/announce.ts).
   useAnnounceResults(
     drawn
@@ -985,6 +995,7 @@ function NumbersHost({
     )
   return (
     <>
+      {phone && <PausedChip float />}
       {phone ? (
         peek && (
           <PeekSheet

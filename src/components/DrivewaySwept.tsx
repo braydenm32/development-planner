@@ -12,8 +12,6 @@ import { usePlan } from '../plan/store'
 import { DESIGN_CARS, type CarId } from '../plan/swept'
 import { CheckRow } from '../shell/tabs/ChecksTab'
 import { useSweptPaths } from './useSweptPaths'
-import '../checks/checks.css'
-import './finishing.css'
 
 const setCar = (area: Area, car: CarId) => {
   const next: CrossingFacts = { ...(area.crossing ?? {}), car }

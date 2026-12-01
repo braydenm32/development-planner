@@ -7,7 +7,6 @@ import { insideHouse, isTank, tankHeightFor, tankLitres } from '../plan/library'
 import { resizeFurniture, updateFurniture } from '../plan/ops'
 import { usePlan } from '../plan/store'
 import { Num, Select, TextField } from './fields'
-import './copy-kinds.css'
 import { forTouch, isTouch } from '../phone/words'
 import { followHold } from '../phone/holdDrag'
 

@@ -31,10 +31,9 @@ import { setEarthSite, useEarthAway } from './plan/earthAway'
 import type { PrintInput } from './print/build'
 import { loadPrintPrefs, savePrintPrefs, type PrintPrefs } from './print/prefs'
 import { usePrintModel } from './print/usePrintModel'
-import { projectActions, ProjectsHome, projectsNow, useProjects, useProjectSite } from './projects'
+import { projectActions, projectsNow, useProjects, useProjectSite } from './projects'
 import { printFor, viewFor, viewToSave } from './projects/prefs'
 import { AppShell } from './shell/AppShell'
-import { ProjectsSearch } from './shell/ProjectsSearch'
 import { connectHost, openFile, setOpenSite } from './safety/flows'
 import { ColumnsSheet } from './formats/ColumnsSheet'
 import { SafetyLayer } from './safety/SafetyLayer'
@@ -45,17 +44,22 @@ import { useSiteSource } from './site/sync'
 import { SketchChip } from './start/SketchNotice'
 import { DemChip } from './map/DemNotes'
 import { isSketch } from './start/sketch'
-import { StartScreen } from './start/StartScreen'
-import { LegalPage } from './legal/LegalPage'
+import { lazily, warmParts } from './shell/lazily'
 import { usePageTitle } from './a11y/title'
 import { usePhone } from './phone/device'
 import { ErrorBoundary } from './shell/ErrorBoundary'
-import './App.css'
 
 // The 3D view and the print preview bring the 3D engine with them, a third of the app: fetched when
 // one is first opened, so the plan is on screen sooner (and a visit that only drafts never fetches it).
 const SiteView = lazy(() => import('./components/SiteView').then(m => ({ default: m.SiteView })))
 const PrintPreview = lazy(() => import('./components/PrintPreview').then(m => ({ default: m.PrintPreview })))
+
+// The pages outside a project are fetched when one is first shown (src/shell/lazily.tsx), so a
+// visit that goes straight to the plan never carries them.
+const StartScreen = lazily(() => import('./start/StartScreen').then(m => m.StartScreen), null)
+const LegalPage = lazily(() => import('./legal/LegalPage').then(m => m.LegalPage), null)
+const ProjectsHome = lazily(() => import('./projects/ProjectsHome').then(m => m.ProjectsHome), null)
+const ProjectsSearch = lazily(() => import('./shell/ProjectsSearch').then(m => m.ProjectsSearch), null)
 
 /** What shows for the moment the 3D engine takes to arrive, the first time. */
 const opening3d = (
@@ -96,10 +100,14 @@ export default function App() {
   // The Projects home and the start screen for a new project have addresses of their own.
   const page: 'app' | 'projects' | 'new' = route.kind === 'projects' ? (route.show === 'new' ? 'new' : 'projects') : 'app'
   const showArchived = route.kind === 'projects' && route.show === 'archived'
-  // With a project open and the page settled, the 3D engine is fetched ahead, so the first look at 3D doesn't wait for it.
+  // With a project open and the page settled, the 3D engine and the other parts are fetched ahead, so the first look at each doesn't wait for it.
   useEffect(() => {
     if (!openedId) return
-    const t = setTimeout(() => void import('./components/SiteView').catch(() => {}), 2500)
+    const t = setTimeout(() => {
+      void import('./components/SiteView').catch(() => {})
+      // And every panel, sheet and page that is fetched when first opened, one at a time in quiet moments.
+      void warmParts()
+    }, 2500)
     return () => clearTimeout(t)
   }, [openedId])
 

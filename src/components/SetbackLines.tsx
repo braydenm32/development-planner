@@ -5,7 +5,6 @@
 
 import type { Vec2 } from '../lib/geom'
 import type { SetbackDim } from '../plan/setbacks'
-import './setbacks.css'
 
 interface Props {
   dims: SetbackDim[]

@@ -10,7 +10,6 @@ import { LayersSheet } from './LayersSheet'
 import { OtherTabSheet } from '../projects/OtherTab'
 import { chooseInReview, dismissToast, pickedFor, registerPicked, registerPicker, toastSpot, undoToast, useSafety, type PickMode, type Toast } from './store'
 import { sayFileError } from './surveyor'
-import './safety.css'
 
 /** A north-up drawing of the block with the house on it. */
 export function BlockThumb({ t, label }: { t: ProjectThumbnail | null | undefined; label?: string }) {

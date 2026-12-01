@@ -9,7 +9,6 @@ import { Num, Select, TextField } from '../components/fields'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { Icon } from '../nav/icons'
-import { useTouchCanvas } from '../phone/device'
 import { forTouch, isTouch, withKey } from '../phone/words'
 import { levelById, sortedLevels, type Plan } from '../plan/model'
 import { showToast } from '../safety/store'
@@ -24,7 +23,6 @@ import { addedWords } from './words'
 import { clampFov, FOV_MAX, FOV_MIN, wrap180, wrap360, type PhotoView } from './model'
 import { sunTimeOf } from './facts'
 import { leavePhotoView, openPhotoView, removePhoto, updatePhoto, usePhotoView, type ShowOver } from './store'
-import './photoview.css'
 
 /** How to look round, as written for a mouse and keys (src/phone/words.ts rewords it for a finger). */
 export const PHOTO_HINT = 'Drag to turn the model onto the photo; the wheel changes the lens angle. Arrow keys move the spot, Q and E turn, R and F tilt, [ and ] lean, + and − change the lens.'
@@ -39,24 +37,7 @@ const SHOW: { id: ShowOver; label: string }[] = [
   { id: 'all', label: 'Everything' },
 ]
 
-/** The view bar's button: open the photo view, or leave it. */
-export function PhotoViewButton() {
-  const active = usePhotoView(s => s.active)
-  // A share link opens no project here, and carries no photos to look from.
-  const shared = useTouchCanvas()?.projectKey === ''
-  if (shared) return null
-  return (
-    <button
-      onClick={() => (active ? leavePhotoView() : openPhotoView())}
-      aria-pressed={active}
-      aria-label="From a photo"
-      title={active ? 'Leave the photo view (Esc)' : 'See the house from where a photo was taken on the block'}
-    >
-      <Icon name="photo" size={16} />
-      <span>From a photo</span>
-    </button>
-  )
-}
+export { PhotoViewButton } from './PhotoViewButton'
 
 /** The photo, the shade round it and the panel, while the photo view is on. */
 export function PhotoLayer({ survey, plan, exag }: { survey: Survey; plan: Plan | null; exag: number }) {

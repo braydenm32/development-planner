@@ -6,7 +6,6 @@
 import { useRouter } from '../nav/router'
 import { usePlan } from '../plan/store'
 import { skipsFor } from './skips'
-import './a11y.css'
 
 /** Move focus to a part of the page; one that Tab doesn't stop on takes it for this once. */
 function focusPart(el: HTMLElement) {

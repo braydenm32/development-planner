@@ -15,7 +15,6 @@ import { shareLinkActions } from '../share-links/store'
 import { countWords, floorOf, linkName, newCount, numbered, ownerOrder, whoWrote, type CommentMode, type OwnerComment } from './model'
 import { useNow, useOwnerComments } from './hooks'
 import { commentActions, useComments } from './store'
-import './comments.css'
 
 /**
  * How many comments are new, as a small badge: on Share in the areas and on its Send tab, where

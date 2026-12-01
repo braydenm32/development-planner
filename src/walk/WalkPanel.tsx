@@ -7,7 +7,6 @@ import { Icon } from '../nav/icons'
 import { forTouch, isTouch, withKey } from '../phone/words'
 import { walkThrough } from './start'
 import { held, taps, useWalk, type WalkMove } from './walkStore'
-import './walk.css'
 
 /** How to move, as written for a mouse and keys (src/phone/words.ts rewords it for a finger). */
 export const WALK_HINT = 'Drag to look round. Click the floor to walk there. Arrow keys or W A S D walk and step sideways, Q and E turn, and the wheel changes the pace.'

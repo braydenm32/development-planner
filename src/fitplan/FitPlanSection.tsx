@@ -20,7 +20,6 @@ import { sitingFacts, sitingReportPdf, type FitInfo } from './report'
 import { fitSpotName } from './spots'
 import { cancelFitSearch, fittedFor, flipFitted, moveToFitSpot, openFitSheet, saveFitSpots, searchFitted, turnFitted, useFit } from './store'
 import { FitPlanSheet } from './FitPlanSheet'
-import './fitplan.css'
 
 /** The house's walls as searched, to tell whether a search's spots are still for it. */
 const wallsKey = (p: Plan | null | undefined) => (p ? JSON.stringify(p.walls.map(w => [w.a, w.b, w.level])) : '')

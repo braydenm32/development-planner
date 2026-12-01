@@ -21,7 +21,6 @@ import { undismissAll } from './walls'
 import { brushNow, sideOf, useSuggestions } from './words'
 import { forTouch } from '../phone/words'
 import { usePhone } from '../phone/device'
-import './grading.css'
 import { goGround } from '../shell/parts'
 
 const MODES: { id: BrushMode; label: string }[] = [

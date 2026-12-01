@@ -1,7 +1,6 @@
 import { memo } from 'react'
 import type { Vec2 } from '../lib/geom'
 import type { PlanContours } from '../plan/finishedContours'
-import './finished-contours.css'
 
 interface LayerProps {
   contours: PlanContours

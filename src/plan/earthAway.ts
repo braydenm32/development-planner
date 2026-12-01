@@ -7,13 +7,24 @@
 // answers are the same: the worker runs the page's own earthFrom on the same ground.
 
 import { create } from 'zustand'
+import { seedMeasure } from '../checks/kept'
+import { checkTreesOf } from '../checks/siteTrees'
 import { rememberBalance } from '../lib/earthworks'
 import type { Survey } from '../lib/survey'
 import { Heightfield, type Terrain } from '../lib/terrain'
-import type { EarthAnswer, EarthJob } from './earth.worker'
+import type { EarthAnswer, EarthJob, NumbersAsk } from './earth.worker'
+import { seedFinishedContours } from './finishedContours'
 import { whenStill } from '../pointer/still'
+import { projectsNow } from '../projects/session'
+import { localFeatures, useSiteStore } from '../site/store'
+import { keptSunFacts, winterDay } from '../sun/facts'
+import { locationOf } from '../sun/location'
+import { mapNorthNow } from '../sun/mapNorth'
 import type { Plan } from './model'
+import { calcModeNow } from '../speed/mode'
+import { span } from '../speed/readout'
 import { useHeld, useRested } from './settled'
+import { usePlan } from './store'
 import { earthFrom, earthInputs, type Earth, type EarthInputs } from './useEarthworks'
 
 /** A worker that hasn't answered in this long (ms) is given up on, and the page works it out itself. */
@@ -30,9 +41,8 @@ let site: Site | null = null
 /** What the earthworks on show were worked out from, and the plan they are paired with. */
 let shownKey = ''
 let shownPlan: Plan | null = null
-/** The job the worker is on that still counts, and the newest plan waiting for it. */
-let job: { id: number; key: string } | null = null
-let waiting: Plan | null = null
+/** The job the worker is on that still counts, for the newest plan; `answer` shows it, once it has arrived. */
+let job: { id: number; key: string; plan: Plan; numbers: NumbersAsk; answer?: () => void } | null = null
 let ids = 0
 let worker: Worker | null = null
 let failed = false
@@ -45,7 +55,6 @@ function drop() {
   callOff?.()
   callOff = undefined
   job = null
-  waiting = null
   if (giveUp !== undefined) clearTimeout(giveUp)
   giveUp = undefined
 }
@@ -63,7 +72,7 @@ function show(plan: Plan | null, key: string, earth: Earth | null) {
 function here(plan: Plan, key: string) {
   let earth: Earth | null = null
   try {
-    earth = earthFrom(site!.terrain.grid, site!.survey.boundary, JSON.parse(key) as EarthInputs)
+    earth = span('Earthworks worked out on the page', () => earthFrom(site!.terrain.grid, site!.survey.boundary, JSON.parse(key) as EarthInputs))
   } catch (e) {
     console.error(e)
   }
@@ -75,10 +84,9 @@ function lose() {
   worker?.terminate()
   worker = null
   sited = null
-  const plan = waiting
-  const key = job?.key
   drop()
-  if (plan && key && site) here(plan, key)
+  // On the page from here on.
+  sync()
 }
 
 function theWorker(): Worker | null {
@@ -99,54 +107,134 @@ function theWorker(): Worker | null {
   return worker
 }
 
+/** What the measures and the sun are worked out from besides the plan and its earthworks, as the page has them now. */
+function numbersFor(plan: Plan): NumbersAsk {
+  return {
+    plan,
+    trees: checkTreesOf(localFeatures(undefined, true), useSiteStore.getState().boundary),
+    dem: !!projectsNow().opened?.survey?.dem,
+    north: mapNorthNow()?.trueNorth ?? null,
+    date: winterDay(),
+  }
+}
+
 function arrived(a: EarthAnswer) {
-  if (!job || a.id !== job.id || !site || !waiting) return
+  if (!job || a.id !== job.id || !site) return
   if ('error' in a) return lose()
   const natural = site.terrain.grid
-  const g = a.earth.result.grid
-  const grid = new Heightfield(g.x0, g.y0, g.cell, g.nx, g.ny, g.z)
-  grid.natural = natural
-  const earth: Earth = { ...a.earth, prep: { ...a.earth.prep, natural }, result: { ...a.earth.result, grid } }
-  rememberBalance(earth.prep, a.shift)
-  // Showing them works the checks and the numbers out again, so that waits for the pointer to rest
-  // (src/pointer/still.ts): a change made meanwhile calls it off (drop) and asks afresh.
-  const key = job.key
+  let earth = useShown.getState().earth
+  if (a.earth) {
+    const g = a.earth.result.grid
+    const grid = new Heightfield(g.x0, g.y0, g.cell, g.nx, g.ny, g.z)
+    grid.natural = natural
+    earth = { ...a.earth, prep: { ...a.earth.prep, natural }, result: { ...a.earth.result, grid } }
+    rememberBalance(earth.prep, a.shift)
+    // The plan's finished contours come with them, kept against this ground.
+    if (a.contours) seedFinishedContours(site.survey, natural, grid, earth.strips, a.contours)
+  } else if (shownKey !== job.key) {
+    // It was told the earthworks on show were this plan's, and they no longer are: asked again.
+    job = null
+    return sync()
+  }
+  if (!earth) return lose()
+  const { key, plan, numbers } = job
+  const { survey, terrain } = site
+  const shown = earth
   if (giveUp !== undefined) clearTimeout(giveUp)
   giveUp = undefined
+  job.answer = () => {
+    // The worker's measures and sun are the page's own answers for this plan and these earthworks: the
+    // next to ask gets them as they are. If the trees, the map's north or the day have changed
+    // since they were asked for, they don't fit and the page works them out, as it always did.
+    if (a.measures) {
+      const ground = a.measures.ground ? { natural, finished: shown.result.grid } : null
+      seedMeasure({ plan, survey, terrain, earth: shown, trees: numbers.trees, dem: numbers.dem }, { ...a.measures, ground, trees: numbers.trees })
+    }
+    if (a.sun && (mapNorthNow()?.trueNorth ?? null) === numbers.north)
+      keptSunFacts.seed({ plan, boundary: survey.boundary, origin: survey.origin, ground: shown.result.grid, date: numbers.date }, { ...a.sun, location: locationOf(plan), date: numbers.date })
+    show(plan, key, shown)
+  }
+  // For a plan the numbers haven't caught up to yet (the pointer is still on the move), it waits for them (sync).
+  if (useRested.getState().plan === plan) present()
+}
+
+/**
+ * Show the answer that has arrived. Showing it draws the numbers again, so that waits for the
+ * pointer to rest (src/pointer/still.ts): a change made meanwhile calls it off and asks afresh.
+ */
+function present() {
+  callOff?.()
   callOff = whenStill(() => {
     callOff = undefined
-    // The newest plan these earthworks are for: one changed meanwhile in a way that leaves them as they are.
-    if (waiting) show(waiting, key, earth)
+    job?.answer?.()
   })
 }
 
-function sync() {
-  const plan = useRested.getState().plan
-  if (!plan || !site) return show(plan, '', null)
-  const key = JSON.stringify(earthInputs(plan, site.survey))
-  if (key === shownKey && useShown.getState().terrain === site.terrain) return show(plan, key, useShown.getState().earth)
-  // The first for a block on the page; changes after it on the worker.
-  const w = useShown.getState().earth && useShown.getState().terrain === site.terrain ? theWorker() : null
-  if (!w) return here(plan, key)
-  waiting = plan
+// What the earthworks are worked out from, for each plan on this block: asked for on every change, so kept.
+let keys = new WeakMap<Plan, string>()
+function keyOf(plan: Plan): string {
+  let k = keys.get(plan)
+  if (k === undefined) keys.set(plan, (k = JSON.stringify(earthInputs(plan, site!.survey))))
+  return k
+}
+
+function hold() {
   if (!useHeld.getState().plan && shownPlan) useHeld.setState({ plan: shownPlan })
-  if (job?.key === key) return
+}
+
+function ask(w: Worker, plan: Plan, key: string, have: boolean) {
   if (sited !== site) {
-    const { x0, y0, cell, nx, ny, z } = site.terrain.grid
-    w.postMessage({ site: { ground: { x0, y0, cell, nx, ny, z }, boundary: site.survey.boundary } } satisfies EarthJob)
+    const { x0, y0, cell, nx, ny, z } = site!.terrain.grid
+    w.postMessage({ site: { ground: { x0, y0, cell, nx, ny, z }, survey: site!.survey, stats: site!.terrain.stats } } satisfies EarthJob)
     sited = site
   }
-  // Earthworks that arrived for an older change and were waiting to show are out of date now.
+  // An answer that arrived for an older change and was waiting to show is out of date now.
   callOff?.()
   callOff = undefined
-  job = { id: ++ids, key }
-  w.postMessage(job satisfies EarthJob)
+  job = { id: ++ids, key, plan, numbers: numbersFor(plan) }
+  w.postMessage({ id: job.id, key, have, numbers: job.numbers } satisfies EarthJob)
   if (giveUp !== undefined) clearTimeout(giveUp)
   giveUp = setTimeout(lose, GIVE_UP_MS)
 }
 
+function sync() {
+  const rested = useRested.getState().plan
+  if (!rested || !site) return show(rested, '', null)
+  const live = usePlan.getState()
+  // A change the numbers haven't caught up to, made with the pointer on the move: asked for now, shown when they do.
+  // (Not when the numbers wait until asked, src/speed/mode.ts: then nothing is worked out meanwhile.)
+  const ahead = live.gestureStart === null && live.plan && live.plan !== rested && calcModeNow() !== 'ask' ? live.plan : null
+  const now = useShown.getState()
+  const sameGround = now.terrain === site.terrain
+  // The first for a block on the page; changes after it on the worker.
+  const w = now.earth && sameGround ? theWorker() : null
+  const key = keyOf(rested)
+  // The earthworks on show are this plan's too: only the measures and the sun are asked for.
+  const have = key === shownKey && sameGround
+  if (have && rested === shownPlan) {
+    // The plan on show (Undo brings it back): nothing to wait for.
+    if (useHeld.getState().plan) useHeld.setState({ plan: null })
+    if (job && job.plan !== ahead) drop()
+  } else if (job?.plan === rested) {
+    hold()
+    if (job.answer) present()
+    return
+  } else if (!w) return have ? show(rested, key, now.earth) : here(rested, key)
+  else if (!ahead) {
+    hold()
+    return ask(w, rested, key, have)
+  } else hold()
+  if (ahead && w && job?.plan !== ahead) {
+    const k = keyOf(ahead)
+    ask(w, ahead, k, k === shownKey && sameGround)
+  }
+}
+
 useRested.subscribe((s, was) => {
   if (s.plan !== was.plan) sync()
+})
+usePlan.subscribe((s, was) => {
+  if (s.plan !== was.plan || s.gestureStart !== was.gestureStart) sync()
 })
 
 /** The block the earthworks are for: the app says when it opens one, and when it closes it. */
@@ -156,6 +244,8 @@ export function setEarthSite(survey: Survey | null, terrain: Terrain | null) {
   drop()
   site = next
   shownKey = ''
+  shownPlan = null
+  keys = new WeakMap()
   sync()
 }
 

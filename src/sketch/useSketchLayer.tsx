@@ -13,7 +13,6 @@ import { addSketch, moveSketch, moveSketchPoint, newSketch, sketchOf } from './o
 import { colourOf, SKETCH_PAINT } from './colours'
 import { useSketch, type SketchMode } from './store'
 import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
-import './sketch.css'
 
 /** How a point is snapped: PlanEditor's snapping, with the walls and the sketch it knows. */
 export type SnapAt = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean }) => SnapResult

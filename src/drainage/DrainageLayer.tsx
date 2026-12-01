@@ -10,7 +10,6 @@ import { bearingName } from '../lib/terrain'
 import { useRouter } from '../nav/router'
 import { fromSite, type Plan } from '../plan/model'
 import { destinationText, downpipeSpots, fallReport, houseCorners, streetEdgeOf } from './stormwater'
-import './drainage.css'
 
 interface Props {
   plan: Plan

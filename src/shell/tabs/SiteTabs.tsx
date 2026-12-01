@@ -13,7 +13,6 @@ import { SketchNotice } from '../../start/SketchNotice'
 import { DemNotice } from '../../map/DemNotes'
 import { PhotoViewsSection } from '../../photoview/PhotoLayer'
 import { useShell } from '../context'
-import './site-tabs.css'
 
 export function SiteBlockTab() {
   const { terrain, survey, siteError } = useShell()

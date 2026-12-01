@@ -11,7 +11,6 @@ import type { Earth } from '../plan/useEarthworks'
 import { hoursText } from './facts'
 import { isLiving } from './rooms'
 import { useSunFacts } from './useSun'
-import './sun.css'
 
 interface Props {
   plan: Plan

@@ -16,7 +16,6 @@ import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { useSiteFeatures } from '../site/store'
 import { Num } from './fields'
-import './finishing.css'
 
 interface Props {
   plan: Plan

@@ -3,6 +3,7 @@
 // and notes. Everything reads the one estimate (src/costs/estimate.ts) worked
 // out from the design's own quantities.
 
+import { PausedChip } from '../speed/PausedChip'
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { Icon } from '../nav/icons'
 import { areaById, MORE, type NumberId } from '../nav/menu'
@@ -42,7 +43,6 @@ import {
 import { useCosts, type Pointed } from './store'
 import { keepAndStay, settled } from '../components/fieldKeys'
 import { useEstimate, useFeeContext, useQuantities } from './useEstimate'
-import './costs.css'
 
 /** The route now: links from here keep its floor and selection. */
 const here = (): AppRoute => {
@@ -1066,6 +1066,7 @@ export function CostsStrip({
   const checkTitle = e.against === null ? undefined : crossCheckText(e)
   return (
     <div className="summary-strip costs-strip" role="region" aria-label="Costs">
+      <PausedChip />
       <ScrollCue
         className="chips-cue"
         label="numbers"

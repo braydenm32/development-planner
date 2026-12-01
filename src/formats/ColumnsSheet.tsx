@@ -5,8 +5,6 @@ import { useEffect, useRef, useState } from 'react'
 import { COLUMN_LABELS, type ColumnRole } from '../lib/pointsCsv'
 import { useModal } from '../nav/useModal'
 import { useColumns, type ColumnsAsk } from './columns'
-import '../safety/safety.css'
-import './formats.css'
 
 const CHOICES: ColumnRole[] = ['e', 'n', 'rl', 'id', 'code', 'skip']
 const SHOWN = 6

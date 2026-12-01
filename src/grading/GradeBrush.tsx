@@ -26,7 +26,6 @@ import { useCovers } from '../phone/covers'
 import { planWallSuggestions } from './walls'
 import { scheduleAddHeights, useAddHeights, withAddHeights } from './addHeights'
 import { useSuggester } from './words'
-import './grading.css'
 
 /** A contour this close to the pointer (px) is the one picked; a finger reaches further. */
 const CONTOUR_PX = 7

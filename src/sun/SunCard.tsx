@@ -9,7 +9,6 @@ import type { Plan } from '../plan/model'
 import { inNsw, locationText, useSiteLocation } from './location'
 import { clockText, compassPoint, sunAt, sunDay } from './solar'
 import { DAY_END, DAY_START, PLAY_MS, QUICK_DAYS, studyDate, useSun } from './store'
-import './sun.css'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 

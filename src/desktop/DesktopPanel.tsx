@@ -3,7 +3,7 @@
 // open project it keeps in that folder as you work. Each renders nothing on the website.
 
 import { useEffect, useRef, useState } from 'react'
-import { print3mfFile, printReady, projectFile, type DownloadProps } from '../components/printFiles'
+import type { DownloadProps } from '../components/printFiles'
 import type { SavedProject } from '../lib/storage'
 import { Select } from '../components/fields'
 import { usePlan } from '../plan/store'
@@ -12,7 +12,9 @@ import { openPathAsNew, saveToFolder, sendToSlicer } from './files'
 import { projectsDir, setDesktop, useDesktop } from './settings'
 import { checkAndTell } from './updates'
 import { Icon } from '../nav/icons'
-import './desktop.css'
+
+// What writes the files is fetched when one is first written (the app's frame doesn't carry it).
+const printFiles = () => import('../components/printFiles')
 
 function FolderRow({ label, dir, onPick }: { label: string; dir: string; onPick: (d: string) => void }) {
   return (
@@ -127,16 +129,19 @@ export function SendToSlicerButton(p: DownloadProps) {
   const slicer = useDesktop(s => s.slicer)
   const [busy, setBusy] = useState(false)
   if (!isDesktop()) return null
+  // As printFiles' printReady has it.
+  const ready = !!p.print.model && !p.print.busy && p.print.model.parts.length > 0
   const label = slicer && slicer !== 'default' ? `Open in ${slicer.name}` : 'Open in slicer'
   return (
     <button
       className="primary"
-      disabled={!printReady(p.print) || busy}
+      disabled={!ready || busy}
       onClick={() => {
-        const f = print3mfFile(p)
-        if (!f) return
         setBusy(true)
-        void sendToSlicer(f).finally(() => setBusy(false))
+        void printFiles()
+          .then(m => m.print3mfFile(p))
+          .then(f => f && sendToSlicer(f))
+          .finally(() => setBusy(false))
       }}
     >
       {busy ? 'Sending…' : label}
@@ -199,7 +204,9 @@ export function ProjectCopyKeeper({ project }: { project: SavedProject | null })
       return
     }
     const t = setTimeout(() => {
-      void projectFile(project, plan).then(f => saveToFolder(f.name, f.data, { quiet: true }))
+      void printFiles()
+        .then(m => m.projectFile(project, plan))
+        .then(f => saveToFolder(f.name, f.data, { quiet: true }))
     }, KEEP_AFTER_MS)
     return () => clearTimeout(t)
   }, [keep, project, plan])

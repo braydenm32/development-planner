@@ -30,8 +30,6 @@ import {
   backToTitleScale,
 } from './store'
 import type { PlanPage } from './pdf'
-import '../cloud/cloud.css'
-import './fitplan.css'
 
 /** How near a click must be to a line end to snap to it (screen pixels). */
 const SNAP_PX = 10

@@ -2,6 +2,7 @@
 // words. Choosing one goes to its home; an action like Balance or Download PDF is offered to
 // run there. Arrow keys move, Enter chooses, ⌘/Ctrl+Enter runs straight away, Esc closes.
 
+import { updateIfAsked } from '../speed/ask'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react'
 import { Icon } from '../nav/icons'
 import { shortcutText } from '../nav/keys'
@@ -10,7 +11,6 @@ import { buildIndex, search, suggestions, withoutCloud, withoutKeyboard, type Fe
 import { isTouch } from '../phone/words'
 import { useCloud } from '../cloud/state'
 import { resultCountWords } from '../a11y/announce'
-import '../a11y/a11y.css'
 
 let loaded: Feature[] | null = null
 
@@ -66,6 +66,8 @@ export function CommandPalette({ things, only, placeholder, choose, run, onClose
     const all = isTouch() ? withoutKeyboard(buildIndex(features ?? [])) : buildIndex(features ?? [])
     return [...(noCloud ? withoutCloud(all) : all), ...(things ?? [])]
   }, [features, noCloud, things, only])
+  // What search starts (a download, a share) reads the numbers: they are brought up to date as it opens (src/speed/ask.ts).
+  useEffect(updateIfAsked, [])
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const [offer, setOffer] = useState<SearchItem | null>(null)

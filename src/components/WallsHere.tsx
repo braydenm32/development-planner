@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import { wallLength, type Plan, type Wall } from '../plan/model'
 import { usePlan } from '../plan/store'
 import { WALL_KIND_WORDS, wallsSharing } from '../plan/wallStack'
-import './walls-here.css'
 
 const upper = (s: string) => s[0].toUpperCase() + s.slice(1)
 

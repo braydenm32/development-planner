@@ -11,7 +11,6 @@ import { useProjects } from '../projects/session'
 import { clockwiseOf } from '../components/placeActions'
 import { cancelSearch, freshResult, moveToSpot, saveSpots, setHeat, setPreview, spotName, startSearch, useBestSpot } from './store'
 import type { SpotScore } from './score'
-import './bestspot.css'
 
 /** Where a spot is, against the middle of the block, in words. */
 function whereWords(spot: SpotScore, centre: [number, number]): string {

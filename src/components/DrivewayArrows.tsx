@@ -10,7 +10,6 @@ import { useRouter } from '../nav/router'
 import { driveEndPoints } from '../plan/driveway'
 import { areaKind, fromSite, type Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
-import './finishing.css'
 
 interface Props {
   plan: Plan

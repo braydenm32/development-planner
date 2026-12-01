@@ -17,7 +17,6 @@ import { compassPoint, hourText } from './solar'
 import { setLocation, useSun } from './store'
 import { useShadowDiagram, useSunFacts } from './useSun'
 import { mapNorthText } from './mapNorth'
-import './sun.css'
 
 const OTHER = '__other'
 

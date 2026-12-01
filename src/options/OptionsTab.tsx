@@ -18,7 +18,6 @@ import { bestIn, differs, ROWS } from './compare'
 import { MAX_NAME, MAX_OPTIONS, plansOf } from './model'
 import { earthOfPlan, optionNumbers, type OptionNumbers } from './numbers'
 import { copyOption, openOption, removeOption, renameOption, restoreOption, useOptions } from './store'
-import './options.css'
 
 const fail = (e: unknown) => showToast({ text: (e as Error)?.message || 'That didn’t work.' })
 

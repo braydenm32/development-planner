@@ -12,6 +12,7 @@ import type { Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
 import { addOptions, dropOptions } from '../options/store'
 import { showToast } from '../safety/store'
+import { useSpotDrawn } from './drawn'
 import { spotPlan, spotSetup, type SpotScore } from './score'
 import { findBestSpots, type SearchResult } from './search'
 
@@ -41,6 +42,12 @@ interface BestSpotState {
 export const useBestSpot = create<BestSpotState>(() => ({ running: false, progress: 0, result: null, key: '', preview: null, heat: readPref() }))
 
 const set = useBestSpot.setState
+
+// The plan fetches its best-spot layer once there is a result to draw (./drawn.ts).
+useBestSpot.subscribe(s => {
+  const any = !!s.result
+  if (useSpotDrawn.getState().any !== any) useSpotDrawn.setState({ any })
+})
 
 /** Everything about the plan a search depends on, less where the house sits and its floor level (what it finds). */
 export function spotKey(plan: Plan, survey: Pick<Survey, 'boundary'>): string {

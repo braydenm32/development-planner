@@ -13,6 +13,7 @@ import { balancedRL as balanceTo, boundarySides, buildingHeight, crossedBoundari
 import { housePadRL } from '../plan/platforms'
 import { floorRL, isRetaining, slabBedOf, sortedLevels, type Plan, type Roof } from '../plan/model'
 import { roofGeometry } from '../plan/roof'
+import { useSettledPlan } from '../plan/settled'
 import type { Earth } from '../plan/useEarthworks'
 import type { SunFacts } from '../sun/facts'
 import { useSunFacts } from '../sun/useSun'
@@ -85,7 +86,9 @@ export interface RoofNumbers {
   area: number
 }
 
-export function useKeyNumbers(plan: Plan, survey: Survey, terrain: Terrain, earth: Earth | null): KeyNumbers {
+export function useKeyNumbers(live: Plan, survey: Survey, terrain: Terrain, earth: Earth | null): KeyNumbers {
+  // A beat behind a drag, and with the earthworks that belong to it (src/plan/settled.ts).
+  const plan = useSettledPlan(live)
   const summary = useMemo(() => levelSummaries(plan), [plan])
   const walls = useRetainingWalls(plan, survey, terrain, earth)
   const implied = useMemo(() => impliedTotals(impliedWalls(survey, earth)), [survey, earth])

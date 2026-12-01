@@ -59,11 +59,6 @@ import { shareHash, type ShareAddress, type SharedCanvas } from './address'
 import { createShareApi, type ShareApi } from './api'
 import { loadShared, troubleOf, type SharedProject, type SharedTrouble } from './load'
 import { showReadOnly, stopReadOnly } from './readOnly'
-import '../App.css'
-import '../shell/fonts.css'
-import '../shell/shell.css'
-import '../phone/phone.css'
-import './shared-view.css'
 
 // The 3D engine comes when the 3D view is first opened (as in the app: src/App.tsx).
 const SiteView = lazy(() => import('../components/SiteView').then(m => ({ default: m.SiteView })))

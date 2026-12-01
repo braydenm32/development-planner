@@ -17,7 +17,6 @@ import { passkeysWork } from './passkeys'
 import { setHumanHost } from './turnstile'
 import { cloudActions, startCloud, useCloud, type SignInReason } from './state'
 import { chipLook, longDate, megabytes, projects } from './words'
-import './cloud.css'
 
 /** Where to ask for an invite code. */
 const CONTACT = 'hello@contourandgable.com'
@@ -25,6 +24,7 @@ const CONTACT = 'hello@contourandgable.com'
 export function CloudLayer() {
   const sheet = useCloud(s => s.sheet)
   // Is there a cloud here, and who is signed in? Nothing else is sent before he signs in.
+  // (./CloudGate.tsx asks too, before these sheets are fetched: startCloud only asks once.)
   useEffect(() => void startCloud(), [])
   if (sheet === 'sign-in') return isDesktop() ? <DesktopSignInSheet /> : <SignInSheet />
   if (sheet === 'app-link') return <AppLinkSheet />

@@ -14,7 +14,6 @@ import { updateFurniture } from '../plan/ops'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { Num } from './fields'
-import './finishing.css'
 
 interface Props {
   plan: Plan

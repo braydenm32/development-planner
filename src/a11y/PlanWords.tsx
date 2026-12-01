@@ -6,7 +6,6 @@ import { memo } from 'react'
 import type { Plan } from '../plan/model'
 import { PLAN_HELP_ID, PLAN_NAME_ID } from './planCanvas'
 import { earthSummary, planHelp, planSummary, type EarthWords } from './summary'
-import './a11y.css'
 
 /** Hidden even from screen readers' reading down the page: they hear it once, as the plan's name and description. Worked out only when the plan or the level changes, not as the pointer moves over the drawing. */
 export const PlanWords = memo(function PlanWords({ plan, level, changes, earth }: { plan: Plan; level: string; changes: boolean; earth?: EarthWords | null }) {
