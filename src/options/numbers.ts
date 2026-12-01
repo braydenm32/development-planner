@@ -6,7 +6,7 @@ import { impliedTotals, impliedWalls } from '../grading/implied'
 import { deepestCutFill } from '../grading/deepest'
 import type { CheckCounts } from '../checks/rules'
 import type { CheckTree, Pathway } from '../checks/types'
-import { checksFor } from '../checks/useChecks'
+import { checksFor } from '../checks/checksOf'
 import { feeContextOf } from '../costs/govFees'
 import { estimate } from '../costs/estimate'
 import { landQuantities } from '../landscape/calc'
@@ -20,8 +20,8 @@ import { designQuantities } from '../plan/quantities'
 import { earthFrom, earthInputs, type Earth } from '../plan/useEarthworks'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
-import { keptSunFacts, winterDay, type SunFacts } from '../sun/facts'
-import { groundFor } from '../sun/useSun'
+import { groundFor, keptSunFacts, winterDay, type SunFacts } from '../sun/facts'
+import type { SunDate } from '../sun/solar'
 
 export interface OptionNumbers {
   /** m², every floor to the outside of its walls; null before any walls enclose one. */
@@ -51,6 +51,8 @@ export interface CheckContext {
   dem?: boolean
   /** The sun facts, when they're already worked out; otherwise they're worked out here as the Checks panel does. */
   sun?: SunFacts | null
+  /** The day the sun is worked out for when it is: 21 June this year unless said. */
+  date?: SunDate
 }
 
 /** What the estimate says it still lacks: any line with a `missing` note. */
@@ -80,7 +82,7 @@ export function optionNumbers(
   const land = plan.landscape?.length ? landFactsOf({ landscape: plan.landscape }, survey, earth.result.grid ?? terrain.grid) : []
   const est = estimate({ ...designQuantities(plan, r, walls, impliedTotals(impliedWalls(survey, earth))), landscape: landQuantities(land) }, costs, feeContextOf(plan))
   // The inputs the Checks panel gives its checks, so the sun and the planning maps' rows are counted here too.
-  const sun = ctx.sun ?? keptSunFacts({ plan, boundary: survey.boundary, origin: survey.origin, ground: groundFor(terrain, earth), date: winterDay() })
+  const sun = ctx.sun ?? keptSunFacts({ plan, boundary: survey.boundary, origin: survey.origin, ground: groundFor(terrain, earth), date: ctx.date ?? winterDay() })
   const c = checksFor({ plan, survey, terrain, earth, trees, sun, dem: ctx.dem ?? false, planning: ctx.planning ?? null })
   return {
     floorArea: total > 0 ? total : null,

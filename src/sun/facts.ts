@@ -4,8 +4,9 @@
 // for the last plan and ground it was worked out for and handed to everyone who asks.
 
 import type { Vec2 } from '../lib/geom'
-import type { Heightfield } from '../lib/terrain'
+import type { Heightfield, Terrain } from '../lib/terrain'
 import type { Plan } from '../plan/model'
+import type { Earth } from '../plan/useEarthworks'
 import { andList } from '../plan/keyNumbers'
 import { locationOf, type SiteLocation } from './location'
 import { span } from '../speed/readout'
@@ -22,6 +23,9 @@ export const DIAGRAM_TIMES = [9 * 60, 12 * 60, 15 * 60]
 /** The window of the day the sun rules look at: 9 am to 3 pm. */
 export const STUDY_FROM = 9 * 60
 export const STUDY_TO = 15 * 60
+
+/** The ground shadows fall on: the finished ground once it's cut or filled. */
+export const groundFor = (terrain: Terrain, earth: Earth | null | undefined): Heightfield => earth?.result.grid ?? terrain.grid
 
 /** 21 June this year. */
 export const winterDay = (year = new Date().getFullYear()): SunDate => ({ year, ...WINTER })
