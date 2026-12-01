@@ -105,7 +105,8 @@ export function ChangeTable({ cols, picked }: { cols: ChangeColumn[]; picked?: s
  * A levelled thing's edge choice. Picking another opens the three side by side, with the picked one
  * marked; "Use" makes the change. "Compare the choices" opens them without picking.
  */
-export function EdgeChooser({ g, id, label = 'Edges', walls }: { g: Ground; id: string; label?: string; walls?: string | null }) {
+export function EdgeChooser({ g, live = g.plan, id, label = 'Edges', walls }: { g: Ground; live?: Plan; id: string; label?: string; walls?: string | null }) {
+  // The comparison is of the plan the earthworks belong to; the field shows the choice as it is now.
   const now = edgeOf(g.plan, id)
   const [picked, setPicked] = useState<EdgeChoice | null>(null)
   const [open, setOpen] = useState(false)
@@ -122,7 +123,7 @@ export function EdgeChooser({ g, id, label = 'Edges', walls }: { g: Ground; id: 
     setOpen(false)
     setPicked(null)
   }
-  const shown = picked ?? now
+  const shown = picked ?? edgeOf(live, id)
   return (
     <div className="edge-choice">
       <Select<EdgeChoice>
@@ -172,8 +173,9 @@ export function EdgeChooser({ g, id, label = 'Edges', walls }: { g: Ground; id: 
 }
 
 /** A painted area's level: a new one is shown before and after, and set with "Change the level". */
-export function PaintedLevel({ g, areaId }: { g: Ground; areaId: string }) {
+export function PaintedLevel({ g, live = g.plan, areaId }: { g: Ground; live?: Plan; areaId: string }) {
   const area = g.plan.grading?.areas.find(a => a.id === areaId)
+  const level = live.grading?.areas.find(a => a.id === areaId)?.rl ?? area?.rl
   const [to, setTo] = useState<number | null>(null)
   const costs = useCosts(s => s.data)
   const ctx = useFailsContext(g.plan, g.survey, g.terrain, g.earth)
@@ -201,7 +203,7 @@ export function PaintedLevel({ g, areaId }: { g: Ground; areaId: string }) {
       <Num
         label={area.mode === 'cut' ? 'Cut down to' : 'Fill up to'}
         unit="RL"
-        value={to ?? area.rl}
+        value={to ?? level ?? area.rl}
         onCommit={rl => {
           const r = Math.round(rl * 1000) / 1000
           setTo(Math.abs(r - area.rl) < 0.0005 ? null : r)

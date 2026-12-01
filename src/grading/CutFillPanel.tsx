@@ -12,6 +12,7 @@ import { DemFlag } from '../map/DemNotes'
 import { useFoldFocus } from '../nav/foldFocus'
 import { slabDish } from '../plan/levelGround'
 import { earthworksOf, floorRL, type Earthworks, type Plan } from '../plan/model'
+import { useHeld, useSettledPlan } from '../plan/settled'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { showToast } from '../safety/store'
@@ -35,7 +36,12 @@ interface Props {
 
 const setEarthworks = (patch: Partial<Earthworks>) => usePlan.getState().commit(p => ({ ...p, earthworks: { ...earthworksOf(p), ...patch } }))
 
-export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
+export function CutFillPanel({ plan: live, survey, terrain, earth }: Props) {
+  // The numbers are the earthworks on show's, from the plan those belong to: a change shows its
+  // own once its earthworks arrive (src/plan/settled.ts), and until then the last plan's, marked as
+  // updating. The fields and choices show the plan as it is.
+  const plan = useSettledPlan(live)
+  const updating = useHeld(s => !!s.plan)
   const walls = useRetainingWalls(plan, survey, terrain, earth)
   const suggestions = useSuggestions(plan, survey, earth)
   const brushOn = useBrush(s => s.on)
@@ -44,7 +50,7 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
     <>
       {has ? (
         <>
-          <GroundThings plan={plan} survey={survey} terrain={terrain} earth={earth} />
+          <GroundThings plan={plan} live={live} survey={survey} terrain={terrain} earth={earth} updating={updating} />
           <LandscapeList plan={plan} survey={survey} terrain={terrain} earth={earth} />
           <DishNote plan={plan} survey={survey} terrain={terrain} earth={earth} />
           <DemFlag what="these volumes" />
@@ -65,11 +71,11 @@ export function CutFillPanel({ plan, survey, terrain, earth }: Props) {
           <LandscapeList plan={plan} survey={survey} terrain={terrain} earth={earth} inTotals={false} />
         </>
       )}
-      <SlopeFields plan={plan} />
-      <UnderTheFloor plan={plan} />
+      <SlopeFields plan={live} />
+      <UnderTheFloor plan={live} />
       <PoolsAndTanks plan={plan} earth={earth} />
-      <Fold id="brush" title="Grading brush" open={brushOn || (plan.grading?.areas.length ?? 0) > 0}>
-        <BrushSection plan={plan} earth={earth} />
+      <Fold id="brush" title="Grading brush" open={brushOn || (live.grading?.areas.length ?? 0) > 0}>
+        <BrushSection plan={live} earth={earth} />
       </Fold>
       {(suggestions.length > 0 || walls.length > 0) && (
         <p className="muted small">
