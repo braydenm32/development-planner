@@ -106,6 +106,12 @@ export interface WallNumbers {
   name?: string
   /** A drawn wall lying along another for most of its length (src/plan/retainJoin.ts): drawn twice, the other's id. */
   copyOf?: string
+  /**
+   * What it holds back with a drive's (or a pool's or tank's) own cut and fill counted too, where
+   * that's more: what Design › Ground › Retaining walls and the strip say, since they measure the
+   * ground as it will be. The checks leave those works out (checkedEarth), so they say both.
+   */
+  heightWithLeftOut?: number
 }
 
 export interface Measures {
@@ -421,6 +427,8 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
   const ground = checked?.result.grid ?? terrain.grid
   const wallNames = retainingNames(plan, survey)
   const copies = new Map(wallCopies(plan).map(c => [c.copy, c.of]))
+  // With the works left out counted too: the ground as built, which the wall list and the strip measure.
+  const asBuilt = earth && checked !== earth ? new Map(retainingProfiles(plan, survey.origin, earth.result.grid).map(p => [p.wall.id, p.maxHeight])) : null
   const walls = retainingProfiles(plan, survey.origin, ground).map(p => {
     const a = toSite(p.wall.a, pl, survey.origin)
     const z = toSite(p.wall.b, pl, survey.origin)
@@ -431,7 +439,17 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
       d = Math.min(d, distToRing([a[0] + (z[0] - a[0]) * t, a[1] + (z[1] - a[1]) * t], b))
     }
     // The wall's face is half its thickness nearer the boundary than its centreline.
-    return { id: p.wall.id, height: p.maxHeight, toBoundary: Math.max(0, d - p.wall.thickness / 2), a, b: z, name: wallNames.get(p.wall.id), ...(copies.has(p.wall.id) ? { copyOf: copies.get(p.wall.id) } : {}) }
+    const built = asBuilt?.get(p.wall.id)
+    return {
+      id: p.wall.id,
+      height: p.maxHeight,
+      toBoundary: Math.max(0, d - p.wall.thickness / 2),
+      a,
+      b: z,
+      name: wallNames.get(p.wall.id),
+      ...(copies.has(p.wall.id) ? { copyOf: copies.get(p.wall.id) } : {}),
+      ...(built !== undefined && built > p.maxHeight + 0.005 ? { heightWithLeftOut: built } : {}),
+    }
   })
 
   // The earthworks as the app holds them (with the retaining walls' strips); a bare result has no walls drawn.

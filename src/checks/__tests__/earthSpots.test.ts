@@ -10,6 +10,7 @@ import { garageFloor } from '../../plan/__tests__/fixtures'
 import { normalizePlan, toSite, type Plan, type Wall } from '../../plan/model'
 import { earthFrom, earthInputs } from '../../plan/useEarthworks'
 import { measure } from '../measure'
+import { retainingProfiles } from '../../plan/retaining'
 import { earthSource } from '../earthSources'
 import { newFurniture } from '../../plan/furniture'
 import { levelsOf, pieceBed } from '../../plan/groundPieces'
@@ -94,6 +95,24 @@ describe('what moves the ground', () => {
     // A plan with no drive says nothing about drives.
     expect(alone.ms.drivesLeftOut).toBeUndefined()
     expect(alone.r('hc-works-boundary').note ?? '').not.toMatch(/Drives/)
+  })
+
+  it('says what a wall beside the drive holds back with the drive’s cut, the figure the strip and the wall list give', () => {
+    // A retaining wall along the drive's south edge: the drive is cut and filled against it.
+    const rw: Wall = { id: 'rw', level: L0, a: [-6, 5], b: [-0.5, 5], thickness: 0.2, kind: 'retaining', retain: { high: 'left' } }
+    const plan = withDrive({ ...base(), walls: [...base().walls, rw] }, true)
+    const { ms, earth, r } = run(plan)
+    const wall = ms.walls.find(w => w.id === 'rw')!
+    // The rows leave the drive's works out; built, the wall holds back more.
+    expect(wall.heightWithLeftOut).toBeGreaterThan(wall.height + 0.3)
+    expect(wall.heightWithLeftOut).toBeCloseTo(Math.max(...retainingProfiles(plan, s.survey.origin, earth.result.grid).filter(p => p.wall.id === 'rw').map(p => p.maxHeight)), 9)
+    const row = r('hc-retaining')
+    expect(row.value).toContain(`; ${wall.heightWithLeftOut!.toFixed(2)} m with the drive’s own cut and fill, not counted here`)
+    expect(row.note).toMatch(/With the drive’s own cut and fill counted, .* holds back .* the figure the strip and Design › Ground › Retaining walls give/)
+    // With no drive, nothing to say.
+    const bare = run({ ...base(), walls: [...base().walls, rw] })
+    expect(bare.ms.walls.find(w => w.id === 'rw')!.heightWithLeftOut).toBeUndefined()
+    expect(bare.r('hc-retaining').value).not.toMatch(/not counted here/)
   })
 
   it('leaves a driveway without levels, short of the house, out: it follows the ground', () => {

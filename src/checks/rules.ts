@@ -561,7 +561,7 @@ function housingCode(ms: Measures): CheckResult[] {
     status: tall.length ? 'warn' : 'pass',
     value: wallsValue(ms),
     limit: `Over ${ENGINEER_TEXT} needs a professional engineer’s certificate; no taller than the cut or fill they hold`,
-    note: [tall.length ? `${tall.length} wall${tall.length > 1 ? 's' : ''} over ${ENGINEER_TEXT}${impliedWords(tall)}: allowed with an engineer’s certificate. ${wallList(tall)}.` : '', impliedNote(ms), drivesNote(ms)].filter(Boolean).join(' ') || undefined,
+    note: [tall.length ? `${tall.length} wall${tall.length > 1 ? 's' : ''} over ${ENGINEER_TEXT}${impliedWords(tall)}: allowed with an engineer’s certificate. ${wallList(tall)}.` : '', asBuiltWords(ms).note, impliedNote(ms), drivesNote(ms)].filter(Boolean).join(' ') || undefined,
     source: HC('cl 3.30'),
     walls: [...tall].sort((a, b) => b.height - a.height).filter(w => !w.implied).map(w => w.id),
   })
@@ -656,7 +656,34 @@ function wallsValue(ms: Measures): string {
   const n = ms.implied.length
   // Which wall it is, by the name Design › Ground › Retaining walls gives it.
   const name = top.name ? `: ${top.name}` : ''
-  return `Tallest holds back ${m(top.height)}${top.implied ? ` (implied)${name}` : `${name}${n ? `; ${n} more implied` : ''}`}`
+  return `Tallest holds back ${m(top.height)}${top.implied ? ` (implied)${name}` : `${name}${n ? `; ${n} more implied` : ''}`}${asBuiltWords(ms).value}`
+}
+
+/** The works the checks leave out, in words: "the drive's", "a pool's or tank's". */
+const leftOutWhose = (ms: Measures): string =>
+  ms.drivesLeftOut && ms.piecesLeftOut ? 'the drive’s, pool’s or tank’s' : ms.piecesLeftOut ? 'a pool’s or tank’s' : 'the drive’s'
+
+/**
+ * The drawn wall that holds back the most once the works the checks leave out are counted, when
+ * that is more than the tallest these rows measure: Design › Ground › Retaining walls and the
+ * strip measure the ground as built, so they give the larger figure, and the rows say why.
+ */
+function tallestAsBuilt(ms: Measures): { wall: WallNumbers; height: number } | null {
+  const top = Math.max(0, ...allWalls(ms).map(w => w.height))
+  let best: { wall: WallNumbers; height: number } | null = null
+  for (const w of ms.walls) if (w.heightWithLeftOut !== undefined && w.heightWithLeftOut > top + 0.005 && (!best || w.heightWithLeftOut > best.height)) best = { wall: w, height: w.heightWithLeftOut }
+  return best
+}
+
+/** The retaining wall rows' words for that: a short tail for the value, and a sentence for the note. */
+function asBuiltWords(ms: Measures): { value: string; note: string } {
+  const t = tallestAsBuilt(ms)
+  if (!t) return { value: '', note: '' }
+  const whose = leftOutWhose(ms)
+  return {
+    value: `; ${m(t.height)} with ${whose} own cut and fill, not counted here`,
+    note: `With ${whose} own cut and fill counted, ${t.wall.name ?? 'a retaining wall'} holds back ${m(t.height)}: the figure the strip and Design › Ground › Retaining walls give, and the one to build and engineer it to.`,
+  }
 }
 
 /** Walls by name, tallest first, with what each holds back: "West wall by Living, 1.48 m; North yard wall, 0.90 m (implied)". */
@@ -1086,6 +1113,7 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
           flagged.length
             ? `${flagged.length === 1 ? 'One wall holds' : `${flagged.length} walls hold`} back over ${ENGINEER_TEXT} and ${flagged.length === 1 ? 'is' : 'are'} within this council’s heights: the planner still flags ${flagged.length === 1 ? 'it' : 'them'} for an engineer, the ${ENGINEER_SOURCE} figure it uses everywhere.`
             : '',
+          asBuiltWords(ms).note,
           impliedNote(ms),
           drivesNote(ms),
         ]
