@@ -3,6 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { normalizePlan } from '../model'
+import { markPointer, STILL_CAP_MS, STILL_MS } from '../../pointer/still'
 import { SETTLE_MS, settledPlanNow } from '../settled'
 import { usePlan } from '../store'
 import { garageFloor } from './fixtures'
@@ -51,5 +52,56 @@ describe('the settled plan', () => {
     const now = settledPlanNow()
     vi.advanceTimersByTime(SETTLE_MS * 2)
     expect(settledPlanNow()).toBe(now)
+  })
+})
+
+describe('a change made with the pointer on the move', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    markPointer(false)
+    usePlan.getState().load(normalizePlan(garageFloor()))
+  })
+  afterEach(() => {
+    markPointer(false)
+    vi.useRealTimers()
+  })
+
+  it('waits for the pointer to rest before the numbers catch up', () => {
+    const before = usePlan.getState().plan
+    markPointer()
+    usePlan.getState().commit(p => ({ ...p, name: 'A wall placed' }))
+    expect(settledPlanNow()).toBe(before)
+    vi.advanceTimersByTime(STILL_MS + 5)
+    expect(settledPlanNow()).toBe(usePlan.getState().plan)
+    expect(settledPlanNow()?.name).toBe('A wall placed')
+  })
+
+  it('keeps waiting while the pointer keeps moving, but not for ever', () => {
+    const before = usePlan.getState().plan
+    markPointer()
+    usePlan.getState().commit(p => ({ ...p, name: 'A wall placed' }))
+    for (let t = 0; t < STILL_CAP_MS - 200; t += 50) {
+      vi.advanceTimersByTime(50)
+      markPointer()
+      expect(settledPlanNow()).toBe(before)
+    }
+    for (let t = 0; t < 400; t += 50) {
+      vi.advanceTimersByTime(50)
+      markPointer()
+    }
+    expect(settledPlanNow()).toBe(usePlan.getState().plan)
+  })
+
+  it('undo is the same, and another project never waits', () => {
+    usePlan.getState().commit(p => ({ ...p, name: 'Changed' }))
+    const changed = usePlan.getState().plan
+    markPointer()
+    usePlan.getState().undo()
+    expect(settledPlanNow()).toBe(changed)
+    vi.advanceTimersByTime(STILL_MS + 5)
+    expect(settledPlanNow()).toBe(usePlan.getState().plan)
+    markPointer()
+    usePlan.getState().load(normalizePlan({ ...garageFloor(), name: 'Another project' }))
+    expect(settledPlanNow()?.name).toBe('Another project')
   })
 })
