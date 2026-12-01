@@ -17,7 +17,6 @@ import { sectionName } from '../sections/lines'
 import { usePlan } from '../plan/store'
 import { Num, Select } from './fields'
 import { printReady, save3mf, savePlansPdf, saveProjectFile, saveStls, toastDownloaded, type DownloadProps, type PdfInput, type PrintState } from './printFiles'
-import '../share/share.css'
 
 export type { PrintState }
 

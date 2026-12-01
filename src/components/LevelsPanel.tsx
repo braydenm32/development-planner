@@ -23,7 +23,6 @@ import { Num, TextField } from './fields'
 import { LevelFloorType } from './FloorTypeFields'
 import { CeilingLineUp } from './RoofLineFields'
 import { FragmentRow } from './PlanSections'
-import './levels.css'
 import { forTouch } from '../phone/words'
 import { groundRoute } from '../shell/parts'
 

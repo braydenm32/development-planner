@@ -14,7 +14,6 @@ import { blankPlan, GUIDE_STEPS, stepDone, type GuideStep } from './steps'
 import { StepClip } from './StepClip'
 import { closeGuide, guideKnown, loadGuide, openGuide, useFirstHouse } from './store'
 import { showStep } from './go'
-import './first-house.css'
 
 /** The one thing each step offers to do for you, where there is one. */
 function StepAction({ step }: { step: GuideStep }) {

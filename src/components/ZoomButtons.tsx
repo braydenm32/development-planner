@@ -4,7 +4,6 @@
 
 import { BUTTON_ZOOM, zoomPlan } from '../plan/viewMemory'
 import { withKey } from '../phone/words'
-import './zoom.css'
 
 const STEP = `${Math.round((BUTTON_ZOOM - 1) * 100)}%`
 

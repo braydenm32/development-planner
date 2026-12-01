@@ -1,5 +1,5 @@
-import { floorScaleOf, type FloorScale, type Paper } from '../share/plans'
-import { DEFAULT_PRINT, withCurrentBed, type PrintSettings } from './build'
+import { floorScaleOf, type FloorScale, type Paper } from '../share/floorScale'
+import { DEFAULT_PRINT, withCurrentBed, type PrintSettings } from './settings'
 
 /** Print and plan-sheet choices, kept in this browser. */
 export interface PrintPrefs {

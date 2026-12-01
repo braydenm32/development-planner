@@ -28,7 +28,6 @@ import {
   type FallReport,
   type StreetFrom,
 } from './stormwater'
-import './drainage.css'
 
 const ROOF_NAMES = { hip: 'Hip roof', gable: 'Gable roof', skillion: 'Skillion roof', flat: 'Flat roof', dutch: 'Dutch gable roof' }
 const CONFIDENCE_TEXT = { read: 'Read', secondary: 'Summary', unverified: 'Unverified' }

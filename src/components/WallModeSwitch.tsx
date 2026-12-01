@@ -4,7 +4,6 @@
 import { usePhone } from '../phone/device'
 import { flipWallSide, FLIP_KEY, setWallFace, useWallFace, WALL_FACES } from '../plan/wallFace'
 import { setWallMode, useWallMode, type WallMode } from '../plan/wallMode'
-import './finishing.css'
 
 const WALL_MODES: { id: WallMode; label: string; help: string; phone: string }[] = [
   { id: 'line', label: 'Wall by wall', help: 'Click each corner. Walls that close round a space make a room of it.', phone: 'Tap each corner. Walls that close round a space make a room of it.' },

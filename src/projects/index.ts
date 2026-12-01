@@ -3,7 +3,7 @@
  * The app mounts <ProjectsHome /> at #/projects, inside its frame, and reads useProjects()
  * for the current project and for opening, creating and saving.
  */
-export { ProjectsHome } from './ProjectsHome'
+// (The home itself, ./ProjectsHome, is fetched when it is first shown: src/App.tsx.)
 export { useProjects, useProjectSite, projectActions, projectsNow, registerRecordKind, ensureProjects, flushPlan, type ProjectPrefs, type OpenProject, type ProjectsState } from './session'
 // Undo and Redo are kept with each project: loading this module starts it.
 export { flushHistory, HISTORY_KIND } from './undoHistory'

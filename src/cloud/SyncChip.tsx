@@ -6,7 +6,6 @@ import { Icon } from '../nav/icons'
 import { edited } from '../projects/format'
 import { cloudActions, useCloud } from './state'
 import { chipLook, noticeText } from './words'
-import './cloud.css'
 
 export function SyncChip() {
   const phase = useCloud(s => s.phase)

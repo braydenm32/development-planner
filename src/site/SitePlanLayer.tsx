@@ -12,7 +12,6 @@ import { snapPoints } from './pdfVector'
 import { snapToEdges, touchesBlock } from './traceSnap'
 import { useAerialLayer } from '../map/aerial'
 import { FREE_KEY } from '../pointer/snapping'
-import './site.css'
 
 /**
  * Site features on the plan: the drawings laid under it, the features drawn as quiet

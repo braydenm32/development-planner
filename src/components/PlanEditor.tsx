@@ -90,7 +90,8 @@ import { SetbackLines, SetbacksKey } from './SetbackLines'
 import { SetbackGuide } from './SetbackGuide'
 import { dormerAtClick, dormerFit, dormerMisfitText, dormerSides, placeDormer, useDormerPlace } from '../plan/dormers'
 import { ShadowPlanLayer, ShadowsKey } from '../sun/ShadowPlan'
-import { BestSpotKey, BestSpotLayer } from '../bestspot/BestSpotPlan'
+import { useSpotDrawn } from '../bestspot/drawn'
+import { lazily } from '../shell/lazily'
 import { useTouchCanvas } from '../phone/device'
 import { forTouch } from '../phone/words'
 import { FoldingHint } from './FoldingHint'
@@ -152,7 +153,11 @@ import { continuesRun, DRAW_SLOP, dragDraws, pastSlop } from '../pointer/dragDra
 import { startSectionLine, useSections } from '../sections/store'
 import { faceGuides } from '../pointer/faceSnap'
 import { openingGapDims } from '../pointer/openingGaps'
-import './editing.css'
+
+// Best spot on the block (src/bestspot) brings its search with it: fetched when the Key is first
+// opened or a search has a result to draw (src/shell/lazily.tsx).
+const BestSpotLayer = lazily(() => import('../bestspot/BestSpotPlan').then(m => m.BestSpotLayer), null)
+const BestSpotKey = lazily(() => import('../bestspot/BestSpotPlan').then(m => m.BestSpotKey), null)
 
 interface View {
   cx: number
@@ -479,6 +484,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
   // A drag in progress: what only reads the plan (the live section, the words for screen readers,
   // the tint's edge, the labels' sorting out) follows when the pointer rests, not on every move.
+  // Best spot's layer is fetched once a search has something to draw.
+  const spotDrawn = useSpotDrawn(s => s.any)
   const gesturing = usePlan(s => s.gestureStart !== null)
   const calmPlan = useSettledPlan(plan)
   const walls = useMemo(() => plan.walls.filter(w => w.level === level), [plan.walls, level])
@@ -3089,7 +3096,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         <ShadowPlanLayer plan={plan} survey={survey} terrain={terrain} earth={earth ?? null} toScreen={p => S(fromSite(p, plan.placement, survey.origin))} />
 
         {/* Best spot on the block: its heat map and the spot being shown (src/bestspot) */}
-        <BestSpotLayer plan={plan} survey={survey} toScreen={p => S(fromSite(p, plan.placement, survey.origin))} />
+        {spotDrawn && <BestSpotLayer plan={plan} survey={survey} toScreen={p => S(fromSite(p, plan.placement, survey.origin))} />}
 
         {/* Other levels, faint, for lining up and snapping to */}
         {ghostLevels.map(g => (

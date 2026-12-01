@@ -8,7 +8,6 @@ import { Icon } from '../nav/icons'
 import { useProjects } from '../projects/session'
 import { localSaveLook, type LocalSaveLook } from './saveState'
 import { cloudActions, useCloud } from './state'
-import './cloud.css'
 
 function useLocalSave(): LocalSaveLook | null {
   const phase = useCloud(s => s.phase)

@@ -36,7 +36,6 @@ import {
 } from './model'
 import { floorRL, type Plan } from '../plan/model'
 import { wallTopRL } from '../plan/roofline'
-import './finishes.css'
 
 const commit = (fn: (p: Plan) => Plan) => usePlan.getState().commit(fn)
 

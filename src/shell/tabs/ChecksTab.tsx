@@ -34,7 +34,6 @@ import { Waiting } from './Waiting'
 import { usePhone } from '../../phone/device'
 import { goToStreetSide } from '../../phone/streetSideWords'
 import { DriveFromSlab } from '../../components/DriveFromSlab'
-import '../../checks/checks.css'
 
 const CONFIDENCE_TEXT = { read: 'Read', secondary: 'Summary', unverified: 'Unverified' }
 const CONFIDENCE_TIP = {

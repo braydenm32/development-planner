@@ -24,7 +24,6 @@ import { aboveStreet, levelWords, SKETCH_DATUM } from '../start/sketch'
 import { pickTool, type Loaded } from '../shell/useSite'
 import { Num } from './fields'
 import { FragmentRow } from './PlanSections'
-import '../grading/grading.css'
 import { centreOnBlock, clockwiseOf, rotationFromClockwise, squareToBoundary, turnHouse } from './placeActions'
 import { goGround } from '../shell/parts'
 

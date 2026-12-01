@@ -10,7 +10,6 @@ import { goTo } from './go'
 import { firstOpen, progressText, statusText, type Step, type StepItem } from './model'
 import { closeSteps, showStep, useStepsPanel, wentTo } from './store'
 import { useSteps } from './useSteps'
-import './steps.css'
 
 const TONE_TEXT: Record<StepItem['tone'], string> = { todo: 'To do', ask: 'Question', fix: 'Fix', confirm: 'Confirm', fact: 'Add a fact' }
 

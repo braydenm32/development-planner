@@ -9,7 +9,6 @@ import { setGhost, type LevelRow } from '../plan/levelMenu'
 import { usePlan } from '../plan/store'
 import { useProjects } from '../projects/session'
 import { aboveStreet, SKETCH_DATUM } from '../start/sketch'
-import './levels.css'
 
 /** Close the menu on a click outside it, or on Escape. */
 function useDismiss(open: boolean, close: () => void) {

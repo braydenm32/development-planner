@@ -5,7 +5,6 @@
 import { Icon } from '../nav/icons'
 import { reloadNow } from './register'
 import { useOffline } from './state'
-import './offline.css'
 
 export function OfflineLayer() {
   const update = useOffline(s => s.update)

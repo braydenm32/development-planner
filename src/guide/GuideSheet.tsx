@@ -11,8 +11,6 @@ import { StarterCards } from '../starters/StarterCards'
 import { termTitle, TERMS } from './glossary'
 import { SECTIONS, WORDS_ID, type Picture } from './sections'
 import { closeGuide, useGuide } from './store'
-import '../cloud/cloud.css'
-import './guide.css'
 
 export function GuideLayer({ example = true }: { example?: boolean }) {
   const open = useGuide(s => s.open)

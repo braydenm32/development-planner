@@ -1,6 +1,5 @@
 import { catchUpNow, useRested } from '../plan/settled'
 import { useCalcMode } from './mode'
-import './speed.css'
 
 /**
  * With the numbers set to wait until asked (Design › More › Speed): says they are out of date once

@@ -5,12 +5,15 @@
 
 import { useState } from 'react'
 import { Icon } from '../nav/icons'
-import { StarterSheet } from '../starters/StarterCards'
+import { lazily } from '../shell/lazily'
 import type { Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
 import { useFirstHouse } from '../firsthouse/store'
 import { hideAllHints, hideHint, nextHint, TIPS, useHintPrefs } from './hints'
 import { openGuide } from './store'
+
+// The starter houses arrive when their sheet is first opened.
+const StarterSheet = lazily(() => import('../starters/StarterCards').then(m => m.StarterSheet), null)
 
 export function PlanHints({ plan, level, phone }: { plan: Plan; level: string; phone: boolean }) {
   const prefs = useHintPrefs()

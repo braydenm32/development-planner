@@ -7,7 +7,6 @@ import { setWallLength } from '../plan/ops'
 import { usePlan } from '../plan/store'
 import { MIN_WALL, stillerEnd, wallLengthProblem } from '../plan/wallJoins'
 import { closeDimEdit } from './dimStore'
-import './pointer.css'
 
 /** The longest a wall can be typed (m), as its card allows. */
 const MAX_WALL = 200

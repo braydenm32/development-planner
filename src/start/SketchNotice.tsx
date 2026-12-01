@@ -9,7 +9,6 @@ import { replaceSurvey } from '../safety/flows'
 import { pickFile, showToast } from '../safety/store'
 import { FallPicker } from './FallPicker'
 import { chipFit, describeSketch, fallChoiceOf, fallNumbers, FLAT, readSketchSize, SIDE_NAME, sketchSurvey, type FallChoice, type SketchBlock, type StreetSide } from './sketch'
-import './start.css'
 
 /** On the canvas: this block is a sketch, and the survey can come in any time. */
 export function SketchChip() {

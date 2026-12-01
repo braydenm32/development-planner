@@ -4,8 +4,15 @@
 import { cloudActions } from '../cloud/state'
 import { askBalance } from '../grading/balanceAsk'
 import { downloadPlan, startNewPlan } from '../components/planFile'
-import { pdfChoices, save3mf, saveDaPack, savePlansPdf, saveProjectFile, saveStls, toastDownloaded } from '../components/printFiles'
-import { saveDxf, saveModel, savePicture, saveScheduleCsv, type ModelFormat } from '../export/files'
+import type { ModelFormat } from '../export/files'
+
+// What writes the files (the plan set, the DA pack, the print parts, the DXF and 3D models) and
+// the example are fetched the first time one is asked for, so the app's frame doesn't carry them.
+const printFiles = () => import('../components/printFiles')
+const exportFiles = () => import('../export/files')
+
+/** What went wrong, in the builder's own words; `otherwise` when it said nothing or its code couldn't be fetched. */
+const said = (err: unknown, otherwise: string): string => (err instanceof TypeError ? '' : (err as Error)?.message) || otherwise
 
 const MODEL_ACTION: Record<'download-glb' | 'download-obj' | 'download-dae' | 'download-ifc' | 'download-model-stl', ModelFormat> = {
   'download-glb': 'glb',
@@ -14,7 +21,6 @@ const MODEL_ACTION: Record<'download-glb' | 'download-obj' | 'download-dae' | 'd
   'download-ifc': 'ifc',
   'download-model-stl': 'stl',
 }
-import { openExample } from '../example/open'
 import { startContourPick } from '../flow/store'
 import { showHintsAgain } from '../guide/hints'
 import { WORDS_ID } from '../guide/sections'
@@ -51,7 +57,7 @@ export interface ActionContext {
 /** Whether this area has the live section under its plan: Design. */
 export const stripArea = (r = useRouter.getState().route): boolean => r.kind === 'app' && r.area === 'design'
 
-/** Run an action. Returns false when it can't run yet (nothing loaded, or the print parts still being made). */
+/** Run an action. Returns false when it can't run yet (nothing loaded). A file is written a moment later, and says so itself. */
 export function runAction(a: ActionId, c: ActionContext): boolean {
   const st = usePlan.getState()
   const { shell } = c
@@ -104,7 +110,7 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
       navigate(NEW_PROJECT)
       return true
     case 'open-example':
-      void openExample()
+      void import('../example/open').then(m => m.openExample())
       return true
     case 'first-house':
       startGuide()
@@ -159,9 +165,14 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
     // A picture of whichever canvas is showing.
     case 'save-picture':
       if (plan)
-        void savePicture(plan, planShowing() ? 'plan' : '3d').then(err => {
-          if (err) c.toast(err)
-        })
+        void exportFiles()
+          .then(f => f.savePicture(plan, planShowing() ? 'plan' : '3d'))
+          .then(
+            err => {
+              if (err) c.toast(err)
+            },
+            err => c.toast(said(err, 'The picture could not be made.')),
+          )
       return !!plan
     // One Open: a survey, a project file or a plan, each going its own way after a review.
     case 'open-file':
@@ -186,51 +197,60 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
     return false
   }
   switch (a) {
-    case 'download-pdf':
-      try {
-        toastDownloaded(savePlansPdf({ plan, survey: shell.survey, terrain: shell.terrain, earth: shell.earth, up: shell.view.up, ...pdfChoices(shell.printPrefs) }))
-        return true
-      } catch (err) {
-        c.toast((err as Error).message || 'The plans could not be drawn.')
-        return false
-      }
-    case 'download-da-pack':
-      try {
-        toastDownloaded(saveDaPack({ plan, survey: shell.survey, terrain: shell.terrain, earth: shell.earth, up: shell.view.up, ...pdfChoices(shell.printPrefs) }))
-        return true
-      } catch (err) {
-        c.toast((err as Error).message || 'The DA pack could not be drawn.')
-        return false
-      }
-    case 'download-dxf':
-      try {
-        toastDownloaded(saveDxf({ plan, survey: shell.survey, terrain: shell.terrain, earth: shell.earth }))
-        return true
-      } catch (err) {
-        c.toast((err as Error).message || 'The DXF could not be written.')
-        return false
-      }
+    case 'download-pdf': {
+      const { survey, terrain, earth, view, printPrefs } = shell
+      void printFiles()
+        .then(f => f.toastDownloaded(f.savePlansPdf({ plan, survey, terrain, earth, up: view.up, ...f.pdfChoices(printPrefs) })))
+        .catch(err => c.toast(said(err, 'The plans could not be drawn.')))
+      return true
+    }
+    case 'download-da-pack': {
+      const { survey, terrain, earth, view, printPrefs } = shell
+      void printFiles()
+        .then(f => f.toastDownloaded(f.saveDaPack({ plan, survey, terrain, earth, up: view.up, ...f.pdfChoices(printPrefs) })))
+        .catch(err => c.toast(said(err, 'The DA pack could not be drawn.')))
+      return true
+    }
+    case 'download-dxf': {
+      const { survey, terrain, earth } = shell
+      void Promise.all([printFiles(), exportFiles()])
+        .then(([p, f]) => p.toastDownloaded(f.saveDxf({ plan, survey, terrain, earth })))
+        .catch(err => c.toast(said(err, 'The DXF could not be written.')))
+      return true
+    }
     case 'download-schedule':
-      saveScheduleCsv(plan)
+      void exportFiles().then(
+        f => f.saveScheduleCsv(plan),
+        err => c.toast(said(err, 'The schedule could not be written.')),
+      )
       return true
     case 'download-glb':
     case 'download-obj':
     case 'download-dae':
     case 'download-ifc':
-    case 'download-model-stl':
-      void saveModel({ plan, survey: shell.survey, terrain: shell.terrain, earth: shell.earth, format: MODEL_ACTION[a] }).then(toastDownloaded, err =>
-        c.toast((err as Error).message || 'The 3D model could not be made.'),
-      )
+    case 'download-model-stl': {
+      const { survey, terrain, earth } = shell
+      void Promise.all([printFiles(), exportFiles()])
+        .then(async ([p, f]) => p.toastDownloaded(await f.saveModel({ plan, survey, terrain, earth, format: MODEL_ACTION[a] })))
+        .catch(err => c.toast(said(err, 'The 3D model could not be made.')))
       return true
+    }
     case 'download-3mf':
     case 'download-stls': {
-      const ok = (a === 'download-3mf' ? save3mf : saveStls)({ plan, settings: shell.printPrefs.settings, print: shell.print })
-      if (!ok) c.toast(shell.print.error ?? 'The print parts are still being made. Try again in a moment.')
-      return ok
-    }
-    case 'save-project':
-      void saveProjectFile(shell.project, plan)
+      const { printPrefs, print } = shell
+      const waiting = () => c.toast(print.error ?? 'The print parts are still being made. Try again in a moment.')
+      void printFiles().then(f => {
+        if (!(a === 'download-3mf' ? f.save3mf : f.saveStls)({ plan, settings: printPrefs.settings, print })) waiting()
+      }, waiting)
       return true
+    }
+    case 'save-project': {
+      const { project } = shell
+      void printFiles()
+        .then(f => f.saveProjectFile(project, plan))
+        .catch(err => c.toast(said(err, 'The project file could not be written.')))
+      return true
+    }
     case 'export-plan':
       downloadPlan(plan)
       return true

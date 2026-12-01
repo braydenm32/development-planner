@@ -43,7 +43,6 @@ import {
 import { useCosts, type Pointed } from './store'
 import { keepAndStay, settled } from '../components/fieldKeys'
 import { useEstimate, useFeeContext, useQuantities } from './useEstimate'
-import './costs.css'
 
 /** The route now: links from here keep its floor and selection. */
 const here = (): AppRoute => {

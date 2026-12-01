@@ -11,7 +11,6 @@ import { useRouter } from '../nav/router'
 import { fromSite, type Plan } from '../plan/model'
 import { CLEARANCE, corners, type DesignCar, type Pose, type PoseState, type SweptPath } from '../plan/swept'
 import { useSweptPaths } from './useSweptPaths'
-import './finishing.css'
 
 interface Props {
   plan: Plan

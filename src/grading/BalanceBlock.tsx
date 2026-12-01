@@ -14,7 +14,6 @@ import { levelWords } from '../start/sketch'
 import { balancePreview, balanceRows, type BalancePreview } from './balance'
 import { useCountFails } from './countFails'
 import { balanceKey, closeBalance, useBalanceAsk } from './balanceAsk'
-import './grading.css'
 
 interface Props {
   plan: Plan

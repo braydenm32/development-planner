@@ -6,7 +6,6 @@
 import type { Vec2 } from '../lib/geom'
 import { gridSteps } from './grid'
 import { FREE_KEY, useSnapping } from './snapping'
-import './pointer.css'
 
 const sizeText = (m: number) => (m < 1 ? `${Math.round(m * 1000)} mm` : `${m} m`)
 

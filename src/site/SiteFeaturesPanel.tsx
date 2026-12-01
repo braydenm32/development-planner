@@ -26,7 +26,6 @@ import { storeExtraDxf, storeOverlayFiles, updateFeature, updateOverlay, useSite
 import { DRAWINGS_ID, TO_CHECK_ID, useSiteWarnings } from './sync'
 import { srzRadius, tpzRadius } from './warnings'
 import { TreeRemoval } from '../checks/TreeRemoval'
-import './site.css'
 
 /**
  * The Site features panel: the drawings laid over the plan and what was found on them,

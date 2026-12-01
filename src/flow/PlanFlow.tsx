@@ -26,7 +26,6 @@ import { EarthSide, Tag } from './PlanMarks'
 import { floorMoveWords } from '../plan/floorLevel'
 import { cancelContourPick, pickContour, setFlowGround, startContourPick, useFlow } from './store'
 import { tooltipText, type TipSubject } from './tooltip'
-import './flow.css'
 
 /** How long the pointer rests on something before its tooltip shows (ms). */
 export const TOOLTIP_DELAY = 400

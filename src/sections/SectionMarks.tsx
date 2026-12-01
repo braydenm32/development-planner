@@ -13,7 +13,6 @@ import { FREE_KEY } from '../pointer/snapping'
 import { addSection, MIN_SECTION, sectionsOf, snapEnd } from './lines'
 import { Mark, Preview } from './MarkSvg'
 import { showDrawing, startSectionLine, stopSectionLine, useSections } from './store'
-import './sections.css'
 
 /** The key that starts a section line on the plan (L and E belong to other tools). */
 export const SECTION_KEY = 'X'

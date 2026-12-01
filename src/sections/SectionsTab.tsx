@@ -22,7 +22,6 @@ import type { Drawing } from './paint'
 import { sectionDrawing } from './section'
 import { beginSectionLine, SECTION_KEY } from './SectionMarks'
 import { showDrawing, showLarge, stopSectionLine, useSections, type Shown } from './store'
-import './sections.css'
 import { forTouch } from '../phone/words'
 
 /** Every drawing of the house: its sections, then its four elevations. */

@@ -11,7 +11,6 @@ import { openGuide } from '../guide/store'
 import { Icon, Logo } from '../nav/icons'
 import { LegalFooter } from '../legal/LegalFooter'
 import { AddressStart } from '../map/AddressStart'
-import '../legal/legal.css'
 import { askSurveyor } from '../safety/files'
 import { NAME_MAX } from '../projects/ops'
 import { projectsNow } from '../projects/session'
@@ -23,9 +22,6 @@ import { StarterCards } from '../starters/StarterCards'
 import { FallArt, FallPicker } from './FallPicker'
 import { FALL_NOTE } from './fallWords'
 import { fallNumbers, FLAT, readSketchSize, startDefaults, ROUGH_SIZE, SKETCH_FIELDS, sketchProblems, type FallChoice, type SketchField, type StreetSide } from './sketch'
-import '../shell/fonts.css'
-import './start.css'
-import './what.css'
 
 interface Props {
   /** Into the project open now (one without a survey yet), or a new project. */

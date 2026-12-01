@@ -9,8 +9,6 @@ import { useLoaded } from '../shell/useSite'
 import { sortedLevels } from '../plan/model'
 import { dxfText, saveDxf, saveModel, savePicture, saveScheduleCsv, scheduleRows, type ModelFormat } from './files'
 import { openingLayer, wallLayer } from './planDxf'
-import './export.css'
-import '../share/share.css'
 
 const mm = (m: number) => Math.round(m * 1000)
 

@@ -14,7 +14,6 @@ import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
 import { gradeWords, landFacts, lineLength, LANDING, stepsOutline, type Ground, type LandFacts } from './calc'
 import { addLand, isLandTool, landId, landOf, moveLand, type LandPiece, type LandTool } from './model'
 import { useLandDefaults } from './store'
-import './landscape.css'
 
 export type SnapAt = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean }) => SnapResult
 

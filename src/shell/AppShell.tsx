@@ -14,7 +14,6 @@ import { Panel } from '../components/Panel'
 import { CanvasFrame, type Insets } from '../components/canvasFrame'
 import { useFlow } from '../flow/store'
 import { COSTS_ASIDE_W, COSTS_W, INSPECTOR_W, PANEL_W, panelIsWide, STEPS_W, WIDE_W } from './panelWidth'
-import { CostsStrip } from '../costs/CostsTabs'
 import { useCosts } from '../costs/store'
 import { useEstimate, useWideForAside } from '../costs/useEstimate'
 import { importPlanFile } from '../components/planFile'
@@ -42,18 +41,17 @@ import { undoTarget } from './undoTarget'
 import { useFileStep } from '../safety/fileUndo'
 import { useSections } from '../sections/store'
 import { useSiteWarnings } from '../site/sync'
-import { SunCard } from '../sun/SunCard'
 import { runAction } from './actions'
 import { CanvasControls, Inspector, ToolCard, ToolRail } from './CanvasChrome'
 import { FirstHouseGuide } from '../firsthouse/FirstHouseGuide'
 import { hasToolCard } from './toolCard'
 import { BrushCard } from '../grading/BrushCard'
 import { useTipDismiss } from './tips'
-import { CommandPalette, type Choice } from './CommandPalette'
+import type { Choice } from './CommandPalette'
 import { ShellContext, type ShellData } from './context'
 import { AreaNav, TabBar } from './Nav'
-import { OverviewSheet } from './OverviewSheet'
 import { ProjectMenu } from './ProjectMenu'
+import { lazily } from './lazily'
 import { MORE_SECTIONS, TAB_ASIDES, TAB_PANELS, tabTool } from './sections'
 import { groundRoute, onGround, onGroundTabs, useParts } from './parts'
 import { BRUSH_KEY, beginBrush, stopBrush } from '../grading/store'
@@ -92,17 +90,19 @@ import { Announcer } from '../a11y/Announcer'
 import { useAnnounceResults } from '../a11y/announceResults'
 import { SkipLinks } from '../a11y/SkipLinks'
 import { netText } from './format'
-import { StepsPanel } from '../steps/StepsPanel'
 import { dockedWidth, toggleDocked, useDock, useDockable, useDocked } from './dock'
 import { DockHandle } from './DockHandle'
 import { closeSteps, openSteps, toggleSteps, useStepsPanel } from '../steps/store'
-import './fonts.css'
 import { useExplain } from './explain'
-import './shell.css'
-import '../phone/phone.css'
 // After the phone's rules, which it adjusts for a window both short and narrow (400% zoom).
-import '../a11y/reflow.css'
 import { useHasAerial } from '../map/aerialGround'
+
+// Opened now and then, so fetched when first opened (./lazily.tsx) rather than with the frame.
+const CommandPalette = lazily(() => import('./CommandPalette').then(m => m.CommandPalette), null)
+const OverviewSheet = lazily(() => import('./OverviewSheet').then(m => m.OverviewSheet), null)
+const StepsPanel = lazily(() => import('../steps/StepsPanel').then(m => m.StepsPanel), null)
+const CostsStrip = lazily(() => import('../costs/CostsTabs').then(m => m.CostsStrip), null)
+const SunCard = lazily(() => import('../sun/SunCard').then(m => m.SunCard), null)
 
 /** The plan's tool rail and a little room beside it, from the canvas's left edge (px): shell.css's rail at its --gap. */
 const RAIL_CLEAR = { desk: 80, phone: 76 }

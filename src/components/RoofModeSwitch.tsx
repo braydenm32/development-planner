@@ -3,7 +3,6 @@
 // whole building (page forensics C8).
 
 import { usePlan, type RoofMode } from '../plan/store'
-import './finishing.css'
 import { forTouch } from '../phone/words'
 
 const ROOF_MODES: { id: RoofMode; label: string; help: string }[] = [

@@ -4,7 +4,6 @@
 import type { ReactNode } from 'react'
 import { Icon } from '../nav/icons'
 import { useOnline } from './state'
-import './offline.css'
 
 export const NEEDS_CONNECTION = 'You’re offline: this needs a connection.'
 

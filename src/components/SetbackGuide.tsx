@@ -9,7 +9,6 @@ import type { Survey } from '../lib/survey'
 import { useLiveSetbacks } from '../checks/liveSetbacks'
 import { fromSite, houseWalls, toSite, type Plan } from '../plan/model'
 import { needText, setbackLines, wallSetbackHit, type SetbackHit } from '../plan/setbackGuide'
-import './setbacks.css'
 
 interface Props {
   plan: Plan

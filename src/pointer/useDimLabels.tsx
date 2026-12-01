@@ -10,7 +10,6 @@ import { usePlan } from '../plan/store'
 import { stillerEnd } from '../plan/wallJoins'
 import { DimBox } from './DimBox'
 import { closeDimEdit, editWallLength, useDimEdit } from './dimStore'
-import './pointer.css'
 
 interface Args {
   plan: Plan

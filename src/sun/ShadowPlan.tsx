@@ -12,7 +12,6 @@ import { DIAGRAM_TIMES } from './facts'
 import { hourText } from './solar'
 import { useSun } from './store'
 import { useShadowDiagram } from './useSun'
-import './sun.css'
 
 /** Hatch angle for each time, so overlapping shadows cross-hatch. */
 const HATCH = [45, -45, 90]

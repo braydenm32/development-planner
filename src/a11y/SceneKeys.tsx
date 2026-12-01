@@ -9,8 +9,6 @@ import { shortcutAllowed } from '../nav/keys'
 import { useCamera } from '../phone/cameraStore'
 import { SCENE_HELP_ID, sceneKeyStep } from './scene'
 import { SCENE_HELP } from './summary'
-import '../components/zoom.css'
-import './a11y.css'
 
 /** While the 3D view shows: its keys, under the one rule for shortcuts (never while typing, never behind a dialog). */
 export function SceneKeys() {

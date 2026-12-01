@@ -23,7 +23,6 @@ import { useSketch } from '../sketch/store'
 import { measure, measureText } from './measure'
 import { forTouch } from '../phone/words'
 import { NoteBox, type Editing } from './NoteBox'
-import './measure.css'
 
 export interface MeasureArgs {
   plan: Plan

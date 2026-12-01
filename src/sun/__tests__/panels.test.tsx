@@ -3,7 +3,7 @@
 // and Site › Sun.
 
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../lib/geom'
 import type { Survey } from '../../lib/survey'
 import type { Terrain } from '../../lib/terrain'
@@ -17,6 +17,10 @@ import { sunFacts, winterDay } from '../facts'
 import { RoomSun } from '../RoomSun'
 import { ShadowsKey } from '../ShadowPlan'
 import { useSun } from '../store'
+import { loadParts } from '../../shell/lazily'
+
+// The panels arrive when first opened (src/shell/lazily.tsx): here they are all fetched first.
+beforeAll(loadParts)
 
 const L0 = 'level_ground'
 const wall = (id: string, a: Vec2, b: Vec2): Wall => ({ id, level: L0, a, b, thickness: 0.2, kind: 'external' })

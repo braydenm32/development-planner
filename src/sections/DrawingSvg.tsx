@@ -4,7 +4,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { drawingSize, fitScale, paintDrawing, type Drawing } from './paint'
 import { svgPainter } from './svgPainter'
-import './sections.css'
 
 interface Props {
   drawing: Drawing

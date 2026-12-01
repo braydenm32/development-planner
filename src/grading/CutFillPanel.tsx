@@ -24,7 +24,6 @@ import { LandscapeList } from '../landscape/LandscapePanel'
 import { BATTER_CHOICES, batterChoiceLabel, batterLabel, fillBatterChoices, fillTooSteep, useSuggestions } from './words'
 import { BULKING, MOWABLE_BATTER, STEEPEST_FILL_BATTER } from '../plan/builderDefaults'
 import { useBrush } from './store'
-import './grading.css'
 import { goGround } from '../shell/parts'
 
 interface Props {

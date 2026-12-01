@@ -6,7 +6,6 @@
 import { useProjects } from '../projects/session'
 import { pickFile } from '../safety/store'
 import type { DemSource } from '../lib/storage'
-import './map.css'
 
 const useDem = (): DemSource | undefined => useProjects().opened?.survey?.dem
 

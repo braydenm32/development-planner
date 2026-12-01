@@ -7,7 +7,6 @@ import { usePlan } from '../plan/store'
 import { copyText } from '../safety/surveyor'
 import { CALC_MODES, setCalcMode, useCalcMode } from './mode'
 import { clearReadout, setReadout, speedReport, stopText, STOP_MS, useSpeed } from './readout'
-import './speed.css'
 
 /** What the report says about the app and the plan: sizes only, no names. */
 function reportFacts(): string[] {

@@ -11,7 +11,6 @@ import { buildIndex, search, suggestions, withoutCloud, withoutKeyboard, type Fe
 import { isTouch } from '../phone/words'
 import { useCloud } from '../cloud/state'
 import { resultCountWords } from '../a11y/announce'
-import '../a11y/a11y.css'
 
 let loaded: Feature[] | null = null
 

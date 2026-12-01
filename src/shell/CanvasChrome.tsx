@@ -6,7 +6,6 @@ import { create } from 'zustand'
 import { withKey } from '../phone/words'
 import { RoofModeSwitch } from '../components/RoofModeSwitch'
 import { WallModeSwitch } from '../components/WallModeSwitch'
-import { SelectionPanel, ToolOptions } from '../components/PlanSections'
 import { TransformTools } from '../components/TransformTools'
 import { EARTHWORKS_RAIL, railGroups, railMore, railName, shownTool, TOOLS, type RailGroup, type ToolDef, type ToolGroup } from '../components/tools'
 import { BRUSH_KEY, beginBrush, stopBrush, useBrush } from '../grading/store'
@@ -24,7 +23,7 @@ import { toolbarStep } from '../a11y/toolbar'
 import { useCamera } from '../phone/cameraStore'
 import { WalkButton } from '../walk/WalkPanel'
 import { usePresent } from '../present/store'
-import { PhotoViewButton } from '../photoview/PhotoLayer'
+import { PhotoViewButton } from '../photoview/PhotoViewButton'
 import { useWalk } from '../walk/walkStore'
 import { setTapMeasure, useTapMeasureOn } from '../phone/tapMeasure'
 import { findSelection } from './selection'
@@ -33,14 +32,19 @@ import { InspectorHead } from '../components/InspectorHead'
 import { inspectorHead, retainingTitle } from '../components/inspector'
 import { deleteSelected } from '../plan/editActions'
 import { cancelNewRetaining, useRetaining } from '../plan/retainingSession'
-import { SiteFeatureBody } from '../site/SiteFeaturesPanel'
 import { removePickedFeature, useSelectedFeature } from '../site/picked'
 import { featureName } from '../site/model'
 import { useSiteStore } from '../site/store'
 import { hasToolCard } from './toolCard'
 import { pickEarthworksTool, toolCardLabel } from './toolHome'
 import { useOnGroundTabs } from './parts'
+import { lazily } from './lazily'
 import type { Loaded } from './useSite'
+
+// What a selection or a tool's card shows arrives the first time one opens (./lazily.tsx).
+const SelectionPanel = lazily(() => import('../components/PlanSections').then(m => m.SelectionPanel))
+const ToolOptions = lazily(() => import('../components/PlanSections').then(m => m.ToolOptions), null)
+const SiteFeatureBody = lazily(() => import('../site/SiteFeaturesPanel').then(m => m.SiteFeatureBody))
 
 /** A button on the rail: a plan tool, or (in Earthworks) the driveway and the grading brush. */
 interface RailButton {

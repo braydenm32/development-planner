@@ -7,7 +7,6 @@ import { LotSearch } from './LotSearch'
 import { MapPicker, type MapViewState } from './MapPicker'
 import type { Lot } from './services'
 import { StateGround } from './StateGround'
-import './map.css'
 
 export function AddressStart({ into }: { into: 'new' | 'current' }) {
   const [found, setFound] = useState<Lot[]>([])

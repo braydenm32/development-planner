@@ -38,7 +38,6 @@ import {
 } from './model'
 import { useLandDefaults } from './store'
 import { landTotals, useLandFacts } from './facts'
-import './landscape.css'
 
 const commit = (f: (p: Plan) => Plan) => usePlan.getState().commit(f)
 const set = (id: string, patch: Partial<LandPiece>) => commit(p => updateLand(p, id, patch))

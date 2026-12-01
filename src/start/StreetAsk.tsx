@@ -10,7 +10,6 @@ import type { Terrain } from '../lib/terrain'
 import { withFrontEdge } from '../plan/streetSide'
 import { usePlan } from '../plan/store'
 import { showToast } from '../safety/store'
-import './street-ask.css'
 import { chooseStreetEdge, hoverStreetEdge, streetAsked, streetChoices, useStreetAsk, useStreetAskOpen } from './streetQuestion'
 
 export function StreetAsk({ survey, terrain, phone = false }: { survey: Survey; terrain: Terrain; phone?: boolean }) {

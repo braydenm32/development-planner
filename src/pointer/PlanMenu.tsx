@@ -8,7 +8,6 @@ import { shortcutAllowed, shortcutText } from '../nav/keys'
 import { useModal } from '../nav/useModal'
 import { usePlan } from '../plan/store'
 import { closePlanMenu, openPlanMenu, usePlanMenu, type Open } from './planMenuStore'
-import './pointer.css'
 
 /** The menu itself, inside the plan; and the Menu key, which opens it for what is selected. */
 export function PlanMenu({ on, middle, toHouse }: { on: boolean; middle: Vec2; toHouse: (px: Vec2) => Vec2 }) {

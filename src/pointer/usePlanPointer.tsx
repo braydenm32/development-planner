@@ -12,7 +12,6 @@ import { PlanGrid } from './PlanGrid'
 import { PlanMenu } from './PlanMenu'
 import { useSpacePan } from './spacePan'
 import { snapOffText, useSnapping } from './snapping'
-import './pointer.css'
 
 interface Args {
   plan: Plan

@@ -1,20 +1,24 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './index.css'
-import './access.css'
+// Every stylesheet, in their fixed order, before anything that brings its own (./styles.ts).
+import './styles'
 import './nav/arrowKeys'
 import './a11y/keyboardRing'
 import App from './App.tsx'
-import { CloudLayer } from './cloud'
-import { GuideLayer } from './guide/GuideSheet'
+import { CloudLayer } from './cloud/CloudGate'
+import { GuideLayer } from './guide/GuideGate'
 import { TermTip } from './guide/Term'
+import { lazily } from './shell/lazily'
 import { isShareHash, readShareHash, shareKey } from './share-links/address'
 import { INCOMPLETE_LINK } from './share-links/load'
-import { SharedView, Trouble } from './share-links/SharedView'
 import { ErrorBoundary } from './shell/ErrorBoundary'
 import { OfflineLayer } from './offline/OfflineLayer'
 import { startOffline } from './offline/register'
 import { startDesktop } from './desktop/files'
+
+// The shared view is fetched on a share link only (src/shell/lazily.tsx).
+const SharedView = lazily(() => import('./share-links/SharedView').then(m => m.SharedView), null)
+const Trouble = lazily(() => import('./share-links/SharedView').then(m => m.Trouble), null)
 
 // A share link (#/view/<token>) opens the shared view on its own: no projects, no sign-in.
 const shared = readShareHash(location.hash)

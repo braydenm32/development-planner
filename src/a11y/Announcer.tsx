@@ -12,7 +12,6 @@ import { usePlan } from '../plan/store'
 import { useProjects } from '../projects/session'
 import { announce, saveWords, selectionWords, toolWords, useAnnounce } from './announce'
 import { placeWords } from './title'
-import './a11y.css'
 
 /** Things said within this long of one another go out together, so none is cut off by the next (ms). */
 const GATHER_MS = 150

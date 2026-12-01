@@ -15,7 +15,6 @@ import { useProjects } from '../projects/session'
 import { heatColour, heatShade, HEAT_SHADES } from './heat'
 import type { Heat } from './search'
 import { freshResult, setHeat, startSearch, useBestSpot } from './store'
-import './bestspot.css'
 
 /** One path per shade: a square round each spot, in screen pixels. */
 function heatPaths(heat: Heat, toScreen: (p: Vec2) => Vec2): string[] {

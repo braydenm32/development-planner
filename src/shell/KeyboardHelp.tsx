@@ -5,7 +5,6 @@ import { onSingleKeys, setSingleKeys, shortcutText, singleKeysOn } from '../nav/
 import { useModal } from '../nav/useModal'
 import { closeKeyboardHelp, useKeyboardHelp } from './keyboardHelpStore'
 import { SHORTCUTS } from './shortcuts'
-import '../components/editing.css'
 
 
 /** A key as it reads on a keyboard: ⌘ or Ctrl, ⇧ or Shift; mouse gestures and arrows spelled out. */
