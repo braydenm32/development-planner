@@ -140,6 +140,26 @@ describe('site features from a DXF', () => {
     const none = Object.fromEntries(Object.keys(roles).map(k => [k, 'ignore' as const]))
     expect(featuresFromDxf(doc, none)).toEqual([])
   })
+
+  it('reads the sizes from a label written on the tree layer itself', () => {
+    const own = parseDxf(
+      drawing([
+        point('TREES', [200, 200, 0]),
+        text('TREES', [201, 200, 0], 'T6 Ø0.9 H14 S10'),
+        circle('TREES', [220, 200], 0.2),
+        text('TREES', [221, 200, 0], 'T5 Ø0.8 H15 S12'),
+        point('TREES', [240, 200, 0]),
+        text('TREES', [241, 200, 0], 'Jacaranda'),
+      ]),
+    )
+    const made = featuresFromDxf(own, { TREES: 'tree' })
+    const t6 = made.find(t => t.label === 'T6')!
+    expect([t6.trunk, t6.height, t6.canopy]).toEqual([0.9, 14, 10])
+    const t5 = made.find(t => t.label === 'T5')!
+    expect([t5.trunk, t5.height, t5.canopy]).toEqual([0.8, 15, 12])
+    // Words that give no sizes still name the tree.
+    expect(made.find(t => t.label === 'Jacaranda')).toBeDefined()
+  })
 })
 
 describe('tree labels', () => {
