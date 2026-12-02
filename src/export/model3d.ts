@@ -146,6 +146,24 @@ export function modelParts(scene: THREE.Object3D): THREE.Group {
   return out
 }
 
+/**
+ * Each level's group name in the model, by level id: its own name, made unique. The files key
+ * storeys and groups on it, and "Ground" is the site's, so two levels with one name (or one named
+ * Ground) would merge. Lowest first, case aside; a blank name is "Level"; a clash gets " (2)", " (3)".
+ */
+function levelGroupNames(plan: Plan): Map<string, string> {
+  const taken = new Set(['ground'])
+  const out = new Map<string, string>()
+  for (const l of sortedLevels(plan)) {
+    const base = l.name && l.name.trim() ? l.name : 'Level'
+    let name = base
+    for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${base} (${k})`
+    taken.add(name.toLowerCase())
+    out.set(l.id, name)
+  }
+  return out
+}
+
 /** Build the model's meshes from the 3D view's own components. */
 export async function buildModel(i: ModelInput): Promise<BuiltModel> {
   extend(THREE as unknown as Parameters<typeof extend>[0])
@@ -153,6 +171,7 @@ export async function buildModel(i: ModelInput): Promise<BuiltModel> {
   const withGround = i.ground !== false
   const refZ = Math.floor(terrain.stats.minRL) - 1
   const { ground, base, solid } = groundOf(i)
+  const names = levelGroupNames(plan)
   let failed: Error | null = null
 
   const key = {} as HTMLCanvasElement
@@ -191,7 +210,7 @@ export async function buildModel(i: ModelInput): Promise<BuiltModel> {
       ...sortedLevels(plan).map(l =>
         h(
           'group',
-          { key: l.id, name: l.name || 'Level' },
+          { key: l.id, name: names.get(l.id) },
           h(House3D, { plan, origin: survey.origin, refZ, showLevels: new Set([l.id]), showRoof: true, showFurniture: i.furniture !== false, ground, natural: terrain.grid }),
         ),
       ),
@@ -264,7 +283,7 @@ export async function modelIfc(i: ModelInput & { fileName: string; projectName: 
   try {
     // Each storey at its finished floor, in the file's own heights (0 is the block's base).
     const elevations: Record<string, number> = {}
-    for (const l of sortedLevels(i.plan)) elevations[l.name || 'Level'] = floorRL(i.plan, l.id) - m.origin.rl
+    for (const [id, name] of levelGroupNames(i.plan)) elevations[name] = floorRL(i.plan, id) - m.origin.rl
     const notes = modelNotes(m.origin).map(l => l.replace('Y is up; north is -Z, east is +X.', 'Z is up; north is +Y, east is +X.'))
     return ifcText(flatten(m.root), { fileName: i.fileName, projectName: i.projectName, notes, elevations })
   } finally {

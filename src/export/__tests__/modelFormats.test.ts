@@ -9,7 +9,8 @@ import { parseDxf } from '../../lib/dxf'
 import { analyzeLayers, buildSurvey, guessRoles } from '../../lib/survey'
 import { buildTerrain } from '../../lib/terrain'
 import { garageFloor } from '../../plan/__tests__/fixtures'
-import { floorRL, normalizePlan } from '../../plan/model'
+import { floorRL, normalizePlan, sortedLevels, type Plan } from '../../plan/model'
+import { addLevelAbove } from '../../plan/ops'
 import { buildModel, modelDae, modelIfc, modelStl } from '../model3d'
 import { flatten, ifcGuid, ifcKind, ifcString, type Part } from '../modelFormats'
 
@@ -142,6 +143,35 @@ describe('the model as IFC', () => {
     expect(ifcString("Brayden's house")).toBe("'Brayden''s house'")
     expect(ifcString('Contour & Gable – plan')).toBe("'Contour & Gable \\X2\\2013\\X0\\ plan'")
     expect(ifcGuid()).toMatch(/^[0-3][0-9A-Za-z_$]{21}$/)
+  })
+})
+
+describe('levels with the same name, or named Ground', () => {
+  const storeys = (text: string) => [...text.matchAll(/IFCBUILDINGSTOREY\('[^']+',\$,'([^']+)',\$,\$,#\d+,\$,\$,\.ELEMENT\.,([-\d.]+)\)/g)].map(m => [m[1], Number(m[2])] as const)
+  const named = (p: Plan, a: string, b: string): Plan => {
+    const [lo, hi] = sortedLevels(p)
+    return { ...p, levels: p.levels.map(l => (l.id === lo.id ? { ...l, name: a } : l.id === hi.id ? { ...l, name: b } : l)) }
+  }
+  const twoStoreys = addLevelAbove(plan).plan
+
+  it('keeps a storey for each level, at its own floor', async () => {
+    const p = named(twoStoreys, 'Upper', 'Upper')
+    const [lo, hi] = sortedLevels(p)
+    const text = await modelIfc({ plan: p, survey, terrain, earth: null, fileName: 'my-house.ifc', projectName: 'My house' })
+    const got = storeys(text)
+    expect(got.map(s => s[0])).toEqual(['Upper', 'Upper (2)'])
+    expect(got[0][1]).toBeCloseTo(floorRL(p, lo.id) - base, 3)
+    expect(got[1][1]).toBeCloseTo(floorRL(p, hi.id) - base, 3)
+    expect(text).toMatch(/IFCWALL\('[^']+',\$,'Upper \(2\) outside walls'/)
+  })
+
+  it('doesn’t take a level named Ground for the site', async () => {
+    const p = named(twoStoreys, 'Ground', 'First floor')
+    const text = await modelIfc({ plan: p, survey, terrain, earth: null, fileName: 'my-house.ifc', projectName: 'My house' })
+    expect(storeys(text).map(s => s[0])).toEqual(['Ground (2)', 'First floor'])
+    expect(text).toMatch(/IFCWINDOW\('[^']+',\$,'Ground \(2\) window glass'/)
+    const dae = await modelDae({ plan: p, survey, terrain, earth: null })
+    expect([...dae.matchAll(/<node id="group\d+" name="([^"]+)">/g)].map(m => m[1])).toEqual(['Ground', 'Ground (2)', 'First floor'])
   })
 })
 
