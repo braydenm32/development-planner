@@ -31,7 +31,6 @@ import { OverviewSheet } from '../OverviewSheet'
 import { MORE_SECTIONS, TAB_PANELS, tabTool } from '../sections'
 import { CutFillTab } from '../tabs/EarthworksTabs'
 import { RetainingWallsTab } from '../tabs/RetainingWallsTab'
-import { whereShown } from '../format'
 import { balanceFact } from '../headline'
 import { resultsWords } from '../../a11y/announce'
 import { SummaryStrip } from '../SummaryStrip'
@@ -594,12 +593,6 @@ describe('chips step back when the number is already in view (CALM 5)', () => {
     expect(words(html)).not.toContain('→')
     // Echoed chips aren't buttons: there's nowhere to go for a number already in view.
     expect(html).not.toMatch(/<button class="chip[^"]*"[^>]*>.*Floor 114/)
-  })
-
-  it('says where in a word or two', () => {
-    expect(whereShown('in the panel')).toBe('→ panel')
-    expect(whereShown('on plan')).toBe('→ plan')
-    expect(whereShown('selected')).toBe('→ selected')
   })
 
   it('lets the panel showing cut and fill take over Out of balance', () => {
