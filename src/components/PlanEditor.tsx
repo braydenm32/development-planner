@@ -721,7 +721,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const fitting = !view || view.token !== fitToken
   const v: View = fitting ? fitView(around?.token === fitToken ? around.pts : fitAs?.token === fitToken ? fitAs.target : fitTarget) : view
   const vRef = useRef(v)
-  useEffect(() => {
+  // Kept as the plan is drawn, as the glide's refs are (below): a wheel step taken before the
+  // passive effects run must start from the view just drawn, not the one before it.
+  useLayoutEffect(() => {
     vRef.current = v
   })
 
