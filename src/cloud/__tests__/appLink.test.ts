@@ -180,6 +180,47 @@ describe('signing the desktop app in through the browser', () => {
     expect((await (await browser(`/api/app/link/${link.code}`)).json()).approved).toBe(false)
   })
 
+  it('asks to let the app in before the cloud’s projects have downloaded to a new browser', async () => {
+    const server = testServer()
+    // On the website: an account with two projects in the cloud.
+    const web = await device(server.browser(), { desktop: false })
+    await web.ensureProjects()
+    const one = await web.projectActions.create(survey('one.dxf'))
+    const two = await web.projectActions.create(survey('two.dxf'))
+    await web.startCloud()
+    await web.cloudActions.createAccount('Ana')
+    web.cloudActions.close()
+    await web.cloudActions.upload([one.id, two.id])
+    await vi.waitFor(() => expect(web.useCloud.getState().inCloud).toHaveLength(2), { timeout: 5000 })
+
+    // A browser never used here, opened at the desktop app's link, on a slow connection: its downloads wait.
+    let release!: () => void
+    const slow = new Promise<void>(r => (release = r))
+    const downloads: string[] = []
+    const other = server.browser()
+    const fresh = await device(
+      async (input, init) => {
+        if (String(input).includes('/blobs/') && (init?.method ?? 'GET') === 'GET') {
+          downloads.push(String(input))
+          await slow
+        }
+        return other(input, init)
+      },
+      { desktop: false, href: `${ORIGIN}/?app-link` },
+    )
+    await fresh.ensureProjects()
+    await fresh.startCloud()
+    expect(fresh.useCloud.getState()).toMatchObject({ phase: 'signed-out', sheet: 'sign-in', reason: 'app' })
+    const signing = fresh.cloudActions.signIn()
+    await vi.waitFor(() => expect(downloads.length).toBeGreaterThan(0))
+    // Signed in, and asked at once, while the projects are still coming down.
+    expect(fresh.useCloud.getState()).toMatchObject({ phase: 'signed-in', sheet: 'app-approve', approve: { link: null } })
+    release()
+    await signing
+    expect(fresh.useCloud.getState().sheet).toBe('app-approve')
+    expect(fresh.projectsNow().list.map(m => m.id).sort()).toEqual([one.id, two.id].sort())
+  })
+
   it('never asks to let an app in from a page inside another site’s frame', async () => {
     const server = testServer()
     const web = await device(server.browser(), { desktop: false, href: `${ORIGIN}/?app-link=K7QX-3MPA` })

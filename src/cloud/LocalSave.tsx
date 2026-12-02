@@ -3,11 +3,12 @@
 // save it to the cloud, or download a backup project file). Signed in, the sync chip says it
 // instead. ⌘S / Ctrl+S (saveNow, in ./saveState.ts) saves now and says where.
 
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Icon } from '../nav/icons'
 import { useProjects } from '../projects/session'
 import { localSaveLook, type LocalSaveLook } from './saveState'
 import { cloudActions, useCloud } from './state'
+import { usePopDismiss } from './usePopDismiss'
 
 function useLocalSave(): LocalSaveLook | null {
   const phase = useCloud(s => s.phase)
@@ -55,30 +56,7 @@ export function LocalSaveChip({ onDownload }: { onDownload: () => void }) {
 }
 
 function SavePop({ wrap, look, onDownload, onClose }: { wrap: RefObject<HTMLDivElement | null>; look: LocalSaveLook; onDownload: () => void; onClose: () => void }) {
-  const pop = useRef<HTMLDivElement>(null)
-  const close = useRef(onClose)
-  useLayoutEffect(() => {
-    close.current = onClose
-  })
-  useEffect(() => {
-    pop.current?.querySelector<HTMLElement>('button')?.focus()
-    const away = (e: PointerEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) close.current()
-    }
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        close.current()
-        wrap.current?.querySelector<HTMLElement>('.cl-chip')?.focus()
-      }
-    }
-    document.addEventListener('pointerdown', away)
-    document.addEventListener('keydown', esc, true)
-    return () => {
-      document.removeEventListener('pointerdown', away)
-      document.removeEventListener('keydown', esc, true)
-    }
-  }, [wrap])
+  const pop = usePopDismiss(wrap, onClose)
   const then = (fn: () => void) => () => {
     onClose()
     fn()

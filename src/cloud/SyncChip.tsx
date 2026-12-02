@@ -1,10 +1,11 @@
 // The quiet sync chip: Saved, Saving…, Offline, or what needs you. Tap for what happened and
 // Sync now. In the top bar, only while signed in.
 
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useRef, useState, type RefObject } from 'react'
 import { Icon } from '../nav/icons'
 import { edited } from '../projects/format'
 import { cloudActions, useCloud } from './state'
+import { usePopDismiss } from './usePopDismiss'
 import { chipLook, noticeText } from './words'
 
 export function SyncChip() {
@@ -42,30 +43,7 @@ function SyncPop({ wrap, onClose }: { wrap: RefObject<HTMLDivElement | null>; on
   const notices = useCloud(s => s.notices)
   const anyInCloud = useCloud(s => s.inCloud.length > 0)
   const look = chipLook(sync, anyInCloud)
-  const pop = useRef<HTMLDivElement>(null)
-  const close = useRef(onClose)
-  useLayoutEffect(() => {
-    close.current = onClose
-  })
-  useEffect(() => {
-    pop.current?.querySelector<HTMLElement>('button')?.focus()
-    const away = (e: PointerEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) close.current()
-    }
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        close.current()
-        wrap.current?.querySelector<HTMLElement>('.cl-chip')?.focus()
-      }
-    }
-    document.addEventListener('pointerdown', away)
-    document.addEventListener('keydown', esc, true)
-    return () => {
-      document.removeEventListener('pointerdown', away)
-      document.removeEventListener('keydown', esc, true)
-    }
-  }, [wrap])
+  const pop = usePopDismiss(wrap, onClose)
   const then = (fn: () => void) => () => {
     onClose()
     fn()

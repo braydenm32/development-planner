@@ -8,7 +8,7 @@ import { navigate } from '../nav/router'
 import { ensureProjects, projectSync } from '../projects/session'
 import type { ProjectMeta } from '../projects/types'
 import { showToast } from '../safety/store'
-import { createCloudApi, isOffline, type CloudApi, type CloudUser, type LinkCheck, type Signup } from './api'
+import { CloudError, createCloudApi, isOffline, type CloudApi, type CloudUser, type LinkCheck, type Signup } from './api'
 import { createCloudProjectStore } from './cloudStore'
 import { isDesktop, openUrl } from '../desktop/bridge'
 import { setAppToken } from './endpoint'
@@ -169,7 +169,15 @@ export function startCloud(): Promise<void> {
     }
     if (!health) return void set({ phase: 'unavailable' })
     set({ signup: health.signup, email: health.email, human: health.human, approve: takeApproval() })
-    const user = await api.session().catch(() => null)
+    let user: CloudUser | null
+    try {
+      user = await api.session()
+    } catch (e) {
+      // Couldn't tell (offline, or the server failed for a moment): if he was signed in here, carry
+      // on as signed in. If the session really has gone, the first sync gets 401 and the chip says
+      // "Sign in again".
+      user = isOffline(e) || (e instanceof CloudError && e.status >= 500) ? hint() : null
+    }
     if (!user) {
       setHint(null)
       set({ phase: 'signed-out' })
@@ -260,9 +268,12 @@ async function signedIn(user: CloudUser, opts: { offerUpload?: boolean } = {}) {
     sync = null
     return void set({ sheet: 'deleting' })
   }
+  // Opened from the desktop app's link: that first, before the cloud's projects download here
+  // (which can take minutes in a new browser, and the app's link runs out in ten).
+  const approving = !!get().approve && !get().sheet
+  if (approving) set({ sheet: 'app-approve' })
   await begin(user)
-  // Opened from the desktop app's link: that first.
-  if (get().approve && !get().sheet) return void set({ sheet: 'app-approve' })
+  if (approving && get().sheet) return
   // Projects made here before signing in: ask before any of them goes up.
   if ((opts.offerUpload ?? true) && get().waiting.length && !get().sheet) set({ sheet: 'upload' })
 }
