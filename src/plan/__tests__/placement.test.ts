@@ -4,10 +4,12 @@ import { planTurn, upBearing } from '../../lib/orientation'
 import type { Survey } from '../../lib/survey'
 import type { Terrain } from '../../lib/terrain'
 import { houseOutline } from '../../components/planNumbers'
+import { squareToBoundary } from '../../components/placeActions'
 import { placementInfo } from '../keyNumbers'
 import { emptyPlan, toSite, type Placement, type Plan } from '../model'
 import { addWall } from '../ops'
 import { boundaryClearances, centreWithBlockStill, draggedPlacement, placeAtClearance, ringsCentre, rotatedPlacement, snapToBoundary, snapTurn } from '../placement'
+import { usePlan } from '../store'
 
 // A 20 m wide (east-west) by 40 m deep block, counter-clockwise from its south-west corner.
 const survey: Survey = {
@@ -215,5 +217,32 @@ describe('snapping the house as it is moved and turned (TI-12, TI-13)', () => {
     expect(snapTurn(-56.5, [33.2], false)).toEqual({ rotation: -56.8, squared: true })
     expect(snapTurn(-22.34, [0], true)).toEqual({ rotation: -22.3, squared: false })
     expect(snapTurn(190, [], false).rotation).toBe(-165)
+  })
+})
+
+describe('Square to boundary (Design › Ground › Place)', () => {
+  it('turns the house the least way to square, not back into one quarter turn', () => {
+    // The 20 x 40 m block's sides run east-west and north-south, so every quarter turn is square.
+    const squared = (rotation: number) => {
+      const plan = walled(emptyPlan({ ...at(5, 15), rotation }), 'level_ground', 0, 0, 10, 8)
+      usePlan.getState().load(plan)
+      const house = houseOutline(plan)
+      squareToBoundary(placementInfo(house.rings, plan.placement, survey, sloping, house.names), survey)
+      return usePlan.getState().plan!.placement.rotation
+    }
+    // Before, each of these ended at 0, so a house turned to face a street on another side spun back.
+    expect([3, 30, 44, 50, 88, 92, 178, -93, -170].map(squared)).toEqual([0, 0, 0, 90, 90, 90, 180, -90, 180])
+  })
+
+  it('squares to a block that is not square to north', () => {
+    // A block turned 20° anticlockwise: its sides run at 20°, 110°, -160° and -70°.
+    const t = (Math.PI / 180) * 20
+    const turn = ([x, y]: Vec2): Vec2 => [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t)]
+    const turned: Survey = { ...survey, boundary: survey.boundary.map(turn) }
+    const plan = walled(emptyPlan({ ...at(0, 15), rotation: 100 }), 'level_ground', 0, 0, 10, 8)
+    usePlan.getState().load(plan)
+    const house = houseOutline(plan)
+    squareToBoundary(placementInfo(house.rings, plan.placement, turned, sloping, house.names), turned)
+    expect(usePlan.getState().plan!.placement.rotation).toBe(110)
   })
 })

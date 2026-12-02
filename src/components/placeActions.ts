@@ -6,7 +6,7 @@ import type { Heightfield } from '../lib/terrain'
 import { firstFloorPlan } from '../plan/levelGround'
 import type { Plan } from '../plan/model'
 import { planBounds } from '../plan/ops'
-import { centredPlacement } from '../plan/placement'
+import { centredPlacement, squaredTurn } from '../plan/placement'
 import type { PlacementInfo } from '../plan/keyNumbers'
 import { usePlan } from '../plan/store'
 import { useRouter } from '../nav/router'
@@ -46,12 +46,10 @@ export function centreOnBlock(plan: Plan, survey: Survey) {
 
 /** Turn the house the least way that squares it to the nearest side of the block. */
 export function squareToBoundary(info: PlacementInfo | null, survey: Survey) {
-  if (!info?.sides.length) return
+  const plan = usePlan.getState().plan
+  if (!plan || !info?.sides.length) return
   const closest = [...info.sides].sort((a, b) => a.dist - b.dist)[0]
-  let r = closest.angle
-  while (r > 45) r -= 90
-  while (r <= -45) r += 90
-  turnHouse(Math.round(r * 10) / 10, survey)
+  turnHouse(squaredTurn(plan.placement.rotation, closest.angle), survey)
 }
 
 /**
