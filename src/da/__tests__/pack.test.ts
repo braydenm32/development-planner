@@ -18,7 +18,7 @@ import { setDaDetail } from '../details'
 import { controlLines, daPackLayout, daPackPdf, type DaPackInput } from '../pack'
 import { packRoute } from '../route'
 import { checksFor } from '../../checks/useChecks'
-import { countsWords } from '../../checks/rules'
+import { countsWords, notChecked } from '../../checks/rules'
 import { keptSunFacts, winterDay } from '../../sun/facts'
 import { NOT_SET, sheetOf, titleText, type TitleInfo } from '../titleBlock'
 
@@ -276,6 +276,27 @@ describe('the DA pack', () => {
     expect(pdf).toContain('(Not drawn yet: Side setbacks, Rear setback) Tj')
     for (const w of ['Yes', 'No', 'Confirm', 'Fact needed', 'COMPLIES']) expect(pdf).toContain(`(${w}) Tj`)
     expect(pdf).toContain('(BUILDING SIZE & HEIGHT) Tj')
+  })
+
+  it('prints every line of the notes under the controls table, however full its one page is', () => {
+    // Kiama on A4, the block not on the map: the longest notes, six lines.
+    const kiama = COUNCIL_TABLES.kiama
+    const at = (n: number): DaPackInput => ({
+      ...base(emptyPlan(placement)),
+      paper: 'A4',
+      council: kiama,
+      notChecked: notChecked('da', kiama),
+      checks: Array.from({ length: n }, (_, i): CheckResult => ({ id: `da-height-${i}`, title: `Control ${i + 1}`, status: 'pass', value: 'Value', limit: 'Limit', source: { clause: 'Test DCP 1.1', confidence: 'read', asAt: 'test' } })),
+    })
+    const pages = (n: number) => daPackLayout(at(n)).pages.filter(p => p.kind === 'checks').length
+    let n = 1
+    for (; pages(n) === 1; n++) {
+      const pdf = text(daPackPdf(at(n)))
+      // The end of the not-checked list, and the caveat after it.
+      expect(pdf, `${n} rows`).toContain('3.3.6\\).')
+      expect(pdf, `${n} rows`).toContain('have the final word.')
+    }
+    expect(n).toBeGreaterThan(10)
   })
 
   it('builds from the app for garageFloor(), with cut and fill and a stormwater concept', () => {

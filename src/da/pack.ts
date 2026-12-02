@@ -240,7 +240,8 @@ function layout(input: DaPackInput) {
   const checkRows = listed.map(lineCells)
   const checkHeights = checkRows.map(r => rowHeight(r, CHECK_COLS, area.w))
   // With nothing checked there is no table to print: the sheet is left out, and the cover says what to do.
-  const checkPages = listed.length ? paginate(checkHeights, area.h - CHECKS_HEAD - CHECKS_FOOT, area.h - 12 - CHECKS_FOOT) : []
+  const foot = checksFoot(input, area.w)
+  const checkPages = listed.length ? paginate(checkHeights, area.h - CHECKS_HEAD - foot, area.h - 12 - foot) : []
   const controls = controlsName(input)
 
   const driveway = input.plan.areas.some(a => areaKind(a) === 'driveway')
@@ -317,7 +318,34 @@ const COVER_SPLIT = 0.68
 /** Room the cover's heading takes above the table (mm). */
 const COVER_HEAD = 54
 const CHECKS_HEAD = 26
+/** Room kept under the controls table (mm), at least: more when the notes under it need it (checksFoot). */
 const CHECKS_FOOT = 22
+/** The notes under the controls table: their size, line spacing, the gap above them and between notes (mm). */
+const NOTE_SIZE = 2.4
+const NOTE_LINE = 3.2
+const NOTE_GAP = 5
+const NOTE_SPACE = 1
+
+/** What the checks don't cover, under the controls table, so a short list isn't read as approval. */
+function checksNotes(input: Pick<DaPackInput, 'planning' | 'notChecked'>): string[] {
+  return [
+    input.planning ? null : 'The land’s zone, heritage and hazards aren’t checked: the block isn’t on the map (Site › Map).',
+    input.notChecked.length ? `Not checked by the app: ${input.notChecked.join('; ')}.` : null,
+    'These are estimates from a concept plan. Your council, certifier and town planner have the final word.',
+  ].filter((t): t is string => !!t)
+}
+
+/**
+ * Room to keep under the controls table on each page (mm), so every line of the notes fits under
+ * it on the last page: the gap above them, their lines and the space between notes, down to 2 mm
+ * above the drawing area, and the 2 mm the sheet starts below the area's top, which paginate
+ * doesn't count; to the next whole mm.
+ */
+function checksFoot(input: Pick<DaPackInput, 'planning' | 'notChecked'>, width: number): number {
+  const notes = checksNotes(input)
+  const lines = notes.reduce((n, t) => n + wrapText(t, width, NOTE_SIZE).length, 0)
+  return Math.max(CHECKS_FOOT, Math.ceil(2 + NOTE_GAP + NOTE_LINE * (lines - 1) + NOTE_SPACE * (notes.length - 1) + 2))
+}
 
 function coverSheet(pg: PdfPage, f: SheetFrame, input: DaPackInput, rows: ChecklistRow[], idx: number[], page: number, pages: Page[]) {
   const { area } = f
@@ -426,19 +454,14 @@ function checksSheet(pg: PdfPage, f: SheetFrame, input: DaPackInput, listed: Con
     end = y - 6
   }
   if (!last) return
-  // What the checks don't cover, so a short list isn't read as approval.
-  let fy = end - 5
-  const notes = [
-    input.planning ? null : 'The land’s zone, heritage and hazards aren’t checked: the block isn’t on the map (Site › Map).',
-    input.notChecked.length ? `Not checked by the app: ${input.notChecked.join('; ')}.` : null,
-    'These are estimates from a concept plan. Your council, certifier and town planner have the final word.',
-  ].filter((t): t is string => !!t)
-  for (const n of notes) {
-    for (const l of wrapText(n, area.w, 2.4)) {
+  // The room for these is kept under the table (checksFoot).
+  let fy = end - NOTE_GAP
+  for (const n of checksNotes(input)) {
+    for (const l of wrapText(n, area.w, NOTE_SIZE)) {
       if (fy < area.y + 2) return
-      pg.text(x, fy, l, { size: 2.4, color: GREY })
-      fy -= 3.2
+      pg.text(x, fy, l, { size: NOTE_SIZE, color: GREY })
+      fy -= NOTE_LINE
     }
-    fy -= 1
+    fy -= NOTE_SPACE
   }
 }
