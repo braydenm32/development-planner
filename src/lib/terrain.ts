@@ -65,7 +65,6 @@ export interface SiteStats {
 
 export interface Terrain {
   grid: Heightfield
-  tin: Tin
   stats: SiteStats
 }
 
@@ -228,7 +227,7 @@ export function buildTerrain(survey: Survey, opts: TerrainOptions = {}): Terrain
 
   const grid = new Heightfield(x0, y0, cell, nx, ny, z)
   if (opts.honourSpots !== false) honourSpotLevels(grid, survey.levels)
-  return { grid, tin, stats: siteStats(grid, survey.boundary) }
+  return { grid, stats: siteStats(grid, survey.boundary) }
 }
 
 /** Which cell slope counts as 'Steepest' (see SiteStats.maxSlopePct). */
