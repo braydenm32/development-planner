@@ -1,16 +1,36 @@
 // What screen readers are told when something changes without focus moving (AX-16): the tool, the
 // selection and where its details are, the results after an edit, saving stopping, search counts.
 
+import { act, useEffect } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakePage, fakePages } from '../../__tests__/fakePage'
 import { garageFloor } from '../../plan/__tests__/fixtures'
 import { Announcer } from '../Announcer'
 import { announce, resultCountWords, resultsWords, saveWords, selectionName, selectionWords, toolWords, useAnnounce, type ResultFacts } from '../announce'
 
 const CALM: ResultFacts = { checks: 'CDC checks: Nothing to fix', balance: null, batters: null, site: 0 }
 
+/** A page with the live region (or more) on it; said() is what the region says once the things said together have gone out. */
+function page() {
+  const p = fakePage()
+  return {
+    ...p,
+    said: async () => {
+      await act(() => vi.advanceTimersByTime(200))
+      return p.text().trim()
+    },
+  }
+}
+
+/** Something else on the page that says its words as it changes, as the shell's parts do. */
+function Says({ text }: { text: string }) {
+  useEffect(() => announce(text), [text])
+  return null
+}
+
 describe('the live region', () => {
-  beforeEach(() => useAnnounce.setState({ text: '', n: 0 }))
+  beforeEach(() => useAnnounce.setState({ n: 0, queue: [] }))
 
   it('is one polite status region, there before anything is said', () => {
     const html = renderToStaticMarkup(<Announcer />)
@@ -20,9 +40,65 @@ describe('the live region', () => {
   it('counts each thing said, so the same words twice are two announcements', () => {
     announce('Wall tool')
     announce('Wall tool')
-    expect(useAnnounce.getState()).toEqual({ text: 'Wall tool', n: 2 })
+    expect(useAnnounce.getState()).toEqual({ n: 2, queue: [{ n: 1, text: 'Wall tool' }, { n: 2, text: 'Wall tool' }] })
     announce('   ')
     expect(useAnnounce.getState().n).toBe(2)
+  })
+
+  it('keeps only the last few waiting where there is no live region (the shared view)', () => {
+    for (let i = 1; i <= 50; i++) announce(`Thing ${i}`)
+    const { n, queue } = useAnnounce.getState()
+    expect(n).toBe(50)
+    expect(queue.length).toBeLessThanOrEqual(8)
+    expect(queue.at(-1)).toEqual({ n: 50, text: 'Thing 50' })
+  })
+
+  // nav-phone-03, nav-phone-V-02: run with react-dom and its effects, as in the app.
+  describe('mounted', () => {
+    fakePages()
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+
+    it('says two things said at once, not just the last', async () => {
+      const p = page()
+      await p.render(<Announcer />)
+      await act(() => {
+        announce('Checks, Review')
+        announce('Nothing selected.')
+      })
+      expect(await p.said()).toBe('Checks, Review. Nothing selected.')
+    })
+
+    it('says each thing once when another part speaks as the region looks', async () => {
+      const p = page()
+      const shell = (text: string) => (
+        <>
+          <Says text={text} />
+          <Announcer />
+        </>
+      )
+      await p.render(shell(''))
+      await act(() => {
+        announce('First thing')
+        void p.render(shell('Second thing'))
+      })
+      expect(await p.said()).toBe('First thing. Second thing.')
+    })
+
+    it('does not say again, when it comes back, what was said before it went', async () => {
+      const p = page()
+      await p.render(<Announcer />)
+      await act(() => announce('External wall selected. Its details are in the Selection panel.'))
+      expect(await p.said()).toBe('External wall selected. Its details are in the Selection panel.')
+      // Off to All projects: no region there.
+      await p.unmount()
+      announce('Width set to 4000 mm.')
+      const back = page()
+      await back.render(<Announcer />)
+      expect(await back.said()).toBe('')
+      await act(() => announce('Plan, Design'))
+      expect(await back.said()).toBe('Plan, Design.')
+    })
   })
 })
 

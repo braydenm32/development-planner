@@ -16,6 +16,7 @@
 //    history writes wait for it (`afterBacks`), or they would land on the entry being left.
 
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { isTouch } from '../phone/words'
 
 const KEY = 'sheet'
 
@@ -139,9 +140,6 @@ export function forgetMarks() {
   if (sheetMark() !== undefined) history.replaceState(withoutMark(history.state), '')
 }
 
-/** Whether the main pointer is a finger: Back closes sheets on a touch screen, where it is the way out. */
-const touchScreen = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
-
 /**
  * While `isOpen`, Back closes it with `close` (on a touch screen, unless `on` is false). Closing it
  * any other way takes its history entry off again.
@@ -152,7 +150,8 @@ export function useBackCloses(isOpen: boolean, close: () => void, on = true) {
     fn.current = close
   })
   useEffect(() => {
-    if (!isOpen || !on || !touchScreen()) return
+    // Back closes sheets on a touch screen, where it is the way out.
+    if (!isOpen || !on || !isTouch()) return
     return openSheet(() => fn.current())
   }, [isOpen, on])
 }

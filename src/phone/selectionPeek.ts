@@ -10,6 +10,7 @@ import { isRetaining, wallLength, type Plan } from '../plan/model'
 import { openingName } from '../plan/openingStyles'
 import { selectionCounts } from '../plan/editing'
 import { selectionPoints } from '../plan/reveal'
+import { sketchLength } from '../sketch/geometry'
 import type { Selection } from '../plan/store'
 import { worldToScreen, type PlanView, type Size } from './gestures'
 
@@ -59,8 +60,8 @@ export function selectionPeek(plan: Plan, sel: Selection, extra: Selection[] = [
     case 'sketch': {
       const k = (plan.sketch ?? []).find(x => x.id === sel.id)
       if (!k) return null
-      const len = k.pts.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - k.pts[i][0], p[1] - k.pts[i][1]), 0)
-      return { name: k.kind === 'measure' ? 'Measurement' : 'Sketch line', size: k.kind === 'circle' ? null : mm(len) }
+      // The length the card gives: along the arc or the curve, not straight between its points.
+      return { name: k.kind === 'measure' ? 'Measurement' : 'Sketch line', size: k.kind === 'circle' ? null : mm(sketchLength(k)) }
     }
     case 'grade': {
       const a = plan.grading?.areas.find(x => x.id === sel.id)

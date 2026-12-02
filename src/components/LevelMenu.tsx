@@ -2,32 +2,14 @@
 // is built, a click to draw on it, and an eye that shows or hides its walls faintly under the
 // level being drawn on (its ghost). Page Up and Page Down step through the levels too.
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../nav/icons'
 import { useModal } from '../nav/useModal'
 import { setGhost, type LevelRow } from '../plan/levelMenu'
 import { usePlan } from '../plan/store'
 import { useProjects } from '../projects/session'
 import { aboveStreet, SKETCH_DATUM } from '../start/sketch'
-
-/** Close the menu on a click outside it, or on Escape. */
-function useDismiss(open: boolean, close: () => void) {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) close()
-    }
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
-    document.addEventListener('pointerdown', onDown, true)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onDown, true)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open, close])
-  return ref
-}
+import { useDismiss } from '../phone/useDismiss'
 
 /** The level being drawn on, as a menu of every level; `action` is a small control after it (Pick a contour). */
 export function LevelMenu({ rows, action }: { rows: LevelRow[]; action?: ReactNode }) {

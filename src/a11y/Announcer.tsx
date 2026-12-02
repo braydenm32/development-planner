@@ -10,7 +10,7 @@ import { canvasOf, type Route } from '../nav/route'
 import { useRouter } from '../nav/router'
 import { usePlan } from '../plan/store'
 import { useProjects } from '../projects/session'
-import { announce, saveWords, selectionWords, toolWords, useAnnounce } from './announce'
+import { announce, saveWords, selectionWords, takeSaid, toolWords, useAnnounce } from './announce'
 import { placeWords } from './title'
 
 /** Things said within this long of one another go out together, so none is cut off by the next (ms). */
@@ -24,11 +24,15 @@ const placeKey = (r: Route) => (r.kind === 'app' ? `${r.area}/${r.tab}` : r.kind
 export function Announcer() {
   const n = useAnnounce(s => s.n)
   const [text, setText] = useState('')
+  // The count when the region came. What was said before (on All projects, the start screen or a
+  // page, where there is no region) is old news by now, so it isn't said.
+  const came = useRef(n)
   const waiting = useRef<string[]>([])
   const last = useRef('')
   useEffect(() => {
-    if (!n) return
-    waiting.current.push(useAnnounce.getState().text)
+    // Everything said since the last look, so two things said at once are both heard.
+    waiting.current.push(...takeSaid(came.current))
+    if (!waiting.current.length) return
     const say = setTimeout(() => {
       // Each its own sentence, so "Block, Site" and "Floors, Design" said together don't run into one.
       let words = waiting.current.map(t => (/[.!?…]$/.test(t) ? t : `${t}.`)).join(' ')

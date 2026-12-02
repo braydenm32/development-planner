@@ -15,20 +15,35 @@ import type { Selection, Tool } from '../plan/store'
 import { TOOLS } from '../components/tools'
 
 interface Said {
-  text: string
   /** Counts what is said, so the same words twice are still spoken twice. */
   n: number
+  /**
+   * What is waiting for the live region, oldest first, each with its count. The region takes it
+   * all at once, so two things said together are both heard, not just the last.
+   */
+  queue: { n: number; text: string }[]
 }
 
-export const useAnnounce = create<Said>(() => ({ text: '', n: 0 }))
+/** The most kept waiting, so a page with no live region (the shared view) doesn't keep adding. */
+const QUEUE_MAX = 8
+
+export const useAnnounce = create<Said>(() => ({ n: 0, queue: [] }))
 
 /** Say something to screen readers, politely: it waits for what is being read to finish. */
 export function announce(text: string) {
   const t = text.trim()
-  if (t) useAnnounce.setState(s => ({ text: t, n: s.n + 1 }))
+  if (t) useAnnounce.setState(s => ({ n: s.n + 1, queue: [...s.queue.slice(1 - QUEUE_MAX), { n: s.n + 1, text: t }] }))
 }
 
-/** "Wall tool. W." as the rail's button is named. */
+/** What was said after the count `after`, oldest first. Everything waiting is then forgotten. */
+export function takeSaid(after: number): string[] {
+  const { queue } = useAnnounce.getState()
+  if (!queue.length) return []
+  useAnnounce.setState({ queue: [] })
+  return queue.filter(q => q.n > after).map(q => q.text)
+}
+
+/** "Wall tool": the tool's name as the rail's button gives it. */
 export function toolWords(tool: Tool): string {
   const def = TOOLS.find(t => t.id === tool)
   return def ? `${def.label} tool` : ''

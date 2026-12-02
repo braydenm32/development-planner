@@ -3,8 +3,8 @@
 // canvas takes the space left, so nothing covers the drawing. Floating stays the default. The
 // choice, and how much wider or narrower the docked panel was dragged, are kept per device.
 
-import { useSyncExternalStore } from 'react'
 import { create } from 'zustand'
+import { useMedia, watchMedia } from '../phone/media'
 
 const KEY = 'panel-layout-v1'
 
@@ -71,18 +71,9 @@ export function dockedWidth(base: number, extra: number, room = Infinity): numbe
   return Math.round(Math.max(240, Math.min(w, room)))
 }
 
-function useWideWindow(): boolean {
-  const media = () => (typeof matchMedia === 'function' ? matchMedia(DOCK_QUERY) : null)
-  return useSyncExternalStore(
-    cb => {
-      const m = media()
-      m?.addEventListener('change', cb)
-      return () => m?.removeEventListener('change', cb)
-    },
-    () => media()?.matches ?? false,
-    () => false,
-  )
-}
+const WIDE = watchMedia(DOCK_QUERY)
+
+const useWideWindow = (): boolean => useMedia(WIDE)
 
 /** Whether docking can be chosen here: a computer's layout in a window wide enough. */
 export const useDockable = (phone: boolean): boolean => useWideWindow() && !phone

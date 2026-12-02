@@ -180,7 +180,7 @@ export function partOfFeature(featureId: string): string | undefined {
 }
 
 // ---------------------------------------------------------------------------
-// The five areas
+// The areas
 
 export const AREAS: Area[] = [
   {
@@ -1909,7 +1909,6 @@ export function tabOf(area: Area, tab: string): Tab | undefined {
   return area.tabs.find(t => t.id === tab)
 }
 
-/** Every tab id an area has, More last. */
 /** An area's tab ids, ending in More when it has anything in it. */
 export const tabIds = (area: Area) => [...area.tabs.map(t => t.id), ...(area.more.items.length ? [MORE] : [])]
 

@@ -35,7 +35,7 @@ export function PhoneLevelChip({ plan, level, rl }: { plan: Plan; level: string;
       {open && (
         <ul className="level-pick" role="listbox" aria-label="Floors">
           {[...levels].reverse().map(l => (
-            <li key={l.id}>
+            <li key={l.id} role="none">
               <button
                 role="option"
                 aria-selected={l.id === level}

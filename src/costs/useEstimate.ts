@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react'
+import { useMemo } from 'react'
 import { impliedTotals, impliedWalls } from '../grading/implied'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
@@ -11,6 +11,7 @@ import { landQuantities } from '../landscape/calc'
 import { landFactsOf } from '../landscape/facts'
 import type { Loaded } from '../shell/useSite'
 import { useSiteFeatures } from '../site/store'
+import { useMedia, watchMedia } from '../phone/media'
 import { estimate, siteWorksOf, type Estimate, type SiteWorks } from './estimate'
 import { takeoffsFor } from './takeoff'
 import { feeContextOf, type FeeContext } from './govFees'
@@ -74,15 +75,7 @@ export const ASIDE_MIN_WIDTH = 1300
 
 const wideQuery = `(min-width: ${ASIDE_MIN_WIDTH}px)`
 
+const WIDE = watchMedia(wideQuery)
+
 /** Whether the window is wide enough for the estimate's materials card beside the plan. */
-export function useWideForAside(): boolean {
-  return useSyncExternalStore(
-    cb => {
-      const m = typeof matchMedia === 'function' ? matchMedia(wideQuery) : null
-      m?.addEventListener('change', cb)
-      return () => m?.removeEventListener('change', cb)
-    },
-    () => (typeof matchMedia === 'function' ? matchMedia(wideQuery).matches : true),
-    () => true,
-  )
-}
+export const useWideForAside = (): boolean => useMedia(WIDE, true)

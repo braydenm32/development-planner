@@ -4,7 +4,7 @@
 // opens here too. Esc and the back link leave whenever there's somewhere
 // to go back to, so nobody is ever stuck on it.
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CloudStartLink } from '../cloud/CloudCard'
 import { openExample } from '../example/open'
 import { openGuide } from '../guide/store'
@@ -16,6 +16,7 @@ import { NAME_MAX } from '../projects/ops'
 import { projectsNow } from '../projects/session'
 import { openFile, startSketch } from '../safety/flows'
 import { useSafety } from '../safety/store'
+import { useMedia, watchMedia } from '../phone/media'
 import { SurveyorRequest } from '../safety/SurveyorRequest'
 import { startFromHouse } from '../starters/flow'
 import { StarterCards } from '../starters/StarterCards'
@@ -31,18 +32,8 @@ interface Props {
   cancelLabel?: string
 }
 
-const TOUCH = '(pointer: coarse)'
-function useTouch(): boolean {
-  return useSyncExternalStore(
-    cb => {
-      const m = matchMedia(TOUCH)
-      m.addEventListener('change', cb)
-      return () => m.removeEventListener('change', cb)
-    },
-    () => matchMedia(TOUCH).matches,
-    () => false,
-  )
-}
+const TOUCH = watchMedia('(pointer: coarse)')
+const useTouch = (): boolean => useMedia(TOUCH)
 
 const SIDES: { id: StreetSide; label: string }[] = [
   { id: 'N', label: 'North' },
