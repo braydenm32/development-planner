@@ -2,16 +2,26 @@
 // choices for the example's house pad side by side, each from the helpers the rest of the app
 // uses, and a painted area's new level before and after. Nothing changes the open plan.
 
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { estimate } from '../../costs/estimate'
+import { feeContextOf } from '../../costs/govFees'
 import { emptyCosts } from '../../costs/model'
+import { quantitiesFor } from '../../costs/useEstimate'
 import { exampleProjectText } from '../../example/exampleProject'
+import { parseDxf } from '../../lib/dxf'
+import { analyzeLayers, buildSurvey, guessRoles } from '../../lib/survey'
+import { buildTerrain } from '../../lib/terrain'
 import { withEdge } from '../../plan/edges'
+import { normalizePlan, type Plan } from '../../plan/model'
+import { garageFloor } from '../../plan/__tests__/fixtures'
 import { earthFrom, earthInputs } from '../../plan/useEarthworks'
 import { readSite } from '../../safety/files'
 import { parseProjectFile } from '../../share/project'
 import { changeFacts, changeRows, compareEdges, previewChange } from '../previewFigures'
 import { impliedWalls } from '../implied'
 import { levelledThings } from '../things'
+import { earthworksCost } from '../verdict'
 
 const opened = parseProjectFile(exampleProjectText())
 const { survey, terrain } = readSite(opened.survey)
@@ -59,5 +69,25 @@ describe('a change, before and after', () => {
     expect(after.facts.fill).toBeGreaterThan(now.facts.fill)
     expect(now.facts.fails).toBeNull()
     expect(changeRows([now, after]).find(r => r.label === 'Cut · fill')!.changed).toBe(true)
+  })
+})
+
+describe('the earthworks and walls cost', () => {
+  // The made-up garage floor on the made-up sample block, with a 7 m concrete path whose digging
+  // and base the estimate counts with the house's cut and fill.
+  const doc = parseDxf(readFileSync(new URL('../../../samples/sample-block.dxf', import.meta.url), 'utf8'))
+  const block = buildSurvey(doc, guessRoles(analyzeLayers(doc)))
+  const ground = buildTerrain(block)
+  const slab = normalizePlan({ ...garageFloor(), placement: { e: 5006, n: 8004, rotation: 0, ffl: 45.5 } })
+  const withPath = (width: number): Plan => ({ ...slab, landscape: [{ id: 'land_path', kind: 'path', pts: [[5002, 7996], [5002, 8003]], width, paving: 'concrete' }] })
+
+  it.each([
+    ['no path', slab],
+    ['a path 1.2 m wide', withPath(1.2)],
+    ['a path 3 m wide', withPath(3)],
+  ])('is the estimate’s, with the landscaping counted too (%s)', (_n, p) => {
+    const e = earthFrom(ground.grid, block.boundary, earthInputs(p, block))
+    const est = estimate(quantitiesFor(p, block, ground, e), emptyCosts(), feeContextOf(p))
+    expect(changeFacts(p, block, e, emptyCosts()).cost).toBeCloseTo(earthworksCost(est)!.total, 6)
   })
 })

@@ -8,6 +8,8 @@
 import type { CostsData } from '../costs/model'
 import { estimate } from '../costs/estimate'
 import { feeContextOf } from '../costs/govFees'
+import { landQuantities } from '../landscape/calc'
+import { landFactsOf } from '../landscape/facts'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { EDGE_CHOICES, withEdge } from '../plan/edges'
@@ -47,7 +49,9 @@ export function changeFacts(plan: Plan, survey: Survey, earth: Earth, costs: Cos
   const r = earth.result
   const drawn = retainingProfiles(plan, survey.origin, r.grid)
   const implied = impliedWalls(survey, earth)
-  const est = estimate(designQuantities(plan, r, drawn, impliedTotals(implied)), costs, feeContextOf(plan))
+  // Paths, steps, beds and fences too: the estimate counts their earth with the house's.
+  const land = plan.landscape?.length ? landFactsOf({ landscape: plan.landscape }, survey, r.grid) : []
+  const est = estimate({ ...designQuantities(plan, r, drawn, impliedTotals(implied)), landscape: landQuantities(land) }, costs, feeContextOf(plan))
   const net = r.cut - r.fill
   return {
     cut: r.cut,
