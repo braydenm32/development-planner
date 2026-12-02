@@ -3,7 +3,7 @@
 // margin or goes soft; and the drawing gets its margin only while it's moved.
 
 import { describe, expect, it } from 'vitest'
-import { GLIDE_MARGIN, GLIDE_MAX_SCALE, glideSpent, glideTransform, placeGlide, type GlideView } from '../glide'
+import { canvasOf, coolGlide, GLIDE_MARGIN, GLIDE_MAX_SCALE, glideSpent, glideTransform, placeGlide, warmGlide, type GlideView } from '../glide'
 
 const size = { w: 1200, h: 800 }
 /** A point on the canvas, as the plan editor draws it. */
@@ -49,7 +49,7 @@ describe('gliding the plan', () => {
     expect(about(0.6)).toBe(true)
   })
 
-  it('gives the drawing a margin while it moves, and takes it off when it is drawn afresh', () => {
+  it('gives the drawing its margin at rest, keeps it through moves, and takes it off when asked', () => {
     // Stand-ins for the page's elements: what placeGlide reads and sets.
     const el = (extra: object = {}) => {
       const attrs: Record<string, string> = {}
@@ -70,31 +70,41 @@ describe('gliding the plan', () => {
       clientHeight: size.h,
       querySelectorAll: (q: string) => (q.includes('.plan-svg') ? [svg, over] : [pin]),
     } as unknown as HTMLElement
-    // Nothing to do: nothing touched.
+    // Back where it was drawn before it has ever moved: nothing touched.
     placeGlide(stage, null)
     expect(svg.getAttribute('viewBox')).toBeNull()
-    placeGlide(stage, { s: 1.5, tx: 30, ty: -20 })
+    // At rest it gets its margin, where it is, ahead of a move.
+    warmGlide(stage)
     for (const e of [svg, over]) {
       expect(e.getAttribute('viewBox')).toBe('-300 -200 1800 1200')
       expect(e.style.left).toBe('-300px')
+      expect(e.style.top).toBe('-200px')
       expect(e.style.width).toBe('1800px')
       expect(e.style.transformOrigin).toBe('300px 200px')
-      expect(e.style.transform).toBe('translate(30px, -20px) scale(1.5)')
+      expect(e.style.transform ?? '').toBe('')
     }
+    placeGlide(stage, { s: 1.5, tx: 30, ty: -20 })
+    for (const e of [svg, over]) expect(e.style.transform).toBe('translate(30px, -20px) scale(1.5)')
     // The pin keeps its size and goes where its point goes: (100, 50) to (180, 55).
     expect(pin.style.translate).toBe('80px 5px')
-    // Drawn afresh part way through a pan: back in place, margin kept.
-    placeGlide(stage, null, true)
+    // Drawn afresh: back in place, margin kept for the next move.
+    placeGlide(stage, null)
     expect(svg.style.transform).toBe('')
     expect(svg.getAttribute('viewBox')).toBe('-300 -200 1800 1200')
-    // The move over: as it was.
-    placeGlide(stage, null)
+    expect(pin.style.translate).toBe('')
+    // A move with no margin yet puts it on.
+    coolGlide(stage)
     for (const e of [svg, over]) {
       expect(e.getAttribute('viewBox')).toBeNull()
       expect(e.style.width).toBe('')
-      expect(e.style.transform).toBe('')
       expect(e.dataset.glide).toBeUndefined()
     }
-    expect(pin.style.translate).toBe('')
+    placeGlide(stage, { s: 1, tx: 5, ty: 0 })
+    expect(svg.getAttribute('viewBox')).toBe('-300 -200 1800 1200')
+    // What measures the plan measures the canvas while the drawing is bigger than it.
+    const parent = { id: 'canvas' }
+    expect(canvasOf({ dataset: { glide: '1200x800' }, parentElement: parent } as unknown as Element)).toBe(parent)
+    const plain = { dataset: {}, parentElement: parent } as unknown as Element
+    expect(canvasOf(plain)).toBe(plain)
   })
 })

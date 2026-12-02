@@ -69,7 +69,7 @@ import { isOpeningTool, usePlan, type RoofMode, type Selection, type Tool } from
 import { CanvasFrame } from './canvasFrame'
 import { revealShift, selectionPoints } from '../plan/reveal'
 import { allInView, keepOnPage, type CanvasBox } from '../plan/holdStill'
-import { GLIDE_REST_MS, glideSpent, glideTransform, placeGlide } from '../plan/glide'
+import { coolGlide, GLIDE_REST_MS, GLIDE_WARM_MS, glideSpent, glideTransform, placeGlide, warmGlide } from '../plan/glide'
 import type { Earth } from '../plan/useEarthworks'
 import { finishedContours, finishedShown, planContours, readFinishedPref, saveFinishedPref } from '../plan/finishedContours'
 import { ContoursKey, FinishedContourLayer } from './FinishedContours'
@@ -428,8 +428,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   /** The view a pan or zoom has reached while the plan is still drawn at the one before (src/plan/glide.ts). */
   const glide = useRef<View | null>(null)
   const glideTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  /** A pan or zoom is under way: the drawing keeps its margin between moves. */
-  const gliding = useRef(false)
+  const warmTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   /** The view a pan or zoom last asked to be drawn at. */
   const landing = useRef<View | null>(null)
   const [fitAs, setFitAs] = useState<{ target: 'house' | 'block'; token: number } | null>(() => {
@@ -737,12 +736,11 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     if (!stage) return
     const to = glide.current
     const d = drawnAt.current
-    placeGlide(stage, to && to.token === d.v.token ? glideTransform(d.v, to, d.rho, d.size) : null, gliding.current)
+    placeGlide(stage, to && to.token === d.v.token ? glideTransform(d.v, to, d.rho, d.size) : null)
   }
   /** Draw the plan at the view a pan or zoom has reached. */
   const landGlide = () => {
     clearTimeout(glideTimer.current)
-    gliding.current = false
     const to = glide.current
     if (to) {
       landing.current = to
@@ -755,12 +753,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     clearTimeout(glideTimer.current)
     if (to.token !== d.v.token) {
       glide.current = null
-      gliding.current = false
-      setView(to)
+        setView(to)
       return
     }
     glide.current = to
-    gliding.current = true
     if (glideSpent(glideTransform(d.v, to, d.rho, d.size), d.size)) {
       // Too far, or too much bigger or smaller, for the picture: draw it now and carry on from there.
       landing.current = to
@@ -774,19 +770,41 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const glideToRef = useRef(glideTo)
   useLayoutEffect(() => {
     const same = (a: View | null, b: View) => !!a && a.cx === b.cx && a.cy === b.cy && a.k === b.k && a.token === b.token
-    const was = drawnAt.current.v
+    const was = drawnAt.current
     drawnAt.current = { v, rho, size }
     glideToRef.current = glideTo
+    const stage = svgRef.current?.parentElement
     const g = glide.current
+    const ours = same(g, v) || same(landing.current, v)
     if (g && same(g, v)) glide.current = null
-    else if (g && !same(was, v) && !same(landing.current, v)) {
+    else if (g && !same(was.v, v) && !ours) {
       // The view was set some other way (a fit, a key, a button) part way through: that stands.
       glide.current = null
-      gliding.current = false
       clearTimeout(glideTimer.current)
+    }
+    if (stage && (was.size.w !== size.w || was.size.h !== size.h || was.rho !== rho || (!same(was.v, v) && !ours))) {
+      // A view that changed without a picture (the house moved, a zoom button, a fit, the canvas
+      // resized) may change again next frame: without its margin the drawing paints faster. It
+      // gets it back once the view has stayed put.
+      coolGlide(stage)
+      clearTimeout(warmTimer.current)
+      warmTimer.current = setTimeout(warmSoon, GLIDE_WARM_MS)
     }
     showGlide()
   })
+  /** Put the margin on once nothing is being dragged; while something is, look again shortly. */
+  const warmSoon = () => {
+    const stage = svgRef.current?.parentElement
+    if (!stage) return
+    if (drag.current || pinch.current) warmTimer.current = setTimeout(warmSoon, GLIDE_WARM_MS)
+    else warmGlide(stage)
+  }
+  useEffect(() => {
+    warmTimer.current = setTimeout(warmSoon, GLIDE_WARM_MS)
+    return () => clearTimeout(warmTimer.current)
+    // Once, as the plan opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   useEffect(() => () => clearTimeout(glideTimer.current), [])
   useLayoutEffect(() => {
     if (!fitting || !sized) return
@@ -2524,7 +2542,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         timer = setTimeout(settle, WHEEL_SETTLE_MS)
         return
       }
-      const factor = wheelZoom(e.deltaY, e.deltaMode, el.clientHeight)
+      const factor = wheelZoom(e.deltaY, e.deltaMode, el.parentElement!.clientHeight)
       if (factor === 1) return
       const rect = canvasRect()
       // The point under the cursor stays still.

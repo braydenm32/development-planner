@@ -3,6 +3,7 @@
 // right-click menu, a wall's length typed on its label, the grid, and the badge that says
 // snapping is off. PlanEditor calls this once and puts what it returns where it belongs.
 
+import { canvasOf } from '../plan/glide'
 import { useEffect, useState, type ReactNode, type RefObject } from 'react'
 import type { Vec2 } from '../lib/geom'
 import type { Plan } from '../plan/model'
@@ -38,7 +39,7 @@ export function usePlanPointer({ plan, svg, S, W, k, size, edits, lengths, curso
     on: lengths,
     S,
     toHouse: (cx, cy) => {
-      const r = svg.current!.getBoundingClientRect()
+      const r = canvasOf(svg.current!).getBoundingClientRect()
       return W(cx - r.left, cy - r.top)
     },
   })
