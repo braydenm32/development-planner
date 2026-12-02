@@ -74,6 +74,9 @@ export function accessHandle(boundary: Vec2[]): { edge: number; width: number; l
     if (up[0] * uq[0] + up[1] * uq[1] < Math.cos((15 * Math.PI) / 180)) continue
     const apart = Math.abs((b[0] - a[0]) * up[1] - (b[1] - a[1]) * up[0])
     if (apart > 1.3 * w || apart < 0.5 * w) continue
+    // A real handle: the lot beyond it is clearly wider than it (a narrow lot's front or back isn't one).
+    const across = boundary.map(r => (r[0] - a[0]) * up[1] - (r[1] - a[1]) * up[0])
+    if (Math.max(...across) - Math.min(...across) < 1.5 * w) continue
     if (!best || length > best.length) best = { edge: i, width: w, length }
   }
   return best

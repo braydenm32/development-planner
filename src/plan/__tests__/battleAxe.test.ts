@@ -94,6 +94,29 @@ describe('a narrow handle in the boundary', () => {
       ]),
     ).toBeNull()
   })
+  it('isn’t either end of a narrow lot with an extra point on its front', () => {
+    // 7.5 x 40 m, 6 x 35 m and 8 x 30 m, each with a slight kink in its front: the back used to be
+    // taken for a handle's end, as wide as the lot behind it.
+    const narrow: Vec2[][] = [
+      [[0, 0], [3.75, -0.2], [7.5, 0], [7.5, 40], [0, 40]],
+      [[0, 0], [3, -0.2], [6, 0], [6, 35], [0, 35]],
+      [[0, 0], [4, -0.3], [8, 0], [8, 30], [0, 30]],
+      [[0, 0], [7.5, 0], [7.5, 40], [3.75, 40.2], [0, 40]],
+    ]
+    for (const b of narrow) expect(accessHandle(b)).toBeNull()
+  })
+  it('leaves a straight drive on a narrow lot checked at the street side picked', () => {
+    // A 7.5 m wide lot (x 9 to 16.5) with a kink in its front, and the drive straight out of the garage door to it.
+    const lot: Vec2[] = [[9, 0], [14, -0.2], [16.5, 0], [16.5, 60], [9, 60]]
+    const straight: Vec2[] = [[6.5, -40], [9.5, -40], [9.5, 0], [6.5, 0]]
+    const { plan, area } = battleAxe({}, undefined, straight)
+    expect(driveEndPoints(plan, area, origin, lot)!.path).toBeUndefined()
+    const [line] = driveLines(plan, origin, lot, driveGround(null, north), { frontEdge: 0, natural: p => north.sample(p[0], p[1]) })
+    expect(line.why).toBeUndefined()
+    expect(line.edge).toBe(0)
+    close(line.boundary!, [13, -0.16], 2)
+    expect(row('drive-footpath', line).status).not.toBe('unknown')
+  })
 })
 
 describe('a drive down the handle, with the handle in the survey', () => {
