@@ -604,9 +604,6 @@ export const AREA_KINDS: { id: AreaKind; label: string }[] = [
 
 export const areaKind = (a: Area): AreaKind => a.kind ?? 'slab'
 
-/** The level an area goes with, or null when it goes with the site. */
-export const areaLevel = (a: Pick<Area, 'level' | 'site'>): string | null => (a.site ? null : a.level)
-
 /** Does the area go with this level (its plan page, its part of a 3D print)? Never for one that goes with the site. */
 export const areaGoesWith = (a: Pick<Area, 'level' | 'site'>, levelId: string): boolean => !a.site && a.level === levelId
 

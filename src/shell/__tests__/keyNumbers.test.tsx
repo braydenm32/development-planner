@@ -16,7 +16,8 @@ import { dxf, lwpolyline, point } from '../../lib/__tests__/fixtures'
 import { areaRoute } from '../../nav/route'
 import { houseHeight, measure } from '../../checks/measure'
 import { runChecks } from '../../checks/rules'
-import { balancedRL, boundarySides, buildingHeight, crossedBoundaries, ENGINEER_HEIGHT, levelSummaries, outOfBalance, roomArea, slabBedOnly } from '../../plan/keyNumbers'
+import { balanceStatus } from '../../grading/balanceStatus'
+import { balancedRL, boundarySides, buildingHeight, crossedBoundaries, ENGINEER_HEIGHT, levelSummaries, roomArea } from '../../plan/keyNumbers'
 import { earthworksOf, type Plan, type Roof, type Wall } from '../../plan/model'
 import { addLevelAbove } from '../../plan/ops'
 import { earthworksPlatforms, retainingStrips } from '../../plan/platforms'
@@ -251,16 +252,13 @@ describe('cut, fill and Out of balance', () => {
     expect(e.bedOnly).toBe(true)
     expect(e.balance).toBe('bed')
     expect(e.outOfBalance).toBe(false)
-    expect(outOfBalance(plan, earth.prep)).toBe(false)
+    expect(balanceStatus(plan, earth.prep, earth.result)).toMatchObject({ kind: 'bed', out: false })
     const html = strip(numbersOf(plan, survey, terrain, earth))
     expect(words(html)).not.toContain('Out of balance')
     expect(words(html)).toContain(`Cut · fill ${e.cut.toFixed(1)} · ${e.fill.toFixed(1)} m³`)
     expect(html).toContain('the slab’s own 300 mm bed (the site scrape under it)')
-    expect(slabBedOnly(63.43, 63.2, 0.3, true)).toBe(true)
-    expect(slabBedOnly(63.51, 63.2, 0.3, true)).toBe(false)
-    // earth to bring in is never the bed, nor is anything without a slab pad
-    expect(slabBedOnly(63.1, 63.2, 0.3, true)).toBe(false)
-    expect(slabBedOnly(63.43, 63.2, 0.3, false)).toBe(false)
+    // earth to bring in is never the bed
+    expect(balanceStatus(plan, earth.prep, { cut: earth.result.fill, fill: earth.result.cut })).toMatchObject({ kind: 'in', out: true })
     // A shallower bed (Earthworks › More) lifts the pad: less is dug, and less is left over.
     const thin = { ...plan, earthworks: { ...plan.earthworks!, slabBed: 0.1 } }
     const thinEarth = earthOf(thin, survey, terrain)
@@ -281,7 +279,7 @@ describe('cut, fill and Out of balance', () => {
     expect(e.bedOnly).toBe(false)
     expect(e.balance).toBe('away')
     expect(e.outOfBalance).toBe(true)
-    expect(outOfBalance(low, earth.prep)).toBe(true)
+    expect(balanceStatus(low, earth.prep, earth.result)).toMatchObject({ kind: 'away', out: true })
     expect(Math.abs(e.balancedRL! - (groundAtCentre + 0.3))).toBeLessThan(0.02)
     expect(e.balancedRL! * 100).toBeCloseTo(Math.round(e.balancedRL! * 100), 9)
 

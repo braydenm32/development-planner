@@ -57,19 +57,6 @@
   color: var(--rw-muted);
 }
 
-.rw-group-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-.rw-group-head h3 {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--rw-ink);
-}
-
 /* Segmented choice: the chosen one has an ink outline. */
 .rw-seg {
   display: inline-flex;
@@ -522,8 +509,7 @@
 
   .rw-panel h3,
   .rw-hint,
-  .rw-note,
-  .rw-group-head h3 {
+  .rw-note {
     font-size: 14px;
   }
 

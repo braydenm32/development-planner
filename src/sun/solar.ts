@@ -160,8 +160,3 @@ const POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-wes
 
 /** The compass point nearest a bearing: "north-east". */
 export const compassPoint = (bearing: number) => POINTS[Math.round(mod(bearing, 360) / 45) % 8]
-
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-
-/** "21 June". */
-export const dayText = (d: Pick<SunDate, 'month' | 'day'>) => `${d.day} ${MONTHS[d.month - 1]}`
