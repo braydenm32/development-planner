@@ -3,7 +3,7 @@ import type { Vec2 } from '../../lib/geom'
 import { sweptChecks } from '../../checks/swept'
 import { emptyPlan, type Area, type Plan } from '../model'
 import { addOpening, addRoom, addWall } from '../ops'
-import { DESIGN_CARS, followPath, measureRun, minRadius, obstacle, roundCorners, sweptPath, sweptSite } from '../swept'
+import { DESIGN_CARS, DOOR_CLEARANCE, followPath, measureRun, minRadius, obstacle, poseGap, roundCorners, sweptPath, sweptSite } from '../swept'
 
 // A made-up 20 m by 40 m block, the street on its south side; survey origin (1000, 2000).
 const origin: Vec2 = [1000, 2000]
@@ -102,6 +102,22 @@ describe('driving in along the drive', () => {
     expect(tree(9 + 0.935 + 0.2 + 0.5).worst).toBe('clear')
   })
 
+  it('a car through the wall the garage door is in is a hit, whatever else is close by', () => {
+    // At rest heading east, its nose 100 mm through the door's wall, the boundary 100 mm off its side.
+    const car = DESIGN_CARS.B85
+    const pose = { p: [0, 0] as Vec2, h: 0 }
+    const nose = car.wheelbase + car.front
+    const door = obstacle('wall', 'the side of the garage door', [nose - 0.1, -2], [nose - 0.1, 2], 0, DOOR_CLEARANCE)
+    for (const off of [0.1, 0.15]) {
+      const side = obstacle('boundary', 'the boundary', [-3, car.width / 2 + off], [5, car.width / 2 + off])
+      // The boundary wants more room (300 mm) than the door (150 mm), but only the door touches: it used to read tight at 100 mm.
+      expect(poseGap(car, pose, [side, door]).ob).toBe(door)
+      const run = measureRun(car, [pose], { obstacles: [side, door], paving: [], lot: [], mouth: [] })
+      expect(run.worst).toBe('hit')
+      expect(run.hits[0].label).toBe('the side of the garage door')
+    }
+  })
+
   it('backing out of the drive crosses no boundary at its mouth, but a fence across it is a hit', () => {
     const plan = site()
     // A boundary with no opening: the drive's mouth is open, the rest isn't.
@@ -109,6 +125,33 @@ describe('driving in along the drive', () => {
     expect(s.obstacles.filter(o => o.kind === 'boundary').every(o => Math.max(o.a[0], o.b[0]) <= 7.05 || Math.min(o.a[0], o.b[0]) >= 10.95 || o.a[1] > 0.01 || o.b[1] > 0.01)).toBe(true)
     const fence = { ...s, obstacles: [...s.obstacles, obstacle('boundary', 'a fence', [6, 5], [12, 5])] }
     expect(sweptPath(fence, DESIGN_CARS.B85).run.worst).toBe('hit')
+  })
+})
+
+describe('a street boundary at a slant', () => {
+  it('is open across the whole of the drive’s mouth, cut along it', () => {
+    // Rising 3 m and 6 m over the block's width (8.5 and 16.7 degrees): the car used to run into it.
+    for (const rise of [3, 6]) {
+      const lot: Vec2[] = [
+        [0, 0],
+        [20, rise],
+        [20, 40],
+        [0, 40],
+      ]
+      const y = (x: number) => (rise * x) / 20 - 22
+      const plan = site({
+        drive: [
+          [2, y(7)],
+          [6, y(11)],
+          [6, 0],
+          [2, 0],
+        ],
+      })
+      const s = sweptSite(plan, plan.areas[0], origin, lot)!
+      expect(s.width).toBeCloseTo(4, 2)
+      const [r] = sweptChecks(sweptPath(s, DESIGN_CARS.B85), '', false)
+      expect(r.status).toBe('pass')
+    }
   })
 })
 

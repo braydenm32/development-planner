@@ -134,6 +134,9 @@ function handleSide(sides: (Side | null)[]): number | null {
     if (Math.min(before.length, after.length) < Math.max(10, 2.5 * s.length)) return
     const apart = Math.abs(dot(sub(after.a, before.a), before.n))
     if (apart > 8) return
+    // A real handle: the lot beyond it is clearly wider than it (a narrow lot's front or back isn't one).
+    const across = sides.flatMap(x => (x ? [dot(sub(x.a, s.a), before.n)] : []))
+    if (Math.max(...across) - Math.min(...across) < 1.5 * s.length) return
     found.push(i)
   })
   return found.length === 1 ? found[0] : null

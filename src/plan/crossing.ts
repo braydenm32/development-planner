@@ -50,11 +50,11 @@ export interface DriveLine {
    */
   why?: 'battle-axe' | 'no-street-side' | 'not-to-street'
   /**
-   * A drive on a battle-axe lot that runs on past the survey's ground to the street: from how far
-   * along it (m), and whether its street end has a level of its own to run to (else the last
-   * ground the survey has is carried on level).
+   * A drive on a battle-axe lot that runs on past the survey's ground to the street: whether its
+   * street end has a level of its own to run to (else the last ground the survey has is carried on
+   * level).
    */
-  beyondSurvey?: { from: number; level: boolean }
+  beyondSurvey?: { level: boolean }
   /** The finished ground down the centreline from the garage end (x = 0) to the boundary, or to the drive's street end when it doesn't reach. */
   along: { x: number; z: number }[]
   /** The drive's own level at its garage end (the garage's slab, or typed); null when it follows the ground, so the step to the floor isn't known. */
@@ -229,7 +229,23 @@ function bentLine(plan: Plan, area: Area, ends: DriveEndPoints & { path: Vec2[] 
   let crossing: Vec2 | null = null
   let edge: number | null = null
   let x = total
+  // Where the centreline itself crosses the end of the handle, when the drive is drawn on past it onto the footpath.
+  let over: number | null = null
   if (handle) {
+    let run = 0
+    for (let i = 0; i + 1 < path.length; i++) {
+      const l = len(sub(path[i + 1], path[i]))
+      if (l < 1e-9) continue
+      const t = hitEdge(path[i], [(path[i + 1][0] - path[i][0]) / l, (path[i + 1][1] - path[i][1]) / l], boundary, handle.edge)
+      if (t !== null && t <= l && run + t > 0.5) over = run + t
+      run += l
+    }
+  }
+  if (handle && over !== null && over < total - 0.5) {
+    edge = handle.edge
+    x = over
+    crossing = pointAlong(path, over).at
+  } else if (handle) {
     const t = hitEdge(pointAlong(path, Math.max(0, total - 1)).at, pointAlong(path, total).dir, boundary, handle.edge)
     if (t !== null && t <= 1 + REACH) {
       edge = handle.edge
@@ -256,8 +272,8 @@ function bentLine(plan: Plan, area: Area, ends: DriveEndPoints & { path: Vec2[] 
   }
   const lastKnown = along.reduce((i, q, k) => (Number.isFinite(q.z) ? k : i), -1)
   if (lastKnown < 0) return null
-  const beyond = lastKnown < along.length - 1 ? along[lastKnown].x : null
-  if (beyond !== null) {
+  const beyond = lastKnown < along.length - 1
+  if (beyond) {
     const a = along[lastKnown]
     const b = along[along.length - 1]
     along[along.length - 1] = { x: b.x, z: street ?? a.z }
@@ -317,7 +333,7 @@ function bentLine(plan: Plan, area: Area, ends: DriveEndPoints & { path: Vec2[] 
     ...(area.drive?.street?.from === 'kerb' ? { chosenKerb: area.drive.street.rl } : {}),
     door: doorFor(plan, origin, garage, first),
     facts: area.crossing ?? {},
-    ...(beyond !== null ? { beyondSurvey: { from: beyond, level: street !== null } } : {}),
+    ...(beyond ? { beyondSurvey: { level: street !== null } } : {}),
   }
 }
 

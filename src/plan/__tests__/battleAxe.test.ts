@@ -94,6 +94,29 @@ describe('a narrow handle in the boundary', () => {
       ]),
     ).toBeNull()
   })
+  it('isn’t either end of a narrow lot with an extra point on its front', () => {
+    // 7.5 x 40 m, 6 x 35 m and 8 x 30 m, each with a slight kink in its front: the back used to be
+    // taken for a handle's end, as wide as the lot behind it.
+    const narrow: Vec2[][] = [
+      [[0, 0], [3.75, -0.2], [7.5, 0], [7.5, 40], [0, 40]],
+      [[0, 0], [3, -0.2], [6, 0], [6, 35], [0, 35]],
+      [[0, 0], [4, -0.3], [8, 0], [8, 30], [0, 30]],
+      [[0, 0], [7.5, 0], [7.5, 40], [3.75, 40.2], [0, 40]],
+    ]
+    for (const b of narrow) expect(accessHandle(b)).toBeNull()
+  })
+  it('leaves a straight drive on a narrow lot checked at the street side picked', () => {
+    // A 7.5 m wide lot (x 9 to 16.5) with a kink in its front, and the drive straight out of the garage door to it.
+    const lot: Vec2[] = [[9, 0], [14, -0.2], [16.5, 0], [16.5, 60], [9, 60]]
+    const straight: Vec2[] = [[6.5, -40], [9.5, -40], [9.5, 0], [6.5, 0]]
+    const { plan, area } = battleAxe({}, undefined, straight)
+    expect(driveEndPoints(plan, area, origin, lot)!.path).toBeUndefined()
+    const [line] = driveLines(plan, origin, lot, driveGround(null, north), { frontEdge: 0, natural: p => north.sample(p[0], p[1]) })
+    expect(line.why).toBeUndefined()
+    expect(line.edge).toBe(0)
+    close(line.boundary!, [13, -0.16], 2)
+    expect(row('drive-footpath', line).status).not.toBe('unknown')
+  })
 })
 
 describe('a drive down the handle, with the handle in the survey', () => {
@@ -122,6 +145,54 @@ describe('a drive down the handle, with the handle in the survey', () => {
     // Down the handle the ground rises 1 in 10 all the way: the grade check reads it there.
     expect(row('drive-grade', line).value).toMatch(/1 in 10\.0 \(10%\)/)
     expect(row('drive-footpath', line).status).not.toBe('unknown')
+  })
+
+  it('meets the street at the end of the handle however wide it is drawn, right up to the handle’s sides', () => {
+    // 3.4 m, 3.6 m and the handle's full 4 m: its sides within 300 mm of the handle's, or on them.
+    // Its street end used to land on its side about 14 m up the handle, so the crossing wasn't checked.
+    for (const inset of [0.3, 0.2, 0]) {
+      const x0 = 3 + inset
+      const x1 = 7 - inset
+      const wide: Vec2[] = [
+        [x0, -40],
+        [x1, -40],
+        [x1, -6],
+        [10, -6],
+        [10, 0],
+        [x0, 0],
+      ]
+      const s = battleAxe({}, undefined, wide)
+      const e = driveEndPoints(s.plan, s.area, origin, withHandle)!
+      close(e.street, [10, 0])
+      expect(e.length).toBeGreaterThan(39.5)
+      const [line] = driveLines(s.plan, origin, withHandle, driveGround(null, north), { frontEdge: 6, natural: p => north.sample(p[0], p[1]) })
+      expect(line.why).toBeUndefined()
+      close(line.boundary!, [10, 0])
+      expect(row('drive-footpath', line).status).not.toBe('unknown')
+    }
+  })
+
+  it('is checked where the handle meets the street when the drive is drawn on across the footpath', () => {
+    // Drawn 1.1, 1.5 and 3 m past the street boundary: it used to read as not reaching the street.
+    for (const past of [0.5, 1.1, 1.5, 3]) {
+      const over: Vec2[] = [
+        [3.5, -40 - past],
+        [6.5, -40 - past],
+        [6.5, -6],
+        [10, -6],
+        [10, 0],
+        [3.5, 0],
+      ]
+      const s = battleAxe({}, undefined, over)
+      const e = driveEndPoints(s.plan, s.area, origin, withHandle)!
+      const [line] = driveLines(s.plan, origin, withHandle, driveGround(null, north), { frontEdge: 6, natural: p => north.sample(p[0], p[1]) })
+      expect(line.why).toBeUndefined()
+      expect(line.edge).toBe(0)
+      close(line.boundary!, [10, 0])
+      // The ground is read as far as the boundary, not out over the footpath.
+      expect(line.along[line.along.length - 1].x).toBeCloseTo(pathLength(e.path!) - past, 1)
+      expect(row('drive-footpath', line).status).not.toBe('unknown')
+    }
   })
 
   it('grades a drive with levels along its bend, not straight across the lot', () => {
@@ -196,6 +267,28 @@ describe('a survey that leaves the handle out', () => {
     expect(line.beyondSurvey).toMatchObject({ level: true })
     // From about RL 53 at the lot's edge down to 47 over 30 m, about 1 in 5: the grade check reads it there, at the street.
     expect(row('drive-grade', line).value).toMatch(/1 in 4\.9 \(20%\) over the first 3 m inside the boundary/)
+  })
+
+  it('ends a drive down the lot’s side where it meets the boundary in front, not on the side it runs along', () => {
+    // Across from the door and down the lot's west side to the lot in front, on the boundary or 200 mm in.
+    // It used to end on the west boundary 3.8 m up, and run on 30 m west through the neighbour's lot.
+    for (const x of [-5, -4.8]) {
+      const side: Vec2[] = [
+        [x, -10],
+        [-1.5, -10],
+        [-1.5, -6],
+        [10, -6],
+        [10, 0],
+        [x, 0],
+      ]
+      const { plan, area } = battleAxe({ streetPast: 30 }, checks, side)
+      const ends = driveEndPoints(plan, area, origin, noHandle)!
+      const mid = (x + 5 + 3.5) / 2
+      close(ends.path![ends.path!.length - 2], [mid, 30])
+      close(ends.street, [mid, 0])
+      const [line] = driveLines(plan, origin, noHandle, driveGround(null, north), { frontEdge: 0, battleAxe: true })
+      close(line.boundary!, [mid, 0])
+    }
   })
 
   it('takes a drive drawn out past the boundary down the handle to end at the street', () => {

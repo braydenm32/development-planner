@@ -34,19 +34,6 @@ export function pointAlong(line: Vec2[], s: number): { at: Vec2; dir: Vec2 } {
   return { at: line[line.length - 1] ?? [0, 0], dir: line.length > 1 ? unit(sub(line[line.length - 1], line[0])) : [1, 0] }
 }
 
-/** How far along a line the point on it nearest `p` is (m). */
-export function chainageOf(p: Vec2, line: Vec2[]): number {
-  let best = { d: Infinity, s: 0 }
-  let run = 0
-  for (let i = 0; i + 1 < line.length; i++) {
-    const c = closestOnSegment(p, line[i], line[i + 1])
-    const l = len(sub(line[i + 1], line[i]))
-    if (c.dist < best.d - 1e-9) best = { d: c.dist, s: run + c.t * l }
-    run += l
-  }
-  return best.s
-}
-
 /**
  * A narrow handle in a lot's boundary: a short side (2 to 8 m) between two long, nearly parallel
  * sides about that far apart, as a battle-axe lot's access handle is drawn when the survey takes
@@ -74,6 +61,9 @@ export function accessHandle(boundary: Vec2[]): { edge: number; width: number; l
     if (up[0] * uq[0] + up[1] * uq[1] < Math.cos((15 * Math.PI) / 180)) continue
     const apart = Math.abs((b[0] - a[0]) * up[1] - (b[1] - a[1]) * up[0])
     if (apart > 1.3 * w || apart < 0.5 * w) continue
+    // A real handle: the lot beyond it is clearly wider than it (a narrow lot's front or back isn't one).
+    const across = boundary.map(r => (r[0] - a[0]) * up[1] - (r[1] - a[1]) * up[0])
+    if (Math.max(...across) - Math.min(...across) < 1.5 * w) continue
     if (!best || length > best.length) best = { edge: i, width: w, length }
   }
   return best
@@ -155,7 +145,7 @@ class Heap {
   }
 }
 
-/** Where a ray from `p` along `u` leaves an outline (the furthest crossing), or null. */
+/** Where a ray from `p` along `u` leaves an outline (the nearest crossing), or null. */
 function exitAlong(p: Vec2, u: Vec2, poly: Vec2[]): Vec2 | null {
   let best: number | null = null
   for (let i = 0; i < poly.length; i++) {
