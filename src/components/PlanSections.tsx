@@ -1,5 +1,5 @@
-// The plan's sections: tool settings, levels, areas, the selection, position on site, cut and
-// fill, and the plan file. Design, Earthworks and their More render them (src/shell/tabs), and
+// The plan's sections: tool settings, levels, areas, the selection, position on site and the
+// plan file. Design, Earthworks and their More render them (src/shell/tabs), and
 // the plan's floating card shows the selection (src/shell/CanvasChrome.tsx).
 
 import { kindPatch } from '../plan/areaLevel'
@@ -15,9 +15,7 @@ import { driveEndPoints, driveLevelsOf, garageRL, gradeOf, streetRL } from '../p
 import {
   AREA_KINDS,
   areaKind,
-  DEFAULT_SLAB_BED,
   earthworksOf,
-  padDepthFor,
   isRetaining,
   floorRL,
   levelById,
@@ -28,7 +26,6 @@ import {
   WALL_PRESETS,
   type Area,
   type AreaKind,
-  type Earthworks,
   type OpeningKind,
   type Plan,
   type RoofType,
@@ -89,7 +86,7 @@ import { openingStyle, slidesInWall } from '../plan/openingStyles'
 import { RetainingWallPanel } from './RetainingWallPanel'
 import { OnRetainingNote } from './HouseOnTop'
 import { WallsHere } from './WallsHere'
-import { areaSizeText, houseOutline, retainedText } from './planNumbers'
+import { areaSizeText, houseOutline } from './planNumbers'
 import { downloadPlan, importPlanFile, startNewPlan } from './planFile'
 import { navigate } from '../nav/router'
 import { RoofModeSwitch } from './RoofModeSwitch'
@@ -1010,50 +1007,6 @@ export function DrivewayGrade({ plan, area: a, survey, terrain, earth, crossing 
       </p>
     </>
   )
-}
-
-
-/** All the retaining walls together: how many, how long, the most any holds back, and their face. */
-export function RetainingTotals({ walls }: { walls: RetainingProfile[] }) {
-  return (
-    <>
-      <h3>Retaining walls</h3>
-      <dl className="stats">
-        <FragmentRow label={`${walls.length} wall${walls.length > 1 ? 's' : ''}, total length`} value={`${walls.reduce((t, w) => t + w.length, 0).toFixed(1)} m`} />
-        <FragmentRow label="Holds back up to" value={retainedText(Math.max(...walls.map(w => w.maxHeight)))} />
-        <FragmentRow label="Face, ground to ground" value={`${walls.reduce((t, w) => t + w.faceArea, 0).toFixed(1)} m²`} strong />
-      </dl>
-    </>
-  )
-}
-
-
-// ---------------------------------------------------------------------------
-// Cut and fill
-
-
-const setEarthworks = (patch: Partial<Earthworks>) =>
-  usePlan.getState().commit(p => ({ ...p, earthworks: { ...earthworksOf(p), ...patch } }))
-
-export function MarginField({ plan }: { plan: Plan }) {
-  return <Num label="Level area past slab edges" unit="mm" value={earthworksOf(plan).margin} min={0} onCommit={margin => setEarthworks({ margin })} />
-}
-
-/** How deep the ground is dug under a slab on ground, below its finished floor: the slab and its bed. */
-export function SlabBedField({ plan }: { plan: Plan }) {
-  return (
-    <>
-      <Num label="Depth dug under a slab" unit="mm" value={padDepthFor(plan, 'slab')} min={0} max={1} onCommit={slabBed => setEarthworks({ slabBed })} />
-      <p className="muted small">
-        The house pad sits this far below the finished floor: the slab and its bed (the site scrape under it). {Math.round(DEFAULT_SLAB_BED * 1000)} mm unless you change it. A
-        waffle pod slab has its own, deeper pad, set under the floor in Design › Ground › Levelling.
-      </p>
-    </>
-  )
-}
-
-export function SubfloorField({ plan }: { plan: Plan }) {
-  return <Num label="Gap under floors on piers" unit="mm" value={earthworksOf(plan).subfloor} min={0} onCommit={subfloor => setEarthworks({ subfloor })} />
 }
 
 
