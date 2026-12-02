@@ -11,7 +11,8 @@ import { centroidOf, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { levelBuildsAs, roomFloorType, type FloorTypeId } from './floorTypes'
 import { faceAround, levelsBeside, offsetPolygon, planarFaces, type Face } from './geometry'
 import { levelSummaries } from './keyNumbers'
-import { areaKind, floorRL, type AreaKind, type Opening, type Plan, type Roof, type Wall } from './model'
+import { areaKind, areaTopRL, floorRL, isRetaining, levelById, toSite, type AreaKind, type Opening, type Plan, type Roof, type Wall } from './model'
+import type { Heightfield } from '../lib/terrain'
 import type { RetainingProfile } from './retaining'
 import { wallCopies } from './retainJoin'
 import { topsoilStrip, type Topsoil } from './topsoil'
@@ -101,7 +102,24 @@ export interface DesignQuantities {
   externalDoors: Counted
   internalDoors: Counted
   garageDoors: Counted & { sizes: [number, number][] }
-  stairs: Counted
+  /**
+   * Stairs, with how far each one climbs (m), in the order of `ids`: its rise, or its level's height
+   * where it has none to read. `rises` is missing in quantities made before stairs were priced by it.
+   */
+  stairs: Counted & { rises?: number[] }
+  /**
+   * The steps between levels built on the ground that stand beside each other (split levels): the
+   * wall between them holds one floor up. Each pair once: the length their outlines share, less
+   * any stretch a drawn retaining wall runs along, and the face that leaves (length × the step in
+   * floor height). `ids` are the higher level's walls along it. Missing or null with none.
+   */
+  stepWalls?: { count: number; length: number; face: number; maxStep: number; pairs: string[]; ids: string[] } | null
+  /**
+   * Deck edges whose top is more than BALUSTRADE_OVER above the finished ground beside them, not
+   * against the house: they need a balustrade (m). Missing or null when there's no ground to
+   * measure against.
+   */
+  balustrades?: Counted & { length: number; names: string[] } | null
   /** Sloping roof area of every roof that builds (roofGeometry). */
   roofs: Counted & { first: Roof | null }
   /** Outdoor areas by kind: driveways, slabs, decks, gardens (their drawn areas). */
@@ -309,6 +327,117 @@ function groundFloors(plan: Plan, levels: ReturnType<typeof levelSummaries>): No
   }
 }
 
+/** A deck whose top is more than this above the finished ground beside an edge needs a balustrade there (m). */
+export const BALUSTRADE_OVER = 1
+
+/** Steps between floor levels smaller than this aren't priced as a wall (m). */
+export const STEP_WALL_LEAST = 0.2
+
+/** A retaining wall this close to the step between two levels (beyond its own half thickness) is drawn along it (m). */
+const STEP_WALL_NEAR = 0.5
+
+/** The stair's climb, or where it has none to read, its level's height (or a full flight). */
+function stairRise(plan: Plan, s: Plan['stairs'][number]): number {
+  if (Number.isFinite(s.rise) && s.rise > 0) return s.rise
+  const h = levelById(plan, s.level)?.height
+  return h && Number.isFinite(h) && h > 0 ? h : 3
+}
+
+/**
+ * The steps between split levels both built on the ground: for each pair beside each other, the
+ * stretch of the higher one's outline the lower one's lies against (outsideRun with the lower
+ * level as the cover), less where a retaining wall is drawn along it.
+ */
+function stepWallsOf(plan: Plan, summaries: ReturnType<typeof levelSummaries>, onGround: ReturnType<typeof levelSummaries>): NonNullable<DesignQuantities['stepWalls']> | null {
+  const out = { count: 0, length: 0, face: 0, maxStep: 0, pairs: [] as string[], ids: [] as string[] }
+  const retaining = plan.walls.filter(isRetaining)
+  const along = (m: Vec2) => retaining.some(w => fromCentreline(m, w) <= w.thickness / 2 + STEP_WALL_NEAR)
+  const ids = new Set<string>()
+  for (let i = 0; i < onGround.length; i++)
+    for (let j = i + 1; j < onGround.length; j++) {
+      const [a, b] = [onGround[i], onGround[j]]
+      if (!levelsBeside(plan, a.level.id).some(l => l.id === b.level.id)) continue
+      const step = Math.abs(floorRL(plan, a.level.id) - floorRL(plan, b.level.id))
+      if (step < STEP_WALL_LEAST) continue
+      const [high, low] = floorRL(plan, a.level.id) > floorRL(plan, b.level.id) ? [a, b] : [b, a]
+      const lowRings = summaries.find(x => x.level.id === low.level.id)?.gross.outlines ?? []
+      const highWalls = plan.walls.filter(w => w.level === high.level.id)
+      let length = 0
+      for (const ring of high.gross.outlines) {
+        const ccw = signedArea(ring) > 0
+        for (let k = 0; k < ring.length; k++) {
+          const p = ring[k]
+          const q = ring[(k + 1) % ring.length]
+          const len = Math.hypot(q[0] - p[0], q[1] - p[1])
+          if (len < 1e-9) continue
+          // Covered (no outside wall) where the lower level lies against it and no retaining wall
+          // is drawn there: what's covered is the step's length.
+          const run = outsideRun(p, q, ccw, 1, 0, (o, inn) => {
+            // Just past the edge only: where the two outlines overlap by a wall's thickness, the ends
+            // of that strip aren't part of the step.
+            if (!lowRings.some(r => pointInPolygon(o[0], o[1], r))) return -Infinity
+            const m: Vec2 = [(o[0] + inn[0]) / 2, (o[1] + inn[1]) / 2]
+            if (along(m)) return -Infinity
+            const w = wallOnOutline(highWalls, m)
+            if (w) ids.add(w.id)
+            return Infinity
+          })
+          length += len - run.length
+        }
+      }
+      if (length < 0.05) continue
+      out.count++
+      out.length += length
+      out.face += length * step
+      out.maxStep = Math.max(out.maxStep, step)
+      out.pairs.push(`${low.level.name} and ${high.level.name}, ${length.toFixed(1)} m long, ${step.toFixed(2)} m step`)
+    }
+  out.ids = [...ids]
+  return out.count ? out : null
+}
+
+/**
+ * The edges of the decks that stand more than BALUSTRADE_OVER above the finished ground just
+ * outside them, read every quarter metre, leaving out edges against the house (any level's outline).
+ */
+function balustradesOf(plan: Plan, summaries: ReturnType<typeof levelSummaries>, ground: { grid: Heightfield; origin: Vec2 }): NonNullable<DesignQuantities['balustrades']> {
+  const out = { count: 0, area: 0, ids: [] as string[], length: 0, names: [] as string[] }
+  const house = summaries.flatMap(s => s.gross.outlines)
+  const groundAt = (p: Vec2) => {
+    const s = toSite(p, plan.placement, ground.origin)
+    return ground.grid.sample(s[0], s[1])
+  }
+  for (const a of plan.areas) {
+    if (areaKind(a) !== 'deck' || a.pts.length < 3) continue
+    const top = areaTopRL(plan, a)
+    const ccw = signedArea(a.pts) > 0
+    let length = 0
+    for (let i = 0; i < a.pts.length; i++) {
+      const p = a.pts[i]
+      const q = a.pts[(i + 1) % a.pts.length]
+      const len = Math.hypot(q[0] - p[0], q[1] - p[1])
+      if (len < 1e-9) continue
+      const d: Vec2 = [(q[0] - p[0]) / len, (q[1] - p[1]) / len]
+      const n: Vec2 = ccw ? [d[1], -d[0]] : [-d[1], d[0]]
+      const steps = Math.max(1, Math.round(len / 0.25))
+      for (let k = 0; k < steps; k++) {
+        const t = ((k + 0.5) * len) / steps
+        const m: Vec2 = [p[0] + d[0] * t, p[1] + d[1] * t]
+        // Just past the edge: the house there means the edge is against it.
+        const past: Vec2 = [m[0] + n[0] * 0.3, m[1] + n[1] * 0.3]
+        if (house.some(r => pointInPolygon(past[0], past[1], r))) continue
+        if (top - groundAt([m[0] + n[0] * 0.1, m[1] + n[1] * 0.1]) > BALUSTRADE_OVER) length += len / steps
+      }
+    }
+    if (length < 0.05) continue
+    out.count++
+    out.length += length
+    out.ids.push(a.id)
+    out.names.push(a.name)
+  }
+  return out
+}
+
 /**
  * Everything a cost estimate counts in the design. `earth` is the earthworks result when there
  * is something levelled (as the strip's cut and fill); `retaining` the retaining walls' profiles
@@ -319,6 +448,8 @@ export function designQuantities(
   earth: (Pick<EarthworksResult, 'cut' | 'fill'> & { grid?: EarthworksResult['grid'] }) | null,
   retaining: RetainingProfile[],
   implied: ImpliedTotals | null = null,
+  /** The finished ground the retaining walls are measured against, for how high the decks stand; none, no balustrades. */
+  finished: { grid: Heightfield; origin: Vec2 } | null = null,
 ): DesignQuantities {
   const summaries = levelSummaries(plan)
 
@@ -333,6 +464,8 @@ export function designQuantities(
   // floor. A level given a floor type of its own is counted above instead.
   const slabUnder = { ...counted(), names: [] as string[], areas: [] as string[] }
   const claimed = new Set<string>()
+  // Levels whose whole floor is such a slab: built on the ground too, for the steps between levels.
+  const slabLevels: typeof summaries = []
   const upperParts: { name: string; area: number }[] = []
   for (const s of uppers) {
     let covered = 0
@@ -354,6 +487,7 @@ export function designQuantities(
     // A slab drawn inside the walls leaves a strip under them: when it covers most of the level,
     // the whole floor is slab, measured to the outside of the walls as the lowest floor is.
     const whole = covered >= SLAB_LEVEL_SHARE * s.gross.area
+    if (whole) slabLevels.push(s)
     slabUnder.area += whole ? s.gross.area : covered
     upperParts.push({ name: s.level.name, area: whole ? 0 : Math.max(0, s.gross.area - covered) })
   }
@@ -496,7 +630,7 @@ export function designQuantities(
   masonry.ids = [...masonryIds]
   masonry.count = masonry.ids.length
 
-  const stairs = { count: plan.stairs.length, area: 0, ids: plan.stairs.map(s => s.id) }
+  const stairs = { count: plan.stairs.length, area: 0, ids: plan.stairs.map(s => s.id), rises: plan.stairs.map(s => stairRise(plan, s)) }
 
   const roofs = { ...counted(), first: null as Roof | null }
   for (const r of plan.roofs) {
@@ -555,6 +689,8 @@ export function designQuantities(
     stackers,
     library: libraryQuantities(plan),
     stairs,
+    stepWalls: stepWallsOf(plan, summaries, [...onGround, ...slabLevels]),
+    balustrades: finished ? balustradesOf(plan, summaries, finished) : null,
     roofs,
     outdoor,
     earth: earth ? { cut: earth.cut, fill: earth.fill, net: earth.cut - earth.fill, topsoil: topsoilStrip(plan, earth.grid) } : null,

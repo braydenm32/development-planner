@@ -42,7 +42,7 @@ import {
 } from './rates'
 import { useCosts, type Pointed } from './store'
 import { keepAndStay, settled } from '../components/fieldKeys'
-import { useEstimate, useFeeContext, useQuantities } from './useEstimate'
+import { useEstimate, useFeeContext, useQuantities, useSiteWorks } from './useEstimate'
 import { useKeptScroll } from '../shell/keptScroll'
 import { FLOOR_AREA_HOW } from '../plan/floorAreaWords'
 
@@ -513,7 +513,8 @@ function MaterialRows({ d, detail = false }: { d: Loaded; detail?: boolean }) {
   const q = useQuantities(d)
   const data = useCosts(s => s.data)
   const fees = useFeeContext(d)
-  const deltas = useMemo(() => choiceDeltas(q, data, fees), [q, data, fees])
+  const site = useSiteWorks()
+  const deltas = useMemo(() => choiceDeltas(q, data, fees, site), [q, data, fees, site])
   const e = useEstimate(d)
   const floor = q.ground ? q.ground.parts.map(p => floorTypeInfo(p.type).label).join(' and ') : 'No floor yet'
   return (
@@ -1202,12 +1203,12 @@ export function AboutCostsSection() {
       <h3>Owner-builder in NSW</h3>
       <p className="small">
         Work worth more than {money(OWNER_BUILDER.permitOver)} (GST included) needs an owner-builder permit; over {money(OWNER_BUILDER.courseOver)} you also need the approved
-        course. The permit is {money(OWNER_BUILDER.permitFee)} for a year from July 2026. Checked on nsw.gov.au in {RATES_AS_AT}.
+        course. The permit is {money(OWNER_BUILDER.permitFee)} for a year from July 2026. Checked on nsw.gov.au in November 2026.
       </p>
       <h3>Not included</h3>
       <p className="small">The land and stamp duty, water and sewer contributions, contributions the app has no figure for, heating and cooling, window coverings, furniture, a pool, and anything not drawn.</p>
       <h3>Sources</h3>
-      <p className="small">Starting rates are rough figures for NSW as at {RATES_AS_AT}, GST included. Where a public guide gave a range, Rates names it and the rate sits in or near it. Fixed prices such as fees and the owner-builder permit are as published. The rest say plainly that they are rough, and most were raised by a quarter late that month because estimates came in well under what one-off houses cost. Replace them with quotes as you get them.</p>
+      <p className="small">Starting rates are rough figures for NSW as at {RATES_AS_AT}, GST included. Where a public guide gave a range, Rates names it and the rate sits in or near it. Fixed prices such as fees and the owner-builder permit are as published. The rest say plainly that they are rough. In December 2026 the lines were checked one by one against what each trade charges, and several were corrected. Replace them with quotes as you get them.</p>
       <ul className="costs-sources">
         {SOURCES.map(s => (
           <li key={s.url}>

@@ -23,7 +23,7 @@ const earthOf = (p: Plan) => earthFrom(terrain.grid, survey.boundary, earthInput
 function afresh(plan: Plan, earth: Earth) {
   const grid = earth.result.grid
   const land = plan.landscape?.length ? landFactsOf({ landscape: plan.landscape }, survey, grid) : []
-  return { ...designQuantities(plan, earth.platforms.length ? earth.result : null, retainingProfiles(structuredClone(plan), survey.origin, grid), impliedTotals(impliedWalls(survey, earth))), landscape: landQuantities(land) }
+  return { ...designQuantities(plan, earth.platforms.length ? earth.result : null, retainingProfiles(structuredClone(plan), survey.origin, grid), impliedTotals(impliedWalls(survey, earth)), { grid, origin: survey.origin }), landscape: landQuantities(land) }
 }
 
 describe('the design’s quantities, kept', () => {

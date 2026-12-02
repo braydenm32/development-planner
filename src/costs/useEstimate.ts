@@ -10,7 +10,8 @@ import type { Earth } from '../plan/useEarthworks'
 import { landQuantities } from '../landscape/calc'
 import { landFactsOf } from '../landscape/facts'
 import type { Loaded } from '../shell/useSite'
-import { estimate, type Estimate } from './estimate'
+import { useSiteFeatures } from '../site/store'
+import { estimate, siteWorksOf, type Estimate, type SiteWorks } from './estimate'
 import { feeContextOf, type FeeContext } from './govFees'
 import { useCosts } from './store'
 
@@ -37,7 +38,7 @@ export function quantitiesFor(plan: Plan, survey: Survey, terrain: Terrain, eart
   const implied = impliedTotals(impliedWalls(survey, earth))
   // Paths, steps, beds and fences on the finished ground, each with lines of its own (src/landscape).
   const land = plan.landscape?.length ? landFactsOf({ landscape: plan.landscape }, survey, grid) : []
-  const out = { ...designQuantities(plan, result, walls, implied), landscape: landQuantities(land) }
+  const out = { ...designQuantities(plan, result, walls, implied, { grid, origin: survey.origin }), landscape: landQuantities(land) }
   lastQuantities = { plan, survey, terrain, earth, out }
   return out
 }
@@ -48,12 +49,21 @@ export function useFeeContext(d: Loaded): FeeContext {
   return useMemo(() => feeContextOf({ checks }), [checks])
 }
 
+/** What the estimate prices from Site › Features: the trees marked for removal, hidden or not. */
+export function useSiteWorks(): SiteWorks {
+  const features = useSiteFeatures({ includeHidden: true })
+  // Keyed by the trees' ids, so an edit to some other feature leaves the estimate as it was.
+  const key = useMemo(() => siteWorksOf(features).trees.ids.join('\n'), [features])
+  return useMemo(() => siteWorksOf(key ? key.split('\n').map(id => ({ id, type: 'tree', remove: true })) : []), [key])
+}
+
 /** The open project's estimate. */
 export function useEstimate(d: Loaded): Estimate {
   const q = useQuantities(d)
   const fees = useFeeContext(d)
+  const site = useSiteWorks()
   const data = useCosts(s => s.data)
-  return useMemo(() => estimate(q, data, fees), [q, data, fees])
+  return useMemo(() => estimate(q, data, fees, site), [q, data, fees, site])
 }
 
 /** Wide enough for the materials card beside the plan (px of window). */

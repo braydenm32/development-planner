@@ -17,9 +17,16 @@
 // owner-builder permit, site hire) and rates with a public guide behind them (earthworks,
 // retaining walls, slabs, metal and concrete tile roofing, the driveway) were left where the
 // guides put them.
+//
+// In December 2026 the lines were checked one by one against what each trade charges, and the
+// ones the November rise had pushed past it (or left short) were corrected on their own: the
+// bathroom and toilet fit-outs, windows, electrical, the deck, linings and the fees allowance.
+// Stairs are priced by the height they climb, and the step between split levels, balustrades on
+// high decks, design and drafting and tree removal have lines of their own. Totals moved a few
+// percent.
 
 /** When the starting rates were set. */
-export const RATES_AS_AT = 'November 2026'
+export const RATES_AS_AT = 'December 2026'
 
 /** How far either way the true cost could reasonably land: the estimate's ± range. */
 export const RANGE = 0.2
@@ -78,8 +85,8 @@ const OB_PERMIT = 'NSW owner-builder permit $233 (July 2026 to June 2027 fees, n
 // the guide below. Part of the gap is the guide itself (custom-built houses), part was items a
 // builder prices that no line counted: preliminaries and the fix-out. Those are lines now, and
 // the frame, slab, linings and electrical rates moved up to the middle of what trades quote.
-// The rates with no guide behind them were then raised by a quarter, three of them by half (see
-// the top of this file).
+// The rates with no guide behind them were then raised by a quarter, three of them by half, and
+// corrected line by line in December (see the top of this file).
 export const STARTING_RATES = [
   // Preliminaries
   { id: 'prelims', group: 'prelims', label: 'Preliminaries: supervision, insurance, scaffolding and cleaning', unit: 'm²', rate: 255, materials: 0.5, source: 'Rough figure per m² of floor: a builder’s site supervision, home warranty insurance (HBCF), scaffolding, cleaning and the like, often 6–10% of a house.' },
@@ -92,16 +99,18 @@ export const STARTING_RATES = [
   { id: 'import', group: 'site', label: 'Bring in fill, placed and compacted', unit: 'm³', rate: 75, materials: 0.6, source: 'Rough figure.' },
   { id: 'retaining-sleeper', group: 'site', label: 'Retaining walls, concrete sleepers and steel posts', unit: 'm² face', rate: 450, materials: 0.5, source: 'Yellow Pages retaining wall guide, May 2026: sleeper walls $220–650/m².' },
   { id: 'retaining-block', group: 'site', label: 'Retaining walls, reinforced concrete block', unit: 'm² face', rate: 650, materials: 0.45, source: 'Yellow Pages retaining wall guide, May 2026: reinforced block $480–700/m², Besser block $550–850/m².' },
+  { id: 'tree-removal', group: 'site', label: 'Trees removed: felled, taken away, stump ground out', unit: 'each', rate: 2500, materials: 0.3, source: 'Rough figure for a medium tree felled, taken away and its stump ground out; a large tree costs more.' },
   // Slab and floor
   { id: 'floor-slab', group: 'floor', label: 'Slab on ground', unit: 'm²', rate: 185, materials: 0.5, source: 'Yellow Pages slab guide, May 2026: $75–110/m², plus site preparation, steel, formwork, a pump and termite protection.' },
   { id: 'floor-waffle', group: 'floor', label: 'Waffle pod slab', unit: 'm²', rate: 155, materials: 0.5, source: 'Rough figure: a little under a slab on ground.' },
   { id: 'floor-piers', group: 'floor', label: 'Bearers and joists on piers, with flooring', unit: 'm²', rate: 250, materials: 0.5, source: 'Rough figure.' },
   { id: 'floor-suspended', group: 'floor', label: 'Suspended slab', unit: 'm²', rate: 570, materials: 0.45, source: 'Rough figure: formwork, propping and more steel.' },
   { id: 'floor-upper', group: 'floor', label: 'Upper floor framing and flooring', unit: 'm²', rate: 400, materials: 0.5, source: 'Rough figure: framing, flooring and the extra a second storey costs (scaffold, cranage, structure). Double storeys run 10–20% more per m² than single (co-architecture and homebuilds.com.au, Nov 2026).' },
+  { id: 'step-wall', group: 'floor', label: 'Step between floor levels: retaining wall or deep edge beam', unit: 'm² face', rate: 650, materials: 0.45, source: 'Priced as a reinforced block retaining wall.' },
   // Frame
   { id: 'frame-timber', group: 'frame', label: 'Wall frames and roof trusses, timber', unit: 'm²', rate: 325, materials: 0.55, source: 'Rough figure per m² of floor, with the carpentry to lock-up: eaves, fascia and wrap.' },
   { id: 'frame-steel', group: 'frame', label: 'Wall frames and roof trusses, steel', unit: 'm²', rate: 370, materials: 0.6, source: 'Rough figure: about 10–15% over timber.' },
-  { id: 'stairs', group: 'frame', label: 'Stairs, built and fixed', unit: 'each', rate: 12000, materials: 0.5, source: 'Rough figure, with its balustrade and handrail.' },
+  { id: 'stairs-rise', group: 'frame', label: 'Stairs, built and fixed, per metre climbed', unit: 'm', rate: 4000, materials: 0.5, source: 'Rough figure, with its balustrade and handrail: a full flight of about 3 m is about $12,000.' },
   // Roof
   { id: 'roof-colorbond', group: 'roof', label: 'Roofing, Colorbond, with sarking and gutters', unit: 'm²', rate: 115, materials: 0.55, source: 'Yellow Pages Colorbond guide, May 2026: $80–150/m² installed.' },
   { id: 'roof-concrete-tile', group: 'roof', label: 'Roofing, concrete tile, with sarking and gutters', unit: 'm²', rate: 120, materials: 0.5, source: 'Rough figure: about the same as Colorbond.' },
@@ -120,23 +129,23 @@ export const STARTING_RATES = [
     source: 'Rough figure: two skins of face brick with a cavity, ties, insulation and lintels, about a third over brick veneer. Walls drawn as masonry (300 mm) are priced at it whatever Materials picks. The frame line is left as it is.',
   },
   // Windows and doors
-  { id: 'win-aluminium', group: 'openings', label: 'Windows, aluminium', unit: 'm²', rate: 940, materials: 0.8, source: 'Rough figure, supplied and installed.', finish: true },
-  { id: 'win-double', group: 'openings', label: 'Windows, double glazed', unit: 'm²', rate: 1300, materials: 0.8, source: 'Rough figure: about 40% over single glazed.', finish: true },
+  { id: 'win-aluminium', group: 'openings', label: 'Windows, aluminium', unit: 'm²', rate: 700, materials: 0.8, source: 'Rough figure, supplied and installed. Public guides run lower (Archicentre 2013 $240–500/m², about $400–850 today).', finish: true },
+  { id: 'win-double', group: 'openings', label: 'Windows, double glazed', unit: 'm²', rate: 1000, materials: 0.8, source: 'Rough figure: about 40% over single glazed.', finish: true },
   { id: 'win-timber', group: 'openings', label: 'Windows, timber', unit: 'm²', rate: 1650, materials: 0.75, source: 'Rough figure.', finish: true },
   { id: 'door-external', group: 'openings', label: 'External doors, hung with locks', unit: 'each', rate: 2000, materials: 0.7, source: 'Rough figure.', finish: true },
   { id: 'door-stacker', group: 'openings', label: 'Stacker doors, aluminium and glass, installed', unit: 'm²', rate: 950, materials: 0.8, source: 'Rough figure for NSW in late 2026: a three-panel 3.3 m stacker installed runs about $5,000–7,500. Counted by its width × height, not as an external door.' },
   { id: 'door-garage', group: 'openings', label: 'Garage door, sectional, with motor', unit: 'each', rate: 4250, materials: 0.8, source: 'Rough figure for a double door.' },
   { id: 'door-internal', group: 'openings', label: 'Internal doors, hung with handles', unit: 'each', rate: 650, materials: 0.45, source: 'Rough figure, mid finish.', finish: true },
   // Fit-out
-  { id: 'linings', group: 'fitout', label: 'Linings, ceiling insulation, cornice and paint', unit: 'm²', rate: 155, materials: 0.4, source: 'Rough figure per m² of floor, mid finish: plasterboard to walls and ceilings, insulation, cornice and paint.', finish: true },
+  { id: 'linings', group: 'fitout', label: 'Linings, ceiling insulation, cornice and paint', unit: 'm²', rate: 190, materials: 0.4, source: 'Rough figure per m² of floor, mid finish. Plasterboard hung and set runs $41–47 per m² of board (What’s the Damage, Nov–Dec 2026) and a house has about 3 m² of board per m² of floor; then cornice, insulation and paint.', finish: true },
   { id: 'fix-out', group: 'fitout', label: 'Fix-out: skirting, architraves, wardrobes and shelves', unit: 'm²', rate: 125, materials: 0.5, source: 'Rough figure per m² of floor, mid finish. Checked against co-architecture’s NSW 2026 cost calculator, Nov 2026.', finish: true },
   { id: 'floor-finishes', group: 'fitout', label: 'Floor finishes: tiles, timber or carpet', unit: 'm²', rate: 140, materials: 0.5, source: 'Rough figure, mid finish. Checked against co-architecture’s NSW 2026 cost calculator, Nov 2026.', finish: true },
   { id: 'kitchen', group: 'fitout', label: 'Kitchen: cabinets, benchtops and appliances', unit: 'room', rate: 42000, materials: 0.7, source: 'Rough figure, mid finish. Checked against co-architecture’s NSW 2026 cost calculator, Nov 2026.', finish: true },
-  { id: 'bathroom', group: 'fitout', label: 'Bathroom, tiled and fitted out', unit: 'room', rate: 32000, materials: 0.5, source: 'Rough figure, mid finish. Checked against co-architecture’s NSW 2026 cost calculator, Nov 2026.', finish: true },
+  { id: 'bathroom', group: 'fitout', label: 'Bathroom, tiled and fitted out', unit: 'room', rate: 22000, materials: 0.5, source: 'The fit-out alone: waterproofing, tiles, vanity, screen, bath, toilet and taps. Its plumbing, linings, wiring and floor finish are on their own lines. Guides that say $20,000–35,000 price a whole renovation. Rough figure, mid finish.', finish: true },
   { id: 'laundry', group: 'fitout', label: 'Laundry, fitted out', unit: 'room', rate: 9400, materials: 0.55, source: 'Rough figure, mid finish.', finish: true },
-  { id: 'toilet', group: 'fitout', label: 'Toilet, fitted out', unit: 'room', rate: 8750, materials: 0.5, source: 'Rough figure, mid finish.', finish: true },
+  { id: 'toilet', group: 'fitout', label: 'Toilet, fitted out', unit: 'room', rate: 6000, materials: 0.5, source: 'Rough figure, mid finish; plumbing is its own line.', finish: true },
   // Services
-  { id: 'electrical', group: 'services', label: 'Electrical: wiring, lights and power points', unit: 'm²', rate: 140, materials: 0.4, source: 'Rough figure per m² of floor, with smoke alarms and the switchboard.', finish: true },
+  { id: 'electrical', group: 'services', label: 'Electrical: wiring, lights and power points', unit: 'm²', rate: 110, materials: 0.4, source: 'Rough figure per m² of floor, with smoke alarms and the switchboard. Counting points at What’s the Damage’s Wollongong prices (Nov 2026: about $215 a power point, $120 a downlight, fitted to an existing house) a 260 m² house comes to $22,000–31,000.', finish: true },
   { id: 'drainage', group: 'services', label: 'Drainage, connections and hot water', unit: 'item', rate: 22500, materials: 0.45, source: 'Rough figure: sewer, stormwater and water to the house, and a hot water system.' },
   { id: 'rain-tank', group: 'services', label: 'Rainwater tank on its base, with a pump, plumbed in', unit: 'each', rate: 3800, materials: 0.6, source: 'Rough figure: a 3,000–5,000 L poly tank about $1,300–2,200, a pump about $700, a base and the plumbing to toilets and laundry.' },
   { id: 'hot-water-heat-pump', group: 'services', label: 'Heat pump hot water, over a plain electric unit', unit: 'each', rate: 2500, materials: 0.75, source: 'Rough figure: a 270 L heat pump installed is about $4,000–5,500 before rebates; the drainage line already allows for a plain unit, so this is the difference.' },
@@ -147,7 +156,8 @@ export const STARTING_RATES = [
   // Outside
   { id: 'driveway', group: 'outside', label: 'Driveway, plain concrete', unit: 'm²', rate: 125, materials: 0.45, source: 'Yellow Pages driveway guide, May 2026: $110–130/m², about $10/m² more on a slope.' },
   { id: 'outdoor-slab', group: 'outside', label: 'Outdoor concrete slabs', unit: 'm²', rate: 115, materials: 0.45, source: 'Yellow Pages slab guide, May 2026: $60–90/m² plain, $100–170/m² decorative.' },
-  { id: 'deck', group: 'outside', label: 'Decks on posts, hardwood', unit: 'm²', rate: 690, materials: 0.5, source: 'Rough figure.' },
+  { id: 'deck', group: 'outside', label: 'Decks on posts, hardwood', unit: 'm²', rate: 600, materials: 0.5, source: 'Yellow Pages decking guide, 2026: hardwood $350–700/m².' },
+  { id: 'balustrade', group: 'outside', label: 'Balustrades on decks over 1 m above the ground', unit: 'm', rate: 450, materials: 0.6, source: 'Rough figure: aluminium or timber, with a handrail; glass costs about twice as much.' },
   { id: 'alfresco', group: 'outside', label: 'Alfresco roof on posts, Colorbond, with gutters', unit: 'm²', rate: 650, materials: 0.55, source: 'Rough figure: posts, beams and a low-pitch Colorbond roof fixed to the house, $500–850/m²; the slab or deck under it is its own line.' },
   { id: 'alfresco-ceiling', group: 'outside', label: 'Alfresco ceiling, lined and painted', unit: 'm²', rate: 110, materials: 0.45, source: 'Rough figure: a fibre cement or plasterboard ceiling under the roof, painted.' },
   { id: 'pergola', group: 'outside', label: 'Pergola, posts, beams and rafters', unit: 'm²', rate: 350, materials: 0.5, source: 'Rough figure: treated pine or steel, $250–500/m² built.' },
@@ -170,7 +180,8 @@ export const STARTING_RATES = [
   { id: 'fence-paling', group: 'outside', label: 'Fences, timber paling, 1.8 m', unit: 'm', rate: 170, materials: 0.5, source: 'Rough figure for a lapped and capped paling fence.' },
   { id: 'fence-pool', group: 'outside', label: 'Pool fences, aluminium, 1.2 m, with a gate', unit: 'm', rate: 330, materials: 0.6, source: 'Rough figure; frameless glass costs two to three times as much.' },
   // Fees and allowances
-  { id: 'fees', group: 'fees', label: 'Engineer, certifier, BASIX, surveys and approvals', unit: 'item', rate: 14000, materials: 1, source: 'Rough allowance.' },
+  { id: 'fees', group: 'fees', label: 'Engineer, certifier, BASIX, surveys and approvals', unit: 'item', rate: 20000, materials: 1, source: 'Rough allowance: soil test, surveys, structural and stormwater engineers, BASIX and the certifier. More on a steep block. Design is its own line.' },
+  { id: 'design', group: 'fees', label: 'Design and drafting', unit: 'item', rate: 20000, materials: 1, source: 'Rough allowance for a building designer or draftsperson to draw the plans for approval and for the builder. An architect charges 8–15% of the build: put their fee here instead.' },
   { id: 'permit', group: 'fees', label: 'Owner-builder permit and course', unit: 'item', rate: 500, materials: 1, source: OB_PERMIT },
 ] as const satisfies readonly StartingRate[]
 
@@ -279,7 +290,7 @@ export const FINISH_GUIDE_SOURCE = 'co-architecture’s NSW 2026 cost calculator
  * What a one-off builder prices in the house itself that no line here counts yet, named in the
  * bridge from the estimate to the guide. There is no rate for any of them, so no figure each.
  */
-export const NOT_COUNTED = ['balustrades on decks and balconies', 'built-in joinery beyond the kitchen and wardrobes']
+export const NOT_COUNTED = ['balustrades on balconies and around voids', 'built-in joinery beyond the kitchen and wardrobes']
 
 /** What a guide is compared with: the house itself, so not site works, outside works or fees. */
 export const HOUSE_GROUPS: GroupId[] = ['prelims', 'floor', 'frame', 'roof', 'walls', 'openings', 'fitout', 'services']
@@ -296,7 +307,22 @@ export const SOURCES: { label: string; url: string }[] = [
   { label: 'Colorbond roofing costs, 2026 (Yellow Pages)', url: 'https://www.yellowpages.com.au/articles/roof-restoration-and-repairs/how-much-does-colorbond-roofing-cost' },
   { label: 'Concrete slab costs, 2026 (Yellow Pages)', url: 'https://www.yellowpages.com.au/articles/concrete-contractors/how-much-does-a-concrete-slab-cost' },
   { label: 'Concrete driveway costs, 2026 (Yellow Pages)', url: 'https://www.yellowpages.com.au/articles/concrete-contractors/how-much-does-a-concrete-driveway-cost' },
+  { label: 'Decking cost per m², 2026 (Yellow Pages)', url: 'https://www.yellowpages.com.au/articles/carpenters-and-joiners/decking-cost-per-m2' },
+  { label: 'Bricklaying costs, Wollongong (What’s the Damage)', url: 'https://whatsthedamage.com.au/bricklaying-cost-wollongong/' },
+  { label: 'Electrician costs, Wollongong (What’s the Damage)', url: 'https://whatsthedamage.com.au/electrician-cost-wollongong/' },
+  { label: 'Retaining wall costs, Wollongong (What’s the Damage)', url: 'https://whatsthedamage.com.au/retaining-wall-cost-wollongong/' },
+  { label: 'Plastering costs, Sydney (What’s the Damage)', url: 'https://whatsthedamage.com.au/plastering-cost-sydney/' },
+  { label: 'New home plumbing, NSW (Quote Yard)', url: 'https://www.thequoteyard.com.au/services/new-home-plumbing-nsw' },
 ]
+
+/** Each stair is priced as climbing at least this far, however little it climbs (m). */
+export const STAIR_LEAST_RISE = 0.75
+
+/** A stair whose rise can't be read is priced as a full flight of this (m). */
+export const STAIR_FULL_FLIGHT = 3
+
+/** The old per-stair rate (before December 2026) is this many metres of the rate per metre climbed. */
+export const STAIR_OLD_RISE = 3
 
 /** NSW owner-builder thresholds (nsw.gov.au, checked November 2026). */
 export const OWNER_BUILDER = {

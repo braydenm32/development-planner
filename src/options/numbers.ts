@@ -8,7 +8,7 @@ import type { CheckCounts } from '../checks/rules'
 import type { CheckTree, Pathway } from '../checks/types'
 import { checksFor } from '../checks/checksOf'
 import { feeContextOf } from '../costs/govFees'
-import { estimate } from '../costs/estimate'
+import { estimate, siteWorksOf } from '../costs/estimate'
 import { landQuantities } from '../landscape/calc'
 import { landFactsOf } from '../landscape/facts'
 import type { CostsData } from '../costs/model'
@@ -80,7 +80,14 @@ export function optionNumbers(
   // With the walls the cut and fill imply, as Costs counts them.
   // Paths, steps, beds and fences too, as the estimate counts them (src/costs/useEstimate.ts): the two totals are one figure.
   const land = plan.landscape?.length ? landFactsOf({ landscape: plan.landscape }, survey, earth.result.grid ?? terrain.grid) : []
-  const est = estimate({ ...designQuantities(plan, r, walls, impliedTotals(impliedWalls(survey, earth))), landscape: landQuantities(land) }, costs, feeContextOf(plan))
+  // The trees marked for removal too; the decks' height over the same finished ground.
+  const grid = earth.result.grid ?? terrain.grid
+  const est = estimate(
+    { ...designQuantities(plan, r, walls, impliedTotals(impliedWalls(survey, earth)), { grid, origin: survey.origin }), landscape: landQuantities(land) },
+    costs,
+    feeContextOf(plan),
+    siteWorksOf(trees.map(t => ({ id: t.id, type: 'tree', remove: t.remove }))),
+  )
   // The inputs the Checks panel gives its checks, so the sun and the planning maps' rows are counted here too.
   const sun = ctx.sun ?? keptSunFacts({ plan, boundary: survey.boundary, origin: survey.origin, ground: groundFor(terrain, earth), date: ctx.date ?? winterDay() })
   const c = checksFor({ plan, survey, terrain, earth, trees, sun, dem: ctx.dem ?? false, planning: ctx.planning ?? null })
