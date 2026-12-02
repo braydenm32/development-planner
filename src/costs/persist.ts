@@ -2,7 +2,7 @@
 // cloud saves carry them like the plan. Share links never do: their records are a fixed list
 // (SHARED_KINDS in worker/src/shares.ts) without it, so prices stay private.
 
-import { projectsNow, registerRecordKind } from '../projects/session'
+import { projectsNow, registerRecordKind, type Waiting } from '../projects/session'
 import { historyCanRestore } from '../projects/undoHistory'
 import { COSTS_KIND, emptyCosts, normalizeCosts, type CostsData } from './model'
 import { useCosts } from './store'
@@ -18,30 +18,41 @@ let save: ((value: CostsData, id?: string) => Promise<void>) | null = null
 let pending: { id: string; data: CostsData } | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
 
-/** Write the waiting change now. */
-export function flushCosts(): Promise<void> {
+/** Take the change waiting, if any, and stop its wait. */
+function take(): Waiting<CostsData> {
   clearTimeout(timer)
   const job = pending
   pending = null
-  return job && save ? save(job.data, job.id) : Promise.resolve()
+  return job && { id: job.id, value: job.data }
+}
+
+/** Write the waiting change now. */
+export function flushCosts(): Promise<void> {
+  const job = take()
+  return job && save ? save(job.value, job.id) : Promise.resolve()
 }
 
 /** Keep costs with each project. Call once the app starts; later calls do nothing. */
 export function startCostRecords() {
   if (started) return
   started = true
-  save = registerRecordKind<CostsData>(COSTS_KIND, value => {
-    // A change still waiting belongs to the project before.
-    void flushCosts()
-    applying = true
-    try {
-      useCosts.getState().load(normalizeCosts(value))
-    } finally {
-      applying = false
-    }
-    // The saved undo steps go back behind what opened.
-    historyCanRestore('costs')
-  })
+  save = registerRecordKind<CostsData>(
+    COSTS_KIND,
+    value => {
+      // A change still waiting belongs to the project before.
+      void flushCosts()
+      applying = true
+      try {
+        useCosts.getState().load(normalizeCosts(value))
+      } finally {
+        applying = false
+      }
+      // The saved undo steps go back behind what opened.
+      historyCanRestore('costs')
+    },
+    // Leaving the page writes the change waiting with everything else (session.ts leavePage).
+    { waiting: take },
+  )
   useCosts.subscribe((s, prev) => {
     if (applying || s.data === prev.data) return
     const id = projectsNow().currentId
@@ -51,12 +62,6 @@ export function startCostRecords() {
     clearTimeout(timer)
     timer = setTimeout(() => void flushCosts(), SAVE_DELAY)
   })
-  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-    window.addEventListener('pagehide', () => void flushCosts())
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') void flushCosts()
-    })
-  }
 }
 
 /** Whether costs say anything beyond the starting point: a choice, a rate, a quote or a share changed. */

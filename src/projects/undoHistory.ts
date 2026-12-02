@@ -16,7 +16,7 @@ import { normalizeSiteData, useSiteStore, type SiteData } from '../site/store'
 // Imported first so the order is up to date by the time a change here is saved (zustand calls
 // listeners in the order they subscribed).
 import { putBackOrder, quietly, undoOrderNow, type UndoKind } from '../shell/undoTarget'
-import { projectsNow, registerRecordKind, saveBesidePlan } from './session'
+import { projectsNow, registerRecordKind, saveBesidePlan, type Waiting } from './session'
 
 export const HISTORY_KIND = 'history'
 /** Steps kept each way. */
@@ -166,25 +166,26 @@ function restore(value: SavedHistory | undefined) {
   putBack()
 }
 
-const saveHistory = registerRecordKind<SavedHistory>(HISTORY_KIND, restore)
-
-/** Write the waiting history now. */
-export function flushHistory(): Promise<void> {
+/** Take the history waiting, if any, and stop its wait. */
+function takeHistory(): Waiting<SavedHistory> {
   clearTimeout(timer)
   const job = pending
   pending = null
+  return job && { id: job.id, value: job.value }
+}
+
+// Leaving the page writes the history waiting with everything else (session.ts leavePage).
+const saveHistory = registerRecordKind<SavedHistory>(HISTORY_KIND, restore, { waiting: takeHistory })
+
+/** Write the waiting history now. */
+export function flushHistory(): Promise<void> {
+  const job = takeHistory()
   return job ? saveHistory(job.value, job.id) : Promise.resolve()
 }
 
 // The history waiting goes in the same write as the plan it belongs to, whenever that is saved:
 // a reload within the second it would otherwise wait (after an Undo, say) keeps Redo.
-saveBesidePlan(id => {
-  if (pending?.id !== id) return null
-  clearTimeout(timer)
-  const value = pending.value
-  pending = null
-  return { [HISTORY_KIND]: value }
-})
+saveBesidePlan(id => (pending?.id === id ? { [HISTORY_KIND]: takeHistory()!.value } : null))
 
 function steps<T>(k: Kind<T>): SavedSteps<T> {
   const s = k.store.getState()
@@ -214,10 +215,3 @@ function changed(kind: UndoKind, s: Hist<unknown>, prev: Hist<unknown>) {
 }
 
 for (const n of NAMES) (KINDS[n].store as StoreApi<Hist<unknown>>).subscribe((s, prev) => changed(n, s, prev))
-
-if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-  window.addEventListener('pagehide', () => void flushHistory())
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') void flushHistory()
-  })
-}
