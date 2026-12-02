@@ -264,6 +264,22 @@ describe('adding the survey to a sketch with levels set as RLs', () => {
     expect(plan().areas.find(a => a.id === 'a1')).toEqual(before.areas.find(a => a.id === 'a1'))
     expect(plan().areas.find(a => a.id === 'drive2')).toEqual(before.areas.find(a => a.id === 'drive2'))
   })
+
+  it('and Undo after a later edit puts them back, with the street side, and keeps the edit', async () => {
+    const before = await sketchWithLevels()
+    const was = levels(before)
+    expect(before.checks).toMatchObject({ frontEdge: 0, rearEdge: 2 })
+    const done = replaceSurvey(plane())
+    ;(await review()).answer('centre')
+    await done
+    expect(plan().checks?.frontEdge).not.toBe(0)
+    usePlan.getState().commit(p => ({ ...p, rooms: p.rooms.map(r => (r.id === 'r1' ? { ...r, name: 'Carport' } : r)) }))
+    await undo()
+    expect(levels(plan())).toEqual(closeTo(was))
+    expect(plan().checks).toMatchObject({ frontEdge: 0, rearEdge: 2 })
+    expect(plan().rooms.find(r => r.id === 'r1')?.name).toBe('Carport')
+    expect(plan().areas.find(a => a.id === 'drive2')).toEqual(before.areas.find(a => a.id === 'drive2'))
+  })
 })
 
 describe('Replace survey, from a floor far off the ground', () => {

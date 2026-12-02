@@ -3,7 +3,7 @@
 // Undo after; and the start screen's two ways in. Saves go through the Projects write queue
 // (src/projects), so they never race.
 
-import { emptyPlan, sortedLevels, type Plan } from '../plan/model'
+import { emptyPlan, floorRL, sortedLevels, type Plan } from '../plan/model'
 import { defaultPlacement } from '../plan/placement'
 import { usePlan } from '../plan/store'
 import { freeName, nameFromFile, nameInProjectFile } from '../projects/ops'
@@ -13,7 +13,7 @@ import { droppedWords } from '../share/readable'
 import { costsSummary } from '../costs/model'
 import { moveSiteData, siteDataOffBlock, useSiteStore } from '../site/store'
 import { isSketch, sketchAround, sketchSurvey, type SketchBlock } from '../start/sketch'
-import { centreOnBlock, fitOnBlock, houseMove, moveOntoBlock, placeOnSketch, type Site } from './align'
+import { centreOnBlock, fitOnBlock, houseMove, moveOntoBlock, placeOnSketch, shiftLevels, type Site } from './align'
 import { PickLayersError, readFile, readSite, type OpenedFile } from './files'
 import { CHECK_LAYERS, demReadBack, readBackLine } from './readBack'
 import { newPlanReview, planReview, projectReview, surveyReview } from './review'
@@ -24,6 +24,7 @@ import type { ProjectMeta } from '../projects/types'
 import { planBounds } from '../plan/ops'
 import { usePhoneMode } from '../phone/device'
 import { streetSideOf, withStreetSide } from '../plan/streetSide'
+import { checkSettingsOf } from '../checks/councils'
 import { askStreetSide } from '../start/streetQuestion'
 
 // ---------------------------------------------------------------------------
@@ -241,7 +242,10 @@ export async function replaceSurvey(next: SavedProject): Promise<void> {
   // The survey it replaces is kept (a sketch isn't worth keeping).
   await projectActions.saveSurvey(next, old && !isSketch(old) ? old : before.previous)
   const siteBefore = useSiteStore.getState().data
+  // How far the levels set as RLs moved with the floor, so Undo can move them back.
+  let dz = 0
   if (choice === 'centre' && moved && current && usePlan.getState().plan === current) {
+    dz = floorRL(moved) - floorRL(current)
     setPlan(moved)
     usePlan.getState().requestFit()
     if (siteOff && siteBefore === site) useSiteStore.getState().commit(d => moveSiteData(d, houseMove(current.placement, moved.placement)))
@@ -257,6 +261,7 @@ export async function replaceSurvey(next: SavedProject): Promise<void> {
   }
   if (!isSketch(next) && plan()?.checks?.frontEdge === undefined) askStreetSide(id)
   const after = plan()
+  const sideMoved = after?.checks?.frontEdge !== current?.checks?.frontEdge || after?.checks?.rearEdge !== current?.checks?.rearEdge
   // The toast's Undo and the top bar's (./fileUndo.ts) both put it back, once.
   let undone = false
   const putBack = async () => {
@@ -269,7 +274,12 @@ export async function replaceSurvey(next: SavedProject): Promise<void> {
     if (before.plan && now && after !== before.plan) {
       // Nothing drawn since: the plan and its history go back to just before, as if it never happened.
       if (now === after) usePlan.setState({ plan: before.plan, past: before.history, future: [] })
-      else setPlan({ ...now, placement: before.plan.placement })
+      else {
+        // Later edits stay; what the replace changed goes back: the floor, the levels set as RLs that
+        // moved with it (not a later floor change, which moved none), and the street side it renumbered.
+        const side = sideMoved ? { checks: { ...checkSettingsOf(now.checks), frontEdge: before.plan.checks?.frontEdge, rearEdge: before.plan.checks?.rearEdge } } : {}
+        setPlan(shiftLevels({ ...now, placement: before.plan.placement, ...side }, -dz))
+      }
       usePlan.getState().requestFit()
     }
     if (siteAfter !== siteBefore && useSiteStore.getState().data === siteAfter) useSiteStore.getState().commit(() => siteBefore)
