@@ -96,6 +96,15 @@ export function readSketchSize(width: string, depth: string, fall: string, stree
   return { width: w, depth: d, fall: f, ...side, street }
 }
 
+/**
+ * The block a starter house goes on: the size typed when it reads, else the rough sheet, with the
+ * street side and fall picked either way. Throws, as readSketchSize does, when a fall can't be read.
+ */
+export function starterBlock(width: string, depth: string, fall: string, street: StreetSide, cross = ''): SketchBlock {
+  const bad = sketchProblems(width, depth, fall, cross)
+  return bad.width || bad.depth ? readSketchSize('', '', fall, street, cross) : readSketchSize(width, depth, fall, street, cross)
+}
+
 /** Which way a sketch block falls, as the start screen asks it: one way, or two (front to back and side to side). */
 export type FallWay = 'flat' | 'front' | 'back' | 'left' | 'right' | 'both'
 

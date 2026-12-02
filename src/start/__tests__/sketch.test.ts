@@ -5,7 +5,7 @@ import { parseDxf } from '../../lib/dxf'
 import { isLevel, slopeText } from '../../components/siteWords'
 import { streetSideLabel, streetUnsetNote } from '../../phone/streetSideWords'
 import { guessCount, madeBlock } from '../../site/layersSeen'
-import { chipFit, aboveStreet, describeSketch, fallChoiceOf, fallNumbers, FLAT, ROUGH_SIZE, sketchDxf, readSketchSize, sketchGround, sketchName, sketchProblems, sketchSurvey, SKETCH_DATUM, type SketchBlock } from '../sketch'
+import { chipFit, aboveStreet, describeSketch, fallChoiceOf, fallNumbers, FLAT, ROUGH_SIZE, sketchDxf, readSketchSize, sketchGround, sketchName, sketchProblems, sketchSurvey, SKETCH_DATUM, starterBlock, type SketchBlock } from '../sketch'
 
 const block = (b: Partial<SketchBlock> = {}): SketchBlock => ({ width: 15, depth: 30, fall: 0, street: 'S', ...b })
 
@@ -81,6 +81,17 @@ describe('a sketch block', () => {
     expect(sketchProblems('', '', '')).toEqual({})
     // A sheet with no size still can't take an absurd fall.
     expect(sketchProblems('', '', '999')).toEqual({ fall: 'The fall needs to be within 30 m.' })
+  })
+
+  it('puts a starter house on the size typed, else the rough sheet, keeping the street and fall picked', () => {
+    expect(starterBlock('15', '30', '-2', 'N', '1')).toEqual({ width: 15, depth: 30, fall: -2, cross: 1, street: 'N' })
+    // A size half typed or wrong: the rough sheet, still facing the street picked and falling as picked.
+    expect(starterBlock('15', '', '-2', 'N')).toEqual({ ...ROUGH_SIZE, fall: -2, street: 'N', rough: true })
+    expect(starterBlock('abc', '30', '', 'E', '-1')).toEqual({ ...ROUGH_SIZE, fall: 0, cross: -1, street: 'E', rough: true })
+    expect(starterBlock('', '', '', 'W')).toEqual({ ...ROUGH_SIZE, fall: 0, street: 'W', rough: true })
+    // A fall that can't be read is marked on the screen, not guessed.
+    expect(() => starterBlock('15', '30', '45', 'S')).toThrow(/fall/)
+    expect(() => starterBlock('', '', '', 'S', 'x')).toThrow(/side to side/)
   })
 })
 

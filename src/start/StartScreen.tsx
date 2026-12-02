@@ -21,7 +21,7 @@ import { startFromHouse } from '../starters/flow'
 import { StarterCards } from '../starters/StarterCards'
 import { FallArt, FallPicker } from './FallPicker'
 import { FALL_NOTE } from './fallWords'
-import { fallNumbers, FLAT, readSketchSize, startDefaults, ROUGH_SIZE, SKETCH_FIELDS, sketchProblems, type FallChoice, type SketchField, type StreetSide } from './sketch'
+import { fallNumbers, FLAT, readSketchSize, startDefaults, ROUGH_SIZE, SKETCH_FIELDS, sketchProblems, starterBlock, type FallChoice, type SketchField, type StreetSide } from './sketch'
 
 interface Props {
   /** Into the project open now (one without a survey yet), or a new project. */
@@ -137,11 +137,20 @@ export function StartScreen({ into, onCancel, cancelLabel }: Props) {
     startSketch(block, into, name).catch((e: unknown) => setSketchError((e as Error)?.message || 'The sketch block couldn’t be made.'))
   }
 
-  // A starter house goes on a sketch block: the one typed above when it reads, else the rough sheet.
+  // A starter house goes on a sketch block: the size typed above when it reads, else the rough
+  // sheet, with the street side and fall picked either way. A fall that can't be read is marked
+  // first, as Start sketching marks it.
   const fromHouse = (id: string) => {
+    setSketchError(null)
     const { fall: f, cross } = fallNumbers(fall)
-    const typed = Object.keys(sketchProblems(width, depth, f, cross)).length ? undefined : readSketchSize(width, depth, f, street, cross)
-    startFromHouse(id, { block: typed, into, name }).catch((e: unknown) => setSketchError((e as Error)?.message || 'The house couldn’t be put on a block.'))
+    const bad = sketchProblems(width, depth, f, cross)
+    if (bad.fall || bad.cross) {
+      setProblems(bad)
+      const first = SKETCH_FIELDS.find(k => bad[k])
+      if (first) boxes.current[first]?.focus()
+      return
+    }
+    startFromHouse(id, { block: starterBlock(width, depth, f, street, cross), into, name }).catch((e: unknown) => setSketchError((e as Error)?.message || 'The house couldn’t be put on a block.'))
   }
 
   /** What marks a number box as wrong and ties it to its reason; typing in it again clears the mark. */
