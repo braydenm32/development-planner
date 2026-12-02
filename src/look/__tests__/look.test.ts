@@ -4,7 +4,9 @@
 import { describe, expect, it } from 'vitest'
 import { lookOf, pickQuality } from '../quality'
 import { fogRange, skyColours } from '../sky'
-import { groundShade, SHADE_DEPTH } from '../groundShade'
+import { footprintSegments, groundShade, SHADE_DEPTH } from '../groundShade'
+import { garageFloor } from '../../plan/__tests__/fixtures'
+import { addLevelBelow } from '../../plan/ops'
 
 describe('picture quality', () => {
   const computer = { phone: false, cores: 8, memoryGB: 16 }
@@ -68,5 +70,11 @@ describe('the shade where the house meets the ground', () => {
   })
   it('leaves the ground alone with no house', () => {
     expect([...groundShade([1, 1, 2, 2], [])]).toEqual([1, 1])
+  })
+  it('takes the house’s outside walls, with an empty level added below it', () => {
+    const plan = garageFloor()
+    const below = addLevelBelow(plan).plan
+    expect(footprintSegments(plan, [1000, 1000]).length).toBe(7)
+    expect(footprintSegments(below, [1000, 1000])).toEqual(footprintSegments(plan, [1000, 1000]))
   })
 })

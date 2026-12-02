@@ -118,9 +118,11 @@ export function buildWalkMap(plan: Plan, origin: Vec2, ground?: (p: Vec2) => num
   const turn = (d: Vec2): Vec2 => sub(site(d), site([0, 0]))
   const levels: WalkLevel[] = []
   const sorted = sortedLevels(plan)
-  sorted.forEach((level, i) => {
+  sorted.forEach(level => {
     const walls = houseWalls(plan.walls.filter(w => w.level === level.id))
     if (!walls.length) return
+    // The lowest level walked is the one on the ground, though an empty level may sit below it.
+    const first = !levels.length
     const rl = floorRL(plan, level.id)
     const polys = wallPolygons(walls)
     const solids: WalkSolid[] = []
@@ -145,7 +147,7 @@ export function buildWalkMap(plan: Plan, origin: Vec2, ground?: (p: Vec2) => num
     const floors: WalkFloor[] = outlines.map(o => ({ pts: o.map(site), holes: holes.filter(h => h.every(p => inside(p, o.map(site)))), rl }))
     const areas: WalkLevel['areas'] = []
     // Those that go with the site are with the first level walked, on the ground.
-    for (const a of plan.areas.filter(x => (x.site ? !levels.length : x.level === level.id))) {
+    for (const a of plan.areas.filter(x => (x.site ? first : x.level === level.id))) {
       const kind = areaKind(a)
       const pts = a.pts.map(site)
       areas.push({ name: a.name.trim() || 'Outdoor area', pts })
@@ -174,12 +176,12 @@ export function buildWalkMap(plan: Plan, origin: Vec2, ground?: (p: Vec2) => num
         doors.push({ at: site(mid), inward: turn(scale(n, left ? 1 : -1)) })
       }
     }
-    if (i === 0) {
+    if (first) {
       // Retaining walls stand on the ground outside.
       const rWalls = plan.walls.filter(w => isRetaining(w))
       for (const p of wallPolygons(rWalls).values()) solids.push(solid(p.map(site)))
     }
-    levels.push({ id: level.id, name: level.name, rl, height: level.height, solids, floors, rooms, areas, outlines: outlinesSite, outside: i === 0, doors })
+    levels.push({ id: level.id, name: level.name, rl, height: level.height, solids, floors, rooms, areas, outlines: outlinesSite, outside: first, doors })
   })
   return { levels, ground, boundary }
 }

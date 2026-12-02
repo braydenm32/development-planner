@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../lib/geom'
 import { garageFloor } from '../../plan/__tests__/fixtures'
 import type { Plan, Wall } from '../../plan/model'
+import { addLevelBelow } from '../../plan/ops'
 import { buildWalkMap, changeLevel, collides, EYE, eyeRL, floorAt, moveBy, placeAt, placeWords, startSpot } from '../walk'
 
 // The fixtures' placement puts the house frame 5 m east of the origin (e 1005, n 1000).
@@ -164,5 +165,28 @@ describe('upper floors and going up and down', () => {
     const m = buildWalkMap(p, ORIGIN)
     expect(floorAt(m, 1, site([6.3, 2]))).toBeNull()
     expect(floorAt(m, 1, site([8.5, 2]))).toBe(87)
+  })
+})
+
+describe('an empty level below the house', () => {
+  // A level just added below, with nothing drawn on it yet, and a retaining wall out in the yard.
+  const { plan } = addLevelBelow({
+    ...garageFloor(),
+    walls: [...garageFloor().walls, { id: 'rw', level: 'level_ground', a: [-1, 17], b: [11, 17], thickness: 0.2, kind: 'retaining' }],
+  })
+  const boundary = [site([-2, -2]), site([14, -2]), site([14, 20]), site([-2, 20])]
+  const map = buildWalkMap(plan, ORIGIN, () => 83, boundary)
+
+  it('leaves the house’s lowest level on the ground: you can step outside', () => {
+    expect(map.levels.map(l => [l.name, l.outside])).toEqual([['Ground floor', true]])
+    const yard = site([9.05, 15])
+    expect(floorAt(map, 0, yard)).toBe(83)
+    expect(placeAt(map, 0, yard)).toBe('Outside')
+    expect(moveBy(map, 0, site([9.05, 12.5]), [0, 3])[1]).toBeGreaterThan(15)
+  })
+
+  it('keeps the retaining walls in the way', () => {
+    expect(collides(map.levels[0], site([5, 17]))).toBe(true)
+    expect(moveBy(map, 0, site([5, 15]), [0, 4])[1]).toBeLessThan(16.9)
   })
 })
