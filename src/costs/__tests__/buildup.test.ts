@@ -1,5 +1,4 @@
-// Lines built up from what they are made of (src/costs/buildup): the registry with a stub for every
-// trade, the outside walls worked out by hand on a made-up house, a quote and a project's own flat
+// Lines built up from what they are made of (src/costs/buildup): the registry of trades, the outside walls worked out by hand on a made-up house, a quote and a project's own flat
 // rate winning, prices changed for a project, and every other line left exactly as it was.
 // Made-up houses only.
 

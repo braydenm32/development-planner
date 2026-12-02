@@ -10,7 +10,7 @@ materials and labour split taken from the components. `cladding.ts` is the worke
   `roofGeometry`, `planarFaces`; never copy geometry. If `q` lacks something, add one field to
   `designQuantities` (as `outsideOpenings` was) and leave the existing fields as they are. Keep it
   cheap: it runs with the estimate's quantities (quantitiesFor, memoised by plan), never mid-drag.
-- `src/costs/buildup/<trade>.ts`: the stub is already registered in `index.ts`. Fill in:
+- `src/costs/buildup/<trade>.ts`, registered in `index.ts` (add a new trade at the end of `TRADES`). It has:
   - `rates`: the flat rate ids whose lines it builds up (`'wall-brick'` …). Listing a rate here
     hides its flat rate in More › Rates (unless a project changed it) and shows the prices instead.
   - `prices`: a `P` object of `StartingPrice`s, ids starting with the trade's short name
@@ -45,6 +45,6 @@ A price used twice in a line needs its own `id` (5th argument). End every trade'
 2. Each component's amount is qty × price; they add up to the line; rate × qty = estimate.
 3. Nothing else moves: every line outside your trade identical with and without the take-off
    (see `nothing else moves` in `__tests__/buildup.test.ts`).
-4. The registry test in `__tests__/buildup.test.ts` expects stubs to have no rates or prices:
-   take your trade out of that list.
+4. The registry test in `__tests__/buildup.test.ts` lists every trade and expects each to have
+   rates and prices: add a new trade's id there.
 Never put real lot data in a test: use `src/plan/__tests__/fixtures.ts` or the example project.

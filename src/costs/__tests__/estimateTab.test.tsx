@@ -53,19 +53,17 @@ describe('Review › Estimate', () => {
   const html = renderToStaticMarkup(<EstimateTab />)
 
   it('has one headline, and the other figure as a cross-check that says what to make of it (HO-08)', () => {
-    // With the lines corrected one by one in December 2026 the example's house came a little under
-    // the guide for a new house at a mid finish (its low end, $3,000 per m²); with its lines priced
-    // from what they are made of it sits about on that low end, and moves a little as each trade is
-    // built up. Whichever side it falls, the sentence says what to make of it.
-    expect(e.against === 'under' || e.against === 'in').toBe(true)
+    // Priced from what each trade is made of (December 2026), the example's house comes under the
+    // guide for a new house at a mid finish (its low end, $3,000 per m²): a build-up counts only
+    // what it names. The sentence says what to make of that.
+    expect(e.against).toBe('under')
     expect(e.housePerM2!).toBeGreaterThan(2700)
-    expect(e.housePerM2!).toBeLessThan(3300)
+    expect(e.housePerM2!).toBeLessThan(2900)
     expect(html).toContain(`<div class="ce-big tnum">${money(e.total)}</div>`)
     expect(html.split('ce-big').length - 1).toBe(1)
     const t = text(html)
-    expect(t).toContain(`Cross-check A new house at a mid finish ${shortMoney(e.guide!.low)} to ${shortMoney(e.guide!.high)} The estimate is ${e.against === 'in' ? 'within' : 'under'} it`)
-    if (e.against === 'under') expect(t).toContain('Treat the estimate as a floor, not a budget.')
-    else expect(t).toContain('within the 2026 NSW guide for a new house at a mid finish')
+    expect(t).toContain(`Cross-check A new house at a mid finish ${shortMoney(e.guide!.low)} to ${shortMoney(e.guide!.high)} The estimate is under it`)
+    expect(t).toContain('Treat the estimate as a floor, not a budget.')
     expect(t).not.toContain('From quantities')
   })
 
