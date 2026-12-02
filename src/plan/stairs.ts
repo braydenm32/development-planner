@@ -113,13 +113,6 @@ export function stairContains(s: Stair, p: Vec2): boolean {
   return pointInPolygon(p[0], p[1], stairLayout(s).outline)
 }
 
-/** The 2R + G rule of thumb for a comfortable stair, in metres. */
-export function stairComfort(s: Stair): { value: number; ok: boolean } {
-  const r = s.rise / riserCount(s.rise)
-  const value = 2 * r + s.going
-  return { value, ok: value >= 0.55 && value <= 0.7 }
-}
-
 // ---------------------------------------------------------------------------
 // The levels a stair joins
 

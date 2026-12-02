@@ -31,7 +31,7 @@ import { boundaryClearances, defaultPlacement } from '../../plan/placement'
 import { earthworksBarriers, earthworksPlatforms, piersGroundNote } from '../../plan/platforms'
 import { exposedHeight, highSideBearing, retainingProfile, retainingProfiles, RETAINING_FREEBOARD } from '../../plan/retaining'
 import { defaultGables, levelOutlines, roofGeometry } from '../../plan/roof'
-import { riserCount, stairComfort, stairCounts, stairLayout } from '../../plan/stairs'
+import { riserCount, stairCounts, stairLayout, stairRules } from '../../plan/stairs'
 import { buildPrintModel, DEFAULT_PRINT, fitsBed, type PrintModel, type PrintSettings } from '../../print/build'
 import { planSetPdf, type Paper, type PlanSetInput } from '../../share/plans'
 import { daPackPdf, type DaPackInput } from '../../da/pack'
@@ -1175,6 +1175,8 @@ describe('suspects raised by the simulated users', () => {
 describe('stairs: risers, treads, length and 2R + G', () => {
   const plan = syntheticPlan()
   const s = (patch: Partial<Stair> = {}): Stair => ({ ...newStair(plan, L0, [1, 1], 90, { shape: 'straight', width: 0.9, turn: 'left' }), ...patch })
+  /** The 2R + G check the stair panel shows. */
+  const twoRG = (st: Stair) => stairRules(st).find(r => r.id === 'twoRG')!
 
   it('default rise is ceiling height + 300 mm floor structure: 3.000 m', () => {
     expect(defaultRise(plan, L0)).toBeCloseTo(2.7 + 0.3, 9)
@@ -1194,19 +1196,20 @@ describe('stairs: risers, treads, length and 2R + G', () => {
   })
 
   it('2R + G: 2 × 187.5 + 250 = 625 mm, inside the 550–700 mm comfort range', () => {
-    const c = stairComfort(s())
+    const c = twoRG(s())
     expect(c.value).toBeCloseTo(2 * 0.1875 + 0.25, 12)
     expect(Math.round(c.value * 1000)).toBe(625)
+    expect(c.range).toEqual([0.55, 0.7])
     expect(c.ok).toBe(true)
-    expect(stairComfort(s({ going: 0.18 })).ok).toBe(true) // 555 mm
-    expect(stairComfort(s({ going: 0.17 })).ok).toBe(false) // 545 mm
-    expect(stairComfort(s({ going: 0.33 })).ok).toBe(false) // 705 mm
+    expect(twoRG(s({ going: 0.18 })).ok).toBe(true) // 555 mm
+    expect(twoRG(s({ going: 0.17 })).ok).toBe(false) // 545 mm
+    expect(twoRG(s({ going: 0.33 })).ok).toBe(false) // 705 mm
   })
 
   it('rounding: risers show to 0.1 mm, "16 × 187.5 mm", so they add up to the rise and to 2R + G = 625 mm', () => {
     expect(stairCounts(s()).risers).toBe('16 × 187.5 mm')
     expect(stairCounts(s()).treads).toBe('15 × 250 mm')
-    expect(Math.round(stairComfort(s()).value * 1000)).toBe(625)
+    expect(Math.round(twoRG(s()).value * 1000)).toBe(625)
     // Re-adding the shown figures gives the same: 2 × 187.5 + 250 = 625 and 16 × 187.5 = 3000 mm, the rise.
     expect(2 * 187.5 + 250).toBe(625)
     expect(16 * 187.5).toBe(3000)

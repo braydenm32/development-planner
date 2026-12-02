@@ -169,12 +169,6 @@ export function roomsMadeNote(before: Pick<Plan, 'rooms'>, after: Pick<Plan, 'ro
     : `The walls close round ${made.length} spaces, so they’re rooms now. Select one to name it and pick its type.`
 }
 
-/** Whether a change gave the house its first floor: no closed outline on any level before, one after (the plan then zooms to the house). */
-export function closesFirstOutline(before: Plan, after: Plan): boolean {
-  const closed = (p: Plan) => p.levels.some(l => spacesOn(p, l.id).length > 0)
-  return !closed(before) && closed(after)
-}
-
 // ---------------------------------------------------------------------------
 // The Rectangle room tool
 

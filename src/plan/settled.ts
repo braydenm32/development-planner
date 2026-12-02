@@ -114,7 +114,11 @@ useCalcMode.subscribe(catchUpNow)
  */
 export const useHeld = create<{ plan: Plan | null }>(() => ({ plan: null }))
 
-/** Outside React: the plan the slow working-out reads now. */
+/**
+ * Outside React: the plan the slow working-out reads now. useSettledPlan's twin for the tests (the
+ * app itself calls useSettledPlan), giving what it gives for the plan being drawn: change the two
+ * together.
+ */
 export function settledPlanNow(): Plan | null {
   const s = usePlan.getState()
   const held = useHeld.getState().plan

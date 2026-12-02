@@ -1,10 +1,9 @@
-// Rooms that make themselves when walls close round a space (CB-05), the Rectangle room tool's
-// walls (HO-27, CB-17) and the first outline that zooms the plan to the house (HO-09). Uses made-up
-// plans only.
+// Rooms that make themselves when walls close round a space (CB-05) and the Rectangle room tool's
+// walls (HO-27, CB-17). Uses made-up plans only.
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../lib/geom'
-import { closesFirstOutline, labelSpot, nextRoomName, rectangleWalls, rectSizeKey, roomsForNewSpaces, roomsMadeNote, typedRectangle } from '../autoRooms'
+import { labelSpot, nextRoomName, rectangleWalls, rectSizeKey, roomsForNewSpaces, roomsMadeNote, typedRectangle } from '../autoRooms'
 import { faceAround, planarFaces } from '../geometry'
 import { emptyPlan, normalizePlan, type Plan } from '../model'
 import { addLevelAbove, addWall, deleteSelection, moveJoint, moveWall } from '../ops'
@@ -249,16 +248,6 @@ describe('the Rectangle room tool', () => {
     expect(typedRectangle('4000', [1, 1], [5, 5])).toBeNull()
     expect(typedRectangle('4000x', [1, 1], [5, 5])).toBeNull()
     expect(typedRectangle('0x3000', [1, 1], [5, 5])).toBeNull()
-  })
-})
-
-describe('the first outline', () => {
-  it('is the change that closes the house’s first space, and no later one', () => {
-    const open = BOX.slice(0, 3).reduce((p, a, i) => addWall(p, L, a, BOX[i + 1], EXT), blank())
-    const closed = addWall(open, L, BOX[3], BOX[4], EXT)
-    expect(closesFirstOutline(blank(), open)).toBe(false)
-    expect(closesFirstOutline(open, closed)).toBe(true)
-    expect(closesFirstOutline(closed, rectangleWalls(closed, L, [10, 0], [14, 4], EXT))).toBe(false)
   })
 })
 
