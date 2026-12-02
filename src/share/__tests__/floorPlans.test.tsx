@@ -1,7 +1,7 @@
 // The PDF's floor plan sheets: fitted to the house (outdoor areas don't shrink it), every floor
-// and the roof at one scale, a scale that can be picked, labels kept off each other, and a
-// section the plan shows under it offered as a section line. The made-up test garage on the
-// tilted-plane test block.
+// and the roof at one scale, a scale that can be picked, labels kept off each other, and the
+// section the strip under the plan shows offered as a section line. The made-up test garage on
+// the tilted-plane test block.
 
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -11,12 +11,14 @@ import { planeSurvey } from '../../lib/__tests__/fixtures'
 import { parseDxf } from '../../lib/dxf'
 import { analyzeLayers, guessRoles } from '../../lib/survey'
 import { garageFloor } from '../../plan/__tests__/fixtures'
+import type { Vec2 } from '../../lib/geom'
 import type { Plan } from '../../plan/model'
 import { addRoof, addWall } from '../../plan/ops'
 import { usePlan } from '../../plan/store'
 import { readSite } from '../../safety/files'
 import { useSafety } from '../../safety/store'
-import { keepStripSection, stripCut } from '../../sectionStrip/keep'
+import { keepStripSection } from '../../sectionStrip/keep'
+import { useSectionStrip } from '../../sectionStrip/useSectionStrip'
 import { planPages } from '../pages'
 import { autoFloorScale, floorScaleCutOff, floorScaleOf, planSetPdf, sheetFrame, type PlanSetInput } from '../plans'
 
@@ -61,6 +63,18 @@ function scales(pdf: string): Record<string, number> {
     if (m) out[shown[i - 4]] = Number(m[1])
   })
   return out
+}
+/** The live section strip's cut line on the plan, drawn at 1 px a metre in the house frame. */
+function StripCut({ plan }: { plan: Plan }) {
+  const strip = useSectionStrip({ shows: true, plan, survey, terrain, S: p => p, toHouse: () => [0, 0], k: 1, width: 800, left: 0, right: 0, projectKey: null, editable: false, handles: false, phone: false, onUp: () => {} })
+  return <svg>{strip.over}</svg>
+}
+/** Where the strip under the plan cuts it (m, house frame), as it draws its line. */
+function shownCut(plan: Plan): [Vec2, Vec2] {
+  const m = /<line class="line" x1="([^"]+)" y1="([^"]+)" x2="([^"]+)" y2="([^"]+)"/.exec(renderToStaticMarkup(<StripCut plan={plan} />))
+  if (!m) throw new Error('The strip draws no cut')
+  const [x1, y1, x2, y2] = m.slice(1).map(Number)
+  return [[x1, y1], [x2, y2]]
 }
 /** Where a line of text was put on the paper (mm), the first time it appears after `from`. */
 function at(pdf: string, label: string, from = 0): [number, number] {
@@ -157,10 +171,14 @@ describe('Share › Plans', () => {
     expect(html).toContain('Use the live section under the plan')
     expect(html).not.toContain('Sections<span class="muted"> (not drawn yet)')
 
-    const line = keepStripSection(survey, null)!
+    const shown = shownCut(before)
+    const line = keepStripSection(survey, terrain, null)!
     const after = usePlan.getState().plan!
     expect(line.label).toBe('A')
-    expect([line.a, line.b]).toEqual([stripCut(before, survey, null).a, stripCut(before, survey, null).b])
+    // The line kept is the section the strip shows: down the way this block falls across the
+    // house, 27° off its long side, not along that side (a line with one x).
+    expect([line.a, line.b]).toEqual(shown)
+    expect(Math.abs(line.a[0] - line.b[0])).toBeGreaterThan(5)
     expect(planPages(after).find(x => x.key === 'section')!.drawn).toBe(true)
     expect(panel(after)).not.toContain('Use the live section under the plan')
     // One step of Undo takes it away again.

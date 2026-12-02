@@ -79,9 +79,9 @@ function Sections({ d }: { d: Loaded }) {
   // The live section's cut (this viewer's own, src/sectionStrip), and whether a section line already runs along it.
   const project = projectsNow().opened?.id ?? null
   const moved = useStrip(s => (project ? s.cuts[project] : undefined))
-  const liveKept = !!sectionAlong(d.plan, moved ?? stripCut(d.plan, d.survey, project))
+  const liveKept = !!sectionAlong(d.plan, moved ?? stripCut(d.plan, d.survey, d.terrain, project))
   const keepLive = () => {
-    const line = keepStripSection(d.survey, project)
+    const line = keepStripSection(d.survey, d.terrain, project)
     if (line) showDrawing({ kind: 'section', id: line.id })
   }
   const large = useSections(s => s.large)

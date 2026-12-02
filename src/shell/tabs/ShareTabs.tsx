@@ -44,7 +44,7 @@ export function PlansTab() {
           <FloorScaleSelect {...pdf} onFloorScale={floorScale => changePrintPrefs({ floorScale })} />
         </div>
         <PlansContents>
-          <PdfPages plan={d.plan} survey={d.survey} leaveOut={printPrefs.leaveOut} onLeaveOut={leaveOut => changePrintPrefs({ leaveOut })} furniture={furniture} />
+          <PdfPages plan={d.plan} survey={d.survey} terrain={d.terrain} leaveOut={printPrefs.leaveOut} onLeaveOut={leaveOut => changePrintPrefs({ leaveOut })} furniture={furniture} />
         </PlansContents>
         <DaPackPointer />
       </>
