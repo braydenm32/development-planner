@@ -65,8 +65,8 @@ function commandAt(entry: Entry, place: Place): string | null {
   return area && tab ? `${area.label} › ${tab.label}${part ? ` › ${part.label}` : ''}` : null
 }
 
-/** An entry's extra words: by its id, and for a tab also by `area/tab` (Design › Walls and Design › Ground › Retaining walls share the id `walls`). */
-const moreWords = (entry: Entry, place: Place): string[] => [...(MORE_WORDS[entry.id] ?? []), ...(place.kind === 'tab' ? (MORE_WORDS[`${place.area.id}/${entry.id}`] ?? []) : [])]
+/** An entry's extra words, by its id. */
+const moreWords = (entry: Entry): string[] => MORE_WORDS[entry.id] ?? []
 
 /** The search index for the menu, with each feature named as features.json names it. */
 export function buildIndex(features: Feature[]): SearchItem[] {
@@ -87,7 +87,7 @@ export function buildIndex(features: Feature[]): SearchItem[] {
       action: entry.action,
       run: entry.run,
       shortcut: entry.shortcut,
-      tiers: [words(entry.label), words([...(entry.keywords ?? []), ...moreWords(entry, place)].join(' ')), words(entry.features.map(f => names.get(f) ?? '').join(' '))],
+      tiers: [words(entry.label), words([...(entry.keywords ?? []), ...moreWords(entry)].join(' ')), words(entry.features.map(f => names.get(f) ?? '').join(' '))],
     })
   }
   // The parts of Design's combined tabs (Ground's Retaining walls, Interior's Finishes…) are places too:

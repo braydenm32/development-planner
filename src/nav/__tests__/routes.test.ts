@@ -966,7 +966,7 @@ describe('⌘K search', () => {
     expect(found('underlay', 'tab:site/features')).toBe(true)
     expect(found('bedroom', 'more:rooms')).toBe(true)
     // Every word list points at a real entry, and every lead at a real result.
-    const ids = new Set(index.flatMap(i => [i.entry.id, ...(i.place.kind === 'tab' ? [`${i.place.area.id}/${i.entry.id}`] : [])]))
+    const ids = new Set(index.map(i => i.entry.id))
     const keys = new Set(index.map(i => i.key))
     expect(Object.keys(MORE_WORDS).filter(id => !ids.has(id))).toEqual([])
     expect(Object.values(LEADS).filter(k => !keys.has(k))).toEqual([])
