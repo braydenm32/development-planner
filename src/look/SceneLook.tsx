@@ -7,6 +7,7 @@ import { useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { usePhotoView } from '../photoview/store'
+import { useRestores } from './contextRestored'
 import { fogRange, skyColours, type SkyColours } from './sky'
 import { setSkyReflection } from './reflection'
 import { useSunElevation } from './sunElevation'
@@ -39,6 +40,8 @@ export function SceneLook({ span }: { span: number }) {
   const elevation = useSunElevation()
   const photo = usePhotoView(s => s.active)
   const colours = skyColours(elevation)
+  // The reflection is drawn by the graphics card, so it's made again when the card gives the view back.
+  const restores = useRestores(gl.domElement)
 
   const sky = useMemo(() => {
     const background = skyTexture(colours)
@@ -47,9 +50,9 @@ export function SceneLook({ span }: { span: number }) {
     const env = pmrem.fromEquirectangular(background).texture
     pmrem.dispose()
     return { background, env }
-    // The colours are strings: a new sky only when one changes.
+    // The colours are strings: a new sky only when one changes (or the view is given back).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gl, colours.zenith, colours.horizon, colours.below])
+  }, [gl, colours.zenith, colours.horizon, colours.below, restores])
   useEffect(() => () => {
     sky.background.dispose()
     sky.env.dispose()
