@@ -395,9 +395,9 @@ export function garageSlab(plan: Plan): { rl: number; name: string } {
   return { rl: floorRL(plan, id), name: level && lowest && level.id !== lowest.id ? `${level.name} slab` : 'Ground floor slab' }
 }
 
-/** Whether the garage's floor is a slab on a levelled pad: the room called Garage's, or its level's. */
+/** Whether the garage's floor is a slab on a levelled pad: the garage room's (by its type, or called Garage), or its level's. */
 function garageOnPad(plan: Plan): boolean {
-  const garage = plan.rooms.find(r => /garage|carport/i.test(r.name))
+  const garage = plan.rooms.find(roomIsGarage) ?? plan.rooms.find(r => /garage|carport/i.test(r.name))
   const id = garageLevel(plan)
   const type = garage ? roomFloorType(plan, garage) : id !== undefined ? levelBuildsAs(plan, id) : 'framed'
   return type !== 'framed' && floorTypeInfo(type).ground === 'pad'

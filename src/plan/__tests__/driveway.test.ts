@@ -196,6 +196,18 @@ describe('driveway built to its own levels', () => {
     expect(driveLevelsOf(piers, area, ends)).toEqual({})
   })
 
+  it('finds the garage by its room type, whatever it is called, before going by the name', () => {
+    const { plan, area } = site(undefined, 'Car space')
+    const ends = driveEndPoints(plan, area, origin, boundary)!
+    const garage = { ...plan.rooms[0], type: 'garage' as const }
+    // Typed Garage but called Car space, its own floor on piers: no pad, no slab to meet. It used to go by the level's slab.
+    expect(driveLevelsOf({ ...plan, rooms: [{ ...garage, foundation: 'piers' }] }, area, ends)).toEqual({})
+    expect(driveLevelsOf({ ...plan, rooms: [garage] }, area, ends)).toEqual({ garage: 'slab' })
+    // A room called Garage but typed as something else isn't the garage: the one typed Garage is.
+    const named = { ...plan.rooms[0], id: 'named', name: 'Garage', type: 'living' as const, foundation: 'piers' as const }
+    expect(driveLevelsOf({ ...plan, rooms: [named, garage] }, area, ends)).toEqual({ garage: 'slab' })
+  })
+
   it('names the slab it takes', () => {
     expect(garageSlab(site(undefined, 'Double carport').plan).name).toBe('Double carport slab')
     expect(garageSlab(site(undefined, 'Living').plan)).toEqual({ rl: 84, name: 'Ground floor slab' })
