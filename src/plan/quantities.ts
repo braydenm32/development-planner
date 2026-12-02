@@ -44,6 +44,10 @@ export const isMasonryWall = (w: Pick<Wall, 'kind' | 'thickness'>) => w.kind ===
 /** Retaining walls thinner than this (the 150 mm sleeper preset) are sleeper walls; thicker ones (the 200 mm preset) are concrete block (m). */
 export const SLEEPER_MAX_THICKNESS = 0.175
 
+/** Which retaining walls a wall is priced with: block under a house wall whatever its thickness (one blockwork wall with the house wall), else by its thickness. */
+export const retainingSet = (plan: Pick<Plan, 'walls' | 'levels'>, wall: Pick<Wall, 'id' | 'thickness'>): 'sleeper' | 'block' =>
+  wall.thickness < SLEEPER_MAX_THICKNESS && !wallsOnTop(plan, wall.id).length ? 'sleeper' : 'block'
+
 export interface Counted {
   count: number
   /** m², where the thing has one. */
@@ -732,8 +736,7 @@ export function designQuantities(
   const set = (): RetainingSet => ({ ...counted(), length: 0, maxHeight: 0 })
   const retain = { sleeper: set(), block: set() }
   for (const p of retaining) {
-    // Under a house wall it's block whatever its thickness: one blockwork wall with the house wall.
-    const c = p.wall.thickness < SLEEPER_MAX_THICKNESS && !wallsOnTop(plan, p.wall.id).length ? retain.sleeper : retain.block
+    const c = retain[retainingSet(plan, p.wall)]
     c.count++
     c.area += p.faceArea
     c.length += p.length
@@ -743,7 +746,7 @@ export function designQuantities(
   for (const { copy } of wallCopies(plan)) {
     const w = retaining.find(p => p.wall.id === copy)?.wall
     if (w) {
-      const c = w.thickness < SLEEPER_MAX_THICKNESS ? retain.sleeper : retain.block
+      const c = retain[retainingSet(plan, w)]
       c.copies = (c.copies ?? 0) + 1
     }
   }

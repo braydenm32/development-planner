@@ -9,7 +9,7 @@ import { rateFor } from '../costs/estimate'
 import type { CostsData } from '../costs/model'
 import type { Plan, Wall } from './model'
 import { toSite } from './model'
-import { SLEEPER_MAX_THICKNESS } from './quantities'
+import { retainingSet } from './quantities'
 import { retainingProfile } from './retaining'
 import { earthFrom, earthInputs, type Earth } from './useEarthworks'
 
@@ -58,7 +58,7 @@ export function wallChange(plan: Plan, wall: Wall, survey: Pick<Survey, 'origin'
     }
   }
   const prof = retainingProfile(wall, plan, survey.origin, a)
-  const rateId = wall.thickness < SLEEPER_MAX_THICKNESS ? 'retaining-sleeper' : 'retaining-block'
+  const rateId = `retaining-${retainingSet(plan, wall)}` as const
   return {
     cut: earth.result.cut - before.result.cut,
     fill: earth.result.fill - before.result.fill,
