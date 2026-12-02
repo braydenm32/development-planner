@@ -79,5 +79,17 @@ export const findSlicers = () => invoke<Slicer[]>('find_slicers')
 
 export const openWith = (app: string, file: string) => invoke<void>('open_with', { app, file })
 
+/**
+ * Closing the window or quitting: the app asks the page first (src-tauri/src/closing.rs) and
+ * waits, a few seconds at most, for readyToClose.
+ */
+export async function whenClosing(fn: () => void): Promise<void> {
+  const { listen } = await import('@tauri-apps/api/event')
+  await listen('app-closing', () => fn())
+}
+
+/** What was waiting is written: the app closes now. */
+export const readyToClose = () => invoke<void>('ready_to_close')
+
 /** The last part of a path, whichever way its slashes go. */
 export const baseName = (path: string): string => path.split(/[\\/]/).filter(Boolean).pop() ?? path

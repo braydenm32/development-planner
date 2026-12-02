@@ -8,12 +8,16 @@
 // - A print goes straight to the slicer (sendToSlicer).
 // - The open project can be kept as a file in the projects folder as you work (ProjectCopyKeeper,
 //   src/desktop/DesktopPanel.tsx).
+// - Closing the window or quitting waits, a few seconds at most, while what was waiting to be
+//   written is written: the open project, and its file in the projects folder (beforeClosing).
 
 import { setFileSaver } from '../lib/download'
+import { projectSync } from '../projects/session'
 import { openFile } from '../safety/flows'
 import { handlePicked, setOwnPicker, showToast, type PickMode } from '../safety/store'
 import { sayFileError } from '../safety/surveyor'
-import { adoptSettings, baseName, desktopInfo, findSlicers, isDesktop, openDefault, openWith, pickFile, readFile, reveal, writeFile, type Slicer } from './bridge'
+import { adoptSettings, baseName, desktopInfo, findSlicers, isDesktop, openDefault, openWith, pickFile, readFile, readyToClose, reveal, whenClosing, writeFile, type Slicer } from './bridge'
+import { keepNow } from './keeper'
 import { exportsDir, folderLabel, projectsDir, setInfo, useDesktop } from './settings'
 
 /** Project files go in the projects folder; anything else in the exports folder. */
@@ -106,12 +110,25 @@ export async function sendToSlicer(file: { name: string; data: Uint8Array | stri
   }
 }
 
+/**
+ * Before the app closes: what each part of the page does as the page goes (a box being typed in
+ * keeps its value, and the plan's last edit and the rest are saved without their short waits),
+ * then the project's file in the projects folder, if it's due.
+ */
+export async function beforeClosing(): Promise<void> {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('pagehide'))
+  await projectSync.flush().catch(() => undefined)
+  await keepNow()
+}
+
 /** Turn the desktop app's file handling on. Does nothing on the website. */
 export function startDesktop(): void {
   if (!isDesktop()) return
   document.documentElement.dataset.desktop = 'true'
   setFileSaver((name, data) => void saveToFolder(name, data))
   setOwnPicker(mode => void openFromDisk(mode))
+  // Closing waits for this (the app closes anyway after a few seconds).
+  void whenClosing(() => void beforeClosing().finally(() => void readyToClose().catch(() => undefined))).catch(() => undefined)
   void desktopInfo()
     .then(info => {
       setInfo(info)
