@@ -4,11 +4,13 @@
 
 import { describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../lib/geom'
-import { balancingShift, prepareEarthworks } from '../../lib/earthworks'
+import { balancingShift, evaluateEarthworks, prepareEarthworks } from '../../lib/earthworks'
 import { Heightfield } from '../../lib/terrain'
 import { site } from '../../checks/__tests__/sample'
 import { checksFor } from '../../checks/useChecks'
-import { normalizePlan, type Plan, type Wall } from '../../plan/model'
+import { earthworksOf, normalizePlan, type Area, type Plan, type Wall } from '../../plan/model'
+import { moveHouse } from '../../plan/moveHouse'
+import { earthworksBarriers, earthworksPlatforms } from '../../plan/platforms'
 import { maxRectangle, placementAt, quickBalance, scoreSpot, spotEarth, spotPlan, spotSetup, type SpotScore } from '../score'
 import { bestDistinct, distinct, findBestSpots } from '../search'
 import { garageFloor } from '../../plan/__tests__/fixtures'
@@ -150,6 +152,46 @@ describe('the scorer', () => {
     for (let j = 4; j < 10; j++) open[j * nx] = 1
     expect(maxRectangle(open, nx, ny, 1)).toBe(24)
     expect(maxRectangle(open, nx, ny, 5)).toBe(0)
+  })
+})
+
+describe('outdoor slabs, as Move the house here leaves them', () => {
+  // A block rising 1 in 5 to the north, the house's floor at RL 50.9, and a 6 × 6 m shed slab at RL
+  // 56.6 at the back that touches nothing: a move leaves it where it is. A patio slab against the
+  // house's east wall goes with it.
+  const b = block(30, 40, (_x, y) => 50 + y / 5)
+  const shed: Area = { id: 'shed', level: L, name: 'Shed', kind: 'slab', pts: [[2, 30], [8, 30], [8, 36], [2, 36]], rl: 56.6 }
+  const patio: Area = { id: 'patio', level: L, name: 'Patio', kind: 'slab', pts: [[10, 2], [13, 2], [13, 6], [10, 6]] }
+  const plan = (areas: Area[]): Plan => ({ ...boxHouse(), areas, placement: { e: 1000, n: 1000, rotation: 0, ffl: 50.9 } })
+  /** The spot's own earthworks, and the same coarse earthworks for the plan Move the house here makes there. */
+  const both = (p: Plan, at: Vec2) => {
+    const setup = spotSetup({ plan: p, ...b })!
+    const s = scoreSpot(setup, at, 0) as SpotScore
+    const moved = moveHouse(p, spotPlan(p, s).placement, b.survey).plan
+    const r = evaluateEarthworks(prepareEarthworks(setup.coarse, b.survey.boundary, earthworksPlatforms(moved, ORIGIN), earthworksOf(moved), earthworksBarriers(moved, ORIGIN)))
+    return { s, earth: spotEarth(setup, placementAt(setup, at, 0, 50.9)), moved: r }
+  }
+
+  it('scores each spot with the shed slab left where it is, as the move leaves it', () => {
+    // 8 m east and 14 m north of where the house is now: carried along, the slab would be off the block.
+    const { s, earth, moved } = both(plan([shed, patio]), [13, 18])
+    expect(s.cut).toBeCloseTo(moved.cut, 6)
+    expect(s.fill).toBeCloseTo(moved.fill, 6)
+    expect(Math.round(s.cut)).toBe(93)
+    expect(s.parts[0].words).toMatch(/^Digs about 93 m³ and fills 97 m³/)
+    // The shed's levelled ground stays put at its own level; the patio's goes with the house.
+    const pf = (id: string) => earth.platforms.find(p => p.id === `slab:${id}`)!
+    expect(pf('shed').include[0]).toEqual(shed.pts)
+    expect(pf('shed').level).toBeCloseTo(56.6 - 0.1, 6)
+    expect(pf('patio').include[0][0]).toEqual([18, 16])
+  })
+
+  it('agrees with the moved plan at every spot', () => {
+    for (const at of [[15, 15], [20, 10], [10, 25]] as Vec2[]) {
+      const { s, moved } = both(plan([shed]), at)
+      expect(s.cut, JSON.stringify(at)).toBeCloseTo(moved.cut, 6)
+      expect(s.fill, JSON.stringify(at)).toBeCloseTo(moved.fill, 6)
+    }
   })
 })
 

@@ -22,9 +22,10 @@ import { activeCouncil } from '../checks/councils'
 import type { CheckTree } from '../checks/types'
 import { setHouseFloor } from '../plan/floorLevel'
 import { buildingOutline, planarFaces } from '../plan/geometry'
-import { earthworksOf, floorRL, houseWalls, sortedLevels, toSite, type Placement, type Plan } from '../plan/model'
+import { earthworksOf, floorRL, houseWalls, levelsGround, sortedLevels, toSite, type Placement, type Plan } from '../plan/model'
 import { boundaryClearances, outsideLot, ringsCentre, signedClearance } from '../plan/placement'
-import { earthworksPlatforms } from '../plan/platforms'
+import { thingsWithHouse } from '../plan/moveHouse'
+import { earthworksPlatforms, slabPlatformId } from '../plan/platforms'
 import { WALL_LIKELY } from '../plan/floorLevel'
 import { isLiving, roomWindows } from '../sun/rooms'
 
@@ -101,8 +102,14 @@ export interface SpotSetup {
   ground: Vec2[][]
   /** The middle of the house, house frame: what sits on each spot tried. */
   mid: Vec2
-  /** The house's levelled ground at today's floor, in the house frame. */
+  /** The house's levelled ground at today's floor, in the house frame: it goes to each spot tried. */
   platforms: Platform[]
+  /**
+   * Concrete slabs and levelled gardens that stay where they are on the block when the house moves
+   * (they touch nothing that goes with it, src/plan/moveHouse.ts), as Move the house here leaves
+   * them: in the survey frame, never moved. One with its own level keeps it (fixed); the rest follow the floor.
+   */
+  staying: Platform[]
   opts: EarthworksOptions
   /** The living areas' windows, outward in the house frame, by width. */
   living: { out: Vec2; weight: number }[]
@@ -166,6 +173,9 @@ export function spotSetup({ plan, survey, natural, terrain, trees = [], dem = fa
   // Laid out with the house frame as the site frame, so each try only moves the rings.
   const home: Plan = { ...plan, placement: { ...plan.placement, e: origin[0], n: origin[1], rotation: 0 } }
   const lotArea = Math.abs(signedArea(survey.boundary))
+  // A slab or levelled garden that nothing ties to the house is left where it is by a move.
+  const carried = thingsWithHouse(plan)
+  const left = new Map(plan.areas.filter(a => levelsGround(a) && !carried.has(a.id)).map(a => [slabPlatformId(a.id), a]))
   let measures: Measures | null = null
   const full = terrain && 'contours' in survey ? { survey: survey as Survey, terrain, trees, dem } : undefined
   if (full) {
@@ -183,7 +193,11 @@ export function spotSetup({ plan, survey, natural, terrain, trees = [], dem = fa
     upper,
     ground,
     mid,
-    platforms: earthworksPlatforms(home, origin).filter(p => !p.ramp),
+    platforms: earthworksPlatforms(home, origin).filter(p => !p.ramp && !left.has(p.id ?? '')),
+    staying: left.size ? earthworksPlatforms(plan, origin).flatMap(p => {
+      const a = left.get(p.id ?? '')
+      return !a ? [] : a.rl !== undefined ? [{ ...p, fixed: true }] : [p]
+    }) : [],
     opts: earthworksOf(plan),
     ...livingOf(home),
     trueNorth: north ?? plan.location?.trueNorth ?? 0,
@@ -271,7 +285,11 @@ export function spotEarth(setup: SpotSetup, pl: Placement): SpotEarth {
   const now = floorRL(setup.plan)
   const start = midGround(setup, pl)
   const move = (ring: Vec2[]) => ring.map(p => toSite(p, pl, o))
-  const platforms = setup.platforms.map(p => ({ ...p, include: p.include.map(move), exclude: p.exclude.map(move), level: p.fixed ? p.level : p.level + start - now }))
+  const platforms = [
+    ...setup.platforms.map(p => ({ ...p, include: p.include.map(move), exclude: p.exclude.map(move), level: p.fixed ? p.level : p.level + start - now })),
+    // Left where they are on the block; one without its own level still follows the floor.
+    ...setup.staying.map(p => (p.fixed ? p : { ...p, level: p.level + start - now })),
+  ]
   const prep = prepareEarthworks(setup.coarse, setup.survey.boundary, platforms, setup.opts)
   const shift = quickBalance(prep, padArea(platforms))
   const floor = round20(start + (shift ?? 0))
