@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Termed } from '../guide/Term'
 import { announce, typedWords } from '../a11y/announce'
-import { settled } from './fieldKeys'
+import { escOwner, settled } from './fieldKeys'
 import { readNumber, type NumUnit } from './readNumber'
 
 export function Select<T extends string | number>({
@@ -51,13 +51,6 @@ export function Select<T extends string | number>({
       </select>
     </label>
   )
-}
-
-/** What takes focus when Esc leaves a box: the nearest form, panel or dialog round it that can hold focus. */
-function escOwner(box: Element): HTMLElement | null {
-  const owner = box.parentElement?.closest<HTMLElement>('[data-esc-owner], [role="dialog"], .tab-panel')
-  if (owner && owner.tabIndex < 0 && !owner.hasAttribute('tabindex')) owner.tabIndex = -1
-  return owner ?? null
 }
 
 interface NumProps {
