@@ -193,7 +193,6 @@ function AppLinkSheet() {
   )
 }
 
-/** The website, signed in, opened by the desktop app's link: let it in? */
 /** "AU" as "Australia", in the reader's own words where the browser knows them. */
 function countryName(code: string): string {
   try {
