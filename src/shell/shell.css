@@ -897,8 +897,7 @@ button.chip:hover .chip-label {
 }
 
 /* The canvas's own overlays that the frame's view bar and More replace. */
-.app-shell .plan-actions > button.secondary:first-child,
-.app-shell .view-actions {
+.app-shell .plan-actions > button.secondary:first-child {
   display: none;
 }
 

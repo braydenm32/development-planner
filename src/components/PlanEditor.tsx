@@ -84,7 +84,6 @@ import { bodySide, faceRunStep, faceWord, flipWallSide, FLIP_KEY, startSide, use
 import { useRectRoom } from './RectRoom'
 import { ghostOpacity, groundedLevels, levelRows, stepLevel, useGhosts } from '../plan/levelMenu'
 import { FOCUS_WAIT_MS, usePlanFocus } from '../plan/planFocus'
-import { OrientationControl } from './OrientationControl'
 import { RetainingMarks } from './RetainingMarks'
 import { clockwiseOf, floorToFirstWalls } from './placeActions'
 import { sayKept } from './houseMove'
@@ -3684,9 +3683,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             {!viewOnly && <SnapKey k={k} />}
           </GroundKey>
         </KeyChip>
-      </div>
-      <div className="view-actions">
-        <OrientationControl value={up} onChange={onUpChange} />
       </div>
       <ScaleBar k={k} />
       {site.bar}
