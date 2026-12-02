@@ -64,7 +64,7 @@ import { snap, typedLengthEnd, type Guides, type SnapResult } from '../plan/snap
 import { stairArrivesAt, stairContains, stairLayout, stairMeetsNoFloor, stairPlanTag } from '../plan/stairs'
 import { deleteSelected, copySelected, cutSelected, duplicateSelected, nudgeSelected, pasteCopied, selectAllOnLevel, undoToastFor } from '../plan/editActions'
 import { itemsWhere, selectedList, translateSelection } from '../plan/editing'
-import { editsPlan, modKey, shortcutAllowed, singleKeysOn } from '../nav/keys'
+import { editsPlan, endTyping, modKey, shortcutAllowed, singleKeysOn } from '../nav/keys'
 import { styleSymbol } from '../plan/openingStyles'
 import { isOpeningTool, usePlan, type RoofMode, type Selection, type Tool } from '../plan/store'
 import { CanvasFrame } from './canvasFrame'
@@ -1892,6 +1892,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
   /** A finger's tap that was waiting (see startPointer): pick there now, as a mouse's press and release would. */
   const fingerTap = (f: NonNullable<typeof fingerHold.current>, free: boolean) => {
+    // A box in the card being typed in keeps its value first, for the thing it was typed for (panels-01).
+    // Not as the finger lands: that would close the phone's keyboard on every pan or pinch.
+    endTyping()
     selectPress(f.world, f.sx, f.sy, f.press)
     const d = drag.current
     drag.current = null
@@ -3233,6 +3236,13 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         ref={svgRef}
         {...PLAN_CANVAS}
         className={`plan-svg tool-${tool}${site.active ? ' site-tool' : ''}${flow.active || sections.active || (brush.active && !brush.painting) ? ' flow-picking' : ''}${brush.painting ? ' grade-brush' : ''}`}
+        // A box in the card being typed in keeps its value before the press acts (panels-01), so
+        // the value goes to what it was typed for, not to what the press picks, and a drag starts
+        // from the plan with it: React draws that change before onPointerDown runs. A finger's waits
+        // for its tap (fingerTap).
+        onPointerDownCapture={e => {
+          if (e.pointerType !== 'touch') endTyping()
+        }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

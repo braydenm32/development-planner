@@ -383,7 +383,8 @@ export function Viewer({ shared, view: canvas, setView: changeCanvas }: { shared
                 <div className="sheet-grab" aria-hidden="true" />
                 <SharedInspectorHead plan={plan} />
                 <ViewLock after>
-                  <SelectionPanel plan={plan} survey={survey} terrain={terrain} earth={earth} />
+                  {/* Keyed by what is picked, as the app's card is (src/shell/CanvasChrome.tsx). */}
+                  <SelectionPanel key={`${selection!.type}:${selection!.id}`} plan={plan} survey={survey} terrain={terrain} earth={earth} />
                 </ViewLock>
               </aside>
             )}
