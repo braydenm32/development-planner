@@ -267,20 +267,6 @@ export function sketchGuides(items: SketchItem[]): SnapGuides {
   return { points, segs }
 }
 
-/** The point on the sketch's lines nearest `p`, within `tol`, or null. */
-export function nearestOnGuides(p: Vec2, guides: SnapGuides, tol: number): Vec2 | null {
-  let best: Vec2 | null = null
-  let bestD = tol
-  for (const [a, b] of guides.segs) {
-    const c = closestOnSegment(p, a, b)
-    if (c.dist < bestD) {
-      bestD = c.dist
-      best = c.point
-    }
-  }
-  return best
-}
-
 /** How far `p` is from the item's line (m): the item a click picks is the nearest within a few pixels. */
 export function distanceToSketch(item: SketchItem, p: Vec2): number {
   const run = item.kind === 'measure' ? item.pts : sketchPolyline(item, DRAW_SAGITTA * 2)

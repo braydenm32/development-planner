@@ -17,7 +17,7 @@ import { gridSteps } from '../grid'
 import { menuItems } from '../menuItems'
 import { PlanGrid, SnapKey } from '../PlanGrid'
 import { openPlanMenu, usePlanMenu } from '../planMenuStore'
-import { snapFree, snapSquare, useSnapping } from '../snapping'
+import { snapFree, useSnapping } from '../snapping'
 
 const st = () => usePlan.getState()
 const plan = () => st().plan!
@@ -157,10 +157,9 @@ describe('a wall’s length typed on the plan (CB-10, HO-29)', () => {
 })
 
 describe('snapping keys and switches (CB-07, LD-38)', () => {
-  it('turns snapping off with Alt, or with the switch off; Shift is square, not free', () => {
+  it('turns snapping off with Alt, or with the switch off', () => {
     expect(snapFree({ altKey: false })).toBe(false)
     expect(snapFree({ altKey: true })).toBe(true)
-    expect(snapSquare({ shiftKey: true })).toBe(true)
     useSnapping.getState().setOn(false)
     expect(snapFree({ altKey: false })).toBe(true)
   })

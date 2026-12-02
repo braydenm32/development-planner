@@ -57,10 +57,6 @@ export function moveSketch(plan: Plan, id: string, delta: Vec2, from: SketchItem
   return { ...plan, sketch: sketchOf(plan).map(s => (s.id === id ? { ...s, pts: from.pts.map(p => [p[0] + delta[0], p[1] + delta[1]] as Vec2) } : s)) }
 }
 
-export function deleteSketch(plan: Plan, id: string): Plan {
-  return { ...plan, sketch: sketchOf(plan).filter(s => s.id !== id) }
-}
-
 /** Empty the layer: every sketch line and kept measurement. */
 export function clearSketch(plan: Plan): Plan {
   return sketchOf(plan).length ? { ...plan, sketch: [] } : plan

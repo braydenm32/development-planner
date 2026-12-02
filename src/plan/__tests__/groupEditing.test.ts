@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSafety } from '../../safety/store'
 import { findSelection } from '../../shell/selection'
 import { copySelected, cutSelected, forgetCopied, deleteLevelWithReview, deleteSelected, duplicateSelected, nudgeSelected, pasteCopied, selectAllOnLevel } from '../editActions'
-import { allOnLevel, copySelection, itemsInBox, pasteClip, selectionCounts, selectionName, translateSelection } from '../editing'
+import { allOnLevel, copySelection, itemsWhere, pasteClip, selectionCounts, selectionName, translateSelection } from '../editing'
 import { normalizePlan } from '../model'
 import { addLevelAbove } from '../ops'
 import { usePlan, type Selection } from '../store'
@@ -147,7 +147,7 @@ describe('picking several', () => {
   })
 
   it('picks what lies wholly inside a box', () => {
-    const got = itemsInBox(plan(), L, [5, 0], [10.5, 5])
+    const got = itemsWhere(plan(), L, v => v[0] >= 5 && v[0] <= 10.5 && v[1] >= 0 && v[1] <= 5)
     const ids = got.map(s => s.id)
     // the study and laundry labels, the office walls and their doors
     expect(ids).toContain('r3')

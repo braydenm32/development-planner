@@ -68,7 +68,7 @@ let pastes = 0
 /** Whether there is something copied to paste (the plan's right-click menu offers Paste only then). */
 export const hasCopied = (): boolean => clipboard !== null
 
-/** Empty the clipboard (tests, and a new project). */
+/** Empty the clipboard. Only tests call it: opening another project leaves the copy to paste there. */
 export function forgetCopied() {
   clipboard = null
   copiedOn = null

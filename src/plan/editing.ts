@@ -148,13 +148,6 @@ function openingAt(o: Opening, w: Wall): Vec2 {
   return [w.a[0] + d[0] * o.offset, w.a[1] + d[1] * o.offset]
 }
 
-/** Everything on a level that lies wholly inside the box (two corners, in any order). */
-export function itemsInBox(plan: Plan, level: string, p: Vec2, q: Vec2): Selection[] {
-  const [x0, x1] = [Math.min(p[0], q[0]), Math.max(p[0], q[0])]
-  const [y0, y1] = [Math.min(p[1], q[1]), Math.max(p[1], q[1])]
-  return itemsWhere(plan, level, v => v[0] >= x0 && v[0] <= x1 && v[1] >= y0 && v[1] <= y1)
-}
-
 /**
  * Everything on a level whose points all satisfy `inside`: a wall's two ends, a door or window's
  * centre, a room's label, an area's or roof's corners, a stair or piece of furniture's middle.
