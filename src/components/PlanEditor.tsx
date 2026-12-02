@@ -1,6 +1,7 @@
 import { useSettledPlan } from '../plan/settled'
 import { spanDone, spanStart } from '../speed/readout'
 import { useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { planTurn, upBearing } from '../lib/orientation'
 import type { Survey } from '../lib/survey'
@@ -64,7 +65,7 @@ import { snap, typedLengthEnd, type Guides, type SnapResult } from '../plan/snap
 import { stairArrivesAt, stairContains, stairLayout, stairMeetsNoFloor, stairPlanTag } from '../plan/stairs'
 import { deleteSelected, copySelected, cutSelected, duplicateSelected, nudgeSelected, pasteCopied, selectAllOnLevel, undoToastFor } from '../plan/editActions'
 import { itemsWhere, selectedList, translateSelection } from '../plan/editing'
-import { editsPlan, modKey, shortcutAllowed, singleKeysOn } from '../nav/keys'
+import { editsPlan, endTyping, modKey, shortcutAllowed, singleKeysOn } from '../nav/keys'
 import { styleSymbol } from '../plan/openingStyles'
 import { isOpeningTool, usePlan, type RoofMode, type Selection, type Tool } from '../plan/store'
 import { CanvasFrame } from './canvasFrame'
@@ -493,6 +494,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const fingerHold = useRef<{ world: Vec2; sx: number; sy: number; press: SelectPress; timer: ReturnType<typeof setTimeout> } | null>(null)
   // The hold's timer fires after a render or two: it picks with the plan as it is then.
   const selectPressNow = useRef<(world: Vec2, sx: number, sy: number, e: SelectPress) => void>(() => {})
+  // A press that lands a wheel's pan or zoom goes on with the drawing it landed (onPointerDown).
+  const pressNow = useRef<(e: ReactPointerEvent<SVGSVGElement>) => void>(() => {})
   useEffect(() => () => clearTimeout(fingerHold.current?.timer), [])
   const pinch = useRef<{ start: View; from: [Pt, Pt] } | null>(null)
   const afterPinch = useRef(false)
@@ -1420,8 +1423,16 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   }
 
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
-    // A wheel pan or zoom not yet drawn is drawn now: the press is on the plan as it is seen.
-    if (glide.current && !fingers.current.size) landGlide()
+    // A wheel pan or zoom not yet drawn is drawn now, and the press is read from that drawing
+    // (editor-02): where it lands, what is under it and how near counts all go by the plan as it
+    // is seen. Only the drawing that would follow the press anyway, brought forward.
+    if (glide.current && !fingers.current.size) {
+      flushSync(landGlide)
+      pressNow.current(e)
+    } else press(e)
+  }
+  /** A press on the plan, read with this drawing's view. */
+  const press = (e: ReactPointerEvent<SVGSVGElement>) => {
     const [downX, downY] = local(e)
     lastDown.current = { x: downX, y: downY, t: performance.now() }
     pressedAt.current = performance.now()
@@ -1454,6 +1465,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     startPointer(e)
     setDragKind(drag.current?.type ?? null)
   }
+  pressNow.current = press
 
   // The line about walls on one another stays while the wall it names is selected.
   const stackNote = useRef<{ text: string; id: string } | null>(null)
@@ -1892,6 +1904,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
   /** A finger's tap that was waiting (see startPointer): pick there now, as a mouse's press and release would. */
   const fingerTap = (f: NonNullable<typeof fingerHold.current>, free: boolean) => {
+    // A box in the card being typed in keeps its value first, for the thing it was typed for (panels-01).
+    // Not as the finger lands: that would close the phone's keyboard on every pan or pinch.
+    endTyping()
     selectPress(f.world, f.sx, f.sy, f.press)
     const d = drag.current
     drag.current = null
@@ -3233,6 +3248,13 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         ref={svgRef}
         {...PLAN_CANVAS}
         className={`plan-svg tool-${tool}${site.active ? ' site-tool' : ''}${flow.active || sections.active || (brush.active && !brush.painting) ? ' flow-picking' : ''}${brush.painting ? ' grade-brush' : ''}`}
+        // A box in the card being typed in keeps its value before the press acts (panels-01), so
+        // the value goes to what it was typed for, not to what the press picks, and a drag starts
+        // from the plan with it: React draws that change before onPointerDown runs. A finger's waits
+        // for its tap (fingerTap).
+        onPointerDownCapture={e => {
+          if (e.pointerType !== 'touch') endTyping()
+        }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

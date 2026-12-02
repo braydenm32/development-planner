@@ -54,6 +54,15 @@ export function textEntry(target: EventTarget | KeyTarget | null): boolean {
   return el.tagName === 'INPUT' && !NOT_TEXT.has((el.type || 'text').toLowerCase())
 }
 
+/**
+ * Leave the box being typed in, if there is one, so it keeps what was typed as leaving it does
+ * (src/components/fields.tsx). A press on the plan does this before it picks anything (panels-01):
+ * the value goes to the thing it was typed for, not to whatever the press picks next.
+ */
+export function endTyping(active: Element | null = typeof document === 'undefined' ? null : document.activeElement): void {
+  if (active && textEntry(active)) (active as HTMLElement).blur()
+}
+
 /** A dropdown, tick box, radio or slider: arrows, letters and Space are its own, but it has no undo of its own. */
 const choiceField = (el: KeyTarget): boolean => el.tagName === 'SELECT' || (el.tagName === 'INPUT' && !textEntry(el))
 
