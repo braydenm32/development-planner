@@ -879,7 +879,6 @@ body:has(.app-shell.phone) {
 }
 
 .app-shell.phone .view-lock button.danger,
-.app-shell.phone .view-lock .delete-row,
 .app-shell.phone .view-lock input[type='checkbox'],
 .app-shell.phone .view-lock input[type='range'] {
   opacity: 0.5;
@@ -1172,7 +1171,6 @@ body:has(.app-shell.phone) {
 }
 
 .app-shell:not(.phone) .inspector.read-only .view-lock button.danger,
-.app-shell:not(.phone) .inspector.read-only .view-lock .delete-row,
 .app-shell:not(.phone) .inspector.read-only .view-lock .floor-more {
   display: none;
 }
