@@ -18,6 +18,7 @@ import { Heightfield } from '../../lib/terrain'
 import type { Vec2 } from '../../lib/geom'
 import { newFurniture } from '../../plan/furniture'
 import { addRoom, addWall } from '../../plan/ops'
+import { pieceVolumes } from '../groundPieceList'
 import { levelledThings, removePainted } from '../things'
 
 const opened = parseProjectFile(exampleProjectText())
@@ -112,5 +113,20 @@ describe('a pool set in the ground', () => {
     // Its footprint dug 1.7 m on average (its coping at the mean ground), and the working room.
     expect(hole.cut).toBeCloseTo(24.5 * 1.7 + room, 2)
     expect(hole.fill).toBeCloseTo(room, 6)
+  })
+
+  it('lists the level paving round it as the paving, straight after its hole', () => {
+    const mine = rows.filter(t => t.of === pool.id)
+    expect(mine.map(t => [t.kind, t.name])).toEqual([
+      ['piece', 'Pool’s hole'],
+      ['surround', 'Level paving round the pool'],
+    ])
+    // The paving is level with the coping, at the mean ground under the pool (y = 16 on the block).
+    expect(mine[1].rl).toBeCloseTo(81.6, 2)
+    expect(mine[1].choice).toBe(false)
+    // The two together are the pool's own dig, as Pools and tanks shows it.
+    const own = pieceVolumes(poolEarth, pool)!
+    expect(mine.reduce((s, t) => s + t.cut, 0)).toBeCloseTo(own.cut, 2)
+    expect(mine.reduce((s, t) => s + t.fill, 0)).toBeCloseTo(own.fill, 2)
   })
 })

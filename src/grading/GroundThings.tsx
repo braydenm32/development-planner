@@ -61,6 +61,7 @@ const FIXED: Partial<Record<LevelledThing['kind'], string>> = {
   piers: 'Dug down under the floor only',
   driveway: 'Built to its own levels',
   piece: 'Dug straight down',
+  surround: 'Level with the pool’s top edge, then sloping back to the natural ground',
   bench: 'Held by its retaining wall (Design › Ground › Retaining walls)',
 }
 
@@ -102,7 +103,7 @@ function ThingRow({ plan, live, survey, terrain, earth, t }: { plan: Plan; live:
               ). Not counted in the checks.
             </>
           )}
-          {t.kind === 'piece' && '. Not counted in the earthworks checks: a pool is assessed under its own rules.'}
+          {(t.kind === 'piece' || t.kind === 'surround') && '. Not counted in the earthworks checks: a pool is assessed under its own rules.'}
         </p>
       )}
       {painted && (
