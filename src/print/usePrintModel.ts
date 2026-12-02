@@ -27,7 +27,7 @@ function buildInWorker(input: PrintInput, settings: PrintSettings): { done: Prom
     worker.onmessage = (e: MessageEvent<PrintAnswer>) => {
       worker.terminate()
       if ('model' in e.data) resolve(e.data.model)
-      else reject(new Error(e.data.error))
+      else reject(Object.assign(new Error(e.data.error), { final: e.data.final === true }))
     }
     worker.onerror = e => {
       worker.terminate()
@@ -45,7 +45,8 @@ export function buildPrintParts(input: PrintInput, settings: PrintSettings): { d
   try {
     const job = buildInWorker(input, settings)
     // A worker that can't start (an old browser, a blocked script) is no reason to have no parts.
-    return { done: job.done.catch(() => buildHere(input, settings)), stop: job.stop }
+    // A plan that failed to build there would fail here too, after freezing the page: that's final.
+    return { done: job.done.catch((e: unknown) => ((e as { final?: boolean }).final ? Promise.reject(e) : buildHere(input, settings))), stop: job.stop }
   } catch {
     return { done: buildHere(input, settings), stop: () => {} }
   }
