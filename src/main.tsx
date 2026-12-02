@@ -16,6 +16,7 @@ import { ErrorBoundary } from './shell/ErrorBoundary'
 import { OfflineLayer } from './offline/OfflineLayer'
 import { startOffline } from './offline/register'
 import { startDesktop } from './desktop/files'
+import { holdProjects } from './projects/session'
 
 // The shared view is fetched on a share link only (src/shell/lazily.tsx).
 const SharedView = lazily(() => import('./share-links/SharedView').then(m => m.SharedView), null)
@@ -26,6 +27,9 @@ const shared = readShareHash(location.hash)
 // A share link cut short or mangled on the way: its own plain page, never the visitor's own project.
 const brokenLink = !shared && isShareHash(location.hash)
 const here = shareKey(location.hash)
+// Parts the shared view shares with the app (the plan, the numbers) read the projects session:
+// on a share page it must never start, or it would open, tidy and autosave the visitor's own project.
+if (shared || brokenLink) holdProjects()
 
 // Going from the app to a share link in the same tab (a pasted link, Back), the other way, or to
 // another link, starts the page afresh, so the two never share a session. Registered before the
