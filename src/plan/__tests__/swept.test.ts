@@ -112,6 +112,33 @@ describe('driving in along the drive', () => {
   })
 })
 
+describe('a street boundary at a slant', () => {
+  it('is open across the whole of the drive’s mouth, cut along it', () => {
+    // Rising 3 m and 6 m over the block's width (8.5 and 16.7 degrees): the car used to run into it.
+    for (const rise of [3, 6]) {
+      const lot: Vec2[] = [
+        [0, 0],
+        [20, rise],
+        [20, 40],
+        [0, 40],
+      ]
+      const y = (x: number) => (rise * x) / 20 - 22
+      const plan = site({
+        drive: [
+          [2, y(7)],
+          [6, y(11)],
+          [6, 0],
+          [2, 0],
+        ],
+      })
+      const s = sweptSite(plan, plan.areas[0], origin, lot)!
+      expect(s.width).toBeCloseTo(4, 2)
+      const [r] = sweptChecks(sweptPath(s, DESIGN_CARS.B85), '', false)
+      expect(r.status).toBe('pass')
+    }
+  })
+})
+
 describe('bends', () => {
   // A drive straight up, then a right-angle bend east; a wall on the outside of the bend.
   const path = (r: number) => roundCorners([[0, -12], [0, 0], [12, 0]], r)

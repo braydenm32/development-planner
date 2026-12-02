@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../lib/geom'
-import { B85, B99 } from '../../checks/crossing'
+import { analyseDrive, B85, B99, crossingStandard, driveChecks } from '../../checks/crossing'
 import { driveLines, driveProfile, gradeBreaks, kerbFromBoundary, kerbPoint, levelAt, scrapeAlong, simplify, turnIn, type CrossingShape } from '../crossing'
 import { driveGround } from '../driveway'
 import { emptyPlan, type Area, type DriveLevels, type Plan } from '../model'
@@ -201,6 +201,36 @@ describe('a drive on the plan', () => {
   it('has nothing to say about a plan without a driveway', () => {
     const plan = { ...block(pts), areas: [] }
     expect(driveLines(plan, origin, boundary, driveGround(null, ground), { frontEdge: 0 })).toEqual([])
+  })
+})
+
+describe('a drive whose street end follows a street boundary at a slant', () => {
+  // The street boundary rising `rise` m over the block's 20 m width, and the 4 m drive cut along it.
+  const slanted = (rise: number, pts?: Vec2[]) => {
+    const lot: Vec2[] = [[0, 0], [20, rise], [20, 40], [0, 40]]
+    const y = (x: number) => (rise * x) / 20 - 22
+    const plan = block(pts ?? [[2, y(7)], [6, y(11)], [6, 0], [2, 0]])
+    return driveLines(plan, origin, lot, driveGround(null, ground), { frontEdge: 0, natural: p => ground.sample(p[0], p[1]) })[0]
+  }
+
+  it('is as wide at the street as it is drawn, not the sliver where its end tapers to a corner', () => {
+    // 8.5 and 16.7 degrees: it used to read 1.67 m and 0.83 m, and fail turning in from the street.
+    for (const rise of [3, 6]) {
+      const line = slanted(rise)
+      expect(line.width.street).toBeCloseTo(4, 2)
+      expect(line.width.min).toBeCloseTo(4, 2)
+      const turn = driveChecks(analyseDrive(line, crossingStandard(null))).find(r => r.id === 'drive-turn')!
+      expect(turn.status).toBe('warn')
+      expect(turn.note).not.toMatch(/at its narrowest/)
+    }
+  })
+
+  it('still reads a drive narrowed on purpose at the street as drawn', () => {
+    // 6 m wide down to 3.5 m over its last 2 m, square to the street.
+    const neck: Vec2[] = [[1, -22], [4.5, -22], [4.5, -20], [7, -20], [7, 0], [1, 0]]
+    const line = slanted(0, neck)
+    expect(line.width.street).toBeCloseTo(3.5, 2)
+    expect(line.width.min).toBeCloseTo(3.5, 2)
   })
 })
 
