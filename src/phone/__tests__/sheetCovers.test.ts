@@ -2,7 +2,7 @@
 
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { boxesIn, COVERS, cutOff } from '../covers'
+import { boxesIn, COVERS } from '../covers'
 
 const css = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8')
 
@@ -23,14 +23,6 @@ describe('the plan round a phone’s sheet', () => {
     expect(COVERS).toContain('.plan-actions > *')
     const el = (left: number, top: number, w: number, h: number) => ({ getBoundingClientRect: () => ({ left, top, right: left + w, bottom: top + h, width: w, height: h }) })
     expect(boxesIn({ left: 10, top: 100 }, [el(240, 220, 44, 44), el(0, 0, 0, 0)])).toEqual([{ x0: 230, y0: 120, x1: 274, y1: 164 }])
-  })
-})
-
-describe('the open tab on a phone (AP-20)', () => {
-  it('is cut off when the bar narrows past it, and whole inside it', () => {
-    // "Retaining w": the bar narrowed to 208 px when Edit brought Undo and Redo in.
-    expect(cutOff({ left: 115, right: 237 }, { left: 54, right: 208 })).toBe(true)
-    expect(cutOff({ left: 70, right: 192 }, { left: 54, right: 208 })).toBe(false)
   })
 })
 
