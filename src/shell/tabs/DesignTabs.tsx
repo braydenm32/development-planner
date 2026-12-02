@@ -95,8 +95,10 @@ function RoofAgain({ plan }: { plan: Plan }) {
 /** No roofs yet: with rooms to roof, one button roofs them all (U16); the Roof tool is for one at a time. */
 function NoRoofs({ plan }: { plan: Plan }) {
   const d = usePlan(s => s.roofDefaults)
-  const roofed = useMemo(() => (plan.rooms.length ? roofTheHouse(plan, d) : plan), [plan, d])
-  if (roofed === plan) return <p className="muted small">{forTouch('No roofs yet. Pick the Roof tool (F) and click inside the walls to roof the building.')}</p>
+  // Counted when the plan settles, as RoofAgain does, so a drag elsewhere doesn't wait on it.
+  const later = useDeferredValue(plan)
+  const roofed = useMemo(() => (later.rooms.length ? roofTheHouse(later, d) : later), [later, d])
+  if (roofed === later) return <p className="muted small">{forTouch('No roofs yet. Pick the Roof tool (F) and click inside the walls to roof the building.')}</p>
   const n = roofed.roofs.length
   return (
     <>
@@ -105,7 +107,8 @@ function NoRoofs({ plan }: { plan: Plan }) {
         type="button"
         className="primary"
         onClick={() => {
-          usePlan.getState().commit(() => roofed)
+          // Made from the plan as it is now, so a count a beat behind never puts older walls back.
+          usePlan.getState().commit(now => roofTheHouse(now, d))
           const first = usePlan.getState().plan?.roofs[0]
           if (first) selectOnPlan(first.level, { type: 'roof', id: first.id })
         }}
