@@ -8,8 +8,10 @@ import type { Vec2 } from '../../lib/geom'
 import { analyzeLayers, buildSurvey, guessRoles, type Survey } from '../../lib/survey'
 import { buildTerrain, type Terrain } from '../../lib/terrain'
 import { planeSurvey } from '../../lib/__tests__/fixtures'
-import { emptyPlan, floorRL, toSite, type Plan, type Retain, type Wall } from '../model'
-import { drawWall } from '../ops'
+import { earthworksOf, emptyPlan, floorRL, toSite, type Plan, type Retain, type Wall } from '../model'
+import { addWall, drawWall } from '../ops'
+import { usePlan } from '../store'
+import { answerEdges, setFlowGround, useFlow, wallsPlaced, DEFAULT_SETTINGS } from '../../flow/store'
 import { earthworksPlatforms, openWallOutlines } from '../platforms'
 import { retainingProfile, seatTops } from '../retaining'
 import { earthFrom, earthInputs } from '../useEarthworks'
@@ -163,5 +165,34 @@ describe('house walls on retaining walls', () => {
     expect(tops.every(t => t !== null && Math.abs(t - floorRL(plan, L)) < 1e-9)).toBe(true)
     const bare = planOf(retaining())
     expect(seatTops(retainingProfile(w, bare, survey.origin, terrain.grid), bare).every(t => t === null)).toBe(true)
+  })
+
+  it('asks how to finish the open sides once a room closes on them, once; not when every side is on one', () => {
+    const reset = (plan: Plan) => {
+      usePlan.getState().load(plan)
+      useFlow.setState({ ask: null, offer: null, edges: null, picking: null, dismissed: new Set(), later: new Set(), settings: DEFAULT_SETTINGS })
+      setFlowGround({ survey, natural: terrain.grid })
+    }
+    // Three sides on retaining walls, the fourth drawn as a plain outside wall: asked.
+    reset(putHouseOnTop(planOf(retaining().slice(1)), ['retaining1', 'retaining2', 'retaining3'], 0.27))
+    const before = usePlan.getState().plan!
+    usePlan.getState().commit(p => addWall(p, L, [2, 5], [12, 5], { kind: 'external', thickness: 0.27 }))
+    // Snapped or not, the south retaining wall is gone, so this side is open.
+    wallsPlaced(before, L)
+    const e = useFlow.getState().edges
+    expect(e).not.toBeNull()
+    expect(e!.seated).toBeCloseTo(26, 1)
+    expect(e!.open).toBeCloseTo(10, 1)
+    answerEdges('walls')
+    const ew = earthworksOf(usePlan.getState().plan!)
+    expect(ew.edges?.[e!.pad]).toBe('walls')
+    expect(ew.edgesAsked).toContain(e!.pad)
+    expect(useFlow.getState().edges).toBeNull()
+    // Every side on a retaining wall: nothing to ask.
+    reset(putHouseOnTop(planOf(retaining()), ['retaining0', 'retaining1', 'retaining2'], 0.27))
+    const b2 = usePlan.getState().plan!
+    usePlan.getState().commit(p => putHouseOnTop(p, ['retaining3'], 0.27))
+    wallsPlaced(b2, L)
+    expect(useFlow.getState().edges).toBeNull()
   })
 })

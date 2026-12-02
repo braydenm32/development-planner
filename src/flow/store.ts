@@ -159,6 +159,9 @@ export function spaceMade(space: Space) {
   if (!p) return
   if (shouldAskFloorType(p, space.level, get().dismissed, groundedLevels(p))) {
     set({ ask: { space, more: false }, offer: null })
+    // The floor type is a default said once (a slab until it's changed), not a question that
+    // waits, so the open sides of a room on retaining walls are asked now, not after it.
+    edgesFor(space)
     return
   }
   afterFloor(space)
