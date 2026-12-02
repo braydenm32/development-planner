@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { isDesktop } from '../desktop/bridge'
 import { usePlan } from '../plan/store'
 import { copyText } from '../safety/surveyor'
+import { drawTestLines, runDrawTest, useDrawTest } from './drawTest'
 import { CALC_MODES, setCalcMode, useCalcMode } from './mode'
 import { clearReadout, setReadout, speedReport, stopText, STOP_MS, useSpeed } from './readout'
 
@@ -15,6 +16,7 @@ function reportFacts(): string[] {
   return [
     `App: ${isDesktop() ? 'desktop app' : 'in a browser'}, numbers: ${mode}, background workers: ${typeof Worker === 'undefined' ? 'no' : 'yes'}`,
     plan ? `Plan: ${plan.walls.length} walls, ${plan.rooms.length} rooms, ${plan.levels.length} levels, ${plan.roofs.length} roofs, ${plan.areas.length} areas` : 'Plan: none open',
+    ...drawTestLines(useDrawTest.getState()),
   ]
 }
 
@@ -25,6 +27,12 @@ export function SpeedSection() {
   const copy = async () => {
     const ok = await copyText(speedReport(reportFacts()))
     setCopied(ok ? 'yes' : 'no')
+  }
+  const test = useDrawTest()
+  const [testCopied, setTestCopied] = useState<'yes' | 'no' | null>(null)
+  const copyTest = async () => {
+    const ok = await copyText(speedReport(reportFacts()))
+    setTestCopied(ok ? 'yes' : 'no')
   }
   const recent = speed.stops.slice(-8).reverse()
   return (
@@ -74,6 +82,42 @@ export function SpeedSection() {
           </div>
         </div>
       )}
+
+      <div className="speed-draw">
+        <p>
+          <b>Test how fast the plan draws</b>
+          <span className="muted small">
+            Moves a dot on the plan for about twenty seconds and times each frame, then again with the survey picture, the aerial photo, the ground tint and the other layers hidden one at a time, so the slow one can be named. Nothing in your plan
+            changes. Leave the pointer still while it runs.
+          </span>
+        </p>
+        <div className="speed-actions">
+          <button onClick={() => void runDrawTest()} disabled={test.running}>
+            {test.running ? 'Testing…' : test.rows.length ? 'Run it again' : 'Run the drawing test'}
+          </button>
+          {!test.running && test.rows.length > 0 && <button onClick={() => void copyTest()}>Copy report</button>}
+          {testCopied === 'yes' && <span className="muted small">Copied.</span>}
+          {testCopied === 'no' && <span className="muted small">Couldn’t copy. Select the lines below instead.</span>}
+        </div>
+        {test.problem && <p className="small">{test.problem}</p>}
+        {test.running && (
+          <p className="muted small" aria-live="polite">
+            {test.step}
+          </p>
+        )}
+        {test.rows.length > 0 && (
+          <table className="speed-draw-rows small">
+            <tbody>
+              {test.rows.map((r, i) => (
+                <tr key={i}>
+                  <td className="num">{r.ms} ms</td>
+                  <td>{r.label.trim()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
     </div>
   )
 }

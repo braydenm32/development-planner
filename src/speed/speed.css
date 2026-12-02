@@ -91,3 +91,35 @@
   flex-wrap: wrap;
   gap: 10px;
 }
+
+/* The drawing test (src/speed/drawTest.ts). */
+.speed-draw {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line, rgb(0 0 0 / 0.12));
+}
+
+.speed-draw > p {
+  margin: 0 0 8px;
+}
+
+.speed-draw > p > b,
+.speed-draw > p > span {
+  display: block;
+}
+
+.speed-draw-rows {
+  margin-top: 8px;
+  border-collapse: collapse;
+}
+
+.speed-draw-rows td {
+  padding: 2px 10px 2px 0;
+  vertical-align: top;
+}
+
+.speed-draw-rows td.num {
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

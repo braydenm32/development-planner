@@ -229,6 +229,13 @@ export function useMeasureNotes(a: MeasureArgs) {
           </g>
         )
       })}
+    </g>
+  )
+
+  // What follows the pointer (the measurement being made, the dot before its first point) is drawn
+  // on the plan's top sheet, not in the plan: a pointer move then redraws that sheet alone.
+  const liveOver: ReactNode = (
+    <g className="measure-layer">
       {drawnLine.length > 1 && (
         <g className="measure-line">
           <path d={`M${drawnLine.map(p => S(p).join(' ')).join('L')}`} className={done ? 'done' : 'draft'} />
@@ -313,6 +320,7 @@ export function useMeasureNotes(a: MeasureArgs) {
     dblclick,
     key: onKey,
     over,
+    live: liveOver,
     html,
     drawing: tool === 'measure' && placed.length > 0 && !done,
     /** The measurement's last point, while one is under way (a drag from it carries on: src/pointer/dragDraw.ts). */

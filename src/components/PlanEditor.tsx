@@ -3563,6 +3563,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {/* Drawing in progress */}
         {chain.length > 1 && <path className="chain" d={path(chain, false)} />}
         {previewWall}
+        {mn.live}
         {rectRoom.over}
         {outlinePreview}
         {stairPreview}
