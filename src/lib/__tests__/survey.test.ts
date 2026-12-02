@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseDxf } from '../dxf'
+import { signedArea } from '../geom'
 import { analyzeLayers, buildSurvey, guessRoles } from '../survey'
 import { buildTerrain } from '../terrain'
 import { buildSiteSolid, isWatertight } from '../terrainMesh'
@@ -30,6 +31,49 @@ describe('parseDxf', () => {
   it('rejects files that are not DXF', () => {
     // In plain words, with what to do, rather than "bad group code".
     expect(() => parseDxf('hello\nworld\n')).toThrow(/doesn’t read as a DXF.*Ask your surveyor/)
+  })
+
+  describe('curved sides (a vertex bulge)', () => {
+    // A made-up 20 x 30 m lot; bulge 1 is a half circle, + to the right of the way the side runs.
+    const corners = [
+      [1000, 1000],
+      [1020, 1000],
+      [1020, 1030],
+      [1000, 1030],
+    ]
+    const lw = (bulges: Record<number, number>) =>
+      [0, 'LWPOLYLINE', 8, 'LOT', 90, 4, 70, 1, ...corners.flatMap(([x, y], i) => [10, x, 20, y, ...(i in bulges ? [42, bulges[i]] : [])])].join('\n')
+    const poly = (bulges: Record<number, number>) =>
+      [
+        [0, 'POLYLINE', 8, 'LOT', 66, 1, 10, 0, 20, 0, 30, 0, 70, 1],
+        ...corners.map(([x, y], i) => [0, 'VERTEX', 8, 'LOT', 10, x, 20, y, 30, 0, ...(i in bulges ? [42, bulges[i]] : [])]),
+        [0, 'SEQEND', 8, 'LOT'],
+      ]
+        .flat()
+        .join('\n')
+    const lot = (entity: string) => {
+      const survey = buildSurvey(parseDxf(dxf([entity, point('SPOTS', [1005, 1005, 40]), point('SPOTS', [1015, 1005, 41]), point('SPOTS', [1010, 1025, 42])])), {
+        LOT: 'boundary',
+        SPOTS: 'levels',
+      })
+      return { area: Math.abs(signedArea(survey.boundary)), origin: survey.origin }
+    }
+    const halfCircle = (r: number) => (Math.PI * r * r) / 2
+
+    it('reads an arc out of the lot as an arc, in both polyline forms', () => {
+      for (const make of [lw, poly]) {
+        const { area, origin } = lot(make({ 0: 1 }))
+        expect(area).toBeCloseTo(600 + halfCircle(10), -1)
+        expect(area).toBeGreaterThan(755)
+        expect(origin).toEqual([1000, 990])
+      }
+      expect(lot(lw({})).area).toBeCloseTo(600, 6)
+    })
+
+    it('bends the other way for a negative bulge, and on the closing side too', () => {
+      expect(lot(lw({ 0: -1 })).area).toBeCloseTo(600 - halfCircle(10), -1)
+      expect(lot(poly({ 3: 1 })).area).toBeCloseTo(600 + halfCircle(15), -1)
+    })
   })
 })
 
