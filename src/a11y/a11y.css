@@ -58,19 +58,34 @@
   outline-offset: 2px;
 }
 
-/* The plan and the 3D view take the keyboard: say so with a ring when Tab lands on them. */
+/*
+ * The plan and the 3D view take the keyboard: say so with a ring when Tab lands on them. The
+ * plan's ring goes round the plan's box, over the drawings: at rest the drawing runs a quarter
+ * past the box on every side (src/plan/glide.ts), where a ring of its own would be cut off.
+ */
 .plan-editor .plan-svg:focus {
   outline: none;
 }
 
-.plan-editor .plan-svg:focus-visible,
+.plan-editor:has(> .plan-svg:focus-visible)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--accent, #1f5fbf);
+  pointer-events: none;
+  z-index: 1;
+}
+
 .scene-keys:focus-visible {
   outline: 3px solid var(--accent, #1f5fbf);
   outline-offset: -3px;
 }
 
 /* …but not after a click and a shortcut (src/a11y/keyboardRing.ts). */
-:root:not([data-tabbing]) .plan-editor .plan-svg:focus-visible,
+:root:not([data-tabbing]) .plan-editor:has(> .plan-svg:focus-visible)::after {
+  content: none;
+}
+
 :root:not([data-tabbing]) .scene-keys:focus-visible {
   outline: none;
 }

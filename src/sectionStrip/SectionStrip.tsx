@@ -25,6 +25,7 @@ import { BAND_FREE, BAND_SNAP, draggedRL, heightRange, levelDragWords, moveLevel
 import { askRoom, FOLDED_H, MAX_H, MIN_H, phoneHeight, setStripHeight, setStripOpen, setStripTight, stripTight, useStrip, type Cut } from './store'
 import { forTouch } from '../phone/words'
 import { createPortal } from 'react-dom'
+import { snapFree } from '../pointer/snapping'
 import { DrawingSvg } from '../sections/DrawingSvg'
 import { useModal } from '../nav/useModal'
 import { BAND_KEYS, bandName, floorSaid, stripSummary } from './words'
@@ -87,7 +88,7 @@ export function SectionStrip(props: SectionStripProps) {
   const width = Math.max(0, planW - from)
   const left = Math.max(0, coverL - from)
   const open = useStrip(s => s.open)
-  const foldedForRoom = useStrip(s => s.tight && !s.open && (s.choice ?? s.auto))
+  const foldedForRoom = useStrip(s => s.tight && !s.open && !!s.choice)
   const stored = useStrip(s => s.height)
   // A small window with a panel and the selection's card open leaves little plan: the strip folds for now.
   const room = planW - coverL - right
@@ -212,8 +213,8 @@ export function SectionStrip(props: SectionStripProps) {
     }
     const at = local(e)
     if (d.kind === 'level') {
-      // Snaps to the 50 mm (Alt/Option: the 10 mm). Plain, this level alone; Shift, the whole house (TI-09).
-      const rl = draggedRL(d.rl, dy, k, e.altKey ? BAND_FREE : BAND_SNAP)
+      // Snaps to the 50 mm (Alt/Option, or snapping off: the 10 mm). Plain, this level alone; Shift, the whole house (TI-09).
+      const rl = draggedRL(d.rl, dy, k, snapFree(e) ? BAND_FREE : BAND_SNAP)
       const house = e.shiftKey
       st().preview(() => moveLevel(d.start, d.id, rl, house))
       const now = st().plan ?? d.start
@@ -221,7 +222,7 @@ export function SectionStrip(props: SectionStripProps) {
     } else {
       const roof = d.start.roofs.find(r => r.id === d.id)
       if (!roof) return
-      const landing = snapEaves(d.start, roof, d.rl - dy / k, k)
+      const landing = snapEaves(d.start, roof, d.rl - dy / k, k, snapFree(e))
       st().preview(() => placeEaves(d.start, d.id, landing))
       const cutRoof = roofs.find(r => r.id === d.id)
       const lines = [`${cutRoof?.name ?? 'Roof'} · eaves RL ${rlText(d.rl)} → ${rlText(landing.rl)} (${signed(landing.rl - d.rl)})`]

@@ -180,3 +180,20 @@ export function shortcutAllowed(e: KeyPress, scene: KeyScene = sceneNow()): bool
   if (e.key.length === 1 && !scene.singleKeys && !/^[0-9.]$/.test(e.key)) return false
   return true
 }
+
+/**
+ * Whether a key changes the plan: Undo, Redo, select all, cut, paste, duplicate, Delete, an arrow's
+ * nudge, Q's turn, H's mirror, a step to another level. The plan leaves these alone while a drag
+ * holds it (an undo step is open): the drag's next move puts the plan back as the drag has it, so
+ * the key's change is lost, and the undo history comes out scrambled. Esc, Ctrl+S and the digits
+ * of a typed length are not among them (a drag that draws a wall opens no undo step, so its
+ * Backspace still works).
+ */
+export const editsPlan = (e: { key: string; ctrlKey: boolean; metaKey: boolean }): boolean =>
+  ((e.ctrlKey || e.metaKey) && /^[zyxvda]$/i.test(e.key)) ||
+  e.key === 'Delete' ||
+  e.key === 'Backspace' ||
+  /^Arrow(Left|Right|Up|Down)$/.test(e.key) ||
+  /^[qh]$/i.test(e.key) ||
+  e.key === 'PageUp' ||
+  e.key === 'PageDown'

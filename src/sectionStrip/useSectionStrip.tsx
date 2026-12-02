@@ -2,7 +2,7 @@
 // sections and the design flow are): the cut line across the plan, with its ends and middle to
 // drag, and the strip under the plan. PlanEditor renders `over` in its drawing and `html` beside it.
 
-import { useLayoutEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useMemo, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
@@ -11,9 +11,7 @@ import type { Earth } from '../plan/useEarthworks'
 import { snapEnd } from '../sections/lines'
 import { bearingToLineUp, defaultCut } from './geometry'
 import { SectionStrip } from './SectionStrip'
-import { opensItself, setCut, setStripAuto, useStrip, type Cut } from './store'
-import { floorDrawn } from '../shell/drawn'
-import { usePlan } from '../plan/store'
+import { setCut, useStrip, type Cut } from './store'
 import { FREE_KEY, snapFree } from '../pointer/snapping'
 
 export interface SectionStripArgs {
@@ -57,17 +55,6 @@ export function useSectionStrip(a: SectionStripArgs): { over: ReactNode; html: R
   }), [plan, boundary, grid, survey.origin])
   const cut = stored ?? auto
   const drag = useRef<{ end: 'a' | 'b' | 'mid'; from: Vec2; start: Cut } | null>(null)
-
-  // Until the viewer folds or shows it themselves, the strip starts folded and opens once there is
-  // a house to cut through; never by itself on a phone. It waits for the drawing tool to be put
-  // down, so the plan doesn't shift under a wall half drawn.
-  const drawn = floorDrawn(plan)
-  const idle = usePlan(s => s.tool === 'select')
-  useLayoutEffect(() => {
-    if (!shows) return
-    const auto = opensItself(phone, drawn)
-    if (!auto || idle) setStripAuto(auto)
-  }, [shows, phone, drawn, idle])
 
   if (!shows) return { over: null, html: null }
 

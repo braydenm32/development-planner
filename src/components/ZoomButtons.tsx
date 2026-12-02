@@ -1,6 +1,6 @@
-// Zoom out and in on the plan, a step at a time, about the middle of what's showing: beside
-// Zoom out and in, beside Fit block and Fit house in the view bar
-// on a desktop (src/shell/CanvasChrome.tsx). The plan carries the order out (src/plan/viewMemory.ts).
+// Zoom out and in on the plan, a step at a time, about the middle of what's showing: beside Fit
+// block and Fit house in the view bar on a desktop (src/shell/CanvasChrome.tsx). The plan carries
+// the order out (src/plan/viewMemory.ts).
 
 import { BUTTON_ZOOM, zoomPlan } from '../plan/viewMemory'
 import { withKey } from '../phone/words'

@@ -14,8 +14,8 @@ import { colourOf, SKETCH_PAINT } from './colours'
 import { useSketch, type SketchMode } from './store'
 import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
 
-/** How a point is snapped: PlanEditor's snapping, with the walls and the sketch it knows. */
-export type SnapAt = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean }) => SnapResult
+/** How a point is snapped: PlanEditor's snapping, with the walls and the sketch it knows; `guides` in place of the sketch's own. */
+export type SnapAt = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean; guides?: SnapGuides }) => SnapResult
 
 export interface SketchArgs {
   plan: Plan
@@ -72,7 +72,8 @@ interface Draft {
   typed: string
 }
 
-type SketchDrag = { id: string; index: number; both: boolean } | { id: string; from: SketchItem; start: Vec2 }
+/** A point being dragged snaps to the rest of the sketch (`guides`), never to where its own item was a moment ago. */
+type SketchDrag = { id: string; index: number; both: boolean; guides: SnapGuides } | { id: string; from: SketchItem; start: Vec2 }
 
 export function useSketchLayer(a: SketchArgs) {
   const { plan, level, tool, shown, S, k, snapAt, cursor, viewOnly, tag, dim } = a
@@ -223,7 +224,7 @@ export function useSketchLayer(a: SketchArgs) {
     // A line or curve that closes on itself keeps its two ends together.
     const both = (i === 0 || i === last) && single.kind !== 'arc' && single.kind !== 'circle' && last > 1 && dist(single.pts[0], single.pts[last]) < 1e-3
     usePlan.getState().beginGesture()
-    dragRef.current = { id: single.id, index: i, both }
+    dragRef.current = { id: single.id, index: i, both, guides: sketchGuides(items.filter(s => s.id !== single.id)) }
     return true
   }
 
@@ -244,7 +245,7 @@ export function useSketchLayer(a: SketchArgs) {
       const item = items.find(s => s.id === d.id)
       if (!item) return null
       const others = item.pts.filter((_, i) => i !== d.index)
-      const s = snapAt(world, { points: others, free })
+      const s = snapAt(world, { points: others, free, guides: d.guides })
       st.preview(p => {
         let next = moveSketchPoint(p, d.id, d.index, s.p)
         if (d.both) next = moveSketchPoint(next, d.id, d.index === 0 ? item.pts.length - 1 : 0, s.p)

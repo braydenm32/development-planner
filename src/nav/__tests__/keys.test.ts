@@ -2,7 +2,7 @@
 // shortcuts setting.
 
 import { afterEach, describe, expect, it } from 'vitest'
-import { nameWithKey, setSingleKeys, shortcutAllowed, shortcutText, singleKeysOn, textEntry, type KeyScene, type KeyTarget } from '../keys'
+import { editsPlan, nameWithKey, setSingleKeys, shortcutAllowed, shortcutText, singleKeysOn, textEntry, type KeyScene, type KeyTarget } from '../keys'
 
 const CALM: KeyScene = { overlay: false, tabbing: false, singleKeys: true }
 
@@ -145,5 +145,19 @@ describe('a shortcut as people read it', () => {
     expect(shortcutText('shift / alt', false)).toBe('Shift / Alt')
     expect(shortcutText('shift / alt', true)).toBe('⇧ / ⌥')
     expect(shortcutText('mod+shift+Z', false)).toBe('Ctrl+Shift+Z')
+  })
+})
+
+describe('keys held back while a drag holds the plan', () => {
+  const press = (k: string, mod = false) => ({ key: k, ctrlKey: mod, metaKey: false })
+  it('are the ones that change the plan: Undo, Redo, cut, paste, Delete, a nudge, a turn, a level step', () => {
+    for (const k of ['z', 'Z', 'y', 'x', 'v', 'd', 'a']) expect(editsPlan(press(k, true)), `Ctrl+${k}`).toBe(true)
+    expect(editsPlan({ key: 'z', ctrlKey: false, metaKey: true })).toBe(true)
+    for (const k of ['Delete', 'Backspace', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'q', 'Q', 'h', 'H', 'PageUp', 'PageDown']) expect(editsPlan(press(k)), k).toBe(true)
+  })
+
+  it('leave Esc, saving, copying, zoom and the digits of a typed length alone', () => {
+    for (const k of ['Escape', 'Enter', '+', '-', '0', '5', '.', 'w', 'Shift']) expect(editsPlan(press(k)), k).toBe(false)
+    for (const k of ['s', 'c', 'k']) expect(editsPlan(press(k, true)), `Ctrl+${k}`).toBe(false)
   })
 })

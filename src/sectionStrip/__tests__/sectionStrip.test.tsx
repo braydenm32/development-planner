@@ -17,7 +17,7 @@ import { garageFloor } from '../../plan/__tests__/fixtures'
 import { sectionDrawing } from '../../sections/section'
 import { bearingToLineUp, defaultCut, draggedRL, heightRange, moveLevel, placeEaves, roofCuts, snapEaves, stairsOnLevel, stripFrame, topRL } from '../geometry'
 import { SectionStrip } from '../SectionStrip'
-import { clampHeight, DEFAULT_H, FOLDED_H, MAX_H, MIN_H, opensItself, PHONE_H, phoneHeight, readCuts, readPrefs, setStripAuto, setStripOpen, setStripTight, stripSpace, stripTight, useStrip } from '../store'
+import { clampHeight, DEFAULT_H, FOLDED_H, MAX_H, MIN_H, PHONE_H, phoneHeight, readCuts, readPrefs, setStripOpen, setStripTight, stripSpace, stripTight, useStrip } from '../store'
 import { steppedHouse } from './fixtures'
 
 const doc = parseDxf(readFileSync(new URL('../../../samples/sample-block.dxf', import.meta.url), 'utf8'))
@@ -205,6 +205,16 @@ describe('dragging a roof’s eaves', () => {
     expect(back.own).toBe(true)
     expect(placeEaves(plan, 'roof_entry', back).roofs.find(r => r.id === 'roof_entry')!.eaves).toBeUndefined()
   })
+
+  it('snaps to nothing with Alt (Option) held or snapping off: 150 mm above its walls stays there', () => {
+    const own = ceilingRL(plan, 'entry')
+    expect(snapEaves(plan, entry, own + 0.15, 30).own).toBe(true)
+    const free = snapEaves(plan, entry, own + 0.15, 30, true)
+    expect(free).toEqual({ rl: Math.round((own + 0.15) * 100) / 100, target: null, own: false })
+    // Nor onto another roof's roofline 5 px away, nor its walls 10 mm away.
+    expect(snapEaves(plan, entry, bedEaves - 5 / 30, 30, true).target).toBeNull()
+    expect(snapEaves(plan, entry, own + 0.01, 30, true).own).toBe(false)
+  })
 })
 
 describe('what the strip remembers', () => {
@@ -223,20 +233,18 @@ describe('what the strip remembers', () => {
   })
 
   it('starts folded everywhere, house or no house, until the viewer shows it (every fold starts folded)', () => {
-    expect(opensItself(true, true)).toBe(false)
-    expect(opensItself(false, false)).toBe(false)
-    expect(opensItself(false, true)).toBe(false)
+    expect(useStrip.getInitialState()).toMatchObject({ open: false, choice: null })
     const was = useStrip.getState()
     try {
-      useStrip.setState({ choice: null, auto: false, open: false })
-      setStripAuto(opensItself(false, true))
+      useStrip.setState({ choice: null, open: false, tight: false, tightShown: false })
+      // Room for it coming and going doesn't open it.
+      setStripTight(true)
+      setStripTight(false)
       expect(useStrip.getState().open).toBe(false)
-      // The viewer's own choice holds, whatever the plan has.
+      // The viewer's own choice holds.
       setStripOpen(true)
-      setStripAuto(false)
       expect(useStrip.getState()).toMatchObject({ open: true, choice: true })
       setStripOpen(false)
-      setStripAuto(true)
       expect(useStrip.getState()).toMatchObject({ open: false, choice: false })
     } finally {
       useStrip.setState(was)
@@ -250,12 +258,9 @@ describe('what the strip remembers', () => {
     expect(stripTight(180, 1080)).toBe(false)
     const was = useStrip.getState()
     try {
-      useStrip.setState({ choice: null, auto: true, open: true, tight: false, tightShown: false })
+      useStrip.setState({ choice: true, open: true, tight: false, tightShown: false })
       setStripTight(true)
-      expect(useStrip.getState()).toMatchObject({ open: false, choice: null })
-      setStripAuto(false)
-      setStripAuto(true)
-      expect(useStrip.getState().open).toBe(false)
+      expect(useStrip.getState()).toMatchObject({ open: false, choice: true })
       // Show the live section, there and then: it stays until the room changes.
       setStripOpen(true)
       expect(useStrip.getState()).toMatchObject({ open: true, tightShown: true })

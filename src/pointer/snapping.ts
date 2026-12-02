@@ -51,6 +51,3 @@ export const snapFree = (e: { altKey: boolean }): boolean => e.altKey || !useSna
  * for one move, or the Key's Snapping switch, so the tag never shows up unexplained after a switch of tool.
  */
 export const snapOffText = (switchOn: boolean): string => (switchOn ? `Snapping off while ${FREE_KEY} is held` : 'Snapping off: switched off in the Key')
-
-/** Whether this pointer event keeps the line being drawn square to the house: Shift held. */
-export const snapSquare = (e: { shiftKey: boolean }): boolean => e.shiftKey

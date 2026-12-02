@@ -60,11 +60,11 @@ import { roofAtPoint } from '../plan/roofPick'
 import { showToast } from '../safety/store'
 import { setRoomType, suggestedRoomName } from '../plan/roomTypes'
 import { extendRun, keepAskedHeights, newRetainingWall, placeRetainingWall, useRetaining, waitingForSide } from '../plan/retainingSession'
-import { snap, typedLengthEnd, type SnapResult } from '../plan/snap'
+import { snap, typedLengthEnd, type Guides, type SnapResult } from '../plan/snap'
 import { stairArrivesAt, stairContains, stairLayout, stairMeetsNoFloor, stairPlanTag } from '../plan/stairs'
 import { deleteSelected, copySelected, cutSelected, duplicateSelected, nudgeSelected, pasteCopied, selectAllOnLevel, undoToastFor } from '../plan/editActions'
 import { itemsWhere, selectedList, translateSelection } from '../plan/editing'
-import { modKey, shortcutAllowed, singleKeysOn } from '../nav/keys'
+import { editsPlan, modKey, shortcutAllowed, singleKeysOn } from '../nav/keys'
 import { styleSymbol } from '../plan/openingStyles'
 import { isOpeningTool, usePlan, type RoofMode, type Selection, type Tool } from '../plan/store'
 import { CanvasFrame } from './canvasFrame'
@@ -163,6 +163,7 @@ import { continuesRun, DRAW_SLOP, dragDraws, PAN_WHILE_DRAWING, pastSlop } from 
 import { startSectionLine, useSections } from '../sections/store'
 import { faceGuides } from '../pointer/faceSnap'
 import { openingGapDims } from '../pointer/openingGaps'
+import { useRestedWhile } from './restedWhile'
 import { frontEdgeOf } from '../plan/streetSide'
 import { StreetMark } from './StreetMark'
 
@@ -229,8 +230,8 @@ type Drag =
 /** How near a side of the boundary the moved house snaps onto it (px). */
 const MOVE_SNAP_PX = 8
 
-/** The drags Esc puts back where they began; a pan has nothing to put back, and the brush, a drawing drag and sketch lines see to their own. */
-const ESC_CANCELS = new Set<Drag['type']>(['joint', 'wall', 'opening', 'room', 'areaVertex', 'move', 'houseTurn', 'roofVertex', 'stair', 'furniture', 'furnitureTurn', 'group', 'box'])
+/** The drags Esc puts back where they began; a pan has nothing to put back, and the brush and a drawing drag see to their own. */
+const ESC_CANCELS = new Set<Drag['type']>(['joint', 'wall', 'opening', 'room', 'areaVertex', 'move', 'houseTurn', 'roofVertex', 'stair', 'furniture', 'furnitureTurn', 'group', 'box', 'sketch', 'land'])
 
 /** From a plan that only reads the house to Design › Plan, with what's selected still selected. */
 function toDesign() {
@@ -721,7 +722,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const fitting = !view || view.token !== fitToken
   const v: View = fitting ? fitView(around?.token === fitToken ? around.pts : fitAs?.token === fitToken ? fitAs.target : fitTarget) : view
   const vRef = useRef(v)
-  useEffect(() => {
+  // Kept as the plan is drawn, as the glide's refs are (below): a wheel step taken before the
+  // passive effects run must start from the view just drawn, not the one before it.
+  useLayoutEffect(() => {
     vRef.current = v
   })
 
@@ -1361,6 +1364,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     setDragKind(null)
     // A drag that was drawing: the first point it put down goes again.
     if (d?.type === 'draw' && d.placedFirst) drawRun().drop()
+    // The sketch and landscape layers let go of what they were dragging; the plan goes back below.
+    if (d?.type === 'sketch') sk.release()
+    if (d?.type === 'land') ld.release()
     if (d?.type === 'brush') brush.cancel()
     else if (d && d.type !== 'pan') {
       const start = usePlan.getState().gestureStart
@@ -1521,8 +1527,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   /**
    * What every drawing tool snaps a point to: the walls it can see and the sketch layer; for Measure and
    * Sketch, wall faces too. Shift (kept in `shift` as the pointer moves) holds the line square.
+   * `o.guides` takes the sketch's place: a sketch point being dragged snaps to the rest of it.
    */
-  const snapHere = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean }) =>
+  const snapHere = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean; guides?: Guides }) =>
     snap(raw, { walls: snapWalls, faint: faintWalls, guides: tool === 'measure' || tool === 'sketch' || byFace ? faceSnaps : guides, tol, ortho: shift.current, ...o })
 
   /** The run a drag would draw on from, with the tool out now: its last point, ending it, and dropping a lone first point. */
@@ -2570,6 +2577,17 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       return
     }
     if (e.key === 'Escape' && escapeDrag()) {
+      e.preventDefault()
+      return
+    }
+    // Esc during a press and drag that draws: the run ends below, as it would anyway, and letting go starts no new one.
+    if (e.key === 'Escape' && drag.current?.type === 'draw') {
+      drag.current = null
+      setDragKind(null)
+      escaped.current = true
+    }
+    // A drag holding the plan keeps it: an edit key's change would be lost on the next move, and the undo history scrambled.
+    if (usePlan.getState().gestureStart && editsPlan(e)) {
       e.preventDefault()
       return
     }
@@ -3726,20 +3744,6 @@ function centroid(pts: Vec2[]): Vec2 {
     y += p[1]
   }
   return [x / pts.length, y / pts.length]
-}
-
-/** How long a value has to stay the same during a drag before the ground tint follows it (ms). */
-const TINT_REST_MS = 140
-
-/** `value`, but while `hold` (a drag) only as it was when it last stayed the same for a beat. */
-function useRestedWhile(value: string, hold: boolean): string {
-  const [kept, setKept] = useState(value)
-  useEffect(() => {
-    if (kept === value) return
-    const t = setTimeout(() => setKept(value), hold ? TINT_REST_MS : 0)
-    return () => clearTimeout(t)
-  }, [value, hold, kept])
-  return hold ? kept : value
 }
 
 /** Where the pointer snapped: a square on a corner, a diamond on a wall, dashed for another level's faint wall. */

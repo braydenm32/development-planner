@@ -2,6 +2,7 @@
 // puts every point where a fresh drawing at the new view would; it's spent once it runs out of
 // margin or goes soft; and the drawing gets its margin only while it's moved.
 
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { canvasOf, coolGlide, GLIDE_MARGIN, GLIDE_MAX_SCALE, glideSpent, glideTransform, placeGlide, warmGlide, type GlideView } from '../glide'
 
@@ -106,5 +107,27 @@ describe('gliding the plan', () => {
     expect(canvasOf({ dataset: { glide: '1200x800' }, parentElement: parent } as unknown as Element)).toBe(parent)
     const plain = { dataset: {}, parentElement: parent } as unknown as Element
     expect(canvasOf(plain)).toBe(plain)
+  })
+})
+
+describe('the plan’s focus ring with the margin on', () => {
+  const css = readFileSync(new URL('../../a11y/a11y.css', import.meta.url), 'utf8')
+  /** The declarations of the rule for exactly this selector. */
+  const rule = (selector: string) => {
+    const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return new RegExp(`(?:^|\\n)${esc}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? ''
+  }
+
+  it('goes round the plan’s box, over the drawings, not on the drawing a quarter past it on every side', () => {
+    const ring = rule('.plan-editor:has(> .plan-svg:focus-visible)::after')
+    expect(ring).toMatch(/position:\s*absolute/)
+    expect(ring).toMatch(/inset:\s*0/)
+    expect(ring).toMatch(/border:\s*3px solid/)
+    expect(ring).toMatch(/pointer-events:\s*none/)
+    expect(ring).toMatch(/z-index:\s*1/)
+    // The drawing has none of its own, which the box would cut off.
+    expect(css).not.toMatch(/\.plan-svg:focus-visible[^{]*\{[^}]*outline:\s*3px/)
+    // Not after a click and a shortcut.
+    expect(rule(':root:not([data-tabbing]) .plan-editor:has(> .plan-svg:focus-visible)::after')).toMatch(/content:\s*none/)
   })
 })
