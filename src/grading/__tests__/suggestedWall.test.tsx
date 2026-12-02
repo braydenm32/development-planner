@@ -6,6 +6,15 @@ import { describe, expect, it } from 'vitest'
 import { Suggested } from '../SuggestedWall'
 import type { WallSuggestion } from '../suggest'
 import { placeTags, tagSize } from '../tags'
+import { planWallSuggestions } from '../walls'
+import { parseDxf } from '../../lib/dxf'
+import type { Vec2 } from '../../lib/geom'
+import { analyzeLayers, buildSurvey, guessRoles } from '../../lib/survey'
+import { buildTerrain } from '../../lib/terrain'
+import { planeSurvey } from '../../lib/__tests__/fixtures'
+import { fromSite, type Plan } from '../../plan/model'
+import { earthFrom, earthInputs } from '../../plan/useEarthworks'
+import { garageFloor } from '../../plan/__tests__/fixtures'
 
 const wall = { key: 'w', source: 'pad', kind: 'cut', rule: 'boundary', path: [], a: [0, 0], b: [4, 0], level: 45, height: 1, face: 4, why: 'The batter would cross the boundary', engineer: true } as unknown as WallSuggestion
 
@@ -38,11 +47,47 @@ describe('a suggested wall’s buttons on the plan', () => {
 
 describe('a suggested wall’s tag sits outside the levelled ground, by its line (NU-24)', () => {
   it('goes on the batter’s side, away from the levelled ground', () => {
-    // A suggestion runs with its levelled ground on its left on the site; on the screen (y down) a
-    // line running down the page then has that ground to the screen's left, so the tag goes right.
+    // A suggestion runs with its levelled ground on its left on the site. The plan is drawn turned
+    // but not mirrored, so a line running down the page has that ground to the screen's right
+    // (facing down the page, your left hand is there): the tag goes left.
     const line = { A: [300, 100] as [number, number], B: [300, 400] as [number, number], height: 1 }
     const [at] = placeTags([line], true)
-    expect(at[0]).toBeGreaterThan(300)
+    expect(at[0]).toBeLessThan(300)
+  })
+
+  it('does so for real suggestions, however the plan and the house are turned', () => {
+    const doc = parseDxf(planeSurvey())
+    const survey = buildSurvey(doc, guessRoles(analyzeLayers(doc)))
+    const terrain = buildTerrain(survey)
+    let checked = 0
+    for (const rotation of [0, 30]) {
+      const plan: Plan = { ...garageFloor(), placement: { e: 1010, n: 1012, rotation, ffl: 84 } }
+      const earth = earthFrom(terrain.grid, survey.boundary, earthInputs(plan, survey))
+      const g = earth.prep.natural
+      for (const view of [0, 25, -60, 150]) {
+        // The plan on the screen as PlanEditor draws it: turned by the view, y down.
+        const r = (view * Math.PI) / 180
+        const S = (p: Vec2): Vec2 => [(p[0] * Math.cos(r) - p[1] * Math.sin(r)) * 20 + 400, -(p[0] * Math.sin(r) + p[1] * Math.cos(r)) * 20 + 300]
+        const scr = (p: Vec2) => S(fromSite(p, plan.placement, survey.origin))
+        for (const s of planWallSuggestions(plan, survey, earth)) {
+          if (s.rule === 'implied') continue
+          // Which side is levelled: nearer its own level ground, 0.6 m either side of the line's middle.
+          const own = earth.prep.platforms.find(p => p.id === s.source)!
+          const l = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1])
+          const m: Vec2 = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2]
+          const side = (k: number): Vec2 => [m[0] - (k * 0.6 * (s.b[1] - s.a[1])) / l, m[1] + (k * 0.6 * (s.b[0] - s.a[0])) / l]
+          const far = (p: Vec2) => own.dist[Math.round((p[1] - g.y0) / g.cell) * g.nx + Math.round((p[0] - g.x0) / g.cell)]
+          const levelled = far(side(1)) < far(side(-1)) ? side(1) : side(-1)
+          const A = scr(s.a)
+          const B = scr(s.b)
+          const [at] = placeTags([{ A, B, height: s.height }], true)
+          const across = (p: Vec2) => Math.sign((B[0] - A[0]) * (p[1] - A[1]) - (B[1] - A[1]) * (p[0] - A[0]))
+          expect(across(at)).toBe(-across(scr(levelled)))
+          checked++
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(8)
   })
 })
 
