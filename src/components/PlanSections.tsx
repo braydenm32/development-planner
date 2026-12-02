@@ -99,6 +99,7 @@ import { coveredRoofWords, moveRoofUp, roofCoveredBy, roofEavesRL, wallTopRL } f
 import { forTouch } from '../phone/words'
 import { WalkFromHere } from '../walk/WalkPanel'
 import { WallFinishField } from '../finishes/WallFinishField'
+import { mm } from '../shell/format'
 
 const ROOF_TYPES: { id: RoofType; label: string }[] = [
   { id: 'hip', label: 'Hip' },
@@ -122,8 +123,6 @@ const MAX_OVERHANG = 5
 const MAX_STAIR_WIDTH = 3
 const MAX_GOING = 0.6
 const MAX_STAIR_RISE = 20
-
-const mm = (m: number) => Math.round(m * 1000)
 
 /** The stair panel's "Goes up to" choice for a top typed in by hand, not joined to a level. */
 const CUSTOM_TOP = '__custom'
@@ -880,7 +879,7 @@ function endName(plan: Plan, w: Wall, end: WallEnd): string {
   const dy = to[1] - from[1]
   const e = dx * Math.cos(t) - dy * Math.sin(t)
   const n = dx * Math.sin(t) + dy * Math.cos(t)
-  const name = bearingName(((Math.atan2(e, n) * 180) / Math.PI + 360) % 360)
+  const name = bearingName((Math.atan2(e, n) * 180) / Math.PI)
   return `${name[0].toUpperCase()}${name.slice(1)} end`
 }
 

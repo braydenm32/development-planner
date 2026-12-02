@@ -131,7 +131,7 @@ export function typedStarts(plan: Plan, survey: Pick<Survey, 'origin' | 'boundar
     r.forEach((p, i) => {
       const c = centre ? site(centre) : site(p)
       const q = site(p)
-      const way = bearingName(((Math.atan2(q[0] - c[0], q[1] - c[1]) * 180) / Math.PI + 360) % 360)
+      const way = bearingName((Math.atan2(q[0] - c[0], q[1] - c[1]) * 180) / Math.PI)
       out.push({ id: `corner:${ri}:${i}`, label: `The house’s ${way} corner`, at: p })
     }),
   )

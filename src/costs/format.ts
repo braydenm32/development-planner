@@ -12,7 +12,7 @@
 import { CAVEAT_LINE } from '../legal/caveat'
 import { areaById, TAB_PARTS } from '../nav/menu'
 import type { Component } from './buildup'
-import { andList } from '../plan/keyNumbers'
+import { andList } from '../shell/format'
 import { CHOICE_LINES, type ChoiceDelta, type CostLine, type Estimate } from './estimate'
 import { priceUnitText } from './prices'
 import { CHOICES, FINISH_GUIDE_SOURCE, finishGuide, NOT_COUNTED, type ChoiceGroup, type Unit } from './rates'

@@ -12,6 +12,7 @@ import { usePlan, type Tool } from '../plan/store'
 import { rectCentre, useWallFace } from '../plan/wallFace'
 import { setWallMode, useWallMode } from '../plan/wallMode'
 import { FREE_KEY, snapFree } from '../pointer/snapping'
+import { mm } from '../shell/format'
 
 export interface RectRoomArgs {
   level: string
@@ -182,7 +183,6 @@ export function useRectRoom({ level, tool, S, snapAt, cursor, viewOnly, phone, p
     const wc = w + 2 * gc
     const dc = d + 2 * gc
     const hollow = wc > thickness && dc > thickness
-    const mm = (m: number) => Math.round(m * 1000).toString()
     // The size shown is the face's being drawn by: overall from the outside, clear from the inside.
     const which = face === 'centre' ? '' : ` ${face}`
     const size = (across === 0 ? `${mm(w)} × ${mm(d)} mm` : `${mm(d)} × ${mm(w)} mm`) + which

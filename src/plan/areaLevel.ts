@@ -23,6 +23,7 @@ import {
   type Plan,
   type Room,
 } from './model'
+import { rlText } from '../shell/format'
 
 /** A step down from a floor to an outdoor slab or deck that touches the house (m). */
 export const AREA_STEP = 0.15
@@ -194,19 +195,18 @@ export function newAreaFields(plan: Plan, kind: AreaKind, pts: Vec2[], showing: 
   const home = touch ? { level: touch.level } : { level: lowest, site: true as const }
   if (kind === 'garden') return { ...home, said: null }
   if (kind === 'driveway') return { ...home, top: 0, said: null }
-  const rl = (v: number) => `RL ${v.toFixed(2)}`
   if (touch) {
     const top = floorRL(plan, touch.level) - AREA_STEP
-    return { ...home, top: -AREA_STEP, said: `Its top is a step (${Math.round(AREA_STEP * 1000)} mm) below ${floorWords(plan, touch)}, at ${rl(top)}. Change it on its card.` }
+    return { ...home, top: -AREA_STEP, said: `Its top is a step (${Math.round(AREA_STEP * 1000)} mm) below ${floorWords(plan, touch)}, at ${rlText(top)}. Change it on its card.` }
   }
   const g = natural ? groundUnderArea(pts, plan.placement, origin, natural) : null
   if (!g) return { level: showing, ...(home.site ? { site: true } : {}), top: 0, said: null }
   if (kind === 'deck') {
     const top = clearTop(g)
-    return { ...home, rl: top, said: `Its top is at ${rl(top)}, just clear of the highest ground under it. Change it on its card.` }
+    return { ...home, rl: top, said: `Its top is at ${rlText(top)}, just clear of the highest ground under it. Change it on its card.` }
   }
   const top = balancedTop(kind, g)
-  return { ...home, rl: top, said: `Its top is at ${rl(top)}, where its own cut and fill balance. Change it on its card.` }
+  return { ...home, rl: top, said: `Its top is at ${rlText(top)}, where its own cut and fill balance. Change it on its card.` }
 }
 
 /** One of the tops an area's card offers. */

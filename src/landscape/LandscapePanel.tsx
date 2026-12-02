@@ -38,10 +38,10 @@ import {
 } from './model'
 import { useLandDefaults } from './store'
 import { landTotals, useLandFacts } from './facts'
+import { mmText } from '../shell/format'
 
 const commit = (f: (p: Plan) => Plan) => usePlan.getState().commit(f)
 const set = (id: string, patch: Partial<LandPiece>) => commit(p => updateLand(p, id, patch))
-const mm = (m: number) => `${Math.round(m * 1000)} mm`
 const m3 = (v: number) => (v < 0.05 ? '–' : v.toFixed(1))
 
 const FALLS = [100, 80, 60, 40, 30, 20, 14, 12, 10, 8]
@@ -197,13 +197,13 @@ function StepsFields({ f }: { f: Extract<LandFacts, { kind: 'steps' }> }) {
       )}
       <dl className="stats land-facts">
         <dt>Rise</dt>
-        <dd>{mm(x.rise)}</dd>
+        <dd>{mmText(x.rise)}</dd>
         <dt>Steps</dt>
         <dd>{stepsWords(x)}</dd>
         {x.risers > 1 && (
           <>
             <dt>2R + G</dt>
-            <dd>{mm(x.twoRG)}</dd>
+            <dd>{mmText(x.twoRG)}</dd>
             <dt>Run · drawn</dt>
             <dd>
               {x.run.toFixed(2)} m · {x.length.toFixed(2)} m
@@ -216,7 +216,7 @@ function StepsFields({ f }: { f: Extract<LandFacts, { kind: 'steps' }> }) {
       )}
       {x.short && (
         <p className="notice small">
-          Too short for comfortable steps: {x.risers} risers need at least {x.needs.toFixed(2)} m at {mm(STEP_GOING.min)} goings
+          Too short for comfortable steps: {x.risers} risers need at least {x.needs.toFixed(2)} m at {mmText(STEP_GOING.min)} goings
           {x.landings ? ` with ${x.landings === 1 ? 'a landing' : `${x.landings} landings`}` : ''}, and it’s drawn {x.length.toFixed(2)} m. Drag an end out.
         </p>
       )}
@@ -225,15 +225,15 @@ function StepsFields({ f }: { f: Extract<LandFacts, { kind: 'steps' }> }) {
           Outside the NCC’s limits for a stair (Housing Provisions 11.2.2):{' '}
           {x.rules
             .filter(r => !r.ok)
-            .map(r => `${r.id === 'twoRG' ? r.label : r.label.toLowerCase()} ${mm(r.value)}, allowed ${mm(r.range[0])}–${mm(r.range[1])}`)
+            .map(r => `${r.id === 'twoRG' ? r.label : r.label.toLowerCase()} ${mmText(r.value)}, allowed ${mmText(r.range[0])}–${mmText(r.range[1])}`)
             .join('; ')}
           .
         </p>
       )}
       {x.risers === 1 && x.riser < 0.115 && <p className="notice small">A single step under 115 mm is easily missed and tripped on: a short ramp or a gentle slope is safer.</p>}
       <p className="muted small">
-        Worked out for comfort outside: risers {mm(STEP_RISE.comfort[0])}–{mm(STEP_RISE.comfort[1])} and goings of {mm(STEP_GOING.min)} or more, inside the NCC’s limits, with a{' '}
-        {mm(LANDING)} landing at least every {FLIGHT_MAX} risers. More than one riser wants a handrail; a drop over 1 m beside them, a balustrade.
+        Worked out for comfort outside: risers {mmText(STEP_RISE.comfort[0])}–{mmText(STEP_RISE.comfort[1])} and goings of {mmText(STEP_GOING.min)} or more, inside the NCC’s limits, with a{' '}
+        {mmText(LANDING)} landing at least every {FLIGHT_MAX} risers. More than one riser wants a handrail; a drop over 1 m beside them, a balustrade.
       </p>
     </>
   )
@@ -297,7 +297,7 @@ function FenceFields({ f }: { f: Extract<LandFacts, { kind: 'fence' }> }) {
           {x.length.toFixed(1)} m · {x.posts}
         </dd>
         <dt>Tallest above the ground</dt>
-        <dd>{mm(x.tallest)}</dd>
+        <dd>{mmText(x.tallest)}</dd>
         <dt>Along</dt>
         <dd>{x.onBoundary ? 'the boundary' : 'inside the block'}</dd>
       </dl>

@@ -7,6 +7,7 @@
 
 import type { CostsData } from '../costs/model'
 import { estimate } from '../costs/estimate'
+import { money } from '../costs/format'
 import { feeContextOf } from '../costs/govFees'
 import { landQuantities } from '../landscape/calc'
 import { landFactsOf } from '../landscape/facts'
@@ -22,8 +23,8 @@ import { earthFrom, earthInputs, type Earth } from '../plan/useEarthworks'
 import type { CountFails } from './balance'
 import { boundaryCrossings } from './counted'
 import { impliedTotals, impliedWalls } from './implied'
-import { pathLength } from './suggest'
 import { earthworksCost } from './verdict'
+import { pathLength } from '../lib/geom'
 
 export interface ChangeFacts {
   cut: number
@@ -155,7 +156,6 @@ export interface ChangeRow {
 }
 
 const m3 = (v: number) => `${v.toFixed(1)} m³`
-const money = (v: number) => `$${Math.round(v).toLocaleString('en-AU')}`
 const sides = (t: string | null) => (!t ? 0 : /all|every/.test(t) ? 9 : t.split(/,| and /).length)
 
 /** The columns as rows to show: each value, and which got worse than now. */

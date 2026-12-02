@@ -17,6 +17,7 @@ import { priceFor, priceInfo, type TradeId } from './prices'
 import { assumedNote, tiledFloors } from './buildup/wetrooms'
 import type { WetroomsTakeoff } from './takeoff/wetrooms'
 import { CHOICE_GROUPS, CHOICES, choiceRate, finishFactor, finishGuide, finishLevel, GROUPS, HOUSE_GROUPS, MASONRY_CHOICE, RANGE, rateInfo, STAIR_FULL_FLIGHT, STAIR_LEAST_RISE, WORKS_GROUPS, type ChoiceGroup, type FinishLevel, type GroupId, type RateId, type Unit } from './rates'
+import { andList } from '../shell/format'
 
 /** What a line measures, to point out on the plan. */
 export interface Target {
@@ -179,7 +180,6 @@ const money0 = (n: number) => `$${String(Math.round(n)).replace(/\B(?=(\d{3})+(?
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
-const listOf = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`)
 
 /** Where a quote for a whole group is kept, among the quotes by line. */
 export const groupQuoteId = (g: GroupId) => `group:${g}`
@@ -392,12 +392,12 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       })
     }
   else add('floor-slab', 'floor-slab', 0, { label: 'Slab on ground', from: 'From Design › Levels', dp: 2, at: 'design/floors', missing: 'No floor enclosed by walls yet' })
-  if (q.upper.area > 0) add('floor-upper', 'floor-upper', q.upper.area, { from: listOf(q.upper.names), dp: 2, target: { kind: 'floor' }, at: 'design/floors' })
+  if (q.upper.area > 0) add('floor-upper', 'floor-upper', q.upper.area, { from: andList(q.upper.names), dp: 2, target: { kind: 'floor' }, at: 'design/floors' })
   // A split level's slab poured on the ground under an upper level: once, as slab on ground.
   if (q.slabUnder.area > 0)
     add('floor-slab-under', 'floor-slab', q.slabUnder.area, {
-      label: `Slab on ground under the ${listOf(q.slabUnder.names.map(n => n.toLowerCase()))}`,
-      from: listOf(q.slabUnder.areas),
+      label: `Slab on ground under the ${andList(q.slabUnder.names.map(n => n.toLowerCase()))}`,
+      from: andList(q.slabUnder.areas),
       dp: 2,
       target: { kind: 'areas', ids: q.slabUnder.ids },
       at: 'design/floors',
@@ -547,7 +547,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     const assumed = data.rates[w.id] === undefined ? assumedNote(wetTakeoff, w.id) : ''
     add(w.id, w.id, c.count, {
       label: cap(c.count === 1 ? w.label : w.plural),
-      from: `${c.count === 1 ? `${c.names[0]}, ${c.area.toFixed(2)} m²` : listOf(c.names)}${assumed ? `; ${assumed}` : ''}`,
+      from: `${c.count === 1 ? `${c.names[0]}, ${c.area.toFixed(2)} m²` : andList(c.names)}${assumed ? `; ${assumed}` : ''}`,
       target: { kind: 'rooms', ids: c.ids },
       at: 'design/more/rooms',
     })
@@ -581,7 +581,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   for (const [kind, id, label, at] of outdoor) {
     const c = q.outdoor[kind]
     if (!c.count) continue
-    add(id, id, c.area, { label: c.count === 1 && kind !== 'garden' ? label.replace(/s$/, '') : label, from: kind === 'driveway' ? 'From Design › Driveway' : listOf(c.names), dp: 2, target: { kind: 'areas', ids: c.ids }, at })
+    add(id, id, c.area, { label: c.count === 1 && kind !== 'garden' ? label.replace(/s$/, '') : label, from: kind === 'driveway' ? 'From Design › Driveway' : andList(c.names), dp: 2, target: { kind: 'areas', ids: c.ids }, at })
   }
 
   // Balustrades along the decks' high edges.
@@ -589,7 +589,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   if (bal?.count)
     add('balustrade', 'balustrade', bal.length, {
       label: bal.count === 1 ? 'Balustrade on the deck' : 'Balustrades on the decks',
-      from: `${listOf(bal.names)}: the edges over ${BALUSTRADE_OVER} m above the ground, not against the house`,
+      from: `${andList(bal.names)}: the edges over ${BALUSTRADE_OVER} m above the ground, not against the house`,
       dp: 1,
       target: { kind: 'areas', ids: bal.ids },
       at: 'design/more/rooms',

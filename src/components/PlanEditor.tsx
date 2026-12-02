@@ -2,7 +2,7 @@ import { useSettledPlan } from '../plan/settled'
 import { spanDone, spanStart } from '../speed/readout'
 import { useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
+import { pathLength, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { planTurn, upBearing } from '../lib/orientation'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
@@ -166,6 +166,7 @@ import { openingGapDims } from '../pointer/openingGaps'
 import { useRestedWhile } from './restedWhile'
 import { frontEdgeOf } from '../plan/streetSide'
 import { StreetMark } from './StreetMark'
+import { mm } from '../shell/format'
 
 // Best spot on the block (src/bestspot) brings its search with it: fetched when the Key is first
 // opened or a search has a result to draw (src/shell/lazily.tsx).
@@ -293,8 +294,6 @@ const ROOF_HINTS: Record<RoofMode, string> = {
 
 /** Arrow keys as a step on the screen: x to the right, y down. */
 const ARROW_KEYS: Record<string, Vec2> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
-
-const fmtMm = (m: number) => Math.round(m * 1000).toString()
 
 interface PlanEditorProps {
   survey: Survey
@@ -2851,7 +2850,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   }
 
   /** A length written along a line, on a halo so it reads over anything. */
-  const liveDim = (a: Vec2, b: Vec2, offset: number, key: string) => dimLabel(a, b, offset, fmtMm(Math.hypot(b[0] - a[0], b[1] - a[1])), key, 'live-dim', 26)
+  const liveDim = (a: Vec2, b: Vec2, offset: number, key: string) => dimLabel(a, b, offset, mm(Math.hypot(b[0] - a[0], b[1] - a[1])), key, 'live-dim', 26)
 
   /** Side lengths of a closed outline, written just outside it. */
   const outlineDims = (pts: Vec2[], key: string) => {
@@ -2883,10 +2882,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const drawingTag = (a: Vec2, b: Vec2, before: Vec2[]) => {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1])
     const angle = ((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI + 360) % 360
-    const lines = [typed ? typedLabel(typed) : `${fmtMm(len)} mm  ${angle.toFixed(0)}°`]
+    const lines = [typed ? typedLabel(typed) : `${mm(len)} mm  ${angle.toFixed(0)}°`]
     // Drawn by a face, the length is that face's: say so.
     if (byFace && before === chain) lines.push(`along the ${faceWord(wallFace)}`)
-    if (before.length > 1) lines.push(`Total ${fmtMm(polylineLength(before) + len)} mm`)
+    if (before.length > 1) lines.push(`Total ${mm(pathLength(before) + len)} mm`)
     // Snapped to another level's faint wall: say whose, as the snap marker alone didn't.
     if (cursor?.on) lines.push(`to the ${cursor.on}`)
     return tag(b, lines)
@@ -3049,7 +3048,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const gapMarks = furnitureGaps.map(c => (
     <g key={`gap-${c.side}`} className="clearance">
       <path d={path([c.from, c.to], false)} />
-      {dimLabel(c.from, c.to, 0, fmtMm(c.dist), `gap-label-${c.side}`, 'clearance-label', 18)}
+      {dimLabel(c.from, c.to, 0, mm(c.dist), `gap-label-${c.side}`, 'clearance-label', 18)}
     </g>
   ))
 
@@ -3176,7 +3175,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     return (
       <g>
         {stairSymbol(st, false, true)}
-        {tag(cursor.p, [`${fmtMm(span(along))} × ${fmtMm(span(across))} mm  ${angle.toFixed(0)}°`, `${L.risers} risers`])}
+        {tag(cursor.p, [`${mm(span(along))} × ${mm(span(across))} mm  ${angle.toFixed(0)}°`, `${L.risers} risers`])}
       </g>
     )
   })()
@@ -3357,7 +3356,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {plan.areas
           .map(a => {
             const sel = isSel('area', a.id)
-            const c = centroid(a.pts)
+            const c = cornerAverage(a.pts)
             const [x, y] = S(c)
             // An area under the house (a slab, a deck under a room) leaves its name to the rooms, until it's selected.
             const underRoom = !sel && faces.some(f => f.area > 0 && pointInPolygon(c[0], c[1], f.pts))
@@ -3447,7 +3446,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           const probe: Vec2 = [mid[0] - d[1] * off, mid[1] + d[0] * off]
           const inside = faces.some(f => f.area > 0 && pointInPolygon(probe[0], probe[1], f.pts))
           // Lengths are in mm (the scale bar says so); the selected wall's says it too.
-          const text = isSel('wall', w.id) ? `${fmtMm(wallLength(w))} mm` : fmtMm(wallLength(w))
+          const text = isSel('wall', w.id) ? `${mm(wallLength(w))} mm` : mm(wallLength(w))
           return habits.dimLabel(w, dimLabel(w.a, w.b, w.kind === 'external' && inside ? -off : off, text, `dim-${w.id}`))
         })}
 
@@ -3601,7 +3600,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       <svg className={`plan-over tool-${tool}`} aria-hidden="true" focusable="false">
         {/* While walls are drawn or dragged: each side's setback, and the walls that cross one (U4) */}
         {guideOn && <SetbackGuide plan={plan} level={level} survey={survey} drawing={guideDrawing} S={S} />}
-        {ghost && cursor && tag(cursor.p, [`${furnitureName(ghost.item)}  ${fmtMm(ghost.item.width)} × ${fmtMm(ghost.item.depth)}`])}
+        {ghost && cursor && tag(cursor.p, [`${furnitureName(ghost.item)}  ${mm(ghost.item.width)} × ${mm(ghost.item.depth)}`])}
         {ghost?.fit.touch && <SnapMarker p={S(ghost.fit.touch)} kind="wall" />}
         {box && <rect className="marquee" x={Math.min(box.a[0], box.b[0])} y={Math.min(box.a[1], box.b[1])} width={Math.abs(box.a[0] - box.b[0])} height={Math.abs(box.a[1] - box.b[1])} />}
         {dragKind === 'furnitureTurn' && selFurniture && cursor && tag(cursor.p, [`${normDeg(-selFurniture.rotation).toFixed(0)}°`])}
@@ -3750,11 +3749,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   )
 }
 
-const polylineLength = (pts: Vec2[]) => pts.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0)
-
 const near = (a: Vec2, b: Vec2) => Math.abs(a[0] - b[0]) < 1e-3 && Math.abs(a[1] - b[1]) < 1e-3
 
-function centroid(pts: Vec2[]): Vec2 {
+/** The average of the corners (not the area's centre, as lib/geom's centroidOf is). */
+function cornerAverage(pts: Vec2[]): Vec2 {
   let x = 0
   let y = 0
   for (const p of pts) {

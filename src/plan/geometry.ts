@@ -1,4 +1,4 @@
-import { bounds, pointInPolygon, signedArea, unionArea, type Vec2 } from '../lib/geom'
+import { bounds, closestOnSegment, pointInPolygon, signedArea, unionArea, type Vec2 } from '../lib/geom'
 import { houseWalls, isRetaining, wallDir, wallLength, type Opening, type Plan, type Room, type Wall } from './model'
 
 const TOL = 1e-3 // 1 mm
@@ -7,18 +7,10 @@ const sub = (a: Vec2, b: Vec2): Vec2 => [a[0] - b[0], a[1] - b[1]]
 const add = (a: Vec2, b: Vec2): Vec2 => [a[0] + b[0], a[1] + b[1]]
 const mul = (a: Vec2, k: number): Vec2 => [a[0] * k, a[1] * k]
 const cross = (a: Vec2, b: Vec2) => a[0] * b[1] - a[1] * b[0]
-const dot = (a: Vec2, b: Vec2) => a[0] * b[0] + a[1] * b[1]
 const left = (d: Vec2): Vec2 => [-d[1], d[0]]
 const near = (a: Vec2, b: Vec2, tol = TOL) => Math.abs(a[0] - b[0]) <= tol && Math.abs(a[1] - b[1]) <= tol
 
-/** Closest point on segment ab to p, with its parameter t in [0, 1]. */
-export function closestOnSegment(p: Vec2, a: Vec2, b: Vec2): { point: Vec2; t: number; dist: number } {
-  const ab = sub(b, a)
-  const len2 = dot(ab, ab)
-  const t = len2 > 0 ? Math.min(1, Math.max(0, dot(sub(p, a), ab) / len2)) : 0
-  const point = add(a, mul(ab, t))
-  return { point, t, dist: Math.hypot(p[0] - point[0], p[1] - point[1]) }
-}
+export { closestOnSegment }
 
 /** Intersection of lines p + s*u and q + r*v, or null when parallel. */
 function intersectLines(p: Vec2, u: Vec2, q: Vec2, v: Vec2): Vec2 | null {

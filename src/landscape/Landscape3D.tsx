@@ -6,9 +6,9 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import type { Vec2 } from '../lib/geom'
+import { pathLength, type Vec2 } from '../lib/geom'
 import type { Heightfield } from '../lib/terrain'
-import { fenceFacts, lineLength, pathFacts, pointAlong, stepsFacts, type Ground } from './calc'
+import { fenceFacts, pathFacts, pointAlong, stepsFacts, type Ground } from './calc'
 import { landOf, type LandPiece } from './model'
 
 interface Props {
@@ -64,7 +64,7 @@ function panel(a: Vec2, b: Vec2, bottom: [number, number], top: [number, number]
 
 /** A ribbon `w` wide along a line, its level at each point from `z`. */
 function ribbon(pts: Vec2[], w: number, z: (s: number, p: Vec2) => number, refZ: number): THREE.BufferGeometry | null {
-  const L = lineLength(pts)
+  const L = pathLength(pts)
   if (L < 1e-3) return null
   const n = Math.max(1, Math.ceil(L / 0.5))
   const pos: number[] = []

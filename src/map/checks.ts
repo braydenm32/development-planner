@@ -4,8 +4,9 @@
 
 import type { CheckResult, CheckStatus, Confidence, Pathway } from '../checks/types'
 import type { Measures } from '../checks/measure'
-import { lotSizeM2 } from '../checks/lep'
+import { lotSizeM2, mapDay } from '../checks/lep'
 import type { PlanningFacts } from './planning'
+import { andList } from '../shell/format'
 
 /** The zones the Housing Code covers (other rural and large-lot zones have the Rural Housing Code). */
 const HOUSING_CODE_ZONES = ['R1', 'R2', 'R3', 'R4', 'RU5']
@@ -29,16 +30,9 @@ const NO_HOUSE_WHY: [RegExp, string][] = [
 /** What the checks need of the design for the lot size row: the survey's area, and the title area if it's typed. */
 type Lot = Pick<Measures, 'lotArea' | 'settings'>
 
-const day = (iso: string) => {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
-const list = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
-
 /** The NSW planning maps' rows for a lot; with `lot`, its area against the minimum lot size too. */
 export function mapChecks(f: PlanningFacts, pathway: Pathway, lot?: Lot): CheckResult[] {
-  const asAt = `NSW planning maps, read ${day(f.at)}`
+  const asAt = `NSW planning maps, read ${mapDay(f.at)}`
   const row = (id: string, title: string, status: CheckStatus, value: string, note: string, clause: string, confidence: Confidence): CheckResult => ({
     id: `map:${id}`,
     title,
@@ -62,8 +56,8 @@ export function mapChecks(f: PlanningFacts, pathway: Pathway, lot?: Lot): CheckR
     const others = f.zones.filter(z => z !== main)
     // A road reserve or creek along the lot's edge: the house has to stay out of it.
     const barred = others.filter(z => NO_HOUSE_ZONE.test(z.code))
-    const keepOut = barred.length && !NO_HOUSE_ZONE.test(main.code) ? ` A house isn’t allowed in ${list(barred.map(z => z.code))}, so keep it on the ${main.code} part.` : ''
-    const part = others.length ? ` Part of the lot is also in ${list(others.map(z => z.name))}.${keepOut}` : ''
+    const keepOut = barred.length && !NO_HOUSE_ZONE.test(main.code) ? ` A house isn’t allowed in ${andList(barred.map(z => z.code))}, so keep it on the ${main.code} part.` : ''
+    const part = others.length ? ` Part of the lot is also in ${andList(others.map(z => z.name))}.${keepOut}` : ''
     if (NO_HOUSE_ZONE.test(main.code)) {
       const why = NO_HOUSE_WHY.find(([re]) => re.test(main.code))?.[1] ?? 'its land use table doesn’t list one'
       out.push(
@@ -85,7 +79,7 @@ export function mapChecks(f: PlanningFacts, pathway: Pathway, lot?: Lot): CheckR
           'Zone',
           ok && !others.length ? 'pass' : 'warn',
           main.name,
-          ok ? `The Housing Code covers houses in this zone.${part}` : `The Housing Code covers zones ${list(HOUSING_CODE_ZONES)}, so a CDC for a house here may need another code, or a DA.${part}`,
+          ok ? `The Housing Code covers houses in this zone.${part}` : `The Housing Code covers zones ${andList(HOUSING_CODE_ZONES)}, so a CDC for a house here may need another code, or a DA.${part}`,
           'Housing Code, land it applies to',
           'secondary',
         ),
@@ -142,7 +136,7 @@ export function mapChecks(f: PlanningFacts, pathway: Pathway, lot?: Lot): CheckR
     const areas = f.heritage.filter(h => !/item/i.test(h.kind))
     if (!f.heritage.length) out.push(row('heritage', 'Heritage', 'pass', 'No heritage item or conservation area', 'Nothing on the LEP heritage map at this lot.', 'LEP heritage map', 'read'))
     else if (items.length) {
-      const names = list(items.map(h => `${h.name}${h.item ? ` (item ${h.item})` : ''}`))
+      const names = andList(items.map(h => `${h.name}${h.item ? ` (item ${h.item})` : ''}`))
       out.push(
         row(
           'heritage',
@@ -163,7 +157,7 @@ export function mapChecks(f: PlanningFacts, pathway: Pathway, lot?: Lot): CheckR
           'heritage-area',
           'Heritage conservation area',
           'warn',
-          list(areas.map(h => h.name)),
+          andList(areas.map(h => h.name)),
           cdc
             ? 'Some Housing Code rules change in a heritage conservation area, and a new house may need a DA. Check the planning certificate.'
             : 'Council looks at how the house fits the conservation area’s character.',
@@ -182,7 +176,7 @@ export function mapChecks(f: PlanningFacts, pathway: Pathway, lot?: Lot): CheckR
         'bushfire',
         'Bushfire prone land',
         'warn',
-        `${list(f.bushfire.map(h => h.name))}${f.bushfire.some(h => h.middle) ? '' : ', over part of the lot'}`,
+        `${andList(f.bushfire.map(h => h.name))}${f.bushfire.some(h => h.middle) ? '' : ', over part of the lot'}`,
         cdc
           ? 'You’ll need a bushfire attack level (BAL) from a bushfire consultant. A CDC can’t be used at BAL-40 or BAL-FZ; below that the house is built to AS 3959.'
           : 'The DA needs a bushfire assessment under Planning for Bush Fire Protection 2019, with a bushfire attack level (BAL), and goes to the RFS if it doesn’t comply.',
@@ -201,7 +195,7 @@ export function mapChecks(f: PlanningFacts, pathway: Pathway, lot?: Lot): CheckR
         'flood',
         'Flood planning',
         'warn',
-        `${list(f.flood.map(h => h.name))}${f.flood.some(h => h.middle) ? '' : ', over part of the lot'}`,
+        `${andList(f.flood.map(h => h.name))}${f.flood.some(h => h.middle) ? '' : ', over part of the lot'}`,
         cdc
           ? 'A flood control lot: a CDC needs the council’s flood certificate, and can’t be used in a floodway or high hazard area. Floor levels are set above the flood planning level.'
           : 'Council needs the house to suit the flood behaviour, not make flooding worse elsewhere, and allow safe evacuation.',
@@ -234,7 +228,7 @@ export function mapChecks(f: PlanningFacts, pathway: Pathway, lot?: Lot): CheckR
         'landslide',
         'Landslide risk',
         cdc ? 'fail' : 'warn',
-        `${list(f.landslide.map(h => h.name))}${f.landslide.some(h => h.middle) ? '' : ', over part of the lot'}`,
+        `${andList(f.landslide.map(h => h.name))}${f.landslide.some(h => h.middle) ? '' : ', over part of the lot'}`,
         cdc ? 'The Housing Code doesn’t cover land mapped as landslide risk, so a DA is needed.' : 'Expect council to ask for a geotechnical report.',
         cdc ? 'Housing Code cl 3.2(1)(h)' : `${f.lep ?? 'LEP'}, landslide risk`,
         'secondary',

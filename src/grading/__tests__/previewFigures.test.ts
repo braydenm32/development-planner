@@ -19,7 +19,7 @@ import { garageFloor } from '../../plan/__tests__/fixtures'
 import { earthFrom, earthInputs } from '../../plan/useEarthworks'
 import { readSite } from '../../safety/files'
 import { parseProjectFile } from '../../share/project'
-import { changeFacts, changeRows, columnsFor, compareEdges, previewChange, type ChangeColumn } from '../previewFigures'
+import { changeFacts, changeRows, columnsFor, compareEdges, previewChange, type ChangeColumn, type ChangeFacts } from '../previewFigures'
 import { impliedWalls } from '../implied'
 import { levelledThings } from '../things'
 import { earthworksCost } from '../verdict'
@@ -70,6 +70,17 @@ describe('a change, before and after', () => {
     expect(after.facts.fill).toBeGreaterThan(now.facts.fill)
     expect(now.facts.fails).toBeNull()
     expect(changeRows([now, after]).find(r => r.label === 'Cut · fill')!.changed).toBe(true)
+  })
+})
+
+describe('the cost row', () => {
+  it('writes money as the estimate does: thousands commas, and a true minus for a credit', () => {
+    const facts = (cost: number): ChangeFacts => ({ cut: 0, fill: 0, net: 0, away: 0, bringIn: 0, walls: 0, wallLength: 0, tallestWall: 0, cost, batters: null, fails: null })
+    const cols: ChangeColumn[] = [
+      { key: 'now', label: 'Now', plan, facts: facts(12345.6), now: true },
+      { key: 'after', label: 'After', plan, facts: facts(-5), now: false },
+    ]
+    expect(changeRows(cols).find(r => r.label === 'Earthworks and walls cost')!.values).toEqual(['$12,346', '−$5'])
   })
 })
 

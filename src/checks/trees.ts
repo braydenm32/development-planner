@@ -4,12 +4,11 @@
 // same share. The share counts the house, hard areas, retaining walls and any change to the
 // ground together, each overlap counted once.
 
-import { pointInPolygon, signedArea, unionArea, type Vec2 } from '../lib/geom'
-import type { Heightfield } from '../lib/terrain'
+import { closestOnRing, pointInPolygon, signedArea, unionArea, type Vec2 } from '../lib/geom'
+import { bearingShort, type Heightfield } from '../lib/terrain'
 import { buildingOutline, planarFaces, wallPolygons } from '../plan/geometry'
 import { areaKind, houseWalls, isRetaining, toSite, type Plan } from '../plan/model'
 import type { Measures } from './measure'
-import { distToRing } from './measure'
 import type { CheckTree } from './types'
 
 /** AS 4970-2009 rule of thumb: the tree protection zone's radius is 12 × trunk diameter (at 1.4 m), kept between 2 m and 15 m. */
@@ -266,37 +265,17 @@ export interface Encroachment {
   side: string | null
 }
 
-const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
-
-/** The closest point to `p` on a ring's edges. */
-function nearestOnRing(p: Vec2, ring: Vec2[]): Vec2 {
-  let best: Vec2 = ring[0]
-  let d = Infinity
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i]
-    const b = ring[(i + 1) % ring.length]
-    const dx = b[0] - a[0]
-    const dy = b[1] - a[1]
-    const l2 = dx * dx + dy * dy
-    const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-    const q: Vec2 = [a[0] + t * dx, a[1] + t * dy]
-    const dq = Math.hypot(p[0] - q[0], p[1] - q[1])
-    if (dq < d) [d, best] = [dq, q]
-  }
-  return best
-}
-
 /** How much of a tree's protection zone the design takes: the same numbers Site › Features shows. */
 export function encroachment(t: CheckTree, m: Measures): Encroachment {
   const z = zoneCover(t.at, t.trunk, m.works, m.ground)
   const under = m.outlines.some(r => pointInPolygon(t.at[0], t.at[1], r))
-  const toHouse = m.outlines.length ? (under ? 0 : Math.min(...m.outlines.map(r => distToRing(t.at, r)))) : null
+  const toHouse = m.outlines.length ? (under ? 0 : Math.min(...m.outlines.map(r => closestOnRing(t.at, r).dist))) : null
   let side: string | null = null
   if (toHouse !== null && toHouse > 0) {
     // The survey's grid north is up, as everywhere else the app names a side.
-    const near = m.outlines.map(r => nearestOnRing(t.at, r)).reduce((a, b) => (Math.hypot(t.at[0] - b[0], t.at[1] - b[1]) < Math.hypot(t.at[0] - a[0], t.at[1] - a[1]) ? b : a))
+    const near = m.outlines.map(r => closestOnRing(t.at, r).point).reduce((a, b) => (Math.hypot(t.at[0] - b[0], t.at[1] - b[1]) < Math.hypot(t.at[0] - a[0], t.at[1] - a[1]) ? b : a))
     const bearing = (Math.atan2(t.at[0] - near[0], t.at[1] - near[1]) * 180) / Math.PI
-    side = COMPASS[Math.round((bearing + 360) / 45) % 8]
+    side = bearingShort(bearing)
   }
   return { tpz: z.tpz, srz: z.srz, share: z.share, inSrz: z.srzHits.length > 0, toHouse, side }
 }

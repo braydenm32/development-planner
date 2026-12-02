@@ -188,6 +188,7 @@ function roomsUnder(plan: Plan, levels: Set<string>, pts: Vec2[]): string[] {
 export function lowerRoofName(plan: Plan, piece: Pick<RoofPiece, 'level' | 'pts'>): string {
   const levels = new Set(levelsSharingCeiling(plan, piece.level).map(l => l.id))
   const names = roomsUnder(plan, levels, piece.pts)
+  // Not andList: three or more rooms read "A, B and more".
   const what =
     names.length === 0
       ? (levelById(plan, piece.level)?.name ?? 'the house')

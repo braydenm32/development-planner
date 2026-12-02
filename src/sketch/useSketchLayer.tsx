@@ -13,6 +13,7 @@ import { addSketch, moveSketch, moveSketchPoint, newSketch, sketchOf } from './o
 import { colourOf, SKETCH_PAINT } from './colours'
 import { useSketch, type SketchMode } from './store'
 import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
+import { mm } from '../shell/format'
 
 /** How a point is snapped: PlanEditor's snapping, with the walls and the sketch it knows; `guides` in place of the sketch's own. */
 export type SnapAt = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean; guides?: SnapGuides }) => SnapResult
@@ -52,7 +53,6 @@ const HINTS: Record<SketchMode, string> = {
 /** What each kind is called on its card and in messages. */
 export const SKETCH_NAMES: Record<SketchItem['kind'], string> = { line: 'Sketch line', arc: 'Sketch arc', circle: 'Sketch circle', curve: 'Sketch curve', measure: 'Measurement' }
 
-const fmtMm = (m: number) => Math.round(m * 1000).toString()
 const dist = (a: Vec2, b: Vec2) => Math.hypot(b[0] - a[0], b[1] - a[1])
 /** The CSS colours a sketch line is drawn in (sketch.css reads them). */
 export const paintStyle = (c: SketchColour) => ({ '--sk': SKETCH_PAINT[c].hex, '--sk-strong': SKETCH_PAINT[c].strong }) as CSSProperties
@@ -295,10 +295,10 @@ export function useSketchLayer(a: SketchArgs) {
       <g key={m.id} className={`kept-measure${sel ? ' selected' : ''}`}>
         <path className="kept-measure-line" d={path(m.pts)} />
         <path className="kept-measure-ticks" d={ticks.join('')} />
-        {m.pts.slice(1).map((p, i) => dim(m.pts[i], p, 10 / k, fmtMm(dist(m.pts[i], p)), `${m.id}-${i}`, 'dim kept-measure-label', 30))}
+        {m.pts.slice(1).map((p, i) => dim(m.pts[i], p, 10 / k, mm(dist(m.pts[i], p)), `${m.id}-${i}`, 'dim kept-measure-label', 30))}
         {m.pts.length > 2 && (
           <text className="kept-measure-total" x={end[0] + 8} y={end[1] - 8}>
-            Total {fmtMm(total)}
+            Total {mm(total)}
           </text>
         )}
       </g>
@@ -319,7 +319,7 @@ export function useSketchLayer(a: SketchArgs) {
         <g className="sketch-draft" style={paintStyle(colour)}>
           <path className="sketch-line drawing" d={path(sketchPolyline({ kind: 'circle', pts: [centre, on] }, sagitta))} />
           <path className="sketch-radius" d={path([centre, on])} />
-          {tag(on, [draft.typed ? `R ${typedLabel(draft.typed)}` : `R ${fmtMm(r)} mm`, `⌀ ${fmtMm(2 * r)} mm`])}
+          {tag(on, [draft.typed ? `R ${typedLabel(draft.typed)}` : `R ${mm(r)} mm`, `⌀ ${mm(2 * r)} mm`])}
         </g>
       )
     }
@@ -329,7 +329,7 @@ export function useSketchLayer(a: SketchArgs) {
         return (
           <g className="sketch-draft" style={paintStyle(colour)}>
             <path className="sketch-line drawing" d={path([draft.pts[0], c])} />
-            {tag(c, [`${fmtMm(dist(draft.pts[0], c))} mm across`, 'Click where the arc ends'])}
+            {tag(c, [`${mm(dist(draft.pts[0], c))} mm across`, 'Click where the arc ends'])}
           </g>
         )
       }
@@ -339,7 +339,7 @@ export function useSketchLayer(a: SketchArgs) {
       return (
         <g className="sketch-draft" style={paintStyle(colour)}>
           <path className="sketch-line drawing" d={path(sketchPolyline(arc, sagitta))} />
-          {tag(c, [centre ? `R ${fmtMm(centre.r)} mm` : 'Straight', 'Click for the bulge'])}
+          {tag(c, [centre ? `R ${mm(centre.r)} mm` : 'Straight', 'Click for the bulge'])}
         </g>
       )
     }
@@ -354,7 +354,7 @@ export function useSketchLayer(a: SketchArgs) {
       <g className="sketch-draft" style={paintStyle(colour)}>
         <path className="sketch-line drawing" d={path(run)} />
         {draft.pts.length > 0 && !growing && <circle className="sketch-start" cx={S(last)[0]} cy={S(last)[1]} r={3} />}
-        {tag(to, [draft.typed ? typedLabel(draft.typed) : `${fmtMm(len)} mm  ${angle.toFixed(0)}°`])}
+        {tag(to, [draft.typed ? typedLabel(draft.typed) : `${mm(len)} mm  ${angle.toFixed(0)}°`])}
       </g>
     )
   })()

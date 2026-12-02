@@ -6,7 +6,7 @@ import { gradeText } from '../../lib/drape'
 import { slopeText } from '../../components/siteWords'
 import { tagSize } from '../../grading/tags'
 import { ROWS as COMPARE_ROWS } from '../../options/compare'
-import { m2, siteM2 } from '../format'
+import { m2, metres, mm, mmText, rlText, siteM2 } from '../format'
 import { floorsText } from '../headline'
 
 describe('one format per quantity', () => {
@@ -15,7 +15,14 @@ describe('one format per quantity', () => {
     expect(siteM2(810.3)).toBe('810 m²')
   })
 
+  it('heights in metres to 2 decimals, lengths in whole millimetres', () => {
+    expect(metres(1.254)).toBe('1.25 m')
+    expect(mm(1.2504)).toBe('1250')
+    expect(mmText(0.0995)).toBe('100 mm')
+  })
+
   it('levels always start with RL, one floor or several', () => {
+    expect(rlText(45.364)).toBe('RL 45.36')
     expect(floorsText([{ rl: 45.36 }], 45.36)).toBe('RL 45.36')
     expect(floorsText([{ rl: 45.36 }, { rl: 46.36 }], 45.36)).toBe('RL 45.36 / 46.36')
   })

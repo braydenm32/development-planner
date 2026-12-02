@@ -10,6 +10,7 @@ import { roomArea } from '../plan/keyNumbers'
 import { areaKind, AREA_KINDS, wallLength, WALL_KINDS, type Area, type Furniture, type Opening, type Plan, type Roof, type Room, type Stair, type Wall } from '../plan/model'
 import { openingName } from '../plan/openingStyles'
 import { stairLayout } from '../plan/stairs'
+import { mm } from '../shell/format'
 
 export type TipSubject =
   | { type: 'wall'; item: Wall }
@@ -28,7 +29,6 @@ export interface TipContext {
   retained?: (w: Wall) => number | null
 }
 
-const mm = (m: number) => Math.round(m * 1000).toString()
 const ROOF_NAMES = { hip: 'hip', gable: 'gable', skillion: 'skillion', flat: 'flat', dutch: 'Dutch gable' } as const
 
 /** One line: "External wall · 4.30 m", "Door · 820 wide", "Garage · 41.20 m² · slab on ground". */

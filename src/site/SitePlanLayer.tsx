@@ -13,6 +13,7 @@ import { snapPoints } from './pdfVector'
 import { snapToEdges, touchesBlock, tracedCanopy } from './traceSnap'
 import { useAerialLayer } from '../map/aerial'
 import { FREE_KEY } from '../pointer/snapping'
+import { mm } from '../shell/format'
 
 /**
  * Site features on the plan: the drawings laid under it, the features drawn as quiet
@@ -33,7 +34,6 @@ export interface SitePlanArgs {
   snapHouse?: (p: Vec2, tol: number) => Vec2 | null
 }
 
-const fmtMm = (m: number) => Math.round(m * 1000).toString()
 const SNAP_PX = 10
 /** When a feature was last picked, so the click's pointer-up on the plan doesn't drop it again. */
 let pickedAt = 0
@@ -219,7 +219,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     const worst = Math.max(0, ...miss)
     st().notify(
       `Lined up${scale ? ` at 1:${scale.toFixed(scale > 50 ? 0 : 1)}` : ''}${o.scale ? ` (the drawing says 1:${o.scale})` : ''} and locked.` +
-        (worst > 0.005 ? ` The points are ${fmtMm(worst)} mm off at most.` : '') +
+        (worst > 0.005 ? ` The points are ${mm(worst)} mm off at most.` : '') +
         (o.vector ? ' What it shows is listed under Site features, to add.' : ''),
     )
   }
@@ -512,7 +512,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
         <g>
           <circle className="site-draft" cx={c[0]} cy={c[1]} r={Math.max(r * k, 2)} />
           <circle className="site-draft-dot" cx={c[0]} cy={c[1]} r={3} />
-          <Tag at={toScreen(p)} lines={[typed ? `Canopy Ø ${typed}▌ mm` : `Canopy Ø ${fmtMm(r * 2)} mm`, 'Click, or type mm and Enter']} />
+          <Tag at={toScreen(p)} lines={[typed ? `Canopy Ø ${typed}▌ mm` : `Canopy Ø ${mm(r * 2)} mm`, 'Click, or type mm and Enter']} />
         </g>
       )
     }
@@ -523,14 +523,14 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     const len = Math.hypot(p[0] - a[0], p[1] - a[1])
     const ang = ((Math.atan2(p[1] - a[1], p[0] - a[0]) * 180) / Math.PI + 360) % 360
     const total = chain.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - chain[i][0], q[1] - chain[i][1]), 0)
-    const lines = [typed ? `${typed}▌ mm` : `${fmtMm(len)} mm  ${ang.toFixed(0)}°`]
+    const lines = [typed ? `${typed}▌ mm` : `${mm(len)} mm  ${ang.toFixed(0)}°`]
     if (traceTool.geom === 'area' && chain.length >= 3) lines.push(`${Math.abs(signedArea(chain)).toFixed(1)} m²`)
-    else if (chain.length > 2) lines.push(`Total ${fmtMm(total)} mm`)
+    else if (chain.length > 2) lines.push(`Total ${mm(total)} mm`)
     return (
       <g>
         <path className={`site-draft${traceTool.geom === 'area' ? ' area' : ''}`} d={pathOf(chain.map(toScreen), traceTool.geom === 'area')} />
         {chain.slice(1).map((q, i) => (
-          <LiveDim key={i} a={toScreen(chain[i])} b={toScreen(q)} text={fmtMm(Math.hypot(q[0] - chain[i][0], q[1] - chain[i][1]))} />
+          <LiveDim key={i} a={toScreen(chain[i])} b={toScreen(q)} text={mm(Math.hypot(q[0] - chain[i][0], q[1] - chain[i][1]))} />
         ))}
         <Tag at={toScreen(p)} lines={lines} />
       </g>

@@ -381,12 +381,6 @@ export function streetBearing(boundary: Vec2[], fallBearing: number, side: Stree
   return best ?? ((want % 360) + 360) % 360
 }
 
-/** A compass bearing in words: north, north-east, and so on. */
-export function bearingWord(b: number): string {
-  const names = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
-  return names[Math.round((((b % 360) + 360) % 360) / 45) % 8]
-}
-
 // ---------------------------------------------------------------------------
 // Remembering the camera, for each project
 

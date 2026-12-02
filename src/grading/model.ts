@@ -5,7 +5,7 @@
 // gradingPlatforms), with batters at their edges like any other levelled ground.
 
 import type { Platform } from '../lib/earthworks'
-import type { Vec2 } from '../lib/geom'
+import { segmentDistance, type Vec2 } from '../lib/geom'
 
 /** Cut brings ground above the level down to it and leaves lower ground alone; Fill raises ground below it and leaves higher ground alone. */
 export type GradeMode = 'cut' | 'fill'
@@ -87,14 +87,6 @@ export function rowsOf(cells: Iterable<string>): [number, number, number][] {
   return out
 }
 
-function distToSegment(p: Vec2, a: Vec2, b: Vec2): number {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const l2 = dx * dx + dy * dy
-  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
-}
-
 /**
  * The squares a brush of `radius` covers along a path (survey coordinates): every square whose
  * middle is within the radius of the path. A single point is a round dab.
@@ -109,7 +101,7 @@ export function strokeCells(path: Vec2[], radius: number, cell = GRADE_CELL, int
     const j1 = Math.floor((Math.max(a[1], b[1]) + radius) / cell)
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) {
-        if (distToSegment([(i + 0.5) * cell, (j + 0.5) * cell], a, b) <= radius) into.add(key(i, j))
+        if (segmentDistance([(i + 0.5) * cell, (j + 0.5) * cell], a, b) <= radius) into.add(key(i, j))
       }
     }
   }

@@ -8,7 +8,7 @@
 // short or running through the house it stays as it was, and the move says so. One change, so one
 // undo step.
 
-import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
+import { pathLength, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { landOf, type LandPiece } from '../landscape/model'
 import { driveEndPoints } from './driveway'
 import { buildingOutline, closestOnSegment, planarFaces } from './geometry'
@@ -153,8 +153,6 @@ function chainage(p: Vec2, line: Vec2[]): number {
   return best.s
 }
 
-const lengthOf = (line: Vec2[]) => line.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - line[i][0], p[1] - line[i][1]), 0)
-
 /**
  * A driveway after the house moves from `from` to `to`, its street end staying where it is on the
  * block: each corner goes with the house by how near it is to the garage end along the drive, all
@@ -166,7 +164,7 @@ function stretchDrive(plan: Plan, area: Area, to: Placement, site: SiteFrame): {
   const ends = driveEndPoints(plan, area, o, site.boundary)
   if (!ends || !ends.atHouse) return null
   const line = ends.path ?? [ends.garage, ends.street]
-  const length = lengthOf(line)
+  const length = pathLength(line)
   if (length < 1e-6) return null
   const carry = (q: Vec2): Vec2 => toSite(fromSite(q, plan.placement, o), to, o)
   const before = houseOutlines(plan).map(r => r.map(p => toSite(p, plan.placement, o)))

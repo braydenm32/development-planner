@@ -14,6 +14,7 @@ import { updateFurniture } from '../plan/ops'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { Num } from './fields'
+import { rlText } from '../shell/format'
 
 interface Props {
   plan: Plan
@@ -23,7 +24,6 @@ interface Props {
   earth: Earth | null
 }
 
-const rl = (v: number) => `RL ${v.toFixed(2)}`
 const m3 = (v: number) => `${v.toFixed(1)} m³`
 /** How far from the ground under it a typed level may be (m). */
 const REACH = 5
@@ -48,7 +48,7 @@ export function PieceGroundFields({ plan, item: f, survey, terrain, earth }: Pro
   const lowest = Math.min(...ring.map(p => terrain.grid.sample(p[0], p[1])))
   const mean = meanGround(ring, terrain.grid)
   const depth = pieceDepth(f)
-  const near = (v: number, at: number) => (Math.abs(v - at) > REACH ? `Keep it within ${REACH} m of the ground under it (${rl(at)})` : null)
+  const near = (v: number, at: number) => (Math.abs(v - at) > REACH ? `Keep it within ${REACH} m of the ground under it (${rlText(at)})` : null)
   const edge = tank ? 'Top edge (the lid)' : 'Top edge (the coping)'
 
   const depthBox = (
@@ -77,14 +77,14 @@ export function PieceGroundFields({ plan, item: f, survey, terrain, earth }: Pro
           <span>{edge}</span>
           <select value={g.top === undefined ? 'ground' : 'typed'} onChange={e => patch({ top: e.target.value === 'ground' ? undefined : Math.round(follows * 100) / 100 })}>
             <option value="ground">
-              {byMean ? 'The ground under it, on average' : 'Follows the ground'} ({rl(follows)})
+              {byMean ? 'The ground under it, on average' : 'Follows the ground'} ({rlText(follows)})
             </option>
             <option value="typed">Type an RL</option>
           </select>
         </label>
         {g.top !== undefined && <Num label={tank ? 'Lid level' : 'Coping level'} unit="RL" value={g.top} check={v => near(v, follows)} onCommit={t => patch({ top: t })} />}
         <p className="muted small">
-          Dug straight down to {rl(top - depth - bed)}: its floor at {rl(top - depth)} and {Math.round(bed * 1000)} mm under it for {tank ? 'its sand bed' : 'the shell’s floor and bedding'},
+          Dug straight down to {rlText(top - depth - bed)}: its floor at {rlText(top - depth)} and {Math.round(bed * 1000)} mm under it for {tank ? 'its sand bed' : 'the shell’s floor and bedding'},
           with {Math.round(WORKING_ROOM * 1000)} mm of working room round it that’s backfilled once it’s in{own ? ` (${m3(own.cut)} dug out, ${m3(own.fill)} filled)` : ''}. Its{' '}
           {tank ? 'tank' : 'shell'} holds the sides of the hole.
           {tank && depth < f.height - 1e-6 ? ` Its lid stands ${Math.round((f.height - depth) * 1000)} mm above that.` : ''}
@@ -103,13 +103,13 @@ export function PieceGroundFields({ plan, item: f, survey, terrain, earth }: Pro
         <label className="num">
           <span>Base level</span>
           <select value={g.base === undefined ? 'ground' : 'typed'} onChange={e => patch({ base: e.target.value === 'ground' ? undefined : Math.round(mean * 100) / 100 })}>
-            <option value="ground">The ground under it ({rl(mean)})</option>
+            <option value="ground">The ground under it ({rlText(mean)})</option>
             <option value="typed">Type an RL</option>
           </select>
         </label>
         {g.base !== undefined && <Num label="Base level" unit="RL" value={g.base} check={v => near(v, mean)} onCommit={b => patch({ base: b })} />}
         <p className="muted small">
-          It stands on a level base at {rl(g.base ?? mean)}, cut and filled like a small slab{own ? `: ${m3(own.cut)} cut, ${m3(own.fill)} fill` : ''}. The ground under it is
+          It stands on a level base at {rlText(g.base ?? mean)}, cut and filled like a small slab{own ? `: ${m3(own.cut)} cut, ${m3(own.fill)} fill` : ''}. The ground under it is
           the average, so the high side is cut and the low side filled.
         </p>
       </>

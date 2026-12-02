@@ -15,6 +15,7 @@ import { setSketchName, sketchOf } from './ops'
 import { useSketch, type SketchMode } from './store'
 import { paintStyle } from './useSketchLayer'
 import { keepAndStay } from '../components/fieldKeys'
+import { mmText } from '../shell/format'
 
 const MODES: { id: SketchMode; label: string; help: string }[] = [
   { id: 'line', label: 'Line', help: 'Click each corner; type a length in mm (or 3000<45 for a length and angle) and press Enter. Double-click or Enter to finish.' },
@@ -22,8 +23,6 @@ const MODES: { id: SketchMode; label: string; help: string }[] = [
   { id: 'circle', label: 'Circle', help: 'Click the centre, then a point on the circle, or type the radius in mm.' },
   { id: 'curve', label: 'Curve', help: 'Click points for a smooth curve to pass through. Double-click or Enter to finish.' },
 ]
-
-const mm = (m: number) => `${Math.round(m * 1000)} mm`
 
 /** A colour's name for its swatch: "Red", or "Red: Old fence" once named. */
 const colourTitle = (plan: Plan | null, c: SketchColour) => {
@@ -152,16 +151,16 @@ export function SketchKey({ on, onChange, plan }: { on: boolean; onChange: (on: 
 function facts(item: SketchItem): [string, string][] {
   const rows: [string, string][] = []
   const c = sketchCentre(item)
-  if (item.kind === 'circle' && c) rows.push(['Radius', mm(c.r)], ['Diameter', mm(2 * c.r)], ['Around', mm(sketchLength(item))])
+  if (item.kind === 'circle' && c) rows.push(['Radius', mmText(c.r)], ['Diameter', mmText(2 * c.r)], ['Around', mmText(sketchLength(item))])
   else if (item.kind === 'arc') {
-    if (c) rows.push(['Radius', mm(c.r)])
-    rows.push(['Along the arc', mm(sketchLength(item))])
+    if (c) rows.push(['Radius', mmText(c.r)])
+    rows.push(['Along the arc', mmText(sketchLength(item))])
   } else if (item.kind === 'measure') {
     const pieces = item.pts.slice(1).map((p, i) => Math.hypot(p[0] - item.pts[i][0], p[1] - item.pts[i][1]))
-    if (pieces.length > 1) pieces.forEach((d, i) => rows.push([`Piece ${i + 1}`, mm(d)]))
-    rows.push([pieces.length > 1 ? 'Total' : 'Length', mm(pieces.reduce((n, d) => n + d, 0))])
+    if (pieces.length > 1) pieces.forEach((d, i) => rows.push([`Piece ${i + 1}`, mmText(d)]))
+    rows.push([pieces.length > 1 ? 'Total' : 'Length', mmText(pieces.reduce((n, d) => n + d, 0))])
   } else {
-    rows.push([sketchClosed(item) ? 'Around' : 'Length', mm(sketchLength(item))])
+    rows.push([sketchClosed(item) ? 'Around' : 'Length', mmText(sketchLength(item))])
     if (item.kind === 'line' && item.pts.length > 2) rows.push(['Sides', String(item.pts.length - 1)])
   }
   return rows

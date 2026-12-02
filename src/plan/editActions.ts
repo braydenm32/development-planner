@@ -9,6 +9,7 @@ import { areaGoesWith, floorRL, type Plan } from './model'
 import { usePlan } from './store'
 import { levelLeftAbove } from './storeys'
 import { useSketch } from '../sketch/store'
+import { rlText } from '../shell/format'
 
 /** An arrow key moves 10 mm; with Shift, 100 mm. */
 export const NUDGE = 0.01
@@ -199,7 +200,6 @@ export async function deleteLevelWithReview(id: string): Promise<boolean> {
   const contents = levelContents(plan, id)
   // The level built over the lowest one would be left as the lowest, a storey up in the air: say so, and offer to bring it down.
   const left = levelLeftAbove(plan, id)
-  const rl = (z: number) => `RL ${z.toFixed(2)}`
   const others = plan.levels.length > 2
   const choice = await askReview({
     kind: 'delete-level',
@@ -214,12 +214,12 @@ export async function deleteLevelWithReview(id: string): Promise<boolean> {
           choices: [
             {
               id: 'lower',
-              label: `Bring it down to ${rl(floorRL(plan, id))}`,
+              label: `Bring it down to ${rlText(floorRL(plan, id))}`,
               detail: `It sits where ${level.name}’s floor was${others ? ', and the levels above come down with it' : ''}.${left.level.name === 'First floor' ? ' It’s renamed Ground floor.' : ''}`,
             },
             {
               id: 'keep',
-              label: `Leave it at ${rl(floorRL(plan, left.level.id))}`,
+              label: `Leave it at ${rlText(floorRL(plan, left.level.id))}`,
               detail: `Its floor stays ${left.drop.toFixed(2)} m up and is treated as built on the ground there, so expect a lot of fill until you lower it in Design › Levels.`,
             },
           ],
@@ -233,6 +233,6 @@ export async function deleteLevelWithReview(id: string): Promise<boolean> {
   if (!choice || st.plan !== plan) return false
   // The store goes to the nearest level left when the one showing is deleted.
   st.commit(p => deleteLevel(p, id, choice === 'lower'))
-  undoToastFor(choice === 'lower' && left ? `${level.name} deleted, and ${left.level.name} brought down to ${rl(floorRL(plan, id))}` : `${level.name} deleted`, () => usePlan.getState().setActiveLevel(id))
+  undoToastFor(choice === 'lower' && left ? `${level.name} deleted, and ${left.level.name} brought down to ${rlText(floorRL(plan, id))}` : `${level.name} deleted`, () => usePlan.getState().setActiveLevel(id))
   return true
 }

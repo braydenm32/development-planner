@@ -31,6 +31,7 @@ import { stormwaterSheet } from '../drainage/stormwater'
 import { localFeatures, siteForProject } from '../site/store'
 import { siteWarningsNow } from '../site/sync'
 import { keptShadowDiagram, keptSunFacts, winterDay } from '../sun/facts'
+import { todayText } from '../shell/format'
 
 export type PrintState = { model: PrintModel | null; busy: boolean; error: string | null }
 
@@ -132,7 +133,7 @@ export function planSetInput(p: PdfInput): PlanSetInput {
     floorScale: p.floorScale,
     aerial: p.aerial ?? null,
     title,
-    date: new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }),
+    date: todayText(),
     site: { features: localFeatures(), warnings: siteWarningsNow() },
     terrain: p.terrain,
     shadows: keptShadowDiagram({ plan: p.plan, boundary: p.survey.boundary, origin: p.survey.origin, ground: e?.grid ?? p.terrain.grid, date: winterDay() }),

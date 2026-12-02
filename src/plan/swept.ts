@@ -13,8 +13,8 @@
 // The cars and their sources are in DESIGN_CARS. In the survey's local frame throughout.
 
 import { driveWidth } from '../lib/drape'
-import { pointInPolygon, type Vec2 } from '../lib/geom'
-import { pathLength, pointAlong } from './drivePath'
+import { distanceOutside, pathLength, pointInPolygon, ringDistance, type Vec2 } from '../lib/geom'
+import { pointAlong } from './drivePath'
 import { driveEndPoints, houseRings, streetPastOf } from './driveway'
 import { areaKind, floorRL, isRetaining, pointOnWall, toSite, wallLength, type Area, type Plan } from './model'
 import { retainingNames } from './wallNames'
@@ -317,7 +317,7 @@ export interface SweptExtras {
 /** A house wall face or end, in words, by where it is from the middle of the house: "the house’s south wall". */
 function houseWords(centre: Vec2 | null, at: Vec2, what: 'wall' | 'corner'): string {
   if (!centre || Math.hypot(at[0] - centre[0], at[1] - centre[1]) < 0.5) return what === 'wall' ? 'a wall of the house' : 'a corner of the house'
-  return `the house’s ${bearingName(((Math.atan2(at[0] - centre[0], at[1] - centre[1]) * 180) / Math.PI + 360) % 360)} ${what}`
+  return `the house’s ${bearingName((Math.atan2(at[0] - centre[0], at[1] - centre[1]) * 180) / Math.PI)} ${what}`
 }
 
 export function sweptSite(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[], trees: SweptTree[] = [], extras: SweptExtras = {}): SweptSite | null {
@@ -340,7 +340,7 @@ export function sweptSite(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[]
     const w = plan.walls.find(x => x.id === o.wall)
     if (!w) continue
     const at = site(pointOnWall(w, o.offset))
-    const near = distToPoly(at, ends.poly)
+    const near = distanceOutside(at, ends.poly)
     if (near > 1.5) continue
     const d = near + len(sub(at, ends.garage)) * 0.1
     if (door && door.d <= d) continue
@@ -433,7 +433,7 @@ export function sweptSite(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[]
     if (Math.abs(cross(u, q)) >= width / 2 + 0.05) return false
     const along = dot(u, q)
     // A side of the block that crosses the drive at a slant: open where it runs through the drive's own outline.
-    return along >= reach - 0.75 || (across && along >= reach - width && distToPoly(m, ends.poly) < 0.05)
+    return along >= reach - 0.75 || (across && along >= reach - width && distanceOutside(m, ends.poly) < 0.05)
   }
   for (let i = 0; i < boundary.length && boundary.length >= 3; i++) {
     const a = boundary[i]
@@ -536,24 +536,6 @@ function nearestOnLine(line: Vec2[], p: Vec2, runOn = false): { at: Vec2; s: num
   return best
 }
 
-function distToPoly(p: Vec2, poly: Vec2[]): number {
-  if (poly.length >= 3 && pointInPolygon(p[0], p[1], poly)) return 0
-  return toOutline(p, poly)
-}
-
-/** How far a point is from an outline's edges (m), inside it or out. */
-function toOutline(p: Vec2, poly: Vec2[]): number {
-  let best = Infinity
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i]
-    const d = sub(poly[(i + 1) % poly.length], a)
-    const l2 = dot(d, d)
-    const t = l2 ? Math.max(0, Math.min(1, dot(sub(p, a), d) / l2)) : 0
-    best = Math.min(best, Math.hypot(p[0] - a[0] - t * d[0], p[1] - a[1] - t * d[1]))
-  }
-  return best
-}
-
 /**
  * Whether a tyre is somewhere it may run: on paving, on the crossing out to the street, or off the
  * lot (the footpath and the road aren't ours to judge). Turning round, only the paving on the lot counts.
@@ -561,8 +543,8 @@ function toOutline(p: Vec2, poly: Vec2[]): number {
 function onPaving(site: Pick<SweptSite, 'paving' | 'lot' | 'mouth'>, q: Vec2, turning = false): boolean {
   const off = site.lot.length >= 3 && !pointInPolygon(q[0], q[1], site.lot)
   if (off) return !turning
-  if (!turning && site.mouth && distToPoly(q, site.mouth) < 0.05) return true
-  return site.paving.some(r => r.length >= 3 && (pointInPolygon(q[0], q[1], r) || distToPoly(q, r) < 0.05))
+  if (!turning && site.mouth && distanceOutside(q, site.mouth) < 0.05) return true
+  return site.paving.some(r => r.length >= 3 && (pointInPolygon(q[0], q[1], r) || distanceOutside(q, r) < 0.05))
 }
 
 // ---------------------------------------------------------------------------
@@ -645,7 +627,7 @@ function bentPath(car: DesignCar, way: Vec2[], poly: Vec2[], start: Vec2, door: 
   // with the car over the drive (the centreline wanders over a wide apron): far enough out to be
   // straight before its nose reaches the door where the drive has room, else a wheelbase out.
   // Failing both, as far as the point on the centreline nearest the wheelbase.
-  const over = (q: Vec2) => pointInPolygon(q[0], q[1], poly) && toOutline(q, poly) >= car.width / 2
+  const over = (q: Vec2) => pointInPolygon(q[0], q[1], poly) && ringDistance(q, poly) >= car.width / 2
   const sees = (p: Vec2, to: Vec2) => {
     const n = Math.max(1, Math.ceil(len(sub(to, p)) / 0.25))
     for (let k = 0; k <= n; k++) if (!over([p[0] + ((to[0] - p[0]) * k) / n, p[1] + ((to[1] - p[1]) * k) / n])) return false

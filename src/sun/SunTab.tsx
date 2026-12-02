@@ -4,19 +4,20 @@
 import { useEffect } from 'react'
 import { Num, Select } from '../components/fields'
 import type { Survey } from '../lib/survey'
-import type { Terrain } from '../lib/terrain'
+import { bearingName, type Terrain } from '../lib/terrain'
 import type { Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { navigate } from '../nav/router'
 import { useShell } from '../shell/context'
-import { boundaryText, hoursText, OVER_MIN, overText, STUDY_FROM, STUDY_TO, type ShadowDiagram, type SunFacts } from './facts'
+import { hoursText, OVER_MIN, overText, STUDY_FROM, STUDY_TO, type ShadowDiagram, type SunFacts } from './facts'
 import { activeCouncil, checkSettingsOf } from '../checks/councils'
 import { COUNCIL_TOWN, coordsText, DEFAULT_LOCATION, inNsw, LATITUDE_RANGE, LONGITUDE_RANGE, mgaConvergence, NSW_TOWNS, tidyLatitude, tidyLongitude, useSiteLocation, type SiteLocation } from './location'
-import { compassPoint, hourText } from './solar'
+import { hourText } from './solar'
 import { setLocation, useSun } from './store'
 import { useShadowDiagram, useSunFacts } from './useSun'
 import { mapNorthText } from './mapNorth'
+import { boundaryText } from '../shell/format'
 
 const OTHER = '__other'
 
@@ -128,7 +129,7 @@ function ShadowTimes({ diagram }: { diagram: ShadowDiagram }) {
     <ul className="sun-shadow-times small">
       {diagram.shadows.map(d => (
         <li key={d.minutes}>
-          <b>{hourText(d.minutes)}</b>: sun {Math.round(d.sun.elevation)}° up in the {compassPoint(d.sun.azimuth)}
+          <b>{hourText(d.minutes)}</b>: sun {Math.round(d.sun.elevation)}° up in the {bearingName(d.sun.azimuth)}
           {d.shadow && (
             <>
               ; shadow {Math.round(d.shadow.area)} m²

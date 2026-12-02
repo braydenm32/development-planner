@@ -5,7 +5,7 @@ import { tpzRadius } from '../checks/trees'
 import { checkSettingsOf } from '../checks/councils'
 import type { CheckTree } from '../checks/types'
 import type { PreparedPlatform } from '../lib/earthworks'
-import { pointInPolygon, type Vec2 } from '../lib/geom'
+import { pathLength, pointInPolygon, segmentDistance, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { BLOCK_WALL_THICKNESS, proposedWallThickness } from '../plan/builderDefaults'
 import { fromSite, newId, sortedLevels, type Plan, type Wall } from '../plan/model'
@@ -13,7 +13,7 @@ import { BENCH_PREFIX, isPadId, isPiersId, padSteps } from '../plan/platforms'
 import type { Earth } from '../plan/useEarthworks'
 import { GRADE_CELL } from './model'
 import { needsEngineer } from '../checks/engineer'
-import { lineDir, MIN_WALL_LENGTH, pathLength, segmentsOf, stepWhy, suggestWalls, type WallSuggestion } from './suggest'
+import { lineDir, MIN_WALL_LENGTH, segmentsOf, stepWhy, suggestWalls, type WallSuggestion } from './suggest'
 
 /** Thickness of a suggested wall of unknown height: concrete block, as the retaining wall offer uses (m). */
 export const SUGGESTED_THICKNESS = BLOCK_WALL_THICKNESS
@@ -166,14 +166,6 @@ export function keepOutOf(earth: Earth): KeepOut {
   return value
 }
 
-const segDist = (p: Vec2, a: Vec2, b: Vec2) => {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const l2 = dx * dx + dy * dy
-  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
-}
-
 /**
  * Whether a point on a suggested wall's line is somewhere a wall can't be. `out` is the way the
  * batter runs (to the right of the line, the levelled ground on its left), `level` the levelled
@@ -190,11 +182,11 @@ function blocked(k: KeepOut, p: Vec2, out: Vec2, level: number, dir: number): bo
     }
   }
   // Inside the house, clear of its outside walls.
-  for (const r of k.house) if (pointInPolygon(p[0], p[1], r) && r.every((a, i) => segDist(p, a, r[(i + 1) % r.length]) > IN_HOUSE)) return true
+  for (const r of k.house) if (pointInPolygon(p[0], p[1], r) && r.every((a, i) => segmentDistance(p, a, r[(i + 1) % r.length]) > IN_HOUSE)) return true
   // Along a wall already drawn.
   for (const [a, b] of k.drawn) {
     const d = Math.abs(dir - lineDir(a, b)) % 180
-    if (Math.min(d, 180 - d) < 25 && segDist(p, a, b) < ALONG_DRAWN) return true
+    if (Math.min(d, 180 - d) < 25 && segmentDistance(p, a, b) < ALONG_DRAWN) return true
   }
   return false
 }

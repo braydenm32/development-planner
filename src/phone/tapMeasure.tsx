@@ -12,6 +12,7 @@ import type { Terrain } from '../lib/terrain'
 import { measure, measureText } from '../measure/measure'
 import type { Plan } from '../plan/model'
 import { forTouch } from './words'
+import { mmText } from '../shell/format'
 
 /** Whether the View ruler is on; `n` counts the times it was turned on or off, so each time starts afresh. */
 export const useTapMeasureOn = create<{ on: boolean; n: number }>(() => ({ on: false, n: 0 }))
@@ -36,8 +37,6 @@ interface Args {
   /** The plan's own snapping. */
   snapAt: (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean }) => Vec2
 }
-
-const mm = (n: number) => `${Math.round(n * 1000)} mm`
 
 export function useTapMeasure({ on: canvasOn, plan, level, survey, terrain, S, snapAt }: Args) {
   const picked = useTapMeasureOn(s => s.on)
@@ -75,7 +74,7 @@ export function useTapMeasure({ on: canvasOn, plan, level, survey, terrain, S, s
         ))}
         {m && (
           <text x={(S(pts[0])[0] + S(pts[1])[0]) / 2} y={(S(pts[0])[1] + S(pts[1])[1]) / 2 - 10} textAnchor="middle">
-            {mm(m.flat)}
+            {mmText(m.flat)}
           </text>
         )}
       </g>

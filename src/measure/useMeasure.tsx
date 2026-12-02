@@ -23,6 +23,7 @@ import { useSketch } from '../sketch/store'
 import { measure, measureText } from './measure'
 import { forTouch } from '../phone/words'
 import { NoteBox, type Editing } from './NoteBox'
+import { mmText } from '../shell/format'
 
 export interface MeasureArgs {
   plan: Plan
@@ -214,7 +215,6 @@ export function useMeasureNotes(a: MeasureArgs) {
   const m = from && end ? measure(from, end, plan.placement, survey, terrain.grid) : null
   const txt = m ? measureText(m) : null
   const total = live.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - live[i][0], p[1] - live[i][1]), 0)
-  const mm = (n: number) => `${Math.round(n * 1000)} mm`
   const drawnLine = tool === 'measure' && placed.length > 0 ? live : []
 
   // The measurement's line, dots and lengths.
@@ -228,7 +228,7 @@ export function useMeasureNotes(a: MeasureArgs) {
         const q = drawnLine[i]
         return (
           <text key={i} x={(S(q)[0] + S(p)[0]) / 2} y={(S(q)[1] + S(p)[1]) / 2 - 8} textAnchor="middle">
-            {mm(Math.hypot(p[0] - q[0], p[1] - q[1]))}
+            {mmText(Math.hypot(p[0] - q[0], p[1] - q[1]))}
           </text>
         )
       })}
@@ -291,7 +291,7 @@ export function useMeasureNotes(a: MeasureArgs) {
               )}
               {live.length > 2 && (
                 <span>
-                  Total <b>{mm(total)}</b>
+                  Total <b>{mmText(total)}</b>
                 </span>
               )}
               {!keep && placed.length >= 2 && (

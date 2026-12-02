@@ -7,7 +7,7 @@ import type { Vec2 } from '../lib/geom'
 import type { Heightfield, Terrain } from '../lib/terrain'
 import type { Plan } from '../plan/model'
 import type { Earth } from '../plan/useEarthworks'
-import { andList } from '../plan/keyNumbers'
+import { andList, boundaryText } from '../shell/format'
 import { locationOf, type SiteLocation } from './location'
 import { span } from '../speed/readout'
 import { mapNorthNow } from './mapNorth'
@@ -244,9 +244,6 @@ export function overSides(over: OverSample[]): string[] {
   for (const o of over) for (const s of o.sides) seen.set(s, (seen.get(s) ?? 0) + o.area)
   return [...seen].sort((a, b) => b[1] - a[1]).map(([s]) => s)
 }
-
-/** "the south boundary", "the east and south boundaries". */
-export const boundaryText = (sides: string[]) => `the ${andList(sides)} boundar${sides.length > 1 ? 'ies' : 'y'}`
 
 /** One line on where the shadow goes from 9 to 3. */
 export function overText(f: SunFacts): string {

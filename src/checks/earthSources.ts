@@ -4,7 +4,7 @@
 // src/grading/model.ts).
 
 import { groundSourceAt, type EarthworksResult, type GroundSource, type PreparedEarthworks } from '../lib/earthworks'
-import type { Vec2 } from '../lib/geom'
+import { segmentDistance, type Vec2 } from '../lib/geom'
 import { levelBuildsAs } from '../plan/floorTypes'
 import { BENCH_PREFIX, isPadId, isPiersId, PAD_ID, PIERS_ID } from '../plan/platforms'
 import { areaKind, levelById, sortedLevels, type Plan } from '../plan/model'
@@ -98,7 +98,7 @@ export function worksNearBoundary(plan: Plan, prep: PreparedEarthworks, result: 
     let d = Infinity
     let edge = -1
     for (const e of counted) {
-      const de = segDist(p, boundary[e], boundary[(e + 1) % boundary.length])
+      const de = segmentDistance(p, boundary[e], boundary[(e + 1) % boundary.length])
       if (de < d) {
         d = de
         edge = e
@@ -113,12 +113,4 @@ export function worksNearBoundary(plan: Plan, prep: PreparedEarthworks, result: 
     if (!had || d < had.d) best.set(key, { source: earthSource(plan, pf.id, src.how), d, at: p, edge })
   }
   return [...best.values()].sort((a, b) => a.d - b.d)
-}
-
-function segDist(p: Vec2, a: Vec2, b: Vec2): number {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const l2 = dx * dx + dy * dy
-  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
 }

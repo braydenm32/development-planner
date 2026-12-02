@@ -152,8 +152,3 @@ export function hourText(minutes: number): string {
   const h = m / 60
   return `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? 'am' : 'pm'}`
 }
-
-const POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
-
-/** The compass point nearest a bearing: "north-east". */
-export const compassPoint = (bearing: number) => POINTS[Math.round(mod(bearing, 360) / 45) % 8]

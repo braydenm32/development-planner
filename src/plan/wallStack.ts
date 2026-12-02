@@ -6,6 +6,7 @@
 import { closestOnSegment } from './geometry'
 import type { Wall, WallKind } from './model'
 import type { Vec2 } from '../lib/geom'
+import { andList } from '../shell/format'
 
 /** What each kind of wall is called in a sentence. */
 export const WALL_KIND_WORDS: Record<WallKind, string> = { external: 'external wall', internal: 'internal wall', retaining: 'retaining wall' }
@@ -41,9 +42,8 @@ export function stackNotice(stack: readonly Wall[], id: string): string | null {
   if (stack.length < 2) return null
   const i = stack.findIndex(w => w.id === id)
   const names = stack.map(w => WALL_KIND_WORDS[w.kind])
-  const list = names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
   const at = Math.max(0, i)
-  return `${stack.length} walls here (${list}). Selected the ${WALL_KIND_WORDS[stack[at].kind]}, ${at + 1} of ${stack.length}. Click it again for the next.`
+  return `${stack.length} walls here (${andList(names)}). Selected the ${WALL_KIND_WORDS[stack[at].kind]}, ${at + 1} of ${stack.length}. Click it again for the next.`
 }
 
 /** Shortest overlap along a wall that counts as sitting on it (m), so walls meeting at a corner or a T don't. */

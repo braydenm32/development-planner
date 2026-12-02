@@ -8,25 +8,16 @@
 
 import { driveEnds, drivewayGrade, longAxis, MAX_DRIVE_GRADE, type DriveGrade, type Surface } from '../lib/drape'
 import { otherGroundAt, setsGroundAt, type EarthworksResult, type Platform, type PreparedEarthworks } from '../lib/earthworks'
-import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
+import { closestOnRing, closestOnSegment, pathLength, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import type { SurveyPoint } from '../lib/survey'
 import { checkSettingsOf } from '../checks/councils'
-import { accessHandle, drivePath, pathGrade, pathLength, pointAlong } from './drivePath'
+import { accessHandle, drivePath, pathGrade, pointAlong } from './drivePath'
 import { floorTypeInfo, levelBuildsAs, roomFloorType } from './floorTypes'
 import { buildingOutline, planarFaces } from './geometry'
 import { areaKind, earthworksOf, floorRL, houseWalls, isRetaining, levelById, pointOnWall, sortedLevels, toSite, type Area, type DriveLevels, type Plan } from './model'
 import { roomIsGarage } from './roomTypes'
 
 export { MAX_DRIVE_GRADE }
-
-/** Closest point to `p` on segment ab. */
-function onSegment(p: Vec2, a: Vec2, b: Vec2): Vec2 {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const l2 = dx * dx + dy * dy
-  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-  return [a[0] + t * dx, a[1] + t * dy]
-}
 
 const dist = (a: Vec2, b: Vec2) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
@@ -35,7 +26,7 @@ export function distToRings(p: Vec2, rings: Vec2[][]): number {
   let best = Infinity
   for (const r of rings) {
     if (r.length >= 3 && pointInPolygon(p[0], p[1], r)) return 0
-    for (let i = 0; i < r.length; i++) best = Math.min(best, dist(p, onSegment(p, r[i], r[(i + 1) % r.length])))
+    best = Math.min(best, closestOnRing(p, r).dist)
   }
   return best
 }
@@ -82,7 +73,7 @@ const DOOR_DEPTH = 4.5
 /** How far a point is from the nearest side of the block. */
 function distToBoundary(p: Vec2, boundary: Vec2[]): number {
   if (boundary.length < 2) return 0
-  return Math.min(...boundary.map((q, i) => dist(p, onSegment(p, q, boundary[(i + 1) % boundary.length]))))
+  return closestOnRing(p, boundary).dist
 }
 
 /** Garage doors (or wide openings at floor level, as older plans drew them): each one's middle and the way its wall runs, in the survey's local frame. */
@@ -232,7 +223,7 @@ function bentEnds(plan: Plan, area: Area, poly: Vec2[], house: Vec2[][], origin:
       // The handle leaves the lot through the side facing the lot in front, when that's been picked.
       const front = checkSettingsOf(plan.checks).frontEdge
       const f = front !== undefined && front < boundary.length ? front : null
-      mouth = f !== null && dist(to, onSegment(to, boundary[f], boundary[(f + 1) % boundary.length])) <= LEAVES ? f : nearestSide(to, boundary)
+      mouth = f !== null && closestOnSegment(to, boundary[f], boundary[(f + 1) % boundary.length]).dist <= LEAVES ? f : nearestSide(to, boundary)
     }
   }
   let path = found.path.slice()
@@ -275,7 +266,7 @@ function dirNear(line: Vec2[], p: Vec2): Vec2 {
   for (let i = 0; i + 1 < line.length; i++) {
     const l = dist(line[i], line[i + 1])
     if (l < 1e-9) continue
-    const d = dist(p, onSegment(p, line[i], line[i + 1]))
+    const d = closestOnSegment(p, line[i], line[i + 1]).dist
     if (d < best.d) best = { d, dir: [(line[i + 1][0] - line[i][0]) / l, (line[i + 1][1] - line[i][1]) / l] }
   }
   return best.dir
@@ -309,7 +300,7 @@ function nearestSide(p: Vec2, boundary: Vec2[]): number {
   let best = 0
   let d = Infinity
   boundary.forEach((q, i) => {
-    const e = dist(p, onSegment(p, q, boundary[(i + 1) % boundary.length]))
+    const e = closestOnSegment(p, q, boundary[(i + 1) % boundary.length]).dist
     if (e < d) {
       d = e
       best = i
@@ -536,9 +527,8 @@ export function nearestKerbPoint(kerbs: Vec2[][], at: Vec2): { at: Vec2; dist: n
   let best: { at: Vec2; dist: number } | null = null
   for (const line of kerbs) {
     for (let i = 0; i + 1 < line.length; i++) {
-      const q = onSegment(at, line[i], line[i + 1])
-      const d = dist(q, at)
-      if (!best || d < best.dist) best = { at: q, dist: d }
+      const c = closestOnSegment(at, line[i], line[i + 1])
+      if (!best || c.dist < best.dist) best = { at: c.point, dist: c.dist }
     }
   }
   return best
