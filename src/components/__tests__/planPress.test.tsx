@@ -1,5 +1,6 @@
 // A press on the plan, mounted as the app mounts it, with just enough of a page: a value typed in
-// the card is kept before the press picks (panels-01). Made-up block and house only.
+// the card is kept before the press picks (panels-01), and a press just after a wheel pan is read
+// on the plan as it is seen (editor-02). Made-up block and house only.
 
 import { act, type ReactNode } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -181,5 +182,49 @@ describe('a press on the plan while a box in the card is being typed in (panels-
     act(() => on().onPointerUp(pointer(...south, 'touch')))
     expect(box.leftWith).toEqual([{ type: 'wall', id: 'e' }])
     expect(usePlan.getState().selection).toEqual({ type: 'wall', id: 's' })
+  })
+})
+
+describe('a press just after a wheel or trackpad pan, before the plan is drawn where it went (editor-02)', () => {
+  fakePages()
+  beforeAll(() => loadParts())
+  afterEach(() => vi.useRealTimers())
+  beforeEach(() => {
+    canvasPage()
+    usePlan.getState().load(house())
+    usePlan.getState().select(null)
+  })
+
+  it('picks what is seen under the pointer, not what was there before the pan', async () => {
+    const { svg, on } = await mount()
+    const south = drawnAt(svg, 0)
+    // Two fingers on a trackpad move the plan up 60 px; it glides as a picture, not yet drawn there.
+    const wheel = heard.get(svg)!.get('wheel')!
+    act(() => wheel({ deltaX: 1, deltaY: 60, deltaMode: 0, ctrlKey: false, clientX: 400, clientY: 300, timeStamp: 500, preventDefault() {} }))
+    expect(drawnAt(svg, 0)).toEqual(south)
+    // The south wall, where it is seen now. Drawn where it was, that spot is inside the house.
+    const seen: [number, number] = [south[0] - 1, south[1] - 60]
+    act(() => on().onPointerDownCapture(pointer(...seen)))
+    act(() => on().onPointerDown(pointer(...seen)))
+    expect(usePlan.getState().selection).toEqual({ type: 'wall', id: 's' })
+    // And the plan is drawn where it was seen.
+    expect(drawnAt(svg, 0)[0]).toBeCloseTo(seen[0], 6)
+    expect(drawnAt(svg, 0)[1]).toBeCloseTo(seen[1], 6)
+  })
+
+  it('moves a wall picked up then by as much as the pointer moves, not by the pan as well', async () => {
+    usePlan.getState().select({ type: 'wall', id: 's' })
+    const { svg, on } = await mount()
+    const south = drawnAt(svg, 0)
+    // A small pan, so the spot is on the wall both where it is drawn and where it is seen.
+    const wheel = heard.get(svg)!.get('wheel')!
+    act(() => wheel({ deltaX: 1, deltaY: 6, deltaMode: 0, ctrlKey: false, clientX: 400, clientY: 300, timeStamp: 500, preventDefault() {} }))
+    const seen: [number, number] = [south[0] - 1, south[1] - 6]
+    act(() => on().onPointerDownCapture(pointer(...seen)))
+    act(() => on().onPointerDown(pointer(...seen)))
+    act(() => on().onPointerMove(pointer(seen[0], seen[1] + 30)))
+    act(() => on().onPointerUp(pointer(seen[0], seen[1] + 30)))
+    // 30 px down the screen, where the pointer went: not 36, with the pan's 6 as well.
+    expect(drawnAt(svg, 0)[1]).toBeCloseTo(seen[1] + 30, 0)
   })
 })

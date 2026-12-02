@@ -1,6 +1,7 @@
 import { useSettledPlan } from '../plan/settled'
 import { spanDone, spanStart } from '../speed/readout'
 import { useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { planTurn, upBearing } from '../lib/orientation'
 import type { Survey } from '../lib/survey'
@@ -493,6 +494,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const fingerHold = useRef<{ world: Vec2; sx: number; sy: number; press: SelectPress; timer: ReturnType<typeof setTimeout> } | null>(null)
   // The hold's timer fires after a render or two: it picks with the plan as it is then.
   const selectPressNow = useRef<(world: Vec2, sx: number, sy: number, e: SelectPress) => void>(() => {})
+  // A press that lands a wheel's pan or zoom goes on with the drawing it landed (onPointerDown).
+  const pressNow = useRef<(e: ReactPointerEvent<SVGSVGElement>) => void>(() => {})
   useEffect(() => () => clearTimeout(fingerHold.current?.timer), [])
   const pinch = useRef<{ start: View; from: [Pt, Pt] } | null>(null)
   const afterPinch = useRef(false)
@@ -1420,8 +1423,16 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   }
 
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
-    // A wheel pan or zoom not yet drawn is drawn now: the press is on the plan as it is seen.
-    if (glide.current && !fingers.current.size) landGlide()
+    // A wheel pan or zoom not yet drawn is drawn now, and the press is read from that drawing
+    // (editor-02): where it lands, what is under it and how near counts all go by the plan as it
+    // is seen. Only the drawing that would follow the press anyway, brought forward.
+    if (glide.current && !fingers.current.size) {
+      flushSync(landGlide)
+      pressNow.current(e)
+    } else press(e)
+  }
+  /** A press on the plan, read with this drawing's view. */
+  const press = (e: ReactPointerEvent<SVGSVGElement>) => {
     const [downX, downY] = local(e)
     lastDown.current = { x: downX, y: downY, t: performance.now() }
     pressedAt.current = performance.now()
@@ -1454,6 +1465,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     startPointer(e)
     setDragKind(drag.current?.type ?? null)
   }
+  pressNow.current = press
 
   // The line about walls on one another stays while the wall it names is selected.
   const stackNote = useRef<{ text: string; id: string } | null>(null)
