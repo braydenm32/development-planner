@@ -172,6 +172,29 @@ describe('a drive down the handle, with the handle in the survey', () => {
     }
   })
 
+  it('is checked where the handle meets the street when the drive is drawn on across the footpath', () => {
+    // Drawn 1.1, 1.5 and 3 m past the street boundary: it used to read as not reaching the street.
+    for (const past of [0.5, 1.1, 1.5, 3]) {
+      const over: Vec2[] = [
+        [3.5, -40 - past],
+        [6.5, -40 - past],
+        [6.5, -6],
+        [10, -6],
+        [10, 0],
+        [3.5, 0],
+      ]
+      const s = battleAxe({}, undefined, over)
+      const e = driveEndPoints(s.plan, s.area, origin, withHandle)!
+      const [line] = driveLines(s.plan, origin, withHandle, driveGround(null, north), { frontEdge: 6, natural: p => north.sample(p[0], p[1]) })
+      expect(line.why).toBeUndefined()
+      expect(line.edge).toBe(0)
+      close(line.boundary!, [10, 0])
+      // The ground is read as far as the boundary, not out over the footpath.
+      expect(line.along[line.along.length - 1].x).toBeCloseTo(pathLength(e.path!) - past, 1)
+      expect(row('drive-footpath', line).status).not.toBe('unknown')
+    }
+  })
+
   it('grades a drive with levels along its bend, not straight across the lot', () => {
     const typed = battleAxe({ drive: { street: { rl: 50, from: 'typed' }, garage: 'slab' } })
     const platforms = [...earthworksPlatforms(typed.plan, origin), ...drivewayPlatforms(typed.plan, origin, withHandle)]

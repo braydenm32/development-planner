@@ -229,7 +229,23 @@ function bentLine(plan: Plan, area: Area, ends: DriveEndPoints & { path: Vec2[] 
   let crossing: Vec2 | null = null
   let edge: number | null = null
   let x = total
+  // Where the centreline itself crosses the end of the handle, when the drive is drawn on past it onto the footpath.
+  let over: number | null = null
   if (handle) {
+    let run = 0
+    for (let i = 0; i + 1 < path.length; i++) {
+      const l = len(sub(path[i + 1], path[i]))
+      if (l < 1e-9) continue
+      const t = hitEdge(path[i], [(path[i + 1][0] - path[i][0]) / l, (path[i + 1][1] - path[i][1]) / l], boundary, handle.edge)
+      if (t !== null && t <= l && run + t > 0.5) over = run + t
+      run += l
+    }
+  }
+  if (handle && over !== null && over < total - 0.5) {
+    edge = handle.edge
+    x = over
+    crossing = pointAlong(path, over).at
+  } else if (handle) {
     const t = hitEdge(pointAlong(path, Math.max(0, total - 1)).at, pointAlong(path, total).dir, boundary, handle.edge)
     if (t !== null && t <= 1 + REACH) {
       edge = handle.edge
