@@ -1,6 +1,7 @@
 // The getting-started guide: one sheet over whatever is on screen, in the cloud sheets' calm look.
 // A section at a time is what people come for (from a hint on the plan, or ⌘K), so it opens
-// scrolled to the one asked for, with the rest a short scroll away. Mounted once, on every screen.
+// scrolled to the one asked for, with the rest a short scroll away. Shown while open, on every
+// screen, by ./GuideGate.tsx.
 
 import { useId, useLayoutEffect, useRef } from 'react'
 import { useModal } from '../nav/useModal'
@@ -12,12 +13,7 @@ import { termTitle, TERMS } from './glossary'
 import { SECTIONS, WORDS_ID, type Picture } from './sections'
 import { closeGuide, useGuide } from './store'
 
-export function GuideLayer({ example = true }: { example?: boolean }) {
-  const open = useGuide(s => s.open)
-  return open ? <GuideSheet example={example} /> : null
-}
-
-function GuideSheet({ example }: { example: boolean }) {
+export function GuideSheet({ example }: { example: boolean }) {
   const id = useId()
   const at = useGuide(s => s.at)
   const ref = useRef<HTMLDivElement>(null)

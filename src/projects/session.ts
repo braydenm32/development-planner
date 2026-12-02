@@ -761,6 +761,15 @@ export const projectSync = {
 }
 
 /**
+ * One part of the projects state, for a component that needs only that part: it draws again only
+ * when what `pick` returns changes, so an autosave (a new list) doesn't draw it again. It doesn't
+ * start the store; call ensureProjects() for that, as useProjects does.
+ */
+export function useProjectsState<T>(pick: (s: ProjectsState) => T): T {
+  return useProjectsStore(pick)
+}
+
+/**
  * The projects, for the Projects home, the project menu and the app. Reading it starts the
  * store (and the one-off move of an older single project) on first use.
  */

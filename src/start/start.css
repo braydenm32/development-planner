@@ -313,15 +313,8 @@
 }
 
 /* Grid cells shrink with the screen instead of to their inputs' default width. */
-.st-size > *,
-.st-row2 > * {
+.st-size > * {
   min-width: 0;
-}
-
-.st-row2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
 }
 
 .st-field {

@@ -111,11 +111,7 @@
   background: #000000;
 }
 
-.ph-btn.danger,
-/* All projects also opens inside the app shell, where `.app-shell button.danger` (red text for
-   the shell's outlined buttons) outranks the rule above and would paint red text on this red
-   button. Say it again with the shell's scope so the label stays white. */
-.app-shell .ph-btn.danger {
+.ph-btn.danger {
   background: var(--ph-danger);
   border-color: var(--ph-danger);
   color: #ffffff;
@@ -847,36 +843,13 @@ button.ph-thumb {
   }
 }
 
-/* ---- Inside the app's frame (src/shell), which brings its own top bar ---- */
-
-.projects-home.in-shell .ph-head {
-  justify-content: flex-start;
-  flex-wrap: wrap;
-}
-
-.projects-home.in-shell .ph-head .ph-top-actions {
-  margin-left: auto;
-}
+/* ---- Inside the app's frame (src/shell) ---- */
 
 .app-shell .bhp-save-problem {
   top: var(--gap, 14px);
 }
 
 @media (max-width: 760px) {
-  /* Three buttons don't fit a narrow phone in a row: New project takes a row of its own then,
-     rather than running past the screen's edge. */
-  .projects-home.in-shell .ph-head .ph-top-actions {
-    order: 3;
-    flex-wrap: wrap;
-    width: 100%;
-    margin-left: 0;
-  }
-
-  .projects-home.in-shell .ph-head .ph-btn {
-    flex: 1 1 auto;
-    justify-content: center;
-  }
-
   .app-shell .bhp-save-problem {
     top: 56px;
   }
