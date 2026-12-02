@@ -16,7 +16,6 @@ import { useFlow } from '../flow/store'
 import { COSTS_ASIDE_W, COSTS_W, INSPECTOR_W, PANEL_W, panelIsWide, STEPS_W, WIDE_W } from './panelWidth'
 import { useCosts } from '../costs/store'
 import { useEstimate, useWideForAside } from '../costs/useEstimate'
-import { importPlanFile } from '../components/planFile'
 import { Icon, Logo } from '../nav/icons'
 import { nameWithKey, shortcutAllowed, shortcutText } from '../nav/keys'
 import { KeyboardHelp } from './KeyboardHelp'
@@ -145,8 +144,6 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
     [phone],
   )
   const opener = useRef<HTMLElement | null>(null)
-  const projectInput = useRef<HTMLInputElement>(null)
-  const planInput = useRef<HTMLInputElement>(null)
   const shellRef = useRef<HTMLDivElement>(null)
   const mode = usePhoneMode(s => s.mode)
 
@@ -211,7 +208,6 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
       shell: data,
       toast: say,
       openOverview: () => setOverview(true),
-      pickFile: kind => (kind === 'project' ? projectInput : planInput).current?.click(),
     })
   }
 
@@ -357,33 +353,6 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
     return 'done'
   }
 
-  const fileInputs = (
-    <>
-      <input
-        ref={projectInput}
-        type="file"
-        accept=".json,application/json"
-        hidden
-        onChange={e => {
-          const f = e.target.files?.[0]
-          e.target.value = ''
-          if (f) void data.openProject(f)
-        }}
-      />
-      <input
-        ref={planInput}
-        type="file"
-        accept=".json,application/json"
-        hidden
-        onChange={async e => {
-          const f = e.target.files?.[0]
-          e.target.value = ''
-          if (f) await importPlanFile(f)
-        }}
-      />
-    </>
-  )
-
   const topRight = (
     <div className="top-actions">
       {route.kind === 'app' && (
@@ -445,7 +414,6 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
           />
         )}
         <AreaNav route={route} go={tapTo} variant="bottom" />
-        {fileInputs}
         <KeyboardHelp />
         <Announcer />
         {/* Each part fetched when first opened has a boundary of its own, so one that fails takes nothing else down (./lazily.tsx). */}

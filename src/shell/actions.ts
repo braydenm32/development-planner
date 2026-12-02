@@ -50,8 +50,6 @@ export interface ActionContext {
   /** Say what happened, briefly. */
   toast: (msg: string) => void
   openOverview: () => void
-  /** The shell's own file inputs; the file actions use the one picker in src/safety instead. */
-  pickFile: (kind: 'project' | 'plan') => void
 }
 
 /** Whether this area has the live section under its plan: Design. */
