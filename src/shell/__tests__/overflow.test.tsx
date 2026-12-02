@@ -143,7 +143,7 @@ describe('a row with more than fits', () => {
 })
 
 describe('the summary strip', () => {
-  const n = { levels: [], floorArea: null, ffl: 63.2, floors: [], earth: null, retaining: null, roof: null, roofs: [], roofArea: 0, batterSides: [], batters: null, placement: null }
+  const n = { levels: [], floorArea: null, ffl: 63.2, floors: [], earth: null, retaining: null, roof: null, roofs: [], roofArea: 0, batters: null, placement: null }
   const strip = (shown = {}) => renderToStaticMarkup(<SummaryStrip route={areaRoute('design')} numbers={n} shown={shown} onBalance={() => {}} onOverview={() => {}} overviewOpen={false} />)
   const words = (html: string) =>
     html
