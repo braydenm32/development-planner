@@ -176,7 +176,8 @@ export function toStl(part: PrintPart): Uint8Array {
   const n = t.length / 3
   const buf = new ArrayBuffer(84 + n * 50)
   const dv = new DataView(buf)
-  const header = new TextEncoder().encode(`Contour and Gable: ${part.name}`.slice(0, 80))
+  // Cut to 80 bytes once encoded: an accented or non-Latin letter takes more than one.
+  const header = new TextEncoder().encode(`Contour and Gable: ${part.name}`).subarray(0, 80)
   new Uint8Array(buf, 0, 80).set(header)
   dv.setUint32(80, n, true)
   let o = 84

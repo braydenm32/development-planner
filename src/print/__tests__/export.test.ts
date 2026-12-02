@@ -89,6 +89,14 @@ describe('print files', () => {
     expect(dv.getFloat32(84 + 8, true)).toBe(-1)
   })
 
+  it('writes an STL for a part with a long name in accented letters, its header cut to 80 bytes', () => {
+    const name = 'Étage supérieur avec la chambre des maîtres et la salle de bain'
+    const stl = toStl(box(name, [0, 0, 0], [1, 1, 1]))
+    expect(stl.length).toBe(84 + 12 * 50)
+    expect(new DataView(stl.buffer).getUint32(80, true)).toBe(12)
+    expect(new TextDecoder().decode(stl.subarray(0, 40))).toBe('Contour and Gable: Étage supérieur ave')
+  })
+
   it('lays parts out in rows without overlapping', () => {
     const parts = [box('a', [0, 0, 0], [150, 60, 5]), box('b', [0, 0, 0], [100, 50, 5]), box('c', [0, 0, 0], [80, 30, 5])]
     const placed = layOut(parts, 240, 8)
