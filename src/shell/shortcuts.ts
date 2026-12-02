@@ -1,6 +1,12 @@
 // Every keyboard shortcut, in groups, for the "?" overlay and More › Keyboard shortcuts.
 // `mod` is ⌘ on a Mac and Ctrl elsewhere (see shortcutText in src/nav/keys.ts).
 
+/**
+ * ⌘K (Ctrl+K) and ⌘S (Ctrl+S) go on past the search box to the frame's own keys, which close the
+ * search and save, as they do anywhere else; every other key stays in the search.
+ */
+export const framesKey = (e: { key: string; metaKey: boolean; ctrlKey: boolean }): boolean => (e.metaKey || e.ctrlKey) && /^[ks]$/i.test(e.key)
+
 export interface ShortcutGroup {
   title: string
   rows: { keys: string[]; what: string }[]

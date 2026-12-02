@@ -6,6 +6,7 @@ import { updateIfAsked } from '../speed/ask'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react'
 import { Icon } from '../nav/icons'
 import { shortcutText } from '../nav/keys'
+import { framesKey } from './shortcuts'
 import { useModal } from '../nav/useModal'
 import { buildIndex, search, suggestions, withoutCloud, withoutKeyboard, type Feature, type SearchItem } from '../nav/search'
 import { isTouch } from '../phone/words'
@@ -97,6 +98,8 @@ export function CommandPalette({ things, only, placeholder, choose, run, onClose
   }
 
   const onKey = (e: KeyboardEvent) => {
+    // ⌘K and ⌘S go on to the frame's own keys, which close the search and save.
+    if (framesKey(e)) return
     e.stopPropagation()
     if (offer) return
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
