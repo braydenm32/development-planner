@@ -32,13 +32,6 @@ export function nameWithKey(name: string, shortcut: string, phone = false, mac =
 /** Whether a key event is the ⌘ key on a Mac or Ctrl elsewhere, held down. */
 export const modKey = (e: { metaKey: boolean; ctrlKey: boolean }, mac = isMac()): boolean => (mac ? e.metaKey : e.ctrlKey)
 
-/** Typing in a field: leave its keys alone. */
-export function typingIn(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null
-  if (!el || !el.tagName) return false
-  return el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable
-}
-
 // ---- May a shortcut fire? One rule for every window-level key handler. ----
 
 /** Inputs that aren't typed into: a tick box, a radio, a slider, a button, a file or colour picker. */
