@@ -1,17 +1,12 @@
 import { bounds, pointInPolygon, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Heightfield } from '../lib/terrain'
-import { levelById, toSite, type Placement, type Plan } from './model'
+import { toSite, type Placement, type Plan } from './model'
 
 /** The tint on the plan gets a shade stronger every this many metres between the floor and the natural ground. */
 export const BAND_STEP = 0.5
 /** Shades each side of the floor; the last one runs on to any depth. */
 export const BANDS = 5
-
-/** RL of a level's finished floor: the ground floor's level plus the level's height above it. */
-export function levelFloorRL(plan: Plan, levelId: string): number {
-  return plan.placement.ffl + (levelById(plan, levelId)?.elevation ?? 0)
-}
 
 /**
  * Which shade a spot gets, from how far the floor is above the natural ground there (m):
