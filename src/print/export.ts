@@ -1,4 +1,5 @@
 import { CAVEAT_LINE } from '../legal/caveat'
+import { escapeXml } from '../lib/xml'
 import type { PrintPart } from './build'
 
 // ---- ZIP (stored, no compression; 3MF files are ZIP packages too) ----
@@ -112,8 +113,6 @@ const num = (v: number) => {
   const s = v.toFixed(3)
   return s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s
 }
-
-const escapeXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 const COLORS: Record<PrintPart['kind'], string> = { terrain: '#8FB07A', floor: '#EEE8DC', roof: '#6B7380' }
 
