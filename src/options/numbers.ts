@@ -8,7 +8,7 @@ import type { CheckCounts } from '../checks/rules'
 import type { CheckTree, Pathway } from '../checks/types'
 import { checksFor } from '../checks/checksOf'
 import { feeContextOf } from '../costs/govFees'
-import { estimate, siteWorksOf } from '../costs/estimate'
+import { estimate, NO_SITE_WORKS, type SiteWorks } from '../costs/estimate'
 import { landQuantities } from '../landscape/calc'
 import { landFactsOf } from '../landscape/facts'
 import type { CostsData } from '../costs/model'
@@ -53,6 +53,11 @@ export interface CheckContext {
   sun?: SunFacts | null
   /** The day the sun is worked out for when it is: 21 June this year unless said. */
   date?: SunDate
+  /**
+   * The trees marked for removal, as the estimate counts them (siteWorksOf on the site features,
+   * src/costs/useEstimate.ts useSiteWorks): one rule, so the two totals agree. None unless given.
+   */
+  site?: SiteWorks
 }
 
 /** What the estimate says it still lacks: any line with a `missing` note. */
@@ -86,7 +91,7 @@ export function optionNumbers(
     { ...designQuantities(plan, r, walls, impliedTotals(impliedWalls(survey, earth)), { grid, origin: survey.origin }), landscape: landQuantities(land) },
     costs,
     feeContextOf(plan),
-    siteWorksOf(trees.map(t => ({ id: t.id, type: 'tree', remove: t.remove }))),
+    ctx.site ?? NO_SITE_WORKS,
   )
   // The inputs the Checks panel gives its checks, so the sun and the planning maps' rows are counted here too.
   const sun = ctx.sun ?? keptSunFacts({ plan, boundary: survey.boundary, origin: survey.origin, ground: groundFor(terrain, earth), date: ctx.date ?? winterDay() })

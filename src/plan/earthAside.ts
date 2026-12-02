@@ -12,6 +12,7 @@
 
 import type { CheckTree } from '../checks/types'
 import type { CostsData } from '../costs/model'
+import type { SiteWorks } from '../costs/estimate'
 import { measureAddOn, worth, type AddedWall } from '../grading/addMeasure'
 import { balancedFloorRL } from './keyNumbers'
 import { balanceFacts, balancedPlan, failsCounter, type BalanceFacts, type FailsContext } from '../grading/balance'
@@ -46,6 +47,8 @@ export type AsideAsk =
       openSun?: SunFacts
       costs: CostsData
       trees: CheckTree[]
+      /** The trees marked for removal, as the estimate counts them. */
+      site: SiteWorks
       planning: PlanningFacts | null
       dem: boolean
       north: number | null
@@ -130,7 +133,7 @@ export async function answerAside(ask: AsideAsk, site: AsideSite, go: () => Prom
         if (!(await go())) return undefined
         // The sun is worked out with the map's north the page has.
         setMapNorth(ask.north === null ? null : { trueNorth: ask.north })
-        out.push(optionNumbers(plan, survey, terrain, ask.costs, ask.trees, i === ask.open ? site.earthOf(plan) : undefined, { planning: ask.planning, dem: ask.dem, date: ask.date, sun: i === ask.open ? ask.openSun : undefined }))
+        out.push(optionNumbers(plan, survey, terrain, ask.costs, ask.trees, i === ask.open ? site.earthOf(plan) : undefined, { planning: ask.planning, dem: ask.dem, date: ask.date, sun: i === ask.open ? ask.openSun : undefined, site: ask.site }))
       }
       return out
     }

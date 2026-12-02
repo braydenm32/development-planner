@@ -120,6 +120,21 @@ describe('the step between split levels', () => {
     expect(left.length).toBeLessThan(4.5)
   })
 
+  it('needs a slab on the ground on at least one side: none between two pier floors, one between piers and a slab', () => {
+    const p = splitLevels()
+    const typed = (low: 'piers' | 'slab', mid: 'piers' | 'slab'): Plan => ({
+      ...p,
+      areas: [],
+      levels: p.levels.map(l => (l.id === 'level_low' ? { ...l, floorType: low } : l.id === 'level_mid' ? { ...l, floorType: mid } : l)),
+    })
+    // Under piers the ground is left natural: nothing holds either floor up.
+    expect(designQuantities(typed('piers', 'piers'), null, []).stepWalls).toBeNull()
+    expect(has(estimate(designQuantities(typed('piers', 'piers'), null, []), emptyCosts()), 'step-wall')).toBe(false)
+    // The higher level a slab, the lower on piers, and the other way round: 8.27 m × 1.2 m either way.
+    expect(designQuantities(typed('piers', 'slab'), null, []).stepWalls!.face).toBeCloseTo(face, 1)
+    expect(designQuantities(typed('slab', 'piers'), null, []).stepWalls!.face).toBeCloseTo(face, 1)
+  })
+
   it('isn’t there on a house all on one level', () => {
     expect(designQuantities(oneLevel([]), null, []).stepWalls).toBeNull()
   })

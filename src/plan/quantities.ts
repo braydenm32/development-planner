@@ -344,18 +344,29 @@ function stairRise(plan: Plan, s: Plan['stairs'][number]): number {
 }
 
 /**
- * The steps between split levels both built on the ground: for each pair beside each other, the
+ * The steps between split levels both built on the ground, at least one of them a slab on it: for
+ * each pair beside each other, the
  * stretch of the higher one's outline the lower one's lies against (outsideRun with the lower
  * level as the cover), less where a retaining wall is drawn along it.
  */
-function stepWallsOf(plan: Plan, summaries: ReturnType<typeof levelSummaries>, onGround: ReturnType<typeof levelSummaries>): NonNullable<DesignQuantities['stepWalls']> | null {
+function stepWallsOf(
+  plan: Plan,
+  summaries: ReturnType<typeof levelSummaries>,
+  onGround: ReturnType<typeof levelSummaries>,
+  /** Levels whose whole floor is a slab area, poured on the ground. */
+  slabLevels: ReturnType<typeof levelSummaries>,
+): NonNullable<DesignQuantities['stepWalls']> | null {
   const out = { count: 0, length: 0, face: 0, maxStep: 0, pairs: [] as string[], ids: [] as string[] }
   const retaining = plan.walls.filter(isRetaining)
   const along = (m: Vec2) => retaining.some(w => fromCentreline(m, w) <= w.thickness / 2 + STEP_WALL_NEAR)
   const ids = new Set<string>()
+  // A slab on the ground (or a waffle pod slab) holds its edge up; under piers the ground is left
+  // natural, so between two pier floors nothing does.
+  const onSlab = (s: (typeof onGround)[number]) => slabLevels.includes(s) || ['slab', 'waffle'].includes(levelBuildsAs(plan, s.level.id))
   for (let i = 0; i < onGround.length; i++)
     for (let j = i + 1; j < onGround.length; j++) {
       const [a, b] = [onGround[i], onGround[j]]
+      if (!onSlab(a) && !onSlab(b)) continue
       if (!levelsBeside(plan, a.level.id).some(l => l.id === b.level.id)) continue
       const step = Math.abs(floorRL(plan, a.level.id) - floorRL(plan, b.level.id))
       if (step < STEP_WALL_LEAST) continue
@@ -689,7 +700,7 @@ export function designQuantities(
     stackers,
     library: libraryQuantities(plan),
     stairs,
-    stepWalls: stepWallsOf(plan, summaries, [...onGround, ...slabLevels]),
+    stepWalls: stepWallsOf(plan, summaries, [...onGround, ...slabLevels], slabLevels),
     balustrades: finished ? balustradesOf(plan, summaries, finished) : null,
     roofs,
     outdoor,
