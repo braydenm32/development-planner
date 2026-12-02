@@ -180,8 +180,38 @@ describe('upper floors and split levels', () => {
     expect(t.upper.edge).toBeCloseTo(2 * (12.27 + 7.27), 6)
     expect(amountOf(l, P.upperJoists.id)).toBeCloseTo((l.qty / 0.45) * 1.15 * 22, 6)
     expect(amountOf(l, P.secondStorey.id)).toBeCloseTo(2 * (12.27 + 7.27) * 220, 6)
-    expect(l.parts!.map(c => c.priceId)).toEqual([P.upperJoists.id, P.flooring.id, P.glue.id, P.upperCarpenter.id, P.secondStorey.id, P.sundries.id])
+    expect(l.parts!.map(c => c.priceId)).toEqual([P.upperJoists.id, P.flooring.id, P.glue.id, P.upperCarpenter.id, P.beams.id, P.beamFixing.id, P.secondStorey.id, P.sundries.id])
     adds(l)
+  })
+
+  it('beams under the upper floor, worked out by hand: the living room below is too wide for the joists', () => {
+    const q = quantities(partUpper())
+    const t = q.takeoff!.slab as SlabTakeoff
+    const l = line(estimate(q, emptyCosts()), 'floor-upper')
+    // The living room under the upper level runs 11.73 m wall face to wall face (12 m less two
+    // half 270 mm walls) by 6.81 m (from the 110 mm garage wall at y 3 to the back wall's face at
+    // 9.865). 6.81 m is over the joists' 4.8 m, so beams run across it, 6.81 m long, as few as bring
+    // 11.73 m into spans under 4.8 m: three spans of 3.91 m, two beams, 13.62 m. The garage isn't
+    // under the upper level.
+    expect(t.upper.beams).toEqual({ count: 2, length: expect.closeTo(2 * 6.81, 6), spaces: 1 })
+    expect(amountOf(l, P.beams.id)).toBeCloseTo(13.62 * 95, 6)
+    expect(amountOf(l, P.beamFixing.id)).toBe(600)
+    expect(l.parts!.find(c => c.priceId === P.beams.id)!.label).toBe('Beams under the upper floor: 2, across a room below wider than the joists span (4.8 m), wall to wall')
+    // Pinned: $1,294 of beam and $600 to fix them, with 5% sundries on the beams, $1,959 more.
+    const flat = line(estimate({ ...q, takeoff: { ...q.takeoff, slab: { ...t, upper: { ...t.upper, beams: { count: 0, length: 0, spaces: 0 } } } } }, emptyCosts()), 'floor-upper')
+    expect(Math.round(l.estimate - flat.estimate)).toBe(Math.round(13.62 * 95 * 1.05 + 600))
+    expect(Math.round(l.estimate - flat.estimate)).toBe(1959)
+  })
+
+  it('no beams, and no beam line, where every room below is narrow enough for the joists', () => {
+    const plan = partUpper()
+    // Two walls across the living room make three rooms about 3.8 m wide.
+    const narrow = { ...plan, walls: [...plan.walls, ...[4, 8].map((x, i) => ({ id: `g_split${i}`, level: 'level_ground', a: [x, 3] as [number, number], b: [x, 10] as [number, number], thickness: 0.11, kind: 'internal' as const }))] }
+    const q = quantities(narrow)
+    expect((q.takeoff!.slab as SlabTakeoff).upper.beams).toEqual({ count: 0, length: 0, spaces: 0 })
+    const ids = line(estimate(q, emptyCosts()), 'floor-upper').parts!.map(c => c.priceId)
+    expect(ids).not.toContain(P.beams.id)
+    expect(ids).not.toContain(P.beamFixing.id)
   })
 
   it('a split level’s pads are poured on one pump visit, an hour more for each other level', () => {
