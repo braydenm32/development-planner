@@ -1104,9 +1104,11 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
     const rw = c.retaining
     const near = rw.near !== undefined && rw.nearMax !== undefined ? { within: rw.near, max: rw.nearMax } : null
     const every = allWalls(ms)
-    const bad = every.filter(w => w.height > (near && w.toBoundary <= near.within ? near.max : rw.max) + 1e-6)
+    const any = rw.nearEdges === 'any'
+    const toNear = (w: WallNumbers) => (any ? w.toBoundary : (w.toSideRear ?? w.toBoundary))
+    const bad = every.filter(w => w.height > (near && toNear(w) <= near.within ? near.max : rw.max) + 1e-6)
     const eng = rw.tall ? every.filter(w => w.height > rw.tall!.over) : []
-    const heights = near ? `${len(near.max)} within ${len(near.within)} of ${rw.nearWhat ?? 'a side or rear boundary'}, ${len(rw.max)} elsewhere` : `${len(rw.max)}`
+    const heights = near ? `${len(near.max)} within ${len(near.within)} of ${any ? 'any boundary' : 'a side or rear boundary'}, ${len(rw.max)} elsewhere` : `${len(rw.max)}`
     // A wall turning corners is several stretches: it counts once, as the list counts it.
     const badW = wholeWalls(bad)
     const many = badW.length > 1 ? 's are' : ' is'

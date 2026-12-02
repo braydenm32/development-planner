@@ -176,8 +176,11 @@ export interface RetainingRule {
   nearMax?: number
   /** and this elsewhere (m). */
   max: number
-  /** Which boundaries `near` is measured to, for the limit: "a side or rear boundary". */
-  nearWhat?: string
+  /**
+   * Which boundaries `near` is measured to: the side and rear ones (the default; every boundary until
+   * the street side is set, or on a battle-axe lot, as the earthworks limits count them), or any boundary.
+   */
+  nearEdges?: 'side-rear' | 'any'
   /** Over these heights a wall needs a professional engineer's design (a warning), rather than not being allowed. */
   engineer?: boolean
   /** Walls over a height need more: "terraced and engineered", and what the note says they need. */
