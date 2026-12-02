@@ -363,7 +363,7 @@ export function PlansCaveat() {
 }
 
 /** The pages of the plan set, each with a switch to leave it out; `furniture` adds its own switches under them. */
-export function PdfPages(p: Pick<PdfInput, 'plan' | 'survey' | 'leaveOut'> & { onLeaveOut: (keys: string[]) => void; furniture: ReactNode }) {
+export function PdfPages(p: Pick<PdfInput, 'plan' | 'survey' | 'terrain' | 'leaveOut'> & { onLeaveOut: (keys: string[]) => void; furniture: ReactNode }) {
   const leaveOut = p.leaveOut ?? []
   const pages = useMemo(() => planPages(p.plan), [p.plan])
   const tick = (key: string, on: boolean) => p.onLeaveOut(on ? leaveOut.filter(k => k !== key) : [...leaveOut, key])
@@ -371,7 +371,7 @@ export function PdfPages(p: Pick<PdfInput, 'plan' | 'survey' | 'leaveOut'> & { o
   // one click keeps it as Section A–A, which the PDF then draws.
   const hasHouse = pages.some(x => x.key === 'elevation' && x.drawn)
   const useStripSection = () => {
-    const line = keepStripSection(p.survey, projectsNow().opened?.id ?? null)
+    const line = keepStripSection(p.survey, p.terrain, projectsNow().opened?.id ?? null)
     if (!line) return
     const after = usePlan.getState().plan
     showToast({
@@ -426,7 +426,7 @@ export function PdfPlans(p: PdfInput & { onLeaveOut: (keys: string[]) => void; o
   return (
     <>
       <PlansCaveat />
-      <PdfPages plan={p.plan} survey={p.survey} leaveOut={p.leaveOut} onLeaveOut={p.onLeaveOut} furniture={p.furniture} />
+      <PdfPages plan={p.plan} survey={p.survey} terrain={p.terrain} leaveOut={p.leaveOut} onLeaveOut={p.onLeaveOut} furniture={p.furniture} />
       <div className="pdf-go">
         <label className="pdf-paper">
           <span>Paper</span>
