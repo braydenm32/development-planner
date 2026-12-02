@@ -45,5 +45,25 @@ export function topsoilStrip(plan: Pick<Plan, 'earthworks'>, earth: Partial<Pick
   return { depth, area, volume: area * depth, away: !!earthworksOf(plan as Plan).topsoilAway }
 }
 
-/** Earth to cart away (m³ in the ground): what the cut leaves over, and the topsoil when it goes too. */
-export const takeAwayVolume = (net: number, topsoil: Topsoil | null | undefined) => Math.max(0, net) + (topsoil?.away ? topsoil.volume : 0)
+/** What goes off site and comes in (m³ in the ground). */
+export interface OffSite {
+  /** Earth to cart away: the spare earth, and the topsoil when it goes too. */
+  away: number
+  /** The spare earth: cut less fill, less the topsoil when it's carted away. */
+  leftOver: number
+  /** Fill to bring in. */
+  bringIn: number
+}
+
+/**
+ * Earth to cart away and fill to bring in (m³ in the ground), from cut less fill (`net`). Cut and
+ * fill are measured from the natural ground, so where the ground is dug the topsoil is already in
+ * the cut, and where it's filled the strip has to be filled back. Carted away, the topsoil leaves
+ * net less its own volume of spare earth, and fill comes in for any it's short. Under 0.05 m³ is none.
+ */
+export function offSite(net: number, topsoil: Topsoil | null | undefined): OffSite {
+  const soil = topsoil?.away ? topsoil.volume : 0
+  const spare = net - soil
+  const leftOver = spare >= 0.05 ? spare : 0
+  return { away: leftOver + soil, leftOver, bringIn: spare <= -0.05 ? -spare : 0 }
+}

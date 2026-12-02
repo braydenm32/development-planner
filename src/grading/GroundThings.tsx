@@ -21,7 +21,7 @@ import { useProjects } from '../projects/session'
 import { levelWords } from '../start/sketch'
 import type { Earth } from '../plan/useEarthworks'
 import { balanceStatus, balanceWords, takeAwayText, truckloads } from './balanceStatus'
-import { takeAwayVolume, topsoilDepth, topsoilStrip } from '../plan/topsoil'
+import { offSite, topsoilDepth, topsoilStrip } from '../plan/topsoil'
 import { boundaryCrossings, leftOutOfChecks } from './counted'
 import { impliedWalls } from './implied'
 import { earthAgainstHouse, levelledThings, removePainted, type LevelledThing } from './things'
@@ -158,7 +158,8 @@ export function GroundThings({ plan, live = plan, survey, terrain, earth, updati
   const ew = earthworksOf(live)
   const soil = useMemo(() => topsoilStrip(plan, r), [plan, r])
   const deepest = useMemo(() => deepestCutFill(plan, survey, earth), [plan, survey, earth])
-  const away = takeAwayVolume(net >= 0.05 ? net : 0, soil)
+  // Carted away, the topsoil takes the place of as much spare earth (../plan/topsoil.ts offSite).
+  const { away, leftOver, bringIn } = offSite(net, soil)
   return (
     <section className={`cf-things${updating ? ' updating' : ''}`} aria-label="What’s levelled" aria-busy={updating || undefined}>
       <ul className="cf-thing-list">
@@ -179,17 +180,17 @@ export function GroundThings({ plan, live = plan, survey, terrain, earth, updati
             </dd>
           </>
         )}
-        {net <= -0.05 && (
+        {bringIn > 0 && (
           <>
             <dt>Extra fill to bring in</dt>
             <dd>
-              {Math.abs(net).toFixed(1)} m³, {truckloads(net)}
+              {bringIn.toFixed(1)} m³, {truckloads(bringIn)}
             </dd>
           </>
         )}
         <dt>Take away</dt>
         {/* Dug earth bulks up once it's loose: the trucks carry about a quarter more (../plan/builderDefaults.ts). */}
-        <dd>{away >= 0.05 ? takeAwayText(away, net >= 0.05 ? net : 0, soil) : 'none'}</dd>
+        <dd>{away >= 0.05 ? takeAwayText(away, leftOver, soil) : 'none'}</dd>
         <dt>Deepest cut · fill</dt>
         <dd>
           {deepest.cut.toFixed(2)} · {deepest.fill.toFixed(2)} m
