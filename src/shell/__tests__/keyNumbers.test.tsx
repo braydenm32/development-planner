@@ -347,6 +347,17 @@ describe('cut, fill and Out of balance', () => {
     expect(balanceFact(null)).toBeNull()
   })
 
+  it('names no floor level on Balance when moving the floor can’t balance it (shell-09)', () => {
+    const low = house({ placement: { ...plan.placement, ffl: 62.7 } })
+    const n = numbersOf(low, survey, terrain, earthOf(low, survey, terrain))
+    // As with a framed floor beside an in-ground pool: nothing moving balances, but it is still out of balance.
+    const stuck: KeyNumbers = { ...n, earth: { ...n.earth!, balancedRL: null } }
+    const html = strip(stuck)
+    expect(html).not.toContain('undefined')
+    expect(html).toContain('title="Moving the floor can’t balance cut and fill here; see Levelling"')
+    expect(words(html)).toContain(`Out of balance · ${netText(n.earth!.net)}`)
+  })
+
   it('has no earthworks numbers without walls to level under', () => {
     const bare = house({ walls: [], rooms: [] })
     const n = numbersOf(bare, survey, terrain, earthOf(bare, survey, terrain))

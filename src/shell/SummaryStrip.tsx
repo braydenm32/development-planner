@@ -192,7 +192,15 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
           <button className="attn-text" data-term="out-of-balance" onClick={() => navigate({ kind: 'app', area: 'design', tab: 'ground', item: 'levelling', view: 'plan', level: route.level, sel: route.sel })}>
             Out of balance<span className="attn-net"> · {netText(n.earth.net)}</span>
           </button>
-          <button className="act" onClick={onBalance} title={`Move the floor to RL ${n.earth.balancedRL?.toFixed(2)}, where cut and fill are about equal, so less earth is trucked away or brought in`}>
+          <button
+            className="act"
+            onClick={onBalance}
+            title={
+              n.earth.balancedRL === null
+                ? 'Moving the floor can’t balance cut and fill here; see Levelling'
+                : `Move the floor to RL ${n.earth.balancedRL.toFixed(2)}, where cut and fill are about equal, so less earth is trucked away or brought in`
+            }
+          >
             {balanceWords(n.ffl, n.earth.balancedRL)}
           </button>
         </span>
