@@ -5,7 +5,7 @@ import type { Vec2 } from '../../lib/geom'
 import { evaluateEarthworks, prepareEarthworks } from '../../lib/earthworks'
 import { analyzeLayers, buildSurvey, guessRoles } from '../../lib/survey'
 import { buildTerrain } from '../../lib/terrain'
-import { planeSurvey } from '../../lib/__tests__/fixtures'
+import { dxf, lwpolyline, planeSurvey, polyline3d } from '../../lib/__tests__/fixtures'
 import { garageFloor, splitLevels } from '../../plan/__tests__/fixtures'
 import { earthworksOf, sortedLevels, type Plan } from '../../plan/model'
 import { newFurniture } from '../../plan/furniture'
@@ -331,6 +331,31 @@ describe('print model', () => {
     const uncut = buildPrintModel(wasm, input, { ...SOLID, ...bed, tiles: false })
     expect(uncut.parts.map(p => p.name)).toEqual(['Terrain', 'Ground floor', 'First floor', 'Roof'])
     expect(uncut.parts.every(p => p.of === undefined)).toBe(true)
+  })
+})
+
+describe('cutting an odd-shaped block to fit', () => {
+  it('lists and counts only the tiles that have ground in them', () => {
+    // A made-up right-angled triangular block, 40 × 40 m on the tilted plane: at 1:100 it is cut
+    // 2 × 2 to fit a 225 mm bed, and the corner past the long side has no ground in it.
+    const ents: string[] = []
+    for (let c = 78; c <= 92; c += 0.5) {
+      const pts: [number, number, number][] = []
+      for (let x = -5; x <= 45; x += 2.5) {
+        const y = (c - 80 - 0.1 * x) / 0.2
+        if (y >= -5 && y <= 45) pts.push([1000 + x, 1000 + y, c])
+      }
+      if (pts.length >= 2) ents.push(polyline3d(c % 1 === 0 ? 'CONTOUR_MAJOR' : 'CONTOUR_MINOR', pts))
+    }
+    ents.push(lwpolyline('LOT_BOUNDARY', [[1000, 1000], [1040, 1000], [1000, 1040], [1000, 1000]]))
+    const doc = parseDxf(dxf(ents))
+    const survey = buildSurvey(doc, guessRoles(analyzeLayers(doc)))
+    const terrain = buildTerrain(survey)
+    const plan: Plan = { ...garageFloor(), placement: { e: 1004, n: 1004, rotation: 0, ffl: 83 } }
+    const model = buildPrintModel(wasm, { plan, survey, ground: terrain.grid }, SOLID)
+    const tiles = model.parts.filter(p => p.kind === 'terrain').map(p => p.name)
+    expect(tiles).toEqual(['Terrain A1', 'Terrain B1', 'Terrain A2'])
+    expect(model.notes.join(' ')).toMatch(/The terrain is 400 × 400 mm, so it is cut into 3 tiles to fit a 225 × 225 mm bed/)
   })
 })
 
