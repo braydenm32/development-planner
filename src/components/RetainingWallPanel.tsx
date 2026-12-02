@@ -41,6 +41,7 @@ import { Num, Select } from './fields'
 import { benchNote, retainingTypes } from './retainingWords'
 import { holdsBackSentence, levelLabel, SIDE_WORDS, sideLabel as sideWords } from './retainingWords'
 import { WallsHere } from './WallsHere'
+import { HouseOnTop } from './HouseOnTop'
 import { RetainingSetNotes } from './RetainingSetNotes'
 import { keepAndStay, settled } from './fieldKeys'
 import { forTouch } from '../phone/words'
@@ -298,6 +299,8 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
         {wrongWay && <p className="rw-note rw-warn-text">The earth side is still lower than the open side. Say how high the earth behind it is, and that side is filled up.</p>}
         {filledTo !== null && <p className="rw-note">The downhill side is filled up to {rl(filledTo)} behind the wall.</p>}
       </div>
+
+      {!inside && <HouseOnTop wall={w} plan={plan} />}
 
       {!inside && (
         <div className="rw-group">

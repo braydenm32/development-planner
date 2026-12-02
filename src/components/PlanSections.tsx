@@ -87,6 +87,7 @@ import { GlassDoorField, OpeningKindField, ToolOpeningKind } from './OpeningKind
 import { rememberOpening } from './openingMemory'
 import { openingStyle, slidesInWall } from '../plan/openingStyles'
 import { RetainingWallPanel } from './RetainingWallPanel'
+import { OnRetainingNote } from './HouseOnTop'
 import { WallsHere } from './WallsHere'
 import { areaSizeText, houseOutline, retainedText } from './planNumbers'
 import { downloadPlan, importPlanFile, startNewPlan } from './planFile'
@@ -480,6 +481,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
       <section className="selection">
         <DrawnTwiceNote plan={plan} kind="wall" id={w.id} />
         <WallsHere wall={w} plan={plan} />
+        <OnRetainingNote wall={w} plan={plan} />
         <WallFacts plan={plan} wall={w} groundAt={groundAt} retained={retainingProfiles(plan, survey.origin, earth?.result.grid ?? terrain.grid)} />
         <WallLength key={w.id} plan={plan} wall={w} />
         <Num label="Thickness" unit="mm" value={w.thickness} min={0.05} max={MAX_THICKNESS} onCommit={thickness => st.commit(p => updateWall(p, w.id, { thickness }))} />

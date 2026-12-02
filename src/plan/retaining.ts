@@ -5,6 +5,7 @@ import { buildingOutline, planarFaces } from './geometry'
 import { levelBuildsAs } from './floorTypes'
 import { floorRL, isRetaining, levelById, padLevelOf, sortedLevels, toSite, wallDir, wallLength, type Plan, type Retain, type Wall } from './model'
 import { housePadRL, MIN_BENCH, sideRL } from './platforms'
+import { seatAlong, wallsOnTop } from './wallOnRetaining'
 
 /** How far a retaining wall stands above the ground it holds back (m). */
 export const RETAINING_FREEBOARD = 0.1
@@ -153,9 +154,10 @@ export interface RetainingSolid {
 /**
  * The wall as a solid whose top follows the ground it holds back (or stands at its own top RL), from `bottom` up.
  * `poly` is the wall's outline from wallPolygons: start right, end right, end left, start left.
- * `caps` holds, for each sample, an RL the top stops at (see houseCaps), or null.
+ * `caps` holds, for each sample, an RL the top stops at (see houseCaps), or null; `raise`, an RL it
+ * rises to at least (see seatTops), or null.
  */
-export function retainingSolid(poly: Vec2[], p: RetainingProfile, bottom: number, caps: (number | null)[] = []): RetainingSolid {
+export function retainingSolid(poly: Vec2[], p: RetainingProfile, bottom: number, caps: (number | null)[] = [], raise: (number | null)[] = []): RetainingSolid {
   const [ar, br, bl, al] = poly
   const lerp = (a: Vec2, b: Vec2, f: number): Vec2 => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]
   const n = p.samples.length - 1
@@ -163,7 +165,7 @@ export function retainingSolid(poly: Vec2[], p: RetainingProfile, bottom: number
   const z: number[] = []
   // Four corners per sample: right bottom, right top, left bottom, left top.
   p.samples.forEach((x, i) => {
-    const top = Math.max(Math.min(topAt(p.wall, x), caps[i] ?? Infinity), bottom + 0.01)
+    const top = Math.max(Math.min(topAt(p.wall, x), caps[i] ?? Infinity), raise[i] ?? -Infinity, bottom + 0.01)
     const r = lerp(ar, br, i / n)
     const l = lerp(al, bl, i / n)
     pts.push(r, r, l, l)
@@ -212,6 +214,22 @@ export function houseCaps(p: RetainingProfile, plan: Plan): (number | null)[] {
     const c: Vec2 = [w.a[0] + d[0] * x.s, w.a[1] + d[1] * x.s]
     const against = inHouse([c[0] + n[0] * reach, c[1] + n[1] * reach]) || inHouse([c[0] - n[0] * reach, c[1] - n[1] * reach]) || inHouse(c) || nearHouse(c)
     return against ? floor : null
+  })
+}
+
+/**
+ * Where a house wall stands on the retaining wall, the retaining wall rises to that wall's floor:
+ * it's the house's lower (subfloor) wall up to the floor, and the house wall goes on from there.
+ * For each sample of `p`, that floor's RL, or null where no house wall stands on it.
+ */
+export function seatTops(p: RetainingProfile, plan: Plan): (number | null)[] {
+  const on = wallsOnTop(plan, p.wall.id)
+  if (!on.length) return p.samples.map(() => null)
+  const spans = on.map(h => ({ span: seatAlong(p.wall, h), floor: floorRL(plan, h.level) })).filter(x => x.span)
+  return p.samples.map(x => {
+    let best: number | null = null
+    for (const { span, floor } of spans) if (x.s >= span![0] - 0.01 && x.s <= span![1] + 0.01) best = best === null ? floor : Math.max(best, floor)
+    return best
   })
 }
 

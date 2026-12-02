@@ -12,7 +12,7 @@
 //  - Costs count the two as one blockwork wall (../costs).
 
 import type { Vec2 } from '../lib/geom'
-import { isRetaining, padLevelOf, type Plan, type Wall } from './model'
+import { isRetaining, newId, padLevelOf, type Plan, type Wall } from './model'
 
 /** Walls this far off parallel (degrees) or less run along each other. */
 const ALONG_DEG = 3
@@ -123,4 +123,96 @@ export function wallsOnTop(plan: Pick<Plan, 'walls' | 'levels'>, retainingId: st
 export function retainingUnder(plan: Pick<Plan, 'walls' | 'levels'>, w: Wall): Wall[] {
   if (isRetaining(w)) return []
   return plan.walls.filter(r => isRetaining(r) && sameFloor(plan, w, r) && seatAlong(w, r) !== null)
+}
+
+/** A house wall on top covers this much of a retaining wall, or more, for the retaining wall to have one (0 to 1). */
+const ON_TOP_SHARE = 0.9
+
+/** Does the retaining wall have a house wall standing on (nearly) all of it? */
+export function hasHouseOnTop(plan: Pick<Plan, 'walls' | 'levels'>, retainingId: string): boolean {
+  const r = plan.walls.find(x => x.id === retainingId)
+  if (!r || !isRetaining(r)) return false
+  const L = lengthOf(r)
+  if (L < 1e-6) return false
+  const spans = wallsOnTop(plan, retainingId)
+    .map(w => seatAlong(r, w))
+    .filter((s): s is [number, number] => !!s)
+    .sort((p, q) => p[0] - q[0])
+  let covered = 0
+  let at = 0
+  for (const [t0, t1] of spans) {
+    covered += Math.max(0, t1 - Math.max(t0, at))
+    at = Math.max(at, t1)
+  }
+  return covered / L >= ON_TOP_SHARE
+}
+
+/**
+ * Put a house wall on top of each of these retaining walls that hasn't one: an outside wall along
+ * its line, on the level of the house it's beside, `thickness` thick. Pieces of a wall that meet at
+ * a corner give house walls that meet there too, so a ring of them closes into a room.
+ */
+export function putHouseOnTop(plan: Plan, retainingIds: string[], thickness: number): Plan {
+  const add: Wall[] = []
+  for (const id of retainingIds) {
+    const r = plan.walls.find(x => x.id === id)
+    if (!r || !isRetaining(r) || lengthOf(r) < 0.05 || hasHouseOnTop(plan, id)) continue
+    add.push({ id: newId('wall'), level: padLevelOf(plan, r), a: [r.a[0], r.a[1]], b: [r.b[0], r.b[1]], thickness, kind: 'external' })
+  }
+  return add.length ? { ...plan, walls: [...plan.walls, ...add] } : plan
+}
+
+/** Take away the house walls standing on these retaining walls (the ones wholly on them), with their doors and windows. */
+export function takeHouseOffTop(plan: Plan, retainingIds: string[]): Plan {
+  const gone = new Set<string>()
+  for (const id of retainingIds) for (const w of wallsOnTop(plan, id)) if (seatedShare(plan, w) >= ON_TOP_SHARE) gone.add(w.id)
+  if (!gone.size) return plan
+  return { ...plan, walls: plan.walls.filter(w => !gone.has(w.id)), openings: plan.openings.filter(o => !gone.has(o.wall)) }
+}
+
+/**
+ * Where a house wall just drawn along a retaining wall, a little off its line, would go to stand on
+ * it as one wall (null when it's on it already, or isn't along one). Only a wall that runs along one retaining wall for most of its length, and lies
+ * within the retaining wall's thickness plus `reach` of its line, is moved; its ends slide along the
+ * line, so its length stays as drawn.
+ */
+export function snapOntoRetaining(plan: Plan, wallId: string, reach = 0.3): { a: Vec2; b: Vec2 } | null {
+  const w = plan.walls.find(x => x.id === wallId)
+  if (!w || isRetaining(w)) return null
+  const L = lengthOf(w)
+  if (L < 0.3) return null
+  let best: { r: Wall; off: number } | null = null
+  for (const r of plan.walls) {
+    if (!isRetaining(r) || !sameFloor(plan, w, r)) continue
+    const M = lengthOf(r)
+    if (M < 1e-6) continue
+    const v: Vec2 = [(r.b[0] - r.a[0]) / M, (r.b[1] - r.a[1]) / M]
+    const u: Vec2 = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L]
+    if (Math.abs(u[0] * v[0] + u[1] * v[1]) < Math.cos((ALONG_DEG * Math.PI) / 180)) continue
+    const off = (p: Vec2) => (p[0] - r.a[0]) * -v[1] + (p[1] - r.a[1]) * v[0]
+    const oa = off(w.a)
+    const ob = off(w.b)
+    if (Math.abs(oa) > r.thickness / 2 + reach || Math.abs(ob) > r.thickness / 2 + reach) continue
+    // Most of the house wall has to run beside the retaining wall.
+    const along = (p: Vec2) => (p[0] - r.a[0]) * v[0] + (p[1] - r.a[1]) * v[1]
+    const lo = Math.max(0, Math.min(along(w.a), along(w.b)))
+    const hi = Math.min(M, Math.max(along(w.a), along(w.b)))
+    if (hi - lo < 0.6 * L) continue
+    const mean = Math.abs(oa + ob) / 2
+    if (!best || mean < best.off) best = { r, off: mean }
+  }
+  if (!best) return null
+  const r = best.r
+  const M = lengthOf(r)
+  const v: Vec2 = [(r.b[0] - r.a[0]) / M, (r.b[1] - r.a[1]) / M]
+  const onto = (p: Vec2): Vec2 => {
+    const t = (p[0] - r.a[0]) * v[0] + (p[1] - r.a[1]) * v[1]
+    // An end within a short reach of the retaining wall's own end goes to it, so corners meet.
+    const tt = Math.abs(t) < reach ? 0 : Math.abs(t - M) < reach ? M : t
+    return [r.a[0] + v[0] * tt, r.a[1] + v[1] * tt]
+  }
+  const a = onto(w.a)
+  const b = onto(w.b)
+  if (Math.hypot(a[0] - w.a[0], a[1] - w.a[1]) < 1e-4 && Math.hypot(b[0] - w.b[0], b[1] - w.b[1]) < 1e-4) return null
+  return { a, b }
 }
