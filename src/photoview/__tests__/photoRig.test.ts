@@ -1,7 +1,8 @@
 // Leaving the 3D view while looking from a photo: the photo view hands the camera back, and the
 // "3D picture" download no longer thinks the 3D view is open, so it says so instead of saving a
-// picture of a hidden (or closed) view. Mounted on its own in a react-three-fiber root with no
-// canvas, as the model download does (src/export/model3d.ts).
+// picture of a hidden (or closed) view. And the guide lines and pick dots free their graphics
+// memory when they go. Mounted on its own in a react-three-fiber root with no canvas, as the model
+// download does (src/export/model3d.ts).
 
 import '../../lib/threeConsole'
 import { readFileSync } from 'node:fs'
@@ -59,22 +60,28 @@ beforeAll(() => {
 })
 afterAll(() => vi.unstubAllGlobals())
 
+/** The photo view, looking from the made-up photo, in a root of its own beside SnapshotGrab. */
+async function mount() {
+  useSiteStore.setState(s => ({ data: { ...s.data, photos: [photo] } }))
+  usePhotoView.getState().set({ id: photo.id, active: true, lines: false, picking: null, rect: { left: 0, top: 0, width: 800, height: 600 } })
+  const root = createRoot({} as HTMLCanvasElement)
+  await root.configure({ gl: noRenderer(), size: { width: 800, height: 600, top: 0, left: 0 }, dpr: 1, frameloop: 'never' })
+  const solid = buildSiteSolid(terrain.grid, survey.boundary, refZ)
+  const store = root.render(
+    h(
+      'group',
+      null,
+      h(SnapshotGrab),
+      h(PhotoRig, { survey, terrain, solid, view: DEFAULT_VIEW, plan: null, ground: terrain.grid, cutFill: false, refZ }),
+    ),
+  )
+  await tick()
+  return { root, scene: store.getState().scene }
+}
+
 describe('leaving the 3D view while looking from a photo', () => {
   it('leaves no 3D picture to take', async () => {
-    useSiteStore.setState(s => ({ data: { ...s.data, photos: [photo] } }))
-    usePhotoView.getState().set({ id: photo.id, active: true, rect: { left: 0, top: 0, width: 800, height: 600 } })
-    const root = createRoot({} as HTMLCanvasElement)
-    await root.configure({ gl: noRenderer(), size: { width: 800, height: 600, top: 0, left: 0 }, dpr: 1, frameloop: 'never' })
-    const solid = buildSiteSolid(terrain.grid, survey.boundary, refZ)
-    root.render(
-      h(
-        'group',
-        null,
-        h(SnapshotGrab),
-        h(PhotoRig, { survey, terrain, solid, view: DEFAULT_VIEW, plan: null, ground: terrain.grid, cutFill: false, refZ }),
-      ),
-    )
-    await tick()
+    const { root } = await mount()
     // A frame puts the camera at the photo's spot: the photo view owns it.
     advance(performance.now())
     expect(canvas.style.opacity).toBe('1')
@@ -91,5 +98,33 @@ describe('leaving the 3D view while looking from a photo', () => {
     root.unmount()
     await tick()
     expect(has3dView()).toBe(false)
+  })
+})
+
+describe('the photo view’s guide lines and pick dots', () => {
+  /** The geometry drawn by the lines and points under the photo view's aids, each with whether it was let go of. */
+  const drawn = (scene: THREE.Object3D) => {
+    const out: { kind: string; freed: () => boolean }[] = []
+    scene.getObjectByName('photo view aids')!.traverse(o => {
+      const g = (o as THREE.Mesh).geometry
+      if (!g) return
+      let freed = false
+      g.addEventListener('dispose', () => (freed = true))
+      out.push({ kind: o.type, freed: () => freed })
+    })
+    return out
+  }
+
+  it('let go of their graphics memory when they go', async () => {
+    const { root, scene } = await mount()
+    usePhotoView.getState().set({ lines: true, picking: { pairs: [], photo: [0.5, 0.5], extra: 'fov', problem: null } })
+    await tick()
+    const shown = drawn(scene)
+    expect(shown.map(d => d.kind).sort()).toEqual(['LineSegments', 'LineSegments', 'Points', 'Points'])
+    usePhotoView.getState().set({ lines: false, picking: null })
+    await tick()
+    expect(shown.map(d => d.freed())).toEqual([true, true, true, true])
+    root.unmount()
+    await tick()
   })
 })

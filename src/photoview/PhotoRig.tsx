@@ -685,6 +685,14 @@ function GroundLines({ survey, terrain, refZ, exag }: { survey: Survey; terrain:
     }
     return { boundary: geo(b), contours: geo(c) }
   }, [survey, terrain, refZ, exag])
+  // Made here, so let go of here: the view doesn't free geometry handed to it.
+  useEffect(
+    () => () => {
+      boundary.dispose()
+      contours.dispose()
+    },
+    [boundary, contours],
+  )
   return (
     <>
       <lineSegments geometry={contours}>
@@ -704,6 +712,8 @@ function PickMarks({ known, pairs, showKnown }: { known: KnownPoint[]; pairs: { 
     return g
   }, [known])
   const picked = useMemo(() => new THREE.BufferGeometry().setFromPoints(pairs.map(p => new THREE.Vector3(...p.model))), [pairs])
+  useEffect(() => () => all.dispose(), [all])
+  useEffect(() => () => picked.dispose(), [picked])
   return (
     <>
       {showKnown && (
