@@ -12,8 +12,8 @@ interface Drawn {
   what: THREE.Object3D
 }
 
-/** A renderer with the 3D view's look (src/components/SiteView.tsx), or `look`, that draws nothing. */
-function pretendRenderer(look: Partial<Pick<THREE.WebGLRenderer, 'toneMapping' | 'toneMappingExposure' | 'outputColorSpace'>> = {}) {
+/** A renderer with the 3D view's look (src/components/SiteView.tsx), or `look`, that draws nothing; `float` false: its GPU can't draw into a float target. */
+function pretendRenderer(look: Partial<Pick<THREE.WebGLRenderer, 'toneMapping' | 'toneMappingExposure' | 'outputColorSpace'>> = {}, float = true) {
   let target: THREE.WebGLRenderTarget | null = null
   const drawn: Drawn[] = []
   const read: (THREE.WebGLRenderTarget | null)[] = []
@@ -22,6 +22,7 @@ function pretendRenderer(look: Partial<Pick<THREE.WebGLRenderer, 'toneMapping' |
     toneMappingExposure: 1.1,
     outputColorSpace: THREE.SRGBColorSpace,
     ...look,
+    extensions: { has: (name: string) => float && name === 'EXT_color_buffer_float' },
     autoClearColor: true,
     autoClearDepth: true,
     autoClearStencil: true,
@@ -77,5 +78,19 @@ describe('the model layer of the photo-with-model picture', () => {
     const pass = passOf(r.drawn[1])
     expect(pass.defines).toEqual({})
     expect(pass.uniforms.toneMappingExposure.value).toBe(1)
+  })
+
+  it('on a GPU that can’t draw into a float target, is drawn straight in sRGB and read, so it isn’t blank', () => {
+    const r = pretendRenderer({}, false)
+    const scene = new THREE.Scene()
+    expect(modelPixels(r.gl, scene, new THREE.PerspectiveCamera(), 40, 30)).toHaveLength(40 * 30 * 4)
+    expect(r.drawn).toHaveLength(1)
+    const [model] = r.drawn
+    expect(model.what).toBe(scene)
+    expect(model.into!.texture.type).toBe(THREE.UnsignedByteType)
+    expect(model.into!.texture.colorSpace).toBe(THREE.SRGBColorSpace)
+    expect(model.into!.samples).toBe(4)
+    expect(r.read).toEqual([model.into])
+    expect(r.target()).toBeNull()
   })
 })
