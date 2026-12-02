@@ -67,18 +67,39 @@ export async function fetchBlob(url: string, signal?: AbortSignal): Promise<Blob
   return r.blob()
 }
 
+/** How long one search or layer may take to answer before it's given up on (ms). */
+export const TIMEOUT = 60000
+const LATE = 'The NSW map service didn’t answer in time. Try again in a minute.'
+
 async function getJson(url: string, init?: RequestInit, signal?: AbortSignal): Promise<unknown> {
-  let r: Response
+  // Its own time limit, which also stops when the caller does (AbortSignal.any needs Safari 17.4).
+  const ctrl = new AbortController()
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    ctrl.abort()
+  }, TIMEOUT)
+  const stop = () => ctrl.abort()
+  if (signal?.aborted) ctrl.abort()
+  signal?.addEventListener('abort', stop)
   try {
-    r = await fetcher(url, { ...init, signal })
-  } catch (e) {
-    if ((e as Error).name === 'AbortError') throw e
-    throw new MapServiceError('The NSW map service didn’t answer. Check you’re online, then try again.')
+    let r: Response
+    try {
+      r = await fetcher(url, { ...init, signal: ctrl.signal })
+    } catch (e) {
+      if (timedOut) throw new MapServiceError(LATE)
+      if ((e as Error).name === 'AbortError') throw e
+      throw new MapServiceError('The NSW map service didn’t answer. Check you’re online, then try again.')
+    }
+    if (!r.ok) throw new MapServiceError(`The NSW map service answered with an error (${r.status}). Try again in a minute.`, r.status)
+    const j = (await r.json().catch(() => null)) as { error?: { message?: string } } | null
+    if (timedOut) throw new MapServiceError(LATE)
+    if (j && typeof j === 'object' && 'error' in j && j.error) throw new MapServiceError(`The NSW map service couldn’t answer that (${j.error.message ?? 'error'}).`)
+    return j
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', stop)
   }
-  if (!r.ok) throw new MapServiceError(`The NSW map service answered with an error (${r.status}). Try again in a minute.`, r.status)
-  const j = (await r.json().catch(() => null)) as { error?: { message?: string } } | null
-  if (j && typeof j === 'object' && 'error' in j && j.error) throw new MapServiceError(`The NSW map service couldn’t answer that (${j.error.message ?? 'error'}).`)
-  return j
 }
 
 // ---- Finding the lot ----

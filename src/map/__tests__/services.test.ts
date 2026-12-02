@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toMga } from '../geo'
-import { layerAt, lotById, lotLabel, lotsOfProperty, parseLotDp, searchAddress, setFetch } from '../services'
+import { layerAt, lotById, lotLabel, lotsOfProperty, parseLotDp, searchAddress, setFetch, TIMEOUT } from '../services'
 import { ADDRESS_REPLY, LOT_REPLY } from './replies'
 
 const reply = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }))
@@ -65,6 +65,32 @@ describe('finding a lot', () => {
     await expect(searchAddress('x')).rejects.toThrow(/didn’t answer/)
     setFetch(() => reply({ error: { code: 400, message: 'Invalid query' } }))
     await expect(lotById('1//DP1')).rejects.toThrow(/Invalid query/)
+  })
+
+  it('gives up on a service that never answers, and still stops when asked to', async () => {
+    // A request that hangs until it's stopped.
+    const asked: AbortSignal[] = []
+    setFetch((_u, init) => {
+      const s = init!.signal!
+      asked.push(s)
+      return new Promise((_ok, no) => s.addEventListener('abort', () => no(new DOMException('The operation was aborted.', 'AbortError'))))
+    })
+    vi.useFakeTimers()
+    try {
+      const late = searchAddress('41 Burelli')
+      const said = expect(late).rejects.toThrow(/didn’t answer in time/)
+      await vi.advanceTimersByTimeAsync(TIMEOUT - 1)
+      expect(asked[0].aborted).toBe(false)
+      // Before, it waited for as long as the browser did: 'Reading…' stuck until a reload.
+      await vi.advanceTimersByTimeAsync(1)
+      await said
+      const ctrl = new AbortController()
+      const stopped = searchAddress('41 Burelli', ctrl.signal)
+      ctrl.abort()
+      await expect(stopped).rejects.toThrow(/aborted/)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
