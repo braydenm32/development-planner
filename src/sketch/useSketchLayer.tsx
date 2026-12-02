@@ -370,9 +370,11 @@ export function useSketchLayer(a: SketchArgs) {
       {shown && measures.map(measureMark)}
       {shown && lines.filter(s => isSel(s.id) && (s.kind === 'arc' || s.kind === 'circle')).map(centreMark)}
       {single && handlesShow && single.pts.map((p, i) => <circle key={i} className="handle sketch-handle" style={single.kind === 'measure' ? undefined : paintStyle(colourOf(single))} cx={S(p)[0]} cy={S(p)[1]} r={5} />)}
-      {preview}
     </g>
   )
+  // The line being drawn follows the pointer: it goes on the plan's top sheet, not in the plan
+  // (a pointer move then redraws that sheet alone).
+  const live: ReactNode = preview ? <g className="sketch-over">{preview}</g> : null
 
   const hint = active ? HINTS[mode] : null
 
@@ -390,6 +392,7 @@ export function useSketchLayer(a: SketchArgs) {
     release,
     under,
     over,
+    live,
     hint,
     drawing: drawn.length > 0 || draft.pts.length > 0,
     /** The point a drag would draw on from (a line's last point, a circle's centre), and ending what's under way: src/pointer/dragDraw.ts. */

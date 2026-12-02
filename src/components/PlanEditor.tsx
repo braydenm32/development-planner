@@ -1,6 +1,6 @@
 import { useSettledPlan } from '../plan/settled'
 import { spanDone, spanStart } from '../speed/readout'
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { planTurn, upBearing } from '../lib/orientation'
 import type { Survey } from '../lib/survey'
@@ -69,7 +69,7 @@ import { isOpeningTool, usePlan, type RoofMode, type Selection, type Tool } from
 import { CanvasFrame } from './canvasFrame'
 import { revealShift, selectionPoints } from '../plan/reveal'
 import { allInView, keepOnPage, type CanvasBox } from '../plan/holdStill'
-import { GLIDE_REST_MS, glideSpent, glideTransform, placeGlide } from '../plan/glide'
+import { coolGlide, GLIDE_REST_MS, GLIDE_WARM_MS, glideSpent, glideTransform, placeGlide, warmGlide } from '../plan/glide'
 import type { Earth } from '../plan/useEarthworks'
 import { finishedContours, finishedShown, planContours, readFinishedPref, saveFinishedPref } from '../plan/finishedContours'
 import { ContoursKey, FinishedContourLayer } from './FinishedContours'
@@ -428,8 +428,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   /** The view a pan or zoom has reached while the plan is still drawn at the one before (src/plan/glide.ts). */
   const glide = useRef<View | null>(null)
   const glideTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  /** A pan or zoom is under way: the drawing keeps its margin between moves. */
-  const gliding = useRef(false)
+  const warmTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   /** The view a pan or zoom last asked to be drawn at. */
   const landing = useRef<View | null>(null)
   const [fitAs, setFitAs] = useState<{ target: 'house' | 'block'; token: number } | null>(() => {
@@ -737,12 +736,11 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     if (!stage) return
     const to = glide.current
     const d = drawnAt.current
-    placeGlide(stage, to && to.token === d.v.token ? glideTransform(d.v, to, d.rho, d.size) : null, gliding.current)
+    placeGlide(stage, to && to.token === d.v.token ? glideTransform(d.v, to, d.rho, d.size) : null)
   }
   /** Draw the plan at the view a pan or zoom has reached. */
   const landGlide = () => {
     clearTimeout(glideTimer.current)
-    gliding.current = false
     const to = glide.current
     if (to) {
       landing.current = to
@@ -755,12 +753,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     clearTimeout(glideTimer.current)
     if (to.token !== d.v.token) {
       glide.current = null
-      gliding.current = false
-      setView(to)
+        setView(to)
       return
     }
     glide.current = to
-    gliding.current = true
     if (glideSpent(glideTransform(d.v, to, d.rho, d.size), d.size)) {
       // Too far, or too much bigger or smaller, for the picture: draw it now and carry on from there.
       landing.current = to
@@ -774,19 +770,41 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const glideToRef = useRef(glideTo)
   useLayoutEffect(() => {
     const same = (a: View | null, b: View) => !!a && a.cx === b.cx && a.cy === b.cy && a.k === b.k && a.token === b.token
-    const was = drawnAt.current.v
+    const was = drawnAt.current
     drawnAt.current = { v, rho, size }
     glideToRef.current = glideTo
+    const stage = svgRef.current?.parentElement
     const g = glide.current
+    const ours = same(g, v) || same(landing.current, v)
     if (g && same(g, v)) glide.current = null
-    else if (g && !same(was, v) && !same(landing.current, v)) {
+    else if (g && !same(was.v, v) && !ours) {
       // The view was set some other way (a fit, a key, a button) part way through: that stands.
       glide.current = null
-      gliding.current = false
       clearTimeout(glideTimer.current)
+    }
+    if (stage && (was.size.w !== size.w || was.size.h !== size.h || was.rho !== rho || (!same(was.v, v) && !ours))) {
+      // A view that changed without a picture (the house moved, a zoom button, a fit, the canvas
+      // resized) may change again next frame: without its margin the drawing paints faster. It
+      // gets it back once the view has stayed put.
+      coolGlide(stage)
+      clearTimeout(warmTimer.current)
+      warmTimer.current = setTimeout(warmSoon, GLIDE_WARM_MS)
     }
     showGlide()
   })
+  /** Put the margin on once nothing is being dragged; while something is, look again shortly. */
+  const warmSoon = () => {
+    const stage = svgRef.current?.parentElement
+    if (!stage) return
+    if (drag.current || pinch.current) warmTimer.current = setTimeout(warmSoon, GLIDE_WARM_MS)
+    else warmGlide(stage)
+  }
+  useEffect(() => {
+    warmTimer.current = setTimeout(warmSoon, GLIDE_WARM_MS)
+    return () => clearTimeout(warmTimer.current)
+    // Once, as the plan opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   useEffect(() => () => clearTimeout(glideTimer.current), [])
   useLayoutEffect(() => {
     if (!fitting || !sized) return
@@ -2524,7 +2542,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         timer = setTimeout(settle, WHEEL_SETTLE_MS)
         return
       }
-      const factor = wheelZoom(e.deltaY, e.deltaMode, el.clientHeight)
+      const factor = wheelZoom(e.deltaY, e.deltaMode, el.parentElement!.clientHeight)
       if (factor === 1) return
       const rect = canvasRect()
       // The point under the cursor stays still.
@@ -2539,227 +2557,230 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     }
   }, [])
 
-  // Keyboard: shortcuts, typed lengths, undo/redo, delete.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      // The one rule every key handler shares: not behind a dialog or menu, not while typing (src/nav/keys.ts).
-      if (!shortcutAllowed(e)) return
-      // While Costs is open, Undo and Redo work on costs.
-      if (costsUndoKey(e)) {
-        e.preventDefault()
-        return
-      }
-      if (e.key === 'Escape' && escapeDrag()) {
-        e.preventDefault()
-        return
-      }
-      if (site.key(e)) {
-        e.preventDefault()
-        return
-      }
-      if (rectRoom.key(e)) {
-        e.preventDefault()
-        return
-      }
-      if (flow.key(e)) {
-        e.preventDefault()
-        return
-      }
-      if (sections.key(e)) {
-        e.preventDefault()
-        return
-      }
-      if (brush.key(e)) {
-        e.preventDefault()
-        return
-      }
-      if (mn.key(e)) {
-        e.preventDefault()
-        return
-      }
-      if (sk.key(e)) {
-        e.preventDefault()
-        return
-      }
-      if (ld.key(e)) {
-        e.preventDefault()
-        return
-      }
-      const st = usePlan.getState()
-      const mod = e.ctrlKey || e.metaKey
-      if ((e.key === 'PageUp' || e.key === 'PageDown') && !mod && !e.altKey && st.plan) {
-        e.preventDefault()
-        const next = stepLevel(st.plan, st.activeLevel, e.key === 'PageUp' ? 1 : -1)
-        if (next) st.setActiveLevel(next)
-        return
-      }
-      // The history the top bar's Undo works on (src/shell/undoTarget.ts): a tree marked for removal from Checks is the site's.
-      if (mod && e.key.toLowerCase() === 'z') {
-        e.preventDefault()
-        if (e.shiftKey) undoTarget('redo').redo()
-        else undoTarget('undo').undo()
-        return
-      }
-      if (mod && e.key.toLowerCase() === 'y') {
-        e.preventDefault()
-        undoTarget('redo').redo()
-        return
-      }
-      if (mod) {
-        // Select all, copy, cut, paste and duplicate; any other Ctrl/⌘ key goes on to the browser or the app (Ctrl+S saves).
-        const k = e.key.toLowerCase()
-        if (e.altKey || viewOnly) return
-        const handled = k === 'a' ? selectAllOnLevel() : k === 'c' ? copySelected() : k === 'x' ? cutSelected() : k === 'v' ? pasteCopied(e.shiftKey) : k === 'd' ? duplicateSelected() : false
-        if (handled) e.preventDefault()
-        return
-      }
-      // + and − zoom, as the buttons do (in View on a phone too: they change nothing).
-      if (e.key === '+' || e.key === '=') {
-        e.preventDefault()
-        zoomPlan(1)
-        return
-      }
-      // (A minus sign in an angle being typed, 3000<-30, is part of it.)
-      if ((e.key === '-' || e.key === '_') && typedKey(typed, e.key) === null) {
-        e.preventDefault()
-        zoomPlan(-1)
-        return
-      }
-      // Arrows with nothing picked (or nothing that can move, where the plan is read) move the view,
-      // Shift further, so the plan can be looked over without a pointer (WCAG 2.1.1).
-      const pan = ARROW_KEYS[e.key]
-      if (pan && (!st.selection || viewOnly) && !chain.length && !areaPts.length) {
-        e.preventDefault()
-        const step = e.shiftKey ? KEY_PAN.big : KEY_PAN.step
-        setView(clampToBounds(panBy(v, rho, [-pan[0] * step, -pan[1] * step]), panBounds))
-        settle()
-        return
-      }
-      // View on a phone changes nothing; Esc still clears the selection.
-      if (viewOnly && e.key !== 'Escape') return
-      // Drawing by a face, H flips the side the wall goes (until the run's turn decides it).
-      if (byFace && e.key.toUpperCase() === FLIP_KEY && !e.altKey && !typed) {
-        e.preventDefault()
-        flipWallSide()
-        return
-      }
-      // A typed length sets the next wall or outline side, towards the pointer, kept square (snap.ts typedLengthEnd).
-      const drawnFrom = tool === 'wall' || tool === 'retaining' ? chain.at(-1) : tool === 'area' || tool === 'roof' ? areaPts.at(-1) : undefined
-      if (drawnFrom) {
-        // A length, and with it an angle (3000<45) or metres (4.5m): src/pointer/typedEntry.ts.
-        const next = typedKey(typed, e.key)
-        if (next !== null) {
-          e.preventDefault()
-          setTyped(() => next)
-          return
-        }
-        if (e.key === 'Backspace' && typed) {
-          setTyped(s => s.slice(0, -1))
-          return
-        }
-        // Mid-number, a stray letter is a slip of the finger, never a change of tool or a fit.
-        if (typed && e.key.length === 1) return
-        if (e.key === 'Enter' && typed) {
-          const end = typedEnd(drawnFrom, cursor?.p ?? drawnFrom)
-          if (!end) return
-          if (tool === 'wall') placeWallPoint(end)
-          else if (tool === 'retaining') placeRetainingPoint(end)
-          else setAreaPts([...areaPts, end])
-          return
-        }
-      }
-      // Before the first point a typed length has nothing to run from: the tool keeps the digits (0
-      // isn't Fit while it's out) and says to click first. Rectangle room keeps its own (RectRoom.tsx).
-      if (!drawnFrom && /^[0-9.]$/.test(e.key) && (tool === 'wall' || tool === 'retaining' || tool === 'area' || (tool === 'roof' && roofMode === 'outline'))) {
-        e.preventDefault()
-        st.notify(tool === 'area' || tool === 'roof' ? 'Click the first corner, then type each side’s length.' : 'Click where the wall starts, then type its length.')
-        return
-      }
-      if (e.key === 'Escape') {
-        if (chain.length) finishChain()
-        else if (areaPts.length) setAreaPts([])
-        else if (stairStart) {
-          updateDraft(() => ({ stairStart: null }))
-          if (notice === STAIR_NEXT) notify(null)
-        }
-        // With nothing under way, Esc goes back to Select from any tool; from Select it clears the selection.
-        else if (tool !== 'select') st.setTool('select')
-        else st.select(null)
-        return
-      }
-      if (e.key === 'Enter' && (tool === 'area' || tool === 'roof') && areaPts.length >= 3) {
-        if (tool === 'area') closeArea(areaPts)
-        else closeRoof(areaPts)
-        return
-      }
-      if (e.key.toLowerCase() === 'q') {
-        // Turn the piece about to be placed, or the selected one, a quarter turn: clockwise, as its card counts it.
-        const turn = e.shiftKey ? 90 : -90
-        const sel = st.selection
-        const f = sel?.type === 'furniture' ? st.plan?.furniture.find(x => x.id === sel.id) : undefined
-        if (ghost) st.setFurnitureDefaults({ ...st.furnitureDefaults, rotation: normDeg(st.furnitureDefaults.rotation + turn) })
-        else if (f) st.commit(p => updateFurniture(p, f.id, { rotation: normDeg(f.rotation + turn) }))
-        return
-      }
-      // H mirrors a handed piece (a corner sofa, a bath) left to right.
-      if (e.key.toLowerCase() === 'h' && !e.altKey && st.selection?.type === 'furniture') {
-        const id = st.selection.id
-        const f = st.plan?.furniture.find(x => x.id === id)
-        if (f && isHanded(f)) st.commit(p => mirrorFurniture(p, id))
-        return
-      }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && st.selection) {
-        deleteSelected()
-        return
-      }
-      // Arrows nudge what is selected 10 mm (Shift: 100 mm), the way the screen points. Shift here
-      // is "bigger", not "snapping off", since no drag is under way.
-      const arrow = ARROW_KEYS[e.key]
-      if (arrow && st.selection && !chain.length && !areaPts.length) {
-        const o = W(0, 0)
-        const t = W(arrow[0] * 100, arrow[1] * 100)
-        const len = Math.hypot(t[0] - o[0], t[1] - o[1]) || 1
-        const clean = (x: number) => (Math.abs(x) < 1e-9 ? 0 : x)
-        e.preventDefault()
-        nudgeSelected([clean((t[0] - o[0]) / len), clean((t[1] - o[1]) / len)], e.shiftKey)
-        return
-      }
-      // 0 fits the house, Shift+0 the block (F is the roof tool).
-      if ((e.code === 'Digit0' || e.code === 'Numpad0') && singleKeysOn()) {
-        e.preventDefault()
-        st.requestFit(e.shiftKey ? 'block' : 'house')
-        return
-      }
-      const map: Record<string, Tool> = {
-        v: 'select',
-        w: 'wall',
-        t: 'retaining',
-        d: 'door',
-        n: 'window',
-        o: 'opening',
-        g: 'garage',
-        r: 'room',
-        a: 'area',
-        f: 'roof',
-        s: 'stair',
-        u: 'furniture',
-        m: 'move',
-        l: 'measure',
-        e: 'note',
-        // The phone has no Sketch tool to pick.
-        ...(touch?.phone ? {} : { k: 'sketch' as const }),
-        p: 'path',
-        i: 'steps',
-        y: 'bed',
-        j: 'fence',
-      }
-      const next = map[e.key.toLowerCase()]
-      // In Earthworks its own tools open their tab, and Design's go to Design (TI-19, FL-15).
-      if (next) pickToolByKey(next)
+  // Keyboard: shortcuts, typed lengths, undo/redo, delete. One listener for the life of the plan, which
+  // reads what's on screen now: added afresh after every drawing of the plan, a key pressed while the
+  // pointer was moving could land in the gap between the old one coming off and the new one going on.
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    // The one rule every key handler shares: not behind a dialog or menu, not while typing (src/nav/keys.ts).
+    if (!shortcutAllowed(e)) return
+    // While Costs is open, Undo and Redo work on costs.
+    if (costsUndoKey(e)) {
+      e.preventDefault()
+      return
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    if (e.key === 'Escape' && escapeDrag()) {
+      e.preventDefault()
+      return
+    }
+    if (site.key(e)) {
+      e.preventDefault()
+      return
+    }
+    if (rectRoom.key(e)) {
+      e.preventDefault()
+      return
+    }
+    if (flow.key(e)) {
+      e.preventDefault()
+      return
+    }
+    if (sections.key(e)) {
+      e.preventDefault()
+      return
+    }
+    if (brush.key(e)) {
+      e.preventDefault()
+      return
+    }
+    if (mn.key(e)) {
+      e.preventDefault()
+      return
+    }
+    if (sk.key(e)) {
+      e.preventDefault()
+      return
+    }
+    if (ld.key(e)) {
+      e.preventDefault()
+      return
+    }
+    const st = usePlan.getState()
+    const mod = e.ctrlKey || e.metaKey
+    if ((e.key === 'PageUp' || e.key === 'PageDown') && !mod && !e.altKey && st.plan) {
+      e.preventDefault()
+      const next = stepLevel(st.plan, st.activeLevel, e.key === 'PageUp' ? 1 : -1)
+      if (next) st.setActiveLevel(next)
+      return
+    }
+    // The history the top bar's Undo works on (src/shell/undoTarget.ts): a tree marked for removal from Checks is the site's.
+    if (mod && e.key.toLowerCase() === 'z') {
+      e.preventDefault()
+      if (e.shiftKey) undoTarget('redo').redo()
+      else undoTarget('undo').undo()
+      return
+    }
+    if (mod && e.key.toLowerCase() === 'y') {
+      e.preventDefault()
+      undoTarget('redo').redo()
+      return
+    }
+    if (mod) {
+      // Select all, copy, cut, paste and duplicate; any other Ctrl/⌘ key goes on to the browser or the app (Ctrl+S saves).
+      const k = e.key.toLowerCase()
+      if (e.altKey || viewOnly) return
+      const handled = k === 'a' ? selectAllOnLevel() : k === 'c' ? copySelected() : k === 'x' ? cutSelected() : k === 'v' ? pasteCopied(e.shiftKey) : k === 'd' ? duplicateSelected() : false
+      if (handled) e.preventDefault()
+      return
+    }
+    // + and − zoom, as the buttons do (in View on a phone too: they change nothing).
+    if (e.key === '+' || e.key === '=') {
+      e.preventDefault()
+      zoomPlan(1)
+      return
+    }
+    // (A minus sign in an angle being typed, 3000<-30, is part of it.)
+    if ((e.key === '-' || e.key === '_') && typedKey(typed, e.key) === null) {
+      e.preventDefault()
+      zoomPlan(-1)
+      return
+    }
+    // Arrows with nothing picked (or nothing that can move, where the plan is read) move the view,
+    // Shift further, so the plan can be looked over without a pointer (WCAG 2.1.1).
+    const pan = ARROW_KEYS[e.key]
+    if (pan && (!st.selection || viewOnly) && !chain.length && !areaPts.length) {
+      e.preventDefault()
+      const step = e.shiftKey ? KEY_PAN.big : KEY_PAN.step
+      setView(clampToBounds(panBy(v, rho, [-pan[0] * step, -pan[1] * step]), panBounds))
+      settle()
+      return
+    }
+    // View on a phone changes nothing; Esc still clears the selection.
+    if (viewOnly && e.key !== 'Escape') return
+    // Drawing by a face, H flips the side the wall goes (until the run's turn decides it).
+    if (byFace && e.key.toUpperCase() === FLIP_KEY && !e.altKey && !typed) {
+      e.preventDefault()
+      flipWallSide()
+      return
+    }
+    // A typed length sets the next wall or outline side, towards the pointer, kept square (snap.ts typedLengthEnd).
+    const drawnFrom = tool === 'wall' || tool === 'retaining' ? chain.at(-1) : tool === 'area' || tool === 'roof' ? areaPts.at(-1) : undefined
+    if (drawnFrom) {
+      // A length, and with it an angle (3000<45) or metres (4.5m): src/pointer/typedEntry.ts.
+      const next = typedKey(typed, e.key)
+      if (next !== null) {
+        e.preventDefault()
+        setTyped(() => next)
+        return
+      }
+      if (e.key === 'Backspace' && typed) {
+        setTyped(s => s.slice(0, -1))
+        return
+      }
+      // Mid-number, a stray letter is a slip of the finger, never a change of tool or a fit.
+      if (typed && e.key.length === 1) return
+      if (e.key === 'Enter' && typed) {
+        const end = typedEnd(drawnFrom, cursor?.p ?? drawnFrom)
+        if (!end) return
+        if (tool === 'wall') placeWallPoint(end)
+        else if (tool === 'retaining') placeRetainingPoint(end)
+        else setAreaPts([...areaPts, end])
+        return
+      }
+    }
+    // Before the first point a typed length has nothing to run from: the tool keeps the digits (0
+    // isn't Fit while it's out) and says to click first. Rectangle room keeps its own (RectRoom.tsx).
+    if (!drawnFrom && /^[0-9.]$/.test(e.key) && (tool === 'wall' || tool === 'retaining' || tool === 'area' || (tool === 'roof' && roofMode === 'outline'))) {
+      e.preventDefault()
+      st.notify(tool === 'area' || tool === 'roof' ? 'Click the first corner, then type each side’s length.' : 'Click where the wall starts, then type its length.')
+      return
+    }
+    if (e.key === 'Escape') {
+      if (chain.length) finishChain()
+      else if (areaPts.length) setAreaPts([])
+      else if (stairStart) {
+        updateDraft(() => ({ stairStart: null }))
+        if (notice === STAIR_NEXT) notify(null)
+      }
+      // With nothing under way, Esc goes back to Select from any tool; from Select it clears the selection.
+      else if (tool !== 'select') st.setTool('select')
+      else st.select(null)
+      return
+    }
+    if (e.key === 'Enter' && (tool === 'area' || tool === 'roof') && areaPts.length >= 3) {
+      if (tool === 'area') closeArea(areaPts)
+      else closeRoof(areaPts)
+      return
+    }
+    if (e.key.toLowerCase() === 'q') {
+      // Turn the piece about to be placed, or the selected one, a quarter turn: clockwise, as its card counts it.
+      const turn = e.shiftKey ? 90 : -90
+      const sel = st.selection
+      const f = sel?.type === 'furniture' ? st.plan?.furniture.find(x => x.id === sel.id) : undefined
+      if (ghost) st.setFurnitureDefaults({ ...st.furnitureDefaults, rotation: normDeg(st.furnitureDefaults.rotation + turn) })
+      else if (f) st.commit(p => updateFurniture(p, f.id, { rotation: normDeg(f.rotation + turn) }))
+      return
+    }
+    // H mirrors a handed piece (a corner sofa, a bath) left to right.
+    if (e.key.toLowerCase() === 'h' && !e.altKey && st.selection?.type === 'furniture') {
+      const id = st.selection.id
+      const f = st.plan?.furniture.find(x => x.id === id)
+      if (f && isHanded(f)) st.commit(p => mirrorFurniture(p, id))
+      return
+    }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && st.selection) {
+      deleteSelected()
+      return
+    }
+    // Arrows nudge what is selected 10 mm (Shift: 100 mm), the way the screen points. Shift here
+    // is "bigger", not "snapping off", since no drag is under way.
+    const arrow = ARROW_KEYS[e.key]
+    if (arrow && st.selection && !chain.length && !areaPts.length) {
+      const o = W(0, 0)
+      const t = W(arrow[0] * 100, arrow[1] * 100)
+      const len = Math.hypot(t[0] - o[0], t[1] - o[1]) || 1
+      const clean = (x: number) => (Math.abs(x) < 1e-9 ? 0 : x)
+      e.preventDefault()
+      nudgeSelected([clean((t[0] - o[0]) / len), clean((t[1] - o[1]) / len)], e.shiftKey)
+      return
+    }
+    // 0 fits the house, Shift+0 the block (F is the roof tool).
+    if ((e.code === 'Digit0' || e.code === 'Numpad0') && singleKeysOn()) {
+      e.preventDefault()
+      st.requestFit(e.shiftKey ? 'block' : 'house')
+      return
+    }
+    const map: Record<string, Tool> = {
+      v: 'select',
+      w: 'wall',
+      t: 'retaining',
+      d: 'door',
+      n: 'window',
+      o: 'opening',
+      g: 'garage',
+      r: 'room',
+      a: 'area',
+      f: 'roof',
+      s: 'stair',
+      u: 'furniture',
+      m: 'move',
+      l: 'measure',
+      e: 'note',
+      // The phone has no Sketch tool to pick.
+      ...(touch?.phone ? {} : { k: 'sketch' as const }),
+      p: 'path',
+      i: 'steps',
+      y: 'bed',
+      j: 'fence',
+    }
+    const next = map[e.key.toLowerCase()]
+    // In Earthworks its own tools open their tab, and Design's go to Design (TI-19, FL-15).
+    if (next) pickToolByKey(next)
   })
+  useEffect(() => {
+    const heard = (e: KeyboardEvent) => onKey(e)
+    window.addEventListener('keydown', heard)
+    return () => window.removeEventListener('keydown', heard)
+  }, [])
 
   // ---- rendering ----
   const k = v.k
@@ -2986,6 +3007,19 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const measured = ghost?.item ?? selFurniture
   const furnitureGaps = measured ? wallClearances(measured, wallOutlines).filter(c => c.dist > 0.005) : []
 
+  // A side of the block, lit while the street question is up: the one picked, or the one under the pointer.
+  const streetLine = (i: number, picked: boolean) => {
+    const a = S(underlay.boundary[i])
+    const b = S(underlay.boundary[(i + 1) % underlay.boundary.length])
+    return <line className={`street-edge${picked ? ' picked' : ''}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />
+  }
+  const gapMarks = furnitureGaps.map(c => (
+    <g key={`gap-${c.side}`} className="clearance">
+      <path d={path([c.from, c.to], false)} />
+      {dimLabel(c.from, c.to, 0, fmtMm(c.dist), `gap-label-${c.side}`, 'clearance-label', 18)}
+    </g>
+  ))
+
   // The roof a dormer is being placed on, by a click on one of its sides.
   const dormerPlacing = useDormerPlace(s => s.roof)
 
@@ -3117,10 +3151,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const northDeg = plan.placement.rotation - (rho * 180) / Math.PI
 
   // The tint keeps to the house and what's being drawn, fading out NEAR_HOUSE metres past them.
-  // The wall to the pointer joins them when the pointer rests: the tint is part of the plan's own
-  // drawing, and redrawing it on every move is what made the line following the pointer slow.
-  const draftTo = useRestedPoint(tool === 'wall' && chain.length && cursor ? cursor.p : null)
-  const drafts: Vec2[][] = tool === 'wall' ? [draftTo && chain.length ? [...chain, draftTo] : chain] : tool === 'area' || tool === 'roof' ? [areaPts] : []
+  // What's being drawn is its clicked corners, not the line to the pointer: the tint is part of the
+  // plan's own drawing, and nothing in that changes while the pointer only moves (or rests).
+  const drafts: Vec2[][] = tool === 'wall' ? [chain] : tool === 'area' || tool === 'roof' ? [areaPts] : []
   const nearHouse = ground
     ? nearShapes(plan, level, id => (id === level ? buildingOutline(faces).outlines : buildingOutline(planarFaces(plan.walls.filter(w => w.level === id))).outlines), drafts)
     : null
@@ -3176,12 +3209,12 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   )
 
   return (
-    <div className={`plan-editor${viewOnly ? ' view-only' : ''}`}>
+    <div className={`plan-editor${viewOnly ? ' view-only' : ''}${askingStreet && streetHover !== null ? ' street-hover' : ''}`}>
       <PlanWords plan={gesturing ? calmPlan : plan} level={level} changes={!viewOnly} earth={earthWords} />
       <svg
         ref={svgRef}
         {...PLAN_CANVAS}
-        className={`plan-svg tool-${tool}${site.active ? ' site-tool' : ''}${flow.active || sections.active || (brush.active && !brush.painting) ? ' flow-picking' : ''}${brush.painting ? ' grade-brush' : ''}${askingStreet && streetHover !== null ? ' street-hover' : ''}`}
+        className={`plan-svg tool-${tool}${site.active ? ' site-tool' : ''}${flow.active || sections.active || (brush.active && !brush.painting) ? ' flow-picking' : ''}${brush.painting ? ' grade-brush' : ''}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -3225,12 +3258,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           frame &&
           // A phone answers the street question in View (PH-15), so the side picked shows there too.
           (!viewOnly || touch?.phone) &&
-          [streetHover, streetPicked].map((i, k) => {
-            if (i === null || i === undefined || (k === 0 && i === streetPicked)) return null
-            const a = S(underlay.boundary[i])
-            const b = S(underlay.boundary[(i + 1) % underlay.boundary.length])
-            return <line key={k} className={`street-edge${k === 1 ? ' picked' : ''}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />
-          })}
+          streetPicked !== null &&
+          streetPicked !== undefined &&
+          streetLine(streetPicked, true)}
         {planContourLines ? (
           <FinishedContourLayer contours={planContourLines} S={S} viewKey={viewSig} />
         ) : (
@@ -3346,7 +3376,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
         {/* Furniture */}
         {furniture.map(f => furnitureShape(f, isSel('furniture', f.id) ? ' selected' : ''))}
-        {ghost && furnitureShape({ ...ghost.item, id: 'ghost' }, ' ghost')}
 
         {/* Walls */}
         {walls.map(w => {
@@ -3361,7 +3390,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           const w = walls.find(x => x.id === o.wall)
           return w ? openingSymbol(o, w) : null
         })}
-        {hoverOpening && isOpeningTool(tool) && openingHover(hoverOpening.wall, hoverOpening.offset, tool)}
         {/* The selected door or window: how far it is from each corner of its wall, as its card's two boxes say */}
         {!group &&
           selection?.type === 'opening' &&
@@ -3465,12 +3493,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {setbacks.length > 0 && <SetbackLines dims={setbacks} toScreen={p => S(fromSite(p, plan.placement, survey.origin))} />}
 
         {/* Distances from furniture to the walls, and the handle that turns it */}
-        {furnitureGaps.map(c => (
-          <g key={`gap-${c.side}`} className="clearance">
-            <path d={path([c.from, c.to], false)} />
-            {dimLabel(c.from, c.to, 0, fmtMm(c.dist), `gap-label-${c.side}`, 'clearance-label', 18)}
-          </g>
-        ))}
+        {!ghost && gapMarks}
         {selFurniture && !ghost && !viewOnly && (tool === 'select' || tool === 'furniture') && (
           <g className="turn-handle">
             <path d={path([furnitureToPlan(selFurniture, [0, -selFurniture.depth / 2]), turnHandle(selFurniture)], false)} />
@@ -3545,6 +3568,20 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {/* Drawing in progress */}
         {chain.length > 1 && <path className="chain" d={path(chain, false)} />}
         {previewWall}
+        {/* The piece the Furniture tool would place, and how far it is from the walls round it */}
+        {ghost && furnitureShape({ ...ghost.item, id: 'ghost' }, ' ghost')}
+        {ghost && gapMarks}
+        {/* The door or window a click would add */}
+        {hoverOpening && isOpeningTool(tool) && openingHover(hoverOpening.wall, hoverOpening.offset, tool)}
+        {/* The side of the block under the pointer, while the street question is up */}
+        {askingStreet && frame && (!viewOnly || touch?.phone) && streetHover !== null && streetHover !== undefined && streetHover !== streetPicked && streetLine(streetHover, false)}
+        {site.live}
+        {flow.live}
+        {sections.live}
+        {brush.live}
+        {mn.live}
+        {sk.live}
+        {ld.live}
         {rectRoom.over}
         {outlinePreview}
         {stairPreview}
@@ -3579,6 +3616,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             {cursor.on && !previewWall && !outlinePreview && tag(cursor.p, [cursor.on])}
           </>
         )}
+        {habits.live}
       </svg>
       {comments.pins}
       {habits.html}
@@ -3689,20 +3727,8 @@ function centroid(pts: Vec2[]): Vec2 {
   return [x / pts.length, y / pts.length]
 }
 
-/** How long the pointer rests before the ground tint reaches out to it (ms). */
+/** How long a value has to stay the same during a drag before the ground tint follows it (ms). */
 const TINT_REST_MS = 140
-
-/** A point that follows `p` only once it has stayed put for a beat; null as soon as `p` is. */
-function useRestedPoint(p: Vec2 | null): Vec2 | null {
-  const [rested, setRested] = useState<Vec2 | null>(p)
-  const x = p?.[0]
-  const y = p?.[1]
-  useEffect(() => {
-    const t = setTimeout(() => setRested(x === undefined || y === undefined ? null : [x, y]), x === undefined ? 0 : TINT_REST_MS)
-    return () => clearTimeout(t)
-  }, [x, y])
-  return p ? rested : null
-}
 
 /** `value`, but while `hold` (a drag) only as it was when it last stayed the same for a beat. */
 function useRestedWhile(value: string, hold: boolean): string {

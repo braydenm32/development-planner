@@ -363,9 +363,10 @@ export function useLandscapeLayer(a: LandArgs) {
       {facts.filter(f => f.kind === 'steps' || f.kind === 'fence').map(mark)}
       {k > 6 && labels}
       {single && handlesShow && single.pts.map((p, i) => <circle key={i} className="handle land-handle" cx={S(toPlan(p))[0]} cy={S(toPlan(p))[1]} r={5} />)}
-      {preview}
     </g>
   )
+  // What's being drawn follows the pointer: it goes on the plan's top sheet, not in the plan.
+  const live: ReactNode = preview ? <g className="land-over">{preview}</g> : null
 
   return {
     active,
@@ -381,6 +382,7 @@ export function useLandscapeLayer(a: LandArgs) {
     release,
     under,
     over,
+    live,
     hint: active ? HINTS[tool as LandTool] : null,
     drawing: draft.pts.length > 0,
     facts,

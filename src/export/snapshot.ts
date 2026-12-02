@@ -2,6 +2,7 @@
 // into it so it looks as it does on screen) and the 3D view (read back from its canvas). Each gets
 // the caveat on a strip along the bottom, so it carries it when it is pasted into an email.
 
+import { canvasOf } from '../plan/glide'
 import { EXPORT_CAVEAT } from './exportCaveat'
 
 /** Longest side of a picture, in pixels. */
@@ -100,9 +101,12 @@ export async function withCaveat(source: CanvasImageSource, w: number, h: number
 
 /** The plan as it looks now, as a PNG. Drawn twice as sharp as the screen, within MAX_SIDE. */
 export async function planPicture(svg: SVGSVGElement): Promise<Uint8Array> {
-  const w = svg.clientWidth || 800
-  const h = svg.clientHeight || 600
+  // The canvas's size, not the drawing's: at rest the drawing is a margin bigger (src/plan/glide.ts).
+  const box = canvasOf(svg)
+  const w = box.clientWidth || 800
+  const h = box.clientHeight || 600
   const copy = inlineStyles(svg)
+  for (const k of ['position', 'left', 'top', 'width', 'height', 'transform'] as const) copy.style[k] = ''
   copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
   copy.setAttribute('width', String(w * 2))
   copy.setAttribute('height', String(h * 2))

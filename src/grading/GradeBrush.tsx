@@ -228,6 +228,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
   const suggestions = withAddHeights(found, earth ?? null)
   let under: ReactNode = null
   let over: ReactNode = null
+  let live: ReactNode = null
   if (tab) {
     const c = g?.cell ?? 0.5
     under = (
@@ -270,6 +271,12 @@ export function useGradeBrush(a: GradeBrushArgs) {
               )),
             ]
           })()}
+      </g>
+    )
+    // The brush's ring, the stroke being painted and the level being picked follow the pointer:
+    // they go on the plan's top sheet, not in the plan (a pointer move then redraws that sheet alone).
+    live = (
+      <g className="grade-marks">
         {strokePts && strokePts.length > 0 && (
           <path
             className={`grade-stroke ${brush.mode}`}
@@ -299,5 +306,5 @@ export function useGradeBrush(a: GradeBrushArgs) {
       </g>
     )
   }
-  return { active, painting, down, move, up, cancel, click, pick, key, hint, under, over }
+  return { active, painting, down, move, up, cancel, click, pick, key, hint, under, over, live }
 }

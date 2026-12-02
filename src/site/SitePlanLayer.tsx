@@ -530,15 +530,14 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
             </g>
           )
         })}
-        {pointer && (
-          <path
-            className={`site-align-cursor${pointer.snapped ? ' snapped' : ''}`}
-            d={(([x, y]) => `M${x - 9} ${y}H${x + 9}M${x} ${y - 9}V${y + 9}`)(toScreen(pointer.p))}
-          />
-        )}
       </g>
     )
   })()
+  // The cross that follows the pointer while a drawing is lined up (on the plan's top sheet, with the rest of what follows it).
+  const alignCursor =
+    tool?.kind === 'align' && alignOverlay && pointer ? (
+      <path className={`site-align-cursor${pointer.snapped ? ' snapped' : ''}`} d={(([x, y]) => `M${x - 9} ${y}H${x + 9}M${x} ${y - 9}V${y + 9}`)(toScreen(pointer.p))} />
+    ) : null
 
   const over = (
     <g className="site-over">
@@ -548,16 +547,29 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
         highlight!.features.map(f => (
           <FeatureSymbol key={`hl-${f.id}`} f={{ ...f, geom: f.geom.kind === 'point' ? { kind: 'point', at: hlLocal(f.geom.at) } : { kind: f.geom.kind, pts: f.geom.pts.map(hlLocal) } }} toScreen={toScreen} k={k} selected={false} warned={false} preview />
         ))}
-      {hl &&
-        highlight!.marks.map((m, i) => {
-          const [x, y] = toScreen(hlLocal(m))
-          return <circle key={`m${i}`} className="site-mark" cx={x} cy={y} r={11} />
-        })}
-      {preview}
       {alignMarks}
-      {pointer?.snapped && traceTool && <rect className="snap" x={toScreen(pointer.p)[0] - 5} y={toScreen(pointer.p)[1] - 5} width={10} height={10} />}
     </g>
   )
+  // The rings that point out what was found pulse for as long as they show: on the top sheet too,
+  // so the plan under them isn't painted again on every frame of it.
+  const foundMarks = hl
+    ? highlight!.marks.map((m, i) => {
+        const [x, y] = toScreen(hlLocal(m))
+        return <circle key={`m${i}`} className="site-mark" cx={x} cy={y} r={11} />
+      })
+    : null
+  // What follows the pointer (the feature being traced, the lining-up cross, the snap square) goes
+  // on the plan's top sheet, not in the plan: a pointer move then redraws that sheet alone.
+  const snapSquare = pointer?.snapped && traceTool ? <rect className="snap" x={toScreen(pointer.p)[0] - 5} y={toScreen(pointer.p)[1] - 5} width={10} height={10} /> : null
+  const live =
+    preview || alignCursor || snapSquare || foundMarks?.length ? (
+      <g className="site-over">
+        {foundMarks}
+        {preview}
+        {alignCursor}
+        {snapSquare}
+      </g>
+    ) : null
 
   const hint = (() => {
     if (tool?.kind === 'align') {
@@ -620,7 +632,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     </div>
   ) : null
 
-  return { active, hint, notice: active || focus ? notice : null, noticeOk, move, click, dblclick, deselect, key, backdrop, under, over, bar, chips }
+  return { active, hint, notice: active || focus ? notice : null, noticeOk, move, click, dblclick, deselect, key, backdrop, under, over, live, bar, chips }
 }
 
 /** Easements named again by a strip of the same name within a few metres (one easement either side of a line): named once. */

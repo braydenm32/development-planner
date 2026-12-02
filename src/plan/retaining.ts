@@ -408,8 +408,38 @@ export function houseGap(w: Pick<Wall, 'a' | 'b' | 'thickness'> & { level?: stri
 
 const mm = (v: number) => Math.round(v * 1000) / 1000
 
+/** How far off each face the natural ground is read to tell which side is uphill (m). */
+const UPHILL_REACH = 1
+/** The ground that far off one face has to stand this much above the other side's to be the uphill side (m). */
+const UPHILL_CLEAR = 0.05
+
 /**
- * What a new retaining wall holds, before it's asked: the side whose natural ground is higher (or `high`).
+ * The side of a wall the natural ground rises to, read UPHILL_REACH off each face all along it; null
+ * where the ground is level across it. Across the wall's own thickness alone (retainingProfile) a
+ * gentle slope reads as level: 200 mm of a 1 in 20 slope is 10 mm.
+ */
+export function uphillSide(w: Pick<Wall, 'a' | 'b' | 'thickness'>, plan: Plan, origin: Vec2, natural: Heightfield): Side | null {
+  const len = wallLength(w)
+  if (len < 1e-3) return null
+  const d = wallDir(w)
+  const off = w.thickness / 2 + UPHILL_REACH
+  const steps = Math.max(1, Math.ceil(len / 0.5))
+  let lean = 0
+  for (let i = 0; i <= steps; i++) {
+    const s = (len * i) / steps
+    const at = (sign: number) => {
+      const q = toSite([w.a[0] + d[0] * s - d[1] * off * sign, w.a[1] + d[1] * s + d[0] * off * sign], plan.placement, origin)
+      return natural.sample(q[0], q[1])
+    }
+    lean += at(1) - at(-1)
+  }
+  lean /= steps + 1
+  return lean > UPHILL_CLEAR ? 'left' : lean < -UPHILL_CLEAR ? 'right' : null
+}
+
+/**
+ * What a new retaining wall holds, before it's asked: the side whose natural ground is higher (or `high`),
+ * read at its faces and, on a gentler slope, a metre off them (uphillSide).
  * When the house is on the other side, that side is cut to the house pad out to the house; when the
  * house is on the earth side and its pad stands above the open side, the wall holds up the pad,
  * levelled out to the house. The house and its pad are those of the level the wall is beside: for
@@ -423,7 +453,8 @@ export function retainDefaults(w: Wall, plan: Plan, origin: Vec2, natural: Heigh
   const gap = { left: houseGap(w, plan, 'left', rings), right: houseGap(w, plan, 'right', rings) }
   const pad = housePadRL(plan, wl)
   if (!high) {
-    if (prof.high) high = prof.high
+    const up = prof.high ?? uphillSide(w, plan, origin, natural)
+    if (up) high = up
     else {
       // On level ground: the house's side holds back where its pad is filled up above the ground
       // here, otherwise the side away from the house.

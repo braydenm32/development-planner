@@ -3,6 +3,7 @@
 // right-click menu, a wall's length typed on its label, the grid, and the badge that says
 // snapping is off. PlanEditor calls this once and puts what it returns where it belongs.
 
+import { canvasOf } from '../plan/glide'
 import { useEffect, useState, type ReactNode, type RefObject } from 'react'
 import type { Vec2 } from '../lib/geom'
 import type { Plan } from '../plan/model'
@@ -38,7 +39,7 @@ export function usePlanPointer({ plan, svg, S, W, k, size, edits, lengths, curso
     on: lengths,
     S,
     toHouse: (cx, cy) => {
-      const r = svg.current!.getBoundingClientRect()
+      const r = canvasOf(svg.current!).getBoundingClientRect()
       return W(cx - r.left, cy - r.top)
     },
   })
@@ -55,17 +56,14 @@ export function usePlanPointer({ plan, svg, S, W, k, size, edits, lengths, curso
     dimPress: dims.press,
     /** Inside the plan's SVG, under everything drawn. */
     under: <PlanGrid S={S} k={k} size={size} /> as ReactNode,
-    /** Inside the plan's SVG, over everything: the end a typed length moves, and "Snapping off" beside the pointer while it is. */
-    over: (
-      <>
-        {dims.ring}
-        {at && (
-          <text className="snap-off-tag" x={at[0] + 14} y={at[1] + 24}>
-            {snapOffText(switchOn)}
-          </text>
-        )}
-      </>
-    ) as ReactNode,
+    /** Inside the plan's SVG, over everything: the end a typed length moves. */
+    over: dims.ring as ReactNode,
+    /** On the plan's top sheet, with what follows the pointer: "Snapping off" beside it while it is. */
+    live: (at ? (
+      <text className="snap-off-tag" x={at[0] + 14} y={at[1] + 24}>
+        {snapOffText(switchOn)}
+      </text>
+    ) : null) as ReactNode,
     /** Beside the SVG: the box a length is typed in, and the right-click menu. */
     html: (
       <>

@@ -212,11 +212,14 @@ export function usePlanFlow(a: PlanFlowArgs) {
 
   // ---- what it draws ----
   const path = (pts: Vec2[], close = false) => (pts.length ? `M${pts.map(p => S(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
+  // What follows the pointer (the contour being pointed at, the earth side's arrow) goes on the
+  // plan's top sheet, not in the plan: a pointer move then redraws that sheet alone.
+  let liveOver: ReactNode = null
   let over: ReactNode = null
   if (picking && hover) {
     const c = contourAt(hover.world)
     const name = levelById(plan, picking.level)?.name ?? 'this floor'
-    over = (
+    liveOver = (
       <g className="flow-pick">
         {c && <path className="flow-pick-line" d={path(c.pts.map(p => fromSite(p, plan.placement, survey.origin)))} />}
         <Tag x={hover.sx} y={hover.sy} size={size} lines={c ? [`RL ${c.z.toFixed(2)}`, `Click to put ${name} here`, ...(plan.levels.length > 1 ? [floorMoveWords(plan, picking.level)] : [])] : ['Point at a contour line']} />
@@ -224,11 +227,11 @@ export function usePlanFlow(a: PlanFlowArgs) {
     )
   } else if (sideWall && hover) {
     const side = sideOfWall(sideWall, hover.world, SIDE_PICK_CLEAR)
-    if (side) over = <EarthSide wall={sideWall} side={side} S={S} k={k} at={[hover.sx, hover.sy]} size={size} />
+    if (side) liveOver = <EarthSide wall={sideWall} side={side} S={S} k={k} at={[hover.sx, hover.sy]} size={size} />
   }
 
   // The retaining wall the card offers, dashed where it would go, while the card is open.
-  if (offer && !over) {
+  if (offer && !liveOver) {
     const w = offeredWall(offer.offer, offer.placement, offer.gap)
     over = (
       <g className="flow-offer">
@@ -276,5 +279,5 @@ export function usePlanFlow(a: PlanFlowArgs) {
     </button>
   )
 
-  return { active, move, leave, click, key, over, html, chipAction, hideTip }
+  return { active, move, leave, click, key, over, live: liveOver, html, chipAction, hideTip }
 }

@@ -4,6 +4,7 @@
 // sheet leaves them little height (AP-10), so what the plan puts under a finger (a suggested
 // wall's Add and Dismiss) can keep out from under them.
 
+import { canvasOf } from '../plan/glide'
 import { useEffect, useState, type RefObject } from 'react'
 
 export interface Box {
@@ -40,7 +41,7 @@ export function useCovers(svg: RefObject<Element | null>, on: boolean): Box[] {
     const measure = () => {
       const el = svg.current
       if (!el || !shell) return
-      const next = boxesIn(el.getBoundingClientRect(), [...shell.querySelectorAll(COVERS)])
+      const next = boxesIn(canvasOf(el).getBoundingClientRect(), [...shell.querySelectorAll(COVERS)])
       setBoxes(prev => (same(prev, next) ? prev : next))
     }
     measure()
