@@ -62,8 +62,6 @@ export interface DriveEndPoints {
   length: number
   /** The line the drive runs along (a unit vector, either way round): what driveEnds, drivewayGrade and driveWidth measure along. */
   along: Vec2
-  /** It runs across its outline's long side: a drive wider than it is long. */
-  crosswise: boolean
   /** Whether the garage end is at the house, where the ground is the pad levelled under the slab. */
   atHouse: boolean
   /**
@@ -180,7 +178,7 @@ export function driveEndPoints(plan: Plan, area: Area, origin: Vec2, boundary: V
   }
   const garage = streetIsA ? ends.b : ends.a
   const atHouse = house.length > 0 && distToRings(garage, house) <= earthworksOf(plan).margin + AT_HOUSE
-  return { poly, street: streetIsA ? ends.a : ends.b, garage, streetIsA, length: ends.length, along, crosswise, atHouse }
+  return { poly, street: streetIsA ? ends.a : ends.b, garage, streetIsA, length: ends.length, along, atHouse }
 }
 
 const sub = (a: Vec2, b: Vec2): Vec2 => [a[0] - b[0], a[1] - b[1]]
@@ -257,7 +255,6 @@ function bentEnds(plan: Plan, area: Area, poly: Vec2[], house: Vec2[][], origin:
     streetIsA: false,
     length: pathLength(path),
     along: [run[0] / l, run[1] / l],
-    crosswise: false,
     atHouse: distToRings(garage, house) <= earthworksOf(plan).margin + AT_HOUSE,
     path,
   }

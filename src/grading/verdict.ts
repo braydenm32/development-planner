@@ -41,8 +41,6 @@ export interface EarthCost {
   fill: number
   /** Earth taken away, or fill brought in. */
   away: number
-  /** The line `away` is: taking spare earth away, or bringing fill in. */
-  awayIs: 'take away' | 'bring in' | null
   walls: number
 }
 
@@ -55,8 +53,7 @@ export function earthworksCost(est: Pick<Estimate, 'lines'>): EarthCost | null {
   const walls = sum(EARTH_LINES.walls)
   const total = dig + fill + away + walls
   if (total <= 0) return null
-  const awayIs = est.lines.some(l => l.id === 'spoil') ? 'take away' : est.lines.some(l => l.id === 'import') ? 'bring in' : null
-  return { total, dig, fill, away, awayIs, walls }
+  return { total, dig, fill, away, walls }
 }
 
 /** The two lines under the floor level box (NU-09, AP-06): what this floor digs and fills, and the walls it needs. */

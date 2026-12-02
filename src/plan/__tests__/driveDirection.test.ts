@@ -86,7 +86,6 @@ describe('a drive wider than it is long (a double garage’s)', () => {
   const ends = driveEndPoints(plan, area, origin, boundary)!
 
   it('runs from the garage out to the street, not along its width', () => {
-    expect(ends.crosswise).toBe(true)
     close(ends.garage, [10, 6.1])
     close(ends.street, [10, 0])
     expect(ends.length).toBeCloseTo(6.1, 6)
@@ -160,10 +159,10 @@ describe('a drive wider than it is long (a double garage’s)', () => {
       [-3.5, 0],
     ]
     const bare = site(12, stub)
-    expect(driveEndPoints(bare.plan, bare.area, origin, boundary)!.crosswise).toBe(false)
+    // Along its 7 m side, to the west boundary.
+    expect(driveEndPoints(bare.plan, bare.area, origin, boundary)!.length).toBeCloseTo(7, 6)
     const doored = site(12, stub, {}, { wall: 0, offset: 2, width: 2.7 })
     const e = driveEndPoints(doored.plan, doored.area, origin, boundary)!
-    expect(e.crosswise).toBe(true)
     close(e.garage, [5, 12])
     close(e.street, [5, 7])
     // With no door drawn, Turn it does the same by hand.
@@ -188,7 +187,6 @@ describe('a long, thin drive', () => {
   const lumpy: Surface = { cell: 0.5, sample: (x, y) => 80 + 0.1 * y + 0.04 * x + 0.3 * Math.sin(y / 1.7) + 0.2 * Math.cos(x / 2.3) }
 
   it('reads exactly as it did: the same ends, length, grades, cross-fall and width', () => {
-    expect(ends.crosswise).toBe(false)
     const old = driveEnds(ends.poly)!
     expect(ends.along).toEqual(old.u)
     expect(driveEnds(ends.poly, ends.along)).toEqual(old)
@@ -209,7 +207,6 @@ describe('a long, thin drive', () => {
     ]
     const s = site(6, side, {}, { wall: 3, offset: 4, width: 2.4 })
     const e = driveEndPoints(s.plan, s.area, origin, boundary)!
-    expect(e.crosswise).toBe(false)
     expect(e.length).toBeCloseTo(17, 6)
     close(e.street, [3.3, 0])
   })
@@ -296,7 +293,6 @@ describe('a drive with no house drawn yet', () => {
     // 7 m wide and 5 m long against the south boundary.
     const wide: Area = { id: 'd', level: L, name: 'Driveway', kind: 'driveway', pts: [[6, 0.5], [13, 0.5], [13, 5.5], [6, 5.5]] }
     const e = driveEndPoints(plan, wide, origin, boundary)!
-    expect(e.crosswise).toBe(true)
     close(e.street, [9.5, 0.5])
     close(e.garage, [9.5, 5.5])
     expect(e.atHouse).toBe(false)

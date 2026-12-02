@@ -134,7 +134,7 @@ describe('measurements', () => {
     // Outside 10.2 × 8.2 m.
     expect(ms.footprint).toBeCloseTo(83.64, 4)
     expect(ms.grossArea).toBeCloseTo(83.64, 4)
-    expect(ms.roomsArea).toBeCloseTo(9.8 * 7.8, 4)
+    expect(ms.hasRooms).toBe(true)
     // Gross floor area is inside the outside walls: 9.8 × 7.8 m, with no garage to leave out.
     expect(ms.gfa).toBeCloseTo(9.8 * 7.8, 4)
     expect(ms.garageSpace).toBe(0)

@@ -8,7 +8,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { measure } from '../../checks/measure'
 import { countChecks, runChecks } from '../../checks/rules'
 import { estimate } from '../../costs/estimate'
-import { gradeText } from '../../lib/drape'
+import { driveEnds, gradeText } from '../../lib/drape'
 import { pointInPolygon, type Vec2 } from '../../lib/geom'
 import { driveDesign, driveEndPoints, driveGround } from '../../plan/driveway'
 import { balancedFloorRL, tallestRoof } from '../../plan/keyNumbers'
@@ -96,8 +96,8 @@ describe('the example project', () => {
   it('has a driveway that reads one way everywhere: garage slab out to the street, level across, its crossing checked (LF-01)', () => {
     const drive = plan.areas.find(a => a.kind === 'driveway')!
     const ends = driveEndPoints(plan, drive, site.survey.origin, site.survey.boundary)!
-    // 5.3 m wide and about 5.2 m long: it runs across its outline's long side.
-    expect(ends.crosswise).toBe(true)
+    // 5.3 m wide and about 5.2 m long: it runs across its outline's long side, so it is shorter than that side.
+    expect(ends.length).toBeLessThan(driveEnds(ends.poly)!.length)
     expect(ends.length).toBeGreaterThan(5.1)
     expect(ends.length).toBeLessThan(5.3)
     const design = driveDesign(plan, drive, ends, driveGround(earth, site.terrain.grid))!

@@ -722,8 +722,6 @@ export interface Drive {
   poses: Pose[]
   /** Whether it got to the end of the path lined up: within 150 mm and 5° of where it should park. */
   reached: boolean
-  /** How far off the path the rear axle strayed at worst (m): where it couldn't turn tightly enough. */
-  strayed: number
 }
 
 /**
@@ -732,7 +730,7 @@ export interface Drive {
  * it, or at `from`.
  */
 export function followPath(car: DesignCar, path: Vec2[], park?: Pose, step = 0.1, from?: Pose): Drive {
-  if (path.length < 2) return { poses: [], reached: false, strayed: 0 }
+  if (path.length < 2) return { poses: [], reached: false }
   const cum = [0]
   for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + len(sub(path[i], path[i - 1])))
   const total = cum[cum.length - 1]
@@ -742,7 +740,6 @@ export function followPath(car: DesignCar, path: Vec2[], park?: Pose, step = 0.1
   const poses: Pose[] = [pose]
   let s = 0
   let seg = 0
-  let strayed = 0
   const end = path[path.length - 1]
   const endDir = unit(sub(end, path[path.length - 2]))
   const ds = 0.02
@@ -762,7 +759,6 @@ export function followPath(car: DesignCar, path: Vec2[], park?: Pose, step = 0.1
         s = cum[i] + t * Math.sqrt(l2)
       }
     }
-    strayed = Math.max(strayed, best)
     if (dot(sub(pose.p, end), endDir) >= 0) break
     const target = along(path, cum, s + look)
     const to = sub(target, pose.p)
@@ -779,7 +775,7 @@ export function followPath(car: DesignCar, path: Vec2[], park?: Pose, step = 0.1
   const goal = park ?? { p: end, h: Math.atan2(endDir[1], endDir[0]) }
   const last = poses[poses.length - 1]
   const reached = len(sub(last.p, goal.p)) <= 0.15 && Math.abs(wrap(last.h - goal.h)) <= (5 * Math.PI) / 180
-  return { poses, reached, strayed }
+  return { poses, reached }
 }
 
 // ---------------------------------------------------------------------------

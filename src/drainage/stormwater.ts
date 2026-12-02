@@ -134,8 +134,6 @@ export interface RoofCatchment {
   type: RoofType
   /** Plan area of the roof including its eaves (m²): what the rain falls on, as seen from above. */
   planArea: number
-  /** Area of the sloping surface (m²), as Design › Roofs shows it. */
-  surfaceArea: number
 }
 
 /** Each roof that builds, with the plan area it catches rain on. */
@@ -143,7 +141,7 @@ export function roofCatchments(plan: Plan): RoofCatchment[] {
   return plan.roofs.flatMap(r => {
     const g = roofGeometry(r)
     if (g.error || g.outline.length < 3) return []
-    return [{ id: r.id, level: r.level, type: r.type, planArea: Math.abs(signedArea(g.outline)), surfaceArea: g.area }]
+    return [{ id: r.id, level: r.level, type: r.type, planArea: Math.abs(signedArea(g.outline)) }]
   })
 }
 

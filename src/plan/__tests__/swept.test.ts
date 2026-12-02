@@ -16,6 +16,17 @@ const boundary: Vec2[] = [
 const L = 'level_ground'
 const style = { kind: 'external' as const, thickness: 0.27 }
 
+/** How far off the path the rear axle got at worst, over the poses drawn (m). */
+function strayed(poses: { p: Vec2 }[], path: Vec2[]): number {
+  const off = (p: Vec2, a: Vec2, b: Vec2) => {
+    const d: Vec2 = [b[0] - a[0], b[1] - a[1]]
+    const l2 = d[0] ** 2 + d[1] ** 2
+    const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / l2)) : 0
+    return Math.hypot(p[0] - a[0] - t * d[0], p[1] - a[1] - t * d[1])
+  }
+  return Math.max(...poses.map(({ p }) => Math.min(...path.slice(1).map((b, i) => off(p, path[i], b)))))
+}
+
 /**
  * A 10 by 8 m house 22 m back from the street, a garage door in its south wall, and a 4 m wide
  * drive from the street up to it, the garage 3.6 m wide inside (house frame x 2..6; on the block x 7..11, y 0..22).
@@ -80,7 +91,7 @@ describe('driving in along the drive', () => {
     const r = swept(site())
     expect(r.site.door).not.toBeNull()
     expect(r.drive.reached).toBe(true)
-    expect(r.drive.strayed).toBeLessThan(0.02)
+    expect(strayed(r.drive.poses, r.path)).toBeLessThan(0.02)
     expect(r.run.worst).toBe('clear')
     expect(r.run.offPaving).toBeNull()
     // It starts out past the street boundary and ends inside the garage.
@@ -199,7 +210,7 @@ describe('bends', () => {
   it('a tight corner fails: the car can’t turn sharply enough and runs into the wall', () => {
     const car = DESIGN_CARS.B85
     const d = followPath(car, path(2.5))
-    expect(d.strayed).toBeGreaterThan(0.3)
+    expect(strayed(d.poses, path(2.5))).toBeGreaterThan(0.3)
     expect(measureRun(car, d.poses, bend(2.5)).worst).toBe('hit')
   })
 

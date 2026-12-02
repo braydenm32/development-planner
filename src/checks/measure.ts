@@ -145,7 +145,6 @@ export interface Measures {
   outside: { by: number; all: boolean } | null
   /** Floor area to the outside of the walls, every level (m²). The rooms' own areas are a lower bound. */
   grossArea: number
-  roomsArea: number
   /**
    * Gross floor area as the rules count it (m²): inside the outside walls, less one car space of
    * garage (src/plan/keyNumbers.ts, floorAreasOf). `garageSpace` is what was left out.
@@ -174,8 +173,6 @@ export interface Measures {
    * step between two pads): counted by the retaining wall rows as the strip and Costs count them.
    */
   implied: WallNumbers[]
-  /** Ground-floor outline rings in the survey's local frame. */
-  groundOutline: Vec2[][]
   /** Every level's outline rings, in the survey's local frame. */
   outlines: Vec2[][]
   /** What's built, named, in the survey's local frame (the house, slabs, decks, driveways, retaining walls): what a tree's zone is measured against. */
@@ -453,7 +450,6 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
     }
   })
 
-  const groundOutline = (outlinesBy[0] ?? []).map(site)
   // The drives' own cut and fill is left out of what the earthworks and wall rows measure.
   const checked = earth && checkedEarth(plan, earth)
   const ground = checked?.result.grid ?? terrain.grid
@@ -535,7 +531,6 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
   const sweptImplied = impliedList.flatMap((w, i): SweptImplied[] => (w.step ? [] : [{ path: w.path, ...(implied[i]?.name ? { name: implied[i].name } : {}) }]))
 
   const out = outsideLot(all, pl, survey)
-  const roomsArea = summaries.reduce((t, s) => t + roomsTotal(s.rooms), 0)
   const floors = floorAreasOf(summaries)
   return {
     settings,
@@ -543,10 +538,9 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
     edges,
     hasHouse: all.length > 0,
     hasRoof: plan.roofs.some(r => !roofGeometry(r).error),
-    hasRooms: roomsArea > 0,
+    hasRooms: summaries.reduce((t, s) => t + roomsTotal(s.rooms), 0) > 0,
     outside: out.any ? { by: out.by, all: out.all } : null,
     grossArea: floors.outside,
-    roomsArea,
     gfa: floors.gfa,
     garageSpace: floors.carSpace,
     footprint: all.length ? unionArea(all) : 0,
@@ -559,7 +553,6 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
     earth: earthOf(checked, earth),
     walls,
     implied,
-    groundOutline,
     outlines: all.map(site),
     works: worksOf(plan, survey.origin),
     // The ground Site › Features measures the zones on (src/site/sync.ts), so the shares agree.

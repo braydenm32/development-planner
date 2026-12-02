@@ -52,9 +52,9 @@ describe('roof catchment', () => {
     expect(c).toHaveLength(1)
     const g = roofGeometry(plan.roofs[0])
     expect(c[0].planArea).toBeCloseTo(Math.abs(signedArea(g.outline)), 6)
-    // A 22.5° hip roof's surface is the plan area over cos(22.5°).
-    expect(c[0].surfaceArea).toBeCloseTo(c[0].planArea / Math.cos((22.5 * Math.PI) / 180), 3)
-    expect(c[0].surfaceArea).toBeGreaterThan(c[0].planArea)
+    // A 22.5° hip roof's surface, as Design › Roofs shows it, is the plan area over cos(22.5°).
+    expect(g.area).toBeCloseTo(c[0].planArea / Math.cos((22.5 * Math.PI) / 180), 3)
+    expect(g.area).toBeGreaterThan(c[0].planArea)
     // The garage floor's outline covers about 9.8 × 13.7 m with notches; with 450 mm eaves the catchment lands near 125 m².
     expect(c[0].planArea).toBeGreaterThan(110)
     expect(c[0].planArea).toBeLessThan(140)

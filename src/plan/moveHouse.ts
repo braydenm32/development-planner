@@ -27,8 +27,6 @@ export interface HouseMove {
   plan: Plan
   /** Driveways left where they were on the block, and why. */
   kept: { id: string; name: string; why: KeptWhy }[]
-  /** Outdoor things (areas and landscaping, by id) that went with the house. */
-  carried: string[]
 }
 
 /** How near the house's outside an outdoor thing's edge has to come to touch it (m), as an area drawn against it does. */
@@ -204,7 +202,7 @@ const sameSpot = (a: Placement, b: Placement) => a.e === b.e && a.n === b.n && a
  */
 export function moveHouse(plan: Plan, to: Placement, site: SiteFrame): HouseMove {
   const from = plan.placement
-  if (sameSpot(from, to)) return { plan: from.ffl === to.ffl ? plan : { ...plan, placement: to }, kept: [], carried: [] }
+  if (sameSpot(from, to)) return { plan: from.ffl === to.ffl ? plan : { ...plan, placement: to }, kept: [] }
   const o = site.origin
   const carried = thingsWithHouse(plan)
   const up = Math.round((to.ffl - from.ffl) * 1000) / 1000
@@ -264,7 +262,6 @@ export function moveHouse(plan: Plan, to: Placement, site: SiteFrame): HouseMove
   return {
     plan: { ...plan, placement: to, areas, ...(plan.landscape ? { landscape } : {}) },
     kept,
-    carried: [...carried],
   }
 }
 

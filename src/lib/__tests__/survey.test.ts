@@ -82,7 +82,7 @@ describe('parseDxf', () => {
         [0, 'TEXT', 8, 'LABELS', 10, -500124, 20, 6000106, 30, -41, 40, 0.25, 1, '41.00', ...down],
         [0, 'INSERT', 8, 'PITS', 2, 'PIT', 10, -500126, 20, 6000107, 30, -40.5, ...down],
       )
-      expect(lw).toEqual({ kind: 'polyline', layer: 'C', points: [[500123, 6000100, 41], [500133, 6000110, 41]], closed: false, is3d: false })
+      expect(lw).toEqual({ kind: 'polyline', layer: 'C', points: [[500123, 6000100, 41], [500133, 6000110, 41]], closed: false })
       expect(circle.kind === 'circle' && [circle.p, circle.r]).toEqual([[500125, 6000105, 40], 2])
       expect(txt.kind === 'text' && txt.p).toEqual([500124, 6000106, 41])
       expect(block.kind === 'insert' && block.p).toEqual([500126, 6000107, 40.5])

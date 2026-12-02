@@ -48,7 +48,6 @@ export interface SyncNotice {
   name: string
   id?: string
   /** The other device's copy, kept as a project of its own. */
-  copyId?: string
   copyName?: string
   at: number
 }
@@ -164,7 +163,7 @@ export function createSync(d: SyncDeps) {
     await local.putWhole({ ...metaOf(r), id: copyId, name: copyName }, records, null)
     await setM(copyId, NEW)
     await host.landed([copyId])
-    notice({ kind: 'conflict', name: about, id: r.id, copyId, copyName })
+    notice({ kind: 'conflict', name: about, id: r.id, copyName })
     schedule(copyId, 0)
   }
 
