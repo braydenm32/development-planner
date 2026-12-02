@@ -268,9 +268,12 @@ async function signedIn(user: CloudUser, opts: { offerUpload?: boolean } = {}) {
     sync = null
     return void set({ sheet: 'deleting' })
   }
+  // Opened from the desktop app's link: that first, before the cloud's projects download here
+  // (which can take minutes in a new browser, and the app's link runs out in ten).
+  const approving = !!get().approve && !get().sheet
+  if (approving) set({ sheet: 'app-approve' })
   await begin(user)
-  // Opened from the desktop app's link: that first.
-  if (get().approve && !get().sheet) return void set({ sheet: 'app-approve' })
+  if (approving && get().sheet) return
   // Projects made here before signing in: ask before any of them goes up.
   if ((opts.offerUpload ?? true) && get().waiting.length && !get().sheet) set({ sheet: 'upload' })
 }
