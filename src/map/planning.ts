@@ -22,7 +22,6 @@ export interface HeritageHit extends Hit {
   kind: string
   /** Its number in the LEP schedule. */
   item?: string
-  significance?: string
 }
 
 export interface PlanningFacts {
@@ -130,7 +129,7 @@ export function factsFrom(
   const heritageRows = [...r('heritage').middle, ...r('heritage').inside]
   const heritage: HeritageHit[] = hits(r('heritage').middle, r('heritage').inside, heritageName).map(h => {
     const row = heritageRows.find(a => heritageName(a) === h.name) ?? {}
-    return { ...h, kind: str(row.LAY_CLASS) ?? 'Heritage', item: str(row.H_ID) ?? undefined, significance: str(row.SIG) ?? undefined }
+    return { ...h, kind: str(row.LAY_CLASS) ?? 'Heritage', item: str(row.H_ID) ?? undefined }
   })
   const ls = first('lotSize')
   const lotSize = ls && num(ls.LOT_SIZE) !== null ? `${num(ls.LOT_SIZE)} ${str(ls.UNITS) ?? 'm²'}` : null
