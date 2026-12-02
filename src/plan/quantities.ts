@@ -26,7 +26,7 @@ import { openingStyle, stackerPanels } from './openingStyles'
 
 /** Outside glass sliders and bifolds are priced by their area with the stackers, not as a hinged door (pricing check, Nov 2026). */
 const GLASS_PANEL_DOORS = ['sliding', 'bifold']
-import { insideEdgeMid, roofCoveredBy, wallTopAt } from './roofline'
+import { ceilingRL, insideEdgeMid, roofCoveredBy, wallTopAt } from './roofline'
 
 // A room's kind (wet rooms, garages) is its type's, or for a room with none its name's: src/plan/roomTypes.ts.
 export { isGarageRoom, WET_ROOMS, wetRoomOf, type WetRoom }
@@ -190,9 +190,11 @@ const SHARED_PROBE = 0.02
 
 /**
  * How much of an outline's edge p→q is outside wall, when other parts of the house stand beside
- * this level: its length that shows at all, and its area. `coverAt` gives the RL the part of the
- * house against a spot rises to (read just past the edge and just inside it), or -Infinity where
- * there is none; the wall is outside only above that.
+ * this level or under it: its length that shows at all, and its area. `coverAt` gives the RL the
+ * part of the house against a spot rises to (read just past the edge and just inside it), or
+ * -Infinity where there is none; the wall is outside only above that. `bandAt` gives how far below
+ * the floor the face runs at a spot (the band where it stands on the storey below), from the spot
+ * and the way out.
  */
 function outsideRun(
   p: Vec2,
@@ -203,6 +205,7 @@ function outsideRun(
   coverAt: (out: Vec2, inn: Vec2) => number,
   /** Where along the edge to add up apart (`part`): the masonry walls. */
   apart?: (at: Vec2) => boolean,
+  bandAt?: (at: Vec2, out: Vec2) => number,
 ): { length: number; area: number; part: number } {
   const len = Math.hypot(q[0] - p[0], q[1] - p[1])
   const d: Vec2 = [(q[0] - p[0]) / len, (q[1] - p[1]) / len]
@@ -217,7 +220,8 @@ function outsideRun(
     const t = (k + 0.5) * each
     const m: Vec2 = [p[0] + d[0] * t, p[1] + d[1] * t]
     const cover = coverAt([m[0] + n[0] * 0.05, m[1] + n[1] * 0.05], [m[0] - n[0] * 0.05, m[1] - n[1] * 0.05])
-    const shows = Math.max(0, Math.min(high, floor + high - cover))
+    const band = bandAt?.(m, n) ?? 0
+    const shows = Math.max(0, Math.min(high + band, floor + high - cover))
     if (shows > 0.01) length += each
     area += each * shows
     if (shows > 0 && apart?.(m)) part += each * shows
@@ -250,6 +254,12 @@ function wallOnOutline(walls: Wall[], m: Vec2): Wall | null {
   }
   return best
 }
+
+/**
+ * How far out from an upper storey's face the storey below is looked for (m): a face standing back
+ * less than this from the one below stands on that storey's walls, with no roof between.
+ */
+const FLUSH_PROBE = 0.3
 
 /** How far out from a wall's face an opening's sides are read (m). */
 const OPENING_PROBE = 0.05
@@ -611,6 +621,23 @@ export function designQuantities(
     // The outline's, and each courtyard's, whose outside is inside its ring: `ccw` says the outside
     // is to the right of the ring (outsideRun), `into` how far in from the ring the house is.
     const floor = floorRL(plan, s.level.id)
+    // Down from the floor, the band between it and the ceiling of the storey below (the floor's
+    // structure) is this storey's face too where that face is flush with the one below, or overhangs
+    // it: the cladding runs on through. Where it stands back over the storey below, that storey's roof
+    // is in front of it. Not against a level beside this one (a split level), nor under the lowest floor.
+    const beside = new Set(levelsBeside(plan, s.level.id).map(l => l.id))
+    const under = summaries
+      .filter(o => o.level.elevation < s.level.elevation && !beside.has(o.level.id) && o.gross.area > 0)
+      .map(o => ({ top: ceilingRL(plan, o.level.id), has: (x: Vec2) => o.gross.outlines.some(r => pointInPolygon(x[0], x[1], r)) && !o.courtyards.some(c => pointInPolygon(x[0], x[1], c.ring)) }))
+    const bandAt = under.length
+      ? (m: Vec2, n: Vec2) => {
+          if (under.some(u => u.has([m[0] + n[0] * FLUSH_PROBE, m[1] + n[1] * FLUSH_PROBE]))) return 0
+          // Down to the ceiling of the storey it stands on there, or (overhanging) of the highest below.
+          const on = under.filter(u => u.has([m[0] - n[0] * 0.05, m[1] - n[1] * 0.05]))
+          return Math.max(0, floor - Math.max(...(on.length ? on : under).map(u => u.top)))
+        }
+      : undefined
+    const cover = others.length ? coverAt : () => -Infinity
     const rings = [
       ...s.gross.outlines.map(ring => ({ ring, ccw: signedArea(ring) > 0, into: 0.05 })),
       ...s.courtyards.map(c => ({ ring: c.ring, ccw: signedArea(c.ring) < 0, into: -0.05 })),
@@ -621,18 +648,18 @@ export function designQuantities(
         const q = ring[(i + 1) % ring.length]
         const len = Math.hypot(q[0] - p[0], q[1] - p[1])
         const high = wallTopAt(plan, s.level.id, insideEdgeMid(ring, i, into)) - floor
-        if (!others.length || len < 1e-9) {
+        if ((!others.length && !bandAt) || len < 1e-9) {
           walls.perimeter += len
           walls.gross += len * high
           if (masonryOn && len >= 1e-9) masonry.gross += outsideRun(p, q, ccw, high, floor, () => -Infinity, onMasonry).part
           if (blockOn && len >= 1e-9) block.gross += outsideRun(p, q, ccw, high, floor, () => -Infinity, onBlock).part
           continue
         }
-        const open = outsideRun(p, q, ccw, high, floor, coverAt, masonryOn ? onMasonry : undefined)
+        const open = outsideRun(p, q, ccw, high, floor, cover, masonryOn ? onMasonry : undefined, bandAt)
         walls.perimeter += open.length
         walls.gross += open.area
         masonry.gross += open.part
-        if (blockOn) block.gross += outsideRun(p, q, ccw, high, floor, coverAt, onBlock).part
+        if (blockOn) block.gross += outsideRun(p, q, ccw, high, floor, cover, onBlock, bandAt).part
       }
     }
     const outside = outsideWallIds(planarFaces(levelWalls))
