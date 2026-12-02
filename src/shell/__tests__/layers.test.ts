@@ -1,6 +1,6 @@
-// What sits over what: a toast (the shell's notes, Undo, the Projects home's) never covers a
-// dialog, so a note that comes up while Keyboard shortcuts, Search or a review is open can't
-// hide what it says. Read from the stylesheets themselves.
+// What sits over what: a toast (the shell's notes, Undo) never covers a dialog, so a note that
+// comes up while Keyboard shortcuts, Search or a review is open can't hide what it says. Read
+// from the stylesheets themselves.
 
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
@@ -17,7 +17,7 @@ function z(selector: string): number {
   throw new Error(`no z-index for ${selector}`)
 }
 
-const TOASTS = ['.toast', '.sf-toast', '.ph-toast', '.of-note']
+const TOASTS = ['.toast', '.sf-toast', '.of-note']
 const DIALOGS = ['.kbd-scrim', '.palette-backdrop', '.sf-scrim', '.cl-scrim', '.sec-scrim', '.ph-scrim']
 
 describe('toasts and dialogs', () => {

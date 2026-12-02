@@ -250,11 +250,6 @@ button.secondary:hover {
   padding: 24px;
 }
 
-.lede {
-  color: var(--muted);
-  margin: 0 0 20px;
-}
-
 .error {
   color: var(--danger);
   margin: 12px 0 0;
@@ -1163,15 +1158,6 @@ button.danger {
   padding-left: 18px;
   font-size: 12px;
   color: var(--warn-text);
-}
-
-.fine-tuning {
-  margin-top: 10px;
-}
-
-.fine-tuning summary {
-  cursor: pointer;
-  color: var(--accent);
 }
 
 @media (max-width: 760px) {

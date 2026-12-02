@@ -9,7 +9,6 @@
   --ph-field-line: #cfd3d8;
   --ph-accent: #2346d0;
   --ph-accent-soft: #eef1fc;
-  --ph-accent-light: #8da0e6;
   --ph-paper: #fcfcfd;
   --ph-grid: #f1f3f6;
   --ph-grid-major: #e2e6ec;
@@ -631,29 +630,7 @@ button.ph-thumb {
   width: 85%;
 }
 
-/* ---- Toast and review ---- */
-
-.ph-toast {
-  position: fixed;
-  bottom: 24px;
-  left: 50%;
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  padding: 10px 16px;
-  border-radius: var(--ph-r-lg);
-  background: var(--ph-ink);
-  color: #ffffff;
-  transform: translateX(-50%);
-}
-
-.ph-toast .ph-link {
-  color: var(--ph-accent-light);
-  font-weight: 500;
-}
+/* ---- Review ---- */
 
 .ph-scrim {
   position: fixed;
@@ -783,8 +760,7 @@ button.ph-thumb {
   }
 
   /* Inline links keep their look but get a thumb-sized target. */
-  .ph-empty-alt .ph-link,
-  .ph-toast .ph-link {
+  .ph-empty-alt .ph-link {
     padding: 12px 6px;
     margin: -12px -6px;
   }
@@ -828,10 +804,6 @@ button.ph-thumb {
 
   .ph-grow {
     display: none;
-  }
-
-  .ph-toast {
-    bottom: calc(16px + env(safe-area-inset-bottom));
   }
 }
 
@@ -908,9 +880,4 @@ button.ph-thumb {
   .app-shell .bhp-save-problem {
     top: 56px;
   }
-}
-
-/* Clear of the phone's bottom bar, as the shell's own toast is. */
-.app-shell.phone .ph-toast {
-  bottom: calc(80px + env(safe-area-inset-bottom));
 }
