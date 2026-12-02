@@ -470,9 +470,11 @@ function housingCode(ms: Measures): CheckResult[] {
       value: sideMin === null ? 'No house yet' : toEdge(sideMin, c),
       limit: needs.map(n => `${m(n.need)} if the lot is ${n.label}`).join('; '),
       note:
-        needs.length > 1
-          ? 'How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.'
-          : 'Uses the house’s tallest point, so a lower wall may need less.',
+        needs.length === 1
+          ? 'Uses the house’s tallest point, so a lower wall may need less.'
+          : ms.settings.battleAxe
+            ? 'How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.'
+            : 'The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.',
       source: HC_TABLE('cl 3.10(4)'),
     })
   }

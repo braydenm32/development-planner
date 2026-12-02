@@ -178,6 +178,9 @@ describe('Housing Code (CDC)', () => {
     // West side 2 m away: passes 1.5 m (20 m wide), fails 2.5 m (30 m).
     const p = house({ frontEdge: 0 }, { placement: { e: 5002.1, n: 8005.1, rotation: 0, ffl: 50.6 } })
     expect(byId(run(p).cdc, 'hc-side').status).toBe('warn')
+    // An ordinary lot: the width isn't set, nothing about battle-axe lots.
+    expect(byId(run(p).cdc, 'hc-side').note).toBe('The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.')
+    expect(byId(run(house({ frontEdge: 0, battleAxe: true }, { placement: p.placement })).cdc, 'hc-side').note).toMatch(/^How the lot width at the building line is read on a battle-axe lot isn’t confirmed/)
     expect(byId(run(flatRoof(house({ frontEdge: 0, lotWidth: 20 }, { placement: p.placement }))).cdc, 'hc-side').status).toBe('pass')
     expect(byId(run(house({ frontEdge: 0, lotWidth: 30 }, { placement: p.placement })).cdc, 'hc-side').status).toBe('fail')
     const q = house({ frontEdge: 0 }, { placement: { e: 5001.1, n: 8005.1, rotation: 0, ffl: 50.6 } })
