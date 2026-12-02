@@ -118,10 +118,10 @@ describe('doors and windows in outside walls', () => {
       const o = p.openings.find(x => x.id === id)!
       return openingArea(o, p.levels.find(l => l.id === p.walls.find(w => w.id === o.wall)!.level)!.height)
     }
-    // The courtyard's walls aren't counted in the outside walls' area (only the outline's are), so
-    // their doors come off nothing. The upper floor's clerestory sits above the split level's 3.9 m
-    // ceiling (its sill at 4.0 m): outside.
-    const out = ['front', 'under_upper', 'north_slider', 'split_window', 'up_east', 'up_clerestory']
+    // The courtyard's walls are outside walls too (it is outside the house), so its doors come off
+    // their area. The upper floor's clerestory sits above the split level's 3.9 m ceiling (its sill
+    // at 4.0 m): outside.
+    const out = ['front', 'under_upper', 'north_slider', 'yard_slider', 'yard_door', 'split_window', 'up_east', 'up_clerestory']
     expect(q.walls.openings).toBeCloseTo(
       out.reduce((t, id) => t + area(id), 0),
       9,

@@ -1,5 +1,6 @@
 import type { Vec2 } from '../lib/geom'
-import { buildingOutline, levelFloorAreas, planarFaces } from '../plan/geometry'
+import { buildingOutline, planarFaces } from '../plan/geometry'
+import { levelSummaries } from '../plan/keyNumbers'
 import { floorRL, toSite, type Plan } from '../plan/model'
 import type { ProjectNumbers, ProjectThumbnail } from './types'
 
@@ -12,11 +13,11 @@ export interface SiteForSummary {
 }
 
 /**
- * Floor area of every level to the outside of its walls, each worked out exactly as the Areas
- * panel's "Floor area (outside of walls)" does, then added up.
+ * Floor area of every level to the outside of its walls, each the Areas panel's "Floor area
+ * (outside of walls)" (levelSummaries: its courtyards left out), then added up.
  */
 export function totalFloorArea(plan: Plan): number {
-  return [...levelFloorAreas(plan).values()].reduce((t, a) => t + a, 0)
+  return levelSummaries(plan).reduce((t, s) => t + s.gross.area, 0)
 }
 
 export function projectNumbers(site: SiteForSummary | null, plan: Plan | null): ProjectNumbers {

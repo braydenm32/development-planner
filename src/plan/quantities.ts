@@ -8,11 +8,10 @@
 import type { EarthworksResult } from '../lib/earthworks'
 import type { LandQuantities } from '../landscape/calc'
 import type { Takeoffs } from '../costs/takeoff'
-import { centroidOf, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
+import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { levelBuildsAs, roomFloorType, type FloorTypeId } from './floorTypes'
 import { faceAround, islandFaces, islandsArea, levelsBeside, offsetPolygon, planarFaces, type Face } from './geometry'
-import { levelSummaries } from './keyNumbers'
-import { AREA_STEP } from './areaLevel'
+import { levelSummaries, slabIsFloorOf, type LevelSummary } from './keyNumbers'
 import { areaKind, areaTopRL, floorRL, isRetaining, levelById, toSite, type AreaKind, type Opening, type Plan, type Roof, type Wall } from './model'
 import type { Heightfield } from '../lib/terrain'
 import type { RetainingProfile } from './retaining'
@@ -83,16 +82,16 @@ export interface DesignQuantities {
    * under, `areas` the slab areas' own names.
    */
   slabUnder: Counted & { names: string[]; areas: string[] }
-  /** Rooms with a floor finish: every enclosed room except garages and carports (room areas, inside the walls). */
+  /** Rooms with a floor finish: every enclosed room except garages, carports and courtyards (room areas, inside the walls). */
   finishes: Counted
   /**
-   * Spaces the walls enclose with no room in them yet (their areas, inside the walls): they have a
-   * floor to finish all the same. Missing in quantities made before it was counted.
+   * Spaces the walls enclose with no room in them yet, bar courtyards (their areas, inside the walls):
+   * they have a floor to finish all the same. Missing in quantities made before it was counted.
    */
   unroomed?: Counted
   /** Rooms with a fit-out of their own, by kind, with their names. */
   wet: Record<WetRoom, Counted & { names: string[] }>
-  /** The outside walls: the outline's perimeter times each level's height, less the openings in them (m, m²). */
+  /** The outside walls: the outline's perimeter and its courtyards' times each level's height, less the openings in them (m, m²). */
   walls: {
     perimeter: number
     gross: number
@@ -275,28 +274,6 @@ function openingOutside(o: Pick<Opening, 'offset' | 'width'>, w: Pick<Wall, 'a' 
   return false
 }
 
-/**
- * A level's courtyards: spaces its walls close in all round that are outside all the same, with
- * an outdoor area drawn in them (a lawn, a slab, a deck) and no room, or a room called a courtyard.
- */
-function courtyards(plan: Plan, levelId: string, faces: Face[], claimed: Set<string>): Face[] {
-  const out = new Set<Face>()
-  const roomed = new Set<Face>()
-  for (const r of plan.rooms) {
-    if (r.level !== levelId) continue
-    const f = faceAround(r.at, faces)
-    if (!f) continue
-    if (/courtyard/i.test(r.name)) out.add(f)
-    else roomed.add(f)
-  }
-  for (const a of plan.areas) {
-    if (claimed.has(a.id) || a.pts.length < 3 || (a.level !== levelId && !a.site) || areaKind(a) === 'driveway') continue
-    const f = faceAround(centroidOf(a.pts), faces)
-    if (f && !roomed.has(f)) out.add(f)
-  }
-  return [...out].filter(f => !roomed.has(f))
-}
-
 /** Is this wall between two parts of the house: this level's floor on one side, a level beside it on the other? */
 function betweenParts(w: Pick<Wall, 'a' | 'b' | 'thickness'>, own: (p: Vec2) => boolean, other: (p: Vec2) => boolean): boolean {
   const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1])
@@ -326,15 +303,16 @@ const SLAB_LEVEL_SHARE = 0.8
  * from their level's take their outline to the outside of their walls (as the earthworks leave the
  * ground natural under piers); the rest of the floor area is the level's own type.
  */
-function groundParts(plan: Plan, levelId: string, gross: number): { type: FloorTypeId; area: number }[] {
+function groundParts(plan: Plan, s: LevelSummary): { type: FloorTypeId; area: number }[] {
+  const levelId = s.level.id
   const own = levelBuildsAs(plan, levelId)
   if (own === 'framed') return []
   const levelType: FloorTypeId = own
   const faces = planarFaces(plan.walls.filter(w => w.level === levelId))
   const seen = new Set<Face>()
   const other = new Map<FloorTypeId, number>()
-  for (const r of plan.rooms) {
-    if (r.level !== levelId) continue
+  // A courtyard has no floor (and is off the level's area already).
+  for (const { room: r } of s.rooms.filter(x => !x.courtyard)) {
     const t = roomFloorType(plan, r)
     if (t === 'framed' || t === levelType) continue
     const f = faceAround(r.at, faces)
@@ -346,14 +324,14 @@ function groundParts(plan: Plan, levelId: string, gross: number): { type: FloorT
     )
     other.set(t, (other.get(t) ?? 0) + Math.abs(signedArea(ring)) - islandsArea(f, faces))
   }
-  const rest = Math.max(0, gross - [...other.values()].reduce((a, b) => a + b, 0))
+  const rest = Math.max(0, s.gross.area - [...other.values()].reduce((a, b) => a + b, 0))
   return [{ type: levelType, area: rest }, ...[...other].map(([type, area]) => ({ type, area }))].filter(p => p.area > 1e-9)
 }
 
 /** The floors built on the ground, their parts added up by type. */
 function groundFloors(plan: Plan, levels: ReturnType<typeof levelSummaries>): NonNullable<DesignQuantities['ground']> {
   const byType = new Map<FloorTypeId, number>()
-  for (const s of levels) for (const p of groundParts(plan, s.level.id, s.gross.area)) byType.set(p.type, (byType.get(p.type) ?? 0) + p.area)
+  for (const s of levels) for (const p of groundParts(plan, s)) byType.set(p.type, (byType.get(p.type) ?? 0) + p.area)
   const names = levels.map(s => s.level.name)
   return {
     level: levels[0].level.id,
@@ -518,10 +496,7 @@ export function designQuantities(
   for (const s of uppers) {
     let covered = 0
     for (const a of plan.areas) {
-      if (areaKind(a) !== 'slab' || claimed.has(a.id) || a.pts.length < 3) continue
-      const c = centroidOf(a.pts)
-      if (!s.gross.outlines.some(o => pointInPolygon(c[0], c[1], o))) continue
-      if (Math.abs(areaTopRL(plan, a) - floorRL(plan, s.level.id)) > AREA_STEP + 1e-6) continue
+      if (claimed.has(a.id) || !slabIsFloorOf(plan, a, s.level.id, s.gross.outlines)) continue
       claimed.add(a.id)
       covered += Math.abs(signedArea(a.pts))
       slabUnder.count++
@@ -549,7 +524,8 @@ export function designQuantities(
     for (const r of s.rooms) {
       // A second label in a space already named adds no floor.
       if (r.area === null || r.sameAs) continue
-      if (!roomIsGarage(r.room)) {
+      // A courtyard is outside: no floor finish.
+      if (!roomIsGarage(r.room) && !r.courtyard) {
         finishes.count++
         finishes.area += r.area
         finishes.ids.push(r.room.id)
@@ -568,7 +544,7 @@ export function designQuantities(
   const unroomed = counted()
   for (const s of summaries) {
     const faces = planarFaces(plan.walls.filter(w => w.level === s.level.id))
-    const taken = new Set(s.rooms.map(r => faceAround(r.room.at, faces)))
+    const taken = new Set([...s.rooms.map(r => faceAround(r.room.at, faces)), ...s.courtyards.map(c => c.face)])
     for (const f of faces) {
       if (f.area <= 0 || taken.has(f)) continue
       const inner = offsetPolygon(
@@ -632,14 +608,19 @@ export function designQuantities(
       return true
     }
     // Each face to its own top: up to a roof whose eaves sit above the ceiling, else the ceiling.
+    // The outline's, and each courtyard's, whose outside is inside its ring: `ccw` says the outside
+    // is to the right of the ring (outsideRun), `into` how far in from the ring the house is.
     const floor = floorRL(plan, s.level.id)
-    for (const ring of s.gross.outlines) {
-      const ccw = signedArea(ring) > 0
+    const rings = [
+      ...s.gross.outlines.map(ring => ({ ring, ccw: signedArea(ring) > 0, into: 0.05 })),
+      ...s.courtyards.map(c => ({ ring: c.ring, ccw: signedArea(c.ring) < 0, into: -0.05 })),
+    ]
+    for (const { ring, ccw, into } of rings) {
       for (let i = 0; i < ring.length; i++) {
         const p = ring[i]
         const q = ring[(i + 1) % ring.length]
         const len = Math.hypot(q[0] - p[0], q[1] - p[1])
-        const high = wallTopAt(plan, s.level.id, insideEdgeMid(ring, i)) - floor
+        const high = wallTopAt(plan, s.level.id, insideEdgeMid(ring, i, into)) - floor
         if (!others.length || len < 1e-9) {
           walls.perimeter += len
           walls.gross += len * high
@@ -654,8 +635,8 @@ export function designQuantities(
         if (blockOn) block.gross += outsideRun(p, q, ccw, high, floor, coverAt, onBlock).part
       }
     }
-    const faces = planarFaces(levelWalls)
-    const outside = outsideWallIds(faces)
+    const outside = outsideWallIds(planarFaces(levelWalls))
+    for (const c of s.courtyards) for (const w of c.face.walls) outside.add(w)
     const outer = new Set(outside)
     if (others.length) {
       const own = (p: Vec2) => s.gross.outlines.some(r => pointInPolygon(p[0], p[1], r))
@@ -667,8 +648,7 @@ export function designQuantities(
     // outside this level's outline, or in a courtyard its walls close in, and not against a split
     // level beside it, unless it sits wholly above that level's ceiling. What other storeys over
     // or under it do makes no difference.
-    const yards = courtyards(plan, s.level.id, faces, claimed)
-    const inside = (p: Vec2) => s.gross.outlines.some(r => pointInPolygon(p[0], p[1], r)) && !yards.some(f => pointInPolygon(p[0], p[1], f.pts))
+    const inside = (p: Vec2) => s.gross.outlines.some(r => pointInPolygon(p[0], p[1], r)) && !s.courtyards.some(c => pointInPolygon(p[0], p[1], c.ring))
     for (const o of plan.openings) {
       const w = levelWalls.find(x => x.id === o.wall)
       if (!w) continue

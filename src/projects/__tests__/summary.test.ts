@@ -51,6 +51,21 @@ describe('the numbers on a project card', () => {
     expect(totalFloorArea(plan)).toBeCloseTo(perLevel[0] + perLevel[1], 9)
   })
 
+  it('leaves out a courtyard the walls close in, as the Areas panel does', () => {
+    const plan = garageFloor()
+    // A 10 × 8 m box of 300 mm walls with a 4 × 3 m space in it, joined by a stud wall, with a lawn in it.
+    const ring = (id: string, x0: number, y0: number, x1: number, y1: number) => {
+      const c: [number, number][] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+      return c.map((a, i) => ({ id: `${id}${i}`, level: 'level_ground', a, b: c[(i + 1) % 4], thickness: 0.3, kind: 'external' as const }))
+    }
+    plan.walls = [...ring('w', 0, 0, 10, 8), ...ring('y', 3, 3, 7, 6), { id: 'link', level: 'level_ground', a: [3, 3], b: [3, 0], thickness: 0.11, kind: 'internal' }]
+    plan.openings = []
+    plan.rooms = [{ id: 'r', level: 'level_ground', name: 'Living', at: [1, 4] }]
+    plan.areas = [{ id: 'lawn', level: 'level_ground', name: 'Lawn', kind: 'garden', pts: [[3.5, 3.5], [6.5, 3.5], [6.5, 5.5], [3.5, 5.5]] }]
+    // 10.3 × 8.3 less 3.7 × 2.7 to the courtyard side of its walls.
+    expect(totalFloorArea(plan)).toBeCloseTo(10.3 * 8.3 - 3.7 * 2.7, 9)
+  })
+
   it('leave out what isn’t known yet', () => {
     expect(projectNumbers(null, null)).toEqual({ siteArea: null, floorArea: null, ffl: null })
   })
