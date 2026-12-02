@@ -8,6 +8,7 @@
 
 import { createStore, del, get, set, type UseStore } from 'idb-keyval'
 import { create } from 'zustand'
+import { useOffline } from '../offline/state'
 import { compose, type Affine } from '../site/align'
 import type { Vec2 } from '../lib/geom'
 import { gridToMga, mgaToGrid } from './fit'
@@ -227,10 +228,20 @@ interface PhotoState {
   photo: ShownPhoto | null
   /** The key being fetched now. */
   loading: string | null
+  /** The key that last failed (offline, or the service down), and when (ms): it isn't asked for again straight away. */
   failed: string | null
+  failedAt: number
 }
 
-export const useGroundPhoto = create<PhotoState>(() => ({ photo: null, loading: null, failed: null }))
+export const useGroundPhoto = create<PhotoState>(() => ({ photo: null, loading: null, failed: null, failedAt: 0 }))
+
+/** A photo that failed is tried again after this long (ms), or as soon as the browser is back online. */
+export const RETRY_MS = 60000
+
+// Back online: what failed while offline is worth asking for again (src/map/aerialGround.ts asks).
+useOffline.subscribe((s, prev) => {
+  if (s.online && !prev.online) useGroundPhoto.setState({ failed: null })
+})
 
 let job: AbortController | null = null
 
@@ -239,7 +250,7 @@ export async function ensureGroundPhoto(projectId: string, place: MapPlace, orig
   const plan = photoPlan(place, origin, box)
   const s = useGroundPhoto.getState()
   if (s.photo?.key === plan.key) return s.photo
-  if (s.loading === plan.key || s.failed === plan.key) return null
+  if (s.loading === plan.key || (s.failed === plan.key && Date.now() - s.failedAt < RETRY_MS)) return null
   job?.abort()
   const ctrl = new AbortController()
   job = ctrl
@@ -252,14 +263,14 @@ export async function ensureGroundPhoto(projectId: string, place: MapPlace, orig
     }
     if (ctrl.signal.aborted) return null
     if (!blob) {
-      useGroundPhoto.setState({ loading: null, failed: plan.key })
+      useGroundPhoto.setState({ loading: null, failed: plan.key, failedAt: Date.now() })
       return null
     }
     const photo = { key: plan.key, box, blob }
     useGroundPhoto.setState({ photo, loading: null })
     return photo
   } catch {
-    if (!ctrl.signal.aborted) useGroundPhoto.setState({ loading: null, failed: plan.key })
+    if (!ctrl.signal.aborted) useGroundPhoto.setState({ loading: null, failed: plan.key, failedAt: Date.now() })
     return null
   } finally {
     if (job === ctrl) job = null
@@ -270,5 +281,5 @@ export async function ensureGroundPhoto(projectId: string, place: MapPlace, orig
 export function clearGroundPhoto() {
   job?.abort()
   job = null
-  useGroundPhoto.setState({ photo: null, loading: null, failed: null })
+  useGroundPhoto.setState({ photo: null, loading: null, failed: null, failedAt: 0 })
 }

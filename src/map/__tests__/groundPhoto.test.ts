@@ -3,12 +3,14 @@
 
 import 'fake-indexeddb/auto'
 import { createStore } from 'idb-keyval'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyAffine } from '../../site/align'
 import { gridToMga } from '../fit'
 import { fromMga, tileXY } from '../geo'
 import type { MapPlace } from '../model'
-import { clearGroundPhoto, ensureGroundPhoto, keepPhoto, keptPhoto, paintPhoto, photoPlan, setPhotoDb, useGroundPhoto, type PaintContext, type PhotoPainter } from '../groundPhoto'
+import { clearGroundPhoto, ensureGroundPhoto, keepPhoto, keptPhoto, paintPhoto, photoPlan, RETRY_MS, setPhotoDb, useGroundPhoto, type PaintContext, type PhotoPainter } from '../groundPhoto'
+import { useOffline } from '../../offline/state'
+import { removePlace, useMap } from '../store'
 
 const place: MapPlace = {
   version: 1,
@@ -126,5 +128,49 @@ describe('kept for each project', () => {
     expect(again.drawn.length).toBe(0)
     expect(await kept!.blob.text()).toBe(await shown!.blob.text())
     expect(useGroundPhoto.getState().photo?.key).toBe(kept!.key)
+  })
+})
+
+describe('a photo that failed', () => {
+  const box3 = { ...box, x1: 24 }
+  /** Offline: every tile fails. */
+  const offline = () => fakePainter(new Set(photoPlan(place, origin, box3).tiles.map(t => t.url)))
+
+  beforeEach(() => {
+    setPhotoDb(createStore(`photos-${Math.random()}`, 'photos'))
+    clearGroundPhoto()
+  })
+  afterEach(() => {
+    setPhotoDb(null)
+    vi.restoreAllMocks()
+  })
+
+  it('isn’t asked for again straight away, but is after a minute', async () => {
+    expect(await ensureGroundPhoto('p1', place, origin, box3, offline().painter)).toBeNull()
+    expect(useGroundPhoto.getState().failed).toBe(photoPlan(place, origin, box3).key)
+    const online = fakePainter()
+    expect(await ensureGroundPhoto('p1', place, origin, box3, online.painter)).toBeNull()
+    expect(online.drawn).toHaveLength(0)
+    // A minute on: asked for again (before, never until a reload).
+    const now = Date.now()
+    vi.spyOn(Date, 'now').mockReturnValue(now + RETRY_MS + 1)
+    expect(await ensureGroundPhoto('p1', place, origin, box3, online.painter)).not.toBeNull()
+    expect(online.drawn.length).toBeGreaterThan(0)
+  })
+
+  it('is asked for again as soon as the browser is back online', async () => {
+    useOffline.setState({ online: false })
+    expect(await ensureGroundPhoto('p1', place, origin, box3, offline().painter)).toBeNull()
+    useOffline.setState({ online: true })
+    const online = fakePainter()
+    expect(await ensureGroundPhoto('p1', place, origin, box3, online.painter)).not.toBeNull()
+    expect(online.drawn.length).toBeGreaterThan(0)
+  })
+
+  it('is forgotten when the block comes off the map', async () => {
+    expect(await ensureGroundPhoto('p1', place, origin, box3, offline().painter)).toBeNull()
+    useMap.setState({ place })
+    removePlace()
+    expect(useGroundPhoto.getState()).toMatchObject({ photo: null, failed: null })
   })
 })

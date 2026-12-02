@@ -6,6 +6,7 @@ import { councilFromMap } from '../checks/settings'
 import { showToast } from '../safety/store'
 import type { Vec2 } from '../lib/geom'
 import { demPlace, type DemBlock } from './demSite'
+import { clearGroundPhoto } from './groundPhoto'
 import { errorsOf, fitBoundary, nudgeFit, type GridFit } from './fit'
 import { toMga, zoneOf } from './geo'
 import { MAP_KIND, normalizeMapPlace, type MapPlace } from './model'
@@ -50,6 +51,8 @@ export function startMapRecords() {
   save = registerRecordKind<MapPlace | null>(MAP_KIND, value => {
     void flushMap()
     reader?.abort()
+    // Another project's photo (or its failure) has nothing to do with this one.
+    clearGroundPhoto()
     applying = true
     try {
       useMap.setState({ place: normalizeMapPlace(value), reading: false, error: null })
@@ -127,6 +130,7 @@ export function removePlace() {
   const p = useMap.getState().place
   if (!p) return
   reader?.abort()
+  clearGroundPhoto()
   useMap.setState({ place: null, reading: false, error: null })
   showToast({ text: 'Taken off the map.', undo: () => useMap.setState({ place: p }) })
 }
