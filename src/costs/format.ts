@@ -3,7 +3,8 @@
 //
 // Money is written one of two ways, by this rule (LD-27, AX-35):
 // - In the estimate's own working (Costs: its headline, lines, totals, quotes and rates, and the
-//   CSV) amounts are whole dollars with thousands commas, `money`, so the lines add up by hand.
+//   CSV) amounts are whole dollars with thousands commas, `money`, each rounded on its own, so a
+//   total can be a dollar or two off the sum of its lines (only bridgeSteps evens its rows out).
 // - Wherever a total is quoted at a glance (the strip in every area, Costs' own included, the
 //   Overview, the phone's sheet, Check everything, and the cross-check's range) it is rounded to
 //   three figures, `shortMoney`: "$561k", "$1.06M". A hover on the Costs strip gives the dollars.

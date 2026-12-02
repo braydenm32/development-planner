@@ -1339,7 +1339,7 @@ export function AboutCostsSection() {
       </p>
       <h3>How amounts are written</h3>
       <p className="small">
-        In the estimate, the quotes and the CSV, amounts are whole dollars, so the lines add up. Where the total is quoted at a glance (the strip, the Overview, the cross-check) it
+        In the estimate, the quotes and the CSV, amounts are whole dollars, each rounded on its own, so a total can be a dollar or two off the sum of its lines. Where the total is quoted at a glance (the strip, the Overview, the cross-check) it
         is rounded to three figures: $561k, $1.06M.
       </p>
       <h3>Council and government fees</h3>
