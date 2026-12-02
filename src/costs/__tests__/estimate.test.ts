@@ -302,7 +302,7 @@ describe('quotes', () => {
   it('stay put when a material choice changes the rate under them', () => {
     const x = estimate(quantities(), { ...data, choices: { ...data.choices, windows: 'double' } })
     expect(line(x, 'windows')).toMatchObject({ amount: 3500, estimate: 4 * R('win-double') })
-    expect(choiceDeltas(quantities(), data, CDC).windows.double).toBeCloseTo(0, 6)
+    expect(choiceDeltas(quantities(), data, CDC).windows.double.total).toBeCloseTo(0, 6)
   })
 
   it('take the council’s own figure in place of a rough council or government fee', () => {
@@ -362,20 +362,20 @@ describe('material choices', () => {
   const onTop = (1 + MARGIN) * LEVIED * (1 + CONTINGENCY)
 
   it('show what each other option adds or saves, with the margin and contingency on top', () => {
-    expect(d.walls.brick).toBe(0)
-    expect(d.walls.weatherboard).toBeCloseTo(100 * (R('wall-weatherboard') - R('wall-brick')) * onTop, 6)
-    expect(d.walls['fibre-cement']).toBeCloseTo(100 * (R('wall-fibre-cement') - R('wall-brick')) * onTop, 6)
-    expect(d.frame.steel).toBeCloseTo(100 * (R('frame-steel') - R('frame-timber')) * onTop, 6)
-    expect(d.roof.terracotta).toBeCloseTo(120 * (R('roof-terracotta') - R('roof-colorbond')) * onTop, 6)
-    expect(d.windows.timber).toBeCloseTo(4 * (R('win-timber') - R('win-aluminium')) * onTop, 6)
-    expect(d.walls.weatherboard).toBeLessThan(0)
-    expect(d.frame.steel).toBeGreaterThan(0)
+    expect(d.walls.brick.total).toBe(0)
+    expect(d.walls.weatherboard.total).toBeCloseTo(100 * (R('wall-weatherboard') - R('wall-brick')) * onTop, 6)
+    expect(d.walls['fibre-cement'].total).toBeCloseTo(100 * (R('wall-fibre-cement') - R('wall-brick')) * onTop, 6)
+    expect(d.frame.steel.total).toBeCloseTo(100 * (R('frame-steel') - R('frame-timber')) * onTop, 6)
+    expect(d.roof.terracotta.total).toBeCloseTo(120 * (R('roof-terracotta') - R('roof-colorbond')) * onTop, 6)
+    expect(d.windows.timber.total).toBeCloseTo(4 * (R('win-timber') - R('win-aluminium')) * onTop, 6)
+    expect(d.walls.weatherboard.total).toBeLessThan(0)
+    expect(d.frame.steel.total).toBeGreaterThan(0)
   })
 
   it('scale the fit-out with the finish', () => {
     const fitout = 4 * R('win-aluminium') + R('door-external') + 2 * R('door-internal') + 100 * R('linings') + 100 * R('fix-out') + 80 * R('floor-finishes') + R('kitchen') + R('bathroom') + 100 * R('electrical') + R('window-coverings')
-    expect(d.finish.high).toBeCloseTo(fitout * (FINISH_LEVELS.high - 1) * onTop, 6)
-    expect(d.finish.basic).toBeCloseTo(fitout * (FINISH_LEVELS.basic - 1) * onTop, 6)
+    expect(d.finish.high.total).toBeCloseTo(fitout * (FINISH_LEVELS.high - 1) * onTop, 6)
+    expect(d.finish.basic.total).toBeCloseTo(fitout * (FINISH_LEVELS.basic - 1) * onTop, 6)
     const high = estimate(q, { ...data, choices: { ...data.choices, finish: 'high' } })
     expect(line(high, 'linings').rate).toBeCloseTo(R('linings') * FINISH_LEVELS.high, 9)
     // a rate the finish doesn't touch doesn't move
