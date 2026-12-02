@@ -9,6 +9,7 @@ import type { CheckTree, Pathway } from '../checks/types'
 import { checksFor } from '../checks/checksOf'
 import { feeContextOf } from '../costs/govFees'
 import { estimate, NO_SITE_WORKS, type SiteWorks } from '../costs/estimate'
+import { takeoffsFor } from '../costs/takeoff'
 import { landQuantities } from '../landscape/calc'
 import { landFactsOf } from '../landscape/facts'
 import type { CostsData } from '../costs/model'
@@ -87,8 +88,10 @@ export function optionNumbers(
   const land = plan.landscape?.length ? landFactsOf({ landscape: plan.landscape }, survey, earth.result.grid ?? terrain.grid) : []
   // The trees marked for removal too; the decks' height over the same finished ground.
   const grid = earth.result.grid ?? terrain.grid
+  const q = { ...designQuantities(plan, r, walls, impliedTotals(impliedWalls(survey, earth)), { grid, origin: survey.origin }), landscape: landQuantities(land) }
+  // With each trade's take-off, as the estimate has them (src/costs/useEstimate.ts quantitiesFor).
   const est = estimate(
-    { ...designQuantities(plan, r, walls, impliedTotals(impliedWalls(survey, earth)), { grid, origin: survey.origin }), landscape: landQuantities(land) },
+    { ...q, takeoff: takeoffsFor(plan, q) },
     costs,
     feeContextOf(plan),
     ctx.site ?? NO_SITE_WORKS,

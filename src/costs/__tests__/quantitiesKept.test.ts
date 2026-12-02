@@ -13,6 +13,7 @@ import type { Plan } from '../../plan/model'
 import { earthFrom, earthInputs, type Earth } from '../../plan/useEarthworks'
 import { readSite } from '../../safety/files'
 import { parseProjectFile } from '../../share/project'
+import { takeoffsFor } from '../takeoff'
 import { quantitiesFor } from '../useEstimate'
 
 const opened = parseProjectFile(exampleProjectText())
@@ -23,7 +24,8 @@ const earthOf = (p: Plan) => earthFrom(terrain.grid, survey.boundary, earthInput
 function afresh(plan: Plan, earth: Earth) {
   const grid = earth.result.grid
   const land = plan.landscape?.length ? landFactsOf({ landscape: plan.landscape }, survey, grid) : []
-  return { ...designQuantities(plan, earth.platforms.length ? earth.result : null, retainingProfiles(structuredClone(plan), survey.origin, grid), impliedTotals(impliedWalls(survey, earth)), { grid, origin: survey.origin }), landscape: landQuantities(land) }
+  const q = { ...designQuantities(plan, earth.platforms.length ? earth.result : null, retainingProfiles(structuredClone(plan), survey.origin, grid), impliedTotals(impliedWalls(survey, earth)), { grid, origin: survey.origin }), landscape: landQuantities(land) }
+  return { ...q, takeoff: takeoffsFor(plan, q) }
 }
 
 describe('the design’s quantities, kept', () => {

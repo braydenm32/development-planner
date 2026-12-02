@@ -27,8 +27,13 @@ interface CostsStore {
   opened: Pointed | null
   /** The estimate's groups that are open. */
   open: GroupId[]
-  /** A rate asked for from a line (its rate, or Change rates): More › Rates opens at it, then clears it. */
-  rateAt: RateId | null
+  /** The built-up lines opened to what they are made of, by line id: none to start. */
+  made: string[]
+  /**
+   * A rate asked for from a line (its rate, or Change rates): More › Rates opens at it, then clears
+   * it. A built-up line asks for its trade's prices instead, as `trade:<id>`.
+   */
+  rateAt: RateId | `trade:${string}` | null
 
   commit: (fn: (d: CostsData) => CostsData) => void
   undo: () => void
@@ -36,6 +41,7 @@ interface CostsStore {
   /** A project's costs, as it opens: no undo history from another project. */
   load: (d: CostsData) => void
   toggleGroup: (g: GroupId) => void
+  toggleMade: (line: string) => void
 }
 
 const HISTORY = 100
@@ -48,6 +54,7 @@ export const useCosts = create<CostsStore>((set, get) => ({
   hover: null,
   opened: null,
   open: [],
+  made: [],
   rateAt: null,
 
   commit: fn => {
@@ -68,6 +75,7 @@ export const useCosts = create<CostsStore>((set, get) => ({
   },
   load: data => set({ data, past: [], future: [], hover: null, opened: null }),
   toggleGroup: g => set(s => ({ open: s.open.includes(g) ? s.open.filter(x => x !== g) : [...s.open, g] })),
+  toggleMade: line => set(s => ({ made: s.made.includes(line) ? s.made.filter(x => x !== line) : [...s.made, line] })),
 }))
 
 /** What the plan points out now: the line under the pointer, else the one opened. */

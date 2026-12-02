@@ -10,7 +10,9 @@
 
 import { CAVEAT_LINE } from '../legal/caveat'
 import { areaById, TAB_PARTS } from '../nav/menu'
+import type { Component } from './buildup'
 import type { CostLine, Estimate } from './estimate'
+import { priceUnitText } from './prices'
 import { CHOICES, FINISH_GUIDE_SOURCE, finishGuide, NOT_COUNTED, type Unit } from './rates'
 
 const commas = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
@@ -33,11 +35,16 @@ export function shortMoney(n: number): string {
 /** "+$2,218" or "−$3,812": what a choice adds or saves. */
 export const delta = (n: number) => (Math.round(n) >= 0 ? `+${money(n)}` : money(n))
 
-/** A rate: "$750/m²", "$1,600 each", "$9,500". */
-export function rateText(rate: number, unit: Unit): string {
-  if (unit === 'item') return money(rate)
-  if (unit === 'each' || unit === 'room') return `${money(rate)} ${unit === 'room' ? 'a room' : 'each'}`
-  return `${money(rate)}/${unit === 'm² face' ? 'm²' : unit}`
+/**
+ * A rate: "$750/m²", "$1,600 each", "$9,500". A line built up from what it is made of has no round
+ * rate (it is the line's estimate over its quantity), so a small one shows its cents ("$55.65/m²")
+ * and quantity × rate still comes to the amount beside it.
+ */
+export function rateText(rate: number, unit: Unit, builtUp = false): string {
+  const m = builtUp && Math.abs(rate) < 1000 && Math.round(rate) !== rate ? `$${rate.toFixed(2)}` : money(rate)
+  if (unit === 'item') return m
+  if (unit === 'each' || unit === 'room') return `${m} ${unit === 'room' ? 'a room' : 'each'}`
+  return `${m}/${unit === 'm² face' ? 'm²' : unit}`
 }
 
 /** A quantity: "11.20 m²", "226.0 m³", "3 each"; empty for a lump sum. */
@@ -47,6 +54,21 @@ export function qtyText(l: Pick<CostLine, 'qty' | 'unit' | 'dp'>): string {
   if (l.unit === 'each') return `${n} each`
   if (l.unit === 'room') return `${n} ${l.qty === 1 ? 'room' : 'rooms'}`
   return `${n} ${l.unit}`
+}
+
+/** A component's quantity: "12.34 thousand", "3 each", "$4,567 of materials" for a share. */
+export function partQty(c: Pick<Component, 'qty' | 'unit'>): string {
+  if (c.unit === 'share') return `${money(c.qty)} of materials`
+  const n = c.unit === 'each' ? String(Math.round(c.qty * 100) / 100) : c.qty < 10 ? c.qty.toFixed(2) : c.qty.toFixed(1)
+  return `${n} ${c.unit === 'thousand' ? 'thousand' : c.unit === 'bag' ? (c.qty === 1 ? 'bag' : 'bags') : c.unit}`
+}
+
+/** A component's price: "$1,725 a thousand", "$0.45 each", "$3.50/m²", "5%". */
+export function partPrice(c: Pick<Component, 'price' | 'unit'>): string {
+  if (c.unit === 'share') return `${Number((c.price * 100).toFixed(1))}%`
+  const m = c.price < 100 && Math.round(c.price) !== c.price ? `$${c.price.toFixed(2)}` : money(c.price)
+  const u = priceUnitText(c.unit)
+  return u.startsWith('/') ? `${m}${u}` : `${m} ${u}`
 }
 
 /** A quote's date, as "8 Nov 2026". */
@@ -131,20 +153,38 @@ export function estimateCsv(e: Estimate, name: string, asAt: string): string {
   const head = ['Group', 'Item', 'Where the quantity comes from', 'Quantity', 'Unit', 'Rate ($)', 'Estimate ($)', 'Quote ($)', 'Quote from', 'Amount ($)', ...(ob ? ['Materials and fees ($)', 'Labour ($)'] : [])]
   const rows: (string | number)[][] = [head]
   for (const g of e.groups) {
-    for (const l of g.lines)
+    for (const l of g.lines) {
       rows.push([
         g.label,
         l.label,
         l.missing ?? l.from,
         l.unit === 'item' ? '' : l.qty.toFixed(l.dp),
         l.unit === 'item' ? '' : l.unit,
-        l.rate === null ? '' : dollars(l.rate),
+        // A built-up line's rate is its estimate over its quantity: to the cent when small, so the row multiplies out.
+        l.rate === null ? '' : l.parts && l.rate < 1000 ? String(Number(l.rate.toFixed(2))) : dollars(l.rate),
         dollars(l.estimate),
         l.quote && !l.byGroup ? dollars(l.quote.amount) : '',
         l.byGroup ? `Its share of ${g.label.toLowerCase()}’s quote${l.quote!.from ? ` from ${l.quote!.from}` : ''}` : (l.quote?.from ?? ''),
         dollars(l.amount),
         ...(ob ? [dollars(l.materials), dollars(l.labour)] : []),
       ])
+      // What a built-up line is made of, a row each under it: quantity, unit and price, its amount
+      // in words, and the money columns left empty so they still add up to the lines and totals.
+      for (const c of l.parts ?? [])
+        rows.push([
+          g.label,
+          `– ${c.label}`,
+          `Part of the line above, ${c.kind}: ${money(c.amount)}`,
+          c.unit === 'share' ? dollars(c.qty) : String(Math.round(c.qty * 100) / 100),
+          c.unit === 'share' ? '$ of materials' : c.unit,
+          c.unit === 'share' ? partPrice(c) : String(Math.round(c.price * 100) / 100),
+          '',
+          '',
+          '',
+          '',
+          ...(ob ? ['', ''] : []),
+        ])
+    }
     rows.push([g.label, `${g.label} total`, '', '', '', '', '', '', '', dollars(g.total), ...(ob ? ['', ''] : [])])
   }
   const blank = head.map(() => '')

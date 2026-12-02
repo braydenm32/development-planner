@@ -53,11 +53,12 @@ describe('Review › Estimate', () => {
   const html = renderToStaticMarkup(<EstimateTab />)
 
   it('has one headline, and the other figure as a cross-check that says what to make of it (HO-08)', () => {
-    // With the lines corrected one by one in December 2026 the example's house comes a little under
-    // the guide for a new house at a mid finish (its low end, $3,000 per m²): the honest answer, and
-    // the sentence says what to make of it.
+    // Priced from what each trade is made of (December 2026), the example's house comes under the
+    // guide for a new house at a mid finish (its low end, $3,000 per m²): a build-up counts only
+    // what it names. The sentence says what to make of that.
     expect(e.against).toBe('under')
-    expect(e.housePerM2!).toBeLessThan(3000)
+    expect(e.housePerM2!).toBeGreaterThan(2700)
+    expect(e.housePerM2!).toBeLessThan(2900)
     expect(html).toContain(`<div class="ce-big tnum">${money(e.total)}</div>`)
     expect(html.split('ce-big').length - 1).toBe(1)
     const t = text(html)
@@ -120,10 +121,11 @@ describe('rates within reach', () => {
     setCosts({ open: ['site', 'openings'] })
     const html = renderToStaticMarkup(<EstimateTab />)
     expect(text(html)).toContain('Change rates')
-    // Every priced line in an open group has its rate as a button, an allowance's as "rate".
+    // Every priced line in an open group has its rate as a button, an allowance's as "rate"; a line
+    // built up from what it is made of (windows and doors) opens its prices instead.
     const rows = html.split('<div role="row" class="ce-ln-main">').slice(1)
     expect(rows.length).toBeGreaterThan(4)
-    for (const r of rows) expect(r).toMatch(/<span role="cell" class="ce-rate tnum( item)?"><button class="ce-rate-link" title="Change this rate"/)
+    for (const r of rows) expect(r).toMatch(/<span role="cell" class="ce-rate tnum( item)?"><button class="ce-rate-link" title="(Change this rate|Change the prices it’s made of)"/)
     expect(html).toMatch(/<span role="cell" class="ce-rate tnum item"><button[^>]*>rate<\/button>/)
   })
 })

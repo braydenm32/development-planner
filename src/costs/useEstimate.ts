@@ -12,6 +12,7 @@ import { landFactsOf } from '../landscape/facts'
 import type { Loaded } from '../shell/useSite'
 import { useSiteFeatures } from '../site/store'
 import { estimate, siteWorksOf, type Estimate, type SiteWorks } from './estimate'
+import { takeoffsFor } from './takeoff'
 import { feeContextOf, type FeeContext } from './govFees'
 import { useCosts } from './store'
 
@@ -38,7 +39,9 @@ export function quantitiesFor(plan: Plan, survey: Survey, terrain: Terrain, eart
   const implied = impliedTotals(impliedWalls(survey, earth))
   // Paths, steps, beds and fences on the finished ground, each with lines of its own (src/landscape).
   const land = plan.landscape?.length ? landFactsOf({ landscape: plan.landscape }, survey, grid) : []
-  const out = { ...designQuantities(plan, result, walls, implied, { grid, origin: survey.origin }), landscape: landQuantities(land) }
+  const q = { ...designQuantities(plan, result, walls, implied, { grid, origin: survey.origin }), landscape: landQuantities(land) }
+  // What each trade's build-up counts, for the lines priced from what they are made of.
+  const out = { ...q, takeoff: takeoffsFor(plan, q) }
   lastQuantities = { plan, survey, terrain, earth, out }
   return out
 }

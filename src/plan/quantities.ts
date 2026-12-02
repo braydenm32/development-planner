@@ -7,6 +7,7 @@
 
 import type { EarthworksResult } from '../lib/earthworks'
 import type { LandQuantities } from '../landscape/calc'
+import type { Takeoffs } from '../costs/takeoff'
 import { centroidOf, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { levelBuildsAs, roomFloorType, type FloorTypeId } from './floorTypes'
 import { faceAround, levelsBeside, offsetPolygon, planarFaces, type Face } from './geometry'
@@ -136,6 +137,26 @@ export interface DesignQuantities {
   impliedRetaining?: ImpliedTotals | null
   /** Paths, outdoor steps, garden beds and fences, and their own cut and fill (src/landscape/calc.ts). Missing or null with none. */
   landscape?: LandQuantities | null
+  /**
+   * Each opening whose area comes off the outside walls' (walls.openings): its width, the height
+   * of it that is in its wall, and whether its wall is masonry. Missing in quantities made before it.
+   */
+  outsideOpenings?: OutsideOpening[]
+  /**
+   * What each trade's materials build-up counts (src/costs/takeoff), added for the estimate only
+   * (src/costs/useEstimate.ts quantitiesFor). Missing: every line is priced at its flat rate.
+   */
+  takeoff?: Takeoffs | null
+}
+
+/** An opening in an outside wall, as the materials build-up counts it (m). */
+export interface OutsideOpening {
+  id: string
+  kind: Opening['kind']
+  width: number
+  /** The part of its height that is in its wall. */
+  height: number
+  masonry: boolean
 }
 
 /** The part of an opening that is in its wall: no higher than the wall (m²). */
@@ -551,6 +572,7 @@ export function designQuantities(
   const internalDoors = counted()
   const garageDoors = { ...counted(), sizes: [] as [number, number][] }
   const stackers = counted()
+  const outsideOpenings: OutsideOpening[] = []
   for (const s of summaries) {
     const height = s.level.height
     const levelWalls = plan.walls.filter(w => w.level === s.level.id)
@@ -622,6 +644,7 @@ export function designQuantities(
       if (out && outer.has(w.id)) {
         walls.openings += a
         if (isMasonryWall(w)) masonry.openings += a
+        if (a > 0) outsideOpenings.push({ id: o.id, kind: o.kind, width: o.width, height: a / o.width, masonry: isMasonryWall(w) })
       }
       const add = (c: Counted) => {
         c.count++
@@ -707,5 +730,6 @@ export function designQuantities(
     earth: earth ? { cut: earth.cut, fill: earth.fill, net: earth.cut - earth.fill, topsoil: topsoilStrip(plan, earth.grid) } : null,
     retaining: retain,
     impliedRetaining: implied,
+    outsideOpenings,
   }
 }

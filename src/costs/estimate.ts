@@ -11,6 +11,10 @@ import { BULKING, looseVolume, SLEEPER_MAX_RETAINED } from '../plan/builderDefau
 import { contribution, DA_FEE_YEAR, daFee, LSL, longServiceLevy, NO_FEE_CONTEXT, type FeeContext } from './govFees'
 import type { CostsData, Quote, Who } from './model'
 import { BALUSTRADE_OVER } from '../plan/quantities'
+import { tradeOf, type Component } from './buildup'
+import { priceFor, priceInfo, type TradeId } from './prices'
+import { assumedNote, tiledFloors } from './buildup/wetrooms'
+import type { WetroomsTakeoff } from './takeoff/wetrooms'
 import { CHOICE_GROUPS, CHOICES, choiceRate, finishFactor, finishGuide, finishLevel, GROUPS, HOUSE_GROUPS, MASONRY_CHOICE, RANGE, rateInfo, STAIR_FULL_FLIGHT, STAIR_LEAST_RISE, WORKS_GROUPS, type ChoiceGroup, type FinishLevel, type GroupId, type RateId, type Unit } from './rates'
 
 /** What a line measures, to point out on the plan. */
@@ -61,6 +65,15 @@ export interface CostLine {
   link?: { label: string; at: string } | null
   /** A share of other lines (margin, contingency): it can't be quoted. */
   computed: boolean
+  /**
+   * Built up from what it is made of (src/costs/buildup): its components, which add up to its
+   * estimate. Its rate is then the estimate over the quantity, and its materials share theirs.
+   */
+  parts?: Component[]
+  /** The trade that builds it up, where one does (its prices are in More › Rates under it). */
+  trade?: TradeId
+  /** A trade would build it up, but the project changed its flat rate: that rate is used instead. */
+  ownRate?: boolean
 }
 
 export interface CostGroup {
@@ -194,8 +207,27 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     o: { label?: string; from: string; dp?: number; target?: Target | null; at?: string | null; missing?: string | null; link?: CostLine['link'] },
   ) => {
     const info = rateInfo(rateId)
-    const rate = rateFor(data, rateId) * (info.finish ? finish : 1)
-    const est = qty * rate
+    let rate = rateFor(data, rateId) * (info.finish ? finish : 1)
+    let est = qty * rate
+    let share: number = info.materials
+    // Built up from what it is made of, where a trade does it and has something to count; a flat
+    // rate the project changed itself wins.
+    const trade = tradeOf(rateId)
+    const takeoff = trade ? q.takeoff?.[trade.id] : null
+    let built: Pick<CostLine, 'parts' | 'trade' | 'ownRate'> = {}
+    if (trade && takeoff != null && qty > 0) {
+      if (data.rates[rateId] !== undefined) built = { trade: trade.id, ownRate: true }
+      else {
+        const price = (pid: string) => priceFor(data, pid) * (priceInfo(pid)?.finish ? finish : 1)
+        const parts = trade.build({ line: id, rate: rateId, qty, choices: data.choices, price }, takeoff)
+        if (parts?.length) {
+          est = parts.reduce((t, c) => t + c.amount, 0)
+          rate = est / qty
+          share = est > 0 ? parts.filter(c => c.kind === 'materials').reduce((t, c) => t + c.amount, 0) / est : info.materials
+          built = { parts, trade: trade.id }
+        }
+      }
+    }
     const quote = data.quotes[id] ?? null
     const amount = quote ? quote.amount : est
     lines.push({
@@ -211,14 +243,15 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       estimate: est,
       quote,
       amount,
-      share: info.materials,
-      materials: amount * info.materials,
-      labour: amount * (1 - info.materials),
+      share,
+      materials: amount * share,
+      labour: amount * (1 - share),
       target: o.target ?? null,
       at: o.at ?? null,
       missing: o.missing ?? null,
       ...(o.link ? { link: o.link } : {}),
       computed: false,
+      ...built,
     })
   }
   // A quote for a whole group goes on its lines that have no quote of their own, each its share by its estimate.
@@ -473,11 +506,15 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   // Spaces with no room in them yet have a floor to finish too.
   const spare = q.unroomed?.count ? q.unroomed : null
   const spaces = spare ? `${plural(spare.count, 'space')} with no room yet` : ''
-  add('floor-finishes', 'floor-finishes', q.finishes.area + (spare?.area ?? 0), {
+  // The bathrooms, toilets and laundries built up from their fit-out have their floors tiled there.
+  const wetTakeoff = q.takeoff?.wetrooms as WetroomsTakeoff | null | undefined
+  const tiled = tiledFloors(wetTakeoff, data)
+  const tiledWords = tiled.count ? ` and the ${tiled.count === 1 ? 'wet room' : `${tiled.count} wet rooms`} tiled on ${tiled.count === 1 ? 'its' : 'their'} own line` : ''
+  add('floor-finishes', 'floor-finishes', (tiled.count ? Math.max(0, q.finishes.area - tiled.area) : q.finishes.area) + (spare?.area ?? 0), {
     label: 'Floor finishes',
-    from: q.finishes.count ? `Rooms, except a garage${spare ? `, and ${spaces}` : ''}` : spare ? cap(spaces) : 'From Rooms & areas',
+    from: q.finishes.count ? `Rooms, except a garage${tiledWords}${spare ? `, and ${spaces}` : ''}` : spare ? cap(spaces) : 'From Rooms & areas',
     dp: 2,
-    target: { kind: 'rooms', ids: q.finishes.ids },
+    target: { kind: 'rooms', ids: tiled.count ? q.finishes.ids.filter(id => !tiled.ids.includes(id)) : q.finishes.ids },
     at: 'design/more/rooms',
     missing: q.finishes.count || spare ? null : 'No rooms yet',
   })
@@ -488,9 +525,10 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     if (!c.count) continue
     wetIds.push(...c.ids)
     wetCount += c.count
+    const assumed = data.rates[w.id] === undefined ? assumedNote(wetTakeoff, w.id) : ''
     add(w.id, w.id, c.count, {
       label: cap(c.count === 1 ? w.label : w.plural),
-      from: c.count === 1 ? `${c.names[0]}, ${c.area.toFixed(2)} m²` : listOf(c.names),
+      from: `${c.count === 1 ? `${c.names[0]}, ${c.area.toFixed(2)} m²` : listOf(c.names)}${assumed ? `; ${assumed}` : ''}`,
       target: { kind: 'rooms', ids: c.ids },
       at: 'design/more/rooms',
     })
