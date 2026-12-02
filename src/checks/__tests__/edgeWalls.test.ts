@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { normalizePlan, type Plan, type Wall } from '../../plan/model'
 import { garageFloor } from '../../plan/__tests__/fixtures'
-import { addEdgeWalls, houseEdgeWalls } from '../../plan/retainEdges'
+import { addEdgeWalls, houseEdgeWalls } from '../../plan/__tests__/edgeWallsFixture'
 import { earthFrom, earthInputs } from '../../plan/useEarthworks'
 import { measure } from '../measure'
 import { runChecks, wallChains } from '../rules'
