@@ -2,10 +2,10 @@
 // distances to the boundary, Best spot): with what belongs with it, as one undoable step, and a
 // toast with Undo when a driveway couldn't follow (src/plan/moveHouse.ts).
 
+import { undoToastFor } from '../plan/editActions'
 import { keptText, moveHouse, type HouseMove, type SiteFrame } from '../plan/moveHouse'
 import type { Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
-import { dismissToast, showToast } from '../safety/store'
 
 /**
  * After a move of the house that left a driveway where it was: say so, with Undo. The toast goes
@@ -13,19 +13,7 @@ import { dismissToast, showToast } from '../safety/store'
  */
 export function sayKept(kept: HouseMove['kept']) {
   const text = keptText(kept)
-  if (!text) return
-  const after = usePlan.getState().plan
-  const id = showToast({
-    text,
-    undo: () => {
-      if (usePlan.getState().plan === after) usePlan.getState().undo()
-    },
-  })
-  const stop = usePlan.subscribe(s => {
-    if (s.plan === after) return
-    stop()
-    dismissToast(id)
-  })
+  if (text) undoToastFor(text)
 }
 
 /**
