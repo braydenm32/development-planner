@@ -10,7 +10,8 @@ import { softPasskey } from '../../../worker/test/authenticator'
 import { ORIGIN, testServer } from '../../../worker/test/fakes'
 import { useChecks } from '../../checks/useChecks'
 import { CloudError, createCloudApi, OfflineError } from '../../cloud/api'
-import { createCloudProjectStore } from '../../cloud/cloudStore'
+import { createCloudProjectStore, metaOf } from '../../cloud/cloudStore'
+import { encodeForCloud } from '../../cloud/codec'
 import { cloudActions, useCloud } from '../../cloud/state'
 import { planeSurvey } from '../../lib/__tests__/fixtures'
 import { parseDxf } from '../../lib/dxf'
@@ -25,6 +26,7 @@ import type { Plan } from '../../plan/model'
 import { usePlan } from '../../plan/store'
 import { useEarthworks } from '../../plan/useEarthworks'
 import { projectsNow } from '../../projects/session'
+import { EMPTY_NUMBERS } from '../../projects/types'
 import '../../projects/undoHistory'
 import { useSafety, undoToast } from '../../safety/store'
 import { OverviewSheet } from '../../shell/OverviewSheet'
@@ -58,28 +60,31 @@ const buttons = (html: string) => [...html.matchAll(/<button[^>]*>(.*?)<\/button
 const survey = { fileName: 'plane.dxf', dxfText: planeSurvey(), roles: {} }
 const placed = (ffl = 84) => ({ ...garageFloor(), placement: { e: 1006, n: 1004, rotation: 0, ffl } })
 
+/** Records as cloud sync puts them, each encoded. */
+const encoded = async (records: Record<string, unknown>) => Object.fromEntries(await Promise.all(Object.entries(records).map(async ([k, v]) => [k, await encodeForCloud(v)])))
+
 /** An account on the Worker in-process, its cloud store, and one project with every kind of record. */
 async function ownerWithProject() {
   const server = testServer()
-  const clock = { t: 1_000_000 }
   const api = createCloudApi({ fetch: server.fetch })
   const key = softPasskey(ORIGIN)
   const o = await api.signupOptions('Sam')
   await api.signupVerify(o.challengeId, await key.create(o.options as never))
-  const store = createCloudProjectStore(api, () => clock.t)
-  const meta = await store.create({
-    name: 'Hill house',
-    records: {
-      survey,
-      plan: placed(),
-      prefs: { view: { planGround: true } },
-      site: { version: 1, data: { version: 1, features: [], edits: {}, overlays: [], hidden: [], extraDxf: null } },
-      history: { version: 1, past: [], present: placed(), future: [] },
-      'previous-survey': { fileName: 'old.dxf', dxfText: 'secret', roles: {} },
-    },
-  })
+  const store = createCloudProjectStore(api)
+  const records = {
+    survey,
+    plan: placed(),
+    prefs: { view: { planGround: true } },
+    site: { version: 1, data: { version: 1, features: [], edits: {}, overlays: [], hidden: [], extraDxf: null } },
+    history: { version: 1, past: [], present: placed(), future: [] },
+    'previous-survey': { fileName: 'old.dxf', dxfText: 'secret', roles: {} },
+  }
+  const index = { id: 'p_hill', name: 'Hill house', created: 1_000_000, updated: 1_000_000, revision: 1, archived: false, surveyFileName: null, thumbnail: null, numbers: EMPTY_NUMBERS }
+  const meta = metaOf(await store.put(index.id, 0, index, await encoded(records)))
+  /** Save a change to the project's records, as sync does after an edit. */
+  const save = async (changed: Record<string, unknown>) => store.put(meta.id, (await store.remote(meta.id))!.revision, meta, await encoded(changed))
   const owner = createShareApi({ fetch: server.fetch })
-  return { server, store, meta, owner, viewer: () => createShareApi({ fetch: server.browser() }) }
+  return { server, save, meta, owner, viewer: () => createShareApi({ fetch: server.browser() }) }
 }
 
 describe('the link’s address', () => {
@@ -115,7 +120,7 @@ describe('opening a shared project with only its token', () => {
   })
 
   it('follows the project as it is saved, fetching only what changed', async () => {
-    const { store, meta, owner, server } = await ownerWithProject()
+    const { save, meta, owner, server } = await ownerWithProject()
     const { token } = await owner.make(meta.id, 30)
     const browser = server.browser()
     const parts: string[] = []
@@ -124,7 +129,7 @@ describe('opening a shared project with only its token', () => {
     const cache = new Map<string, unknown>()
     const first = await loadShared(api, token, cache)
     expect(parts).toHaveLength(4)
-    await store.save(meta.id, { records: { plan: placed(85) } })
+    await save({ plan: placed(85) })
     parts.length = 0
     const second = await loadShared(api, token, cache)
     expect(second.revision).toBeGreaterThan(first.revision)

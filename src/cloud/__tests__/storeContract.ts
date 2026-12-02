@@ -1,5 +1,5 @@
 // What every ProjectStore must do (src/projects/types.ts), as tests any store can run: this
-// browser's IndexedDB, the in-memory fallback, and the cloud. Synthetic data only.
+// browser's IndexedDB and the in-memory fallback. Synthetic data only.
 
 import { describe, expect, it } from 'vitest'
 import { garageFloor } from '../../plan/__tests__/fixtures'

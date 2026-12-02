@@ -1,13 +1,13 @@
-// Projects in the cloud, as a ProjectStore (src/projects/types.ts): the same contract as this
-// browser's store, so anything written against ProjectStore works on it. Cloud sync (./sync.ts)
-// uses its lower-level `put`, which commits a whole index entry only if the server is still at
-// the revision this device last saw, and otherwise throws ConflictError with what the server has.
+// Projects in the cloud, for cloud sync (./sync.ts), which copies them to and from this browser's
+// store (src/projects): what the server has (remotes, remote), records downloaded and checked
+// (fetch), and `put` and `deleteAt`, which change a project only if the server is still at the
+// revision this device last saw, and otherwise throw ConflictError with what the server has.
 
-import { EMPTY_NUMBERS, newProjectId, NotArchivedError, ProjectNotFoundError, type ProjectMeta, type ProjectRecords, type ProjectStore, type RecordKind } from '../projects/types'
+import type { ProjectMeta, ProjectRecords } from '../projects/types'
 import { ConflictError, CloudError, PART_SIZE, partsFor, type CloudApi, type RecordRef, type RemoteProject } from './api'
-import { decodeRecord, encodeForCloud, sha256Hex, type Encoded } from './codec'
+import { decodeRecord, sha256Hex, type Encoded } from './codec'
 
-export interface CloudProjectStore extends ProjectStore {
+export interface CloudProjectStore {
   api: CloudApi
   /** Everything the server has for this account, deleted projects (tombstones) included. */
   remotes(): Promise<RemoteProject[]>
@@ -25,9 +25,6 @@ export interface CloudProjectStore extends ProjectStore {
 }
 
 const ref = (e: Encoded): RecordRef => ({ hash: e.hash, size: e.bytes.byteLength, parts: partsFor(e.bytes.byteLength) })
-
-/** The newest first, as every store lists them. */
-const byUpdated = (a: ProjectMeta, b: ProjectMeta) => b.updated - a.updated || b.created - a.created || a.name.localeCompare(b.name)
 
 /** The index entry as the app knows it: the server's revision, its id. */
 export const metaOf = (r: RemoteProject): ProjectMeta => ({ ...r.meta, id: r.id, revision: r.revision })
@@ -53,7 +50,7 @@ export async function readRecords(refs: Record<string, RecordRef>, getPart: (has
   return out
 }
 
-export function createCloudProjectStore(api: CloudApi, now: () => number = Date.now): CloudProjectStore {
+export function createCloudProjectStore(api: CloudApi): CloudProjectStore {
   async function upload(records: Record<string, Encoded | null>) {
     const list = Object.values(records).filter((e): e is Encoded => !!e)
     const byHash = new Map(list.map(e => [e.hash, e]))
@@ -91,17 +88,6 @@ export function createCloudProjectStore(api: CloudApi, now: () => number = Date.
 
   const fetchRecords = (refs: Record<string, RecordRef>) => readRecords(refs, (hash, part) => api.getPart(hash, part))
 
-  const live = async (id: string) => {
-    const r = await api.project(id)
-    return r && !r.deleted ? r : null
-  }
-
-  const encodeAll = async (records: Partial<Record<RecordKind, unknown>>) => {
-    const out: Record<string, Encoded | null> = {}
-    for (const [k, v] of Object.entries(records)) if (v !== undefined) out[k] = v === null ? null : await encodeForCloud(v)
-    return out
-  }
-
   const store: CloudProjectStore = {
     api,
     remotes: () => api.projects(),
@@ -110,84 +96,6 @@ export function createCloudProjectStore(api: CloudApi, now: () => number = Date.
     fetch: fetchRecords,
     async deleteAt(id, base) {
       await api.remove(id, base)
-    },
-
-    list: async () =>
-      (await api.projects())
-        .filter(r => !r.deleted)
-        .map(metaOf)
-        .sort(byUpdated),
-
-    get: async id => {
-      const r = await live(id)
-      return r ? metaOf(r) : null
-    },
-
-    read: async (id, kinds) => {
-      const r = await live(id)
-      if (!r) return null
-      const refs = kinds ? Object.fromEntries(Object.entries(r.records).filter(([k]) => kinds.includes(k))) : r.records
-      return fetchRecords(refs)
-    },
-
-    create: async init => {
-      const id = init.id ?? newProjectId()
-      const t = now()
-      const meta: ProjectMeta = {
-        surveyFileName: null,
-        thumbnail: null,
-        numbers: EMPTY_NUMBERS,
-        ...init.meta,
-        archived: init.meta?.archived ?? false,
-        id,
-        name: init.meta?.name ?? init.name,
-        created: t,
-        updated: t,
-        revision: 1,
-      }
-      const records = Object.fromEntries(Object.entries(init.records ?? {}).filter(([, v]) => v !== undefined && v !== null))
-      try {
-        return metaOf(await put(id, 0, meta, await encodeAll(records)))
-      } catch (e) {
-        if (e instanceof ConflictError) throw new Error(`Project ${id} already exists.`)
-        throw e
-      }
-    },
-
-    // A change is applied to what the server has now; if another save lands first, it is applied again on top.
-    save: async (id, change) => {
-      const records = await encodeAll(change.records ?? {})
-      for (let attempt = 0; ; attempt++) {
-        const cur = await live(id)
-        if (!cur) throw new ProjectNotFoundError(id)
-        const old = metaOf(cur)
-        const meta: ProjectMeta = {
-          ...old,
-          ...change.meta,
-          id,
-          created: old.created,
-          revision: old.revision + 1,
-          updated: change.touch === false ? old.updated : Math.max(now(), old.updated),
-        }
-        try {
-          return metaOf(await put(id, cur.revision, meta, records))
-        } catch (e) {
-          if (!(e instanceof ConflictError) || attempt >= 3) throw e
-        }
-      }
-    },
-
-    remove: async id => {
-      for (let attempt = 0; ; attempt++) {
-        const cur = await live(id)
-        if (!cur) return
-        if (!cur.meta.archived) throw new NotArchivedError()
-        try {
-          return await api.remove(id, cur.revision)
-        } catch (e) {
-          if (!(e instanceof ConflictError) || attempt >= 3) throw e
-        }
-      }
     },
   }
   return store
