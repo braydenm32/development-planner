@@ -152,10 +152,13 @@ export function Num({ label, value, unit, onCommit, min, max, check, decimals, t
     keep()
   }
   // Enter keeps the value and stays in the box, its text selected ready for the next one.
+  // Only while the cursor is still in it: Enter with nothing typed draws nothing, so this runs on
+  // the render as the box is left, and select() would pull the cursor back from the next box.
   useEffect(() => {
-    if (!kept.current) return
-    kept.current.select()
+    const box = kept.current
+    if (!box) return
     kept.current = null
+    if (document.activeElement === box) box.select()
   })
   return (
     <label className="num">
