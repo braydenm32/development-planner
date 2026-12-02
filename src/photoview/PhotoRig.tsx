@@ -327,20 +327,24 @@ export function PhotoRig({ survey, terrain, solid, view, plan, ground, cutFill, 
     usePhotoView.getState().set({ rect })
   }, [rect])
 
+  // Only while lining up, the one time they're used: the house's corners take some working out.
+  const lining = !!picking
   const known = useMemo<KnownPoint[]>(
     () =>
-      knownPoints({
-        boundary: survey.boundary,
-        levels: survey.levels,
-        reference: survey.reference,
-        features,
-        plan,
-        origin: survey.origin,
-        groundRL: frame.groundRL,
-        refZ,
-        exag,
-      }),
-    [survey, features, plan, frame, refZ, exag],
+      lining
+        ? knownPoints({
+            boundary: survey.boundary,
+            levels: survey.levels,
+            reference: survey.reference,
+            features,
+            plan,
+            origin: survey.origin,
+            groundRL: frame.groundRL,
+            refZ,
+            exag,
+          })
+        : [],
+    [lining, survey, features, plan, frame, refZ, exag],
   )
   const knownRef = useRef(known)
   useEffect(() => void (knownRef.current = known), [known])
