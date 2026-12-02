@@ -30,12 +30,10 @@ export interface Cut {
 }
 
 interface StripState {
-  /** Whether it's open now: the viewer's own choice, or until they make one, `auto`. */
+  /** Whether it's open now: the viewer's own choice, or until they make one, folded (like every folding section). */
   open: boolean
   /** What the viewer chose with Fold away or Show the section, kept in this browser; null until they do. */
   choice: boolean | null
-  /** Whether it opens by itself: on a computer, once there is a house to cut through (setStripAuto). */
-  auto: boolean
   /** Its height on a computer (px), heading included. */
   height: number
   /** The plan has too little room left for it (stripTight): it folds for now, without that being kept as a choice. */
@@ -71,12 +69,6 @@ export function readPrefs(raw: string | null): Pick<StripState, 'choice' | 'heig
   }
 }
 
-/**
- * Whether the strip opens by itself, before the viewer has chosen: never. Like every folding
- * section it starts folded, and Show the live section opens it (and is remembered).
- */
-export const opensItself = (_phone: boolean, _houseDrawn: boolean) => false
-
 /** The cuts as saved, dropping anything that isn't one. */
 export function readCuts(raw: string | null): Record<string, Cut> {
   try {
@@ -108,12 +100,12 @@ function save(key: string, value: unknown) {
 
 export const useStrip = create<StripState>(() => {
   const prefs = readPrefs(load(PREFS))
-  // Folded until the plan says there's a house (setStripAuto), unless the viewer chose.
-  return { ...prefs, auto: false, tight: false, tightShown: false, open: prefs.choice ?? false, cuts: readCuts(load(CUTS)) }
+  // Folded, as every folding section starts, unless the viewer chose: Show the live section opens it (and is remembered).
+  return { ...prefs, tight: false, tightShown: false, open: prefs.choice ?? false, cuts: readCuts(load(CUTS)) }
 })
 
-/** Open as chosen, or as the plan has it, unless folded for room. */
-const openNow = (s: Pick<StripState, 'choice' | 'auto' | 'tight' | 'tightShown'>) => (s.choice ?? s.auto) && (!s.tight || s.tightShown)
+/** Open as chosen (folded until the viewer chooses), unless folded for room. */
+const openNow = (s: Pick<StripState, 'choice' | 'tight' | 'tightShown'>) => (s.choice ?? false) && (!s.tight || s.tightShown)
 
 /** Plan narrower than this between the panel and the selection's card (px)… */
 export const TIGHT_W = 400
@@ -143,13 +135,6 @@ export function setStripTight(tight: boolean) {
   const s = useStrip.getState()
   if (s.tight === tight) return
   useStrip.setState({ tight, tightShown: false, open: openNow({ ...s, tight, tightShown: false }) })
-}
-
-/** Whether the strip opens by itself (see opensItself): it does unless the viewer has chosen. */
-export function setStripAuto(auto: boolean) {
-  const s = useStrip.getState()
-  if (s.auto === auto) return
-  useStrip.setState({ auto, open: openNow({ ...s, auto }) })
 }
 
 export const toggleStrip = () => setStripOpen(!useStrip.getState().open)

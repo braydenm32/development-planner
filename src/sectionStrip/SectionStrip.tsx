@@ -88,7 +88,7 @@ export function SectionStrip(props: SectionStripProps) {
   const width = Math.max(0, planW - from)
   const left = Math.max(0, coverL - from)
   const open = useStrip(s => s.open)
-  const foldedForRoom = useStrip(s => s.tight && !s.open && (s.choice ?? s.auto))
+  const foldedForRoom = useStrip(s => s.tight && !s.open && !!s.choice)
   const stored = useStrip(s => s.height)
   // A small window with a panel and the selection's card open leaves little plan: the strip folds for now.
   const room = planW - coverL - right
