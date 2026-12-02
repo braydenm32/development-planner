@@ -272,9 +272,12 @@ async fn pick_file(
     Ok(picked.map(|p| p.display().to_string()))
 }
 
-/// Show a file in Finder, Explorer or the file manager.
+/// Show a file in Finder, Explorer or the file manager: one in the app's folders or one picked.
 #[tauri::command]
-async fn reveal(path: String) -> Result<(), String> {
+async fn reveal(guard: tauri::State<'_, Guard>, path: String) -> Result<(), String> {
+    if !guard.with(|a| a.readable(Path::new(&path))) {
+        return Err(NOT_HERE.into());
+    }
     tauri_plugin_opener::reveal_item_in_dir(&path).map_err(|e| e.to_string())
 }
 
