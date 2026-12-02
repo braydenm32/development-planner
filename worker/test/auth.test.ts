@@ -311,6 +311,20 @@ describe('the recovery code', () => {
     s.clock.now += 61 * 60 * 1000
     expect((await guesser('/api/auth/recover/options', post({ code: 'AAAA-AAAA-AAAA-AAAA-AAAA' }))).status).toBe(400)
   })
+
+  it('slows down each address, not everyone: junk from a few addresses doesn’t lock the owner out', async () => {
+    const s = testServer()
+    const code = (await signUp(s.fetch, softPasskey(ORIGIN))).body.recoveryCode
+    const from = (ip: string, body: unknown): RequestInit => {
+      const init = post(body)
+      return { ...init, headers: { ...(init.headers as Record<string, string>), 'cf-connecting-ip': ip } }
+    }
+    for (let a = 1; a <= 8; a++) for (let i = 0; i < 9; i++) await s.browser()('/api/auth/recover/options', from(`198.51.100.${a}`, { code: 'x' }))
+    expect((await s.browser()('/api/auth/recover/options', from('198.51.100.1', { code: 'x' }))).status).toBe(429)
+    const res = await s.browser()('/api/auth/recover/options', from('203.0.113.9', { code }))
+    expect(res.status).toBe(200)
+    expect((await res.json()).options.user.name).toBe('Test Person')
+  })
 })
 
 describe('the CSRF guard and request limits', () => {
