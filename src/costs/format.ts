@@ -35,11 +35,16 @@ export function shortMoney(n: number): string {
 /** "+$2,218" or "−$3,812": what a choice adds or saves. */
 export const delta = (n: number) => (Math.round(n) >= 0 ? `+${money(n)}` : money(n))
 
-/** A rate: "$750/m²", "$1,600 each", "$9,500". */
-export function rateText(rate: number, unit: Unit): string {
-  if (unit === 'item') return money(rate)
-  if (unit === 'each' || unit === 'room') return `${money(rate)} ${unit === 'room' ? 'a room' : 'each'}`
-  return `${money(rate)}/${unit === 'm² face' ? 'm²' : unit}`
+/**
+ * A rate: "$750/m²", "$1,600 each", "$9,500". A line built up from what it is made of has no round
+ * rate (it is the line's estimate over its quantity), so a small one shows its cents ("$55.65/m²")
+ * and quantity × rate still comes to the amount beside it.
+ */
+export function rateText(rate: number, unit: Unit, builtUp = false): string {
+  const m = builtUp && Math.abs(rate) < 1000 && Math.round(rate) !== rate ? `$${rate.toFixed(2)}` : money(rate)
+  if (unit === 'item') return m
+  if (unit === 'each' || unit === 'room') return `${m} ${unit === 'room' ? 'a room' : 'each'}`
+  return `${m}/${unit === 'm² face' ? 'm²' : unit}`
 }
 
 /** A quantity: "11.20 m²", "226.0 m³", "3 each"; empty for a lump sum. */
@@ -155,7 +160,8 @@ export function estimateCsv(e: Estimate, name: string, asAt: string): string {
         l.missing ?? l.from,
         l.unit === 'item' ? '' : l.qty.toFixed(l.dp),
         l.unit === 'item' ? '' : l.unit,
-        l.rate === null ? '' : dollars(l.rate),
+        // A built-up line's rate is its estimate over its quantity: to the cent when small, so the row multiplies out.
+        l.rate === null ? '' : l.parts && l.rate < 1000 ? String(Number(l.rate.toFixed(2))) : dollars(l.rate),
         dollars(l.estimate),
         l.quote && !l.byGroup ? dollars(l.quote.amount) : '',
         l.byGroup ? `Its share of ${g.label.toLowerCase()}’s quote${l.quote!.from ? ` from ${l.quote!.from}` : ''}` : (l.quote?.from ?? ''),

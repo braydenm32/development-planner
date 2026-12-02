@@ -12,7 +12,7 @@ import { parseProjectFile } from '../../share/project'
 import type { Loaded } from '../../shell/useSite'
 import { P } from '../buildup/cladding'
 import type { Estimate } from '../estimate'
-import { estimateCsv, money, partPrice, partQty } from '../format'
+import { estimateCsv, money, partPrice, partQty, rateText } from '../format'
 import { emptyCosts, type CostsData } from '../model'
 import { useCosts } from '../store'
 
@@ -138,5 +138,23 @@ describe('the CSV', () => {
     const g = rows.filter(r => r[0] === 'Walls and cladding' && r[9] !== '' && !r[1].endsWith('total'))
     const total = rows.find(r => r[1] === 'Walls and cladding total')!
     expect(g.reduce((t, r) => t + Number(r[9]), 0)).toBe(Number(total[9]))
+  })
+
+  it('gives a built-up line a rate that multiplies out: quantity × rate is its estimate, to a few dollars', () => {
+    setCosts({ data: emptyCosts() })
+    const e = estimateNow()
+    const rows = rowsOf(estimateCsv(e, 'Example', 'December 2026'))
+    const built = e.lines.filter(l => l.parts && l.rate !== null && l.unit !== 'item')
+    expect(built.length).toBeGreaterThan(8)
+    for (const l of built) {
+      const r = rows.find(x => x[1] === l.label)!
+      // The quantity is shown to a decimal place or two and the rate to the cent, so allow for both.
+      const slack = Number(r[5]) * 0.5 * 10 ** -l.dp + Number(r[3]) * 0.005 + 1
+      expect(Math.abs(Number(r[3]) * Number(r[5]) - Number(r[6])), l.label).toBeLessThanOrEqual(slack)
+    }
+    // On screen the same: cents on a small built-up rate, none on a flat rate or a large one.
+    expect(rateText(55.654, 'm²', true)).toBe('$55.65/m²')
+    expect(rateText(11714.33, 'room', true)).toBe('$11,714 a room')
+    expect(rateText(86.25, 'm²')).toBe('$86/m²')
   })
 })

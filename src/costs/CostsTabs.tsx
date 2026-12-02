@@ -435,13 +435,13 @@ function Line({ l, ob, on }: { l: CostLine; ob: boolean; on: boolean }) {
                 <button
                   className="ce-rate-link"
                   title={l.parts ? 'Change the prices it’s made of' : 'Change this rate'}
-                  aria-label={`${l.unit === 'item' ? 'Rate' : rateText(l.rate, l.unit)}: change the ${l.parts ? 'prices' : 'rate'} for ${l.label}`}
+                  aria-label={`${l.unit === 'item' ? 'Rate' : rateText(l.rate, l.unit, !!l.parts)}: change the ${l.parts ? 'prices' : 'rate'} for ${l.label}`}
                   onClick={ev => {
                     ev.stopPropagation()
                     openRates(l.parts && l.trade ? `trade:${l.trade}` : l.rateId)
                   }}
                 >
-                  {l.unit === 'item' ? 'rate' : rateText(l.rate, l.unit)}
+                  {l.unit === 'item' ? 'rate' : rateText(l.rate, l.unit, !!l.parts)}
                 </button>
               )}
             </span>
@@ -572,7 +572,7 @@ function QuoteForm({ l, onDone }: { l: CostLine; onDone: () => void }) {
         )}
         {l.rateId && l.rate !== null && (
           <>
-            {l.parts ? `Built up from what it’s made of, ${rateText(l.rate, l.unit)}` : `Rate ${rateText(l.rate, l.unit)}`}:{' '}
+            {l.parts ? `Built up from what it’s made of, ${rateText(l.rate, l.unit, !!l.parts)}` : `Rate ${rateText(l.rate, l.unit, !!l.parts)}`}:{' '}
             <span className="ce-nowrap">
               <button type="button" className="link" onClick={() => openRates(l.parts && l.trade ? `trade:${l.trade}` : l.rateId)}>
                 {l.parts ? 'change the prices' : 'change it'}
@@ -771,7 +771,7 @@ function ChoiceNote({ g, e }: { g: ChoiceGroup; e: Estimate }) {
               : // Walls drawn as masonry keep their own price whatever is picked here: said in a few words.
                 l.id === 'cladding-masonry'
                 ? `${cap(l.from.split(' priced')[0])} drawn as masonry stay ${l.label.replace('External walls, ', '')}, ${money(l.amount)}.`
-                : `${l.label}: ${qtyText(l)} at ${l.rate === null ? '' : rateText(l.rate, l.unit)}, ${money(l.amount)}.`,
+                : `${l.label}: ${qtyText(l)} at ${l.rate === null ? '' : rateText(l.rate, l.unit, !!l.parts)}, ${money(l.amount)}.`,
           )
           .join(' ')
   return (
