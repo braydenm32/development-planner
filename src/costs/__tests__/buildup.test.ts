@@ -51,11 +51,11 @@ const walls = (choice: string): CostsData => ({ ...emptyCosts(), choices: { ...e
 const amountOf = (l: CostLine, priceId: string) => l.parts!.filter(c => c.priceId === priceId).reduce((t, c) => t + c.amount, 0)
 
 describe('the registry', () => {
-  it('has every trade the brief names, each in its own file, the others not built yet', () => {
+  it('has every trade the brief names, each in its own file, each built up', () => {
     expect(TRADES.map(t => t.id).sort()).toEqual(['cladding', 'electrical', 'frame', 'linings', 'openings', 'roof', 'slab', 'wetrooms'])
-    for (const t of TRADES.filter(t => !['cladding', 'electrical', 'frame', 'linings', 'openings', 'roof', 'wetrooms'].includes(t.id))) {
-      expect(t.rates, t.id).toEqual([])
-      expect(t.prices, t.id).toEqual([])
+    for (const t of TRADES) {
+      expect(t.rates.length, t.id).toBeGreaterThan(0)
+      expect(t.prices.length, t.id).toBeGreaterThan(0)
     }
     expect(tradeOf('wall-brick')?.id).toBe('cladding')
     expect(tradeOf('roof-colorbond')?.id).toBe('roof')
@@ -90,9 +90,11 @@ function nameOf(url: string): string {
   if (url.includes('archipro')) return 'ArchiPro'
   if (url.includes('blacktownbuildingsupplies')) return 'Blacktown Building Supplies'
   if (url.includes('bunnings')) return 'Bunnings'
+  if (url.includes('canterburytimbers')) return 'Canterbury Timbers'
   if (url.includes('idlvr')) return 'Trade Centre'
+  if (url.includes('iseekplant')) return 'iSeekPlant'
   if (url.includes('oneflare')) return 'Oneflare'
-  if (url.includes('thequoteyard')) return 'TheQuoteYard'
+  if (url.includes('thequoteyard')) return 'Quote Yard'
   if (url.includes('yellowpages')) return 'Yellow Pages'
   return url
 }
@@ -238,7 +240,7 @@ describe('old choices win', () => {
 
 describe('nothing else moves', () => {
   /** Every line but the walls, as the CSV and the screen read them. */
-  const others = (e: ReturnType<typeof estimate>) => e.lines.filter(l => !l.id.startsWith('cladding') && !['linings', 'fix-out', 'roof'].includes(l.id)).map(({ id, qty, rate, estimate, amount, materials, labour }) => ({ id, qty, rate, estimate, amount, materials, labour }))
+  const others = (e: ReturnType<typeof estimate>) => e.lines.filter(l => !l.id.startsWith('cladding') && !l.id.startsWith('floor-') && !['linings', 'fix-out', 'roof'].includes(l.id)).map(({ id, qty, rate, estimate, amount, materials, labour }) => ({ id, qty, rate, estimate, amount, materials, labour }))
 
   it('on the example house and a box, for every walls choice and builder', () => {
     const example = parseProjectFile(exampleProjectText())

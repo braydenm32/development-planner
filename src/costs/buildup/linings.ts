@@ -15,7 +15,7 @@ const p = (id: string, label: string, unit: StartingPrice['unit'], price: number
 const WTD_PLASTER = 'What’s the Damage, plasterers in Sydney (GST included):'
 const WTD_PAINT = 'What’s the Damage, painters in Sydney (GST included):'
 const WTD_INSULATION = 'What’s the Damage insulation guide: ceiling batts $12 / $20 / $35 per m² supplied and installed (GST included); split here into the batts and the fitting, a rough split.'
-const ROBES = 'TheQuoteYard, built-in wardrobe costs in NSW:'
+const ROBES = 'The Quote Yard, built-in wardrobe costs in NSW:'
 const CARPENTER = 'Rough figure: a carpenter at about $80–90 an hour'
 
 /** The linings trade's starting prices. */
