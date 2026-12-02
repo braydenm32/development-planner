@@ -4,7 +4,7 @@ import { signedArea } from '../geom'
 import { analyzeLayers, buildSurvey, guessRoles } from '../survey'
 import { buildTerrain } from '../terrain'
 import { buildSiteSolid, isWatertight } from '../terrainMesh'
-import { dxf, lwpolyline, plane, planeSurvey, point, polyline3d, text } from './fixtures'
+import { dxf, insert, lwpolyline, plane, planeSurvey, point, polyline3d, text } from './fixtures'
 
 describe('parseDxf', () => {
   it('reads 3D polylines, LWPOLYLINE elevation, points and text', () => {
@@ -185,6 +185,75 @@ describe('survey warnings', () => {
     }
     expect(read(41.1)).toEqual([])
     expect(read(0)).toEqual(['1 spot level(s) have an RL of 0, so they may be missing their heights.'])
+  })
+})
+
+describe('spot levels drawn as blocks', () => {
+  // A made-up 30 x 20 m lot with no contours.
+  const lot = lwpolyline('LOT_BOUNDARY', [[1000, 1000], [1030, 1000], [1030, 1020], [1000, 1020], [1000, 1000]])
+  const spots: [number, number, number][] = [
+    [1005, 1005, 41.2],
+    [1025, 1005, 41.6],
+    [1025, 1015, 42.4],
+    [1005, 1015, 42.0],
+  ]
+
+  it('are guessed as spot levels and shape the ground at their heights', () => {
+    // Before, the layer was guessed 'ignore', and set to spot levels by hand still gave "No contours or spot levels found".
+    const doc = parseDxf(dxf([lot, ...spots.map(p => insert('SPOT_LEVELS', 'SPOT', p, { RL: String(p[2]) }))]))
+    const roles = guessRoles(analyzeLayers(doc))
+    expect(roles).toEqual({ LOT_BOUNDARY: 'boundary', SPOT_LEVELS: 'levels' })
+    const survey = buildSurvey(doc, roles)
+    expect(survey.levels.map(p => [p.x + survey.origin[0], p.y + survey.origin[1], p.z])).toEqual(spots)
+    expect(survey.warnings).toEqual([])
+  })
+
+  it('take a block at RL 0 from its RL, LEVEL, ELEV or HEIGHT attribute, and leave one with none out with a warning', () => {
+    const doc = parseDxf(
+      dxf([
+        lot,
+        insert('SPOT_LEVELS', 'SPOT', [1005, 1005, 0], { RL: '41.20' }),
+        insert('SPOT_LEVELS', 'SPOT', [1025, 1005, 0], { NO: '7', LEVEL: 'RL 41.6' }),
+        insert('SPOT_LEVELS', 'SPOT', [1025, 1015, 0], { ELEV: '42.4m' }),
+        insert('SPOT_LEVELS', 'SPOT', [1005, 1015, 42]),
+        // No level: left out rather than pulling the ground to RL 0.
+        insert('SPOT_LEVELS', 'SPOT', [1015, 1010, 0]),
+        insert('SPOT_LEVELS', 'SPOT', [1016, 1010, 0], { RL: '41,90' }),
+        // Reference points drawn as blocks are kept for display too.
+        insert('CHECK_SPOTS', 'X', [1010, 1010, 41.7]),
+      ]),
+    )
+    const roles = guessRoles(analyzeLayers(doc))
+    expect(roles).toEqual({ CHECK_SPOTS: 'reference', LOT_BOUNDARY: 'boundary', SPOT_LEVELS: 'levels' })
+    const survey = buildSurvey(doc, roles)
+    expect(survey.levels.map(p => p.z)).toEqual([41.2, 41.6, 42.4, 42])
+    expect(survey.reference.map(p => p.z)).toEqual([41.7])
+    expect(survey.warnings).toEqual(['2 spot level(s) have an RL of 0, so they may be missing their heights.'])
+  })
+
+  it('are guessed only where the name says so or most blocks sit at a height, so plain symbols stay ignored', () => {
+    const layer = (name: string, zs: number[], label = false) => [
+      ...zs.map((z, k) => insert(name, 'SYM', [1005 + k, 1005, z])),
+      ...(label ? [text(name, [1005, 1006, 0], '41.20')] : []),
+    ]
+    const doc = parseDxf(
+      dxf([
+        lot,
+        ...layer('SYMBOLS', [0, 0, 0, 41.2]),
+        ...layer('SURVEY_MARKS', [41.2, 41.3, 0]),
+        ...layer('RL', [0, 0], true),
+        ...layer('SPOT_HEIGHTS', [0], true),
+        ...layer('PITS', [41.2, 41.3]),
+      ]),
+    )
+    expect(guessRoles(analyzeLayers(doc))).toEqual({
+      LOT_BOUNDARY: 'boundary',
+      PITS: 'service-stormwater',
+      RL: 'levels',
+      SPOT_HEIGHTS: 'levels',
+      SURVEY_MARKS: 'levels',
+      SYMBOLS: 'ignore',
+    })
   })
 })
 

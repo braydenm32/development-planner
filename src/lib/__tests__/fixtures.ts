@@ -35,6 +35,16 @@ export function text(layer: string, [x, y, z]: P, value: string): string {
   return pairs(0, 'TEXT', 8, layer, 10, x, 20, y, 30, z, 40, 0.25, 1, value)
 }
 
+/** A block placed at (x, y, z), with its attributes (tag: value). */
+export function insert(layer: string, block: string, [x, y, z]: P, attribs: Record<string, string> = {}): string {
+  const tags = Object.entries(attribs)
+  return [
+    pairs(0, 'INSERT', 8, layer, 2, block, 10, x, 20, y, 30, z, ...(tags.length ? [66, 1] : [])),
+    ...tags.map(([tag, value]) => pairs(0, 'ATTRIB', 8, layer, 10, x, 20, y, 30, z, 40, 0.25, 1, value, 2, tag, 70, 0)),
+    ...(tags.length ? [pairs(0, 'SEQEND', 8, layer)] : []),
+  ].join('\n')
+}
+
 /** A tilted-plane site, z = 80 + 0.1x + 0.2y, with a skewed four-sided boundary. */
 export const plane = (x: number, y: number) => 80 + 0.1 * x + 0.2 * y
 
