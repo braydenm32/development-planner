@@ -326,7 +326,6 @@
 }
 
 .app-shell.shared-view .view-lock button.danger,
-.app-shell.shared-view .view-lock .delete-row,
 .app-shell.shared-view .view-lock .floor-more {
   display: none;
 }

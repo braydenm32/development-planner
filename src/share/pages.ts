@@ -31,10 +31,3 @@ export function planPages(plan: Plan): PlanPage[] {
   pages.push({ key: 'shadow', label: 'Shadow diagram, 21 June', drawn: walls.length > 0 })
   return pages
 }
-
-/** "Site plan, Ground floor plan and Roof plan": the pages that will print, in words. */
-export function pagesInWords(pages: PlanPage[], leaveOut: readonly string[]): string {
-  const names = pages.filter(p => p.drawn && !leaveOut.includes(p.key)).map(p => p.label)
-  if (names.length < 3) return names.join(' and ')
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-}

@@ -14,7 +14,8 @@ export interface ShareAddress {
   view: SharedCanvas
 }
 
-const SHARE_RE = /^#\/view\/([A-Za-z0-9_-]{16,128})(?:\?(.*))?$/
+// Every token is 43 characters (worker/src/shares.ts TOKEN_RE): one cut shorter is a broken link, not one to ask the server about.
+const SHARE_RE = /^#\/view\/([A-Za-z0-9_-]{43})(?:\?(.*))?$/
 
 /** The share link's parts, when the hash is one; null otherwise. */
 export function readShareHash(hash: string): ShareAddress | null {
@@ -41,12 +42,4 @@ export const shareHash = (a: ShareAddress) => `#/view/${a.token}${a.view === '3d
 /** The whole link to send: this copy of the app's address, with the token. */
 export function shareUrl(token: string, where: { origin: string } = location, base: string = import.meta.env?.BASE_URL ?? '/'): string {
   return `${where.origin}${base}${shareHash({ token, view: 'plan' })}`
-}
-
-/** A short, readable form of a link for the list: the address, and the token's first few letters. */
-export function shortLink(url: string): string {
-  const i = url.indexOf('#/view/')
-  if (i < 0) return url
-  const host = url.slice(0, i).replace(/^https?:\/\//, '').replace(/\/$/, '')
-  return `${host}/#/view/${url.slice(i + 7, i + 13)}…`
 }

@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { softPasskey } from '../../../worker/test/authenticator'
 import { ORIGIN, testServer } from '../../../worker/test/fakes'
+import { useChecks } from '../../checks/useChecks'
 import { CloudError, createCloudApi, OfflineError } from '../../cloud/api'
 import { createCloudProjectStore } from '../../cloud/cloudStore'
 import { cloudActions, useCloud } from '../../cloud/state'
@@ -20,6 +21,7 @@ import { areaRoute } from '../../nav/route'
 import { LockedFor } from '../../phone/lockedFor'
 import { ViewLock } from '../../phone/ViewLock'
 import { garageFloor } from '../../plan/__tests__/fixtures'
+import type { Plan } from '../../plan/model'
 import { usePlan } from '../../plan/store'
 import { useEarthworks } from '../../plan/useEarthworks'
 import { projectsNow } from '../../projects/session'
@@ -29,7 +31,7 @@ import { OverviewSheet } from '../../shell/OverviewSheet'
 import { SummaryStrip } from '../../shell/SummaryStrip'
 import { useKeyNumbers, type KeyNumbers } from '../../shell/useKeyNumbers'
 import { useSiteStore } from '../../site/store'
-import { isShareHash, readShareHash, shareHash, shareKey, shareUrl, shortLink } from '../address'
+import { isShareHash, readShareHash, shareHash, shareKey, shareUrl } from '../address'
 import { onDay } from '../../projects/format'
 import { BadAnswerError, createShareApi, type ShareApi, type ShareLink } from '../api'
 import { BROKEN_TEXT, INCOMPLETE_LINK, loadShared, troubleOf } from '../load'
@@ -94,7 +96,6 @@ describe('the link’s address', () => {
     expect(url).toBe(`https://planner.example/#/view/${TOKEN}`)
     expect(new URL(url).pathname).toBe('/')
     expect(shareUrl(TOKEN, { origin: 'https://x.example' }, '/app/')).toBe(`https://x.example/app/#/view/${TOKEN}`)
-    expect(shortLink(url)).toBe('planner.example/#/view/AbCdEf…')
   })
 })
 
@@ -334,6 +335,31 @@ describe('the numbers in a shared view', () => {
     expect(buttons(html)).toEqual(['Close the overview'])
     expect(buttons(renderToStaticMarkup(<OverviewSheet numbers={n} stats={terrain.stats} onBalance={() => {}} onClose={() => {}} />)).some(b => b.startsWith('Balance: '))).toBe(true)
   })
+
+  it('checks the driveway crossing on the shared block’s own ground, not the project open in this browser', () => {
+    // A drive from the garage to the street on the north side (edge 1), no kerb level typed.
+    const level = placed().levels[0].id
+    const drive: Plan = {
+      ...placed(),
+      checks: { pathway: 'cdc', battleAxe: false, frontEdge: 1 },
+      areas: [{ id: 'drive', level, name: 'Driveway', kind: 'driveway', pts: [[2, 10.6], [6, 10.6], [6, 25.5], [2, 25.5]] }],
+    }
+    const checks = (dem: boolean) => {
+      const box: { c?: ReturnType<typeof useChecks> } = {}
+      function Probe() {
+        box.c = useChecks(drive, s, terrain, useEarthworks(drive, s, terrain), dem)
+        return null
+      }
+      renderToStaticMarkup(<Probe />)
+      const c = box.c!
+      return { counts: [c.counts.fail, c.counts.unknown, c.counts.pass], footpath: c.results.find(r => r.id === 'drive-footpath')!.status, scrape: c.results.find(r => r.id === 'drive-scrape')!.status }
+    }
+    // Nothing open here, so the shared survey alone says its ground is the state's rough data.
+    expect(projectsNow().opened).toBeNull()
+    // Rough ground has no survey level at the boundary: the crossing waits for the kerb level, as in the owner's app.
+    expect(checks(true)).toEqual({ counts: [3, 2, 10], footpath: 'unknown', scrape: 'unknown' })
+    expect(checks(false)).toEqual({ counts: [4, 0, 11], footpath: 'pass', scrape: 'fail' })
+  })
 })
 
 describe('a plain page when the link is off or wrong', () => {
@@ -348,7 +374,9 @@ describe('a plain page when the link is off or wrong', () => {
 
   // LF-26: #/view/abc (cut short by an email program) used to open the visitor's own project, with nothing said.
   it('counts any address under #/view/ as a share link, and says when it can’t be read', () => {
-    for (const h of ['#/view/abc', '#/view/', '#/view', `#/view/${TOKEN}/more`, `#/view/${TOKEN}%20`, `#/view/${'x'.repeat(200)}`, '#/view/abc?view=3d']) {
+    // A token cut short by an email program: 30 of its 43 letters.
+    const cut = `#/view/${TOKEN.slice(0, 30)}`
+    for (const h of ['#/view/abc', '#/view/', '#/view', cut, `${cut}?view=3d`, `#/view/${TOKEN}x`, `#/view/${TOKEN}/more`, `#/view/${TOKEN}%20`, `#/view/${'x'.repeat(200)}`, '#/view/abc?view=3d']) {
       expect(readShareHash(h), h).toBeNull()
       expect(isShareHash(h), h).toBe(true)
       expect(shareKey(h), h).toBe('broken')

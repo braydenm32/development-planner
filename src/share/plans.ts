@@ -705,7 +705,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
         // Not on ground that's been cut or filled: the finished contours are labelled there.
         if (fc?.changedAt(mid[0], mid[1])) continue
         const at = view.P(tf(mid))
-        pg.text(at[0], at[1] + 0.8, c.z.toFixed(0), { size: 2, color: [0.55, 0.48, 0.38], align: 'center' })
+        pg.text(at[0], at[1] + 0.8, contourText(c.z), { size: 2, color: [0.55, 0.48, 0.38], align: 'center' })
       }
     }
     return fc

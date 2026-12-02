@@ -71,7 +71,7 @@ import { revealShift, selectionPoints } from '../plan/reveal'
 import { allInView, keepOnPage, type CanvasBox } from '../plan/holdStill'
 import { coolGlide, GLIDE_REST_MS, GLIDE_WARM_MS, glideSpent, glideTransform, placeGlide, warmGlide } from '../plan/glide'
 import type { Earth } from '../plan/useEarthworks'
-import { finishedContours, finishedShown, planContours, readFinishedPref, saveFinishedPref } from '../plan/finishedContours'
+import { contourText, finishedContours, finishedShown, planContours, readFinishedPref, saveFinishedPref } from '../plan/finishedContours'
 import { ContoursKey, FinishedContourLayer } from './FinishedContours'
 import { CornerOffsets, GroundKey, GroundOverlay, GroundReadout, WorksTint } from './GroundOverlay'
 import { LevelMenu } from './LevelMenu'
@@ -606,7 +606,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         const seg: [Vec2, Vec2] = [tf([a[0], a[1]]), tf([b[0], b[1]])]
         ;(c.major ? major : minor).push(seg)
         if (c.major && !labelled && i > c.pts.length / 3) {
-          labels.push({ p: seg[0], text: c.z.toFixed(0) })
+          labels.push({ p: seg[0], text: contourText(c.z) })
           labelled = true
         }
       }

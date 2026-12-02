@@ -15,9 +15,6 @@ export interface BuiltFile {
  */
 const SKIP = [/^clips\//, /^sw\.js$/, /\.map$/, /(^|\/)\./, /^og-image\.png$/, /^_headers$/, /^_redirects$/]
 
-/** Built by Vite with a hash in the name, so a file at that address never changes. */
-export const isHashed = (path: string) => /^assets\//.test(path)
-
 /**
  * The addresses to keep, relative to the base, sorted. The page itself is kept as "./" (the base),
  * not "index.html": Cloudflare redirects /index.html to /, and a redirect can't answer a page load.
