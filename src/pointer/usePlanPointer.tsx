@@ -56,17 +56,14 @@ export function usePlanPointer({ plan, svg, S, W, k, size, edits, lengths, curso
     dimPress: dims.press,
     /** Inside the plan's SVG, under everything drawn. */
     under: <PlanGrid S={S} k={k} size={size} /> as ReactNode,
-    /** Inside the plan's SVG, over everything: the end a typed length moves, and "Snapping off" beside the pointer while it is. */
-    over: (
-      <>
-        {dims.ring}
-        {at && (
-          <text className="snap-off-tag" x={at[0] + 14} y={at[1] + 24}>
-            {snapOffText(switchOn)}
-          </text>
-        )}
-      </>
-    ) as ReactNode,
+    /** Inside the plan's SVG, over everything: the end a typed length moves. */
+    over: dims.ring as ReactNode,
+    /** On the plan's top sheet, with what follows the pointer: "Snapping off" beside it while it is. */
+    live: (at ? (
+      <text className="snap-off-tag" x={at[0] + 14} y={at[1] + 24}>
+        {snapOffText(switchOn)}
+      </text>
+    ) : null) as ReactNode,
     /** Beside the SVG: the box a length is typed in, and the right-click menu. */
     html: (
       <>

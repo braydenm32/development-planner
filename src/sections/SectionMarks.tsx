@@ -121,12 +121,18 @@ export function useSectionMarks({ plan, S, k, viewOnly }: SectionMarksArgs) {
         {lines.map(l => (
           <Mark key={l.id} line={l} S={S} on={l.id === sel} />
         ))}
-        {active && drawing?.a && cursor && <Preview a={drawing.a} b={end(cursor.p, cursor.free)} S={S} k={k} />}
-        {active && !drawing?.a && cursor && <circle className="sec-start" cx={S(cursor.p)[0]} cy={S(cursor.p)[1]} r={4} />}
       </g>
     )
   }
-  return { active, move, click, key, hint, over }
+  // The line being drawn follows the pointer: it goes on the plan's top sheet, not in the plan
+  // (a pointer move then redraws that sheet alone).
+  const live: ReactNode =
+    visible && active && cursor ? (
+      <g className="sec-marks">
+        {drawing?.a ? <Preview a={drawing.a} b={end(cursor.p, cursor.free)} S={S} k={k} /> : <circle className="sec-start" cx={S(cursor.p)[0]} cy={S(cursor.p)[1]} r={4} />}
+      </g>
+    ) : null
+  return { active, move, click, key, hint, over, live }
 }
 
 function distToSegment(p: Vec2, a: Vec2, b: Vec2): number {

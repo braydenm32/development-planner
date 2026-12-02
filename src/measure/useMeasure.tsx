@@ -217,6 +217,24 @@ export function useMeasureNotes(a: MeasureArgs) {
   const mm = (n: number) => `${Math.round(n * 1000)} mm`
   const drawnLine = tool === 'measure' && placed.length > 0 ? live : []
 
+  // The measurement's line, dots and lengths.
+  const ruler = drawnLine.length > 1 && (
+    <g className="measure-line">
+      <path d={`M${drawnLine.map(p => S(p).join(' ')).join('L')}`} className={done ? 'done' : 'draft'} />
+      {placed.map((p, i) => (
+        <circle key={i} cx={S(p)[0]} cy={S(p)[1]} r={4.5} />
+      ))}
+      {drawnLine.slice(1).map((p, i) => {
+        const q = drawnLine[i]
+        return (
+          <text key={i} x={(S(q)[0] + S(p)[0]) / 2} y={(S(q)[1] + S(p)[1]) / 2 - 8} textAnchor="middle">
+            {mm(Math.hypot(p[0] - q[0], p[1] - q[1]))}
+          </text>
+        )
+      })}
+    </g>
+  )
+
   const over: ReactNode = (
     <g className="measure-layer">
       {notes.map(n => {
@@ -229,6 +247,8 @@ export function useMeasureNotes(a: MeasureArgs) {
           </g>
         )
       })}
+      {/* A finished measurement stays put: it is part of the plan's drawing (and of a saved picture of it). */}
+      {done && ruler}
     </g>
   )
 
@@ -236,22 +256,7 @@ export function useMeasureNotes(a: MeasureArgs) {
   // on the plan's top sheet, not in the plan: a pointer move then redraws that sheet alone.
   const liveOver: ReactNode = (
     <g className="measure-layer">
-      {drawnLine.length > 1 && (
-        <g className="measure-line">
-          <path d={`M${drawnLine.map(p => S(p).join(' ')).join('L')}`} className={done ? 'done' : 'draft'} />
-          {placed.map((p, i) => (
-            <circle key={i} cx={S(p)[0]} cy={S(p)[1]} r={4.5} />
-          ))}
-          {drawnLine.slice(1).map((p, i) => {
-            const q = drawnLine[i]
-            return (
-              <text key={i} x={(S(q)[0] + S(p)[0]) / 2} y={(S(q)[1] + S(p)[1]) / 2 - 8} textAnchor="middle">
-                {mm(Math.hypot(p[0] - q[0], p[1] - q[1]))}
-              </text>
-            )
-          })}
-        </g>
-      )}
+      {!done && ruler}
       {tool === 'measure' && placed.length === 0 && cursor && <circle className="measure-cursor" cx={S(cursor)[0]} cy={S(cursor)[1]} r={4} />}
       {/* The first point alone (a finger has no pointer to draw on to): marked, so the second tap knows where it's from (PH-29). */}
       {drawnLine.length === 1 && (

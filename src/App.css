@@ -1493,13 +1493,14 @@ button.danger {
 }
 
 /* Labels that would pile up (src/components/declutter.ts): the lower of two hides, and comes back
-   under the pointer. On a phone zoomed out, contour numbers and wall lengths wait to be zoomed in. */
+   under the pointer while Select is out. On a phone zoomed out, contour numbers and wall lengths
+   wait to be zoomed in. No fade, and not under a drawing tool: either is the plan painted again
+   (several times, for a fade) as the pointer crosses a label that isn't even showing. */
 .plan-svg .crowded {
   opacity: 0;
-  transition: opacity 120ms;
 }
 
-.plan-svg .crowded:hover {
+.plan-svg.tool-select .crowded:hover {
   opacity: 1;
 }
 

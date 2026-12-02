@@ -3004,6 +3004,19 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const measured = ghost?.item ?? selFurniture
   const furnitureGaps = measured ? wallClearances(measured, wallOutlines).filter(c => c.dist > 0.005) : []
 
+  // A side of the block, lit while the street question is up: the one picked, or the one under the pointer.
+  const streetLine = (i: number, picked: boolean) => {
+    const a = S(underlay.boundary[i])
+    const b = S(underlay.boundary[(i + 1) % underlay.boundary.length])
+    return <line className={`street-edge${picked ? ' picked' : ''}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />
+  }
+  const gapMarks = furnitureGaps.map(c => (
+    <g key={`gap-${c.side}`} className="clearance">
+      <path d={path([c.from, c.to], false)} />
+      {dimLabel(c.from, c.to, 0, fmtMm(c.dist), `gap-label-${c.side}`, 'clearance-label', 18)}
+    </g>
+  ))
+
   // The roof a dormer is being placed on, by a click on one of its sides.
   const dormerPlacing = useDormerPlace(s => s.roof)
 
@@ -3135,10 +3148,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const northDeg = plan.placement.rotation - (rho * 180) / Math.PI
 
   // The tint keeps to the house and what's being drawn, fading out NEAR_HOUSE metres past them.
-  // The wall to the pointer joins them when the pointer rests: the tint is part of the plan's own
-  // drawing, and redrawing it on every move is what made the line following the pointer slow.
-  const draftTo = useRestedPoint(tool === 'wall' && chain.length && cursor ? cursor.p : null)
-  const drafts: Vec2[][] = tool === 'wall' ? [draftTo && chain.length ? [...chain, draftTo] : chain] : tool === 'area' || tool === 'roof' ? [areaPts] : []
+  // What's being drawn is its clicked corners, not the line to the pointer: the tint is part of the
+  // plan's own drawing, and nothing in that changes while the pointer only moves (or rests).
+  const drafts: Vec2[][] = tool === 'wall' ? [chain] : tool === 'area' || tool === 'roof' ? [areaPts] : []
   const nearHouse = ground
     ? nearShapes(plan, level, id => (id === level ? buildingOutline(faces).outlines : buildingOutline(planarFaces(plan.walls.filter(w => w.level === id))).outlines), drafts)
     : null
@@ -3194,12 +3206,12 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   )
 
   return (
-    <div className={`plan-editor${viewOnly ? ' view-only' : ''}`}>
+    <div className={`plan-editor${viewOnly ? ' view-only' : ''}${askingStreet && streetHover !== null ? ' street-hover' : ''}`}>
       <PlanWords plan={gesturing ? calmPlan : plan} level={level} changes={!viewOnly} earth={earthWords} />
       <svg
         ref={svgRef}
         {...PLAN_CANVAS}
-        className={`plan-svg tool-${tool}${site.active ? ' site-tool' : ''}${flow.active || sections.active || (brush.active && !brush.painting) ? ' flow-picking' : ''}${brush.painting ? ' grade-brush' : ''}${askingStreet && streetHover !== null ? ' street-hover' : ''}`}
+        className={`plan-svg tool-${tool}${site.active ? ' site-tool' : ''}${flow.active || sections.active || (brush.active && !brush.painting) ? ' flow-picking' : ''}${brush.painting ? ' grade-brush' : ''}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -3243,12 +3255,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           frame &&
           // A phone answers the street question in View (PH-15), so the side picked shows there too.
           (!viewOnly || touch?.phone) &&
-          [streetHover, streetPicked].map((i, k) => {
-            if (i === null || i === undefined || (k === 0 && i === streetPicked)) return null
-            const a = S(underlay.boundary[i])
-            const b = S(underlay.boundary[(i + 1) % underlay.boundary.length])
-            return <line key={k} className={`street-edge${k === 1 ? ' picked' : ''}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />
-          })}
+          streetPicked !== null &&
+          streetPicked !== undefined &&
+          streetLine(streetPicked, true)}
         {planContourLines ? (
           <FinishedContourLayer contours={planContourLines} S={S} viewKey={viewSig} />
         ) : (
@@ -3364,7 +3373,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
         {/* Furniture */}
         {furniture.map(f => furnitureShape(f, isSel('furniture', f.id) ? ' selected' : ''))}
-        {ghost && furnitureShape({ ...ghost.item, id: 'ghost' }, ' ghost')}
 
         {/* Walls */}
         {walls.map(w => {
@@ -3379,7 +3387,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           const w = walls.find(x => x.id === o.wall)
           return w ? openingSymbol(o, w) : null
         })}
-        {hoverOpening && isOpeningTool(tool) && openingHover(hoverOpening.wall, hoverOpening.offset, tool)}
         {/* The selected door or window: how far it is from each corner of its wall, as its card's two boxes say */}
         {!group &&
           selection?.type === 'opening' &&
@@ -3483,12 +3490,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {setbacks.length > 0 && <SetbackLines dims={setbacks} toScreen={p => S(fromSite(p, plan.placement, survey.origin))} />}
 
         {/* Distances from furniture to the walls, and the handle that turns it */}
-        {furnitureGaps.map(c => (
-          <g key={`gap-${c.side}`} className="clearance">
-            <path d={path([c.from, c.to], false)} />
-            {dimLabel(c.from, c.to, 0, fmtMm(c.dist), `gap-label-${c.side}`, 'clearance-label', 18)}
-          </g>
-        ))}
+        {!ghost && gapMarks}
         {selFurniture && !ghost && !viewOnly && (tool === 'select' || tool === 'furniture') && (
           <g className="turn-handle">
             <path d={path([furnitureToPlan(selFurniture, [0, -selFurniture.depth / 2]), turnHandle(selFurniture)], false)} />
@@ -3563,7 +3565,20 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {/* Drawing in progress */}
         {chain.length > 1 && <path className="chain" d={path(chain, false)} />}
         {previewWall}
+        {/* The piece the Furniture tool would place, and how far it is from the walls round it */}
+        {ghost && furnitureShape({ ...ghost.item, id: 'ghost' }, ' ghost')}
+        {ghost && gapMarks}
+        {/* The door or window a click would add */}
+        {hoverOpening && isOpeningTool(tool) && openingHover(hoverOpening.wall, hoverOpening.offset, tool)}
+        {/* The side of the block under the pointer, while the street question is up */}
+        {askingStreet && frame && (!viewOnly || touch?.phone) && streetHover !== null && streetHover !== undefined && streetHover !== streetPicked && streetLine(streetHover, false)}
+        {site.live}
+        {flow.live}
+        {sections.live}
+        {brush.live}
         {mn.live}
+        {sk.live}
+        {ld.live}
         {rectRoom.over}
         {outlinePreview}
         {stairPreview}
@@ -3598,6 +3613,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             {cursor.on && !previewWall && !outlinePreview && tag(cursor.p, [cursor.on])}
           </>
         )}
+        {habits.live}
       </svg>
       {comments.pins}
       {habits.html}
@@ -3708,20 +3724,8 @@ function centroid(pts: Vec2[]): Vec2 {
   return [x / pts.length, y / pts.length]
 }
 
-/** How long the pointer rests before the ground tint reaches out to it (ms). */
+/** How long a value has to stay the same during a drag before the ground tint follows it (ms). */
 const TINT_REST_MS = 140
-
-/** A point that follows `p` only once it has stayed put for a beat; null as soon as `p` is. */
-function useRestedPoint(p: Vec2 | null): Vec2 | null {
-  const [rested, setRested] = useState<Vec2 | null>(p)
-  const x = p?.[0]
-  const y = p?.[1]
-  useEffect(() => {
-    const t = setTimeout(() => setRested(x === undefined || y === undefined ? null : [x, y]), x === undefined ? 0 : TINT_REST_MS)
-    return () => clearTimeout(t)
-  }, [x, y])
-  return p ? rested : null
-}
 
 /** `value`, but while `hold` (a drag) only as it was when it last stayed the same for a beat. */
 function useRestedWhile(value: string, hold: boolean): string {

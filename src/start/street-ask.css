@@ -68,7 +68,7 @@
 }
 
 /* A side can be clicked while the question is up. */
-.plan-editor .plan-svg.street-hover {
+.plan-editor.street-hover .plan-svg {
   cursor: pointer;
 }
 
