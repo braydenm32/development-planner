@@ -37,6 +37,7 @@ import { showChanged } from '../plan/wallFocus'
 import { useCosts } from '../costs/store'
 import { money } from '../costs/format'
 import { usePlan } from '../plan/store'
+import { useSettledPlan } from '../plan/settled'
 import type { Earth } from '../plan/useEarthworks'
 import { Num, Select } from './fields'
 import { benchNote, retainingTypes } from './retainingWords'
@@ -68,7 +69,15 @@ const m2 = (v: number) => `${v.toFixed(2)} m`
  * Exact levels either side, the levelled benches and the wall's size and kind wait under one
  * disclosure. Asks about a wall just drawn, and edits one selected.
  */
-export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Props) {
+export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, earth }: Props) {
+  // While a drag is under way the card reads the plan as it last rested, as the plan's words do
+  // (src/plan/settled.ts): its profiles, section and earthworks change follow when the drag ends,
+  // not on every pointer move. A wall the drag itself made reads the plan as it is.
+  const gesturing = usePlan(s => s.gestureStart !== null)
+  const calmPlan = useSettledPlan(livePlan)
+  const calmWall = gesturing ? calmPlan.walls.find(x => x.id === wall.id) : undefined
+  const plan = calmWall ? calmPlan : livePlan
+  const w = calmWall ?? wall
   const isNew = useRetaining(s => s.newWall === w.id)
   const pieces = useRetaining(s => (s.newWall === w.id ? s.run.length : 1))
   const picking = useRetaining(s => s.sidePick === w.id)
