@@ -846,12 +846,6 @@
   padding: 0;
 }
 
-.sf-type-row .count {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  font-size: 12px;
-}
-
 .sf-key {
   flex: none;
   width: 18px;
@@ -906,17 +900,6 @@
   margin: 0;
 }
 
-.sf-inspector-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.sf-inspector-head b {
-  font-weight: 600;
-}
-
 .sf-levels {
   margin: 0;
   display: grid;
@@ -955,7 +938,6 @@
   .sf-warnings p,
   .sf-status,
   .sf-opacity,
-  .sf-type-row .count,
   .sf-levels,
   .sf h3,
   .sf-tick,
