@@ -53,7 +53,7 @@ export function changeFacts(plan: Plan, survey: Survey, earth: Earth, costs: Cos
     cut: r.cut,
     fill: r.fill,
     net,
-    away: takeAwayVolume(net >= 0.05 ? net : 0, topsoilStrip(plan, r.grid)),
+    away: takeAwayVolume(net >= 0.05 ? net : 0, topsoilStrip(plan, r)),
     walls: drawn.length + implied.length,
     wallLength: drawn.reduce((t, w) => t + w.length, 0) + implied.reduce((t, w) => t + pathLength(w.path), 0),
     tallestWall: Math.max(0, ...drawn.map(w => w.maxHeight), ...implied.map(w => w.height)),

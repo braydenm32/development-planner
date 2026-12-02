@@ -155,7 +155,7 @@ export function GroundThings({ plan, live = plan, survey, terrain, earth, updati
   const net = cut - fill
   const status = useMemo(() => balanceStatus(plan, earth.prep, r), [plan, earth, r])
   const ew = earthworksOf(live)
-  const soil = useMemo(() => topsoilStrip(plan, r.grid), [plan, r.grid])
+  const soil = useMemo(() => topsoilStrip(plan, r), [plan, r])
   const deepest = useMemo(() => deepestCutFill(plan, survey, earth), [plan, survey, earth])
   const away = takeAwayVolume(net >= 0.05 ? net : 0, soil)
   return (
