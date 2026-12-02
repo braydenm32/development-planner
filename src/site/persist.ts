@@ -10,8 +10,11 @@
 // site-extra-dxf; the first project to open without a site record takes them, once.
 
 import { delMany, get, getMany, keys, type UseStore } from 'idb-keyval'
+import { useRouter } from '../nav/router'
 import { projectActions, projectsNow, registerRecordKind } from '../projects/session'
 import { historyCanRestore } from '../projects/undoHistory'
+import { showToast } from '../safety/store'
+import { moveOldDxfEdits, sharedTreesNote } from './dxfIds'
 import type { VectorPage } from './pdfVector'
 import {
   blobToDataUrl,
@@ -88,6 +91,40 @@ function tidy() {
   void saveFiles({ ...s.files, drawings })
 }
 
+/**
+ * Both records of the open project are in, and its survey: changes to DXF features saved under
+ * the old ids (one for every tree on a layer) move to the new ones, once (./dxfIds.ts). That's
+ * saved, but isn't an undo step; the undo steps from before hold the old ids, so they go.
+ */
+function moveOldIds() {
+  const { currentId: id, opened } = projectsNow()
+  if (!id || dataFor !== id || filesFor !== id || opened?.id !== id) return
+  const s = useSiteStore.getState()
+  const extra = s.data.extraDxf
+  const moved = moveOldDxfEdits(
+    s.data,
+    opened.survey ? { text: opened.survey.dxfText, roles: opened.survey.roles } : null,
+    extra && s.extraDxfText ? { text: s.extraDxfText, roles: extra.roles, name: extra.fileName } : null,
+  )
+  if (!moved) return
+  const since = (steps: SiteData[]) => (steps.every(d => d.dxfIds) ? steps : steps.filter(d => d.dxfIds))
+  useSiteStore.setState({ data: moved.data, past: since(s.past), future: since(s.future) })
+  const note = sharedTreesNote(moved.trees)
+  if (note) noteInProject(id, note)
+}
+
+/** A note about the project, shown once it is on screen (it may open behind All projects at start-up). It stays until it's closed. */
+function noteInProject(id: string, text: string) {
+  const show = () => void showToast({ text, project: true, error: true })
+  if (useRouter.getState().route.kind !== 'projects') return show()
+  const off = useRouter.subscribe(r => {
+    if (projectsNow().currentId !== id) return off()
+    if (r.route.kind === 'projects') return
+    off()
+    show()
+  })
+}
+
 function loadData(value: SiteRecord | undefined) {
   void flush()
   const id = projectsNow().currentId
@@ -106,6 +143,7 @@ function loadData(value: SiteRecord | undefined) {
   apply(normalizeSiteData(value?.data), filesFor === id ? s.files : emptySiteFiles())
   dataFor = id
   tidy()
+  moveOldIds()
 }
 
 function loadFiles(value: SiteFiles | undefined) {
@@ -129,6 +167,7 @@ function loadFiles(value: SiteFiles | undefined) {
       applying = false
     }
     tidy()
+    moveOldIds()
   } else {
     applying = true
     try {
@@ -194,6 +233,7 @@ async function moveLegacyInto(id: string) {
   apply(old.data, old.files)
   dataFor = id
   filesFor = id
+  moveOldIds()
 }
 
 /** Keep site features with each project. Call once the app starts; later calls do nothing. */
