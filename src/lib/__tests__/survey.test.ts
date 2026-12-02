@@ -70,6 +70,48 @@ describe('parseDxf', () => {
     }
   })
 
+  describe('entities mirrored in CAD (an extrusion direction other than straight up)', () => {
+    const down = [210, 0, 220, 0, 230, -1]
+    const read = (...ents: (string | number)[][]) => parseDxf(dxf(ents.map(e => e.join('\n')))).entities
+
+    it('reads a mirrored polyline, circle, text and block where they are drawn', () => {
+      // Made-up: stored at easting -500123 and RL -41 in their own coordinates, which point down.
+      const [lw, circle, txt, block] = read(
+        [0, 'LWPOLYLINE', 8, 'C', 90, 2, 70, 0, 38, -41, 10, -500123, 20, 6000100, 10, -500133, 20, 6000110, ...down],
+        [0, 'CIRCLE', 8, 'TREES', 10, -500125, 20, 6000105, 30, -40, 40, 2, ...down],
+        [0, 'TEXT', 8, 'LABELS', 10, -500124, 20, 6000106, 30, -41, 40, 0.25, 1, '41.00', ...down],
+        [0, 'INSERT', 8, 'PITS', 2, 'PIT', 10, -500126, 20, 6000107, 30, -40.5, ...down],
+      )
+      expect(lw).toEqual({ kind: 'polyline', layer: 'C', points: [[500123, 6000100, 41], [500133, 6000110, 41]], closed: false, is3d: false })
+      expect(circle.kind === 'circle' && [circle.p, circle.r]).toEqual([[500125, 6000105, 40], 2])
+      expect(txt.kind === 'text' && txt.p).toEqual([500124, 6000106, 41])
+      expect(block.kind === 'insert' && block.p).toEqual([500126, 6000107, 40.5])
+    })
+
+    it('mirrors an arc and a 2D polyline, but not a 3D polyline or MTEXT, whose points are the drawing’s own', () => {
+      // An arc a quarter round from 0° to 90° about (-10, 5), seen from below: from (9, 5) to (10, 6) as drawn.
+      const [arc, poly2d, poly3d, mtext] = read(
+        [0, 'ARC', 8, 'A', 10, -10, 20, 5, 30, -2, 40, 1, 50, 0, 51, 90, ...down],
+        [0, 'POLYLINE', 8, 'P', 66, 1, 10, 0, 20, 0, 30, -7, 70, 0, ...down, 0, 'VERTEX', 8, 'P', 10, -1, 20, 2, 0, 'VERTEX', 8, 'P', 10, -3, 20, 4, 0, 'SEQEND'],
+        [0, 'POLYLINE', 8, 'P', 66, 1, 10, 0, 20, 0, 30, 0, 70, 8, ...down, 0, 'VERTEX', 8, 'P', 10, -1, 20, 2, 30, 5, 70, 32, 0, 'VERTEX', 8, 'P', 10, -3, 20, 4, 30, 6, 70, 32, 0, 'SEQEND'],
+        [0, 'MTEXT', 8, 'LABELS', 10, 3, 20, 4, 30, 0, 40, 0.25, 1, 'TREE', ...down],
+      )
+      const ends = (e: typeof arc) => (e.kind === 'polyline' ? [e.points[0], e.points[e.points.length - 1]].map(p => p.map(v => Math.round(v * 1e9) / 1e9 || 0)) : null)
+      expect(ends(arc)).toEqual([[9, 5, 2], [10, 6, 2]])
+      expect(poly2d.kind === 'polyline' && poly2d.points).toEqual([[1, 2, 7], [3, 4, 7]])
+      expect(poly3d.kind === 'polyline' && poly3d.points).toEqual([[-1, 2, 5], [-3, 4, 6]])
+      expect(mtext.kind === 'text' && mtext.p).toEqual([3, 4, 0])
+    })
+
+    it('turns one on its side by the arbitrary axis rule, and reads one pointing straight up as before', () => {
+      // Pointing east (1, 0, 0): its own x runs north, y up and z east.
+      const [side] = read([0, 'CIRCLE', 8, 'C', 10, 2, 20, 3, 30, 4, 40, 1, 210, 1, 220, 0, 230, 0])
+      expect(side.kind === 'circle' && side.p.map(v => Math.round(v * 1e9) / 1e9)).toEqual([4, 2, 3])
+      const lw = [0, 'LWPOLYLINE', 8, 'C', 90, 2, 70, 0, 38, 41, 10, 500123, 20, 6000100, 10, 500133, 20, 6000110]
+      expect(read([...lw, 210, 0, 220, 0, 230, 1])).toEqual(read(lw))
+    })
+  })
+
   describe('curved sides (a vertex bulge)', () => {
     // A made-up 20 x 30 m lot; bulge 1 is a half circle, + to the right of the way the side runs.
     const corners = [
