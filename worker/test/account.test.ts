@@ -122,6 +122,10 @@ describe('asking to delete an account', () => {
 describe('the clean-up of deleted accounts', () => {
   it('removes every row and KV part of an account whose 30 days are up, and nothing of anyone else’s', async () => {
     const { s, ana, ben, link } = await setUp()
+    // A comment Ana deleted just before, its copy kept for Undo.
+    const gone = (await (await commenter(s, link.token).add(pin('Deleted by Ana'))).json()).comment.id
+    expect((await ana.fetch(`/api/projects/p_home/comments/${gone}`, { method: 'DELETE', headers: { [CSRF_HEADER]: '1' } })).status).toBe(200)
+    expect(rowsOf(s, ana.id).share_comments_deleted).toHaveLength(1)
     const bens = rowsOf(s, ben.id)
     await askToDelete(ana)
     s.clock.now += DELETE_DAYS * DAY - 1

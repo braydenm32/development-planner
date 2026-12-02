@@ -10,7 +10,7 @@
 
 import { create } from 'zustand'
 import { CloudError, isOffline } from '../cloud/api'
-import { showToast } from '../safety/store'
+import { dismissToast, showToast } from '../safety/store'
 import { useShareLinks } from '../share-links/store'
 import { createCommentsApi, type CommentsApi } from './api'
 import { commenterToken, ensureCommenterToken } from './commenter'
@@ -231,7 +231,10 @@ export const commentActions = {
     }
   },
 
-  /** Delete a comment: it goes at once, with Undo for a few seconds; then it goes for good. */
+  /**
+   * Delete a comment: it goes at once, here and on the Worker (so closing the page while Undo is
+   * offered can't bring it back), with Undo for a few seconds, which puts it back as it was.
+   */
   remove(id: string) {
     const { projectId, comments } = get()
     const c = comments?.find(x => x.id === id)
@@ -239,24 +242,30 @@ export const commentActions = {
     hiding.add(id)
     const fresh = c.resolved === null ? 1 : 0
     set(s => ({ comments: s.comments?.filter(x => x.id !== id) ?? null, counts: counted(s.counts, c.link, -1, -fresh), open: s.open === id ? null : s.open, problem: null }))
-    const putBack = () => {
+    const putBack = (back: OwnerComment) => {
       hiding.delete(id)
       if (get().projectId !== projectId) return
-      set(s => ({ comments: s.comments && !s.comments.some(x => x.id === id) ? [...s.comments, c].sort((a, b) => b.created - a.created) : s.comments, counts: counted(s.counts, c.link, 1, fresh) }))
+      set(s => ({ comments: s.comments && !s.comments.some(x => x.id === id) ? [...s.comments, back].sort((a, b) => b.created - a.created) : s.comments, counts: counted(s.counts, c.link, 1, fresh) }))
     }
-    showToast({
+    const toast = showToast({
       text: 'Comment deleted.',
-      undo: putBack,
-      settle: () => {
-        void api.remove(projectId, id).then(
-          () => void hiding.delete(id),
-          e => {
-            putBack()
-            if (get().projectId === projectId) set({ problem: `That comment couldn’t be deleted. ${said(e)}` })
-          },
-        )
+      // The Worker keeps a copy for a few minutes: Undo asks for it back, once the delete has gone.
+      undo: async () => {
+        if (await deleted) putBack(await api.restore(projectId, id))
       },
     })
+    const deleted = api.remove(projectId, id).then(
+      () => {
+        hiding.delete(id)
+        return true
+      },
+      e => {
+        putBack(c)
+        dismissToast(toast)
+        if (get().projectId === projectId) set({ problem: `That comment couldn’t be deleted. ${said(e)}` })
+        return false
+      },
+    )
   },
 
   /** Change a link's comments setting. */

@@ -22,7 +22,10 @@ export interface CommentsApi {
   /** The owner's: the project's comments, newest first, and each link that has some, with its counts. */
   list(projectId: string): Promise<{ comments: OwnerComment[]; links: CommentCounts }>
   resolve(projectId: string, id: string, resolved: boolean): Promise<OwnerComment>
+  /** Delete a comment at once. The Worker keeps a copy for a few minutes, for `restore`. */
   remove(projectId: string, id: string): Promise<void>
+  /** Undo a Delete: the comment back as it was. */
+  restore(projectId: string, id: string): Promise<OwnerComment>
   /** Change a link's setting; the link as it is now. */
   setMode(projectId: string, linkId: string, mode: CommentMode): Promise<ShareLink>
 }
@@ -77,6 +80,7 @@ export function createCommentsApi(opts: { base?: string; fetch?: typeof fetch } 
     },
     resolve: async (id, c, resolved) => (await call<{ comment: OwnerComment }>(`projects/${enc(id)}/comments/${enc(c)}/resolve`, { method: 'POST', body: body({ resolved }) })).comment,
     remove: async (id, c) => void (await call(`projects/${enc(id)}/comments/${enc(c)}`, { method: 'DELETE' })),
+    restore: async (id, c) => (await call<{ comment: OwnerComment }>(`projects/${enc(id)}/comments/${enc(c)}/restore`, { method: 'POST' })).comment,
     setMode: async (id, link, mode) => (await call<{ link: ShareLink }>(`projects/${enc(id)}/shares/${enc(link)}/comments`, { method: 'POST', body: body({ comments: mode }) })).link,
   }
 }

@@ -30,6 +30,7 @@ const counts = async (p: Person, link: string) => {
 }
 const resolve = (p: Person, id: string, body: unknown = {}, project = 'p_home') => p.fetch(`/api/projects/${project}/comments/${id}/resolve`, post(body))
 const remove = (p: Person, id: string, project = 'p_home') => p.fetch(`/api/projects/${project}/comments/${id}`, { method: 'DELETE', headers: { [CSRF_HEADER]: '1' } })
+const restore = (p: Person, id: string, project = 'p_home') => p.fetch(`/api/projects/${project}/comments/${id}/restore`, post({}))
 const setMode = (p: Person, link: string, comments: unknown, project = 'p_home') => p.fetch(`/api/projects/${project}/shares/${link}/comments`, post({ comments }))
 const seen = async (res: Response) => (await res.json()) as { mode: string; comments: { id: string; text: string; name: string | null; mine: boolean; resolved: boolean }[] }
 
@@ -361,6 +362,44 @@ describe('the owner’s comments (signed in)', () => {
     for (const bad of ['short', 'x'.repeat(40)]) expect((await remove(ana, bad)).status).toBe(400)
   })
 
+  // checks-V-01: Delete used to be sent only once the app's toast went, so closing the page while
+  // Undo was offered kept the comment. Now it goes at once, and Undo puts it back as it was.
+  it('deletes one at once, and puts it back as it was with Undo, for a few minutes', async () => {
+    const { s, ana, link } = await shared('own')
+    const v = commenter(s, link.token)
+    const id = (await (await v.add(pin('Move the laundry', { name: 'Sam' }))).json()).comment.id
+    s.clock.now += 1000
+    await resolve(ana, id)
+    const [was] = (await ownerList(ana)).comments
+    const row = () => s.env.DB.sqlite.prepare('SELECT * FROM share_comments WHERE id = ?').get(id)
+    const stored = row()
+
+    expect((await remove(ana, id)).status).toBe(200)
+    expect((await ownerList(ana)).comments).toEqual([])
+    expect((await seen(await v.list())).comments).toEqual([])
+    s.clock.now += 60_000
+    const back = await restore(ana, id)
+    expect(back.status).toBe(200)
+    // The same words, name, spot, link, time and resolved; and its writer sees it as theirs again.
+    expect((await back.json()).comment).toEqual(was)
+    expect(row()).toEqual(stored)
+    expect((await ownerList(ana)).comments).toEqual([was])
+    expect(await counts(ana, link.id)).toEqual({ total: 1, new: 0 })
+    expect((await seen(await v.list())).comments).toMatchObject([{ id, text: 'Move the laundry', name: 'Sam', mine: true, resolved: true }])
+    // Only once.
+    expect((await restore(ana, id)).status).toBe(404)
+
+    // Not once Undo has passed, and the copy kept for it goes with the hourly tidy.
+    expect((await remove(ana, id)).status).toBe(200)
+    s.clock.now += UNDO_MS + 1
+    expect((await restore(ana, id)).status).toBe(409)
+    expect(await tidyComments(s.env, s.clock.now)).toBe(1)
+    expect(s.env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM share_comments_deleted').get()).toEqual({ n: 0 })
+    expect((await restore(ana, id)).status).toBe(404)
+    expect((await ownerList(ana)).comments).toEqual([])
+    for (const bad of ['short', 'x'.repeat(40)]) expect((await restore(ana, bad)).status).toBe(400)
+  })
+
   it('needs the session and the app’s header', async () => {
     const { s, ana, link } = await shared('own')
     const id = (await (await commenter(s, link.token).add(pin())).json()).comment.id
@@ -370,6 +409,8 @@ describe('the owner’s comments (signed in)', () => {
     expect((await stranger(`/api/projects/p_home/comments/${id}`, { method: 'DELETE', headers: { [CSRF_HEADER]: '1' } })).status).toBe(401)
     expect((await ana.fetch(`/api/projects/p_home/comments/${id}/resolve`, { method: 'POST' })).status).toBe(403)
     expect((await ana.fetch(`/api/projects/p_home/comments/${id}`, { method: 'DELETE' })).status).toBe(403)
+    expect((await stranger(`/api/projects/p_home/comments/${id}/restore`, post({}))).status).toBe(401)
+    expect((await ana.fetch(`/api/projects/p_home/comments/${id}/restore`, { method: 'POST' })).status).toBe(403)
     // A link's token opens nothing of the owner's side.
     expect((await stranger('/api/projects/p_home/comments', { headers: { 'x-bhp-share': link.token } })).status).toBe(401)
     expect((await ownerList(ana)).comments[0].resolved).toBeNull()
