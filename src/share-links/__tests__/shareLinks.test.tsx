@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { softPasskey } from '../../../worker/test/authenticator'
 import { ORIGIN, testServer } from '../../../worker/test/fakes'
+import { useChecks } from '../../checks/useChecks'
 import { CloudError, createCloudApi, OfflineError } from '../../cloud/api'
 import { createCloudProjectStore } from '../../cloud/cloudStore'
 import { cloudActions, useCloud } from '../../cloud/state'
@@ -20,6 +21,7 @@ import { areaRoute } from '../../nav/route'
 import { LockedFor } from '../../phone/lockedFor'
 import { ViewLock } from '../../phone/ViewLock'
 import { garageFloor } from '../../plan/__tests__/fixtures'
+import type { Plan } from '../../plan/model'
 import { usePlan } from '../../plan/store'
 import { useEarthworks } from '../../plan/useEarthworks'
 import { projectsNow } from '../../projects/session'
@@ -333,6 +335,31 @@ describe('the numbers in a shared view', () => {
     expect(words(html)).toContain('RL 82.00')
     expect(buttons(html)).toEqual(['Close the overview'])
     expect(buttons(renderToStaticMarkup(<OverviewSheet numbers={n} stats={terrain.stats} onBalance={() => {}} onClose={() => {}} />)).some(b => b.startsWith('Balance: '))).toBe(true)
+  })
+
+  it('checks the driveway crossing on the shared block’s own ground, not the project open in this browser', () => {
+    // A drive from the garage to the street on the north side (edge 1), no kerb level typed.
+    const level = placed().levels[0].id
+    const drive: Plan = {
+      ...placed(),
+      checks: { pathway: 'cdc', battleAxe: false, frontEdge: 1 },
+      areas: [{ id: 'drive', level, name: 'Driveway', kind: 'driveway', pts: [[2, 10.6], [6, 10.6], [6, 25.5], [2, 25.5]] }],
+    }
+    const checks = (dem: boolean) => {
+      const box: { c?: ReturnType<typeof useChecks> } = {}
+      function Probe() {
+        box.c = useChecks(drive, s, terrain, useEarthworks(drive, s, terrain), dem)
+        return null
+      }
+      renderToStaticMarkup(<Probe />)
+      const c = box.c!
+      return { counts: [c.counts.fail, c.counts.unknown, c.counts.pass], footpath: c.results.find(r => r.id === 'drive-footpath')!.status, scrape: c.results.find(r => r.id === 'drive-scrape')!.status }
+    }
+    // Nothing open here, so the shared survey alone says its ground is the state's rough data.
+    expect(projectsNow().opened).toBeNull()
+    // Rough ground has no survey level at the boundary: the crossing waits for the kerb level, as in the owner's app.
+    expect(checks(true)).toEqual({ counts: [3, 2, 10], footpath: 'unknown', scrape: 'unknown' })
+    expect(checks(false)).toEqual({ counts: [4, 0, 11], footpath: 'pass', scrape: 'fail' })
   })
 })
 

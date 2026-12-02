@@ -295,6 +295,7 @@ export function Viewer({ shared, view: canvas, setView: changeCanvas }: { shared
             level={level}
             selectedRoof={selection?.type === 'roof' ? selection.id : null}
             survey={survey!}
+            dem={!!shared.survey?.dem}
             terrain={terrain!}
             earth={earth}
           />
@@ -429,6 +430,7 @@ function Numbers({
   level,
   selectedRoof,
   survey,
+  dem,
   terrain,
   earth,
 }: {
@@ -441,12 +443,14 @@ function Numbers({
   level: string
   selectedRoof: string | null
   survey: Survey
+  /** The shared survey's ground came from the state's elevation data: the checks read it from the link, not this browser. */
+  dem: boolean
   terrain: Terrain
   earth: Earth | null
 }) {
   const plan = usePlan(s => s.plan)!
   const numbers = useKeyNumbers(plan, survey, terrain, earth)
-  const checks = useChecks(plan, survey, terrain, earth)
+  const checks = useChecks(plan, survey, terrain, earth, dem)
   const verdict = useMemo(() => checksHeadline(checks.pathway, checks.results), [checks.pathway, checks.results])
   const siteChecks = useSiteWarnings().filter(w => w.severity === 'attn').length
   // A number already on the canvas steps back in the strip, as in the app (CALM 5).
