@@ -180,15 +180,19 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
   // The 3D camera is remembered per project: by its id in Projects, or by its survey before that.
   // A new survey object comes with every project opened, so the id is current when it changes.
   const key = useMemo(() => projectsNow().opened?.id ?? projectKey(app.project), [app.project])
-  // Opening a file says what happened itself, with Undo (src/safety).
-  const data: ShellData = {
-    ...app,
-    // Reset forgets where the camera was left, so the view starts afresh.
-    resetCamera: () => {
-      forgetPose(key)
-      app.resetCamera()
-    },
-  }
+  // Opening a file says what happened itself, with Undo (src/safety). One value while the app's data
+  // and the project stay the same: the kept 3D view's canvas reads every context above it.
+  const data: ShellData = useMemo(
+    () => ({
+      ...app,
+      // Reset forgets where the camera was left, so the view starts afresh.
+      resetCamera: () => {
+        forgetPose(key)
+        app.resetCamera()
+      },
+    }),
+    [app, key],
+  )
 
   const run = (a: ActionId) => {
     // The 3D camera: presets, north up and (on a phone) reset move it smoothly instead of starting it again.
@@ -623,6 +627,11 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
     return { l: (rail ? RAIL_CLEAR.desk : 14) + col, r: right + (steps ? STEPS_W + 14 : 0), t: 56, b: Math.max(56, sunClear) }
   }, [phone, presenting, rail, showPanel, toolCard, inspector, wide, wideInspector, peek, slim, peekH, report, aside, sunClear, steps, sideways, sheetH, panelClear, canvasKind, docked, dockInsp])
   const touch = useMemo(() => ({ phone, viewOnly: (phone && !editing) || report || reads, projectKey }), [phone, editing, projectKey, report, reads])
+  // One value while what's in it stays the same: a new object on each redraw of the frame (the search,
+  // a toast) would draw the whole plan again, which reads it.
+  const withCard = !!toolCard
+  const railPx = rail && !docked ? (phone ? RAIL_CLEAR.phone : RAIL_CLEAR.desk) : 0
+  const frame = useMemo(() => ({ insets, toolCard: withCard, rail: railPx, sheet: sheetH }), [insets, withCard, railPx, sheetH])
 
   // The rail brings you back to the tab an area was left on, where the area remembers (Earthworks).
   useEffect(() => rememberTab(projectsNow().opened?.id, area, route.tab), [projectKey, area, route.tab])
@@ -876,7 +885,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
           </div>
           {/* The canvas after the rail and the panel, as they sit on the screen, left to right: Tab reaches the tools and the
               panel before the plan and its section strip (AP-19). Each is placed by its own position, not by this order. */}
-          <CanvasFrame.Provider value={{ insets, toolCard: !!toolCard, rail: rail && !docked ? (phone ? RAIL_CLEAR.phone : RAIL_CLEAR.desk) : 0, sheet: sheetH }}>
+          <CanvasFrame.Provider value={frame}>
             <ErrorBoundary key={canvasKind === 'print' ? 'print' : 'canvas'}>{canvas}</ErrorBoundary>
           </CanvasFrame.Provider>
           {dockCol && showPanel && <DockHandle base={colBase} width={dockPanelW} />}
