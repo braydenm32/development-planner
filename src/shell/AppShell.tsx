@@ -448,7 +448,12 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
         {fileInputs}
         <KeyboardHelp />
         <Announcer />
-        {palette && <CommandPalette things={things} choose={choose} run={item => item.entry.action && run(item.entry.action)} onClose={closePalette} />}
+        {/* Each part fetched when first opened has a boundary of its own, so one that fails takes nothing else down (./lazily.tsx). */}
+        {palette && (
+          <ErrorBoundary variant="float">
+            <CommandPalette things={things} choose={choose} run={item => item.entry.action && run(item.entry.action)} onClose={closePalette} />
+          </ErrorBoundary>
+        )}
         {toast && (
           <div key={toast.n} className="toast" role="status">
             {toast.text}
@@ -795,7 +800,11 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
               extra={reads ? undefined : <FinishesButton phone={phone} />}
             />
           )}
-          {canvasKind === '3d' && loaded && !presenting && <SunCard plan={loaded.plan} onHeight={setSunH} />}
+          {canvasKind === '3d' && loaded && !presenting && (
+            <ErrorBoundary variant="float">
+              <SunCard plan={loaded.plan} onHeight={setSunH} />
+            </ErrorBoundary>
+          )}
           {rail && <ToolRail earthworks={onGroundTabs(route)} />}
           <div className={`float-col${wide ? ' wide' : ''}${report ? ' report' : ''}${tall ? ' tall' : ''}${dockCol ? ' docked-col' : ''}`}>
             {/* The tab's panel is the subject: a tool's card above it stays one line, its options a tap away, rather than push the panel down. */}
@@ -889,7 +898,11 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
             <ErrorBoundary key={canvasKind === 'print' ? 'print' : 'canvas'}>{canvas}</ErrorBoundary>
           </CanvasFrame.Provider>
           {dockCol && showPanel && <DockHandle base={colBase} width={dockPanelW} />}
-          {aside && Aside && <Aside />}
+          {aside && Aside && (
+            <ErrorBoundary variant="float">
+              <Aside />
+            </ErrorBoundary>
+          )}
           {inspector && loaded && selPeek && <SelectionPeek plan={loaded.plan} canDelete={!((phone && !editing) || reads)} onOpen={() => setFullFor(selection!.id)} />}
           {inspector && loaded && !selPeek && (
             <ErrorBoundary variant="float">
@@ -1009,8 +1022,14 @@ function NumbersHost({
   if (reportsOn(route))
     return (
       <>
-        <CostsStrip d={d} route={route} shown={shown} onOverview={() => setOverview(!overview)} overviewOpen={overview} />
-        {overview && <OverviewSheet numbers={numbers} stats={d.terrain.stats} verdict={drawn ? verdict : undefined} cost={cost} onBalance={() => run('balance')} onClose={() => setOverview(false)} onSteps={() => stepsFromOverview(setOverview)} />}
+        <ErrorBoundary variant="inline">
+          <CostsStrip d={d} route={route} shown={shown} onOverview={() => setOverview(!overview)} overviewOpen={overview} />
+        </ErrorBoundary>
+        {overview && (
+          <ErrorBoundary variant="float">
+            <OverviewSheet numbers={numbers} stats={d.terrain.stats} verdict={drawn ? verdict : undefined} cost={cost} onBalance={() => run('balance')} onClose={() => setOverview(false)} onSteps={() => stepsFromOverview(setOverview)} />
+          </ErrorBoundary>
+        )}
       </>
     )
   return (
@@ -1050,15 +1069,17 @@ function NumbersHost({
         />
       )}
       {overview && (
-        <OverviewSheet
-          numbers={numbers}
-          stats={d.terrain.stats}
-          verdict={drawn ? verdict : undefined}
-          cost={drawn ? cost : undefined}
-          onBalance={() => run('balance')}
-          onClose={() => setOverview(false)}
-          onSteps={() => stepsFromOverview(setOverview)}
-        />
+        <ErrorBoundary variant="float">
+          <OverviewSheet
+            numbers={numbers}
+            stats={d.terrain.stats}
+            verdict={drawn ? verdict : undefined}
+            cost={drawn ? cost : undefined}
+            onBalance={() => run('balance')}
+            onClose={() => setOverview(false)}
+            onSteps={() => stepsFromOverview(setOverview)}
+          />
+        </ErrorBoundary>
       )}
     </>
   )
