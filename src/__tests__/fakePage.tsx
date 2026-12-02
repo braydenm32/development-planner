@@ -64,6 +64,10 @@ export class FakeNode {
   removeAttribute(name: string) {
     delete this.attributes[name]
   }
+  /** A select's options, which react-dom marks as chosen. */
+  get options(): FakeNode[] {
+    return this.all().filter(n => n.nodeName === 'OPTION')
+  }
   /** Every element under this one, in order. */
   all(): FakeNode[] {
     return this.childNodes.filter(c => c.nodeType === 1).flatMap(c => [c, ...c.all()])

@@ -4,7 +4,6 @@ import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, 
 import { useCheckTrees } from './checks/siteTrees'
 import { planWallSuggestions } from './grading/walls'
 import { FoldingContext } from './components/folding'
-import { OrientationControl } from './components/OrientationControl'
 import { PlanEditor } from './components/PlanEditor'
 import { GroundReadout } from './components/GroundReadout'
 import { pointAtGround } from './components/groundPointed'
@@ -473,9 +472,6 @@ export default function App() {
             <div ref={compassRef} className="needle">
               <span>N</span>
             </div>
-          </div>
-          <div className="view-actions">
-            <OrientationControl value={view.up} onChange={changeUp} />
           </div>
           <div className="legend" aria-label="Key">
             {/* With the cut and fill shown the ground is plain, so the height ramp's key goes too (NU-15). */}

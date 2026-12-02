@@ -335,6 +335,14 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
     }
     return { surface, sides, base: col.slice(), onPhoto: tint, xy }
   }, [solid, refZ, stats.minRL, stats.maxRL, cutFill, grid])
+  // Handed to the meshes as props, so react-three-fiber leaves freeing them to us: each new ground frees the last.
+  useEffect(
+    () => () => {
+      surface.dispose()
+      sides.dispose()
+    },
+    [surface, sides],
+  )
 
   // The shade where the house meets the ground (src/look/groundShade.ts), painted into the ground's
   // colours: worked out again only when the outside walls move.
@@ -379,6 +387,13 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
     }
     return { major: build(true), minor: build(false) }
   }, [survey, grid, ground, refZ, withRest])
+  useEffect(
+    () => () => {
+      contourLines?.major.dispose()
+      contourLines?.minor.dispose()
+    },
+    [contourLines],
+  )
 
   // One RL label on each major contour (its longest run on unchanged ground, at the middle), at most
   // MAX_CONTOUR_LABELS of them spread over the range, so the 3D view stays light (ContourLabels3D draws them).
@@ -546,6 +561,14 @@ function BoundaryLine({ survey, ground, refZ }: { survey: Survey; ground: Height
     const geom = new THREE.BufferGeometry().setFromPoints(pts)
     return new THREE.Line(geom, new THREE.LineBasicMaterial({ color: '#1a1a1a' }))
   }, [survey, ground, refZ])
+  // Handed over as a primitive, so react-three-fiber leaves freeing it to us.
+  useEffect(
+    () => () => {
+      line.geometry.dispose()
+      line.material.dispose()
+    },
+    [line],
+  )
   return <primitive object={line} />
 }
 
@@ -584,6 +607,8 @@ function Markers({ points, color, kind, survey, terrain, refZ, exag, onHover }: 
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3))
     return g
   }, [inside, terrain, refZ, exag])
+  useEffect(() => () => stems.dispose(), [stems])
+  useEffect(() => () => sphere.dispose(), [sphere])
 
   // Survey marks belong to the screen, not to a model file (userData.helper: src/export/model3d.tsx).
   return (

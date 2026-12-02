@@ -6,7 +6,7 @@ import type { ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { SelectionPanel } from '../../components/PlanSections'
-import { balanceCutFill, retainedText } from '../../components/planNumbers'
+import { retainedText } from '../../components/planNumbers'
 import { parseDxf } from '../../lib/dxf'
 import { evaluateEarthworks, prepareEarthworks, type Barrier, type EarthworksResult } from '../../lib/earthworks'
 import { DEFAULT_VIEW } from '../../lib/storage'
@@ -16,6 +16,7 @@ import { dxf, lwpolyline, point } from '../../lib/__tests__/fixtures'
 import { areaRoute } from '../../nav/route'
 import { houseHeight, measure } from '../../checks/measure'
 import { runChecks } from '../../checks/rules'
+import { balancePreview } from '../../grading/balance'
 import { balanceStatus } from '../../grading/balanceStatus'
 import { balancedRL, boundarySides, buildingHeight, crossedBoundaries, ENGINEER_HEIGHT, levelSummaries, roomArea } from '../../plan/keyNumbers'
 import { earthworksOf, type Plan, type Roof, type Wall } from '../../plan/model'
@@ -297,8 +298,11 @@ describe('cut, fill and Out of balance', () => {
     expect(text).not.toContain('Cut · fill')
     expect(strip(n)).toContain(`Move the floor to RL ${e.balancedRL!.toFixed(2)}`)
 
-    // Balance, as the strip's button and the panel's button both do
-    expect(balanceCutFill(earth)).toBe(`Floor moved to RL ${e.balancedRL!.toFixed(2)}, where cut and fill are about equal.`)
+    // Balance, as the strip's button and the panel's button both do: Balance's card previews the
+    // move (src/grading/BalanceBlock.tsx), and Move the floor keeps the plan it shows.
+    const preview = balancePreview(low, survey, terrain, earth)!
+    expect(preview.to).toBe(e.balancedRL)
+    usePlan.getState().commit(() => preview.plan)
     const after = usePlan.getState().plan!
     expect(after.placement.ffl).toBe(e.balancedRL)
     const earth2 = earthOf(after, survey, terrain)

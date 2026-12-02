@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { keepAndStay, settled } from './fieldKeys'
+import { useRef, useState } from 'react'
+import { escOwner, keepAndStay, settled } from './fieldKeys'
+import { readNumber } from './readNumber'
 
 const CHOICES: { id: string; label: string; bearing: number | null }[] = [
   { id: 'house', label: 'Square to the house', bearing: null },
@@ -12,16 +13,30 @@ const CHOICES: { id: string; label: string; bearing: number | null }[] = [
 /** Picks what sits at the top of the view: square to the house, a compass point, or any bearing. */
 export function OrientationControl({ value, onChange }: { value: 'house' | number; onChange: (v: 'house' | number) => void }) {
   const preset = CHOICES.find(c => (c.bearing === null ? value === 'house' : value === c.bearing))
-  const [custom, setCustom] = useState(!preset)
+  // 'Another bearing…' picked (or a bearing typed) here: the bearing it was at. The view can be
+  // turned elsewhere too (North up, the house's turn handle, a section's line-up), so the box
+  // shows for any bearing that is no preset, and a preset set elsewhere puts the list back on it.
+  const [pickedAt, setPickedAt] = useState<'house' | number | null>(null)
+  if (pickedAt !== null && pickedAt !== value) setPickedAt(null)
+  const custom = !preset || pickedAt === value
   // While the bearing box has focus it shows what is typed; otherwise the current bearing.
   const shown = typeof value === 'number' ? String(value) : '0'
   const [editing, setEditing] = useState<string | null>(null)
+  const cancelled = useRef(false)
 
   const commit = () => {
-    const n = parseFloat(editing ?? '')
+    const typed = editing
     setEditing(null)
-    if (!Number.isFinite(n)) return
-    onChange(Math.round((((n % 360) + 360) % 360) * 10) / 10)
+    if (cancelled.current) {
+      cancelled.current = false
+      return
+    }
+    if (typed === null) return
+    const r = readNumber(typed, '°', false)
+    if (!r.ok) return
+    const v = Math.round((((r.value % 360) + 360) % 360) * 10) / 10
+    setPickedAt(v)
+    onChange(v)
   }
 
   return (
@@ -29,13 +44,13 @@ export function OrientationControl({ value, onChange }: { value: 'house' | numbe
       <label>
         <span>Top of view</span>
         <select
-          value={custom ? 'custom' : (preset?.id ?? 'custom')}
+          value={custom ? 'custom' : preset.id}
           onChange={e => {
             const c = CHOICES.find(x => x.id === e.target.value)
             if (c) {
-              setCustom(false)
+              setPickedAt(null)
               onChange(c.bearing === null ? 'house' : c.bearing)
-            } else setCustom(true)
+            } else setPickedAt(value)
           }}
         >
           {CHOICES.map(c => (
@@ -57,6 +72,14 @@ export function OrientationControl({ value, onChange }: { value: 'house' | numbe
             data-settled={settled(editing, shown)}
             onKeyDown={e => {
               if (e.key === 'Enter') keepAndStay(e.target as HTMLInputElement)
+              // Esc puts the bearing back and leaves the box, as it does in a number box.
+              if (e.key === 'Escape') {
+                cancelled.current = true
+                const box = e.target as HTMLInputElement
+                const owner = escOwner(box)
+                if (owner) owner.focus()
+                else box.blur()
+              }
             }}
           />
           <em>°</em>

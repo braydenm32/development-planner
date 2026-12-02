@@ -11,7 +11,7 @@ import { pointAtParts, usePrintHover } from '../print/hover'
 import { planPages } from '../share/pages'
 import { autoFloorScale, FLOOR_SCALES, floorScaleCutOff, floorScaleOf, sheetFrame, type FloorScale, type Paper } from '../share/plans'
 import { projectsNow } from '../projects/session'
-import { showToast } from '../safety/store'
+import { said, showToast } from '../safety/store'
 import { keepStripSection } from '../sectionStrip/keep'
 import { sectionName } from '../sections/lines'
 import { usePlan } from '../plan/store'
@@ -469,7 +469,11 @@ export function SendProject({ plan, project, onOpenProject, download = true }: {
       </details>
       <div className="row">
         {download && (
-          <button className="secondary" onClick={() => void saveProjectFile(project, plan)}>
+          <button
+            className="secondary"
+            // Says so when the file can't be made, as the menu's Download project file does.
+            onClick={() => void saveProjectFile(project, plan).catch(err => showToast({ text: said(err, 'The project file could not be written.'), error: true }))}
+          >
             Download project file
           </button>
         )}

@@ -7,7 +7,6 @@ import { catalogItem, furnitureName } from '../plan/furniture'
 import { LAND_NAMES, landById, landName } from '../landscape/model'
 import { areaKind, isRetaining, type AreaKind, type Plan, type RoofType } from '../plan/model'
 import { openingName } from '../plan/openingStyles'
-import { selectionCounts } from '../plan/editing'
 import type { Selection } from '../plan/store'
 import { ROOM_TYPES } from '../plan/roomTypes'
 import { SKETCH_NAMES } from '../sketch/useSketchLayer'
@@ -84,6 +83,3 @@ export function inspectorHead(plan: Plan, sel: Selection, extra: Selection[] = [
     }
   }
 }
-
-/** A group's line under its header: "2 walls, 1 door". */
-export const groupLine = (all: Selection[]) => selectionCounts(all)

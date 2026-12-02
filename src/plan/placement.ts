@@ -268,16 +268,24 @@ export const TURN_SQUARE = 3
  * a TURN_STEP; with `free` (Alt/Option) where it was let go, to the 0.1°.
  */
 export function snapTurn(rotation: number, sides: number[], free: boolean): { rotation: number; squared: boolean } {
-  const tidy = (r: number) => {
-    let v = r % 360
-    if (v <= -180) v += 360
-    if (v > 180) v -= 360
-    return Math.round(v * 10) / 10 + 0
-  }
-  if (free) return { rotation: tidy(rotation), squared: false }
+  if (free) return { rotation: tidyTurn(rotation), squared: false }
   for (const a of sides) {
-    const off = ((((rotation - a) % 90) + 135) % 90) - 45
-    if (Math.abs(off) <= TURN_SQUARE) return { rotation: tidy(rotation - off), squared: true }
+    const off = offSquare(rotation, a)
+    if (Math.abs(off) <= TURN_SQUARE) return { rotation: tidyTurn(rotation - off), squared: true }
   }
-  return { rotation: tidy(Math.round(rotation / TURN_STEP) * TURN_STEP), squared: false }
+  return { rotation: tidyTurn(Math.round(rotation / TURN_STEP) * TURN_STEP), squared: false }
 }
+
+/** A turn (degrees) in (-180, 180], to the 0.1°. */
+function tidyTurn(r: number): number {
+  let v = r % 360
+  if (v <= -180) v += 360
+  if (v > 180) v -= 360
+  return Math.round(v * 10) / 10 + 0
+}
+
+/** How far (degrees, -45 to 45) a house turned to `rotation` is off square to a side running at `angle`. */
+const offSquare = (rotation: number, angle: number) => ((((rotation - angle) % 90) + 135) % 90) - 45
+
+/** The turn nearest `rotation` that squares the house to a side of the block running at `angle` (degrees). */
+export const squaredTurn = (rotation: number, angle: number): number => tidyTurn(rotation - offSquare(rotation, angle))

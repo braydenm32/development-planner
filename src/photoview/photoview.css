@@ -43,8 +43,7 @@
 
 /* The view's own hint, key and compass belong to the orbit; the panel says how to look round here. */
 .pv-layer ~ .readout,
-.pv-layer ~ .legend,
-.pv-layer ~ .view-actions {
+.pv-layer ~ .legend {
   display: none;
 }
 
