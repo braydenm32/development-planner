@@ -12,7 +12,7 @@ import type { CostsData } from './model'
 export const PRICES_AS_AT = 'December 2026'
 
 /** The trades a build-up belongs to, one file each in src/costs/buildup. */
-export type TradeId = 'cladding' | 'slab' | 'frame' | 'roof' | 'linings' | 'wetrooms' | 'openings'
+export type TradeId = 'cladding' | 'slab' | 'frame' | 'roof' | 'linings' | 'wetrooms' | 'openings' | 'electrical'
 
 /**
  * What a price is per. `thousand` is a thousand of something (bricks); `bag` a bag as sold
@@ -73,4 +73,7 @@ export const PRICE_SOURCES: { label: string; url: string }[] = [
   { label: 'Painter costs, Sydney (What’s the Damage)', url: 'https://whatsthedamage.com.au/painter-cost-sydney/' },
   { label: 'Rendering costs (What’s the Damage)', url: 'https://whatsthedamage.com.au/rendering-cost/' },
   { label: 'Insulation costs (What’s the Damage)', url: 'https://whatsthedamage.com.au/insulation-cost/' },
+  { label: 'Aluminium windows cost (Oneflare)', url: 'https://oneflare.com.au/costs/aluminium-windows' },
+  { label: 'Double glazed windows cost (Airtasker)', url: 'https://www.airtasker.com/au/costs/double-glazing/double-glazed-windows-cost/' },
+  { label: 'How much does it cost to hang a door? (Airtasker)', url: 'https://www.airtasker.com/au/costs/door-hanging/door-hanging-cost/' },
 ]

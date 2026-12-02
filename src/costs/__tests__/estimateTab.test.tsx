@@ -120,10 +120,11 @@ describe('rates within reach', () => {
     setCosts({ open: ['site', 'openings'] })
     const html = renderToStaticMarkup(<EstimateTab />)
     expect(text(html)).toContain('Change rates')
-    // Every priced line in an open group has its rate as a button, an allowance's as "rate".
+    // Every priced line in an open group has its rate as a button, an allowance's as "rate"; a line
+    // built up from what it is made of (windows and doors) opens its prices instead.
     const rows = html.split('<div role="row" class="ce-ln-main">').slice(1)
     expect(rows.length).toBeGreaterThan(4)
-    for (const r of rows) expect(r).toMatch(/<span role="cell" class="ce-rate tnum( item)?"><button class="ce-rate-link" title="Change this rate"/)
+    for (const r of rows) expect(r).toMatch(/<span role="cell" class="ce-rate tnum( item)?"><button class="ce-rate-link" title="(Change this rate|Change the prices it’s made of)"/)
     expect(html).toMatch(/<span role="cell" class="ce-rate tnum item"><button[^>]*>rate<\/button>/)
   })
 })
