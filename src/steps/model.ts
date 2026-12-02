@@ -133,6 +133,7 @@ const QUESTION_STEP: Record<Question['kind'], StepId | null> = {
   // Room names have a default; the steps list each room still to name on its own.
   'room-names': null,
   'retain-offer': 'ground',
+  edges: 'ground',
   // The facts are listed one by one under Checks; the next-step tips are covered by the steps' own items.
   facts: null,
   'next-step': null,

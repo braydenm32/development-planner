@@ -516,6 +516,11 @@ export interface Earthworks {
    * its own. Missing means 'slope': batters at the slopes above (see src/plan/edges.ts).
    */
   edges?: Record<string, EdgeChoice>
+  /**
+   * The house pads (by platform id) whose open sides were asked about once a room stood on retaining
+   * walls (src/flow/store.ts edgesFor): answered, they aren't asked again.
+   */
+  edgesAsked?: string[]
   /** Topsoil stripped off the ground the works disturb before they start (m); missing means TOPSOIL_STRIP (CE-14). */
   topsoil?: number
   /** The stripped topsoil goes off site on the trucks; missing keeps it on site to spread back. */

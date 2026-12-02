@@ -39,7 +39,7 @@ export function setCalcMode(mode: CalcMode): void {
 }
 
 export const CALC_MODES: { id: CalcMode; label: string; means: string }[] = [
-  { id: 'live', label: 'Live', means: 'The numbers follow every change at once, even in the middle of a drag. Drawing can be less smooth on a large plan.' },
+  { id: 'live', label: 'Live', means: 'The numbers follow every change at once, and a drag a metre at a time. Drawing can be less smooth on a large plan.' },
   { id: 'pause', label: 'When I pause', means: 'The numbers catch up when the pointer rests for a moment. The usual setting.' },
   { id: 'ask', label: 'Only when I ask', means: 'Nothing is worked out while you draw. The strip says the numbers are paused and offers Update. They also catch up when you leave the tab, open the Overview or search, or print.' },
 ]

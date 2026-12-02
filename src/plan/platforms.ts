@@ -2,6 +2,7 @@ import type { Barrier, Platform } from '../lib/earthworks'
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import type { WallStrip } from '../lib/terrainMesh'
 import { floorTypeInfo, levelBuildsAs, onNaturalGround } from './floorTypes'
+import { seatsOf, unseatedSpans } from './wallOnRetaining'
 import { buildingOutline, faceAround, offsetPolygon, planarFaces, wallPolygons, type Face } from './geometry'
 import {
   areaKind,
@@ -182,9 +183,29 @@ export function openWallOutlines(plan: Plan, levelId: string, outlines = buildin
       const f = i / 8
       open = !inside([w.a[0] + (w.b[0] - w.a[0]) * f, w.a[1] + (w.b[1] - w.a[1]) * f])
     }
-    if (open) out.push(poly)
+    if (!open) continue
+    // Standing on a retaining wall, the retaining wall is its footing: only the rest of it needs one.
+    const spans = unseatedSpans(plan, w)
+    const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1])
+    if (spans.length === 1 && spans[0][0] < 0.01 && spans[0][1] > L - 0.01) out.push(poly)
+    else for (const [t0, t1] of spans) out.push(stretchRing(w, t0, t1))
   }
   return out
+}
+
+/** The retaining walls a level's house walls stand on, as the lines its pad stops at (Platform.stopsAtWalls). */
+function seatLines(plan: Plan, level: string, origin: Vec2): Pick<Platform, 'stopsAtWalls'> {
+  const ids = new Set(seatsOf(plan).filter(s => plan.walls.find(w => w.id === s.wall)?.level === level).map(s => s.retaining))
+  if (!ids.size) return {}
+  return { stopsAtWalls: plan.walls.filter(w => ids.has(w.id)).map((w): Barrier => [toSite(w.a, plan.placement, origin), toSite(w.b, plan.placement, origin)]) }
+}
+
+/** A stretch of a wall's footprint, from t0 to t1 metres along it, as a ring. */
+function stretchRing(w: Pick<Wall, 'a' | 'b' | 'thickness'>, t0: number, t1: number): Vec2[] {
+  const d = wallDir(w)
+  const h = w.thickness / 2
+  const at = (t: number, o: number): Vec2 => [w.a[0] + d[0] * t - d[1] * o, w.a[1] + d[1] * t + d[0] * o]
+  return [at(t0, -h), at(t1, -h), at(t1, h), at(t0, h)]
 }
 
 /** How finely an outline is read for whether other outlines cover it (m). */
@@ -234,7 +255,7 @@ export function earthworksPlatforms(plan: Plan, origin: Vec2): Platform[] {
       // there: a framed floor has no slab edge to work round. Over a lower level on the ground, that
       // level is what's under it.
       const open = outlines.filter(r => !coveredBy(r, below))
-      if (open.length) out.push({ id: piersId(plan, lv.id), include: open.map(site), exclude: below.map(site), level: floor - FLOOR_STRUCTURE - ew.subfloor, fill: false, margin: 0 })
+      if (open.length) out.push({ id: piersId(plan, lv.id), include: open.map(site), exclude: below.map(site), level: floor - FLOOR_STRUCTURE - ew.subfloor, fill: false, margin: 0, ...seatLines(plan, lv.id, origin) })
       continue
     }
     const piers = pierOutlines(plan, lv.id)
@@ -242,10 +263,10 @@ export function earthworksPlatforms(plan: Plan, origin: Vec2): Platform[] {
     const open = openWallOutlines(plan, lv.id, outlines)
     if (outlines.length || open.length) {
       const stops = padStops(plan, lv.id, outlines)
-      out.push({ id: padId(plan, lv.id), include: [...outlines, ...open].map(site), exclude: [...piers, ...stops, ...below].map(site), level: floor - slabBedOf(plan, lv.id), fill: true, pad: true })
+      out.push({ id: padId(plan, lv.id), include: [...outlines, ...open].map(site), exclude: [...piers, ...stops, ...below].map(site), level: floor - slabBedOf(plan, lv.id), fill: true, pad: true, ...seatLines(plan, lv.id, origin) })
     }
     if (piers.length) {
-      out.push({ id: piersId(plan, lv.id), include: piers.map(site), exclude: below.map(site), level: floor - FLOOR_STRUCTURE - ew.subfloor, fill: false })
+      out.push({ id: piersId(plan, lv.id), include: piers.map(site), exclude: below.map(site), level: floor - FLOOR_STRUCTURE - ew.subfloor, fill: false, ...seatLines(plan, lv.id, origin) })
     }
     below.push(...outlines)
   }

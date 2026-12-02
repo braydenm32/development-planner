@@ -31,6 +31,8 @@ export interface CladdingTakeoff {
   masonry: WallSet
   /** The other outside walls. */
   clad: WallSet
+  /** All of them but those standing on retaining walls (block, on a line of their own). */
+  rest: WallSet
   /** How many walls are drawn as masonry: as the estimate's walls lines count them. */
   masonryWalls: number
 }
@@ -60,9 +62,13 @@ export function claddingTakeoff(plan: Plan, q: DesignQuantities): CladdingTakeof
   const mas = w.masonry
   // The base and the corners are shared out by area; the openings are each in their own wall.
   const share = mas && w.gross > 0 ? Math.min(1, mas.gross / w.gross) : 0
-  const opened = q.outsideOpenings ?? []
-  const set = (net: number, part: number, pick: (masonry: boolean) => boolean): WallSet => {
-    const os = opened.filter(o => pick(o.masonry))
+  // Walls on retaining walls are block, priced on a line of their own: neither clad nor masonry.
+  const blk = w.block
+  const blockShare = blk && w.gross > 0 ? Math.min(1 - share, blk.gross / w.gross) : 0
+  const every = q.outsideOpenings ?? []
+  const opened = every.filter(o => !o.block)
+  const set = (net: number, part: number, pick: (masonry: boolean) => boolean, from = opened): WallSet => {
+    const os = from.filter(o => pick(o.masonry))
     return {
       net,
       base: w.perimeter * part,
@@ -71,9 +77,10 @@ export function claddingTakeoff(plan: Plan, q: DesignQuantities): CladdingTakeof
     }
   }
   return {
-    all: set(w.net, 1, () => true),
+    all: set(w.net, 1, () => true, every),
+    rest: set(Math.max(0, w.net - (blk?.net ?? 0)), 1 - blockShare, () => true),
     masonry: set(mas?.net ?? 0, share, m => m),
-    clad: set(Math.max(0, w.net - (mas?.net ?? 0)), 1 - share, m => !m),
+    clad: set(Math.max(0, w.net - (mas?.net ?? 0) - (blk?.net ?? 0)), 1 - share - blockShare, m => !m),
     masonryWalls: mas?.count ?? 0,
   }
 }

@@ -15,6 +15,7 @@ import { levelSummaries } from './keyNumbers'
 import { areaKind, areaTopRL, floorRL, isRetaining, levelById, toSite, type AreaKind, type Opening, type Plan, type Roof, type Wall } from './model'
 import type { Heightfield } from '../lib/terrain'
 import type { RetainingProfile } from './retaining'
+import { seatsOfWall, wallsOnTop } from './wallOnRetaining'
 import { wallCopies } from './retainJoin'
 import { topsoilStrip, type Topsoil } from './topsoil'
 import type { ImpliedTotals } from '../grading/implied'
@@ -98,6 +99,12 @@ export interface DesignQuantities {
      * walls, their area, the openings in them and what's left. Missing in quantities made before it.
      */
     masonry?: { count: number; gross: number; openings: number; net: number; ids: string[] }
+    /**
+     * The part of them that stands on retaining walls (src/plan/wallOnRetaining.ts), already in the
+     * figures above and not in `masonry`: one reinforced block wall with the retaining wall under it.
+     * Missing in quantities made before it was counted.
+     */
+    block?: { count: number; gross: number; openings: number; net: number; ids: string[] }
   }
   windows: Counted
   externalDoors: Counted
@@ -157,6 +164,8 @@ export interface OutsideOpening {
   /** The part of its height that is in its wall. */
   height: number
   masonry: boolean
+  /** In a wall standing on a retaining wall: block, with it. Missing is false. */
+  block?: boolean
 }
 
 /** The part of an opening that is in its wall: no higher than the wall (m²). */
@@ -567,6 +576,19 @@ export function designQuantities(
   const walls = { perimeter: 0, gross: 0, openings: 0, net: 0, ids: [] as string[] }
   const masonry = { count: 0, gross: 0, openings: 0, net: 0, ids: [] as string[] }
   const masonryIds = new Set<string>()
+  const block = { count: 0, gross: 0, openings: 0, net: 0, ids: [] as string[] }
+  const blockIds = new Set<string>()
+  // The house walls standing on retaining walls, and where along each.
+  const seats = new Map<string, [number, number][]>()
+  for (const w of plan.walls) if (w.kind === 'external') {
+    const sp = seatsOfWall(plan, w)
+    if (sp.length) seats.set(w.id, sp)
+  }
+  const along = (w: Wall, m: Vec2) => {
+    const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1
+    return ((m[0] - w.a[0]) * (w.b[0] - w.a[0]) + (m[1] - w.a[1]) * (w.b[1] - w.a[1])) / L
+  }
+  const seatedAt = (w: Wall, t: number) => !!seats.get(w.id)?.some(([t0, t1]) => t >= t0 - 0.01 && t <= t1 + 0.01)
   const windows = counted()
   const externalDoors = counted()
   const internalDoors = counted()
@@ -589,8 +611,16 @@ export function designQuantities(
     const masonryOn = levelWalls.some(isMasonryWall)
     const onMasonry = (m: Vec2) => {
       const w = wallOnOutline(levelWalls, m)
-      if (!w || !isMasonryWall(w)) return false
+      if (!w || !isMasonryWall(w) || seatedAt(w, along(w, m))) return false
       masonryIds.add(w.id)
+      return true
+    }
+    // Walls standing on retaining walls: block, with the wall under them.
+    const blockOn = levelWalls.some(w => seats.has(w.id))
+    const onBlock = (m: Vec2) => {
+      const w = wallOnOutline(levelWalls, m)
+      if (!w || !seatedAt(w, along(w, m))) return false
+      blockIds.add(w.id)
       return true
     }
     // Each face to its own top: up to a roof whose eaves sit above the ceiling, else the ceiling.
@@ -606,12 +636,14 @@ export function designQuantities(
           walls.perimeter += len
           walls.gross += len * high
           if (masonryOn && len >= 1e-9) masonry.gross += outsideRun(p, q, ccw, high, floor, () => -Infinity, onMasonry).part
+          if (blockOn && len >= 1e-9) block.gross += outsideRun(p, q, ccw, high, floor, () => -Infinity, onBlock).part
           continue
         }
         const open = outsideRun(p, q, ccw, high, floor, coverAt, masonryOn ? onMasonry : undefined)
         walls.perimeter += open.length
         walls.gross += open.area
         masonry.gross += open.part
+        if (blockOn) block.gross += outsideRun(p, q, ccw, high, floor, coverAt, onBlock).part
       }
     }
     const faces = planarFaces(levelWalls)
@@ -643,8 +675,10 @@ export function designQuantities(
       // Its area comes off the outside walls' where its wall is one of them.
       if (out && outer.has(w.id)) {
         walls.openings += a
-        if (isMasonryWall(w)) masonry.openings += a
-        if (a > 0) outsideOpenings.push({ id: o.id, kind: o.kind, width: o.width, height: a / o.width, masonry: isMasonryWall(w) })
+        const onBlockWall = seatedAt(w, o.offset)
+        if (onBlockWall) block.openings += a
+        else if (isMasonryWall(w)) masonry.openings += a
+        if (a > 0) outsideOpenings.push({ id: o.id, kind: o.kind, width: o.width, height: a / o.width, masonry: !onBlockWall && isMasonryWall(w), ...(onBlockWall ? { block: true } : {}) })
       }
       const add = (c: Counted) => {
         c.count++
@@ -663,6 +697,9 @@ export function designQuantities(
   masonry.net = Math.max(0, masonry.gross - masonry.openings)
   masonry.ids = [...masonryIds]
   masonry.count = masonry.ids.length
+  block.net = Math.max(0, block.gross - block.openings)
+  block.ids = [...blockIds]
+  block.count = block.ids.length
 
   const stairs = { count: plan.stairs.length, area: 0, ids: plan.stairs.map(s => s.id), rises: plan.stairs.map(s => stairRise(plan, s)) }
 
@@ -692,7 +729,8 @@ export function designQuantities(
   const set = (): RetainingSet => ({ ...counted(), length: 0, maxHeight: 0 })
   const retain = { sleeper: set(), block: set() }
   for (const p of retaining) {
-    const c = p.wall.thickness < SLEEPER_MAX_THICKNESS ? retain.sleeper : retain.block
+    // Under a house wall it's block whatever its thickness: one blockwork wall with the house wall.
+    const c = p.wall.thickness < SLEEPER_MAX_THICKNESS && !wallsOnTop(plan, p.wall.id).length ? retain.sleeper : retain.block
     c.count++
     c.area += p.faceArea
     c.length += p.length
@@ -715,7 +753,7 @@ export function designQuantities(
     finishes,
     unroomed,
     wet,
-    walls: { ...walls, masonry },
+    walls: { ...walls, masonry, ...(block.count ? { block } : {}) },
     windows,
     externalDoors,
     internalDoors,

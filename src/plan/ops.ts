@@ -29,6 +29,7 @@ import { closestOnSegment, planarFaces } from './geometry'
 import { wallClear } from './openingFit'
 import { stylesFor } from './openingStyles'
 import { followTees, insideHouse, joinNearWalls, resizeWall, shiftJoint, type WallEnd } from './wallJoins'
+import { snapOntoRetaining } from './wallOnRetaining'
 import { defaultGables, keepPlateLift, simplifyRing } from './roof'
 import type { RoomTypeId } from './roomTypes'
 import { roofCoveredBy, roofEavesRL, setEavesRL } from './roofline'
@@ -78,7 +79,28 @@ export function addWall(plan: Plan, level: string, a: Vec2, b: Vec2, style: { ki
 export function drawWall(plan: Plan, level: string, a: Vec2, b: Vec2, style: { kind: WallKind; thickness: number }): Plan {
   const next = addWall(plan, level, a, b, style)
   const made = next === plan ? null : next.walls[next.walls.length - 1]
-  return made ? joinNearWalls(next, made.id) : next
+  return made ? ontoRetaining(joinNearWalls(next, made.id), made.id) : next
+}
+
+/**
+ * A house wall drawn along a retaining wall, a little off its line, goes onto it: the two stand as
+ * one wall (src/plan/wallOnRetaining.ts). Its ends move as joints, so the walls drawn before it in
+ * the run stay joined to it.
+ */
+function ontoRetaining(plan: Plan, id: string): Plan {
+  const w = plan.walls.find(x => x.id === id)
+  const to = w && snapOntoRetaining(plan, id)
+  if (!w || !to) return plan
+  // Only house walls follow: a retaining wall's end that happens to be there stays put.
+  const shift = (p: Plan, from: Vec2, at: Vec2): Plan => {
+    const kept = p.walls.filter(isRetaining)
+    const moved = shiftJoint({ ...p, walls: p.walls.filter(x => !isRetaining(x)) }, w.level, from, at)
+    const byId = new Map(moved.walls.map(x => [x.id, x]))
+    return { ...p, walls: p.walls.map(x => byId.get(x.id) ?? kept.find(k => k.id === x.id)!) }
+  }
+  const moved = shift(plan, w.a, to.a)
+  const w2 = moved.walls.find(x => x.id === id)!
+  return shift(moved, w2.b, to.b)
 }
 
 /** Move every wall end on the level that sits at `from`, so joined walls stay joined; walls butting into one that moves follow it. */

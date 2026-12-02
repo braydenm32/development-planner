@@ -77,6 +77,14 @@ export interface Platform {
    * plans whose one slope was set to Retaining wall); the other still batters.
    */
   walled?: 'both' | 'cut' | 'fill'
+  /**
+   * The house's own levelled ground (a pad, or the dig under a floor on piers) stops at these
+   * retaining walls, the ones its house walls stand on (src/plan/wallOnRetaining.ts), in the survey's
+   * local frame. A thin piece of it cut off past one (the outer skin of the house wall, the corner
+   * where two such walls meet) is left out, so the level ground, its margin and its batters stay on
+   * the house's side and the wall holds the rest.
+   */
+  stopsAtWalls?: Barrier[]
 }
 
 /**
@@ -438,6 +446,7 @@ export function prepareEarthworks(
         if (pf.exclude.some(r => pointInPolygon(x0 + i * cell, y0 + ((k - i) / nx) * cell, r))) mask[k] = 0
       }
     }
+    if (pf.stopsAtWalls?.length) trimAtBarriers(mask, nx, ny, blockedSteps(natural, pf.stopsAtWalls), cell)
     const dist = distanceField(mask, nx, ny)
     if (blocked) {
       // Batters can't pass through a barrier, so ground behind one is reached the long way
@@ -459,7 +468,7 @@ export function prepareEarthworks(
     if (!remember) return shapeOf(pf)
     let kept = shapes.get(natural)
     if (!kept) shapes.set(natural, (kept = new Map()))
-    const key = JSON.stringify([pf.include, pf.exclude, pf.cells ?? 0, pf.margin ?? opts.margin, !!pf.sheer]) + barrierKey
+    const key = JSON.stringify([pf.include, pf.exclude, pf.cells ?? 0, pf.margin ?? opts.margin, !!pf.sheer, pf.stopsAtWalls ?? 0]) + barrierKey
     let hit = kept.get(key)
     if (hit) kept.delete(key)
     else hit = shapeOf(pf)
@@ -519,6 +528,89 @@ export function prepareEarthworks(
     }
   })
   return prep
+}
+
+/** A piece cut off past a retaining wall that is no wider than this (m) is a sliver: it goes. */
+const SLIVER = 0.6
+/** ...and so is one this much smaller than the piece it was cut from, or smaller. */
+const SLIVER_SHARE = 0.2
+
+/**
+ * Leave out of a platform's level ground the slivers a retaining wall cuts off it: where the wall
+ * crosses it, each piece the wall leaves is found (stepping between neighbouring nodes, 8 ways,
+ * never across a wall), and of the pieces that were one before, every piece but the largest goes
+ * if it's narrow (nothing in it more than SLIVER from its edge) or small beside the largest.
+ */
+export function trimAtBarriers(mask: Uint8Array, nx: number, ny: number, blocked: Uint8Array, cell: number): void {
+  const total = nx * ny
+  // Each node's piece, with and without the walls.
+  const label = (walls: boolean): Int32Array => {
+    const out = new Int32Array(total).fill(-1)
+    const stack: number[] = []
+    let n = 0
+    for (let k0 = 0; k0 < total; k0++) {
+      if (!mask[k0] || out[k0] >= 0) continue
+      out[k0] = n
+      stack.push(k0)
+      while (stack.length) {
+        const k = stack.pop()!
+        const i = k % nx
+        const j = (k - i) / nx
+        for (let d = 0; d < 8; d++) {
+          const di = d < 4 ? STEP_I[d] : -STEP_I[d - 4]
+          const dj = d < 4 ? STEP_J[d] : -STEP_J[d - 4]
+          const ii = i + di
+          const jj = j + dj
+          if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue
+          const kk = jj * nx + ii
+          if (!mask[kk] || out[kk] >= 0) continue
+          if (walls && (d < 4 ? blocked[k] & (1 << d) : blocked[kk] & (1 << (d - 4)))) continue
+          out[kk] = n
+          stack.push(kk)
+        }
+      }
+      n++
+    }
+    return out
+  }
+  const whole = label(false)
+  const piece = label(true)
+  // How big each piece is, and which whole it came from.
+  const size = new Map<number, number>()
+  const from = new Map<number, number>()
+  for (let k = 0; k < total; k++) {
+    if (!mask[k]) continue
+    size.set(piece[k], (size.get(piece[k]) ?? 0) + 1)
+    from.set(piece[k], whole[k])
+  }
+  if (size.size === new Set(from.values()).size) return
+  // The largest piece of each whole stays.
+  const largest = new Map<number, number>()
+  for (const [p, w] of from) {
+    const best = largest.get(w)
+    if (best === undefined || size.get(p)! > size.get(best)!) largest.set(w, p)
+  }
+  const reach = Math.max(1, Math.ceil(SLIVER / cell))
+  const wide = (p: number): boolean => {
+    for (let k = 0; k < total; k++) {
+      if (piece[k] !== p) continue
+      const i = k % nx
+      const j = (k - i) / nx
+      if (i < reach || j < reach || i + reach >= nx || j + reach >= ny) continue
+      let all = true
+      for (let jj = j - reach; jj <= j + reach && all; jj++) for (let ii = i - reach; ii <= i + reach && all; ii++) all = piece[jj * nx + ii] === p
+      if (all) return true
+    }
+    return false
+  }
+  const gone = new Set<number>()
+  for (const [p, w] of from) {
+    const keep = largest.get(w)!
+    if (p === keep) continue
+    if (size.get(p)! <= size.get(keep)! * SLIVER_SHARE || !wide(p)) gone.add(p)
+  }
+  if (!gone.size) return
+  for (let k = 0; k < total; k++) if (mask[k] && gone.has(piece[k])) mask[k] = 0
 }
 
 /** For a bent ramp: how far along its centreline (0 to 1) the point on it nearest a point is. */

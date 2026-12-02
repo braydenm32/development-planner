@@ -26,7 +26,7 @@ import { levelsOf, pieceShape } from '../plan/groundPieces'
 import { garagePanelFootprint } from '../plan/garageDoor'
 import { levelBuildsAs } from '../plan/floorTypes'
 import { openWallOutlines, pierOutlines } from '../plan/platforms'
-import { houseCaps, retainingProfile, retainingSolid } from '../plan/retaining'
+import { houseCaps, retainingProfile, retainingSolid, seatTops } from '../plan/retaining'
 import { roofGeometry } from '../plan/roof'
 import { stairArrivesAt, stairLayout } from '../plan/stairs'
 import { roofEavesRL, wallTopRL } from '../plan/roofline'
@@ -254,7 +254,7 @@ export function House3D({ plan, origin, refZ, showLevels, showRoof, showFurnitur
       const poly = rPolys.get(w.id)
       if (!poly) continue
       const prof = retainingProfile(w, plan, origin, ground)
-      const solid = retainingSolid(poly, prof, Math.min(...prof.samples.map(x => Math.min(x.left, x.right))) - 0.3, houseCaps(prof, plan))
+      const solid = retainingSolid(poly, prof, Math.min(...prof.samples.map(x => Math.min(x.left, x.right))) - 0.3, houseCaps(prof, plan), seatTops(prof, plan))
       const pos = new Float32Array(solid.tris.length * 3)
       solid.tris.forEach((v, i) => {
         const s = site(solid.pts[v])
