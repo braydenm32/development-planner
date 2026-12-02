@@ -64,7 +64,7 @@ export function sweptChecks(s: SweptPath, suffix = '', battleAxe = false): Check
             : null,
         !hit && tight.length > 1 ? `Also ${tight.slice(1).map(hitText).join('; ')}.` : null,
         run.offPaving ? 'A tyre leaves the paving on the lot: widen the drive where the plan shows it, or pave the corner.' : null,
-        `${first(carText(car))} driven from the street end down the drive’s centreline${site.door ? ', square in through the garage door and parked with its back bumper clear of the door' : ', parked on the drive just short of its garage end (no garage door found at its garage end)'}. Backing out retraces the same path, so it clears the same way.`,
+        `${first(carText(car))} driven from the street end down the drive’s centreline${site.path ? ' and round its bends' : ''}${site.door ? ', square in through the garage door and parked with its back bumper clear of the door' : ', parked on the drive just short of its garage end (no garage door found at its garage end)'}. Backing out retraces the same path, so it clears the same way.`,
         'It steers no tighter than the car’s turning circle, rounding the bends as a driver would, in one go: a car that needs to shuffle back and forth to get in isn’t shown.',
         'Not checked: turning in from the road (the row above), a second car parked beside it, and anything not drawn (fences inside the lot, letterboxes, poles).',
       ]
