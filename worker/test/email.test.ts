@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { purgeAccounts } from '../src/account'
 import { EMAIL_FROM_DEFAULT, RESEND_URL } from '../src/email'
-import { CODE_TRIES, EMAILS_A_DAY, cleanEmail, newEmailCode, typedCode } from '../src/emailAuth'
+import { ADD_EMAILS_A_DAY, ADDS_A_DAY, CODE_TRIES, EMAILS_A_DAY, cleanEmail, newEmailCode, typedCode } from '../src/emailAuth'
 import worker from '../src/index'
 import { ORIGIN, post } from './fakes'
 import { RESEND_KEY, stubResend } from './mail'
@@ -416,6 +416,46 @@ describe('the limits on asking for codes', () => {
     expect(adding.status).toBe(429)
     expect((await adding.json()).message).toBe('Too many email codes have gone out today. Try again tomorrow, or use your passkey or recovery code.')
     expect(mail.sent).toHaveLength(n)
+  })
+
+  it('lets one account ask to add an address 5 times a day', async () => {
+    const { s, mail, ana } = await setUp()
+    expect(ADDS_A_DAY).toBe(5)
+    const asks = []
+    for (let i = 0; i <= ADDS_A_DAY; i++) asks.push(await ana.fetch('/api/account/email/start', post({ email: `ana${i}@example.com` })))
+    expect(asks.map(r => r.status)).toEqual([200, 200, 200, 200, 200, 429])
+    expect((await asks[5].json()).message).toBe('Too many codes asked for today. Try again tomorrow.')
+    expect(mail.sent).toHaveLength(5)
+    // Someone else can still add theirs, and she can the next day.
+    const ben = await person(s, 'Ben')
+    expect((await ben.fetch('/api/account/email/start', post({ email: 'ben@example.com' }))).status).toBe(200)
+    s.clock.now += DAY
+    expect((await ana.fetch('/api/account/email/start', post({ email: 'ana@example.com' }))).status).toBe(200)
+  })
+
+  it('keeps most of the day’s emails for sign-in codes: adding addresses can’t use them up', async () => {
+    const { s, mail, ana } = await setUp()
+    expect(ADD_EMAILS_A_DAY).toBe(30)
+    await addEmail(ana, mail, 'ana@example.com')
+    // Six more accounts, each from its own address, ask to add five each: 1 + 29 go, then no more today.
+    const statuses: number[] = []
+    for (let k = 0; k < 6; k++) {
+      const p = await person(s, `Person ${k}`)
+      for (let i = 0; i < ADDS_A_DAY; i++) statuses.push((await p.fetch('/api/account/email/start', from(`192.0.2.${100 + k}`, post({ email: `p${k}-${i}@example.com` })))).status)
+    }
+    expect(statuses).toEqual([...Array(ADD_EMAILS_A_DAY - 1).fill(200), 429])
+    expect(mail.sent).toHaveLength(ADD_EMAILS_A_DAY)
+    const refused = await ana.fetch('/api/account/email/start', from('192.0.2.99', post({ email: 'new@example.com' })))
+    expect(refused.status).toBe(429)
+    expect((await refused.json()).message).toBe('Too many codes to add an email have gone out today. Try again tomorrow.')
+    // A sign-in code still goes, and only emails sent count towards the day's cap.
+    expect((await ask(s.browser(), 'ana@example.com', '198.51.100.40')).status).toBe(200)
+    expect(mail.sent).toHaveLength(ADD_EMAILS_A_DAY + 1)
+    expect(mail.to('ana@example.com').at(-1)!.text).toContain('to sign in')
+    expect(s.env.DB.sqlite.prepare("SELECT count FROM rate_limits WHERE key = 'email-sent'").get()).toEqual({ count: ADD_EMAILS_A_DAY + 1 })
+    // The next day, adding works again.
+    s.clock.now += DAY
+    expect((await ana.fetch('/api/account/email/start', from('192.0.2.99', post({ email: 'new@example.com' })))).status).toBe(200)
   })
 })
 
