@@ -132,7 +132,15 @@ export function removePlace() {
   reader?.abort()
   clearGroundPhoto()
   useMap.setState({ place: null, reading: false, error: null })
-  showToast({ text: 'Taken off the map.', undo: () => useMap.setState({ place: p }) })
+  const project = projectsNow().currentId
+  showToast({
+    text: 'Taken off the map.',
+    // About this project: it goes on the way to All projects, and its Undo never puts this lot on another one.
+    project: true,
+    undo: () => {
+      if (projectsNow().currentId === project && !useMap.getState().place) useMap.setState({ place: p })
+    },
+  })
 }
 
 /** Read the planning layers for the placed lot again. */
