@@ -12,6 +12,7 @@ import { navigate } from '../nav/router'
 import { addOptions, dropOptions } from '../options/store'
 import type { Plan } from '../plan/model'
 import type { HouseMove, SiteFrame } from '../plan/moveHouse'
+import { undoToastFor } from '../plan/editActions'
 import { usePlan } from '../plan/store'
 import { moveHouseTo, sayKept } from '../components/houseMove'
 import { projectsNow } from '../projects/session'
@@ -333,7 +334,8 @@ export function flipFitted() {
   const st = usePlan.getState()
   if (!st.plan || !hasHouse(st.plan)) return
   st.commit(flipHouse)
-  showToast({ text: 'Flipped the house left to right, where it stands.', undo: () => usePlan.getState().undo() })
+  // Its Undo undoes the flip only: the toast goes once anything else changes the plan.
+  undoToastFor('Flipped the house left to right, where it stands.')
 }
 
 /** Turn the house a quarter turn clockwise where it stands, with what belongs with it: one undo step. */
@@ -344,7 +346,7 @@ export function turnFitted(site: SiteFrame) {
   st.requestFit('house')
   // A driveway that couldn't follow has its own note, with Undo.
   if (kept.length) return
-  showToast({ text: 'Turned the house a quarter turn clockwise.', undo: () => usePlan.getState().undo() })
+  undoToastFor('Turned the house a quarter turn clockwise.')
 }
 
 /** The house's walls as searched, to tell whether a search's spots are still for it. */

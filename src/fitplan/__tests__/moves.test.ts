@@ -12,7 +12,7 @@ import { addRoom, addWall } from '../../plan/ops'
 import { usePlan } from '../../plan/store'
 import { useSafety } from '../../safety/store'
 import type { FitSpot } from '../spots'
-import { moveToFitSpot, saveFitSpots, turnFitted } from '../store'
+import { flipFitted, moveToFitSpot, saveFitSpots, turnFitted } from '../store'
 
 const saved: Plan[] = []
 vi.mock('../../options/store', async importOriginal => ({
@@ -116,4 +116,37 @@ describe('the fit card moves the house as every other move does', () => {
     expect(useSafety.getState().toast?.text).toMatch(/^Driveway stayed where it was: it would run through the house/)
     lawnOnBlock(after).forEach((p, i) => close(p, lawnOnBlock(plan)[i]))
   })
+})
+
+describe('the Undo on the fit card’s Flip and Rotate 90° messages', () => {
+  /** A house with no driveway, so a turn has nothing to leave behind. */
+  const bare = () => ({ ...house(), areas: [] })
+  const later = () => usePlan.getState().commit(p => ({ ...p, rooms: p.rooms.map(r => ({ ...r, at: [r.at[0] + 1, r.at[1]] as Vec2 })) }))
+
+  for (const [name, act, text] of [
+    ['Flip', () => flipFitted(), /^Flipped the house/],
+    ['Rotate 90°', () => turnFitted(site), /^Turned the house/],
+  ] as const) {
+    it(`${name}: undoes it while it is the last change`, () => {
+      const plan = bare()
+      usePlan.getState().load(plan)
+      act()
+      const toast = useSafety.getState().toast!
+      expect(toast.text).toMatch(text)
+      toast.undo!()
+      expect(usePlan.getState().plan).toBe(plan)
+    })
+
+    it(`${name}: goes once something else changes the plan, so it never undoes that`, () => {
+      usePlan.getState().load(bare())
+      act()
+      const toast = useSafety.getState().toast!
+      later()
+      const edited = usePlan.getState().plan
+      // Before, the toast stayed, and its Undo took the later edit back and left the house turned.
+      expect(useSafety.getState().toast).toBeNull()
+      toast.undo!()
+      expect(usePlan.getState().plan).toBe(edited)
+    })
+  }
 })
