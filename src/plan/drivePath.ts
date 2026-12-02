@@ -158,7 +158,7 @@ class Heap {
   }
 }
 
-/** Where a ray from `p` along `u` leaves an outline (the furthest crossing), or null. */
+/** Where a ray from `p` along `u` leaves an outline (the nearest crossing), or null. */
 function exitAlong(p: Vec2, u: Vec2, poly: Vec2[]): Vec2 | null {
   let best: number | null = null
   for (let i = 0; i < poly.length; i++) {
