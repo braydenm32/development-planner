@@ -230,6 +230,9 @@ describe('how long a link lasts', () => {
     expect((await turnOff(s.fetch, 'p_a', off.link.id)).status).toBe(200)
     expect((await extend(s.fetch, 'p_a', off.link.id)).status).toBe(409)
     expect((await extend(s.fetch, 'p_b', ended.link.id)).status).toBe(404)
+    // The owner opens the app meanwhile: a browser's cookie lasts 30 days from the last visit, as the link does from its making.
+    s.clock.now += 20 * DAY
+    await s.fetch('/api/session')
     s.clock.now = ended.link.expires!
     const res = await extend(s.fetch, 'p_a', ended.link.id)
     expect(res.status).toBe(409)

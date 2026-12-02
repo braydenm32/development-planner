@@ -164,7 +164,10 @@ describe('signing the desktop app in', () => {
     await ana.fetch(`/api/app/link/${link.code}/approve`, post({}))
     app.setToken((await (await app.claim(link.code, link.secret)).json()).token)
     s.clock.now += 29 * DAY
-    expect((await (await app.fetch('/api/session')).json()).user.id).toBe(ana.id)
+    const later = await app.fetch('/api/session')
+    expect((await later.json()).user.id).toBe(ana.id)
+    // The app keeps its token itself: it is never sent a cookie, even as its session moves on.
+    expect(later.headers.get('set-cookie')).toBeNull()
     s.clock.now += 29 * DAY
     expect((await (await app.fetch('/api/session')).json()).user.id).toBe(ana.id)
     // Her browser wasn't used in that time, so it signs in again.

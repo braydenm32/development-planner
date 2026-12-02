@@ -209,6 +209,40 @@ describe('signing in', () => {
     expect(await me(s.fetch)).toBeNull()
   })
 
+  it('sends the cookie again on every page load, so a browser used daily stays signed in past 30 days', async () => {
+    const s = testServer()
+    const up = await signUp(s.fetch, softPasskey(ORIGIN))
+    const given = up.res!.headers.getSetCookie()[0]
+    for (let day = 1; day <= 60; day++) {
+      s.clock.now += 86400_000
+      const res = await s.fetch('/api/session')
+      expect((await res.json()).user?.name, `day ${day}`).toBe('Test Person')
+      // The very cookie sign-in gave: the same token, the same attributes, 30 more days.
+      expect(res.headers.getSetCookie()).toEqual([given])
+    }
+    // No one signed in: no cookie.
+    expect((await s.browser()('/api/session')).headers.getSetCookie()).toEqual([])
+  })
+
+  it('sends the cookie again whenever a request moves the session on, so an open tab stays signed in', async () => {
+    const { s } = await owner()
+    for (let day = 1; day <= 60; day++) {
+      // A little over a day each time, so each request moves the session on.
+      s.clock.now += 25 * 3600_000
+      const res = await s.fetch('/api/projects')
+      expect(res.status, `day ${day}`).toBe(200)
+      expect(res.headers.getSetCookie()[0]).toMatch(/^__Host-bhp_session=[\w-]{40,}; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000$/)
+    }
+    // Within the day nothing moves on, so nothing is sent.
+    s.clock.now += 60_000
+    expect((await s.fetch('/api/projects')).headers.getSetCookie()).toEqual([])
+    // A reply that ends the session still only clears the cookie, even as it moves the session on first.
+    s.clock.now += 2 * 86400_000
+    const gone = await s.fetch('/api/account/delete', post({}))
+    expect(gone.headers.getSetCookie()).toEqual(['__Host-bhp_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0'])
+    expect(await me(s.fetch)).toBeNull()
+  })
+
   it('adds a passkey for a second device while signed in', async () => {
     const { s } = await owner()
     const phone = softPasskey(ORIGIN)
