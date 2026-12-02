@@ -13,7 +13,6 @@ export interface Skip {
 
 /** The skips a place has, in the order Tab meets them. `loaded`: its plan is open; `picked`: something is selected. */
 export function skipsFor(route: Route, loaded: boolean, picked: boolean): Skip[] {
-  if (route.kind === 'projects') return [{ id: 'panel', label: 'Skip to the projects', to: ['.shell-main.projects'] }]
   if (route.kind !== 'app') return []
   const area = areaById(route.area)
   if (!area) return []
