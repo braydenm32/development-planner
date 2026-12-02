@@ -7,7 +7,7 @@ import { centroidOf, pointInPolygon, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { placementInfo } from '../plan/keyNumbers'
-import { fflForGroundRL, floorRL, toSite, type Placement, type Plan } from '../plan/model'
+import { fflForGroundRL, floorRL, toSite, type Area, type PieceGround, type Placement, type Plan } from '../plan/model'
 import { planBounds } from '../plan/ops'
 import { centredPlacement, defaultPlacement } from '../plan/placement'
 
@@ -58,15 +58,34 @@ export function groundUnder(plan: Plan, site: Site, placement: Placement = plan.
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000
 
-/** Move every level the plan sets as an RL (retaining walls' tops and finished ground) by `dz`, with the floor. */
+/**
+ * Move every level the plan sets as an RL by `dz`, with the floor: retaining walls' tops and
+ * finished ground, an area's own top (a yard slab or deck, a levelled lawn), a driveway's street and
+ * garage levels and a typed kerb, a roof's eaves set as an RL, and a pool's or tank's levels. A kerb
+ * read from the state's elevation data stays: it's a level on the state's datum, whatever the survey's.
+ */
 export function shiftLevels(plan: Plan, dz: number): Plan {
-  if (Math.abs(dz) < 1e-9 || !plan.walls.some(w => w.retain)) return plan
+  if (Math.abs(dz) < 1e-9) return plan
   const move = <T,>(v: T): T => (typeof v === 'number' ? (r3(v + dz) as T) : v)
+  const area = (a: Area): Area => {
+    const kerb = a.crossing?.kerb?.from === 'typed' ? a.crossing.kerb : undefined
+    if (a.rl === undefined && !a.drive?.street && typeof a.drive?.garage !== 'number' && !kerb) return a
+    return {
+      ...a,
+      ...(a.rl !== undefined ? { rl: move(a.rl) } : {}),
+      ...(a.drive ? { drive: { ...a.drive, ...(a.drive.street ? { street: { ...a.drive.street, rl: move(a.drive.street.rl) } } : {}), ...(a.drive.garage !== undefined ? { garage: move(a.drive.garage) } : {}) } } : {}),
+      ...(kerb ? { crossing: { ...a.crossing, kerb: { ...kerb, rl: move(kerb.rl) } } } : {}),
+    }
+  }
+  const piece = (g: PieceGround): PieceGround => ({ ...g, ...(g.top !== undefined ? { top: move(g.top) } : {}), ...(g.base !== undefined ? { base: move(g.base) } : {}) })
   return {
     ...plan,
     walls: plan.walls.map(w =>
       w.retain ? { ...w, retain: { ...w.retain, top: move(w.retain.top), highLevel: move(w.retain.highLevel), lowLevel: move(w.retain.lowLevel) } } : w,
     ),
+    areas: plan.areas.map(area),
+    roofs: plan.roofs.map(r => (r.eaves && 'rl' in r.eaves ? { ...r, eaves: { rl: move(r.eaves.rl) } } : r)),
+    furniture: plan.furniture.map(f => (f.ground && (f.ground.top !== undefined || f.ground.base !== undefined) ? { ...f, ground: piece(f.ground) } : f)),
   }
 }
 
