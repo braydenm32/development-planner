@@ -31,9 +31,6 @@ export const MAJOR_ENCROACHMENT = 0.1
 /** Share of a TPZ that can be built in without detailed root investigation (AS 4970-2009). */
 export const MINOR_ENCROACHMENT = MAJOR_ENCROACHMENT
 
-/** E17 13.3: a tree with its base this close to a DA-approved building may then be removed. */
-export const E17_REMOVAL_DISTANCE = 3
-
 /** A circle as a polygon with enough sides that its area is within 0.2% of the circle's. */
 export function circlePolygon(c: Vec2, r: number, n = 96): Vec2[] {
   const pts: Vec2[] = []

@@ -7,7 +7,7 @@
 import type { Vec2 } from '../lib/geom'
 import type { EarthNumbers, EarthSpot, Edge, Measures, WallNumbers } from './measure'
 import { sourceWords } from './earthSources'
-import { ENGINEER_SOURCE, ENGINEER_TEXT, needsEngineer } from './engineer'
+import { ENGINEER_SOURCE, ENGINEER_TEXT, needsEngineer, overFigure } from './engineer'
 import { encroachment, isMajor, MINOR_ENCROACHMENT, treeTitles } from './trees'
 import { activeCouncil, COUNCIL_TABLES } from './councils'
 import {
@@ -22,7 +22,6 @@ import {
   type RuleSource,
   type SetbackRule,
 } from './councils/types'
-import { WOLLONGONG } from './councils/wollongong'
 import { lepValue, lepSource, noMapWords } from './lep'
 import { crossingChecks, isDriveCheck } from './crossing'
 import { allSweptChecks } from './swept'
@@ -118,12 +117,6 @@ export function landscapedNeed(r: LandscapedRule, area: number): number {
   return base + share * (area - over)
 }
 
-/** Wollongong DCP B1 4.4.2(2): maximum site coverage by site area (from Wollongong's table). */
-export const dcpCoverage = (area: number) => coverageShare(WOLLONGONG.coverage!, area)
-
-/** Wollongong DCP B1 4.5.2(2): minimum landscaped area (m²) by site area (from Wollongong's table). */
-export const dcpLandscaped = (area: number) => landscapedNeed(WOLLONGONG.landscaped!, area)
-
 /** Narrowest width of a lot outline: the smallest of its widths measured square to each edge. */
 export function minWidth(ring: Vec2[]): number {
   let best = Infinity
@@ -163,13 +156,13 @@ const dist = (d: number) => (d >= 0 ? m(d) : `${m(-d)} over`)
 /** "1.20 m to the west side", or "0.40 m over the west side" where the house goes past it. */
 const toEdge = (d: number, e: Edge | null | undefined) => `${dist(d)}${d >= 0 ? ' to' : ''} the ${e?.label.toLowerCase()}`
 
-/** Pass when `value` is at least `min` (or at most, with `max`). */
 /** "1 storey", or "1 storey (2 levels)" when some levels sit beside each other rather than stacked. */
 const storeysText = (ms: Measures) =>
   `${ms.storeys} storey${ms.storeys === 1 ? '' : 's'}${ms.levels > ms.storeys ? ` (${ms.levels} levels)` : ''}`
 const STOREYS_NOTE =
   'Counts the levels stacked over any one point, so split levels side by side on a slope are one storey. A basement counts as a storey; the upper floor is the levels that sit over a lower one.'
 
+/** Pass when `value` is at least `min` (or at most, with `max`). */
 const atLeast = (value: number, min: number): CheckStatus => (value + 1e-6 >= min ? 'pass' : 'fail')
 const atMost = (value: number, max: number): CheckStatus => (value <= max + 1e-6 ? 'pass' : 'fail')
 
@@ -470,9 +463,11 @@ function housingCode(ms: Measures): CheckResult[] {
       value: sideMin === null ? 'No house yet' : toEdge(sideMin, c),
       limit: needs.map(n => `${m(n.need)} if the lot is ${n.label}`).join('; '),
       note:
-        needs.length > 1
-          ? 'How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.'
-          : 'Uses the house’s tallest point, so a lower wall may need less.',
+        needs.length === 1
+          ? 'Uses the house’s tallest point, so a lower wall may need less.'
+          : ms.settings.battleAxe
+            ? 'How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.'
+            : 'The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.',
       source: HC_TABLE('cl 3.10(4)'),
     })
   }
@@ -621,7 +616,6 @@ function worstCutWords(e: EarthNumbers): string {
 // ---------------------------------------------------------------------------
 // A council's LEP and DCP (DA), from its data table in ./councils
 
-/** A small number as the limits write it: 6, 5.5, 0.9. */
 /** Housing Code cl 3.30: retaining walls at least this far apart (m). */
 export const CDC_WALL_SPACING = 2
 /** Walls closer than this (m) touch: a corner or a T, one wall bent, not two walls side by side. */
@@ -641,11 +635,6 @@ function segGap(a: Vec2, b: Vec2, c: Vec2, d: Vec2): number {
   return Math.min(to(a, c, d), to(b, c, d), to(c, a, b), to(d, a, b))
 }
 
-/**
- * hc-retaining-gap: the Housing Code's walls at least 2 m apart (cl 3.30), for walls side by side
- * (tiered down a slope, say). Walls that touch are one wall turning a corner, so they don't count.
- * Walls are named as Design › Ground › Retaining walls lists them ("West wall by Living"), the one naming scheme.
- */
 /** The drawn retaining walls with the implied ones: what the retaining wall rows measure. */
 const allWalls = (ms: Measures): WallNumbers[] => [...ms.walls, ...ms.implied]
 
@@ -747,6 +736,11 @@ export function wallChains(walls: Pick<WallNumbers, 'a' | 'b'>[]): number[] {
   return walls.map((_, i) => root(i))
 }
 
+/**
+ * hc-retaining-gap: the Housing Code's walls at least 2 m apart (cl 3.30), for walls side by side
+ * (tiered down a slope, say). Walls that touch are one wall turning a corner, so they don't count.
+ * Walls are named as Design › Ground › Retaining walls lists them ("West wall by Living"), the one naming scheme.
+ */
 function wallSpacing(ms: Measures): CheckResult {
   const close: { i: number; j: number; gap: number }[] = []
   const chains = wallChains(ms.walls)
@@ -797,6 +791,7 @@ function wallSpacing(ms: Measures): CheckResult {
   }
 }
 
+/** A small number as the limits write it: 6, 5.5, 0.9. */
 const num = (v: number) => `${v}`
 /** A height as the limits write it: 600 mm, 1 m. */
 const len = (v: number) => (v < 1 ? `${Math.round(v * 1000)} mm` : `${v} m`)
@@ -1104,9 +1099,12 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
     const rw = c.retaining
     const near = rw.near !== undefined && rw.nearMax !== undefined ? { within: rw.near, max: rw.nearMax } : null
     const every = allWalls(ms)
-    const bad = every.filter(w => w.height > (near && w.toBoundary <= near.within ? near.max : rw.max) + 1e-6)
-    const eng = rw.tall ? every.filter(w => w.height > rw.tall!.over) : []
-    const heights = near ? `${len(near.max)} within ${len(near.within)} of ${rw.nearWhat ?? 'a side or rear boundary'}, ${len(rw.max)} elsewhere` : `${len(rw.max)}`
+    const any = rw.nearEdges === 'any'
+    const toNear = (w: WallNumbers) => (any ? w.toBoundary : (w.toSideRear ?? w.toBoundary))
+    // Heights read to 10 mm: a wall that reads as the limit is at it, as the engineer flag counts it.
+    const bad = every.filter(w => overFigure(w.height, near && toNear(w) <= near.within ? near.max : rw.max))
+    const eng = rw.tall ? every.filter(w => overFigure(w.height, rw.tall!.over)) : []
+    const heights = near ? `${len(near.max)} within ${len(near.within)} of ${any ? 'any boundary' : 'a side or rear boundary'}, ${len(rw.max)} elsewhere` : `${len(rw.max)}`
     // A wall turning corners is several stretches: it counts once, as the list counts it.
     const badW = wholeWalls(bad)
     const many = badW.length > 1 ? 's are' : ' is'

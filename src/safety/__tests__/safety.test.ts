@@ -17,6 +17,8 @@ import { m2 } from '../../shell/format'
 import { SKETCH_DATUM, sketchSurvey } from '../../start/sketch'
 import { streetSideOf } from '../../plan/streetSide'
 import { fitOnBlock, groundAtHouse, placeOnSketch } from '../align'
+import { newAreaFields } from '../../plan/areaLevel'
+import type { Vec2 } from '../../lib/geom'
 import { detectFile, readSite } from '../files'
 import { deleteWithUndo, duplicateWithUndo, importPlan, newPlan, openRead, replaceSurvey, startSketch } from '../flows'
 import { dismissToast, undoToast, useSafety, type Review } from '../store'
@@ -191,6 +193,92 @@ describe('adding the survey to a sketch later', () => {
     expect(projectsNow().currentId).toBe(id)
     expect(await records()).toMatchObject({ survey: before.records!.survey, plan: before.plan })
     expect(plan()).toEqual(before.plan)
+  })
+})
+
+describe('adding the survey to a sketch with levels set as RLs', () => {
+  const L = 'level_ground'
+  /** The garage on a sketch with a yard slab (its own RL, as drawn), two drives, a hip roof, a retaining wall, a pool and a tank. */
+  async function sketchWithLevels(): Promise<Plan> {
+    await startSketch(SKETCH)
+    const sketch = readSite(projectsNow().opened!.survey!)
+    const placed = placeOnSketch(garageFloor(), sketch)
+    const floor = floorRL(placed)
+    const yardPts: Vec2[] = [[12, -6], [16, -6], [16, -2], [12, -2]]
+    // Drawn away from the house, a slab gets its own RL, as the Outdoor area tool gives it.
+    const { said: _said, ...yard } = newAreaFields(placed, 'slab', yardPts, L, sketch.survey.origin, sketch.terrain.grid)
+    expect(yard.rl).toBeDefined()
+    const drive = (x: number): Vec2[] => [[x, 10.6], [x + 3, 10.6], [x + 3, 16], [x, 16]]
+    const p: Plan = {
+      ...placed,
+      // The street side picked for the sketch, and a rear set by hand.
+      checks: { ...plan().checks!, rearEdge: 2 },
+      walls: [...placed.walls, { id: 'rw', level: L, a: [-3, -2], b: [-3, 12], thickness: 0.2, kind: 'retaining', retain: { high: 'right', top: floor + 0.3, lowLevel: floor - 0.6 } }],
+      areas: [
+        ...placed.areas,
+        { id: 'yard', name: 'Yard slab', pts: yardPts, kind: 'slab', ...yard },
+        { id: 'drive', level: L, name: 'Driveway', kind: 'driveway', pts: drive(0.3), top: 0, drive: { street: { rl: floor - 0.4, from: 'typed' }, garage: floor }, crossing: { kerb: { rl: floor - 0.55, from: 'typed' } } },
+        { id: 'drive2', level: L, name: 'Second drive', kind: 'driveway', pts: drive(4), top: 0, drive: { garage: 'slab' }, crossing: { kerb: { rl: 42.5, from: 'state' } } },
+      ],
+      roofs: [{ id: 'roof', level: L, pts: [[0, 0], [10, 0], [10, 14], [0, 14]], type: 'hip', pitch: 22.5, overhang: 0.45, gables: [false, false, false, false], lowEdge: 0, eaves: { rl: floor + 2.7 } }],
+      furniture: [
+        { id: 'pool', level: L, kind: 'pool', at: [14, 20], rotation: 0, width: 3, depth: 6, height: 1.5, ground: { sits: 'in', top: floor - 0.2 } },
+        { id: 'tank', level: L, kind: 'tank', at: [-2, 14], rotation: 0, width: 1, depth: 1, height: 2, ground: { sits: 'above', base: floor - 0.5 } },
+      ],
+    }
+    usePlan.getState().commit(() => p)
+    await projectActions.flush()
+    return plan()
+  }
+  /** Every level the plan sets as an RL, and the state's kerb, which is on the state's datum. */
+  const levels = (p: Plan) => {
+    const a = (id: string) => p.areas.find(x => x.id === id)!
+    const rw = p.walls.find(w => w.id === 'rw')!.retain!
+    const eaves = p.roofs[0].eaves as { rl: number }
+    const pg = (id: string) => p.furniture.find(f => f.id === id)!.ground!
+    return {
+      floor: floorRL(p),
+      top: rw.top as number,
+      low: rw.lowLevel as number,
+      yard: a('yard').rl!,
+      street: a('drive').drive!.street!.rl,
+      garage: a('drive').drive!.garage as number,
+      kerb: a('drive').crossing!.kerb!.rl,
+      eaves: eaves.rl,
+      pool: pg('pool').top!,
+      tank: pg('tank').base!,
+    }
+  }
+  const closeTo = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, expect.closeTo(v, 3)]))
+
+  it('moves every one of them with the floor, but not a kerb read from the state’s elevation data', async () => {
+    const before = await sketchWithLevels()
+    const was = levels(before)
+    const done = replaceSurvey(plane())
+    ;(await review()).answer('centre')
+    await done
+    const dz = floorRL(plan()) - was.floor
+    expect(dz).toBeLessThan(-10)
+    expect(levels(plan())).toEqual(closeTo(Object.fromEntries(Object.entries(was).map(([k, v]) => [k, v + dz]))))
+    // The patio against the house goes by the floor; the state's kerb and a drive meeting the slab stay as they were.
+    expect(plan().areas.find(a => a.id === 'a1')).toEqual(before.areas.find(a => a.id === 'a1'))
+    expect(plan().areas.find(a => a.id === 'drive2')).toEqual(before.areas.find(a => a.id === 'drive2'))
+  })
+
+  it('and Undo after a later edit puts them back, with the street side, and keeps the edit', async () => {
+    const before = await sketchWithLevels()
+    const was = levels(before)
+    expect(before.checks).toMatchObject({ frontEdge: 0, rearEdge: 2 })
+    const done = replaceSurvey(plane())
+    ;(await review()).answer('centre')
+    await done
+    expect(plan().checks?.frontEdge).not.toBe(0)
+    usePlan.getState().commit(p => ({ ...p, rooms: p.rooms.map(r => (r.id === 'r1' ? { ...r, name: 'Carport' } : r)) }))
+    await undo()
+    expect(levels(plan())).toEqual(closeTo(was))
+    expect(plan().checks).toMatchObject({ frontEdge: 0, rearEdge: 2 })
+    expect(plan().rooms.find(r => r.id === 'r1')?.name).toBe('Carport')
+    expect(plan().areas.find(a => a.id === 'drive2')).toEqual(before.areas.find(a => a.id === 'drive2'))
   })
 })
 

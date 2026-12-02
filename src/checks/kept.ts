@@ -49,7 +49,7 @@ export function keptMeasure(input: Input): Measures {
 
 /** The measures for the same design with other trees: the same as `measure` gives with them. */
 function withTrees(out: Measures, { plan, survey, trees = [] }: Input): Measures {
-  return { ...out, trees, swept: sweptPaths(plan, survey.origin, survey.boundary, trees, { battleAxe: out.settings.battleAxe }) }
+  return { ...out, trees, swept: sweptPaths(plan, survey.origin, survey.boundary, trees, { battleAxe: out.settings.battleAxe, implied: out.sweptImplied }) }
 }
 
 /** Measures worked out elsewhere for this design, the same as `measure` gives: the next to ask gets them. */

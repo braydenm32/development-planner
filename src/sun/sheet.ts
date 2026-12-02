@@ -7,7 +7,7 @@
 import type { Vec2 } from '../lib/geom'
 import { textWidth, type PdfPage, type RGB } from '../share/pdfWriter'
 import { boundaryText, OVER_MIN, type ShadowDiagram } from './facts'
-import { coordsText, gridBearing, inNsw, mgaConvergence } from './location'
+import { coordsText, gridBearing, inNsw } from './location'
 import { mapNorthText } from './mapNorth'
 import { compassPoint, hourText } from './solar'
 
@@ -101,7 +101,7 @@ export function shadowLine(s: ShadowDiagram['shadows'][number]): string {
 export function shadowNotes(d: ShadowDiagram): string[] {
   const l = d.location
   const where = l.place ? `${l.place} (${coordsText(l)})` : coordsText(l)
-  const north = l.northFromMap ? mapNorthText(l.trueNorth ?? 0) : l.trueNorth ? `North is the survey’s north, turned ${Math.abs(mgaConvergence(l.lat, l.lon)).toFixed(1)}° from MGA grid north to true north.` : 'North is the survey’s north, taken as true north.'
+  const north = l.northFromMap ? mapNorthText(l.trueNorth ?? 0) : l.trueNorth ? `North is the survey’s north, turned ${Math.abs(l.trueNorth).toFixed(1)}° from MGA grid north to true north.` : 'North is the survey’s north, taken as true north.'
   return [
     `21 June at ${where}. Times are AEST (UTC+10), no daylight saving${inNsw(l) ? '' : '; this place may keep other time'}.`,
     north,

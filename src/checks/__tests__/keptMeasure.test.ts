@@ -7,9 +7,15 @@ import { exampleProjectText } from '../../example/exampleProject'
 import { readSite } from '../../safety/files'
 import { parseProjectFile } from '../../share/project'
 import { earthFrom, earthInputs } from '../../plan/useEarthworks'
+import { evaluateEarthworks, prepareEarthworks } from '../../lib/earthworks'
+import { garageFloor } from '../../plan/__tests__/fixtures'
+import { earthworksOf, normalizePlan, type Plan } from '../../plan/model'
+import { earthworksBarriers, earthworksPlatforms } from '../../plan/platforms'
 import { forgetMeasure, keptMeasure, measureKept } from '../kept'
-import { measure } from '../measure'
+import { measure, type Measures } from '../measure'
+import { runChecks } from '../rules'
 import type { CheckTree } from '../types'
+import { PLACEMENT, site } from './sample'
 
 const opened = parseProjectFile(exampleProjectText())
 const { survey, terrain } = readSite(opened.survey)
@@ -41,5 +47,33 @@ describe('the checks’ measures, kept', () => {
     const got = keptMeasure(input)
     expect(got.edges).not.toBe(first.edges)
     expect(got).toEqual(measure(input))
+  })
+})
+
+describe('a tree added beside a drive the earthworks wall in', () => {
+  beforeEach(() => forgetMeasure())
+
+  it('keeps the walls nobody has drawn yet in the car’s way', () => {
+    // The made-up block: the patio made a driveway out past the house, with vertical cut edges.
+    const s = site()
+    const base = normalizePlan({ ...garageFloor(), name: 'Sample house', placement: PLACEMENT })
+    const drive = base.areas.map(a => ({ ...a, kind: 'driveway' as const, pts: [[0.3, 10.605], [8, 10.605], [8, 30.2], [0.3, 30.2]] as [number, number][] }))
+    let p: Plan = { ...base, areas: drive, checks: { pathway: 'da', battleAxe: false, councils: { wollongong: true } } }
+    p = { ...p, earthworks: { ...earthworksOf(p), margin: 0.5, cutBatter: 0, fillBatter: 2 } }
+    const platforms = earthworksPlatforms(p, s.survey.origin)
+    const prep = prepareEarthworks(s.terrain.grid, s.survey.boundary, platforms, earthworksOf(p), earthworksBarriers(p, s.survey.origin))
+    const input = (trees: CheckTree[]) => ({ plan: p, survey: s.survey, terrain: s.terrain, earth: { prep, result: evaluateEarthworks(prep), platforms }, trees, dem: false })
+    const implied = (ms: Measures) => ms.swept!.flatMap(w => w.site.obstacles.filter(o => o.implied)).length
+    const swept = (ms: Measures) => runChecks(ms, 'da', 'wollongong').find(r => r.id === 'drive-swept')!.status
+    const one = input([])
+    const first = keptMeasure(one)
+    expect(implied(first)).toBe(10)
+    const [x, y] = s.survey.boundary[0]
+    const withTree = { ...one, trees: [{ id: 't', label: 'T1', at: [x + 1, y + 1] as [number, number], trunk: 0.3, remove: false }] }
+    const kept = keptMeasure(withTree)
+    expect(kept.edges).toBe(first.edges)
+    expect(implied(kept)).toBe(10)
+    expect(swept(kept)).toBe(swept(measure(withTree)))
+    expect(swept(kept)).toBe('fail')
   })
 })
