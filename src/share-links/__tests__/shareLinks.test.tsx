@@ -31,7 +31,7 @@ import { OverviewSheet } from '../../shell/OverviewSheet'
 import { SummaryStrip } from '../../shell/SummaryStrip'
 import { useKeyNumbers, type KeyNumbers } from '../../shell/useKeyNumbers'
 import { useSiteStore } from '../../site/store'
-import { isShareHash, readShareHash, shareHash, shareKey, shareUrl, shortLink } from '../address'
+import { isShareHash, readShareHash, shareHash, shareKey, shareUrl } from '../address'
 import { onDay } from '../../projects/format'
 import { BadAnswerError, createShareApi, type ShareApi, type ShareLink } from '../api'
 import { BROKEN_TEXT, INCOMPLETE_LINK, loadShared, troubleOf } from '../load'
@@ -96,7 +96,6 @@ describe('the link’s address', () => {
     expect(url).toBe(`https://planner.example/#/view/${TOKEN}`)
     expect(new URL(url).pathname).toBe('/')
     expect(shareUrl(TOKEN, { origin: 'https://x.example' }, '/app/')).toBe(`https://x.example/app/#/view/${TOKEN}`)
-    expect(shortLink(url)).toBe('planner.example/#/view/AbCdEf…')
   })
 })
 

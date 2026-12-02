@@ -43,11 +43,3 @@ export const shareHash = (a: ShareAddress) => `#/view/${a.token}${a.view === '3d
 export function shareUrl(token: string, where: { origin: string } = location, base: string = import.meta.env?.BASE_URL ?? '/'): string {
   return `${where.origin}${base}${shareHash({ token, view: 'plan' })}`
 }
-
-/** A short, readable form of a link for the list: the address, and the token's first few letters. */
-export function shortLink(url: string): string {
-  const i = url.indexOf('#/view/')
-  if (i < 0) return url
-  const host = url.slice(0, i).replace(/^https?:\/\//, '').replace(/\/$/, '')
-  return `${host}/#/view/${url.slice(i + 7, i + 13)}…`
-}
