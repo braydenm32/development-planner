@@ -53,16 +53,16 @@ describe('Review › Estimate', () => {
   const html = renderToStaticMarkup(<EstimateTab />)
 
   it('has one headline, and the other figure as a cross-check that says what to make of it (HO-08)', () => {
-    // With the lines corrected one by one in December 2026 the example's house comes a little under
-    // the guide for a new house at a mid finish (its low end, $3,000 per m²): the honest answer, and
-    // the sentence says what to make of it.
-    expect(e.against).toBe('under')
-    expect(e.housePerM2!).toBeLessThan(3000)
+    // With the lines corrected one by one in December 2026, and the linings and fix-out priced from
+    // what they are made of, the example's house comes just inside the guide for a new house at a
+    // mid finish (its low end, $3,000 per m²); the sentence says so. (Under it is the next test's.)
+    expect(e.against).toBe('in')
+    expect(e.housePerM2!).toBeGreaterThan(3000)
+    expect(e.housePerM2!).toBeLessThan(3100)
     expect(html).toContain(`<div class="ce-big tnum">${money(e.total)}</div>`)
     expect(html.split('ce-big').length - 1).toBe(1)
     const t = text(html)
-    expect(t).toContain(`Cross-check A new house at a mid finish ${shortMoney(e.guide!.low)} to ${shortMoney(e.guide!.high)} The estimate is under it`)
-    expect(t).toContain('Treat the estimate as a floor, not a budget.')
+    expect(t).toContain(`Cross-check A new house at a mid finish ${shortMoney(e.guide!.low)} to ${shortMoney(e.guide!.high)} The estimate is within it`)
     expect(t).not.toContain('From quantities')
   })
 
