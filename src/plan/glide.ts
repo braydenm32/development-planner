@@ -1,0 +1,117 @@
+// Panning and zooming the plan without redrawing it.
+//
+// The plan is drawn in screen pixels, so a new view means every line on it is worked out and
+// painted again: the cost of one frame of a pan grows with what's on the plan (a survey picture,
+// the aerial photo, ground tint, three floors of walls). While a pan or zoom is under way the
+// plan as it was last drawn is moved and scaled as a picture instead, which the graphics card
+// does for the same small cost whatever is on it. It is drawn afresh when the move stops, or
+// has gone far enough that the picture would run out or go soft.
+//
+// So the picture has something to show at its edges, the drawing is made a margin bigger than
+// the canvas for as long as it is being moved (its own box, so every browser paints it).
+
+/** A view of the plan: its centre in the house's frame (m) and its scale (px per m). */
+export interface GlideView {
+  cx: number
+  cy: number
+  k: number
+}
+
+/** Where the plan as drawn goes on the canvas: scaled by `s` about its top left, then moved by `tx`, `ty` (px). */
+export interface GlideTransform {
+  s: number
+  tx: number
+  ty: number
+}
+
+interface Size {
+  w: number
+  h: number
+}
+
+/** How much wider and taller than the canvas the drawing is made while it's moved, on each side (a share of the canvas). */
+export const GLIDE_MARGIN = 0.25
+/** The picture is drawn afresh once it would show this much bigger (soft) than it was drawn. */
+export const GLIDE_MAX_SCALE = 2
+/** How long after the last wheel or trackpad move the plan is drawn afresh (ms). */
+export const GLIDE_REST_MS = 90
+
+/** A point of the house's frame on the canvas, in the view `v` with the page turned by `rho`. */
+function onCanvas(p: [number, number], v: GlideView, rho: number, size: Size): [number, number] {
+  const x = p[0] - v.cx
+  const y = p[1] - v.cy
+  const rc = Math.cos(rho)
+  const rs = Math.sin(rho)
+  return [(x * rc - y * rs) * v.k + size.w / 2, -(x * rs + y * rc) * v.k + size.h / 2]
+}
+
+/** What takes the plan drawn at `from` to where it is in the view `to`: every point lands where a fresh drawing would put it. */
+export function glideTransform(from: GlideView, to: GlideView, rho: number, size: Size): GlideTransform {
+  const s = to.k / from.k
+  // The new view's centre, on the plan as drawn, goes to the middle of the canvas.
+  const c = onCanvas([to.cx, to.cy], from, rho, size)
+  return { s, tx: size.w / 2 - s * c[0], ty: size.h / 2 - s * c[1] }
+}
+
+/** Has the picture run out: moved or shrunk past its margin, or grown soft? */
+export function glideSpent(t: GlideTransform, size: Size): boolean {
+  if (t.s > GLIDE_MAX_SCALE) return true
+  const mx = GLIDE_MARGIN * size.w
+  const my = GLIDE_MARGIN * size.h
+  // The drawing with its margin, where it is now, has to cover the canvas.
+  return t.tx - t.s * mx > 0 || t.ty - t.s * my > 0 || t.tx + t.s * (size.w + mx) < size.w || t.ty + t.s * (size.h + my) < size.h
+}
+
+/** The plan's drawing and the layer over it, and what's pinned on the plan beside them. */
+const DRAWN = ':scope > .plan-svg, :scope > .plan-over'
+const PINNED = ':scope > .plan-ground-pin, :scope > .cm-pin'
+
+/**
+ * Move the plan as drawn (null puts it back as it was drawn). `stage` is the canvas: the element
+ * the plan's drawing fills. Set straight on the page, not through React: a move costs no redraw.
+ * `moving` keeps the margin on a drawing that is back where it was drawn but about to move again
+ * (a long pan, drawn afresh part way), so it isn't taken off and put on between moves.
+ */
+export function placeGlide(stage: HTMLElement, t: GlideTransform | null, moving = false): void {
+  const still = !t || (Math.abs(t.s - 1) < 1e-9 && Math.abs(t.tx) < 1e-6 && Math.abs(t.ty) < 1e-6)
+  const w = stage.clientWidth
+  const h = stage.clientHeight
+  const mx = Math.round(GLIDE_MARGIN * w)
+  const my = Math.round(GLIDE_MARGIN * h)
+  for (const el of stage.querySelectorAll<SVGSVGElement>(DRAWN)) {
+    if (still && moving) {
+      if (el.dataset.glide) el.style.transform = ''
+      continue
+    }
+    if (still) {
+      if (!el.dataset.glide) continue
+      delete el.dataset.glide
+      el.removeAttribute('viewBox')
+      for (const k of ['position', 'left', 'top', 'width', 'height', 'transform', 'transformOrigin', 'willChange'] as const) el.style[k] = ''
+      continue
+    }
+    if (!el.dataset.glide) {
+      // A margin bigger all round, drawn where it was: the picture has edges to show.
+      el.dataset.glide = '1'
+      el.setAttribute('viewBox', `${-mx} ${-my} ${w + 2 * mx} ${h + 2 * my}`)
+      el.style.position = 'absolute'
+      el.style.left = `${-mx}px`
+      el.style.top = `${-my}px`
+      el.style.width = `${w + 2 * mx}px`
+      el.style.height = `${h + 2 * my}px`
+      el.style.transformOrigin = `${mx}px ${my}px`
+      el.style.willChange = 'transform'
+    }
+    el.style.transform = `translate(${t.tx}px, ${t.ty}px) scale(${t.s})`
+  }
+  // What's pinned on the plan keeps its size and goes where its point goes.
+  for (const el of stage.querySelectorAll<HTMLElement>(PINNED)) {
+    if (still) {
+      el.style.translate = ''
+      continue
+    }
+    const x = el.offsetLeft
+    const y = el.offsetTop
+    el.style.translate = `${(t.s - 1) * x + t.tx}px ${(t.s - 1) * y + t.ty}px`
+  }
+}
