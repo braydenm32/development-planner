@@ -30,6 +30,7 @@ import type { Plan } from '../plan/model'
 import { useSiteFeatures, useSiteStore } from '../site/store'
 import { aimQuaternion, clampFov, project, rayThrough, verticalFov, wrap360, type Shot } from './camera'
 import type { PhotoView } from './model'
+import { modelPixels } from './montage'
 import { knownPoints, type KnownPoint } from './points'
 import { PHOTO_LAYER, photoRect, shotOf, type SceneFrame } from './shot'
 import { solveAim, partsFor } from './solve'
@@ -218,22 +219,13 @@ class Looker {
     cam.layers.mask = camera.layers.mask
     cam.updateMatrixWorld()
     cam.updateProjectionMatrix()
-    const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4, colorSpace: THREE.SRGBColorSpace })
     const aids = scene.getObjectByName('photo view aids')
     const aidsShown = aids?.visible
     if (aids) aids.visible = false
-    const pixels = new Uint8Array(w * h * 4)
-    const clear = gl.getClearAlpha()
+    let pixels: Uint8Array
     try {
-      gl.setRenderTarget(rt)
-      gl.setClearAlpha(0)
-      gl.clear()
-      gl.render(scene, cam)
-      gl.readRenderTargetPixels(rt, 0, 0, w, h, pixels)
+      pixels = modelPixels(gl, scene, cam, w, h)
     } finally {
-      gl.setRenderTarget(null)
-      gl.setClearAlpha(clear)
-      rt.dispose()
       if (aids) aids.visible = !!aidsShown
     }
     const model = document.createElement('canvas')
