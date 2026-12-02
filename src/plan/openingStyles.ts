@@ -3,7 +3,8 @@
 // then a hinged door and a window is drawn as it always was, so older plans open unchanged.
 
 import type { Vec2 } from '../lib/geom'
-import { DOOR_DEFAULT, OPENING_NAMES, WINDOW_DEFAULT, type Opening, type OpeningKind, type Plan } from './model'
+import { DOOR_DEFAULT, GARAGE_DOOR_DEFAULT, OPENING_DEFAULT, OPENING_NAMES, WINDOW_DEFAULT, type Opening, type OpeningKind, type Plan } from './model'
+import { MIN_OPENING } from './openingFit'
 
 export type DoorStyle = 'hinged' | 'sliding' | 'stacker-2' | 'stacker-3' | 'stacker-4' | 'double' | 'bifold'
 export type WindowStyle = 'sliding' | 'awning' | 'double-hung' | 'fixed'
@@ -102,6 +103,33 @@ export function setOpeningStyle(plan: Plan, id: string, style: OpeningStyle | un
   const size = usual ? styleSize(o.kind, next?.id) : undefined
   const { style: _, ...rest } = o
   const changed: Opening = { ...rest, ...(next ? { style: next.id } : {}), ...(size ? { width: size.width, height: size.height, sill: o.kind === 'window' ? size.sill : 0 } : {}) }
+  return { ...plan, openings: plan.openings.map(x => (x.id === id ? changed : x)) }
+}
+
+type Size = { width: number; height: number; sill: number }
+
+/** Each kind's usual size, as the tools start. */
+const KIND_SIZE: Record<OpeningKind, Size> = { door: DOOR_DEFAULT, window: WINDOW_DEFAULT, opening: OPENING_DEFAULT, garage: GARAGE_DOOR_DEFAULT }
+
+/**
+ * Change a door to a window, a window to a garage door, and so on. As with a change of style, its
+ * size follows to the new kind's usual one (`usual`: the size its tool draws) while it's still at
+ * the old kind's usual size (its kind's, its style's, or the size its tool draws); a size that was
+ * typed stays. Then its sill, and if that's not enough its height, comes down so its head stays
+ * under its wall, `high` above the floor.
+ */
+export function setOpeningKind(plan: Plan, id: string, kind: OpeningKind, usual: Record<OpeningKind, Size>, high: number): Plan {
+  const o = plan.openings.find(x => x.id === id)
+  if (!o || o.kind === kind) return plan
+  const at = (s: Size | undefined) => !!s && near(o.width, s.width) && near(o.height, s.height) && near(o.sill, s.sill)
+  const size = [KIND_SIZE[o.kind], styleSize(o.kind, openingStyle(o)), usual[o.kind]].some(at) ? usual[kind] : { width: o.width, height: o.height, sill: usual.window.sill }
+  // To the mm below, so the head never ends up a hair over the wall.
+  const down = (x: number) => Math.floor(x * 1000 + 1e-6) / 1000
+  let { height } = size
+  let sill = kind === 'window' ? size.sill : 0
+  if (sill + height > high + 1e-9) sill = Math.max(0, down(high - height))
+  if (sill + height > high + 1e-9 && high >= MIN_OPENING) height = down(high - sill)
+  const changed: Opening = { ...o, kind, width: size.width, height, sill }
   return { ...plan, openings: plan.openings.map(x => (x.id === id ? changed : x)) }
 }
 
