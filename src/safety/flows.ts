@@ -11,6 +11,7 @@ import { projectActions, projectsNow } from '../projects/session'
 import { parseProjectFile } from '../share/project'
 import { droppedWords } from '../share/readable'
 import { costsSummary } from '../costs/model'
+import { surveyEditsWith } from '../site/dxfIds'
 import { moveSiteData, siteDataOffBlock, useSiteStore } from '../site/store'
 import { isSketch, sketchAround, sketchSurvey, type SketchBlock } from '../start/sketch'
 import { centreOnBlock, fitOnBlock, houseMove, moveOntoBlock, placeOnSketch, shiftLevels, type Site } from './align'
@@ -234,6 +235,8 @@ export async function replaceSurvey(next: SavedProject): Promise<void> {
     moved,
     siteFeatures: site.features.length + site.overlays.length,
     siteFeaturesOff: siteOff,
+    // Changes to the survey's own features stay with those the new file has in the same place (their ids).
+    surveyEdits: surveyEditsWith(site.edits, old && { text: old.dxfText, roles: old.roles }, { text: next.dxfText, roles: next.roles }),
   })
   const choice = await askReview(review)
   if (!choice || projectsNow().currentId !== id) return

@@ -5,7 +5,7 @@
 import 'fake-indexeddb/auto'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../lib/geom'
-import { planeSurvey } from '../../lib/__tests__/fixtures'
+import { lwpolyline, planeSurvey } from '../../lib/__tests__/fixtures'
 import { parseDxf } from '../../lib/dxf'
 import type { SavedProject } from '../../lib/storage'
 import { analyzeLayers, guessRoles } from '../../lib/survey'
@@ -14,7 +14,8 @@ import { fromSite, toSite, type Placement } from '../../plan/model'
 import { usePlan } from '../../plan/store'
 import { ensureProjects, projectActions } from '../../projects/session'
 import { applyAffine } from '../../site/align'
-import { emptySiteData, useSiteStore, type Overlay, type SiteData } from '../../site/store'
+import { featuresFromDxf } from '../../site/fromDxf'
+import { allFeatures, emptySiteData, useSiteStore, type Overlay, type SiteData } from '../../site/store'
 import type { SiteFeature } from '../../site/model'
 import { replaceSurvey } from '../flows'
 import { undoToast, useSafety, type Review } from '../store'
@@ -165,5 +166,41 @@ describe('Replace survey with a block on other coordinates', () => {
     undoTarget('undo').undo()
     expect(plan().name).not.toBe('Renamed')
     expect(projectsNow().opened?.survey?.fileName).toBe('mga.dxf')
+  })
+})
+
+describe('Replace survey with a revised survey that has the survey’s own features', () => {
+  /** The plane block with fences on its FENCE layer, in the order given. */
+  function fenced(fileName: string, fences: [number, number][][]): SavedProject {
+    const dxfText = planeSurvey().replace(/0\nENDSEC\n0\nEOF$/, [...fences.map(f => lwpolyline('FENCE', f)), '0\nENDSEC\n0\nEOF'].join('\n'))
+    return { fileName, dxfText, roles: { ...guessRoles(analyzeLayers(parseDxf(dxfText))), FENCE: 'fence' } }
+  }
+  const south: [number, number][] = [[1002, 1000], [1018, 998]]
+  const west: [number, number][] = [[1001, 1002], [1005, 1028]]
+  const east: [number, number][] = [[1019, 999], [1024, 1026]]
+  const fences = (s: SavedProject) => featuresFromDxf(parseDxf(s.dxfText), s.roles).filter(f => f.type === 'fence')
+
+  it('keeps each change on its own fence when the new file lists another one first, and says what is kept and what no longer matches', async () => {
+    const old = fenced('plane.dxf', [south, west])
+    await projectActions.create({ survey: old, plan: garageFloor() })
+    const [s, w] = fences(old)
+    const data = { ...emptySiteData(), edits: { [s.id]: { hidden: true }, [w.id]: { label: 'Paling' } }, dxfIds: 2 as const }
+    useSiteStore.setState({ data, past: [], future: [] })
+    // The revised survey adds the east fence first, and has the west fence 30 mm further west.
+    const revised = fenced('revised.dxf', [east, south, west.map(([x, y]) => [x - 0.03, y] as [number, number])])
+    const done = replaceSurvey(revised)
+    const r = await review()
+    expect(r.kept).toContain('Your changes to 1 survey feature.')
+    expect(r.changes).toContain(
+      'Your changes to 1 survey feature match nothing in revised.dxf, so they won’t show. They’re kept, and show again if a later survey has that feature.',
+    )
+    r.answer('keep')
+    await done
+    expect(projectsNow().opened?.survey?.fileName).toBe('revised.dxf')
+    // Nothing is lost from the data, and the south fence is still the hidden one.
+    expect(useSiteStore.getState().data.edits).toEqual(data.edits)
+    const shown = allFeatures({ data: useSiteStore.getState().data, main: { dxfText: revised.dxfText, roles: revised.roles }, extraDxfText: null }).filter(f => f.type === 'fence')
+    expect(shown.map(f => f.geom.kind !== 'point' && f.geom.pts[0])).toEqual([east[0], [west[0][0] - 0.03, west[0][1]]])
+    expect(shown.some(f => f.label === 'Paling')).toBe(false)
   })
 })

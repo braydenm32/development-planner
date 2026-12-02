@@ -57,6 +57,8 @@ interface Kind<T> {
   saved: (v: SavedHistory) => SavedSteps<T> | undefined
   /** Reads a saved step as one opened now is read, where that converts older data (the costs). */
   read?: (saved: T) => T
+  /** Whether a saved step can still be gone back to, given what opened (all of them, when this isn't given). */
+  keep?: (saved: T, now: T) => boolean
 }
 
 const json = (v: unknown) => JSON.stringify(v)
@@ -82,6 +84,9 @@ const KINDS: { plan: Kind<Plan>; site: Kind<SiteData>; costs: Kind<CostsData> } 
     now: () => useSiteStore.getState().data,
     same: (a, b) => json(a) === json(b) || json(normalizeSiteData(a)) === json(b),
     saved: v => v.site,
+    // Steps from before the changes to DXF features moved to their new ids (src/site/dxfIds.ts)
+    // hold the old ids: Undo mustn't bring those back.
+    keep: (saved, now) => !now.dxfIds || saved.dxfIds === now.dxfIds,
   },
   costs: {
     store: useCosts as unknown as StoreApi<Hist<CostsData>>,
@@ -120,13 +125,16 @@ function putBackOne<T>(k: Kind<T>, w: NonNullable<typeof waiting>): boolean {
   const now = k.now()
   if (!steps || !now || !Array.isArray(steps.past) || !Array.isArray(steps.future)) return false
   if (!steps.past.length && !steps.future.length) return false
+  const keep = (x: T) => !k.keep || k.keep(x, now)
+  // What it led to can't be gone back to, so nothing before it can either.
+  if (steps.present && !keep(steps.present)) return false
   // Saved after its history (a reload before it settled): keep the steps that led to what was
   // saved, with that as one more step, and drop Redo, which no longer fits. A reload that changed
   // nothing never adds a step that undoes nothing.
   const fits = !!steps.present && k.same(steps.present, now)
   const read = k.read ?? ((x: T) => x)
-  const past = (fits ? steps.past : [...steps.past, steps.present].filter((x): x is T => !!x)).slice(-HISTORY_KEEP).map(read)
-  const future = (fits ? steps.future.slice(0, HISTORY_KEEP) : []).map(read)
+  const past = (fits ? steps.past : [...steps.past, steps.present].filter((x): x is T => !!x)).filter(keep).slice(-HISTORY_KEEP).map(read)
+  const future = (fits ? steps.future.slice(0, HISTORY_KEEP) : []).filter(keep).map(read)
   if (!fits) w.dropRedo = true
   k.store.setState({ past, future })
   return true

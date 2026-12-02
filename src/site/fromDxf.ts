@@ -1,7 +1,7 @@
 import type { DxfDocument, DxfEntity, Vec3 } from '../lib/dxf'
 import { centroidOf, type Vec2 } from '../lib/geom'
 import { isFeatureRole, type FeatureRole, type LayerRole } from '../lib/survey'
-import { withDefaults, type EdgeKind, type FeatureType, type PavingKind, type ServiceKind, type SiteFeature } from './model'
+import { geomPoints, withDefaults, type EdgeKind, type FeatureType, type PavingKind, type ServiceKind, type SiteFeature } from './model'
 
 /**
  * Site features from the layers of a DXF that hold them (see the feature roles in
@@ -9,10 +9,14 @@ import { withDefaults, type EdgeKind, type FeatureType, type PavingKind, type Se
  * attributes or the label written beside them ("T3 Ø0.3 H8 S6"); lines and outlines become
  * fences, easements, paving and the rest. Coordinates stay in the survey's grid.
  *
- * Ids are stable for the same file and roles, so edits made to these features can be kept
- * alongside them.
+ * Each feature's id is where it is: its layer, its shape (point, line or area) and its first
+ * point, rounded to 10 mm (a tree's spot); see `placeIds`. So the ids are the same for the
+ * same file, every tree has its own, and a feature the surveyor left alone keeps its id in a
+ * revised survey: the edits made to these features are kept beside them by id.
+ *
+ * `oldIds`, when given, is filled with the ids the features had before (see `OldIds`).
  */
-export function featuresFromDxf(doc: DxfDocument, roles: Record<string, LayerRole>, idPrefix = 'dxf'): SiteFeature[] {
+export function featuresFromDxf(doc: DxfDocument, roles: Record<string, LayerRole>, idPrefix = 'dxf', oldIds?: OldIds): SiteFeature[] {
   const out: SiteFeature[] = []
   const texts = doc.entities.filter((e): e is Extract<DxfEntity, { kind: 'text' }> => e.kind === 'text').map(t => ({ ...t, text: cleanText(t.text), used: false }))
   const byLayer = new Map<string, DxfEntity[]>()
@@ -24,12 +28,12 @@ export function featuresFromDxf(doc: DxfDocument, roles: Record<string, LayerRol
   }
   for (const [layer, ents] of byLayer) {
     const role = roles[layer] as FeatureRole
+    // Each is named once the layer is read (placeIds).
     const made: SiteFeature[] = []
-    const id = () => `${idPrefix}:${layer}:${made.length}`
     const base = (type: FeatureType, extra: Partial<SiteFeature> = {}) => ({ type, source: 'dxf' as const, layer, ...roleExtras(role, layer), ...extra })
 
     if (role === 'tree') {
-      made.push(...treesFromLayer(ents, id, base))
+      made.push(...treesFromLayer(ents, base))
     } else {
       for (const e of ents) {
         const type = roleType(role)
@@ -39,16 +43,16 @@ export function featuresFromDxf(doc: DxfDocument, roles: Record<string, LayerRol
           const closed = e.closed || (pts.length > 2 && near(pts[0], pts[pts.length - 1]))
           if (closed && pts.length > 2 && near(pts[0], pts[pts.length - 1])) pts.pop()
           if (type === 'easement' || type === 'paving' || type === 'building') {
-            if (closed && pts.length >= 3) made.push(withDefaults({ id: id(), ...base(type), geom: { kind: 'area', pts } }))
-            else made.push(withDefaults({ id: id(), ...base('other'), label: `${layer} line`, geom: { kind: 'line', pts } }))
+            if (closed && pts.length >= 3) made.push(withDefaults({ id: '', ...base(type), geom: { kind: 'area', pts } }))
+            else made.push(withDefaults({ id: '', ...base('other'), label: `${layer} line`, geom: { kind: 'line', pts } }))
           } else if (closed && pts.length >= 3 && type === 'other') {
-            made.push(withDefaults({ id: id(), ...base(type), geom: { kind: 'area', pts } }))
+            made.push(withDefaults({ id: '', ...base(type), geom: { kind: 'area', pts } }))
           } else {
-            made.push(withDefaults({ id: id(), ...base(type), geom: { kind: 'line', pts: closed ? [...pts, pts[0]] : pts } }))
+            made.push(withDefaults({ id: '', ...base(type), geom: { kind: 'line', pts: closed ? [...pts, pts[0]] : pts } }))
           }
         } else if (e.kind === 'point' || e.kind === 'insert' || e.kind === 'circle') {
           const pointType = type === 'service' || type === 'other' ? type : type === 'building' ? 'building' : 'other'
-          made.push(withDefaults({ id: id(), ...base(pointType), geom: { kind: 'point', at: xy(e.p) }, label: e.kind === 'insert' ? blockLabel(e) : undefined }))
+          made.push(withDefaults({ id: '', ...base(pointType), geom: { kind: 'point', at: xy(e.p) }, label: e.kind === 'insert' ? blockLabel(e) : undefined }))
         }
       }
     }
@@ -72,6 +76,15 @@ export function featuresFromDxf(doc: DxfDocument, roles: Record<string, LayerRol
         if (/easement|drain|services|way/i.test(t.text) && !f.purpose) f.purpose = t.text
       }
     }
+    placeIds(made, idPrefix, layer)
+    if (oldIds)
+      made.forEach((f, i) => {
+        // Trees were all `:0` (made before `made` had any), the rest numbered as they were made.
+        const old = `${idPrefix}:${layer}:${role === 'tree' ? 0 : i}`
+        const hit = oldIds.get(old)
+        if (hit) hit.ids.push(f.id)
+        else oldIds.set(old, { layer, tree: role === 'tree', ids: [f.id] })
+      })
     out.push(...made)
   }
   // Tree labels written on another layer, e.g. a text layer: "T3 Ø0.3 H8 S6" within 3 m of a tree.
@@ -89,20 +102,60 @@ export function featuresFromDxf(doc: DxfDocument, roles: Record<string, LayerRol
   return out
 }
 
+/**
+ * The ids DXF features had until December 2026, `<prefix>:<layer>:<n>`, each with the features
+ * it named then: n counted the features made on the layer, but every tree on a layer was `:0`
+ * (one id for them all), so a tree layer's old id names all its trees. Edits saved under these
+ * ids are moved to the new ones once (./dxfIds.ts).
+ */
+export type OldIds = Map<string, { layer: string; tree: boolean; ids: string[] }>
+
+/**
+ * Name each feature made from a layer by where it is: `<prefix>:<layer>:<shape>@<E>,<N>`, its
+ * first point (a tree's spot) rounded to 10 mm. Surveys give points to the millimetre, so 10 mm
+ * keeps apart any two features worth telling apart, and lets the same point written with other
+ * trailing digits (a file saved again, or from another program) keep its id. Two that still
+ * share one (two fences from the same post, or a block copied onto itself) are told apart by
+ * a counter, `#2` on, given in order of the rest of their shape, so the same pair listed the
+ * other way round in a revised file keeps the same ids.
+ */
+function placeIds(made: SiteFeature[], prefix: string, layer: string) {
+  const at = (p: Vec2) => `${mm10(p[0])},${mm10(p[1])}`
+  const same = new Map<string, SiteFeature[]>()
+  for (const f of made) {
+    f.id = `${prefix}:${layer}:${f.geom.kind}@${at(geomPoints(f.geom)[0])}`
+    const list = same.get(f.id)
+    if (list) list.push(f)
+    else same.set(f.id, [f])
+  }
+  for (const [id, list] of same) {
+    if (list.length < 2) continue
+    const shape = new Map(list.map(f => [f, geomPoints(f.geom).map(at).join(' ')]))
+    // A stable sort: the same shape twice stays in file order.
+    const sorted = [...list].sort((a, b) => (shape.get(a)! < shape.get(b)! ? -1 : shape.get(a)! > shape.get(b)! ? 1 : 0))
+    sorted.forEach((f, i) => {
+      if (i) f.id = `${id}#${i + 1}`
+    })
+  }
+}
+
+/** Metres, rounded to 10 mm, as text. */
+const mm10 = (v: number) => (Math.round(v * 100) / 100).toFixed(2)
+
 type Base = (type: FeatureType, extra?: Partial<SiteFeature>) => Omit<SiteFeature, 'id' | 'geom'>
 
-function treesFromLayer(ents: DxfEntity[], id: () => string, base: Base): SiteFeature[] {
+function treesFromLayer(ents: DxfEntity[], base: Base): SiteFeature[] {
   const trees: SiteFeature[] = []
   const circles: { c: Vec2; r: number }[] = []
   for (const e of ents) {
     if (e.kind === 'insert') {
-      const t = withDefaults({ id: id(), ...base('tree'), geom: { kind: 'point', at: xy(e.p) } })
+      const t = withDefaults({ id: '', ...base('tree'), geom: { kind: 'point', at: xy(e.p) } })
       // A block scaled to the canopy (a circle 1 unit across, drawn at the spread).
       if (e.radius > 0.6) t.canopy = round(e.radius * 2, 1)
       applyAttribs(t, e.attribs)
       trees.push(t)
     } else if (e.kind === 'point') {
-      trees.push(withDefaults({ id: id(), ...base('tree'), geom: { kind: 'point', at: xy(e.p) } }))
+      trees.push(withDefaults({ id: '', ...base('tree'), geom: { kind: 'point', at: xy(e.p) } }))
     } else if (e.kind === 'circle') {
       circles.push({ c: xy(e.p), r: e.r })
     } else if (e.kind === 'polyline' && e.points.length >= 6) {
@@ -126,7 +179,7 @@ function treesFromLayer(ents: DxfEntity[], id: () => string, base: Base): SiteFe
       else existing.canopy = round(a.r * 2, 1)
       continue
     }
-    const t = withDefaults({ id: id(), ...base('tree'), geom: { kind: 'point', at: a.c } })
+    const t = withDefaults({ id: '', ...base('tree'), geom: { kind: 'point', at: a.c } })
     if (a.r <= 0.6) t.trunk = round(a.r * 2, 2)
     else t.canopy = round(a.r * 2, 1)
     for (let j = i + 1; j < circles.length; j++) {
