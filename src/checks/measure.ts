@@ -68,6 +68,12 @@ export interface EarthNumbers {
   cutNear: number
   cutMid: number
   cutFar: number
+  /**
+   * Deepest cut (m) within 1 m of any boundary, the front included, and further than that from every
+   * boundary: for a council whose limit near the boundary counts the front too (CutFillRule.nearEdges).
+   */
+  cutNearAny: number
+  cutFarAny: number
   /** Highest fill (m) outside the house's footprint. */
   fillOutside: number
   /** Deepest cut (m) outside the house's footprint (inside it, the house's walls retain it). */
@@ -83,6 +89,8 @@ export interface EarthNumbers {
   cutNearAt: EarthSpot | null
   cutMidAt: EarthSpot | null
   cutFarAt: EarthSpot | null
+  cutNearAnyAt: EarthSpot | null
+  cutFarAnyAt: EarthSpot | null
   /** Each part of the design whose works come within 1 m of a side or rear boundary (the whole boundary when every edge counts), closest first. */
   nearBoundary: NearBoundary[]
   /** Whether the distances above leave out the front boundary (false: no street side set, or a battle-axe lot, so every boundary counts). */
@@ -273,7 +281,8 @@ export function rearEdgeOf(sides: { inward: Vec2 }[], front: number | undefined,
 /**
  * The Housing Code's earthworks limits (cl 3.30) measure from the side and rear boundaries only, so
  * the front boundary is left out when it's known. Without a street side, or on a battle-axe lot (whose
- * access side isn't a road frontage), every boundary counts: the safer reading.
+ * access side isn't a road frontage), every boundary counts: the safer reading. The cut is also
+ * banded by distance to every boundary, for a council whose limit counts the front too.
  */
 function earthNumbers(plan: Plan, origin: Vec2, prep: PreparedEarthworks, result: EarthworksResult, boundary: Vec2[], footprint: Vec2[][], front: number | undefined): EarthNumbers {
   const n = prep.natural
@@ -284,12 +293,15 @@ function earthNumbers(plan: Plan, origin: Vec2, prep: PreparedEarthworks, result
     const d = distToSeg(p, boundary[i], boundary[(i + 1) % boundary.length])
     return d < b.d ? { d, i } : b
   }, { d: Infinity, i: -1 })
-  const out = { cutNear: 0, cutMid: 0, cutFar: 0, fillOutside: 0, cutOutside: 0, closestWorks: null as number | null, disturbed: 0 }
+  // The front edge, when it's left out above: cut beside it still counts for a council that measures to any boundary.
+  const frontSeg: [Vec2, Vec2] | null = front !== undefined && front < boundary.length ? [boundary[front], boundary[(front + 1) % boundary.length]] : null
+  const out = { cutNear: 0, cutMid: 0, cutFar: 0, cutNearAny: 0, cutFarAny: 0, fillOutside: 0, cutOutside: 0, closestWorks: null as number | null, disturbed: 0 }
   // The nodes (by index) of each worst spot; what changed the ground there is looked up once, at the end.
   let closestK = -1
   let closestEdge = -1
   let fillK = -1
   const cutK = [-1, -1, -1]
+  const cutAnyK = [-1, -1]
   const a = n.cell * n.cell
   // Only a point within the footprint's own box can be in the house: most of the block isn't.
   let [hx0, hy0, hx1, hy1] = [Infinity, Infinity, -Infinity, -Infinity]
@@ -331,6 +343,12 @@ function earthNumbers(plan: Plan, origin: Vec2, prep: PreparedEarthworks, result
           out[key] = c
           cutK[band] = k
         }
+        const anyBand = d <= 1 || (frontSeg && distToSeg(p, frontSeg[0], frontSeg[1]) <= 1) ? 0 : 1
+        const anyKey = (['cutNearAny', 'cutFarAny'] as const)[anyBand]
+        if (c > out[anyKey]) {
+          out[anyKey] = c
+          cutAnyK[anyBand] = k
+        }
         if (!inHouse(p) && !underWall(p)) out.cutOutside = Math.max(out.cutOutside, c)
       } else if (!inHouse(p) && dz > out.fillOutside && !underWall(p)) {
         out.fillOutside = dz
@@ -359,6 +377,8 @@ function earthNumbers(plan: Plan, origin: Vec2, prep: PreparedEarthworks, result
     cutNearAt: spot(cutK[0]),
     cutMidAt: spot(cutK[1]),
     cutFarAt: spot(cutK[2]),
+    cutNearAnyAt: spot(cutAnyK[0]),
+    cutFarAnyAt: spot(cutAnyK[1]),
     nearBoundary: out.closestWorks !== null && out.closestWorks <= 1 ? worksNearBoundary(plan, prep, result, boundary, 1, counted) : [],
     sideRearOnly: front !== undefined,
     maxCut: result.maxCut,

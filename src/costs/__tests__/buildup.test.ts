@@ -10,7 +10,8 @@ import { box } from '../../plan/__tests__/fixtures'
 import { parseProjectFile } from '../../share/project'
 import { TRADES, tradeOf } from '../buildup'
 import { masonryInsideFace, P } from '../buildup/cladding'
-import { estimate, type CostLine } from '../estimate'
+import { choiceDeltas, estimate, type CostLine } from '../estimate'
+import { choiceMovesText } from '../format'
 import { emptyCosts, normalizeCosts, type CostsData } from '../model'
 import { isPriceId, PRICE_SOURCES, priceFor, STARTING_PRICES } from '../prices'
 import { STARTING_RATES, SOURCES } from '../rates'
@@ -264,6 +265,35 @@ describe('nothing else moves', () => {
   it('without take-offs (quantities made before them) every line is flat, as before', () => {
     const e = estimate(designQuantities(house(), null, []), emptyCosts())
     expect(e.lines.some(l => l.parts || l.ownRate)).toBe(false)
+  })
+})
+
+describe('the note under Walls', () => {
+  // The example house with every trade's take-off: Double brick leaves out the outside walls' frames and plasterboard too.
+  const q = quantities(parseProjectFile(exampleProjectText()).plan)
+  const quoted = (id: string, amount: number): CostsData => ({ ...emptyCosts(), quotes: { [id]: { amount, from: 'A trade', date: '2026-12-01' } } })
+
+  it('names the other lines an option changes, from what each option does to the estimate', () => {
+    const d = choiceDeltas(q, emptyCosts())
+    expect(d.walls.weatherboard.lines).toEqual(['cladding'])
+    expect([...d.walls['double-brick'].lines].sort()).toEqual(['cladding', 'frame', 'linings'])
+    expect(d.frame.steel.lines).toEqual(['frame'])
+    expect(choiceMovesText('walls', estimate(q, emptyCosts()), d.walls)).toBe('Double brick also changes the wall frames and the linings.')
+    expect(choiceMovesText('frame', estimate(q, emptyCosts()), d.frame)).toBe('')
+    // With Double brick picked, every other option puts them back.
+    const dbl = walls('double-brick')
+    expect(choiceMovesText('walls', estimate(q, dbl), choiceDeltas(q, dbl).walls)).toBe('The other options also change the wall frames and the linings.')
+  })
+
+  it('says only part is quoted when the outside walls are, since Double brick still moves the frames and linings', () => {
+    const data = quoted('cladding', 50000)
+    const d = choiceDeltas(q, data)
+    expect(Math.round(d.walls.weatherboard.total)).toBe(0)
+    expect(d.walls['double-brick'].total).toBeLessThan(-40000)
+    expect(choiceMovesText('walls', estimate(q, data), d.walls)).toBe('Double brick also changes the wall frames and the linings. Part is quoted, so a change here doesn’t move the quote.')
+    // A roof quote is all the roof choice moves.
+    const roof = quoted('roof', 40000)
+    expect(choiceMovesText('roof', estimate(q, roof), choiceDeltas(q, roof).roof)).toBe('It is quoted, so a change here doesn’t move the quote.')
   })
 })
 

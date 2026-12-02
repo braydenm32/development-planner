@@ -756,18 +756,43 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   }
 }
 
-/** For each material choice, how much each other option adds to the total (negative saves). */
-export function choiceDeltas(q: DesignQuantities, data: CostsData, fees: FeeContext = NO_FEE_CONTEXT, site: SiteWorks = NO_SITE_WORKS): Record<ChoiceGroup, Record<string, number>> {
-  const now = estimate(q, data, fees, site).total
-  const out = {} as Record<ChoiceGroup, Record<string, number>>
+/** What a material option does against the one picked. */
+export interface ChoiceDelta {
+  /** What it adds to the total (negative saves). */
+  total: number
+  /**
+   * The building work's lines (by id) whose estimate it changes, quoted or not: Double brick moves
+   * the frame and the linings as well as the outside walls. The fees that follow the total aren't counted.
+   */
+  lines: string[]
+}
+
+/** The building work's estimate by line: what an option is compared on. */
+const workEstimates = (e: Estimate) => new Map(e.lines.filter(l => WORKS_GROUPS.includes(l.group as GroupId)).map(l => [l.id, l.estimate]))
+
+/** For each material choice, what each other option adds to the total (negative saves) and the lines it changes. */
+export function choiceDeltas(q: DesignQuantities, data: CostsData, fees: FeeContext = NO_FEE_CONTEXT, site: SiteWorks = NO_SITE_WORKS): Record<ChoiceGroup, Record<string, ChoiceDelta>> {
+  const now = estimate(q, data, fees, site)
+  const was = workEstimates(now)
+  const out = {} as Record<ChoiceGroup, Record<string, ChoiceDelta>>
   for (const g of CHOICE_GROUPS) {
     out[g] = {}
-    for (const o of CHOICES[g].options) out[g][o.id] = o.id === data.choices[g] ? 0 : estimate(q, { ...data, choices: { ...data.choices, [g]: o.id } }, fees, site).total - now
+    for (const o of CHOICES[g].options) {
+      if (o.id === data.choices[g]) {
+        out[g][o.id] = { total: 0, lines: [] }
+        continue
+      }
+      const e = estimate(q, { ...data, choices: { ...data.choices, [g]: o.id } }, fees, site)
+      const then = workEstimates(e)
+      // A line can come or go with the option (walls drawn as masonry get their own line unless the whole house is double brick).
+      const ids = new Set([...was.keys(), ...then.keys()])
+      out[g][o.id] = { total: e.total - now.total, lines: [...ids].filter(id => Math.abs((then.get(id) ?? 0) - (was.get(id) ?? 0)) >= 0.5) }
+    }
   }
   return out
 }
 
-/** The lines a choice changes, by id. */
+/** The lines a choice prices, by id: the note under it says what they come to. */
 export const CHOICE_LINES: Record<ChoiceGroup, string[]> = {
   frame: ['frame'],
   walls: ['cladding', 'cladding-masonry'],

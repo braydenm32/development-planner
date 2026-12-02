@@ -273,6 +273,8 @@ const twoStorey: StarterSpec = {
         win(11.4, 11.4, 1.5),
       ],
       roof: true,
+      // Flatter than the others' 22.5°, so on flat ground the ridge stays under the Housing Code's 8.5 m (about 8.26 m).
+      roofPitch: 20,
     },
   ],
   // Up beside the hall's right wall, towards the front, onto the landing at the top.
