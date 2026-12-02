@@ -16,6 +16,8 @@ export interface GroundFloor {
   edge: number
   /** How many pours: one for each level built on the ground. */
   pours: number
+  /** Whether the pump's visit is counted here: on the first floor poured (slab, then waffle, then a slab under a split level). */
+  visit: boolean
 }
 
 export interface SlabTakeoff {
@@ -52,15 +54,18 @@ export function slabTakeoff(plan: Plan, q: DesignQuantities): SlabTakeoff | null
   const byType: SlabTakeoff['ground'] = {}
   for (const p of ground?.parts ?? []) {
     const levels = onGround.filter(s => levelBuildsAs(plan, s.level.id) === p.type).length
-    byType[p.type] = { area: p.area, edge: share(p.area), pours: Math.max(1, levels) }
+    byType[p.type] = { area: p.area, edge: share(p.area), pours: Math.max(1, levels), visit: false }
   }
+  // One pump visit pours them all.
+  const first = byType.slab ?? byType.waffle
+  if (first) first.visit = true
 
   // The framed upper floors: round the whole of each level named, for the scaffold.
   const named = new Set(q.upper.names)
   const uppers = summaries.filter(s => s.gross.area > 0 && levelBuildsAs(plan, s.level.id) === 'framed' && named.has(s.level.name))
   return {
     ground: byType,
-    under: under.area > 0 ? { area: under.area, edge: share(under.area), pours: Math.max(1, under.names.length) } : null,
+    under: under.area > 0 ? { area: under.area, edge: share(under.area), pours: Math.max(1, under.names.length), visit: !first } : null,
     upper: { area: q.upper.area, edge: uppers.reduce((t, s) => t + ringsEdge(s.gross.outlines), 0) },
   }
 }

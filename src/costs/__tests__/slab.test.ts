@@ -78,20 +78,22 @@ describe('slab on ground, worked out by hand', () => {
 
   it('from the plan’s own numbers and the price list', () => {
     expect(l.qty).toBeCloseTo(A, 6)
-    // Internal beams about 4 m apart each way: 2A/4 less a quarter of the edge.
-    const inner = (2 * A) / 4 - EDGE / 4
-    const concrete = (A * 0.1 + EDGE * 0.3 * 0.4 + inner * 0.3 * 0.3) * 1.05
+    // Internal beams about 6 m apart each way: 2A/6 less a quarter of the edge. Beams 300 wide and
+    // 400 deep overall, so 300 mm below a 100 mm slab.
+    const inner = (2 * A) / 6 - EDGE / 4
+    const concrete = (A * 0.1 + EDGE * 0.3 * 0.3 + inner * 0.3 * 0.3) * 1.05
     const byHand = {
       prep: A * 6,
       sand: A * 0.05 * 1.1 * 90,
       membrane: A * 1.15 * 1.5,
       trenches: (EDGE + inner) * 12,
       formwork: EDGE * 28,
-      concrete: concrete * 410,
-      mesh: A * 1.15 * 13.75,
+      concrete: concrete * 345,
+      mesh: A * 1.15 * 10.83,
       trenchMesh: (EDGE + inner) * 1.1 * 12.57,
       chairs: A * 1.2,
-      pump: 3500,
+      pump: 1180,
+      pumped: concrete * 8.25,
       placing: A * 27,
       fixing: A * 9,
       termite: EDGE * 40,
@@ -100,11 +102,14 @@ describe('slab on ground, worked out by hand', () => {
     const total = Object.values(byHand).reduce((x, y) => x + y, 0) + materials * 0.05
     expect(l.estimate).toBeCloseTo(total, 6)
     expect(amountOf(l, P.concrete.id)).toBeCloseTo(byHand.concrete, 6)
-    expect(amountOf(l, P.pump.id)).toBe(3500)
-    // Pinned, worked on paper: 84.93 m² inside 37.08 m of edge, 33.2 m of internal beams, 16.73 m³
-    // of concrete ($6,858), one pump, $20,766 in all: about $245 a m² on a box this small.
-    expect(concrete).toBeCloseTo(16.7271, 3)
-    expect(Math.round(l.estimate)).toBe(20766)
+    expect(amountOf(l, P.pump.id)).toBe(1180)
+    expect(l.parts!.map(c => c.priceId)).not.toContain(P.pumpHour.id)
+    // Pinned, worked on paper: 84.93 m² inside 37.08 m of edge, 19.04 m of internal beams, 14.22 m³
+    // of concrete ($4,906; 0.167 m³ a m² with the waste), one pump visit, $15,839 in all: about
+    // $186 a m² on a box this small, $169 without the termite line.
+    expect(inner).toBeCloseTo(19.0410, 3)
+    expect(concrete).toBeCloseTo(14.2214, 3)
+    expect(Math.round(l.estimate)).toBe(15839)
     adds(l)
     expect(l.parts!.at(-1)!.label).toBe('Fixings and sundries, 5% of the materials')
     expect(l.parts!.find(c => c.priceId === P.membrane.id)!.label).toBe('Vapour membrane, 0.2 mm polythene, with 15% for laps')
@@ -122,13 +127,13 @@ describe('slab on ground, worked out by hand', () => {
     expect(own.parts).toBeUndefined()
     expect(own.ownRate).toBe(true)
     expect(own.estimate).toBeCloseTo(200 * own.qty, 9)
-    const dearer = line(estimate(q, { ...emptyCosts(), prices: { [P.pump.id]: 4000 } }), 'floor-slab')
+    const dearer = line(estimate(q, { ...emptyCosts(), prices: { [P.pump.id]: 1680 } }), 'floor-slab')
     expect(dearer.estimate - l.estimate).toBeCloseTo(500, 6)
   })
 })
 
 describe('the other floors on the ground', () => {
-  it('a waffle pod slab: pods inside the edge beam, no internal beams, the same pump and termite line', () => {
+  it('a waffle pod slab: pods inside the edge beam, no trenches or internal beams, its own steel fixing, the same pump and termite line', () => {
     const q = quantities(house('waffle'))
     const l = line(estimate(q, emptyCosts()), 'floor-waffle')
     const pods = podsFor(A, EDGE)
@@ -136,10 +141,15 @@ describe('the other floors on the ground', () => {
     expect(pods).toBe(52)
     expect(l.parts!.find(c => c.priceId === P.pods.id)!.qty).toBe(Math.ceil(pods * 1.02))
     const concrete = (A * 0.085 + pods * (1.44 - 1.09 ** 2) * 0.3 + EDGE * 0.3 * 0.3) * 1.05
-    expect(amountOf(l, P.concrete.id)).toBeCloseTo(concrete * 410, 6)
-    expect(amountOf(l, P.trenches.id)).toBeCloseTo(EDGE * 12, 6)
+    expect(amountOf(l, P.concrete.id)).toBeCloseTo(concrete * 345, 6)
+    // About 0.171 m³ a m² before waste on this small box, where the edge beam is a large share,
+    // beside 0.144 for a 385 mm waffle slab in Reozone's rule of thumb (the box's raft: 0.159).
+    expect(concrete / 1.05 / A).toBeCloseTo(0.1706, 3)
+    expect(amountOf(l, P.waffleFixing.id)).toBeCloseTo(A * 7, 6)
+    expect(l.parts!.map(c => c.priceId)).not.toContain(P.trenches.id)
+    expect(l.parts!.map(c => c.priceId)).not.toContain(P.steelFixing.id)
     expect(amountOf(l, P.termite.id)).toBeCloseTo(EDGE * 40, 6)
-    expect(amountOf(l, P.pump.id)).toBe(3500)
+    expect(amountOf(l, P.pump.id)).toBe(1180)
     expect(l.parts!.map(c => c.priceId)).not.toContain(P.sand.id)
     adds(l)
   })
@@ -174,21 +184,25 @@ describe('upper floors and split levels', () => {
     adds(l)
   })
 
-  it('a split level’s slab under it is its own pour, and two levels on the ground are two pours', () => {
+  it('a split level’s pads are poured on one pump visit, an hour more for each other level', () => {
     const q = quantities(splitLevels())
     const t = q.takeoff!.slab as SlabTakeoff
     expect(t.under!.pours).toBe(1)
     expect(t.under!.area).toBeCloseTo(q.slabUnder.area, 9)
     const e = estimate(q, emptyCosts())
-    expect(amountOf(line(e, 'floor-slab-under'), P.pump.id)).toBe(3500)
-    expect(amountOf(line(e, 'floor-slab'), P.pump.id)).toBe(3500)
+    // The visit is counted on the slab on ground; the slab under the split level adds an hour.
+    expect(amountOf(line(e, 'floor-slab'), P.pump.id)).toBe(1180)
+    expect(amountOf(line(e, 'floor-slab-under'), P.pump.id)).toBe(0)
+    expect(amountOf(line(e, 'floor-slab-under'), P.pumpHour.id)).toBe(248)
     adds(line(e, 'floor-slab-under'))
     // The middle level given a slab of its own: one line, two pours.
     const plan = splitLevels()
     const both = { ...plan, levels: plan.levels.map(l => (l.id === 'level_mid' ? { ...l, floorType: 'slab' as const } : l)), areas: [] }
     const b = quantities(both)
     expect((b.takeoff!.slab as SlabTakeoff).ground.slab!.pours).toBe(2)
-    expect(amountOf(line(estimate(b, emptyCosts()), 'floor-slab'), P.pump.id)).toBe(7000)
+    const two = line(estimate(b, emptyCosts()), 'floor-slab')
+    expect(amountOf(two, P.pump.id)).toBe(1180)
+    expect(amountOf(two, P.pumpHour.id)).toBe(248)
   })
 })
 

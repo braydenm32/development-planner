@@ -91,6 +91,7 @@ function nameOf(url: string): string {
   if (url.includes('thequoteyard')) return 'The Quote Yard'
   if (url.includes('idlvr')) return 'iDeliver'
   if (url.includes('canterburytimbers')) return 'Canterbury Timbers'
+  if (url.includes('iseekplant')) return 'iSeekPlant'
   return url
 }
 
