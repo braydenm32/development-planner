@@ -1,8 +1,8 @@
 // Fit a builder's plan: the steps (open the PDF, pick the floor plan page, the scale, the
 // outline), putting the house on the block as one undo step, the best spot as drawn and
 // mirrored, and what the siting report needs. The PDF and its pictures live only for this visit;
-// the plan's name and source, typed by the person, are kept per project in this browser so the
-// report can say where the plan came from later.
+// the plan's name and source, typed by the person, are kept per project in this browser
+// (./fitInfo.ts) so the report can say where the plan came from later.
 
 import { create } from 'zustand'
 import type { Vec2 } from '../lib/geom'
@@ -22,6 +22,7 @@ import { askReview, showToast } from '../safety/store'
 import { projectThumbnail } from '../projects/summary'
 import { goGround } from '../shell/parts'
 import { hasHouse, placeStarter, type StarterMode } from '../starters/place'
+import { keepFitInfo, readFitInfos } from './fitInfo'
 import { fitHouse, flipHouse, outlineInMetres, turnHouseQuarter } from './house'
 import { readOutlines, type OutlineReading } from './outline'
 import { openPlanPdf, readPlanPage, type PlanPage, type PlanPdf } from './pdf'
@@ -97,32 +98,12 @@ export const useFit = create<FitState>(() => ({
 const set = useFit.setState
 const get = useFit.getState
 
-// The plan's name and source, kept per project in this browser.
-const PREF = 'fit-builders-plan-v1'
-
-function readKept(): Record<string, FitInfo> {
-  try {
-    const v = JSON.parse(localStorage.getItem(PREF) ?? '{}')
-    return v && typeof v === 'object' ? v : {}
-  } catch {
-    return {}
-  }
-}
-
-function keep(project: string, info: FitInfo) {
-  try {
-    localStorage.setItem(PREF, JSON.stringify({ ...readKept(), [project]: info }))
-  } catch {
-    // Not kept; the card still shows it for this visit.
-  }
-}
-
 /** The plan fitted on this project, if any (this browser's record). */
 export function fittedFor(project: string | null): FitInfo | null {
   if (!project) return null
   const s = get()
   if (s.fittedProject === project && s.fitted) return s.fitted
-  return readKept()[project] ?? null
+  return readFitInfos()[project] ?? null
 }
 
 function freePictures() {
@@ -309,7 +290,7 @@ export async function placeOutline(): Promise<boolean> {
   if (after === before) return false
   const info: FitInfo = { name: s.name.trim(), source: s.source.trim(), scale: scaleLine(s.scale), area: Math.round(Math.abs(signedArea(metres)) * 10) / 10 }
   const project = projectsNow().currentId
-  if (project) keep(project, info)
+  if (project) keepFitInfo(project, info)
   set({ fitted: info, fittedProject: project, search: NO_SEARCH })
   closeFitSheet()
   navigate({ kind: 'app', area: 'design', tab: 'plan', view: 'plan', level: placed.level })
