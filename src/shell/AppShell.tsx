@@ -764,7 +764,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
           onPeekHeight={setPeekH}
         />
       ) : (
-        !phone && <SummaryStrip route={route} numbers={null} shown={{}} onBalance={() => {}} onOverview={() => setOverview(!overview)} overviewOpen={false} />
+        // Still loading: no Overview to open yet, so no button that would open it later, unasked.
+        !phone && <SummaryStrip route={route} numbers={null} shown={{}} onBalance={() => {}} overviewOpen={false} />
       )}
       <main
         ref={setMainEl}

@@ -55,7 +55,8 @@ interface Props {
   /** Numbers already in view: on the plan or in the open panel or inspector, and where. */
   shown: Partial<Record<NumberId, string>>
   onBalance: () => void
-  onOverview: () => void
+  /** Open or close the Overview; left out while the project is still loading, when there is no Overview to open. */
+  onOverview?: () => void
   overviewOpen: boolean
   /** A shared view (src/share-links): the same numbers, as plain labels, with nothing to go to or change. */
   readOnly?: boolean
@@ -312,9 +313,11 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
           </div>
         )}
       />
-      <button className={`overview-button${overviewOpen ? ' on' : ''}`} onClick={onOverview} aria-expanded={overviewOpen}>
-        Overview <Icon name={overviewOpen ? 'chevU' : 'chevD'} size={14} />
-      </button>
+      {onOverview && (
+        <button className={`overview-button${overviewOpen ? ' on' : ''}`} onClick={onOverview} aria-expanded={overviewOpen}>
+          Overview <Icon name={overviewOpen ? 'chevU' : 'chevD'} size={14} />
+        </button>
+      )}
     </div>
   )
 }

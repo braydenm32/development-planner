@@ -208,6 +208,13 @@ describe('floor area and FFL', () => {
   it('shows a waiting line until the survey and plan load', () => {
     expect(words(strip(null))).toContain('Key numbers show once the survey and plan load.')
   })
+
+  it('has no Overview button to press while the project loads, only once there is an Overview to open (shell-10)', () => {
+    // A press then did nothing, and the Overview opened by itself once the project had loaded.
+    const loading = renderToStaticMarkup(<SummaryStrip route={areaRoute('design')} numbers={null} shown={{}} onBalance={() => {}} overviewOpen={false} />)
+    expect(loading).not.toContain('overview-button')
+    expect(strip(null)).toContain('overview-button')
+  })
 })
 
 describe('cut, fill and Out of balance', () => {
