@@ -12,7 +12,7 @@ import type { CostsData } from './model'
 export const PRICES_AS_AT = 'December 2026'
 
 /** The trades a build-up belongs to, one file each in src/costs/buildup. */
-export type TradeId = 'cladding' | 'slab' | 'frame' | 'roof' | 'linings' | 'wetrooms' | 'openings'
+export type TradeId = 'cladding' | 'slab' | 'frame' | 'roof' | 'linings' | 'wetrooms' | 'openings' | 'electrical'
 
 /**
  * What a price is per. `thousand` is a thousand of something (bricks); `bag` a bag as sold
@@ -81,4 +81,7 @@ export const PRICE_SOURCES: { label: string; url: string }[] = [
   { label: 'Bathroom renovation costs (What’s the Damage)', url: 'https://whatsthedamage.com.au/bathroom-renovation-cost/' },
   { label: 'The cost of replacing bathroom taps in Australia (ArchiPro, 2022)', url: 'https://archipro.com.au/article/the-cost-of-replacing-bathroom-taps-in-australia' },
   { label: 'Milena SOLO 45 L poly laundry trough and cabinet (Bunnings)', url: 'https://www.bunnings.com.au/milena-solo-45l-poly-laundry-trough-and-poly-cabinet_p5142378' },
+  { label: 'Aluminium windows cost (Oneflare)', url: 'https://oneflare.com.au/costs/aluminium-windows' },
+  { label: 'Double glazed windows cost (Airtasker)', url: 'https://www.airtasker.com/au/costs/double-glazing/double-glazed-windows-cost/' },
+  { label: 'How much does it cost to hang a door? (Airtasker)', url: 'https://www.airtasker.com/au/costs/door-hanging/door-hanging-cost/' },
 ]

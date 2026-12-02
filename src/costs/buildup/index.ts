@@ -10,11 +10,12 @@ import openings from './openings'
 import roof from './roof'
 import slab from './slab'
 import wetrooms from './wetrooms'
+import electrical from './electrical'
 import type { Trade } from './parts'
 
 export type { BuildContext, Component, Trade } from './parts'
 
-export const TRADES: readonly Trade[] = [slab, frame, roof, cladding, openings, linings, wetrooms]
+export const TRADES: readonly Trade[] = [slab, frame, roof, cladding, openings, linings, wetrooms, electrical]
 
 /** The trade that builds up the lines priced at a flat rate, if any. */
 export const tradeOf = (rate: RateId | null): Trade | null => (rate ? (TRADES.find(t => t.rates.includes(rate)) ?? null) : null)
