@@ -10,9 +10,12 @@ const RANGE_UNIT = (unit: NumUnit) => (unit === 'RL' ? '' : ` ${unit}`)
 /**
  * The digits of what was typed, with a thousands comma or space taken out ("12,000" and "12 000"
  * are 12000) and a decimal comma read as a point ("2,4" is 2.4). `grouped` says separators went.
+ * With `decimalComma` (metres, RLs and degrees), one comma and no point is always a decimal comma,
+ * three digits after it too: a survey level is written to three places, so "52,125" is RL 52.125.
  */
-function plainDigits(t: string): { text: string; grouped: boolean } {
-  if (/^-?\d{1,3}([,\s  ]\d{3})+(\.\d+)?$/.test(t)) return { text: t.replace(/[,\s  ]/g, ''), grouped: true }
+function plainDigits(t: string, decimalComma = false): { text: string; grouped: boolean } {
+  const lone = decimalComma && /^-?\d+,\d+$/.test(t)
+  if (!lone && /^-?\d{1,3}([,\s  ]\d{3})+(\.\d+)?$/.test(t)) return { text: t.replace(/[,\s  ]/g, ''), grouped: true }
   return { text: /^-?\d*,\d+$/.test(t) ? t.replace(',', '.') : t, grouped: false }
 }
 
@@ -37,7 +40,8 @@ export function readNumber(text: string, unit: NumUnit, exact: boolean, min?: nu
     if (metres || d.grouped) said = `= ${Number((v * 1000).toFixed(1))} mm`
     if (m[2] === undefined && !metres && !d.grouped) asMetres = n
   } else {
-    v = parseFloat(plainDigits(t).text)
+    // Every other unit (mm, m², litres) keeps "1,200" as twelve hundred.
+    v = parseFloat(plainDigits(t, unit === 'm' || unit === 'RL' || unit === '°').text)
     if (!Number.isFinite(v)) return { ok: false, hint: 'Enter a number' }
   }
   // The range is in the box's own units (mm for lengths).

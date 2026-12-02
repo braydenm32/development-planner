@@ -40,12 +40,12 @@ import { usePlan } from '../plan/store'
 import { useSettledPlan } from '../plan/settled'
 import type { Earth } from '../plan/useEarthworks'
 import { Num, Select } from './fields'
+import { LevelBox, NumberBox } from './RetainingBoxes'
 import { benchNote, retainingTypes } from './retainingWords'
 import { holdsBackSentence, levelLabel, SIDE_WORDS, sideLabel as sideWords } from './retainingWords'
 import { WallsHere } from './WallsHere'
 import { HouseOnTop } from './HouseOnTop'
 import { RetainingSetNotes } from './RetainingSetNotes'
-import { keepAndStay, settled } from './fieldKeys'
 import { forTouch } from '../phone/words'
 import { runBend } from '../plan/wallList'
 import { focusLost } from '../a11y/rowFocus'
@@ -243,7 +243,7 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
           label={`Width of level ground beside the wall, ${s === r.high ? 'earth side' : 'open side'}`}
           value={Math.max(benchOf(s) ?? DEFAULT_BENCH, MIN_BENCH)}
           decimals={1}
-          suffix="m"
+          unit="m"
           min={MIN_BENCH}
           max={30}
           onCommit={v => v !== undefined && setBench(s, v)}
@@ -319,7 +319,7 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
               label={SIDE_WORDS.question}
               value={height}
               decimals={2}
-              suffix="m"
+              unit="m"
               min={0.05}
               max={10}
               onCommit={h => {
@@ -336,7 +336,7 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
           {change && <p className="rw-note rw-change">{wallChangeText(change, n => money(Math.round(n / 100) * 100))}</p>}
           {houseSide && gapNow !== null && (
             <Row label="Gap to the house" hint={gapNow < 0.05 ? HOUSE_WALL_NOTE : benchNote(gapNow, houseSide === low ? (change?.cut ?? 0) : 0)}>
-            <NumberBox label="Gap between the wall and the house" value={gapNow} decimals={2} suffix="m" min={0} max={8} onCommit={g => g !== undefined && setGap(g)} />
+            <NumberBox label="Gap between the wall and the house" value={gapNow} decimals={2} unit="m" min={0} max={8} onCommit={g => g !== undefined && setGap(g)} />
             </Row>
           )}
         </div>
@@ -484,89 +484,6 @@ function Row({ n, label, hint, warn, children }: { n?: number; label: string; hi
       {children}
       {hint && <span className={`rw-hint${warn ? ' rw-warn-text' : ''}`}>{hint}</span>}
     </div>
-  )
-}
-
-/** An RL box that can be left empty (natural ground, or a top that follows the ground). */
-function LevelBox({ label, value, placeholder, onCommit }: { label: string; value: number | undefined; placeholder: string; onCommit: (v: number | undefined) => void }) {
-  return (
-    <span className="rw-field">
-      <em>RL</em>
-      <NumberBox label={label} value={value} decimals={2} placeholder={placeholder} allowEmpty onCommit={onCommit} bare />
-    </span>
-  )
-}
-
-interface NumberBoxProps {
-  label: string
-  value: number | undefined
-  decimals: number
-  onCommit: (v: number | undefined) => void
-  placeholder?: string
-  suffix?: string
-  min?: number
-  max?: number
-  /** Clearing the box commits undefined. */
-  allowEmpty?: boolean
-  /** No border of its own (inside an rw-field). */
-  bare?: boolean
-  onFocus?: () => void
-  onBlur?: () => void
-}
-
-/** A number box that commits on Enter or when it loses focus; Esc puts it back. */
-function NumberBox({ label, value, decimals, onCommit, placeholder, suffix, min, max, allowEmpty, bare, onFocus, onBlur }: NumberBoxProps) {
-  const shown = value === undefined ? '' : value.toFixed(decimals)
-  const [editing, setEditing] = useState<string | null>(null)
-  const cancelled = useRef(false)
-  const commit = () => {
-    const text = editing
-    setEditing(null)
-    if (cancelled.current) {
-      cancelled.current = false
-      return
-    }
-    if (text === null || text.trim() === shown) return
-    if (!text.trim()) {
-      if (allowEmpty && value !== undefined) onCommit(undefined)
-      return
-    }
-    const v = parseFloat(text)
-    if (!Number.isFinite(v)) return
-    if ((min !== undefined && v < min) || (max !== undefined && v > max)) return
-    onCommit(v)
-  }
-  const input = (
-    <input
-      aria-label={label}
-      inputMode="decimal"
-      placeholder={placeholder}
-      value={editing ?? shown}
-      onFocus={e => {
-        e.target.select()
-        onFocus?.()
-      }}
-      onChange={e => setEditing(e.target.value)}
-      onBlur={() => {
-        onBlur?.()
-        commit()
-      }}
-      data-settled={settled(editing, shown)}
-      onKeyDown={e => {
-        if (e.key === 'Enter') keepAndStay(e.target as HTMLInputElement)
-        if (e.key === 'Escape') {
-          cancelled.current = true
-          ;(e.target as HTMLInputElement).blur()
-        }
-      }}
-    />
-  )
-  if (bare) return input
-  return (
-    <span className="rw-field rw-field-num">
-      {input}
-      {suffix && <em>{suffix}</em>}
-    </span>
   )
 }
 

@@ -82,7 +82,7 @@ import { LandSelection, LandToolOptions } from '../landscape/LandscapePanel'
 import { isLandTool } from '../landscape/model'
 import { GlassDoorField, OpeningKindField, ToolOpeningKind } from './OpeningKind'
 import { rememberOpening } from './openingMemory'
-import { openingStyle, slidesInWall } from '../plan/openingStyles'
+import { openingStyle, setOpeningKind, slidesInWall } from '../plan/openingStyles'
 import { RetainingWallPanel } from './RetainingWallPanel'
 import { OnRetainingNote } from './HouseOnTop'
 import { WallsHere } from './WallsHere'
@@ -522,7 +522,8 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         )}
         <label className="num">
           <span>Type</span>
-          <select value={o.kind} onChange={e => set({ kind: e.target.value as OpeningKind, sill: e.target.value === 'window' ? Math.max(o.sill, 0.9) : 0 })}>
+          {/* A door made a window takes a window's size while it's still a door's usual one, and its head stays under the wall. */}
+          <select value={o.kind} onChange={e => st.commit(p => setOpeningKind(p, o.id, e.target.value as OpeningKind, usePlan.getState().openingDefaults, high))}>
             <option value="door">Door</option>
             <option value="garage">Garage door</option>
             <option value="window">Window</option>
