@@ -4,7 +4,7 @@ import { signedArea } from '../geom'
 import { analyzeLayers, buildSurvey, guessRoles } from '../survey'
 import { buildTerrain } from '../terrain'
 import { buildSiteSolid, isWatertight } from '../terrainMesh'
-import { dxf, lwpolyline, plane, planeSurvey, point } from './fixtures'
+import { dxf, lwpolyline, plane, planeSurvey, point, polyline3d, text } from './fixtures'
 
 describe('parseDxf', () => {
   it('reads 3D polylines, LWPOLYLINE elevation, points and text', () => {
@@ -88,6 +88,24 @@ describe('layer roles', () => {
       SKETCH_POINTS: 'reference',
       SPOTS: 'levels',
     })
+  })
+})
+
+describe('survey warnings', () => {
+  it('warns about spot levels with no height (RL 0), as it does for contours', () => {
+    // Made-up contours 40 to 44 inside a lot, and a spot whose RL is only written beside it.
+    const ground = [
+      ...[40, 41, 42, 43, 44].map(z => polyline3d('CONTOURS', [[1000, 1000 + (z - 40) * 5, z], [1030, 1000 + (z - 40) * 5, z]])),
+      lwpolyline('LOT_BOUNDARY', [[1000, 1000], [1030, 1000], [1030, 1020], [1000, 1020], [1000, 1000]]),
+    ]
+    const read = (spot: number) => {
+      const doc = parseDxf(dxf([...ground, point('SPOT_LEVELS', [1015, 1007, spot]), text('SPOT_LEVELS', [1015.5, 1007, 0], '41.10')]))
+      const roles = guessRoles(analyzeLayers(doc))
+      expect(roles.SPOT_LEVELS).toBe('levels')
+      return buildSurvey(doc, roles).warnings
+    }
+    expect(read(41.1)).toEqual([])
+    expect(read(0)).toEqual(['1 spot level(s) have an RL of 0, so they may be missing their heights.'])
   })
 })
 
