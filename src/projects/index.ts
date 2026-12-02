@@ -4,7 +4,7 @@
  * for the current project and for opening, creating and saving.
  */
 // (The home itself, ./ProjectsHome, is fetched when it is first shown: src/App.tsx.)
-export { useProjects, useProjectSite, projectActions, projectsNow, registerRecordKind, ensureProjects, flushPlan, type ProjectPrefs, type OpenProject, type ProjectsState } from './session'
+export { useProjects, useProjectsState, useProjectSite, projectActions, projectsNow, registerRecordKind, ensureProjects, flushPlan, type ProjectPrefs, type OpenProject, type ProjectsState } from './session'
 // Undo and Redo are kept with each project: loading this module starts it.
 export { flushHistory, HISTORY_KIND } from './undoHistory'
 export { createLocalProjectStore, type LocalProjectStore } from './localStore'

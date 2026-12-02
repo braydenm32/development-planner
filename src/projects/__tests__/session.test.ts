@@ -1,5 +1,8 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
+import { garageFloor } from '../../plan/__tests__/fixtures'
+import { normalizePlan } from '../../plan/model'
+import { usePlan } from '../../plan/store'
 import { nameFromFile, nameFromLot } from '../ops'
 import { ensureProjects, projectActions, projectsNow, registerRecordKind } from '../session'
 
@@ -58,5 +61,20 @@ describe('a new project’s name', () => {
     expect(a.name).toBe('Sample block')
     expect(b.name).toBe('Sample block 2')
     expect(c.name).toMatch(/^New house/)
+  })
+})
+
+// The app reads only the open project and a few flags (src/App.tsx), so the plan's autosave,
+// which gives the list a new array, doesn't draw the whole app again.
+describe('the plan’s autosave', () => {
+  it('gives a new list but leaves the open project as it was', async () => {
+    await ensureProjects()
+    await projectActions.create({ survey: { fileName: 'd.dxf', dxfText: '', roles: {} } })
+    const opened = projectsNow().opened
+    const list = projectsNow().list
+    usePlan.getState().load(normalizePlan(garageFloor()))
+    await projectActions.flush()
+    expect(projectsNow().list).not.toBe(list)
+    expect(projectsNow().opened).toBe(opened)
   })
 })
