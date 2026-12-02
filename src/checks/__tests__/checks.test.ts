@@ -10,7 +10,8 @@ import { dxf, lwpolyline, point } from '../../lib/__tests__/fixtures'
 import { earthworksOf, type Plan, type Roof, type Wall } from '../../plan/model'
 import { earthworksBarriers, earthworksPlatforms } from '../../plan/platforms'
 import { measure, rearEdgeOf } from '../measure'
-import { countChecks, countsWords, waitingWords, dcpCoverage, dcpLandscaped, hcLandscapedShare, hcMaxGfa, hcRearSetback, hcSideSetback, minWidth, runChecks } from '../rules'
+import { countChecks, countsWords, waitingWords, coverageShare, hcLandscapedShare, hcMaxGfa, hcRearSetback, hcSideSetback, landscapedNeed, minWidth, runChecks } from '../rules'
+import { WOLLONGONG } from '../councils/wollongong'
 import { encroachment, srzRadius, tpzRadius, treeTitles } from '../trees'
 import { siteWarnings } from '../../site/warnings'
 import { checkTreesOf } from '../siteTrees'
@@ -104,11 +105,13 @@ describe('rule tables (hand values from the research)', () => {
     expect(hcRearSetback(650)).toEqual([3, 8])
   })
   it('Wollongong DCP coverage and landscaping (B1 4.4.2, 4.5.2)', () => {
-    expect(dcpCoverage(650) * 650).toBe(325)
-    expect(dcpCoverage(720) * 720).toBeCloseTo(360, 6)
-    expect(dcpLandscaped(650)).toBeCloseTo(135, 6)
-    expect(dcpLandscaped(720)).toBeCloseTo(156, 6)
-    expect(dcpLandscaped(500)).toBe(100)
+    const coverage = (a: number) => coverageShare(WOLLONGONG.coverage!, a)
+    const landscaped = (a: number) => landscapedNeed(WOLLONGONG.landscaped!, a)
+    expect(coverage(650) * 650).toBe(325)
+    expect(coverage(720) * 720).toBeCloseTo(360, 6)
+    expect(landscaped(650)).toBeCloseTo(135, 6)
+    expect(landscaped(720)).toBeCloseTo(156, 6)
+    expect(landscaped(500)).toBe(100)
   })
   it('AS 4970 zones match the research table', () => {
     expect([0.7, 0.5, 0.9, 0.3].map(tpzRadius)).toEqual([8.4, 6, 10.8, 3.6].map(v => expect.closeTo(v, 9)))

@@ -4,11 +4,6 @@ import type { PlanningFacts } from '../map/planning'
 import { activeCouncil, checkSettingsOf, councilFor, switchCouncil, type Council } from './councils'
 import type { CheckSettings, CouncilId, Pathway } from './types'
 
-export const PATHWAYS: { id: Pathway; label: string }[] = [
-  { id: 'cdc', label: 'CDC' },
-  { id: 'da', label: 'DA' },
-]
-
 /** What a pathway is checked against, in words: the Housing Code, or the council's LEP and DCP. */
 export function pathwayLong(pathway: Pathway, council: Council | null): string {
   if (pathway === 'cdc') return 'Housing Code (complying development), NSW-wide'

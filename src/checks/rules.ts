@@ -22,7 +22,6 @@ import {
   type RuleSource,
   type SetbackRule,
 } from './councils/types'
-import { WOLLONGONG } from './councils/wollongong'
 import { lepValue, lepSource, noMapWords } from './lep'
 import { crossingChecks, isDriveCheck } from './crossing'
 import { allSweptChecks } from './swept'
@@ -117,12 +116,6 @@ export function landscapedNeed(r: LandscapedRule, area: number): number {
   const { base, share, over } = bandOf(r.bands, area)
   return base + share * (area - over)
 }
-
-/** Wollongong DCP B1 4.4.2(2): maximum site coverage by site area (from Wollongong's table). */
-export const dcpCoverage = (area: number) => coverageShare(WOLLONGONG.coverage!, area)
-
-/** Wollongong DCP B1 4.5.2(2): minimum landscaped area (m²) by site area (from Wollongong's table). */
-export const dcpLandscaped = (area: number) => landscapedNeed(WOLLONGONG.landscaped!, area)
 
 /** Narrowest width of a lot outline: the smallest of its widths measured square to each edge. */
 export function minWidth(ring: Vec2[]): number {
