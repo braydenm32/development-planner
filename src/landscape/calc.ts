@@ -5,7 +5,7 @@
 // plan view.
 
 import { NCC_STAIR } from '../plan/stairs'
-import { signedArea, type Vec2 } from '../lib/geom'
+import { pathLength, ringDistance, signedArea, type Vec2 } from '../lib/geom'
 import type { BedEdge, FenceType, LandBed, LandFence, LandPath, LandPiece, LandSteps, Paving, StepMaterial } from './model'
 
 /** The finished ground's RL at a point in survey coordinates. */
@@ -80,9 +80,6 @@ export const POST_HOLE = 0.3 * 0.3 * 0.6
 const dist = (a: Vec2, b: Vec2) => Math.hypot(b[0] - a[0], b[1] - a[1])
 const lerp = (a: Vec2, b: Vec2, t: number): Vec2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
 
-/** A line's length (m). */
-export const lineLength = (pts: Vec2[]) => pts.slice(1).reduce((t, p, i) => t + dist(pts[i], p), 0)
-
 /** Short pieces along a line, each with its middle, how far along that is, and its length: for adding up along it. */
 export function along(pts: Vec2[], step = 0.25): { p: Vec2; s: number; ds: number }[] {
   const out: { p: Vec2; s: number; ds: number }[] = []
@@ -144,7 +141,7 @@ function pathLevel(path: LandPath, ground: Ground): (s: number, p: Vec2) => numb
 }
 
 export function pathFacts(path: LandPath, ground: Ground): PathFacts {
-  const length = lineLength(path.pts)
+  const length = pathLength(path.pts)
   const level = pathLevel(path, ground)
   const base = PATH_BASE[path.paving]
   let cut = 0
@@ -322,7 +319,7 @@ export interface BedFacts {
 
 export function bedFacts(bed: LandBed): BedFacts {
   const area = Math.abs(signedArea(bed.pts))
-  const perimeter = lineLength([...bed.pts, bed.pts[0]])
+  const perimeter = pathLength([...bed.pts, bed.pts[0]])
   const face = bed.edge === 'none' ? 0 : perimeter * bed.height
   return { area, perimeter, face, volumes: bed.sunk ? { cut: area * bed.height, fill: 0, soil: 0 } : { cut: 0, fill: 0, soil: area * bed.height } }
 }
@@ -354,17 +351,6 @@ export interface FenceFacts {
   volumes: Volumes
 }
 
-const segDist = (p: Vec2, a: Vec2, b: Vec2) => {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const l2 = dx * dx + dy * dy
-  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
-}
-
-/** How far a point is from a closed ring's edge. */
-export const ringDist = (p: Vec2, ring: Vec2[]) => ring.reduce((m, a, i) => Math.min(m, segDist(p, a, ring[(i + 1) % ring.length])), Infinity)
-
 /** The fence's panels, posts and heights. `boundary` is the block's, in survey coordinates. */
 export function fenceFacts(f: LandFence, ground: Ground, boundary: Vec2[] = []): FenceFacts {
   const panels: FencePanel[] = []
@@ -386,12 +372,12 @@ export function fenceFacts(f: LandFence, ground: Ground, boundary: Vec2[] = []):
       panels.push({ a: p, b: q, ga, gb, ta: f.raked ? ga + f.height : top, tb: f.raked ? gb + f.height : top })
     }
   }
-  const length = lineLength(f.pts)
+  const length = pathLength(f.pts)
   const tallest = panels.reduce((m, p) => Math.max(m, p.ta - p.ga, p.tb - p.gb), 0)
   const gapUnder = f.raked ? 0 : panels.reduce((m, p) => Math.max(m, Math.abs(p.ga - p.gb)), 0)
   // On the boundary when most of it (by length) is within ON_BOUNDARY of the boundary's line.
   let near = 0
-  if (boundary.length > 2) for (const { p, ds } of along(f.pts, 0.5)) if (ringDist(p, boundary) <= ON_BOUNDARY) near += ds
+  if (boundary.length > 2) for (const { p, ds } of along(f.pts, 0.5)) if (ringDistance(p, boundary) <= ON_BOUNDARY) near += ds
   return { length, posts, panels, tallest, gapUnder, onBoundary: length > 0 && near / length > 0.5, volumes: { cut: posts * POST_HOLE, fill: 0, soil: 0 } }
 }
 

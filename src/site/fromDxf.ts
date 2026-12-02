@@ -1,5 +1,5 @@
 import type { DxfDocument, DxfEntity, Vec3 } from '../lib/dxf'
-import { centroidOf, type Vec2 } from '../lib/geom'
+import { centroidOf, segmentDistance, type Vec2 } from '../lib/geom'
 import { isFeatureRole, type FeatureRole, type LayerRole } from '../lib/survey'
 import { geomPoints, withDefaults, type EdgeKind, type FeatureType, type PavingKind, type ServiceKind, type SiteFeature } from './model'
 
@@ -273,7 +273,7 @@ function nearestFeature(list: SiteFeature[], p: Vec2, reach: number): SiteFeatur
       for (let i = 1; i < pts.length + (f.geom.kind === 'area' ? 1 : 0); i++) {
         const a = pts[i - 1]
         const b = pts[i % pts.length]
-        d = Math.min(d, segDist(p, a, b))
+        d = Math.min(d, segmentDistance(p, a, b))
       }
     if (d < bestD) {
       bestD = d
@@ -281,14 +281,6 @@ function nearestFeature(list: SiteFeature[], p: Vec2, reach: number): SiteFeatur
     }
   }
   return best
-}
-
-function segDist(p: Vec2, a: Vec2, b: Vec2): number {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const L2 = dx * dx + dy * dy || 1
-  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2))
-  return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t)
 }
 
 /** MTEXT keeps formatting codes in its text: drop them. */

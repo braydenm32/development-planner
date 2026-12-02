@@ -1,4 +1,4 @@
-import type { Vec2 } from '../lib/geom'
+import { pathLength, type Vec2 } from '../lib/geom'
 import type { VPath } from './pdfVector'
 
 /**
@@ -44,12 +44,7 @@ export interface Linework {
 const keyOf = (p: Vec2, q: number) => `${Math.round(p[0] / q)},${Math.round(p[1] / q)}`
 const dist = (a: Vec2, b: Vec2) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
-function polyLength(pts: Vec2[], closed: boolean): number {
-  let L = 0
-  for (let i = 1; i < pts.length; i++) L += dist(pts[i - 1], pts[i])
-  if (closed && pts.length > 2) L += dist(pts[pts.length - 1], pts[0])
-  return L
-}
+const polyLength = (pts: Vec2[], closed: boolean) => pathLength(pts) + (closed && pts.length > 2 ? dist(pts[pts.length - 1], pts[0]) : 0)
 
 /** Join strokes of one style that meet end to end into longer chains, breaking at forks. */
 export function chainPaths(paths: VPath[], tol = 0.05): Chain[] {

@@ -6,9 +6,9 @@
 // src/checks/crossing.ts, which turns the results into checks; docs/research has the sources.
 
 import { drivewayGrade, driveWidth } from '../lib/drape'
-import { pointInPolygon, type Vec2 } from '../lib/geom'
+import { pathLength, pointInPolygon, type Vec2 } from '../lib/geom'
 import { distToRings, driveEndPoints, driveLevelsOf, garageRL, gradeOf, houseRings, streetPastOf, streetRL, type DriveEndPoints, type DriveGround } from './driveway'
-import { accessHandle, pathLength, pointAlong } from './drivePath'
+import { accessHandle, pointAlong } from './drivePath'
 import { areaKind, earthworksOf, pointOnWall, toSite, wallDir, type Area, type CrossingFacts, type Plan } from './model'
 
 /** Samples along the drive (m). */

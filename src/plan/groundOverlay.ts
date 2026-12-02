@@ -1,4 +1,4 @@
-import { bounds, pointInPolygon, type Vec2 } from '../lib/geom'
+import { bounds, pointInPolygon, segmentDistance, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Heightfield } from '../lib/terrain'
 import { toSite, type Placement, type Plan } from './model'
@@ -329,21 +329,13 @@ export function nearShapes(plan: Plan, level: string, outline: (levelId: string)
   return { filled, lines: [...s.lines, ...draft] }
 }
 
-function segDist(p: Vec2, a: Vec2, b: Vec2): number {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const l2 = dx * dx + dy * dy
-  const t = l2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy))
-}
-
 /** Whether a plan point is within `reach` metres of the shapes (inside a filled one counts). */
 export function isNear(p: Vec2, s: NearShapes, reach: number): boolean {
   if (s.filled.some(r => pointInPolygon(p[0], p[1], r))) return true
   const near = (pts: Vec2[], closed: boolean) => {
     if (pts.length === 1) return Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1]) <= reach
     const n = closed ? pts.length : pts.length - 1
-    for (let i = 0; i < n; i++) if (segDist(p, pts[i], pts[(i + 1) % pts.length]) <= reach) return true
+    for (let i = 0; i < n; i++) if (segmentDistance(p, pts[i], pts[(i + 1) % pts.length]) <= reach) return true
     return false
   }
   return s.filled.some(r => near(r, true)) || s.lines.some(l => near(l, false))

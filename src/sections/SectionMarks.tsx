@@ -3,7 +3,7 @@
 // Sections is open. PlanEditor hands it the pointer, clicks and keys first, and renders `over`.
 
 import { useState, type ReactNode } from 'react'
-import type { Vec2 } from '../lib/geom'
+import { segmentDistance, type Vec2 } from '../lib/geom'
 import { tabRoute } from '../nav/route'
 import { navigate, useRouter } from '../nav/router'
 import type { Plan } from '../plan/model'
@@ -75,7 +75,7 @@ export function useSectionMarks({ plan, S, k, viewOnly }: SectionMarksArgs) {
     }
     // On the Sections tab, a click on a line shows its drawing.
     if (visible) {
-      const hit = lines.find(l => distToSegment(S(world), S(l.a), S(l.b)) < 8)
+      const hit = lines.find(l => segmentDistance(S(world), S(l.a), S(l.b)) < 8)
       if (hit) {
         showDrawing({ kind: 'section', id: hit.id })
         return true
@@ -133,12 +133,4 @@ export function useSectionMarks({ plan, S, k, viewOnly }: SectionMarksArgs) {
       </g>
     ) : null
   return { active, move, click, key, hint, over, live }
-}
-
-function distToSegment(p: Vec2, a: Vec2, b: Vec2): number {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const l2 = dx * dx + dy * dy
-  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
 }

@@ -11,11 +11,12 @@
 // implied wall too, whatever the slopes are set to: the earthworks stop each pad at the line
 // between them (stepWalls in ./walls.ts).
 
+import { pathLength } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Earth } from '../plan/useEarthworks'
 import { needsEngineer } from '../checks/engineer'
 import { proposedWallThickness, SLEEPER_WALL_THICKNESS } from '../plan/builderDefaults'
-import { pathLength, type WallSuggestion } from './suggest'
+import type { WallSuggestion } from './suggest'
 import { clipSuggestions, keepOutOf, planImpliedWalls, stepWalls } from './walls'
 
 /** The plan's implied walls: the steps between the house's pads, and the vertical edges its earthworks leave. */

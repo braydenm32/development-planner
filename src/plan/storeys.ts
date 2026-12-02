@@ -3,7 +3,7 @@
 // next floor, too little room for the floor's structure, a very low ceiling. Design › Floors shows
 // these beside the level's fields, and Check everything lists them.
 
-import { pointInPolygon, type Vec2 } from '../lib/geom'
+import { pointInPolygon, ringDistance, type Vec2 } from '../lib/geom'
 import { FLOOR_STRUCTURE, floorRL, houseWalls, levelById, sortedLevels, type Level, type Plan } from './model'
 import { levelOutlines } from './roof'
 import { ceilingRL } from './roofline'
@@ -28,21 +28,7 @@ export function levelRings(plan: Plan, levelId: string): Vec2[][] {
   return o
 }
 
-function distToRing(p: Vec2, ring: Vec2[]): number {
-  let d = Infinity
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i]
-    const b = ring[(i + 1) % ring.length]
-    const dx = b[0] - a[0]
-    const dy = b[1] - a[1]
-    const l2 = dx * dx + dy * dy
-    const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-    d = Math.min(d, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy))
-  }
-  return d
-}
-
-const wellInside = (p: Vec2, rings: Vec2[][]) => rings.some(r => pointInPolygon(p[0], p[1], r) && distToRing(p, r) >= STACK_INSET)
+const wellInside = (p: Vec2, rings: Vec2[][]) => rings.some(r => pointInPolygon(p[0], p[1], r) && ringDistance(p, r) >= STACK_INSET)
 
 /**
  * Is one of these levels built over the other? True when some spot is well inside both outlines.

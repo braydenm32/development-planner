@@ -2,7 +2,7 @@ import { useSettledPlan } from '../plan/settled'
 import { spanDone, spanStart } from '../speed/readout'
 import { useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
+import { pathLength, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { planTurn, upBearing } from '../lib/orientation'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
@@ -2886,7 +2886,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const lines = [typed ? typedLabel(typed) : `${fmtMm(len)} mm  ${angle.toFixed(0)}°`]
     // Drawn by a face, the length is that face's: say so.
     if (byFace && before === chain) lines.push(`along the ${faceWord(wallFace)}`)
-    if (before.length > 1) lines.push(`Total ${fmtMm(polylineLength(before) + len)} mm`)
+    if (before.length > 1) lines.push(`Total ${fmtMm(pathLength(before) + len)} mm`)
     // Snapped to another level's faint wall: say whose, as the snap marker alone didn't.
     if (cursor?.on) lines.push(`to the ${cursor.on}`)
     return tag(b, lines)
@@ -3357,7 +3357,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {plan.areas
           .map(a => {
             const sel = isSel('area', a.id)
-            const c = centroid(a.pts)
+            const c = cornerAverage(a.pts)
             const [x, y] = S(c)
             // An area under the house (a slab, a deck under a room) leaves its name to the rooms, until it's selected.
             const underRoom = !sel && faces.some(f => f.area > 0 && pointInPolygon(c[0], c[1], f.pts))
@@ -3750,11 +3750,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   )
 }
 
-const polylineLength = (pts: Vec2[]) => pts.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0)
-
 const near = (a: Vec2, b: Vec2) => Math.abs(a[0] - b[0]) < 1e-3 && Math.abs(a[1] - b[1]) < 1e-3
 
-function centroid(pts: Vec2[]): Vec2 {
+/** The average of the corners (not the area's centre, as lib/geom's centroidOf is). */
+function cornerAverage(pts: Vec2[]): Vec2 {
   let x = 0
   let y = 0
   for (const p of pts) {

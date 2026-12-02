@@ -6,7 +6,7 @@
 import { drawingFacts, type DrawingFact } from './drawing'
 import type { PlanningFacts } from '../map/planning'
 import { evaluateEarthworks, groundSourceAt, prepWithout, type EarthworksResult, type PreparedEarthworks } from '../lib/earthworks'
-import { bounds, pointInPolygon, signedArea, unionArea, type Vec2 } from '../lib/geom'
+import { bounds, closestOnRing, closestOnSegment, pointInPolygon, signedArea, unionArea, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { buildingOutline, planarFaces } from '../plan/geometry'
@@ -204,27 +204,6 @@ export interface Measures {
   drawing?: DrawingFact[]
 }
 
-/** The nearest point to p on the segment a–b. */
-function onSeg(p: Vec2, a: Vec2, b: Vec2): Vec2 {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const l2 = dx * dx + dy * dy
-  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-  return [a[0] + t * dx, a[1] + t * dy]
-}
-
-function distToSeg(p: Vec2, a: Vec2, b: Vec2): number {
-  const q = onSeg(p, a, b)
-  return Math.hypot(p[0] - q[0], p[1] - q[1])
-}
-
-/** Shortest distance from a point to a ring's edges. */
-export function distToRing(p: Vec2, ring: Vec2[]): number {
-  let d = Infinity
-  for (let i = 0; i < ring.length; i++) d = Math.min(d, distToSeg(p, ring[i], ring[(i + 1) % ring.length]))
-  return d
-}
-
 /** Grid step (m) for finding where levels stack, and how far inside an outline a point must be to count. */
 const STACK_STEP = 0.25
 const STACK_INSET = 0.5
@@ -244,7 +223,7 @@ export function stacking(outlinesBy: Vec2[][][]): { storeys: number; over: boole
   const pts = outlinesBy.flat(2)
   if (!pts.length) return { storeys: 0, over }
   const b = bounds(pts)
-  const within = (p: Vec2, rings: Vec2[][]) => rings.some(r => pointInPolygon(p[0], p[1], r) && distToRing(p, r) >= STACK_INSET)
+  const within = (p: Vec2, rings: Vec2[][]) => rings.some(r => pointInPolygon(p[0], p[1], r) && closestOnRing(p, r).dist >= STACK_INSET)
   let storeys = 0
   for (let x = b.minX + STACK_STEP / 2; x < b.maxX; x += STACK_STEP) {
     for (let y = b.minY + STACK_STEP / 2; y < b.maxY; y += STACK_STEP) {
@@ -290,7 +269,7 @@ function earthNumbers(plan: Plan, origin: Vec2, prep: PreparedEarthworks, result
   const counted = boundary.map((_, i) => i).filter(i => i !== front)
   /** The nearest side or rear boundary edge to a point, and how far. */
   const nearestEdge = (p: Vec2) => counted.reduce((b, i) => {
-    const d = distToSeg(p, boundary[i], boundary[(i + 1) % boundary.length])
+    const d = closestOnSegment(p, boundary[i], boundary[(i + 1) % boundary.length]).dist
     return d < b.d ? { d, i } : b
   }, { d: Infinity, i: -1 })
   // The front edge, when it's left out above: cut beside it still counts for a council that measures to any boundary.
@@ -316,7 +295,7 @@ function earthNumbers(plan: Plan, origin: Vec2, prep: PreparedEarthworks, result
   // Ground under a retaining wall's own body is the wall, not the yard: a node there (on a wall
   // hard against the house, say) isn't fill or cut outside the house.
   const bodies = plan.walls.filter(isRetaining).map(w => ({ a: toSite(w.a, plan.placement, origin), b: toSite(w.b, plan.placement, origin), half: w.thickness / 2 + 0.01 }))
-  const underWall = (p: Vec2) => bodies.some(w => distToSeg(p, w.a, w.b) <= w.half)
+  const underWall = (p: Vec2) => bodies.some(w => closestOnSegment(p, w.a, w.b).dist <= w.half)
   for (let j = 0; j < n.ny; j++) {
     for (let i = 0; i < n.nx; i++) {
       const k = j * n.nx + i
@@ -343,7 +322,7 @@ function earthNumbers(plan: Plan, origin: Vec2, prep: PreparedEarthworks, result
           out[key] = c
           cutK[band] = k
         }
-        const anyBand = d <= 1 || (frontSeg && distToSeg(p, frontSeg[0], frontSeg[1]) <= 1) ? 0 : 1
+        const anyBand = d <= 1 || (frontSeg && closestOnSegment(p, frontSeg[0], frontSeg[1]).dist <= 1) ? 0 : 1
         const anyKey = (['cutNearAny', 'cutFarAny'] as const)[anyBand]
         if (c > out[anyKey]) {
           out[anyKey] = c
@@ -372,7 +351,7 @@ function earthNumbers(plan: Plan, origin: Vec2, prep: PreparedEarthworks, result
   const ew = earthworksOf(plan)
   return {
     ...out,
-    closestAt: closest && e0 ? { ...closest, boundary: onSeg(closest.at, e0, e1), edge: closestEdge } : null,
+    closestAt: closest && e0 ? { ...closest, boundary: closestOnSegment(closest.at, e0, e1).point, edge: closestEdge } : null,
     fillOutsideAt: spot(fillK),
     cutNearAt: spot(cutK[0]),
     cutMidAt: spot(cutK[1]),
@@ -469,7 +448,7 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
   const sideRear = settings.battleAxe ? undefined : front
   // A limit near the side and rear boundaries only (Wollongong's) measures to these edges, as earthNumbers does.
   const sideRearEdges = sideRear === undefined ? null : b.map((_, i) => i).filter(i => i !== sideRear)
-  const toEdges = (p: Vec2, edges: number[]) => edges.reduce((d, i) => Math.min(d, distToSeg(p, b[i], b[(i + 1) % b.length])), Infinity)
+  const toEdges = (p: Vec2, edges: number[]) => edges.reduce((d, i) => Math.min(d, closestOnSegment(p, b[i], b[(i + 1) % b.length]).dist), Infinity)
   const walls = retainingProfiles(plan, survey.origin, ground).map(p => {
     const a = toSite(p.wall.a, pl, survey.origin)
     const z = toSite(p.wall.b, pl, survey.origin)
@@ -479,7 +458,7 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
     for (let s = 0; s <= steps; s++) {
       const t = s / steps
       const q: Vec2 = [a[0] + (z[0] - a[0]) * t, a[1] + (z[1] - a[1]) * t]
-      d = Math.min(d, distToRing(q, b))
+      d = Math.min(d, closestOnRing(q, b).dist)
       if (sideRearEdges) dsr = Math.min(dsr, toEdges(q, sideRearEdges))
     }
     // The wall's face is half its thickness nearer the boundary than its centreline.
@@ -513,7 +492,7 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
       const steps = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.25))
       for (let s = 0; s <= steps; s++) {
         const r: Vec2 = [p[0] + ((q[0] - p[0]) * s) / steps, p[1] + ((q[1] - p[1]) * s) / steps]
-        d = Math.min(d, distToRing(r, b))
+        d = Math.min(d, closestOnRing(r, b).dist)
         if (sideRearEdges) dsr = Math.min(dsr, toEdges(r, sideRearEdges))
       }
     }

@@ -17,6 +17,59 @@ export function perimeter(poly: Vec2[]): number {
   return p
 }
 
+/** A polyline's length, end to end along it (for a closed ring's, `perimeter`). */
+export function pathLength(pts: Vec2[]): number {
+  let t = 0
+  for (let i = 1; i < pts.length; i++) t += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])
+  return t
+}
+
+/** The closest point to p on the segment a–b, how far along it that is (t, 0 at a to 1 at b) and its distance from p. */
+export function closestOnSegment(p: Vec2, a: Vec2, b: Vec2): { point: Vec2; t: number; dist: number } {
+  const dx = b[0] - a[0]
+  const dy = b[1] - a[1]
+  const l2 = dx * dx + dy * dy
+  const t = l2 > 0 ? Math.min(1, Math.max(0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
+  const point: Vec2 = [a[0] + dx * t, a[1] + dy * t]
+  return { point, t, dist: Math.hypot(p[0] - point[0], p[1] - point[1]) }
+}
+
+/**
+ * Distance from p to the segment a–b. It works the offset from a, so it can differ from
+ * closestOnSegment's dist in the last binary digit; each caller keeps the one it always used.
+ */
+export function segmentDistance(p: Vec2, a: Vec2, b: Vec2): number {
+  const dx = b[0] - a[0]
+  const dy = b[1] - a[1]
+  const l2 = dx * dx + dy * dy
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+}
+
+/**
+ * The closest point to p on a closed ring's outline, and its distance, as closestOnSegment works
+ * them (so the distance can differ from ringDistance's in the last binary digit).
+ */
+export function closestOnRing(p: Vec2, ring: Vec2[]): { point: Vec2; dist: number } {
+  let point = ring[0]
+  let dist = Infinity
+  for (let i = 0; i < ring.length; i++) {
+    const c = closestOnSegment(p, ring[i], ring[(i + 1) % ring.length])
+    if (c.dist < dist) {
+      point = c.point
+      dist = c.dist
+    }
+  }
+  return { point, dist }
+}
+
+/** Distance from p to a closed ring's outline, from inside it or out (see distanceOutside). */
+export function ringDistance(p: Vec2, ring: Vec2[]): number {
+  let d = Infinity
+  for (let i = 0; i < ring.length; i++) d = Math.min(d, segmentDistance(p, ring[i], ring[(i + 1) % ring.length]))
+  return d
+}
+
 export function pointInPolygon(x: number, y: number, poly: Vec2[]): boolean {
   let inside = false
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -27,6 +80,11 @@ export function pointInPolygon(x: number, y: number, poly: Vec2[]): boolean {
     if (x < ((poly[j][0] - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
   }
   return inside
+}
+
+/** How far p is outside a closed ring: 0 anywhere inside it, else its distance to the outline (ringDistance). */
+export function distanceOutside(p: Vec2, ring: Vec2[]): number {
+  return pointInPolygon(p[0], p[1], ring) ? 0 : ringDistance(p, ring)
 }
 
 /** Drop a repeated closing vertex and consecutive duplicates, and make the ring counter-clockwise. */

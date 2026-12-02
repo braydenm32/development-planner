@@ -6,7 +6,7 @@
 // of the corner they turn, can be joined to it, which moves both ends onto the one corner. Nothing here joins walls by itself on
 // load: an older plan opens as it was saved.
 
-import type { Vec2 } from '../lib/geom'
+import { segmentDistance, type Vec2 } from '../lib/geom'
 import { isRetaining, type Plan, type Wall } from './model'
 
 /** Ends this close (m) are one corner: the walls are joined there. */
@@ -36,14 +36,6 @@ type RW = Pick<Wall, 'id' | 'a' | 'b' | 'thickness' | 'kind' | 'retain'>
 const dist = (p: Vec2, q: Vec2) => Math.hypot(p[0] - q[0], p[1] - q[1])
 const other = (e: End): End => (e === 'a' ? 'b' : 'a')
 const len = (w: Seg) => dist(w.a, w.b)
-
-function toSegment(p: Vec2, a: Vec2, b: Vec2): number {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const l2 = dx * dx + dy * dy
-  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
-}
 
 /** The angle between two walls' lines, 0 to 90 degrees. */
 export function angleBetween(w: Seg, v: Seg): number {
@@ -109,12 +101,12 @@ export function cornerGap(w: Seg, v: Seg): { wEnd: End; vEnd: End; at: Vec2 } | 
  */
 export function meetAtEnds(w: Seg, v: Seg, all: Seg[] = []): boolean {
   if (sideBySide(w, v)) return false
-  if (Math.min(toSegment(w.a, v.a, v.b), toSegment(w.b, v.a, v.b), toSegment(v.a, w.a, w.b), toSegment(v.b, w.a, w.b)) <= JOIN_REACH) return true
+  if (Math.min(segmentDistance(w.a, v.a, v.b), segmentDistance(w.b, v.a, v.b), segmentDistance(v.a, w.a, w.b), segmentDistance(v.b, w.a, w.b)) <= JOIN_REACH) return true
   const c = cornerGap(w, v)
   if (!c) return false
   // A corner only between free ends: an end another wall already meets has its corner (a wall
   // beside a ring of walls isn't joined to the ring by where one of its sides would run on to).
-  const free = (p: Vec2) => !all.some(u => u !== w && u !== v && toSegment(p, u.a, u.b) <= JOIN_REACH)
+  const free = (p: Vec2) => !all.some(u => u !== w && u !== v && segmentDistance(p, u.a, u.b) <= JOIN_REACH)
   return free(w[c.wEnd]) && free(v[c.vEnd])
 }
 
@@ -315,7 +307,7 @@ function shareAlong(w: Seg, v: Seg, near: number): number {
   let k = 0
   for (let i = 0; i <= n; i++) {
     const p: Vec2 = [w.a[0] + ((w.b[0] - w.a[0]) * i) / n, w.a[1] + ((w.b[1] - w.a[1]) * i) / n]
-    if (toSegment(p, v.a, v.b) <= near) k++
+    if (segmentDistance(p, v.a, v.b) <= near) k++
   }
   return k / (n + 1)
 }

@@ -2,8 +2,8 @@
 // Dismiss beside it (none on a phone in View). An implied wall (a vertical edge of the cut and
 // fill) says so, and has Add only: it's in the design already.
 
-import type { Vec2 } from '../lib/geom'
-import { pathLength, type WallSuggestion } from './suggest'
+import { pathLength, type Vec2 } from '../lib/geom'
+import type { WallSuggestion } from './suggest'
 import { tagSize } from './tags'
 
 /** One suggested wall's tag: its number and height, with Add and Dismiss beside it. Its dashed line is drawn under every tag. */

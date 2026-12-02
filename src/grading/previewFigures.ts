@@ -22,8 +22,8 @@ import { earthFrom, earthInputs, type Earth } from '../plan/useEarthworks'
 import type { CountFails } from './balance'
 import { boundaryCrossings } from './counted'
 import { impliedTotals, impliedWalls } from './implied'
-import { pathLength } from './suggest'
 import { earthworksCost } from './verdict'
+import { pathLength } from '../lib/geom'
 
 export interface ChangeFacts {
   cut: number
