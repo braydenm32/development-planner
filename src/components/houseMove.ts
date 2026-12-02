@@ -31,9 +31,9 @@ export function sayKept(kept: HouseMove['kept']) {
 /**
  * Move the house to where `to` puts it, with what belongs with it (src/plan/moveHouse.ts): the
  * driveway stretches to it from the street, and the paths, steps and areas touching it go too.
- * One undoable step.
+ * One undoable step. Returns the driveways left where they were (already said).
  */
-export function moveHouseTo(to: (p: Plan) => Plan['placement'], site: SiteFrame) {
+export function moveHouseTo(to: (p: Plan) => Plan['placement'], site: SiteFrame): HouseMove['kept'] {
   let kept: HouseMove['kept'] = []
   usePlan.getState().commit(p => {
     const m = moveHouse(p, to(p), site)
@@ -41,4 +41,5 @@ export function moveHouseTo(to: (p: Plan) => Plan['placement'], site: SiteFrame)
     return m.plan
   })
   sayKept(kept)
+  return kept
 }

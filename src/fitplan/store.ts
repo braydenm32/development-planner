@@ -9,7 +9,10 @@ import type { Vec2 } from '../lib/geom'
 import { signedArea } from '../lib/geom'
 import { navigate } from '../nav/router'
 import { addOptions, dropOptions } from '../options/store'
+import type { Plan } from '../plan/model'
+import type { HouseMove, SiteFrame } from '../plan/moveHouse'
 import { usePlan } from '../plan/store'
+import { moveHouseTo, sayKept } from '../components/houseMove'
 import { projectsNow } from '../projects/session'
 import { currentSite } from '../safety/flows'
 import { planLine } from '../safety/review'
@@ -22,7 +25,7 @@ import { readOutlines, type OutlineReading } from './outline'
 import { openPlanPdf, readPlanPage, type PlanPage, type PlanPdf } from './pdf'
 import type { FitInfo } from './report'
 import { pointsScale, readTitle, scaleLine, titleScale, type PlanScale, type TitleScale } from './scale'
-import { findFitSpots, fitSpotName, fitSpotPlan, type FitSearch, type FitSearchInput, type FitSpot } from './spots'
+import { findFitSpots, fitSpotMove, fitSpotName, type FitSearch, type FitSearchInput, type FitSpot } from './spots'
 
 export type FitMode = 'view' | 'trace' | 'measure'
 
@@ -319,12 +322,14 @@ export function flipFitted() {
   showToast({ text: 'Flipped the house left to right, where it stands.', undo: () => usePlan.getState().undo() })
 }
 
-/** Turn the house a quarter turn clockwise where it stands: one undo step. */
-export function turnFitted() {
+/** Turn the house a quarter turn clockwise where it stands, with what belongs with it: one undo step. */
+export function turnFitted(site: SiteFrame) {
   const st = usePlan.getState()
   if (!st.plan || !hasHouse(st.plan)) return
-  st.commit(turnHouseQuarter)
+  const kept = moveHouseTo(p => turnHouseQuarter(p).placement, site)
   st.requestFit('house')
+  // A driveway that couldn't follow has its own note, with Undo.
+  if (kept.length) return
   showToast({ text: 'Turned the house a quarter turn clockwise.', undo: () => usePlan.getState().undo() })
 }
 
@@ -352,9 +357,9 @@ export function cancelFitSearch() {
   set({ search: { ...get().search, running: false, progress: 0 } })
 }
 
-/** Save spots as design options, without opening any; Undo on the toast takes them out. */
-export async function saveFitSpots(plan: Parameters<typeof fitSpotPlan>[0], spots: FitSpot[]): Promise<string[]> {
-  const ids = await addOptions(spots.map((s, i) => ({ name: fitSpotName(i, s), plan: fitSpotPlan(plan, s) })))
+/** Save spots as design options (with what belongs with the house, as Move the house here takes it), without opening any; Undo on the toast takes them out. */
+export async function saveFitSpots(plan: Plan, spots: FitSpot[], site: SiteFrame): Promise<string[]> {
+  const ids = await addOptions(spots.map((s, i) => ({ name: fitSpotName(i, s), plan: fitSpotMove(plan, s, site).plan })))
   const left = spots.length - ids.length
   showToast({
     text: !ids.length
@@ -365,8 +370,14 @@ export async function saveFitSpots(plan: Parameters<typeof fitSpotPlan>[0], spot
   return ids
 }
 
-/** Move the house to a spot (mirrored first when it's the mirrored house's): one undo step. */
-export function moveToFitSpot(s: FitSpot) {
-  usePlan.getState().commit(p => fitSpotPlan(p, s))
+/** Move the house to a spot (mirrored first when it's the mirrored house's), with what belongs with it: one undo step. */
+export function moveToFitSpot(s: FitSpot, site: SiteFrame) {
+  let kept: HouseMove['kept'] = []
+  usePlan.getState().commit(p => {
+    const m = fitSpotMove(p, s, site)
+    kept = m.kept
+    return m.plan
+  })
+  sayKept(kept)
   usePlan.getState().requestFit('house')
 }

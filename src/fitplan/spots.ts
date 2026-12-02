@@ -9,6 +9,7 @@ import type { Terrain } from '../lib/terrain'
 import { spotPlan, spotSetup, type SpotScore } from '../bestspot/score'
 import { distinct, findBestSpots, type SearchOptions } from '../bestspot/search'
 import type { Plan } from '../plan/model'
+import { moveHouse, type HouseMove, type SiteFrame } from '../plan/moveHouse'
 import { locationOf } from '../sun/location'
 import { flipHouse } from './house'
 
@@ -69,8 +70,15 @@ export async function findFitSpots({ plan, survey, terrain, trees = [], dem = fa
   return { top: bestOfBoth(all, 3), tried, fitted, stopped }
 }
 
-/** The plan with the house at a spot, mirrored first when the spot is for the mirrored house. */
-export const fitSpotPlan = (plan: Plan, s: FitSpot): Plan => spotPlan(s.flipped ? flipHouse(plan) : plan, s.spot)
+/**
+ * The house moved to a spot (mirrored first when the spot is for the mirrored house), with what
+ * belongs with it as every other move of the house takes it (src/plan/moveHouse.ts): the
+ * driveway keeps its street end, and the outdoor things touching the house go too.
+ */
+export function fitSpotMove(plan: Plan, s: FitSpot, site: SiteFrame): HouseMove {
+  const house = s.flipped ? flipHouse(plan) : plan
+  return moveHouse(house, spotPlan(house, s.spot).placement, site)
+}
 
 /** What a spot is called as an option. */
 export const fitSpotName = (i: number, s: FitSpot) => `Best spot ${i + 1}${s.flipped ? ', flipped' : ''}`

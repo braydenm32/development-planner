@@ -80,7 +80,7 @@ function FitCard({ info, d }: { info: FitInfo; d: NonNullable<ReturnType<typeof 
         <button className="secondary" disabled={!house} onClick={flipFitted}>
           Flip
         </button>
-        <button className="secondary" disabled={!house} onClick={turnFitted}>
+        <button className="secondary" disabled={!house} onClick={() => turnFitted(d.survey)}>
           Rotate 90°
         </button>
         <button className="secondary" disabled={!house} onClick={() => goGround('place')}>
@@ -120,7 +120,7 @@ function FitCard({ info, d }: { info: FitInfo; d: NonNullable<ReturnType<typeof 
                   {' '}
                   turned {clockwiseOf(s.spot.rotation)}° clockwise, floor at RL {s.spot.floor.toFixed(2)}, cut {Math.round(s.spot.cut)} m³ and fill {Math.round(s.spot.fill)} m³.
                 </span>{' '}
-                <button className="link" onClick={() => moveToFitSpot(s)}>
+                <button className="link" onClick={() => moveToFitSpot(s, d.survey)}>
                   Move the house here
                 </button>
               </li>
@@ -134,7 +134,7 @@ function FitCard({ info, d }: { info: FitInfo; d: NonNullable<ReturnType<typeof 
                 onClick={async () => {
                   setSaving(true)
                   try {
-                    await saveFitSpots(d.plan, search.result!.top)
+                    await saveFitSpots(d.plan, search.result!.top, d.survey)
                   } finally {
                     setSaving(false)
                   }
