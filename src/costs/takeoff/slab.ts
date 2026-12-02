@@ -2,9 +2,10 @@
 // q.upper, q.slabUnder): the edge round each floor built on the ground, how many pours that is, and
 // the edge round the framed upper floors. Worked out for the estimate only, from the settled plan.
 
-import { perimeter, signedArea, type Vec2 } from '../../lib/geom'
+import { bounds, centroidOf, perimeter, pointInPolygon, signedArea, type Vec2 } from '../../lib/geom'
 import { levelBuildsAs } from '../../plan/floorTypes'
-import { levelSummaries } from '../../plan/keyNumbers'
+import { offsetPolygon, planarFaces } from '../../plan/geometry'
+import { levelSummaries, type LevelSummary } from '../../plan/keyNumbers'
 import type { Plan } from '../../plan/model'
 import type { DesignQuantities } from '../../plan/quantities'
 
@@ -25,9 +26,60 @@ export interface SlabTakeoff {
   ground: Partial<Record<string, GroundFloor>>
   /** A split level's slab under an upper level (q.slabUnder). */
   under: GroundFloor | null
-  /** The framed upper floors: their area (q.upper) and the edge round those levels (m). */
-  upper: { area: number; edge: number }
+  /** The framed upper floors: their area (q.upper), the edge round those levels (m) and the beams under them. */
+  upper: { area: number; edge: number; beams: UpperBeams }
 }
+
+/** The beams an upper floor needs over the spaces below it too wide for its joists to span. */
+export interface UpperBeams {
+  /** How many beams. */
+  count: number
+  /** Their lengths added up (m). */
+  length: number
+  /** How many spaces below need them. */
+  spaces: number
+}
+
+/**
+ * The longest clear span an upper floor joist takes between walls (m): a 240 mm deep I-joist or
+ * 240 × 45 LVL joist at 450 mm centres, single span (LP SolidStart's Australian span tables: 4.8 m
+ * for an LPI 53-T under a timber floor, and for a 240 × 45 E14 LVL under a tiled one).
+ */
+export const JOIST_SPAN = 4.8
+
+/**
+ * The beams under the framed upper levels: each space on the level below (a room, or an enclosed
+ * space with no room yet) whose centre is under an upper level and whose shorter side, wall face to
+ * wall face, is more than JOIST_SPAN. Beams run across its shorter side, wall to wall, as few as
+ * bring the joists between them back under JOIST_SPAN along its longer side. Beams over wide
+ * openings in the outside walls (a garage door) are the frame's, not counted here.
+ */
+function beamsUnder(plan: Plan, uppers: LevelSummary[], summaries: LevelSummary[]): UpperBeams {
+  const out: UpperBeams = { count: 0, length: 0, spaces: 0 }
+  for (const u of uppers) {
+    const under = (c: Vec2) => u.gross.outlines.some(o => pointInPolygon(c[0], c[1], o))
+    // The levels below, the nearest first: a space counts on the one just under the upper floor.
+    const below = summaries.filter(s => s.level.elevation < u.level.elevation).sort((a, b) => b.level.elevation - a.level.elevation)
+    const nearer: LevelSummary[] = []
+    for (const l of below) {
+      for (const f of planarFaces(plan.walls.filter(w => w.level === l.level.id))) {
+        if (f.area <= 0) continue
+        const c = centroidOf(f.pts)
+        if (!under(c) || nearer.some(n => n.gross.outlines.some(o => pointInPolygon(c[0], c[1], o)))) continue
+        const b = bounds(offsetPolygon(f.pts, f.thickness.map(t => t / 2)))
+        const [short, long] = [b.maxX - b.minX, b.maxY - b.minY].sort((x, y) => x - y)
+        if (!(short > JOIST_SPAN)) continue
+        const n = Math.ceil(long / JOIST_SPAN) - 1
+        out.spaces++
+        out.count += n
+        out.length += n * short
+      }
+      nearer.push(l)
+    }
+  }
+  return out
+}
+
 
 const ringsEdge = (rings: Vec2[][]) => rings.reduce((t, r) => t + perimeter(r), 0)
 
@@ -66,6 +118,6 @@ export function slabTakeoff(plan: Plan, q: DesignQuantities): SlabTakeoff | null
   return {
     ground: byType,
     under: under.area > 0 ? { area: under.area, edge: share(under.area), pours: Math.max(1, under.names.length), visit: !first } : null,
-    upper: { area: q.upper.area, edge: uppers.reduce((t, s) => t + ringsEdge(s.gross.outlines), 0) },
+    upper: { area: q.upper.area, edge: uppers.reduce((t, s) => t + ringsEdge(s.gross.outlines), 0), beams: beamsUnder(plan, uppers, summaries) },
   }
 }

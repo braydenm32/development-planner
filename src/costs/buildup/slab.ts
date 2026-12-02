@@ -3,7 +3,7 @@
 // suspended slab stays at its flat rate. See README.md here.
 
 import type { StartingPrice } from '../prices'
-import { slabTakeoff, type GroundFloor, type SlabTakeoff } from '../takeoff/slab'
+import { JOIST_SPAN, slabTakeoff, type GroundFloor, type SlabTakeoff, type UpperBeams } from '../takeoff/slab'
 import { defineTrade, nonZero, part, pct, sundries, withWaste, type BuildContext, type Component } from './parts'
 
 const TRADE = 'slab'
@@ -43,6 +43,8 @@ export const P = {
   glue: p('glue', 'Flooring glue, screws and nails', 'm²', 4, 'materials', 'Rough figure: one tube of flooring adhesive to about two sheets, with the screws and nails, about $3–5 per m².'),
   carpenter: p('carpenter', 'Carpenter: subfloor frame and flooring', 'm²', 55, 'labour', 'Rough figure: a carpenter and labourer setting bearers and joists on the piers and laying the sheets, about $45–65 per m² of floor.'),
   upperCarpenter: p('upper-carpenter', 'Carpenter: upper floor frame and flooring', 'm²', 50, 'labour', 'Rough figure: standing the joists on the walls below, blocking and laying the sheets, about $40–60 per m² of floor.'),
+  beams: p('beams', 'Beams under the upper floor, LVL about 360 × 63 mm', 'm', 95, 'materials', 'Rough figure: a 360 × 63 mm LVL beam, about $80–110 a metre at a timber yard, carrying the joists over a room below wider than they span (4.8 m, LP SolidStart span tables).'),
+  beamFixing: p('beam-fixing', 'Lifting in and fixing each beam, with its hangers', 'each', 300, 'labour', 'Rough figure: two carpenters for about two hours a beam, lifting it onto its posts or walls, packing it level and fixing the joist hangers, at about $75 an hour each.'),
   secondStorey: p('second-storey', 'What a second storey adds on site: scaffold to the upper floor, edge protection and crane time', 'm', 220, 'labour', 'Rough figure: scaffold and edge protection round an upper floor for the 8–12 weeks of the frame, roof and cladding, about $8,000–14,000 for a house, and a crane for a day or two at $1,500–3,000; per metre round the upper floor. The general site scaffold stays in preliminaries.'),
   sundries: p('sundries', 'Fixings and sundries', 'share', 0.05, 'materials', 'Rough figure: what the list doesn’t name, such as tie wire, plastic edge, tape, curing compound, joist hangers, bracing and offcuts, as 5% of the materials.'),
 } satisfies Record<string, StartingPrice>
@@ -162,6 +164,16 @@ function onPiers(ctx: BuildContext, f: GroundFloor, a: number): Component[] {
   ]
 }
 
+/** The beams under the upper floor, where a room below is too wide for its joists: none, nothing shows. */
+function beams(ctx: BuildContext, b: UpperBeams): Component[] {
+  if (!b.count) return []
+  const over = b.spaces === 1 ? 'a room below' : `${b.spaces} rooms below`
+  return [
+    part(ctx, P.beams, b.length, `Beams under the upper floor: ${b.count}, across ${over} wider than the joists span (${JOIST_SPAN} m), wall to wall`),
+    part(ctx, P.beamFixing, b.count, `Lifting in and fixing ${b.count === 1 ? 'the beam' : `the ${b.count} beams`}, with their hangers`),
+  ]
+}
+
 function upper(ctx: BuildContext, t: SlabTakeoff, a: number): Component[] {
   // The edge round the levels, shared down to the framed part where a slab is drawn under some of it.
   const edge = t.upper.area > 0 ? (t.upper.edge * a) / t.upper.area : 0
@@ -170,6 +182,7 @@ function upper(ctx: BuildContext, t: SlabTakeoff, a: number): Component[] {
     part(ctx, P.flooring, withWaste(a, WASTE.flooring), `Sheet flooring, 19 mm particleboard${w(WASTE.flooring)}`),
     part(ctx, P.glue, a),
     part(ctx, P.upperCarpenter, a),
+    ...beams(ctx, t.upper.beams),
     part(ctx, P.secondStorey, edge, `What a second storey adds on site: scaffold to the upper floor, edge protection and crane time, ${edge.toFixed(1)} m round it`),
   ]
 }
