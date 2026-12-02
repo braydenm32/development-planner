@@ -328,14 +328,6 @@ export function bandWords(b: Pick<Band, 'walls' | 'colour'>): string {
   return `${WALL_FINISHES.find(x => x.id === b.walls)!.label}, ${colourName(b.colour, WALL_COLOURS)}`.toLowerCase()
 }
 
-/** The finishes in a line: "Brick, brick red · Metal sheeting, slate grey". */
-export function finishesSummary(f: Finishes | undefined): string {
-  const r = resolveFinishes(f)
-  const wall = WALL_FINISHES.find(x => x.id === r.walls)!.label
-  const roof = ROOF_FINISHES.find(x => x.id === r.roof)!.label
-  return `Walls: ${wall}, ${colourName(r.wallColour, WALL_COLOURS).toLowerCase()} · Roof: ${roof}, ${colourName(r.roofColour, ROOF_COLOURS).toLowerCase()}`
-}
-
 /**
  * The plan with each of `ids`' own finish changed by `edit` (undefined puts a wall back on the
  * house's finish): several walls at once, as one change. The same plan when nothing changes.

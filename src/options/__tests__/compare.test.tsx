@@ -35,6 +35,17 @@ const da: Plan = { ...slab, name: 'DA', checks: { pathway: 'da', battleAxe: fals
 /** With a front path, whose paving is a line of the estimate. */
 const withPath: Plan = { ...slab, name: 'Path', landscape: [{ id: 'land_path', kind: 'path', pts: [[5002, 7996], [5002, 8003]], width: 1.2, paving: 'concrete' }] }
 
+/**
+ * Roofed, with a door between the laundry and the hall: every line has what it needs, but none of
+ * its rooms is a bathroom or a kitchen, so Costs says they're missing.
+ */
+const roofed: Plan = {
+  ...slab,
+  name: 'Roofed',
+  roofs: [{ id: 'roof', level: 'level_ground', pts: [[0, 0], [10.1, 0], [10.1, 14], [0, 14]], type: 'hip', pitch: 22.5, overhang: 0.45, gables: [false, false, false, false], lowEdge: 0 }],
+  openings: [...slab.openings, { id: 'laundry_door', wall: 'laundry_n', kind: 'door', offset: 1.0, width: 0.82, height: 2.04, sill: 0, flipHinge: false, flipSwing: false }],
+}
+
 /** What the app's own hooks give for a plan, as the strip, Checks and Costs call them. */
 function appNumbers(plan: Plan) {
   const box: { key?: ReturnType<typeof useKeyNumbers>; checks?: ReturnType<typeof useChecks>; est?: ReturnType<typeof useEstimate> } = {}
@@ -67,6 +78,7 @@ describe('an option’s numbers', () => {
     ['piers', piers],
     ['DA', da],
     ['path', withPath],
+    ['roofed', roofed],
   ])('the %s column matches the strip, Checks and Costs for that plan', (_n, plan) => {
     const n = optionNumbers(plan, survey, terrain, emptyCosts(), [])
     const app = appNumbers(plan)
@@ -78,7 +90,8 @@ describe('an option’s numbers', () => {
     expect(n.cost.total).toBe(app.est.total)
     expect(n.cost.low).toBe(app.est.low)
     expect(n.cost.high).toBe(app.est.high)
-    expect(n.cost.incomplete).toBe(app.est.lines.some(l => l.missing))
+    // Costs' own list of what isn't drawn yet, which its headline and strip say.
+    expect(n.cost.incomplete).toBe(app.est.missing.length > 0)
   })
 
   it('counts the trees marked for removal by the estimate’s own rule, sized or not, so the two totals agree', () => {
@@ -124,6 +137,14 @@ describe('an option’s numbers', () => {
     expect(n.cost.incomplete).toBe(true)
     const cost = ROWS.find(r => r.id === 'cost')!
     expect(cost.note!(n)).toMatch(/^Incomplete/)
+  })
+
+  it('says Incomplete where Costs does, though no line has a note (no bathroom or kitchen)', () => {
+    const n = optionNumbers(roofed, survey, terrain, emptyCosts(), [])
+    const app = appNumbers(roofed)
+    expect(app.est.lines.filter(l => l.missing).map(l => l.missing)).toEqual([])
+    expect(app.est.missing).toEqual(['bathroom', 'kitchen'])
+    expect(n.cost.incomplete).toBe(true)
   })
 })
 

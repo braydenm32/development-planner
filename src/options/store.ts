@@ -38,9 +38,6 @@ const get = useOptions.getState
 
 const saveRecord = registerRecordKind<OptionsRecord>(OPTIONS_KIND, value => set({ rec: normalizeOptions(value) ?? singleOption() }))
 
-/** Whether the project has ever had a second option (the Options tab says so in its first words). */
-export const hasSeveral = (rec: OptionsRecord) => rec.items.length > 1
-
 async function busy<T>(fn: () => Promise<T>): Promise<T | undefined> {
   if (get().busy) return undefined
   set({ busy: true })
@@ -164,6 +161,8 @@ export function removeOption(id: string): Promise<Removed | null | undefined> {
 export async function restoreOption(r: Removed): Promise<void> {
   const rec = get().rec
   if (rec.items.some(i => i.id === r.item.id) || !r.item.plan) return
+  // A copy made since can have filled the project: the toast's Undo says so (it adds the full stop).
+  if (rec.items.length >= MAX_OPTIONS) throw new Error(`A project can hold ${MAX_OPTIONS} options. Delete one to make room`)
   const items = [...rec.items]
   items.splice(Math.min(r.index, items.length), 0, { id: r.item.id, name: freeOptionName(items, r.item.name), plan: r.item.plan })
   const next = { ...rec, items }

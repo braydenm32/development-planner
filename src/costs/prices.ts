@@ -8,9 +8,6 @@
 import { TRADES } from './buildup'
 import type { CostsData } from './model'
 
-/** When the starting prices were set. */
-export const PRICES_AS_AT = 'December 2026'
-
 /** The trades a build-up belongs to, one file each in src/costs/buildup. */
 export type TradeId = 'cladding' | 'slab' | 'frame' | 'roof' | 'linings' | 'wetrooms' | 'openings' | 'electrical'
 

@@ -149,11 +149,12 @@ export function buildCladding(ctx: BuildContext, t: CladdingTakeoff): Component[
 
 /**
  * For the linings trade: the m² of outside wall whose inside face is rendered masonry, so gets no
- * plasterboard (double brick, as chosen in Materials or as drawn at 300 mm).
+ * plasterboard (double brick, as chosen in Materials or as drawn at 300 mm). Walls standing on
+ * retaining walls are block, not rendered here, so their inside face is boarded whatever is chosen.
  */
 export function masonryInsideFace(t: CladdingTakeoff | null, choices: Pick<Choices, 'walls'>): number {
   if (!t) return 0
-  return choices.walls === 'double-brick' ? t.all.net : t.masonry.net
+  return choices.walls === 'double-brick' ? (t.rest ?? t.all).net : t.masonry.net
 }
 
 export default defineTrade({

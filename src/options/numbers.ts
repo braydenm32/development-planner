@@ -61,9 +61,6 @@ export interface CheckContext {
   site?: SiteWorks
 }
 
-/** What the estimate says it still lacks: any line with a `missing` note. */
-export const isIncomplete = (lines: { missing: string | null }[]) => lines.some(l => l.missing)
-
 /** Cut and fill for a plan on this survey, as the open plan's are worked out. */
 export function earthOfPlan(plan: Plan, survey: Survey, terrain: Terrain): Earth {
   return earthFrom(terrain.grid, survey.boundary, earthInputs(plan, survey))
@@ -104,7 +101,8 @@ export function optionNumbers(
     ffl: floorRL(plan),
     earth: r ? { cut: r.cut, fill: r.fill, net: r.cut - r.fill, deepestCut: deepest!.cut, deepestFill: deepest!.fill } : null,
     retainingLength: walls.length ? walls.reduce((t, w) => t + w.length, 0) : null,
-    cost: { total: est.total, low: est.low, high: est.high, incomplete: isIncomplete(est.lines) },
+    // The estimate's own list of what isn't drawn yet, as Costs says it, so the two agree.
+    cost: { total: est.total, low: est.low, high: est.high, incomplete: est.missing.length > 0 },
     height: c.measures.hasHouse ? c.measures.height : null,
     levels: c.measures.levels,
     storeys: c.measures.storeys,

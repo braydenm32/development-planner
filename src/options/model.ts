@@ -46,7 +46,9 @@ const isPlan = (p: unknown): p is Plan => !!p && typeof p === 'object' && (p as 
 /**
  * Read an `options` record, however it got here (this browser, the cloud, a project file).
  * Anything unreadable is dropped rather than thrown on, so a damaged record never stops a
- * project opening; null (use the single option) when nothing usable is left.
+ * project opening; null (use the single option) when nothing usable is left. Every readable
+ * option is kept, even past MAX_OPTIONS (an older Undo could save one more): dropping one would
+ * lose its design, or the open one's.
  */
 export function normalizeOptions(raw: unknown): OptionsRecord | null {
   const r = raw as Partial<OptionsRecord> | null | undefined
@@ -62,7 +64,7 @@ export function normalizeOptions(raw: unknown): OptionsRecord | null {
     items.push(i.id === r.current ? { id: i.id, name } : { id: i.id, name, plan: normalizePlan(i.plan as Plan) })
   }
   if (!seen.has(r.current)) return null
-  return { version: 1, current: r.current, items: items.slice(0, MAX_OPTIONS) }
+  return { version: 1, current: r.current, items }
 }
 
 /** `name`, or `name 2`, `name 3`… when another option has it. */

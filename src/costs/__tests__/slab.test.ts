@@ -184,6 +184,29 @@ describe('upper floors and split levels', () => {
     adds(l)
   })
 
+  it('a split level with a slab under part of it: what a second storey adds goes round its framed part only', () => {
+    // The middle level's slab under its west half only, 4 x 6 m of the 8.27 x 6 m it counts (its
+    // south wall is the lower level's): the rest of it is framed, and so is the top level.
+    const p = splitLevels()
+    const half = { ...p.areas[0], pts: [[0, 6], [4, 6], [4, 12], [0, 12]] as [number, number][] }
+    const q = quantities({ ...p, areas: [half] })
+    const t = q.takeoff!.slab as SlabTakeoff
+    const mid = 8.27 * 6
+    const top = 8.27 * 6.27
+    expect(q.upper.parts).toEqual([
+      { name: 'Middle level', area: expect.closeTo(mid - 24, 9) },
+      { name: 'Top level', area: expect.closeTo(top, 9) },
+    ])
+    // Each level is 8.27 x 6.27 m round the outside of its walls: the middle one's ring shared down
+    // to its framed part, the top one's whole. Not both rings whole (58.16 m).
+    const ring = 2 * (8.27 + 6.27)
+    expect(t.upper.edge).toBeCloseTo((ring * (mid - 24)) / mid + ring, 9)
+    expect(t.upper.edge).toBeCloseTo(44.09, 2)
+    const l = line(estimate(q, emptyCosts()), 'floor-upper')
+    expect(amountOf(l, P.secondStorey.id)).toBeCloseTo(t.upper.edge * 220, 6)
+    adds(l)
+  })
+
   it('beams under the upper floor, worked out by hand: the living room below is too wide for the joists', () => {
     const q = quantities(partUpper())
     const t = q.takeoff!.slab as SlabTakeoff

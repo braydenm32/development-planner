@@ -440,9 +440,6 @@ export function landFacts(p: LandPiece, ground: Ground, boundary: Vec2[] = []): 
   }
 }
 
-/** A piece's cut, fill and soil. */
-export const volumesOf = (f: LandFacts): Volumes => f.facts.volumes
-
 // ---------------------------------------------------------------------------
 // What the estimate counts
 
