@@ -415,6 +415,5 @@ export function eyeRL(map: WalkMap, li: number, p: Vec2): number {
   return (floorAt(map, li, p) ?? map.levels[li]?.rl ?? 0) + EYE
 }
 
-/** The walking speeds the wheel steps through (m/s), and the one it starts at. */
+/** The walking speeds the wheel steps through (m/s); the walk starts at START_SPEED (./walkStore.ts). */
 export const SPEEDS = [0.7, 1.4, 2.8] as const
-export const START_SPEED = 1
