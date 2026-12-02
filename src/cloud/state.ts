@@ -8,7 +8,7 @@ import { navigate } from '../nav/router'
 import { ensureProjects, projectSync } from '../projects/session'
 import type { ProjectMeta } from '../projects/types'
 import { showToast } from '../safety/store'
-import { createCloudApi, isOffline, type CloudApi, type CloudUser, type LinkCheck, type Signup } from './api'
+import { CloudError, createCloudApi, isOffline, type CloudApi, type CloudUser, type LinkCheck, type Signup } from './api'
 import { createCloudProjectStore } from './cloudStore'
 import { isDesktop, openUrl } from '../desktop/bridge'
 import { setAppToken } from './endpoint'
@@ -169,7 +169,15 @@ export function startCloud(): Promise<void> {
     }
     if (!health) return void set({ phase: 'unavailable' })
     set({ signup: health.signup, email: health.email, human: health.human, approve: takeApproval() })
-    const user = await api.session().catch(() => null)
+    let user: CloudUser | null
+    try {
+      user = await api.session()
+    } catch (e) {
+      // Couldn't tell (offline, or the server failed for a moment): if he was signed in here, carry
+      // on as signed in. If the session really has gone, the first sync gets 401 and the chip says
+      // "Sign in again".
+      user = isOffline(e) || (e instanceof CloudError && e.status >= 500) ? hint() : null
+    }
     if (!user) {
       setHint(null)
       set({ phase: 'signed-out' })
