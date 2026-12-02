@@ -33,6 +33,36 @@ describe('parseDxf', () => {
     expect(() => parseDxf('hello\nworld\n')).toThrow(/doesn’t read as a DXF.*Ask your surveyor/)
   })
 
+  it('reads a ground model saved as a polyface or polygon mesh as spot levels', () => {
+    // Made-up: four vertices at RL 45 to 48 and two triangles (face records hold vertex numbers only).
+    const verts: [number, number, number][] = [
+      [1000, 1000, 45],
+      [1020, 1000, 46],
+      [1020, 1030, 47],
+      [1000, 1030, 48],
+    ]
+    const polyface = [
+      [0, 'POLYLINE', 8, 'TIN', 66, 1, 10, 0, 20, 0, 30, 0, 70, 64, 71, 4, 72, 2],
+      ...verts.map(([x, y, z]) => [0, 'VERTEX', 8, 'TIN', 10, x, 20, y, 30, z, 70, 192]),
+      [0, 'VERTEX', 8, 'TIN', 10, 0, 20, 0, 30, 0, 70, 128, 71, 1, 72, 2, 73, 3],
+      [0, 'VERTEX', 8, 'TIN', 10, 0, 20, 0, 30, 0, 70, 128, 71, 1, 72, 3, 73, 4],
+      [0, 'SEQEND', 8, 'TIN'],
+    ]
+    // The same four as a 2 x 2 polygon mesh.
+    const polygonMesh = [
+      [0, 'POLYLINE', 8, 'TIN', 66, 1, 10, 0, 20, 0, 30, 0, 70, 16, 71, 2, 72, 2],
+      ...verts.map(([x, y, z]) => [0, 'VERTEX', 8, 'TIN', 10, x, 20, y, 30, z, 70, 64]),
+      [0, 'SEQEND', 8, 'TIN'],
+    ]
+    for (const mesh of [polyface, polygonMesh]) {
+      const doc = parseDxf(dxf([mesh.flat().join('\n')]))
+      expect(doc.entities).toEqual(verts.map(p => ({ kind: 'point', layer: 'TIN', p })))
+      const roles = guessRoles(analyzeLayers(doc))
+      expect(roles.TIN).toBe('levels')
+      expect(buildSurvey(doc, roles).levels.map(l => l.z)).toEqual([45, 46, 47, 48])
+    }
+  })
+
   describe('curved sides (a vertex bulge)', () => {
     // A made-up 20 x 30 m lot; bulge 1 is a half circle, + to the right of the way the side runs.
     const corners = [

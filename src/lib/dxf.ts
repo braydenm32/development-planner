@@ -283,10 +283,9 @@ export function parseDxf(text: string): DxfDocument {
       case 'POLYLINE': {
         const flags = firstNum(g, 70)
         const is3d = (flags & 8) === 8
-        if ((flags & (16 | 64)) !== 0) {
-          // polygon/polyface meshes: keep their vertices as points
-          skipped['POLYLINE mesh'] = (skipped['POLYLINE mesh'] ?? 0) + 1
-        }
+        // Polygon and polyface meshes (a TIN, say): keep their vertices as points, at their own
+        // levels. A polyface's face records (flag 128 without 64) hold only vertex numbers.
+        const mesh = (flags & (16 | 64)) !== 0
         const elevation = firstNum(g, 30)
         const points: Vec3[] = []
         const bulges: number[] = []
@@ -294,11 +293,15 @@ export function parseDxf(text: string): DxfDocument {
           i++
           const v = groups[i]
           const p = pointAt(v, 10)
+          if (mesh) {
+            if ((firstNum(v, 70) & 192) !== 128) entities.push({ kind: 'point', layer, p })
+            continue
+          }
           points.push(is3d ? p : [p[0], p[1], elevation])
           bulges.push(firstNum(v, 42))
         }
         if (i + 1 < groups.length && groups[i + 1].type === 'SEQEND') i++
-        entities.push({ kind: 'polyline', layer, points: withArcs(points, bulges, (flags & 1) === 1), closed: (flags & 1) === 1, is3d })
+        if (!mesh) entities.push({ kind: 'polyline', layer, points: withArcs(points, bulges, (flags & 1) === 1), closed: (flags & 1) === 1, is3d })
         break
       }
       case 'LINE': {
