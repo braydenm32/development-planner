@@ -15,6 +15,7 @@ import { onDay } from '../../projects/format'
 import { usePlan } from '../../plan/store'
 import { dismissToast, undoToast, useSafety } from '../../safety/store'
 import { ShareLinksBody } from '../../share-links/ShareLinks'
+import { BadAnswerError } from '../../share-links/api'
 import { useShareLinks, type ShareLinksState } from '../../share-links/store'
 import { createCommentsApi } from '../api'
 import { OwnerBody, ViewerBody } from '../CommentCards'
@@ -359,6 +360,24 @@ describe('someone with a link (against the Worker)', () => {
     await createCommentsApi({ fetch: ana.fetch }).setMode('p_home', link.id, 'off')
     expect(await commentActions.send('Too late?', '')).toBe(false)
     expect(useComments.getState()).toMatchObject({ mode: 'off', problem: 'Comments are turned off for this link.' })
+  })
+
+  it('says so plainly when a web page comes back instead of the answer, never the parser’s words', async () => {
+    // A wifi sign-in page takes over after the link has opened.
+    const { s, link } = await sharedLink('own')
+    const browser = s.browser()
+    let portal = false
+    const page = async () => new Response('<!doctype html><html><body>Sign in to the wifi</body></html>', { status: 200, headers: { 'content-type': 'text/html' } })
+    setCommentsApi(createCommentsApi({ fetch: ((input, init) => (portal ? page() : browser(input, init))) as typeof fetch }))
+    await commentActions.startViewer(link.token, 'Ana')
+    commentActions.place({ floor: 'level_ground', x: 5007, y: 8006 })
+    portal = true
+    expect(await commentActions.send('Is this the garage?', '')).toBe(false)
+    const { problem, draft } = useComments.getState()
+    expect(problem).toBe(new BadAnswerError().message)
+    expect(problem).not.toMatch(/token|JSON|doctype/i)
+    // The comment is still there to send again.
+    expect(draft).not.toBeNull()
   })
 })
 
