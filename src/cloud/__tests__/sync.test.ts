@@ -35,8 +35,28 @@ async function world(): Promise<World> {
   return { server, key, userId: user.id, online: { on: true } }
 }
 
-/** A device: its own store and a stand-in for the session (writes go through it, like the app's). */
-async function device(w: World, opts: { local?: LocalProjectStore; signIn?: boolean; retryMs?: number; settleMs?: number } = {}) {
+/** A commit or a delete of a project, as sent: its id, and the cloud revision it is based on. */
+interface Change {
+  kind: 'commit' | 'delete'
+  id: string
+  base: number
+}
+
+function changeOf(input: RequestInfo | URL, init?: RequestInit): Change | null {
+  const url = new URL(String(input), ORIGIN)
+  const m = /\/projects\/([^/]+)(\/commit)?$/.exec(url.pathname)
+  if (!m) return null
+  const id = decodeURIComponent(m[1])
+  if (m[2] && init?.method === 'POST') return { kind: 'commit', id, base: (JSON.parse(String(init.body)) as { base: number }).base }
+  if (!m[2] && init?.method === 'DELETE') return { kind: 'delete', id, base: Number(url.searchParams.get('base')) }
+  return null
+}
+
+/**
+ * A device: its own store and a stand-in for the session (writes go through it, like the app's).
+ * `lose`: a commit or delete it says yes to is lost on the way, as when the connection drops.
+ */
+async function device(w: World, opts: { local?: LocalProjectStore; signIn?: boolean; retryMs?: number; settleMs?: number; lose?: (c: Change) => boolean } = {}) {
   const local = opts.local ?? createLocalProjectStore({ db: createStore(`device-${++n}`, 'projects') })
   const browser = w.server.browser()
   const requests: string[] = []
@@ -44,6 +64,8 @@ async function device(w: World, opts: { local?: LocalProjectStore; signIn?: bool
     fetch: async (input, init) => {
       if (!w.online.on) throw new TypeError('Failed to fetch')
       requests.push(`${init?.method ?? 'GET'} ${String(input)}`)
+      const change = opts.lose && changeOf(input, init)
+      if (change && opts.lose!(change)) throw new TypeError('Failed to fetch')
       return browser(input, init)
     },
   })
@@ -209,6 +231,56 @@ describe('cloud sync', () => {
     expect((await planOf(a.local, copy.id)).name).toBe('desk')
   })
 
+  it('keeps the other device’s copy once when the commit after a conflict is lost, and still sends this one', async () => {
+    const w = await world()
+    const a = await device(w)
+    const p = await a.app.create({ name: 'My house', records: { plan: garageFloor() } })
+    await a.settle()
+    // B's commit from A's revision, the one after the conflict, is lost three times in a row.
+    let losses = 3
+    const b = await device(w, { lose: c => c.kind === 'commit' && c.id === p.id && c.base === 2 && losses-- > 0 })
+    await b.sync.syncNow()
+    await a.app.save(p.id, { records: { plan: { ...garageFloor(), name: 'desk' } } })
+    await a.settle()
+    await b.app.save(p.id, { records: { plan: { ...garageFloor(), name: 'phone' } } })
+    await b.settle()
+    for (let i = 0; i < 3; i++) {
+      await b.sync.syncNow()
+      await b.settle()
+    }
+    expect(losses).toBe(-1)
+    // One copy of A's version, however many tries it took, and one word about it.
+    expect(await b.names()).toEqual(['My house', 'My house (from another device)'])
+    expect(b.notices.filter(x => x.kind === 'conflict')).toHaveLength(1)
+    // B's own edit still went up under the project's id, and A gets both, once.
+    expect((await createCloudProjectStore(b.api).read(p.id, ['plan']))?.plan).toMatchObject({ name: 'phone' })
+    await a.sync.syncNow()
+    expect(await a.names()).toEqual(['My house', 'My house (from another device)'])
+    expect((await planOf(a.local, p.id)).name).toBe('phone')
+  })
+
+  it('keeps the other device’s copy once when the page is reloaded after the commit is lost', async () => {
+    const w = await world()
+    const a = await device(w)
+    const p = await a.app.create({ name: 'My house', records: { plan: garageFloor() } })
+    await a.settle()
+    let losses = 1
+    const b = await device(w, { lose: c => c.kind === 'commit' && c.id === p.id && c.base === 2 && losses-- > 0 })
+    await b.sync.syncNow()
+    await a.app.save(p.id, { records: { plan: { ...garageFloor(), name: 'desk' } } })
+    await a.settle()
+    // The push runs on its own timer (settle would try it again at once): the commit is lost, then the page closes.
+    await b.app.save(p.id, { records: { plan: { ...garageFloor(), name: 'phone' } } })
+    await vi.waitFor(() => expect(losses).toBe(0))
+    await vi.waitFor(() => expect(b.states.some(x => x.offline)).toBe(true))
+    b.sync.stop()
+    const again = await device(w, { local: b.local })
+    await again.sync.syncNow()
+    await again.settle()
+    expect(await again.names()).toEqual(['My house', 'My house (from another device)'])
+    expect((await createCloudProjectStore(again.api).read(p.id, ['plan']))?.plan).toMatchObject({ name: 'phone' })
+  })
+
   it('treats an edit waiting in the editor during a download as made on the old copy, and keeps both', async () => {
     const w = await world()
     const a = await device(w)
@@ -369,6 +441,26 @@ describe('deleting', () => {
     await a.settle()
     await b.app.save(p.id, { records: { plan: { ...garageFloor(), name: 'worked on' } } })
     await b.settle()
+    expect(b.notices).toMatchObject([{ kind: 'kept-edited', name: 'Disputed' }])
+    expect((await createCloudProjectStore(b.api).read(p.id, ['plan']))?.plan).toMatchObject({ name: 'worked on' })
+  })
+
+  it('says once that a project deleted elsewhere was kept, when the commit sending it back is lost', async () => {
+    const w = await world()
+    const a = await device(w)
+    const p = await a.app.create({ name: 'Disputed', records: { plan: garageFloor() } })
+    await a.settle()
+    let losses = 1
+    const b = await device(w, { lose: c => c.kind === 'commit' && c.id === p.id && c.base > 1 && losses-- > 0 })
+    await b.sync.syncNow()
+    await a.app.save(p.id, { meta: { archived: true }, touch: false })
+    await a.app.remove(p.id)
+    await a.settle()
+    await b.app.save(p.id, { records: { plan: { ...garageFloor(), name: 'worked on' } } })
+    await b.settle()
+    await b.sync.syncNow()
+    await b.settle()
+    expect(losses).toBe(-1)
     expect(b.notices).toMatchObject([{ kind: 'kept-edited', name: 'Disputed' }])
     expect((await createCloudProjectStore(b.api).read(p.id, ['plan']))?.plan).toMatchObject({ name: 'worked on' })
   })

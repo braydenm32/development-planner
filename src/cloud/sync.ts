@@ -211,6 +211,8 @@ export function createSync(d: SyncDeps) {
           } else if (r.deleted) {
             // Deleted on another device, but changed here since: it goes back up, and he is told.
             notice({ kind: 'kept-edited', name: meta.name, id })
+            // Noted now, so a retry after a failed commit (or a reload) doesn't tell him again.
+            await setM(id, { cloudRevision: r.revision, localRevision: -1, hashes: {} })
             base = r.revision
             known = {}
           } else if (sameHashes(hashesOf(r), hashes) && canonical(content(metaOf(r))) === canonical(content(meta))) {
@@ -219,6 +221,9 @@ export function createSync(d: SyncDeps) {
             return
           } else {
             await keepServerCopy(r, meta.name)
+            // Noted now (as fastForward does), so a retry after a failed commit (or a reload) starts
+            // from the server's copy and doesn't keep it again. -1: this device's edit still goes up.
+            await setM(id, { cloudRevision: r.revision, localRevision: -1, hashes: hashesOf(r) })
             base = r.revision
             known = hashesOf(r)
           }
