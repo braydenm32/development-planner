@@ -20,7 +20,9 @@ import { ScrollCue } from '../shell/ScrollCue'
 import { useLoaded, type Loaded } from '../shell/useSite'
 import { Waiting } from '../shell/tabs/Waiting'
 import { CHOICE_LINES, choiceDeltas, groupQuoteId, quotedGroup, rateFor, type CostLine, type Estimate } from './estimate'
-import { atName, bridgeSteps, crossCheckText, dateText, delta, estimateCsv, finishName, incompleteText, money, NO_TOTAL, parseMoney, qtyText, rateText, shortMoney } from './format'
+import { TRADES } from './buildup'
+import { PRICE_SOURCES, priceFor, priceUnitText, type StartingPrice } from './prices'
+import { atName, bridgeSteps, partPrice, partQty, crossCheckText, dateText, delta, estimateCsv, finishName, incompleteText, money, NO_TOTAL, parseMoney, qtyText, rateText, shortMoney } from './format'
 import { today, type CostsData } from './model'
 import {
   CHOICE_GROUPS,
@@ -66,8 +68,8 @@ const commit = (fn: (d: CostsData) => CostsData) => useCosts.getState().commit(f
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
-/** Open More › Rates, at one rate when it's given (its group unfolded, its box ready to type in). */
-function openRates(id: RateId | null = null) {
+/** Open More › Rates, at one rate when it's given (its group unfolded, its box ready to type in), or at a trade's prices. */
+function openRates(id: RateId | `trade:${string}` | null = null) {
   useCosts.setState({ rateAt: id })
   go(MORE, 'cost-rates')
 }
@@ -348,6 +350,8 @@ function WhoBuilds() {
 }
 
 function Line({ l, ob, on }: { l: CostLine; ob: boolean; on: boolean }) {
+  // What a built-up line is made of: folded to start.
+  const made = useCosts(s => s.made.includes(l.id))
   const point = () => useCosts.setState({ hover: pointedOf(l) })
   const unpoint = () => {
     if (useCosts.getState().hover?.line === l.id) useCosts.setState({ hover: null })
@@ -370,6 +374,34 @@ function Line({ l, ob, on }: { l: CostLine; ob: boolean; on: boolean }) {
             <button className="ce-fold" aria-expanded={on} onFocus={point} onBlur={unpoint} title={on ? undefined : l.group === 'gov' ? 'Put in the council’s own figure' : l.quote && !l.byGroup ? 'Change or remove the quote' : 'Add a quote for this line'}>
               {what}
             </button>
+          )}
+          {l.parts && (
+            <button
+              className="link ce-made-fold"
+              aria-expanded={made}
+              aria-label={`What ${l.label.toLowerCase()} is made of: ${l.parts.length} items`}
+              onClick={ev => {
+                ev.stopPropagation()
+                useCosts.getState().toggleMade(l.id)
+              }}
+            >
+              <Icon name="chevR" size={12} />
+              What it’s made of
+            </button>
+          )}
+          {l.ownRate && l.rateId && (
+            <span className="ce-own-rate small">
+              Using your own rate. Clear it to price from materials.{' '}
+              <button
+                className="link"
+                onClick={ev => {
+                  ev.stopPropagation()
+                  clearRate(l.rateId!)
+                }}
+              >
+                Clear it
+              </button>
+            </span>
           )}
           {l.link && (
             <button
@@ -402,11 +434,11 @@ function Line({ l, ob, on }: { l: CostLine; ob: boolean; on: boolean }) {
               {l.rate !== null && l.rateId && (
                 <button
                   className="ce-rate-link"
-                  title="Change this rate"
-                  aria-label={`${l.unit === 'item' ? 'Rate' : rateText(l.rate, l.unit)}: change the rate for ${l.label}`}
+                  title={l.parts ? 'Change the prices it’s made of' : 'Change this rate'}
+                  aria-label={`${l.unit === 'item' ? 'Rate' : rateText(l.rate, l.unit)}: change the ${l.parts ? 'prices' : 'rate'} for ${l.label}`}
                   onClick={ev => {
                     ev.stopPropagation()
-                    openRates(l.rateId)
+                    openRates(l.parts && l.trade ? `trade:${l.trade}` : l.rateId)
                   }}
                 >
                   {l.unit === 'item' ? 'rate' : rateText(l.rate, l.unit)}
@@ -420,11 +452,60 @@ function Line({ l, ob, on }: { l: CostLine; ob: boolean; on: boolean }) {
           </>
         )}
       </div>
+      {made && l.parts && <Parts l={l} ob={ob} />}
       {on && (
         <Wide>
           <QuoteForm l={l} onDone={() => useCosts.setState({ opened: null })} />
         </Wide>
       )}
+    </div>
+  )
+}
+
+/** Clear a flat rate the project changed: back to the starting rate, or for a built-up line, to its materials. */
+function clearRate(id: RateId) {
+  commit(x => {
+    const rates = { ...x.rates }
+    delete rates[id]
+    return { ...x, rates }
+  })
+}
+
+/** Under a built-up line, opened: each thing it's made of, how many, the price and the amount. */
+function Parts({ l, ob }: { l: CostLine; ob: boolean }) {
+  return (
+    <div role="none" className="ce-parts">
+      {l.parts!.map(c => (
+        <div key={c.id} role="row" className="ce-ln-main ce-part">
+          <span role="rowheader" className="ce-what">
+            {c.label}
+            <small>{c.kind === 'labour' ? 'Labour' : 'Materials'}</small>
+          </span>
+          <span role="cell" className="ce-qty tnum">
+            {partQty(c)}
+          </span>
+          {ob ? (
+            <>
+              <span role="cell" className="ce-amt tnum">
+                {c.kind === 'materials' ? money(c.amount) : ''}
+              </span>
+              <span role="cell" className="ce-amt tnum muted">
+                {c.kind === 'labour' ? money(c.amount) : ''}
+              </span>
+            </>
+          ) : (
+            <>
+              <span role="cell" className="ce-rate tnum">
+                {partPrice(c)}
+              </span>
+              <span role="cell" className="ce-amt tnum">
+                {money(c.amount)}
+              </span>
+            </>
+          )}
+        </div>
+      ))}
+      {l.quote && <Wide className="muted small ce-part-note">The quote replaces these: they are how the estimate was worked out.</Wide>}
     </div>
   )
 }
@@ -491,10 +572,10 @@ function QuoteForm({ l, onDone }: { l: CostLine; onDone: () => void }) {
         )}
         {l.rateId && l.rate !== null && (
           <>
-            Rate {rateText(l.rate, l.unit)}:{' '}
+            {l.parts ? `Built up from what it’s made of, ${rateText(l.rate, l.unit)}` : `Rate ${rateText(l.rate, l.unit)}`}:{' '}
             <span className="ce-nowrap">
-              <button type="button" className="link" onClick={() => openRates(l.rateId)}>
-                change it
+              <button type="button" className="link" onClick={() => openRates(l.parts && l.trade ? `trade:${l.trade}` : l.rateId)}>
+                {l.parts ? 'change the prices' : 'change it'}
               </button>
               .
             </span>
@@ -975,19 +1056,28 @@ function lineName(id: string): string {
 // ---------------------------------------------------------------------------
 // More
 
+/** The flat rates whose lines a trade builds up from what they are made of: their prices stand in for them. */
+const BUILT_RATES = new Set<string>(TRADES.flatMap(t => t.rates))
+
+/** A price's unit after its box: "/m²", "a thousand", "%". */
+const priceUnit = (p: StartingPrice) => priceUnitText(p.unit)
+
 /**
  * Every rate, changeable for this project, folded by group, each changed one with its starting
- * rate to go back to. "Show only what I changed" hides the rest, and opens every group that has one.
+ * rate to go back to. The lines built up from what they are made of show their trade's prices in
+ * place of their flat rate (a flat rate the project changed stays, to clear). "Show only what I
+ * changed" hides the rest, and opens every group that has one.
  */
 export function RatesSection() {
   const data = useCosts(s => s.data)
   const [open, setOpen] = useState<string[]>([])
   const [onlyChanged, setOnlyChanged] = useState(false)
-  // A rate asked for from the estimate: its group unfolds, and its box is brought into view, ready to type in.
+  // A rate asked for from the estimate: its group unfolds, and its box is brought into view, ready to
+  // type in. A trade's prices: their group unfolds and comes into view.
   const rateAt = useCosts(s => s.rateAt)
-  const [asked, setAsked] = useState<RateId | null>(null)
+  const [asked, setAsked] = useState<string | null>(null)
   if (rateAt && rateAt !== asked) {
-    const g = STARTING_RATES.find(r => r.id === rateAt)!.group
+    const g = rateAt.startsWith('trade:') ? rateAt : STARTING_RATES.find(r => r.id === rateAt)!.group
     setAsked(rateAt)
     setOnlyChanged(false)
     setOpen(o => (o.includes(g) ? o : [...o, g]))
@@ -997,11 +1087,12 @@ export function RatesSection() {
   }, [rateAt])
   useEffect(() => {
     if (!asked) return
-    const row = document.getElementById(rateRowId(asked))
+    const row = document.getElementById(asked.startsWith('trade:') ? groupId(asked) : rateRowId(asked as RateId))
     reveal(row)
     row?.querySelector('input')?.focus({ preventScroll: true })
   }, [asked])
   const changedRate = (id: RateId, start: number) => Math.abs(rateFor(data, id) - start) > 1e-9
+  const changedPrice = (p: StartingPrice) => Math.abs(priceFor(data, p.id) - p.price) > 1e-9
   const extras = [
     {
       id: 'margin',
@@ -1021,17 +1112,30 @@ export function RatesSection() {
     },
   ]
   const groups = [
-    ...RATE_GROUPS.map(g => ({ id: g.id as string, label: g.label, rates: STARTING_RATES.filter(r => r.group === g.id), extras: [] as typeof extras })),
-    { id: 'summary', label: 'Margin and contingency', rates: [], extras },
-  ].filter(g => g.rates.length + g.extras.length > 0)
-  const changedIn = (g: (typeof groups)[number]) => g.rates.filter(r => changedRate(r.id, r.rate)).length + g.extras.filter(x => Math.abs(x.value - x.start) > 1e-9).length
+    ...RATE_GROUPS.map(g => ({
+      id: g.id as string,
+      label: g.label,
+      // A built-up line's flat rate only while the project has changed it, to clear.
+      rates: STARTING_RATES.filter(r => r.group === g.id && (!BUILT_RATES.has(r.id) || changedRate(r.id, r.rate))),
+      prices: [] as StartingPrice[],
+      extras: [] as typeof extras,
+    })),
+    ...TRADES.filter(t => t.prices.length).map(t => ({ id: `trade:${t.id}`, label: `${t.label}: what it’s made of`, rates: [], prices: [...t.prices], extras: [] as typeof extras })),
+    { id: 'summary', label: 'Margin and contingency', rates: [], prices: [] as StartingPrice[], extras },
+  ].filter(g => g.rates.length + g.prices.length + g.extras.length > 0)
+  const changedIn = (g: (typeof groups)[number]) =>
+    g.rates.filter(r => changedRate(r.id, r.rate)).length + g.prices.filter(changedPrice).length + g.extras.filter(x => Math.abs(x.value - x.start) > 1e-9).length
   const total = groups.reduce((t, g) => t + changedIn(g), 0)
-  const resetAll = () => commit(x => ({ ...x, rates: {}, margin: MARGIN, contingency: CONTINGENCY }))
+  const resetAll = () =>
+    commit(x => {
+      const { prices: _, ...rest } = x
+      return { ...rest, rates: {}, margin: MARGIN, contingency: CONTINGENCY }
+    })
   return (
     <div className="costs-rates">
       <p className="muted small explain">
-        Dollars per unit, GST included. Fit-out rates are for a mid finish; Materials › Finish scales them. A change applies to this project only, and Undo takes it
-        back.
+        Dollars per unit, GST included. Fit-out rates are for a mid finish; Materials › Finish scales them. Lines built up from what they are made of are priced from their trade’s
+        prices instead of a rate. A change applies to this project only, and Undo takes it back.
       </p>
       <div className="cr-tools">
         <label className="check">
@@ -1049,8 +1153,10 @@ export function RatesSection() {
         const n = changedIn(g)
         if (onlyChanged && n === 0) return null
         const on = onlyChanged || open.includes(g.id)
+        const count = g.rates.length + g.prices.length + g.extras.length
+        const noun = g.prices.length ? 'price' : 'rate'
         return (
-          <div key={g.id} className={`cr-group${on ? ' open' : ''}`}>
+          <div key={g.id} id={groupId(g.id)} className={`cr-group${on ? ' open' : ''}`}>
             <button
               className="cr-gh"
               aria-expanded={on}
@@ -1059,7 +1165,7 @@ export function RatesSection() {
             >
               <Icon name="chevR" size={14} />
               <span>{g.label}</span>
-              <span className="cr-count">{n > 0 ? `${n} changed` : `${g.rates.length + g.extras.length} ${g.rates.length + g.extras.length === 1 ? 'rate' : 'rates'}`}</span>
+              <span className="cr-count">{n > 0 ? `${n} changed` : `${count} ${count === 1 ? noun : `${noun}s`}`}</span>
             </button>
             {on && (
               <div className="cr-lines">
@@ -1074,8 +1180,25 @@ export function RatesSection() {
                       unit={r.unit === 'item' ? '' : r.unit === 'each' ? 'each' : r.unit === 'room' ? 'a room' : `/${r.unit === 'm² face' ? 'm² of face' : r.unit}`}
                       value={rateFor(data, r.id)}
                       start={r.rate}
-                      source={r.source}
+                      source={BUILT_RATES.has(r.id) ? `Your own rate, used in place of the prices of what it’s made of. Reset it to price the line from materials. ${r.source}` : r.source}
                       onCommit={v => setRate(r.id, v)}
+                    />
+                  ))}
+                {g.prices
+                  .filter(p => !onlyChanged || changedPrice(p))
+                  .map(p => (
+                    <RateRow
+                      key={p.id}
+                      id={`price-${p.id}`}
+                      label={`${p.label}${p.kind === 'labour' ? ' (labour)' : ''}${p.finish ? ' (mid finish)' : ''}`}
+                      unit={priceUnit(p)}
+                      percent={p.unit === 'share'}
+                      cents
+                      value={priceFor(data, p.id)}
+                      start={p.price}
+                      source={p.source}
+                      word="price"
+                      onCommit={v => setPrice(p, v)}
                     />
                   ))}
                 {g.extras
@@ -1092,6 +1215,8 @@ export function RatesSection() {
   )
 }
 
+const groupId = (id: string) => `rates-${id.replace(':', '-')}`
+
 function setRate(id: RateId, v: number) {
   commit(x => {
     const rates = { ...x.rates }
@@ -1099,6 +1224,17 @@ function setRate(id: RateId, v: number) {
     if (Math.abs(v - start) < 1e-9) delete rates[id]
     else rates[id] = v
     return { ...x, rates }
+  })
+}
+
+/** Change a price for this project; back at its starting price, it's no longer kept. */
+function setPrice(p: Pick<StartingPrice, 'id' | 'price'>, v: number) {
+  commit(x => {
+    const prices = { ...x.prices }
+    if (Math.abs(v - p.price) < 1e-9) delete prices[p.id]
+    else prices[p.id] = v
+    const { prices: _, ...rest } = x
+    return Object.keys(prices).length ? { ...rest, prices } : rest
   })
 }
 
@@ -1113,6 +1249,8 @@ function RateRow({
   start,
   source,
   percent = false,
+  cents = false,
+  word = 'rate',
   onCommit,
 }: {
   id?: string
@@ -1123,6 +1261,10 @@ function RateRow({
   start: number
   source: string
   percent?: boolean
+  /** Its starting value is shown to the cent where it has cents: a price of $0.45. */
+  cents?: boolean
+  /** What it is, in its reset button's words: the starting rate, or the starting price. */
+  word?: 'rate' | 'price'
   onCommit: (v: number) => void
 }) {
   const shown = percent ? String(Number((value * 100).toFixed(2))) : String(Math.round(value * 100) / 100)
@@ -1162,8 +1304,9 @@ function RateRow({
         </span>
       </label>
       {changed && (
-        <button className="cr-reset" onClick={() => onCommit(start)} title="Back to the starting rate" aria-label={`Reset ${label} to the starting rate`}>
-          <Icon name="rotate" size={13} /> {percent ? `${Number((start * 100).toFixed(2))}%` : money(start)}
+        <button className="cr-reset" onClick={() => onCommit(start)} title={`Back to the starting ${word}`} aria-label={`Reset ${label} to the starting ${word}`}>
+          <Icon name="rotate" size={13} /> {word === 'price' && 'Starting price '}
+          {percent ? `${Number((start * 100).toFixed(2))}%` : cents && Math.round(start) !== start ? `$${start.toFixed(2)}` : money(start)}
         </button>
       )}
       <p className="muted small">{source}</p>
@@ -1178,6 +1321,11 @@ export function AboutCostsSection() {
       <p className="small">
         Each line is a quantity measured from the design, times a rate. The quantities are the ones the rest of the app shows (floor area, cut and fill, retaining wall faces,
         the roof’s sloping area), so they change as the design does. A quote replaces its line’s estimate.
+      </p>
+      <p className="small">
+        Some lines are built up from what they are made of instead: the outside walls, for one, count the bricks, mortar, ties, lintels and laying (or the boards, paint and
+        carpenter) their area needs, each with its waste, and the labour to put them in. Open one in the estimate to see them, and change any price in More › Rates. A
+        rate you changed for such a line before it was built up is kept, and the line says so.
       </p>
       <p className="small">
         A builder adds a margin for overheads and profit on the building work. Building it yourself leaves that out, adds the owner-builder permit and course, and shows how much
@@ -1210,7 +1358,7 @@ export function AboutCostsSection() {
       <h3>Sources</h3>
       <p className="small">Starting rates are rough figures for NSW as at {RATES_AS_AT}, GST included. Where a public guide gave a range, Rates names it and the rate sits in or near it. Fixed prices such as fees and the owner-builder permit are as published. The rest say plainly that they are rough. In December 2026 the lines were checked one by one against what each trade charges, and several were corrected. Replace them with quotes as you get them.</p>
       <ul className="costs-sources">
-        {SOURCES.map(s => (
+        {[...SOURCES, ...PRICE_SOURCES].map(s => (
           <li key={s.url}>
             <a href={s.url} target="_blank" rel="noreferrer noopener">
               {s.label}
