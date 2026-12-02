@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Vec2 } from '../lib/geom'
 import type { Heightfield } from '../lib/terrain'
+import { useOnline } from '../offline/state'
 import { projectsNow } from '../projects/session'
 import type { SheetAerial } from '../share/plans'
 import { boxOfGrid, ensureGroundPhoto, fadedJpeg, photoPlan, useGroundPhoto, type ShownPhoto } from './groundPhoto'
@@ -14,10 +15,12 @@ export function useAerialGround(origin: Vec2 | undefined, grid: Heightfield | un
   const place = useMap(s => s.place)
   const photo = useGroundPhoto(s => s.photo)
   const want = useMemo(() => (on && place && origin && grid ? { place, origin, box: boxOfGrid(grid), key: photoPlan(place, origin, boxOfGrid(grid)).key } : null), [on, place, origin, grid])
+  // Asked again when the browser comes back online, in case it failed while offline.
+  const online = useOnline()
   useEffect(() => {
     const id = projectsNow().currentId
     if (want && id) void ensureGroundPhoto(id, want.place, want.origin, want.box)
-  }, [want])
+  }, [want, online])
   return want && photo?.key === want.key ? photo : null
 }
 

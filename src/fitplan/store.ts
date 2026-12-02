@@ -1,15 +1,20 @@
 // Fit a builder's plan: the steps (open the PDF, pick the floor plan page, the scale, the
 // outline), putting the house on the block as one undo step, the best spot as drawn and
 // mirrored, and what the siting report needs. The PDF and its pictures live only for this visit;
-// the plan's name and source, typed by the person, are kept per project in this browser so the
-// report can say where the plan came from later.
+// the plan's name and source, typed by the person, are kept per project in this browser
+// (./fitInfo.ts) so the report can say where the plan came from later.
 
 import { create } from 'zustand'
 import type { Vec2 } from '../lib/geom'
 import { signedArea } from '../lib/geom'
+import type { Survey } from '../lib/survey'
 import { navigate } from '../nav/router'
 import { addOptions, dropOptions } from '../options/store'
+import type { Plan } from '../plan/model'
+import type { HouseMove, SiteFrame } from '../plan/moveHouse'
+import { undoToastFor } from '../plan/editActions'
 import { usePlan } from '../plan/store'
+import { moveHouseTo, sayKept } from '../components/houseMove'
 import { projectsNow } from '../projects/session'
 import { currentSite } from '../safety/flows'
 import { planLine } from '../safety/review'
@@ -17,12 +22,13 @@ import { askReview, showToast } from '../safety/store'
 import { projectThumbnail } from '../projects/summary'
 import { goGround } from '../shell/parts'
 import { hasHouse, placeStarter, type StarterMode } from '../starters/place'
+import { keepFitInfo, readFitInfos } from './fitInfo'
 import { fitHouse, flipHouse, outlineInMetres, turnHouseQuarter } from './house'
 import { readOutlines, type OutlineReading } from './outline'
 import { openPlanPdf, readPlanPage, type PlanPage, type PlanPdf } from './pdf'
 import type { FitInfo } from './report'
 import { pointsScale, readTitle, scaleLine, titleScale, type PlanScale, type TitleScale } from './scale'
-import { findFitSpots, fitSpotName, fitSpotPlan, type FitSearch, type FitSearchInput, type FitSpot } from './spots'
+import { findFitSpots, fitSpotMove, fitSpotName, type FitSearch, type FitSearchInput, type FitSpot } from './spots'
 
 export type FitMode = 'view' | 'trace' | 'measure'
 
@@ -50,8 +56,21 @@ export interface FitState {
   /** The plan fitted on this project, for its card and the report; null when none. */
   fitted: FitInfo | null
   fittedProject: string | null
-  search: { running: boolean; progress: number; result: FitSearch | null; plan: unknown }
+  search: FitSearchState
 }
+
+/** The last best-spot search, and what it was for: the project, its block and the house. */
+export interface FitSearchState {
+  running: boolean
+  progress: number
+  result: FitSearch | null
+  plan: Plan | null
+  project: string | null
+  /** The block searched (fitBlockKey). */
+  block: string
+}
+
+const NO_SEARCH: FitSearchState = { running: false, progress: 0, result: null, plan: null, project: null, block: '' }
 
 const NO_TITLE: TitleScale = { scale: null, paper: null }
 
@@ -73,49 +92,38 @@ export const useFit = create<FitState>(() => ({
   measure: [],
   fitted: null,
   fittedProject: null,
-  search: { running: false, progress: 0, result: null, plan: null },
+  search: NO_SEARCH,
 }))
 
 const set = useFit.setState
 const get = useFit.getState
-
-// The plan's name and source, kept per project in this browser.
-const PREF = 'fit-builders-plan-v1'
-
-function readKept(): Record<string, FitInfo> {
-  try {
-    const v = JSON.parse(localStorage.getItem(PREF) ?? '{}')
-    return v && typeof v === 'object' ? v : {}
-  } catch {
-    return {}
-  }
-}
-
-function keep(project: string, info: FitInfo) {
-  try {
-    localStorage.setItem(PREF, JSON.stringify({ ...readKept(), [project]: info }))
-  } catch {
-    // Not kept; the card still shows it for this visit.
-  }
-}
 
 /** The plan fitted on this project, if any (this browser's record). */
 export function fittedFor(project: string | null): FitInfo | null {
   if (!project) return null
   const s = get()
   if (s.fittedProject === project && s.fitted) return s.fitted
-  return readKept()[project] ?? null
+  return readFitInfos()[project] ?? null
+}
+
+const freePdf = (pdf: PlanPdf | null) => {
+  for (const p of pdf?.pages ?? []) URL.revokeObjectURL(p.url)
 }
 
 function freePictures() {
   const { pdf, page } = get()
-  for (const p of pdf?.pages ?? []) URL.revokeObjectURL(p.url)
+  freePdf(pdf)
   if (page) URL.revokeObjectURL(page.url)
 }
+
+// Opening a PDF and reading a page each take a moment. One started since (another PDF dropped
+// in, or the sheet closed) makes what an earlier one finds stale: it's dropped, its pictures freed.
+let reading = 0
 
 export const openFitSheet = () => set({ open: true, error: null })
 
 export function closeFitSheet() {
+  reading++
   freePictures()
   set({ open: false, busy: null, error: null, pdf: null, page: null, readings: [], traced: [], traceDone: false, mode: 'view', measure: [], scale: null, title: NO_TITLE })
 }
@@ -130,15 +138,17 @@ export function nameFromFile(file: string): string {
 
 /** Open a PDF: pictures of its pages, the floor plan page picked if one says it is. */
 export async function chooseFile(file: File) {
+  const me = ++reading
   freePictures()
   set({ busy: 'Opening the PDF…', error: null, pdf: null, page: null, readings: [], traced: [], traceDone: false, mode: 'view', measure: [], scale: null })
   try {
     const pdf = await openPlanPdf(file)
+    if (me !== reading) return freePdf(pdf)
     set({ pdf, busy: null, name: get().name || nameFromFile(file.name) })
     const floor = pdf.pages.find(p => p.floorPlan) ?? (pdf.pages.length === 1 ? pdf.pages[0] : null)
     if (floor) await pickPage(floor.page)
   } catch (e) {
-    set({ busy: null, error: (e as Error)?.message ? `That PDF couldn’t be read: ${(e as Error).message}` : 'That PDF couldn’t be read.' })
+    if (me === reading) set({ busy: null, error: (e as Error)?.message ? `That PDF couldn’t be read: ${(e as Error).message}` : 'That PDF couldn’t be read.' })
   }
 }
 
@@ -146,17 +156,19 @@ export async function chooseFile(file: File) {
 export async function pickPage(n: number) {
   const pdf = get().pdf
   if (!pdf) return
+  const me = ++reading
   const old = get().page
   set({ busy: 'Reading the page…', error: null, readings: [], pick: 0, traced: [], traceDone: false, mode: 'view', measure: [] })
   try {
     const page = await readPlanPage(pdf, n)
+    if (me !== reading) return URL.revokeObjectURL(page.url)
     if (old) URL.revokeObjectURL(old.url)
     const title = readTitle(page.vector.texts.map(t => t.str))
     const scale = titleScale(title, page.vector)
     set({ page, title, scale, busy: scale ? 'Reading the outline…' : null, mode: scale ? 'view' : 'measure' })
     if (scale) await readNow()
   } catch (e) {
-    set({ busy: null, error: (e as Error)?.message || 'That page couldn’t be read.' })
+    if (me === reading) set({ busy: null, error: (e as Error)?.message || 'That page couldn’t be read.' })
   }
 }
 
@@ -166,6 +178,8 @@ async function readNow() {
   if (!page || !scale) return
   set({ busy: 'Reading the outline…' })
   await new Promise(r => setTimeout(r, 30))
+  // Another page (or PDF) since: its own reading follows.
+  if (get().page !== page) return
   try {
     const readings = readOutlines(page.vector, { metresPerPoint: scale.metresPerPoint })
     set({ readings, pick: 0, busy: null, mode: readings.length ? 'view' : 'trace' })
@@ -291,8 +305,8 @@ export async function placeOutline(): Promise<boolean> {
   if (after === before) return false
   const info: FitInfo = { name: s.name.trim(), source: s.source.trim(), scale: scaleLine(s.scale), area: Math.round(Math.abs(signedArea(metres)) * 10) / 10 }
   const project = projectsNow().currentId
-  if (project) keep(project, info)
-  set({ fitted: info, fittedProject: project, search: { running: false, progress: 0, result: null, plan: null } })
+  if (project) keepFitInfo(project, info)
+  set({ fitted: info, fittedProject: project, search: NO_SEARCH })
   closeFitSheet()
   navigate({ kind: 'app', area: 'design', tab: 'plan', view: 'plan', level: placed.level })
   st.setActiveLevel(placed.level)
@@ -316,16 +330,34 @@ export function flipFitted() {
   const st = usePlan.getState()
   if (!st.plan || !hasHouse(st.plan)) return
   st.commit(flipHouse)
-  showToast({ text: 'Flipped the house left to right, where it stands.', undo: () => usePlan.getState().undo() })
+  // Its Undo undoes the flip only: the toast goes once anything else changes the plan.
+  undoToastFor('Flipped the house left to right, where it stands.')
 }
 
-/** Turn the house a quarter turn clockwise where it stands: one undo step. */
-export function turnFitted() {
+/** Turn the house a quarter turn clockwise where it stands, with what belongs with it: one undo step. */
+export function turnFitted(site: SiteFrame) {
   const st = usePlan.getState()
   if (!st.plan || !hasHouse(st.plan)) return
-  st.commit(turnHouseQuarter)
+  const kept = moveHouseTo(p => turnHouseQuarter(p).placement, site)
   st.requestFit('house')
-  showToast({ text: 'Turned the house a quarter turn clockwise.', undo: () => usePlan.getState().undo() })
+  // A driveway that couldn't follow has its own note, with Undo.
+  if (kept.length) return
+  undoToastFor('Turned the house a quarter turn clockwise.')
+}
+
+/** The house's walls as searched, to tell whether a search's spots are still for it. */
+const wallsKey = (p: Plan | null | undefined) => (p ? JSON.stringify(p.walls.map(w => [w.a, w.b, w.level])) : '')
+
+/** The block a search is for: its survey's origin and boundary (a replaced survey is another block). */
+export const fitBlockKey = (survey: Pick<Survey, 'origin' | 'boundary'>) => JSON.stringify([survey.origin, survey.boundary])
+
+/**
+ * The last search's spots, when they're for this project, its block as it is and the house's
+ * walls as they are (moving or turning the house keeps them: that's what they're about); else null.
+ */
+export function freshFitSearch(search: FitSearchState, project: string | null, plan: Plan, survey: Pick<Survey, 'origin' | 'boundary'>): FitSearch | null {
+  if (!search.result || search.project !== project || search.block !== fitBlockKey(survey)) return null
+  return wallsKey(search.plan) === wallsKey(plan) ? search.result : null
 }
 
 let run = 0
@@ -333,15 +365,16 @@ let run = 0
 /** Find the best spots for the house as drawn and mirrored. */
 export async function searchFitted(input: FitSearchInput) {
   const me = ++run
-  set({ search: { running: true, progress: 0, result: null, plan: input.plan } })
+  const about = { plan: input.plan, project: projectsNow().currentId, block: fitBlockKey(input.survey) }
+  set({ search: { ...about, running: true, progress: 0, result: null } })
   try {
     const result = await findFitSpots(input, { onProgress: p => me === run && set({ search: { ...get().search, progress: p } }), cancelled: () => me !== run })
     if (me !== run) return
-    set({ search: { running: false, progress: 1, result, plan: input.plan } })
+    set({ search: { ...about, running: false, progress: 1, result } })
     if (!result) showToast({ text: 'There’s no house outline to search with.', error: true })
   } catch (e) {
     if (me === run) {
-      set({ search: { running: false, progress: 0, result: null, plan: null } })
+      set({ search: NO_SEARCH })
       showToast({ text: (e as Error)?.message || 'The search didn’t work.', error: true })
     }
   }
@@ -352,9 +385,9 @@ export function cancelFitSearch() {
   set({ search: { ...get().search, running: false, progress: 0 } })
 }
 
-/** Save spots as design options, without opening any; Undo on the toast takes them out. */
-export async function saveFitSpots(plan: Parameters<typeof fitSpotPlan>[0], spots: FitSpot[]): Promise<string[]> {
-  const ids = await addOptions(spots.map((s, i) => ({ name: fitSpotName(i, s), plan: fitSpotPlan(plan, s) })))
+/** Save spots as design options (with what belongs with the house, as Move the house here takes it), without opening any; Undo on the toast takes them out. */
+export async function saveFitSpots(plan: Plan, spots: FitSpot[], site: SiteFrame): Promise<string[]> {
+  const ids = await addOptions(spots.map((s, i) => ({ name: fitSpotName(i, s), plan: fitSpotMove(plan, s, site).plan })))
   const left = spots.length - ids.length
   showToast({
     text: !ids.length
@@ -365,8 +398,14 @@ export async function saveFitSpots(plan: Parameters<typeof fitSpotPlan>[0], spot
   return ids
 }
 
-/** Move the house to a spot (mirrored first when it's the mirrored house's): one undo step. */
-export function moveToFitSpot(s: FitSpot) {
-  usePlan.getState().commit(p => fitSpotPlan(p, s))
+/** Move the house to a spot (mirrored first when it's the mirrored house's), with what belongs with it: one undo step. */
+export function moveToFitSpot(s: FitSpot, site: SiteFrame) {
+  let kept: HouseMove['kept'] = []
+  usePlan.getState().commit(p => {
+    const m = fitSpotMove(p, s, site)
+    kept = m.kept
+    return m.plan
+  })
+  sayKept(kept)
   usePlan.getState().requestFit('house')
 }

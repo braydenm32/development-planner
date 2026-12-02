@@ -27,7 +27,7 @@ import { LotSearch } from './LotSearch'
 import { StateGround } from './StateGround'
 import { PLANNING_CREDIT, type Lot } from './services'
 import { adjustPlace, placeOnLot, refreshPlanning, removePlace, setMapOptions, useMap, type SurveyOutline } from './store'
-import { fitWords, pointWord } from './words'
+import { fitWords, pointWord, titleCase } from './words'
 
 /** Wollongong, where the app starts looking. */
 const START: MapViewState = { center: [150.8931, -34.4248], zoom: 15 }
@@ -348,5 +348,3 @@ function Planning({ place }: { place: MapPlace }) {
     </section>
   )
 }
-
-const titleCase = (s: string) => s.toLowerCase().replace(/\b([a-z])/g, c => c.toUpperCase())

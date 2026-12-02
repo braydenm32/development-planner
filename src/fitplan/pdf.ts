@@ -25,8 +25,6 @@ export interface PlanPage {
   page: number
   /** The page drawn large (object URL), unturned so it lines up with the line work. */
   url: string
-  /** Pixels of the picture per page point. */
-  pxPerPoint: number
   vector: VectorPage
 }
 
@@ -44,7 +42,8 @@ async function open(bytes: Uint8Array) {
   return { lib, task, doc: (await task.promise) as Doc }
 }
 
-async function draw(page: Awaited<ReturnType<Doc['getPage']>>, longPx: number): Promise<{ url: string; scale: number }> {
+/** The page drawn as a picture, its longest side `longPx`: an object URL. */
+async function draw(page: Awaited<ReturnType<Doc['getPage']>>, longPx: number): Promise<string> {
   const view = page.view
   const scale = longPx / Math.max(view[2] - view[0], view[3] - view[1])
   const viewport = page.getViewport({ scale, rotation: 0 })
@@ -53,7 +52,7 @@ async function draw(page: Awaited<ReturnType<Doc['getPage']>>, longPx: number): 
   canvas.height = Math.round(viewport.height)
   await page.render({ canvas, viewport, background: '#ffffff' }).promise
   const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The page could not be drawn.'))), 'image/png'))
-  return { url: URL.createObjectURL(blob), scale: canvas.width / (view[2] - view[0]) }
+  return URL.createObjectURL(blob)
 }
 
 /** What a title block calls its drawing: "Drawing title: Floor Plan". */
@@ -73,7 +72,7 @@ export async function openPlanPdf(file: File): Promise<PlanPdf> {
     const pages: PageThumb[] = []
     for (let n = 1; n <= Math.min(doc.numPages, MAX_PAGES); n++) {
       const page = await doc.getPage(n)
-      const { url } = await draw(page, THUMB_PX)
+      const url = await draw(page, THUMB_PX)
       const words = ((await page.getTextContent()).items as { str?: string }[]).map(i => i.str ?? '').filter(Boolean)
       const title = drawingTitle(words)
       pages.push({ page: n, url, title, floorPlan: isFloorPlanTitle(title) })
@@ -90,12 +89,12 @@ export async function readPlanPage(pdf: PlanPdf, n: number): Promise<PlanPage> {
   try {
     const page = await doc.getPage(n)
     const view = page.view
-    const { url, scale } = await draw(page, PAGE_PX)
+    const url = await draw(page, PAGE_PX)
     const content = await page.getTextContent()
     const ops = await page.getOperatorList()
     const { paths, imageCover } = pathsFromOps(ops.fnArray, ops.argsArray, lib.OPS as unknown as OpCodes, view)
     const vector: VectorPage = { width: view[2] - view[0], height: view[3] - view[1], texts: textsFromItems(content.items as unknown[], view), paths, imageCover }
-    return { page: n, url, pxPerPoint: scale, vector }
+    return { page: n, url, vector }
   } finally {
     void task.destroy()
   }

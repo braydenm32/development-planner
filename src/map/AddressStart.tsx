@@ -29,13 +29,12 @@ export function AddressStart({ into }: { into: 'new' | 'current' }) {
       {view && (
         <>
           <MapPicker view={view} onView={setView} lots={found} selected={picked?.id ?? null} onPick={pick} height={240} />
-          {picked ? (
+          {/* The map shows only once a lot is found, and that lot is picked: there's always one. */}
+          {picked && (
             <div className="map-picked">
               <b>{picked.label}</b>
               <StateGround key={picked.id} lot={picked} into={into} buttonClass="st-btn primary" ask={false} />
             </div>
-          ) : (
-            <p className="st-note">Tap your lot on the map to pick it.</p>
           )}
         </>
       )}
