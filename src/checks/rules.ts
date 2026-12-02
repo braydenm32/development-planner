@@ -163,13 +163,13 @@ const dist = (d: number) => (d >= 0 ? m(d) : `${m(-d)} over`)
 /** "1.20 m to the west side", or "0.40 m over the west side" where the house goes past it. */
 const toEdge = (d: number, e: Edge | null | undefined) => `${dist(d)}${d >= 0 ? ' to' : ''} the ${e?.label.toLowerCase()}`
 
-/** Pass when `value` is at least `min` (or at most, with `max`). */
 /** "1 storey", or "1 storey (2 levels)" when some levels sit beside each other rather than stacked. */
 const storeysText = (ms: Measures) =>
   `${ms.storeys} storey${ms.storeys === 1 ? '' : 's'}${ms.levels > ms.storeys ? ` (${ms.levels} levels)` : ''}`
 const STOREYS_NOTE =
   'Counts the levels stacked over any one point, so split levels side by side on a slope are one storey. A basement counts as a storey; the upper floor is the levels that sit over a lower one.'
 
+/** Pass when `value` is at least `min` (or at most, with `max`). */
 const atLeast = (value: number, min: number): CheckStatus => (value + 1e-6 >= min ? 'pass' : 'fail')
 const atMost = (value: number, max: number): CheckStatus => (value <= max + 1e-6 ? 'pass' : 'fail')
 
@@ -623,7 +623,6 @@ function worstCutWords(e: EarthNumbers): string {
 // ---------------------------------------------------------------------------
 // A council's LEP and DCP (DA), from its data table in ./councils
 
-/** A small number as the limits write it: 6, 5.5, 0.9. */
 /** Housing Code cl 3.30: retaining walls at least this far apart (m). */
 export const CDC_WALL_SPACING = 2
 /** Walls closer than this (m) touch: a corner or a T, one wall bent, not two walls side by side. */
@@ -643,11 +642,6 @@ function segGap(a: Vec2, b: Vec2, c: Vec2, d: Vec2): number {
   return Math.min(to(a, c, d), to(b, c, d), to(c, a, b), to(d, a, b))
 }
 
-/**
- * hc-retaining-gap: the Housing Code's walls at least 2 m apart (cl 3.30), for walls side by side
- * (tiered down a slope, say). Walls that touch are one wall turning a corner, so they don't count.
- * Walls are named as Design › Ground › Retaining walls lists them ("West wall by Living"), the one naming scheme.
- */
 /** The drawn retaining walls with the implied ones: what the retaining wall rows measure. */
 const allWalls = (ms: Measures): WallNumbers[] => [...ms.walls, ...ms.implied]
 
@@ -749,6 +743,11 @@ export function wallChains(walls: Pick<WallNumbers, 'a' | 'b'>[]): number[] {
   return walls.map((_, i) => root(i))
 }
 
+/**
+ * hc-retaining-gap: the Housing Code's walls at least 2 m apart (cl 3.30), for walls side by side
+ * (tiered down a slope, say). Walls that touch are one wall turning a corner, so they don't count.
+ * Walls are named as Design › Ground › Retaining walls lists them ("West wall by Living"), the one naming scheme.
+ */
 function wallSpacing(ms: Measures): CheckResult {
   const close: { i: number; j: number; gap: number }[] = []
   const chains = wallChains(ms.walls)
@@ -799,6 +798,7 @@ function wallSpacing(ms: Measures): CheckResult {
   }
 }
 
+/** A small number as the limits write it: 6, 5.5, 0.9. */
 const num = (v: number) => `${v}`
 /** A height as the limits write it: 600 mm, 1 m. */
 const len = (v: number) => (v < 1 ? `${Math.round(v * 1000)} mm` : `${v} m`)
