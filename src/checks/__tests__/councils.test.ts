@@ -14,7 +14,9 @@ import { garageFloor } from '../../plan/__tests__/fixtures'
 import { normalizePlan } from '../../plan/model'
 import { readFileSync } from 'node:fs'
 import { usePlan } from '../../plan/store'
-import { DEFAULT_LOCATION, locationOf } from '../../sun/location'
+import { DEFAULT_LOCATION, locationOf, mgaConvergence } from '../../sun/location'
+import type { ShadowDiagram } from '../../sun/facts'
+import { shadowNotes } from '../../sun/sheet'
 import { setCouncil } from '../settings'
 
 /** Every rule source in a table, with where it sits. */
@@ -115,6 +117,26 @@ describe('the sun follows the council', () => {
     usePlan.getState().load({ ...placed(), location: { lat: -33.87, lon: 151.21, place: 'Sydney' } })
     setCouncil('wollongong', true)
     expect(plan().location?.place).toBe('Sydney')
+  })
+  it('works the MGA north turn out again for the new town, and says the turn the shadows use', () => {
+    usePlan.getState().load(placed())
+    setCouncil('wollongong', true)
+    // The survey's north set as MGA grid north in Site › Sun, at Wollongong.
+    usePlan.getState().load({ ...plan(), location: { ...plan().location!, trueNorth: -1.19 } })
+    setCouncil('blue-mountains', true)
+    const l = plan().location!
+    expect(l.place).toBe('Blue Mountains (Katoomba)')
+    expect(l.trueNorth).toBe(-Number(mgaConvergence(l.lat, l.lon).toFixed(2)))
+    expect(l.trueNorth).toBe(-1.49)
+    const note = (location: typeof l) => shadowNotes({ location, date: { year: 2026, month: 6, day: 21 }, shadows: [] } as unknown as ShadowDiagram)[1]
+    expect(note(l)).toBe('North is the survey’s north, turned 1.5° from MGA grid north to true north.')
+    // A project saved with the old town's turn says the turn its shadows were drawn with.
+    expect(note({ ...l, trueNorth: -1.19 })).toBe('North is the survey’s north, turned 1.2° from MGA grid north to true north.')
+    // Without the MGA turn, none is added.
+    usePlan.getState().load(placed())
+    setCouncil('wollongong', true)
+    setCouncil('kiama', true)
+    expect(plan().location?.trueNorth).toBeUndefined()
   })
   it('a project saved with a council on and no place reads the council’s town', () => {
     expect(locationOf({ checks: { pathway: 'da', battleAxe: false, councils: { wollongong: true } } }).place).toBe('Wollongong')
