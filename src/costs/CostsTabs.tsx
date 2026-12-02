@@ -1354,7 +1354,10 @@ export function AboutCostsSection() {
         course. The permit is {money(OWNER_BUILDER.permitFee)} for a year from July 2026. Checked on nsw.gov.au in November 2026.
       </p>
       <h3>Not included</h3>
-      <p className="small">The land and stamp duty, water and sewer contributions, contributions the app has no figure for, heating and cooling, window coverings, furniture, a pool, and anything not drawn.</p>
+      <p className="small">
+        The land and stamp duty, water and sewer contributions, contributions the app has no figure for, furniture, a pool, and anything not drawn. Heating and cooling and window
+        coverings are included, as rough allowances on lines of their own, until you draw the air conditioners or replace them with quotes.
+      </p>
       <h3>Sources</h3>
       <p className="small">Starting rates are rough figures for NSW as at {RATES_AS_AT}, GST included. Where a public guide gave a range, Rates names it and the rate sits in or near it. Fixed prices such as fees and the owner-builder permit are as published. The rest say plainly that they are rough. In December 2026 the lines were checked one by one against what each trade charges, and several were corrected. Replace them with quotes as you get them.</p>
       <ul className="costs-sources">
