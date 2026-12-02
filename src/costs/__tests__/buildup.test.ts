@@ -53,7 +53,7 @@ const amountOf = (l: CostLine, priceId: string) => l.parts!.filter(c => c.priceI
 describe('the registry', () => {
   it('has every trade the brief names, each in its own file, the others not built yet', () => {
     expect(TRADES.map(t => t.id).sort()).toEqual(['cladding', 'frame', 'linings', 'openings', 'roof', 'slab', 'wetrooms'])
-    for (const t of TRADES.filter(t => t.id !== 'cladding')) {
+    for (const t of TRADES.filter(t => !['cladding', 'wetrooms'].includes(t.id))) {
       expect(t.rates, t.id).toEqual([])
       expect(t.prices, t.id).toEqual([])
     }
@@ -87,6 +87,8 @@ function nameOf(url: string): string {
   if (url.includes('whatsthedamage')) return 'What’s the Damage'
   if (url.includes('jameshardie')) return 'James Hardie'
   if (url.includes('airtasker')) return 'Airtasker'
+  if (url.includes('archipro')) return 'ArchiPro'
+  if (url.includes('bunnings')) return 'Bunnings'
   return url
 }
 
@@ -237,7 +239,8 @@ describe('nothing else moves', () => {
     const example = parseProjectFile(exampleProjectText())
     for (const plan of [example.plan, house(), house(0.3)]) {
       const flat = designQuantities(plan, null, [])
-      const q = { ...flat, takeoff: takeoffsFor(plan, flat) }
+      // The walls' take-off alone: the other trades' lines move with theirs (their own tests).
+      const q = { ...flat, takeoff: { cladding: takeoffsFor(plan, flat).cladding } }
       for (const choice of ['brick', 'weatherboard', 'fibre-cement', 'double-brick'])
         for (const who of ['builder', 'owner'] as const) {
           const data = { ...walls(choice), who }

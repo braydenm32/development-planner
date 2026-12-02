@@ -13,6 +13,8 @@ import type { CostsData, Quote, Who } from './model'
 import { BALUSTRADE_OVER } from '../plan/quantities'
 import { tradeOf, type Component } from './buildup'
 import { priceFor, priceInfo, type TradeId } from './prices'
+import { assumedNote, tiledFloors } from './buildup/wetrooms'
+import type { WetroomsTakeoff } from './takeoff/wetrooms'
 import { CHOICE_GROUPS, CHOICES, choiceRate, finishFactor, finishGuide, finishLevel, GROUPS, HOUSE_GROUPS, MASONRY_CHOICE, RANGE, rateInfo, STAIR_FULL_FLIGHT, STAIR_LEAST_RISE, WORKS_GROUPS, type ChoiceGroup, type FinishLevel, type GroupId, type RateId, type Unit } from './rates'
 
 /** What a line measures, to point out on the plan. */
@@ -504,11 +506,15 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   // Spaces with no room in them yet have a floor to finish too.
   const spare = q.unroomed?.count ? q.unroomed : null
   const spaces = spare ? `${plural(spare.count, 'space')} with no room yet` : ''
-  add('floor-finishes', 'floor-finishes', q.finishes.area + (spare?.area ?? 0), {
+  // The bathrooms, toilets and laundries built up from their fit-out have their floors tiled there.
+  const wetTakeoff = q.takeoff?.wetrooms as WetroomsTakeoff | null | undefined
+  const tiled = tiledFloors(wetTakeoff, data)
+  const tiledWords = tiled.count ? ` and the ${tiled.count === 1 ? 'wet room' : `${tiled.count} wet rooms`} tiled on ${tiled.count === 1 ? 'its' : 'their'} own line` : ''
+  add('floor-finishes', 'floor-finishes', (tiled.count ? Math.max(0, q.finishes.area - tiled.area) : q.finishes.area) + (spare?.area ?? 0), {
     label: 'Floor finishes',
-    from: q.finishes.count ? `Rooms, except a garage${spare ? `, and ${spaces}` : ''}` : spare ? cap(spaces) : 'From Rooms & areas',
+    from: q.finishes.count ? `Rooms, except a garage${tiledWords}${spare ? `, and ${spaces}` : ''}` : spare ? cap(spaces) : 'From Rooms & areas',
     dp: 2,
-    target: { kind: 'rooms', ids: q.finishes.ids },
+    target: { kind: 'rooms', ids: tiled.count ? q.finishes.ids.filter(id => !tiled.ids.includes(id)) : q.finishes.ids },
     at: 'design/more/rooms',
     missing: q.finishes.count || spare ? null : 'No rooms yet',
   })
@@ -519,9 +525,10 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     if (!c.count) continue
     wetIds.push(...c.ids)
     wetCount += c.count
+    const assumed = data.rates[w.id] === undefined ? assumedNote(wetTakeoff, w.id) : ''
     add(w.id, w.id, c.count, {
       label: cap(c.count === 1 ? w.label : w.plural),
-      from: c.count === 1 ? `${c.names[0]}, ${c.area.toFixed(2)} m²` : listOf(c.names),
+      from: `${c.count === 1 ? `${c.names[0]}, ${c.area.toFixed(2)} m²` : listOf(c.names)}${assumed ? `; ${assumed}` : ''}`,
       target: { kind: 'rooms', ids: c.ids },
       at: 'design/more/rooms',
     })

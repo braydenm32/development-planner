@@ -73,4 +73,8 @@ export const PRICE_SOURCES: { label: string; url: string }[] = [
   { label: 'Painter costs, Sydney (What’s the Damage)', url: 'https://whatsthedamage.com.au/painter-cost-sydney/' },
   { label: 'Rendering costs (What’s the Damage)', url: 'https://whatsthedamage.com.au/rendering-cost/' },
   { label: 'Insulation costs (What’s the Damage)', url: 'https://whatsthedamage.com.au/insulation-cost/' },
+  { label: 'Tiling costs, Sydney (What’s the Damage)', url: 'https://whatsthedamage.com.au/tiling-cost-sydney/' },
+  { label: 'Bathroom renovation costs (What’s the Damage)', url: 'https://whatsthedamage.com.au/bathroom-renovation-cost/' },
+  { label: 'The cost of replacing bathroom taps in Australia (ArchiPro, 2022)', url: 'https://archipro.com.au/article/the-cost-of-replacing-bathroom-taps-in-australia' },
+  { label: 'Milena SOLO 45 L poly laundry trough and cabinet (Bunnings)', url: 'https://www.bunnings.com.au/milena-solo-45l-poly-laundry-trough-and-poly-cabinet_p5142378' },
 ]
