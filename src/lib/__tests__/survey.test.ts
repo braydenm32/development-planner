@@ -33,6 +33,13 @@ describe('parseDxf', () => {
     expect(() => parseDxf('hello\nworld\n')).toThrow(/doesn’t read as a DXF.*Ask your surveyor/)
   })
 
+  it('reads a file with blank lines after its end marker', () => {
+    const file = dxf([point('P', [1, 2, 3])])
+    for (const end of ['\n', '\n\n', '\r\n\r\n', '\n  \n']) {
+      expect(parseDxf(file + end).entities).toEqual([{ kind: 'point', layer: 'P', p: [1, 2, 3] }])
+    }
+  })
+
   it('reads a ground model saved as a polyface or polygon mesh as spot levels', () => {
     // Made-up: four vertices at RL 45 to 48 and two triangles (face records hold vertex numbers only).
     const verts: [number, number, number][] = [

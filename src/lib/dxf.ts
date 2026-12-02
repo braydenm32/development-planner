@@ -111,7 +111,10 @@ function readPairs(text: string): Pair[] {
       // Where it went wrong is no help to the person, but is to whoever looks at the file.
       throw new DxfError(`This file doesn’t read as a DXF (it goes wrong at line ${line + 1}). It may be damaged, or saved in a form the planner can’t read. Ask your surveyor to send it again as an ASCII DXF.`)
     }
-    pairs.push([neg ? -code : code, trimmed(text, c, d)])
+    const value = trimmed(text, c, d)
+    pairs.push([neg ? -code : code, value])
+    // Nothing after the end marker is read: some files end with a blank line or two.
+    if (code === 0 && value === 'EOF') break
     at = after
     line += 2
   }
