@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { pointInPolygon } from '../../lib/geom'
 import { floorRL, normalizePlan, type Plan, type Roof } from '../model'
 import { addRoof, deleteSelection, updateLevel } from '../ops'
-import { levelOutlines, outlineAround } from '../roof'
+import { levelOutlines } from '../roof'
 import {
   ceilingHeightToMatch,
   ceilingLinedUpWith,
@@ -129,12 +129,12 @@ describe('levels whose ceilings line up', () => {
     let p = splitLevels()
     p = updateLevel(p, 'level_low', { height: ceilingHeightToMatch(p, 'level_low', 'level_mid')! })
     // A click inside the lower wing gets the outline of both wings together, y 0 to 12.
-    const outline = outlineAround(wallsUnderRoofline(p, 'level_low'), [4, 3])!
-    expect(outline).not.toBeNull()
+    const outline = levelOutlines(wallsUnderRoofline(p, 'level_low')).find(o => pointInPolygon(4, 3, o))!
+    expect(outline).toBeDefined()
     expect(pointInPolygon(4, 9, outline)).toBe(true)
     expect(pointInPolygon(4, 3, outline)).toBe(true)
     // Without lining up, it's only the lower wing.
-    const alone = outlineAround(wallsUnderRoofline(splitLevels(), 'level_low'), [4, 3])!
+    const alone = levelOutlines(wallsUnderRoofline(splitLevels(), 'level_low')).find(o => pointInPolygon(4, 3, o))!
     expect(pointInPolygon(4, 9, alone)).toBe(false)
     // That roof shows on the middle level's plan too.
     p = addRoof(p, 'level_low', outline, DEFAULTS)

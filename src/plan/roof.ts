@@ -109,11 +109,6 @@ export function levelOutlines(walls: Wall[]): Vec2[][] {
     .filter(o => o.length >= 3 && signedArea(o) > 0)
 }
 
-/** The outline of the building around point p, or null. */
-export function outlineAround(walls: Wall[], p: Vec2): Vec2[] | null {
-  return levelOutlines(walls).find(o => pointInPolygon(p[0], p[1], o)) ?? null
-}
-
 /** Gable ends for a new gable roof: the short end edges of each wing. */
 export function defaultGables(pts: Vec2[]): boolean[] {
   const n = pts.length
