@@ -209,7 +209,7 @@ export interface PoseGap {
   ob: Obstacle | null
 }
 
-/** How the car sits at a pose: the obstacle it comes closest to, measured against each one's own clearance. */
+/** How the car sits at a pose: the obstacle it comes closest to, measured against each one's own clearance (one it touches first). */
 export function poseGap(car: DesignCar, pose: Pose, obstacles: Obstacle[]): PoseGap {
   // The body's middle, and the circle round it: an obstacle further than that plus its clearance can't be the nearest that matters.
   const mid = (car.wheelbase + car.front - car.rear) / 2
@@ -225,7 +225,8 @@ export function poseGap(car: DesignCar, pose: Pose, obstacles: Obstacle[]): Pose
     if (toSeg(cx, cy, o.a[0], o.a[1], dx, dy, dx * dx + dy * dy) - o.r > reach) continue
     const g = gapTo(car, pose, o)
     const short = g - o.clear
-    if (short < best.short) best = { gap: g, short, ob: o }
+    // Anything the body touches comes first, whatever room the rest want: a touch is a hit.
+    if ((g < 0) !== (best.gap < 0) ? g < 0 : short < best.short) best = { gap: g, short, ob: o }
   }
   return best
 }

@@ -3,7 +3,7 @@ import type { Vec2 } from '../../lib/geom'
 import { sweptChecks } from '../../checks/swept'
 import { emptyPlan, type Area, type Plan } from '../model'
 import { addOpening, addRoom, addWall } from '../ops'
-import { DESIGN_CARS, followPath, measureRun, minRadius, obstacle, roundCorners, sweptPath, sweptSite } from '../swept'
+import { DESIGN_CARS, DOOR_CLEARANCE, followPath, measureRun, minRadius, obstacle, poseGap, roundCorners, sweptPath, sweptSite } from '../swept'
 
 // A made-up 20 m by 40 m block, the street on its south side; survey origin (1000, 2000).
 const origin: Vec2 = [1000, 2000]
@@ -100,6 +100,22 @@ describe('driving in along the drive', () => {
     // The car's side is 0.935 m off the centreline (x 9): a trunk edge 0.15 m past it.
     expect(tree(9 + 0.935 + 0.2 + 0.15).worst).toBe('tight')
     expect(tree(9 + 0.935 + 0.2 + 0.5).worst).toBe('clear')
+  })
+
+  it('a car through the wall the garage door is in is a hit, whatever else is close by', () => {
+    // At rest heading east, its nose 100 mm through the door's wall, the boundary 100 mm off its side.
+    const car = DESIGN_CARS.B85
+    const pose = { p: [0, 0] as Vec2, h: 0 }
+    const nose = car.wheelbase + car.front
+    const door = obstacle('wall', 'the side of the garage door', [nose - 0.1, -2], [nose - 0.1, 2], 0, DOOR_CLEARANCE)
+    for (const off of [0.1, 0.15]) {
+      const side = obstacle('boundary', 'the boundary', [-3, car.width / 2 + off], [5, car.width / 2 + off])
+      // The boundary wants more room (300 mm) than the door (150 mm), but only the door touches: it used to read tight at 100 mm.
+      expect(poseGap(car, pose, [side, door]).ob).toBe(door)
+      const run = measureRun(car, [pose], { obstacles: [side, door], paving: [], lot: [], mouth: [] })
+      expect(run.worst).toBe('hit')
+      expect(run.hits[0].label).toBe('the side of the garage door')
+    }
   })
 
   it('backing out of the drive crosses no boundary at its mouth, but a fence across it is a hit', () => {
