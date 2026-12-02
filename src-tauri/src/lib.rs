@@ -129,7 +129,9 @@ fn safe_name(name: &str) -> String {
             c => c,
         })
         .collect();
-    let trimmed = cleaned.trim().trim_matches('.').to_string();
+    // Any mix of spaces and dots at the ends goes: Windows drops them from a name, so "x.exe ."
+    // would be saved as x.exe.
+    let trimmed = cleaned.trim_matches(|c: char| c == '.' || c.is_whitespace()).to_string();
     if trimmed.is_empty() {
         "file".to_string()
     } else {
@@ -533,6 +535,12 @@ mod tests {
         assert_eq!(safe_name("My house.project.json"), "My house.project.json");
         assert_eq!(safe_name("a:b?.3mf"), "a-b-.3mf");
         assert_eq!(safe_name("..."), "file");
+        assert_eq!(safe_name(" . "), "file");
+        // Windows drops spaces and dots from the end of a name, so they go here, before the kind is checked.
+        assert_eq!(safe_name("x.exe ."), "x.exe");
+        assert_eq!(safe_name("Plans.pdf.exe . ."), "Plans.pdf.exe");
+        assert!(!allow::name_ok(&safe_name("Plans.pdf.exe .")));
+        assert_eq!(safe_name("plans.pdf "), "plans.pdf");
     }
 
     #[test]

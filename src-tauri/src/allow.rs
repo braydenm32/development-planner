@@ -25,6 +25,8 @@ const PRINT_KINDS: &[&str] = &["3mf", "stl", "obj"];
 const NEVER_WRITE: &[&str] = &[
     "exe", "com", "bat", "cmd", "msi", "ps1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "scr", "lnk", "url", "reg", "hta", "cpl", "jar", "sh", "bash", "zsh",
     "command", "tool", "app", "pkg", "dmg", "desktop", "appimage", "run", "py", "pl", "rb", "scpt", "workflow", "terminal",
+    "pif", "msc", "scf", "application", "appref-ms", "jnlp", "pyw", "wsc", "sct", "chm", "inf", "msp", "settingcontent-ms", "library-ms", "diagcab",
+    "mpkg", "fileloc", "inetloc",
 ];
 
 /// A path made comparable: absolute, with `.` and `..` worked out. None if it isn't absolute or climbs above its root.
@@ -317,7 +319,10 @@ mod tests {
         let a = Allowed::with_roots(vec![root.clone()]);
         assert!(a.writable(&root.join("Exports"), "plans.pdf"));
         assert!(a.writable(&root.join("Projects"), "My house.project.json"));
-        for bad in ["x.exe", "x.CMD", "x.sh", "x.command", "x.desktop", "x.ps1", "x.lnk"] {
+        for bad in [
+            "x.exe", "x.CMD", "x.sh", "x.command", "x.desktop", "x.ps1", "x.lnk", "x.pif", "x.msc", "x.scf", "x.application", "x.appref-ms", "x.jnlp", "x.pyw",
+            "x.wsc", "x.sct", "x.chm", "x.inf", "x.msp", "x.settingcontent-ms", "x.library-ms", "x.diagcab", "x.mpkg", "x.fileloc", "x.inetloc",
+        ] {
             assert!(!a.writable(&root.join("Exports"), bad), "{bad}");
         }
         assert!(!a.writable(&abs("/etc"), "plans.pdf"));
