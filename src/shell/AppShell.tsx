@@ -59,7 +59,7 @@ import { useChecks } from '../checks/useChecks'
 import { SummaryStrip } from './SummaryStrip'
 import { floorDrawn, outlineClosed, stripWaitText } from './drawn'
 import { useKeyNumbers } from './useKeyNumbers'
-import { checksHeadline, costHeadline } from './headline'
+import { balanceFact, checksHeadline, costHeadline } from './headline'
 import { setQuestionFacts } from '../flow/questions'
 import { useRouteSync } from './useRouteSync'
 import { rememberTab } from './lastTab'
@@ -89,7 +89,6 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { Announcer } from '../a11y/Announcer'
 import { useAnnounceResults } from '../a11y/announceResults'
 import { SkipLinks } from '../a11y/SkipLinks'
-import { netText } from './format'
 import { dockedWidth, toggleDocked, useDock, useDockable, useDocked } from './dock'
 import { DockHandle } from './DockHandle'
 import { closeSteps, openSteps, toggleSteps, useStepsPanel } from '../steps/store'
@@ -986,7 +985,7 @@ function NumbersHost({
   // What changed after an edit is said to screen readers, once it holds still (src/a11y/announce.ts).
   useAnnounceResults(
     drawn
-      ? { checks: `${verdict.name} checks: ${verdict.head}`, balance: numbers.earth?.outOfBalance ? `Out of balance, ${netText(numbers.earth.net)}` : null, batters: numbers.batters ?? null, site: siteChecks }
+      ? { checks: `${verdict.name} checks: ${verdict.head}`, balance: balanceFact(numbers.earth), batters: numbers.batters ?? null, site: siteChecks }
       : null,
     projectsNow().opened?.id ?? '',
   )

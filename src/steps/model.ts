@@ -12,6 +12,7 @@ import { WORD_OF, type Word } from '../checks/topics'
 import { NEED_FRONT } from '../checks/rules'
 import type { CheckResult } from '../checks/types'
 import { ENGINEER_SOURCE, ENGINEER_TEXT, needsEngineer } from '../checks/engineer'
+import type { BalanceKind } from '../grading/balanceStatus'
 import type { ImpliedTotals } from '../grading/implied'
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import type { AreaId, CanvasView } from '../nav/menu'
@@ -26,7 +27,7 @@ import { stairMeetsNoFloor } from '../plan/stairs'
 import { storeyWarnings } from '../plan/storeys'
 import type { Selection, Tool } from '../plan/store'
 import { shortMoney } from '../costs/format'
-import { andList, m2, netText } from '../shell/format'
+import { andList, keptText, m2, netText } from '../shell/format'
 import { balanceWords, type CostHeadline } from '../shell/headline'
 
 export type StepId = 'block' | 'levels' | 'ground' | 'roof' | 'checks' | 'costs'
@@ -100,7 +101,7 @@ export interface StepsInput {
     floorArea: number | null
     /** The lowest floor's RL. */
     ffl: number
-    earth: { net: number; outOfBalance: boolean; balancedRL: number | null; bedOnly?: boolean } | null
+    earth: { net: number; outOfBalance: boolean; balancedRL: number | null; bedOnly?: boolean; balance?: BalanceKind } | null
     /** The tallest roof's height above the ground. */
     roofHeight: number | null
     implied: ImpliedTotals | null
@@ -326,7 +327,7 @@ function groundStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: bool
       items.push({ id: `eng:${r.wall.id}`, text: `${name}, ${r.height.toFixed(2)} m, needs an engineer`, detail: `Over ${ENGINEER_TEXT}: it needs a professional engineer’s certificate (${ENGINEER_SOURCE}).`, tone: 'confirm', go })
   }
   const started = !!e
-  return { id: 'ground', title: STEP_TITLES.ground, headline: e ? (e.outOfBalance ? netText(e.net) : e.bedOnly ? `Slab bed only: ${netText(e.net)}` : 'Cut and fill balance') : 'Nothing to dig yet', items, started }
+  return { id: 'ground', title: STEP_TITLES.ground, headline: e ? (e.outOfBalance ? netText(e.net) : e.bedOnly ? `Slab bed only: ${netText(e.net)}` : e.balance === 'away' || e.balance === 'in' ? keptText(e.net) : 'Cut and fill balance') : 'Nothing to dig yet', items, started }
 }
 
 function roofStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: boolean } {

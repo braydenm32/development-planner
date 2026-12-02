@@ -32,6 +32,8 @@ import { MORE_SECTIONS, TAB_PANELS, tabTool } from '../sections'
 import { CutFillTab } from '../tabs/EarthworksTabs'
 import { RetainingWallsTab } from '../tabs/RetainingWallsTab'
 import { whereShown } from '../format'
+import { balanceFact } from '../headline'
+import { resultsWords } from '../../a11y/announce'
 import { SummaryStrip } from '../SummaryStrip'
 import { useKeyNumbers, type KeyNumbers } from '../useKeyNumbers'
 import { loadParts } from '../lazily'
@@ -327,6 +329,22 @@ describe('cut, fill and Out of balance', () => {
     const nb = numbersOf(level, survey, terrain, earthOf(level, survey, terrain))
     expect(nb.earth!.balance).toBe('balanced')
     expect(words(renderToStaticMarkup(<OverviewSheet numbers={nb} stats={terrain.stats} onClose={() => {}} onBalance={() => {}} />))).toContain(`Cut and fill are in balance: ${netText(nb.earth!.net)}.`)
+  })
+
+  it('tells a screen reader a kept net as meant, not as back in balance (shell-V-01)', () => {
+    const low = house({ placement: { ...plan.placement, ffl: 62.7 } })
+    const kept = { ...low, earthworks: { ...low.earthworks!, keepNet: true } }
+    const out = balanceFact(numbersOf(low, survey, terrain, earthOf(low, survey, terrain)).earth)
+    const meant = balanceFact(numbersOf(kept, survey, terrain, earthOf(kept, survey, terrain)).earth)
+    const e = numbersOf(kept, survey, terrain, earthOf(kept, survey, terrain)).earth!
+    expect(out).toBe(`Out of balance, ${netText(e.net)}`)
+    expect(meant).toBe(`${netText(e.net)}, as you mean to`)
+    // Ticking "I mean to take earth away" is said as that, never as balanced.
+    const facts = (balance: string | null) => ({ checks: null, balance, batters: null, site: 0 })
+    expect(resultsWords(facts(out), facts(meant))).toBe(`${netText(e.net)}, as you mean to.`)
+    // The slab's own bed and a balanced floor have nothing to say.
+    expect(balanceFact(numbersOf(plan, survey, terrain, earthOf(plan, survey, terrain)).earth)).toBeNull()
+    expect(balanceFact(null)).toBeNull()
   })
 
   it('has no earthworks numbers without walls to level under', () => {

@@ -179,6 +179,16 @@ describe('Ground & walls', () => {
     expect(g.items[3]).toMatchObject({ tone: 'confirm', go: { area: 'design', tab: 'ground', sel: { type: 'wall', id: 'rw' }, frame: [wall.a, wall.b] } })
     expect(plan.walls.length).toBeGreaterThan(0)
   })
+
+  it('says earth taken away or brought in on purpose as meant, not as balanced (shell-V-01)', () => {
+    const headline = (earth: StepsInput['numbers']['earth']) => step(stepsOf(input(finished(), { numbers: { floorArea: 120, ffl: 84, earth, roofHeight: 6, implied: null } })), 'ground')
+    const away = headline({ net: 83.9, outOfBalance: false, balancedRL: 84.7, balance: 'away' })
+    expect(away.headline).toBe('83.9 m³ to take away, as you mean to')
+    expect(away.status).toBe('done')
+    expect(headline({ net: -12.04, outOfBalance: false, balancedRL: 83.8, balance: 'in' }).headline).toBe('12.0 m³ to bring in, as you mean to')
+    expect(headline({ net: 0.4, outOfBalance: false, balancedRL: 84, balance: 'balanced' }).headline).toBe('Cut and fill balance')
+    expect(headline({ net: 20.3, outOfBalance: false, balancedRL: 84.2, bedOnly: true, balance: 'bed' }).headline).toBe('Slab bed only: 20.3 m³ to take away')
+  })
 })
 
 describe('Roof', () => {
