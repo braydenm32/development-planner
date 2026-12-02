@@ -122,7 +122,8 @@ class Looker {
     this.stay = false
   }
 
-  release() {
+  /** Give the camera back. `regrab` false: the 3D view is going, so the Picture button isn't set to read it again. */
+  release(regrab = true) {
     const saved = this.saved
     if (!saved) return
     this.saved = null
@@ -151,11 +152,12 @@ class Looker {
     this.lit.clear()
     this.showGround()
     // The Picture button reads the canvas again (as src/export/SnapshotGrab.tsx does).
-    setGrab3d(() => {
-      const s = this.get()
-      s.gl.render(s.scene, s.camera)
-      return s.gl.domElement.toDataURL('image/png')
-    })
+    if (regrab)
+      setGrab3d(() => {
+        const s = this.get()
+        s.gl.render(s.scene, s.camera)
+        return s.gl.domElement.toDataURL('image/png')
+      })
     this.stay = false
   }
 
@@ -372,11 +374,12 @@ export function PhotoRig({ survey, terrain, solid, view, plan, ground, cutFill, 
     }
   }, [looker, ready])
 
-  // Leaving the 3D view ends the photo view; the camera goes with the view.
+  // Leaving the 3D view ends the photo view; the camera goes with the view, and so does the Picture
+  // button's way of reading it (SnapshotGrab, going in the same step, lets go of its own).
   useEffect(
     () => () => {
       looker.keepPlace()
-      looker.release()
+      looker.release(false)
       if (usePhotoView.getState().active) usePhotoView.getState().set({ active: false, picking: null, rect: null })
     },
     [looker],
