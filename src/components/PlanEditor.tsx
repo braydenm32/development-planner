@@ -63,7 +63,7 @@ import { snap, typedLengthEnd, type SnapResult } from '../plan/snap'
 import { stairArrivesAt, stairContains, stairLayout, stairMeetsNoFloor, stairPlanTag } from '../plan/stairs'
 import { deleteSelected, copySelected, cutSelected, duplicateSelected, nudgeSelected, pasteCopied, selectAllOnLevel, undoToastFor } from '../plan/editActions'
 import { itemsWhere, selectedList, translateSelection } from '../plan/editing'
-import { modKey, shortcutAllowed, singleKeysOn } from '../nav/keys'
+import { editsPlan, modKey, shortcutAllowed, singleKeysOn } from '../nav/keys'
 import { styleSymbol } from '../plan/openingStyles'
 import { isOpeningTool, usePlan, type RoofMode, type Selection, type Tool } from '../plan/store'
 import { CanvasFrame } from './canvasFrame'
@@ -2569,6 +2569,11 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       return
     }
     if (e.key === 'Escape' && escapeDrag()) {
+      e.preventDefault()
+      return
+    }
+    // A drag holding the plan keeps it: an edit key's change would be lost on the next move, and the undo history scrambled.
+    if (usePlan.getState().gestureStart && editsPlan(e)) {
       e.preventDefault()
       return
     }
