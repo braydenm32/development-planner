@@ -7,7 +7,7 @@ import { startCloud, useCloud } from './state'
 
 const CloudSheets = lazily(() => import('./CloudLayer').then(m => m.CloudLayer), null)
 
-export function CloudLayer() {
+export function CloudGate() {
   const open = useCloud(s => s.sheet !== null)
   // Is there a cloud here, and who is signed in? Nothing else is sent before he signs in.
   useEffect(() => void startCloud(), [])

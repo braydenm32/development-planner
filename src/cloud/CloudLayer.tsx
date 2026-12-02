@@ -1,6 +1,7 @@
 // The cloud's sheets, over every screen: sign in (with a passkey, or a code by email), create an
 // account, use the recovery code, keep a new code, the first upload's review, the account and its
-// email for sign-in, and deleting it. Mounted once.
+// email for sign-in, and deleting it. Mounted only by ./CloudGate.tsx, which has already asked
+// whether there is a cloud here and who is signed in.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { saveFile } from '../lib/download'
@@ -15,7 +16,7 @@ import { isDesktop } from '../desktop/bridge'
 import { CLOUD_ORIGIN } from './endpoint'
 import { passkeysWork } from './passkeys'
 import { setHumanHost } from './turnstile'
-import { cloudActions, startCloud, useCloud, type SignInReason } from './state'
+import { cloudActions, useCloud, type SignInReason } from './state'
 import { chipLook, longDate, megabytes, projects } from './words'
 
 /** Where to ask for an invite code. */
@@ -23,9 +24,6 @@ const CONTACT = 'hello@contourandgable.com'
 
 export function CloudLayer() {
   const sheet = useCloud(s => s.sheet)
-  // Is there a cloud here, and who is signed in? Nothing else is sent before he signs in.
-  // (./CloudGate.tsx asks too, before these sheets are fetched: startCloud only asks once.)
-  useEffect(() => void startCloud(), [])
   if (sheet === 'sign-in') return isDesktop() ? <DesktopSignInSheet /> : <SignInSheet />
   if (sheet === 'app-link') return <AppLinkSheet />
   if (sheet === 'app-approve') return <AppApproveSheet />
