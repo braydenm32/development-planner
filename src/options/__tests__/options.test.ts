@@ -52,6 +52,14 @@ describe('a project with no options', () => {
     expect(r.items.map(i => i.id)).toEqual(['a', 'c'])
     expect(r.items[1].name).toBe('Option 2')
   })
+
+  it('a record with more options than a project can hold (an older Undo could save nine) loads whole, the open one too', () => {
+    const items = Array.from({ length: 9 }, (_, i) => ({ id: `o${i}`, name: `O${i}`, ...(i < 8 ? { plan: withFfl(40 + i) } : {}) }))
+    const r = normalizeOptions({ version: 1, current: 'o8', items })!
+    expect(r.current).toBe('o8')
+    expect(r.items.map(i => i.id)).toEqual(items.map(i => i.id))
+    expect(r.items.slice(0, 8).map(i => ffl(i.plan))).toEqual([40, 41, 42, 43, 44, 45, 46, 47])
+  })
 })
 
 describe('copying, opening, renaming and deleting', () => {
@@ -166,6 +174,29 @@ describe('copying, opening, renaming and deleting', () => {
     expect(app.rec().items.map(i => i.id)).toEqual([a, b])
     await app.options.openOption(a)
     expect(ffl(app.st().plan)).toBe(45)
+  })
+
+  it('Undo of a delete never takes a full project past its eight options', async () => {
+    const app = await load()
+    const toasts = await import('../../safety/store')
+    const { id } = await app.actions.create({ survey: survey(), plan: withFfl(45) })
+    await app.options.addOptions([46, 47, 48, 49, 50, 51, 52].map(v => ({ name: `FFL ${v}`, plan: withFfl(v) })))
+    expect(app.rec().items).toHaveLength(8)
+    // Delete one that isn't open, with Undo on its toast, as the Options tab does; then Copy fills
+    // the project again, with nothing to undo, so the delete's toast and its Undo stay.
+    const gone = (await app.options.removeOption(app.rec().items[3].id))!
+    const toast = toasts.showToast({ text: `Deleted “${gone.item.name}”.`, undo: () => app.options.restoreOption(gone) })
+    await app.options.copyOption()
+    expect(app.rec().items).toHaveLength(8)
+    expect(toasts.useSafety.getState().toast?.id).toBe(toast)
+    await toasts.undoToast(toast)
+    expect(app.rec().items).toHaveLength(8)
+    expect(toasts.useSafety.getState().toast?.text).toBe('That couldn’t be undone: A project can hold 8 options. Delete one to make room.')
+    // Saved as eight, the copy open among them.
+    await app.settle()
+    const saved = (await app.actions.read(id))?.options as OptionsRecord
+    expect(saved.items).toHaveLength(8)
+    expect(saved.items.map(i => i.id)).toContain(saved.current)
   })
 
   it('is kept by Duplicate project, and each copy keeps its own options', async () => {
