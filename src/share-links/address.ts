@@ -14,7 +14,8 @@ export interface ShareAddress {
   view: SharedCanvas
 }
 
-const SHARE_RE = /^#\/view\/([A-Za-z0-9_-]{16,128})(?:\?(.*))?$/
+// Every token is 43 characters (worker/src/shares.ts TOKEN_RE): one cut shorter is a broken link, not one to ask the server about.
+const SHARE_RE = /^#\/view\/([A-Za-z0-9_-]{43})(?:\?(.*))?$/
 
 /** The share link's parts, when the hash is one; null otherwise. */
 export function readShareHash(hash: string): ShareAddress | null {

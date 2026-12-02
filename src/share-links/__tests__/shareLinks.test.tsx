@@ -375,7 +375,9 @@ describe('a plain page when the link is off or wrong', () => {
 
   // LF-26: #/view/abc (cut short by an email program) used to open the visitor's own project, with nothing said.
   it('counts any address under #/view/ as a share link, and says when it can’t be read', () => {
-    for (const h of ['#/view/abc', '#/view/', '#/view', `#/view/${TOKEN}/more`, `#/view/${TOKEN}%20`, `#/view/${'x'.repeat(200)}`, '#/view/abc?view=3d']) {
+    // A token cut short by an email program: 30 of its 43 letters.
+    const cut = `#/view/${TOKEN.slice(0, 30)}`
+    for (const h of ['#/view/abc', '#/view/', '#/view', cut, `${cut}?view=3d`, `#/view/${TOKEN}x`, `#/view/${TOKEN}/more`, `#/view/${TOKEN}%20`, `#/view/${'x'.repeat(200)}`, '#/view/abc?view=3d']) {
       expect(readShareHash(h), h).toBeNull()
       expect(isShareHash(h), h).toBe(true)
       expect(shareKey(h), h).toBe('broken')
