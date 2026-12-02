@@ -4,9 +4,9 @@ import { buildingOutline, planarFaces } from '../geometry'
 import { Heightfield } from '../../lib/terrain'
 import {
   BAND_STEP,
+  BANDS,
   NEAR_FADE,
   nearRings,
-  bandOf,
   cornerOffsets,
   floorVsGround,
   formatOffset,
@@ -22,6 +22,13 @@ import {
 import { floorRL, fromSite, toSite, type Placement, type Plan } from '../model'
 import { addLevelAbove } from '../ops'
 import { garageFloor } from './fixtures'
+
+/**
+ * The rule the shading follows, worked out spot by spot: which shade a spot gets from how far the
+ * floor is above the natural ground there (m). 0 to BANDS - 1 where the floor is above the ground
+ * (fill or piers), -1 to -BANDS where it is below (cut), further from 0 the deeper it is.
+ */
+const bandOf = (above: number) => Math.min(BANDS - 1, Math.max(-BANDS, Math.floor(above / BAND_STEP)))
 
 /** A 40 m square block on a 0.25 m grid, rising 1 in 10 to the east and 1 in 5 to the north. */
 const ground = (x: number, y: number) => 80 + 0.1 * x + 0.2 * y

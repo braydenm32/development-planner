@@ -46,7 +46,7 @@ export interface KeyNumbers {
     balancedRL: number | null
     /** Balance would move the floor by more than the slab's own bed accounts for, and the design doesn't mean to. */
     outOfBalance: boolean
-    /** The earth left over is no more than the slab's own bed (slabBedOnly): said plainly, never as a warning. */
+    /** The earth left over is no more than the slab's own bed (balanceStatus's 'bed'): said plainly, never as a warning. */
     bedOnly: boolean
     /** How cut and fill stand (src/grading/balanceStatus.ts): about balanced, the slab's bed, or earth to take away or bring in. */
     balance: BalanceKind

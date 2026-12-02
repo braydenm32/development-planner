@@ -8,15 +8,6 @@ export const BAND_STEP = 0.5
 /** Shades each side of the floor; the last one runs on to any depth. */
 export const BANDS = 5
 
-/**
- * Which shade a spot gets, from how far the floor is above the natural ground there (m):
- * 0 to BANDS - 1 where the floor is above the ground (fill or piers), -1 to -BANDS where
- * it is below (cut), further from 0 the deeper it is.
- */
-export function bandOf(above: number, step = BAND_STEP): number {
-  return Math.min(BANDS - 1, Math.max(-BANDS, Math.floor(above / step)))
-}
-
 /** Natural ground at a point on the plan, or null off the block. */
 export function groundAtPlan(p: Vec2, pl: Placement, survey: Pick<Survey, 'origin' | 'boundary'>, grid: Heightfield): number | null {
   const q = toSite(p, pl, survey.origin)
