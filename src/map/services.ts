@@ -45,7 +45,14 @@ export function setFetch(f: Fetch | null) {
   fetcher = f ?? ((...a) => fetch(...a))
 }
 
-export class MapServiceError extends Error {}
+export class MapServiceError extends Error {
+  /** The status the service answered with (404, 503…); none when it didn't answer. */
+  status?: number
+  constructor(message: string, status?: number) {
+    super(message)
+    this.status = status
+  }
+}
 
 /** A file (an imagery tile) through the same fetch the rest uses, so tests can hand back small fixture images. */
 export async function fetchBlob(url: string, signal?: AbortSignal): Promise<Blob> {
@@ -56,7 +63,7 @@ export async function fetchBlob(url: string, signal?: AbortSignal): Promise<Blob
     if ((e as Error).name === 'AbortError') throw e
     throw new MapServiceError('The NSW map service didn’t answer. Check you’re online, then try again.')
   }
-  if (!r.ok) throw new MapServiceError(`The NSW map service answered with an error (${r.status}). Try again in a minute.`)
+  if (!r.ok) throw new MapServiceError(`The NSW map service answered with an error (${r.status}). Try again in a minute.`, r.status)
   return r.blob()
 }
 
@@ -68,7 +75,7 @@ async function getJson(url: string, init?: RequestInit, signal?: AbortSignal): P
     if ((e as Error).name === 'AbortError') throw e
     throw new MapServiceError('The NSW map service didn’t answer. Check you’re online, then try again.')
   }
-  if (!r.ok) throw new MapServiceError(`The NSW map service answered with an error (${r.status}). Try again in a minute.`)
+  if (!r.ok) throw new MapServiceError(`The NSW map service answered with an error (${r.status}). Try again in a minute.`, r.status)
   const j = (await r.json().catch(() => null)) as { error?: { message?: string } } | null
   if (j && typeof j === 'object' && 'error' in j && j.error) throw new MapServiceError(`The NSW map service couldn’t answer that (${j.error.message ?? 'error'}).`)
   return j

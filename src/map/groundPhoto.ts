@@ -14,7 +14,7 @@ import type { Vec2 } from '../lib/geom'
 import { gridToMga, mgaToGrid } from './fit'
 import { fromMga, tileLonLat, tileXY, toMga } from './geo'
 import type { MapPlace } from './model'
-import { fetchBlob, imageryTile } from './services'
+import { fetchBlob, imageryTile, MapServiceError } from './services'
 
 /** The ground the picture covers, in the survey's local frame (metres from its origin). */
 export interface PhotoBox {
@@ -115,6 +115,7 @@ export const boxOfGrid = (g: { x0: number; y0: number; nx: number; ny: number; c
 
 /** What composing needs from the browser; tests hand in their own. */
 export interface PhotoPainter {
+  /** A tile's picture; null for one the service hasn't got (a gap). Throws when it couldn't be had this time. */
   loadTile(url: string, signal?: AbortSignal): Promise<CanvasImageSource | null>
   canvas(width: number, height: number): { ctx: PaintContext; toBlob(): Promise<Blob> }
 }
@@ -134,22 +135,50 @@ function browserCanvas(width: number, height: number) {
   return { ctx, toBlob: () => new Promise<Blob>((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error('No picture'))), 'image/jpeg', 0.85)) }
 }
 
+/**
+ * Whether the service said it hasn't got a tile (the sea, or past its coverage: 404), rather
+ * than failing this time (no answer, too busy, or the service down).
+ */
+const missingTile = (e: unknown) => e instanceof MapServiceError && (e.status === 404 || e.status === 410)
+
 export const BROWSER_PAINTER: PhotoPainter = {
   async loadTile(url, signal) {
+    let blob: Blob
     try {
-      return await createImageBitmap(await fetchBlob(url, signal))
+      blob = await fetchBlob(url, signal)
     } catch (e) {
-      if ((e as Error).name === 'AbortError') throw e
-      // A tile the service hasn't got (the sea, or past its coverage) leaves a gap.
+      // A tile the service hasn't got leaves a gap; any other failure is for this time only.
+      if (missingTile(e)) return null
+      throw e
+    }
+    try {
+      return await createImageBitmap(blob)
+    } catch {
+      // Not a picture: a gap.
       return null
     }
   },
   canvas: browserCanvas,
 }
 
+export interface PaintedPhoto {
+  blob: Blob
+  /** Every tile the service has came: worth keeping. False when one failed this time. */
+  whole: boolean
+}
+
 /** Draw the tiles into one picture (a JPEG); null when none of them came. */
-export async function paintPhoto(plan: PhotoPlan, painter: PhotoPainter = BROWSER_PAINTER, signal?: AbortSignal): Promise<Blob | null> {
-  const images = await Promise.all(plan.tiles.map(t => painter.loadTile(t.url, signal)))
+export async function paintPhoto(plan: PhotoPlan, painter: PhotoPainter = BROWSER_PAINTER, signal?: AbortSignal): Promise<PaintedPhoto | null> {
+  let whole = true
+  const images = await Promise.all(
+    plan.tiles.map(t =>
+      painter.loadTile(t.url, signal).catch(e => {
+        if ((e as Error)?.name === 'AbortError') throw e
+        whole = false
+        return null
+      }),
+    ),
+  )
   if (signal?.aborted || !images.some(Boolean)) return null
   const { ctx, toBlob } = painter.canvas(plan.width, plan.height)
   ctx.fillStyle = '#c8c2b4'
@@ -162,7 +191,7 @@ export async function paintPhoto(plan: PhotoPlan, painter: PhotoPainter = BROWSE
     ctx.drawImage(img, 0, 0, TILE + 0.6, TILE + 0.6)
   })
   ctx.setTransform(1, 0, 0, 1, 0, 0)
-  return toBlob()
+  return { blob: await toBlob(), whole }
 }
 
 /** The picture faded towards white (for under the PDF's lines), as JPEG bytes. */
@@ -258,8 +287,10 @@ export async function ensureGroundPhoto(projectId: string, place: MapPlace, orig
   try {
     let blob = await keptPhoto(projectId, plan.key)
     if (!blob) {
-      blob = await paintPhoto(plan, painter, ctrl.signal)
-      if (blob) void keepPhoto(projectId, plan.key, blob)
+      const made = await paintPhoto(plan, painter, ctrl.signal)
+      blob = made?.blob ?? null
+      // With a tile that failed this time it's shown, but not kept: the next visit asks again.
+      if (made?.whole) void keepPhoto(projectId, plan.key, made.blob)
     }
     if (ctrl.signal.aborted) return null
     if (!blob) {
