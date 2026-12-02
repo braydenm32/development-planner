@@ -5,10 +5,11 @@
 // plan pans and zooms but nothing can move; Edit brings back the tools. The choice is remembered
 // on this device. Desktops are always in Edit.
 
-import { createContext, useContext, useSyncExternalStore } from 'react'
+import { createContext, useContext } from 'react'
 import { create } from 'zustand'
 import { usePlan } from '../plan/store'
 import { useSiteStore } from '../site/store'
+import { useMedia, watchMedia } from './media'
 
 /** The widest touch screen that still gets the phone's layout (px): an iPad on its side is 1080. */
 export const TOUCH_MAX_W = 1079
@@ -21,24 +22,12 @@ export const isPhoneLayout = (width: number, coarse: boolean) => width <= 760 ||
 /** A phone turned sideways: the screen is short, so sheets go to the side and the numbers to one line. */
 export const SIDEWAYS_QUERY = '(orientation: landscape) and (max-height: 500px)'
 
-function useMedia(query: string): boolean {
-  const media = () => (typeof matchMedia === 'function' ? matchMedia(query) : null)
-  return useSyncExternalStore(
-    cb => {
-      const m = media()
-      m?.addEventListener('change', cb)
-      return () => m?.removeEventListener('change', cb)
-    },
-    () => media()?.matches ?? false,
-    () => false,
-  )
-}
+const PHONE = watchMedia(PHONE_QUERY)
+const SIDEWAYS = watchMedia(SIDEWAYS_QUERY)
 
-const media = () => (typeof matchMedia === 'function' ? matchMedia(PHONE_QUERY) : null)
+export const usePhone = (): boolean => useMedia(PHONE)
 
-export const usePhone = (): boolean => useMedia(PHONE_QUERY)
-
-export const useSideways = (): boolean => useMedia(SIDEWAYS_QUERY)
+export const useSideways = (): boolean => useMedia(SIDEWAYS)
 
 export type PhoneMode = 'view' | 'edit'
 
@@ -84,7 +73,7 @@ export const usePhoneMode = create<ModeState>(set => ({
 export const canEdit = (phone: boolean, mode: PhoneMode) => !phone || mode === 'edit'
 
 /** Picking a tool (from ⌘K, say) means you want to edit, so it switches a phone to Edit. */
-const wantsEdit = () => usePhoneMode.getState().mode === 'view' && !!media()?.matches
+const wantsEdit = () => usePhoneMode.getState().mode === 'view' && !!PHONE.get()
 usePlan.subscribe((s, prev) => {
   if (s.tool !== prev.tool && s.tool !== 'select' && wantsEdit()) usePhoneMode.getState().setMode('edit')
 })
