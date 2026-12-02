@@ -10,9 +10,10 @@
 //
 // Which paths and programs those commands take is decided here, not by the page (./allow.rs):
 // the app's own folders, and what the person picked in the computer's own pickers. The window's
-// Content-Security-Policy (tauri.conf.json) is the website's (public/_headers) plus Tauri's IPC and
-// the cloud's address; Tauri is told not to add nonces to style-src, which would turn off the
-// inline styles the 3D view and the plan set.
+// Content-Security-Policy (tauri.conf.json) is the website's (public/_headers) without what the
+// desktop app never loads (the analytics beacon, and the Turnstile bot check, which its sign-in
+// leaves to the browser), plus Tauri's IPC and the cloud's address; Tauri is told not to add
+// nonces to style-src, which would turn off the inline styles the 3D view and the plan set.
 
 mod allow;
 
