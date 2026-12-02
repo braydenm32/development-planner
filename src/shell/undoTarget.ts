@@ -11,6 +11,7 @@
 
 import type { StoreApi } from 'zustand'
 import { costsKeys, useCosts } from '../costs/store'
+import { MORE } from '../nav/menu'
 import { tabRoute } from '../nav/route'
 import { navigate, useRouter } from '../nav/router'
 import { usePlan } from '../plan/store'
@@ -174,7 +175,8 @@ function say(step: StepName | null, word: 'Undone' | 'Redone') {
   }
   showToast({
     text: `${word}: ${step.what}, in ${placeLabel(step)}.`,
-    link: { label: 'Show', go: () => navigate({ ...tabRoute(useRouter.getState().route, step.area, step.tab), item: step.item }) },
+    // A More item (Rooms & areas) opens unfolded there, as ⌘K's does: only the router's focus unfolds it.
+    link: { label: 'Show', go: () => navigate({ ...tabRoute(useRouter.getState().route, step.area, step.tab), item: step.item }, step.tab === MORE && step.item ? { focus: step.item } : {}) },
   })
 }
 

@@ -26,6 +26,7 @@ import { waitingWords, type CheckCounts } from '../checks/rules'
 import { checkedAgainst } from '../checks/settings'
 import type { Pathway } from '../checks/types'
 import { ScrollCue } from './ScrollCue'
+import { openPlace } from './useSite'
 import { onGroundTabs } from './parts'
 import { FLOOR_AREA_HOW } from '../plan/floorAreaWords'
 
@@ -68,7 +69,7 @@ interface Props {
 
 function Chip({ id, label, shown, children, title, term, route, readOnly }: { id: NumberId; label: string; shown?: string; children: ReactNode; title?: string; term?: string; route: AppRoute; readOnly?: boolean }) {
   const [area, tab, item] = HOME[id]
-  const go = () => navigate({ kind: 'app', area, tab, item, view: areaById(area)!.tabs.find(t => t.id === tab)?.view ?? route.view, level: route.level, sel: route.sel })
+  const go = () => openPlace({ kind: 'app', area, tab, item, view: areaById(area)!.tabs.find(t => t.id === tab)?.view ?? route.view, level: route.level, sel: route.sel })
   // A chip whose label is a planning word says what it means (src/guide/Term.tsx), with its own note under that.
   const note = shown ? [title, `Also ${shown}.`].filter(Boolean).join(' ') : title
   const tip = term ? { 'data-term': term, 'data-term-note': note } : { title: note }
