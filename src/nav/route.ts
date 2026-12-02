@@ -83,6 +83,9 @@ export const MOVED_AREAS: Record<string, [AreaId, string, string?]> = {
   costs: ['review', 'estimate'],
 }
 
+/** An area that went, by its own keys only: `#/constructor` or `#/toString` is not one (they would find Object's own). */
+const movedArea = (id?: string) => (id && Object.hasOwn(MOVED_AREAS, id) ? MOVED_AREAS[id] : undefined)
+
 /** More items that moved, by their old `area/more/item`, to the `area/tab/item` they are at now. */
 export const MOVED_ITEMS: Record<string, [AreaId, string, string?]> = {
   'earthworks/more/origin': ['site', MORE, 'origin'],
@@ -145,7 +148,10 @@ export function parseHash(hash: string): Route | null {
   if (movedItem) parts.splice(0, 3, ...(movedItem.filter(Boolean) as string[]))
   const moved = MOVED[`${parts[0]}/${parts[1]}`]
   if (moved) parts.splice(0, moved[2] ? 3 : 2, ...(moved.filter(Boolean) as string[]))
-  else if (MOVED_AREAS[parts[0] ?? '']) parts.splice(0, parts.length, ...(MOVED_AREAS[parts[0]].filter(Boolean) as string[]))
+  else {
+    const gone = movedArea(parts[0])
+    if (gone) parts.splice(0, parts.length, ...(gone.filter(Boolean) as string[]))
+  }
   const area = areaById(parts[0] ?? '')
   if (!area) return null
   const tab = parts[1] && tabIds(area).includes(parts[1]) ? parts[1] : area.defaultTab
@@ -179,7 +185,7 @@ export function unknownHash(hash: string): boolean {
   if (parts[0] === 'projects') return parts.length > 1 && parts[1] !== 'archived' && parts[1] !== 'new'
   if (MOVED_ITEMS[`${parts[0]}/${parts[1]}/${parts[2]}`]) return false
   const moved = MOVED[`${parts[0]}/${parts[1]}`]
-  if (moved || MOVED_AREAS[parts[0] ?? '']) return false
+  if (moved || movedArea(parts[0])) return false
   const area = areaById(parts[0] ?? '')
   if (!area) return true
   return !!parts[1] && !tabIds(area).includes(parts[1])

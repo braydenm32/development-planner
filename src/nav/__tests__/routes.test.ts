@@ -469,6 +469,15 @@ describe('routes', () => {
     for (const h of ['', '#', '#/', '#/design', '#/earthworks/cut-fill?view=3d', '#/design/checks', '#/share/print'.replace('print', 'plans'), '#/projects', '#/projects/new', '#/about', '#/design/more/wall-preset']) expect(unknownHash(h), h).toBe(false)
   })
 
+  // nav-phone-01: an address naming one of JavaScript's own names threw, and the app showed its error page.
+  it('treat #/constructor, #/toString and the like as no page here, without throwing', () => {
+    for (const h of ['#/constructor', '#/toString', '#/valueOf', '#/hasOwnProperty', '#/__proto__', '#/isPrototypeOf', '#/constructor?view=plan', '#/toString/plan']) {
+      expect(parseHash(h), h).toBeNull()
+      expect(unknownHash(h), h).toBe(true)
+      expect(resumeRoute(h), h).toMatchObject({ area: 'design', tab: 'plan' })
+    }
+  })
+
   // HO-40: Ground opens on Place, its first step; an area that doesn't remember always opens on its first tab.
   it('open Ground on Place, and Design on Plan', () => {
     forgetTabs()
