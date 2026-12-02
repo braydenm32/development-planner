@@ -61,7 +61,6 @@ const onLevel = (kind: string) => (plan: Plan, levelId: string): string => `${ki
 export const wallLayer = onLevel('WALLS')
 /** Its doors, windows, openings and garage doors, each an outline across the wall with its size. */
 export const openingLayer = onLevel('OPENINGS')
-export const stairLayer = onLevel('STAIRS')
 
 const mm = (m: number) => Math.round(m * 1000)
 

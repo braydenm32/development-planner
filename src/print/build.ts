@@ -702,11 +702,12 @@ export function buildPrintModel(wasm: ManifoldToplevel, input: PrintInput, setti
   let terrainSize: [number, number] | null = null
   const out: PrintPart[] = []
   const stillThin: string[] = []
-  const emit = (id: string, name: string, kind: PartKind, m: Manifold, of?: string) => {
-    if (m.isEmpty()) return
+  /** Adds the part, and says whether it did: an empty piece or one that isn't a clean solid is left out. */
+  const emit = (id: string, name: string, kind: PartKind, m: Manifold, of?: string): boolean => {
+    if (m.isEmpty()) return false
     if (m.status() !== 'NoError') {
       notes.push(`${name} couldn't be made into a clean solid and is left out.`)
-      return
+      return false
     }
     const g = m.getMesh()
     const box = m.boundingBox()
@@ -723,6 +724,7 @@ export function buildPrintModel(wasm: ManifoldToplevel, input: PrintInput, setti
       volume: m.volume() / 1000,
       ...(of ? { of } : {}),
     })
+    return true
   }
   for (const p of parts) {
     const turned = Math.abs(turn) > 1e-9 ? keep(p.solid.rotate([0, 0, -turn])) : p.solid
@@ -743,6 +745,7 @@ export function buildPrintModel(wasm: ManifoldToplevel, input: PrintInput, setti
     // Cut it into a grid of pieces, lettered along x and numbered along y (west to east and south to north when not turned). A floor
     // or roof is cut the same way: its pieces glue back into one before it sits on the one below.
     const [nx, ny] = grid
+    // Only the pieces with something in them: a corner of the grid can miss an odd-shaped part.
     const labels: string[] = []
     for (let j = 0; j < ny; j++) {
       for (let i = 0; i < nx; i++) {
@@ -752,14 +755,15 @@ export function buildPrintModel(wasm: ManifoldToplevel, input: PrintInput, setti
         if (j > 0) t = keep(t.trimByPlane([0, 1, 0], box.min[1] + (d * j) / ny))
         if (j < ny - 1) t = keep(t.trimByPlane([0, -1, 0], -(box.min[1] + (d * (j + 1)) / ny)))
         const label = `${String.fromCharCode(65 + i)}${j + 1}`
-        labels.push(label)
-        emit(`${p.id}-${label}`, `${p.name} ${label}`, p.kind, t, p.id)
+        if (emit(`${p.id}-${label}`, `${p.name} ${label}`, p.kind, t, p.id)) labels.push(label)
       }
     }
+    const n = labels.length
+    if (!n) continue
     notes.push(
       p.kind === 'terrain'
-        ? `The terrain is ${Math.round(w)} × ${Math.round(d)} mm, so it is cut into ${nx * ny} tiles to fit a ${settings.bedX} × ${settings.bedY} mm bed: letters run ${Math.abs(turn) >= 0.5 ? 'along the block’s long side' : 'west to east'} and numbers ${Math.abs(turn) >= 0.5 ? 'across it' : 'south to north'}. Glue them together on a flat board.`
-        : `${p.name} is ${Math.round(w)} × ${Math.round(d)} mm, so it is cut into ${nx * ny} pieces (${labels.join(', ')}) to fit a ${settings.bedX} × ${settings.bedY} mm bed. Glue them together before it goes on the part below.`,
+        ? `The terrain is ${Math.round(w)} × ${Math.round(d)} mm, so it is cut into ${n} ${n === 1 ? 'tile' : 'tiles'} to fit a ${settings.bedX} × ${settings.bedY} mm bed: letters run ${Math.abs(turn) >= 0.5 ? 'along the block’s long side' : 'west to east'} and numbers ${Math.abs(turn) >= 0.5 ? 'across it' : 'south to north'}. Glue them together on a flat board.`
+        : `${p.name} is ${Math.round(w)} × ${Math.round(d)} mm, so it is cut into ${n} ${n === 1 ? 'piece' : 'pieces'} (${labels.join(', ')}) to fit a ${settings.bedX} × ${settings.bedY} mm bed. Glue them together before it goes on the part below.`,
     )
   }
   if (stillThin.length) {

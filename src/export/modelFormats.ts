@@ -15,6 +15,7 @@
 // world space with shared corners merged, per material.
 
 import * as THREE from 'three'
+import { escapeXml } from '../lib/xml'
 
 export interface Piece {
   /** The material's name, unique in the model. */
@@ -154,7 +155,6 @@ export function stlBinary(parts: Part[], header = 'Contour and Gable model. Mill
 // ---------------------------------------------------------------------------------------------
 // COLLADA
 
-const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const num = (x: number) => {
   const s = x.toFixed(5).replace(/\.?0+$/, '')
   return s === '-0' ? '0' : s
@@ -183,7 +183,7 @@ export function daeText(parts: Part[], notes: string[], date = new Date()): stri
         const [r, g, b] = q.colour.map(num)
         const see = q.opacity < 1 ? `<transparent opaque="A_ONE"><color>1 1 1 ${num(q.opacity)}</color></transparent><transparency><float>1</float></transparency>` : ''
         effects.push(`<effect id="${m}-fx"><profile_COMMON><technique sid="common"><lambert><diffuse><color>${r} ${g} ${b} 1</color></diffuse>${see}</lambert></technique></profile_COMMON></effect>`)
-        materials.push(`<material id="${m}" name="${xml(q.material)}"><instance_effect url="#${m}-fx"/></material>`)
+        materials.push(`<material id="${m}" name="${escapeXml(q.material)}"><instance_effect url="#${m}-fx"/></material>`)
       }
       for (const x of q.positions) xyz.push(x)
       const idx: string[] = []
@@ -193,24 +193,24 @@ export function daeText(parts: Part[], notes: string[], date = new Date()): stri
       if (!binds.includes(m)) binds.push(m)
     })
     geometries.push(
-      `<geometry id="${id}" name="${xml(p.name)}"><mesh>` +
+      `<geometry id="${id}" name="${escapeXml(p.name)}"><mesh>` +
         `<source id="${id}-pos"><float_array id="${id}-pos-a" count="${xyz.length}">${xyz.map(num).join(' ')}</float_array>` +
         `<technique_common><accessor source="#${id}-pos-a" count="${xyz.length / 3}" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>` +
         `<vertices id="${id}-v"><input semantic="POSITION" source="#${id}-pos"/></vertices>${tris.join('')}</mesh></geometry>`,
     )
     const node =
-      `<node id="${id}-node" name="${xml(p.name)}"><instance_geometry url="#${id}"><bind_material><technique_common>` +
+      `<node id="${id}-node" name="${escapeXml(p.name)}"><instance_geometry url="#${id}"><bind_material><technique_common>` +
       binds.map(m => `<instance_material symbol="${m}" target="#${m}"/>`).join('') +
       `</technique_common></bind_material></instance_geometry></node>`
     if (!groups.has(p.group)) groups.set(p.group, [])
     groups.get(p.group)!.push(node)
   })
   let g = 0
-  const nodes = [...groups].map(([name, kids]) => `<node id="group${++g}" name="${xml(name)}">${kids.join('')}</node>`)
+  const nodes = [...groups].map(([name, kids]) => `<node id="group${++g}" name="${escapeXml(name)}">${kids.join('')}</node>`)
   return [
     '<?xml version="1.0" encoding="utf-8"?>',
     '<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">',
-    `<asset><contributor><authoring_tool>Contour and Gable</authoring_tool><comments>${xml(notes.join(' '))}</comments></contributor><created>${when}</created><modified>${when}</modified><unit name="meter" meter="1"/><up_axis>Z_UP</up_axis></asset>`,
+    `<asset><contributor><authoring_tool>Contour and Gable</authoring_tool><comments>${escapeXml(notes.join(' '))}</comments></contributor><created>${when}</created><modified>${when}</modified><unit name="meter" meter="1"/><up_axis>Z_UP</up_axis></asset>`,
     `<library_effects>${effects.join('')}</library_effects>`,
     `<library_materials>${materials.join('')}</library_materials>`,
     `<library_geometries>${geometries.join('\n')}</library_geometries>`,

@@ -163,7 +163,7 @@ function Sections({ d }: { d: Loaded }) {
         <button className="link" onClick={() => navigate(tabRoute(useRouter.getState().route, 'share', 'plans'))}>
           PDF plans
         </button>
-        , at 1:100 on A3 (1:200 where they don’t fit).
+        , at 1:100 where they fit on the paper chosen there, otherwise at a smaller scale.
       </p>
       {large && <Large drawings={drawings} shown={shown} />}
     </div>

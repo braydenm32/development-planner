@@ -17,7 +17,7 @@ import { useCamera } from '../phone/cameraStore'
 import type { Plan } from '../plan/model'
 import { showToast } from '../safety/store'
 import { buildWalkMap, changeLevel, eyeRL, moveBy, placeWords, SPEEDS, startSpot, type Spot, type WalkMap } from './walk'
-import { held, taps, useWalk, walkMove, type WalkMove } from './walkStore'
+import { held, START_SPEED, taps, useWalk, walkMove, type WalkMove } from './walkStore'
 
 interface Props {
   plan: Plan
@@ -215,7 +215,7 @@ class Walker {
 
   tick(dt: number) {
     if (!this.active) return
-    const speed = SPEEDS[useWalk.getState().speed] ?? SPEEDS[1]
+    const speed = SPEEDS[useWalk.getState().speed] ?? SPEEDS[START_SPEED]
     const keys = new Set<WalkMove>(held)
     let turn = 0
     let fwd = 0

@@ -11,7 +11,7 @@ import { garageFloor } from '../../plan/__tests__/fixtures'
 import { wallPolygons } from '../../plan/geometry'
 import { EXPORT_CAVEAT } from '../exportCaveat'
 import { dxfFileName } from '../files'
-import { LAYERS, levelLayerNames, openingLayer, planDxf, stairLayer, wallLayer } from '../planDxf'
+import { LAYERS, levelLayerNames, openingLayer, planDxf, wallLayer } from '../planDxf'
 
 // The made-up sample block, with the made-up garage floor placed on it.
 const text = readFileSync(new URL('../../../samples/sample-block.dxf', import.meta.url), 'utf8')
@@ -120,7 +120,7 @@ describe('plan DXF', () => {
     expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeCloseTo(at[1], 2)
     expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(1.8, 2)
 
-    expect(lines(stairLayer(plan, 'level_ground')).length).toBeGreaterThan(3)
+    expect(lines('STAIRS-GROUND-FLOOR').length).toBeGreaterThan(3)
     // The roof's edge with its overhang, its hips and ridge, and what it is.
     expect(lines(LAYERS.roof).length).toBeGreaterThan(4)
     expect(texts(LAYERS.roof)[0]).toMatch(/^hip roof, 22\.5 deg, eaves RL 48\.20$/)

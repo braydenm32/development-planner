@@ -7,7 +7,7 @@ import { DesktopFolders } from '../desktop/DesktopPanel'
 import { Waiting } from '../shell/tabs/Waiting'
 import { useLoaded } from '../shell/useSite'
 import { sortedLevels } from '../plan/model'
-import { dxfText, saveDxf, saveModel, savePicture, saveScheduleCsv, scheduleRows, type ModelFormat } from './files'
+import { saveDxf, saveModel, savePicture, saveScheduleCsv, scheduleRows, type ModelFormat } from './files'
 import { openingLayer, wallLayer } from './planDxf'
 
 const mm = (m: number) => Math.round(m * 1000)
@@ -37,8 +37,7 @@ export function ExportTab() {
   const dxf = () => {
     setDxfError(null)
     try {
-      // Written first, so a plan that can't be drawn says so instead of saving an empty file.
-      dxfText({ plan: d.plan, survey: d.survey, terrain: d.terrain, earth: d.earth })
+      // A plan that can't be drawn throws before anything is saved, and says so here.
       toastDownloaded(saveDxf({ plan: d.plan, survey: d.survey, terrain: d.terrain, earth: d.earth }))
     } catch (err) {
       setDxfError((err as Error).message || 'The DXF could not be written.')
@@ -110,7 +109,7 @@ export function ExportTab() {
       <details className="sh-whats">
         <summary>What’s in it</summary>
         <p className="muted small explain">
-          The ground and the block, then each level in its own group: walls with their openings, floors and slabs, roofs, stairs, retaining walls, the
+          The ground and the block with your paths, outdoor steps, garden beds and fences, then each level in its own group: walls with their openings, floors and slabs, roofs, stairs, retaining walls, the
           driveway and outdoor areas, and furniture, each named (“Ground floor outside walls”) and in its own colour. In the .glb and OBJ, Y is up and north is −Z;
           in the .dae, .ifc and .stl, Z is up and north is +Y. The origin is the middle of the block at the bottom of the block’s base; the file notes its easting,
           northing and RL. Only the .glb and OBJ carry the finishes’ textures; the others carry their colours.

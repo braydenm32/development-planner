@@ -7,8 +7,6 @@
 export interface PhotoFacts {
   /** The lens in 35 mm film terms (mm), when the photo says. */
   focal35: number | null
-  /** The real focal length (mm); with no 35 mm figure it says little on its own. */
-  focal: number | null
   /** When it was taken, as the camera's clock read it: "2026-11-27T14:05:09". */
   taken: string | null
   /** The camera's time zone then, in minutes ahead of UTC (+11:00 → 660), when the photo says. */
@@ -19,7 +17,7 @@ export interface PhotoFacts {
   facing: { deg: number; north: 'true' | 'magnetic' } | null
 }
 
-export const NO_FACTS: PhotoFacts = { focal35: null, focal: null, taken: null, offset: null, gps: null, facing: null }
+export const NO_FACTS: PhotoFacts = { focal35: null, taken: null, offset: null, gps: null, facing: null }
 
 /** What kind of picture the bytes are, from their first few. */
 export function pictureKind(b: Uint8Array): 'jpeg' | 'png' | 'webp' | 'heic' | 'other' {
@@ -176,7 +174,6 @@ export function readPhotoFacts(bytes: Uint8Array): PhotoFacts {
     const gps = gpsAt ? readIfd(t, gpsAt, le).tags : new Map<number, Value>()
 
     const focal35 = num(exif.get(0xa405))
-    const focal = num(exif.get(0x920a))
     const taken = exifDate(text(exif.get(0x9003)) ?? text(ifd0.get(0x0132)))
     const offset = exifOffset(text(exif.get(0x9011)) ?? text(exif.get(0x9010)))
     const lat = dms(gps.get(2), text(gps.get(1)), 'S')
@@ -185,7 +182,6 @@ export function readPhotoFacts(bytes: Uint8Array): PhotoFacts {
     const dirRef = text(gps.get(0x10))
     return {
       focal35: focal35 && focal35 > 0 ? focal35 : null,
-      focal: focal && focal > 0 ? focal : null,
       taken,
       offset,
       // 0, 0 is a phone that hadn't found itself yet.

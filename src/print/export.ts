@@ -1,4 +1,5 @@
 import { CAVEAT_LINE } from '../legal/caveat'
+import { escapeXml } from '../lib/xml'
 import type { PrintPart } from './build'
 
 // ---- ZIP (stored, no compression; 3MF files are ZIP packages too) ----
@@ -113,8 +114,6 @@ const num = (v: number) => {
   return s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s
 }
 
-const escapeXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-
 const COLORS: Record<PrintPart['kind'], string> = { terrain: '#8FB07A', floor: '#EEE8DC', roof: '#6B7380' }
 
 // ---- 3MF ----
@@ -176,7 +175,8 @@ export function toStl(part: PrintPart): Uint8Array {
   const n = t.length / 3
   const buf = new ArrayBuffer(84 + n * 50)
   const dv = new DataView(buf)
-  const header = new TextEncoder().encode(`Contour and Gable: ${part.name}`.slice(0, 80))
+  // Cut to 80 bytes once encoded: an accented or non-Latin letter takes more than one.
+  const header = new TextEncoder().encode(`Contour and Gable: ${part.name}`).subarray(0, 80)
   new Uint8Array(buf, 0, 80).set(header)
   dv.setUint32(80, n, true)
   let o = 84

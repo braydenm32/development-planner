@@ -10,7 +10,7 @@ import type { Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
 import { showToast } from '../safety/store'
 import { FREE_KEY } from '../pointer/snapping'
-import { addSection, MIN_SECTION, sectionsOf, snapEnd } from './lines'
+import { addSection, MIN_SECTION, sectionsOf, snapEnd, squareEnd } from './lines'
 import { Mark, Preview } from './MarkSvg'
 import { showDrawing, startSectionLine, stopSectionLine, useSections } from './store'
 
@@ -41,27 +41,27 @@ export function useSectionMarks({ plan, S, k, viewOnly }: SectionMarksArgs) {
   const route = useRouter(s => s.route)
   const drawing = useSections(s => s.drawing)
   const shown = useSections(s => s.shown)
-  const [cursor, setCursor] = useState<{ p: Vec2; free: boolean } | null>(null)
+  const [cursor, setCursor] = useState<{ p: Vec2; free: boolean; square: boolean } | null>(null)
   const lines = sectionsOf(plan)
   const active = !!drawing && !viewOnly
   const visible = active || onSectionsTab(route)
 
-  /** The end of the line being drawn, at the pointer. */
-  const end = (p: Vec2, free: boolean) => (drawing?.a ? snapEnd(drawing.a, p, free) : p)
+  /** The end of the line being drawn, at the pointer: kept square with Shift (`square`), snapped unless `free`. */
+  const end = (p: Vec2, free: boolean, square: boolean) => (!drawing?.a ? p : square ? squareEnd(drawing.a, p) : snapEnd(drawing.a, p, free))
 
-  const move = (world: Vec2, free: boolean) => {
-    if (active) setCursor({ p: world, free })
+  const move = (world: Vec2, free: boolean, square: boolean) => {
+    if (active) setCursor({ p: world, free, square })
     else if (cursor) setCursor(null)
   }
 
   /** A click: true when sections used it. */
-  const click = (world: Vec2, free: boolean): boolean => {
+  const click = (world: Vec2, free: boolean, square: boolean): boolean => {
     if (active && drawing) {
       if (!drawing.a) {
         useSections.setState({ drawing: { a: world } })
         return true
       }
-      const b = end(world, free)
+      const b = end(world, free, square)
       if (Math.hypot(b[0] - drawing.a[0], b[1] - drawing.a[1]) < MIN_SECTION) return true
       const st = usePlan.getState()
       const cur = st.plan
@@ -111,7 +111,7 @@ export function useSectionMarks({ plan, S, k, viewOnly }: SectionMarksArgs) {
     return false
   }
 
-  const hint = !active ? null : drawing?.a ? `Click where the section ends. It keeps square to the house; ${FREE_KEY} draws it at any angle. Esc stops.` : 'Click where the section starts, then where it ends. Esc stops.'
+  const hint = !active ? null : drawing?.a ? `Click where the section ends. It snaps square to the house; Shift holds it square, ${FREE_KEY} draws it at any angle. Esc stops.` : 'Click where the section starts, then where it ends. Esc stops.'
 
   let over: ReactNode = null
   if (visible) {
@@ -129,7 +129,7 @@ export function useSectionMarks({ plan, S, k, viewOnly }: SectionMarksArgs) {
   const live: ReactNode =
     visible && active && cursor ? (
       <g className="sec-marks">
-        {drawing?.a ? <Preview a={drawing.a} b={end(cursor.p, cursor.free)} S={S} k={k} /> : <circle className="sec-start" cx={S(cursor.p)[0]} cy={S(cursor.p)[1]} r={4} />}
+        {drawing?.a ? <Preview a={drawing.a} b={end(cursor.p, cursor.free, cursor.square)} S={S} k={k} /> : <circle className="sec-start" cx={S(cursor.p)[0]} cy={S(cursor.p)[1]} r={4} />}
       </g>
     ) : null
   return { active, move, click, key, hint, over, live }

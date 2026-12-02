@@ -12,12 +12,12 @@ export const SHADE_FADE = 0.9
 /** Past this far from every wall (m), the ground is left alone. */
 const REACH = SHADE_FADE * 4
 
-/** The outside walls of the lowest level, as segments in the site's frame (x east, y north). */
+/** The outside walls of the lowest level that has any, as segments in the site's frame (x east, y north). */
 export function footprintSegments(plan: Plan, origin: Vec2): [Vec2, Vec2][] {
-  const lowest = sortedLevels(plan)[0]?.id
-  return houseWalls(plan.walls)
-    .filter(w => w.kind === 'external' && (lowest === undefined || w.level === lowest))
-    .map(w => [toSite(w.a, plan.placement, origin), toSite(w.b, plan.placement, origin)])
+  const outside = houseWalls(plan.walls).filter(w => w.kind === 'external')
+  // An empty level below the house (just added, nothing drawn yet) doesn't meet the ground.
+  const lowest = sortedLevels(plan).find(l => outside.some(w => w.level === l.id))?.id
+  return outside.filter(w => lowest === undefined || w.level === lowest).map(w => [toSite(w.a, plan.placement, origin), toSite(w.b, plan.placement, origin)])
 }
 
 function segDistance(px: number, py: number, a: Vec2, b: Vec2): number {

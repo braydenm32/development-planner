@@ -2018,7 +2018,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     shift.current = e.shiftKey
     if (askingStreet && frame && !viewOnly && !d) hoverStreetEdge(streetEdgeAt(sx, sy))
     flow.move(world, sx, sy, { dragging: !!d || dragKind !== null || brush.active, pointerType: e.pointerType, buttons: e.buttons })
-    sections.move(world, free)
+    sections.move(world, free, e.shiftKey)
     brush.move(world)
     if (d?.type === 'brush') return
     if (d?.type === 'draw') moveDrawDrag(d, sx, sy, free, e.shiftKey)
@@ -2400,7 +2400,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     shift.current = shiftKey
     if (isDragHint(notice)) notify(null)
     if (flow.click(world)) return
-    if (sections.click(world, free)) return
+    if (sections.click(world, free, shiftKey)) return
     if (brush.click(world)) return
     if (site.active) {
       site.click(world, free)

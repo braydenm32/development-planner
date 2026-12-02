@@ -5,7 +5,9 @@
 import * as THREE from 'three'
 import type { Vec2 } from '../lib/geom'
 import type { SurveyPoint } from '../lib/survey'
-import { floorRL, sortedLevels, toSite, type Plan } from '../plan/model'
+import { floorRL, houseWalls, sortedLevels, toSite, type Plan } from '../plan/model'
+import { levelOutlines } from '../plan/roof'
+import { insideEdgeMid, wallTopAt } from '../plan/roofline'
 import { geomPoints, type SiteFeature } from '../site/model'
 
 export interface KnownPoint {
@@ -46,16 +48,15 @@ export function knownPoints(i: Input): KnownPoint[] {
     const plan = i.plan
     for (const level of sortedLevels(plan)) {
       const rl = floorRL(plan, level.id)
-      const seen = new Set<string>()
-      for (const w of plan.walls) {
-        if (w.level !== level.id || w.kind !== 'external') continue
-        for (const end of [w.a, w.b]) {
-          const key = `${end[0].toFixed(2)},${end[1].toFixed(2)}`
-          if (seen.has(key)) continue
-          seen.add(key)
-          const p = toSite(end, plan.placement, i.origin)
-          out.push({ at: at(p, rl), label: `House corner at the floor (${level.name})` }, { at: at(p, rl + level.height), label: `House corner at the top of the wall (${level.name})` })
-        }
+      // The outside corners as the 3D view draws them (src/sections/elevation.ts finds the same): on
+      // the walls' outer faces, mitred, and none part-way along a straight wall. The top is the
+      // higher of the two faces' tops, as a face rises to eaves set above the ceiling.
+      for (const ring of levelOutlines(houseWalls(plan.walls.filter(w => w.level === level.id)))) {
+        ring.forEach((corner, k) => {
+          const top = Math.max(wallTopAt(plan, level.id, insideEdgeMid(ring, (k + ring.length - 1) % ring.length)), wallTopAt(plan, level.id, insideEdgeMid(ring, k)))
+          const p = toSite(corner, plan.placement, i.origin)
+          out.push({ at: at(p, rl), label: `House corner at the floor (${level.name})` }, { at: at(p, top), label: `House corner at the top of the wall (${level.name})` })
+        })
       }
     }
   }

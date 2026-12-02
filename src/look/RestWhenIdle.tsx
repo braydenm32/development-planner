@@ -12,6 +12,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
+import { onContextRestored } from './contextRestored'
 import { differs, mayRest, stirs } from './rest'
 import { useCamera } from '../phone/cameraStore'
 import { usePhotoView } from '../photoview/store'
@@ -69,6 +70,8 @@ export function RestWhenIdle({ asleep = false }: { /** Not shown at all (the pla
       usePhotoView.subscribe(stir),
       usePresent.subscribe(stir),
       useSun.subscribe(stir),
+      // The graphics card gave the view back blank: draw it again, though nothing stirred.
+      onContextRestored(canvas, () => invalidate()),
     ]
     return () => {
       for (const e of events) window.removeEventListener(e, onEvent, { capture: true })
