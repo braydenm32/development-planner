@@ -6,7 +6,10 @@ import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { useChecks } from '../../checks/useChecks'
-import { useEstimate } from '../../costs/useEstimate'
+import type { SiteWorks } from '../../costs/estimate'
+import { useEstimate, useSiteWorks } from '../../costs/useEstimate'
+import type { SiteFeature } from '../../site/model'
+import { emptySiteData, useSiteStore } from '../../site/store'
 import { parseDxf } from '../../lib/dxf'
 import { analyzeLayers, buildSurvey, guessRoles } from '../../lib/survey'
 import { buildTerrain } from '../../lib/terrain'
@@ -76,6 +79,40 @@ describe('an option’s numbers', () => {
     expect(n.cost.low).toBe(app.est.low)
     expect(n.cost.high).toBe(app.est.high)
     expect(n.cost.incomplete).toBe(app.est.lines.some(l => l.missing))
+  })
+
+  it('counts the trees marked for removal by the estimate’s own rule, sized or not, so the two totals agree', () => {
+    // Three trees, two marked for removal (one with no trunk size, which the checks can't use).
+    const features: SiteFeature[] = [
+      { id: 'ta', type: 'tree', geom: { kind: 'point', at: [5010, 8010] }, source: 'trace', trunk: 0.4, remove: true },
+      { id: 'tb', type: 'tree', geom: { kind: 'point', at: [5012, 8010] }, source: 'trace', remove: true },
+      { id: 'tc', type: 'tree', geom: { kind: 'point', at: [5014, 8010] }, source: 'trace', trunk: 0.3 },
+    ]
+    // A static render reads the store's first state: set both.
+    const set = (patch: Partial<ReturnType<typeof useSiteStore.getState>>) => {
+      useSiteStore.setState(patch)
+      Object.assign(useSiteStore.getInitialState(), patch)
+    }
+    const before = { data: useSiteStore.getState().data, origin: useSiteStore.getState().origin }
+    set({ data: { ...emptySiteData(), features }, origin: survey.origin })
+    try {
+      const box: { site?: SiteWorks; est?: ReturnType<typeof useEstimate> } = {}
+      const plan = slab
+      function Probe() {
+        const earth = useEarthworks(plan, survey, terrain)
+        // What Compare passes (src/options/OptionsTab.tsx), and the estimate's own total.
+        box.site = useSiteWorks()
+        box.est = useEstimate({ plan, survey, terrain, earth } as unknown as Loaded)
+        return null
+      }
+      renderToStaticMarkup(<Probe />)
+      expect(box.site).toEqual({ trees: { count: 2, ids: ['ta', 'tb'] } })
+      expect(box.est!.lines.find(l => l.id === 'tree-removal')!.qty).toBe(2)
+      const n = optionNumbers(plan, survey, terrain, emptyCosts(), [], undefined, { site: box.site })
+      expect(n.cost.total).toBe(box.est!.total)
+    } finally {
+      set(before)
+    }
   })
 
   it('counts the landscaping, as the estimate does', () => {

@@ -362,6 +362,28 @@ describe('Site and Costs Undo after a reload', () => {
     expect(app.st().plan!.walls).toEqual(garageFloor().walls)
   })
 
+  it('reads an older costs step as a project opening would: a per-stair rate carried over per metre', async () => {
+    let app = await loadAll()
+    const { id } = await app.actions.create({ survey: survey(), plan: garageFloor() })
+    await new Promise(r => setTimeout(r, 50))
+    app.margin(0.25)
+    await app.settleAll()
+    // What an older app wrote: the step before the change had the stairs rate per stair, $15,000.
+    const saved = (await app.actions.read(id))!.history as { costs: { past: Record<string, unknown>[] } }
+    expect(saved.costs.past).toHaveLength(1)
+    const old = { ...saved, costs: { ...saved.costs, past: [{ ...saved.costs.past[0], rates: { stairs: 15000 } }] } }
+    const write = app.session.registerRecordKind('history', () => {})
+    await write(old, id)
+    await app.actions.flush()
+
+    app = await loadAll(id)
+    expect(app.undoTarget('undo').kind).toBe('costs')
+    app.undoTarget('undo').undo()
+    // A third of $15,000 a metre climbed, not dropped and not read as $15,000 a metre.
+    expect(app.costs().data.rates).toEqual({ 'stairs-rise': 5000 })
+    expect(app.costs().data.margin).toBe(0.2)
+  })
+
   it('keeps the last hundred costs steps', async () => {
     const app = await loadAll()
     const { id } = await app.actions.create({ survey: survey(), plan: garageFloor() })

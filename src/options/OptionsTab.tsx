@@ -4,6 +4,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useCheckTrees } from '../checks/siteTrees'
+import { useSiteWorks } from '../costs/useEstimate'
 import { useCosts } from '../costs/store'
 import { useMap } from '../map/store'
 import { useProjects } from '../projects/session'
@@ -168,6 +169,8 @@ function useColumns(d: Loaded): Column[] | null {
   const rec = useOptions(s => s.rec)
   const costs = useCosts(s => s.data)
   const features = useCheckTrees()
+  // The trees marked for removal, by the estimate's own rule, so its total here is the estimate's.
+  const site = useSiteWorks()
   // What Review › Checks counts besides the plan, so the checks row agrees with it.
   const planning = useMap(s => s.place?.planning ?? null)
   const dem = !!useProjects().opened?.survey?.dem
@@ -178,7 +181,7 @@ function useColumns(d: Loaded): Column[] | null {
     const shown = (nums: OptionNumbers[]) =>
       setCols(plans.map((p, i) => ({ id: p.id, name: p.name, open: p.id === rec.current, nums: nums[i], thumb: projectThumbnail(d.survey, p.plan) })))
     const here = () =>
-      shown(plans.map(p => optionNumbers(p.plan, d.survey, d.terrain, costs, features, p.id === rec.current ? (d.earth ?? earthOfPlan(p.plan, d.survey, d.terrain)) : undefined, { planning, dem })))
+      shown(plans.map(p => optionNumbers(p.plan, d.survey, d.terrain, costs, features, p.id === rec.current ? (d.earth ?? earthOfPlan(p.plan, d.survey, d.terrain)) : undefined, { planning, dem, site })))
     // A moment after the sheet draws, so it opens at once even when the ground takes a while to work
     // out: on the earthworks worker where there is one (src/plan/earthAside.ts), otherwise here.
     const t = setTimeout(() => {
@@ -188,14 +191,14 @@ function useColumns(d: Loaded): Column[] | null {
       const input = open >= 0 ? { plan: plans[open].plan, boundary: d.survey.boundary, origin: d.survey.origin, ground: groundFor(d.terrain, d.earth), date } : null
       const openSun = input && keptSunFacts.has(input) ? keptSunFacts(input) : undefined
       const north = mapNorthNow()?.trueNorth ?? null
-      off = workAside({ kind: 'options', plans: plans.map(p => p.plan), open, openSun, costs, trees: features, planning, dem, north, date }, got => (got ? shown(got) : here()))
+      off = workAside({ kind: 'options', plans: plans.map(p => p.plan), open, openSun, costs, trees: features, site, planning, dem, north, date }, got => (got ? shown(got) : here()))
       if (!off) here()
     }, 20)
     return () => {
       clearTimeout(t)
       off?.()
     }
-  }, [plans, rec, d.survey, d.terrain, d.earth, costs, features, planning, dem])
+  }, [plans, rec, d.survey, d.terrain, d.earth, costs, features, site, planning, dem])
   return cols
 }
 

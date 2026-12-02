@@ -10,7 +10,8 @@ import { WET_ROOMS, type DesignQuantities } from '../plan/quantities'
 import { BULKING, looseVolume, SLEEPER_MAX_RETAINED } from '../plan/builderDefaults'
 import { contribution, DA_FEE_YEAR, daFee, LSL, longServiceLevy, NO_FEE_CONTEXT, type FeeContext } from './govFees'
 import type { CostsData, Quote, Who } from './model'
-import { CHOICE_GROUPS, CHOICES, choiceRate, finishFactor, finishGuide, finishLevel, GROUPS, HOUSE_GROUPS, MASONRY_CHOICE, RANGE, rateInfo, WORKS_GROUPS, type ChoiceGroup, type FinishLevel, type GroupId, type RateId, type Unit } from './rates'
+import { BALUSTRADE_OVER } from '../plan/quantities'
+import { CHOICE_GROUPS, CHOICES, choiceRate, finishFactor, finishGuide, finishLevel, GROUPS, HOUSE_GROUPS, MASONRY_CHOICE, RANGE, rateInfo, STAIR_FULL_FLIGHT, STAIR_LEAST_RISE, WORKS_GROUPS, type ChoiceGroup, type FinishLevel, type GroupId, type RateId, type Unit } from './rates'
 
 /** What a line measures, to point out on the plan. */
 export interface Target {
@@ -148,6 +149,19 @@ export interface Bridge {
   to: number
 }
 
+/** What the estimate prices on the site from Site › Features: the trees marked for removal. */
+export interface SiteWorks {
+  trees: { count: number; ids: string[] }
+}
+
+export const NO_SITE_WORKS: SiteWorks = { trees: { count: 0, ids: [] } }
+
+/** The site works in a list of site features: the trees marked for removal (Site › Features, Plan: Remove). */
+export function siteWorksOf(features: readonly { id: string; type: string; remove?: boolean }[]): SiteWorks {
+  const ids = features.filter(f => f.type === 'tree' && f.remove).map(f => f.id)
+  return ids.length ? { trees: { count: ids.length, ids } } : NO_SITE_WORKS
+}
+
 /** Whole dollars, as a line's words say them. */
 const money0 = (n: number) => `$${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`
 
@@ -166,8 +180,11 @@ export const rateFor = (data: Pick<CostsData, 'rates'>, id: RateId): number => d
 
 const ROOF_TYPES = { hip: 'Hip', gable: 'Gable', skillion: 'Skillion', flat: 'Flat', dutch: 'Dutch gable' } as const
 
-/** The estimate for a design's quantities and the project's costs, for the council and pathway in `fees`. */
-export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext = NO_FEE_CONTEXT): Estimate {
+/**
+ * The estimate for a design's quantities and the project's costs, for the council and pathway in
+ * `fees`, with the trees in `site` marked for removal.
+ */
+export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext = NO_FEE_CONTEXT, site: SiteWorks = NO_SITE_WORKS): Estimate {
   const finish = finishFactor(data.choices.finish)
   const lines: CostLine[] = []
   const add = (
@@ -313,6 +330,14 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       })
   }
 
+  // Trees marked for removal in Site › Features.
+  if (site.trees.count)
+    add('tree-removal', 'tree-removal', site.trees.count, {
+      label: site.trees.count === 1 ? 'Tree removed' : 'Trees removed',
+      from: `${plural(site.trees.count, 'tree')} marked for removal in Site › Features`,
+      at: 'site/features',
+    })
+
   // Slab and floor
   if (q.ground)
     for (const p of q.ground.parts) {
@@ -336,11 +361,35 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       target: { kind: 'areas', ids: q.slabUnder.ids },
       at: 'design/floors',
     })
+  // The step between split levels built on the ground: the wall there holds one floor up.
+  const sw = q.stepWalls
+  if (sw?.count)
+    add('step-wall', 'step-wall', sw.face, {
+      from: `Between the ${sw.pairs.join('; between the ')}`,
+      dp: 1,
+      target: { kind: 'walls', ids: sw.ids },
+      at: 'design/floors',
+    })
 
   // Frame
   const frame = choice('frame')
   add('frame', choiceRate('frame', frame.id), q.floorArea, { label: `Wall frames and roof trusses, ${frame.label.toLowerCase()}`, from: 'Per m² of floor', dp: 2, target: { kind: 'floor' }, at: 'design/more/rooms' })
-  if (q.stairs.count) add('stairs', 'stairs', q.stairs.count, { label: q.stairs.count === 1 ? 'Stair' : 'Stairs', from: plural(q.stairs.count, 'stair'), target: { kind: 'stairs', ids: q.stairs.ids }, at: 'design/plan' })
+  // Stairs by the height they climb, each at least STAIR_LEAST_RISE.
+  if (q.stairs.count) {
+    const rises = q.stairs.rises ?? Array.from({ length: q.stairs.count }, () => STAIR_FULL_FLIGHT)
+    const climb = rises.reduce((t, r) => t + r, 0)
+    const counted = rises.reduce((t, r) => t + Math.max(STAIR_LEAST_RISE, r), 0)
+    const least = rises.filter(r => r < STAIR_LEAST_RISE).length
+    const n = rises.length
+    const floor = `${STAIR_LEAST_RISE.toFixed(2)} m`
+    add('stairs', 'stairs-rise', counted, {
+      label: n === 1 ? 'Stair' : 'Stairs',
+      from: `${plural(n, 'stair')}, climbing ${climb.toFixed(2)} m${least ? `; ${n === 1 ? 'counted' : `${least === 1 ? 'one' : least} under ${floor} counted`} as ${floor}${least > 1 ? ' each' : ''}, the least a stair is priced at` : ''}`,
+      dp: 2,
+      target: { kind: 'stairs', ids: q.stairs.ids },
+      at: 'design/plan',
+    })
+  }
 
   // Roof
   const roof = choice('roof')
@@ -478,6 +527,17 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     add(id, id, c.area, { label: c.count === 1 && kind !== 'garden' ? label.replace(/s$/, '') : label, from: kind === 'driveway' ? 'From Design › Driveway' : listOf(c.names), dp: 2, target: { kind: 'areas', ids: c.ids }, at })
   }
 
+  // Balustrades along the decks' high edges.
+  const bal = q.balustrades
+  if (bal?.count)
+    add('balustrade', 'balustrade', bal.length, {
+      label: bal.count === 1 ? 'Balustrade on the deck' : 'Balustrades on the decks',
+      from: `${listOf(bal.names)}: the edges over ${BALUSTRADE_OVER} m above the ground, not against the house`,
+      dp: 1,
+      target: { kind: 'areas', ids: bal.ids },
+      at: 'design/more/rooms',
+    })
+
   // Landscaping: paths by paving, steps by what they're built of, beds' edges and soil, fences by type.
   if (land) {
     const at = 'design/plan'
@@ -502,6 +562,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   // Fees and allowances
   const works = lines.filter(l => WORKS_GROUPS.includes(l.group as GroupId)).reduce((t, l) => t + l.amount, 0)
   add('fees', 'fees', 1, { from: 'Allowance' })
+  add('design', 'design', 1, { from: 'Allowance: a building designer or draftsperson' })
   if (data.who === 'owner') add('permit', 'permit', 1, { from: 'NSW permit and the approved course', at: null })
   groupQuote('fees')
 
@@ -637,12 +698,12 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
 }
 
 /** For each material choice, how much each other option adds to the total (negative saves). */
-export function choiceDeltas(q: DesignQuantities, data: CostsData, fees: FeeContext = NO_FEE_CONTEXT): Record<ChoiceGroup, Record<string, number>> {
-  const now = estimate(q, data, fees).total
+export function choiceDeltas(q: DesignQuantities, data: CostsData, fees: FeeContext = NO_FEE_CONTEXT, site: SiteWorks = NO_SITE_WORKS): Record<ChoiceGroup, Record<string, number>> {
+  const now = estimate(q, data, fees, site).total
   const out = {} as Record<ChoiceGroup, Record<string, number>>
   for (const g of CHOICE_GROUPS) {
     out[g] = {}
-    for (const o of CHOICES[g].options) out[g][o.id] = o.id === data.choices[g] ? 0 : estimate(q, { ...data, choices: { ...data.choices, [g]: o.id } }, fees).total - now
+    for (const o of CHOICES[g].options) out[g][o.id] = o.id === data.choices[g] ? 0 : estimate(q, { ...data, choices: { ...data.choices, [g]: o.id } }, fees, site).total - now
   }
   return out
 }

@@ -79,6 +79,9 @@ const WORKS =
   2 * R('plumbing') +
   40 * R('driveway')
 
+/** The fees and allowances, which have no margin on them: the engineers, surveys and approvals, and design and drafting. */
+const FEES = R('fees') + R('design')
+
 /** The council and government fees on a cost of work, with no council known, as a DA: the DA fee and the levy. */
 const GOV = (cost: number) => daFee(cost) + longServiceLevy(cost)
 
@@ -124,7 +127,7 @@ describe('the estimate, built by a builder', () => {
     expect(line(e, 'da-fee').amount).toBeCloseTo(daFee(WORKS * (1 + MARGIN)), 6)
     expect(line(e, 'lsl').amount).toBeCloseTo(longServiceLevy(WORKS * (1 + MARGIN)), 6)
     expect(line(e, 'contribution')).toMatchObject({ amount: 0, from: 'Switch on your council in Review › Checks, or ask the council and add it' })
-    const subtotal = WORKS + R('fees') + GOV(WORKS * (1 + MARGIN))
+    const subtotal = WORKS + FEES + GOV(WORKS * (1 + MARGIN))
     expect(e.subtotal).toBeCloseTo(subtotal, 6)
     expect(line(e, 'margin')).toMatchObject({ amount: WORKS * MARGIN, computed: true, group: 'summary', from: '20% of the building work' })
     expect(e.margin).toEqual({ amount: WORKS * MARGIN, share: MARGIN })
@@ -138,7 +141,8 @@ describe('the estimate, built by a builder', () => {
     expect(e.groups.flatMap(g => g.lines).length).toBe(e.lines.length - 2)
     expect(e.groups.map(g => g.id)).toEqual(['prelims', 'site', 'floor', 'frame', 'roof', 'walls', 'openings', 'fitout', 'services', 'outside', 'fees', 'gov'])
     // Fees aren't marked up: the margin is on the building work only.
-    expect(e.groups.find(g => g.id === 'fees')!.lines.map(l => l.id)).toEqual(['fees'])
+    expect(e.groups.find(g => g.id === 'fees')!.lines.map(l => l.id)).toEqual(['fees', 'design'])
+    expect(line(e, 'design')).toMatchObject({ amount: 20000, rateId: 'design', unit: 'item', group: 'fees' })
   })
 
   it('gives the range 20% either way and the cost per m² of floor', () => {
@@ -193,7 +197,7 @@ describe('the estimate, built by a builder', () => {
 
   it('changes with the contingency and margin the project sets', () => {
     const x = estimate(quantities(), { ...emptyCosts(), contingency: 0.15, margin: 0.18 })
-    expect(x.total).toBeCloseTo((WORKS * 1.18 + R('fees') + GOV(WORKS * 1.18)) * 1.15, 6)
+    expect(x.total).toBeCloseTo((WORKS * 1.18 + FEES + GOV(WORKS * 1.18)) * 1.15, 6)
     expect(line(x, 'contingency').from).toBe('15% of the above')
   })
 
@@ -320,7 +324,7 @@ describe('building it yourself', () => {
     // No margin, so the council and government fees go on the work alone.
     expect(e.feeBasis).toBeCloseTo(works, 6)
     expect(e.margin).toEqual({ amount: 0, share: 0 })
-    expect(e.total).toBeCloseTo((works + R('fees') + R('permit') + GOV(works)) * (1 + CONTINGENCY), 6)
+    expect(e.total).toBeCloseTo((works + FEES + R('permit') + GOV(works)) * (1 + CONTINGENCY), 6)
     expect(e.quotable).toBe(estimate(quantities(), emptyCosts()).quotable + 1)
   })
 
@@ -551,7 +555,8 @@ describe('the finish guides', () => {
 
 describe('the pricing check against NSW estimators (Nov 2026)', () => {
   it('costs a second storey, stairs and a mid fit-out nearer what builders charge', () => {
-    expect([R('floor-upper'), R('stairs'), R('kitchen'), R('bathroom'), R('fix-out'), R('floor-finishes')]).toEqual([400, 12000, 42000, 32000, 125, 140])
+    // The bathroom was corrected in December 2026 to its fit-out alone; a full 3 m flight still comes to $12,000.
+    expect([R('floor-upper'), 3 * R('stairs-rise'), R('kitchen'), R('bathroom'), R('fix-out'), R('floor-finishes')]).toEqual([400, 12000, 42000, 22000, 125, 140])
     expect(FINISH_LEVELS).toEqual({ basic: 0.75, mid: 1, high: 1.75 })
   })
 })
@@ -569,8 +574,9 @@ describe('the rates', () => {
   })
 
   it('with no guide behind them were raised by a quarter in November 2026, to a round figure: $5 under $1,000, $50 above', () => {
-    // From 260, 750 and 110. (The bathroom and kitchen were raised again after the pricing check below.)
-    expect([R('frame-timber'), R('win-aluminium'), R('electrical')]).toEqual([325, 940, 140])
+    // From 260. (Aluminium windows went from 750 to 940 and electrical from 110 to 140, then back
+    // down in December 2026 to 700 and 110: see the corrections below.)
+    expect([R('frame-timber'), R('win-aluminium'), R('electrical')]).toEqual([325, 700, 110])
     for (const r of STARTING_RATES) expect(r.rate % (r.rate < 1000 ? 5 : 50), r.id).toBe(0)
   })
 
@@ -581,12 +587,24 @@ describe('the rates', () => {
 
   it('with a fixed price or a public guide behind them were not raised', () => {
     // Fees and hire are fixed prices; earthworks, retaining walls, slabs, roofing and the driveway follow their guides.
-    expect([R('fees'), R('permit'), R('site-setup')]).toEqual([14000, 500, 9500])
+    // (The fees allowance was corrected in December 2026, from $14,000: see below.)
+    expect([R('fees'), R('permit'), R('site-setup')]).toEqual([20000, 500, 9500])
     expect([R('cut'), R('fill'), R('spoil'), R('import')]).toEqual([55, 45, 85, 75])
     expect([R('retaining-sleeper'), R('retaining-block'), R('floor-slab'), R('floor-waffle')]).toEqual([450, 650, 185, 155])
     expect([R('roof-colorbond'), R('roof-concrete-tile'), R('driveway'), R('outdoor-slab')]).toEqual([115, 120, 125, 115])
     // A guide's range is named on the rate, and nothing claims to sit above it any more.
     for (const r of STARTING_RATES) expect(r.source, r.id).not.toMatch(/raised by/)
+  })
+
+  it('were corrected line by line in December 2026', () => {
+    // From 32,000, 8,750, 940, 1,300, 140, 690, 155 and 14,000, before the December review.
+    const ids = ['bathroom', 'toilet', 'win-aluminium', 'win-double', 'electrical', 'deck', 'linings', 'fees'] as const
+    expect(ids.map(R)).toEqual([22000, 6000, 700, 1000, 110, 600, 190, 20000])
+    expect(R('win-timber')).toBe(1650)
+    // The new rates.
+    expect([R('stairs-rise'), R('step-wall'), R('balustrade'), R('design'), R('tree-removal')]).toEqual([4000, 650, 450, 20000, 2500])
+    expect(rateInfo('stairs-rise').unit).toBe('m')
+    expect(rateInfo('design').group).toBe('fees')
   })
 
   it('reach a saved project as they are, except the ones its owner typed in', () => {
@@ -735,7 +753,7 @@ describe('the cross-check and the bridge to it (HO-08, DB-15)', () => {
     e.bridge!.rows.forEach((r, i) => expect(Math.abs(b.steps[i + 1].amount - r.amount)).toBeLessThan(2.5))
     expect(b.to.label).toBe('A new house at a mid finish, low end')
     expect(b.steps[1].note).toContain(`${money(g.low - e.housePerM2!)} per m² × 100.00 m²`)
-    expect(b.steps[1].note).toContain('balustrades on decks')
+    expect(b.steps[1].note).toContain('balustrades on balconies')
     expect(bridgeSteps(estimate(quantities(), { ...emptyCosts(), quotes: { frame: quote(60_000) } }))).toBeNull()
   })
 

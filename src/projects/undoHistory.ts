@@ -55,6 +55,8 @@ interface Kind<T> {
   /** The same thing, as it opened (each is tidied as it opens; the saved one is read the same way). */
   same: (saved: T, now: T) => boolean
   saved: (v: SavedHistory) => SavedSteps<T> | undefined
+  /** Reads a saved step as one opened now is read, where that converts older data (the costs). */
+  read?: (saved: T) => T
 }
 
 const json = (v: unknown) => JSON.stringify(v)
@@ -82,6 +84,8 @@ const KINDS: { plan: Kind<Plan>; site: Kind<SiteData>; costs: Kind<CostsData> } 
     now: () => useCosts.getState().data,
     same: (a, b) => json(a) === json(b) || json(normalizeCosts(a)) === json(b),
     saved: v => v.costs,
+    // An older step's per-stair rate is carried over per metre, as when the project opens.
+    read: normalizeCosts,
   },
 }
 const NAMES = Object.keys(KINDS) as UndoKind[]
@@ -116,8 +120,9 @@ function putBackOne<T>(k: Kind<T>, w: NonNullable<typeof waiting>): boolean {
   // saved, with that as one more step, and drop Redo, which no longer fits. A reload that changed
   // nothing never adds a step that undoes nothing.
   const fits = !!steps.present && k.same(steps.present, now)
-  const past = (fits ? steps.past : [...steps.past, steps.present].filter((x): x is T => !!x)).slice(-HISTORY_KEEP)
-  const future = fits ? steps.future.slice(0, HISTORY_KEEP) : []
+  const read = k.read ?? ((x: T) => x)
+  const past = (fits ? steps.past : [...steps.past, steps.present].filter((x): x is T => !!x)).slice(-HISTORY_KEEP).map(read)
+  const future = (fits ? steps.future.slice(0, HISTORY_KEEP) : []).map(read)
   if (!fits) w.dropRedo = true
   k.store.setState({ past, future })
   return true

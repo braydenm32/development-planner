@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { measure } from '../../checks/measure'
 import { forgetCovers, zoneCover } from '../../checks/trees'
 import type { CheckTree } from '../../checks/types'
+import { siteWorksOf } from '../../costs/estimate'
 import { emptyCosts } from '../../costs/model'
 import { exampleProjectText } from '../../example/exampleProject'
 import { measureAdd } from '../../grading/addMeasure'
@@ -123,8 +124,10 @@ describe('trials and previews on the earthworks worker', () => {
   it('works out each option for Compare, the same as the page', async () => {
     const other = withEdge(plan, pad.id, 'slope')
     const date = winterDay()
-    const got = await ask({ kind: 'options', plans: [plan, other], open: 0, costs, trees, planning: null, dem: false, north: null, date })
-    expect(got).toEqual([optionNumbers(plan, survey, terrain, costs, trees, earth, { planning: null, dem: false }), optionNumbers(other, survey, terrain, costs, trees, undefined, { planning: null, dem: false })])
+    // Two trees marked for removal, carried to the worker as the estimate counts them.
+    const site = siteWorksOf([{ id: 'ta', type: 'tree', remove: true }, { id: 'tb', type: 'tree', remove: true }])
+    const got = await ask({ kind: 'options', plans: [plan, other], open: 0, costs, trees, site, planning: null, dem: false, north: null, date })
+    expect(got).toEqual([optionNumbers(plan, survey, terrain, costs, trees, earth, { planning: null, dem: false, site }), optionNumbers(other, survey, terrain, costs, trees, undefined, { planning: null, dem: false, site })])
   })
 
   it('a preview called off never answers', async () => {

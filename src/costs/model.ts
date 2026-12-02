@@ -2,7 +2,7 @@
 // ones, and quotes. Kept with the project as its `costs` record (src/costs/persist.ts), in the
 // project file and in cloud saves, and never in a share link.
 
-import { CHOICE_GROUPS, CHOICES, CONTINGENCY, DEFAULT_CHOICES, isRateId, MARGIN, type Choices, type RateId } from './rates'
+import { CHOICE_GROUPS, CHOICES, CONTINGENCY, DEFAULT_CHOICES, isRateId, MARGIN, STAIR_OLD_RISE, type Choices, type RateId } from './rates'
 
 /** The project record that keeps them. */
 export const COSTS_KIND = 'costs'
@@ -49,11 +49,17 @@ export function normalizeCosts(raw: unknown): CostsData {
       const c = (d.choices as Record<string, unknown>)[g]
       if (typeof c === 'string' && CHOICES[g].options.some(o => o.id === c)) out.choices[g] = c
     }
-  if (d.rates && typeof d.rates === 'object')
-    for (const [k, v] of Object.entries(d.rates)) {
+  if (d.rates && typeof d.rates === 'object') {
+    const rates = d.rates as Record<string, unknown>
+    for (const [k, v] of Object.entries(rates)) {
       const n = money(v, 1e7)
       if (isRateId(k) && n !== null) out.rates[k] = n
     }
+    // Before December 2026 stairs were priced per stair (`stairs`, each). A rate changed then is
+    // carried over per metre climbed, as a full flight: a third of it, to the nearest $50.
+    const old = money(rates.stairs, 1e7)
+    if (old !== null && out.rates['stairs-rise'] === undefined) out.rates['stairs-rise'] = Math.round(old / STAIR_OLD_RISE / 50) * 50
+  }
   out.contingency = share(d.contingency, CONTINGENCY)
   out.margin = share(d.margin, MARGIN)
   if (d.quotes && typeof d.quotes === 'object')
