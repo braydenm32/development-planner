@@ -53,7 +53,7 @@ const amountOf = (l: CostLine, priceId: string) => l.parts!.filter(c => c.priceI
 describe('the registry', () => {
   it('has every trade the brief names, each in its own file, the others not built yet', () => {
     expect(TRADES.map(t => t.id).sort()).toEqual(['cladding', 'frame', 'linings', 'openings', 'roof', 'slab', 'wetrooms'])
-    for (const t of TRADES.filter(t => t.id !== 'cladding')) {
+    for (const t of TRADES.filter(t => !['cladding', 'slab'].includes(t.id))) {
       expect(t.rates, t.id).toEqual([])
       expect(t.prices, t.id).toEqual([])
     }
@@ -87,6 +87,10 @@ function nameOf(url: string): string {
   if (url.includes('whatsthedamage')) return 'What’s the Damage'
   if (url.includes('jameshardie')) return 'James Hardie'
   if (url.includes('airtasker')) return 'Airtasker'
+  if (url.includes('yellowpages')) return 'Yellow Pages'
+  if (url.includes('thequoteyard')) return 'The Quote Yard'
+  if (url.includes('idlvr')) return 'iDeliver'
+  if (url.includes('canterburytimbers')) return 'Canterbury Timbers'
   return url
 }
 
@@ -231,7 +235,7 @@ describe('old choices win', () => {
 
 describe('nothing else moves', () => {
   /** Every line but the walls, as the CSV and the screen read them. */
-  const others = (e: ReturnType<typeof estimate>) => e.lines.filter(l => !l.id.startsWith('cladding')).map(({ id, qty, rate, estimate, amount, materials, labour }) => ({ id, qty, rate, estimate, amount, materials, labour }))
+  const others = (e: ReturnType<typeof estimate>) => e.lines.filter(l => !l.id.startsWith('cladding') && !l.id.startsWith('floor-')).map(({ id, qty, rate, estimate, amount, materials, labour }) => ({ id, qty, rate, estimate, amount, materials, labour }))
 
   it('on the example house and a box, for every walls choice and builder', () => {
     const example = parseProjectFile(exampleProjectText())

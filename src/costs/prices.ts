@@ -73,4 +73,11 @@ export const PRICE_SOURCES: { label: string; url: string }[] = [
   { label: 'Painter costs, Sydney (What’s the Damage)', url: 'https://whatsthedamage.com.au/painter-cost-sydney/' },
   { label: 'Rendering costs (What’s the Damage)', url: 'https://whatsthedamage.com.au/rendering-cost/' },
   { label: 'Insulation costs (What’s the Damage)', url: 'https://whatsthedamage.com.au/insulation-cost/' },
+  { label: 'How much is concrete per cubic metre? (Yellow Pages, April 2026)', url: 'https://www.yellowpages.com.au/articles/concrete-contractors/how-much-is-concrete-per-cubic-metre' },
+  { label: 'How much does concreting cost? (Yellow Pages, May 2026)', url: 'https://www.yellowpages.com.au/articles/concrete-contractors/how-much-does-concreting-cost' },
+  { label: 'Concrete pumping in NSW (The Quote Yard)', url: 'https://www.thequoteyard.com.au/services/concrete-pumping-nsw' },
+  { label: 'SL82 reinforcing mesh, 6 × 2.4 m (iDeliver Trade Centre)', url: 'https://tradecentre.idlvr.com.au/products/mesh-reinforcing-6m-2-4m-sl82' },
+  { label: 'Trench mesh, 300 mm × 11 mm × 6 m (iDeliver Trade Centre)', url: 'https://tradecentre.idlvr.com.au/products/trench-mesh-300mm-x-11mm-x6m' },
+  { label: 'Waffle pods and spacers (iDeliver Trade Centre)', url: 'https://tradecentre.idlvr.com.au/collections/waffle-pods' },
+  { label: 'STRUCTAflor yellow tongue particleboard flooring (Canterbury Timbers)', url: 'https://www.canterburytimbers.com.au/products/structaflor-yellow-tongue-particle-board-flooring-sheets-19mm-x-3600-x-800' },
 ]
