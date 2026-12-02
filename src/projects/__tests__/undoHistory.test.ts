@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { planeSurvey } from '../../lib/__tests__/fixtures'
 import { parseDxf } from '../../lib/dxf'
 import { analyzeLayers, guessRoles } from '../../lib/survey'
-import { garageFloor } from '../../plan/__tests__/fixtures'
+import { garageFloor, splitLevels } from '../../plan/__tests__/fixtures'
+import { setLevelFloorType } from '../../plan/floorTypes'
 import type { Plan } from '../../plan/model'
 
 // Synthetic data only: the tilted-plane test block and the test garage.
@@ -159,6 +160,31 @@ describe('Undo and Redo after a reload', () => {
     // Undo takes back the last real edit.
     app.st().undo()
     expect(app.st().plan!.walls).toHaveLength(9)
+  })
+
+  it('reads an older plan step as a project opening would, so a floor type answered after an Undo to it stays', async () => {
+    let app = await load()
+    const { id } = await app.actions.create({ survey: survey(), plan: { ...splitLevels(), floorsByLevel: true } })
+    app.st().commit(dropWall)
+    await app.settle()
+    // What an older app wrote: the step before the change, saved before floors were asked level by level.
+    const saved = (await app.actions.read(id))!.history as { past: Plan[] }
+    expect(saved.past).toHaveLength(1)
+    const { floorsByLevel: _, ...flagless } = saved.past[0]
+    const write = app.session.registerRecordKind('history', () => {})
+    await write({ ...saved, past: [flagless] }, id)
+    await app.actions.flush()
+
+    app = await load()
+    await app.actions.open(id)
+    app.st().undo()
+    expect(app.st().plan!.floorsByLevel).toBe(true)
+    // The middle level answered after the Undo is still slab when the project next opens.
+    app.st().commit(p => setLevelFloorType(p, 'level_mid', 'slab'))
+    await app.settle()
+    app = await load()
+    await app.actions.open(id)
+    expect(app.st().plan!.levels.find(l => l.id === 'level_mid')!.floorType).toBe('slab')
   })
 
   it('keeps the last hundred steps', async () => {

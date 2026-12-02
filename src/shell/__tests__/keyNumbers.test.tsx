@@ -16,7 +16,7 @@ import { dxf, lwpolyline, point } from '../../lib/__tests__/fixtures'
 import { areaRoute } from '../../nav/route'
 import { houseHeight, measure } from '../../checks/measure'
 import { runChecks } from '../../checks/rules'
-import { balancedRL, boundarySides, buildingHeight, crossedBoundaries, ENGINEER_HEIGHT, levelSummaries, movesFloor, outOfBalance, roomArea, slabBedOnly } from '../../plan/keyNumbers'
+import { balancedRL, boundarySides, buildingHeight, crossedBoundaries, ENGINEER_HEIGHT, levelSummaries, outOfBalance, roomArea, slabBedOnly } from '../../plan/keyNumbers'
 import { earthworksOf, type Plan, type Roof, type Wall } from '../../plan/model'
 import { addLevelAbove } from '../../plan/ops'
 import { earthworksPlatforms, retainingStrips } from '../../plan/platforms'
@@ -306,11 +306,6 @@ describe('cut, fill and Out of balance', () => {
     expect(balancedRL(63.2, null)).toBeNull()
     expect(balancedRL(63.2, 0.2349)).toBe(63.43)
     expect(balancedRL(63.2, 0.004)).toBe(63.2)
-    expect(movesFloor(null, 63.2)).toBe(false)
-    expect(movesFloor(63.2, 63.2)).toBe(false)
-    expect(movesFloor(63.2, 63.204)).toBe(false)
-    expect(movesFloor(63.21, 63.2)).toBe(true)
-    expect(movesFloor(63.19, 63.2)).toBe(true)
   })
 
   it('has no earthworks numbers without walls to level under', () => {

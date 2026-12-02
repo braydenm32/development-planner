@@ -26,7 +26,7 @@ import {
 } from './model'
 import { furnitureCorners, resized } from './furniture'
 import { closestOnSegment, planarFaces } from './geometry'
-import { wallClear } from './openingFit'
+import { MIN_OPENING, wallClear } from './openingFit'
 import { stylesFor } from './openingStyles'
 import { followTees, insideHouse, joinNearWalls, resizeWall, shiftJoint, type WallEnd } from './wallJoins'
 import { snapOntoRetaining } from './wallOnRetaining'
@@ -133,7 +133,7 @@ export function addOpening(plan: Plan, wall: Wall, kind: OpeningKind, offset: nu
   // Inside the wall's clear run, so it doesn't cut into a wall that turns off the end.
   const run = wallClear(plan.walls, wall)
   const width = Math.min(d.width, run.to - run.from)
-  if (width < 0.3) return plan
+  if (width < MIN_OPENING) return plan
   const o: Opening = {
     id: newId(kind),
     wall: wall.id,

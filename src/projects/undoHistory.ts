@@ -72,6 +72,10 @@ const KINDS: { plan: Kind<Plan>; site: Kind<SiteData>; costs: Kind<CostsData> } 
     now: () => usePlan.getState().plan,
     same: (a, b) => sameDrawing(a, b) || sameDrawing(normalizePlan(a), b),
     saved: v => v,
+    // A step saved before floors were asked level by level is read as a project opening would,
+    // or an answer given after an Undo to it is let go at the next open. Steps saved since are
+    // left as they are, so the steps keep sharing what didn't change between them.
+    read: p => (p.floorsByLevel ? p : normalizePlan(p)),
   },
   site: {
     store: useSiteStore as unknown as StoreApi<Hist<SiteData>>,

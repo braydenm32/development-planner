@@ -12,6 +12,7 @@ import { centroidOf, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { levelBuildsAs, roomFloorType, type FloorTypeId } from './floorTypes'
 import { faceAround, levelsBeside, offsetPolygon, planarFaces, type Face } from './geometry'
 import { levelSummaries } from './keyNumbers'
+import { AREA_STEP } from './areaLevel'
 import { areaKind, areaTopRL, floorRL, isRetaining, levelById, toSite, type AreaKind, type Opening, type Plan, type Roof, type Wall } from './model'
 import type { Heightfield } from '../lib/terrain'
 import type { RetainingProfile } from './retaining'
@@ -42,6 +43,10 @@ export const isMasonryWall = (w: Pick<Wall, 'kind' | 'thickness'>) => w.kind ===
 
 /** Retaining walls thinner than this (the 150 mm sleeper preset) are sleeper walls; thicker ones (the 200 mm preset) are concrete block (m). */
 export const SLEEPER_MAX_THICKNESS = 0.175
+
+/** Which retaining walls a wall is priced with: block under a house wall whatever its thickness (one blockwork wall with the house wall), else by its thickness. */
+export const retainingSet = (plan: Pick<Plan, 'walls' | 'levels'>, wall: Pick<Wall, 'id' | 'thickness'>): 'sleeper' | 'block' =>
+  wall.thickness < SLEEPER_MAX_THICKNESS && !wallsOnTop(plan, wall.id).length ? 'sleeper' : 'block'
 
 export interface Counted {
   count: number
@@ -500,9 +505,10 @@ export function designQuantities(
   const ground = onGround.length ? groundFloors(plan, onGround) : null
   const uppers = summaries.filter(s => s.gross.area > 0 && !onGround.includes(s))
 
-  // A slab area under an upper level's outline is that level's floor, poured on the ground (a
-  // split level's way before each level had a floor type), not an outdoor slab and not a framed
-  // floor. A level given a floor type of its own is counted above instead.
+  // A slab area under an upper level's outline, with its top at that level's floor, is that
+  // level's floor, poured on the ground (a split level's way before each level had a floor type),
+  // not an outdoor slab and not a framed floor. A level given a floor type of its own is counted
+  // above instead. A slab lower down (an alfresco under a first floor's overhang) stays outdoors.
   const slabUnder = { ...counted(), names: [] as string[], areas: [] as string[] }
   const claimed = new Set<string>()
   // Levels whose whole floor is such a slab: built on the ground too, for the steps between levels.
@@ -514,6 +520,7 @@ export function designQuantities(
       if (areaKind(a) !== 'slab' || claimed.has(a.id) || a.pts.length < 3) continue
       const c = centroidOf(a.pts)
       if (!s.gross.outlines.some(o => pointInPolygon(c[0], c[1], o))) continue
+      if (Math.abs(areaTopRL(plan, a) - floorRL(plan, s.level.id)) > AREA_STEP + 1e-6) continue
       claimed.add(a.id)
       covered += Math.abs(signedArea(a.pts))
       slabUnder.count++
@@ -729,8 +736,7 @@ export function designQuantities(
   const set = (): RetainingSet => ({ ...counted(), length: 0, maxHeight: 0 })
   const retain = { sleeper: set(), block: set() }
   for (const p of retaining) {
-    // Under a house wall it's block whatever its thickness: one blockwork wall with the house wall.
-    const c = p.wall.thickness < SLEEPER_MAX_THICKNESS && !wallsOnTop(plan, p.wall.id).length ? retain.sleeper : retain.block
+    const c = retain[retainingSet(plan, p.wall)]
     c.count++
     c.area += p.faceArea
     c.length += p.length
@@ -740,7 +746,7 @@ export function designQuantities(
   for (const { copy } of wallCopies(plan)) {
     const w = retaining.find(p => p.wall.id === copy)?.wall
     if (w) {
-      const c = w.thickness < SLEEPER_MAX_THICKNESS ? retain.sleeper : retain.block
+      const c = retain[retainingSet(plan, w)]
       c.copies = (c.copies ?? 0) + 1
     }
   }

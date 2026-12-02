@@ -11,7 +11,7 @@ import { estimate } from '../../costs/estimate'
 import { gradeText } from '../../lib/drape'
 import { pointInPolygon, type Vec2 } from '../../lib/geom'
 import { driveDesign, driveEndPoints, driveGround } from '../../plan/driveway'
-import { balancedFloorRL, movesFloor, tallestRoof } from '../../plan/keyNumbers'
+import { balancedFloorRL, tallestRoof } from '../../plan/keyNumbers'
 import { floorRL, normalizePlan, sortedLevels, toSite } from '../../plan/model'
 import { designQuantities } from '../../plan/quantities'
 import { retainingProfiles } from '../../plan/retaining'
@@ -66,7 +66,8 @@ describe('the example project', () => {
   it('has its cut and fill worked out, and about in balance', () => {
     expect(earth.result.cut).toBeGreaterThan(10)
     expect(earth.result.fill).toBeGreaterThan(10)
-    expect(movesFloor(balancedFloorRL(plan, earth.prep), floorRL(plan))).toBe(false)
+    // Balance would leave the floor where it is: it sets the floor to the nearest 10 mm.
+    expect(Math.abs((balancedFloorRL(plan, earth.prep) ?? floorRL(plan)) - floorRL(plan))).toBeLessThan(0.005)
     // The step's retaining wall holds the bedroom level's slab pad up the split's 1 m above the
     // living level's: over 600 mm, so it's the one wall the checks send to an engineer.
     const [wall] = retainingProfiles(plan, site.survey.origin, earth.result.grid)

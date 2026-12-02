@@ -2,12 +2,12 @@
 // (src/plan/drawnTwice.ts). The plan draws them as one, so the card says so, with a button to
 // take the copy away when it can go without losing anything.
 
-import { drawnTwice, type TwiceKind } from '../plan/drawnTwice'
+import { twiceOf, type TwiceKind } from '../plan/drawnTwice'
 import type { Plan } from '../plan/model'
 import { removeTheCopy } from '../plan/twiceActions'
 
 export function DrawnTwiceNote({ plan, kind, id }: { plan: Plan; kind: TwiceKind; id: string }) {
-  const t = drawnTwice(plan).find(x => x.kind === kind && (x.id === id || x.of === id))
+  const t = twiceOf(plan, kind, id)
   if (!t) return null
   return (
     <div className="notice small drawn-twice" role="note">

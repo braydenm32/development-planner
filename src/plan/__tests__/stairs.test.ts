@@ -8,10 +8,10 @@ import {
   linkStairs,
   riserCount,
   stairArrivesAt,
-  stairComfort,
   stairContains,
   stairLayout,
   stairMeetsNoFloor,
+  stairRules,
   stairTopLevel,
 } from '../stairs'
 import { splitLevels } from './fixtures'
@@ -73,8 +73,9 @@ describe('stairs', () => {
   })
 
   it('checks the 2R + G rule', () => {
-    expect(stairComfort(stair()).ok).toBe(true) // 625 mm
-    expect(stairComfort(stair({ going: 0.4 })).ok).toBe(false) // 775 mm
+    const twoRG = (s: Stair) => stairRules(s).find(r => r.id === 'twoRG')!
+    expect(twoRG(stair()).ok).toBe(true) // 625 mm
+    expect(twoRG(stair({ going: 0.4 })).ok).toBe(false) // 775 mm
   })
 
   it('climbs to the floor above by default', () => {

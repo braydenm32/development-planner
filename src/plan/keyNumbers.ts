@@ -267,9 +267,6 @@ export function balancedFloorRL(plan: Plan, prep: PreparedEarthworks): number | 
   return balancedRL(floorRL(plan), balancingShift(prep))
 }
 
-/** Whether Balance would move the floor from `ffl` to `balanced`: it sets the floor to the nearest 10 mm, so anything less is balanced. */
-export const movesFloor = (balanced: number | null, ffl: number): boolean => balanced !== null && Math.abs(balanced - ffl) >= 0.005
-
 /**
  * Whether Balance would do no more than lift the floor by the slab bed's depth. Not the test for
  * "just the bed" any more: that's by volume (src/grading/balanceStatus.ts), since lowering a pad on

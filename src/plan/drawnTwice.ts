@@ -6,7 +6,6 @@
 
 import { unionArea, signedArea, type Vec2 } from '../lib/geom'
 import { isRetaining, levelById, OPENING_NAMES, wallLength, type Opening, type Plan, type Stair, type Wall } from './model'
-import type { Selection } from './store'
 import { STAIR_REACH, stairArrivalLevel, stairBottomLevel, stairLayout } from './stairs'
 
 export type TwiceKind = 'stair' | 'opening' | 'wall'
@@ -208,9 +207,6 @@ export function drawnTwice(plan: Plan): Twice[] {
 export function twiceOf(plan: Plan, kind: TwiceKind, id: string): Twice | undefined {
   return drawnTwice(plan).find(t => t.kind === kind && (t.id === id || t.of === id))
 }
-
-/** The selection that picks a copy. */
-export const twiceSelection = (t: Twice): Selection => ({ type: t.kind, id: t.id })
 
 /** Take the copy away (the stair, the opening, or the wall, which carries none). */
 export function removeCopy(plan: Plan, t: Twice): Plan {
