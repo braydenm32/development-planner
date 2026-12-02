@@ -68,6 +68,9 @@ describe('the model for SketchUp (.dae)', () => {
     expect(text).toContain('<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">')
     expect(text).toContain('<unit name="meter" meter="1"/>')
     expect(text).toContain('<up_axis>Z_UP</up_axis>')
+    // Its own note says the same.
+    expect(text).toContain('Z is up; north is +Y, east is +X.')
+    expect(text).not.toContain('Y is up')
     // Tags open and close in order.
     const stack: string[] = []
     for (const [, close, name, self] of text.matchAll(/<(\/?)([A-Za-z_]+)[^>]*?(\/?)>/g)) {
@@ -110,6 +113,7 @@ describe('the model as IFC', () => {
   it('is an IFC 4 STEP file with every reference defined', () => {
     expect(text.startsWith('ISO-10303-21;\nHEADER;')).toBe(true)
     expect(text).toContain("FILE_SCHEMA(('IFC4'));")
+    expect(text).toContain('Z is up; north is +Y, east is +X.')
     expect(text.trimEnd().endsWith('END-ISO-10303-21;')).toBe(true)
     const defined = new Set([...text.matchAll(/^#(\d+)=/gm)].map(m => m[1]))
     const body = text.slice(text.indexOf('DATA;'))

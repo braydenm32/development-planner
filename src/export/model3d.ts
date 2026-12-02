@@ -244,13 +244,18 @@ export async function buildModel(i: ModelInput): Promise<BuiltModel> {
 
 const fixed = (v: number) => v.toFixed(3)
 
-/** The notes every model carries: units, axes, where the origin is, and the caveat. */
-export const modelNotes = (o: ModelOrigin): string[] => [
+const AXES = { y: 'Y is up; north is -Z, east is +X.', z: 'Z is up; north is +Y, east is +X.' }
+
+/** The notes every model carries: units, axes (Y up, as the .glb and OBJ are), where the origin is, and the caveat. */
+export const modelNotes = (o: ModelOrigin, up: keyof typeof AXES = 'y'): string[] => [
   'Made with Contour and Gable.',
-  'Sizes are in metres. Y is up; north is -Z, east is +X.',
+  `Sizes are in metres. ${AXES[up]}`,
   `The origin (0, 0, 0) is the middle of the block at the bottom of the block's base: easting ${fixed(o.easting)}, northing ${fixed(o.northing)}, RL ${fixed(o.rl)}.`,
   CAVEAT_LINE,
 ]
+
+/** The notes for the .dae and .ifc, which flatten turns Z up with north +Y. */
+const zUpNotes = (o: ModelOrigin): string[] => modelNotes(o, 'z')
 
 /** The model as glTF binary (.glb), its notes in the scene's extras. */
 export async function modelGlb(i: ModelInput): Promise<Uint8Array> {
@@ -271,7 +276,7 @@ export async function modelGlb(i: ModelInput): Promise<Uint8Array> {
 export async function modelDae(i: ModelInput): Promise<string> {
   const m = await buildModel(i)
   try {
-    return daeText(flatten(m.root), modelNotes(m.origin))
+    return daeText(flatten(m.root), zUpNotes(m.origin))
   } finally {
     m.dispose()
   }
@@ -284,8 +289,7 @@ export async function modelIfc(i: ModelInput & { fileName: string; projectName: 
     // Each storey at its finished floor, in the file's own heights (0 is the block's base).
     const elevations: Record<string, number> = {}
     for (const [id, name] of levelGroupNames(i.plan)) elevations[name] = floorRL(i.plan, id) - m.origin.rl
-    const notes = modelNotes(m.origin).map(l => l.replace('Y is up; north is -Z, east is +X.', 'Z is up; north is +Y, east is +X.'))
-    return ifcText(flatten(m.root), { fileName: i.fileName, projectName: i.projectName, notes, elevations })
+    return ifcText(flatten(m.root), { fileName: i.fileName, projectName: i.projectName, notes: zUpNotes(m.origin), elevations })
   } finally {
     m.dispose()
   }
