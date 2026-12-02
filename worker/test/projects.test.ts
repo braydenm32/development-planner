@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { CSRF_HEADER } from '../src/api'
-import { GRACE_MS, INLINE_MAX, PART_MAX, partsFor } from '../src/projects'
+import { GRACE_MS, INLINE_MAX, META_MAX, PART_MAX, partsFor, PROJECTS_MAX } from '../src/projects'
 import { softPasskey } from './authenticator'
 import { ORIGIN, post, testServer } from './fakes'
 
@@ -123,6 +123,48 @@ describe('saving projects to the cloud', () => {
     expect((await (await s.fetch('/api/projects/p_big')).json()).project.records['site-files']).toEqual(href)
   }, 30_000)
 
+  it('leaves no part in KV when the blob is tidied away while a part comes in, and says where to carry on', async () => {
+    const s = await signedIn()
+    const huge = JSON.stringify('y'.repeat(PART_MAX + 5))
+    const h = hashOf(huge)
+    const bytes = new TextEncoder().encode(huge)
+    const put = (part: number) => s.fetch(`/api/blobs/${h}/${part}?parts=2&size=${bytes.length}`, { method: 'PUT', headers: { [CSRF_HEADER]: '1' }, body: bytes.slice(part * PART_MAX, (part + 1) * PART_MAX) })
+    const kv = s.env.BLOBS
+    const kvPut = kv.put
+    /** Run `meanwhile` as part 1 lands in KV, before the row is moved on: a slow upload, and something else in between. */
+    const whilePartLands = (meanwhile: () => Promise<unknown>) => {
+      kv.put = async (key, value) => {
+        await kvPut(key, value)
+        kv.put = kvPut
+        await meanwhile()
+      }
+    }
+    const user = (s.env.DB.sqlite.prepare('SELECT id FROM users').get() as { id: string }).id
+    const keys = () => [...kv.map.keys()].filter(k => k.includes(h)).sort()
+
+    // Part 1 comes in over an hour after part 0, and a save by the same person tidies the blob away meanwhile.
+    expect((await put(0)).status).toBe(200)
+    s.clock.now += GRACE_MS + 1000
+    whilePartLands(() => commit(s, 'p_other', { base: 0, meta: meta('Other'), records: {} }))
+    const lost = await put(1)
+    expect(lost.status).toBe(409)
+    expect(await lost.json()).toMatchObject({ error: 'part-order', next: 0 })
+    expect(s.env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM blobs').get()).toEqual({ n: 0 })
+    expect(keys()).toEqual([])
+    // The app starts again from part 0, as told, and the blob goes in whole.
+    expect((await put(0)).status).toBe(200)
+    expect(await (await put(1)).json()).toEqual({ next: 2, complete: true })
+    expect(keys()).toEqual([`b:${user}:${h}:0`, `b:${user}:${h}:1`])
+
+    // Another upload of the same blob finishing first: this one says it's whole too.
+    s.env.DB.sqlite.prepare('UPDATE blobs SET got = 1 WHERE hash = ?').run(h)
+    whilePartLands(async () => s.env.DB.sqlite.prepare('UPDATE blobs SET got = 2 WHERE hash = ?').run(h))
+    const raced = await put(1)
+    expect(raced.status).toBe(200)
+    expect(await raced.json()).toEqual({ next: 2, complete: true })
+    expect((await read(s, h, 0)).length + (await read(s, h, 1)).length).toBe(bytes.length)
+  }, 30_000)
+
   it('refuses a part that is longer or shorter than it said', async () => {
     const s = await signedIn()
     const h = hashOf('"abc"')
@@ -152,7 +194,7 @@ describe('saving projects to the cloud', () => {
     let raced = false
     db.prepare = (sql: string) => {
       const st = prepare(sql)
-      if (!sql.startsWith('SELECT COALESCE(SUM(size)') || raced) return st
+      if (!sql.startsWith('SELECT (SELECT COALESCE(SUM(size)') || raced) return st
       raced = true
       return {
         ...st,
@@ -208,6 +250,68 @@ describe('saving projects to the cloud', () => {
     // The same id is a different project for them.
     expect((await other('/api/projects/p_mine/commit', post({ base: 0, meta: meta('Theirs'), records: {} }))).status).toBe(200)
     expect((await (await s.fetch('/api/projects/p_mine')).json()).project.meta.name).toBe('Mine')
+  })
+})
+
+describe('project summaries and the account’s limits', () => {
+  const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).byteLength
+  const userOf = (s: S) => (s.env.DB.sqlite.prepare('SELECT id FROM users').get() as { id: string }).id
+  const del = (s: S, id: string, base: number) => s.fetch(`/api/projects/${id}?base=${base}`, { method: 'DELETE', headers: { [CSRF_HEADER]: '1' } })
+
+  it('counts summaries towards the quota, and refuses one that doesn’t fit', async () => {
+    const s = await signedIn({ QUOTA_MB: '1' })
+    const quota = 1024 * 1024
+    const big = (i: number) => meta(`P${String(i).padStart(2, '0')}`, { thumbnail: 'x'.repeat(60 * 1024) })
+    const size = bytes({ ...big(0), id: 'p_00', revision: 1 })
+    const statuses: number[] = []
+    for (let i = 0; i < 20; i++) statuses.push((await commit(s, `p_${String(i).padStart(2, '0')}`, { base: 0, meta: big(i), records: {} })).status)
+    const fit = Math.floor(quota / size)
+    expect(fit).toBe(17)
+    expect(statuses).toEqual([...Array(fit).fill(200), ...Array(20 - fit).fill(413)])
+    const used = fit * size
+    expect((await (await s.fetch('/api/account')).json()).storage).toEqual({ used, limit: quota })
+    // A record doesn't fit past them either.
+    const text = JSON.stringify('w'.repeat(quota - used))
+    const put = await s.fetch(`/api/blobs/${hashOf(text)}/0?parts=1&size=${text.length}`, { method: 'PUT', headers: { [CSRF_HEADER]: '1' }, body: text })
+    expect(put.status).toBe(413)
+    expect((await put.json()).error).toBe('quota')
+    // Over the quota (made smaller), a summary can't grow, but projects can still be archived and deleted, which makes room.
+    s.env.QUOTA_MB = '0.5'
+    const grow = await commit(s, 'p_01', { base: 1, meta: { ...big(1), name: 'P01, renamed' }, records: {} })
+    expect(grow.status).toBe(413)
+    expect((await grow.json()).error).toBe('quota')
+    expect((await commit(s, 'p_01', { base: 1, meta: { ...big(1), archived: true }, records: {} })).status).toBe(200)
+    expect((await del(s, 'p_01', 2)).status).toBe(200)
+    s.env.QUOTA_MB = '1'
+    expect((await commit(s, 'p_new', { base: 0, meta: big(99), records: {} })).status).toBe(200)
+  })
+
+  it('keeps at most 500 projects an account, not counting deleted ones', async () => {
+    const s = await signedIn()
+    expect(PROJECTS_MAX).toBe(500)
+    const user = userOf(s)
+    const add = s.env.DB.sqlite.prepare('INSERT INTO projects (user_id, id, revision, meta, deleted, commit_id, changed) VALUES (?, ?, 1, ?, 0, NULL, 0)')
+    for (let i = 0; i < PROJECTS_MAX - 1; i++) add.run(user, `p_${i}`, JSON.stringify({ ...meta(`P${i}`), id: `p_${i}`, revision: 1 }))
+    expect((await commit(s, 'p_last', { base: 0, meta: meta('Last'), records: {} })).status).toBe(200)
+    const over = await commit(s, 'p_over', { base: 0, meta: meta('One too many'), records: {} })
+    expect(over.status).toBe(413)
+    expect(await over.json()).toEqual({ error: 'too-many-projects', message: 'This account has 500 projects in the cloud, the most it can keep. Delete projects you no longer need from Archived, then try again.' })
+    // Those it has still save.
+    expect((await commit(s, 'p_last', { base: 1, meta: meta('Last, renamed'), records: {} })).status).toBe(200)
+    // Deleting one makes room for another; bringing a deleted one back needs room too.
+    expect((await commit(s, 'p_0', { base: 1, meta: meta('P0', { archived: true }), records: {} })).status).toBe(200)
+    expect((await del(s, 'p_0', 2)).status).toBe(200)
+    expect((await commit(s, 'p_over', { base: 0, meta: meta('One too many'), records: {} })).status).toBe(200)
+    expect((await (await commit(s, 'p_0', { base: 3, meta: meta('P0, back'), records: {} })).json()).error).toBe('too-many-projects')
+  })
+
+  it('takes a summary up to 64 KB, and no more', async () => {
+    const s = await signedIn()
+    expect(META_MAX).toBe(64 * 1024)
+    expect((await commit(s, 'p_s', { base: 0, meta: meta('S', { thumbnail: 'x'.repeat(META_MAX - 300) }), records: {} })).status).toBe(200)
+    const res = await commit(s, 'p_t', { base: 0, meta: meta('T', { thumbnail: 'x'.repeat(META_MAX) }), records: {} })
+    expect(res.status).toBe(413)
+    expect((await res.json()).error).toBe('too-large')
   })
 })
 

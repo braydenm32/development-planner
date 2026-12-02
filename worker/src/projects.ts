@@ -16,7 +16,14 @@ import { HttpError, json, randomId, rawJson, readBytes, readJson } from './http'
 export const PART_MAX = 20 * 1024 * 1024
 export const INLINE_MAX = 512 * 1024
 export const RECORD_MAX = 200 * 1024 * 1024
-const META_MAX = 256 * 1024
+/**
+ * A project's summary (its index entry, as JSON): the app's is about 0.5 KB, and a made-up
+ * extreme (a 4,000-point creek boundary and a four-storey house with 1,920 outside walls in its
+ * thumbnail) is 18 KB, so this leaves more than three times that.
+ */
+export const META_MAX = 64 * 1024
+/** Projects one account can keep in the cloud, not counting deleted ones. */
+export const PROJECTS_MAX = 500
 const KINDS_MAX = 40
 const HASHES_MAX = 64
 /** A blob nothing uses is tidied away only after this long, so one uploaded for a save in flight stays. */
@@ -35,16 +42,36 @@ export const quota = (env: Env) => (Number(env.QUOTA_MB) > 0 ? Number(env.QUOTA_
 /** The account's quota, used up. */
 const full = (env: Env) =>
   new HttpError(413, 'quota', `The cloud is full for this account (${Math.round(quota(env) / 1024 / 1024)} MB). Delete projects you no longer need from Archived, then try again.`)
+const tooMany = () =>
+  new HttpError(413, 'too-many-projects', `This account has ${PROJECTS_MAX} projects in the cloud, the most it can keep. Delete projects you no longer need from Archived, then try again.`)
+
+/** SQL for the bytes one account keeps in blobs (bind: user), and in its projects' summaries, deleted ones' too (bind: user). */
+const BLOB_BYTES = 'SELECT COALESCE(SUM(size), 0) FROM blobs WHERE user_id = ?'
+const META_BYTES = 'SELECT COALESCE(SUM(LENGTH(CAST(meta AS BLOB))), 0) FROM projects WHERE user_id = ?'
 
 /**
  * SQL for a blob going in: what the account keeps besides it, plus its size, is within the quota
- * (binds: user, hash, size, quota). One statement, so two uploads at once can't both pass.
+ * (binds: user, hash, user, size, quota). One statement, so two uploads at once can't both pass.
  */
-const FITS = '(SELECT COALESCE(SUM(size), 0) FROM blobs WHERE user_id = ? AND hash <> ?) + ? <= ?'
+const FITS = `(${BLOB_BYTES} AND hash <> ?) + (${META_BYTES}) + ? <= ?`
 
-/** How much one person keeps now, in bytes: every blob, in D1 or KV, used or waiting to be tidied. */
+/**
+ * SQL for a project's summary going in, as part of the commit's upsert so two commits at once
+ * can't both pass: a project the account has already, or room for one more; and no larger than
+ * the summary it replaces, or within the quota with all else the account keeps. One that doesn't
+ * grow always goes in, so an account over its quota can still archive and delete.
+ */
+function roomFor(env: Env, user: string, id: string, size: number): { sql: string; args: unknown[] } {
+  return {
+    sql: `(EXISTS (SELECT 1 FROM projects WHERE user_id = ? AND id = ? AND deleted = 0) OR (SELECT COUNT(*) FROM projects WHERE user_id = ? AND deleted = 0) < ?)
+      AND (? <= COALESCE((SELECT LENGTH(CAST(meta AS BLOB)) FROM projects WHERE user_id = ? AND id = ?), -1) OR (${BLOB_BYTES}) + (${META_BYTES} AND id <> ?) + ? <= ?)`,
+    args: [user, id, user, PROJECTS_MAX, size, user, id, user, user, id, size, quota(env)],
+  }
+}
+
+/** How much one person keeps now, in bytes: every blob, in D1 or KV, used or waiting to be tidied, and every project's summary. */
 export async function storageUsed(env: Env, user: string): Promise<number> {
-  return (await env.DB.prepare('SELECT COALESCE(SUM(size), 0) AS total FROM blobs WHERE user_id = ?').bind(user).first<{ total: number }>())?.total ?? 0
+  return (await env.DB.prepare(`SELECT (${BLOB_BYTES}) + (${META_BYTES}) AS total`).bind(user, user).first<{ total: number }>())?.total ?? 0
 }
 
 export interface RecordRef {
@@ -126,7 +153,8 @@ export async function commitProject(env: Env, req: Request, user: string, rawId:
   const meta = body.meta as Record<string, unknown> | null
   if (!meta || typeof meta !== 'object' || Array.isArray(meta) || typeof meta.name !== 'string' || !meta.name.trim() || meta.name.length > 200) throw bad('A project needs a name.')
   const metaText = JSON.stringify({ ...meta, id, revision: base + 1 })
-  if (metaText.length > META_MAX) throw new HttpError(413, 'too-large', 'The project’s summary is too large.')
+  const metaSize = new TextEncoder().encode(metaText).byteLength
+  if (metaSize > META_MAX) throw new HttpError(413, 'too-large', 'The project’s summary is too large.')
   const records = (body.records ?? {}) as Record<string, unknown>
   if (typeof records !== 'object' || Array.isArray(records)) throw bad()
   const kinds = Object.keys(records)
@@ -144,14 +172,15 @@ export async function commitProject(env: Env, req: Request, user: string, rawId:
     if (missing.length) return json({ error: 'missing-blobs', message: 'Some records hadn’t finished uploading.', missing }, 422)
   }
 
-  // The project row moves from `base` to base + 1 (or is made, at base 0); each record change
-  // lands only if this commit is the one that moved it.
+  // The project row moves from `base` to base + 1 (or is made, at base 0), if there is room for
+  // it; each record change lands only if this commit is the one that moved it.
   const cid = randomId(12)
   const mine = 'EXISTS (SELECT 1 FROM projects WHERE user_id = ? AND id = ? AND commit_id = ?)'
+  const room = roomFor(env, user, id, metaSize)
   const statements = [
     env.DB.prepare(
-      'INSERT INTO projects (user_id, id, revision, meta, deleted, commit_id, changed) VALUES (?, ?, ?, ?, 0, ?, ?) ON CONFLICT(user_id, id) DO UPDATE SET revision = excluded.revision, meta = excluded.meta, deleted = 0, commit_id = excluded.commit_id, changed = excluded.changed WHERE projects.revision = ?',
-    ).bind(user, id, base + 1, metaText, cid, now, base),
+      `INSERT INTO projects (user_id, id, revision, meta, deleted, commit_id, changed) SELECT ?, ?, ?, ?, 0, ?, ? WHERE ${room.sql} ON CONFLICT(user_id, id) DO UPDATE SET revision = excluded.revision, meta = excluded.meta, deleted = 0, commit_id = excluded.commit_id, changed = excluded.changed WHERE projects.revision = ?`,
+    ).bind(user, id, base + 1, metaText, cid, now, ...room.args, base),
   ]
   for (const [kind, ref] of refs) {
     statements.push(
@@ -163,7 +192,13 @@ export async function commitProject(env: Env, req: Request, user: string, rawId:
     )
   }
   const results = await env.DB.batch(statements)
-  if (!results[0].meta.changes) return conflict(env, user, id)
+  if (!results[0].meta.changes) {
+    // Refused: another device saved first, or there was no room for it.
+    const row = await env.DB.prepare('SELECT revision, deleted FROM projects WHERE user_id = ? AND id = ?').bind(user, id).first<{ revision: number; deleted: number }>()
+    if (row && row.revision !== base) return conflict(env, user, id)
+    const live = await env.DB.prepare('SELECT COUNT(*) AS n FROM projects WHERE user_id = ? AND deleted = 0').bind(user).first<{ n: number }>()
+    throw (!row || row.deleted) && (live?.n ?? 0) >= PROJECTS_MAX ? tooMany() : full(env)
+  }
   await tidy(env, user, now)
   const [one] = await projectsJson(env, user, id)
   return rawJson(`{"project":${one}}`)
@@ -255,7 +290,7 @@ export async function putBlob(env: Env, req: Request, user: string, hash: string
     const res = await env.DB.prepare(
       `INSERT INTO blobs (user_id, hash, size, parts, got, inline, used) SELECT ?, ?, ?, 1, 1, ?, ? WHERE ${FITS} ON CONFLICT(user_id, hash) DO UPDATE SET got = 1, inline = excluded.inline, used = excluded.used`,
     )
-      .bind(user, hash, size, text, now, user, hash, size, quota(env))
+      .bind(user, hash, size, text, now, user, hash, user, size, quota(env))
       .run()
     if (!res.meta.changes) throw full(env)
     return json({ next: 1, complete: true })
@@ -266,13 +301,28 @@ export async function putBlob(env: Env, req: Request, user: string, hash: string
     const res = await env.DB.prepare(
       `INSERT INTO blobs (user_id, hash, size, parts, got, inline, used) SELECT ?, ?, ?, ?, 1, NULL, ? WHERE ${FITS} ON CONFLICT(user_id, hash) DO UPDATE SET got = MAX(blobs.got, 1), used = excluded.used`,
     )
-      .bind(user, hash, size, parts, now, user, hash, size, quota(env))
+      .bind(user, hash, size, parts, now, user, hash, user, size, quota(env))
       .run()
     if (!res.meta.changes) {
       await env.BLOBS.delete(kvKey(user, hash, part))
       throw full(env)
     }
-  } else await env.DB.prepare('UPDATE blobs SET got = ?, used = ? WHERE user_id = ? AND hash = ? AND got = ?').bind(part + 1, now, user, hash, part).run()
+  } else {
+    const res = await env.DB.prepare('UPDATE blobs SET got = ?, used = ? WHERE user_id = ? AND hash = ? AND got = ?').bind(part + 1, now, user, hash, part).run()
+    if (!res.meta.changes) {
+      // The row moved on while this part came in: say where the upload is now.
+      const again = await env.DB.prepare('SELECT got FROM blobs WHERE user_id = ? AND hash = ?').bind(user, hash).first<{ got: number }>()
+      if (!again) {
+        // Tidied away meanwhile: nothing names this part, so it goes too, and the upload starts again.
+        await env.BLOBS.delete(kvKey(user, hash, part))
+        throw new HttpError(409, 'part-order', 'Upload part 0 first.', { next: 0 })
+      }
+      // Another upload of this blob got past this part first.
+      if (again.got > part) return json({ next: again.got, complete: again.got >= parts })
+      // Or started it again: this part is written over when the upload gets back to it.
+      throw new HttpError(409, 'part-order', `Upload part ${again.got} first.`, { next: again.got })
+    }
+  }
   return json({ next: part + 1, complete: part + 1 >= parts })
 }
 

@@ -89,7 +89,7 @@ export interface TestServer {
   env: Env & { DB: ReturnType<typeof fakeD1>; BLOBS: ReturnType<typeof fakeKV> }
   /** The time the Worker sees (ms). Move it on to expire things. */
   clock: { now: number }
-  /** A fetch to the Worker, as the app's browser sends it: same origin, with a cookie jar. */
+  /** A fetch to the Worker, as the app's browser sends it: same origin, with a cookie jar that keeps each cookie for its Max-Age, as a browser does. */
   fetch: typeof fetch
   /** The same, from another browser with its own cookies. */
   browser(): typeof fetch
@@ -100,11 +100,13 @@ export function testServer(vars: Partial<Omit<Env, 'DB' | 'BLOBS'>> = {}): TestS
   const env = { DB: fakeD1(), BLOBS: fakeKV(), ...vars }
   const clock = { now: Date.UTC(2026, 10, 8, 9, 0, 0) }
   const browser = (): typeof fetch => {
-    const jar = new Map<string, string>()
+    // Each cookie with when it runs out: a browser counts Max-Age from when the cookie was set, and sending it doesn't move that on.
+    const jar = new Map<string, { value: string; expires: number }>()
     return async (input, init) => {
+      for (const [name, c] of jar) if (c.expires <= clock.now) jar.delete(name)
       const req = new Request(new URL(String(input instanceof Request ? input.url : input), ORIGIN), init)
       const headers = new Headers(req.headers)
-      if (jar.size) headers.set('cookie', [...jar].map(([k, v]) => `${k}=${v}`).join('; '))
+      if (jar.size) headers.set('cookie', [...jar].map(([k, c]) => `${k}=${c.value}`).join('; '))
       const sent = new Request(req, { headers })
       const url = new URL(sent.url)
       const res = url.pathname.startsWith('/api/') ? await handleApi(sent, env, clock.now) : await worker.fetch(sent, env)
@@ -112,8 +114,11 @@ export function testServer(vars: Partial<Omit<Env, 'DB' | 'BLOBS'>> = {}): TestS
         const [pair, ...attrs] = c.split(';')
         const i = pair.indexOf('=')
         const name = pair.slice(0, i).trim()
-        if (attrs.some(a => /max-age=0/i.test(a.trim())) || !pair.slice(i + 1)) jar.delete(name)
-        else jar.set(name, pair.slice(i + 1))
+        const value = pair.slice(i + 1)
+        const age = attrs.map(a => /^max-age=(-?\d+)$/i.exec(a.trim())).find(m => m)
+        const expires = age ? clock.now + Number(age[1]) * 1000 : Infinity
+        if (!value || expires <= clock.now) jar.delete(name)
+        else jar.set(name, { value, expires })
       }
       return res
     }
