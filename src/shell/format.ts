@@ -27,5 +27,8 @@ export const slabBedText = (net: number, bed: number) => `${Math.abs(net).toFixe
 
 export const netText = (net: number) => `${Math.abs(net).toFixed(1)} m³ ${net >= 0 ? 'to take away' : 'to bring in'}`
 
+/** Earth taken away or brought in on purpose (Design › Ground › Levelling's tick), as Levelling says it: "83.9 m³ to take away, as you mean to". */
+export const keptText = (net: number) => `${netText(net)}, as you mean to`
+
 /** Where a number already shows, as a short pointer for a chip: "in the panel" reads as "→ panel". */
 export const whereShown = (shown: string) => `→ ${shown.replace(/^(in the|on the|on) /, '')}`

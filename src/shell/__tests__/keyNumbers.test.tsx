@@ -311,6 +311,24 @@ describe('cut, fill and Out of balance', () => {
     expect(balancedRL(63.2, 0.004)).toBe(63.2)
   })
 
+  it('says earth taken away on purpose as meant, not as in balance (shell-01)', () => {
+    // The low floor again, with "I mean to take earth away" ticked: nothing to flag, but it isn't balanced either.
+    const kept = house({ placement: { ...plan.placement, ffl: 62.7 }, earthworks: { ...plan.earthworks!, keepNet: true } })
+    const n = numbersOf(kept, survey, terrain, earthOf(kept, survey, terrain))
+    const e = n.earth!
+    expect(e.balance).toBe('away')
+    expect(e.outOfBalance).toBe(false)
+    const overview = words(renderToStaticMarkup(<OverviewSheet numbers={n} stats={terrain.stats} onClose={() => {}} onBalance={() => {}} />))
+    expect(overview).toContain(`${netText(e.net)}, as you mean to.`)
+    expect(overview).not.toContain('in balance')
+    expect(overview).not.toContain('Out of balance')
+    // Balanced, it still says so.
+    const level = house({ placement: { ...plan.placement, ffl: Math.round((groundAtCentre + 0.3) * 100) / 100 } })
+    const nb = numbersOf(level, survey, terrain, earthOf(level, survey, terrain))
+    expect(nb.earth!.balance).toBe('balanced')
+    expect(words(renderToStaticMarkup(<OverviewSheet numbers={nb} stats={terrain.stats} onClose={() => {}} onBalance={() => {}} />))).toContain(`Cut and fill are in balance: ${netText(nb.earth!.net)}.`)
+  })
+
   it('has no earthworks numbers without walls to level under', () => {
     const bare = house({ walls: [], rooms: [] })
     const n = numbersOf(bare, survey, terrain, earthOf(bare, survey, terrain))
