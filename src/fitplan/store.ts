@@ -7,6 +7,7 @@
 import { create } from 'zustand'
 import type { Vec2 } from '../lib/geom'
 import { signedArea } from '../lib/geom'
+import type { Survey } from '../lib/survey'
 import { navigate } from '../nav/router'
 import { addOptions, dropOptions } from '../options/store'
 import type { Plan } from '../plan/model'
@@ -53,8 +54,21 @@ export interface FitState {
   /** The plan fitted on this project, for its card and the report; null when none. */
   fitted: FitInfo | null
   fittedProject: string | null
-  search: { running: boolean; progress: number; result: FitSearch | null; plan: unknown }
+  search: FitSearchState
 }
+
+/** The last best-spot search, and what it was for: the project, its block and the house. */
+export interface FitSearchState {
+  running: boolean
+  progress: number
+  result: FitSearch | null
+  plan: Plan | null
+  project: string | null
+  /** The block searched (fitBlockKey). */
+  block: string
+}
+
+const NO_SEARCH: FitSearchState = { running: false, progress: 0, result: null, plan: null, project: null, block: '' }
 
 const NO_TITLE: TitleScale = { scale: null, paper: null }
 
@@ -76,7 +90,7 @@ export const useFit = create<FitState>(() => ({
   measure: [],
   fitted: null,
   fittedProject: null,
-  search: { running: false, progress: 0, result: null, plan: null },
+  search: NO_SEARCH,
 }))
 
 const set = useFit.setState
@@ -295,7 +309,7 @@ export async function placeOutline(): Promise<boolean> {
   const info: FitInfo = { name: s.name.trim(), source: s.source.trim(), scale: scaleLine(s.scale), area: Math.round(Math.abs(signedArea(metres)) * 10) / 10 }
   const project = projectsNow().currentId
   if (project) keep(project, info)
-  set({ fitted: info, fittedProject: project, search: { running: false, progress: 0, result: null, plan: null } })
+  set({ fitted: info, fittedProject: project, search: NO_SEARCH })
   closeFitSheet()
   navigate({ kind: 'app', area: 'design', tab: 'plan', view: 'plan', level: placed.level })
   st.setActiveLevel(placed.level)
@@ -333,20 +347,36 @@ export function turnFitted(site: SiteFrame) {
   showToast({ text: 'Turned the house a quarter turn clockwise.', undo: () => usePlan.getState().undo() })
 }
 
+/** The house's walls as searched, to tell whether a search's spots are still for it. */
+const wallsKey = (p: Plan | null | undefined) => (p ? JSON.stringify(p.walls.map(w => [w.a, w.b, w.level])) : '')
+
+/** The block a search is for: its survey's origin and boundary (a replaced survey is another block). */
+export const fitBlockKey = (survey: Pick<Survey, 'origin' | 'boundary'>) => JSON.stringify([survey.origin, survey.boundary])
+
+/**
+ * The last search's spots, when they're for this project, its block as it is and the house's
+ * walls as they are (moving or turning the house keeps them: that's what they're about); else null.
+ */
+export function freshFitSearch(search: FitSearchState, project: string | null, plan: Plan, survey: Pick<Survey, 'origin' | 'boundary'>): FitSearch | null {
+  if (!search.result || search.project !== project || search.block !== fitBlockKey(survey)) return null
+  return wallsKey(search.plan) === wallsKey(plan) ? search.result : null
+}
+
 let run = 0
 
 /** Find the best spots for the house as drawn and mirrored. */
 export async function searchFitted(input: FitSearchInput) {
   const me = ++run
-  set({ search: { running: true, progress: 0, result: null, plan: input.plan } })
+  const about = { plan: input.plan, project: projectsNow().currentId, block: fitBlockKey(input.survey) }
+  set({ search: { ...about, running: true, progress: 0, result: null } })
   try {
     const result = await findFitSpots(input, { onProgress: p => me === run && set({ search: { ...get().search, progress: p } }), cancelled: () => me !== run })
     if (me !== run) return
-    set({ search: { running: false, progress: 1, result, plan: input.plan } })
+    set({ search: { ...about, running: false, progress: 1, result } })
     if (!result) showToast({ text: 'There’s no house outline to search with.', error: true })
   } catch (e) {
     if (me === run) {
-      set({ search: { running: false, progress: 0, result: null, plan: null } })
+      set({ search: NO_SEARCH })
       showToast({ text: (e as Error)?.message || 'The search didn’t work.', error: true })
     }
   }

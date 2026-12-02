@@ -10,7 +10,6 @@ import { planSetInput, toastDownloaded } from '../components/printFiles'
 import { saveFile } from '../lib/download'
 import { fileSafe } from '../print/export'
 import { useProjects } from '../projects/session'
-import type { Plan } from '../plan/model'
 import { goGround } from '../shell/parts'
 import { useLoaded } from '../shell/useSite'
 import { Waiting } from '../shell/tabs/Waiting'
@@ -18,11 +17,8 @@ import { hasHouse } from '../starters/place'
 import { clockwiseOf } from '../components/placeActions'
 import { sitingFacts, sitingReportPdf, type FitInfo } from './report'
 import { fitSpotName } from './spots'
-import { cancelFitSearch, fittedFor, flipFitted, moveToFitSpot, openFitSheet, saveFitSpots, searchFitted, turnFitted, useFit } from './store'
+import { cancelFitSearch, fitBlockKey, fittedFor, flipFitted, freshFitSearch, moveToFitSpot, openFitSheet, saveFitSpots, searchFitted, turnFitted, useFit } from './store'
 import { FitPlanSheet } from './FitPlanSheet'
-
-/** The house's walls as searched, to tell whether a search's spots are still for it. */
-const wallsKey = (p: Plan | null | undefined) => (p ? JSON.stringify(p.walls.map(w => [w.a, w.b, w.level])) : '')
 
 export function FitPlanSection() {
   const d = useLoaded()
@@ -50,11 +46,13 @@ export function FitPlanSection() {
 function FitCard({ info, d }: { info: FitInfo; d: NonNullable<ReturnType<typeof useLoaded>> }) {
   const search = useFit(s => s.search)
   const trees = useCheckTrees()
-  const dem = !!useProjects().opened?.survey?.dem
+  const { currentId, opened } = useProjects()
+  const dem = !!opened?.survey?.dem
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const house = hasHouse(d.plan)
-  const fresh = !!search.result && wallsKey(search.plan as Plan) === wallsKey(d.plan)
+  // Only this project's search, on its block as it is now (not another project's, or before Replace survey).
+  const fresh = !!freshFitSearch(search, currentId, d.plan, d.survey)
   const report = () => {
     setError(null)
     try {
@@ -104,7 +102,9 @@ function FitCard({ info, d }: { info: FitInfo; d: NonNullable<ReturnType<typeof 
           </button>
         )}
       </div>
-      {!!search.result && !fresh && !search.running && <p className="muted small">The house has changed since the last search. Find again to see its best spots.</p>}
+      {!!search.result && !fresh && !search.running && search.project === currentId && (
+        <p className="muted small">The {search.block === fitBlockKey(d.survey) ? 'house' : 'block'} has changed since the last search. Find again to see its best spots.</p>
+      )}
       {fresh && search.result && !search.running && (
         <>
           <p className="muted small">
