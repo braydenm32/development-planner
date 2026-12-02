@@ -290,6 +290,8 @@ button.secondary:hover {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  /* The plan's paper: what shows past the drawing while it's moved as a picture (src/plan/glide.ts). */
+  background: #fbfbf9;
 }
 
 .plan-svg {

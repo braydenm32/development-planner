@@ -69,6 +69,7 @@ import { isOpeningTool, usePlan, type RoofMode, type Selection, type Tool } from
 import { CanvasFrame } from './canvasFrame'
 import { revealShift, selectionPoints } from '../plan/reveal'
 import { allInView, keepOnPage, type CanvasBox } from '../plan/holdStill'
+import { GLIDE_REST_MS, glideSpent, glideTransform, placeGlide } from '../plan/glide'
 import type { Earth } from '../plan/useEarthworks'
 import { finishedContours, finishedShown, planContours, readFinishedPref, saveFinishedPref } from '../plan/finishedContours'
 import { ContoursKey, FinishedContourLayer } from './FinishedContours'
@@ -411,6 +412,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const { commit, preview, beginGesture, endGesture, select, toggleSelect, notify } = usePlan.getState()
 
   const svgRef = useRef<SVGSVGElement>(null)
+  /** The canvas's box on the page. Not the drawing's own: a pan or zoom in flight moves that (src/plan/glide.ts). */
+  const canvasRect = () => svgRef.current!.parentElement!.getBoundingClientRect()
   const [size, setSize] = useState({ w: 800, h: 600 })
   // Where the plan was left on this floor of this project, or a fit asked for there; nothing, and it fits as before.
   // Something a list asked to see, just before the plan opened (src/plan/planFocus.ts), wins over where it was left.
@@ -422,6 +425,13 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const r = viewKey && !focusOnOpen ? loadPlanView(viewKey) : null
     return isPlace(r) ? { ...r, token: fitToken } : null
   })
+  /** The view a pan or zoom has reached while the plan is still drawn at the one before (src/plan/glide.ts). */
+  const glide = useRef<View | null>(null)
+  const glideTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  /** A pan or zoom is under way: the drawing keeps its margin between moves. */
+  const gliding = useRef(false)
+  /** The view a pan or zoom last asked to be drawn at. */
+  const landing = useRef<View | null>(null)
   const [fitAs, setFitAs] = useState<{ target: 'house' | 'block'; token: number } | null>(() => {
     const r = viewKey && !focusOnOpen ? loadPlanView(viewKey) : null
     return r && !isPlace(r) ? { target: r.fit, token: fitToken } : null
@@ -641,11 +651,12 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const [sized, setSized] = useState(false)
   const canvasBox = useRef<CanvasBox | null>(null)
   useLayoutEffect(() => {
-    const el = svgRef.current
-    if (!el) return
+    const stage = svgRef.current?.parentElement
+    if (!stage) return
     const ro = new ResizeObserver(() => {
-      const r = el.getBoundingClientRect()
-      const to: CanvasBox = { l: r.left, t: r.top, w: el.clientWidth, h: el.clientHeight }
+      const r = canvasRect()
+      // The canvas, not the drawing: a pan or zoom in flight makes the drawing bigger than it.
+      const to: CanvasBox = { l: r.left, t: r.top, w: stage.clientWidth, h: stage.clientHeight }
       const from = canvasBox.current
       canvasBox.current = to
       setSize({ w: to.w, h: to.h })
@@ -658,7 +669,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         return next
       })
     })
-    ro.observe(el)
+    ro.observe(stage)
     return () => ro.disconnect()
   }, [])
 
@@ -713,6 +724,70 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   useEffect(() => {
     vRef.current = v
   })
+
+  // ---- Panning and zooming without redrawing (src/plan/glide.ts) ----
+  // While the plan is panned or zoomed, the plan as drawn is moved and scaled as a picture, which
+  // costs the same however much is on it; it is drawn afresh at the new view when the move stops
+  // (or has gone far enough to run out of picture).
+  const drawnAt = useRef({ v, rho, size })
+  /** The view now: where a pan or zoom has got to, else the one drawn. */
+  const viewNow = (): View => glide.current ?? vRef.current
+  const showGlide = () => {
+    const stage = svgRef.current?.parentElement
+    if (!stage) return
+    const to = glide.current
+    const d = drawnAt.current
+    placeGlide(stage, to && to.token === d.v.token ? glideTransform(d.v, to, d.rho, d.size) : null, gliding.current)
+  }
+  /** Draw the plan at the view a pan or zoom has reached. */
+  const landGlide = () => {
+    clearTimeout(glideTimer.current)
+    gliding.current = false
+    const to = glide.current
+    if (to) {
+      landing.current = to
+      setView(to)
+    } else showGlide()
+  }
+  /** Pan or zoom to a view: the drawn plan moves there at once, and is redrawn `rest` ms after the last move (never, until asked, without it). */
+  const glideTo = (to: View, rest?: number) => {
+    const d = drawnAt.current
+    clearTimeout(glideTimer.current)
+    if (to.token !== d.v.token) {
+      glide.current = null
+      gliding.current = false
+      setView(to)
+      return
+    }
+    glide.current = to
+    gliding.current = true
+    if (glideSpent(glideTransform(d.v, to, d.rho, d.size), d.size)) {
+      // Too far, or too much bigger or smaller, for the picture: draw it now and carry on from there.
+      landing.current = to
+      setView(to)
+      return
+    }
+    showGlide()
+    if (rest !== undefined) glideTimer.current = setTimeout(landGlide, rest)
+  }
+  /** For the handlers set up once (the wheel). */
+  const glideToRef = useRef(glideTo)
+  useLayoutEffect(() => {
+    const same = (a: View | null, b: View) => !!a && a.cx === b.cx && a.cy === b.cy && a.k === b.k && a.token === b.token
+    const was = drawnAt.current.v
+    drawnAt.current = { v, rho, size }
+    glideToRef.current = glideTo
+    const g = glide.current
+    if (g && same(g, v)) glide.current = null
+    else if (g && !same(was, v) && !same(landing.current, v)) {
+      // The view was set some other way (a fit, a key, a button) part way through: that stands.
+      glide.current = null
+      gliding.current = false
+      clearTimeout(glideTimer.current)
+    }
+    showGlide()
+  })
+  useEffect(() => () => clearTimeout(glideTimer.current), [])
   useLayoutEffect(() => {
     if (!fitting || !sized) return
     heldFit.current = v
@@ -887,7 +962,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       return s.kind === 'end' || s.kind === 'wall' ? s.p : null
     },
     toHouse: (cx, cy) => {
-      const r = svgRef.current!.getBoundingClientRect()
+      const r = canvasRect()
       return W(cx - r.left, cy - r.top)
     },
     k: v.k,
@@ -937,7 +1012,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     earth,
     S,
     toHouse: (cx, cy) => {
-      const r = svgRef.current!.getBoundingClientRect()
+      const r = canvasRect()
       return W(cx - r.left, cy - r.top)
     },
     k: v.k,
@@ -1252,12 +1327,13 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
   /** Where a pointer is on the plan, in pixels from its top left. */
   const local = (e: ReactPointerEvent<SVGSVGElement>): Pt => {
-    const rect = svgRef.current!.getBoundingClientRect()
+    const rect = canvasRect()
     return [e.clientX - rect.left, e.clientY - rect.top]
   }
 
   /** Drop what a finger started (a drag, or a drag's changes) when a second finger turns it into a pinch. */
   const cancelDrag = () => {
+    landGlide()
     clearTimeout(fingerHold.current?.timer)
     fingerHold.current = null
     const d = drag.current
@@ -1320,6 +1396,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   }
 
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
+    // A wheel pan or zoom not yet drawn is drawn now: the press is on the plan as it is seen.
+    if (glide.current && !fingers.current.size) landGlide()
     const [downX, downY] = local(e)
     lastDown.current = { x: downX, y: downY, t: performance.now() }
     pressedAt.current = performance.now()
@@ -1332,7 +1410,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         cancelDrag()
         stopZoom()
         const [a, b] = [...fingers.current.values()]
-        pinch.current = { start: v, from: [a, b] }
+        pinch.current = { start: viewNow(), from: [a, b] }
         afterPinch.current = true
         if (!view || view.token !== fitToken) setView(v)
         return
@@ -1345,7 +1423,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       svgRef.current!.setPointerCapture(e.pointerId)
       stopZoom()
       if (!view || view.token !== fitToken) setView(v)
-      drag.current = { type: 'pan', sx, sy, start: v }
+      drag.current = { type: 'pan', sx, sy, start: viewNow() }
       return
     }
     stopZoom()
@@ -1485,7 +1563,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   }
 
   const startPointer = (e: ReactPointerEvent<SVGSVGElement>) => {
-    const rect = svgRef.current!.getBoundingClientRect()
+    const rect = canvasRect()
     const sx = e.clientX - rect.left
     const sy = e.clientY - rect.top
     const world = W(sx, sy)
@@ -1499,7 +1577,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     // The street question: a side of the block clicked is its answer (on pointer-up); a drag still pans.
     streetPress.current = askingStreet && frame && !viewOnly ? streetEdgeAt(sx, sy) : null
     if (streetPress.current !== null) {
-      drag.current = { type: 'pan', sx, sy, start: v }
+      drag.current = { type: 'pan', sx, sy, start: viewNow() }
       return
     }
     const spaceHeld = e.button !== 1 && e.button !== 2 && habits.space.grab()
@@ -1513,7 +1591,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     }
     if (e.button === 1 || e.button === 2 || spaceHeld || site.active || flow.active || sections.active || (brush.active && !brush.painting)) {
       // With a site tool (or picking a contour or an earth side), a click acts on pointer-up and a drag pans.
-      drag.current = { type: 'pan', sx, sy, start: v }
+      drag.current = { type: 'pan', sx, sy, start: viewNow() }
       return
     }
 
@@ -1539,7 +1617,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
     if (tool !== 'select') {
       // Drawing tools act on click (pointer up); dragging pans.
-      drag.current = { type: 'pan', sx, sy, start: v }
+      drag.current = { type: 'pan', sx, sy, start: viewNow() }
       return
     }
 
@@ -1547,7 +1625,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     // picks what is there (on the way up), and a press held still picks it up to drag (src/pointer/fingerPress.ts).
     if (touch && e.pointerType === 'touch' && fingerPress({ onSelection: grabsSelection(world, sx, sy), dist: 0, ms: 0, lifted: false }) === 'waiting') {
       const press: SelectPress = { button: 0, clientX: e.clientX, clientY: e.clientY, shiftKey: false, ctrlKey: false, metaKey: false, timeStamp: e.timeStamp }
-      const pan: Drag = { type: 'pan', sx, sy, start: v }
+      const pan: Drag = { type: 'pan', sx, sy, start: viewNow() }
       drag.current = pan
       clearTimeout(fingerHold.current?.timer)
       fingerHold.current = {
@@ -1602,7 +1680,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       const hit = mod ? pickAt(world, sx, sy) : null
       if (hit) {
         toggleSelect({ type: hit.type, id: hit.item.id })
-        drag.current = { type: 'pan', sx, sy, start: v }
+        drag.current = { type: 'pan', sx, sy, start: viewNow() }
         return
       }
       // On empty ground, Shift or Ctrl/⌘ and a drag draws a box (a plain drag still pans).
@@ -1615,7 +1693,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     if (guarded && !grabsSelection(world, sx, sy)) {
       const hit = pickAt(world, sx, sy)
       if (!hit || !isSel(hit.type, hit.item.id)) select(hit ? { type: hit.type, id: hit.item.id } : null)
-      drag.current = { type: 'pan', sx, sy, start: v }
+      drag.current = { type: 'pan', sx, sy, start: viewNow() }
       return
     }
     // Handles on the selected wall or area first.
@@ -1713,7 +1791,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           return
         }
         if (hit) select({ type: hit.type, id: hit.item.id } as Selection)
-        drag.current = { type: 'pan', sx, sy, start: v }
+        drag.current = { type: 'pan', sx, sy, start: viewNow() }
         return
       }
     }
@@ -1726,7 +1804,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         // Not the second click of a double-click, which is for the room's name.
         else if (under.length > 1 && e.timeStamp - lastFloorPress.current > 500) floorNext.current = nextOnFloor(under, u => isSel(u.type, u.id))
         lastFloorPress.current = e.timeStamp
-        drag.current = { type: 'pan', sx, sy, start: v }
+        drag.current = { type: 'pan', sx, sy, start: viewNow() }
         return
       }
     }
@@ -1771,7 +1849,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       case 'roof':
         select({ type: 'roof', id: hit.item.id })
         // A drag from inside a roof still pans.
-        drag.current = { type: 'pan', sx, sy, start: v }
+        drag.current = { type: 'pan', sx, sy, start: viewNow() }
         return
       case 'sketch':
         select({ type: 'sketch', id: hit.item.id })
@@ -1779,7 +1857,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         drag.current = { type: 'sketch' }
         return
     }
-    drag.current = { type: 'pan', sx, sy, start: v }
+    drag.current = { type: 'pan', sx, sy, start: viewNow() }
     if (pickOtherLevelSite(world)) return
     // Painted ground under nothing else, on Design › Ground: picked, so Delete takes it away (TI-11).
     if (!group && brush.pick(world)) return
@@ -1902,13 +1980,15 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       const p = pinch.current
       if (p) {
         const [a, b] = [...fingers.current.values()]
-        if (b) setView(clampToBounds(pinchView(p.start, rho, size, p.from, [a, b]), panBounds))
+        if (b) glideTo(clampToBounds(pinchView(p.start, rho, size, p.from, [a, b]), panBounds))
         return
       }
       // One finger left after a pinch does nothing until it lifts.
       if (afterPinch.current) return
     }
-    const rect = svgRef.current!.getBoundingClientRect()
+    // The pointer moving over a plan the wheel has just moved: draw it where it is, so what's under the pointer is what's seen.
+    if (glide.current && drag.current?.type !== 'pan') landGlide()
+    const rect = canvasRect()
     const sx = e.clientX - rect.left
     const sy = e.clientY - rect.top
     const world = W(sx, sy)
@@ -1936,7 +2016,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       const dy = sy - d.sy
       const next = { ...d.start, cx: d.start.cx - (dx * rc - dy * rs) / d.start.k, cy: d.start.cy + (dx * rs + dy * rc) / d.start.k }
       // A finger in the new layout stays over the block; the mouse pans as it always has.
-      setView(touch && e.pointerType === 'touch' ? clampToBounds(next, panBounds) : next)
+      glideTo(touch && e.pointerType === 'touch' ? clampToBounds(next, panBounds) : next)
       return
     }
     if (viewOnly) return
@@ -2108,6 +2188,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   }
 
   const onPointerUp = (e: ReactPointerEvent<SVGSVGElement>) => {
+    // The pan or pinch has ended (for a pinch, with its last finger): draw the plan where it got to.
+    if (!(touch && e.pointerType === 'touch' && fingers.current.size > 1)) landGlide()
     // Esc already put the drag back: letting go does nothing more.
     if (escaped.current) {
       escaped.current = false
@@ -2259,7 +2341,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     if (d?.type === 'sketch') sk.release()
     if (d?.type === 'land') ld.release()
     if (d?.type === 'joint' || d?.type === 'areaVertex' || d?.type === 'roofVertex' || d?.type === 'furniture' || d?.type === 'furnitureTurn' || d?.type === 'sketch' || d?.type === 'land') setCursor(null)
-    const rect = svgRef.current!.getBoundingClientRect()
+    const rect = canvasRect()
     const sx = e.clientX - rect.left
     const sy = e.clientY - rect.top
     const moved = shaky ? 0 : downAt.current ? Math.hypot(sx - downAt.current.x, sy - downAt.current.y) : 0
@@ -2437,19 +2519,16 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       const by = wheelPan(e, e.timeStamp - pannedAt)
       if (by) {
         pannedAt = e.timeStamp
-        setView(prev => panBy(prev && prev.token === vRef.current.token ? prev : vRef.current, rhoRef.current, by))
+        glideToRef.current(panBy(glide.current ?? vRef.current, rhoRef.current, by), GLIDE_REST_MS)
         clearTimeout(timer)
         timer = setTimeout(settle, WHEEL_SETTLE_MS)
         return
       }
       const factor = wheelZoom(e.deltaY, e.deltaMode, el.clientHeight)
       if (factor === 1) return
-      setView(prev => {
-        const cur = prev && prev.token === vRef.current.token ? prev : vRef.current
-        const rect = el.getBoundingClientRect()
-        // The point under the cursor stays still.
-        return zoomAbout(cur, rhoRef.current, { w: rect.width, h: rect.height }, [e.clientX - rect.left, e.clientY - rect.top], factor)
-      })
+      const rect = canvasRect()
+      // The point under the cursor stays still.
+      glideToRef.current(zoomAbout(glide.current ?? vRef.current, rhoRef.current, { w: rect.width, h: rect.height }, [e.clientX - rect.left, e.clientY - rect.top], factor), GLIDE_REST_MS)
       clearTimeout(timer)
       timer = setTimeout(settle, WHEEL_SETTLE_MS)
     }
