@@ -1,7 +1,8 @@
 // A shared project in the plan and site stores, held as it is: the view shows no tools, and
 // should anything still try to change the plan or the site features (a key, a stray tap), the
-// change is put back at once. Nothing here saves anywhere: no project is open in the session,
-// so the session's autosave has nowhere to write, and this browser's projects are never touched.
+// change is put back at once. Nothing here saves anywhere: main.tsx holds the projects session on
+// a share page (holdProjects), so no project is open, the session's autosave has nowhere to write,
+// and this browser's projects are never opened, tidied or touched.
 
 import { normalizePlan, type Plan } from '../plan/model'
 import { usePlan } from '../plan/store'

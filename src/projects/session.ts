@@ -319,7 +319,17 @@ async function boot() {
   set({ ready: true })
 }
 
+// A share link's page shows someone else's project and must never open, tidy or save this
+// browser's own projects (main.tsx holds the session there before anything renders).
+let held = false
+
+/** Keep this page out of this browser's projects: ensureProjects() starts nothing from now on. */
+export function holdProjects(): void {
+  held = true
+}
+
 export function ensureProjects(): Promise<void> {
+  if (held) return Promise.resolve()
   booting ??= boot()
   return booting
 }
