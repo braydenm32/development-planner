@@ -96,7 +96,7 @@ describe('designQuantities on one floor', () => {
     expect(q.floorArea).toBeCloseTo(114.39, 6)
     expect(q.ground).toMatchObject({ level: G, name: 'Ground floor' })
     expect(q.ground!.area).toBeCloseTo(114.39, 6)
-    expect(q.upper).toEqual({ area: 0, names: [] })
+    expect(q.upper).toEqual({ area: 0, names: [], parts: [] })
   })
 
   it('splits the floor by how it is built: the living room on piers to the outside of its walls, the rest a slab', () => {

@@ -69,8 +69,8 @@ export interface DesignQuantities {
    * their names together. Null before walls enclose one.
    */
   ground: { level: string; name: string; area: number; parts: { type: FloorTypeId; area: number }[] } | null
-  /** Framed floors: their floor areas, less any slab on ground under them (slabUnder). */
-  upper: { area: number; names: string[] }
+  /** Framed floors: their floor areas, less any slab on ground under them (slabUnder); `parts` each level's, by name. */
+  upper: { area: number; names: string[]; parts?: { name: string; area: number }[] }
   /**
    * Concrete slab areas that sit under an upper level's rooms: on a split level that level's floor
    * is a slab on the ground, drawn as a slab area. Counted once here, as slab on ground, and taken
@@ -533,7 +533,7 @@ export function designQuantities(
     upperParts.push({ name: s.level.name, area: whole ? 0 : Math.max(0, s.gross.area - covered) })
   }
   const framed = upperParts.filter(u => u.area > 0.01)
-  const upper = { area: framed.reduce((t, u) => t + u.area, 0), names: framed.map(u => u.name) }
+  const upper = { area: framed.reduce((t, u) => t + u.area, 0), names: framed.map(u => u.name), parts: framed }
 
   const finishes = counted()
   const wet = Object.fromEntries(WET_ROOMS.map(w => [w.id, { ...counted(), names: [] as string[] }])) as DesignQuantities['wet']
