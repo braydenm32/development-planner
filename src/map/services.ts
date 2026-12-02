@@ -147,9 +147,9 @@ export async function lotsOfProperty(propId: number, signal?: AbortSignal): Prom
   const j = await getJson(`${PORTAL}/lot?propId=${propId}`, undefined, signal)
   if (!Array.isArray(j)) return []
   return (j as { geometry?: { rings?: number[][][] }; attributes?: { LotDescription?: string } }[]).flatMap(x => {
-    const ring = x.geometry?.rings?.[0]
+    const ring = largestRing(x.geometry?.rings)
     const desc = x.attributes?.LotDescription
-    if (!ring || ring.length < 4 || typeof desc !== 'string') return []
+    if (!ring || typeof desc !== 'string') return []
     // The portal writes "401/-/DP715513"; the cadastre "401//DP715513".
     const id = desc.replace('/-/', '//')
     return [{ id, label: lotLabel(id), ring: openRing(ring.map(p => mercToLonLat([p[0], p[1]]))) }]
@@ -165,12 +165,16 @@ function lotsOf(j: unknown): Lot[] {
   const feats = (j as CadastreReply | null)?.features ?? []
   return feats.flatMap(f => {
     const id = f.attributes?.lotidstring
-    // A lot can be in parts; the largest ring is the one to fit to.
-    const rings = (f.geometry?.rings ?? []).filter(r => r.length >= 4)
-    if (!id || !rings.length) return []
-    const ring = rings.reduce((a, b) => (Math.abs(ringArea(b)) > Math.abs(ringArea(a)) ? b : a))
+    const ring = largestRing(f.geometry?.rings)
+    if (!id || !ring) return []
     return [{ id, label: lotLabel(id), ring: openRing(ring.map(p => [p[0], p[1]] as LonLat)) }]
   })
+}
+
+/** A lot can be in parts, in any order: the largest ring (of 4 points or more) is the one to fit to. */
+function largestRing(rings: number[][][] | undefined): number[][] | null {
+  const ok = (rings ?? []).filter(r => r.length >= 4)
+  return ok.length ? ok.reduce((a, b) => (Math.abs(ringArea(b)) > Math.abs(ringArea(a)) ? b : a)) : null
 }
 
 const ringArea = (r: number[][]) => r.reduce((s, p, i) => s + p[0] * r[(i + 1) % r.length][1] - r[(i + 1) % r.length][0] * p[1], 0) / 2

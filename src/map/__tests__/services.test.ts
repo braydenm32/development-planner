@@ -47,6 +47,27 @@ describe('finding a lot', () => {
     expect(nearest).toBeLessThan(0.1)
   })
 
+  it('fits a lot in parts to its largest part, found by address or by Lot/DP alike', async () => {
+    // A made-up lot in two pieces, a 10 m square first and then 40 m by 30 m, in Web Mercator as
+    // the portal answers and in lon/lat as the cadastre does.
+    const [x0, y0] = [16797900, -4086300]
+    const small = [[x0, y0], [x0 + 10, y0], [x0 + 10, y0 + 10], [x0, y0 + 10], [x0, y0]]
+    const big = [[x0 + 50, y0], [x0 + 90, y0], [x0 + 90, y0 + 30], [x0 + 50, y0 + 30], [x0 + 50, y0]]
+    const lonLat = ([x, y]: number[]) => [(x / 6378137) * (180 / Math.PI), (2 * Math.atan(Math.exp(y / 6378137)) - Math.PI / 2) * (180 / Math.PI)]
+    const width = (ring: [number, number][]) => {
+      const xs = ring.map(p => toMga(p, 56)[0])
+      return Math.max(...xs) - Math.min(...xs)
+    }
+    setFetch(() => reply([{ geometry: { rings: [small, big] }, attributes: { LotDescription: '5/-/DP3000003' } }]))
+    const [byAddress] = await lotsOfProperty(1)
+    setFetch(() => reply({ features: [{ attributes: { lotidstring: '5//DP3000003' }, geometry: { rings: [small.map(lonLat), big.map(lonLat)] } }] }))
+    const byLot = (await lotById('5//DP3000003'))!
+    expect(byAddress.id).toBe(byLot.id)
+    // Before, by address it was the 10 m piece (about 8 m across on the ground at this latitude).
+    expect(width(byAddress.ring)).toBeCloseTo(width(byLot.ring), 1)
+    expect(width(byAddress.ring)).toBeGreaterThan(30)
+  })
+
   it('asks the cadastre for the lot by its id, quoting it safely', async () => {
     let url = ''
     setFetch(u => {
