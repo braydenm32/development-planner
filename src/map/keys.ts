@@ -1,7 +1,8 @@
-// The aerial map from the keyboard, and without dragging: what each key does, and the lot that
-// sits under the cross in the middle of the map (the one Enter picks).
+// The aerial map from the keyboard, and without dragging: what each key and the wheel does, and
+// the lot that sits under the cross in the middle of the map (the one Enter picks).
 
 import { pointInPolygon } from '../lib/geom'
+import { wheelPan, type WheelLike } from '../pointer/wheel'
 import type { LonLat } from './geo'
 import type { Lot } from './services'
 
@@ -46,4 +47,44 @@ export function lotAt(center: LonLat, lots: Lot[]): Lot | null {
 export function crossWords(lot: Lot | null, lotsShown: boolean): string {
   if (!lotsShown) return 'Zoom in to see the lots.'
   return lot ? `${lot.label} is under the cross. Enter picks it.` : 'No lot under the cross.'
+}
+
+/** What the wheel has added up so far, kept between its events. */
+export interface WheelMemo {
+  /** When a two-finger scroll last moved the map (the event's timeStamp, ms). */
+  pannedAt: number
+  /** Wheel or pinch pixels towards the next zoom level (below 0 is in), and when the last came (ms). */
+  zoom: number
+  at: number
+}
+
+export const newWheelMemo = (): WheelMemo => ({ pannedAt: -Infinity, zoom: 0, at: -Infinity })
+
+/** A wheel's pixels for one zoom level: a mouse wheel's notch (100 to 120 px; three lines in Firefox). */
+const ZOOM_PX = 100
+/** A pause this long (ms) starts the count to the next level afresh. */
+const WHEEL_PAUSE = 300
+
+/**
+ * What one wheel event over the map does. Two fingers on a trackpad, or a sideways scroll, move it
+ * the way a drag would (src/pointer/wheel.ts tells them apart); a wheel or a pinch zooms one level
+ * for each notch's worth added up, so a trackpad's many small events don't each jump a level.
+ */
+export function mapWheel(e: WheelLike & { timeStamp: number }, memo: WheelMemo, pageHeight = 800): MapKey | null {
+  const by = wheelPan(e, e.timeStamp - memo.pannedAt)
+  if (by) {
+    memo.pannedAt = e.timeStamp
+    memo.zoom = 0
+    // The map's middle moves the other way from what's under the fingers.
+    return { pan: [-by[0] || 0, -by[1] || 0] }
+  }
+  const px = e.deltaMode === 1 ? (e.deltaY * ZOOM_PX) / 3 : e.deltaMode === 2 ? e.deltaY * pageHeight : e.deltaY
+  if (!Number.isFinite(px) || px === 0) return null
+  if (e.timeStamp - memo.at > WHEEL_PAUSE || Math.sign(px) !== Math.sign(memo.zoom)) memo.zoom = 0
+  memo.at = e.timeStamp
+  memo.zoom += px
+  if (Math.abs(memo.zoom) < ZOOM_PX) return null
+  const zoom = memo.zoom < 0 ? 1 : -1
+  memo.zoom = 0
+  return { zoom }
 }

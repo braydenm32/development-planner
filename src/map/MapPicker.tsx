@@ -1,14 +1,15 @@
-// An aerial map for finding the block: NSW imagery with the cadastre's lots on top. Drag to
-// move, the buttons or the wheel to zoom, click (or tap) a lot to pick it. From the keyboard the
-// arrow keys move it, + and − zoom, and Enter picks the lot under the cross in the middle; the
-// four move buttons do the same for anyone who can't drag. While the lot is being
-// found it fills the canvas (`height="fill"`); once the survey is placed it's a small map in the
-// panel, with the survey's boundary drawn over the lot so the fit can be seen.
+// An aerial map for finding the block: NSW imagery with the cadastre's lots on top. Drag (or two
+// fingers on a trackpad) to move, the buttons, the wheel or a pinch to zoom, click (or tap) a lot
+// to pick it. From the keyboard the arrow keys move it, + and − zoom, and Enter picks the lot
+// under the cross in the middle; the four move buttons do the same for anyone who can't drag.
+// While the lot is being found it fills the canvas (`height="fill"`); once the survey is placed
+// it's a small map in the panel, with the survey's boundary drawn over the lot so the fit can be
+// seen.
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { pointInPolygon } from '../lib/geom'
 import { tileLonLat, tileXY, type LonLat } from './geo'
-import { crossWords, lotAt, mapKey, PAN_STEP } from './keys'
+import { crossWords, lotAt, mapKey, mapWheel, newWheelMemo, PAN_STEP } from './keys'
 import { imageryTile, IMAGERY_CREDIT, lotsInBox, type Lot } from './services'
 import { pointWord } from './words'
 
@@ -152,6 +153,28 @@ export function MapPicker({ view, onView, lots, selected, onPick, outline, heigh
     else if (under) onPick(under)
   }
 
+  // The wheel (./keys.ts mapWheel): two fingers move the map, a wheel or a pinch zooms. Heard
+  // natively and not passive, so the panel behind doesn't scroll too; one listener for the life of
+  // the map, which reads the map as it is now.
+  const wheelMemo = useRef(newWheelMemo())
+  const onWheel = useEffectEvent((e: WheelEvent) => {
+    e.preventDefault()
+    const k = mapWheel(e, wheelMemo.current, height)
+    if (!k || !box.current) return
+    if ('pan' in k) pan(k.pan[0], k.pan[1])
+    else if ('zoom' in k) {
+      const r = box.current.getBoundingClientRect()
+      zoomTo(z + k.zoom, [e.clientX - r.left, e.clientY - r.top])
+    }
+  })
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const heard = (e: WheelEvent) => onWheel(e)
+    el.addEventListener('wheel', heard, { passive: false })
+    return () => el.removeEventListener('wheel', heard)
+  }, [])
+
   const down = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
     setKeys(false)
@@ -189,10 +212,6 @@ export function MapPicker({ view, onView, lots, selected, onPick, outline, heigh
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={() => setDrag(null)}
-        onWheel={e => {
-          const r = box.current!.getBoundingClientRect()
-          zoomTo(z + (e.deltaY < 0 ? 1 : -1), [e.clientX - r.left, e.clientY - r.top])
-        }}
         onKeyDown={onKey}
         onBlur={() => setKeys(false)}
         tabIndex={0}
