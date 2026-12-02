@@ -10,9 +10,9 @@ import { nextHint, TIPS, type HintId, type HintPrefs } from '../guide/hints'
 import { isLowestLevel, levelFloorAnswer } from '../plan/floorTypes'
 import { planarFaces } from '../plan/geometry'
 import { sortedLevels, type Plan } from '../plan/model'
-import type { OfferState } from './store'
+import type { EdgesAsk, OfferState } from './store'
 
-export type QuestionKind = 'street' | 'floor-type' | 'room-names' | 'retain-offer' | 'next-step' | 'facts'
+export type QuestionKind = 'street' | 'floor-type' | 'room-names' | 'retain-offer' | 'edges' | 'next-step' | 'facts'
 
 export interface Question {
   /** Unique in the list, and the same from one moment to the next. */
@@ -42,6 +42,8 @@ export interface QuestionInput {
   /** The levels that sit on the ground (see onGroundLevels): each is asked its floor type. Without it, the lowest alone. */
   onGround?: ReadonlySet<string>
   offer: OfferState | null
+  /** A room on retaining walls, asking how the ground meets its other sides. */
+  edges?: EdgesAsk | null
   hints: HintPrefs
   /** Facts the checks can't work out from the plan (Review › Checks' "Add a fact"). */
   facts: number
@@ -77,6 +79,16 @@ export function questionsFor(q: QuestionInput): Question[] {
       level: l.id,
       title: `${l.name}: ${isLowestLevel(plan, l.id) ? 'slab on ground' : 'framed floor'} for now`,
       detail: 'Assumed until you choose. Piers or a suspended floor change the earthworks.',
+    })
+  }
+  if (q.edges) {
+    const room = q.edges.space.room ? plan.rooms.find(r => r.id === q.edges!.space.room) : undefined
+    out.push({
+      id: `edges:${q.edges.pad}`,
+      kind: 'edges',
+      title: `${room ? room.name : 'The room'}: slope and fill its open sides?`,
+      detail: `${q.edges.seated.toFixed(1)} m of its walls stand on retaining walls; ${q.edges.open.toFixed(1)} m don’t.`,
+      fresh: true,
     })
   }
   if (q.offer) {
@@ -140,7 +152,7 @@ export function setQuestionFacts(facts: number) {
 }
 
 /** The questions answered in the list's place, with their own card. */
-const ANSWERED_HERE = new Set<Question['kind']>(['street', 'floor-type', 'retain-offer'])
+const ANSWERED_HERE = new Set<Question['kind']>(['street', 'floor-type', 'retain-offer', 'edges'])
 
 /**
  * Where the list opens. On a phone with one question waiting that is answered here, straight at

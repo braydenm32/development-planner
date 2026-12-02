@@ -6,6 +6,7 @@
 import { signedArea, type Vec2 } from '../../lib/geom'
 import type { Plan, Roof } from '../../plan/model'
 import { isMasonryWall, type DesignQuantities } from '../../plan/quantities'
+import { seatedShare } from '../../plan/wallOnRetaining'
 import { roofGeometry, roofSide, simplifyRing } from '../../plan/roof'
 
 /** The widest opening a lintel spans (m): wider, and every garage door, takes a beam. */
@@ -59,7 +60,8 @@ export function frameTakeoff(plan: Plan, q: DesignQuantities): FrameTakeoff | nu
     if (w.kind === 'retaining' || h === undefined) continue
     const a = len(w.a, w.b) * h
     if (w.kind === 'internal') walls.inside += a
-    else if (isMasonryWall(w)) walls.masonry += a
+    // A wall standing on a retaining wall is block with it: no frame.
+    else if (isMasonryWall(w) || seatedShare(plan, w) >= 0.5) walls.masonry += a
     else {
       walls.outside += a
       framedOutside.add(w.id)

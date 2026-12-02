@@ -2,7 +2,7 @@ import type { Barrier, Platform } from '../lib/earthworks'
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import type { WallStrip } from '../lib/terrainMesh'
 import { floorTypeInfo, levelBuildsAs, onNaturalGround } from './floorTypes'
-import { unseatedSpans } from './wallOnRetaining'
+import { seatsOf, unseatedSpans } from './wallOnRetaining'
 import { buildingOutline, faceAround, offsetPolygon, planarFaces, wallPolygons, type Face } from './geometry'
 import {
   areaKind,
@@ -193,6 +193,13 @@ export function openWallOutlines(plan: Plan, levelId: string, outlines = buildin
   return out
 }
 
+/** The retaining walls a level's house walls stand on, as the lines its pad stops at (Platform.stopsAtWalls). */
+function seatLines(plan: Plan, level: string, origin: Vec2): Pick<Platform, 'stopsAtWalls'> {
+  const ids = new Set(seatsOf(plan).filter(s => plan.walls.find(w => w.id === s.wall)?.level === level).map(s => s.retaining))
+  if (!ids.size) return {}
+  return { stopsAtWalls: plan.walls.filter(w => ids.has(w.id)).map((w): Barrier => [toSite(w.a, plan.placement, origin), toSite(w.b, plan.placement, origin)]) }
+}
+
 /** A stretch of a wall's footprint, from t0 to t1 metres along it, as a ring. */
 function stretchRing(w: Pick<Wall, 'a' | 'b' | 'thickness'>, t0: number, t1: number): Vec2[] {
   const d = wallDir(w)
@@ -248,7 +255,7 @@ export function earthworksPlatforms(plan: Plan, origin: Vec2): Platform[] {
       // there: a framed floor has no slab edge to work round. Over a lower level on the ground, that
       // level is what's under it.
       const open = outlines.filter(r => !coveredBy(r, below))
-      if (open.length) out.push({ id: piersId(plan, lv.id), include: open.map(site), exclude: below.map(site), level: floor - FLOOR_STRUCTURE - ew.subfloor, fill: false, margin: 0, stopsAtWalls: true })
+      if (open.length) out.push({ id: piersId(plan, lv.id), include: open.map(site), exclude: below.map(site), level: floor - FLOOR_STRUCTURE - ew.subfloor, fill: false, margin: 0, ...seatLines(plan, lv.id, origin) })
       continue
     }
     const piers = pierOutlines(plan, lv.id)
@@ -256,10 +263,10 @@ export function earthworksPlatforms(plan: Plan, origin: Vec2): Platform[] {
     const open = openWallOutlines(plan, lv.id, outlines)
     if (outlines.length || open.length) {
       const stops = padStops(plan, lv.id, outlines)
-      out.push({ id: padId(plan, lv.id), include: [...outlines, ...open].map(site), exclude: [...piers, ...stops, ...below].map(site), level: floor - slabBedOf(plan, lv.id), fill: true, pad: true, stopsAtWalls: true })
+      out.push({ id: padId(plan, lv.id), include: [...outlines, ...open].map(site), exclude: [...piers, ...stops, ...below].map(site), level: floor - slabBedOf(plan, lv.id), fill: true, pad: true, ...seatLines(plan, lv.id, origin) })
     }
     if (piers.length) {
-      out.push({ id: piersId(plan, lv.id), include: piers.map(site), exclude: below.map(site), level: floor - FLOOR_STRUCTURE - ew.subfloor, fill: false, stopsAtWalls: true })
+      out.push({ id: piersId(plan, lv.id), include: piers.map(site), exclude: below.map(site), level: floor - FLOOR_STRUCTURE - ew.subfloor, fill: false, ...seatLines(plan, lv.id, origin) })
     }
     below.push(...outlines)
   }

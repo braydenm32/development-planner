@@ -128,7 +128,7 @@ function boardsOrSheets(ctx: BuildContext, a: number, s: WallSet, sheet: boolean
 /** The walls a line is: the masonry line's, or the rest when masonry is on a line of its own, else all of them. */
 function wallsOf(ctx: BuildContext, t: CladdingTakeoff): WallSet {
   if (ctx.line === 'cladding-masonry') return t.masonry
-  return t.masonryWalls > 0 && ctx.choices.walls !== 'double-brick' ? t.clad : t.all
+  return t.masonryWalls > 0 && ctx.choices.walls !== 'double-brick' ? t.clad : (t.rest ?? t.all)
 }
 
 export function buildCladding(ctx: BuildContext, t: CladdingTakeoff): Component[] | null {

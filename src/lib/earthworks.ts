@@ -78,12 +78,13 @@ export interface Platform {
    */
   walled?: 'both' | 'cut' | 'fill'
   /**
-   * The house's own levelled ground (a pad, or the dig under a floor on piers): it stops at a
-   * retaining wall that crosses it. A thin piece of it cut off past one (the outer skin of a house
-   * wall that stands on a retaining wall, the corner where two such walls meet) is left out, so the
-   * level ground, its margin and its batters stay on the house's side and the wall holds the rest.
+   * The house's own levelled ground (a pad, or the dig under a floor on piers) stops at these
+   * retaining walls, the ones its house walls stand on (src/plan/wallOnRetaining.ts), in the survey's
+   * local frame. A thin piece of it cut off past one (the outer skin of the house wall, the corner
+   * where two such walls meet) is left out, so the level ground, its margin and its batters stay on
+   * the house's side and the wall holds the rest.
    */
-  stopsAtWalls?: boolean
+  stopsAtWalls?: Barrier[]
 }
 
 /**
@@ -445,7 +446,7 @@ export function prepareEarthworks(
         if (pf.exclude.some(r => pointInPolygon(x0 + i * cell, y0 + ((k - i) / nx) * cell, r))) mask[k] = 0
       }
     }
-    if (blocked && pf.stopsAtWalls) trimAtBarriers(mask, nx, ny, blocked, cell)
+    if (pf.stopsAtWalls?.length) trimAtBarriers(mask, nx, ny, blockedSteps(natural, pf.stopsAtWalls), cell)
     const dist = distanceField(mask, nx, ny)
     if (blocked) {
       // Batters can't pass through a barrier, so ground behind one is reached the long way
@@ -467,7 +468,7 @@ export function prepareEarthworks(
     if (!remember) return shapeOf(pf)
     let kept = shapes.get(natural)
     if (!kept) shapes.set(natural, (kept = new Map()))
-    const key = JSON.stringify([pf.include, pf.exclude, pf.cells ?? 0, pf.margin ?? opts.margin, !!pf.sheer, !!pf.stopsAtWalls]) + barrierKey
+    const key = JSON.stringify([pf.include, pf.exclude, pf.cells ?? 0, pf.margin ?? opts.margin, !!pf.sheer, pf.stopsAtWalls ?? 0]) + barrierKey
     let hit = kept.get(key)
     if (hit) kept.delete(key)
     else hit = shapeOf(pf)

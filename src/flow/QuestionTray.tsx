@@ -19,7 +19,7 @@ import { localFeatures } from '../site/store'
 import { isRetaining, type Plan } from '../plan/model'
 import { stillToName } from '../plan/autoRooms'
 import { askName } from '../components/nameFocus'
-import { FloorTypeCard, OfferCard } from './FlowCards'
+import { EdgesCard, FloorTypeCard, OfferCard } from './FlowCards'
 import { isDefault, openAt, questionOpened, questionsFor, setQuestionsCover, staysInView, tallestSoFar, useQuestionContext, waiting, type Question } from './questions'
 import { useFlow } from './store'
 import { usePhoneMode } from '../phone/device'
@@ -37,6 +37,7 @@ interface Props {
 export function QuestionTray({ plan, level, survey, terrain, phone, viewOnly = false }: Props) {
   const ask = useFlow(s => s.ask)
   const offer = useFlow(s => s.offer)
+  const edges = useFlow(s => s.edges)
   const dismissed = useFlow(s => s.dismissed)
   const street = useStreetPending(plan, survey.boundary)
   const hints = useHintPrefs()
@@ -45,8 +46,8 @@ export function QuestionTray({ plan, level, survey, terrain, phone, viewOnly = f
   // A split level that sits on the ground is asked its floor type too, and keeps waiting through a reload.
   const onGround = useMemo(() => groundedLevels(plan, survey, terrain.grid), [plan, survey, terrain])
   const qs = useMemo(
-    () => questionsFor({ plan, level, street, ask: ask && { level: ask.space.level }, dismissed, onGround, offer, hints, facts }),
-    [plan, level, street, ask, dismissed, onGround, offer, hints, facts],
+    () => questionsFor({ plan, level, street, ask: ask && { level: ask.space.level }, dismissed, onGround, offer, edges, hints, facts }),
+    [plan, level, street, ask, dismissed, onGround, offer, edges, hints, facts],
   )
   const [open, setOpen] = useState(false)
   const [answering, setAnswering] = useState<string | null>(null)
@@ -66,7 +67,7 @@ export function QuestionTray({ plan, level, survey, terrain, phone, viewOnly = f
     if (!q) return
     if (viewOnly) usePhoneMode.getState().setMode('edit')
     setOpen(true)
-    setAnswering(q.kind === 'street' || q.kind === 'floor-type' || q.kind === 'retain-offer' ? q.id : null)
+    setAnswering(q.kind === 'street' || q.kind === 'floor-type' || q.kind === 'retain-offer' || q.kind === 'edges' ? q.id : null)
     // Only a new ask opens it; the list changing under it doesn't.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked])
@@ -81,6 +82,14 @@ export function QuestionTray({ plan, level, survey, terrain, phone, viewOnly = f
     setOpen(true)
     setAnswering('street')
   }, [street, hasWall, tool, viewOnly, survey])
+
+  // A room just closed on retaining walls asks about its open sides straight away, open at its card:
+  // the walls are finished, so it takes no click meant for them (the owner asked for it to appear).
+  useEffect(() => {
+    if (!edges || viewOnly) return
+    setOpen(true)
+    setAnswering(`edges:${edges.pad}`)
+  }, [edges, viewOnly])
 
   // Picking up a drawing tool folds the list (its own "Add a roof" button does, and so does a key):
   // open, it sits beside the tool's card over the house and would take the clicks meant for the plan (HO-15).
@@ -274,5 +283,6 @@ function Answer({ q, survey, terrain, phone, done }: { q: Question; survey: Surv
   if (q.kind === 'street') return <StreetAsk survey={survey} terrain={terrain} phone={phone} />
   if (q.kind === 'floor-type' && q.level) return <FloorTypeCard level={q.level} onDone={done} />
   if (q.kind === 'retain-offer' && offer) return <OfferCard o={offer} />
+  if (q.kind === 'edges') return <EdgesCard onDone={done} />
   return null
 }

@@ -440,13 +440,16 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   // rest, on a line of their own that says so.
   const walls = choice('walls')
   const mas = q.walls.masonry?.count && walls.id !== MASONRY_CHOICE ? q.walls.masonry : null
-  const clad = mas ? Math.max(0, q.walls.net - mas.net) : q.walls.net
-  if (!mas || clad >= 0.05)
+  // Walls standing on retaining walls are block with the wall under them, on a line of their own.
+  const blk = q.walls.block?.count ? q.walls.block : null
+  const apart = [...(mas?.ids ?? []), ...(blk?.ids ?? [])]
+  const clad = Math.max(0, q.walls.net - (mas?.net ?? 0) - (blk?.net ?? 0))
+  if ((!mas && !blk) || clad >= 0.05)
     add('cladding', choiceRate('walls', walls.id), clad, {
       label: `External walls, ${walls.label.toLowerCase()}`,
-      from: mas ? 'The other outside walls, less windows and doors' : 'Outside walls, less windows and doors',
+      from: mas || blk ? 'The other outside walls, less windows and doors' : 'Outside walls, less windows and doors',
       dp: 1,
-      target: { kind: 'walls', ids: mas ? q.walls.ids.filter(id => !mas.ids.includes(id)) : q.walls.ids },
+      target: { kind: 'walls', ids: apart.length ? q.walls.ids.filter(id => !apart.includes(id)) : q.walls.ids },
       at: 'design/plan',
       missing: q.walls.net > 0 ? null : 'No outside walls yet',
     })
@@ -456,6 +459,14 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       from: `${plural(mas.count, 'wall')} priced as masonry, as drawn, less windows and doors`,
       dp: 1,
       target: { kind: 'walls', ids: mas.ids },
+      at: 'design/plan',
+    })
+  if (blk && blk.net >= 0.05)
+    add('cladding-block', 'retaining-block', blk.net, {
+      label: 'House walls on retaining walls, reinforced concrete block',
+      from: `${plural(blk.count, 'wall')} standing on retaining walls: one blockwork wall with the wall below, above the floor, less windows and doors`,
+      dp: 1,
+      target: { kind: 'walls', ids: blk.ids },
       at: 'design/plan',
     })
 

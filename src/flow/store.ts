@@ -15,7 +15,10 @@ import { floorMoveWords } from '../plan/floorLevel'
 import { levelFloorAnswer, levelOnPad, onGroundLevels, onPad, setLevelFloorType, shouldAskFloorType, floorTypeInfo, type LevelFloor } from '../plan/floorTypes'
 import { groundAtPlan } from '../plan/groundOverlay'
 import { faceAround, planarFaces, type Face } from '../plan/geometry'
-import { levelById, type Plan } from '../plan/model'
+import { earthworksOf, levelById, wallLength, type EdgeChoice, type Plan } from '../plan/model'
+import { withEdge } from '../plan/edges'
+import { padId } from '../plan/platforms'
+import { seatedShare } from '../plan/wallOnRetaining'
 import { faceKey, newEnclosures, OFFER_GAP, OFFER_PLACEMENT, OFFER_THRESHOLD, offeredWall, retainOfferFor, type OfferPlacement, type RetainOffer } from '../plan/retainOffer'
 import { placeKeptRetainingWall } from '../plan/retainingSession'
 import { usePlan } from '../plan/store'
@@ -42,10 +45,21 @@ export interface OfferState {
   gap: number
 }
 
+/** The open sides question: a space just closed that stands on retaining walls on some sides and not others. */
+export interface EdgesAsk {
+  space: Space
+  /** Its level's pad (the earthworks' platform id), whose edge choice the answer sets. */
+  pad: string
+  /** Metres of its outside walls that stand on retaining walls, and that don't. */
+  seated: number
+  open: number
+}
+
 interface FlowState {
   /** The floor type card: the level it asks about, and the space that made it ask. */
   ask: { space: Space; more: boolean } | null
   offer: OfferState | null
+  edges: EdgesAsk | null
   /** Picking a contour for this level's floor. */
   picking: { level: string } | null
   /** Levels whose floor type question was put off this visit. */
@@ -93,6 +107,7 @@ function saveSettings(s: FlowSettings) {
 export const useFlow = create<FlowState>(() => ({
   ask: null,
   offer: null,
+  edges: null,
   picking: null,
   dismissed: new Set(),
   later: new Set(),
@@ -146,7 +161,62 @@ export function spaceMade(space: Space) {
     set({ ask: { space, more: false }, offer: null })
     return
   }
-  offerFor(space)
+  afterFloor(space)
+}
+
+/** Once the floor type is known: the open sides question for a room on retaining walls, else the retaining wall offer. */
+function afterFloor(space: Space) {
+  if (!edgesFor(space)) offerFor(space)
+}
+
+/**
+ * A room just closed whose walls stand on retaining walls on some sides: ask how the ground meets
+ * its other sides (slopes and fill, retaining walls, or walls where needed), once for its pad.
+ * True when it asks (or there's nothing to ask because every side is on a wall).
+ */
+export function edgesFor(space: Space): boolean {
+  const p = plan()
+  if (!p || !spaceOnPad(p, space)) return false
+  const walls = p.walls.filter(w => w.level === space.level && w.kind === 'external')
+  let seated = 0
+  let total = 0
+  for (const w of walls) {
+    const len = wallLength(w)
+    total += len
+    seated += seatedShare(p, w) * len
+  }
+  if (seated < 0.3) return false
+  const open = total - seated
+  // Every side on a retaining wall: nothing is battered, so nothing to ask.
+  if (open < 0.3) return true
+  const pad = padId(p, space.level)
+  const ew = earthworksOf(p)
+  if (ew.edgesAsked?.includes(pad) || ew.edges?.[pad] !== undefined || space.keys.some(k => get().later.has(k))) return false
+  set({ edges: { space, pad, seated, open }, offer: null })
+  return true
+}
+
+/**
+ * The open sides answered: the pad's edge choice (one undoable step), remembered as asked. Null is
+ * "Slope and fill": the earthworks' usual batters.
+ */
+export function answerEdges(choice: EdgeChoice) {
+  const e = get().edges
+  if (!e) return
+  set({ edges: null })
+  usePlan.getState().commit(p => {
+    const next = withEdge(p, e.pad, choice)
+    const ew = earthworksOf(next)
+    const asked = [...new Set([...(ew.edgesAsked ?? []), e.pad])]
+    return { ...next, earthworks: { ...ew, edgesAsked: asked } }
+  })
+}
+
+/** "Decide later": the usual slopes stay, and it isn't asked again this visit. Ground › Levelling changes it any time. */
+export function putOffEdges() {
+  const e = get().edges
+  if (!e) return
+  set({ edges: null, later: new Set([...get().later, ...e.space.keys]) })
 }
 
 /** The Room tool named a room. */
@@ -185,7 +255,7 @@ export function answerFloorType(type: LevelFloor, level = get().ask?.space.level
   }
   set({ ask: null })
   usePlan.getState().commit(p => setLevelFloorType(p, a.space.level, type))
-  if (type !== 'framed' && floorTypeInfo(type).ground === 'pad') offerFor(a.space)
+  if (type !== 'framed' && floorTypeInfo(type).ground === 'pad') afterFloor(a.space)
 }
 
 /** "Decide later": not asked again this visit; the floor builds as a slab until it's set, and the question list keeps it as a to-do. */
@@ -269,12 +339,13 @@ export function pickContour(rl: number) {
 
 // A plan opened afresh (another project, an import) starts with no questions pending.
 usePlan.subscribe((s, prev) => {
-  if (s.fitToken !== prev.fitToken && s.plan !== prev.plan) set({ ask: null, offer: null, picking: null, dismissed: new Set(), later: new Set() })
+  if (s.fitToken !== prev.fitToken && s.plan !== prev.plan) set({ ask: null, offer: null, edges: null, picking: null, dismissed: new Set(), later: new Set() })
   // Undo can take away the space a question was about.
-  const { ask, offer } = get()
+  const { ask, offer, edges } = get()
   if (s.plan && s.plan !== prev.plan) {
     const gone = (sp: Space) => (sp.room ? !s.plan!.rooms.some(r => r.id === sp.room) : !faceOf(s.plan!, sp))
     if (ask && (gone(ask.space) || levelFloorAnswer(s.plan, ask.space.level) !== undefined)) set({ ask: null })
     if (offer && gone(offer.space)) set({ offer: null })
+    if (edges && gone(edges.space)) set({ edges: null })
   }
 })

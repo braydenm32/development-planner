@@ -9,7 +9,9 @@ import { levelById } from '../plan/model'
 import { HOUSE_WALL_NOTE, OFFER_PLACEMENT, offeredHeight, offeredWall, type OfferPlacement } from '../plan/retainOffer'
 import { usePlan } from '../plan/store'
 import { keepAndStay, settled } from '../components/fieldKeys'
-import { acceptOffer, answerFloorType, dismissOffer, putOffFloorType, quietOffer, setOfferGap, setOfferPlacement, useFlow, type OfferState } from './store'
+import { acceptOffer, answerEdges, answerFloorType, dismissOffer, putOffEdges, putOffFloorType, quietOffer, setOfferGap, setOfferPlacement, useFlow, type OfferState } from './store'
+import { EDGE_CHOICES, EDGE_WHY } from '../plan/edges'
+import type { EdgeChoice } from '../plan/model'
 
 /** How a level's floor is built: the common types, more on request, or decide later. */
 export function FloorTypeCard({ level, onDone }: { level: string; onDone?: () => void }) {
@@ -150,6 +152,51 @@ export function OfferCard({ o }: { o: OfferState }) {
         </button>
         <button type="button" className="flow-quiet" onClick={quietOffer}>
           Don’t ask for this room
+        </button>
+      </footer>
+    </section>
+  )
+}
+
+/**
+ * A room just closed that stands on retaining walls on some sides: how the ground meets its other
+ * sides. The answer is the house pad's edge choice (Design › Ground › Levelling), which changes it later.
+ */
+export function EdgesCard({ onDone }: { onDone?: () => void }) {
+  const e = useFlow(s => s.edges)
+  const plan = usePlan(s => s.plan)
+  if (!e || !plan) return null
+  const room = e.space.room ? plan.rooms.find(r => r.id === e.space.room) : undefined
+  const pick = (c: EdgeChoice) => {
+    answerEdges(c)
+    onDone?.()
+  }
+  return (
+    <section className="flow-card" aria-label="Open sides">
+      <header>
+        <h2>How should the ground meet {room ? `${room.name}’s` : 'the room’s'} open sides?</h2>
+        <p>
+          {e.seated.toFixed(1)} m of its outside walls stand on retaining walls, so the ground stops there. The other {e.open.toFixed(1)} m have no wall under them.
+        </p>
+      </header>
+      <div className="flow-choices">
+        {EDGE_CHOICES.map(c => (
+          <button key={c.id} type="button" className="flow-choice" onClick={() => pick(c.id)}>
+            <b>{c.id === 'slope' ? 'Slope and fill' : c.id === 'walls' ? 'Retaining walls' : c.label}</b>
+            <span>{EDGE_WHY[c.id]}</span>
+          </button>
+        ))}
+      </div>
+      <footer>
+        <button
+          type="button"
+          className="flow-quiet"
+          onClick={() => {
+            putOffEdges()
+            onDone?.()
+          }}
+        >
+          Decide later
         </button>
       </footer>
     </section>

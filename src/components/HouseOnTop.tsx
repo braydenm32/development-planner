@@ -3,6 +3,7 @@ import { isRetaining, levelById, padLevelOf, wallLength, type Plan, type Wall } 
 import { presetThickness } from '../plan/ops'
 import { runsById } from '../plan/retainJoin'
 import { usePlan } from '../plan/store'
+import { wallsPlaced } from '../flow/store'
 import { hasHouseOnTop, putHouseOnTop, retainingUnder, seatedShare, takeHouseOffTop, wallsOnTop } from '../plan/wallOnRetaining'
 
 /** What the tick does, in a line under it. */
@@ -27,8 +28,12 @@ export function HouseOnTop({ wall: w, plan }: { wall: Wall; plan: Plan }) {
   const run = useMemo(() => (runsById(plan).get(w.id) ?? [w.id]).filter(id => plan.walls.some(x => x.id === id && isRetaining(x))), [plan, w.id])
   const allOn = run.every(id => hasHouseOnTop(plan, id))
   const level = levelById(plan, padLevelOf(plan, w))?.name
-  const set = (ids: string[], put: boolean) =>
+  const set = (ids: string[], put: boolean) => {
+    const before = usePlan.getState().plan
     usePlan.getState().commit(p => (put ? putHouseOnTop(p, ids, onTopThickness()) : takeHouseOffTop(p, ids)))
+    // Walls that close round a space ask what drawn ones would: the floor type, then the open sides.
+    if (put && before) wallsPlaced(before, padLevelOf(before, w))
+  }
   return (
     <div className="rw-group rw-on-top">
       <label className="check">

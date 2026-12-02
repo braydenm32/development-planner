@@ -28,13 +28,17 @@ describe('the settled plan', () => {
     expect(settledPlanNow()?.name).toBe('Changed')
   })
 
-  it('stays as it was while a drag moves, and catches up when the pointer rests', () => {
+  it('stays as it was while a drag moves, and catches up when the pointer rests a metre or more on', () => {
     const before = usePlan.getState().plan
     usePlan.getState().beginGesture()
-    moved(0.1)
+    moved(0.6)
     expect(usePlan.getState().plan).not.toBe(before)
     expect(settledPlanNow()).toBe(before)
+    // Under a metre: a rest doesn't work it all out again.
+    vi.advanceTimersByTime(SETTLE_MS * 2)
+    expect(settledPlanNow()).toBe(before)
     // Still moving: each move puts the catch-up off.
+    moved(0.6)
     vi.advanceTimersByTime(SETTLE_MS - 10)
     moved(0.1)
     vi.advanceTimersByTime(SETTLE_MS - 10)
@@ -153,13 +157,18 @@ describe('a change made with the pointer on the move', () => {
       expect(settledPlanNow()?.name).toBe('Changed')
     })
 
-    it('Live: a change shows at once with the pointer on the move, and a drag follows each move', () => {
+    it('Live: a change shows at once with the pointer on the move, and a drag follows each metre', () => {
       setCalcMode('live')
       markPointer()
       usePlan.getState().commit(p => ({ ...p, name: 'A wall placed' }))
       expect(settledPlanNow()).toBe(usePlan.getState().plan)
       usePlan.getState().beginGesture()
-      moved(0.1)
+      // Each metre the drag carries a wall, not every step of it (DRAG_STEP).
+      const was = useRested.getState().plan
+      moved(0.4)
+      vi.advanceTimersByTime(1)
+      expect(useRested.getState().plan).toBe(was)
+      moved(0.7)
       vi.advanceTimersByTime(1)
       expect(useRested.getState().plan).toBe(usePlan.getState().plan)
     })
