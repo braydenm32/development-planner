@@ -3,7 +3,7 @@ import { evaluateEarthworks, prepareEarthworks } from '../../lib/earthworks'
 import type { Vec2 } from '../../lib/geom'
 import { parseDxf } from '../../lib/dxf'
 import { analyzeLayers, buildSurvey, guessRoles } from '../../lib/survey'
-import { buildTerrain } from '../../lib/terrain'
+import { buildTerrain, Heightfield } from '../../lib/terrain'
 import { plane, planeSurvey } from '../../lib/__tests__/fixtures'
 import { planarFaces, roomShape, wallPolygons } from '../geometry'
 import { earthworksOf, FLOOR_STRUCTURE, houseWalls, toSite, type Plan, type Wall } from '../model'
@@ -31,6 +31,7 @@ import {
   sideChange,
   sideChangeAt,
   topAt,
+  uphillSide,
   type RetainingProfile,
 } from '../retaining'
 import {
@@ -172,6 +173,21 @@ describe('retaining walls told what to hold', () => {
     const far: Wall = { ...backWall, id: 'far', a: [2, 22.5], b: [9, 22.5] }
     expect(retainDefaults(far, plan, survey.origin, terrain.grid)).toEqual({ high: 'left' })
     expect(retainingBenches({ ...plan, walls: [...plan.walls, { ...far, retain: { high: 'left' } }] }, survey.origin)).toEqual([])
+  })
+
+  it('on a gentle slope the uphill side is read a metre off each face, not across the wall alone', () => {
+    const { plan, survey, terrain } = setup(false)
+    // Drawn south to north where the ground rises 1 in 10 to the east: 20 mm across its own 200 mm,
+    // which read as level, so its earth side used to be the left, downhill.
+    const up: Wall = { ...backWall, id: 'up', a: [14, 20], b: [14, 25] }
+    expect(retainingProfile(up, plan, survey.origin, terrain.grid).high).toBeNull()
+    expect(uphillSide(up, plan, survey.origin, terrain.grid)).toBe('right')
+    expect(retainDefaults(up, plan, survey.origin, terrain.grid).high).toBe('right')
+    // Drawn the other way, it is the left.
+    expect(retainDefaults({ ...up, a: up.b, b: up.a }, plan, survey.origin, terrain.grid).high).toBe('left')
+    // Along a contour of level ground there is no uphill side.
+    const flat = new Heightfield(terrain.grid.x0, terrain.grid.y0, terrain.grid.cell, terrain.grid.nx, terrain.grid.ny, new Float32Array(terrain.grid.z.length).fill(84))
+    expect(uphillSide(up, plan, survey.origin, flat)).toBeNull()
   })
 
   it('makes level ground beside the wall on each side with a level, square off its face', () => {

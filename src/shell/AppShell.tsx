@@ -3,7 +3,7 @@
 // with the tab's panel, the tools and the selection floating on it. Everything it shows
 // comes from the menu config (src/nav/menu.ts) and the section components in src/components.
 
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FoldingContext, foldKey, isUnfolded } from '../components/folding'
 import { LocalSaveChip } from '../cloud/LocalSave'
 import { saveNow } from '../cloud/saveState'
@@ -240,46 +240,48 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
   }
 
   // ⌘K / Ctrl+K from anywhere; undo and redo when the plan (which has its own keys) isn't showing.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const mod = e.metaKey || e.ctrlKey
-      if (mod && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        // Not over another sheet that is waiting for an answer.
-        if (!palette && document.querySelector('[aria-modal="true"]')) return
-        if (palette) closePalette(true)
-        else openPalette()
-        return
-      }
-      // ⌘S / Ctrl+S, even while typing: the work saves itself, so say where rather than opening the browser's Save Page.
-      if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's') {
-        e.preventDefault()
-        if (!e.repeat) void saveNow().then(text => showToast({ text }))
-        return
-      }
-      // ? lists the keys, wherever a single key may fire (src/nav/keys.ts).
-      if (e.key === '?' && !mod && shortcutAllowed(e)) {
-        e.preventDefault()
-        openKeyboardHelp()
-        return
-      }
-      // B in Design › Ground's 3D view brings the plan back with the grading brush in hand, as it is on the plan (TI-21).
-      if (canvasKind === '3d' && !mod && !e.altKey && e.key.toUpperCase() === BRUSH_KEY && onGroundTabs(route) && shortcutAllowed(e)) {
-        e.preventDefault()
-        beginBrush()
-        return
-      }
-      if (canvasKind === 'plan' || !mod || !shortcutAllowed(e)) return
-      const k = e.key.toLowerCase()
-      if (k === 'z' || k === 'y') {
-        e.preventDefault()
-        if (k === 'y' || e.shiftKey) undoTarget('redo').redo()
-        else undoTarget('undo').undo()
-      }
+  // One listener that reads what's on screen now (see the plan's own, PlanEditor.tsx).
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    const mod = e.metaKey || e.ctrlKey
+    if (mod && e.key.toLowerCase() === 'k') {
+      e.preventDefault()
+      // Not over another sheet that is waiting for an answer.
+      if (!palette && document.querySelector('[aria-modal="true"]')) return
+      if (palette) closePalette(true)
+      else openPalette()
+      return
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    // ⌘S / Ctrl+S, even while typing: the work saves itself, so say where rather than opening the browser's Save Page.
+    if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's') {
+      e.preventDefault()
+      if (!e.repeat) void saveNow().then(text => showToast({ text }))
+      return
+    }
+    // ? lists the keys, wherever a single key may fire (src/nav/keys.ts).
+    if (e.key === '?' && !mod && shortcutAllowed(e)) {
+      e.preventDefault()
+      openKeyboardHelp()
+      return
+    }
+    // B in Design › Ground's 3D view brings the plan back with the grading brush in hand, as it is on the plan (TI-21).
+    if (canvasKind === '3d' && !mod && !e.altKey && e.key.toUpperCase() === BRUSH_KEY && onGroundTabs(route) && shortcutAllowed(e)) {
+      e.preventDefault()
+      beginBrush()
+      return
+    }
+    if (canvasKind === 'plan' || !mod || !shortcutAllowed(e)) return
+    const k = e.key.toLowerCase()
+    if (k === 'z' || k === 'y') {
+      e.preventDefault()
+      if (k === 'y' || e.shiftKey) undoTarget('redo').redo()
+      else undoTarget('undo').undo()
+    }
   })
+  useEffect(() => {
+    const heard = (e: KeyboardEvent) => onKey(e)
+    window.addEventListener('keydown', heard)
+    return () => window.removeEventListener('keydown', heard)
+  }, [])
 
   // Search finds the project's own rooms, levels, roofs and named areas by name (LD-21).
   const things = useMemo(
