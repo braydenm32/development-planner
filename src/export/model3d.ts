@@ -1,6 +1,6 @@
 // The whole model as a 3D file for Blender, SketchUp or a renderer: glTF binary (.glb) or OBJ with
 // its .mtl (CB-26, LF-32). Built by the very components the 3D view draws with (Site in SiteView,
-// House3D), mounted on their own in a react-three-fiber root with no canvas, so the file and the
+// Landscape3D, House3D), mounted on their own in a react-three-fiber root with no canvas, so the file and the
 // view can't drift apart and it works with the 3D view closed. Whatever materials and textures
 // those meshes carry at export time go into the file as they are.
 //
@@ -20,6 +20,7 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js'
 import { House3D } from '../components/House3D'
 import { Site } from '../components/SiteView'
+import { Landscape3D } from '../landscape/Landscape3D'
 import { CAVEAT_LINE } from '../legal/caveat'
 import { DEFAULT_VIEW, type ViewSettings } from '../lib/storage'
 import type { Survey } from '../lib/survey'
@@ -183,6 +184,8 @@ export async function buildModel(i: ModelInput): Promise<BuiltModel> {
             upBearing: 0,
             refZ,
           }),
+          // Paths, steps, beds and fences, on the site with the ground, as the 3D view draws them.
+          !!plan.landscape?.length && h(Landscape3D, { plan, origin: survey.origin, refZ, ground }),
         ),
       // One House3D per level, so each level is its own group of walls, floors and roof.
       ...sortedLevels(plan).map(l =>

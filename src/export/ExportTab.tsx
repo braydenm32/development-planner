@@ -110,7 +110,7 @@ export function ExportTab() {
       <details className="sh-whats">
         <summary>What’s in it</summary>
         <p className="muted small explain">
-          The ground and the block, then each level in its own group: walls with their openings, floors and slabs, roofs, stairs, retaining walls, the
+          The ground and the block with your paths, outdoor steps, garden beds and fences, then each level in its own group: walls with their openings, floors and slabs, roofs, stairs, retaining walls, the
           driveway and outdoor areas, and furniture, each named (“Ground floor outside walls”) and in its own colour. In the .glb and OBJ, Y is up and north is −Z;
           in the .dae, .ifc and .stl, Z is up and north is +Y. The origin is the middle of the block at the bottom of the block’s base; the file notes its easting,
           northing and RL. Only the .glb and OBJ carry the finishes’ textures; the others carry their colours.
