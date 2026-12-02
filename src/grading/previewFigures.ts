@@ -73,6 +73,17 @@ export interface ChangeColumn {
   now: boolean
 }
 
+/** Columns worked out, with the plan and the key (what else they're of, such as a painted area's new level) they were worked out for. */
+export interface Worked {
+  plan: Plan
+  key: unknown
+  cols: ChangeColumn[]
+}
+
+/** The columns to show: only those worked out for this plan and key; null while the right ones are worked out. */
+export const columnsFor = (worked: Worked | null, open: boolean, plan: Plan, key: unknown): ChangeColumn[] | null =>
+  open && worked?.plan === plan && Object.is(worked.key, key) ? worked.cols : null
+
 /** A change worked out: the plan as it is, and as it would be. */
 export function previewChange(plan: Plan, next: Plan, survey: Survey, terrain: Terrain, earth: Earth, costs: CostsData, fails?: CountFails): [ChangeColumn, ChangeColumn] {
   const after = earthFrom(terrain.grid, survey.boundary, earthInputs(next, survey))
