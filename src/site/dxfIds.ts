@@ -3,7 +3,7 @@
 // tree on a layer had the same one ('dxf:TREES:0'), so a change to one tree was made to them all,
 // and a revised survey with one more fence moved each change to the next fence. Ids come from
 // where each feature is now (fromDxf.ts): here, each project's changes saved under the old ids
-// move to the new ones, once.
+// move to the new ones, once, and the changes a new survey would keep are counted.
 
 import { parseDxf, parseDxfOnce } from '../lib/dxf'
 import type { LayerRole } from '../lib/survey'
@@ -89,4 +89,33 @@ export function sharedTreesNote(list: SharedTrees[]): string | null {
   if (list.length === 1) return `Changes to trees on layer ${where(list[0])} were applied to all ${list[0].trees} trees because of an error, now fixed. ${check}`
   const names = list.map(t => `${where(t)} (${t.trees} trees)`)
   return `Changes to trees on layers ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} were applied to every tree on the layer because of an error, now fixed. ${check}`
+}
+
+const surveyIds = (src: DxfSource | null): Set<string> => {
+  if (!src?.text) return new Set()
+  try {
+    return new Set(featuresFromDxf(parseDxfOnce(src.text), src.roles ?? {}, 'dxf').map(f => f.id))
+  } catch {
+    return new Set()
+  }
+}
+
+/**
+ * The changes made to the survey's own DXF features, with another survey in its place: `kept`
+ * where the new file has a feature with the same id (one the surveyor left where it was), `lost`
+ * where one showed before and nothing in the new file matches it. Those stay in the data,
+ * unshown, should a later survey have the feature again.
+ */
+export function surveyEditsWith(edits: Record<string, FeatureEdit>, before: DxfSource | null, after: DxfSource | null): { kept: number; lost: number } {
+  const mine = Object.keys(edits).filter(k => k.startsWith('dxf:'))
+  if (!mine.length) return { kept: 0, lost: 0 }
+  const was = surveyIds(before)
+  const now = surveyIds(after)
+  let kept = 0
+  let lost = 0
+  for (const k of mine) {
+    if (now.has(k)) kept++
+    else if (was.has(k)) lost++
+  }
+  return { kept, lost }
 }

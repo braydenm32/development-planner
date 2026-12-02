@@ -79,6 +79,11 @@ export interface SurveyReviewInput {
    * coordinates: centring the house takes them with it, keeping it leaves them with it.
    */
   siteFeaturesOff?: boolean
+  /**
+   * Changes made to features read from the survey (sizes, removal marks, hidden ones): how many
+   * the new file has the feature for, and how many showed before and match nothing in it.
+   */
+  surveyEdits?: { kept: number; lost: number }
 }
 
 export function surveyReview(i: SurveyReviewInput): Review {
@@ -90,6 +95,7 @@ export function surveyReview(i: SurveyReviewInput): Review {
   const featuresOff = !!i.siteFeatures && !!i.siteFeaturesOff
   const features = i.siteFeatures ? count(i.siteFeatures, 'site feature') : ''
   const one = i.siteFeatures === 1
+  const lost = i.surveyEdits?.lost ?? 0
 
   const choices: ReviewChoice[] = []
   const movedChoice = (): ReviewChoice | null => {
@@ -141,12 +147,18 @@ export function surveyReview(i: SurveyReviewInput): Review {
     sketchAfter ? 'The block is a sketch until the survey comes.' : `The block: ${siteAreaText(to.terrain.stats)}, ${rlRangeText(to.terrain.stats)}.`,
     ...(next.sketch ? [] : ['Survey layers are read fresh from the new file.']),
     ...(only?.detail ? [drawn ? `The house goes in the middle of the ${sketchBefore ? 'surveyed' : 'new'} block. ${only.detail}` : only.detail] : []),
+    ...(lost
+      ? [
+          `Your changes to ${count(lost, 'survey feature')} match nothing in ${next.fileName}, so they won’t show. They’re kept, and show again if a later survey has ${lost === 1 ? 'that feature' : 'those features'}.`,
+        ]
+      : []),
   ]
   const kept = [
     drawn ? `Your plan: ${planLine(plan)}.` : 'Your plan.',
     ...(i.siteFeatures
       ? [featuresOff ? `Your site features (${count(i.siteFeatures, 'feature')}). ${one ? 'It’s' : 'They’re'} off the new block, so ${one ? 'it goes' : 'they go'} where the house goes.` : `Your site features (${count(i.siteFeatures, 'feature')}).`]
       : []),
+    ...(i.surveyEdits?.kept ? [`Your changes to ${count(i.surveyEdits.kept, 'survey feature')}.`] : []),
     ...(i.old && !sketchBefore ? [`${i.old.fileName}, with its layer settings: Undo, or Replace survey later, can put it back.`] : []),
   ]
   return {

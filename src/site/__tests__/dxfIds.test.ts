@@ -8,7 +8,7 @@ import { parseDxf } from '../../lib/dxf'
 import type { LayerRole } from '../../lib/survey'
 import type { ProjectMeta } from '../../projects/types'
 import { showReadOnly, stopReadOnly } from '../../share-links/readOnly'
-import { moveOldDxfEdits, sharedTreesNote } from '../dxfIds'
+import { moveOldDxfEdits, sharedTreesNote, surveyEditsWith } from '../dxfIds'
 import { featuresFromDxf, type OldIds } from '../fromDxf'
 import type { SiteFeature } from '../model'
 import { allFeatures, emptySiteData, normalizeSiteData, useSiteStore, type FeatureEdit, type SiteData } from '../store'
@@ -234,5 +234,31 @@ describe('an old share link', () => {
       [0.4, true],
     ])
     expect(useSiteStore.getState().data).toEqual(moveOldDxfEdits(data, main(LAYOUTS['points, labelled on another layer']), null)!.data)
+  })
+})
+
+describe('changes to the survey’s features with a revised survey', () => {
+  const south = lwpolyline('FENCE', [[500, 480], [530, 480]])
+  const west = lwpolyline('FENCE', [[500, 480.5], [500, 510]])
+  const east = lwpolyline('FENCE', [[530, 480.5], [530, 510]])
+  const fenceIds = (entities: string[]) => read(entities).map(f => f.id)
+
+  it('keep the hidden mark on the same fence when the new file lists another one first', () => {
+    // As an old project saved it: the south fence (first on the layer) hidden.
+    const old = moveOldDxfEdits(site({ 'dxf:FENCE:0': { hidden: true } }), main([south, west]), null)!.data
+    expect(shown(old, [south, west]).map(f => f.id)).toEqual([fenceIds([west])[0]])
+    const after = shown(old, [east, south, west]).map(f => f.id)
+    expect(after).toEqual([fenceIds([east])[0], fenceIds([west])[0]])
+    expect(surveyEditsWith(old.edits, main([south, west]), main([east, south, west]))).toEqual({ kept: 1, lost: 0 })
+  })
+
+  it('count a change whose feature the new file no longer has, and keep it in the data', () => {
+    const [s, w] = fenceIds([south, west])
+    const edits = { [s]: { hidden: true }, [w]: { label: 'Paling' }, 'dxf:FENCE:7': { label: 'never matched' }, 'dxf2:X:0': {} }
+    // The west fence surveyed again, 30 mm along.
+    const moved = lwpolyline('FENCE', [[500.03, 480.5], [500.03, 510]])
+    expect(surveyEditsWith(edits, main([south, west]), main([south, moved]))).toEqual({ kept: 1, lost: 1 })
+    expect(surveyEditsWith(edits, main([south, west]), null)).toEqual({ kept: 0, lost: 2 })
+    expect(surveyEditsWith({}, main([south, west]), main([south]))).toEqual({ kept: 0, lost: 0 })
   })
 })
