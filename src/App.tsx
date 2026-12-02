@@ -367,20 +367,23 @@ export default function App() {
       )}
       {site?.survey && site.terrain && (mode === 'plan' || building) ? (
         plan ? (
-          <PlanEditor
-            survey={site.survey}
-            terrain={site.terrain}
-            up={view.up}
-            onUpChange={changeUp}
-            showGround={view.planGround}
-            onShowGroundChange={planGround => changeView({ ...view, planGround })}
-            earth={earth}
-            viewKey={openedId}
-            // In Earthworks the boundary distances are Place's: shown there, and not repeated as a Key switch on its other tabs.
-            showSetbacks={placing || (view.planSetbacks && !inEarthworks)}
-            setbacksSwitch={placing || inEarthworks ? undefined : { on: view.planSetbacks, onChange: planSetbacks => changeView({ ...view, planSetbacks }) }}
-            earthworks={inEarthworks}
-          />
+          // A boundary of its own, as the 3D view has: a bug in the plan leaves 3D to switch to, and the plan tries again on the way back.
+          <ErrorBoundary key="plan">
+            <PlanEditor
+              survey={site.survey}
+              terrain={site.terrain}
+              up={view.up}
+              onUpChange={changeUp}
+              showGround={view.planGround}
+              onShowGroundChange={planGround => changeView({ ...view, planGround })}
+              earth={earth}
+              viewKey={openedId}
+              // In Earthworks the boundary distances are Place's: shown there, and not repeated as a Key switch on its other tabs.
+              showSetbacks={placing || (view.planSetbacks && !inEarthworks)}
+              setbacksSwitch={placing || inEarthworks ? undefined : { on: view.planSetbacks, onChange: planSetbacks => changeView({ ...view, planSetbacks }) }}
+              earthworks={inEarthworks}
+            />
+          </ErrorBoundary>
         ) : null
       ) : site?.survey && site.terrain && mode === 'print' ? (
         // Keyed so React doesn't reuse the 3D view's overlays, which the 3D view turns by hand.
