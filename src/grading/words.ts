@@ -1,9 +1,8 @@
-// Words and small helpers the Ground panel shares: a slope as a ratio with its angle, which
-// side a wall runs along, and the suggested walls as the panel lists them.
+// Words and small helpers the Ground panel shares: a slope as a ratio with its angle, and the
+// suggested walls as the panel lists them.
 
 import { useCheckTrees } from '../checks/siteTrees'
 import type { Survey } from '../lib/survey'
-import { bearingName } from '../lib/terrain'
 import { MOWABLE_BATTER, STEEPEST_FILL_BATTER } from '../plan/builderDefaults'
 import type { Plan } from '../plan/model'
 import type { Earth } from '../plan/useEarthworks'
@@ -37,14 +36,6 @@ export const fillBatterChoices = (current?: number) => BATTER_CHOICES.filter(b =
 export function batterChoiceLabel(b: number, fill = false): string {
   if (fill && fillTooSteep(b)) return `${batterLabel(b)}, too steep for fill`
   return b >= MOWABLE_BATTER ? `${batterLabel(b)}, can be mown` : batterLabel(b)
-}
-
-/** Which side of the levelled ground a wall runs along, by compass: outward, to the right of a→b (site frame). */
-export function sideOf(s: Pick<WallSuggestion, 'a' | 'b'>): string {
-  const dx = s.b[0] - s.a[0]
-  const dy = s.b[1] - s.a[1]
-  // Outward is (dy, -dx); its bearing from north is atan2(east, north).
-  return bearingName(((Math.atan2(dy, -dx) * 180) / Math.PI + 360) % 360)
 }
 
 /** The suggested walls, less the implied ones (those show with the warnings). */
