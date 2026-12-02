@@ -59,7 +59,7 @@ import { roofAtPoint } from '../plan/roofPick'
 import { showToast } from '../safety/store'
 import { setRoomType, suggestedRoomName } from '../plan/roomTypes'
 import { extendRun, keepAskedHeights, newRetainingWall, placeRetainingWall, useRetaining, waitingForSide } from '../plan/retainingSession'
-import { snap, typedLengthEnd, type SnapResult } from '../plan/snap'
+import { snap, typedLengthEnd, type Guides, type SnapResult } from '../plan/snap'
 import { stairArrivesAt, stairContains, stairLayout, stairMeetsNoFloor, stairPlanTag } from '../plan/stairs'
 import { deleteSelected, copySelected, cutSelected, duplicateSelected, nudgeSelected, pasteCopied, selectAllOnLevel, undoToastFor } from '../plan/editActions'
 import { itemsWhere, selectedList, translateSelection } from '../plan/editing'
@@ -1523,8 +1523,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   /**
    * What every drawing tool snaps a point to: the walls it can see and the sketch layer; for Measure and
    * Sketch, wall faces too. Shift (kept in `shift` as the pointer moves) holds the line square.
+   * `o.guides` takes the sketch's place: a sketch point being dragged snaps to the rest of it.
    */
-  const snapHere = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean }) =>
+  const snapHere = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean; guides?: Guides }) =>
     snap(raw, { walls: snapWalls, faint: faintWalls, guides: tool === 'measure' || tool === 'sketch' || byFace ? faceSnaps : guides, tol, ortho: shift.current, ...o })
 
   /** The run a drag would draw on from, with the tool out now: its last point, ending it, and dropping a lone first point. */
