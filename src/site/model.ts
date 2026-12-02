@@ -227,7 +227,3 @@ export function featureId(): string {
 export function toLocal(f: SiteFeature, origin: Vec2): SiteFeature {
   return { ...f, geom: mapGeom(f.geom, p => [p[0] - origin[0], p[1] - origin[1]]) }
 }
-
-export function toWorld(f: SiteFeature, origin: Vec2): SiteFeature {
-  return { ...f, geom: mapGeom(f.geom, p => [p[0] + origin[0], p[1] + origin[1]]) }
-}
