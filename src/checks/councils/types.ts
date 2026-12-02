@@ -140,6 +140,11 @@ export interface CutFillRule {
   cut: number
   /** Cut within 1 m of a boundary (the band the checks measure), when it's held lower there. */
   nearCut?: number
+  /**
+   * Which boundaries `nearCut` is measured to: the side and rear ones (the default; every boundary
+   * until the street side is set, or on a battle-axe lot, as the earthworks limits count them), or any boundary.
+   */
+  nearEdges?: 'side-rear' | 'any'
   fill: number
   /** Only what's outside the house counts: inside, the house's walls retain it. */
   outsideHouse?: boolean

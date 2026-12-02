@@ -10,7 +10,8 @@ import { CENTRAL_COAST } from '../councils/centralCoast'
 import { KIAMA } from '../councils/kiama'
 import { WOLLONGONG } from '../councils/wollongong'
 import type { Council } from '../councils/types'
-import { controlCount, councilChecks, notChecked } from '../rules'
+import { controlCount, councilChecks, notChecked, runChecks } from '../rules'
+import { targetOf } from '../targets'
 import type { CheckResult } from '../types'
 import { toSite, type Plan } from '../../plan/model'
 import { measureSample, PLACEMENT, site, threeStorey, twoStorey, withRetaining, type Scenario } from './sample'
@@ -84,7 +85,7 @@ describe('Central Coast', () => {
   })
   it('coverage 50% on this lot; cut 3 m and fill 1 m; walls over 600 mm near a boundary need an engineer', () => {
     expect(run(CENTRAL_COAST, { checks: front })['da-coverage'].limit).toBe('405.1 m² on an 810 m² lot')
-    expect(run(CENTRAL_COAST, { checks: front, earth: steep })['da-cut-fill']).toMatchObject({ status: 'pass', value: 'Cut 0.00 m within 1 m of the boundary, 1.33 m elsewhere; fill 0.92 m' })
+    expect(run(CENTRAL_COAST, { checks: front, earth: steep })['da-cut-fill']).toMatchObject({ status: 'pass', value: 'Cut 0.00 m within 1 m of any boundary, 1.33 m elsewhere; fill 0.92 m' })
     const walls = run(CENTRAL_COAST, { checks: front, plan: withRetaining, earth: steep })
     expect(walls['da-cut-fill'].status).toBe('fail')
     expect(walls['da-retaining']).toMatchObject({ status: 'warn', limit: 'Over 600 mm within 1 m of any boundary, 1 m elsewhere: designed by a professional engineer' })
@@ -140,6 +141,27 @@ describe('a retaining wall near the front boundary', () => {
   })
   it('still counts on Central Coast, whose rule is any boundary (2.1.6.2)', () => {
     expect(run(CENTRAL_COAST, { checks: front, plan: nearFront, earth: steep })['da-retaining']).toMatchObject({ status: 'warn', limit: 'Over 600 mm within 1 m of any boundary, 1 m elsewhere: designed by a professional engineer' })
+  })
+  // Holding the street up, with the ground cut 1.5 m below it on the house's side, 1.5 m wide.
+  const cutFront = (p: Plan): Plan => ({ ...p, walls: [...p.walls, { id: 'rw_cut', level: 'level_ground', a: [2, -3], b: [8, -3], thickness: 0.2, kind: 'retaining', retain: { high: 'right', lowLevel: ground - 1.5, lowBench: 1.5 } }] })
+  it('and so does the cut beside it: Central Coast holds cut within 1 m of any boundary to 1 m (2.1.6.1)', () => {
+    const sc = { checks: { ...front, councils: { 'central-coast': true } }, plan: cutFront, earth: steep }
+    const ms = measureSample(sc, s)
+    const e = ms.earth!
+    // The Housing Code's bands leave the front out once the street side is set; these count it.
+    expect(e.cutNear).toBe(0)
+    expect(e.cutNearAny).toBeCloseTo(e.cutFar, 6)
+    expect(e.cutNearAny).toBeGreaterThan(1.5)
+    const r = councilChecks(ms, CENTRAL_COAST).find(x => x.id === 'da-cut-fill')!
+    expect(r).toMatchObject({ status: 'fail', value: `Cut ${e.cutNearAny.toFixed(2)} m within 1 m of any boundary, ${e.cutFarAny.toFixed(2)} m elsewhere; fill 0.92 m`, limit: 'Cut 1 m within 1 m of any boundary, 3 m elsewhere; fill 1 m' })
+    // Pinned on the plan where that cut is, beside the wall that makes it.
+    const t = targetOf(r, ms)!
+    expect(t.at).toEqual(e.cutNearAnyAt!.at)
+    expect(t.plan).toEqual({ kind: 'retaining', ids: ['rw_cut'] })
+    // With no street side, every boundary counted already: the same.
+    expect(run(CENTRAL_COAST, { ...sc, checks: {} })['da-cut-fill']).toMatchObject({ status: 'fail', value: r.value })
+    // The Housing Code's row still measures to the sides and rear.
+    expect(runChecks(ms, 'cdc').find(x => x.id === 'hc-cut')!.value).toMatch(/^0\.00 m within 1 m of the boundary/)
   })
 })
 

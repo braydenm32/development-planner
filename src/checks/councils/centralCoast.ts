@@ -73,7 +73,7 @@ export const CENTRAL_COAST: Council = {
     ],
     source: { in: 'c21', clause: '2.1.2.2', sure: 'read' },
   },
-  cutFill: { cut: 3, nearCut: 1, fill: 1, source: { in: 'c21', clause: '2.1.6.1', sure: 'read' } },
+  cutFill: { cut: 3, nearCut: 1, nearEdges: 'any', fill: 1, source: { in: 'c21', clause: '2.1.6.1', sure: 'read' } },
   retaining: { near: 1, nearMax: 0.6, max: 1, nearEdges: 'any', engineer: true, source: { in: 'c21', clause: '2.1.6.2', sure: 'read' } },
 
   // Read and not there: chapter 2.1 has no landscaped area figure (only an objective) and no upper-floor

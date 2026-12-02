@@ -7,7 +7,9 @@ import type { Vec2 } from '../lib/geom'
 import type { Target } from '../costs/estimate'
 import type { AreaId } from '../nav/menu'
 import type { EarthSpot, Edge, Measures } from './measure'
+import { activeCouncil } from './councils'
 import { isDriveCheck } from './crossing'
+import { cutFillSpot } from './rules'
 import { topicOf } from './topics'
 import { srzRadius, tpzRadius } from './trees'
 import type { CheckResult } from './types'
@@ -69,6 +71,12 @@ function earthSpotOf(r: CheckResult, ms: Measures): { spot: EarthSpot; edge?: Ed
       .filter(b => b.at)
       .sort((p, q) => q.c / q.limit - p.c / p.limit)[0]
     return worst?.at ? { spot: worst.at } : null
+  }
+  if (r.id === 'da-cut-fill') {
+    // The council the DA rows are checked against: its cut near the boundary, measured as its rule says.
+    const rule = activeCouncil(ms.settings)?.cutFill
+    const at = rule ? cutFillSpot(e, rule) : null
+    return at ? { spot: at } : null
   }
   return null
 }
