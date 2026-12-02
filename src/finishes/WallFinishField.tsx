@@ -21,11 +21,11 @@ import {
   type FinishPick,
   type WallFinishes,
 } from './model'
+import { mm } from '../shell/format'
 
 type Mode = 'house' | 'own' | 'two' | 'mixed'
 
 const modeOf = (w: Wall): Mode => (!w.finish ? 'house' : w.finish.lower ? 'two' : 'own')
-const mm = (m: number) => Math.round(m * 1000)
 
 export function WallFinishField({ plan, walls }: { plan: Plan; walls: Wall[] }) {
   const outside = walls.filter(w => w.kind === 'external')

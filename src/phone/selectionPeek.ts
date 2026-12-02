@@ -13,14 +13,13 @@ import { selectionPoints } from '../plan/reveal'
 import { sketchLength } from '../sketch/geometry'
 import type { Selection } from '../plan/store'
 import { worldToScreen, type PlanView, type Size } from './gestures'
+import { mmText } from '../shell/format'
 
 export interface PeekLine {
   name: string
   /** Its key size, or null where it has none worth a line ("Stair"). */
   size: string | null
 }
-
-const mm = (m: number) => `${Math.round(m * 1000)} mm`
 
 /** The selection's name and key size; null when it is no longer on the plan. */
 export function selectionPeek(plan: Plan, sel: Selection, extra: Selection[] = []): PeekLine | null {
@@ -29,11 +28,11 @@ export function selectionPeek(plan: Plan, sel: Selection, extra: Selection[] = [
     case 'wall': {
       const w = plan.walls.find(x => x.id === sel.id)
       if (!w) return null
-      return { name: isRetaining(w) ? 'Retaining wall' : w.kind === 'internal' ? 'Internal wall' : 'External wall', size: `${mm(wallLength(w))} long` }
+      return { name: isRetaining(w) ? 'Retaining wall' : w.kind === 'internal' ? 'Internal wall' : 'External wall', size: `${mmText(wallLength(w))} long` }
     }
     case 'opening': {
       const o = plan.openings.find(x => x.id === sel.id)
-      return o ? { name: openingName(o), size: `${mm(o.width)} wide` } : null
+      return o ? { name: openingName(o), size: `${mmText(o.width)} wide` } : null
     }
     case 'room': {
       const r = plan.rooms.find(x => x.id === sel.id)
@@ -47,7 +46,7 @@ export function selectionPeek(plan: Plan, sel: Selection, extra: Selection[] = [
     }
     case 'furniture': {
       const f = plan.furniture.find(x => x.id === sel.id)
-      return f ? { name: furnitureName(f), size: `${Math.round(f.width * 1000)} × ${mm(f.depth)}` } : null
+      return f ? { name: furnitureName(f), size: `${Math.round(f.width * 1000)} × ${mmText(f.depth)}` } : null
     }
     case 'roof': {
       const r = plan.roofs.find(x => x.id === sel.id)
@@ -55,13 +54,13 @@ export function selectionPeek(plan: Plan, sel: Selection, extra: Selection[] = [
     }
     case 'stair': {
       const s = plan.stairs.find(x => x.id === sel.id)
-      return s ? { name: 'Stair', size: `${mm(s.width)} wide` } : null
+      return s ? { name: 'Stair', size: `${mmText(s.width)} wide` } : null
     }
     case 'sketch': {
       const k = (plan.sketch ?? []).find(x => x.id === sel.id)
       if (!k) return null
       // The length the card gives: along the arc or the curve, not straight between its points.
-      return { name: k.kind === 'measure' ? 'Measurement' : 'Sketch line', size: k.kind === 'circle' ? null : mm(sketchLength(k)) }
+      return { name: k.kind === 'measure' ? 'Measurement' : 'Sketch line', size: k.kind === 'circle' ? null : mmText(sketchLength(k)) }
     }
     case 'grade': {
       const a = plan.grading?.areas.find(x => x.id === sel.id)

@@ -5,6 +5,7 @@
 
 import { CLEARANCE, DOOR_CLEARANCE, MAX_MOVES, minRadius, type DesignCar, type Obstacle, type SweptHit, type SweptPath } from '../plan/swept'
 import type { CheckResult, CheckStatus, Source } from './types'
+import { mmText } from '../shell/format'
 
 export const SWEPT_CHECKS = ['drive-swept', 'drive-leave'] as const
 
@@ -20,16 +21,15 @@ const SWEPT_SOURCE: Source = {
 }
 const LEAVE_SOURCE: Source = { clause: 'Housing Code cl 3.16(3)', confidence: 'read', asAt: 'Aug 2025 consolidation' }
 
-const mm = (m: number) => `${Math.round(Math.abs(m) * 1000)} mm`
 const carText = (c: DesignCar) => `${c.plain} (the standard’s ${c.id} car, ${c.length.toFixed(2)} × ${c.width.toFixed(2)} m)`
 const first = (s: string) => `${s[0].toUpperCase()}${s.slice(1)}`
 
 /** What it comes closest to, in words: "runs into the boundary", "passes a wall of the house with 180 mm". */
 function hitText(h: SweptHit): string {
-  return h.gap < 0 ? `runs into ${h.label}` : `passes ${h.label} with ${mm(h.gap)}, under the ${mm(h.clear)} to leave`
+  return h.gap < 0 ? `runs into ${h.label}` : `passes ${h.label} with ${mmText(Math.abs(h.gap))}, under the ${mmText(Math.abs(h.clear))} to leave`
 }
 
-const LIMIT = `${mm(CLEARANCE)} clear of walls, fences, the boundary, trees and retaining walls (${mm(DOOR_CLEARANCE)} at the garage door’s sides), tyres on the paving`
+const LIMIT = `${mmText(CLEARANCE)} clear of walls, fences, the boundary, trees and retaining walls (${mmText(DOOR_CLEARANCE)} at the garage door’s sides), tyres on the paving`
 
 /** The swept path rows for one drive. `suffix` tells drives apart when there's more than one. */
 export function sweptChecks(s: SweptPath, suffix = '', battleAxe = false): CheckResult[] {
@@ -47,7 +47,7 @@ export function sweptChecks(s: SweptPath, suffix = '', battleAxe = false): Check
         ? first(hitText(tight[0]))
         : run.offPaving
           ? 'A tyre runs off the paving'
-          : `Drives ${into} with room to spare${run.closest ? `, ${mm(run.closest.gap)} at the closest (${run.closest.label})` : ''}`
+          : `Drives ${into} with room to spare${run.closest ? `, ${mmText(Math.abs(run.closest.gap))} at the closest (${run.closest.label})` : ''}`
   const rows: CheckResult[] = [
     {
       id: id('drive-swept'),
@@ -131,7 +131,7 @@ function leaveCheck(s: SweptPath, id: string, title: string): CheckResult {
     value: `Backs out, turns and drives out forwards in ${t.moves} moves${t.tight ? `, but only passing closer than the room to leave${tightBy ? ` to ${tightBy.label}` : ''}` : ''}`,
     limit,
     note: [
-      t.tight ? `It only fits passing something closer than ${mm(CLEARANCE)}: give the turning bay more room.` : null,
+      t.tight ? `It only fits passing something closer than ${mmText(CLEARANCE)}: give the turning bay more room.` : null,
       many ? `${t.moves} moves is more than the three the 2024 draft of AS/NZS 2890.1 allows for an ordinary car: a bigger turning bay makes it easier.` : null,
       `One way to do it for ${carText(car)}, shaded purple on the plan (Design › Driveway). A move is each time it goes forwards or backwards; backing out and driving away is 2.`,
     ]

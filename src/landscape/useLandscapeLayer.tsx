@@ -14,6 +14,7 @@ import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
 import { gradeWords, landFacts, LANDING, stepsOutline, type Ground, type LandFacts } from './calc'
 import { addLand, isLandTool, landId, landOf, moveLand, type LandPiece, type LandTool } from './model'
 import { useLandDefaults } from './store'
+import { mm } from '../shell/format'
 
 export type SnapAt = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean }) => SnapResult
 
@@ -41,7 +42,6 @@ const HINTS: Record<LandTool, string> = {
 /** A click this close to the last point (m) is the second click of a double-click. */
 const SAME_POINT = 0.005
 const dist = (a: Vec2, b: Vec2) => Math.hypot(b[0] - a[0], b[1] - a[1])
-const fmtMm = (m: number) => Math.round(m * 1000).toString()
 
 const lineDist = (p: Vec2, pts: Vec2[]) => pts.slice(1).reduce((m, q, i) => Math.min(m, closestOnSegment(p, pts[i], q).dist), Infinity)
 
@@ -53,7 +53,7 @@ export function landTag(f: LandFacts): string {
     case 'steps':
       return f.facts.risers ? `${f.facts.risers}R up${f.facts.short ? ', too short' : ''}` : 'Steps: level'
     case 'bed':
-      return `${f.piece.sunk ? 'Sunk' : 'Raised'} bed ${fmtMm(f.piece.height)}`
+      return `${f.piece.sunk ? 'Sunk' : 'Raised'} bed ${mm(f.piece.height)}`
     case 'fence':
       return `Fence ${(f.piece.height).toFixed(1)} m`
   }
@@ -335,9 +335,9 @@ export function useLandscapeLayer(a: LandArgs) {
       tool === 'steps'
         ? (() => {
             const dz = ground(toAbs(to)) - ground(toAbs(draft.pts[0]))
-            return [`${fmtMm(dist(last, to))} mm long`, `${dz >= 0 ? 'Up' : 'Down'} ${fmtMm(Math.abs(dz))} mm`]
+            return [`${mm(dist(last, to))} mm long`, `${dz >= 0 ? 'Up' : 'Down'} ${mm(Math.abs(dz))} mm`]
           })()
-        : [draft.typed ? typedLabel(draft.typed) : `${fmtMm(dist(last, to))} mm`, ...(draft.pts.length > 1 && tool !== 'bed' ? [`${total.toFixed(2)} m in all`] : [])]
+        : [draft.typed ? typedLabel(draft.typed) : `${mm(dist(last, to))} mm`, ...(draft.pts.length > 1 && tool !== 'bed' ? [`${total.toFixed(2)} m in all`] : [])]
     return (
       <g className={`land-draft tool-${tool}`}>
         <path className="land-draft-line" d={path(tool === 'bed' && run.length > 2 ? [...run, run[0]] : run)} />

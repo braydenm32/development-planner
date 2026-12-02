@@ -7,6 +7,7 @@
 import { NCC_STAIR } from '../plan/stairs'
 import { pathLength, ringDistance, signedArea, type Vec2 } from '../lib/geom'
 import type { BedEdge, FenceType, LandBed, LandFence, LandPath, LandPiece, LandSteps, Paving, StepMaterial } from './model'
+import { mmText } from '../shell/format'
 
 /** The finished ground's RL at a point in survey coordinates. */
 export type Ground = (p: Vec2) => number
@@ -384,21 +385,20 @@ export function fenceFacts(f: LandFence, ground: Ground, boundary: Vec2[] = []):
 /** What to know about a fence: its height against the usual boundary limit, and a pool barrier's rules. */
 export function fenceNotes(f: LandFence, facts: FenceFacts): { text: string; warn: boolean }[] {
   const out: { text: string; warn: boolean }[] = []
-  const mm = (m: number) => `${Math.round(m * 1000)} mm`
   if (facts.onBoundary && facts.tallest > BOUNDARY_FENCE_MAX + 0.005)
     out.push({
       warn: true,
-      text: `It stands up to ${mm(facts.tallest)} on the boundary: over the ${BOUNDARY_FENCE_MAX} m a side or rear boundary fence is usually kept to as exempt development (Codes SEPP Part 2, fences). Higher needs approval; check with the council or a certifier.`,
+      text: `It stands up to ${mmText(facts.tallest)} on the boundary: over the ${BOUNDARY_FENCE_MAX} m a side or rear boundary fence is usually kept to as exempt development (Codes SEPP Part 2, fences). Higher needs approval; check with the council or a certifier.`,
     })
   else if (facts.onBoundary)
     out.push({ warn: false, text: `A boundary fence up to ${BOUNDARY_FENCE_MAX} m on a side or rear boundary is usually exempt development (Codes SEPP Part 2, fences); a front fence’s limit is lower. Check with the council.` })
   if (f.type === 'pool') {
-    if (f.height < POOL_BARRIER.height - 1e-6) out.push({ warn: true, text: `A pool barrier must be at least ${POOL_BARRIER.height} m high: this one is ${mm(f.height)}.` })
+    if (f.height < POOL_BARRIER.height - 1e-6) out.push({ warn: true, text: `A pool barrier must be at least ${POOL_BARRIER.height} m high: this one is ${mmText(f.height)}.` })
     if (facts.gapUnder > POOL_BARRIER.gapUnder + 0.005)
-      out.push({ warn: true, text: `Stepped, the gap under a panel’s low end is up to ${mm(facts.gapUnder)}: a pool barrier’s must be ${mm(POOL_BARRIER.gapUnder)} or less. Rake it to follow the ground, or fill under it.` })
+      out.push({ warn: true, text: `Stepped, the gap under a panel’s low end is up to ${mmText(facts.gapUnder)}: a pool barrier’s must be ${mmText(POOL_BARRIER.gapUnder)} or less. Rake it to follow the ground, or fill under it.` })
     out.push({
       warn: false,
-      text: `Pool barrier: at least ${POOL_BARRIER.height} m high, no more than ${mm(POOL_BARRIER.gapUnder)} under it, nothing to climb within ${mm(POOL_BARRIER.clearZone)} of its outside, and a self-closing, self-latching gate that opens away from the pool (AS 1926.1, as the Swimming Pools Act 1992 (NSW) calls it up). The pool is registered and its barrier certified.`,
+      text: `Pool barrier: at least ${POOL_BARRIER.height} m high, no more than ${mmText(POOL_BARRIER.gapUnder)} under it, nothing to climb within ${mmText(POOL_BARRIER.clearZone)} of its outside, and a self-closing, self-latching gate that opens away from the pool (AS 1926.1, as the Swimming Pools Act 1992 (NSW) calls it up). The pool is registered and its barrier certified.`,
     })
   }
   return out

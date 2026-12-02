@@ -23,6 +23,7 @@ import { DxfWriter, layerName } from './dxfWriter'
 import { groundOf, stepsFacts, stepsOutline } from '../landscape/calc'
 import { landName, landOf } from '../landscape/model'
 import { EXPORT_CAVEAT } from './exportCaveat'
+import { mm } from '../shell/format'
 
 export const LAYERS = {
   boundary: 'BOUNDARY',
@@ -61,8 +62,6 @@ const onLevel = (kind: string) => (plan: Plan, levelId: string): string => `${ki
 export const wallLayer = onLevel('WALLS')
 /** Its doors, windows, openings and garage doors, each an outline across the wall with its size. */
 export const openingLayer = onLevel('OPENINGS')
-
-const mm = (m: number) => Math.round(m * 1000)
 
 export interface PlanDxfInput {
   plan: Plan

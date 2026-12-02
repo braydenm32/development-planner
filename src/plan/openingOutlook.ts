@@ -9,6 +9,7 @@ import { floorRL, FLOOR_STRUCTURE, houseWalls, wallDir, type Opening, type Plan,
 import { isGlassDoor } from './openingStyles'
 import type { RetainingProfile } from './retaining'
 import { levelRings } from './storeys'
+import { mmText } from '../shell/format'
 
 export interface Outlook {
   why: 'level' | 'ground'
@@ -21,8 +22,6 @@ export interface Outlook {
 const PAST = 0.2
 /** Overlaps smaller than this (m) don't count. */
 const SLACK = 0.05
-
-const mm = (m: number) => `${Math.round(m * 1000)} mm`
 
 /** Whether the opening lets light through: a window, or a glass door. */
 export const seesOut = (o: Opening): boolean => o.kind === 'window' || isGlassDoor(o)
@@ -83,10 +82,10 @@ export function openingOutlook(plan: Plan, o: Opening, ground?: { at: (p: Vec2) 
     const piece = { ...w, a: at(o.offset - o.width / 2 + 0.05), b: at(o.offset + o.width / 2 - 0.05) }
     const earth = earthAgainstWall(piece, floor, ground.at, ground.retained ?? [])
     if (earth > o.sill + SLACK) {
-      const foot = o.kind === 'window' ? `its sill at ${mm(o.sill)}` : 'its foot at the floor'
+      const foot = o.kind === 'window' ? `its sill at ${mmText(o.sill)}` : 'its foot at the floor'
       return {
         why: 'ground',
-        text: `The ground outside comes up to ${mm(earth)} above the floor, over ${foot}, so this ${what} would look into the earth. Move it, or cut the ground back clear of it.`,
+        text: `The ground outside comes up to ${mmText(earth)} above the floor, over ${foot}, so this ${what} would look into the earth. Move it, or cut the ground back clear of it.`,
       }
     }
   }

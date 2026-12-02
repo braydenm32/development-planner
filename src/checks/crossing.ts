@@ -33,6 +33,7 @@ import type { Council, RuleSource } from './councils/types'
 import { SWEPT_CHECKS } from './swept'
 import { NEED_FRONT, type CheckResult, type CheckStatus, type Source } from './types'
 import type { Vec2 } from '../lib/geom'
+import { mmText } from '../shell/format'
 
 // ---------------------------------------------------------------------------
 // AS/NZS 2890.1 and the design cars, as the research has them
@@ -228,7 +229,6 @@ const pctText = (g: number) => `${(Math.abs(g) * 100).toFixed(1).replace(/\.0$/,
 const oneIn = (g: number) => (Math.abs(g) < 0.005 ? 'level' : `1 in ${(1 / Math.abs(g)).toFixed(1).replace(/\.0$/, '')}`)
 /** "1 in 40 (2.5%)": a fall or grade, finer than gradeText for the gentle ones across a footpath. */
 export const fallText = (g: number) => (Math.abs(g) < 0.0005 ? 'level (0%)' : `${oneIn(g)} (${pctText(g)})`)
-const mm = (m: number) => `${Math.round(Math.abs(m) * 1000)} mm`
 const metres = (m: number) => `${m.toFixed(1)} m`
 
 /** Where along the drive a chainage is, in words. */
@@ -463,7 +463,7 @@ export function driveChecks(d: DriveCrossing, suffix = ''): CheckResult[] {
         tooSteep ? `Too steep to walk across: ${fp.steepest!.says}.` : null,
         status === 'warn' && fp.note ? fp.note : null,
         status !== 'pass' ? fix.trim() : null,
-        `Across ${shape.footpath.toFixed(1)} m of footpath, from the boundary to the top of the kerb ramp (the layback: ${r.length.toFixed(2)} m, ${mm(r.rise)} up from the gutter${fp.assumed ? ', a typical one' : ''}).${kerbNote}`,
+        `Across ${shape.footpath.toFixed(1)} m of footpath, from the boundary to the top of the kerb ramp (the layback: ${r.length.toFixed(2)} m, ${mmText(Math.abs(r.rise))} up from the gutter${fp.assumed ? ', a typical one' : ''}).${kerbNote}`,
       ]
         .filter(Boolean)
         .join(' '),
@@ -535,8 +535,8 @@ export function driveChecks(d: DriveCrossing, suffix = ''): CheckResult[] {
       id: id('drive-scrape'),
       title: title('drive-scrape'),
       status: hits ? 'fail' : 'pass',
-      value: hits ? `A car’s underside would scrape by ${mm(s.clearance)} ${where} (${PART[s.part]})` : `A car clears by ${mm(s.clearance)}; tightest ${where}`,
-      limit: `A large car that rides ${mm(B99.clearance)} off the ground must not scrape, driving in or reversing in`,
+      value: hits ? `A car’s underside would scrape by ${mmText(Math.abs(s.clearance))} ${where} (${PART[s.part]})` : `A car clears by ${mmText(Math.abs(s.clearance))}; tightest ${where}`,
+      limit: `A large car that rides ${mmText(B99.clearance)} off the ground must not scrape, driving in or reversing in`,
       note: [
         hits && fixAt ? `The change of grade there needs easing with a transition (see Changes of grade), which is what fixes it.` : null,
         hits && !fixAt ? 'Ease the change of grade there, or ask the designer to run the council’s template.' : null,

@@ -16,6 +16,7 @@ import type { CheckResult } from '../checks/types'
 import { houseOnSite } from '../share/siteHouse'
 import { northAngle, drawNorthArrow, drawScaleBar, planSheets, type PlanSetInput, type SheetFrame } from '../share/plans'
 import { PdfDocument, wrapText, type RGB } from '../share/pdfWriter'
+import { metres } from '../shell/format'
 
 export interface FitInfo {
   /** The plan's name as the person typed it: "Acacia". */
@@ -35,8 +36,6 @@ export interface SitingFacts {
   drive: string[]
   checks: { pass: number; fail: number; warn: number; failing: string[]; warning: string[] }
 }
-
-const m2 = (v: number) => `${v.toFixed(2)} m`
 
 /** The facts the report prints, from the plan as placed now. */
 export function sitingFacts(input: PlanSetInput, checks: CheckResult[], earth: { cut: number; fill: number; maxCut: number; maxFill: number } | null): SitingFacts {
@@ -73,13 +72,13 @@ function wallHeights(plan: Plan, origin: Vec2, input: PlanSetInput): string[] {
           if (Number.isFinite(z)) high = Math.max(high, plate - z)
         }
     }
-    out.push(`${l.name}: ${m2(l.height)} floor to ceiling${Number.isFinite(high) ? `, up to ${m2(high)} above natural ground at the top of the wall` : ''}`)
+    out.push(`${l.name}: ${metres(l.height)} floor to ceiling${Number.isFinite(high) ? `, up to ${metres(high)} above natural ground at the top of the wall` : ''}`)
   }
   const ground = input.ground ?? natural
   const profiles = ground ? retainingProfiles(plan, origin, ground) : []
   if (profiles.length) {
     const tallest = Math.max(...profiles.map(p => p.maxHeight))
-    out.push(`Retaining walls: ${profiles.length}, the tallest holding back ${m2(tallest)} (wall ${m2(tallest + RETAINING_FREEBOARD)} high)`)
+    out.push(`Retaining walls: ${profiles.length}, the tallest holding back ${metres(tallest)} (wall ${metres(tallest + RETAINING_FREEBOARD)} high)`)
   } else out.push('Retaining walls: none drawn')
   return out
 }
@@ -162,13 +161,13 @@ export function sitingReportPdf(input: PlanSetInput, fit: FitInfo, facts: Siting
   para('Only the outline is fitted here: one room inside it, no doors, windows or roof. Check it against the plan.', { color: GREY })
 
   heading('Setbacks')
-  if (facts.setbacks.length) for (const s of facts.setbacks) para(`${s.side} boundary: ${s.metres < 0 ? `over it by ${m2(-s.metres)}` : m2(s.metres)}`, s.metres < 0 ? { color: RED } : {})
+  if (facts.setbacks.length) for (const s of facts.setbacks) para(`${s.side} boundary: ${s.metres < 0 ? `over it by ${metres(-s.metres)}` : metres(s.metres)}`, s.metres < 0 ? { color: RED } : {})
   else para('No house outline to measure from.')
 
   heading('Cut and fill')
   if (facts.earth) {
     para(`Cut ${facts.earth.cut.toFixed(1)} m³, fill ${facts.earth.fill.toFixed(1)} m³.`)
-    para(`Deepest cut ${m2(facts.earth.maxCut)}, deepest fill ${m2(facts.earth.maxFill)}.`)
+    para(`Deepest cut ${metres(facts.earth.maxCut)}, deepest fill ${metres(facts.earth.maxFill)}.`)
   } else para('Not worked out yet: open Design › Ground › Levelling.')
   para(`Floor level: RL ${floorRL(input.plan).toFixed(2)}.`)
 

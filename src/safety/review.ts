@@ -4,14 +4,13 @@
 import type { SavedProject } from '../lib/storage'
 import { floorRL, sortedLevels, type Plan } from '../plan/model'
 import { projectThumbnail, totalFloorArea } from '../projects/summary'
-import { m2 } from '../shell/format'
+import { m2, rlText } from '../shell/format'
 import { describeSketch, isSketch } from '../start/sketch'
 import { fitOnBlock, groundUnder, heightToKeep, levelsOff, type Fit, type Site } from './align'
 import { foundText, rlRangeText, siteAreaText } from './readBack'
 import type { Review, ReviewChoice } from './store'
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-const rl = (v: number) => `RL ${v.toFixed(2)}`
 
 /** "2 levels: Ground floor, First floor". */
 function floors(plan: Plan): string {
@@ -110,7 +109,7 @@ export function surveyReview(i: SurveyReviewInput): Review {
       id: 'centre',
       label: sketchBefore ? 'Centre the house on the surveyed block' : 'Centre the house on the new block',
       detail: drawn
-        ? `Turned square to it as it was to the old block. Floor at ${rl(ffl)}${was !== null && Math.abs(was - ffl) >= 0.005 ? ` (was ${rl(was)})` : ''}, ${how}${g ? `; the ground under it is ${rl(g.min)} to ${rl(g.max).slice(3)}` : ''}.${withIt}`
+        ? `Turned square to it as it was to the old block. Floor at ${rlText(ffl)}${was !== null && Math.abs(was - ffl) >= 0.005 ? ` (was ${rlText(was)})` : ''}, ${how}${g ? `; the ground under it is ${rlText(g.min)} to ${rlText(g.max).slice(3)}` : ''}.${withIt}`
         : `Your plan starts in the middle of the new block, floor at ground level.${withIt}`,
       thumb: thumbOf(to, i.moved),
     }
@@ -120,11 +119,11 @@ export function surveyReview(i: SurveyReviewInput): Review {
     // Off the block there's no ground to read: the levels there are only the edge of the survey, carried out.
     const off = fitOnBlock(i.kept, to.survey).fit === 'outside'
     const g = off ? null : groundUnder(i.kept, to)
-    const ground = off ? '; it’s off the new block, so there’s no ground under it to read' : g ? `; the ground under it is ${rl(g.min)} to ${rl(g.max).slice(3)}` : ''
+    const ground = off ? '; it’s off the new block, so there’s no ground under it to read' : g ? `; the ground under it is ${rlText(g.min)} to ${rlText(g.max).slice(3)}` : ''
     return {
       id: 'keep',
       label: 'Keep the house where it is',
-      detail: `Same coordinates as now. Floor stays at ${rl(floorRL(i.kept))}${ground}.${featuresOff ? ` Your ${features} ${one ? 'stays' : 'stay'} with it, off the new block.` : ''}`,
+      detail: `Same coordinates as now. Floor stays at ${rlText(floorRL(i.kept))}${ground}.${featuresOff ? ` Your ${features} ${one ? 'stays' : 'stay'} with it, off the new block.` : ''}`,
       thumb: thumbOf(to, i.kept),
     }
   }
@@ -208,19 +207,19 @@ export function planReview(i: PlanReviewInput): Review {
     const centre: ReviewChoice = {
       id: 'centre',
       label: 'Centre it on the block',
-      detail: `Floor at ${rl(floorRL(i.centred))}, as Centre on block would put it.`,
+      detail: `Floor at ${rlText(floorRL(i.centred))}, as Centre on block would put it.`,
       thumb: thumbOf(i.site, i.centred),
     }
     const keep: ReviewChoice = {
       id: 'keep',
       label: 'Keep it where the file puts it',
-      detail: `Floor at ${rl(floorRL(i.next))}.`,
+      detail: `Floor at ${rlText(floorRL(i.next))}.`,
       thumb: thumbOf(i.site, i.next),
     }
     choices.push(...(fit.fit === 'outside' || levels ? [centre, keep] : [keep, centre]))
   }
   const levelNote = levels
-    ? `Its floor, ${rl(floorRL(i.next))}, is ${howFar(Math.abs(levels))} ${levels < 0 ? 'below' : 'above'} the ${levels < 0 ? 'lowest' : 'highest'} ground on this block (${rl(levels < 0 ? stats.minRL : stats.maxRL)}).`
+    ? `Its floor, ${rlText(floorRL(i.next))}, is ${howFar(Math.abs(levels))} ${levels < 0 ? 'below' : 'above'} the ${levels < 0 ? 'lowest' : 'highest'} ground on this block (${rlText(levels < 0 ? stats.minRL : stats.maxRL)}).`
     : null
   const warning = [offBlockWarning(fit), levelNote].filter(Boolean).join(' ') || null
   return {
@@ -248,7 +247,7 @@ export function newPlanReview(plan: Plan, site: Site | null): Review {
     facts: [{ label: 'Now', value: planLine(plan) }],
     changes: ['Clears the walls, rooms, roofs, stairs, outdoor areas and furniture on every level of this project, and the cut and fill settings.'],
     kept: [
-      `The survey, and the house’s spot on the block (floor at ${rl(floorRL(plan))}).`,
+      `The survey, and the house’s spot on the block (floor at ${rlText(floorRL(plan))}).`,
       'Undo puts this plan back. To keep it and draw another, use Duplicate under All projects, or New project for another block.',
     ],
     thumb: site ? thumbOf(site, plan) : null,

@@ -36,6 +36,7 @@ import {
 } from './model'
 import { floorRL, type Plan } from '../plan/model'
 import { wallTopRL } from '../plan/roofline'
+import { mm } from '../shell/format'
 
 const commit = (fn: (p: Plan) => Plan) => usePlan.getState().commit(fn)
 
@@ -141,7 +142,6 @@ function LowerWalls({ plan }: { plan: Plan }) {
   // The lowest outside wall: the height has to leave some of the upper finish on every one.
   const heights = plan.walls.filter(w => w.kind === 'external').map(w => wallTopRL(plan, w) - floorRL(plan, w.level))
   const high = heights.length ? Math.min(...heights) : Infinity
-  const mm = (m: number) => Math.round(m * 1000)
   return (
     <div className="tool-options finish-lower">
       <Select label="Lower part of the walls" value={lower?.walls ?? NO_LOWER} options={LOWER_OPTIONS} onChange={v => commit(p => pickLowerFinish(p, v === NO_LOWER ? undefined : v))} />

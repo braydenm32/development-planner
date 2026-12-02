@@ -55,6 +55,7 @@ import { colourOf, sketchLegend, SKETCH_PAINT } from '../sketch/colours'
 import { FLOOR_AREA_SHORT } from '../plan/floorAreaWords'
 
 import type { FloorScale, Paper } from './floorScale'
+import { mm } from '../shell/format'
 
 export { FLOOR_SCALES, floorScaleOf, type FloorScale, type Paper } from './floorScale'
 
@@ -127,7 +128,6 @@ const FILL_TINT: RGB = [0.74, 0.85, 0.95]
 const FURNITURE: RGB = [0.42, 0.45, 0.5]
 const AREA_LABEL: Record<AreaKind, string> = { slab: 'Concrete slab', driveway: 'Driveway', deck: 'Deck', garden: 'Garden' }
 
-const mm = (m: number) => Math.round(m * 1000).toString()
 const upright = (deg: number) => {
   let a = deg
   while (a > 90) a -= 180
