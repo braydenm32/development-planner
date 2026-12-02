@@ -91,6 +91,13 @@ fn inside(p: &Path, root: &Path) -> bool {
     }
 }
 
+/// A path with a `..` in it. The app never sends one (its paths come from its own folders, the
+/// pickers and list_files), and after a link the computer goes up from where the link leads, not
+/// from the link, so the path checked (with the dots worked out as text) isn't the one used.
+fn climbs(p: &Path) -> bool {
+    p.components().any(|c| matches!(c, Component::ParentDir))
+}
+
 fn kind(p: &Path) -> String {
     p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
@@ -134,13 +141,13 @@ impl Allowed {
         }
     }
 
-    /// Inside the app's folders or one the person picked.
+    /// Inside the app's folders or one the person picked, with no `..` on the way.
     pub fn in_folders(&self, p: &Path) -> bool {
-        self.roots.iter().chain(self.folders.iter()).any(|r| inside(p, r))
+        !climbs(p) && self.roots.iter().chain(self.folders.iter()).any(|r| inside(p, r))
     }
 
     pub fn readable(&self, p: &Path) -> bool {
-        self.in_folders(p) || normal(p).is_some_and(|n| self.files.contains(&n))
+        !climbs(p) && (self.in_folders(p) || normal(p).is_some_and(|n| self.files.contains(&n)))
     }
 
     /// A file may be saved into this folder.
@@ -252,6 +259,29 @@ mod tests {
         let _ = fs::remove_dir_all(&home);
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn a_link_then_dots_cannot_lead_out() {
+        let home = tmp("dotdot");
+        let root = home.join("Contour and Gable");
+        let elsewhere = home.join("elsewhere");
+        fs::create_dir_all(root.join("Projects")).unwrap();
+        fs::create_dir_all(elsewhere.join("deep")).unwrap();
+        fs::write(elsewhere.join("secret.txt"), "x").unwrap();
+        std::os::unix::fs::symlink(elsewhere.join("deep"), root.join("Projects").join("cache")).unwrap();
+        let a = Allowed::with_roots(vec![root.clone()]);
+        // As text this is <root>/Projects, but the computer goes up from where the link leads: elsewhere.
+        let up = root.join("Projects").join("cache").join("..");
+        assert!(!a.in_folders(&up));
+        assert!(!a.writable(&up, "plans.pdf"));
+        assert!(!a.readable(&up.join("secret.txt")));
+        assert!(!a.openable(&up.join("plans.pdf")));
+        assert!(!a.printable(&up.join("house.3mf")));
+        // The folder itself, without the dots, is still fine.
+        assert!(a.writable(&root.join("Projects"), "plans.pdf"));
+        let _ = fs::remove_dir_all(&home);
+    }
+
     #[test]
     fn reads_picked_files_only_this_run() {
         let mut a = Allowed::with_roots(vec![abs("/nowhere/Contour and Gable")]);
@@ -260,6 +290,8 @@ mod tests {
         a.add_file(&f);
         assert!(a.readable(&f));
         assert!(!a.readable(&abs("/somewhere/other.dxf")));
+        // Only as picked: not through a folder and back up out of it.
+        assert!(!a.readable(&abs("/somewhere/link/../survey.dxf")));
         // Files aren't kept.
         let mut b = Allowed::default();
         b.read_text(&a.to_text());
