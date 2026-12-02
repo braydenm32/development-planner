@@ -20,7 +20,9 @@ import { packRoute } from '../route'
 import { checksFor } from '../../checks/useChecks'
 import { countsWords, notChecked } from '../../checks/rules'
 import { keptSunFacts, winterDay } from '../../sun/facts'
-import { NOT_SET, sheetOf, titleText, type TitleInfo } from '../titleBlock'
+import { drawTitleBlock, NOT_SET, sheetOf, stripFor, titleText, type TitleInfo } from '../titleBlock'
+import { textWidth, type PdfPage } from '../../share/pdfWriter'
+import { sheetFrame } from '../../share/plans'
 
 const text = (b: Uint8Array) => new TextDecoder('latin1').decode(b)
 
@@ -145,6 +147,28 @@ describe('the title block', () => {
     expect(titleText(info).site).toEqual([NOT_SET])
     expect(titleText({ ...info, lot: 'Lot 12 DP1000001' }).site).toEqual([NOT_SET, 'Lot 12 DP1000001'])
     expect(titleText({ ...info, address: '1 Example Street Sampleton 2000', lot: 'Lot 12 DP1000001' }).site).toEqual(['1 Example Street Sampleton 2000', 'Lot 12 DP1000001'])
+  })
+
+  it('wraps a long Prepared by inside its cell, on two lines at most, above the frame', () => {
+    const name = 'Jane Citizen, Citizen Building Design and Drafting Services of Sampleton, with a long name'
+    for (const paper of ['A4', 'A3'] as const) {
+      const f = sheetFrame(paper, stripFor(paper))
+      const said: { x: number; y: number; s: string; size: number }[] = []
+      const pg: PdfPage = new Proxy({} as PdfPage, {
+        get: (_, k) => (k === 'text' ? (x: number, y: number, s: string, o: { size?: number } = {}) => (said.push({ x, y, s, size: o.size ?? 0 }), pg) : () => pg),
+      })
+      drawTitleBlock(pg, f, titleText({ ...info, paper, preparedBy: name }), null, null)
+      const w = f.W - 2 * f.margin
+      // The date, revision and prepared-by cell: 14% of the width, from 65% across.
+      const [x0, x1] = [f.margin + 0.65 * w, f.margin + 0.79 * w]
+      const by = said.slice(said.findIndex(t => t.s === 'PREPARED BY') + 1).filter(t => t.x >= x0 && t.x < x1)
+      expect(by.length, paper).toBe(2)
+      expect(name.startsWith(by.map(t => t.s).join(' ')), paper).toBe(true)
+      for (const t of by) {
+        expect(t.x + textWidth(t.s, t.size), paper).toBeLessThanOrEqual(x1 - 3 + 1e-9)
+        expect(t.y, paper).toBeGreaterThan(f.margin)
+      }
+    }
   })
 
   it('keeps the revision a short code, A by default', () => {
