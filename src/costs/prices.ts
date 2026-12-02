@@ -84,4 +84,13 @@ export const PRICE_SOURCES: { label: string; url: string }[] = [
   { label: 'Aluminium windows cost (Oneflare)', url: 'https://oneflare.com.au/costs/aluminium-windows' },
   { label: 'Double glazed windows cost (Airtasker)', url: 'https://www.airtasker.com/au/costs/double-glazing/double-glazed-windows-cost/' },
   { label: 'How much does it cost to hang a door? (Airtasker)', url: 'https://www.airtasker.com/au/costs/door-hanging/door-hanging-cost/' },
+  { label: 'Roofing costs, Sydney (What’s the Damage)', url: 'https://whatsthedamage.com.au/roofing-cost-sydney/' },
+  { label: 'Fielders 0.42 mm Colorbond S-rib corrugated steel (Bunnings)', url: 'https://www.bunnings.com.au/fielders-0-42mm-bmt-wallaby-colorbond-steel-s-rib-corrugated-steel-cladding_p0910526' },
+  { label: 'Roof batten 40 mm zinc, 7500 mm (Bunnings)', url: 'https://www.bunnings.com.au/roof-batten-40mm-zinc-7500mm-c_p1144790' },
+  { label: 'Ametalin Silversark HD, 1350 mm × 60 m (Bunnings)', url: 'https://www.bunnings.com.au/ametalin-1350mm-x-60m-silversark-hd-reflective-roof-and-wall-insulation_p0182007' },
+  { label: 'CSR Anticon roofing blanket (Blacktown Building Supplies)', url: 'https://blacktownbuildingsupplies.com.au/product/csr-anticon-roofing-blanket-light-duty-foil' },
+  { label: '115 quad hi-front gutter, Colorbond, 6.0 m (Trade Centre)', url: 'https://tradecentre.idlvr.com.au/products/115-quad-hi-front-gutter-colorbond-6-0m' },
+  { label: 'Atura concrete roof tiles (Monier)', url: 'https://www.monier.com.au/roof-tiles/concrete/atura/' },
+  { label: 'Marseille terracotta roof tiles (Monier)', url: 'https://www.monier.com.au/roof-tiles/terracotta/marseille/' },
+  { label: 'New roofing cost (Airtasker, January 2026)', url: 'https://airtasker.com/au/costs/roof-installation/new-roofing-cost' },
 ]
