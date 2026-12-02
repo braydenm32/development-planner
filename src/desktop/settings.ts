@@ -1,6 +1,7 @@
-// Where the desktop app keeps files, and which slicer prints go to. Kept in the app's own
-// storage (it stays with the app on this computer), with the folders filled in from the app the
-// first time: Documents/Contour and Gable/Projects and …/Exports.
+// Where the desktop app keeps files, which slicer prints go to, and the name of each project's
+// file in the projects folder. Kept in the app's own storage (it stays with the app on this
+// computer), with the folders filled in from the app the first time: Documents/Contour and
+// Gable/Projects and …/Exports.
 
 import { create } from 'zustand'
 import type { DesktopInfo, Slicer } from './bridge'
@@ -17,26 +18,34 @@ export interface DesktopSettings {
   slicer: SlicerChoice
   /** Write the open project's file into the projects folder as you work, as well as keeping it in the app. */
   keepCopy: boolean
+  /**
+   * Each project's file name in the projects folder, by project id: chosen the first time its
+   * file is written (./keptFile.ts), so renaming the project doesn't move it.
+   */
+  keptFiles: Record<string, string>
 }
 
-type Saved = Pick<DesktopSettings, 'projectsDir' | 'exportsDir' | 'slicer' | 'keepCopy'>
+type Saved = Pick<DesktopSettings, 'projectsDir' | 'exportsDir' | 'slicer' | 'keepCopy' | 'keptFiles'>
 
 function read(): Partial<Saved> {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Saved>
+    const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Saved>
+    const k = s.keptFiles as unknown
+    if (k !== undefined && (!k || typeof k !== 'object' || Array.isArray(k))) delete s.keptFiles
+    return s
   } catch {
     return {}
   }
 }
 
-export const useDesktop = create<DesktopSettings>(() => ({ info: null, projectsDir: null, exportsDir: null, slicer: null, keepCopy: true, ...read() }))
+export const useDesktop = create<DesktopSettings>(() => ({ info: null, projectsDir: null, exportsDir: null, slicer: null, keepCopy: true, keptFiles: {}, ...read() }))
 
 /** Change a setting, and keep it. */
 export function setDesktop(patch: Partial<Saved>): void {
   useDesktop.setState(patch)
-  const { projectsDir, exportsDir, slicer, keepCopy } = useDesktop.getState()
+  const { projectsDir, exportsDir, slicer, keepCopy, keptFiles } = useDesktop.getState()
   try {
-    localStorage.setItem(KEY, JSON.stringify({ projectsDir, exportsDir, slicer, keepCopy }))
+    localStorage.setItem(KEY, JSON.stringify({ projectsDir, exportsDir, slicer, keepCopy, keptFiles }))
   } catch {
     // Storage refused: the settings last until the app closes.
   }
@@ -47,6 +56,14 @@ export function setInfo(info: DesktopInfo): void {
   const s = useDesktop.getState()
   useDesktop.setState({ info, projectsDir: s.projectsDir ?? info.projectsDir, exportsDir: s.exportsDir ?? info.exportsDir })
 }
+
+/** The name chosen for a project's file in the projects folder, if one has been. */
+export function keptName(id: string): string | undefined {
+  const name: unknown = useDesktop.getState().keptFiles[id]
+  return typeof name === 'string' && name ? name : undefined
+}
+
+export const setKeptName = (id: string, name: string) => setDesktop({ keptFiles: { ...useDesktop.getState().keptFiles, [id]: name } })
 
 export const projectsDir = () => useDesktop.getState().projectsDir ?? useDesktop.getState().info?.projectsDir ?? ''
 export const exportsDir = () => useDesktop.getState().exportsDir ?? useDesktop.getState().info?.exportsDir ?? ''

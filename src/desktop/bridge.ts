@@ -32,11 +32,23 @@ export interface Slicer {
 
 export const desktopInfo = () => invoke<DesktopInfo>('desktop_info')
 
-/** Write a file into a folder, no prompt; returns its full path. The bytes go raw, so a big model costs no copying into JSON. */
-export function writeFile(dir: string, name: string, data: Uint8Array | string): Promise<string> {
+/**
+ * Write a file into a folder, no prompt; returns its full path. The bytes go raw, so a big model
+ * costs no copying into JSON. `owner`: the file is that project's kept copy, and is refused with
+ * KEPT_FOR_ANOTHER when the file there is another project's.
+ */
+export function writeFile(dir: string, name: string, data: Uint8Array | string, owner?: string): Promise<string> {
   const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data
-  return invoke<string>('write_file', bytes, { headers: { 'x-dir': encodeURIComponent(dir), 'x-name': encodeURIComponent(name) } })
+  const headers: Record<string, string> = { 'x-dir': encodeURIComponent(dir), 'x-name': encodeURIComponent(name) }
+  if (owner) headers['x-owner'] = encodeURIComponent(owner)
+  return invoke<string>('write_file', bytes, { headers })
 }
+
+/** write_file's refusal when the file is another project's kept copy (src-tauri/src/lib.rs has the same words). */
+export const KEPT_FOR_ANOTHER = 'That file is the copy of another project.'
+
+/** Rename a project file in a folder; refused if a file of the new name is there. Returns its new path. */
+export const renameFile = (dir: string, from: string, to: string) => invoke<string>('rename_file', { dir, from, to })
 
 /** A file's bytes, straight from disk. */
 export const readFile = async (path: string): Promise<Uint8Array> => new Uint8Array(await invoke<ArrayBuffer>('read_file', { path }))

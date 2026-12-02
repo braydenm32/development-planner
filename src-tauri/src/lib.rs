@@ -2,7 +2,9 @@
 // browser can't do. Every command here is called from src/desktop/bridge.ts.
 //
 // - Files straight into folders: projects into the projects folder, everything else (PDFs, DXFs,
-//   models, prints) into the exports folder, with no save prompt (write_file).
+//   models, prints) into the exports folder, with no save prompt (write_file). The copy of a
+//   project kept there as you work never replaces another project's (./kept.rs), and an older
+//   copy is taken on under its newer name (rename_file).
 // - Files read straight from disk, however big (read_file), and the projects folder listed
 //   (list_files).
 // - A print sent straight to the slicer (find_slicers, open_with).
@@ -16,6 +18,7 @@
 // nonces to style-src, which would turn off the inline styles the 3D view and the plan set.
 
 mod allow;
+mod kept;
 
 use allow::Allowed;
 use serde::Serialize;
@@ -101,6 +104,9 @@ impl Guard {
 
 const NOT_HERE: &str = "That isn’t in one of the app’s folders, or one you picked.";
 
+/// write_file's answer when the file is another project's kept copy (src/desktop/bridge.ts has the same words).
+const KEPT_FOR_ANOTHER: &str = "That file is the copy of another project.";
+
 /// %XX in a header value back to what it was (file names travel percent-encoded).
 fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
@@ -142,7 +148,9 @@ fn safe_name(name: &str) -> String {
 
 /// Write a file into a folder (made if need be), replacing one of the same name. The bytes come
 /// raw, the folder and name in the x-dir and x-name headers. Written beside it first and then
-/// moved into place, so a crash never leaves half a file. Returns where it went.
+/// moved into place, so a crash never leaves half a file. Returns where it went. With x-owner (a
+/// project's id) it is that project's kept copy, and a file there that says it is another
+/// project's is left as it is (KEPT_FOR_ANOTHER).
 #[tauri::command]
 async fn write_file(guard: tauri::State<'_, Guard>, request: Request<'_>) -> Result<String, String> {
     let header = |k: &str| -> Result<String, String> {
@@ -155,8 +163,12 @@ async fn write_file(guard: tauri::State<'_, Guard>, request: Request<'_>) -> Res
     };
     let dir = PathBuf::from(header("x-dir")?);
     let name = safe_name(&header("x-name")?);
+    let owner = header("x-owner").ok().filter(|o| !o.is_empty());
     if !guard.with(|a| a.writable(&dir, &name)) {
         return Err(if allow::name_ok(&name) { NOT_HERE.into() } else { format!("{name} is a kind of file the app doesn’t save.") });
+    }
+    if owner.as_deref().is_some_and(|me| !kept::may_keep(&dir.join(&name), me)) {
+        return Err(KEPT_FOR_ANOTHER.into());
     }
     let data = match request.body() {
         InvokeBody::Raw(b) => b.clone(),
@@ -171,6 +183,23 @@ async fn write_file(guard: tauri::State<'_, Guard>, request: Request<'_>) -> Res
         format!("Couldn’t save {}: {e}", path.display())
     })?;
     Ok(path.display().to_string())
+}
+
+/// Rename a project file in a folder: an older kept copy of a project, taken on under its newer
+/// name. Never replaces a file (refused if one of the new name is there) and never moves a link.
+#[tauri::command]
+async fn rename_file(guard: tauri::State<'_, Guard>, dir: String, from: String, to: String) -> Result<String, String> {
+    let dir = PathBuf::from(dir);
+    let (from, to) = (safe_name(&from), safe_name(&to));
+    if !kept::is_project_file(&from) || !kept::is_project_file(&to) {
+        return Err("Only project files are renamed.".into());
+    }
+    if !guard.with(|a| a.writable(&dir, &from) && a.writable(&dir, &to)) {
+        return Err(NOT_HERE.into());
+    }
+    let new = dir.join(&to);
+    kept::rename_new(&dir.join(&from), &new).map_err(|e| format!("Couldn’t rename {from}: {e}"))?;
+    Ok(new.display().to_string())
 }
 
 /// A file's bytes, straight from disk, however big.
@@ -492,6 +521,7 @@ pub fn run() {
             adopt_settings,
             desktop_info,
             write_file,
+            rename_file,
             read_file,
             list_files,
             pick_folder,

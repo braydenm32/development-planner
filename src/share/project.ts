@@ -11,6 +11,11 @@ import { DamagedPlan, readablePlan, type Dropped } from './readable'
 export interface ProjectFile {
   app: 'block-and-house-planner'
   version: 1
+  /**
+   * The project this is the copy of, in the desktop app's projects folder (src/desktop/keptFile.ts),
+   * so it never writes over another project's. Other files have none, and opening a file never reads it.
+   */
+  projectId?: string
   /** The project's name. Older files have none; the plan's name then stands in. */
   name?: string
   savedAt: string
@@ -33,13 +38,15 @@ export function projectTitle(plan: Plan): string {
   return plan.name?.trim() || 'House plan'
 }
 
-export function projectFileText(survey: SavedProject, plan: Plan, site?: ProjectSite, costs?: CostsData, options?: unknown, map?: MapPlace, da?: DaDetails): string {
+/** `projectId`: the project the desktop app keeps this copy for (near the start, where the app looks for it). */
+export function projectFileText(survey: SavedProject, plan: Plan, site?: ProjectSite, costs?: CostsData, options?: unknown, map?: MapPlace, da?: DaDetails, projectId?: string): string {
   const opts = optionsForFile(options)
   const name = plan.name?.trim()
   const details = daDetailsForFile(da)
   const file: ProjectFile = {
     app: 'block-and-house-planner',
     version: 1,
+    ...(projectId ? { projectId } : {}),
     ...(name ? { name } : {}),
     savedAt: new Date().toISOString(),
     survey,

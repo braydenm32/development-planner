@@ -539,7 +539,7 @@ export default function App() {
     <FoldingContext.Provider value={folding}>
       <SafetyLayer />
       <ColumnsSheet />
-      <ProjectCopyKeeper project={project} />
+      <ProjectCopyKeeper projectId={openedId} project={project} />
       <AppShell
         canvas={canvas}
         data={{

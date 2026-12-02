@@ -8,13 +8,14 @@ import type { SavedProject } from '../lib/storage'
 import { Select } from '../components/fields'
 import { usePlan } from '../plan/store'
 import { findSlicers, isDesktop, listFiles, pickFile, pickFolder, reveal, type FolderFile, type Slicer } from './bridge'
-import { openPathAsNew, saveToFolder, sendToSlicer } from './files'
+import { openPathAsNew, sendToSlicer } from './files'
 import { projectsDir, setDesktop, useDesktop } from './settings'
 import { checkAndTell } from './updates'
 import { Icon } from '../nav/icons'
 
 // What writes the files is fetched when one is first written (the app's frame doesn't carry it).
 const printFiles = () => import('../components/printFiles')
+const keptFile = () => import('./keptFile')
 
 function FolderRow({ label, dir, onPick }: { label: string; dir: string; onPick: (d: string) => void }) {
   return (
@@ -191,24 +192,20 @@ export function FolderProjects() {
 /** How long after the last change the project's file is written. */
 const KEEP_AFTER_MS = 4000
 
-/** Keeps the open project's file in the projects folder up to date, a few seconds after each change. */
-export function ProjectCopyKeeper({ project }: { project: SavedProject | null }) {
+/** Keeps the open project's file in the projects folder up to date, a few seconds after each change (./keptFile.ts). */
+export function ProjectCopyKeeper({ projectId, project }: { projectId: string | null; project: SavedProject | null }) {
   const keep = useDesktop(s => s.keepCopy)
   const plan = usePlan(s => s.plan)
   // The project last seen: opening one (or switching to another) isn't a change to it.
   const seen = useRef<SavedProject | null>(null)
   useEffect(() => {
-    if (!isDesktop() || !keep || !project || !plan) return
+    if (!isDesktop() || !keep || !projectId || !project || !plan) return
     if (seen.current !== project) {
       seen.current = project
       return
     }
-    const t = setTimeout(() => {
-      void printFiles()
-        .then(m => m.projectFile(project, plan))
-        .then(f => saveToFolder(f.name, f.data, { quiet: true }))
-    }, KEEP_AFTER_MS)
+    const t = setTimeout(() => void keptFile().then(m => m.writeKept(projectId)), KEEP_AFTER_MS)
     return () => clearTimeout(t)
-  }, [keep, project, plan])
+  }, [keep, projectId, project, plan])
   return null
 }
