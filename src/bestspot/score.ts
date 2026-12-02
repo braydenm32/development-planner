@@ -145,10 +145,15 @@ export interface SetupInput {
   trees?: CheckTree[]
   dem?: boolean
   weights?: Partial<SpotWeights>
+  /**
+   * Degrees from the survey's north to true north, as the sun takes it (src/sun/location.ts
+   * locationOf: from the map fit once the block is placed). Left out, the plan's own.
+   */
+  north?: number
 }
 
 /** Everything a search needs, or null when there's no house outline to place. */
-export function spotSetup({ plan, survey, natural, terrain, trees = [], dem = false, weights }: SetupInput): SpotSetup | null {
+export function spotSetup({ plan, survey, natural, terrain, trees = [], dem = false, weights, north }: SetupInput): SpotSetup | null {
   const levels = sortedLevels(plan)
   const byLevel = levels.map(l => outlinesOf(plan, l.id))
   const rings = byLevel.flat()
@@ -181,7 +186,7 @@ export function spotSetup({ plan, survey, natural, terrain, trees = [], dem = fa
     platforms: earthworksPlatforms(home, origin).filter(p => !p.ramp),
     opts: earthworksOf(plan),
     ...livingOf(home),
-    trueNorth: plan.location?.trueNorth ?? 0,
+    trueNorth: north ?? plan.location?.trueNorth ?? 0,
     lotArea,
     footprint: unionArea(rings),
     measures,

@@ -9,6 +9,7 @@ import type { Terrain } from '../lib/terrain'
 import { spotPlan, spotSetup, type SpotScore } from '../bestspot/score'
 import { distinct, findBestSpots, type SearchOptions } from '../bestspot/search'
 import type { Plan } from '../plan/model'
+import { locationOf } from '../sun/location'
 import { flipHouse } from './house'
 
 export interface FitSpot {
@@ -53,8 +54,10 @@ export async function findFitSpots({ plan, survey, terrain, trees = [], dem = fa
   let tried = 0
   let fitted = 0
   let stopped = false
+  // True north as the sun takes it: from the map fit while the block is placed.
+  const north = locationOf(plan).trueNorth ?? 0
   for (const [i, w] of ways.entries()) {
-    const setup = spotSetup({ plan: w.plan, survey, natural: terrain.grid, terrain, trees, dem })
+    const setup = spotSetup({ plan: w.plan, survey, natural: terrain.grid, terrain, trees, dem, north })
     if (!setup) return null
     const r = await findBestSpots(setup, { ...o, onProgress: p => o.onProgress?.((i + p) / ways.length), timeLimit: o.timeLimit ?? 8000 })
     if (!r) return null
