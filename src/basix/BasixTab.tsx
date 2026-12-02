@@ -12,6 +12,7 @@ import { basixOf, setBasix, setBasixDone } from './model'
 import { TankOffer } from '../drainage/TankOffer'
 import { planHotWater } from '../plan/library'
 import { BASIX_LINKS, basixCsv, basixFileName, basixFacts, checklistRows, COOLING, FACADE_NAMES, FACADES, HEATING, HOT_WATER, LIGHTING, readyCount, WHEN_NEEDED } from './basix'
+import { todayText } from '../shell/format'
 
 const CONFIDENCE_TEXT = { read: 'Read', secondary: 'Summary', unverified: 'Unverified' }
 const CONFIDENCE_TIP = {
@@ -38,7 +39,7 @@ function Basix({ d }: { d: Loaded }) {
   const split = plan.furniture.some(f => f.kind === 'ac-outdoor')
   const download = () => {
     const title = projectTitle(plan)
-    const date = new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
+    const date = todayText()
     saveFile(basixFileName(title), basixCsv(plan, title, date), 'text/csv')
   }
   return (

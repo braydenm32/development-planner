@@ -2,7 +2,8 @@
 // solstices as the Bureau of Meteorology and the NOAA calculator give them.
 
 import { describe, expect, it } from 'vitest'
-import { aestToUtc, clockText, compassPoint, hourText, sunAt, sunDay, sunPosition } from '../solar'
+import { aestToUtc, clockText, hourText, sunAt, sunDay, sunPosition } from '../solar'
+import { bearingName } from '../../lib/terrain'
 
 const SYDNEY = { lat: -33.87, lon: 151.21 }
 const JUNE = { year: 2026, month: 6, day: 21 }
@@ -62,8 +63,8 @@ describe('sun position', () => {
   it('swings from the north-east to the north-west across a winter’s day, lowest at 9 and 3', () => {
     const nine = sunAt(SYDNEY.lat, SYDNEY.lon, JUNE, 9 * 60)
     const three = sunAt(SYDNEY.lat, SYDNEY.lon, JUNE, 15 * 60)
-    expect(compassPoint(nine.azimuth)).toBe('north-east')
-    expect(compassPoint(three.azimuth)).toBe('north-west')
+    expect(bearingName(nine.azimuth)).toBe('north-east')
+    expect(bearingName(three.azimuth)).toBe('north-west')
     // Sydney, 21 June: about 19.0° up at 9 am and 18.1° at 3 pm (noon is a little before 12, so 3 pm is further from it).
     expect(nine.elevation).toBeCloseTo(19.0, 0)
     expect(three.elevation).toBeCloseTo(18.1, 0)

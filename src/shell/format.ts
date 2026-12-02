@@ -16,7 +16,14 @@ export const m2 = (v: number) => `${v.toFixed(2)} m²`
 /** The block's area, in whole square metres: "810 m²". */
 export const siteM2 = (v: number) => `${Math.round(v)} m²`
 
-export { andList } from '../plan/keyNumbers'
+/** "east, north and west" */
+export const andList = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
+
+/** Which boundaries, in words: "the south boundary", "the north and east boundaries". */
+export const boundaryText = (sides: string[]) => `the ${andList(sides)} boundar${sides.length > 1 ? 'ies' : 'y'}`
+
+/** Today's date in long form, as files and printouts are dated: "2 December 2026". */
+export const todayText = () => new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
 
 /** The earth left over when it's no more than the slab's own bed: said plainly, never as a warning. */
 export const slabBedText = (net: number, bed: number) => `${Math.abs(net).toFixed(1)} m³ to take away is the slab’s own ${Math.round(bed * 1000)} mm bed (the site scrape under it)`

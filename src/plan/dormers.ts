@@ -2,10 +2,9 @@
 
 import { create } from 'zustand'
 import type { Vec2 } from '../lib/geom'
+import { bearingName } from '../lib/terrain'
 import { newId, type Dormer, type Plan, type Roof } from './model'
 import { roofGeometry, simplifyRing } from './roof'
-
-const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
 
 /** The roof's sides a dormer can stand on: every edge but a gable end, named by its length and the way it faces. */
 export function dormerSides(plan: Plan, roof: Roof): { id: number; label: string; length: number }[] {
@@ -23,8 +22,7 @@ export function dormerSides(plan: Plan, roof: Roof): { id: number; label: string
     const oy = -(b[0] - a[0]) / length
     const ex = ox * Math.cos(t) - oy * Math.sin(t)
     const ny = ox * Math.sin(t) + oy * Math.cos(t)
-    const bearing = ((Math.atan2(ex, ny) * 180) / Math.PI + 360) % 360
-    return [{ id: i, label: `${length.toFixed(1)} m side, facing ${COMPASS[Math.round(bearing / 45) % 8]}`, length }]
+    return [{ id: i, label: `${length.toFixed(1)} m side, facing ${bearingName((Math.atan2(ex, ny) * 180) / Math.PI)}`, length }]
   })
 }
 

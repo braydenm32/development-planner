@@ -4,13 +4,13 @@
 // falls; Site › 3D and Review › Checks link there.
 
 import type { Survey } from '../lib/survey'
-import type { Terrain } from '../lib/terrain'
+import { bearingName, type Terrain } from '../lib/terrain'
 import { streetBearingOf, streetSideOf, withStreetSide } from '../plan/streetSide'
 import { usePlan } from '../plan/store'
 import { useProjects } from '../projects/session'
 import { isLevel } from '../components/siteWords'
 import { setSketchStreet } from '../start/sketchStreet'
-import { bearingWord, streetBearing, STREET_SIDES, type StreetSide } from './camera'
+import { streetBearing, STREET_SIDES, type StreetSide } from './camera'
 import { goToStreetSide, STREET_SIDE_ID, streetSideLabel, streetUnsetNote } from './streetSideWords'
 
 /**
@@ -23,7 +23,7 @@ export function StreetSideField({ survey, terrain }: { survey: Survey; terrain: 
   const plan = usePlan(s => s.plan)
   const sketch = useProjects().opened?.survey?.sketch
   const side = sketch ? sketch.street : streetSideOf(plan, survey.boundary)
-  const low = bearingWord(streetBearing(survey.boundary, terrain.stats.fallBearing, 'auto'))
+  const low = bearingName(streetBearing(survey.boundary, terrain.stats.fallBearing, 'auto'))
   const pick = (s: StreetSide) => {
     if (s === side) return
     if (sketch) {
@@ -61,7 +61,7 @@ export function StreetSideField({ survey, terrain }: { survey: Survey; terrain: 
 export function StreetSideLink({ survey, terrain, lead = 'Street view looks from' }: { survey: Survey; terrain: Terrain; lead?: string }) {
   const plan = usePlan(s => s.plan)
   const side = streetSideOf(plan, survey.boundary)
-  const word = bearingWord(streetBearingOf(plan, survey.boundary, terrain.stats.fallBearing))
+  const word = bearingName(streetBearingOf(plan, survey.boundary, terrain.stats.fallBearing))
   return (
     <p className="street-side-link muted small">
       {lead} the {word} side{side === 'auto' ? ' (the low side, until you set it)' : ''}.{' '}

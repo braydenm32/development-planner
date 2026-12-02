@@ -13,6 +13,7 @@ import { projectTitle } from '../share/project'
 import { planDxf } from './planDxf'
 import { doorWindowSchedule, scheduleCsv } from './schedule'
 import { has3dView, planPicture, view3dPicture } from './snapshot'
+import { todayText } from '../shell/format'
 
 export interface ExportInput {
   plan: Plan
@@ -21,13 +22,11 @@ export interface ExportInput {
   earth: Earth | null
 }
 
-const today = () => new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
-
 /** The DXF text, with the finished contours once the ground is cut or filled. */
 export function dxfText({ plan, survey, terrain, earth }: ExportInput): string {
   const e = earth?.result
   const finished = e && e.cut + e.fill > 0.01 ? finishedContours(survey, terrain.grid, e.grid, earth?.strips).finished : null
-  return planDxf({ plan, survey, finished, ground: e?.grid ?? terrain.grid, pads: earth?.platforms, title: projectTitle(plan), date: today() })
+  return planDxf({ plan, survey, finished, ground: e?.grid ?? terrain.grid, pads: earth?.platforms, title: projectTitle(plan), date: todayText() })
 }
 
 /**

@@ -6,6 +6,7 @@
 
 import type { Vec2 } from '../lib/geom'
 import { OPENING_NAMES, type Plan } from '../plan/model'
+import { andList } from '../shell/format'
 
 /** What was left out, in the plan's own words: { thing: 'wall', count: 2 }. */
 export interface Dropped {
@@ -70,6 +71,5 @@ const PLURAL: Record<string, string> = { 'piece of furniture': 'pieces of furnit
 /** "1 wall, 1 room and 2 doors": what was left out, for the review. Empty when nothing was. */
 export function droppedWords(dropped: Dropped[]): string {
   const parts = dropped.map(d => `${d.count} ${d.count === 1 ? d.thing : (PLURAL[d.thing] ?? `${d.thing}s`)}`)
-  if (parts.length < 2) return parts.join('')
-  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
+  return andList(parts)
 }

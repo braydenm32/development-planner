@@ -18,7 +18,7 @@ import { navigate } from '../nav/router'
 import { tabRoute, type AppRoute } from '../nav/route'
 import { ENGINEER_RULE, ENGINEER_TEXT } from '../checks/engineer'
 import { TO_CHECK_ID, useSiteWarnings } from '../site/sync'
-import { m2, netText, slabBedText } from './format'
+import { andList, m2, netText, slabBedText } from './format'
 import { balanceWords, checksName, floorsText, type ChecksHeadline, type CostHeadline } from './headline'
 import type { KeyNumbers } from './useKeyNumbers'
 import type { Council } from '../checks/councils'
@@ -360,7 +360,7 @@ function CostChip({ cost, route, readOnly }: { cost: CostHeadline; route: AppRou
   const needs = cost.missing.filter(m => BASICS.has(m))
   const body = needs.length ? (
     <>
-      <span className="chip-label">Estimate</span> <span className="chip-note">needs {needs.length > 1 ? `${needs.slice(0, -1).join(', ')} and ${needs.at(-1)}` : needs[0]}</span>
+      <span className="chip-label">Estimate</span> <span className="chip-note">needs {andList(needs)}</span>
     </>
   ) : (
     <>

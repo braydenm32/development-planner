@@ -14,6 +14,7 @@ import type { RetainingProfile } from './retaining'
 import { roomIsGarage, roomTypeInfo } from './roomTypes'
 import { roofGeometry, type RoofGeometry } from './roof'
 import { roofEavesRL, wallTopRL } from './roofline'
+import { boundaryText } from '../shell/format'
 
 export interface LevelSummary {
   level: Level
@@ -270,14 +271,11 @@ export function boundarySides(r: Pick<EarthworksResult, 'boundaryEdges'>, survey
       r.boundaryEdges.map(i => {
         const a = survey.boundary[i]
         const b = survey.boundary[(i + 1) % survey.boundary.length]
-        return bearingName(((Math.atan2(b[1] - a[1], -(b[0] - a[0])) * 180) / Math.PI + 360) % 360)
+        return bearingName((Math.atan2(b[1] - a[1], -(b[0] - a[0])) * 180) / Math.PI)
       }),
     ),
   ]
 }
-
-/** "east, north and west" */
-export const andList = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
 
 const ALL = ['', '', 'both', 'all three', 'all four', 'all five', 'all six']
 
@@ -291,7 +289,7 @@ export function crossedBoundaries(r: Pick<EarthworksResult, 'boundaryEdges'>, su
   const n = survey.boundary.length
   if (edges.size === n && n > 1) return ALL[n] ? `${ALL[n]} boundaries` : 'every boundary'
   const sides = boundarySides(r, survey)
-  return `the ${andList(sides)} boundar${sides.length > 1 ? 'ies' : 'y'}`
+  return boundaryText(sides)
 }
 
 export interface PlacementInfo {

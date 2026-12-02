@@ -20,6 +20,7 @@ function whereWords(spot: SpotScore, centre: [number, number]): string {
   const d = Math.hypot(dx, dy)
   const turn = `turned ${clockwiseOf(spot.rotation)}° clockwise`
   if (d < 0.75) return `In the middle of the block, ${turn}`
+  // Not bearingName: this counts from east, anticlockwise (atan2(dy, dx)), so a half-way angle rounds the other way.
   const names = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east']
   const way = names[Math.round(((Math.atan2(dy, dx) * 180) / Math.PI + 360) / 45) % 8]
   return `${d.toFixed(1)} m ${way} of the middle of the block, ${turn}`

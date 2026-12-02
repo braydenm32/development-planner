@@ -880,7 +880,7 @@ function endName(plan: Plan, w: Wall, end: WallEnd): string {
   const dy = to[1] - from[1]
   const e = dx * Math.cos(t) - dy * Math.sin(t)
   const n = dx * Math.sin(t) + dy * Math.cos(t)
-  const name = bearingName(((Math.atan2(e, n) * 180) / Math.PI + 360) % 360)
+  const name = bearingName((Math.atan2(e, n) * 180) / Math.PI)
   return `${name[0].toUpperCase()}${name.slice(1)} end`
 }
 

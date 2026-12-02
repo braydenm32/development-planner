@@ -77,7 +77,7 @@ export function wallRows(plan: Plan, level: string): PlanRow[] {
     const parts: string[] = []
     if (w.kind === 'external' && centre) {
       const [m, c] = [site(mid), site(centre)]
-      if (Math.hypot(m[0] - c[0], m[1] - c[1]) > 0.5) parts.push(`${bearingName(((Math.atan2(m[0] - c[0], m[1] - c[1]) * 180) / Math.PI + 360) % 360)} side`)
+      if (Math.hypot(m[0] - c[0], m[1] - c[1]) > 0.5) parts.push(`${bearingName((Math.atan2(m[0] - c[0], m[1] - c[1]) * 180) / Math.PI)} side`)
     }
     // The rooms it runs beside, as the door and window schedule writes them: "Hall / Study".
     if (beside.length) parts.push(`${beside.slice(0, 3).join(' / ')}${beside.length > 3 ? ' / …' : ''}`)

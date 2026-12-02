@@ -317,7 +317,7 @@ export interface SweptExtras {
 /** A house wall face or end, in words, by where it is from the middle of the house: "the house’s south wall". */
 function houseWords(centre: Vec2 | null, at: Vec2, what: 'wall' | 'corner'): string {
   if (!centre || Math.hypot(at[0] - centre[0], at[1] - centre[1]) < 0.5) return what === 'wall' ? 'a wall of the house' : 'a corner of the house'
-  return `the house’s ${bearingName(((Math.atan2(at[0] - centre[0], at[1] - centre[1]) * 180) / Math.PI + 360) % 360)} ${what}`
+  return `the house’s ${bearingName((Math.atan2(at[0] - centre[0], at[1] - centre[1]) * 180) / Math.PI)} ${what}`
 }
 
 export function sweptSite(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[], trees: SweptTree[] = [], extras: SweptExtras = {}): SweptSite | null {

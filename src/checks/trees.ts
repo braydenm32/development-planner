@@ -5,7 +5,7 @@
 // ground together, each overlap counted once.
 
 import { closestOnRing, pointInPolygon, signedArea, unionArea, type Vec2 } from '../lib/geom'
-import type { Heightfield } from '../lib/terrain'
+import { bearingShort, type Heightfield } from '../lib/terrain'
 import { buildingOutline, planarFaces, wallPolygons } from '../plan/geometry'
 import { areaKind, houseWalls, isRetaining, toSite, type Plan } from '../plan/model'
 import type { Measures } from './measure'
@@ -265,8 +265,6 @@ export interface Encroachment {
   side: string | null
 }
 
-const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
-
 /** How much of a tree's protection zone the design takes: the same numbers Site › Features shows. */
 export function encroachment(t: CheckTree, m: Measures): Encroachment {
   const z = zoneCover(t.at, t.trunk, m.works, m.ground)
@@ -277,7 +275,7 @@ export function encroachment(t: CheckTree, m: Measures): Encroachment {
     // The survey's grid north is up, as everywhere else the app names a side.
     const near = m.outlines.map(r => closestOnRing(t.at, r).point).reduce((a, b) => (Math.hypot(t.at[0] - b[0], t.at[1] - b[1]) < Math.hypot(t.at[0] - a[0], t.at[1] - a[1]) ? b : a))
     const bearing = (Math.atan2(t.at[0] - near[0], t.at[1] - near[1]) * 180) / Math.PI
-    side = COMPASS[Math.round((bearing + 360) / 45) % 8]
+    side = bearingShort(bearing)
   }
   return { tpz: z.tpz, srz: z.srz, share: z.share, inSrz: z.srzHits.length > 0, toHouse, side }
 }

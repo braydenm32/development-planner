@@ -289,7 +289,15 @@ function siteStats(grid: Heightfield, boundary: Vec2[]): SiteStats {
   }
 }
 
+/** Which of the eight compass points a bearing (degrees from north, any angle) is nearest: 0 north to 7 north-west. */
+const compassIndex = (deg: number) => ((Math.round(deg / 45) % 8) + 8) % 8
+
+/** A bearing in words, for any angle (negative, or past a full turn): "north-east". */
 export function bearingName(deg: number): string {
-  const names = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
-  return names[Math.round(deg / 45) % 8]
+  return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][compassIndex(deg)]
+}
+
+/** A bearing as its compass point's letters, as the tree schedule writes it: "NE". */
+export function bearingShort(deg: number): string {
+  return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][compassIndex(deg)]
 }

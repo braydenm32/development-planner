@@ -216,7 +216,7 @@ export function edgeFacings(boundary: Vec2[]): string[] {
     const dy = b[1] - a[1]
     // Outward is on the right of an anticlockwise ring.
     const out: Vec2 = ccw ? [dy, -dx] : [-dy, dx]
-    return bearingName(((Math.atan2(out[0], out[1]) * 180) / Math.PI + 360) % 360)
+    return bearingName((Math.atan2(out[0], out[1]) * 180) / Math.PI)
   })
 }
 

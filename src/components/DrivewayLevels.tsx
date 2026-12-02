@@ -95,7 +95,7 @@ export function DrivewayLevels({ plan, area, survey, terrain, earth, crossing }:
   const head = design && crossing ? driveHeadline(crossing, design.grade.average) : null
   const bad = !!head?.bad
   // Which way the plan's arrow points: north is up the survey's y.
-  const heading = bearingName(((Math.atan2(ends.street[0] - ends.garage[0], ends.street[1] - ends.garage[1]) * 180) / Math.PI + 360) % 360)
+  const heading = bearingName((Math.atan2(ends.street[0] - ends.garage[0], ends.street[1] - ends.garage[1]) * 180) / Math.PI)
   return (
     <div className="drive-levels">
       <h4>Direction</h4>

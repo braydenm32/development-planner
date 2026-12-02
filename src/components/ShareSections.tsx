@@ -17,6 +17,7 @@ import { sectionName } from '../sections/lines'
 import { usePlan } from '../plan/store'
 import { Num, Select } from './fields'
 import { printReady, save3mf, savePlansPdf, saveProjectFile, saveStls, toastDownloaded, type DownloadProps, type PdfInput, type PrintState } from './printFiles'
+import { andList } from '../shell/format'
 
 export type { PrintState }
 
@@ -311,7 +312,7 @@ function useFloorScaleFit(p: FloorScaleInput) {
 function cutOffSheets(names: string[]): string {
   const floors = names.filter(n => n !== 'roof')
   const parts = []
-  if (floors.length) parts.push(`the ${floors.length === 1 ? floors[0] : `${floors.slice(0, -1).join(', ')} and ${floors[floors.length - 1]}`} plan${floors.length === 1 ? '' : 's'}`)
+  if (floors.length) parts.push(`the ${andList(floors)} plan${floors.length === 1 ? '' : 's'}`)
   if (names.includes('roof')) parts.push('the roof plan')
   return parts.join(' and ')
 }

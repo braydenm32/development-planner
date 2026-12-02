@@ -9,8 +9,8 @@ import { pointInPolygon, type Vec2 } from '../lib/geom'
 import { faceAround, planarFaces } from '../plan/geometry'
 import { floorRL, houseWalls, pointOnWall, toSite, wallDir, type Plan, type Room } from '../plan/model'
 import { roomTypeInfo } from '../plan/roomTypes'
-import { compassPoint } from './solar'
 import type { Ground, SunRay } from './shadow'
+import { bearingName } from '../lib/terrain'
 
 /** Names that read as living areas, for a room with no type that hasn't been ticked one way or the other. */
 const LIVING_NAMES = /\b(living|lounge|family|rumpus|dining|sitting|meals|great room)\b/i
@@ -134,5 +134,5 @@ export interface RoomSun {
 
 /** Each window's facing, as a compass point, given the true north offset (grid bearing less true bearing). */
 export function facingOf(out: Vec2, trueNorth: number): string {
-  return compassPoint((Math.atan2(out[0], out[1]) * 180) / Math.PI - trueNorth)
+  return bearingName((Math.atan2(out[0], out[1]) * 180) / Math.PI - trueNorth)
 }

@@ -5,6 +5,7 @@
 import type { StartingPrice } from '../prices'
 import { roofTakeoff, DOWNPIPE_EVERY, type RoofTakeoff } from '../takeoff/roof'
 import { defineTrade, nonZero, part, pct, sundries, withWaste, type BuildContext, type Component } from './parts'
+import { andList } from '../../shell/format'
 
 const TRADE = 'roof'
 const p = (id: string, label: string, unit: StartingPrice['unit'], price: number, kind: StartingPrice['kind'], source: string): StartingPrice => ({ id: `rf-${id}`, trade: TRADE, label, unit, price, kind, source })
@@ -52,7 +53,7 @@ const m = (x: number) => `${x.toFixed(1)} m`
 /** "20.6 m of ridge and 34.1 m of hips": the ones there are. */
 const lengths = (xs: [number, string][]) => {
   const said = xs.filter(([x]) => x > 1e-9).map(([x, what]) => `${m(x)} of ${what}`)
-  return said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : (said[0] ?? '')
+  return andList(said)
 }
 
 /** Battens across the slope at a spacing, per m² of roof. */

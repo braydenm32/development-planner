@@ -61,7 +61,7 @@ export function retainingNames(plan: Plan, survey: Pick<Survey, 'origin' | 'boun
     const mid: Vec2 = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2]
     const site = toSite(mid, plan.placement, survey.origin)
     const c = centre ? toSite(centre, plan.placement, survey.origin) : null
-    const side = c && Math.hypot(site[0] - c[0], site[1] - c[1]) > 0.5 ? cap(bearingName(((Math.atan2(site[0] - c[0], site[1] - c[1]) * 180) / Math.PI + 360) % 360)) : null
+    const side = c && Math.hypot(site[0] - c[0], site[1] - c[1]) > 0.5 ? cap(bearingName((Math.atan2(site[0] - c[0], site[1] - c[1]) * 180) / Math.PI)) : null
     const b = survey.boundary
     const toBoundary = b.length > 1 ? ringDistance(site, b) : Infinity
     const lead = side ?? 'Retaining'

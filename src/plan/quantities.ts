@@ -27,6 +27,7 @@ import { openingStyle, stackerPanels } from './openingStyles'
 /** Outside glass sliders and bifolds are priced by their area with the stackers, not as a hinged door (pricing check, Nov 2026). */
 const GLASS_PANEL_DOORS = ['sliding', 'bifold']
 import { ceilingRL, insideEdgeMid, roofCoveredBy, wallTopAt } from './roofline'
+import { andList } from '../shell/format'
 
 // A room's kind (wet rooms, garages) is its type's, or for a room with none its name's: src/plan/roomTypes.ts.
 export { isGarageRoom, WET_ROOMS, wetRoomOf, type WetRoom }
@@ -345,7 +346,7 @@ function groundFloors(plan: Plan, levels: ReturnType<typeof levelSummaries>): No
   const names = levels.map(s => s.level.name)
   return {
     level: levels[0].level.id,
-    name: names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0],
+    name: andList(names),
     area: levels.reduce((t, s) => t + s.gross.area, 0),
     parts: [...byType].map(([type, area]) => ({ type, area })),
   }
