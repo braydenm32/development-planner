@@ -186,7 +186,6 @@ describe('what goes with the house', () => {
   it('moves with it in one change; the rest stays where it is on the block', () => {
     const to = { ...plan.placement, e: plan.placement.e - 2, n: plan.placement.n + 1 }
     const m = moveHouse(plan, to, site)
-    expect(m.carried.sort()).toEqual(['deck', 'lawn', 'path', 'steps'])
     const by = (id: string) => m.plan.areas.find(a => a.id === id)!
     // The deck and lawn are in the house's frame: unchanged there, so they moved with it.
     expect(by('deck').pts).toEqual(deck.pts)
@@ -232,7 +231,6 @@ describe('what goes with the house', () => {
     const front: LandPiece = { id: 'front', kind: 'path', pts: [abs(8, 0), abs(8, -10)], width: 1, paving: 'pavers' }
     const p = house([], [front])
     const m = moveHouse(p, { ...p.placement, e: p.placement.e + 1, n: p.placement.n + 2 }, site)
-    expect(m.carried).toEqual(['front'])
     const moved = landOf(m.plan)[0].pts
     close(moved[0], [1014, 2012])
     close(moved[1], [1013, 2000])

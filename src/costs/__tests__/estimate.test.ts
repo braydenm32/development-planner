@@ -122,7 +122,6 @@ describe('the estimate, built by a builder', () => {
     expect(e.works).toBeCloseTo(WORKS, 6)
     expect(line(e, 'fees').amount).toBe(R('fees'))
     // The DA fee and the levy go on what the work would cost, the builder's margin included.
-    expect(e.feeBasis).toBeCloseTo(WORKS * (1 + MARGIN), 6)
     expect(line(e, 'da-fee')).toMatchObject({ group: 'gov', computed: false, rate: null, quote: null })
     expect(line(e, 'da-fee').amount).toBeCloseTo(daFee(WORKS * (1 + MARGIN)), 6)
     expect(line(e, 'lsl').amount).toBeCloseTo(longServiceLevy(WORKS * (1 + MARGIN)), 6)
@@ -287,7 +286,8 @@ describe('quotes', () => {
   it('carry into the margin and the contingency', () => {
     const change = 2000 - 50 * R('cut') + 3500 - 4 * R('win-aluminium')
     expect(e.works - plain.works).toBeCloseTo(change, 6)
-    expect(plain.feeBasis).toBeGreaterThan(250_000)
+    // Over $250,000 of work, so the levy is 0.25% of all of it.
+    expect(line(plain, 'lsl').from).toMatch(/^0\.25% of .+ of work$/)
     expect(e.total - plain.total).toBeCloseTo(change * (1 + MARGIN) * LEVIED * (1 + CONTINGENCY), 6)
   })
 
@@ -308,7 +308,7 @@ describe('quotes', () => {
   it('take the council’s own figure in place of a rough council or government fee', () => {
     const x = estimate(quantities(), { ...emptyCosts(), quotes: { 'da-fee': quote(2100, 'Council') } })
     expect(line(x, 'da-fee')).toMatchObject({ amount: 2100, quote: { from: 'Council' } })
-    expect(line(x, 'da-fee').estimate).toBeCloseTo(daFee(x.feeBasis), 6)
+    expect(line(x, 'da-fee').estimate).toBeCloseTo(daFee(x.works + x.margin.amount), 6)
     expect(x.groups.find(g => g.id === 'gov')!.quoted).toBe(1)
   })
 })
@@ -322,7 +322,7 @@ describe('building it yourself', () => {
     expect(line(e, 'permit')).toMatchObject({ amount: R('permit'), group: 'fees' })
     const works = WORKS - 50 * R('cut') + 2000
     // No margin, so the council and government fees go on the work alone.
-    expect(e.feeBasis).toBeCloseTo(works, 6)
+    expect(line(e, 'lsl').amount).toBeCloseTo(longServiceLevy(works), 6)
     expect(e.margin).toEqual({ amount: 0, share: 0 })
     expect(e.total).toBeCloseTo((works + FEES + R('permit') + GOV(works)) * (1 + CONTINGENCY), 6)
     expect(e.quotable).toBe(estimate(quantities(), emptyCosts()).quotable + 1)

@@ -5,7 +5,7 @@
 export type Vec3 = [number, number, number]
 
 export type DxfEntity =
-  | { kind: 'polyline'; layer: string; points: Vec3[]; closed: boolean; is3d: boolean }
+  | { kind: 'polyline'; layer: string; points: Vec3[]; closed: boolean }
   | { kind: 'point'; layer: string; p: Vec3 }
   | { kind: 'text'; layer: string; p: Vec3; text: string }
   | { kind: 'face'; layer: string; points: Vec3[] }
@@ -234,7 +234,7 @@ function lwpolyline(g: Group): DxfEntity {
   }
   const turn = ownToDrawing(g)
   const drawn = withArcs(points, bulges, closed)
-  return { kind: 'polyline', layer, points: turn ? drawn.map(turn) : drawn, closed, is3d: false }
+  return { kind: 'polyline', layer, points: turn ? drawn.map(turn) : drawn, closed }
 }
 
 /** Arc segments (a vertex's bulge: tan of a quarter of the included angle, + anticlockwise) as short chords. */
@@ -361,13 +361,13 @@ export function parseDxf(text: string): DxfDocument {
         // A 2D polyline's vertices are in its own coordinates, a 3D one's in the drawing's.
         const turn = is3d || mesh ? null : ownToDrawing(g)
         const drawn = withArcs(points, bulges, (flags & 1) === 1)
-        if (!mesh) entities.push({ kind: 'polyline', layer, points: turn ? drawn.map(turn) : drawn, closed: (flags & 1) === 1, is3d })
+        if (!mesh) entities.push({ kind: 'polyline', layer, points: turn ? drawn.map(turn) : drawn, closed: (flags & 1) === 1 })
         break
       }
       case 'LINE': {
         const a = pointAt(g, 10)
         const b = pointAt(g, 11)
-        entities.push({ kind: 'polyline', layer, points: [a, b], closed: false, is3d: a[2] !== b[2] })
+        entities.push({ kind: 'polyline', layer, points: [a, b], closed: false })
         break
       }
       case 'POINT':
@@ -397,7 +397,7 @@ export function parseDxf(text: string): DxfDocument {
           points.push([c[0] + r * Math.cos(t), c[1] + r * Math.sin(t), c[2]])
         }
         const turn = ownToDrawing(g)
-        entities.push({ kind: 'polyline', layer, points: turn ? points.map(turn) : points, closed: false, is3d: false })
+        entities.push({ kind: 'polyline', layer, points: turn ? points.map(turn) : points, closed: false })
         break
       }
       case 'INSERT': {

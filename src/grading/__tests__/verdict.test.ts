@@ -57,8 +57,8 @@ describe('the earthworks cost', () => {
   const line = (id: string, amount: number) => ({ id, amount }) as never
   it('adds the dig, fill, earth carted and retaining walls from the estimate’s own lines, and nothing else', () => {
     const c = earthworksCost({ lines: [line('site-setup', 9500), line('cut', 2685), line('fill', 2179), line('spoil', 34), line('retaining-block', 5000), line('retaining-implied', 2344), line('frame', 90000)] })
-    expect(c).toEqual({ total: 12242, dig: 2685, fill: 2179, away: 34, awayIs: 'take away', walls: 7344 })
-    expect(earthworksCost({ lines: [line('import', 800)] })!.awayIs).toBe('bring in')
+    expect(c).toEqual({ total: 12242, dig: 2685, fill: 2179, away: 34, walls: 7344 })
+    expect(earthworksCost({ lines: [line('import', 800)] })).toEqual({ total: 800, dig: 0, fill: 0, away: 800, walls: 0 })
     expect(earthworksCost({ lines: [line('frame', 90000)] })).toBeNull()
   })
 })

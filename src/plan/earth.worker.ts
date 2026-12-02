@@ -185,7 +185,7 @@ self.onmessage = (e: MessageEvent<EarthJob>) => {
   if ('site' in m) {
     ground = reviveGround(m.site.ground)
     survey = m.site.survey
-    terrain = { grid: ground, stats: m.site.stats, tin: undefined as unknown as Terrain['tin'] }
+    terrain = { grid: ground, stats: m.site.stats }
     earths.clear()
     return
   }

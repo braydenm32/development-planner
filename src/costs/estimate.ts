@@ -102,8 +102,6 @@ export interface Estimate {
   margin: { amount: number; share: number }
   /** The contingency on the subtotal and margin, and its share. */
   contingency: { amount: number; share: number }
-  /** The estimated cost of the building work the council and government fees go on. */
-  feeBasis: number
   total: number
   low: number
   high: number
@@ -737,7 +735,6 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     subtotal,
     margin: { amount: marginAmount, share: data.who === 'builder' ? data.margin : 0 },
     contingency: { amount: cont, share: data.contingency },
-    feeBasis,
     total,
     low: total * (1 - RANGE),
     high: total * (1 + RANGE),

@@ -25,7 +25,6 @@ export interface Circle {
 export interface DashedRun {
   a: Vec2
   b: Vec2
-  dashes: number
   /** Average dash length and gap (points). */
   dash: number
   gap: number
@@ -197,7 +196,7 @@ export function findDashedRuns(chains: Chain[], maxDash = 12): DashedRun[] {
           const last = cur[cur.length - 1].p
           const a = along(first.a) <= along(first.b) ? first.a : first.b
           const b = along(last.a) >= along(last.b) ? last.a : last.b
-          runs.push({ a, b, dashes: cur.length, dash, gap, stroke: first.stroke, width: first.width })
+          runs.push({ a, b, dash, gap, stroke: first.stroke, width: first.width })
         }
       }
       cur = []
@@ -244,7 +243,7 @@ function patternDashes(paths: VPath[]): DashedRun[] {
       const b = p.pts[(i + 1) % p.pts.length]
       const L = dist(a, b)
       if (L < 2) continue
-      runs.push({ a, b, dashes: Math.max(1, Math.round(L / Math.max(dash + gap, 1e-6))), dash, gap, stroke: p.stroke, width: p.width })
+      runs.push({ a, b, dash, gap, stroke: p.stroke, width: p.width })
     }
   }
   return runs

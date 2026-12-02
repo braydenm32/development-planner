@@ -52,9 +52,9 @@ describe('roof catchment', () => {
     expect(c).toHaveLength(1)
     const g = roofGeometry(plan.roofs[0])
     expect(c[0].planArea).toBeCloseTo(Math.abs(signedArea(g.outline)), 6)
-    // A 22.5° hip roof's surface is the plan area over cos(22.5°).
-    expect(c[0].surfaceArea).toBeCloseTo(c[0].planArea / Math.cos((22.5 * Math.PI) / 180), 3)
-    expect(c[0].surfaceArea).toBeGreaterThan(c[0].planArea)
+    // A 22.5° hip roof's surface, as Design › Roofs shows it, is the plan area over cos(22.5°).
+    expect(g.area).toBeCloseTo(c[0].planArea / Math.cos((22.5 * Math.PI) / 180), 3)
+    expect(g.area).toBeGreaterThan(c[0].planArea)
     // The garage floor's outline covers about 9.8 × 13.7 m with notches; with 450 mm eaves the catchment lands near 125 m².
     expect(c[0].planArea).toBeGreaterThan(110)
     expect(c[0].planArea).toBeLessThan(140)
@@ -142,12 +142,12 @@ describe('the fall of the sample block', () => {
     expect(waiting.street).toBeNull()
     expect(verdictText(waiting)).toMatch(/isn’t known yet/)
     const set = streetEdgeOf({ ...plan, checks: { pathway: 'cdc', battleAxe: false, frontEdge: 2 } }, survey)!
-    expect(set).toEqual({ edge: 2, from: 'set' })
+    expect(set).toEqual({ edge: 2 })
   })
 
   it('drains to the street by gravity when the street is the low side', () => {
     const low = edgeFacing(survey.boundary, terrain.stats.fallBearing)
-    const r = fallReport(plan, survey, terrain, { edge: low, from: 'set' })
+    const r = fallReport(plan, survey, terrain, { edge: low })
     expect(r.verdict).toBe('street')
     expect(r.house).not.toBeNull()
     expect(r.street!.rl).toBeLessThan(r.house!.rl)
@@ -164,7 +164,7 @@ describe('the fall of the sample block', () => {
     // The side facing the other way from the fall.
     const high = edgeFacing(survey.boundary, (terrain.stats.fallBearing + 180) % 360)
     expect(high).not.toBe(low.edge)
-    const r = fallReport(plan, survey, terrain, { edge: high, from: 'set' })
+    const r = fallReport(plan, survey, terrain, { edge: high })
     expect(r.verdict).toBe('away')
     expect(r.street!.name).toBe(edges[high].name)
     expect(r.path[1]).toEqual(low.p)
@@ -174,7 +174,7 @@ describe('the fall of the sample block', () => {
 
   it('has no discharge point without walls', () => {
     const empty = { ...plan, walls: [], openings: [], rooms: [], roofs: [] }
-    const r = fallReport(empty, survey, terrain, { edge: 0, from: 'set' })
+    const r = fallReport(empty, survey, terrain, { edge: 0 })
     expect(r.verdict).toBe('no-house')
     expect(r.house).toBeNull()
     expect(r.path).toEqual([])

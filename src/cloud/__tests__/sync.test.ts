@@ -242,7 +242,7 @@ describe('cloud sync', () => {
     expect((await planOf(b.local, p.id)).name).toBe('phone')
     const copy = (await b.local.list()).find(m => m.name.endsWith('(from another device)'))!
     expect((await planOf(b.local, copy.id)).name).toBe('desk')
-    expect(b.notices).toMatchObject([{ kind: 'conflict', name: 'My house', copyId: copy.id, copyName: 'My house (from another device)' }])
+    expect(b.notices).toMatchObject([{ kind: 'conflict', name: 'My house', copyName: 'My house (from another device)' }])
     // Both went up, so A sees both too, and nothing was lost.
     await b.settle()
     await a.sync.syncNow()

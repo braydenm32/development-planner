@@ -19,7 +19,6 @@ import { levelledThings } from '../../grading/things'
 import { keptWalls, planImpliedWalls, planWallSuggestions, stepWalls } from '../../grading/walls'
 import type { Vec2 } from '../../lib/geom'
 import { reviveGround } from '../../lib/reviveGround'
-import type { Terrain } from '../../lib/terrain'
 import { optionNumbers } from '../../options/numbers'
 import { readSite } from '../../safety/files'
 import { parseProjectFile } from '../../share/project'
@@ -167,7 +166,7 @@ describe('what the page draws from the earthworks, worked out elsewhere', () => 
   const ground = reviveGround(structuredClone({ x0, y0, cell, nx, ny, z }))
   const copy = earthFrom(ground, survey.boundary, JSON.parse(JSON.stringify(earthInputs(plan, survey))) as EarthInputs)
   const settings = { offers: true, offerAt: 1 }
-  const m = measure({ plan, survey, terrain: { grid: ground, stats: terrain.stats, tin: undefined as unknown as Terrain['tin'] }, earth: copy, trees, dem: false })
+  const m = measure({ plan, survey, terrain: { grid: ground, stats: terrain.stats }, earth: copy, trees, dem: false })
   const seeds = structuredClone(seedsFor({ plan, survey, earth: copy, trees, suggester: settings, measures: m }))
   // The page's own earthworks, with nothing worked out for them yet.
   const page = shownEarth(plan)

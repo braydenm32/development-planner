@@ -385,7 +385,6 @@ describe('batters crossing the boundary', () => {
     const earth = earthOf(plan, survey, terrain)
     expect(boundarySides(earth.result, survey)).toEqual(['south'])
     const n = numbersOf(plan, survey, terrain, earth)
-    expect(n.batterSides).toEqual(['south'])
     expect(n.batters).toBe('the south boundary')
     const text = words(strip(n))
     expect(text).toContain('Earth slopes (batters) cross the south boundary')
@@ -409,7 +408,7 @@ describe('batters crossing the boundary', () => {
   it('names nothing when the house sits in the middle', () => {
     const plan = house({ placement: { e: 5009, n: 8018, rotation: 0, ffl: 63.15 }, earthworks: { margin: 0.5, cutBatter: 2, fillBatter: 2, subfloor: 0.4 } })
     const n = numbersOf(plan, survey, terrain, earthOf(plan, survey, terrain))
-    expect(n.batterSides).toEqual([])
+    expect(n.batters).toBeNull()
     expect(words(strip(n))).not.toContain('Batters')
   })
 
@@ -450,7 +449,6 @@ describe('retaining walls', () => {
     roof: null,
     roofs: [],
     roofArea: 0,
-    batterSides: [],
     batters: null,
     placement: null,
   })

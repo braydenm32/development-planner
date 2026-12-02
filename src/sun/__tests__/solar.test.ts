@@ -2,7 +2,7 @@
 // solstices as the Bureau of Meteorology and the NOAA calculator give them.
 
 import { describe, expect, it } from 'vitest'
-import { aestToUtc, clockText, compassPoint, hourText, sunAt, sunDay, sunPosition } from '../solar'
+import { aestToUtc, clockText, compassPoint, hourText, solarNoon, sunAt, sunDay, sunPosition } from '../solar'
 
 const SYDNEY = { lat: -33.87, lon: 151.21 }
 const JUNE = { year: 2026, month: 6, day: 21 }
@@ -19,21 +19,21 @@ describe('sun position', () => {
   })
 
   it('puts Sydney’s midwinter noon sun about 32.7° up, due north', () => {
-    const day = sunDay(SYDNEY.lat, SYDNEY.lon, JUNE)
-    expect(day.noonElevation).toBeGreaterThan(32.6)
-    expect(day.noonElevation).toBeLessThan(32.8)
-    const s = sunAt(SYDNEY.lat, SYDNEY.lon, JUNE, day.noon)
+    const noon = solarNoon(SYDNEY.lat, SYDNEY.lon, JUNE)
+    const s = sunAt(SYDNEY.lat, SYDNEY.lon, JUNE, noon)
+    expect(s.elevation).toBeGreaterThan(32.6)
+    expect(s.elevation).toBeLessThan(32.8)
     expect(Math.min(s.azimuth, 360 - s.azimuth)).toBeLessThan(0.2)
     // Solar noon is a few minutes before 12 in Sydney: it sits east of AEST's 150° meridian.
-    expect(day.noon).toBeGreaterThan(11 * 60 + 55)
-    expect(day.noon).toBeLessThan(11 * 60 + 59)
+    expect(noon).toBeGreaterThan(11 * 60 + 55)
+    expect(noon).toBeLessThan(11 * 60 + 59)
   })
 
   it('puts Sydney’s midsummer noon sun about 79.6° up, due north', () => {
-    const day = sunDay(SYDNEY.lat, SYDNEY.lon, DECEMBER)
-    expect(day.noonElevation).toBeGreaterThan(79.5)
-    expect(day.noonElevation).toBeLessThan(79.7)
-    expect(Math.min(sunAt(SYDNEY.lat, SYDNEY.lon, DECEMBER, day.noon).azimuth, 360 - sunAt(SYDNEY.lat, SYDNEY.lon, DECEMBER, day.noon).azimuth)).toBeLessThan(0.5)
+    const s = sunAt(SYDNEY.lat, SYDNEY.lon, DECEMBER, solarNoon(SYDNEY.lat, SYDNEY.lon, DECEMBER))
+    expect(s.elevation).toBeGreaterThan(79.5)
+    expect(s.elevation).toBeLessThan(79.7)
+    expect(Math.min(s.azimuth, 360 - s.azimuth)).toBeLessThan(0.5)
   })
 
   it('rises north of east in winter and south of east in summer, at the times the almanacs give', () => {
@@ -55,7 +55,7 @@ describe('sun position', () => {
     const rise = sunAt(SYDNEY.lat, SYDNEY.lon, JUNE, june.sunrise!)
     expect(rise.elevation - rise.trueElevation).toBeGreaterThan(0.3)
     expect(rise.elevation - rise.trueElevation).toBeLessThan(0.6)
-    const high = sunAt(SYDNEY.lat, SYDNEY.lon, DECEMBER, dec.noon)
+    const high = sunAt(SYDNEY.lat, SYDNEY.lon, DECEMBER, solarNoon(SYDNEY.lat, SYDNEY.lon, DECEMBER))
     expect(high.elevation - high.trueElevation).toBeLessThan(0.01)
   })
 

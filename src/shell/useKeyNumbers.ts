@@ -9,7 +9,7 @@ import { balancingShift } from '../lib/earthworks'
 import { needsEngineer } from '../checks/engineer'
 import { boundaryCrossings } from '../grading/counted'
 import { balanceStatus, type BalanceKind } from '../grading/balanceStatus'
-import { balancedRL as balanceTo, boundarySides, buildingHeight, crossedBoundaries, levelSummaries, roomsTotal, roofAboveGround, type PlacementInfo } from '../plan/keyNumbers'
+import { balancedRL as balanceTo, buildingHeight, crossedBoundaries, levelSummaries, roomsTotal, roofAboveGround, type PlacementInfo } from '../plan/keyNumbers'
 import { housePadRL } from '../plan/platforms'
 import { floorRL, isRetaining, slabBedOf, sortedLevels, type Plan, type Roof } from '../plan/model'
 import { roofGeometry } from '../plan/roof'
@@ -70,9 +70,7 @@ export interface KeyNumbers {
   roofs: RoofNumbers[]
   /** All the roofs' areas together (their sloping surface); 0 with none. */
   roofArea: number
-  /** Sides of the block the batters run into. */
-  batterSides: string[]
-  /** The same, in words: "the north and east boundaries", "all four boundaries"; null when none. */
+  /** Sides of the block the batters run into, in words: "the north and east boundaries", "all four boundaries"; null when none. */
   batters: string | null
   placement: PlacementInfo | null
   /** Winter sun to the living areas and the shadow over the boundary, on 21 June. */
@@ -168,7 +166,6 @@ export function useKeyNumbers(live: Plan, survey: Survey, terrain: Terrain, eart
       // Each roof as it is shown, to 0.1 m², so the total is the sum of the rows under it, as Costs prices it (LF-21).
       roofArea: Math.round(roofs.reduce((t, r) => t + Math.round(r.area * 10), 0)) / 10,
       // As the checks count them: a driveway meeting the street, or a pool's dig, isn't a warning (src/grading/counted.ts).
-      batterSides: hasEarth ? boundarySides(boundaryCrossings(plan, earth, survey).counted, survey) : [],
       batters: hasEarth ? crossedBoundaries(boundaryCrossings(plan, earth, survey).counted, survey) : null,
       placement,
       sun,
