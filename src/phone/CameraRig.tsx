@@ -99,6 +99,8 @@ class Rig {
     if (!animate || lessMotion()) {
       this.apply(target)
       useCamera.getState().setActive(preset)
+      // A button's view is remembered as the end of a move is; the rig's own start (not animated) isn't.
+      if (animate) this.remember(target)
       return
     }
     // Damping would carry on the last flick after the move ends; hold it off until then.
