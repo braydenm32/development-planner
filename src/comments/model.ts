@@ -8,7 +8,7 @@
 
 import type { Vec2 } from '../lib/geom'
 import { fromSite, sortedLevels, toSite, type Placement, type Plan } from '../plan/model'
-import { edited, onDay } from '../projects/format'
+import { onDay } from '../projects/format'
 
 /** Comments on a link: off, on with each person seeing their own, or on with everyone seeing all. */
 export type CommentMode = 'off' | 'own' | 'all'
@@ -117,9 +117,6 @@ export function commentProblem(text: string, name: string): string | null {
 
 /** Who wrote it: the name they gave, or "Someone with the link". */
 export const whoWrote = (c: Pick<CommentBase, 'name'>) => c.name?.trim() || SOMEONE
-
-/** "Sam · 2 hours ago". */
-export const byLine = (c: Pick<CommentBase, 'name' | 'created'>, now: number) => `${whoWrote(c)} · ${edited(c.created, now)}`
 
 /** Which link a comment came by, as Share › Send names links: "the link made 3 Nov", and whether it has ended. */
 export function linkName(link: { created: number; expires: number | null } | undefined, now: number): string {
