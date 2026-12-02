@@ -87,7 +87,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { Announcer } from '../a11y/Announcer'
 import { useAnnounceResults } from '../a11y/announceResults'
 import { SkipLinks } from '../a11y/SkipLinks'
-import { dockedWidth, toggleDocked, useDock, useDockable, useDocked } from './dock'
+import { DOCK_CANVAS_MIN, dockedWidth, toggleDocked, useDock, useDockable, useDocked } from './dock'
 import { DockHandle } from './DockHandle'
 import { closeSteps, openSteps, toggleSteps, useStepsPanel } from '../steps/store'
 import { useExplain } from './explain'
@@ -744,8 +744,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
           ...(docked
             ? {
                 ['--dock-rail' as string]: `${dockRail}px`,
-                // The canvas keeps 360 px however wide the panel was dragged.
-                ['--dock-panel' as string]: dockCol ? `min(${dockPanelW}px, max(240px, calc(100% - ${dockRail + dockRight + dockSteps + 360}px)))` : '0px',
+                // The canvas keeps DOCK_CANVAS_MIN (360 px) however wide the panel was dragged.
+                ['--dock-panel' as string]: dockCol ? `min(${dockPanelW}px, max(240px, calc(100% - ${dockRail + dockRight + dockSteps + DOCK_CANVAS_MIN}px)))` : '0px',
                 ['--dock-panel-px' as string]: dockCol ? `${dockPanelW}px` : '0px',
                 ['--dock-right' as string]: `${dockRight}px`,
                 ['--dock-steps' as string]: `${dockSteps}px`,
