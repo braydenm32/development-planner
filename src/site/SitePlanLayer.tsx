@@ -9,7 +9,7 @@ import { addFeatures, removeFeature, updateOverlay, useSiteFeatures, useSiteStor
 import { useSiteWarnings } from './sync'
 import { FeatureSymbol, LiveDim, Tag } from './FeatureSymbol'
 import { snapPoints } from './pdfVector'
-import { snapToEdges, touchesBlock } from './traceSnap'
+import { snapToEdges, touchesBlock, tracedCanopy } from './traceSnap'
 import { useAerialLayer } from '../map/aerial'
 import { FREE_KEY } from '../pointer/snapping'
 
@@ -270,8 +270,9 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     const p = pts.length && typed ? (typedEnd(pts[pts.length - 1], s.p) ?? s.p) : s.p
     if (traceTool.type === 'tree') {
       if (!pts.length) return setPts([p])
-      const r = Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1])
-      const f = newFeature({ kind: 'point', at: pts[0] }, r > 0.2 ? { canopy: Math.round(r * 2 * 10) / 10 } : {})
+      // A typed width is the canopy across, not how far out the click lands (as for a side).
+      const canopy = tracedCanopy(pts[0], s.p, typed)
+      const f = newFeature({ kind: 'point', at: pts[0] }, canopy ? { canopy } : {})
       if (f) commitFeature(f)
       return
     }
