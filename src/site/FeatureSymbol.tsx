@@ -39,10 +39,11 @@ export function LiveDim({ a, b, text }: { a: Vec2; b: Vec2; text: string }) {
   )
 }
 
-/** Ticks along a fence, every `step` pixels, on its left. */
+/** Ticks along a fence, every `step` pixels along its length however short its pieces, on its left. */
 function ticks(pts: Vec2[], step: number, len: number): string {
   let d = ''
-  let carry = step / 2
+  let next = step / 2
+  let run = 0
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1]
     const b = pts[i]
@@ -50,12 +51,12 @@ function ticks(pts: Vec2[], step: number, len: number): string {
     if (L < 1e-6) continue
     const u: Vec2 = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]
     const n: Vec2 = [u[1], -u[0]]
-    for (let s = carry; s < L; s += step) {
+    for (; next < run + L; next += step) {
+      const s = next - run
       const p: Vec2 = [a[0] + u[0] * s, a[1] + u[1] * s]
       d += `M${p[0].toFixed(1)} ${p[1].toFixed(1)}l${(n[0] * len).toFixed(1)} ${(n[1] * len).toFixed(1)}`
-      carry = s + step - L
     }
-    if (carry < 0) carry = step / 2
+    run += L
   }
   return d
 }
