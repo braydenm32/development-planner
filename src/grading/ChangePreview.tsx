@@ -17,7 +17,7 @@ import { showToast } from '../safety/store'
 import { workAside } from '../plan/earthAway'
 import type { PlainColumn } from '../plan/earthAside'
 import { chooseEdge, edgeBack, type EdgeChange } from './edgePick'
-import { changeMade, changeRows, compareEdges, previewChange, type ChangeColumn } from './previewFigures'
+import { changeMade, changeRows, columnsFor, compareEdges, previewChange, type ChangeColumn, type Worked } from './previewFigures'
 import { failsCounter } from './balance'
 import { useFailsContext } from './countFails'
 import { useShowActions } from './showActions'
@@ -46,27 +46,28 @@ type Away = (done: (cols: ChangeColumn[] | null) => void) => (() => void) | null
 
 /**
  * Works the columns out a moment after the card opens (so it draws at once), again whenever the
- * plan changes: on the earthworks worker where there is one (src/plan/earthAside.ts), so the page
- * doesn't stop while each choice's ground is worked out, and otherwise here.
+ * plan or `key` changes: on the earthworks worker where there is one (src/plan/earthAside.ts), so
+ * the page doesn't stop while each choice's ground is worked out, and otherwise here. `key` is
+ * what the columns are of besides the plan (a painted area's new level).
  */
-function useColumns(open: boolean, plan: Plan, work: () => ChangeColumn[], away: Away): ChangeColumn[] | null {
-  const [cols, setCols] = useState<{ plan: Plan; cols: ChangeColumn[] } | null>(null)
+function useColumns(open: boolean, plan: Plan, work: () => ChangeColumn[], away: Away, key: unknown = null): ChangeColumn[] | null {
+  const [cols, setCols] = useState<Worked | null>(null)
   useEffect(() => {
     if (!open) return
     let off: (() => void) | null = null
-    const here = () => setCols({ plan, cols: work() })
+    const here = () => setCols({ plan, key, cols: work() })
     const t = setTimeout(() => {
-      off = away(got => (got ? setCols({ plan, cols: got }) : here()))
+      off = away(got => (got ? setCols({ plan, key, cols: got }) : here()))
       if (!off) here()
     }, 30)
     return () => {
       clearTimeout(t)
       off?.()
     }
-    // The columns follow the plan; `work` and `away` are made fresh each render from the same inputs.
+    // The columns follow the plan and the key; `work` and `away` are made fresh each render from those.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, plan])
-  return open && cols?.plan === plan ? cols.cols : null
+  }, [open, plan, key])
+  return columnsFor(cols, open, plan, key)
 }
 
 /** The page's own plan for each column the worker sent back. */
@@ -220,6 +221,7 @@ export function PaintedLevel({ g, live = g.plan, areaId }: { g: Ground; live?: P
   const [to, setTo] = useState<number | null>(null)
   const costs = useCosts(s => s.data)
   const ctx = useFailsContext(g.plan, g.survey, g.terrain, g.earth)
+  const rlIn = (p: Plan) => p.grading?.areas.find(a => a.id === areaId)?.rl
   const next = (rl: number): Plan =>
     g.plan.grading ? { ...g.plan, grading: { ...g.plan.grading, areas: g.plan.grading.areas.map(a => (a.id === areaId ? { ...a, rl } : a)) } } : g.plan
   const cols = useColumns(
@@ -237,6 +239,7 @@ export function PaintedLevel({ g, live = g.plan, areaId }: { g: Ground; live?: P
         ),
       )
     },
+    to,
   )
   const actions = useShowActions<HTMLDivElement>(to !== null && !!cols)
   if (!area) return null
@@ -256,7 +259,7 @@ export function PaintedLevel({ g, live = g.plan, areaId }: { g: Ground; live?: P
           {cols ? <ChangeTable cols={cols} picked="after" /> : <p className="muted small">Working out what would change…</p>}
           <div className="row cf-actions" ref={actions}>
             {cols && (
-              <button className="primary" onClick={() => (setTo(null), applyColumn(cols[1], `Level changed to RL ${to.toFixed(2)}.`))}>
+              <button className="primary" onClick={() => (setTo(null), applyColumn(cols[1], `Level changed to RL ${(rlIn(cols[1].plan) ?? to).toFixed(2)}.`))}>
                 Change the level
               </button>
             )}

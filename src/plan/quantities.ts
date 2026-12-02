@@ -491,7 +491,7 @@ function balustradesOf(plan: Plan, summaries: ReturnType<typeof levelSummaries>,
  */
 export function designQuantities(
   plan: Plan,
-  earth: (Pick<EarthworksResult, 'cut' | 'fill'> & { grid?: EarthworksResult['grid'] }) | null,
+  earth: (Pick<EarthworksResult, 'cut' | 'fill'> & Partial<Pick<EarthworksResult, 'grid' | 'disturbed'>>) | null,
   retaining: RetainingProfile[],
   implied: ImpliedTotals | null = null,
   /** The finished ground the retaining walls are measured against, for how high the decks stand; none, no balustrades. */
@@ -771,7 +771,7 @@ export function designQuantities(
     balustrades: finished ? balustradesOf(plan, summaries, finished) : null,
     roofs,
     outdoor,
-    earth: earth ? { cut: earth.cut, fill: earth.fill, net: earth.cut - earth.fill, topsoil: topsoilStrip(plan, earth.grid) } : null,
+    earth: earth ? { cut: earth.cut, fill: earth.fill, net: earth.cut - earth.fill, topsoil: topsoilStrip(plan, earth) } : null,
     retaining: retain,
     impliedRetaining: implied,
     outsideOpenings,

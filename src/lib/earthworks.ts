@@ -159,7 +159,12 @@ export interface EarthworksResult {
   maxFill: number
   /** Boundary edges (by index) where the earthworks run into the boundary. */
   boundaryEdges: number[]
+  /** The ground on the block the works move (m²): the nodes inside the boundary whose level changes by more than TOUCHED. */
+  disturbed: number
 }
+
+/** Ground this little changed (m) isn't disturbed: the grid's rounding. */
+export const TOUCHED = 0.005
 
 const FAR = 1e20
 
@@ -830,11 +835,13 @@ export function evaluateEarthworks(prep: PreparedEarthworks, shift = 0): Earthwo
   let fill = 0
   let maxCut = 0
   let maxFill = 0
+  let moved = 0
   const edges = new Set<number>()
   for (let k = 0; k < z.length; k++) {
     z[k] = designAt(prep, k, shift)
     if (!prep.inside[k]) continue
     const dz = z[k] - n.z[k]
+    if (Math.abs(dz) > TOUCHED) moved++
     if (dz < 0) {
       cut -= dz * a
       maxCut = Math.max(maxCut, -dz)
@@ -854,6 +861,7 @@ export function evaluateEarthworks(prep: PreparedEarthworks, shift = 0): Earthwo
     maxCut,
     maxFill,
     boundaryEdges: [...edges].sort((p, q) => p - q),
+    disturbed: moved * a,
   }
 }
 

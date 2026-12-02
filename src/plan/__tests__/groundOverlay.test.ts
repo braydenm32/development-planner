@@ -16,11 +16,10 @@ import {
   groundRange,
   groundUnder,
   isNear,
-  levelFloorRL,
   NEAR_HOUSE,
   nearShapes,
 } from '../groundOverlay'
-import { fromSite, toSite, type Placement, type Plan } from '../model'
+import { floorRL, fromSite, toSite, type Placement, type Plan } from '../model'
 import { addLevelAbove } from '../ops'
 import { garageFloor } from './fixtures'
 
@@ -252,18 +251,18 @@ describe('working it out once', () => {
     const { grid, survey } = site()
     const plan: Plan = { ...garageFloor(), placement: placement(83.15) }
     const { plan: two, id } = addLevelAbove(plan)
-    const rl = levelFloorRL(two, 'level_ground')
+    const rl = floorRL(two, 'level_ground')
     expect(rl).toBeCloseTo(83.15, 9)
     // An upper level's floor is the ground floor's plus its height above it.
-    expect(levelFloorRL(two, id)).toBeCloseTo(83.15 + 3, 9)
+    expect(floorRL(two, id)).toBeCloseTo(83.15 + 3, 9)
     const o = groundOverlay(grid, survey.boundary, rl)
     expect(groundOverlay(grid, survey.boundary, rl)).toBe(o)
     // Moving or turning the house, or drawing, leaves the floor level, so the same overlay is used.
     const moved: Plan = { ...two, placement: { ...two.placement, e: two.placement.e + 3, rotation: 12 }, walls: two.walls.slice(1) }
-    expect(groundOverlay(grid, survey.boundary, levelFloorRL(moved, 'level_ground'))).toBe(o)
+    expect(groundOverlay(grid, survey.boundary, floorRL(moved, 'level_ground'))).toBe(o)
     // Raising the floor, or a different level, works it out again.
     expect(groundOverlay(grid, survey.boundary, rl + 0.1)).not.toBe(o)
-    expect(groundOverlay(grid, survey.boundary, levelFloorRL(two, id)).rl).toBeCloseTo(86.15, 9)
+    expect(groundOverlay(grid, survey.boundary, floorRL(two, id)).rl).toBeCloseTo(86.15, 9)
     // Flipping back to a level seen a moment ago is instant.
     expect(groundOverlay(grid, survey.boundary, rl)).toBe(o)
     // A different survey (a new grid) starts again.

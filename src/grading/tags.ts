@@ -35,8 +35,9 @@ export function placeTags(lines: { A: Vec2; B: Vec2; height: number; implied?: b
     const dx = B[0] - A[0]
     const dy = B[1] - A[1]
     const l = Math.hypot(dx, dy) || 1
-    // The levelled ground is on the left of a→b on the site; on the screen (y down) that's the right.
-    const n: Vec2 = [-dy / l, dx / l]
+    // The levelled ground is on the left of a→b on the site. The plan is drawn turned but never
+    // mirrored, so it's on the left on the screen too: with y down, that's (dy, −dx).
+    const n: Vec2 = [dy / l, -dx / l]
     const box = (c: Vec2): Box => ({ x0: c[0] - w / 2 - 2, y0: c[1] - 12, x1: c[0] - w / 2 + total + 2, y1: c[1] + 12 })
     // Kept inside the part of the plan nothing covers, so Add and Dismiss are never under the
     // view buttons or off the screen (final check, problem 4): it slides along, away from its line a little.

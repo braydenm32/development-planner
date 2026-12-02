@@ -5,8 +5,8 @@ import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { onNaturalGround, roomFloorType } from '../plan/floorTypes'
 import { planarFaces, roomShape } from '../plan/geometry'
-import { floorVsGround, formatOffset, groundRange, groundUnder, levelFloorRL, NEAR_FADE, type GroundOverlay as Overlay, type WorksOverlay as Works } from '../plan/groundOverlay'
-import type { Plan, Room } from '../plan/model'
+import { floorVsGround, formatOffset, groundRange, groundUnder, NEAR_FADE, type GroundOverlay as Overlay, type WorksOverlay as Works } from '../plan/groundOverlay'
+import { floorRL, type Plan, type Room } from '../plan/model'
 
 const FILL = rgbCss(FILL_RGB)
 const CUT = rgbCss(CUT_RGB)
@@ -348,5 +348,5 @@ export function RoomGround({ plan, room, survey, terrain }: { plan: Plan; room: 
   }, [plan.walls, plan.placement, room, survey, terrain])
   if (!range) return null
   const kind = roomFloorType(plan, room) === 'framed' ? 'upper' : onNaturalGround(plan, room) ? 'piers' : 'slab'
-  return <p className="muted small">{groundUnder(range, levelFloorRL(plan, room.level), kind)}</p>
+  return <p className="muted small">{groundUnder(range, floorRL(plan, room.level), kind)}</p>
 }

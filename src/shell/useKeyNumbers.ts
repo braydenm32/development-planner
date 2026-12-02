@@ -8,7 +8,7 @@ import type { Terrain } from '../lib/terrain'
 import { balancingShift } from '../lib/earthworks'
 import { needsEngineer } from '../checks/engineer'
 import { boundaryCrossings } from '../grading/counted'
-import { balanceStatus } from '../grading/balanceStatus'
+import { balanceStatus, type BalanceKind } from '../grading/balanceStatus'
 import { balancedRL as balanceTo, boundarySides, buildingHeight, crossedBoundaries, levelSummaries, roomsTotal, roofAboveGround, type PlacementInfo } from '../plan/keyNumbers'
 import { housePadRL } from '../plan/platforms'
 import { floorRL, isRetaining, slabBedOf, sortedLevels, type Plan, type Roof } from '../plan/model'
@@ -48,6 +48,8 @@ export interface KeyNumbers {
     outOfBalance: boolean
     /** The earth left over is no more than the slab's own bed (slabBedOnly): said plainly, never as a warning. */
     bedOnly: boolean
+    /** How cut and fill stand (src/grading/balanceStatus.ts): about balanced, the slab's bed, or earth to take away or bring in. */
+    balance: BalanceKind
     /** The depth dug under a slab on ground (m). */
     slabBed: number
   } | null
@@ -144,6 +146,7 @@ export function useKeyNumbers(live: Plan, survey: Survey, terrain: Terrain, eart
             // A design that cuts or fills on purpose said so: the chip stays quiet. So does the slab's own bed.
             outOfBalance: !!status?.out,
             bedOnly,
+            balance: status!.kind,
             slabBed: slabBedOf(plan),
           }
         : null,

@@ -124,9 +124,6 @@ export interface Stroke {
   cells: Set<string>
 }
 
-/** The plan's grading, if it has any. */
-export const gradingOf = (plan: { grading?: Grading }): Grading | undefined => plan.grading
-
 /**
  * Grading after a stroke: painted squares join the area at the stroke's mode and level (a new one
  * if there's none), leaving any other area they were in, since a square has one level; an eraser

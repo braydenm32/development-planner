@@ -57,7 +57,7 @@ export function changeFacts(plan: Plan, survey: Survey, earth: Earth, costs: Cos
     cut: r.cut,
     fill: r.fill,
     net,
-    away: takeAwayVolume(net >= 0.05 ? net : 0, topsoilStrip(plan, r.grid)),
+    away: takeAwayVolume(net >= 0.05 ? net : 0, topsoilStrip(plan, r)),
     walls: drawn.length + implied.length,
     wallLength: drawn.reduce((t, w) => t + w.length, 0) + implied.reduce((t, w) => t + pathLength(w.path), 0),
     tallestWall: Math.max(0, ...drawn.map(w => w.maxHeight), ...implied.map(w => w.height)),
@@ -76,6 +76,17 @@ export interface ChangeColumn {
   /** It's the plan as it is. */
   now: boolean
 }
+
+/** Columns worked out, with the plan and the key (what else they're of, such as a painted area's new level) they were worked out for. */
+export interface Worked {
+  plan: Plan
+  key: unknown
+  cols: ChangeColumn[]
+}
+
+/** The columns to show: only those worked out for this plan and key; null while the right ones are worked out. */
+export const columnsFor = (worked: Worked | null, open: boolean, plan: Plan, key: unknown): ChangeColumn[] | null =>
+  open && worked?.plan === plan && Object.is(worked.key, key) ? worked.cols : null
 
 /** A change worked out: the plan as it is, and as it would be. */
 export function previewChange(plan: Plan, next: Plan, survey: Survey, terrain: Terrain, earth: Earth, costs: CostsData, fails?: CountFails): [ChangeColumn, ChangeColumn] {

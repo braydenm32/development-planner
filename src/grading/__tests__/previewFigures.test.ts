@@ -1,6 +1,7 @@
 // Before and after on Design › Ground › Levelling (NU-02, NU-06, FL-04, NU-07): the three edge
 // choices for the example's house pad side by side, each from the helpers the rest of the app
-// uses, and a painted area's new level before and after. Nothing changes the open plan.
+// uses, and a painted area's new level before and after, shown only for the level typed. Nothing
+// changes the open plan.
 
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
@@ -18,7 +19,7 @@ import { garageFloor } from '../../plan/__tests__/fixtures'
 import { earthFrom, earthInputs } from '../../plan/useEarthworks'
 import { readSite } from '../../safety/files'
 import { parseProjectFile } from '../../share/project'
-import { changeFacts, changeRows, compareEdges, previewChange } from '../previewFigures'
+import { changeFacts, changeRows, columnsFor, compareEdges, previewChange, type ChangeColumn } from '../previewFigures'
 import { impliedWalls } from '../implied'
 import { levelledThings } from '../things'
 import { earthworksCost } from '../verdict'
@@ -89,5 +90,22 @@ describe('the earthworks and walls cost', () => {
     const e = earthFrom(ground.grid, block.boundary, earthInputs(p, block))
     const est = estimate(quantitiesFor(p, block, ground, e), emptyCosts(), feeContextOf(p))
     expect(changeFacts(p, block, e, emptyCosts()).cost).toBeCloseTo(earthworksCost(est)!.total, 6)
+  })
+})
+
+describe('a painted area’s new level, typed again while its card is open', () => {
+  it('shows the columns only for the level they were worked out for', () => {
+    // The card's columns for RL 84.00, kept with the plan and that level.
+    const worked = { plan, key: 84, cols: [] as ChangeColumn[] }
+    expect(columnsFor(worked, true, plan, 84)).toBe(worked.cols)
+    // Another level typed in the same field: not the first level's figures (or its plan to save),
+    // but nothing until they're worked out again.
+    expect(columnsFor(worked, true, plan, 83.5)).toBeNull()
+    // Nor for another plan, or once the card is closed.
+    expect(columnsFor(worked, true, { ...plan }, 84)).toBeNull()
+    expect(columnsFor(worked, false, plan, 84)).toBeNull()
+    // The edge choices' columns are of the plan alone.
+    const edges = { plan, key: null, cols: worked.cols }
+    expect(columnsFor(edges, true, plan, null)).toBe(edges.cols)
   })
 })

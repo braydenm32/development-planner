@@ -3,6 +3,7 @@
 // which way the ground falls. Everything here is a concept; the labels say so.
 
 import { useMemo } from 'react'
+import { isLevel } from '../components/siteWords'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
@@ -43,7 +44,7 @@ function Layer({ plan, survey, terrain, S, k }: Props) {
   const corners = houseCorners(plan, survey)
   // How far the house reaches downhill of its middle, so the arrow starts a metre past its wall.
   const reach = corners.reduce((m, c) => Math.max(m, (c[0] - report.centre[0]) * dir[0] + (c[1] - report.centre[1]) * dir[1]), 0) + 1
-  const level = terrain.stats.maxSlopePct < 0.05
+  const level = isLevel(terrain.stats)
   const a0: Vec2 = [report.centre[0] + dir[0] * reach, report.centre[1] + dir[1] * reach]
   const a1: Vec2 = [a0[0] + dir[0] * ARROW_M, a0[1] + dir[1] * ARROW_M]
   const arrow = (from: Vec2, to: Vec2) => {

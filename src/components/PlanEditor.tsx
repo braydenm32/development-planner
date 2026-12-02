@@ -6,12 +6,13 @@ import { planTurn, upBearing } from '../lib/orientation'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { buildingOutline, closestOnSegment, faceAround, planarFaces, roomShape, wallPolygons, type Face } from '../plan/geometry'
-import { cornerOffsets, floorVsGround, groundAtPlan, groundOverlay, isNear, levelFloorRL, NEAR_FADE, NEAR_HOUSE, nearRings, nearShapes, tintIsWorks, worksOverlay, type NearShapes } from '../plan/groundOverlay'
+import { cornerOffsets, floorVsGround, groundAtPlan, groundOverlay, isNear, NEAR_FADE, NEAR_HOUSE, nearRings, nearShapes, tintIsWorks, worksOverlay, type NearShapes } from '../plan/groundOverlay'
 import { fitFurniture, furnitureContains, furnitureName, furnitureSymbol, furnitureToPlan, isHanded, mirrorFurniture, newFurniture, normDeg, snapRotation, wallClearances } from '../plan/furniture'
 import { newAreaFields } from '../plan/areaLevel'
 import {
   areaKind,
   areaTopRL,
+  floorRL,
   fromSite,
   houseWalls,
   isRetaining,
@@ -563,7 +564,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   )
   const isLowest = sortedLevels(plan)[0]?.id === level
   // This floor against the natural ground: worked out again only when the floor level or the survey changes.
-  const floorRL = levelFloorRL(plan, level)
+  const levelRL = floorRL(plan, level)
   // Before the house has a wall there's no floor to compare the ground with: the block shows as surveyed,
   // not tinted in the cut and fill colours as if all of it were to be dug or filled (NU-21).
   const houseless = !plan.walls.some(w => !isRetaining(w))
@@ -572,7 +573,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   // the floor against the ground over the whole block (which reads as cut far past the batters).
   const worksOn = !!(worksTab && showGround && earth && earth.result.cut + earth.result.fill > 0.01)
   // The floor's tint is only worked out where it's drawn: not under the cut and fill's own.
-  const ground = useMemo(() => (groundOn && !worksOn ? groundOverlay(terrain.grid, survey.boundary, floorRL) : null), [groundOn, worksOn, terrain, survey, floorRL])
+  const ground = useMemo(() => (groundOn && !worksOn ? groundOverlay(terrain.grid, survey.boundary, levelRL) : null), [groundOn, worksOn, terrain, survey, levelRL])
   const furniture = useMemo(() => plan.furniture.filter(f => f.level === level), [plan.furniture, level])
   const wallOutlines = useMemo(() => [...polys.values()], [polys])
   // What Measure and Sketch snap to besides: the faces of the walls and their corners (src/pointer/faceSnap.ts).
@@ -3186,9 +3187,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const drawn = tool === 'wall' ? chain : []
     if (drawn.length) {
       const end = cursor && typedEnd(drawn[drawn.length - 1], cursor.p)
-      return { pts: end ? [...drawn, end] : drawn, closed: false, atPointer: !!end, rl: floorRL }
+      return { pts: end ? [...drawn, end] : drawn, closed: false, atPointer: !!end, rl: levelRL }
     }
-    if ((dragKind === 'wall' || dragKind === 'joint') && selWall) return { pts: [selWall.a, selWall.b], closed: false, atPointer: false, rl: floorRL }
+    if ((dragKind === 'wall' || dragKind === 'joint') && selWall) return { pts: [selWall.a, selWall.b], closed: false, atPointer: false, rl: levelRL }
     const a = dragKind === 'areaVertex' && !group && selection?.type === 'area' ? plan.areas.find(x => x.id === selection.id) : undefined
     return a && built(areaKind(a)) ? { pts: a.pts, closed: true, atPointer: false, rl: areaTopRL(plan, a) } : null
   })()
@@ -3631,7 +3632,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           <div className="ground-pin" role="status">
             <div className="ground-pin-tip">
               <b>Ground RL {pinGround.toFixed(2)}</b>
-              {!noFloor && <span>{floorVsGround(pinGround, floorRL, isLowest)}</span>}
+              {!noFloor && <span>{floorVsGround(pinGround, levelRL, isLowest)}</span>}
             </div>
             <i className="ground-pin-dot" aria-hidden="true" />
           </div>
@@ -3639,7 +3640,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       )}
       {/* On a phone, and anywhere nothing can be drawn (a shared view), the chip picks the floor to look at. */}
       {noFloor ? null : touch?.phone || viewOnly ? (
-        <PhoneLevelChip plan={plan} level={level} rl={floorRL} />
+        <PhoneLevelChip plan={plan} level={level} rl={levelRL} />
       ) : (
         <LevelMenu rows={levelMenu} action={viewOnly || !grounded.has(level) ? undefined : flow.chipAction} />
       )}
@@ -3682,7 +3683,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       {/* A phone's View of a plan with nothing drawn: where drawing is easier, and the way to Edit (PH-28). */}
       {frame && viewOnly && touch?.phone && !site.active && inDesign && !askingStreet && <EmptyPlanCard plan={plan} />}
       <div className="readout plan-status">
-        {probeGround !== null && <GroundReadout ground={probeGround} floor={noFloor ? null : floorRL} lowest={isLowest} />}
+        {probeGround !== null && <GroundReadout ground={probeGround} floor={noFloor ? null : levelRL} lowest={isLowest} />}
         {site.notice || notice ? (
           <span className={`notice${site.notice && site.noticeOk ? ' ok' : ''}`}>{site.notice || notice}</span>
         ) : (

@@ -10,6 +10,13 @@ import { BULKING, TOPSOIL_STRIP } from '../builderDefaults'
 import { disturbedArea, takeAwayVolume, topsoilDepth, topsoilStrip, type Topsoil } from '../topsoil'
 import type { DesignQuantities } from '../quantities'
 import { takeAwayText } from '../../grading/balanceStatus'
+import { parseDxf } from '../../lib/dxf'
+import { analyzeLayers, buildSurvey, guessRoles } from '../../lib/survey'
+import { buildTerrain } from '../../lib/terrain'
+import { planeSurvey } from '../../lib/__tests__/fixtures'
+import { designQuantities } from '../quantities'
+import { earthFrom, earthInputs } from '../useEarthworks'
+import { garageFloor } from './fixtures'
 
 /** A 10 × 10 node grid, 1 m apart, flat at 10, with the middle 4 × 4 nodes dug down 0.5 m. */
 function dug(): Heightfield {
@@ -25,25 +32,50 @@ describe('the topsoil strip', () => {
   it('comes off only the ground the works disturb, 100 mm deep by default', () => {
     expect(TOPSOIL_STRIP).toBe(0.1)
     expect(disturbedArea(dug())).toBe(16)
-    expect(topsoilStrip({}, dug())).toEqual({ depth: 0.1, area: 16, volume: 16 * 0.1, away: false })
+    expect(topsoilStrip({}, { grid: dug() })).toEqual({ depth: 0.1, area: 16, volume: 16 * 0.1, away: false })
     expect(topsoilDepth({ earthworks: { margin: 1, cutBatter: 2, fillBatter: 2, subfloor: 0.4, topsoil: 0.15 } })).toBe(0.15)
   })
 
   it('is nothing with a depth of 0, or on untouched ground', () => {
-    expect(topsoilStrip({ earthworks: { margin: 1, cutBatter: 2, fillBatter: 2, subfloor: 0.4, topsoil: 0 } }, dug())).toBeNull()
+    expect(topsoilStrip({ earthworks: { margin: 1, cutBatter: 2, fillBatter: 2, subfloor: 0.4, topsoil: 0 } }, { grid: dug() })).toBeNull()
     const flat = new Heightfield(0, 0, 1, 2, 2, new Float32Array(4))
     flat.natural = new Heightfield(0, 0, 1, 2, 2, new Float32Array(4))
-    expect(topsoilStrip({}, flat)).toBeNull()
+    expect(topsoilStrip({}, { grid: flat })).toBeNull()
   })
 
   it('joins the earth to take away only when it’s carted away', () => {
-    const kept = topsoilStrip({}, dug())
+    const kept = topsoilStrip({}, { grid: dug() })
     const away = { ...kept!, away: true }
     expect(takeAwayVolume(6, kept)).toBe(6)
     expect(takeAwayVolume(6, away)).toBeCloseTo(7.6)
     expect(takeAwayVolume(-3, away)).toBeCloseTo(1.6)
     // Loose, in 10 m³ trucks: 7.6 m³ in the ground is 9.5 m³ loose, one truck.
     expect(takeAwayText(7.6, 6, away)).toBe('9.5 m³ loose (7.6 m³ in the ground), about one truckload of 10 m³: 6.0 m³ left over and 1.6 m³ of topsoil')
+  })
+})
+
+describe('the topsoil strip on a real block', () => {
+  // The made-up house about 2 m in from the east boundary: its cut batters run past it, where the
+  // finished ground is worked out too (so the edge follows it) but nothing is stripped.
+  const doc = parseDxf(planeSurvey())
+  const survey = buildSurvey(doc, guessRoles(analyzeLayers(doc)))
+  const terrain = buildTerrain(survey)
+  const plan = { ...garageFloor(), placement: { e: 1010, n: 1012, rotation: 0, ffl: 84 } }
+  const earth = earthFrom(terrain.grid, survey.boundary, earthInputs(plan, survey))
+
+  it('comes off the ground on the block only, as the volumes are counted', () => {
+    const { grid, disturbed } = earth.result
+    // Past the boundary the ground moves too, but it's the neighbour's.
+    expect(disturbedArea(grid)).toBeCloseTo(342.25, 2)
+    expect(disturbed).toBeCloseTo(279.5, 2)
+    const soil = topsoilStrip(plan, earth.result)!
+    expect(soil.area).toBeCloseTo(279.5, 2)
+    expect(soil.volume).toBeCloseTo(27.95, 2)
+  })
+
+  it('prices the strip on that ground in the estimate', () => {
+    const e = estimate(designQuantities(plan, earth.result, []), emptyCosts())
+    expect(e.lines.find(l => l.id === 'topsoil')!.qty).toBeCloseTo(279.5, 2)
   })
 })
 

@@ -1,27 +1,20 @@
 // The grading brush's part of Design › Ground › Levelling: Cut, Fill or the eraser, the level and the
-// brush size; the painted areas with their own cut and fill; the suggested retaining walls; and the
-// walls the cut and fill imply (vertical edges).
+// brush size, and the painted areas with their own cut and fill.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Num, Select } from '../components/fields'
-import type { Survey } from '../lib/survey'
 import { AREA_KINDS, areaKind, type Plan } from '../plan/model'
 import { showToast } from '../safety/store'
 import { levelByTyping, type TypedShape } from './typedLevel'
 import { housePadRL } from '../plan/platforms'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
-import { addSuggestion, dismissWall } from './actions'
-import { impliedWalls } from './implied'
 import { areaM2, areaName, BRUSH_MAX, BRUSH_MIN, type BrushMode, type GradeArea, type GradeMode } from './model'
 import { ownVolumes } from './ownVolumes'
 import { beginBrush, BRUSH_KEY, setBrushLevel, setBrushMode, setBrushRadius, startLevelPick, stopBrush, stopLevelPick, useBrush } from './store'
-import { ENGINEER_NOTE, pathLength } from './suggest'
-import { undismissAll } from './walls'
-import { brushNow, sideOf, useSuggestions } from './words'
+import { brushNow } from './words'
 import { forTouch } from '../phone/words'
 import { usePhone } from '../phone/device'
-import { goGround } from '../shell/parts'
 
 const MODES: { id: BrushMode; label: string }[] = [
   { id: 'cut', label: 'Cut' },
@@ -237,105 +230,5 @@ export function LevelByTyping({ plan }: { plan: Plan }) {
         </div>
       </div>
     </details>
-  )
-}
-
-/** The suggested retaining walls, each with why, Add and Dismiss (listed with Add and Dismiss on Design › Ground › Retaining walls). */
-export function SuggestedWalls({ plan, survey, earth }: { plan: Plan; survey: Survey; earth: Earth | null }) {
-  const suggestions = useSuggestions(plan, survey, earth)
-  const dismissed = plan.grading?.dismissed?.length ?? 0
-  return (
-    <section className="grade-panel" aria-label="Suggested retaining walls">
-      {suggestions.length ? (
-        <>
-          <p className="muted small explain">Where a wall would do better than a batter, dashed on the plan. Add makes it a real retaining wall; Undo takes it back.</p>
-          <ol className="grade-list">
-            {suggestions.map((s, n) => (
-              <li key={s.key}>
-                <div className="head">
-                  <span className="n">{n + 1}</span>
-                  <strong>{s.why}.</strong>
-                </div>
-                {s.engineer && <span className="small eng">{ENGINEER_NOTE}</span>}
-                <div className="actions">
-                  <button className="secondary" onClick={() => addSuggestion(s, survey, earth?.prep.natural ?? null)}>
-                    Add wall
-                  </button>
-                  <button className="link" onClick={() => dismissWall(s, survey.origin)}>
-                    Dismiss
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </>
-      ) : (
-        <p className="muted small">{earth && earth.platforms.length ? 'None: every batter has room, clear of the boundary.' : 'Once there is a house pad or painted ground, any walls the batters need show here.'}</p>
-      )}
-      {dismissed > 0 && (
-        <button className="link" onClick={() => usePlan.getState().commit(undismissAll)}>
-          Show {dismissed} dismissed suggestion{dismissed > 1 ? 's' : ''} again
-        </button>
-      )}
-    </section>
-  )
-}
-
-/**
- * The walls the cut and fill imply (vertical edges, ./implied.ts): with the slopes set to Retaining
- * wall they're walls someone has to build, drawn or not. Each has Add as retaining wall.
- */
-export function ImpliedWalls({ survey, earth }: { survey: Survey; earth: Earth | null }) {
-  const walls = impliedWalls(survey, earth)
-  if (!walls.length) return null
-  const tall = Math.max(...walls.map(w => w.height))
-  // The steps between the house's own pads are walls whatever the slopes are; the rest are vertical edges of the cut and fill.
-  const steps = walls.filter(w => w.step).length
-  const kinds = new Set(walls.filter(w => !w.step).map(w => w.kind))
-  const which = kinds.size > 1 ? 'Cut and fill slopes are' : kinds.has('cut') ? 'Cut slopes are' : 'Fill slopes are'
-  const because = [
-    ...(steps ? [`The house steps between ${steps === 1 ? 'two floor levels' : 'floor levels'} that both sit on the ground`] : []),
-    ...(kinds.size ? [`${steps ? which.toLowerCase() : which} set to Retaining wall`] : []),
-  ].join(', and ')
-  return (
-    <section className="grade-implied" aria-label="Implied retaining walls">
-      <p className="notice small">
-        {because}, so {walls.length === 1 ? (steps ? 'the step is a wall' : 'one vertical edge is a wall') : `${walls.length} vertical edges are walls`} someone has to build, up to{' '}
-        {tall.toFixed(2)} m high (dashed on the plan).{' '}{walls.length === 1 ? 'It counts in Retained, the engineer count, Checks and Costs as an implied wall.' : 'They count in Retained, the engineer count, Checks and Costs as implied walls.'}
-      </p>
-      <ol className="grade-list">
-        {walls.map((s, n) => (
-          <li key={s.key}>
-            <div className="head">
-              <span className="n implied">{n + 1}</span>
-              <strong>
-                {s.step ? 'Step between floor levels' : `Implied wall, ${sideOf(s)} side`} · {pathLength(s.path).toFixed(1)} m
-              </strong>
-              <span className={s.engineer ? 'warn-text' : 'muted'}>{s.height.toFixed(2)} m</span>
-            </div>
-            {s.engineer && <span className="small eng">{ENGINEER_NOTE}</span>}
-            <div className="actions">
-              <button className="secondary" onClick={() => addSuggestion(s, survey, earth?.prep.natural ?? null)}>
-                Add as retaining wall
-              </button>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </section>
-  )
-}
-
-/** On Design › Ground › Retaining walls: how many walls are suggested (dashed on the plan), and where to add them. */
-export function SuggestionsNote({ plan, survey, earth }: { plan: Plan; survey: Survey; earth: Earth | null }) {
-  const n = useSuggestions(plan, survey, earth).length
-  if (!n) return null
-  return (
-    <p className="muted small">
-      {n === 1 ? 'One wall is' : `${n} walls are`} suggested where the batters need one, dashed on the plan with Add beside {n === 1 ? 'it' : 'each'}.{' '}
-      <button className="link" onClick={() => goGround('levelling')}>
-        See why
-      </button>
-    </p>
   )
 }

@@ -282,25 +282,10 @@
 .grade-list .sw.fill {
   background: var(--grade-fill);
 }
-.grade-list .n {
-  flex: none;
-  min-width: 18px;
-  height: 18px;
-  border: 1px solid var(--grade-amber);
-  border-radius: 3px;
-  color: var(--grade-amber);
-  font-size: 11px;
-  font-weight: 600;
-  text-align: center;
-  line-height: 16px;
-}
 .grade-list .actions {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-}
-.grade-list .eng {
-  color: var(--grade-amber);
 }
 
 /* ---- Earthworks › Ground: what's levelled, its totals, then folds ---- */
@@ -421,23 +406,6 @@
 }
 .cf-how p {
   margin: 0;
-}
-
-.grade-implied {
-  --grade-ink: #16181b;
-  --grade-line: #e1e4e7;
-  --grade-amber: #a85f00;
-  --grade-r: 3px;
-  display: grid;
-  gap: 8px;
-  margin: 8px 0;
-}
-.grade-implied p {
-  margin: 0;
-}
-.grade-list .n.implied {
-  border-color: var(--grade-ink);
-  color: var(--grade-ink);
 }
 
 /* Earthworks › Place: a line for each level, read only (its floor, how it's built, its step, the ground under it). */

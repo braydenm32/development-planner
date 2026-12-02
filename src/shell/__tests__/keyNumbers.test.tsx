@@ -249,6 +249,7 @@ describe('cut, fill and Out of balance', () => {
     const earth = earthOf(plan, survey, terrain)
     const e = numbersOf(plan, survey, terrain, earth).earth!
     expect(e.bedOnly).toBe(true)
+    expect(e.balance).toBe('bed')
     expect(e.outOfBalance).toBe(false)
     expect(outOfBalance(plan, earth.prep)).toBe(false)
     const html = strip(numbersOf(plan, survey, terrain, earth))
@@ -278,6 +279,7 @@ describe('cut, fill and Out of balance', () => {
     const n = numbersOf(low, survey, terrain, earth)
     const e = n.earth!
     expect(e.bedOnly).toBe(false)
+    expect(e.balance).toBe('away')
     expect(e.outOfBalance).toBe(true)
     expect(outOfBalance(low, earth.prep)).toBe(true)
     expect(Math.abs(e.balancedRL! - (groundAtCentre + 0.3))).toBeLessThan(0.02)
@@ -296,6 +298,7 @@ describe('cut, fill and Out of balance', () => {
     const earth2 = earthOf(after, survey, terrain)
     const n2 = numbersOf(after, survey, terrain, earth2)
     expect(n2.earth!.outOfBalance).toBe(false)
+    expect(n2.earth!.balance).toBe('balanced')
     expect(Math.abs(n2.earth!.net)).toBeLessThan(0.01 * (n2.earth!.cut + n2.earth!.fill) + 0.5)
     const text2 = words(strip(n2))
     expect(text2).not.toContain('Out of balance')

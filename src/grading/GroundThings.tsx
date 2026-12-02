@@ -61,6 +61,7 @@ const FIXED: Partial<Record<LevelledThing['kind'], string>> = {
   piers: 'Dug down under the floor only',
   driveway: 'Built to its own levels',
   piece: 'Dug straight down',
+  surround: 'Level with the pool’s top edge, then sloping back to the natural ground',
   bench: 'Held by its retaining wall (Design › Ground › Retaining walls)',
 }
 
@@ -102,7 +103,7 @@ function ThingRow({ plan, live, survey, terrain, earth, t }: { plan: Plan; live:
               ). Not counted in the checks.
             </>
           )}
-          {t.kind === 'piece' && '. Not counted in the earthworks checks: a pool is assessed under its own rules.'}
+          {(t.kind === 'piece' || t.kind === 'surround') && '. Not counted in the earthworks checks: a pool is assessed under its own rules.'}
         </p>
       )}
       {painted && (
@@ -155,7 +156,7 @@ export function GroundThings({ plan, live = plan, survey, terrain, earth, updati
   const net = cut - fill
   const status = useMemo(() => balanceStatus(plan, earth.prep, r), [plan, earth, r])
   const ew = earthworksOf(live)
-  const soil = useMemo(() => topsoilStrip(plan, r.grid), [plan, r.grid])
+  const soil = useMemo(() => topsoilStrip(plan, r), [plan, r])
   const deepest = useMemo(() => deepestCutFill(plan, survey, earth), [plan, survey, earth])
   const away = takeAwayVolume(net >= 0.05 ? net : 0, soil)
   return (

@@ -4,8 +4,9 @@
 import { describe, expect, it } from 'vitest'
 import { digWords } from '../../plan/floorLevel'
 import { earthworksCost, earthworksVerdict, floorResultLines } from '../verdict'
+import type { BalanceKind } from '../balanceStatus'
 
-const earth = (over: Partial<{ cut: number; fill: number; net: number; outOfBalance: boolean; bedOnly: boolean }> = {}) => ({
+const earth = (over: Partial<{ cut: number; fill: number; net: number; outOfBalance: boolean; bedOnly: boolean; balance: BalanceKind }> = {}) => ({
   cut: 48.8,
   fill: 48.4,
   net: 0.4,
@@ -15,6 +16,7 @@ const earth = (over: Partial<{ cut: number; fill: number; net: number; outOfBala
   balancedRL: 45.2,
   outOfBalance: false,
   bedOnly: false,
+  balance: 'balanced' as BalanceKind,
   slabBed: 0.1,
   ...over,
 })
@@ -28,6 +30,16 @@ describe('the earthworks verdict', () => {
       issues: [],
     })
     expect(earthworksVerdict({ earth: earth({ net: 0.01 }), retaining: null, batters: null })!.text).toBe('Looks OK: balanced, no retaining wall over 600 mm, nothing past the boundary.')
+  })
+
+  it('calls a little left over about balanced, and only earth kept on purpose as meant', () => {
+    // Cut 200, fill 191 m³: within the tolerance (5% of the larger), with nothing ticked.
+    const about = earthworksVerdict({ earth: earth({ cut: 200, fill: 191, net: 9, balance: 'balanced' }), retaining: null, batters: null })!
+    expect(about.text).toBe('Looks OK: about balanced, 9.0 m³ left over, no retaining wall over 600 mm, nothing past the boundary.')
+    expect(earthworksVerdict({ earth: earth({ cut: 191, fill: 200, net: -9, balance: 'balanced' }), retaining: null, batters: null })!.text).toMatch(/^Looks OK: about balanced, 9\.0 m³ short,/)
+    // "I mean to take earth away" ticked: out of balance on purpose.
+    const meant = earthworksVerdict({ earth: earth({ cut: 236.7, fill: 200, net: 36.7, balance: 'away' }), retaining: null, batters: null })!
+    expect(meant.text).toBe('Looks OK: 36.7 m³ to take away, as you meant, no retaining wall over 600 mm, nothing past the boundary.')
   })
 
   it('lists what needs attention', () => {
