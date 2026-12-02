@@ -77,4 +77,8 @@ export const PRICE_SOURCES: { label: string; url: string }[] = [
   { label: 'Gyprock 2400 x 1200 x 10 mm plasterboard (Bunnings)', url: 'https://www.bunnings.com.au/gyprock-csr-2400-x-1200-x-10mm-2-88sqm-plasterboard-re_p0731415' },
   { label: 'Gyprock Aquachek 2400 x 1200 x 10 mm wet-area plasterboard (Bunnings Trade)', url: 'https://trade.bunnings.com.au/gyprock-csr-2400-x-1200-x-10mm-2-88sqm-aquachek-plasterboard-re_p0730710' },
   { label: 'Built-in wardrobe costs, NSW (TheQuoteYard)', url: 'https://www.thequoteyard.com.au/services/built-in-wardrobe-cost-nsw' },
+  { label: 'Tiling costs, Sydney (What’s the Damage)', url: 'https://whatsthedamage.com.au/tiling-cost-sydney/' },
+  { label: 'Bathroom renovation costs (What’s the Damage)', url: 'https://whatsthedamage.com.au/bathroom-renovation-cost/' },
+  { label: 'The cost of replacing bathroom taps in Australia (ArchiPro, 2022)', url: 'https://archipro.com.au/article/the-cost-of-replacing-bathroom-taps-in-australia' },
+  { label: 'Milena SOLO 45 L poly laundry trough and cabinet (Bunnings)', url: 'https://www.bunnings.com.au/milena-solo-45l-poly-laundry-trough-and-poly-cabinet_p5142378' },
 ]
