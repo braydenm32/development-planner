@@ -123,6 +123,48 @@ describe('saving projects to the cloud', () => {
     expect((await (await s.fetch('/api/projects/p_big')).json()).project.records['site-files']).toEqual(href)
   }, 30_000)
 
+  it('leaves no part in KV when the blob is tidied away while a part comes in, and says where to carry on', async () => {
+    const s = await signedIn()
+    const huge = JSON.stringify('y'.repeat(PART_MAX + 5))
+    const h = hashOf(huge)
+    const bytes = new TextEncoder().encode(huge)
+    const put = (part: number) => s.fetch(`/api/blobs/${h}/${part}?parts=2&size=${bytes.length}`, { method: 'PUT', headers: { [CSRF_HEADER]: '1' }, body: bytes.slice(part * PART_MAX, (part + 1) * PART_MAX) })
+    const kv = s.env.BLOBS
+    const kvPut = kv.put
+    /** Run `meanwhile` as part 1 lands in KV, before the row is moved on: a slow upload, and something else in between. */
+    const whilePartLands = (meanwhile: () => Promise<unknown>) => {
+      kv.put = async (key, value) => {
+        await kvPut(key, value)
+        kv.put = kvPut
+        await meanwhile()
+      }
+    }
+    const user = (s.env.DB.sqlite.prepare('SELECT id FROM users').get() as { id: string }).id
+    const keys = () => [...kv.map.keys()].filter(k => k.includes(h)).sort()
+
+    // Part 1 comes in over an hour after part 0, and a save by the same person tidies the blob away meanwhile.
+    expect((await put(0)).status).toBe(200)
+    s.clock.now += GRACE_MS + 1000
+    whilePartLands(() => commit(s, 'p_other', { base: 0, meta: meta('Other'), records: {} }))
+    const lost = await put(1)
+    expect(lost.status).toBe(409)
+    expect(await lost.json()).toMatchObject({ error: 'part-order', next: 0 })
+    expect(s.env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM blobs').get()).toEqual({ n: 0 })
+    expect(keys()).toEqual([])
+    // The app starts again from part 0, as told, and the blob goes in whole.
+    expect((await put(0)).status).toBe(200)
+    expect(await (await put(1)).json()).toEqual({ next: 2, complete: true })
+    expect(keys()).toEqual([`b:${user}:${h}:0`, `b:${user}:${h}:1`])
+
+    // Another upload of the same blob finishing first: this one says it's whole too.
+    s.env.DB.sqlite.prepare('UPDATE blobs SET got = 1 WHERE hash = ?').run(h)
+    whilePartLands(async () => s.env.DB.sqlite.prepare('UPDATE blobs SET got = 2 WHERE hash = ?').run(h))
+    const raced = await put(1)
+    expect(raced.status).toBe(200)
+    expect(await raced.json()).toEqual({ next: 2, complete: true })
+    expect((await read(s, h, 0)).length + (await read(s, h, 1)).length).toBe(bytes.length)
+  }, 30_000)
+
   it('refuses a part that is longer or shorter than it said', async () => {
     const s = await signedIn()
     const h = hashOf('"abc"')

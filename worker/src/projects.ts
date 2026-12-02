@@ -272,7 +272,22 @@ export async function putBlob(env: Env, req: Request, user: string, hash: string
       await env.BLOBS.delete(kvKey(user, hash, part))
       throw full(env)
     }
-  } else await env.DB.prepare('UPDATE blobs SET got = ?, used = ? WHERE user_id = ? AND hash = ? AND got = ?').bind(part + 1, now, user, hash, part).run()
+  } else {
+    const res = await env.DB.prepare('UPDATE blobs SET got = ?, used = ? WHERE user_id = ? AND hash = ? AND got = ?').bind(part + 1, now, user, hash, part).run()
+    if (!res.meta.changes) {
+      // The row moved on while this part came in: say where the upload is now.
+      const again = await env.DB.prepare('SELECT got FROM blobs WHERE user_id = ? AND hash = ?').bind(user, hash).first<{ got: number }>()
+      if (!again) {
+        // Tidied away meanwhile: nothing names this part, so it goes too, and the upload starts again.
+        await env.BLOBS.delete(kvKey(user, hash, part))
+        throw new HttpError(409, 'part-order', 'Upload part 0 first.', { next: 0 })
+      }
+      // Another upload of this blob got past this part first.
+      if (again.got > part) return json({ next: again.got, complete: again.got >= parts })
+      // Or started it again: this part is written over when the upload gets back to it.
+      throw new HttpError(409, 'part-order', `Upload part ${again.got} first.`, { next: again.got })
+    }
+  }
   return json({ next: part + 1, complete: part + 1 >= parts })
 }
 
