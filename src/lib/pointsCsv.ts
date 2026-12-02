@@ -38,6 +38,8 @@ const BOUNDARY_CODE = /^(bdy|boundary|bndry|lot|lotbdy|title|cadastral|prop(erty
 
 const isNum = (s: string) => s.trim() !== '' && Number.isFinite(Number(s.trim().replace(/,/g, '')))
 const num = (s: string) => Number(s.trim())
+/** The most columns in any row. A loop, not Math.max(...): a spread of 100,000+ rows overflows the stack. */
+const widthOf = (rows: string[][]) => rows.reduce((m, r) => Math.max(m, r.length), 0)
 
 function splitLine(line: string, delimiter: string): string[] {
   if (delimiter === ' ') return line.trim().split(/\s+/)
@@ -67,7 +69,7 @@ export function readTable(text: string): PointsTable {
   const has = (d: string) => sample.filter(l => l.includes(d)).length >= Math.ceil(sample.length / 2)
   const delimiter = has('\t') ? '\t' : has(';') ? ';' : has(',') ? ',' : ' '
   const rows = lines.map(l => splitLine(l, delimiter))
-  const width = Math.max(...rows.map(r => r.length))
+  const width = widthOf(rows)
   if (width < 3) throw new Error('Spot levels need at least three columns: easting, northing and RL.')
   // A header has words and no more than a couple of numbers.
   const first = rows[0]
@@ -87,8 +89,12 @@ function columnStats(rows: string[][], c: number) {
   const vals = rows.map(r => r[c] ?? '').filter(v => v !== '')
   const numeric = vals.filter(isNum).map(v => num(v.replace(/,/g, '')))
   const isNumeric = vals.length > 0 && numeric.length >= vals.length * 0.9
-  const min = Math.min(...numeric)
-  const max = Math.max(...numeric)
+  let min = Infinity
+  let max = -Infinity
+  for (const v of numeric) {
+    if (v < min) min = v
+    if (v > max) max = v
+  }
   const ints = isNumeric && numeric.every(Number.isInteger)
   const unique = new Set(numeric).size === numeric.length
   const median = numeric.length ? [...numeric].sort((a, b) => a - b)[numeric.length >> 1] : 0
@@ -100,7 +106,7 @@ export function looksLikePoints(text: string): boolean {
   try {
     const t = readTable(text)
     const body = t.rows.slice(t.header ? 1 : 0)
-    return body.length > 0 && Array.from({ length: Math.max(...t.rows.map(r => r.length)) }, (_, c) => columnStats(body, c)).filter(s => s.isNumeric).length >= 3
+    return body.length > 0 && Array.from({ length: widthOf(t.rows) }, (_, c) => columnStats(body, c)).filter(s => s.isNumeric).length >= 3
   } catch {
     return false
   }
@@ -108,7 +114,7 @@ export function looksLikePoints(text: string): boolean {
 
 /** Which column is which: from header names, else guessed from the values. `sure` is false when the person should confirm. */
 export function guessColumns(table: PointsTable): ColumnGuess {
-  const width = Math.max(...table.rows.map(r => r.length))
+  const width = widthOf(table.rows)
   const body = table.rows.slice(table.header ? 1 : 0)
   const roles: ColumnRole[] = Array(width).fill('skip')
   if (table.header) {
@@ -233,7 +239,7 @@ export function readPointsCsv(name: string, text: string, confirmed?: { roles: C
   // Easting, northing and RL are three columns of numbers. With fewer, no choice in the columns
   // step could ever be used: say the file is the problem instead of asking.
   const body = table.rows.slice(table.header ? 1 : 0)
-  const width = Math.max(...table.rows.map(r => r.length))
+  const width = widthOf(table.rows)
   const numeric = Array.from({ length: width }, (_, c) => columnStats(body, c)).filter(s => s.isNumeric).length
   if (numeric < 3) {
     const found = !body.length ? 'it has a heading row and nothing under it' : numeric === 0 ? 'none of its columns are numbers' : `only ${numeric} of its columns ${numeric === 1 ? 'is' : 'are'} numbers`
