@@ -425,7 +425,7 @@ export async function deleteForGood(id: string): Promise<void> {
   doomed.delete(id)
   await deleteProject(store, id)
   set({ list: get().list.filter(m => m.id !== id) })
-  // Its aerial photo, plan view and builder's plan name, kept beside the project, go too.
+  // Its aerial photo, plan view, builder's plan name and place in the first-house guide, kept beside the project, go too.
   await forgetProjectExtras(id)
 }
 
