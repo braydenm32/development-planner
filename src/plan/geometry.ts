@@ -293,6 +293,7 @@ export interface RoomShape {
   centre: Vec2[]
   /** Room outline on the inside faces of its walls. */
   inner: Vec2[]
+  /** Its floor inside `inner` (m²), less any group of walls standing free in it (islandsArea). */
   area: number
 }
 
@@ -315,21 +316,79 @@ export function roomShape(room: Room, faces: Face[]): RoomShape | null {
     best.pts,
     best.thickness.map(t => t / 2),
   )
-  return { centre: best.pts, inner, area: Math.abs(signedArea(inner)) }
+  return { centre: best.pts, inner, area: Math.abs(signedArea(inner)) - islandsArea(best, faces) }
 }
 
-/** Outer outlines of the walls on a level (outside faces), with their total area. */
+/**
+ * An outer face to the outside of its walls. The outer face runs clockwise with the outside on its
+ * left, so offsetting left moves the centreline out to the walls' outside face.
+ */
+const outerOutline = (f: Face): Vec2[] =>
+  offsetPolygon(
+    f.pts,
+    f.thickness.map(t => t / 2),
+  )
+
+/** islandFaces' answers, by the list of faces they were found in (planarFaces keeps those). */
+const keptIslands = new WeakMap<Face[], Map<Face, Face>>()
+
+/**
+ * Groups of walls that stand free inside a space another group closes in (a WC or pantry pod in
+ * the middle of the living area): each one's outer face, with the smallest closed space of another
+ * group it stands in. An island's outer face isn't the house's outside, and its outline (to the
+ * outside of its walls) is no floor of the space round it. Face.area stays the whole face's.
+ */
+export function islandFaces(faces: Face[]): Map<Face, Face> {
+  const kept = keptIslands.get(faces)
+  if (kept) return kept
+  const out = new Map<Face, Face>()
+  const outer = faces.filter(f => f.area < 0)
+  // Each group of walls joined to each other has one outer face: with one, there are no islands.
+  if (outer.length > 1) {
+    // A face's walls are all in one group: join them up, group by group.
+    const parent = new Map<string, string>()
+    const root = (w: string): string => {
+      let r = w
+      for (let up = parent.get(r); up !== undefined && up !== r; up = parent.get(r)) r = up
+      return r
+    }
+    for (const f of faces) {
+      const a = root(f.walls[0])
+      for (const w of f.walls) {
+        const b = root(w)
+        if (b !== a) parent.set(b, a)
+      }
+    }
+    for (const o of outer) {
+      const group = root(o.walls[0])
+      let best: Face | null = null
+      for (const f of faces) {
+        if (f.area <= 0 || (best && f.area >= best.area) || root(f.walls[0]) === group) continue
+        // Walls of two groups never touch or cross (they'd be one group), so its corners say it all.
+        if (o.pts.every(p => pointInPolygon(p[0], p[1], f.pts))) best = f
+      }
+      if (best) out.set(o, best)
+    }
+  }
+  keptIslands.set(faces, out)
+  return out
+}
+
+/** The floor free-standing groups of walls take out of a closed space (m²): their outlines, to the outside of their walls. */
+export function islandsArea(face: Face, faces: Face[]): number {
+  let area = 0
+  for (const [island, around] of islandFaces(faces)) if (around === face) area += Math.abs(signedArea(outerOutline(island)))
+  return area
+}
+
+/** Outer outlines of the walls on a level (outside faces), with their total area. A group of walls standing free inside a room (islandFaces) is inside the house: not one of them. */
 export function buildingOutline(faces: Face[]): { outlines: Vec2[][]; area: number } {
   const outlines: Vec2[][] = []
   let area = 0
+  const islands = islandFaces(faces)
   for (const f of faces) {
-    if (f.area >= 0) continue
-    // The outer face runs clockwise with the outside on its left, so offsetting
-    // left moves the centreline out to the wall's outside face.
-    const o = offsetPolygon(
-      f.pts,
-      f.thickness.map(t => t / 2),
-    )
+    if (f.area >= 0 || islands.has(f)) continue
+    const o = outerOutline(f)
     outlines.push(o)
     area += Math.abs(signedArea(o))
   }

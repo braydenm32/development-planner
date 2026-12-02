@@ -5,7 +5,7 @@ import { balancingShift, type EarthworksResult, type PreparedEarthworks } from '
 import { centroidOf, signedArea, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
-import { buildingOutline, faceAround, levelFloorAreas, offsetPolygon, planarFaces, roomShape, type Face } from './geometry'
+import { buildingOutline, faceAround, islandFaces, levelFloorAreas, offsetPolygon, planarFaces, roomShape, type Face } from './geometry'
 import { floorRL, houseWalls, sortedLevels, toSite, type Area, type Level, type Plan, type Placement, type Roof, type Room, type Wall } from './model'
 import { boundaryClearances, type BoundaryClearance } from './placement'
 import type { RetainingProfile } from './retaining'
@@ -34,7 +34,9 @@ export interface LevelSummary {
 function insideArea(faces: Face[], rawOutside: number, floorArea: number): number {
   let inside = 0
   // The outer face runs clockwise, so a negative offset moves the centreline in to the walls' inside face.
-  for (const f of faces) if (f.area < 0) inside += Math.abs(signedArea(offsetPolygon(f.pts, f.thickness.map(t => -t / 2))))
+  // A group of walls standing free in a room is inside the house already (islandFaces).
+  const islands = islandFaces(faces)
+  for (const f of faces) if (f.area < 0 && !islands.has(f)) inside += Math.abs(signedArea(offsetPolygon(f.pts, f.thickness.map(t => -t / 2))))
   // A wall shared with a split level beside it is inside the house: its strip was taken off `floorArea`, and counts here
   // (with its two ends, 0.1 m² or so more than the wall between the inside faces).
   return Math.min(floorArea, Math.max(0, inside + (rawOutside - floorArea)))

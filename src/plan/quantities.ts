@@ -10,7 +10,7 @@ import type { LandQuantities } from '../landscape/calc'
 import type { Takeoffs } from '../costs/takeoff'
 import { centroidOf, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { levelBuildsAs, roomFloorType, type FloorTypeId } from './floorTypes'
-import { faceAround, levelsBeside, offsetPolygon, planarFaces, type Face } from './geometry'
+import { faceAround, islandFaces, islandsArea, levelsBeside, offsetPolygon, planarFaces, type Face } from './geometry'
 import { levelSummaries } from './keyNumbers'
 import { AREA_STEP } from './areaLevel'
 import { areaKind, areaTopRL, floorRL, isRetaining, levelById, toSite, type AreaKind, type Opening, type Plan, type Roof, type Wall } from './model'
@@ -178,10 +178,11 @@ export function openingArea(o: Pick<Opening, 'width' | 'height' | 'sill'>, wallH
   return o.width * Math.max(0, Math.min(o.height, wallHeight - o.sill))
 }
 
-/** The ids of the walls on a level's outside: those along the outer faces of its walls. */
+/** The ids of the walls on a level's outside: those along the outer faces of its walls, bar a group standing free in a room (islandFaces). */
 function outsideWallIds(faces: Face[]): Set<string> {
   const out = new Set<string>()
-  for (const f of faces) if (f.area < 0) for (const w of f.walls) out.add(w)
+  const islands = islandFaces(faces)
+  for (const f of faces) if (f.area < 0 && !islands.has(f)) for (const w of f.walls) out.add(w)
   return out
 }
 
@@ -343,7 +344,7 @@ function groundParts(plan: Plan, levelId: string, gross: number): { type: FloorT
       f.pts,
       f.thickness.map(th => -th / 2),
     )
-    other.set(t, (other.get(t) ?? 0) + Math.abs(signedArea(ring)))
+    other.set(t, (other.get(t) ?? 0) + Math.abs(signedArea(ring)) - islandsArea(f, faces))
   }
   const rest = Math.max(0, gross - [...other.values()].reduce((a, b) => a + b, 0))
   return [{ type: levelType, area: rest }, ...[...other].map(([type, area]) => ({ type, area }))].filter(p => p.area > 1e-9)
@@ -575,7 +576,7 @@ export function designQuantities(
         f.thickness.map(t => t / 2),
       )
       unroomed.count++
-      unroomed.area += Math.abs(signedArea(inner))
+      unroomed.area += Math.abs(signedArea(inner)) - islandsArea(f, faces)
     }
   }
 
