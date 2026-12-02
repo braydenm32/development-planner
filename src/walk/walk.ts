@@ -6,7 +6,7 @@
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { EYE_HEIGHT } from '../phone/camera'
 import { buildingOutline, planarFaces, roomShape, sliceAlong, wallPieces, wallPolygons } from '../plan/geometry'
-import { areaKind, floorRL, houseWalls, isRetaining, sortedLevels, toSite, wallDir, wallLength, type Plan } from '../plan/model'
+import { areaKind, areaTopRL, floorRL, houseWalls, isRetaining, sortedLevels, toSite, wallDir, wallLength, type Plan } from '../plan/model'
 import { roomTypeInfo } from '../plan/roomTypes'
 import { stairArrivesAt, stairLayout } from '../plan/stairs'
 
@@ -144,12 +144,13 @@ export function buildWalkMap(plan: Plan, origin: Vec2, ground?: (p: Vec2) => num
     const holes = plan.stairs.filter(st => stairArrivesAt(plan, st, level.id)).map(st => stairLayout(st).outline.map(site))
     const floors: WalkFloor[] = outlines.map(o => ({ pts: o.map(site), holes: holes.filter(h => h.every(p => inside(p, o.map(site)))), rl }))
     const areas: WalkLevel['areas'] = []
-    for (const a of plan.areas.filter(x => x.level === level.id)) {
+    // Those that go with the site are with the first level walked, on the ground.
+    for (const a of plan.areas.filter(x => (x.site ? !levels.length : x.level === level.id))) {
       const kind = areaKind(a)
       const pts = a.pts.map(site)
       areas.push({ name: a.name.trim() || 'Outdoor area', pts })
       // A slab or a deck is a floor of its own; a driveway or a garden lies on the ground.
-      if (kind === 'slab' || kind === 'deck') floors.push({ pts, holes: [], rl: rl + (a.top ?? 0) })
+      if (kind === 'slab' || kind === 'deck') floors.push({ pts, holes: [], rl: areaTopRL(plan, a) })
     }
     const rooms: WalkRoom[] = []
     for (const r of plan.rooms.filter(x => x.level === level.id)) {

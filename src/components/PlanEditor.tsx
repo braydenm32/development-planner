@@ -8,8 +8,10 @@ import type { Terrain } from '../lib/terrain'
 import { buildingOutline, closestOnSegment, faceAround, planarFaces, roomShape, wallPolygons, type Face } from '../plan/geometry'
 import { cornerOffsets, floorVsGround, groundAtPlan, groundOverlay, isNear, levelFloorRL, NEAR_FADE, NEAR_HOUSE, nearRings, nearShapes, tintIsWorks, worksOverlay, type NearShapes } from '../plan/groundOverlay'
 import { fitFurniture, furnitureContains, furnitureName, furnitureSymbol, furnitureToPlan, isHanded, mirrorFurniture, newFurniture, normDeg, snapRotation, wallClearances } from '../plan/furniture'
+import { newAreaFields } from '../plan/areaLevel'
 import {
   areaKind,
+  areaTopRL,
   fromSite,
   houseWalls,
   isRetaining,
@@ -50,8 +52,9 @@ import {
 } from '../plan/ops'
 import { setbackDims } from '../plan/setbacks'
 import { useSitePlan } from '../site/SitePlanLayer'
-import { roofGeometry, toggleGable } from '../plan/roof'
-import { moveRoofUp, roofCoveredBy, roofsOverLevel, roofTarget } from '../plan/roofline'
+import { hasLowSide, hasRoofMarkers, roofGeometry, roofSide, toggleGable } from '../plan/roof'
+import { moveRoofUp, roofCoveredBy, roofEavesRL, roofName, roofsOverLevel } from '../plan/roofline'
+import { madeByRoofTool, reshapedByHand, roofTheHouse } from '../plan/roofHouse'
 import { roofAtPoint } from '../plan/roofPick'
 import { showToast } from '../safety/store'
 import { setRoomType, suggestedRoomName } from '../plan/roomTypes'
@@ -65,13 +68,14 @@ import { styleSymbol } from '../plan/openingStyles'
 import { isOpeningTool, usePlan, type RoofMode, type Selection, type Tool } from '../plan/store'
 import { CanvasFrame } from './canvasFrame'
 import { revealShift, selectionPoints } from '../plan/reveal'
+import { allInView, keepOnPage, type CanvasBox } from '../plan/holdStill'
 import type { Earth } from '../plan/useEarthworks'
 import { finishedContours, finishedShown, planContours, readFinishedPref, saveFinishedPref } from '../plan/finishedContours'
 import { ContoursKey, FinishedContourLayer } from './FinishedContours'
 import { CornerOffsets, GroundKey, GroundOverlay, GroundReadout, WorksTint } from './GroundOverlay'
 import { LevelMenu } from './LevelMenu'
-import { askName } from './nameFocus'
-import { closesFirstOutline, nextRoomName, roomsMadeNote, stillToName } from '../plan/autoRooms'
+import { askName, askNameIfUnnamed } from './nameFocus'
+import { nextRoomName, roomsMadeNote, stillToName } from '../plan/autoRooms'
 import { floorStack, menuPick, nextOnFloor } from '../plan/floorPick'
 import { useWallMode } from '../plan/wallMode'
 import { bodySide, faceRunStep, faceWord, flipWallSide, FLIP_KEY, startSide, useWallFace, type FaceRun, type Side } from '../plan/wallFace'
@@ -81,6 +85,8 @@ import { FOCUS_WAIT_MS, usePlanFocus } from '../plan/planFocus'
 import { OrientationControl } from './OrientationControl'
 import { RetainingMarks } from './RetainingMarks'
 import { clockwiseOf, floorToFirstWalls } from './placeActions'
+import { sayKept } from './houseMove'
+import { moveHouse, type HouseMove } from '../plan/moveHouse'
 import { houseOutline, rotateHouse } from './planNumbers'
 import { useWallFocus } from '../plan/wallFocus'
 import { useMovingEnd } from '../plan/movingEnd'
@@ -110,7 +116,7 @@ import { goGround, useOnGround, useOnGroundTabs } from '../shell/parts'
 import { useSiteStore } from '../site/store'
 import { useSectionMarks } from '../sections/SectionMarks'
 import { useSectionStrip } from '../sectionStrip/useSectionStrip'
-import { opensItself, stripSpace, useStrip, useStripSpace } from '../sectionStrip/store'
+import { useStripSpace } from '../sectionStrip/store'
 import { useGradeBrush } from '../grading/GradeBrush'
 import { useMeasureNotes } from '../measure/useMeasure'
 import { useTapMeasure } from '../phone/tapMeasure'
@@ -127,10 +133,12 @@ import { EmptyPlanCard } from '../phone/EmptyPlanCard'
 import { fitName, PHONE_LABELS_K, useLabelDeclutter } from './declutter'
 import { navigate, useRouter } from '../nav/router'
 import { readsTheHouse, tabRoute } from '../nav/route'
-import { chooseStreetEdge, edgeNear, hoverStreetEdge, streetChoices, useStreetAsk, useStreetAskOpen } from '../start/streetQuestion'
+import { chooseStreetEdge, edgeNear, hoverStreetEdge, useStreetAsk, useStreetAskOpen } from '../start/streetQuestion'
 import { onNaturalGround, roomFloorNote } from '../plan/floorTypes'
 import { CostsPlanLayer } from '../costs/PlanHighlight'
 import { ChecksPlanLayer } from '../checks/ChecksPlanLayer'
+import { DrawingFlags } from './DrawingFlags'
+import { sayIfPlacedTwice } from '../plan/twiceActions'
 import { useCommentsPlan } from '../comments/PlanComments'
 import { DrainageLayer } from '../drainage/DrainageLayer'
 import { DrivewayArrows } from './DrivewayArrows'
@@ -149,10 +157,12 @@ import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
 import { wheelPan } from '../pointer/wheel'
 import { dragHint, isDragHint } from '../pointer/dragHint'
 import { doorSwingAt } from '../plan/openingHit'
-import { continuesRun, DRAW_SLOP, dragDraws, pastSlop } from '../pointer/dragDraw'
+import { continuesRun, DRAW_SLOP, dragDraws, PAN_WHILE_DRAWING, pastSlop } from '../pointer/dragDraw'
 import { startSectionLine, useSections } from '../sections/store'
 import { faceGuides } from '../pointer/faceSnap'
 import { openingGapDims } from '../pointer/openingGaps'
+import { frontEdgeOf } from '../plan/streetSide'
+import { StreetMark } from './StreetMark'
 
 // Best spot on the block (src/bestspot) brings its search with it: fetched when the Key is first
 // opened or a search has a result to draw (src/shell/lazily.tsx).
@@ -189,7 +199,7 @@ type Drag =
   | { type: 'room'; id: string; offset: Vec2 }
   | { type: 'areaVertex'; id: string; index: number }
   /** `rings`: the house's outline in its own frame, for the snap to the boundary; it doesn't change as the house moves. */
-  | { type: 'move'; startWorld: Vec2; startPlacement: Plan['placement']; start: View; rings: Vec2[][] }
+  | { type: 'move'; startWorld: Vec2; startPlacement: Plan['placement']; start: View; rings: Vec2[][]; plan: Plan }
   | { type: 'roofVertex'; id: string; index: number }
   /** The house turned by its handle (TI-12), about its middle at `at` on the screen, from a pointer at `a0` (radians); `sides`: the block's sides' directions, to square to. */
   | { type: 'houseTurn'; startPlacement: Plan['placement']; start: View; plan: Plan; at: Pt; a0: number; sides: number[] }
@@ -235,6 +245,8 @@ function toEarthworks() {
 /** The Area tool as Design › Driveway's (FL-15). */
 const DRIVEWAY_HINT = 'Click the corners of the driveway, from the garage to the street. Type a length in mm and press Enter for an exact side. Click the first point or press Enter to close it.'
 const GUARDED_HINT = 'Drag to pan, scroll to zoom. Click something to select it; once selected, it can be dragged.'
+/** Said after the stair tool's first click. */
+const STAIR_NEXT = 'Now click which way it goes up.'
 /** Select in Earthworks: the house's shape stays as Design drew it (TI-04). */
 const PLACE_SELECT_HINT = 'Drag the house to move it, whole (Shift keeps it straight, Esc puts it back). Drag empty ground to pan. The house’s shape is changed in Design.'
 const EARTH_SELECT_HINT = 'Click to select. Retaining walls, slabs and pools can be dragged here; the house’s shape is changed in Design. Drag empty ground to pan.'
@@ -247,7 +259,7 @@ const VIEW_HINT = {
 
 const HINTS: Record<Tool, string> = {
   select: 'Click to select: a room by its floor, and again for its slab or roof. Where walls sit on one another, click again for the next. Drag a wall to move it, or its end handles to reshape. Delete removes; right-click for more. Drag empty space to pan.',
-  wall: `Click to start a wall, click again for each corner. Type a length in mm and press Enter (3000<45 sets the angle too). Double-click or Esc to finish. Walls that close round a space make a room. Hold Shift to keep it square, ${FREE_KEY} to turn off snapping. Or press and drag to draw a wall from end to end. For a whole room in one go, Shift+W.`,
+  wall: `Click to start a wall, click again for each corner. Type a length in mm and press Enter (3000<45 sets the angle too). Double-click or Esc to finish. Walls that close round a space make a room. Hold Shift to keep it square, ${FREE_KEY} to turn off snapping. For a whole room in one go, Shift+W. Or press and drag to draw a wall from end to end.`,
   retaining: "Click the retaining wall's start, then each corner (or type a length in mm and press Enter). Double-click or Esc to finish. Its panel asks once which side it holds back and how high.",
   door: 'Click on a wall to add a door.',
   window: 'Click on a wall to add a window.',
@@ -292,7 +304,7 @@ interface PlanEditorProps {
   onShowGroundChange: (on: boolean) => void
   /** Cut and fill, for the heights of retaining walls on the finished ground. */
   earth?: Earth | null
-  /** The project whose zoom and pan to remember, for each floor (src/plan/viewMemory.ts); none, and it isn't kept. */
+  /** The project whose zoom and pan to remember, one view for every floor (src/plan/viewMemory.ts); none, and it isn’t kept. */
   viewKey?: string | null
   /** Draw the house's distance to each side of the block (setbacks). */
   showSetbacks?: boolean
@@ -379,14 +391,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     ) : null
   // One thing at a time: the next-step tip waits while the street question is up.
   const askingStreet = useStreetAskOpen(plan, survey.boundary)
-  // While it's asked, the side picked (the low side to start) and the one pointed at show on the block.
+  // While it's asked, the side picked (none to start) and the one pointed at show on the block.
   const streetPicked = useStreetAsk(s => s.chosen)
   const streetHover = useStreetAsk(s => s.hover)
-  const streetLow = useMemo(() => {
-    if (!askingStreet) return null
-    const cs = streetChoices(survey, plan.placement, terrain.stats.fallBearing)
-    return (cs.find(c => c.low) ?? cs[0])?.index ?? null
-  }, [askingStreet, survey, plan.placement, terrain.stats.fallBearing])
+  const streetEdge = frontEdgeOf(plan, survey.boundary)
   /** A press on a side of the block while the street question is up: a click (not a drag) picks it. */
   const streetPress = useRef<number | null>(null)
   const newRetaining = useRetaining(s => s.newWall)
@@ -395,13 +403,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   // Ground and Driveway tint the plan with the cut and fill itself, so orange and blue mean one thing there (FL-09).
   const worksTab = useRouter(s => s.route.kind === 'app' && tintIsWorks(s.route.area, s.route.tab))
   const onPlaceTab = useOnGround('place')
-  // On the ground's tabs the plan's name for a screen reader says what it shows of the ground (AP-14).
-  const earthWords = useMemo<EarthWords | null>(() => {
-    if (!groundTabs || !earth) return null
-    const r = earth.result
-    const walls = retainingProfiles(plan, survey.origin, r.grid).map(w => ({ height: w.maxHeight, engineer: needsEngineer(w.maxHeight) }))
-    return { cut: r.cut, fill: r.fill, maxCut: r.maxCut, maxFill: r.maxFill, boundarySides: r.boundaryEdges.length, walls }
-  }, [groundTabs, earth, plan, survey.origin])
   const wallHover = useWallFocus(s => s.hover)
   const movingEnd = useMovingEnd(s => s.at)
   const wallChanged = useWallFocus(s => s.changed)
@@ -418,19 +419,23 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     return f.n && Date.now() - f.at <= FOCUS_WAIT_MS ? f.pts : null
   })
   const [view, setView] = useState<View | null>(() => {
-    const r = viewKey && !focusOnOpen ? loadPlanView(viewKey, level) : null
+    const r = viewKey && !focusOnOpen ? loadPlanView(viewKey) : null
     return isPlace(r) ? { ...r, token: fitToken } : null
   })
   const [fitAs, setFitAs] = useState<{ target: 'house' | 'block'; token: number } | null>(() => {
-    const r = viewKey && !focusOnOpen ? loadPlanView(viewKey, level) : null
+    const r = viewKey && !focusOnOpen ? loadPlanView(viewKey) : null
     return r && !isPlace(r) ? { target: r.fit, token: fitToken } : null
   })
+  /** The view a fit came to, held as it was drawn: it isn't one the person moved to, so it isn't remembered as a place. */
+  const heldFit = useRef<View | null>(null)
   /** Points to keep fitted (a drawing being lined up) in place of the plan, until the user moves the view. */
   const [around, setAround] = useState<{ pts: Vec2[]; token: number } | null>(() => (focusOnOpen ? { pts: focusOnOpen, token: fitToken } : null))
   /** When a list last asked for something to be framed. */
   const focusedAt = useRef(0)
   useEffect(() => {
     if (!wallZoom) return
+    // A wall already in sight is pointed at where it is: the plan doesn't move (src/plan/holdStill.ts).
+    if (showing(wallZoom.pts)) return
     setAround({ pts: wallZoom.pts, token: fitToken })
     setView(null)
     // Once for each wall asked for.
@@ -470,6 +475,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const shift = useRef(false)
   // Esc ended the drag under way: the release that follows is neither a click nor a drop.
   const escaped = useRef(false)
+  /** Driveways the house move being dragged has left where they were (src/plan/moveHouse.ts), to say once it's let go. */
+  const houseKept = useRef<HouseMove['kept']>([])
   // Fingers on the plan, a pinch in progress, and the last tap (for a double tap).
   const fingers = useRef(new Map<number, Pt>())
   // A finger's press with Select that waits to see if it is a tap, a drag (a pan) or a hold (AP-01).
@@ -488,6 +495,14 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const spotDrawn = useSpotDrawn(s => s.any)
   const gesturing = usePlan(s => s.gestureStart !== null)
   const calmPlan = useSettledPlan(plan)
+  // On the ground's tabs the plan's name for a screen reader says what it shows of the ground (AP-14):
+  // the earthworks on show, with the plan they belong to.
+  const earthWords = useMemo<EarthWords | null>(() => {
+    if (!groundTabs || !earth) return null
+    const r = earth.result
+    const walls = retainingProfiles(calmPlan, survey.origin, r.grid).map(w => ({ height: w.maxHeight, engineer: needsEngineer(w.maxHeight) }))
+    return { cut: r.cut, fill: r.fill, maxCut: r.maxCut, maxFill: r.maxFill, boundarySides: r.boundaryEdges.length, walls }
+  }, [groundTabs, earth, calmPlan, survey.origin])
   const walls = useMemo(() => plan.walls.filter(w => w.level === level), [plan.walls, level])
   const polys = useMemo(() => wallPolygons(walls), [walls])
   const faces = useMemo(() => planarFaces(walls), [walls])
@@ -506,20 +521,21 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         }),
     [plan.walls, levelMenu],
   )
-  // Retaining walls, driveways and lawns are on the site, not a floor: those drawn on other levels
-  // show on this one too, greyed with their level's name, and a click goes to them there.
+  // Retaining walls are on the site, not a floor: those drawn on other levels show on this one too,
+  // greyed with their level's name, and a click goes to them there. Outdoor areas are on the ground
+  // too, and show and change the same on every level (drawn with the rest below).
   const siteLayer = useMemo(() => {
     const names = new Map(plan.levels.map(l => [l.id, l.name]))
     const ws = plan.walls.filter(w => w.level !== level && isRetaining(w))
-    return {
-      names,
-      walls: ws,
-      polys: wallPolygons(ws),
-      areas: plan.areas.filter(a => a.level !== level && a.pts.length > 2 && (areaKind(a) === 'driveway' || areaKind(a) === 'garden')),
-    }
-  }, [plan.walls, plan.areas, plan.levels, level])
-  // What drawing snaps to: this level's walls, the ghosts showing, and the site layer's walls.
-  const snapWalls = useMemo(() => [...walls, ...ghostLevels.flatMap(g => g.walls), ...siteLayer.walls], [walls, ghostLevels, siteLayer])
+    return { names, walls: ws, polys: wallPolygons(ws) }
+  }, [plan.walls, plan.levels, level])
+  // What drawing snaps to: this level's walls and the site layer's walls; and, more weakly and
+  // saying so ("Courtyard level wall"), the ghosts showing (src/plan/snap.ts).
+  const snapWalls = useMemo(() => [...walls, ...siteLayer.walls], [walls, siteLayer])
+  const faintWalls = useMemo(
+    () => ghostLevels.map(g => ({ walls: g.walls, label: `${plan.levels.find(l => l.id === g.id)?.name ?? 'Another level'} wall` })),
+    [ghostLevels, plan.levels],
+  )
   // The sketch layer (src/sketch): on every level while it shows. A shared view keeps its own switch, off to start.
   const sketchPref = useSketch(s => s.shown)
   const [sharedSketch, setSharedSketch] = useState(false)
@@ -542,7 +558,12 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   // Before the house has a wall there's no floor to compare the ground with: the block shows as surveyed,
   // not tinted in the cut and fill colours as if all of it were to be dug or filled (NU-21).
   const houseless = !plan.walls.some(w => !isRetaining(w))
-  const ground = useMemo(() => (showGround && !noFloor && !houseless ? groundOverlay(terrain.grid, survey.boundary, floorRL) : null), [showGround, noFloor, houseless, terrain, survey, floorRL])
+  const groundOn = showGround && !noFloor && !houseless
+  // In Earthworks the tint is the cut and fill itself, only where the earth is moved, in place of
+  // the floor against the ground over the whole block (which reads as cut far past the batters).
+  const worksOn = !!(worksTab && showGround && earth && earth.result.cut + earth.result.fill > 0.01)
+  // The floor's tint is only worked out where it's drawn: not under the cut and fill's own.
+  const ground = useMemo(() => (groundOn && !worksOn ? groundOverlay(terrain.grid, survey.boundary, floorRL) : null), [groundOn, worksOn, terrain, survey, floorRL])
   const furniture = useMemo(() => plan.furniture.filter(f => f.level === level), [plan.furniture, level])
   const wallOutlines = useMemo(() => [...polys.values()], [polys])
   // What Measure and Sketch snap to besides: the faces of the walls and their corners (src/pointer/faceSnap.ts).
@@ -601,12 +622,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     () => (earth && earth.result.cut + earth.result.fill > 0.01 ? finishedContours(survey, terrain.grid, earth.result.grid, earth.strips) : null),
     [earth, survey, terrain],
   )
-  // In Earthworks the tint is the cut and fill itself, only where the earth is moved, in place of
-  // the floor against the ground over the whole block (which reads as cut far past the batters).
-  const works = useMemo(
-    () => (worksTab && showGround && earth && earth.result.cut + earth.result.fill > 0.01 ? worksOverlay(earth.prep.natural, earth.result.grid, survey.boundary) : null),
-    [worksTab, showGround, earth, survey],
-  )
+  const works = useMemo(() => (worksOn && earth ? worksOverlay(earth.prep.natural, earth.result.grid, survey.boundary) : null), [worksOn, earth, survey])
   // Drawn as the user last chose; until then only in Earthworks, where the ground is the subject.
   const [finishedPref, setFinishedPref] = useState(readFinishedPref)
   const finishedOn = finishedShown(finishedPref, earthworks)
@@ -619,10 +635,29 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     [finishedOn, contours, plan.placement, survey.origin, underlay.labels],
   )
 
+  // The canvas changing size or place (a panel beside it opening or closing, the window resized)
+  // leaves every point of the plan under the same pixel of the page (src/plan/holdStill.ts).
+  // Until it has been measured once, the plan fits; from then on a fit is held as it was drawn.
+  const [sized, setSized] = useState(false)
+  const canvasBox = useRef<CanvasBox | null>(null)
   useLayoutEffect(() => {
     const el = svgRef.current
     if (!el) return
-    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }))
+    const ro = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect()
+      const to: CanvasBox = { l: r.left, t: r.top, w: el.clientWidth, h: el.clientHeight }
+      const from = canvasBox.current
+      canvasBox.current = to
+      setSize({ w: to.w, h: to.h })
+      setSized(true)
+      if (!from || !to.w || !to.h || !from.w || !from.h) return
+      setView(prev => {
+        if (!prev || prev.token !== live.current.fitToken) return prev
+        const next = keepOnPage(prev, rhoRef.current, from, to)
+        if (prev === heldFit.current) heldFit.current = next
+        return next
+      })
+    })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
@@ -669,36 +704,44 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     return { cx: mx * rc + my * rs, cy: -mx * rs + my * rc, k, token: fitToken }
   }
 
-  // Until the user pans or zooms, keep the view fitted to the drawing.
-  const v: View = view && view.token === fitToken ? view : fitView(around?.token === fitToken ? around.pts : fitAs?.token === fitToken ? fitAs.target : fitTarget)
+  // A fit asked for (or the plan opening) frames the drawing; once drawn at the canvas's measured
+  // size it is held, so nothing the person didn't ask for moves the plan: a card, panel or toast
+  // opening, the live section, the first walls closing, a delete, undo or redo.
+  const fitting = !view || view.token !== fitToken
+  const v: View = fitting ? fitView(around?.token === fitToken ? around.pts : fitAs?.token === fitToken ? fitAs.target : fitTarget) : view
   const vRef = useRef(v)
   useEffect(() => {
     vRef.current = v
   })
-  // A tool's card opening or closing beside the plan (pressing W, say) leaves the drawing where it
-  // is on screen: the fitted view stays put, as if it had been moved by hand, instead of refitting
-  // to the room the card leaves. vRef still holds the view last drawn, before the card.
-  const toolCard = !!frame?.toolCard
-  const cardWas = useRef(toolCard)
   useLayoutEffect(() => {
-    if (cardWas.current === toolCard) return
-    cardWas.current = toolCard
-    if (!view || view.token !== fitToken) setView(vRef.current)
-  }, [toolCard, view, fitToken])
+    if (!fitting || !sized) return
+    heldFit.current = v
+    setView(v)
+  }, [fitting, sized, v])
 
   // ---- Remembering the view (src/plan/viewMemory.ts) ----
   // What the handlers outside React need: where to remember, and the view and screen now.
-  const live = useRef({ key: viewKey, level, view, fitToken, size, insets })
+  const live = useRef({ key: viewKey, view, fitToken, size, insets })
   useLayoutEffect(() => {
-    live.current = { key: viewKey, level, view, fitToken, size, insets }
+    live.current = { key: viewKey, view, fitToken, size, insets }
   })
-  // The selection's card opens over the right of the plan. Something picked that lies under it (from
-  // a list, with a key, or as the card opens) slides out by just enough to see it (src/plan/reveal.ts).
-  // Mid-drag the plan holds still: the slide waits for the pointer to lift.
+  /** Whether these points (house frame) are in sight already, clear of what floats over the plan. */
+  const showing = (pts: Vec2[]) => !fittingNow() && allInView(vRef.current, rhoRef.current, live.current.size, live.current.insets, pts)
+  const fittingNow = () => !live.current.view || live.current.view.token !== live.current.fitToken
+  // The selection's card opens over the right of the plan. Something picked from elsewhere (a list,
+  // a key, search) that lies under it slides out by just enough to see it (src/plan/reveal.ts).
+  // Something picked on the plan itself was where the person pointed: the plan holds still, so
+  // the next click lands where they mean it to.
   const coveredRight = insets?.r ?? 0
   const selId = selection?.id
+  const pressedAt = useRef(-Infinity)
+  // The card's width settling just after the pick counts with it; widening later doesn't move the plan.
+  const pickedAt = useRef({ id: selId, at: -Infinity })
+  if (pickedAt.current.id !== selId) pickedAt.current = { id: selId, at: performance.now() }
   useEffect(() => {
     if (!frame || !selId) return
+    const now = performance.now()
+    if (drag.current || now - pressedAt.current < 1500 || now - pickedAt.current.at > 1000) return
     const slide = () => {
       const st = usePlan.getState()
       const cur = vRef.current
@@ -708,9 +751,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       const d = revealShift(xs, sz.w, ins) / cur.k
       if (d > 0) setView({ ...cur, cx: cur.cx + d * rc, cy: cur.cy - d * rs, token: live.current.fitToken })
     }
-    if (!drag.current) return slide()
-    window.addEventListener('pointerup', slide, { once: true })
-    return () => window.removeEventListener('pointerup', slide)
+    slide()
     // Only as the selection or the card's width changes: panning afterwards is the person's own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selId, coveredRight])
@@ -718,7 +759,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   /** Remember the view, when it's one the person moved to (not a fit, which remembers itself). */
   const saveView = () => {
     const m = live.current
-    if (m.key && m.view && m.view.token === m.fitToken) savePlanView(m.key, m.level, { cx: m.view.cx, cy: m.view.cy, k: m.view.k })
+    if (m.key && m.view && m.view.token === m.fitToken && m.view !== heldFit.current) savePlanView(m.key, { cx: m.view.cx, cy: m.view.cy, k: m.view.k })
   }
   // A gesture or the wheel has ended: remember the view once it has drawn, so it's the latest.
   const [settled, setSettled] = useState(0)
@@ -753,25 +794,23 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       saveView()
     }
   }, [])
-  // Another floor, or another project: back to where it was left there. A floor not looked at
-  // yet keeps the view as it is; a project not opened before fits, as it always has.
-  const viewFor = `${viewKey ?? ''}|${level}`
-  const shownFor = useRef({ key: viewKey, at: viewFor })
+  // Another project: back to where it was left there; a project not opened before fits, as it
+  // always has. Another floor keeps the view as it is: one view serves the whole drawing.
+  const shownFor = useRef(viewKey)
   useLayoutEffect(() => {
-    const was = shownFor.current
-    if (was.at === viewFor) return
-    shownFor.current = { key: viewKey, at: viewFor }
-    // Just framed for a list's row: that's what to see on this level now.
+    if (shownFor.current === viewKey) return
+    shownFor.current = viewKey
+    // Just framed for a list's row: that's what to see now.
     if (!viewKey || Date.now() - focusedAt.current < 1000) return
-    const r = loadPlanView(viewKey, level, was.key === viewKey)
+    const r = loadPlanView(viewKey)
     if (isPlace(r)) {
       setView({ ...r, token: fitToken })
       setFitAs(null)
-    } else if (r) {
+    } else {
       setView(null)
-      setFitAs({ target: r.fit, token: fitToken })
+      setFitAs(r ? { target: r.fit, token: fitToken } : null)
     }
-  }, [viewFor, viewKey, level, fitToken])
+  }, [viewKey, fitToken])
   // A phone's sheet opens over the lower half of the plan, often on top of what was just tapped:
   // the plan slides up (at the same zoom) so the thing shows in the part left clear (PH-12).
   const lastDown = useRef<{ x: number; y: number; t: number } | null>(null)
@@ -803,6 +842,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     () =>
       usePlanFocus.subscribe(f => {
         focusedAt.current = Date.now()
+        // Already in sight (on whichever level): the plan stays where it is.
+        if (showing(f.of)) return
         setView(null)
         setFitAs(null)
         setAround({ pts: f.pts, token: live.current.fitToken })
@@ -880,6 +921,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     S,
     size,
     fitTo: pts => {
+      if (showing(pts)) return
       setAround({ pts, token: fitToken })
       setView(null)
     },
@@ -969,8 +1011,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     // A house's first walls: its floor starts at the mean ground under them (src/plan/levelGround.ts).
     floorToFirstWalls(c.plan, survey, terrain.grid)
     wallsPlaced(c.plan, c.level)
-    // The house's first outline: the plan, until now on the whole block, comes in to the house.
-    if (closesFirstOutline(c.plan, usePlan.getState().plan!)) glideToHouse()
   }
   // Switching tool or level drops the run, and leaving the plan ends it: ask then.
   useEffect(() => askAfterChain, [draftKey])
@@ -1036,6 +1076,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       // A wall that closed round a space made its room in the same step (src/plan/autoRooms.ts): say so.
       const room = roomsMadeNote(now, usePlan.getState().plan!)
       notify(style === wallStyle ? room : `Inside the house, so it’s an internal wall (${Math.round(style.thickness * 1000)} mm). Its Kind can be changed.${room ? ` ${room}` : ''}`)
+      sayIfPlacedTwice(now)
     }
     // Walls that close round a space make a room: its floor type, or a retaining wall, is asked
     // about when the run ends (finishChain).
@@ -1059,17 +1100,27 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     if (Math.hypot(p[0] - a[0], p[1] - a[1]) < 0.05) return
     const w = newRetainingWall(plan, level, a, p, retainingThickness, survey.origin, terrain.grid)
     if (chain.length < 2 || !extendRun(w, survey.origin, terrain.grid)) placeRetainingWall(w)
-    updateDraft(() => ({ chain: [...chain, p], typed: '' }))
+    // An end that stopped just short of another wall's end was joined to it: the run carries on from the corner.
+    const made = usePlan.getState().plan?.walls.find(x => x.id === w.id)
+    const at = made && Math.hypot(made.b[0] - p[0], made.b[1] - p[1]) < 0.6 ? made.b : p
+    updateDraft(() => ({ chain: [...chain, at], typed: '' }))
     notify(null)
   }
 
   const AREA_NAMES = { slab: 'Concrete slab', driveway: 'Driveway', deck: 'Deck', garden: 'Garden' } as const
+  /**
+   * An area from its corners: it goes with the site, or the level whose walls it touches, and its
+   * top starts from the natural ground under it, or a step below the floor it touches (src/plan/areaLevel.ts).
+   */
   const closeArea = (pts: Vec2[]) => {
     if (pts.length >= 3) {
       const ccw = signedArea(pts) < 0 ? [...pts].reverse() : pts
-      commit(pl => addArea(pl, level, ccw, AREA_NAMES[areaDefault], areaDefault))
+      const kind = areaDefault
+      const place = newAreaFields(plan, kind, ccw, level, survey.origin, terrain.grid)
+      commit(pl => addArea(pl, level, ccw, AREA_NAMES[kind], kind, place))
       const created = usePlan.getState().plan!.areas.at(-1)
       if (created) select({ type: 'area', id: created.id })
+      if (place.said) notify(place.said)
     }
     setAreaPts([])
   }
@@ -1106,24 +1157,52 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   }
 
   /**
-   * Roof this building, clicked on a level with a storey built over all of it: the roof goes on
-   * that storey (`up`), which shows, and a toast says so with Undo. A roof already there is picked.
+   * Roof this building: a click inside the walls roofs every level of the building clicked, each
+   * over the part with no other level built over it (roofTheHouse), as one undo step. The roof
+   * under the click is picked; when that's on a storey built over these walls, that storey shows
+   * and a toast says so with Undo. Run again, it replaces the roofs it made before.
    */
-  const roofStoreyAbove = (up: string, outline: Vec2[], at: Vec2) => {
+  const roofThisBuilding = (at: Vec2) => {
     const st = usePlan.getState()
-    const name = levelById(plan, up)?.name ?? 'The level above'
-    const there = roofAtPoint(roofsOverLevel(plan, up), at, 0)
-    st.setActiveLevel(up)
-    if (there) {
+    const before = st.plan!
+    const next = roofTheHouse(before, roofDefaults, { level, at })
+    // The roof over the click: on this level, else the highest one over it.
+    const over = (p: Plan) =>
+      roofAtPoint(roofsOverLevel(p, level), at, 0) ??
+      [...p.roofs].filter(r => r.pts.length >= 3 && pointInPolygon(at[0], at[1], r.pts)).sort((x, y) => roofEavesRL(p, y) - roofEavesRL(p, x))[0]
+    if (next === before) {
+      const there = over(before)
+      if (!there) {
+        notify('Click inside a building’s walls to roof it. To draw a roof of any shape, choose Draw roof outline.')
+        return
+      }
+      if (there.level !== level) st.setActiveLevel(there.level)
       st.select({ type: 'roof', id: there.id })
-      showToast({ text: `${name} is built over these walls and already has a roof, so that roof is selected.` })
+      notify(`This building is roofed already, so ${roofName(before, there)} is selected. Change it in its settings.`)
       return
     }
-    const before = plan.roofs.length
-    st.commit(pl => addRoof(pl, up, outline, roofDefaults))
-    const after = usePlan.getState().plan!.roofs
-    if (after.length === before) return
-    st.select({ type: 'roof', id: after.at(-1)!.id })
+    commit(() => next)
+    const made = next.roofs.filter(r => !before.roofs.some(b => b.id === r.id))
+    const replaced = before.roofs.some(b => !next.roofs.some(r => r.id === b.id))
+    const names = made.map(r => roofName(next, r))
+    const said = `${names.length > 1 ? `Roofed: ${names.join('; ')}.` : ''}${replaced ? ' The roofs it made here before are replaced; roofs you drew are kept.' : ''}`.trim()
+    // The roof under the click on this level, else one just made on it (a lower roof beside the
+    // storey above), else the one over the click on the storey above.
+    const here = roofsOverLevel(next, level)
+    const under = over(next)
+    const there = under && here.some(r => r.id === under.id) ? under : (made.find(r => here.some(h => h.id === r.id)) ?? under)
+    if (!there) {
+      notify(said || null)
+      return
+    }
+    st.select({ type: 'roof', id: there.id })
+    if (here.some(r => r.id === there.id)) {
+      notify(said || null)
+      return
+    }
+    const name = levelById(next, there.level)?.name ?? 'The level above'
+    st.setActiveLevel(there.level)
+    notify(said || null)
     undoToastFor(`${name} is built over these walls, so the roof is on ${name}, which is showing now.`, () => usePlan.getState().setActiveLevel(level))
   }
 
@@ -1228,38 +1307,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   }
   useEffect(() => () => cancelAnimationFrame(zoomFrame.current), [])
 
-  /**
-   * Bring the view in from the block to the house, smoothly (straight there where motion is turned
-   * down), and leave it there as the place the plan was left, so it opens the same next time. The
-   * section strip opens by itself once there is a house and the tool goes back to Select: the
-   * house is framed clear of where the strip will be, so it isn't left half under it.
-   */
-  const glideToHouse = () => {
-    const st = usePlan.getState()
-    if (!st.plan) return
-    const strip = useStrip.getState()
-    const phone = !!touch?.phone
-    const under = Math.max(stripSpace(stripShows, strip.choice ?? opensItself(phone, true), strip.height, phone) - stripH, 0)
-    stopZoom()
-    const start = vRef.current
-    const end = fitView('house', st.plan, under)
-    if (typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setView(end)
-      settle()
-      return
-    }
-    let t0 = -1
-    const step = (now: number) => {
-      if (t0 < 0) t0 = now
-      const t = Math.min((now - t0) / 350, 1)
-      const e = 1 - (1 - t) ** 3
-      setView({ cx: start.cx + (end.cx - start.cx) * e, cy: start.cy + (end.cy - start.cy) * e, k: start.k * (end.k / start.k) ** e, token: end.token })
-      if (t < 1) zoomFrame.current = requestAnimationFrame(step)
-      else settle()
-    }
-    zoomFrame.current = requestAnimationFrame(step)
-  }
-
   /** A tap that didn't move: true when it was the second of a double tap, and zoomed. */
   const doubleTapped = (e: ReactPointerEvent<SVGSVGElement>, s: Pt): boolean => {
     const tap = { t: e.timeStamp, x: s[0], y: s[1] }
@@ -1275,6 +1322,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
     const [downX, downY] = local(e)
     lastDown.current = { x: downX, y: downY, t: performance.now() }
+    pressedAt.current = performance.now()
     flow.leave()
     if (touch && e.pointerType === 'touch') {
       fingers.current.set(e.pointerId, local(e))
@@ -1356,7 +1404,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     // A door's leaf and swing arc, out past its wall (an outward door's lie over bare ground): src/plan/openingHit.ts.
     const swing = doorSwingAt(plan.openings, walls, world, 4 / v.k)
     if (swing) return { type: 'opening', item: swing }
-    const area =plan.areas.find(a => a.level === level && pointInPolygon(world[0], world[1], a.pts))
+    const area = plan.areas.find(a => pointInPolygon(world[0], world[1], a.pts))
     if (area) return { type: 'area', item: area }
     if (insideRooms) {
       const shape = roomShape({ id: 'probe', level, name: '', at: world }, faces)
@@ -1378,7 +1426,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
    * Sketch, wall faces too. Shift (kept in `shift` as the pointer moves) holds the line square.
    */
   const snapHere = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean }) =>
-    snap(raw, { walls: snapWalls, guides: tool === 'measure' || tool === 'sketch' || byFace ? faceSnaps : guides, tol, ortho: shift.current, ...o })
+    snap(raw, { walls: snapWalls, faint: faintWalls, guides: tool === 'measure' || tool === 'sketch' || byFace ? faceSnaps : guides, tol, ortho: shift.current, ...o })
 
   /** The run a drag would draw on from, with the tool out now: its last point, ending it, and dropping a lone first point. */
   const drawRun = (): { last: Vec2 | null; end: () => void; drop: () => void } => {
@@ -1477,7 +1525,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     if (tool === 'move' && grabHouseTurn(sx, sy)) return
     if (tool === 'move') {
       beginGesture()
-      drag.current = { type: 'move', startWorld: world, startPlacement: plan.placement, start: v, rings: houseOutline(plan).rings }
+      drag.current = { type: 'move', startWorld: world, startPlacement: plan.placement, start: v, rings: houseOutline(plan).rings, plan }
       return
     }
 
@@ -1527,9 +1575,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
   /** A press on one of the selected roof's end markers (G, H or the skillion's low side) switches that end. */
   const roofMarkerPress = (r: Roof, sx: number, sy: number): boolean => {
-    const m = r.type === 'gable' || r.type === 'dutch' || r.type === 'skillion' ? roofMarkers(r).findIndex(p => Math.hypot(S(p)[0] - sx, S(p)[1] - sy) < 11) : -1
+    const m = hasRoofMarkers(r) ? roofMarkers(r).findIndex((p, i) => roofSide(r, i) === 'eaves' && Math.hypot(S(p)[0] - sx, S(p)[1] - sy) < 11) : -1
     if (m < 0) return false
-    if (r.type === 'skillion') commit(p => updateRoof(p, r.id, { lowEdge: m }))
+    if (hasLowSide(r)) commit(p => updateRoof(p, r.id, { lowEdge: m }))
     else {
       // Two gable ends can't share a corner: a new gable hips its neighbours, and says so.
       const { gables, hipped } = toggleGable(r.gables, r.pts.length, m)
@@ -1661,7 +1709,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       if (onHouse) {
         if (onPlaceTab) {
           beginGesture()
-          drag.current = { type: 'move', startWorld: world, startPlacement: plan.placement, start: v, rings: houseOutline(plan).rings }
+          drag.current = { type: 'move', startWorld: world, startPlacement: plan.placement, start: v, rings: houseOutline(plan).rings, plan }
           return
         }
         if (hit) select({ type: hit.type, id: hit.item.id } as Selection)
@@ -1755,15 +1803,13 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     clickAt(f.world, free, false)
   }
 
-  /** A retaining wall, driveway or lawn drawn on another level, under a point: the site layer. */
+  /** A retaining wall drawn on another level, under a point: the site layer. */
   const siteItemAt = (world: Vec2): { level: string; sel: Selection } | null => {
     const w = siteLayer.walls.find(x => {
       const poly = siteLayer.polys.get(x.id)
       return (poly && pointInPolygon(world[0], world[1], poly)) || closestOnSegment(world, x.a, x.b).dist < x.thickness / 2 + 3 / v.k
     })
-    if (w) return { level: w.level, sel: { type: 'wall', id: w.id } }
-    const a = siteLayer.areas.find(x => pointInPolygon(world[0], world[1], x.pts))
-    return a ? { level: a.level, sel: { type: 'area', id: a.id } } : null
+    return w ? { level: w.level, sel: { type: 'wall', id: w.id } } : null
   }
 
   /** Go to the site item under a point on its own level, and pick it there. */
@@ -1983,7 +2029,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       setCursor(s)
       preview(p => ({
         ...p,
-        roofs: p.roofs.map(x => (x.id === d.id ? { ...x, pts: x.pts.map((q, i) => (i === d.index ? s.p : q)) } : x)),
+        roofs: p.roofs.map(x => (x.id === d.id ? reshapedByHand(x, x.pts.map((q, i) => (i === d.index ? s.p : q))) : x)),
       }))
       return
     }
@@ -2014,7 +2060,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       const snapped = snapTurn(d.startPlacement.rotation - turned, d.sides, snapFree(e))
       const to = rotateHouse(d.plan, snapped.rotation)
       const [cx, cy] = centreWithBlockStill([d.start.cx, d.start.cy], d.startPlacement, to)
-      preview(p => ({ ...p, placement: to }))
+      // What belongs with the house turns with it; the driveway keeps its street end (src/plan/moveHouse.ts).
+      const m = moveHouse(d.plan, to, survey)
+      houseKept.current = m.kept
+      preview(() => m.plan)
       setView({ ...d.start, cx, cy })
       notify(`Turned ${clockwiseOf(snapped.rotation)}° clockwise${snapped.squared ? ', square to a side of the block' : ''}. ${FREE_KEY} for any angle, Esc to put it back.`)
       return
@@ -2030,7 +2079,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       // (Not while Shift holds it straight: sitting it on a side could take it off its line.)
       const to = snapFree(e) || e.shiftKey ? draggedPlacement(pl, by) : snapToBoundary(d.rings, draggedPlacement(pl, by), survey, MOVE_SNAP_PX / v.k)
       const [cx, cy] = centreWithBlockStill([d.start.cx, d.start.cy], pl, to)
-      preview(p => ({ ...p, placement: to }))
+      const m = moveHouse(d.plan, to, survey)
+      houseKept.current = m.kept
+      preview(() => m.plan)
       setView({ ...d.start, cx, cy })
       return
     }
@@ -2132,8 +2183,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       }
     }
     const pressed = drag.current
-    // A drawing press that never moved is a click, as any press that doesn't move is.
-    const d: Drag | null = pressed?.type === 'draw' && !pressed.started ? { type: 'pan', sx: pressed.sx, sy: pressed.sy, start: v } : pressed
+    // A drawing press that never moved past the draw slop is a click, as any press that doesn't move
+    // is: a shaky hand doesn't draw a wall. The click goes where it was pressed.
+    const shaky = pressed?.type === 'draw' && !pressed.started ? pressed : null
+    const d: Drag | null = shaky ? { type: 'pan', sx: shaky.sx, sy: shaky.sy, start: v } : pressed
     drag.current = null
     setDragKind(null)
     setBox(null)
@@ -2194,6 +2247,11 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       return
     }
     if (d && d.type !== 'pan') endGesture()
+    // A driveway that couldn't follow the house stayed where it was: say so, with Undo.
+    if (d?.type === 'move' || d?.type === 'houseTurn') {
+      if (usePlan.getState().plan !== d.plan) sayKept(houseKept.current)
+      houseKept.current = []
+    }
     if (d?.type === 'group') {
       const [gx, gy] = local(e)
       if (downAt.current && Math.hypot(gx - downAt.current.x, gy - downAt.current.y) <= 4) select(d.solo)
@@ -2204,7 +2262,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const rect = svgRef.current!.getBoundingClientRect()
     const sx = e.clientX - rect.left
     const sy = e.clientY - rect.top
-    const moved = downAt.current ? Math.hypot(sx - downAt.current.x, sy - downAt.current.y) : 0
+    const moved = shaky ? 0 : downAt.current ? Math.hypot(sx - downAt.current.x, sy - downAt.current.y) : 0
     downAt.current = null
     if ((d?.type === 'pan' || d?.type === 'move' || d?.type === 'houseTurn') && moved > 4) settle()
     // Space and drag only ever pans: nothing is clicked, even if Space lifted first.
@@ -2233,7 +2291,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       if (say) notify(say)
     }
     if (e.button !== 0 || moved > 4 || (d && d.type !== 'pan')) return
-    clickAt(W(sx, sy), snapFree(e), e.shiftKey)
+    clickAt(shaky ? shaky.world : W(sx, sy), snapFree(e), e.shiftKey)
   }
 
   /** A click on the plan at a point (or the press and the release of a drag that draws), with snapping held off or not. */
@@ -2269,25 +2327,16 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       else setAreaPts([...areaPts, s.p])
     } else if (tool === 'roof' && roofMode === 'building') {
       // Roof this building: a click inside the walls roofs them, and nothing else.
+      // A roof drawn by hand is picked; one Roof this building made is made again (and picked if nothing changed).
       const existing = roofAt(world)
-      if (existing) {
+      if (existing && !madeByRoofTool(plan, existing)) {
         select({ type: 'roof', id: existing.id })
         notify('This part already has a roof, so it is selected. Change it in its settings.')
         return
       }
-      // The walls of every level whose ceiling lines up with this one's, so one roof goes over them all.
-      // With a storey built over all of them, the roof goes on that storey, never inside it.
-      const target = roofTarget(plan, level, world)
-      if (!target) {
-        notify('Click inside a building’s walls to roof it. To draw a roof of any shape, choose Draw roof outline.')
-        return
-      }
-      if (target.level !== level) {
-        roofStoreyAbove(target.level, target.outline, world)
-        return
-      }
-      closeRoof(target.outline)
-      notify(null)
+      // Every level of the building: each roofed where no other level is built over it, at its own
+      // ceiling, the walls of levels whose ceilings line up under one roof.
+      roofThisBuilding(world)
     } else if (tool === 'roof') {
       // Draw roof outline: every click is a corner.
       const s = snapHere(world, { anchor: areaPts.at(-1) ?? null, points: areaPts, free })
@@ -2297,25 +2346,32 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       const s = snapHere(world, { free })
       if (!stairStart) {
         updateDraft(() => ({ stairStart: s.p }))
+        // The start shows at once, and what to do next (the preview follows the pointer once it moves).
+        notify(STAIR_NEXT)
         return
       }
       const angle = stairAngle(stairStart, world, free)
       if (angle === null) return
       const st = newStair(plan, level, stairStart, angle, stairDefaults)
+      const before = usePlan.getState().plan!
       commit(p => addStair(p, st))
       select({ type: 'stair', id: st.id })
       updateDraft(() => ({ stairStart: null }))
       notify(null)
+      // Placed on top of another: said, not refused (src/plan/drawnTwice.ts).
+      sayIfPlacedTwice(before)
     } else if (isOpeningTool(tool)) {
       const h = nearestWall(world)
       if (!h) {
         notify('Click on a wall to place it.')
         return
       }
+      const before = usePlan.getState().plan!
       commit(p => addOpening(p, h.wall, tool, h.offset, openingDefaults[tool]))
       const created = usePlan.getState().plan!.openings.at(-1)
       if (created && created.wall === h.wall.id) select({ type: 'opening', id: created.id })
       notify(null)
+      sayIfPlacedTwice(before)
     } else if (tool === 'furniture') {
       const f = newFurniture(furnitureDefaults.kind, level, world, furnitureDefaults.rotation)
       if (!f) return
@@ -2339,15 +2395,16 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         // them: one nobody has named yet takes the card's type, and what is typed next is its name.
         if (type && stillToName(existing)) commit(p => setRoomType(p, existing.id, type))
         select({ type: 'room', id: existing.id })
-        if (!touch?.phone) askName(existing.id)
+        // Only a room still to be named takes the cursor; a named one keeps the keyboard for shortcuts.
+        askNameIfUnnamed(usePlan.getState().plan!.rooms.find(r => r.id === existing.id), !!touch?.phone)
         notify(null)
         return
       }
       commit(p => (type ? addRoom(p, level, world, suggestedRoomName(p, type), type) : addRoom(p, level, world, nextRoomName(p))))
       const created = usePlan.getState().plan!.rooms.at(-1)
       if (created) select({ type: 'room', id: created.id })
-      // What is typed next names it (a phone would only have its keyboard cover the plan).
-      if (created && !touch?.phone) askName(created.id)
+      // What is typed next names one still called "Room 3"; one the card's type named keeps the keyboard.
+      askNameIfUnnamed(created, !!touch?.phone)
       notify(null)
       // A new room asks its level's floor type once, or offers a retaining wall where it cuts or fills.
       if (created) roomMade(created.id)
@@ -2542,7 +2599,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       if (e.key === 'Escape') {
         if (chain.length) finishChain()
         else if (areaPts.length) setAreaPts([])
-        else if (stairStart) updateDraft(() => ({ stairStart: null }))
+        else if (stairStart) {
+          updateDraft(() => ({ stairStart: null }))
+          if (notice === STAIR_NEXT) notify(null)
+        }
         // With nothing under way, Esc goes back to Select from any tool; from Select it clears the selection.
         else if (tool !== 'select') st.setTool('select')
         else st.select(null)
@@ -2694,6 +2754,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     // Drawn by a face, the length is that face's: say so.
     if (byFace && before === chain) lines.push(`along the ${faceWord(wallFace)}`)
     if (before.length > 1) lines.push(`Total ${fmtMm(polylineLength(before) + len)} mm`)
+    // Snapped to another level's faint wall: say whose, as the snap marker alone didn't.
+    if (cursor?.on) lines.push(`to the ${cursor.on}`)
     return tag(b, lines)
   }
 
@@ -2834,7 +2896,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     path,
     tag,
     dim: liveDim,
-    // As after a run of walls: the first walls set the floor, a closed space asks its floor type, the first outline zooms in.
+    // As after a run of walls: the first walls set the floor, and a closed space asks its floor type.
     made: before => {
       chainStart.current = { plan: before, level }
       askAfterChain()
@@ -3004,18 +3066,19 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     [nearFade, viewSig],
   )
 
-  // How far the floor is above the ground at the corners being drawn or dragged: walls, and slabs and decks.
-  const corners = ((): { pts: Vec2[]; closed: boolean; atPointer: boolean; top: number } | null => {
-    if (!ground) return null
+  // How far the floor is above the ground at the corners being drawn or dragged: walls, and slabs and
+  // decks being reshaped, from their own top. A new area's top comes from the ground once it's closed.
+  const corners = ((): { pts: Vec2[]; closed: boolean; atPointer: boolean; rl: number } | null => {
+    if (!groundOn) return null
     const built = (kind: string) => kind === 'slab' || kind === 'deck'
-    const drawn = tool === 'wall' ? chain : tool === 'area' && built(areaDefault) ? areaPts : []
+    const drawn = tool === 'wall' ? chain : []
     if (drawn.length) {
       const end = cursor && typedEnd(drawn[drawn.length - 1], cursor.p)
-      return { pts: end ? [...drawn, end] : drawn, closed: false, atPointer: !!end, top: 0 }
+      return { pts: end ? [...drawn, end] : drawn, closed: false, atPointer: !!end, rl: floorRL }
     }
-    if ((dragKind === 'wall' || dragKind === 'joint') && selWall) return { pts: [selWall.a, selWall.b], closed: false, atPointer: false, top: 0 }
+    if ((dragKind === 'wall' || dragKind === 'joint') && selWall) return { pts: [selWall.a, selWall.b], closed: false, atPointer: false, rl: floorRL }
     const a = dragKind === 'areaVertex' && !group && selection?.type === 'area' ? plan.areas.find(x => x.id === selection.id) : undefined
-    return a && built(areaKind(a)) ? { pts: a.pts, closed: true, atPointer: false, top: a.top ?? 0 } : null
+    return a && built(areaKind(a)) ? { pts: a.pts, closed: true, atPointer: false, rl: areaTopRL(plan, a) } : null
   })()
   const probe = cursor?.p ?? pointer
   const probeGround = probe ? groundAtPlan(probe, plan.placement, survey, terrain.grid) : null
@@ -3077,12 +3140,14 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {site.backdrop}
         {/* Site */}
         <path className="site-boundary" d={path(underlay.boundary)} />
+        {/* The street side, once it's set: "Street" outside the side that faces it. */}
+        {!askingStreet && streetEdge !== undefined && <StreetMark pts={underlay.boundary.map(S)} edge={streetEdge} />}
         {askingStreet &&
           frame &&
           // A phone answers the street question in View (PH-15), so the side picked shows there too.
           (!viewOnly || touch?.phone) &&
-          [streetHover, streetPicked ?? streetLow].map((i, k) => {
-            if (i === null || i === undefined || (k === 0 && i === (streetPicked ?? streetLow))) return null
+          [streetHover, streetPicked].map((i, k) => {
+            if (i === null || i === undefined || (k === 0 && i === streetPicked)) return null
             const a = S(underlay.boundary[i])
             const b = S(underlay.boundary[(i + 1) % underlay.boundary.length])
             return <line key={k} className={`street-edge${k === 1 ? ' picked' : ''}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />
@@ -3127,19 +3192,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           </g>
         ))}
 
-        {/* The site layer: retaining walls, driveways and lawns drawn on other levels */}
+        {/* The site layer: retaining walls drawn on other levels */}
         <g className="site-layer">
-          {siteLayer.areas.map(a => {
-            const [x, y] = S(centroid(a.pts))
-            return (
-              <g key={a.id}>
-                <path className={`area kind-${areaKind(a)} other-level`} d={path(a.pts)} />
-                <text className="other-level-tag" x={x} y={y} textAnchor="middle">
-                  {a.name} · on {siteLayer.names.get(a.level)}
-                </text>
-              </g>
-            )
-          })}
           {siteLayer.walls.map(w => {
             const p = siteLayer.polys.get(w.id)
             return p ? (
@@ -3150,9 +3204,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           })}
         </g>
 
-        {/* Outdoor areas */}
+        {/* Outdoor areas: on the ground, so the same whichever level is showing */}
         {plan.areas
-          .filter(a => a.level === level)
           .map(a => {
             const sel = isSel('area', a.id)
             const c = centroid(a.pts)
@@ -3198,7 +3251,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             subtle={!isLowest}
             avoid={p => {
               const q = fromSite(p, plan.placement, survey.origin)
-              return [...faces.filter(f => f.area > 0), ...plan.areas.filter(a => a.level === level)].some(f => pointInPolygon(q[0], q[1], f.pts))
+              return [...faces.filter(f => f.area > 0), ...plan.areas].some(f => pointInPolygon(q[0], q[1], f.pts))
             }}
           />
         )}
@@ -3278,7 +3331,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
         {/* Side lengths of outdoor areas, while drawing them or when one is selected */}
         {plan.areas
-          .filter(a => a.level === level && (tool === 'area' || (!group && selection?.type === 'area' && selection.id === a.id)))
+          .filter(a => tool === 'area' || (!group && selection?.type === 'area' && selection.id === a.id))
           .map(a => (
             <g key={`${a.id}-dims`}>{outlineDims(a.pts, `${a.id}-dim`)}</g>
           ))}
@@ -3306,14 +3359,17 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
                   const b = S(r.pts[(d.id + 1) % r.pts.length])
                   return <path key={`ds-${d.id}`} className="dormer-side" d={`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`} />
                 })}
-              {(r.type === 'gable' || r.type === 'dutch' || r.type === 'skillion') &&
+              {hasRoofMarkers(r) &&
                 roofMarkers(r).map((m, i) => {
+                  // A side against a storey has no end or low side to choose.
+                  if (roofSide(r, i) !== 'eaves') return null
                   const [x, y] = S(m)
-                  const on = r.type === 'skillion' ? r.lowEdge === i : !!r.gables[i]
-                  const label = r.type === 'skillion' ? (on ? 'low' : '') : on ? 'G' : 'H'
+                  const low = hasLowSide(r)
+                  const on = low ? r.lowEdge === i : !!r.gables[i]
+                  const label = low ? (on ? 'low' : '') : on ? 'G' : 'H'
                   return (
                     <g key={i} className={`roof-marker${on ? ' on' : ''}`}>
-                      <circle cx={x} cy={y} r={r.type === 'skillion' && on ? 13 : 9} />
+                      <circle cx={x} cy={y} r={low && on ? 13 : 9} />
                       <text x={x} y={y} textAnchor="middle" dominantBaseline="central">
                         {label}
                       </text>
@@ -3387,9 +3443,10 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {sk.over}
         {ld.over}
         <CostsPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
+        <DrawingFlags plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} />
         <ChecksPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
         <DrainageLayer plan={plan} survey={survey} terrain={terrain} S={S} k={k} />
-        <SweptPathLayer plan={plan} survey={survey} S={S} />
+        <SweptPathLayer plan={plan} survey={survey} earth={earth ?? null} S={S} />
         <DrivewayArrows plan={plan} survey={survey} S={S} />
 
         {habits.over}
@@ -3412,10 +3469,12 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {rectRoom.over}
         {outlinePreview}
         {stairPreview}
+        {/* The bottom step's middle, from the first click until the second. */}
+        {tool === 'stair' && stairStart && <circle className="stair-start" cx={S(stairStart)[0]} cy={S(stairStart)[1]} r={5} />}
         {corners && (
           <CornerOffsets
             pts={corners.pts}
-            offsets={cornerOffsets(corners.pts, floorRL + corners.top, plan.placement, survey, terrain.grid)}
+            offsets={cornerOffsets(corners.pts, corners.rl, plan.placement, survey, terrain.grid)}
             closed={corners.closed}
             atPointer={corners.atPointer}
             toScreen={S}
@@ -3435,7 +3494,11 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             dragKind === 'areaVertex' ||
             dragKind === 'roofVertex' ||
             dragKind === 'furniture') && (
-          <SnapMarker p={S(cursor.p)} kind={cursor.kind} />
+          <>
+            <SnapMarker p={S(cursor.p)} kind={cursor.kind} faint={!!cursor.on} />
+            {/* Another level's wall, before a line is being drawn (its tag says so then). */}
+            {cursor.on && !previewWall && !outlinePreview && tag(cursor.p, [cursor.on])}
+          </>
         )}
       </svg>
       {comments.pins}
@@ -3510,7 +3573,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             text={viewOnly
               ? (readHint ?? VIEW_HINT[touch?.phone ? 'phone' : 'desk'])
               : forTouch(
-                  sections.hint ??
+                  (sections.hint ??
                     brush.hint ??
                     (site.active
                       ? site.hint
@@ -3522,7 +3585,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
                             ? onPlaceTab
                               ? PLACE_SELECT_HINT
                               : EARTH_SELECT_HINT
-                            : (rectRoom.hint ?? sk.hint ?? ld.hint ?? (tool === 'area' && groundTabs && areaDefault === 'driveway' ? DRIVEWAY_HINT : HINTS[tool]))),
+                            : (rectRoom.hint ?? sk.hint ?? ld.hint ?? (tool === 'area' && groundTabs && areaDefault === 'driveway' ? DRIVEWAY_HINT : HINTS[tool])))) +
+                    // A drag draws with this tool: say how the plan moves instead.
+                    (!site.active && !brush.active && !flow.active && !guarded && dragDraws({ tool, wallMode, sketchMode, sectionLine: sections.active }) ? ` ${PAN_WHILE_DRAWING}` : ''),
                 )}
           />
         )}
@@ -3571,10 +3636,12 @@ function useRestedWhile(value: string, hold: boolean): string {
   return hold ? kept : value
 }
 
-function SnapMarker({ p, kind }: { p: Vec2; kind: string }) {
+/** Where the pointer snapped: a square on a corner, a diamond on a wall, dashed for another level's faint wall. */
+function SnapMarker({ p, kind, faint = false }: { p: Vec2; kind: string; faint?: boolean }) {
   const [x, y] = p
-  if (kind === 'end') return <rect className="snap" x={x - 5} y={y - 5} width={10} height={10} />
-  if (kind === 'wall') return <path className="snap" d={`M${x} ${y - 6}L${x + 6} ${y}L${x} ${y + 6}L${x - 6} ${y}Z`} />
+  const cls = faint ? 'snap faint' : 'snap'
+  if (kind === 'end') return <rect className={cls} x={x - 5} y={y - 5} width={10} height={10} />
+  if (kind === 'wall') return <path className={cls} d={`M${x} ${y - 6}L${x + 6} ${y}L${x} ${y + 6}L${x - 6} ${y}Z`} />
   return <path className="snap cross" d={`M${x - 5} ${y}H${x + 5}M${x} ${y - 5}V${y + 5}`} />
 }
 

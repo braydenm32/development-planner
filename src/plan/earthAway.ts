@@ -5,6 +5,9 @@
 // earthworks that don't match. The first earthworks for a block are worked out on the page, so
 // there is never a moment with none, as are all of them where workers aren't available. The
 // answers are the same: the worker runs the page's own earthFrom on the same ground.
+//
+// The trials and previews that work the ground out for a plan that isn't the open one go to the
+// same worker (workAside, ./earthAside.ts), and come back as the page would have worked them out.
 
 import { create } from 'zustand'
 import { seedMeasure } from '../checks/kept'
@@ -13,7 +16,10 @@ import { rememberBalance } from '../lib/earthworks'
 import type { Survey } from '../lib/survey'
 import { Heightfield, type Terrain } from '../lib/terrain'
 import type { EarthAnswer, EarthJob, NumbersAsk } from './earth.worker'
+import type { AsideAnswer, AsideAsk, AsideKind } from './earthAside'
 import { seedFinishedContours } from './finishedContours'
+import { plantSeeds } from './earthSeeds'
+import { suggesterNow } from '../flow/store'
 import { whenStill } from '../pointer/still'
 import { projectsNow } from '../projects/session'
 import { localFeatures, useSiteStore } from '../site/store'
@@ -85,7 +91,10 @@ function lose() {
   worker = null
   sited = null
   drop()
-  // On the page from here on.
+  // On the page from here on, the trials and previews waiting too.
+  const waiting = [...asides.values()]
+  asides.clear()
+  for (const done of waiting) done(null)
   sync()
 }
 
@@ -115,10 +124,18 @@ function numbersFor(plan: Plan): NumbersAsk {
     dem: !!projectsNow().opened?.survey?.dem,
     north: mapNorthNow()?.trueNorth ?? null,
     date: winterDay(),
+    suggester: suggesterNow(),
   }
 }
 
 function arrived(a: EarthAnswer) {
+  if ('aside' in a) {
+    const done = asides.get(a.aside)
+    if (!done) return
+    asides.delete(a.aside)
+    // One the worker couldn't work out, the page does.
+    return done('error' in a ? null : a.answer)
+  }
   if (!job || a.id !== job.id || !site) return
   if ('error' in a) return lose()
   const natural = site.terrain.grid
@@ -152,6 +169,8 @@ function arrived(a: EarthAnswer) {
     }
     if (a.sun && (mapNorthNow()?.trueNorth ?? null) === numbers.north)
       keptSunFacts.seed({ plan, boundary: survey.boundary, origin: survey.origin, ground: shown.result.grid, date: numbers.date }, { ...a.sun, location: locationOf(plan), date: numbers.date })
+    // What the page draws from these earthworks, worked out with them (./earthSeeds.ts).
+    if (a.seeds) plantSeeds(a.seeds, plan, shown)
     show(plan, key, shown)
   }
   // For a plan the numbers haven't caught up to yet (the pointer is still on the move), it waits for them (sync).
@@ -182,12 +201,16 @@ function hold() {
   if (!useHeld.getState().plan && shownPlan) useHeld.setState({ plan: shownPlan })
 }
 
+/** The worker has the block before it's asked anything about it. */
+function sendSite(w: Worker) {
+  if (sited === site) return
+  const { x0, y0, cell, nx, ny, z } = site!.terrain.grid
+  w.postMessage({ site: { ground: { x0, y0, cell, nx, ny, z }, survey: site!.survey, stats: site!.terrain.stats } } satisfies EarthJob)
+  sited = site
+}
+
 function ask(w: Worker, plan: Plan, key: string, have: boolean) {
-  if (sited !== site) {
-    const { x0, y0, cell, nx, ny, z } = site!.terrain.grid
-    w.postMessage({ site: { ground: { x0, y0, cell, nx, ny, z }, survey: site!.survey, stats: site!.terrain.stats } } satisfies EarthJob)
-    sited = site
-  }
+  sendSite(w)
   // An answer that arrived for an older change and was waiting to show is out of date now.
   callOff?.()
   callOff = undefined
@@ -237,11 +260,43 @@ usePlan.subscribe((s, was) => {
   if (s.plan !== was.plan || s.gestureStart !== was.gestureStart) sync()
 })
 
+/** The trials and previews handed to the worker and not back yet, by number: each one's caller. */
+const asides = new Map<number, (answer: unknown) => void>()
+let asideIds = 0
+
+/**
+ * Hand a trial or preview to the worker (./earthAside.ts). `done` gets the answer, or null when
+ * the worker couldn't give one, and the caller works it out on the page. Null where there is no
+ * worker (or no block): the caller works it out on the page, as it always did. Otherwise a way
+ * to call it off, after which `done` isn't called.
+ */
+export function workAside<K extends AsideKind>(ask: Extract<AsideAsk, { kind: K }>, done: (answer: AsideAnswer<K> | null) => void): (() => void) | null {
+  if (!site) return null
+  const w = theWorker()
+  if (!w) return null
+  const id = ++asideIds
+  try {
+    sendSite(w)
+    w.postMessage({ aside: id, ask } satisfies EarthJob)
+  } catch (e) {
+    // Something in it can't be sent (it never should): the page works it out.
+    console.error(e)
+    return null
+  }
+  asides.set(id, done as (answer: unknown) => void)
+  return () => {
+    if (asides.delete(id)) worker?.postMessage({ cancel: id } satisfies EarthJob)
+  }
+}
+
 /** The block the earthworks are for: the app says when it opens one, and when it closes it. */
 export function setEarthSite(survey: Survey | null, terrain: Terrain | null) {
   const next = survey && terrain ? { survey, terrain } : null
   if (next?.survey === site?.survey && next?.terrain === site?.terrain) return
   drop()
+  // What was asked about the last block isn't wanted now.
+  for (const id of asides.keys()) worker?.postMessage({ cancel: id } satisfies EarthJob)
+  asides.clear()
   site = next
   shownKey = ''
   shownPlan = null

@@ -198,12 +198,12 @@ export function PlaceHouse({ plan, survey, info }: { plan: Plan; survey: Survey;
         <button className="secondary" onClick={() => centreOnBlock(plan, survey)} disabled={none}>
           Centre on block
         </button>
-        <button className="secondary" onClick={() => squareToBoundary(plan, info)} disabled={none}>
+        <button className="secondary" onClick={() => squareToBoundary(info, survey)} disabled={none}>
           Square to boundary
         </button>
       </div>
       {moving && <p className="muted small explain">Drag the house on the plan. Its distance to each side shows as it moves. Hold Shift to keep it straight, Esc to put it back.</p>}
-      <Num label="Turned clockwise" unit="°" value={clockwiseOf(plan.placement.rotation)} onCommit={cw => turnHouse(plan, rotationFromClockwise(cw))} />
+      <Num label="Turned clockwise" unit="°" value={clockwiseOf(plan.placement.rotation)} onCommit={cw => turnHouse(rotationFromClockwise(cw), survey)} />
     </section>
   )
 }

@@ -555,6 +555,33 @@ button.secondary:hover {
   stroke-width: 3px;
 }
 
+/* Something the drawing gets wrong: drawn twice, a stair nobody can walk, a window that can't see out (src/components/DrawingFlags.tsx). */
+.drawing-flag circle {
+  fill: var(--danger, #b3261e);
+  stroke: #ffffff;
+  stroke-width: 1.5px;
+}
+
+.drawing-flag text {
+  font-size: 10px;
+  font-weight: 700;
+  fill: var(--danger, #b3261e);
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 3px;
+  pointer-events: none;
+}
+
+.stair-start {
+  fill: var(--accent, #2563eb);
+  stroke: #ffffff;
+  stroke-width: 2px;
+}
+
+.drawing-flags {
+  pointer-events: none;
+}
+
 /* Solid and a warm tint, so a roof never reads as a setback line or a level below's outline (both dashed). */
 .roof-outline {
   fill: rgba(160, 97, 63, 0.05);
@@ -662,6 +689,11 @@ button.secondary:hover {
   fill: none;
   stroke: #d0743c;
   stroke-width: 1.6;
+}
+
+/* A snap to another level's faint wall: dashed, and named in the tag beside it. */
+.snap.faint {
+  stroke-dasharray: 2 2;
 }
 
 .tag rect {

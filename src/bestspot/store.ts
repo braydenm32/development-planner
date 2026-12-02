@@ -9,11 +9,12 @@ import type { CheckTree } from '../checks/types'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import type { Plan } from '../plan/model'
-import { usePlan } from '../plan/store'
 import { addOptions, dropOptions } from '../options/store'
 import { showToast } from '../safety/store'
 import { useSpotDrawn } from './drawn'
 import { spotPlan, spotSetup, type SpotScore } from './score'
+import { moveHouse, type SiteFrame } from '../plan/moveHouse'
+import { moveHouseTo } from '../components/houseMove'
 import { findBestSpots, type SearchResult } from './search'
 
 const PREF = 'plan-best-spot-heat-v1'
@@ -115,8 +116,10 @@ export const spotName = (i: number) => `Best spot ${i + 1}`
  * Save spots as design options (Design › Options), each the plan with the house there, without
  * opening any. Undo (on the toast, or the returned function) takes them out again.
  */
-export async function saveSpots(plan: Plan, spots: { spot: SpotScore; index: number }[]): Promise<{ ids: string[]; undo: () => Promise<void> }> {
-  const ids = await addOptions(spots.map(({ spot, index }) => ({ name: spotName(index), plan: spotPlan(plan, spot) })))
+export async function saveSpots(plan: Plan, spots: { spot: SpotScore; index: number }[], site?: SiteFrame): Promise<{ ids: string[]; undo: () => Promise<void> }> {
+  // With what belongs with the house, as Move the house here takes it.
+  const at = (spot: SpotScore) => (site ? moveHouse(plan, spotPlan(plan, spot).placement, site).plan : spotPlan(plan, spot))
+  const ids = await addOptions(spots.map(({ spot, index }) => ({ name: spotName(index), plan: at(spot) })))
   const undo = () => dropOptions(ids)
   const left = spots.length - ids.length
   showToast({
@@ -128,8 +131,8 @@ export async function saveSpots(plan: Plan, spots: { spot: SpotScore; index: num
   return { ids, undo }
 }
 
-/** Move the house to a spot, its floor with it: one undoable step. */
-export function moveToSpot(spot: SpotScore) {
-  usePlan.getState().commit(p => spotPlan(p, spot))
+/** Move the house to a spot, its floor and what belongs with it too (the driveway stretches to it): one undoable step. */
+export function moveToSpot(spot: SpotScore, site: SiteFrame) {
+  moveHouseTo(p => spotPlan(p, spot).placement, site)
   set({ preview: null })
 }

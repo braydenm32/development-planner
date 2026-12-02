@@ -21,7 +21,7 @@ const d = { plan: opened.plan, survey: site.survey, terrain: site.terrain, earth
 
 vi.mock('../../shell/useSite', () => ({ useLoaded: () => d }))
 
-const { CostsStrip, EstimateTab } = await import('../CostsTabs')
+const { CostsStrip, EstimateTab, QuotesTab } = await import('../CostsTabs')
 const { useEstimate } = await import('../useEstimate')
 
 /** Set the costs store, for a static render too (which reads the store's first state). */
@@ -88,11 +88,12 @@ describe('Review › Estimate', () => {
     expect(html).toContain('<span role="columnheader">Item</span><span role="columnheader">Quantity</span><span role="columnheader">Rate</span><span role="columnheader">Amount</span>')
     // A group's row: its name is the button that folds it, and its total sits under Amount.
     expect(html).toMatch(/<div role="row" class="ce-gh"><span role="rowheader" class="ce-gl"><button class="ce-fold" aria-expanded="true">.*?Site works<\/button><\/span><span role="cell" class="ce-fill" aria-colspan="2"><\/span><span role="cell" class="ce-amt tnum">\$[\d,]+<\/span><\/div>/)
-    // A line: name, quantity, rate, amount, each a cell of its own (they used to be one button).
+    // A line: name, quantity, rate, amount, each a cell of its own (they used to be one button). Its
+    // rate is a button of its own that opens it in More › Rates.
     const cut = e.lines.find(l => l.id === 'cut')!
     expect(html).toMatch(
       new RegExp(
-        `<div role="row" class="ce-ln-main"><span role="rowheader" class="ce-what"><button class="ce-fold" aria-expanded="false"[^>]*>Dig out \\(cut\\)<small>From Design › Ground</small></button></span><span role="cell" class="ce-qty tnum">${cut.qty.toFixed(1)} m³</span><span role="cell" class="ce-rate tnum">\\$55/m³</span><span role="cell" class="ce-amt tnum">\\${money(cut.amount)}</span></div>`,
+        `<div role="row" class="ce-ln-main"><span role="rowheader" class="ce-what"><button class="ce-fold" aria-expanded="false"[^>]*>Dig out \\(cut\\)<small>From Design › Ground</small></button></span><span role="cell" class="ce-qty tnum">${cut.qty.toFixed(1)} m³</span><span role="cell" class="ce-rate tnum"><button class="ce-rate-link" title="Change this rate" aria-label="\\$55/m³: change the rate for Dig out \\(cut\\)">\\$55/m³</button></span><span role="cell" class="ce-amt tnum">\\${money(cut.amount)}</span></div>`,
       ),
     )
     // The totals are rows of the same table.
@@ -108,6 +109,44 @@ describe('Review › Estimate', () => {
     setCosts({ data: { ...useCosts.getState().data, who: 'builder' } })
     expect(ob).toContain('<span role="columnheader">Materials and fees</span><span role="columnheader">Labour</span>')
     expect(ob).toMatch(/<span role="cell" class="ce-fill"><\/span><span role="cell" class="ce-amt tnum" aria-colspan="2">/)
+  })
+})
+
+describe('rates within reach', () => {
+  it('has Change rates on the estimate itself, and each line’s rate opens that rate', () => {
+    setCosts({ open: ['site', 'openings'] })
+    const html = renderToStaticMarkup(<EstimateTab />)
+    expect(text(html)).toContain('Change rates')
+    // Every priced line in an open group has its rate as a button, an allowance's as "rate".
+    const rows = html.split('<div role="row" class="ce-ln-main">').slice(1)
+    expect(rows.length).toBeGreaterThan(4)
+    for (const r of rows) expect(r).toMatch(/<span role="cell" class="ce-rate tnum( item)?"><button class="ce-rate-link" title="Change this rate"/)
+    expect(html).toMatch(/<span role="cell" class="ce-rate tnum item"><button[^>]*>rate<\/button>/)
+  })
+})
+
+describe('Review › Quotes', () => {
+  it('can add a quote, and lists a whole group’s quote once, with its own lines’ quotes, each with Change and Remove', () => {
+    const before = useCosts.getState().data
+    setCosts({ data: { ...before, quotes: { 'group:openings': { amount: 30000, from: 'Window Co', date: '2026-11-28' }, cut: { amount: 9000, from: 'Digger', date: '2026-11-29' } } } })
+    const html = renderToStaticMarkup(<QuotesTab />)
+    const est = renderToStaticMarkup(<EstimateTab />)
+    setCosts({ data: before })
+    const t = text(html)
+    expect(t).toContain('Add a quote')
+    expect(t).toContain('Windows and doors, the whole group')
+    expect(t).toContain('Dig out (cut)')
+    expect(t.split('Remove').length - 1).toBe(2)
+    expect(t).not.toContain('Not in the estimate now')
+    // The estimate shows which lines are quoted: the group's chip, and each line's words.
+    expect(est).toContain('<span class="ce-qchip">Group quoted</span>')
+    expect(text(est)).toContain('Part of the group’s quote · Window Co')
+  })
+
+  it('offers the way to add one when there are none', () => {
+    const html = renderToStaticMarkup(<QuotesTab />)
+    expect(text(html)).toContain('No quotes yet.')
+    expect(text(html)).toContain('Add a quote')
   })
 })
 

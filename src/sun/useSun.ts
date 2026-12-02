@@ -4,18 +4,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Survey } from '../lib/survey'
 import { whenStill } from '../pointer/still'
-import type { Heightfield, Terrain } from '../lib/terrain'
+import type { Terrain } from '../lib/terrain'
 import type { Plan } from '../plan/model'
 import { useSettledPlan } from '../plan/settled'
 import type { Earth } from '../plan/useEarthworks'
 import { useMapNorth } from './mapNorth'
-import { keptShadowDiagram, keptSunFacts, winterDay, type ShadowDiagram, type SiteInput, type SunFacts } from './facts'
+import { groundFor, keptShadowDiagram, keptSunFacts, winterDay, type ShadowDiagram, type SiteInput, type SunFacts } from './facts'
 
 /** How long the design must sit still before the sun is worked out again (ms). */
 const SETTLE_MS = 300
 
-/** The ground shadows fall on: the finished ground once it's cut or filled. */
-export const groundFor = (terrain: Terrain, earth: Earth | null | undefined): Heightfield => earth?.result.grid ?? terrain.grid
+export { groundFor } from './facts'
 
 /**
  * The input as it was when it last sat still; a new survey (another project) goes straight through,

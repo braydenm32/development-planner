@@ -10,12 +10,13 @@ import { navigate, useRouter } from '../../nav/router'
 import { tabRoute } from '../../nav/route'
 import { DriveFromSlab } from '../../components/DriveFromSlab'
 import { DrivewayCrossing } from '../../components/DrivewayCrossing'
+import { useDriveCrossing } from '../../components/useDriveCrossing'
 import { DrivewayLevels } from '../../components/DrivewayLevels'
 import { DrivewaySwept } from '../../components/DrivewaySwept'
 import { CutFillPanel } from '../../grading/CutFillPanel'
 import { DriveVolumes } from '../../grading/GroundThings'
 import { usePlacementInfo } from '../../components/planNumbers'
-import { areaKind } from '../../plan/model'
+import { areaKind, type Area } from '../../plan/model'
 import { usePlan } from '../../plan/store'
 import { Caveat } from '../../legal/CaveatNote'
 import { DemFlag } from '../../map/DemNotes'
@@ -36,10 +37,11 @@ function Place({ d }: { d: Loaded }) {
       {!info && <NoHouseYet what="levels, ground and boundary distances" />}
       <FloorLevel d={d} info={info} />
       <DemFlag what="these levels" />
-      <LevelsOnGround plan={d.plan} survey={d.survey} terrain={d.terrain} />
-      {info && <GroundUnderHouse plan={d.plan} info={info} />}
+      {/* Placing the house first (moving it, Best spot on the block), where they show without a long scroll; then what each level meets. */}
       <PlaceHouse plan={d.plan} survey={d.survey} info={info} />
       <BestSpot plan={d.plan} survey={d.survey} terrain={d.terrain} hasHouse={!!info} />
+      <LevelsOnGround plan={d.plan} survey={d.survey} terrain={d.terrain} />
+      {info && <GroundUnderHouse plan={d.plan} info={info} />}
       {info && <BoundaryDistances plan={d.plan} survey={d.survey} info={info} />}
     </>
   )
@@ -81,6 +83,25 @@ function CutFill({ d }: { d: Loaded }) {
   )
 }
 
+/** One driveway's panels: its crossing is worked out once, here, so the headline and the checks under it give one answer. */
+function DriveCard({ d, area: a, on }: { d: Loaded; area: Area; on: boolean }) {
+  const crossing = useDriveCrossing({ plan: d.plan, area: a, survey: d.survey, terrain: d.terrain, earth: d.earth })
+  return (
+    <div className={`drive${on ? ' on' : ''}`}>
+      <h3>
+        <button className="link" onClick={() => selectOnPlan(usePlan.getState().activeLevel, { type: 'area', id: a.id })}>
+          {a.name}
+        </button>
+      </h3>
+      <DrivewayLevels plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} crossing={crossing} />
+      <DriveVolumes plan={d.plan} earth={d.earth} areaId={a.id} />
+      <DrivewayCrossing plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} crossing={crossing} />
+      <DrivewaySwept plan={d.plan} area={a} survey={d.survey} earth={d.earth} />
+      <DrivewayGrade plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} crossing={crossing} />
+    </div>
+  )
+}
+
 export function DrivewayTab() {
   const d = useLoaded()
   const selection = usePlan(s => s.selection)
@@ -90,23 +111,9 @@ export function DrivewayTab() {
   return drives.length ? (
     <>
       <DemFlag what="these levels and grades" />
-      {drives.map(a => {
-        const on = selection?.type === 'area' && selection.id === a.id
-        return (
-          <div key={a.id} className={`drive${on ? ' on' : ''}`}>
-            <h3>
-              <button className="link" onClick={() => selectOnPlan(a.level, { type: 'area', id: a.id })}>
-                {a.name}
-              </button>
-            </h3>
-            <DrivewayLevels plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} />
-            <DriveVolumes plan={d.plan} earth={d.earth} areaId={a.id} />
-            <DrivewayCrossing plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} />
-            <DrivewaySwept plan={d.plan} area={a} survey={d.survey} />
-            <DrivewayGrade plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} />
-          </div>
-        )
-      })}
+      {drives.map(a => (
+        <DriveCard key={a.id} d={d} area={a} on={selection?.type === 'area' && selection.id === a.id} />
+      ))}
       <div className="row">
         <button className="secondary" onClick={draw}>
           Draw another driveway

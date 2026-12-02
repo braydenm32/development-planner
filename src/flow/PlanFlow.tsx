@@ -22,6 +22,7 @@ import { useRouter } from '../nav/router'
 import { usePhone } from '../phone/device'
 import { useProjects } from '../projects/session'
 import { QuestionTray } from './QuestionTray'
+import { SiteStreetPrompt } from '../start/StreetAsk'
 import { EarthSide, Tag } from './PlanMarks'
 import { floorMoveWords } from '../plan/floorLevel'
 import { cancelContourPick, pickContour, setFlowGround, startContourPick, useFlow } from './store'
@@ -101,6 +102,8 @@ export function usePlanFlow(a: PlanFlowArgs) {
   const sketch = !!useProjects().opened?.survey?.sketch
   // The questions are about the house: they wait in Design, where it's drawn.
   const drawing = useRouter(s => s.route.kind === 'app' && s.route.area === 'design')
+  // The street side is about the block: the Site area's plan asks it too, the first time it's opened.
+  const onSite = useRouter(s => s.route.kind === 'app' && s.route.area === 'site')
   const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null)
   const [hover, setHover] = useState<{ world: Vec2; sx: number; sy: number } | null>(null)
   const timer = useRef(0)
@@ -262,6 +265,7 @@ export function usePlanFlow(a: PlanFlowArgs) {
         </div>
       )}
       {drawing && !a.siteActive && !picking && !sideWall && <QuestionTray plan={plan} level={level} survey={survey} terrain={terrain} phone={phone} viewOnly={a.viewOnly} />}
+      {onSite && !a.siteActive && <SiteStreetPrompt survey={survey} terrain={terrain} phone={phone} />}
     </>
   )
 

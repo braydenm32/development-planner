@@ -3,7 +3,7 @@
 // it yet ("Sections (not drawn yet)"). Worked out from the plan alone, so the list is cheap to
 // show; the plan set itself (./plans.ts) leaves out the pages left unticked.
 
-import { houseWalls, sortedLevels, type Plan } from '../plan/model'
+import { areaGoesWith, houseWalls, sortedLevels, type Plan } from '../plan/model'
 import { sectionsOf } from '../sections/lines'
 import type { SheetKind } from './plans'
 
@@ -22,7 +22,7 @@ export function planPages(plan: Plan): PlanPage[] {
   const walls = houseWalls(plan.walls)
   const pages: PlanPage[] = [{ key: 'site', label: 'Site plan', drawn: true }]
   for (const l of sortedLevels(plan)) {
-    const drawn = [...plan.walls, ...plan.areas, ...plan.stairs].some(x => x.level === l.id)
+    const drawn = [...plan.walls, ...plan.stairs].some(x => x.level === l.id) || plan.areas.some(a => areaGoesWith(a, l.id))
     pages.push({ key: pageKey('floor', l.id), label: `${l.name} plan`, drawn })
   }
   pages.push({ key: 'roof', label: 'Roof plan', drawn: plan.roofs.length > 0 })

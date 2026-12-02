@@ -4,7 +4,7 @@
 import { create } from 'zustand'
 import type { Target } from './estimate'
 import { emptyCosts, type CostsData } from './model'
-import type { GroupId } from './rates'
+import type { GroupId, RateId } from './rates'
 
 /** A line pointed out on the plan: hovered, focused, or opened to add a quote. */
 export interface Pointed {
@@ -27,6 +27,8 @@ interface CostsStore {
   opened: Pointed | null
   /** The estimate's groups that are open. */
   open: GroupId[]
+  /** A rate asked for from a line (its rate, or Change rates): More › Rates opens at it, then clears it. */
+  rateAt: RateId | null
 
   commit: (fn: (d: CostsData) => CostsData) => void
   undo: () => void
@@ -46,6 +48,7 @@ export const useCosts = create<CostsStore>((set, get) => ({
   hover: null,
   opened: null,
   open: [],
+  rateAt: null,
 
   commit: fn => {
     const { data, past } = get()

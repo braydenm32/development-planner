@@ -5,7 +5,7 @@ import type { DriveLine } from '../../plan/crossing'
 import { normalizePlan, type CrossingFacts } from '../../plan/model'
 import { BLUE_MOUNTAINS } from '../councils/blueMountains'
 import { WOLLONGONG } from '../councils/wollongong'
-import { analyseDrive, crossingChecks, crossingStandard, driveChecks, kerbLevel, shapeOf } from '../crossing'
+import { analyseDrive, crossingChecks, crossingStandard, driveChecks, driveHeadline, kerbLevel, shapeOf } from '../crossing'
 import { NEED_FRONT, runChecks } from '../rules'
 import type { CheckResult } from '../types'
 import { L0, measureSample, site } from './sample'
@@ -87,6 +87,39 @@ describe('the drive’s grade', () => {
   })
 })
 
+describe('the Driveway panel’s headline agrees with its grade check', () => {
+  // 1 in 10 for 10 m from the garage, then a short 1 in 3.5 drop for 2 m to the boundary: gentle end to end, too steep in one place.
+  const along = Array.from({ length: 49 }, (_, k) => {
+    const x = k * 0.25
+    return { x, z: x <= 10 ? 46 - x * 0.1 : 45 - (x - 10) / 3.5 }
+  })
+  const d = analyseDrive(line({ along }), AS)
+  const average = (along[0].z - along[along.length - 1].z) / 12
+  it('never says OK to drive above a failing grade check, and gives the worst grade and where', () => {
+    const check = row(driveChecks(d), 'drive-grade')
+    expect(check.status).toBe('fail')
+    const h = driveHeadline(d, average)
+    expect(average).toBeLessThan(0.15)
+    expect(h.chip).toBe('Too steep for a car')
+    expect(h.bad).toBe(true)
+    expect(h.lead).toBe('Steepest')
+    // The same grade and place as the check.
+    expect(check.value).toContain(`${h.grade}${h.where}`)
+    expect(h.grade).toBe('1 in 3.5 (29%)')
+    expect(h.where).toBe(', the 2.0 m inside the boundary')
+  })
+  it('says OK to drive, with the grade end to end, when the check passes', () => {
+    const ok = analyseDrive(line({ grade: 0.1 }), AS)
+    expect(row(driveChecks(ok), 'drive-grade').status).toBe('pass')
+    expect(driveHeadline(ok, 0.1)).toEqual({ chip: 'OK to drive', bad: false, lead: 'Grade', grade: '1 in 10.0 (10%)', where: '' })
+  })
+  it('warns when the check warns', () => {
+    const steep = analyseDrive(line({ grade: 0.22 }), AS)
+    expect(row(driveChecks(steep), 'drive-grade').status).toBe('warn')
+    expect(driveHeadline(steep, 0.22)).toMatchObject({ chip: 'Steep: needs a non-slip finish', bad: true })
+  })
+})
+
 describe('the footpath crossing', () => {
   it('passes a standard crossing from the survey’s level at the boundary', () => {
     const r = row(rows(line()), 'drive-footpath')
@@ -165,6 +198,17 @@ describe('turning in', () => {
     expect(r.value).toBe('Check with the designer')
     expect(r.note).toMatch(/Not checked here: .*swept path row/)
   })
+  it('can be ticked as checked while it can only say "check with the designer", and the tick is about where the drive runs', () => {
+    const r = row(rows(line()), 'drive-turn')
+    expect(r.confirmable).toBe(true)
+    expect(r.aboutWhat).toBe('the driveway')
+    // Moved along the street, the same drive is about something else.
+    const moved = { ...line(), garage: [1, 12] as Vec2, boundary: [1, 0] as Vec2 }
+    expect(row(rows(moved), 'drive-turn').about).not.toBe(r.about)
+    // A car that can't turn in is the app's own finding: no tick.
+    expect(row(rows(line({ width: 1.8 })), 'drive-turn').confirmable).toBeUndefined()
+  })
+
   it('fails a garage door too narrow for the car', () => {
     const r = row(rows(line({ door: { width: 2, skew: 0, offset: 0 } })), 'drive-turn')
     expect(r.status).toBe('fail')

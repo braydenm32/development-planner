@@ -6,7 +6,7 @@
 
 import { DemFlag } from '../../map/DemNotes'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Num, Select } from '../../components/fields'
+import { Num, Select, SteadyNote } from '../../components/fields'
 import type { Measures } from '../../checks/measure'
 import { CDC_LAND, CDC_LAND_MAPPED, controlCount, NEED_FRONT, notChecked } from '../../checks/rules'
 import { setTreeRemoval, useUnsizedTrees } from '../../checks/siteTrees'
@@ -34,6 +34,10 @@ import { Waiting } from './Waiting'
 import { usePhone } from '../../phone/device'
 import { goToStreetSide } from '../../phone/streetSideWords'
 import { DriveFromSlab } from '../../components/DriveFromSlab'
+import { ConfirmTick } from '../../checks/ConfirmTick'
+import { drawnTwice } from '../../plan/drawnTwice'
+import { removeTheCopy } from '../../plan/twiceActions'
+import { goToFix } from '../../steps/go'
 
 const CONFIDENCE_TEXT = { read: 'Read', secondary: 'Summary', unverified: 'Unverified' }
 const CONFIDENCE_TIP = {
@@ -49,7 +53,7 @@ export function ChecksTab() {
 
 /** Draw a driveway: the Area tool, kind Driveway, on the plan. */
 function drawDriveway() {
-  usePlan.getState().setAreaDefault('driveway')
+  usePlan.getState().drawDriveways()
   pickTool('area')
 }
 
@@ -141,7 +145,7 @@ function Checks({ d }: { d: Loaded }) {
             unfolded={!!unfolded[g.id]}
             onUnfold={() => setUnfolded(u => ({ ...u, [g.id]: !u[g.id] }))}
             row={r => (
-              <CheckRow key={r.id} r={r} n={numbers.get(r.id)} placed={!!targets[r.id]} differ={differs.get(r.id)}>
+              <CheckRow key={r.id} r={r} n={numbers.get(r.id)} placed={!!targets[r.id]} differ={differs.get(r.id)} measures={c.measures}>
                 {r.id === askStreet && <StreetPick m={c.measures} s={s} />}
                 {r.id === 'da-fsr' && r.status === 'unknown' && <MapFact what="fsr" />}
                 {r.id === 'da-height' && r.status !== 'incomplete' && !lepValue(c.measures, 'height') && <MapFact what="height" />}
@@ -234,11 +238,11 @@ function TopicGroup({ g, open, onToggle, unfolded, onUnfold, row }: { g: Group; 
  * and why CDC and DA differ where they do. Opened, the reasoning, the clause and where it's fixed.
  * With `n`, its pin's number; pointing at it (or tapping) draws it on the plan when it's `placed` there.
  */
-export function CheckRow({ r, n, placed = false, differ, children }: { r: CheckResult; n?: number; placed?: boolean; differ?: string; children?: ReactNode }) {
+export function CheckRow({ r, n, placed = false, differ, children, measures }: { r: CheckResult; n?: number; placed?: boolean; differ?: string; children?: ReactNode; measures?: Pick<Measures, 'drives'> }) {
   const [open, setOpen] = useState(false)
   const pointed = useChecksPointing(st => pointedRow(st) === r.id)
   const word = WORD_OF[r.status]
-  const fix = fixOf(r)
+  const fix = fixOf(r, measures)
   const point = placed ? { onMouseEnter: () => hoverCheck(r.id), onMouseLeave: () => hoverCheck(null) } : {}
   return (
     <li className={`check-row ${r.status} w-${word}${pointed ? ' pointed' : ''}`} data-check={r.id} {...point}>
@@ -260,7 +264,7 @@ export function CheckRow({ r, n, placed = false, differ, children }: { r: CheckR
           <span className={`check-dot ${r.status}`} aria-hidden />
         )}
         <span className="check-title">{r.title}</span>
-        <span className={`check-badge ${word}`}>{WORD_TEXT[word]}</span>
+        <span className={`check-badge ${word}`}>{r.confirmed ? 'Confirmed' : WORD_TEXT[word]}</span>
       </button>
       {(r.value || r.limit) && (
         <div className="check-value">
@@ -278,20 +282,25 @@ export function CheckRow({ r, n, placed = false, differ, children }: { r: CheckR
       {differ && <div className="check-differ">{differ}</div>}
       {children}
       {r.tree && r.removable && <TreeRemoval remove={r.status === 'pending'} onChange={v => setTreeRemoval(r.tree!, v)} />}
+      <ConfirmTick r={r} />
+      {r.pick?.copy && <RemoveCopy id={r.pick.sel.id} />}
       {open && (
         <div className="check-detail">
           {r.note && <p>{r.note}</p>}
-          <div className="check-source">
-            <span className={`conf ${r.source.confidence}`} title={CONFIDENCE_TIP[r.source.confidence]}>
-              {CONFIDENCE_TEXT[r.source.confidence]}
-            </span>
-            <span className="muted">
-              {r.source.clause} · {r.source.asAt}
-            </span>
-          </div>
+          {/* The drawing's own rows aren't a rule from anywhere. */}
+          {!r.pick && (
+            <div className="check-source">
+              <span className={`conf ${r.source.confidence}`} title={CONFIDENCE_TIP[r.source.confidence]}>
+                {CONFIDENCE_TEXT[r.source.confidence]}
+              </span>
+              <span className="muted">
+                {r.source.clause} · {r.source.asAt}
+              </span>
+            </div>
+          )}
           {fix && (word === 'fix' || word === 'confirm' || word === 'draw') && (
             <div>
-              <button className="link" onClick={() => navigate({ kind: 'app', area: fix.area, tab: fix.tab, item: fix.item, view: 'plan' })}>
+              <button className="link" onClick={() => goToFix(fix)}>
                 Go to fix: {fix.where}
               </button>
             </div>
@@ -299,6 +308,25 @@ export function CheckRow({ r, n, placed = false, differ, children }: { r: CheckR
         </div>
       )}
     </li>
+  )
+}
+
+/** "Remove the copy": a stair, door, window or wall drawn on top of another goes, with Undo. */
+function RemoveCopy({ id }: { id: string }) {
+  const remove = () => {
+    const plan = usePlan.getState().plan
+    const t = plan && drawnTwice(plan).find(x => x.id === id)
+    // From Checks the plan stays as it is: nothing is picked.
+    if (t) removeTheCopy(t, false)
+  }
+  return (
+    <div className="check-fact">
+      <div className="row">
+        <button className="secondary" onClick={remove}>
+          Remove the copy
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -340,9 +368,16 @@ function RouteControl({ c }: { c: Pick<ChecksData, 'pathway' | 'council'> }) {
             </button>
           ))}
         </div>
-        <label className="cr-council">
+        <label className={`cr-council${needCouncil && !c.council ? ' need' : ''}`}>
           <span>{c.pathway === 'da' ? 'with' : 'DA with'}</span>
-          <select ref={pick} value={c.council?.id ?? ''} onChange={e => setRoute('da', e.target.value ? (e.target.value as Council['id']) : null)} aria-label="Council for a DA">
+          <select
+            ref={pick}
+            value={c.council?.id ?? ''}
+            onChange={e => setRoute('da', e.target.value ? (e.target.value as Council['id']) : null)}
+            aria-label="Council for a DA"
+            aria-describedby={needCouncil && !c.council ? 'cr-need' : undefined}
+            aria-invalid={needCouncil && !c.council ? true : undefined}
+          >
             <option value="">{c.council ? 'No council (CDC only)' : 'Pick your council'}</option>
             {COUNCILS.map(k => (
               <option key={k.id} value={k.id}>
@@ -353,12 +388,13 @@ function RouteControl({ c }: { c: Pick<ChecksData, 'pathway' | 'council'> }) {
           </select>
         </label>
       </div>
-      <p className="muted small">{PATHWAY_MEANS[c.pathway]}</p>
+      {/* Right under the switch and the list it points to, before the words about the route. */}
       {needCouncil && !c.council && (
-        <p className="notice small cr-need" role="status">
+        <p id="cr-need" className="notice small cr-need" role="status">
           {NEED_COUNCIL}
         </p>
       )}
+      <p className="muted small">{PATHWAY_MEANS[c.pathway]}</p>
       <p className="muted small">
         {checkedAgainst(c.pathway, c.council)}
         {c.pathway === 'da' && coverage && coverage.have < coverage.of ? `: ${coverage.have} of its ${coverage.of} controls so far` : ''}.
@@ -463,7 +499,7 @@ function LotFacts({ m, s, council, pathway, open, onToggle }: { m: Measures; s: 
             onChange={v => setCheckSettings({ rearEdge: v < 0 ? undefined : v })}
           />
           <Num label="Lot width at the building line" value={s.lotWidth ?? 0} unit="m" decimals={2} min={0} unset="Not set" onCommit={v => setCheckSettings({ lotWidth: v > 0 ? v : undefined })} />
-          {s.lotWidth === undefined && <div className="muted small">Not set: side setbacks show the result for both ways of reading it.</div>}
+          <SteadyNote which={s.lotWidth === undefined ? 0 : 1} notes={['Not set: side setbacks show the result for both ways of reading it.', 'Side setbacks are read at this width.']} />
           <div className="muted small">Survey boundary {m.lotArea.toFixed(1)} m²</div>
           <Num label="Title area" value={s.titleArea ?? m.lotArea} unit="m²" decimals={1} min={1} onCommit={v => setCheckSettings({ titleArea: v })} />
           <Num label="LEP height limit" value={height} unit="m" decimals={1} min={0} onCommit={v => setCheckSettings({ lepHeight: v > 0 ? v : undefined })} />

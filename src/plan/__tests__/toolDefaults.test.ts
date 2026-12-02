@@ -9,7 +9,7 @@ const base = (): ToolDefaults => ({
   wallStyle: { kind: 'external', thickness: 0.27 },
   openingDefaults: {
     door: { width: 0.82, height: 2.04, sill: 0 },
-    window: { width: 1.2, height: 1.2, sill: 0.9 },
+    window: { width: 1.2, height: 1.2, sill: 0.9, style: 'sliding' },
     opening: { width: 0.9, height: 2.1, sill: 0 },
     garage: GARAGE_DOOR_DEFAULT,
   },
@@ -46,12 +46,19 @@ describe('tool settings read back', () => {
     })
     expect(out.wallStyle).toEqual(cur.wallStyle)
     expect(out.openingDefaults.door).toEqual(cur.openingDefaults.door)
-    expect(out.openingDefaults.window).toEqual({ width: 1.5, height: 1.0, sill: 1.1 })
+    // A window tool saved with no kind (before new windows were sliding ones) draws sliding windows.
+    expect(out.openingDefaults.window).toEqual({ width: 1.5, height: 1.0, sill: 1.1, style: 'sliding' })
     expect(out.openingDefaults.garage).toEqual(GARAGE_DOOR_DEFAULT)
     expect(out.roofDefaults).toEqual(cur.roofDefaults)
     expect(out.roofMode).toBe('building')
     expect(out.stairDefaults).toEqual(cur.stairDefaults)
     expect(out.areaDefault).toBe('slab')
+  })
+
+  it('keeps a flat roof’s fall, and none when it says none', () => {
+    const flat = { ...base(), roofDefaults: { type: 'flat' as const, pitch: 22.5, overhang: 0.3, fall: 1.5 } }
+    expect(applyToolDefaults(base(), toolDefaultsRecord(flat)).roofDefaults).toEqual(flat.roofDefaults)
+    expect(applyToolDefaults(base(), { version: 1, roofDefaults: { type: 'flat', pitch: 22.5, overhang: 0.3, fall: 40 } }).roofDefaults).toEqual({ type: 'flat', pitch: 22.5, overhang: 0.3 })
   })
 
   it('ignores a record from another version, or none', () => {

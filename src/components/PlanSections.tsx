@@ -2,14 +2,16 @@
 // fill, and the plan file. Design, Earthworks and their More render them (src/shell/tabs), and
 // the plan's floating card shows the selection (src/shell/CanvasChrome.tsx).
 
-import { EdgeChoiceField } from '../grading/GroundThings'
-import { slabPlatformId } from '../plan/platforms'
+import { kindPatch } from '../plan/areaLevel'
+import { AreaLevelFields } from './AreaFields'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { DRIVE_RUN, driveVerdict, drivewayGrade, gradeText, MAX_CROSS_FALL, MAX_DRIVE_GRADE } from '../lib/drape'
+import { DRIVE_RUN, driveVerdict, gradeText, MAX_CROSS_FALL, MAX_DRIVE_GRADE } from '../lib/drape'
+import { driveHeadline, type DriveCrossing } from '../checks/crossing'
+import { moveHouseTo } from './houseMove'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
-import { driveEndPoints, driveLevelsOf, garageRL, streetRL } from '../plan/driveway'
+import { driveEndPoints, driveLevelsOf, garageRL, gradeOf, streetRL } from '../plan/driveway'
 import {
   AREA_KINDS,
   areaKind,
@@ -35,6 +37,7 @@ import {
   type Wall,
 } from '../plan/model'
 import {
+  levelAbove,
   setWallKind,
   setWallLength,
   updateArea,
@@ -45,8 +48,10 @@ import {
   updateWall,
 } from '../plan/ops'
 import { defaultGables, roofGeometry } from '../plan/roof'
-import { mm1, stairCounts, stairJoins, stairLayout, stairMeetsNoFloor, stairRules, type StairRule } from '../plan/stairs'
-import { stairLandingIssues } from '../plan/stairLanding'
+import { mm1, stairArrivalLevel, stairCounts, stairJoins, stairLayout, stairMeetsNoFloor, stairRules, type StairRule } from '../plan/stairs'
+import { stairLandingIssues, UNWALKABLE } from '../plan/stairLanding'
+import { DrawnTwiceNote } from './DrawnTwiceNote'
+import { openingOutlook } from '../plan/openingOutlook'
 import { isOpeningTool, usePlan, type Tool } from '../plan/store'
 import { placeAtClearance, signedClearance } from '../plan/placement'
 import { overText } from '../plan/setbacks'
@@ -65,7 +70,7 @@ import { copySelected, duplicateSelected } from '../plan/editActions'
 import { selectionCounts } from '../plan/editing'
 import { shortcutText } from '../nav/keys'
 import { Num, Select, TextField } from './fields'
-import { DormerFields, GabletField, RoofWallsNote } from './RoofExtras'
+import { DormerFields, FallField, GabletField, RoofSidesNote, RoofWallsNote } from './RoofExtras'
 import { refitRoof, wallOutlineFor } from '../plan/roofFollow'
 import { RETAINING_TYPES } from './retainingWords'
 import { focusLost } from '../a11y/rowFocus'
@@ -229,10 +234,10 @@ export function OpeningOptions({ kind: tool }: { kind: OpeningKind }) {
 
 /** What each kind of area does, so a new slab's levelled ground is never a surprise. */
 const AREA_NOTES: Record<AreaKind, string> = {
-  slab: 'A concrete slab levels the ground under it: it adds to the cut and fill.',
+  slab: 'A concrete slab levels the ground under it: it adds to the cut and fill. Its top starts where its own cut and fill balance, or a step below the floor of the room it’s drawn against.',
   driveway: 'Follows the finished ground, so it leaves the ground as it is.',
-  deck: 'Stands on posts, so it leaves the ground as it is.',
-  garden: 'An outline on the ground for a lawn or garden bed. It leaves the ground as it is.',
+  deck: 'Stands on posts, so it leaves the ground as it is. Its top starts just clear of the ground, or a step below the floor of the room it’s drawn against.',
+  garden: 'An outline on the ground for a lawn or garden bed. It leaves the ground as it is, until you pick Level this area on its card.',
 }
 
 export function AreaOptions() {
@@ -295,7 +300,11 @@ export function RoofOptions() {
     <div className="tool-options">
       <RoofModeSwitch />
       <Select label="Type" value={roofDefaults.type} options={ROOF_TYPES} onChange={type => st.setRoofDefaults({ ...roofDefaults, type })} />
-      <Num label="Pitch" unit="°" value={roofDefaults.pitch} min={1} max={MAX_PITCH} onCommit={pitch => st.setRoofDefaults({ ...roofDefaults, pitch })} />
+      {roofDefaults.type === 'flat' ? (
+        <FallField value={roofDefaults.fall ?? 0} onCommit={fall => st.setRoofDefaults({ ...roofDefaults, fall })} />
+      ) : (
+        <Num label="Pitch" unit="°" value={roofDefaults.pitch} min={1} max={MAX_PITCH} onCommit={pitch => st.setRoofDefaults({ ...roofDefaults, pitch })} />
+      )}
       <Num label="Overhang" unit="mm" value={roofDefaults.overhang} min={0} max={MAX_OVERHANG} onCommit={overhang => st.setRoofDefaults({ ...roofDefaults, overhang })} />
     </div>
   )
@@ -303,9 +312,31 @@ export function RoofOptions() {
 
 export function StairOptions() {
   const stairDefaults = usePlan(s => s.stairDefaults)
+  const plan = usePlan(s => s.plan)
+  const level = usePlan(s => s.activeLevel)
   const st = usePlan.getState()
+  // On a level with nothing above it a stair has no floor to go up to: say so, and offer the levels a stair can start from.
+  const here = plan ? levelById(plan, level) : undefined
+  const top = !!plan && !!here && !levelAbove(plan, level)
+  const starts = plan && top ? sortedLevels(plan).filter(l => levelAbove(plan, l.id)) : []
   return (
     <div className="tool-options">
+      {top && (
+        <div className="notice small stair-top-level" role="note">
+          <p>
+            Nothing is above {here!.name}, so a stair drawn here has no floor to go up to. A stair is drawn on the level it starts from{starts.length ? ':' : '. Add a level above under Design › Levels first.'}
+          </p>
+          {starts.length > 0 && (
+            <div className="row">
+              {starts.map(l => (
+                <button key={l.id} className="secondary" onClick={() => st.setActiveLevel(l.id)}>
+                  From {l.name} up to {levelAbove(plan!, l.id)!.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       <Select label="Shape" value={stairDefaults.shape} options={STAIR_SHAPES} onChange={shape => st.setStairDefaults({ ...stairDefaults, shape })} />
       <Num label="Width" unit="mm" value={stairDefaults.width} min={0.6} max={MAX_STAIR_WIDTH} onCommit={width => st.setStairDefaults({ ...stairDefaults, width })} />
       {stairDefaults.shape !== 'straight' && (
@@ -447,6 +478,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     if (isRetaining(w)) return <RetainingWallPanel wall={w} plan={plan} survey={survey} terrain={terrain} earth={earth} />
     return (
       <section className="selection">
+        <DrawnTwiceNote plan={plan} kind="wall" id={w.id} />
         <WallsHere wall={w} plan={plan} />
         <WallFacts plan={plan} wall={w} groundAt={groundAt} retained={retainingProfiles(plan, survey.origin, earth?.result.grid ?? terrain.grid)} />
         <WallLength key={w.id} plan={plan} wall={w} />
@@ -478,8 +510,16 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     const nib = run.from > 0.0005 || run.to < wallLength(w) - 0.0005
     const head = o.sill + o.height
     const gaps = openingGaps(plan.walls, w, o)
+    // A window or glass door with another level or the ground on the other side of its wall.
+    const outlook = openingOutlook(plan, o, { at: groundAt, retained: retainingProfiles(plan, survey.origin, earth?.result.grid ?? terrain.grid) })
     return (
       <section className="selection">
+        <DrawnTwiceNote plan={plan} kind="opening" id={o.id} />
+        {outlook && (
+          <p className="notice small" role="note">
+            <b>{outlook.why === 'level' ? 'It can’t see out.' : 'Below the ground outside.'}</b> {outlook.text}
+          </p>
+        )}
         <label className="num">
           <span>Type</span>
           <select value={o.kind} onChange={e => set({ kind: e.target.value as OpeningKind, sill: e.target.value === 'window' ? Math.max(o.sill, 0.9) : 0 })}>
@@ -643,7 +683,9 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
           onChange={type => set({ type, ...(type === 'dutch' && !r.gables.some(Boolean) ? { gables: defaultGables(r.pts) } : {}) })}
         />
         {r.type !== 'flat' && <Num label="Pitch" unit="°" value={r.pitch} min={1} max={MAX_PITCH} onCommit={pitch => set({ pitch })} />}
+        {r.type === 'flat' && <FallField value={r.fall ?? 0} picked onCommit={fall => set({ fall })} />}
         <Num label="Overhang" unit="mm" value={r.overhang} min={0} max={MAX_OVERHANG} onCommit={overhang => set({ overhang })} />
+        <RoofSidesNote roof={r} />
         <RoofLineFields plan={plan} roof={r} />
         {r.type === 'dutch' && <GabletField roof={r} set={set} />}
         {r.type === 'gable' && <p className="muted small">{forTouch('Click')} the G and H markers on the plan to choose which ends are gables (G) and which are hipped (H).</p>}
@@ -686,8 +728,13 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     // The floors it can go up to: any above its bottom step, or a top typed in by hand.
     const from = levelById(plan, s.level)
     const ups = sortedLevels(plan).filter(l => l.id !== s.level && l.elevation > (from?.elevation ?? 0) + s.base + 0.1)
-    const joined = typeof s.toLevel === 'string' ? s.toLevel : CUSTOM_TOP
-    const goesTo = [...ups.map(l => ({ id: l.id, label: l.name })), { id: CUSTOM_TOP, label: 'Custom top RL' }]
+    // A stair that comes up to its own floor from a level below it (drawn on the upper of two split levels) goes up to its own level.
+    const toOwn = typeof s.toLevel !== 'string' && stairArrivalLevel(plan, s)?.id === s.level
+    const joined = typeof s.toLevel === 'string' ? s.toLevel : toOwn ? s.level : CUSTOM_TOP
+    const goesTo = [...(toOwn && from ? [{ id: from.id, label: from.name }] : []), ...ups.map(l => ({ id: l.id, label: l.name })), { id: CUSTOM_TOP, label: 'Custom top RL' }]
+    // What stops anyone walking it: a wall at its foot or top or across it, or arriving off the floor.
+    const landing = stairLandingIssues(plan, s)
+    const unwalkable = landing.filter(i => UNWALKABLE.includes(i.id)).sort((a, b) => UNWALKABLE.indexOf(a.id) - UNWALKABLE.indexOf(b.id))
     const typedTop = (t: number) => {
       // Typing the joined floor's own level keeps it joined; any other top is the person's own.
       const keep = typeof s.toLevel === 'string' && Math.abs(floorRL(plan, s.toLevel) - t) < 0.0005
@@ -697,10 +744,22 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
       <section className="selection">
         <div className="stair-joins">
           <span>
-            {joins.joined ? 'Joins' : 'From'} <b>{joins.from}</b> → <b>{joins.to}</b>
+            Up from <b>{joins.from}</b> to <b>{joins.to}</b>
           </span>
           <strong>{joins.risers}</strong>
         </div>
+        <DrawnTwiceNote plan={plan} kind="stair" id={s.id} />
+        {/* Said before the NCC's ticks, so a stair nobody can walk doesn't read as all green. */}
+        {unwalkable.length > 0 && (
+          <div className="notice small stair-blocked" role="note">
+            <p>
+              <b>Nobody can walk this stair yet.</b>
+            </p>
+            {unwalkable.map(issue => (
+              <p key={issue.id}>{issue.text}</p>
+            ))}
+          </div>
+        )}
         <ul className="stair-rules" aria-label="NCC stair limits">
           {rules.map(r => (
             <li key={r.id} className={r.ok ? 'ok' : 'bad'}>
@@ -723,7 +782,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         )}
         <Num label="Width" unit="mm" value={s.width} min={0.5} max={MAX_STAIR_WIDTH} onCommit={width => set({ width })} />
         <Num label="Tread depth (going)" unit="mm" value={s.going} min={0.15} max={MAX_GOING} onCommit={going => set({ going })} />
-        <Select label="Goes up to" value={joined} options={goesTo} onChange={id => set({ toLevel: id === CUSTOM_TOP ? null : id })} />
+        <Select label="Goes up to" value={joined} options={goesTo} onChange={id => (id === s.level ? undefined : set({ toLevel: id === CUSTOM_TOP ? null : id }))} />
         <Num
           label="Bottom"
           unit="RL"
@@ -753,7 +812,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         {stairMeetsNoFloor(plan, s) && (
           <p className="notice small">Its top (RL {top.toFixed(2)}) meets no floor. Pick the level it goes up to, or add a level above.</p>
         )}
-        {stairLandingIssues(plan, s).map(issue => (
+        {landing.filter(i => !UNWALKABLE.includes(i.id)).map(issue => (
           <p key={issue.id} className="notice small" role="note">
             {issue.text}
           </p>
@@ -795,17 +854,8 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         <b>{areaSizeText(a.pts)}</b>
       </div>
       <TextField label="Name" value={a.name} onCommit={name => st.commit(p => updateArea(p, a.id, { name }))} />
-      <Select<AreaKind> label="Type" value={kind} options={AREA_KINDS} onChange={k => st.commit(p => updateArea(p, a.id, { kind: k }))} />
-      {(kind === 'slab' || kind === 'deck') && (
-        <Num
-          label="Top level"
-          unit="RL"
-          value={floorRL(plan, a.level) + (a.top ?? 0)}
-          onCommit={rl => st.commit(p => updateArea(p, a.id, { top: Math.round((rl - floorRL(plan, a.level)) * 1000) / 1000 }))}
-        />
-      )}
-      {kind === 'slab' && <p className="muted small explain">The ground under a slab is levelled as part of the cut and fill.</p>}
-      {kind === 'slab' && <EdgeChoiceField plan={plan} id={slabPlatformId(a.id)} />}
+      <Select<AreaKind> label="Type" value={kind} options={AREA_KINDS} onChange={k => st.commit(p => updateArea(p, a.id, kindPatch(p, a, k, survey.origin, terrain.grid)))} />
+      <AreaLevelFields plan={plan} area={a} survey={survey} terrain={terrain} earth={earth} />
       {kind === 'driveway' && (
         <p className="muted small">
           Its levels, grade and street crossing are in{' '}
@@ -924,16 +974,19 @@ function stairRuleAdvice(rules: StairRule[]): string {
 }
 
 /** A driveway's grade along its direction (garage end to street end) and the tilt across it, with whether a car can manage it. */
-export function DrivewayGrade({ plan, area: a, survey, terrain, earth }: { plan: Plan; area: Area; survey: Survey; terrain: Terrain; earth: Earth | null }) {
+export function DrivewayGrade({ plan, area: a, survey, terrain, earth, crossing }: { plan: Plan; area: Area; survey: Survey; terrain: Terrain; earth: Earth | null; crossing?: DriveCrossing | null }) {
   const ends = driveEndPoints(plan, a, survey.origin, survey.boundary)
   if (!ends) return null
   // With levels of its own the finished ground under it is the drive itself, which Levels reads;
   // these are the natural ground's grades along it, for comparison.
   const levels = driveLevelsOf(plan, a, ends)
   const levelled = streetRL(levels) !== null || garageRL(plan, levels) !== null
-  const grade = drivewayGrade(levelled ? terrain.grid : (earth?.result.grid ?? terrain.grid), ends.poly, undefined, ends.along)
+  const grade = gradeOf(levelled ? terrain.grid : (earth?.result.grid ?? terrain.grid), ends)
   const tooSteep = !!grade && grade.steepest > MAX_DRIVE_GRADE
   const tilted = !!grade && grade.crossFall > MAX_CROSS_FALL + 1e-6
+  // Following the ground, its verdict is the Driveway grade check's, so the panel gives one answer.
+  const head = grade && crossing ? driveHeadline(crossing, grade.average) : null
+  const verdict = head ? (head.lead === 'Steepest' ? `${head.chip}: steepest ${head.grade}${head.where}` : head.chip) : grade ? driveVerdict(grade) : ''
   return (
     <>
       {levelled && grade !== null && <h4 className="drive-ground">The ground there now, before the works</h4>}
@@ -944,7 +997,7 @@ export function DrivewayGrade({ plan, area: a, survey, terrain, earth }: { plan:
             <FragmentRow label={`Steepest ${DRIVE_RUN} m along the drive`} value={gradeText(grade.steepest)} strong={tooSteep} />
             <FragmentRow label="Tilt across the drive (cross-fall), steepest" value={gradeText(grade.crossFall)} strong={!levelled && tilted} />
           </dl>
-          {!levelled && <p className={tooSteep || tilted ? 'notice small' : 'muted small'}>{driveVerdict(grade)}.</p>}
+          {!levelled && <p className={(head ? head.bad : tooSteep || tilted) ? 'notice small' : 'muted small'}>{verdict}.</p>}
         </>
       )}
       <p className="muted small">
@@ -1004,16 +1057,15 @@ export function SubfloorField({ plan }: { plan: Plan }) {
 // ---------------------------------------------------------------------------
 // Position on site
 
-const setPlacement = (patch: Partial<Plan['placement']>) => usePlan.getState().commit(p => ({ ...p, placement: { ...p.placement, ...patch } }))
 
 
 
-export function PlacementOriginFields({ plan }: { plan: Plan }) {
+export function PlacementOriginFields({ plan, survey }: { plan: Plan; survey: Survey }) {
   const pl = plan.placement
   return (
     <>
-      <Num label="Easting of plan origin" unit="m" value={pl.e} onCommit={e => setPlacement({ e })} />
-      <Num label="Northing of plan origin" unit="m" value={pl.n} onCommit={n => setPlacement({ n })} />
+      <Num label="Easting of plan origin" unit="m" value={pl.e} onCommit={e => moveHouseTo(p => ({ ...p.placement, e }), survey)} />
+      <Num label="Northing of plan origin" unit="m" value={pl.n} onCommit={n => moveHouseTo(p => ({ ...p.placement, n }), survey)} />
     </>
   )
 }
@@ -1037,7 +1089,7 @@ export function BoundaryDistances({ plan, survey, info }: { plan: Plan; survey: 
             unit="mm"
             value={Math.round(signedClearance(s) * 1000) / 1000}
             min={0}
-            onCommit={d => setPlacement(placeAtClearance(gross, plan.placement, survey, i, d))}
+            onCommit={d => moveHouseTo(p => placeAtClearance(gross, p.placement, survey, i, d), survey)}
           />
           {s.over > 0 && <p className="over-note small">{overText(s.over)} the boundary: part of the house is outside the lot.</p>}
         </div>

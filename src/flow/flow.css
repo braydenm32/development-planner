@@ -242,6 +242,13 @@
   color: #ffffff;
 }
 
+.plan-editor .flow-pri:disabled {
+  border-color: var(--line);
+  background: var(--line);
+  color: var(--muted);
+  cursor: default;
+}
+
 .plan-editor .flow-quiet {
   border: 1px solid var(--line);
   background: #ffffff;

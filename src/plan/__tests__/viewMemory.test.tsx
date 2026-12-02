@@ -1,4 +1,4 @@
-// The plan's zoom and pan: remembered for each project and each floor, kept across a reload
+// The plan's zoom and pan: remembered for each project, one view for every floor, kept across a reload
 // (the project in IndexedDB, the view on this device), written only when a gesture settles,
 // and the wheel's step small and even. Synthetic blocks only: the tilted-plane test block and
 // the test garage.
@@ -94,7 +94,7 @@ describe('the plan’s zoom and pan after a reload', () => {
     const { id } = await app.actions.create({ survey: survey(), plan: twoFloors() })
     const fitted = app.draw(id)
     // A pinch or the wheel settles here (what the plan writes when the gesture ends).
-    app.memory.savePlanView(id, 'level_ground', { cx: 3.2, cy: 6.4, k: 61.5 })
+    app.memory.savePlanView(id, { cx: 3.2, cy: 6.4, k: 61.5 })
     const zoomed = app.draw(id)
     expect(zoomed).not.toBe(fitted)
     expect(scaleBar(zoomed)).toBeCloseTo(61.5, 6)
@@ -106,31 +106,30 @@ describe('the plan’s zoom and pan after a reload', () => {
     expect(app.draw(id)).toBe(zoomed)
   })
 
-  it('keeps each floor’s own view, and a floor not looked at yet opens where the last one was left', async () => {
+  it('keeps one view for every floor: switching level leaves the plan where it is', async () => {
     let app = await load()
     const { id } = await app.actions.create({ survey: survey(), plan: twoFloors() })
-    app.memory.savePlanView(id, 'level_ground', { cx: 3, cy: 6, k: 40 })
-    const ground = app.draw(id)
+    app.memory.savePlanView(id, { cx: 3, cy: 6, k: 40 })
+    app.draw(id)
     app.st().setActiveLevel('level_first')
-    // Nothing saved for the first floor yet: it opens as the ground floor was left.
     expect(scaleBar(app.draw(id))).toBeCloseTo(40, 6)
-    app.memory.savePlanView(id, 'level_first', { cx: 1, cy: 2, k: 90 })
-    const first = app.draw(id)
+    // Zoomed on the first floor: the ground floor shows the same way after it.
+    app.memory.savePlanView(id, { cx: 1, cy: 2, k: 90 })
     await app.actions.flush()
 
     app = await load()
     expect(app.st().activeLevel).toBe('level_ground')
-    expect(app.draw(id)).toBe(ground)
+    expect(scaleBar(app.draw(id))).toBeCloseTo(90, 6)
     app.st().setActiveLevel('level_first')
-    expect(app.draw(id)).toBe(first)
+    expect(scaleBar(app.draw(id))).toBeCloseTo(90, 6)
   })
 
   it('opens framed the same way after Fit block or Fit house', async () => {
     let app = await load()
     const { id } = await app.actions.create({ survey: survey(), plan: garageFloor() })
-    app.memory.savePlanView(id, 'level_ground', { cx: 3, cy: 6, k: 140 })
+    app.memory.savePlanView(id, { cx: 3, cy: 6, k: 140 })
     app.st().requestFit('block')
-    expect(app.memory.loadPlanView(id, 'level_ground')).toEqual({ fit: 'block' })
+    expect(app.memory.loadPlanView(id)).toEqual({ fit: 'block' })
     await app.actions.flush()
 
     app = await load()
@@ -139,16 +138,16 @@ describe('the plan’s zoom and pan after a reload', () => {
     app.st().requestFit('block')
     expect(restored).toBe(app.draw(null))
     app.st().requestFit('house')
-    expect(app.memory.loadPlanView(id, 'level_ground')).toEqual({ fit: 'house' })
+    expect(app.memory.loadPlanView(id)).toEqual({ fit: 'house' })
     expect(app.draw(id)).toBe(app.draw(null))
   })
 
   it('fits a project opened for the first time, as before, and never lends it another project’s view', async () => {
     const app = await load()
     const a = await app.actions.create({ survey: survey(), plan: garageFloor() })
-    app.memory.savePlanView(a.id, 'level_ground', { cx: 3, cy: 6, k: 140 })
+    app.memory.savePlanView(a.id, { cx: 3, cy: 6, k: 140 })
     const b = await app.actions.create({ survey: survey(), plan: garageFloor() })
-    expect(app.memory.loadPlanView(b.id, 'level_ground')).toBeNull()
+    expect(app.memory.loadPlanView(b.id)).toBeNull()
     // Opening a project loads its plan, which isn't a Fit: nothing is written for it.
     expect(device.m.has(`plan-view-v1:${b.id}`)).toBe(false)
     expect(app.draw(b.id)).toBe(app.draw(null))
@@ -161,8 +160,8 @@ describe('the plan’s zoom and pan after a reload', () => {
     const before = device.viewWrites()
     for (let i = 0; i < 5; i++) app.draw(id)
     expect(device.viewWrites()).toBe(before)
-    expect(app.memory.savePlanView(id, 'level_ground', { cx: 1, cy: 1, k: 50 })).toBe(true)
-    expect(app.memory.savePlanView(id, 'level_ground', { cx: 1, cy: 1, k: 50 })).toBe(false)
+    expect(app.memory.savePlanView(id, { cx: 1, cy: 1, k: 50 })).toBe(true)
+    expect(app.memory.savePlanView(id, { cx: 1, cy: 1, k: 50 })).toBe(false)
     expect(device.viewWrites()).toBe(before + 1)
   })
 })
@@ -171,14 +170,14 @@ describe('what is kept', () => {
   it('ignores what it can’t read, and keeps the view for the page when storage is blocked', async () => {
     const { loadPlanView, savePlanView } = await import('../viewMemory')
     device.m.set('plan-view-v1:junk', '{"version":1,"levels":{"a":{"cx":"x","cy":1,"k":2},"b":{"fit":"nope"},"c":{"cx":1,"cy":2,"k":-3}}}')
-    expect(loadPlanView('junk', 'a')).toBeNull()
-    expect(loadPlanView('junk', 'b')).toBeNull()
-    expect(loadPlanView('junk', 'c')).toBeNull()
+    expect(loadPlanView('junk')).toBeNull()
+    device.m.set('plan-view-v1:junk2', '{"version":2,"view":{"cx":1,"cy":2,"k":-3}}')
+    expect(loadPlanView('junk2')).toBeNull()
     device.m.set('plan-view-v1:bad', 'not json')
-    expect(loadPlanView('bad', 'a')).toBeNull()
+    expect(loadPlanView('bad')).toBeNull()
     // Zoomed past the limits: brought back to them.
-    device.m.set('plan-view-v1:far', '{"version":1,"levels":{"a":{"cx":0,"cy":0,"k":99999}}}')
-    expect(loadPlanView('far', 'a')).toEqual({ cx: 0, cy: 0, k: 1500 })
+    device.m.set('plan-view-v1:far', '{"version":2,"view":{"cx":0,"cy":0,"k":99999}}')
+    expect(loadPlanView('far')).toEqual({ cx: 0, cy: 0, k: 1500 })
 
     const blocked = {
       getItem: () => {
@@ -189,15 +188,22 @@ describe('what is kept', () => {
       },
       removeItem: () => {},
     }
-    expect(savePlanView('private', 'a', { cx: 1, cy: 2, k: 30 }, blocked)).toBe(true)
-    expect(loadPlanView('private', 'a', false, blocked)).toEqual({ cx: 1, cy: 2, k: 30 })
+    expect(savePlanView('private', { cx: 1, cy: 2, k: 30 }, blocked)).toBe(true)
+    expect(loadPlanView('private', blocked)).toEqual({ cx: 1, cy: 2, k: 30 })
   })
 
-  it('keeps a floor’s own view apart from the last one saved', async () => {
-    const { loadPlanView, savePlanView } = await import('../viewMemory')
-    savePlanView('p', 'g', { cx: 1, cy: 1, k: 20 })
-    expect(loadPlanView('p', 'f')).toEqual({ cx: 1, cy: 1, k: 20 })
-    expect(loadPlanView('p', 'f', true)).toBeNull()
+  it('reads what an older version kept for each floor as the view seen last', async () => {
+    const { loadPlanView, readStored, savePlanView } = await import('../viewMemory')
+    // Kept before: a view for each floor and the one saved last.
+    device.m.set('plan-view-v1:old', '{"version":1,"levels":{"g":{"cx":1,"cy":1,"k":20},"f":{"cx":5,"cy":6,"k":70}},"last":{"cx":5,"cy":6,"k":70}}')
+    expect(loadPlanView('old')).toEqual({ cx: 5, cy: 6, k: 70 })
+    // No last one: the first floor's that reads; a fit stays a fit.
+    expect(readStored('{"version":1,"levels":{"g":{"cy":1},"f":{"cx":2,"cy":3,"k":40}}}')).toEqual({ cx: 2, cy: 3, k: 40 })
+    expect(readStored('{"version":1,"levels":{},"last":{"fit":"block"}}')).toEqual({ fit: 'block' })
+    // Saved again, it's kept the new way, and reads back the same.
+    expect(savePlanView('old', { cx: 7, cy: 8, k: 30 })).toBe(true)
+    expect(JSON.parse(device.m.get('plan-view-v1:old')!)).toEqual({ version: 2, view: { cx: 7, cy: 8, k: 30 } })
+    expect(readStored(device.m.get('plan-view-v1:old')!)).toEqual({ cx: 7, cy: 8, k: 30 })
   })
 })
 

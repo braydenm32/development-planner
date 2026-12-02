@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Termed } from '../guide/Term'
 import { announce, typedWords } from '../a11y/announce'
 import { settled } from './fieldKeys'
@@ -12,9 +12,21 @@ export function Select<T extends string | number>({
 }: {
   label: string
   value: T
-  options: { id: T; label: string }[]
+  /** `group`: options in a row with the same group go under it as a heading (each level's rooms, say). */
+  options: { id: T; label: string; group?: string }[]
   onChange: (v: T) => void
 }) {
+  const option = (o: { id: T; label: string }) => (
+    <option key={String(o.id)} value={String(o.id)}>
+      {o.label}
+    </option>
+  )
+  const groups: { group: string; options: typeof options }[] = []
+  for (const o of options) {
+    const last = groups[groups.length - 1]
+    if (last && last.group === o.group) last.options.push(o)
+    else groups.push({ group: o.group ?? '', options: [o] })
+  }
   return (
     <label className="num">
       <span>
@@ -27,11 +39,15 @@ export function Select<T extends string | number>({
           if (o) onChange(o.id)
         }}
       >
-        {options.map(o => (
-          <option key={String(o.id)} value={String(o.id)}>
-            {o.label}
-          </option>
-        ))}
+        {groups.map(g =>
+          g.group ? (
+            <optgroup key={`g:${g.group}`} label={g.group}>
+              {g.options.map(option)}
+            </optgroup>
+          ) : (
+            g.options.map(option)
+          ),
+        )}
       </select>
     </label>
   )
@@ -200,11 +216,23 @@ export function TextField({ label, value, onCommit, selectOn = 0 }: { label: str
   const [editing, setEditing] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const cancelled = useRef(false)
+  // Enter's name has been drawn: select it, so the next key typed goes in the box and never picks a tool.
+  const kept = useRef(false)
   useEffect(() => {
     if (!selectOn) return
     input.current?.focus()
     input.current?.select()
   }, [selectOn])
+  useEffect(() => {
+    if (!kept.current) return
+    kept.current = false
+    if (document.activeElement === input.current) input.current?.select()
+  })
+  const keep = () => {
+    const t = editing?.trim()
+    setEditing(null)
+    if (t && t !== value) onCommit(t)
+  }
   return (
     <label className="num">
       <span>
@@ -218,16 +246,19 @@ export function TextField({ label, value, onCommit, selectOn = 0 }: { label: str
         value={editing ?? value}
         onChange={e => setEditing(e.target.value)}
         onBlur={() => {
-          const t = editing?.trim()
-          setEditing(null)
           if (cancelled.current) {
             cancelled.current = false
+            setEditing(null)
             return
           }
-          if (t && t !== value) onCommit(t)
+          keep()
         }}
         onKeyDown={e => {
-          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+          // Enter keeps the name and stays in the box, as a number box does.
+          if (e.key === 'Enter') {
+            keep()
+            kept.current = true
+          }
           // Esc puts the old text back and leaves the box, as it does in a number box.
           if (e.key === 'Escape' && editing !== null) {
             cancelled.current = true
@@ -239,5 +270,22 @@ export function TextField({ label, value, onCommit, selectOn = 0 }: { label: str
         }}
       />
     </label>
+  )
+}
+
+/**
+ * Notes that take turns in one place (one while a value isn't set, another once it is): the place
+ * keeps the room of the longest, so a note coming or going never moves the fields under it.
+ * `which` is the one showing; the others are kept out of sight and unread.
+ */
+export function SteadyNote({ which, notes, className = 'muted small' }: { which: number; notes: ReactNode[]; className?: string }) {
+  return (
+    <div className={`steady-note ${className}`}>
+      {notes.map((n, i) => (
+        <div key={i} className={i === which ? undefined : 'off'} aria-hidden={i === which ? undefined : true}>
+          {n}
+        </div>
+      ))}
+    </div>
   )
 }

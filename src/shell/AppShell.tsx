@@ -74,7 +74,7 @@ import { useStripRoom } from '../sectionStrip/store'
 import { usePeekSize, type PeekSize } from '../phone/peekSize'
 import { useNativeFeel } from '../phone/native'
 import { PeekSheet } from '../phone/PeekSheet'
-import { inspectorShows, panelLocked, panelReads, panelStartsHidden, peekShows, tabTapped, wasTapped } from '../phone/reach'
+import { inspectorShows, panelLocked, panelReads, panelStartsHidden, peekShows, siteTapClears, tabTapped, wasTapped } from '../phone/reach'
 import { SelectionPeek } from '../phone/SelectionPeekBar'
 import { useNameAsk } from '../components/nameFocus'
 import { ViewLock } from '../phone/ViewLock'
@@ -96,6 +96,7 @@ import { closeSteps, openSteps, toggleSteps, useStepsPanel } from '../steps/stor
 import { useExplain } from './explain'
 // After the phone's rules, which it adjusts for a window both short and narrow (400% zoom).
 import { useHasAerial } from '../map/aerialGround'
+import { useKeptScroll } from './keptScroll'
 
 // Opened now and then, so fetched when first opened (./lazily.tsx) rather than with the frame.
 const CommandPalette = lazily(() => import('./CommandPalette').then(m => m.CommandPalette), null)
@@ -214,6 +215,13 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
   // A tap on a tab or an area opens its panel, even on a phone's 3D view where it starts folded (PH-25).
   const tapTo = (r: Route) => {
     if (r.kind === 'app') {
+      // On a phone, Site opens its panel on the plan, where the selection's sheet would cover it:
+      // the tap puts down what was picked, so the numbers stay one tap away (src/phone/reach.ts).
+      if (phone && r.area === 'site' && siteTapClears(canvasOf(r))) {
+        usePlan.getState().select(null)
+        useSiteStore.getState().select(null)
+        r = { ...r, sel: undefined }
+      }
       tabTapped(`${r.area}/${r.tab}`)
       const now = useRouter.getState().route
       if (now.kind === 'app' && now.area === r.area && now.tab === r.tab) setPanelHidden(false)
@@ -275,7 +283,7 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
 
   // Search finds the project's own rooms, levels, roofs and named areas by name (LD-21).
   const things = useMemo(
-    () => (plan ? thingItems({ levels: sortedLevels(plan), rooms: plan.rooms, areas: plan.areas.map(a => ({ id: a.id, name: a.name ?? '', level: a.level })), roofs: plan.roofs }) : undefined),
+    () => (plan ? thingItems({ levels: sortedLevels(plan), rooms: plan.rooms, areas: plan.areas.map(a => ({ id: a.id, name: a.name ?? '', level: a.level, site: !!a.site })), roofs: plan.roofs }) : undefined),
     [plan],
   )
 
@@ -308,7 +316,7 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
     // One of the project's own things: its tab, on the plan, on its level, with it picked.
     if (item.thing && place.kind === 'tab') {
       const t = item.thing
-      navigate({ ...tabRoute(route, place.area.id, place.tab.id), view: 'plan', level: t.level, sel: t.type === 'level' ? undefined : t.id })
+      navigate({ ...tabRoute(route, place.area.id, place.tab.id), view: 'plan', level: t.level || undefined, sel: t.type === 'level' ? undefined : t.id })
       return 'done'
     }
     if (e.action && e.run) {
@@ -565,6 +573,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const slim = oneLine || peekSize === 'line'
   // View on a phone locks the panels that change the plan, with a way to Edit.
   const locked = panelLocked(phone, editing, tabKey)
+  // The panel keeps its place if it's drawn afresh while in use (./keptScroll.ts).
+  const panelBody = useKeptScroll<HTMLDivElement>(`panel:${tabKey}`)
 
   // Fitting the plan, and framing the 3D presets, keeps clear of what floats over it.
   const [peekH, setPeekH] = useState(0)
@@ -839,7 +849,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
                       </button>
                     )}
                   </header>
-                  <div className="panel-body">
+                  <div className="panel-body" ref={panelBody}>
                     <ErrorBoundary variant="inline">
                       {locked ? (
                         <ViewLock reading={panelReads(tabKey)}>

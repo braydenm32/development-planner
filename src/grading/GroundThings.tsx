@@ -64,7 +64,7 @@ const FIXED: Partial<Record<LevelledThing['kind'], string>> = {
   bench: 'Held by its retaining wall (Design › Ground › Retaining walls)',
 }
 
-function ThingRow({ plan, survey, terrain, earth, t }: { plan: Plan; survey: Survey; terrain?: Terrain; earth: Earth; t: LevelledThing }) {
+function ThingRow({ plan, live, survey, terrain, earth, t }: { plan: Plan; live: Plan; survey: Survey; terrain?: Terrain; earth: Earth; t: LevelledThing }) {
   // A sketch block's RLs are made up: levels are said against the street (NU-11).
   const sketch = !!useProjects().opened?.survey?.sketch
   const painted = t.kind === 'painted' ? plan.grading?.areas.find(a => a.id === t.of) : undefined
@@ -86,9 +86,9 @@ function ThingRow({ plan, survey, terrain, earth, t }: { plan: Plan; survey: Sur
         <span className="muted">m³</span>
       </div>
       {t.choice && terrain ? (
-        <EdgeChooser g={{ plan, survey, terrain, earth }} id={t.id} walls={edgeWallsText(survey, earth, t.id)} />
+        <EdgeChooser g={{ plan, survey, terrain, earth }} live={live} id={t.id} walls={edgeWallsText(survey, earth, t.id)} />
       ) : t.choice ? (
-        <EdgeChoiceField plan={plan} id={t.id} survey={survey} earth={earth} />
+        <EdgeChoiceField plan={live} id={t.id} survey={survey} earth={earth} />
       ) : (
         <p className="muted small">
           {FIXED[t.kind]}
@@ -108,12 +108,12 @@ function ThingRow({ plan, survey, terrain, earth, t }: { plan: Plan; survey: Sur
       {painted && (
         <div className="cf-thing-edit">
           {terrain ? (
-            <PaintedLevel g={{ plan, survey, terrain, earth }} areaId={painted.id} />
+            <PaintedLevel g={{ plan, survey, terrain, earth }} live={live} areaId={painted.id} />
           ) : (
             <Num
               label={painted.mode === 'cut' ? 'Cut down to' : 'Fill up to'}
               unit="RL"
-              value={painted.rl}
+              value={live.grading?.areas.find(a => a.id === painted.id)?.rl ?? painted.rl}
               onCommit={rl => commit(p => (p.grading ? { ...p, grading: { ...p.grading, areas: p.grading.areas.map(a => (a.id === painted.id ? { ...a, rl: Math.round(rl * 1000) / 1000 } : a)) } } : p))}
             />
           )}
@@ -138,8 +138,13 @@ function ThingRow({ plan, survey, terrain, earth, t }: { plan: Plan; survey: Sur
   )
 }
 
-/** Every levelled thing, with its own cut and fill and its edges, then the totals and whether they balance. */
-export function GroundThings({ plan, survey, terrain, earth }: { plan: Plan; survey: Survey; terrain?: Terrain; earth: Earth }) {
+/**
+ * Every levelled thing, with its own cut and fill and its edges, then the totals and whether they
+ * balance. `plan` is the one the earthworks belong to, for the numbers; `live`, the plan as it is
+ * now, for the fields and choices (the same but for the moment new earthworks take to arrive, when
+ * the numbers are marked `updating`).
+ */
+export function GroundThings({ plan, live = plan, survey, terrain, earth, updating = false }: { plan: Plan; live?: Plan; survey: Survey; terrain?: Terrain; earth: Earth; updating?: boolean }) {
   const things = useMemo(() => levelledThings(plan, earth), [plan, earth])
   const r = earth.result
   // Paths, steps, beds and fences move earth of their own (src/landscape), listed under this: in the totals too.
@@ -149,15 +154,15 @@ export function GroundThings({ plan, survey, terrain, earth }: { plan: Plan; sur
   const fill = r.fill + land.fill
   const net = cut - fill
   const status = useMemo(() => balanceStatus(plan, earth.prep, r), [plan, earth, r])
-  const ew = earthworksOf(plan)
+  const ew = earthworksOf(live)
   const soil = useMemo(() => topsoilStrip(plan, r.grid), [plan, r.grid])
   const deepest = useMemo(() => deepestCutFill(plan, survey, earth), [plan, survey, earth])
   const away = takeAwayVolume(net >= 0.05 ? net : 0, soil)
   return (
-    <section className="cf-things" aria-label="What’s levelled">
+    <section className={`cf-things${updating ? ' updating' : ''}`} aria-label="What’s levelled" aria-busy={updating || undefined}>
       <ul className="cf-thing-list">
         {things.map(t => (
-          <ThingRow key={t.id} plan={plan} survey={survey} terrain={terrain} earth={earth} t={t} />
+          <ThingRow key={t.id} plan={plan} live={live} survey={survey} terrain={terrain} earth={earth} t={t} />
         ))}
       </ul>
       <dl className="stats cf-results">
@@ -199,7 +204,7 @@ export function GroundThings({ plan, survey, terrain, earth }: { plan: Plan; sur
           </span>
         </label>
       )}
-      <TopsoilFields plan={plan} />
+      <TopsoilFields plan={live} />
     </section>
   )
 }

@@ -1276,6 +1276,8 @@ describe('site coverage and the PDF sheets', () => {
     expect(row('Site area')).toBe('1328 m²')
     // One storey: the footprint is the floor area to the outside of the walls, to the same 2 dp as the Areas panel.
     expect(row('Building footprint, seen from above (all levels)')).toBe('114.39 m²')
+    // The floor area, the strip's figure, says how it's measured.
+    expect(row('Floor area, all levels (outside of walls)')).toBe('114.39 m²')
     expect(row('Site coverage')).toBe(`${((114.39 / 1328) * 100).toFixed(1)}%`) // 8.6 %
     expect(row('Ground floor FFL')).toBe('RL 63.20')
     expect(tx).toContain('FFL RL 63.20') // the label on the house

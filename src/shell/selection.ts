@@ -14,7 +14,8 @@ export function findSelection(plan: Plan, id: string): { sel: Selection; level: 
   ] as const
   for (const [type, items] of lists) {
     const item = (items as readonly { id: string; level: string }[]).find(x => x.id === id)
-    if (item) return { sel: { type, id }, level: item.level }
+    // An outdoor area is on the ground, so on every level, as painted ground is (below).
+    if (item) return { sel: { type, id }, level: type === 'area' ? '' : item.level }
   }
   // Painted ground is on the ground, so on every level: it's found on whichever is open.
   if (plan.grading?.areas.some(a => a.id === id)) return { sel: { type: 'grade', id }, level: '' }

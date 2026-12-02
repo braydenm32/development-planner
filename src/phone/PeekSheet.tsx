@@ -12,6 +12,7 @@ import { m2, netText } from '../shell/format'
 import { checksName, checksShortName, floorsLabel, floorsText, type ChecksHeadline, type CostHeadline } from '../shell/headline'
 import type { KeyNumbers } from '../shell/useKeyNumbers'
 import { peekRelease, type PeekSize } from './peekSize'
+import { FLOOR_AREA_HOW } from '../plan/floorAreaWords'
 
 export { PULL_TO_OPEN } from './peekSize'
 
@@ -140,7 +141,7 @@ export function PeekSheet({ numbers: n, stats, title, slim = false, onOpen, onSi
             </b>
           </span>
         )}
-        <span>
+        <span title={n.floorArea !== null ? FLOOR_AREA_HOW : undefined}>
           {n.floorArea !== null ? (
             <>
               Floor <b>{m2(n.floorArea)}</b>

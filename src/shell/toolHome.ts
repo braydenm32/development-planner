@@ -5,7 +5,7 @@
 // tool in hand and say so, as B goes the other way.
 
 import { navigate, useRouter } from '../nav/router'
-import { tabRoute, type Route } from '../nav/route'
+import { tabRoute, type AppRoute, type Route } from '../nav/route'
 import { TOOLS } from '../components/tools'
 import { usePlan, type Tool } from '../plan/store'
 import { stopBrush } from '../grading/store'
@@ -49,7 +49,8 @@ export function pickEarthworksTool(button: 'select' | 'move' | 'retaining' | 'dr
   stopBrush()
   const st = usePlan.getState()
   const tool: Tool = button === 'driveway' ? 'area' : button
-  if (button === 'driveway') st.setAreaDefault('driveway')
+  // Driveways for now: the Outdoor area tool's own type comes back when it's put down or Ground is left.
+  if (button === 'driveway') st.drawDriveways()
   st.setTool(toggle && st.tool === tool ? 'select' : tool)
   const r = useRouter.getState().route
   if (r.kind !== 'app') return
@@ -72,6 +73,40 @@ export function pickToolByKey(tool: Tool) {
   const def = TOOLS.find(t => t.id === tool)
   stopBrush()
   usePlan.getState().setTool(tool)
-  if (r.kind === 'app') navigate({ ...tabRoute(r, 'design', 'plan'), view: 'plan' })
-  showToast({ text: `${def?.label ?? 'That'} draws the house, so this is Design › Plan now. Ground has the ground’s tools.` })
+  if (r.kind === 'app') {
+    navigate({ ...tabRoute(r, 'design', 'plan'), view: 'plan' })
+    // The tool's Done comes back here: Ground (or Driveway) was where they were working.
+    cameFrom = r
+  }
+  showToast({ text: `${def?.label ?? 'That'} draws the house, so this is Design › Plan now. Its Done takes you back to ${r.kind === 'app' && r.tab === 'driveway' ? 'Driveway' : 'Ground'}.` })
 }
+
+/**
+ * Where a house tool's key, pressed on the ground's tabs, came to Design › Plan from. Its Done goes
+ * back there, as long as they are still on that plan.
+ */
+let cameFrom: AppRoute | null = null
+const onDesignPlan = (r: Route) => r.kind === 'app' && r.area === 'design' && r.tab === 'plan'
+
+/** A tool card's Done: back to Select, and back to the panel the tool's key was pressed in, on the level drawn on now. */
+export function toolDone() {
+  usePlan.getState().setTool('select')
+  const back = cameFrom
+  cameFrom = null
+  const r = useRouter.getState().route
+  if (back && r.kind === 'app' && onDesignPlan(r)) navigate({ ...back, level: r.level ?? back.level, view: r.view, sel: r.sel })
+}
+
+/**
+ * Leaving the ground's tabs puts the Area tool back to the type picked for it, after the Driveway
+ * button had it drawing driveways: the Outdoor area tool never comes up on Driveway by itself.
+ */
+export function leaveGroundTabs(from: Route, to: Route) {
+  if (onGroundTabs(from) && !onGroundTabs(to)) usePlan.getState().endDriveway()
+}
+
+useRouter.subscribe((s, prev) => {
+  if (s.route !== prev.route) leaveGroundTabs(prev.route, s.route)
+  // Gone on from the plan a key brought them to: Done stays where it is then.
+  if (cameFrom && !onDesignPlan(s.route)) cameFrom = null
+})

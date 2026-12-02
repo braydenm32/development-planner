@@ -3,8 +3,12 @@
 // Ground, Walls, Roofs, Checks), worked out for the plan as it is and as Balance
 // would leave it, so the popover can't disagree with the rest of the app.
 
+import { checksFor } from '../checks/checksOf'
+import type { CheckTree } from '../checks/types'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
+import type { PlanningFacts } from '../map/planning'
+import type { SunFacts } from '../sun/facts'
 import { balancedFloorRL, crossedBoundaries, tallestRoof } from '../plan/keyNumbers'
 import { fflForGroundRL, floorRL, type Plan } from '../plan/model'
 import { retainingProfiles } from '../plan/retaining'
@@ -41,6 +45,23 @@ export interface BalancePreview {
 /** Counts the checks that fail for a plan and its earthworks (Design › Checks' own count). */
 export type CountFails = (plan: Plan, earth: Earth) => number
 
+/** What Review › Checks counts with besides the plan: the trees, the sun, the planning maps' facts and whether the ground is the state's elevation data. */
+export interface FailsContext {
+  trees: CheckTree[]
+  sun: SunFacts
+  dem: boolean
+  planning: PlanningFacts | null
+}
+
+/** Counts the checks that fail as Review › Checks does, with those. */
+export function failsCounter(ctx: FailsContext, survey: Survey, terrain: Terrain): CountFails {
+  const { trees, sun, dem, planning } = ctx
+  return (p: Plan, e: Earth) => checksFor({ plan: p, survey, terrain, earth: e, trees, sun, dem, planning }).counts.fail
+}
+
+/** The plan with its floor moved to where Balance puts it (`to`, the ground floor's RL). */
+export const balancedPlan = (plan: Plan, to: number): Plan => ({ ...plan, placement: { ...plan.placement, ffl: fflForGroundRL(plan, to) } })
+
 /** The numbers Balance changes, for a plan and its earthworks. */
 export function balanceFacts(plan: Plan, survey: Survey, terrain: Terrain, earth: Earth, fails?: CountFails): BalanceFacts {
   const r = earth.result
@@ -63,7 +84,7 @@ export function balancePreview(plan: Plan, survey: Survey, terrain: Terrain, ear
   if (!earth || !earth.platforms.length) return null
   const to = balancedFloorRL(plan, earth.prep)
   if (to === null) return null
-  const moved: Plan = { ...plan, placement: { ...plan.placement, ffl: fflForGroundRL(plan, to) } }
+  const moved = balancedPlan(plan, to)
   const after = earthFrom(terrain.grid, survey.boundary, earthInputs(moved, survey))
   return { to, before: balanceFacts(plan, survey, terrain, earth, fails), after: balanceFacts(moved, survey, terrain, after, fails), plan: moved }
 }

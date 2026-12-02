@@ -77,7 +77,9 @@ function findings(): Record<string, { da: CheckResult[]; cdc: CheckResult[] }> {
   for (const sc of SCENARIOS) {
     const ms = measureSample({ ...sc, trees: sc.trees ? TREES : [] }, s)
     // Through JSON, as the saved copy was, so a missing field and an undefined one compare the same.
-    out[sc.name] = JSON.parse(JSON.stringify({ da: runChecks(ms, 'da', 'wollongong'), cdc: runChecks(ms, 'cdc') }))
+    // Whether a row can be ticked as checked (src/checks/confirm.ts) came later and isn't a finding: what each row says is.
+    const said = (rs: CheckResult[]) => rs.map(({ confirmable: _c, about: _a, aboutWhat: _w, ...r }) => r)
+    out[sc.name] = JSON.parse(JSON.stringify({ da: said(runChecks(ms, 'da', 'wollongong')), cdc: said(runChecks(ms, 'cdc')) }))
   }
   return out
 }

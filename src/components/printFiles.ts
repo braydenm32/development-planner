@@ -1,6 +1,7 @@
 // Saving the print parts, the plan set, the DA pack and the project file: what the download
 // buttons in Share, and ⌘K, call.
 
+import { withConfirmations } from '../checks/confirm'
 import { saveFile, savesElsewhere } from '../lib/download'
 import type { SavedProject } from '../lib/storage'
 import type { Survey } from '../lib/survey'
@@ -10,7 +11,7 @@ import type { Plan } from '../plan/model'
 import { driveGround } from '../plan/driveway'
 import type { Earth } from '../plan/useEarthworks'
 import type { PrintModel, PrintSettings } from '../print/build'
-import { fileSafe, to3mf, toStlZip } from '../print/export'
+import { backupFileName, fileSafe, to3mf, toStlZip } from '../print/export'
 import { planSetPdf, type FloorScale, type Paper, type PlanSetInput, type SheetAerial } from '../share/plans'
 import { showToast } from '../safety/store'
 import { useOptions } from '../options/store'
@@ -165,7 +166,8 @@ export function daPackFile(p: PdfInput): OutFile {
   // pack carries the checks the app does have, the Housing Code's (as Review › Checks lists
   // them on the CDC route), and its controls sheet is named for them, not left empty.
   const rules = council ? 'da' : 'cdc'
-  const checks = [...(planning ? mapChecks(planning, rules, measures) : []), ...runChecks(measures, rules, council?.id ?? null)]
+  // With the person's ticks on the rows the app can't judge: the pack prints them as confirmed by the designer.
+  const checks = withConfirmations([...(planning ? mapChecks(planning, rules, measures) : []), ...runChecks(measures, rules, council?.id ?? null)], measures.settings)
   const pdf = daPackPdf({
     ...base,
     earthworks: base.earthworks && e ? { ...base.earthworks, maxCut: e.maxCut, maxFill: e.maxFill } : base.earthworks,
@@ -188,13 +190,17 @@ export function saveDaPack(p: PdfInput): string {
   return f.name
 }
 
-/** Save the project file: the survey, the plan, the site features (with the drawings ticked to go in) and the costs. */
+/** Save the project file as a backup: the survey, the plan, the site features (with the drawings ticked to go in) and the costs, named with the date and time. */
 export async function saveProjectFile(project: SavedProject, plan: Plan) {
-  const f = await projectFile(project, plan)
+  const f = await projectFile(project, plan, new Date())
   saveFile(f.name, f.data, f.type)
 }
 
-/** The project file: the survey, the plan, the site features (with the drawings ticked to go in), the costs and the DA pack's site details. */
-export async function projectFile(project: SavedProject, plan: Plan): Promise<OutFile> {
-  return { name: `${fileSafe(projectTitle(plan))}.project.json`, data: projectFileText(project, plan, await siteForProject(), costsForProject(), useOptions.getState().rec, mapForProject(), daForProject()), type: 'application/json' }
+/**
+ * The project file: the survey, the plan, the site features (with the drawings ticked to go in),
+ * the costs and the DA pack's site details. A backup (`at` given) has the date and time in its
+ * name; the copy kept in a folder by the desktop app keeps one name, so it's updated in place.
+ */
+export async function projectFile(project: SavedProject, plan: Plan, at?: Date): Promise<OutFile> {
+  return { name: at ? backupFileName(projectTitle(plan), at) : `${fileSafe(projectTitle(plan))}.project.json`, data: projectFileText(project, plan, await siteForProject(), costsForProject(), useOptions.getState().rec, mapForProject(), daForProject()), type: 'application/json' }
 }

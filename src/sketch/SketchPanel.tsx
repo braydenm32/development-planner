@@ -14,6 +14,7 @@ import { colourOf, sketchLegend, SKETCH_PAINT } from './colours'
 import { setSketchName, sketchOf } from './ops'
 import { useSketch, type SketchMode } from './store'
 import { paintStyle } from './useSketchLayer'
+import { keepAndStay } from '../components/fieldKeys'
 
 const MODES: { id: SketchMode; label: string; help: string }[] = [
   { id: 'line', label: 'Line', help: 'Click each corner; type a length in mm (or 3000<45 for a length and angle) and press Enter. Double-click or Enter to finish.' },
@@ -61,7 +62,8 @@ function NameField({ colour, saved }: { colour: SketchColour; saved: string }) {
         onChange={e => setText(e.target.value)}
         onBlur={save}
         onKeyDown={e => {
-          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+          // Enter saves it and stays in the box, so the next key typed is never a plan shortcut.
+          if (e.key === 'Enter') keepAndStay(e.target as HTMLInputElement)
           if (e.key === 'Escape') setText(null)
         }}
       />
@@ -234,7 +236,7 @@ export function SketchSelection({ item, plan, survey, terrain }: { item: SketchI
           </div>
           <Select label="Outdoor area type" value={areaDefault} options={AREA_KINDS} onChange={k => st.setAreaDefault(k)} />
           <div className="row">
-            <button className="secondary" disabled={!outline} onClick={() => makeArea(item, areaDefault)} title={outline ? undefined : 'Needs a closed shape, or a line with three or more corners'}>
+            <button className="secondary" disabled={!outline} onClick={() => makeArea(item, areaDefault, survey, terrain.grid)} title={outline ? undefined : 'Needs a closed shape, or a line with three or more corners'}>
               Make an outdoor area
             </button>
           </div>

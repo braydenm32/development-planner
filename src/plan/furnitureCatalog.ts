@@ -712,10 +712,11 @@ const ITEMS: CatalogItem[] = [
     },
   },
 
-  // Dining
-  { key: 'dining-4', name: 'Dining table for 4 (1200 × 800)', group: 'dining', size: [1.2, 0.8 + 2 * CHAIR_ZONE, 0.75], wall: false, ...diningTable(2) },
-  { key: 'dining-6', name: 'Dining table for 6 (1800 × 900)', group: 'dining', size: [1.8, 0.9 + 2 * CHAIR_ZONE, 0.75], wall: false, ...diningTable(3) },
-  { key: 'dining-8', name: 'Dining table for 8 (2400 × 1000)', group: 'dining', size: [2.4, 1 + 2 * CHAIR_ZONE, 0.75], wall: false, ...diningTable(4) },
+  // Dining: the size is the table with its chairs pulled out (CHAIR_ZONE each side), as it is placed and
+  // as its card reads, so the name gives that size too.
+  { key: 'dining-4', name: 'Dining table for 4, with chairs (1200 × 1600)', group: 'dining', size: [1.2, 0.8 + 2 * CHAIR_ZONE, 0.75], wall: false, ...diningTable(2) },
+  { key: 'dining-6', name: 'Dining table for 6, with chairs (1800 × 1700)', group: 'dining', size: [1.8, 0.9 + 2 * CHAIR_ZONE, 0.75], wall: false, ...diningTable(3) },
+  { key: 'dining-8', name: 'Dining table for 8, with chairs (2400 × 1800)', group: 'dining', size: [2.4, 1 + 2 * CHAIR_ZONE, 0.75], wall: false, ...diningTable(4) },
 
   // Kitchen
   {

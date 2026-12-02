@@ -8,6 +8,7 @@ import type { Terrain } from '../lib/terrain'
 import { cancelContourPick, startContourPick, useFlow } from '../flow/store'
 import { deleteLevelWithReview, undoToastFor } from '../plan/editActions'
 import { planarFaces, roomShape } from '../plan/geometry'
+import { signedArea } from '../lib/geom'
 import { levelSummaries, roomsTotal as roomsTotalOf } from '../plan/keyNumbers'
 import { groundedLevels, levelFloorWords } from '../plan/levelMenu'
 import { floorRL, sortedLevels, type Plan } from '../plan/model'
@@ -209,12 +210,22 @@ function insideText(inner: [number, number][] | undefined): string {
   return s ? `${Math.round(s.w * 1000)} × ${Math.round(s.d * 1000)} · ` : ''
 }
 
-/** Room areas, rooms total, floor area and outdoor areas, folded level by level; each room and area shows itself on the plan. */
+/** The fold of outdoor areas that go with the site, not a level. */
+const SITE_FOLD = 'site'
+
+/**
+ * Room areas, rooms total, floor area and outdoor areas, folded level by level, and the outdoor
+ * areas that go with the site in a fold of their own; each room and area shows itself on the plan.
+ */
 export function AreasBody({ plan }: { plan: Plan }) {
   const summary = useMemo(() => levelSummaries(plan), [plan])
   const selection = usePlan(s => s.selection)
   // Folded levels, by id. Every level starts folded until it's opened.
-  const [folded, setFolded] = useState<Set<string>>(() => new Set(summary.map(s => s.level.id)))
+  const [folded, setFolded] = useState<Set<string>>(() => new Set([...summary.map(s => s.level.id), SITE_FOLD]))
+  const onSite = plan.areas.filter(a => a.site)
+  const siteOpen = !folded.has(SITE_FOLD)
+  // An outdoor area is on the ground, so it shows on whichever level is showing.
+  const showArea = (a: Plan['areas'][number]) => showOnPlan(usePlan.getState().activeLevel, { type: 'area', id: a.id }, a.pts)
   const toggle = (id: string) =>
     setFolded(f => {
       const next = new Set(f)
@@ -223,8 +234,36 @@ export function AreasBody({ plan }: { plan: Plan }) {
     })
   return (
     <>
+      {onSite.length > 0 && (
+        <section className={`area-summary level-fold${siteOpen ? ' open' : ''}`}>
+          <h3>
+            <button type="button" className="level-fold-head" aria-expanded={siteOpen} onClick={() => toggle(SITE_FOLD)}>
+              <span className="level-fold-caret" aria-hidden="true" />
+              <span>The site</span>
+              <span className="muted small">
+                {onSite.length} outdoor area{onSite.length === 1 ? '' : 's'}
+              </span>
+            </button>
+          </h3>
+          {siteOpen && (
+            <ul className="pick-list area-picks">
+              {onSite.map(a => (
+                <li key={a.id}>
+                  <button className={selection?.type === 'area' && selection.id === a.id ? 'on' : ''} aria-pressed={selection?.type === 'area' && selection.id === a.id} onClick={() => showArea(a)}>
+                    <span>
+                      {a.name} <span className="muted small">· outdoor</span>
+                    </span>
+                    <span className="muted">{Math.abs(signedArea(a.pts)).toFixed(2)} m²</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       {[...summary].reverse().map(s => {
         const open = !folded.has(s.level.id)
+        const areas = s.areas.filter(a => !a.area.site)
         const faces = planarFaces(plan.walls.filter(w => w.level === s.level.id))
         const roomsTotal = roomsTotalOf(s.rooms)
         const on = (type: Selection['type'], id: string) => selection?.type === type && selection.id === id
@@ -241,7 +280,7 @@ export function AreasBody({ plan }: { plan: Plan }) {
             </h3>
             {open && (
               <>
-                {s.rooms.length + s.areas.length > 0 ? (
+                {s.rooms.length + areas.length > 0 ? (
                   <ul className="pick-list area-picks">
                     {s.rooms.map(r => (
                       <li key={r.room.id}>
@@ -255,13 +294,9 @@ export function AreasBody({ plan }: { plan: Plan }) {
                         </button>
                       </li>
                     ))}
-                    {s.areas.map(a => (
+                    {areas.map(a => (
                       <li key={a.area.id}>
-                        <button
-                          className={on('area', a.area.id) ? 'on' : ''}
-                          aria-pressed={on('area', a.area.id)}
-                          onClick={() => showOnPlan(s.level.id, { type: 'area', id: a.area.id }, a.area.pts)}
-                        >
+                        <button className={on('area', a.area.id) ? 'on' : ''} aria-pressed={on('area', a.area.id)} onClick={() => showArea(a.area)}>
                           <span>
                             {a.area.name} <span className="muted small">· outdoor</span>
                           </span>

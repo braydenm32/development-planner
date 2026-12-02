@@ -5,7 +5,7 @@
 
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { floorRL, houseWalls, levelById, sortedLevels, type Level, type Plan, type Roof, type RoofEaves, type Wall } from './model'
-import { growRing, keepPlateLift, levelOutlines, outlineAround } from './roof'
+import { growRing, keepPlateLift, levelOutlines } from './roof'
 
 /** Ceilings this close (m) line up, for one roof over both and for the Floors helper. */
 export const CEILING_MATCH = 0.005
@@ -40,10 +40,14 @@ export function levelsSharingCeiling(plan: Plan, levelId: string): Level[] {
   return own ? [own, ...others] : others
 }
 
-/** "Roof over Entry", or "Roof 2 over Entry" when its level has more than one. */
+/**
+ * "Roof over Entry", or "Roof 2 over Entry" when its level has more than one; a roof made over
+ * part of a level is called by what it covers ("Lower roof over Garage").
+ */
 export function roofName(plan: Plan, roof: Roof): string {
+  if (roof.name) return roof.name
   const level = levelById(plan, roof.level)?.name ?? 'the house'
-  const same = plan.roofs.filter(r => r.level === roof.level)
+  const same = plan.roofs.filter(r => r.level === roof.level && !r.name)
   const n = same.findIndex(r => r.id === roof.id)
   return same.length > 1 ? `Roof ${n + 1} over ${level}` : `Roof over ${level}`
 }
@@ -158,26 +162,6 @@ export function roofCoveredBy(plan: Plan, roof: Roof): Level | undefined {
     if (rings.length && probes.every(p => rings.some(o => pointInPolygon(p[0], p[1], o)))) best = l
   }
   return best
-}
-
-/**
- * Where "Roof this building" puts a roof for a click at `p` on `levelId`: the outline of the
- * building clicked, on that level, or, when a storey is built over all of that building, on the
- * top storey over it, so a roof is never made inside the storey above. Null when the click is
- * inside no building.
- */
-export function roofTarget(plan: Plan, levelId: string, p: Vec2): { level: string; outline: Vec2[] } | null {
-  let level = levelId
-  let outline = outlineAround(wallsUnderRoofline(plan, level), p)
-  if (!outline) return null
-  for (let i = 0; i < plan.levels.length; i++) {
-    const over = roofCoveredBy(plan, { id: '', level, pts: outline, type: 'flat', pitch: 0, overhang: 0, gables: [], lowEdge: 0 })
-    const up = over && outlineAround(wallsUnderRoofline(plan, over.id), p)
-    if (!over || !up) break
-    level = over.id
-    outline = up
-  }
-  return { level, outline }
 }
 
 /** Move a roof the storey above buries up onto that storey's walls (its eaves follow that level's ceiling). The same plan when it isn't buried. */

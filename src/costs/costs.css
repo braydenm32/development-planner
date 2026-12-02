@@ -530,6 +530,31 @@ div.ce-guide {
   text-align: right;
 }
 
+/* A line's rate opens it in More › Rates: the figure itself, underlined on hover. */
+.ce-rate-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.ce-rate-link:hover,
+.ce-rate-link:focus-visible {
+  color: var(--accent);
+  text-decoration-style: solid;
+}
+
+/* A link beside a line's words, under them: "Show them". */
+.ce-ln-link {
+  display: block;
+  font-size: 12px;
+  text-align: left;
+}
+
 .ce-amt.quoted {
   color: var(--ok);
   font-weight: 500;
@@ -639,18 +664,28 @@ div.ce-guide {
 }
 
 .cm-chips {
-  display: flex;
-  flex-wrap: wrap;
+  /* Each choice has a cell of its own, its name over what it adds or saves: picking one, and the
+     sums changing, never moves a chip or the rows below, and none runs past the panel's edge. */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
   gap: 6px;
 }
 
 .cm-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
   min-height: 28px;
   padding: 3px 9px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 10px;
   background: #ffffff;
   font-size: 12.5px;
+  line-height: 1.25;
+  text-align: left;
+  overflow-wrap: break-word;
   cursor: pointer;
 }
 
@@ -665,7 +700,6 @@ div.ce-guide {
 }
 
 .cm-chip em {
-  margin-left: 4px;
   color: var(--muted);
   font-size: 11.5px;
   font-style: normal;
@@ -673,6 +707,10 @@ div.ce-guide {
 
 .cm-rows.detail .muted.small {
   margin-top: 6px;
+}
+
+.cm-note {
+  min-height: 2lh;
 }
 
 /* ---- Over the plan on a desktop ---- */
@@ -746,8 +784,56 @@ div.ce-guide {
 
 .cq-actions {
   display: flex;
+  align-items: center;
   gap: 14px;
   margin-top: 4px;
+}
+
+.cq-add-row {
+  margin: 0 0 8px;
+}
+
+.cq-add-row button.secondary,
+.cq-empty button.secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* Adding a quote: what it's for, then the price, who from and when. */
+.cq-add {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.cq-for select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cq-add .ce-quote-row input {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r);
+  background: #ffffff;
+  font: inherit;
+}
+
+.cq-add .ce-quote-row input:first-child {
+  width: 130px;
+}
+
+.cq-add .ce-quote-row input + input {
+  width: 150px;
+}
+
+.cq-add-note {
+  margin: 0;
 }
 
 /* ---- More ---- */
@@ -831,6 +917,11 @@ div.ce-guide {
 .cr-row {
   padding: 8px 0;
   border-top: 1px solid var(--line-soft);
+}
+
+/* The rate asked for from the estimate. */
+.cr-row.asked {
+  background: linear-gradient(90deg, var(--accent-soft), transparent 70%);
 }
 
 .cr-label {
@@ -1111,6 +1202,10 @@ div.ce-guide {
   content: 'at ';
 }
 
+.app-shell.phone .ce-rate.item::before {
+  content: none;
+}
+
 .app-shell.phone .ce-colhead span:nth-child(2) {
   display: none;
 }
@@ -1173,7 +1268,7 @@ div.ce-guide {
 .app-shell.phone .cm-chip {
   min-height: 44px;
   padding: 6px 12px;
-  border-radius: 22px;
+  border-radius: 14px;
   font-size: 15px;
 }
 
@@ -1218,4 +1313,21 @@ div.ce-guide {
 
 .app-shell.phone .chip .dot.accent {
   flex: none;
+}
+
+.app-shell.phone .cq-add input,
+.app-shell.phone .cq-add select {
+  height: 44px;
+  font-size: 16px;
+}
+
+.app-shell.phone .cq-add .ce-quote-row input {
+  flex: 1 1 140px;
+  width: auto;
+}
+
+.app-shell.phone .cq-add button,
+.app-shell.phone .cq-add-row button,
+.app-shell.phone .ce-rate-link {
+  min-height: 44px;
 }

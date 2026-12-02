@@ -125,7 +125,7 @@ describe('features.json', () => {
       'rooms-from-walls',
       'rectangle-room',
       'click-room-floor',
-      'first-outline-fit',
+      'plan-holds-still',
       'new-tool-settings-kept',
       'roof-click-inside',
       'setback-dimensions-plan',
@@ -436,9 +436,11 @@ describe('routes', () => {
     expect(parseHash('#/nowhere/plan')).toBeNull()
     // The old Earthworks area opens on its first step, Ground's Place (HO-40).
     expect(parseHash('#/earthworks')).toEqual({ kind: 'app', area: 'design', tab: 'ground', item: 'place', view: 'plan' })
-    expect(parseHash('#/site/bogus')).toEqual({ kind: 'app', area: 'site', tab: 'block', view: '3d' })
+    // Site opens on its plan: the 3D view is built only when asked for.
+    expect(parseHash('#/site/bogus')).toEqual({ kind: 'app', area: 'site', tab: 'block', view: 'plan' })
     expect(parseHash('#/design/plan?view=sideways')).toEqual({ kind: 'app', area: 'design', tab: 'plan', view: 'plan' })
-    expect(parseHash('#/site/block')).toEqual({ kind: 'app', area: 'site', tab: 'block', view: '3d' })
+    expect(parseHash('#/site/block')).toEqual({ kind: 'app', area: 'site', tab: 'block', view: 'plan' })
+    expect(parseHash('#/site/3d')).toEqual({ kind: 'app', area: 'site', tab: '3d', view: '3d' })
   })
 
   // LD-30: a cut-off percent-escape threw "URI malformed" and left the address and the screen out of step.
@@ -517,6 +519,20 @@ describe('routes', () => {
     expect(tabRoute(in3d, 'site', '3d')).toMatchObject({ area: 'site', tab: '3d', view: '3d', level: 'L1', sel: 's1' })
     expect(tabRoute(in3d, 'design', 'plan')).toMatchObject({ area: 'design', tab: 'plan', view: 'plan', level: 'L1', sel: 's1' })
     expect(tabRoute(PROJECTS, 'share', 'plans')).toEqual(areaRoute('share', 'plans'))
+  })
+
+  it('open Site on its plan from anywhere, and keep the view you are on within it', () => {
+    // The 3D view is the slowest thing the app draws: it's built only when asked for.
+    for (const from of everyRoute()) {
+      if (from.kind === 'app' && from.area === 'site') continue
+      expect(canvasOf(tabRoute(from, 'site', areaById('site')!.defaultTab)), formatHash(from)).toBe('plan')
+    }
+    expect(canvasOf(areaRoute('site'))).toBe('plan')
+    // Within Site, Block and Features keep 3D or the plan as it was; the 3D and Sun tabs show 3D.
+    const site3d: AppRoute = { kind: 'app', area: 'site', tab: '3d', view: '3d' }
+    expect(tabRoute(site3d, 'site', 'block')).toMatchObject({ tab: 'block', view: '3d' })
+    expect(tabRoute({ ...site3d, tab: 'block', view: 'plan' }, 'site', '3d')).toMatchObject({ tab: '3d', view: '3d' })
+    expect(tabRoute({ ...site3d, tab: 'block', view: 'plan' }, 'site', 'sun')).toMatchObject({ tab: 'sun', view: '3d' })
   })
 
   it("put down a selection in an area that doesn't work on it", () => {

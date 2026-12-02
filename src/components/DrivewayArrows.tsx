@@ -29,7 +29,8 @@ export function DrivewayArrows({ plan, survey, S }: Props) {
         .filter(a => areaKind(a) === 'driveway' && (tab || a.id === picked))
         .flatMap(a => {
           const e = driveEndPoints(plan, a, survey.origin, survey.boundary)
-          return e ? [{ id: a.id, garage: fromSite(e.garage, plan.placement, survey.origin), street: fromSite(e.street, plan.placement, survey.origin) }] : []
+          const line = (e?.path ?? (e ? [e.garage, e.street] : [])).map(p => fromSite(p, plan.placement, survey.origin))
+          return e ? [{ id: a.id, garage: line[0], street: line[line.length - 1], line }] : []
         }),
     [plan, survey, tab, picked],
   )
@@ -37,15 +38,35 @@ export function DrivewayArrows({ plan, survey, S }: Props) {
   return (
     <g className="drive-arrows" aria-label="Driveway direction: garage end to street end">
       {drives.map(d => {
-        const g = S(d.garage)
-        const s = S(d.street)
-        const l = Math.hypot(s[0] - g[0], s[1] - g[1])
+        // Along its centreline, which bends down a battle-axe lot's handle; straight otherwise.
+        const pts = d.line.map(S)
+        const lens = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]))
+        const l = lens.reduce((t, x) => t + x, 0)
         if (l < 24) return null
-        const u: Vec2 = [(s[0] - g[0]) / l, (s[1] - g[1]) / l]
+        const at = (s: number): Vec2 => {
+          let run = 0
+          for (let i = 0; i < lens.length; i++) {
+            if (s <= run + lens[i] || i === lens.length - 1) {
+              const t = lens[i] ? Math.min(1, Math.max(0, (s - run) / lens[i])) : 0
+              return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t]
+            }
+            run += lens[i]
+          }
+          return pts[pts.length - 1]
+        }
         // In from each end, so the arrow sits on the drive and clear of the garage door.
         const inset = Math.min(l * 0.18, 26)
-        const a: Vec2 = [g[0] + u[0] * inset, g[1] + u[1] * inset]
-        const b: Vec2 = [s[0] - u[0] * inset, s[1] - u[1] * inset]
+        const a: Vec2 = at(inset)
+        const b: Vec2 = at(l - inset)
+        const before = at(l - inset - 1)
+        const ul = Math.hypot(b[0] - before[0], b[1] - before[1]) || 1
+        const u: Vec2 = [(b[0] - before[0]) / ul, (b[1] - before[1]) / ul]
+        let run = 0
+        const bends: Vec2[] = []
+        for (let i = 0; i + 1 < lens.length; i++) {
+          run += lens[i]
+          if (run > inset && run < l - inset) bends.push(pts[i + 1])
+        }
         const wing = (t: number) => `${(b[0] - u[0] * 11 - u[1] * t).toFixed(1)} ${(b[1] - u[1] * 11 + u[0] * t).toFixed(1)}`
         // The words sit beside the arrow, level, whichever way it points.
         const side: Vec2 = [-u[1], u[0]]
@@ -54,7 +75,7 @@ export function DrivewayArrows({ plan, survey, S }: Props) {
         const ty = (p: Vec2) => p[1] + side[1] * flip * 10 + 4
         return (
           <g key={d.id}>
-            <path d={`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}M${wing(6)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}L${wing(-6)}`} />
+            <path d={`M${a[0].toFixed(1)} ${a[1].toFixed(1)}${bends.map(p => `L${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('')}L${b[0].toFixed(1)} ${b[1].toFixed(1)}M${wing(6)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}L${wing(-6)}`} />
             <circle cx={a[0]} cy={a[1]} r={3.5} />
             {l > 90 && (
               <>

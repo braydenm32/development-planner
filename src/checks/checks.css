@@ -268,6 +268,12 @@
   font: inherit;
 }
 
+/* DA picked before a council: the list it asks for stands out until one is picked. */
+.app-shell .cr-council.need select {
+  border-color: var(--warn-ink, #9a4a00);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--warn-ink, #9a4a00) 25%, transparent);
+}
+
 /* ---- The verdict card ---- */
 
 .app-shell .checks-verdict {
@@ -522,6 +528,23 @@
 
 .app-shell .check-row .tree-removal {
   margin-left: 17px;
+}
+
+/* "I've checked this" on a row the app can't judge (src/checks/ConfirmTick.tsx). */
+.app-shell .check-confirm {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0 17px;
+}
+
+.app-shell .check-confirm p {
+  margin: 0;
+}
+
+.app-shell .check-confirm label.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .app-shell .lot-facts-body {

@@ -12,13 +12,13 @@ import { parseDxf } from '../../lib/dxf'
 import { analyzeLayers, guessRoles } from '../../lib/survey'
 import { garageFloor } from '../../plan/__tests__/fixtures'
 import type { Plan } from '../../plan/model'
-import { addWall } from '../../plan/ops'
+import { addRoof, addWall } from '../../plan/ops'
 import { usePlan } from '../../plan/store'
 import { readSite } from '../../safety/files'
 import { useSafety } from '../../safety/store'
 import { keepStripSection, stripCut } from '../../sectionStrip/keep'
 import { planPages } from '../pages'
-import { autoFloorScale, floorScaleOf, planSetPdf, sheetFrame, type PlanSetInput } from '../plans'
+import { autoFloorScale, floorScaleCutOff, floorScaleOf, planSetPdf, sheetFrame, type PlanSetInput } from '../plans'
 
 const site = () => {
   const dxfText = planeSurvey()
@@ -121,16 +121,32 @@ describe('Share › Plans', () => {
     usePlan.getState().load(house())
   })
 
-  const panel = (plan: Plan) =>
+  const panel = (plan: Plan, floorScale: 50 | 100 | 200 = 50) =>
     renderToStaticMarkup(
-      <PdfPlans plan={plan} survey={survey} terrain={terrain} earth={null} up="house" paper="A3" pdfFurniture floorScale={50} onLeaveOut={() => {}} onPaper={() => {}} onFloorScale={() => {}} furniture={null} />,
+      <PdfPlans plan={plan} survey={survey} terrain={terrain} earth={null} up="house" paper="A3" pdfFurniture floorScale={floorScale} onLeaveOut={() => {}} onPaper={() => {}} onFloorScale={() => {}} furniture={null} />,
     )
 
   it('offers the floor plan scale, and says when the one picked won’t fit the sheet', () => {
     const html = panel(house())
     expect(html).toContain('Floor plan scale')
     for (const o of ['Auto (1:100)', '1:50', '1:100', '1:200']) expect(html).toContain(`>${o}</option>`)
-    expect(html).toContain('At 1:50 the house is bigger than the A3 sheet')
+    expect(html).toMatch(/At 1:50 the Ground floor plan won’t fit on the A3 sheet and will be cut off at the edges\. Auto prints them at 1:100\./)
+    // The note goes under the Download button, so the button doesn't move when it shows.
+    expect(html.indexOf('Download PDF')).toBeLessThan(html.indexOf('At 1:50'))
+  })
+
+  it('doesn’t warn about a scale that fits, though Auto keeps more room spare', () => {
+    // A roof 22.4 m across (21.5 m and 0.45 m eaves each side): 224 mm at 1:100, inside A3's
+    // 241 mm drawing area, but past the nine tenths Auto keeps to, so Auto prints at 1:200.
+    const p = house()
+    const ring: [number, number][] = [[0, 0], [21.5, 0], [21.5, 21.5], [0, 21.5]]
+    const plan = addRoof(p, 'level_ground', ring, { type: 'hip', pitch: 22.5, overhang: 0.45 })
+    expect(autoFloorScale(plan, 'house', A3)).toBe(200)
+    expect(floorScaleCutOff(plan, 'house', A3, 100)).toEqual([])
+    expect(panel({ ...plan }, 100)).not.toContain('cut off')
+    // At 1:50 the roof and the Ground floor plan do run past the sheet, and the note names both.
+    expect(floorScaleCutOff(plan, 'house', A3, 50)).toEqual(['Ground floor', 'roof'])
+    expect(panel(plan, 50)).toContain('At 1:50 the Ground floor plan and the roof plan won’t fit on the A3 sheet')
   })
 
   it('says there is no section line yet, and keeps the section under the plan as one in a click', () => {

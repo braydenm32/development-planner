@@ -30,6 +30,7 @@ import {
 import type { Council, RuleSource } from './councils/types'
 import { SWEPT_CHECKS } from './swept'
 import { NEED_FRONT, type CheckResult, type CheckStatus, type Source } from './types'
+import type { Vec2 } from '../lib/geom'
 
 // ---------------------------------------------------------------------------
 // AS/NZS 2890.1 and the design cars, as the research has them
@@ -264,13 +265,25 @@ const CROSS_SOURCE = AS('cl 2.4.6 (1 in 16 across where cars park)', 'unverified
 const SCRAPE_SOURCE = AS('Appendix C (ground clearance template)', 'unverified', '120 mm clearance read (foreword); the car’s size and angles not read')
 const TURN_SOURCE = AS('cl 2.6.1 and the B85 car (turning circle)', 'secondary', 'from the 2024 draft’s Appendix A and Table 2.6')
 
+/** What a tick on a driveway's row is about: where it runs and how wide it is, and its garage door. Moving the drive clears the tick. */
+export function driveAbout(line: DriveLine): string {
+  const r = (v: number) => Math.round(v * 100)
+  const p = (v: Vec2 | null) => (v ? `${r(v[0])},${r(v[1])}` : '-')
+  const door = line.door ? `${r(line.door.width)},${r(line.door.offset)},${Math.round(line.door.skew)}` : '-'
+  return `drive ${p(line.garage)} ${p(line.boundary)} ${r(line.width.min)},${r(line.width.street)} door ${door}`
+}
+
 /** Why the crossing can't be checked, as a row: the battle-axe handle, no street side picked, the drive not reaching the street, or no kerb level. */
-function cantCheck(line: DriveLine, kerb: Kerb | null): Pick<CheckResult, 'status' | 'value' | 'note'> | null {
+function cantCheck(line: DriveLine, kerb: Kerb | null): Pick<CheckResult, 'status' | 'value' | 'note' | 'confirmable' | 'about' | 'aboutWhat'> | null {
   if (line.why === 'battle-axe')
     return {
+      // Nothing drawn can answer it: the handle isn't in the survey. The person can tick it once they've checked.
+      confirmable: true,
+      about: driveAbout(line),
+      aboutWhat: 'the driveway',
       status: 'unknown',
-      value: 'The crossing is at the end of the access handle',
-      note: 'On a battle-axe lot the drive meets the street at the end of the handle, which the survey leaves out. Check it against the council’s crossing drawing.',
+      value: 'Say where the drive meets the street, at the end of the access handle',
+      note: 'On a battle-axe lot the drive meets the street at the end of the handle. Draw the drive down the handle to the street, or if the survey leaves the handle out, type how far past the drive’s end the street is under Design › Driveway, and this is checked there.',
     }
   // The same wait as the setbacks': Checks asks which side in the first row that needs it.
   if (line.why === 'no-street-side') return { status: 'unknown', value: 'Pick the street side', note: NEED_FRONT }
@@ -283,6 +296,72 @@ function cantCheck(line: DriveLine, kerb: Kerb | null): Pick<CheckResult, 'statu
       note: 'Type it under Design › Driveway (the gutter’s lowest point, from the survey or the council), or place the block under Site › Map to read it from the state’s elevation data.',
     }
   return null
+}
+
+/** The steepest stretch along a drive, as its Driveway grade check judges it. */
+export interface GradeVerdict {
+  status: CheckStatus
+  /** The steepest grade (rise over run, positive). */
+  grade: number
+  /** Where it is, as ", 18.7 m to 20.0 m in from the boundary" ('' when it is most of the drive). */
+  where: string
+  /** The first 3 m in from the street, when that reads differently: "; 1 in 9.1 (11%) over the first 3 m inside the boundary". */
+  entry: string
+}
+
+/**
+ * The drive's grade as its Driveway grade check judges it: the steepest of its own grades (pieces
+ * under 0.5 m left out unless that's all there is), against the council's limit or the
+ * standard's. The Driveway panel's headline says the same (driveHeadline). Null with no grades.
+ */
+export function gradeVerdict(d: DriveCrossing): GradeVerdict | null {
+  const { line, std } = d
+  const max = std.maxGrade.max
+  const long = d.own.filter(s => s.x1 - s.x0 >= 0.5)
+  const steep = (long.length ? long : d.own).reduce<Segment | null>((b, s) => (!b || Math.abs(s.grade) > Math.abs(b.grade) ? s : b), null)
+  if (!steep) return null
+  const end = line.along[line.along.length - 1]?.x ?? 0
+  const first = d.own.filter(s => s.x1 > end - 3 + 1e-6).reduce((g, s) => Math.max(g, Math.abs(s.grade)), 0)
+  const g = Math.abs(steep.grade)
+  const status: CheckStatus = g > max + 1e-6 ? (std.maxGrade.generally ? 'warn' : 'fail') : g > NON_SLIP_GRADE + 1e-6 ? 'warn' : 'pass'
+  // Where, unless it's most of the drive; and the first 3 m in from the street when that's different.
+  const where = steep.x1 - steep.x0 < 0.8 * end ? `, ${steep.x1 > end - 0.6 ? `the ${(steep.x1 - steep.x0).toFixed(1)} m ${line.boundary ? 'inside the boundary' : 'at the street end'}` : `${metres(end - steep.x1)} to ${metres(end - steep.x0)} in from the ${line.boundary ? 'boundary' : 'street end'}`}` : ''
+  const entry = gradeText(first) !== gradeText(g) ? `; ${gradeText(first)} over the first 3 m ${line.boundary ? 'inside the boundary' : 'at the street end'}` : ''
+  return { status, grade: g, where, entry }
+}
+
+/** The Driveway panel's headline: what its chip says, whether that's a warning, and the line beside it. */
+export interface DriveHeadline {
+  chip: string
+  bad: boolean
+  /** "Steepest 1 in 3.6 (28%), 18.7 m to 20.0 m in from the boundary", or "Grade 1 in 10.7 (9%)" when it's all fine. */
+  lead: string
+  /** The grade it leads with. */
+  grade: string
+  /** Where that grade is: ", 18.7 m to 20.0 m in from the boundary", or ''. */
+  where: string
+}
+
+/**
+ * One answer for the Driveway panel: its headline agrees with the Driveway grade check under it.
+ * Steeper than the limit anywhere, it leads with the steepest grade and where it is, and never
+ * says it is OK to drive. `average` is the grade end to end, which leads when nothing is too steep.
+ */
+export function driveHeadline(d: DriveCrossing, average: number): DriveHeadline {
+  const v = gradeVerdict(d)
+  const tilted = d.line.crossFall !== null && d.line.crossFall > MAX_CROSS_FALL + 1e-6
+  if (v && v.status !== 'pass') {
+    const over = v.grade > d.std.maxGrade.max + 1e-6
+    return {
+      chip: v.status === 'fail' ? 'Too steep for a car' : over ? `Steeper than ${gradeText(d.std.maxGrade.max)}: needs a case` : 'Steep: needs a non-slip finish',
+      bad: true,
+      lead: 'Steepest',
+      grade: gradeText(v.grade),
+      where: v.where,
+    }
+  }
+  if (tilted) return { chip: 'Worth checking: tilts over 1 in 16 across', bad: true, lead: 'Grade', grade: gradeText(average), where: '' }
+  return { chip: 'OK to drive', bad: false, lead: 'Grade', grade: gradeText(average), where: '' }
 }
 
 /**
@@ -299,21 +378,15 @@ export function driveChecks(d: DriveCrossing, suffix = ''): CheckResult[] {
 
   // Grade along the drive, on the property.
   const max = std.maxGrade.max
-  const long = d.own.filter(s => s.x1 - s.x0 >= 0.5)
-  const steep = (long.length ? long : d.own).reduce<Segment | null>((b, s) => (!b || Math.abs(s.grade) > Math.abs(b.grade) ? s : b), null)
   const end = line.along[line.along.length - 1]?.x ?? 0
-  const first = d.own.filter(s => s.x1 > end - 3 + 1e-6).reduce((g, s) => Math.max(g, Math.abs(s.grade)), 0)
-  if (steep) {
-    const g = Math.abs(steep.grade)
-    const status: CheckStatus = g > max + 1e-6 ? (std.maxGrade.generally ? 'warn' : 'fail') : g > NON_SLIP_GRADE + 1e-6 ? 'warn' : 'pass'
-    // Where, unless it's most of the drive; and the first 3 m in from the street when that's different.
-    const where = steep.x1 - steep.x0 < 0.8 * end ? `, ${steep.x1 > end - 0.6 ? `the ${(steep.x1 - steep.x0).toFixed(1)} m ${line.boundary ? 'inside the boundary' : 'at the street end'}` : `${metres(end - steep.x1)} to ${metres(end - steep.x0)} in from the ${line.boundary ? 'boundary' : 'street end'}`}` : ''
-    const entry = gradeText(first) !== gradeText(g) ? `; ${gradeText(first)} over the first 3 m ${line.boundary ? 'inside the boundary' : 'at the street end'}` : ''
+  const v = gradeVerdict(d)
+  if (v) {
+    const { status, grade: g } = v
     out.push({
       id: id('drive-grade'),
       title: title('drive-grade'),
       status,
-      value: `${status === 'fail' ? 'Too steep for a car:' : 'Steepest'} ${gradeText(g)}${where}${entry}`,
+      value: `${status === 'fail' ? 'Too steep for a car:' : 'Steepest'} ${gradeText(g)}${v.where}${v.entry}`,
       limit: `Up to ${gradeText(max)}; steeper than 1 in 5 (20%) needs a non-slip finish`,
       note:
         [
@@ -496,6 +569,8 @@ function turnCheck(d: DriveCrossing, id: string, title: string): CheckResult {
     id,
     title,
     status,
+    // A simple check can't pass the turn in: once it finds nothing wrong, the person checks it and ticks it.
+    ...(status === 'warn' ? { confirmable: true, about: driveAbout(line), aboutWhat: 'the driveway' } : {}),
     value: fails.length ? `${fails[0][0].toUpperCase()}${fails[0].slice(1)}` : 'Check with the designer',
     limit: `An ordinary car (${B85.length.toFixed(1)} × ${B85.width.toFixed(1)} m) can turn in from the road and into the garage; driveways at least ${MIN_WIDTH.toFixed(1)} m wide`,
     note: [

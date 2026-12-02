@@ -7,7 +7,7 @@ import { withKey } from '../phone/words'
 import { RoofModeSwitch } from '../components/RoofModeSwitch'
 import { WallModeSwitch } from '../components/WallModeSwitch'
 import { TransformTools } from '../components/TransformTools'
-import { EARTHWORKS_RAIL, railGroups, railMore, railName, shownTool, TOOLS, type RailGroup, type ToolDef, type ToolGroup } from '../components/tools'
+import { EARTHWORKS_RAIL, heldTool, railGroups, railMore, railName, shownTool, TOOLS, type RailGroup, type ToolDef, type ToolGroup } from '../components/tools'
 import { BRUSH_KEY, beginBrush, stopBrush, useBrush } from '../grading/store'
 import { ZoomButtons } from '../components/ZoomButtons'
 import { Icon, type IconName } from '../nav/icons'
@@ -36,7 +36,7 @@ import { removePickedFeature, useSelectedFeature } from '../site/picked'
 import { featureName } from '../site/model'
 import { useSiteStore } from '../site/store'
 import { hasToolCard } from './toolCard'
-import { pickEarthworksTool, toolCardLabel } from './toolHome'
+import { pickEarthworksTool, toolCardLabel, toolDone } from './toolHome'
 import { useOnGroundTabs } from './parts'
 import { lazily } from './lazily'
 import type { Loaded } from './useSite'
@@ -156,14 +156,16 @@ function RailMore({ more, page }: { more: 'down' | 'up' | null; page: () => void
   )
 }
 
-/** The last tool picked from each of Design's groups, which its button goes on showing. */
+/** The tool picked from each of Design's group menus, which its button goes on showing; only a pick from the menu changes it. */
 const useRailLast = create<Partial<Record<ToolGroup, Tool>>>(() => ({}))
 
 /**
  * Design's rail, grouped (U10): Select, then one button for each group (Draw, Build, Site, Notes)
- * showing the group's tool in hand or the last one picked from it. A press picks that tool; pressed
- * again, or by its corner arrow (or the right arrow key), it opens the group's flyout with the rest.
- * Every tool keeps its own key.
+ * showing its first tool (Wall, for Draw), or the one last picked from its menu: the button never
+ * changes by itself. A press picks that tool; pressed again, or by its corner arrow (or the right
+ * arrow key), it opens the group's flyout with the rest. Every tool keeps its own key; a tool of
+ * the group picked by its key shows, lit, on a button of its own under the group's while it's in
+ * hand, so it's always clear which tool is.
  */
 function GroupedRail() {
   const tool = usePlan(s => s.tool)
@@ -173,13 +175,8 @@ function GroupedRail() {
   const groups = railGroups(phone)
   const [open, setOpen] = useState<{ group: ToolGroup; at: { x: number; y: number } } | null>(null)
   const { ref, more, page } = useRailMore()
-  // A tool picked by its key shows on its group's button from then on.
-  useEffect(() => {
-    const g = TOOLS.find(t => t.id === tool)?.group
-    if (g && useRailLast.getState()[g] !== tool) useRailLast.setState({ [g]: tool })
-  }, [tool])
-  const shown = groups.map(g => ({ g, t: shownTool(g, tool, last[g.id]) }))
-  const stop = (shown.find(x => x.t.id === tool) ?? shown[0])?.g.id
+  const shown = groups.map(g => ({ g, t: shownTool(g, last[g.id]), held: heldTool(g, tool, last[g.id]) }))
+  const stop = (shown.find(x => x.t.id === tool || x.held) ?? shown[0])?.g.id
   const flyFrom = (group: ToolGroup, el: HTMLElement) => {
     const r = el.closest('.rail-group')!.getBoundingClientRect()
     setOpen(open?.group === group ? null : { group, at: { x: r.right + 8, y: r.top } })
@@ -188,7 +185,7 @@ function GroupedRail() {
   return (
     <>
       <div ref={ref} className={`tool-rail grouped${more ? ` more-${more}` : ''}`} role="toolbar" aria-label="Plan tools" aria-orientation="vertical" onKeyDown={railKeys}>
-        {shown.map(({ g, t }, i) => {
+        {shown.map(({ g, t, held }, i) => {
           const on = tool === t.id
           const many = g.tools.length > 1
           const pick = (e: ReactMouseEvent<HTMLButtonElement>) => {
@@ -225,6 +222,22 @@ function GroupedRail() {
                   <svg viewBox="0 0 6 6" width="6" height="6" aria-hidden="true">
                     <path d="M6 0v6H0z" />
                   </svg>
+                </button>
+              )}
+              {held && (
+                // The group's tool in hand, picked by its key: lit under the group's button, which stays as it was. A press puts it down.
+                <button
+                  type="button"
+                  className="on rail-held"
+                  tabIndex={-1}
+                  aria-pressed={true}
+                  onClick={() => usePlan.getState().setTool('select')}
+                  data-tip={`${held.label}: in hand (${held.key}). Press to put it down.`}
+                  aria-label={withKey(`${railName(held)} tool`, held.key)}
+                  aria-description={held.tip}
+                >
+                  <Icon name={(held.icon ?? 'select') as IconName} size={17} />
+                  <span className="tool-name">{held.short ?? held.label}</span>
                 </button>
               )}
             </span>
@@ -284,6 +297,8 @@ function RailFlyout({ group, at, tool, onClose }: { group: RailGroup; at: { x: n
           aria-checked={tool === t.id}
           className={tool === t.id ? 'on' : ''}
           onClick={() => {
+            // Picked from the menu: the group's button shows it from now on.
+            useRailLast.setState({ [group.id]: t.id })
             usePlan.getState().setTool(t.id)
             back()
           }}
@@ -361,7 +376,7 @@ export function ToolCard({ compact = false }: { compact?: boolean }) {
             {open ? 'Hide options' : 'Options'}
           </button>
         )}
-        <button className="plain small" onClick={() => usePlan.getState().setTool('select')} title="Back to Select (V)">
+        <button className="plain small" onClick={toolDone} title="Back to Select (V)">
           Done
         </button>
       </header>

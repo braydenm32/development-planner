@@ -21,7 +21,8 @@ export function levelsChanged(a: Plan, b: Plan): string[] {
   const own = (x: { level: string }) => x.level
   diff(a.walls, b.walls, own)
   diff(a.rooms, b.rooms, own)
-  diff(a.areas, b.areas, own)
+  // Outdoor areas show on every level: changing one is never on another floor.
+  diff(a.areas, b.areas, () => undefined)
   diff(a.roofs, b.roofs, own)
   diff(a.stairs, b.stairs, own)
   diff(a.furniture, b.furniture, own)

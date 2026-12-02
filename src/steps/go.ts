@@ -3,12 +3,14 @@
 // fix"), or its row; a question opened in the plan's list to answer. The same helpers the panels'
 // own links use: the router, the plan's selection, src/plan/planFocus.ts and the checks' pins.
 
+import { goToFix as goToPicked } from '../checks/goFix'
 import { revealCheck } from '../checks/pointStore'
 import { askQuestion } from '../flow/questions'
 import { canvasOf, tabRoute, type AppRoute } from '../nav/route'
 import { navigate, useRouter } from '../nav/router'
 import { focusPlan } from '../plan/planFocus'
 import { usePlan } from '../plan/store'
+import type { FixLink } from '../checks/targets'
 import type { Go } from './model'
 
 /** How long to wait for a field to show in its panel (ms). */
@@ -40,7 +42,8 @@ export function goTo(g: Go) {
     return
   }
   if (g.to === 'check') {
-    if (g.fix) navigate({ ...tabRoute(r, g.fix.area, g.fix.tab), item: g.fix.item, view: 'plan' })
+    if (g.fix?.pick || g.fix?.sel || g.fix?.feature) goToFix(g.fix)
+    else if (g.fix) navigate({ ...tabRoute(r, g.fix.area, g.fix.tab), item: g.fix.item, view: 'plan' })
     else {
       // Whatever the last step picked is put down: its card would cover this check's pin (LF-09).
       navigate({ ...tabRoute(r, 'review', 'checks'), view: 'plan', sel: undefined })
@@ -58,4 +61,11 @@ export function goTo(g: Go) {
   navigate(route, g.focus ? { focus: g.focus } : {})
   if (g.frame?.length) focusPlan(g.frame)
   if (g.field) focusField(g.field)
+}
+
+/** Review › Checks' "Go to fix": its tab, with the stair, door, wall, retaining wall, driveway or tree it's about picked when it names one. */
+export function goToFix(fix: FixLink) {
+  if (fix.pick) return goTo({ to: 'place', area: fix.area, tab: fix.tab, view: 'plan', level: fix.pick.level, sel: fix.pick.sel, frame: fix.pick.frame })
+  // A retaining wall, driveway or tree it's about is picked where it's fixed; otherwise just the tab.
+  goToPicked(fix)
 }

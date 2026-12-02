@@ -6992,9 +6992,9 @@
     "id": "da-retaining",
     "title": "Retaining walls",
     "status": "fail",
-    "value": "Tallest holds back 2.10 m",
+    "value": "Tallest holds back 2.10 m: West boundary wall",
     "limit": "600 mm within 900 mm of a side or rear boundary, 1 m elsewhere; over 1 m terraced and engineered",
-    "note": "2 walls are over the limit; walls over 1 m need an engineer and justification.",
+    "note": "2 walls are over the limit; walls over 1 m need an engineer and justification. West boundary wall, 2.10 m; South wall by Study, 1.20 m.",
     "source": {
      "clause": "Wollongong DCP B1 4.17.3",
      "confidence": "read",
@@ -7243,9 +7243,9 @@
     "id": "hc-retaining",
     "title": "Retaining walls",
     "status": "warn",
-    "value": "Tallest holds back 2.10 m",
+    "value": "Tallest holds back 2.10 m: West boundary wall",
     "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
-    "note": "2 walls over 600 mm: allowed with an engineer’s certificate.",
+    "note": "2 walls over 600 mm: allowed with an engineer’s certificate. West boundary wall, 2.10 m; South wall by Study, 1.20 m.",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -13618,7 +13618,7 @@
     "id": "da-retaining",
     "title": "Retaining walls",
     "status": "pass",
-    "value": "Tallest holds back 0.03 m",
+    "value": "Tallest holds back 0.03 m: East wall by Entry",
     "limit": "600 mm within 900 mm of a side or rear boundary, 1 m elsewhere; over 1 m terraced and engineered",
     "source": {
      "clause": "Wollongong DCP B1 4.17.3",
@@ -13863,7 +13863,7 @@
     "id": "hc-retaining",
     "title": "Retaining walls",
     "status": "pass",
-    "value": "Tallest holds back 0.03 m",
+    "value": "Tallest holds back 0.03 m: East wall by Entry",
     "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",

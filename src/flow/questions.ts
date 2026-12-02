@@ -36,8 +36,6 @@ export interface QuestionInput {
   level: string
   /** The street side is still to answer for this project. */
   street: boolean
-  /** The side taken as the street until it's answered: the low side ("South side"). */
-  streetGuess?: string
   /** The flow's floor type question (just asked), and levels whose question was put off. */
   ask: { level: string } | null
   dismissed: ReadonlySet<string>
@@ -53,13 +51,14 @@ export interface QuestionInput {
 export function questionsFor(q: QuestionInput): Question[] {
   const out: Question[] = []
   const { plan } = q
-  // A default, said, not a question that waits (R5, U3): the low side is the street until it's changed.
+  // A question that waits: the survey doesn't show the street, and the low side is often the wrong
+  // side to take (the blocks it was tried on had the street on another side).
   if (q.street)
     out.push({
       id: 'street',
       kind: 'street',
-      title: `Street: the ${(q.streetGuess ?? 'low side').toLowerCase()} for now`,
-      detail: 'Taken as the low side until you choose. The checks measure the front setback from it.',
+      title: 'Which side is the street?',
+      detail: 'The survey doesn’t show it. The checks measure the front setback from it.',
     })
   // Floor types: every ground level with walls round a space and no type yet, whether or not
   // it was put off: "Floor type not chosen" stays until it is, through a reload too.
@@ -105,7 +104,7 @@ export function questionsFor(q: QuestionInput): Question[] {
 }
 
 /** What has a default the app states in one line with a Change link (R5): it never waits for an answer. */
-const DEFAULT_KINDS = new Set<QuestionKind>(['street', 'floor-type', 'room-names'])
+const DEFAULT_KINDS = new Set<QuestionKind>(['floor-type', 'room-names'])
 export const isDefault = (q: Pick<Question, 'kind'>) => DEFAULT_KINDS.has(q.kind)
 
 /** How many of them want an answer (a tip is only a suggestion, and a default is already answered). */
@@ -153,3 +152,18 @@ export function openAt(qs: Pick<Question, 'id' | 'kind'>[], phone: boolean): str
 
 /** Whether a phone in View can answer what waits without switching to Edit: only the street question does. */
 export const staysInView = (qs: Pick<Question, 'kind'>[]) => qs.length > 0 && qs.every(q => q.kind === 'street')
+
+/**
+ * How high the questions' pill keeps above the plan's hint: the tallest the hint has been since
+ * `tallest` was made (one per tool). The hint shrinks while the pointer is on the plan and grows
+ * when it leaves; a pill that followed it moved from under a pointer on its way to it. Returns the
+ * height to keep, or null while that hasn't changed.
+ */
+export function tallestSoFar(): (h: number) => number | null {
+  let most = 0
+  return h => {
+    if (h <= most) return null
+    most = h
+    return h
+  }
+}

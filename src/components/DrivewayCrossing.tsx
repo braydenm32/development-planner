@@ -4,9 +4,10 @@
 // footpath's width; the long section from the garage to the gutter with each grade; and the
 // crossing checks, the same rows Review › Checks lists (src/checks/crossing.ts).
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { checkSettingsOf, activeCouncil } from '../checks/councils'
-import { analyseDrive, crossingStandard, driveChecks, fallText, kerbText, type DriveCrossing } from '../checks/crossing'
+import { MAX_STREET_PAST } from '../plan/driveway'
+import { driveChecks, fallText, kerbText, type DriveCrossing } from '../checks/crossing'
 import { gradeText } from '../lib/drape'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
@@ -14,13 +15,11 @@ import type { Terrain } from '../lib/terrain'
 import { DEM, ElevationError, groundAt } from '../map/elevation'
 import { gridToMga } from '../map/fit'
 import { useMap } from '../map/store'
-import { driveLines, kerbFromBoundary, kerbPoint, segmentsOf, type DriveProfile, type ProfilePoint } from '../plan/crossing'
-import { driveGround } from '../plan/driveway'
+import { kerbFromBoundary, kerbPoint, segmentsOf, type DriveProfile, type ProfilePoint } from '../plan/crossing'
 import type { Area, CrossingFacts, Plan } from '../plan/model'
 import { updateArea } from '../plan/ops'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
-import { useProjects } from '../projects/session'
 import { navigate } from '../nav/router'
 import { CheckRow } from '../shell/tabs/ChecksTab'
 import { Num } from './fields'
@@ -40,24 +39,31 @@ const setCrossing = (id: string, now: CrossingFacts, patch: Partial<CrossingFact
   usePlan.getState().commit(p => updateArea(p, id, { crossing: Object.keys(next).length ? next : undefined }))
 }
 
-/** The drive's crossing, worked out as the checks do. */
-function useDriveCrossing({ plan, area, survey, terrain, earth }: Props): DriveCrossing | null {
-  const dem = !!useProjects().opened?.survey?.dem
-  return useMemo(() => {
-    const s = checkSettingsOf(plan.checks)
-    const ground = driveGround(earth, terrain.grid)
-    const lines = driveLines({ ...plan, areas: [area] }, survey.origin, survey.boundary, ground, {
-      frontEdge: s.frontEdge,
-      battleAxe: s.battleAxe,
-      natural: dem ? undefined : p => terrain.grid.sample(p[0], p[1]),
-    })
-    return lines[0] ? analyseDrive(lines[0], crossingStandard(activeCouncil(s))) : null
-  }, [plan, area, survey, terrain, earth, dem])
+/**
+ * On a battle-axe lot: where the drive meets the street, at the end of the access handle. A drive
+ * drawn down the handle meets it at its far end; where the survey leaves the handle out, the drive
+ * can be said to run on past its drawn end to the street, and the crossing is checked there.
+ */
+function StreetPast({ area, line }: { area: Area; line: DriveCrossing['line'] }) {
+  const past = area.streetPast ?? 0
+  const set = (v: number) => usePlan.getState().commit(p => updateArea(p, area.id, { streetPast: v > 0 ? Math.round(v * 100) / 100 : undefined }))
+  return (
+    <>
+      <Num label="Street is this far past its drawn end" unit="m" decimals={1} min={0} max={MAX_STREET_PAST} value={past} onCommit={set} />
+      <p className={line.why === 'battle-axe' ? 'notice small' : 'muted small'}>
+        {line.why === 'battle-axe'
+          ? 'On a battle-axe lot the drive meets the street at the end of the access handle. Draw it down the handle to the street, or if the survey leaves the handle out, type how far on the street is: its crossing, grade and changes of grade are then checked all the way there.'
+          : past > 0
+            ? `The drive runs on ${past.toFixed(1)} m past its drawn end, down the access handle, to meet the street there; its grade is read all the way along.`
+            : 'It meets the street at its far end, down the access handle. If the street is further on, type how far.'}
+        {line.beyondSurvey && !line.beyondSurvey.level && ' The survey’s ground stops short of the street, so give the street end a level above (the kerb’s, or type one).'}
+      </p>
+    </>
+  )
 }
 
-export function DrivewayCrossing(props: Props) {
-  const { plan, area, survey, terrain } = props
-  const d = useDriveCrossing(props)
+export function DrivewayCrossing(props: Props & { crossing: DriveCrossing | null }) {
+  const { plan, area, survey, terrain, crossing: d } = props
   // Say why rather than leave the panel silent: the checks skip it too.
   if (!d)
     return (
@@ -78,9 +84,8 @@ export function DrivewayCrossing(props: Props) {
   return (
     <div className="drive-levels drive-crossing">
       <h4>Street crossing</h4>
-      {d.line.why === 'battle-axe' ? (
-        <p className="muted small explain">On a battle-axe lot the drive meets the street at the end of the access handle, which the survey leaves out, so its crossing isn’t checked here.</p>
-      ) : d.line.why === 'no-street-side' ? (
+      {checkSettingsOf(plan.checks).battleAxe && <StreetPast area={area} line={d.line} />}
+      {d.line.why === 'battle-axe' ? null : d.line.why === 'no-street-side' ? (
         // No guessing which side the drive runs to: Stormwater and the checks wait for the same answer.
         <StreetSidePick survey={survey} terrain={terrain} why="The footpath crossing, scraping and turning in are checked where the drive meets the street, so they wait for the street side. Stormwater and the setbacks use the same one." />
       ) : d.line.why ? (

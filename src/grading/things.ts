@@ -53,7 +53,9 @@ function describe(plan: Plan, id: string, level: number): Omit<LevelledThing, 'c
   }
   if (id.startsWith('slab:')) {
     const a = plan.areas.find(x => slabPlatformId(x.id) === id)
-    return { id, kind: 'slab', name: a ? `Slab “${a.name}”` : 'Slab', rl: level, choice: true, ...(a ? { of: a.id } : {}) }
+    // A levelled lawn or garden bed is levelled as a slab is, named as what it is.
+    const name = !a ? 'Slab' : areaKind(a) === 'garden' ? `Levelled “${a.name}”` : `Slab “${a.name}”`
+    return { id, kind: 'slab', name, rl: level, choice: true, ...(a ? { of: a.id } : {}) }
   }
   // Each wall's side apart, with its level: on a split level the upper floor's ground is often one of these.
   if (id.startsWith(BENCH_PREFIX)) return { id, kind: 'bench', name: 'Level ground beside a retaining wall', rl: level, choice: false }
@@ -138,4 +140,9 @@ export function earthAgainstHouse(plan: Plan, origin: Vec2, earth: Earth | null)
     if (above > 0.05) out.push({ wall: w, above })
   }
   return out.sort((a, b) => b.above - a.above)
+}
+
+/** The levelled things for this plan, worked out elsewhere (src/plan/earthSeeds.ts) on the same earthworks: kept as if worked out here. */
+export function seedLevelledThings(plan: Plan, earth: Earth, value: LevelledThing[]): void {
+  cache.set(earth, { plan, value })
 }

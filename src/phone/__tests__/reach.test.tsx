@@ -12,7 +12,7 @@ import { checksHeadline, checksName } from '../../shell/headline'
 import { OverviewSheet } from '../../shell/OverviewSheet'
 import { SummaryStrip } from '../../shell/SummaryStrip'
 import { PeekSheet } from '../PeekSheet'
-import { arriveAt, inspectorShows, panelLocked, panelReads, panelStartsHidden, peekShows, PHONE_NUMBERS, tabTapped, tapsToNumbers, wasTapped, type Screen } from '../reach'
+import { arriveAt, inspectorShows, panelLocked, panelReads, panelStartsHidden, peekShows, PHONE_NUMBERS, siteTapClears, tabTapped, tapsToNumbers, wasTapped, type Screen } from '../reach'
 import { earthOf, house, loadBlock, numbersOf, shellData, words } from './block'
 
 const appRoutes = everyRoute().filter((r): r is AppRoute => r.kind === 'app')
@@ -48,12 +48,15 @@ describe('two taps to every number on a phone', () => {
     for (const r of appRoutes) expect(tapsToNumbers({ phone: true, loaded: true, canvas: canvasOf(r), inspector: false, panel: false, toolCard: false, overview: false })).toBe(1)
   })
 
-  it('leans on Site in the bottom bar opening its panel on the 3D view, one tap from the numbers (PH-25)', () => {
-    // From every route, as the bottom bar links it.
+  it('leans on Site in the bottom bar opening its panel, one tap from the numbers (PH-25)', () => {
+    // From every other area, as the bottom bar links it, Site opens on its plan (the 3D view is built only when asked for)…
     for (const r of appRoutes) {
       const to = tabRoute(r, 'site', areaById('site')!.defaultTab)
-      expect(canvasOf(to)).toBe('3d')
+      if (r.area !== 'site') expect(canvasOf(to)).toBe('plan')
     }
+    // …where a tap on Site puts down what was picked, whose sheet would cover the panel; in 3D there's no sheet to cover it.
+    expect(siteTapClears('plan')).toBe(true)
+    expect(siteTapClears('3d')).toBe(false)
     // A tap on Site opens Site's panel (what was asked for), whose Key numbers button opens the Overview.
     for (const selected of bools) {
       const there = arriveAt('site', selected)

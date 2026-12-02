@@ -8,6 +8,7 @@
 // nothing to change from there. Costs has its own too (src/costs/CostsTabs.tsx).
 
 import { PausedChip } from '../speed/PausedChip'
+import { useHeld } from '../plan/settled'
 import { Fragment, type ReactNode, type RefObject } from 'react'
 import { retainedText } from '../components/planNumbers'
 import { shortMoney } from '../costs/format'
@@ -26,6 +27,7 @@ import { checkedAgainst } from '../checks/settings'
 import type { Pathway } from '../checks/types'
 import { ScrollCue } from './ScrollCue'
 import { onGroundTabs } from './parts'
+import { FLOOR_AREA_HOW } from '../plan/floorAreaWords'
 
 /** Where each number lives. */
 const HOME: Record<NumberId, [AppRoute['area'], string, string?]> = {
@@ -96,6 +98,8 @@ function Chip({ id, label, shown, children, title, term, route, readOnly }: { id
 }
 
 export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, onBalance, onOverview, overviewOpen, readOnly = false, variant, level, emptyText = 'Key numbers show once the survey and plan load.' }: Props) {
+  // New earthworks are being worked out for a change: the numbers on show are the last plan's until they arrive.
+  const updating = useHeld(st => !!st.plan) && !readOnly
   // Easements and tree zones the plan reaches into: the amber ones only, as Site features counts them.
   const siteChecks = useSiteWarnings().filter(w => w.severity === 'attn').length
   const share = variant === 'share'
@@ -128,7 +132,7 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
         shown={shown['floor-area']}
         route={route}
         readOnly={readOnly}
-        title={n.levels.map(l => `${l.name}: ${m2(l.area)}`).join('\n')}
+        title={[FLOOR_AREA_HOW, ...n.levels.map(l => `${l.name}: ${m2(l.area)}`)].join('\n')}
       >
         {openHere ? (
           <>
@@ -277,7 +281,7 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
     )
   )
   return (
-    <div className={`summary-strip${share ? ' share-strip' : ''}`} role="region" aria-label="Key numbers">
+    <div className={`summary-strip${share ? ' share-strip' : ''}${updating ? ' updating' : ''}`} role="region" aria-label="Key numbers" aria-busy={updating || undefined}>
       {!readOnly && <PausedChip />}
       <ScrollCue
         className="chips-cue"

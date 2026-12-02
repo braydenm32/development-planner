@@ -3,7 +3,8 @@
 // sheet, no upload. The details are the project's own (./details.ts), never on a share link.
 
 import { useState } from 'react'
-import { TextField } from '../components/fields'
+import { keepAndStay } from '../components/fieldKeys'
+import { SteadyNote, TextField } from '../components/fields'
 import { saveDaPack, toastDownloaded, type PdfInput } from '../components/printFiles'
 import { useMap } from '../map/store'
 import { tabRoute } from '../nav/route'
@@ -31,7 +32,8 @@ function DetailField({ id, label, hint, field }: { id: string; label: string; hi
           if (editing !== null && editing.trim() !== value) setDaDetail(field, editing)
           setEditing(null)
         }}
-        onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+        // Enter keeps it and stays in the box, so the next key typed is never a plan shortcut.
+        onKeyDown={e => e.key === 'Enter' && keepAndStay(e.target as HTMLInputElement)}
       />
     </label>
   )
@@ -51,6 +53,9 @@ export function DaPackSection(p: PdfInput) {
   // The address on the title blocks: the one typed below, or the map's.
   const typed = useDaDetails(s => s.details.address)
   const hasAddress = !!(typed.trim() || lot?.address)
+  // Asked for once, as the section opens: typing the address turns the note into a thank-you in the
+  // same room, so the fields under it never jump up mid-entry.
+  const [askedAddress] = useState(!hasAddress)
   const toMap = () => {
     const r = useRouter.getState().route
     if (r.kind === 'app') navigate(tabRoute(r, 'site', 'map'))
@@ -83,16 +88,25 @@ export function DaPackSection(p: PdfInput) {
       ) : (
         <p className="muted small da-route">{route.text}</p>
       )}
-      {!hasAddress && (
-        <div className="sh-callout" role="note">
-          <p>
-            <b>No site address yet.</b> Type it below for the title blocks, or find the block by its street address on the map
-            {lot ? '' : ' to add its Lot/DP too'}.
-          </p>
-          <button className="secondary" onClick={toMap}>
-            Go to Site › Map
-          </button>
-        </div>
+      {askedAddress && (
+        <SteadyNote
+          className="sh-callout"
+          which={hasAddress ? 1 : 0}
+          notes={[
+            <div key="ask" role="note">
+              <p>
+                <b>No site address yet.</b> Type it below for the title blocks, or find the block by its street address on the map
+                {lot ? '' : ' to add its Lot/DP too'}.
+              </p>
+              <button className="secondary" onClick={toMap}>
+                Go to Site › Map
+              </button>
+            </div>,
+            <p key="done">
+              <b>Site address added.</b> It goes on the title blocks.
+            </p>,
+          ]}
+        />
       )}
       <div className="tool-options">
         <DetailField id="da-address" field="address" label="Site address" hint={lot?.address ?? 'Street, suburb, postcode'} />

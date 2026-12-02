@@ -77,7 +77,7 @@ describe('saving the best spots', () => {
     const app = await load()
     await app.actions.create({ survey: survey(), plan: garageFloor() })
     const before = app.st().plan!
-    app.best.moveToSpot(spot(1010, 1012, 90, 83))
+    app.best.moveToSpot(spot(1010, 1012, 90, 83), { origin: [1000, 1000], boundary: [] })
     expect(app.st().plan!.placement).toMatchObject({ e: 1010, n: 1012, rotation: 90, ffl: 83 })
     app.st().undo()
     expect(app.st().plan!.placement).toEqual(before.placement)

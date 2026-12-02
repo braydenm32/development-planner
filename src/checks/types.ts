@@ -56,6 +56,40 @@ export interface CheckResult {
   walls?: string[]
   /** Where it's fixed when that isn't its topic's usual place: an earthworks row whose worst spot is a driveway's, or a retaining wall's level ground. */
   fixAt?: 'driveway' | 'walls'
+  /**
+   * The app can't judge this row by itself (it never passes, whatever is drawn), so the person can
+   * tick it as checked (./confirm.ts). Only rules set this; a row the app can judge never has it.
+   */
+  confirmable?: boolean
+  /** What a tick on it is about, when that isn't simply what the row says: the driveway's shape, say. */
+  about?: string
+  /** That thing in words, for the line when a tick is cleared: "the driveway". */
+  aboutWhat?: string
+  /** Ticked by the person and still holding: the row counts as OK. */
+  confirmed?: Confirmation
+  /** Ticked once, but what it was about has changed since. */
+  cleared?: Confirmation
+  /** A thing in the drawing this row is about (a stair, a door, a wall), to pick on the plan. */
+  pick?: DrawingPick
+}
+
+/** A stair, door, window or wall a row is about: picked by Go to fix, and pinned on the plan. */
+export interface DrawingPick {
+  sel: { type: 'stair' | 'opening' | 'wall'; id: string }
+  level: string
+  /** Its outline or line on the plan (the plan's own frame), to frame there. */
+  frame: Vec2[]
+  /** Where it is, in the survey's local frame, for its pin. */
+  at: Vec2
+  /** A copy drawn on another that can go without losing anything: the row offers to remove it. */
+  copy?: boolean
+}
+
+/** A check the person ticked as checked: when ("2026-12-02"), their note, and what it was about then. */
+export interface Confirmation {
+  on: string
+  note?: string
+  about: string
 }
 
 /** Facts about the block the survey doesn't hold, kept with the plan. */
@@ -80,6 +114,8 @@ export interface CheckSettings {
   lepHeight?: number
   /** LEP Floor Space Ratio Map value (n:1). */
   lepFsr?: number
+  /** The checks the person has ticked as checked, by row id (./confirm.ts). */
+  confirmed?: Record<string, Confirmation>
 }
 
 export const DEFAULT_CHECK_SETTINGS: CheckSettings = { pathway: 'cdc', battleAxe: false, councils: {} }

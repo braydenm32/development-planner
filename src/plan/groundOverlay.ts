@@ -340,7 +340,7 @@ export interface NearShapes {
 
 export function nearShapes(plan: Plan, level: string, outline: (levelId: string) => Vec2[][], drafts: Vec2[][]): NearShapes | null {
   const of = (id: string): NearShapes => ({
-    filled: [...outline(id), ...plan.areas.filter(a => a.level === id).map(a => a.pts)],
+    filled: outline(id),
     lines: plan.walls.filter(w => w.level === id).map(w => [w.a, w.b]),
   })
   const draft = drafts.filter(d => d.length > 0)
@@ -349,8 +349,10 @@ export function nearShapes(plan: Plan, level: string, outline: (levelId: string)
     const lowest = [...plan.levels].sort((a, b) => a.elevation - b.elevation)[0]
     if (lowest && lowest.id !== level) s = of(lowest.id)
   }
-  if (!s.filled.length && !s.lines.length && !draft.length) return null
-  return { filled: s.filled, lines: [...s.lines, ...draft] }
+  // Outdoor areas are on the ground, so near every level.
+  const filled = [...s.filled, ...plan.areas.map(a => a.pts)]
+  if (!filled.length && !s.lines.length && !draft.length) return null
+  return { filled, lines: [...s.lines, ...draft] }
 }
 
 function segDist(p: Vec2, a: Vec2, b: Vec2): number {
@@ -478,6 +480,11 @@ export interface WorksOverlay {
 }
 
 const worksCache = new WeakMap<Heightfield, WorksOverlay>()
+
+/** The cut and fill tint for these finished grounds, worked out elsewhere (src/plan/earthSeeds.ts): kept as if worked out here. */
+export function seedWorksOverlay(finished: Heightfield, o: WorksOverlay): void {
+  worksCache.set(finished, o)
+}
 
 /** The cut and fill tint for one earthworks result: `natural` and `finished` share a grid. */
 export function worksOverlay(natural: Heightfield, finished: Heightfield, boundary: Vec2[]): WorksOverlay {

@@ -11,9 +11,11 @@ import type { Earth } from '../plan/useEarthworks'
 import { useProjects } from '../projects/session'
 import { showToast } from '../safety/store'
 import { levelWords } from '../start/sketch'
-import { balancePreview, balanceRows, type BalancePreview } from './balance'
-import { useCountFails } from './countFails'
+import { workAside } from '../plan/earthAway'
+import { balancedPlan, balancePreview, balanceRows, failsCounter, type BalancePreview } from './balance'
+import { useFailsContext } from './countFails'
 import { balanceKey, closeBalance, useBalanceAsk } from './balanceAsk'
+import { useShowActions } from './showActions'
 
 interface Props {
   plan: Plan
@@ -29,7 +31,7 @@ interface Props {
  */
 export function BalanceBlock({ plan, survey, terrain, earth }: Props) {
   const open = useBalanceAsk(s => s.open)
-  const fails = useCountFails(plan, survey, terrain, earth)
+  const ctx = useFailsContext(plan, survey, terrain, earth)
   const [preview, setPreview] = useState<BalancePreview | null | 'none' | 'working'>(null)
   useEffect(() => {
     if (!open) {
@@ -37,9 +39,20 @@ export function BalanceBlock({ plan, survey, terrain, earth }: Props) {
       return
     }
     setPreview('working')
-    // A moment after the box draws, so it opens at once while the ground is worked out again.
-    const t = setTimeout(() => setPreview(balancePreview(plan, survey, terrain, earth, fails) ?? 'none'), 30)
-    return () => clearTimeout(t)
+    let off: (() => void) | null = null
+    const here = () => setPreview(balancePreview(plan, survey, terrain, earth, failsCounter(ctx, survey, terrain)) ?? 'none')
+    // A moment after the box draws, so it opens at once while the ground is worked out again: on the
+    // earthworks worker where there is one (src/plan/earthAside.ts), otherwise here.
+    const t = setTimeout(() => {
+      off = earth
+        ? workAside({ kind: 'balance', plan, fails: ctx }, got => (!got ? here() : setPreview(got === 'none' ? 'none' : { ...got, plan: balancedPlan(plan, got.to) })))
+        : null
+      if (!off) here()
+    }, 30)
+    return () => {
+      clearTimeout(t)
+      off?.()
+    }
     // Worked out once each time it opens; a change to the plan closes it (./balanceAsk.ts).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
@@ -51,6 +64,7 @@ export function BalanceBlock({ plan, survey, terrain, earth }: Props) {
     if ((open || wasOpen.current) && (!at || at === document.body || box.current?.contains(at))) box.current?.querySelector<HTMLElement>('button')?.focus()
     wasOpen.current = open
   }, [open])
+  const actions = useShowActions<HTMLDivElement>(open && preview !== null && preview !== 'working')
   const sketch = !!useProjects().opened?.survey?.sketch
   const apply = (p: BalancePreview) => {
     closeBalance()
@@ -82,7 +96,7 @@ export function BalanceBlock({ plan, survey, terrain, earth }: Props) {
           ) : (
             <BalanceTable p={preview} sketch={sketch} />
           )}
-          <div className="row">
+          <div className="row cf-actions" ref={actions}>
             {preview && typeof preview === 'object' && (
               <button className="primary" onClick={() => apply(preview)}>
                 Move the floor

@@ -124,6 +124,25 @@ export interface Face {
 export function planarFaces(all: Wall[]): Face[] {
   // Rooms and the building's outline are made of house walls only.
   const walls = houseWalls(all)
+  if (!walls.length) return []
+  // A wall stays the same object until it's edited, and the strip, the panels, the checks and the
+  // plan all ask for the same walls' faces: kept by the walls they were found from, in order.
+  const kept = keptFaces.get(walls[0])
+  const hit = kept?.find(k => k.walls.length === walls.length && k.walls.every((w, i) => w === walls[i]))
+  if (hit) return hit.faces
+  const faces = facesOf(walls)
+  const list = kept ?? []
+  list.push({ walls, faces })
+  if (list.length > FACES_KEPT) list.shift()
+  if (!kept) keptFaces.set(walls[0], list)
+  return faces
+}
+
+/** planarFaces' answers, by the first of the walls they were found from. */
+const keptFaces = new WeakMap<Wall, { walls: Wall[]; faces: Face[] }[]>()
+const FACES_KEPT = 4
+
+function facesOf(walls: Wall[]): Face[] {
   const nodes: Vec2[] = []
   const nodeIndex = (p: Vec2) => {
     for (let i = 0; i < nodes.length; i++) if (near(nodes[i], p)) return i

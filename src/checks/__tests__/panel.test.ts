@@ -153,6 +153,25 @@ describe('why CDC and DA differ', () => {
     expect(routeDifferences(da, ms, 'da', COUNCIL_TABLES.wollongong).get('da-retaining')).toBe(onDa)
   })
 
+  it('a wall drawn as two stretches that meet counts once, as the wall list counts it', () => {
+    // The same tall wall, drawn as two stretches end to end.
+    const halves = (p: Plan): Plan => {
+      const rw = (id: string, a: [number, number], b: [number, number]): Wall => ({ id, level: L0, a, b, thickness: 0.2, kind: 'retaining', retain: { high: 'right', lowLevel: 'pad' } })
+      return { ...p, walls: [...p.walls, rw('rw_a', [-1, -1.5], [5, -1.5]), rw('rw_b', [5, -1.5], [11, -1.5])] }
+    }
+    const one = measureSample({ checks: { frontEdge: 0 }, plan: tallWall, earth: { cutBatter: 2, fillBatter: 2 } })
+    const ms = measureSample({ checks: { frontEdge: 0 }, plan: halves, earth: { cutBatter: 2, fillBatter: 2 } })
+    // Measured as one wall: both stretches carry the same run.
+    expect(new Set(ms.walls.filter(w => w.id === 'rw_a' || w.id === 'rw_b').map(w => w.run))).toEqual(new Set(['rw_a']))
+    expect(one.walls.find(w => w.id === 'rw_tall')!.run).toBeUndefined()
+    // Two tall stretches of one wall: the rows count one wall, not two.
+    const two = { ...one, walls: one.walls.flatMap(w => (w.id === 'rw_tall' ? [{ ...w, id: 'rw_a', run: 'rw_a' }, { ...w, id: 'rw_b', run: 'rw_a' }] : [w])) }
+    const count = (m: typeof one, id: string, route: 'cdc' | 'da') => Number(/^(\d+) wall/.exec(runChecks(m, route, route === 'da' ? 'wollongong' : undefined).find(r => r.id === id)!.note ?? '')?.[1])
+    expect(count(one, 'hc-retaining', 'cdc')).toBeGreaterThan(0)
+    expect(count(two, 'hc-retaining', 'cdc')).toBe(count(one, 'hc-retaining', 'cdc'))
+    expect(count(two, 'da-retaining', 'da')).toBe(count(one, 'da-retaining', 'da'))
+  })
+
   it('says nothing without a council to compare with', () => {
     const ms = measureSample({ checks: { frontEdge: 0 } })
     expect(routeDifferences(runChecks(ms, 'cdc'), ms, 'cdc', null).size).toBe(0)
@@ -174,6 +193,33 @@ describe('retaining walls 2 m apart (Housing Code cl 3.30)', () => {
   it('passes walls 2 m or more apart, and walls that meet at a corner', () => {
     expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [0, -3.6], [12, -3.6])])!.status).toBe('pass')
     expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [12, -1.5], [12, -8])])!.status).toBe('pass')
+  })
+
+  it('passes walls whose ends stop just short of each other at a corner: they’re one structure there', () => {
+    // Ends 0.11 m and 0.13 m apart, as walls drawn round a pad's corners often are.
+    expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [12.13, -1.61], [12.13, -8])])!.status).toBe('pass')
+    expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [12.3, -1.5], [20, -1.5])])!.status).toBe('pass')
+    // Round a corner, both stopping short of it (ends 1.1 m apart), as walls added round a pad's corner do.
+    expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [13.02, -1.97], [13.04, -8])])!.status).toBe('pass')
+    // Side by side they still fail, however their ends line up.
+    expect(gap([rw('a', [0, -1.5], [12, -1.5]), rw('b', [0.2, -2.9], [12.2, -2.9])])!.status).toBe('fail')
+  })
+
+  it('names a pair once, however many pieces of a wall turning corners come close', () => {
+    // A U-shaped wall of three pieces, and a straight one 1.2 m inside it near two of them.
+    const u = [rw('u1', [0, -1.5], [0, -9]), rw('u2', [0, -9], [12, -9]), rw('u3', [12, -9], [12, -1.5])]
+    const r = gap([...u, rw('in', [1.2, -2], [1.2, -7.8])])!
+    expect(r.status).toBe('fail')
+    expect(r.value).not.toContain(';')
+    expect(r.value).toMatch(/, 1\.20 m apart$/)
+  })
+
+  it('says a wall drawn twice is drawn twice, and points at the copy', () => {
+    const r = gap([rw('a', [0, -1.5], [12, -1.5]), rw('copy', [0, -1.62], [12, -1.62])])!
+    expect(r.status).toBe('fail')
+    expect(r.value).toMatch(/lies along .*, drawn twice$/)
+    expect(r.walls![0]).toBe('copy')
+    expect(r.note).toContain('Remove the copy')
   })
 
   it('isn’t a row with one wall or none', () => {

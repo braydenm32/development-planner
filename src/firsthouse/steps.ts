@@ -22,8 +22,8 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
   {
     id: 'block',
     title: 'Your block',
-    says: 'Look over the block: its shape, which way is north and how the ground falls. Turn it with a drag. The plan asks which side faces the street once you start drawing.',
-    at: { area: 'site', tab: 'block', view: '3d' },
+    says: 'Look over the block: its shape, which way is north and how the ground falls. 3D at the top shows it in 3D; turn it with a drag. The plan asks which side faces the street once you start drawing.',
+    at: { area: 'site', tab: 'block', view: 'plan' },
   },
   {
     id: 'outline',

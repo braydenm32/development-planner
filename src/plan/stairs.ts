@@ -147,6 +147,25 @@ export function stairTopLevel(plan: Plan, s: Stair): Level | undefined {
   return at.length === 1 ? at[0] : undefined
 }
 
+/**
+ * The floor a stair's bottom step stands on: its own level when it starts on that floor, or the
+ * one floor at its bottom when it starts below it (a stair drawn on the upper of two split levels,
+ * coming up from the lower one). Undefined when its bottom is on no floor.
+ */
+export function stairBottomLevel(plan: Plan, s: Stair): Level | undefined {
+  if (Math.abs(s.base) < 0.0005) return levelById(plan, s.level)
+  const z = elevationOf(plan, s.level) + s.base
+  const at = plan.levels.filter(l => Math.abs(l.elevation - z) < STAIR_REACH)
+  return at.length === 1 ? at[0] : undefined
+}
+
+/** The floor a stair arrives on: the level it goes up to, or its own when it climbs up to its own floor from below. */
+export function stairArrivalLevel(plan: Plan, s: Stair): Level | undefined {
+  const to = stairTopLevel(plan, s)
+  if (to) return to
+  return s.base < 0 && Math.abs(s.base + s.rise) < STAIR_REACH ? levelById(plan, s.level) : undefined
+}
+
 /** The stair comes up through `levelId`'s floor, which gets a hole and the stair drawn arriving. */
 export function stairArrivesAt(plan: Plan, s: Stair, levelId: string): boolean {
   const from = levelById(plan, s.level)
@@ -242,19 +261,20 @@ export function stairRules(s: Stair): StairRule[] {
 const rlText = (z: number) => z.toFixed(2)
 
 /**
- * Which levels a stair joins and how, in words: "Joins Living 81.60 → Entry 84.60" and
- * "17 risers of 176 mm". An end that isn't on a floor reads as its RL.
+ * Which levels a stair joins and how, in words: "Living 81.60" up to "Entry 84.60", and "17 risers
+ * of 176 mm". Each end names the floor it's on, which on a split level can be another level than
+ * the one the stair is drawn on; an end that isn't on a floor reads as its RL.
  */
 export function stairJoins(plan: Plan, s: Stair): { from: string; to: string; risers: string; joined: boolean } {
-  const fromLevel = levelById(plan, s.level)
-  const floor = plan.placement.ffl + (fromLevel?.elevation ?? 0)
+  const own = levelById(plan, s.level)
+  const floor = plan.placement.ffl + (own?.elevation ?? 0)
   const bottom = floor + s.base
   const top = bottom + s.rise
-  const to = stairTopLevel(plan, s)
-  const onFloor = Math.abs(s.base) < 0.0005
+  const from = stairBottomLevel(plan, s)
+  const to = stairArrivalLevel(plan, s)
   const L = stairLayout(s)
   return {
-    from: onFloor && fromLevel ? `${fromLevel.name} ${rlText(bottom)}` : `RL ${rlText(bottom)}${fromLevel ? ` (${fromLevel.name})` : ''}`,
+    from: from ? `${from.name} ${rlText(bottom)}` : `RL ${rlText(bottom)}${own ? ` (${Math.abs(s.base).toFixed(2)} m ${s.base < 0 ? 'below' : 'above'} ${own.name})` : ''}`,
     to: to ? `${to.name} ${rlText(top)}` : `RL ${rlText(top)}`,
     risers: `${L.risers} risers of ${mm1(L.riser)} mm`,
     joined: !!to,

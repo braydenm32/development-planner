@@ -7,6 +7,7 @@ import { showToast } from '../safety/store'
 import { isRetaining, keepDraftWall, newId, type Plan, type Wall } from './model'
 import { deleteSelection, updateWall } from './ops'
 import { levelsForHeight, retainDefaults, retainingProfile, type Side } from './retaining'
+import { joinNewWalls } from './retainJoin'
 import { usePlan } from './store'
 
 interface RetainingSession {
@@ -57,7 +58,8 @@ export function placeRetainingWall(w: Wall, { pickSide = false }: { pickSide?: b
   const st = usePlan.getState()
   const wall = keepDraftWall(w)
   quietly(() => {
-    st.commit(p => ({ ...p, walls: [...p.walls, wall] }))
+    // Started or ended on (or just short of) the end of a wall already there that holds back the same side: one wall with it.
+    st.commit(p => joinNewWalls({ ...p, walls: [...p.walls, wall] }, [wall.id]))
     st.select({ type: 'wall', id: w.id })
     useRetaining.setState({ newWall: w.id, run: [w.id], sidePick: pickSide ? w.id : null })
   })
@@ -79,7 +81,7 @@ export function extendRun(w: Wall, origin: Vec2, natural: Heightfield): boolean 
   const retain = asked !== undefined ? levelsForHeight(fresh, plan, retainingProfile({ ...w, retain: fresh }, plan, origin, natural), asked) : fresh
   const wall: Wall = { ...w, retain: tidyRetain(retain) }
   quietly(() => {
-    st.commit(p => ({ ...p, walls: [...p.walls, wall] }))
+    st.commit(p => joinNewWalls({ ...p, walls: [...p.walls, wall] }, [wall.id]))
     useRetaining.setState({ run: [...run, wall.id] })
   })
   return true

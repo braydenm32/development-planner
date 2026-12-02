@@ -7,7 +7,8 @@
 
 import { drivewayGrade, driveWidth } from '../lib/drape'
 import { pointInPolygon, type Vec2 } from '../lib/geom'
-import { distToRings, driveEndPoints, driveLevelsOf, garageRL, houseRings, streetRL, type DriveGround } from './driveway'
+import { distToRings, driveEndPoints, driveLevelsOf, garageRL, gradeOf, houseRings, streetPastOf, streetRL, type DriveEndPoints, type DriveGround } from './driveway'
+import { accessHandle, pathLength, pointAlong } from './drivePath'
 import { areaKind, earthworksOf, pointOnWall, toSite, wallDir, type Area, type CrossingFacts, type Plan } from './model'
 
 /** Samples along the drive (m). */
@@ -42,8 +43,18 @@ export interface DriveLine {
   out: Vec2 | null
   /** The street boundary edge: the plan's street side (never a guess). */
   edge: number | null
-  /** Why the crossing can't be checked: a battle-axe lot (the crossing is at the end of the handle), no street side picked yet, or the drive doesn't run to the street. */
+  /**
+   * Why the crossing can't be checked: a battle-axe lot whose drive stops at the boundary, short of
+   * the street (at the end of the handle, which the survey leaves out), no street side picked yet,
+   * or the drive doesn't run to the street.
+   */
   why?: 'battle-axe' | 'no-street-side' | 'not-to-street'
+  /**
+   * A drive on a battle-axe lot that runs on past the survey's ground to the street: from how far
+   * along it (m), and whether its street end has a level of its own to run to (else the last
+   * ground the survey has is carried on level).
+   */
+  beyondSurvey?: { from: number; level: boolean }
   /** The finished ground down the centreline from the garage end (x = 0) to the boundary, or to the drive's street end when it doesn't reach. */
   along: { x: number; z: number }[]
   /** The drive's own level at its garage end (the garage's slab, or typed); null when it follows the ground, so the step to the floor isn't known. */
@@ -127,6 +138,7 @@ export function driveLines(plan: Plan, origin: Vec2, boundary: Vec2[], ground: D
 function driveLine(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[], ground: DriveGround, opts: { frontEdge?: number; battleAxe?: boolean; natural?: (p: Vec2) => number | null }): DriveLine | null {
   const ends = driveEndPoints(plan, area, origin, boundary)
   if (!ends) return null
+  if (ends.path) return bentLine(plan, area, ends as DriveEndPoints & { path: Vec2[] }, origin, boundary, ground, opts)
   let garage = ends.garage
   const run = sub(ends.street, ends.garage)
   const reach = len(run)
@@ -185,6 +197,152 @@ function driveLine(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[], groun
     door: doorFor(plan, origin, garage, u),
     facts: area.crossing ?? {},
   }
+}
+
+/** How far outside an outline a point is (m): 0 inside it. */
+function outsideBy(p: Vec2, ring: Vec2[]): number {
+  return ring.length >= 3 && !pointInPolygon(p[0], p[1], ring) ? distToRings(p, [ring]) : 0
+}
+
+/**
+ * A drive that bends, on a battle-axe lot (see driveEndPoints): along its centreline from the
+ * garage end. Its street end is where it meets the street: the end of a handle the boundary takes
+ * in, or, where the survey leaves the handle out, the far end of a drive drawn out past the
+ * boundary, or the point the person gave down the handle. A drive that ends at the boundary
+ * without one meets only the handle, not the street, so its crossing waits for it. Where the drive
+ * runs on past the survey's ground, its level runs straight from the last ground the survey has
+ * to the street end's own level.
+ */
+function bentLine(plan: Plan, area: Area, ends: DriveEndPoints & { path: Vec2[] }, origin: Vec2, boundary: Vec2[], ground: DriveGround, opts: { frontEdge?: number; battleAxe?: boolean; natural?: (p: Vec2) => number | null }): DriveLine | null {
+  const path = ends.path
+  let garage = ends.garage
+  const total = pathLength(path)
+  if (total < 0.5) return null
+  const levels = driveLevelsOf(plan, area, ends)
+  const floor = garageRL(plan, levels)
+  const street = streetRL(levels)
+  const built = street !== null || floor !== null
+  const handle = accessHandle(boundary)
+  const past = streetPastOf(area)
+  const end = path[path.length - 1]
+  // Where it meets the street: the end of the handle, or out past the survey's boundary.
+  let crossing: Vec2 | null = null
+  let edge: number | null = null
+  let x = total
+  if (handle) {
+    const t = hitEdge(pointAlong(path, Math.max(0, total - 1)).at, pointAlong(path, total).dir, boundary, handle.edge)
+    if (t !== null && t <= 1 + REACH) {
+      edge = handle.edge
+      x = total - 1 + t
+      crossing = pointAlong(path, total).at
+      const d = pointAlong(path, total).dir
+      crossing = [crossing[0] + d[0] * (t - 1), crossing[1] + d[1] * (t - 1)]
+    }
+  } else if (past > 0 || outsideBy(end, boundary) > 2) crossing = end
+  const why: DriveLine['why'] = crossing ? undefined : handle ? 'not-to-street' : 'battle-axe'
+  const reach = crossing ? x : total
+  const pointAt = (s: number): Vec2 => (s <= total ? pointAlong(path, s).at : (() => {
+    const { at: q, dir } = pointAlong(path, total)
+    return [q[0] + dir[0] * (s - total), q[1] + dir[1] * (s - total)] as Vec2
+  })())
+  // The ground along it, as far as the survey reaches; past that, straight to the street end's level.
+  const onSurvey = (p: Vec2) => outsideBy(p, boundary) <= 1
+  let along: { x: number; z: number }[] = []
+  const n = Math.max(2, Math.ceil(reach / STEP))
+  for (let k = 0; k <= n; k++) {
+    const s = (reach * k) / n
+    const p = pointAt(s)
+    along.push({ x: s, z: onSurvey(p) ? ground.finished.sample(p[0], p[1]) : NaN })
+  }
+  const lastKnown = along.reduce((i, q, k) => (Number.isFinite(q.z) ? k : i), -1)
+  if (lastKnown < 0) return null
+  const beyond = lastKnown < along.length - 1 ? along[lastKnown].x : null
+  if (beyond !== null) {
+    const a = along[lastKnown]
+    const b = along[along.length - 1]
+    along[along.length - 1] = { x: b.x, z: street ?? a.z }
+  }
+  // Straight across any stretch the survey doesn't reach.
+  const firstKnown = along.findIndex(q => Number.isFinite(q.z))
+  for (let k = 0; k < firstKnown; k++) along[k] = { x: along[k].x, z: along[firstKnown].z }
+  for (let k = 0; k < along.length; k++) {
+    if (Number.isFinite(along[k].z)) continue
+    let j = k
+    while (!Number.isFinite(along[j].z)) j++
+    const a = along[k - 1]
+    const b = along[j]
+    for (let m = k; m < j; m++) along[m] = { x: along[m].x, z: a.z + ((b.z - a.z) * (along[m].x - a.x)) / (b.x - a.x || 1) }
+  }
+  // At the house, as for a straight drive: the pad isn't what a car drives on.
+  const house = houseRings(plan, origin)
+  const margin = earthworksOf(plan).margin + STEP
+  if (house.length && distToRings(garage, house) <= margin + 0.5) {
+    const kept = along.filter(q => q.x > 0 && distToRings(pointAt(q.x), house) > margin)
+    if (floor !== null && kept.length) along = [{ x: 0, z: floor }, ...kept]
+    else if (floor === null && kept.length >= 2) {
+      const skip = kept[0].x
+      along = kept.map(q => ({ x: q.x - skip, z: q.z }))
+      garage = pointAt(skip)
+    }
+  }
+  // Its width across the line, at its narrowest and over its last 3 m to the street, away from its
+  // ends and bends, where the line crosses a corner rather than the drive.
+  const drawn = pathLength(path.slice(0, path.length - (streetPastOf(area) > 0 ? 1 : 0)))
+  const widths: { s: number; w: number }[] = []
+  for (let s = Math.min(0.5, drawn / 4); s <= drawn - Math.min(0.5, drawn / 4) + 1e-9; s += 0.25) {
+    const w = widthAt(ends.poly, path, s)
+    if (w !== null) widths.push({ s, w })
+  }
+  const sorted = widths.map(q => q.w).sort((a, b) => a - b)
+  const tail = widths.filter(q => q.s >= drawn - 3.5).map(q => q.w).sort((a, b) => a - b)
+  const narrowest = sorted.length ? sorted[Math.floor(sorted.length * 0.05)] : 0
+  const atStreet = tail.length ? tail[Math.floor(tail.length / 2)] : narrowest
+  const out = crossing ? (edge !== null ? outward(boundary, edge) : pointAlong(path, total).dir) : null
+  const first = pointAlong(path, 0).dir
+  return {
+    id: area.id,
+    name: area.name,
+    garage,
+    boundary: crossing,
+    out,
+    edge,
+    why,
+    along,
+    floor,
+    // The survey's level at the crossing, when the survey reaches it.
+    natural: crossing && opts.natural && onSurvey(crossing) ? opts.natural(crossing) : null,
+    width: { min: narrowest, street: atStreet },
+    crossFall: gradeOf(ground.finished, ends, built ? p => ground.own(area.id, p) : undefined)?.crossFall ?? null,
+    built,
+    ...(area.drive?.street?.from === 'kerb' ? { chosenKerb: area.drive.street.rl } : {}),
+    door: doorFor(plan, origin, garage, first),
+    facts: area.crossing ?? {},
+    ...(beyond !== null ? { beyondSurvey: { from: beyond, level: street !== null } } : {}),
+  }
+}
+
+/** How wide an outline is across a line at `s` along it (m), or null. */
+function widthAt(poly: Vec2[], line: Vec2[], s: number): number | null {
+  const { at: p, dir } = pointAlong(line, s)
+  if (!pointInPolygon(p[0], p[1], poly)) return null
+  const v: Vec2 = [-dir[1], dir[0]]
+  const hit = (u: Vec2) => {
+    let best: number | null = null
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i]
+      const e = sub(poly[(i + 1) % poly.length], a)
+      const d = cross(u, e)
+      if (Math.abs(d) < 1e-12) continue
+      const ap = sub(a, p)
+      const t = cross(ap, e) / d
+      const q = cross(ap, u) / d
+      if (q >= -1e-9 && q <= 1 + 1e-9 && t >= 0 && (best === null || t < best)) best = t
+    }
+    return best
+  }
+  const l = hit(v)
+  const r = hit([-v[0], -v[1]])
+  return l === null || r === null ? null : l + r
 }
 
 /** The kerb point: the boundary crossing pushed out into the street by the footpath width. */

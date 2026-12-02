@@ -241,16 +241,35 @@ export interface Room {
  */
 export type AreaKind = 'slab' | 'driveway' | 'deck' | 'garden'
 
-/** A drawn outline with no walls, such as a deck, patio, porch or driveway. */
+/**
+ * A drawn outline with no walls, such as a deck, patio, porch, lawn or driveway. It is on the
+ * ground, so it shows and is changed the same whichever level is showing; it only says which level
+ * it goes with (`level`, unless `site`), for that level's plan page and its part of a 3D print.
+ */
 export interface Area {
   id: string
+  /**
+   * The level it goes with (Belongs with), and the floor `top` is measured from. Always one of the
+   * plan's levels: an area that goes with the site keeps the lowest level here.
+   */
   level: string
   name: string
   pts: Vec2[]
   /** Missing means a concrete slab (older plans). */
   kind?: AreaKind
-  /** Top of a slab or deck above the level's floor (m); missing means 0. */
+  /** Top of a slab or deck above the level's floor (m); missing means 0. Not used when `rl` is set. */
   top?: number
+  /**
+   * Its top level as an RL, when it was set from the ground or typed for an area out in the yard:
+   * it stays there when a floor moves. A lawn or garden bed with one is levelled (Level this area);
+   * without one it follows the ground. Missing in older plans, whose slabs and decks go by `top`.
+   */
+  rl?: number
+  /**
+   * It goes with the site, not a level (Belongs with › The site): on the site plan only, and in the
+   * ground's part of a 3D print. Missing (and in older plans) means it goes with `level`.
+   */
+  site?: true
   /**
    * Driveways: the levels it is built to at each end. A missing street end follows the ground; a
    * missing garage end meets the garage's slab where the drive runs up to the house, and follows
@@ -265,6 +284,12 @@ export interface Area {
   swapEnds?: boolean
   /** Driveways: it runs across the way the app worked out, a quarter turn round (Design › Driveway › Turn it). Missing means as worked out. */
   turned?: boolean
+  /**
+   * Driveways on a battle-axe lot: how far past its drawn street end it runs on, straight, to the
+   * street (m), down an access handle the survey leaves out (Design › Driveway › Where it meets the
+   * street). Missing means its drawn end is where it meets the street, or the lot's boundary.
+   */
+  streetPast?: number
   /** Driveways: the street levels its footpath crossing is checked against. Missing until one is given. */
   crossing?: CrossingFacts
 }
@@ -354,7 +379,24 @@ export interface Roof {
    * they sit overhang × tan(pitch) higher at the wall and keep that look (see roofPlateLift).
    */
   plateLift?: number
+  /**
+   * Per edge of `pts`, where the roof meets a storey instead of ending in open eaves. Missing (or
+   * 'eaves' for an edge): open eaves with the overhang, as on every roof drawn by hand. 'wall': a
+   * storey above stands on this edge, so the roof rises to its wall and stops there, with no
+   * overhang (a lean-to on the storey above). 'gutter': a level beside it stands higher than
+   * these eaves, so the roof slopes up away from that wall, with no overhang poking into it.
+   */
+  sides?: RoofSide[]
+  /** Flat roofs: the fall towards the low side (`lowEdge`), degrees. Missing: dead level, as flat roofs were drawn before. */
+  fall?: number
+  /** Made by Roof this building, which replaces it when it's run again. Reshaping it by hand makes it the person's own. */
+  auto?: boolean
+  /** What the roof covers when it isn't a whole level ("Lower roof over Garage"). Missing: named by its level (roofName). */
+  name?: string
 }
+
+/** How a roof meets the wall line on one edge (see Roof.sides). */
+export type RoofSide = 'eaves' | 'wall' | 'gutter'
 
 /**
  * A roof's eaves line: a typed RL, another level's ceiling (it follows that level), or another
@@ -557,6 +599,24 @@ export const AREA_KINDS: { id: AreaKind; label: string }[] = [
 
 export const areaKind = (a: Area): AreaKind => a.kind ?? 'slab'
 
+/** The level an area goes with, or null when it goes with the site. */
+export const areaLevel = (a: Pick<Area, 'level' | 'site'>): string | null => (a.site ? null : a.level)
+
+/** Does the area go with this level (its plan page, its part of a 3D print)? Never for one that goes with the site. */
+export const areaGoesWith = (a: Pick<Area, 'level' | 'site'>, levelId: string): boolean => !a.site && a.level === levelId
+
+/**
+ * The RL of an area's top: a slab's or deck's finished surface, a levelled lawn's ground. Its own
+ * RL when it has one, else its level's floor plus `top`. A lawn or bed without an RL follows the ground.
+ */
+export const areaTopRL = (plan: Plan, a: Pick<Area, 'level' | 'top' | 'rl'>): number => a.rl ?? floorRL(plan, a.level) + (a.top ?? 0)
+
+/** Is this a lawn or garden bed made flat (Level this area), rather than following the ground? */
+export const isLevelledGarden = (a: Area): boolean => areaKind(a) === 'garden' && a.rl !== undefined
+
+/** Does the area level the ground under it, as a slab does (a concrete slab, or a levelled lawn or bed)? */
+export const levelsGround = (a: Area): boolean => areaKind(a) === 'slab' || isLevelledGarden(a)
+
 let counter = 0
 export function newId(prefix: string): string {
   counter = (counter + 1) % 1_000_000
@@ -585,7 +645,7 @@ export function normalizePlan(p: Plan): Plan {
     ...p,
     rooms: p.rooms ?? [],
     openings: p.openings ?? [],
-    areas: p.areas ?? [],
+    areas: (p.areas ?? []).map(areaFields),
     roofs: p.roofs ?? [],
     stairs: p.stairs ?? [],
     furniture: p.furniture ?? [],
@@ -600,6 +660,20 @@ export function normalizePlan(p: Plan): Plan {
     ...(p.walls ? { walls: keepDraftWalls(normalizeWallFinishList(p.walls)) } : {}),
     ...(p.earthworks ? { earthworks: migrateVerticalSlopes(p.earthworks) } : {}),
   })))
+}
+
+/**
+ * An area's own top RL and Belongs with, as saved: an RL that isn't a number, or a site mark that
+ * isn't true, is dropped (the area then goes by its level, as older plans' do). Unchanged otherwise.
+ */
+function areaFields(a: Area): Area {
+  const badRl = 'rl' in a && (typeof a.rl !== 'number' || !Number.isFinite(a.rl))
+  const badSite = 'site' in a && a.site !== true
+  if (!badRl && !badSite) return a
+  const out: Area = { ...a }
+  if (badRl) delete out.rl
+  if (badSite) delete out.site
+  return out
 }
 
 /**

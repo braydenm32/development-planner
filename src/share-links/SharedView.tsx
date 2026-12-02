@@ -14,7 +14,7 @@ import { plansPdfFile, savePlansPdf } from '../components/printFiles'
 import type { HoverInfo } from '../components/SiteView'
 import { CanvasFrame, type Insets } from '../components/canvasFrame'
 import { useChecks } from '../checks/useChecks'
-import { useBuiltSite } from '../lib/builtSite'
+import { siteSolidOf, useBuiltSite } from '../lib/builtSite'
 import { RAMP_CSS } from '../lib/colors'
 import { upBearing } from '../lib/orientation'
 import { DEFAULT_VIEW, type ViewSettings } from '../lib/storage'
@@ -164,6 +164,8 @@ export function Viewer({ shared, view: canvas, setView: changeCanvas }: { shared
   useEffect(() => () => stopReadOnly(), [])
 
   const { site } = useBuiltSite(shared.survey)
+  // The shared view's solid block, made with the site as it always was here.
+  const solid = useMemo(() => (site ? siteSolidOf(site) : null), [site])
   const plan = usePlan(s => s.plan)
   const selection = usePlan(s => s.selection)
   const level = usePlan(s => s.activeLevel)
@@ -208,7 +210,7 @@ export function Viewer({ shared, view: canvas, setView: changeCanvas }: { shared
     return () => clearTimeout(t)
   }, [note])
 
-  const ready = !!(plan && survey && terrain && site?.solid)
+  const ready = !!(plan && survey && terrain && solid)
   const selected = !!selection && !!plan && !!findSelection(plan, selection.id)
   const inspector = inspectorShows(canvas, ready, selected, false)
   const peek = peekShows({ phone, loaded: ready, canvas, inspector, panel: false, toolCard: false, overview })
@@ -325,7 +327,7 @@ export function Viewer({ shared, view: canvas, setView: changeCanvas }: { shared
                     key={cameraKey}
                     survey={survey!}
                     terrain={terrain!}
-                    solid={earthSolid ?? site!.solid!}
+                    solid={earthSolid ?? solid!}
                     ground={earthSolid && earth ? earth.result.grid : terrain!.grid}
                     cutFill={!!earthSolid}
                     view={view}

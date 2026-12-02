@@ -226,6 +226,23 @@ describe('the estimate, built by a builder', () => {
     expect(line(old, 'retaining-implied')).toMatchObject({ qty: 12, label: 'Retaining walls the cut and fill imply (not drawn)' })
   })
 
+  it('says so where a retaining wall looks drawn twice, as both are counted', async () => {
+    const { designQuantities } = await import('../../plan/quantities')
+    const { garageFloor } = await import('../../plan/__tests__/fixtures')
+    const base = garageFloor()
+    const rw = (id: string, a: [number, number], b: [number, number]) => ({ id, level: 'g', a, b, thickness: 0.15, kind: 'retaining' as const, retain: { high: 'left' as const } })
+    const walls = [rw('a', [30, 0], [40, 0]), rw('c', [30, 0.1], [40, 0.1])]
+    const prof = walls.map(wall => ({ wall, length: 10, samples: [], maxHeight: 0.6, faceArea: 6, top: [0, 0] as [number, number], high: 'left' as const }))
+    const q = designQuantities({ ...base, walls: [...base.walls, ...walls.map(w => ({ ...w, level: base.levels[0].id }))] }, null, prof)
+    expect(q.retaining.sleeper).toMatchObject({ count: 2, area: 12, copies: 1 })
+    const x = estimate({ ...quantities(), retaining: { ...quantities().retaining, sleeper: q.retaining.sleeper } }, emptyCosts())
+    expect(line(x, 'retaining-sleeper').qty).toBe(12)
+    expect(line(x, 'retaining-sleeper').from).toMatch(/one looks drawn twice and counted twice: Remove the copy/)
+    // Without a copy, the line reads as before.
+    const one = { ...q.retaining.sleeper, copies: undefined }
+    expect(line(estimate({ ...quantities(), retaining: { ...quantities().retaining, sleeper: one } }, emptyCosts()), 'retaining-sleeper').from).not.toMatch(/twice/)
+  })
+
   it('brings fill in when there is more fill than cut', () => {
     const x = estimate({ ...quantities(), earth: { cut: 10, fill: 25, net: -15 } }, emptyCosts())
     expect(x.lines.some(l => l.id === 'spoil')).toBe(false)

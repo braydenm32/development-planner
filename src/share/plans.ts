@@ -1,7 +1,7 @@
 import { pageKey } from './pages'
 import { houseOnSite } from './siteHouse'
 import { CAVEAT_LINE } from '../legal/caveat'
-import { DRIVE_RUN, driveVerdict, drivewayGrade, gradeText } from '../lib/drape'
+import { DRIVE_RUN, driveVerdict, gradeText } from '../lib/drape'
 import { centroidOf, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { planTurn } from '../lib/orientation'
 import type { Survey } from '../lib/survey'
@@ -10,6 +10,7 @@ import { levelSummaries } from '../plan/keyNumbers'
 import { buildingFootprint, buildingOutline, planarFaces, roomShape, sliceAlong, wallPolygons } from '../plan/geometry'
 import {
   areaKind,
+  areaGoesWith,
   floorRL,
   fromSite,
   houseWalls,
@@ -28,7 +29,7 @@ import {
 import { CHANGED, contourText, labelPoint, type ContourRun, type FinishedContours } from '../plan/finishedContours'
 import { superlevel } from '../plan/groundOverlay'
 import { onNaturalGround, roomFloorNote } from '../plan/floorTypes'
-import { driveDesign, driveEndPoints, driveGround, type DriveGround } from '../plan/driveway'
+import { driveDesign, driveEndPoints, driveGround, gradeOf, type DriveGround } from '../plan/driveway'
 import { garageDoorSymbol } from '../plan/garageDoor'
 import { styleSymbol } from '../plan/openingStyles'
 import { setbackDims } from '../plan/setbacks'
@@ -36,7 +37,7 @@ import { retainingProfiles } from '../plan/retaining'
 import { stepsOutline } from '../landscape/calc'
 import { landName, landOf } from '../landscape/model'
 import type { Heightfield, Terrain } from '../lib/terrain'
-import { roofGeometry } from '../plan/roof'
+import { fallText, roofGeometry } from '../plan/roof'
 import { stairLayout } from '../plan/stairs'
 import type { SiteFeature } from '../site/model'
 import { drawFeatureAreas, drawFeatureLegend, drawFeatureMarks, sheetFeatures, type SheetArgs } from '../site/sheet'
@@ -51,6 +52,7 @@ import { roofCoveredBy, roofEavesRL } from '../plan/roofline'
 import { sketchPolyline } from '../sketch/geometry'
 import { sketchOf } from '../sketch/ops'
 import { colourOf, sketchLegend, SKETCH_PAINT } from '../sketch/colours'
+import { FLOOR_AREA_SHORT } from '../plan/floorAreaWords'
 
 import type { FloorScale, Paper } from './floorScale'
 
@@ -235,7 +237,7 @@ function floorExtent(plan: Plan, level: string, furniture: boolean): Vec2[] {
   const house = [...walls.flatMap(w => [w.a, w.b]), ...buildingOutline(planarFaces(walls)).outlines.flat(), ...plan.stairs.filter(x => x.level === level).flatMap(x => stairLayout(x).outline)]
   if (house.length) return house
   const rest = [
-    ...plan.areas.filter(a => a.level === level).flatMap(a => a.pts),
+    ...plan.areas.filter(a => areaGoesWith(a, level)).flatMap(a => a.pts),
     ...plan.walls.filter(w => w.level === level).flatMap(w => [w.a, w.b]),
     ...(furniture ? plan.furniture.filter(f => f.level === level).flatMap(furnitureCorners) : []),
   ]
@@ -254,11 +256,41 @@ function floorExtent(plan: Plan, level: string, furniture: boolean): Vec2[] {
 export function autoFloorScale(plan: Plan, up: 'house' | number, area: SheetFrame['area'], furniture = true): number {
   const rho = planTurn(up, plan.placement.rotation)
   const scales = sortedLevels(plan)
-    .filter(l => [...plan.walls, ...plan.areas, ...plan.stairs].some(x => x.level === l.id))
+    .filter(l => [...plan.walls, ...plan.stairs].some(x => x.level === l.id) || plan.areas.some(a => areaGoesWith(a, l.id)))
     .map(l => makeView(floorExtent(plan, l.id, furniture), rho, area, 50).scale)
   const roofs = plan.roofs.map(r => roofGeometry(r)).filter(g => !g.error && g.outline.length >= 3)
   if (roofs.length) scales.push(makeView(roofs.flatMap(g => g.outline), rho, area, 50).scale)
   return Math.max(50, ...scales)
+}
+
+/** Room a floor plan keeps beside the house for its overall dimensions (mm on the paper, each side). */
+const DIMENSION_ROOM = 12
+
+/**
+ * The floor and roof plan sheets that would really be cut off at a picked scale: what each one
+ * draws (and, on a floor plan with a house, its overall dimensions) runs past the drawing area.
+ * Auto keeps a tenth of the sheet spare around them, so a scale finer than Auto's can still fit:
+ * this is the test for the warning, not Auto's. Names are the levels' and "roof".
+ */
+export function floorScaleCutOff(plan: Plan, up: 'house' | number, area: SheetFrame['area'], scale: number, furniture = true): string[] {
+  const rho = planTurn(up, plan.placement.rotation)
+  const c = Math.cos(rho)
+  const s = Math.sin(rho)
+  const runsPast = (points: Vec2[], room: number) => {
+    const xs = points.map(p => p[0] * c - p[1] * s)
+    const ys = points.map(p => p[0] * s + p[1] * c)
+    const k = 1000 / scale
+    return (Math.max(...xs) - Math.min(...xs)) * k + 2 * room > area.w + 1e-6 || (Math.max(...ys) - Math.min(...ys)) * k + 2 * room > area.h + 1e-6
+  }
+  const out: string[] = []
+  for (const l of sortedLevels(plan)) {
+    if (![...plan.walls, ...plan.stairs].some(x => x.level === l.id) && !plan.areas.some(a => areaGoesWith(a, l.id))) continue
+    const hasHouse = houseWalls(plan.walls.filter(w => w.level === l.id)).length > 0
+    if (runsPast(floorExtent(plan, l.id, furniture), hasHouse ? DIMENSION_ROOM : 0)) out.push(l.name)
+  }
+  const roofs = plan.roofs.map(r => roofGeometry(r)).filter(g => !g.error && g.outline.length >= 3)
+  if (roofs.length && runsPast(roofs.flatMap(g => g.outline), 0)) out.push('roof')
+  return out
 }
 
 /** Where the drawings go on a sheet: the paper, its frame, and the strip the title block takes at the bottom. */
@@ -403,7 +435,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
   const sheets: PlanSheet[] = []
   sheets.push({ kind: 'site', key: 'site', name: 'Site plan', north: true, draw: pg => siteSheet(pg) })
   for (const l of levels) {
-    const empty = ![...plan.walls, ...plan.areas, ...plan.stairs].some(x => x.level === l.id)
+    const empty = ![...plan.walls, ...plan.stairs].some(x => x.level === l.id) && !plan.areas.some(a => areaGoesWith(a, l.id))
     sheets.push({ kind: 'floor', key: pageKey('floor', l.id), name: `${l.name} plan`, north: true, empty, draw: pg => floorSheet(pg, l) })
   }
   if (roofs.length) sheets.push({ kind: 'roof', key: 'roof', name: 'Roof plan', north: true, draw: pg => roofSheet(pg) })
@@ -499,7 +531,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
 
     drawFeatureAreas(marks, features)
 
-    // Outdoor areas, whichever level they were drawn on: the floor plans show only what is near the house.
+    // Every outdoor area, whichever level it goes with: a level's own plan shows only those that go with it.
     for (const a of plan.areas) {
       const kind = areaKind(a)
       pg.lineWidth(0.2).stroke(GREY).fill(AREA_FILL[kind]).shape([ring(view, a.pts)], 'both')
@@ -542,8 +574,11 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
 
     // Key numbers
     const footprint = buildingFootprint(plan)
+    // The app's one floor area (the strip, Overview, Costs): every level to the outside of its walls.
+    const floorArea = levelSummaries(plan).reduce((t, s) => t + s.gross.area, 0)
     const rows: [string, string][] = [
       ['Site area', `${input.siteArea.toFixed(0)} m²`],
+      ...(floorArea > 0 ? [[`Floor area, all levels (${FLOOR_AREA_SHORT})`, `${floorArea.toFixed(2)} m²`] as [string, string]] : []),
       ['Building footprint, seen from above (all levels)', `${footprint.toFixed(2)} m²`],
       ['Site coverage', `${((footprint / Math.max(input.siteArea, 1)) * 100).toFixed(1)}%`],
       ...fflRows(),
@@ -567,7 +602,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
         continue
       }
       // Along the drive's one direction, garage end to street end, as its panel measures it.
-      const g = input.ground && ends ? drivewayGrade(input.ground, ends.poly, undefined, ends.along) : null
+      const g = input.ground && ends ? gradeOf(input.ground, ends) : null
       if (!g) continue
       rows.push([`${name}Average grade along the drive`, gradeText(g.average)])
       rows.push([`${name}Steepest ${DRIVE_RUN} m along the drive`, gradeText(g.steepest)])
@@ -922,7 +957,8 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
     const walls = houseWalls(plan.walls.filter(w => w.level === level.id))
     const faces = planarFaces(walls)
     const outlines = buildingOutline(faces).outlines
-    const areas = plan.areas.filter(a => a.level === level.id)
+    // The outdoor areas that go with this level; those that go with the site are on the site plan.
+    const areas = plan.areas.filter(a => areaGoesWith(a, level.id))
     const stairs = plan.stairs.filter(s => s.level === level.id)
     const furniture = input.furniture === false ? [] : plan.furniture.filter(f => f.level === level.id)
     const rooms = plan.rooms.filter(x => x.level === level.id)
@@ -1246,7 +1282,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
       const c = view.P(centroidOf(g.outline))
       const kind = { hip: 'Hip roof', gable: 'Gable roof', skillion: 'Skillion roof', flat: 'Flat roof', dutch: 'Dutch gable roof' }[roof.type]
       const rl = level ? roofEavesRL(plan, roof) + g.height : null
-      pg.text(c[0], c[1] + 1.2, roof.type === 'flat' ? kind : `${kind}, ${roof.pitch.toFixed(1)}°`, { size: 2.8, font: 'bold', align: 'center' })
+      pg.text(c[0], c[1] + 1.2, roof.type === 'flat' ? (roof.fall ? `${kind}, fall ${fallText(roof.fall)}` : kind) : `${kind}, ${roof.pitch.toFixed(1)}°`, { size: 2.8, font: 'bold', align: 'center' })
       pg.text(c[0], c[1] - 2.6, `${g.area.toFixed(1)} m²${rl !== null ? `, top RL ${rl.toFixed(2)}` : ''}, eaves ${mm(roof.overhang)} mm`, {
         size: 2.4,
         align: 'center',

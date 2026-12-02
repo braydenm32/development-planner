@@ -91,6 +91,12 @@ export function refitRoof(roof: Roof, pts: Vec2[]): Roof {
   const low = back(roof.lowEdge)
   const len = pts.map((p, i) => Math.hypot(pts[(i + 1) % pts.length][0] - p[0], pts[(i + 1) % pts.length][1] - p[1]))
   const out: Roof = { ...roof, pts: pts.map(p => [p[0], p[1]] as Vec2), gables, lowEdge: low >= 0 ? low : len.indexOf(Math.max(...len)) }
+  // Sides that met a storey keep doing so; a new edge is open eaves.
+  if (roof.sides) {
+    const sides = pts.map((_, j) => (map[j] >= 0 ? (roof.sides![map[j]] ?? 'eaves') : 'eaves'))
+    if (sides.some(sd => sd !== 'eaves')) out.sides = sides
+    else delete out.sides
+  }
   // A dormer whose wall has gone goes with it.
   if (roof.dormers) out.dormers = roof.dormers.flatMap(d => (back(d.edge) >= 0 ? [{ ...d, edge: back(d.edge) }] : []))
   return out

@@ -420,6 +420,23 @@ describe('the height question', () => {
     const earth = finishedFor(plan, base)
     expect(retainingProfiles(plan, base.survey.origin, earth.result.grid).map(p => p.wall.id)).toEqual(['rs'])
   })
+
+  it('are kept for the same plan on the same ground, the same as measured afresh', () => {
+    const base = setup(false)
+    const plan: Plan = { ...base.plan, walls: [...base.plan.walls, { ...southWall, retain: { high: 'left', highLevel: 'pad' } }, contourWall] }
+    const earth = finishedFor(plan, base)
+    const first = retainingProfiles(plan, base.survey.origin, earth.result.grid)
+    expect(first.length).toBe(2)
+    // Asked again (the strip, Costs, the checks): the same answer.
+    expect(retainingProfiles(plan, base.survey.origin, earth.result.grid)).toBe(first)
+    // The same as for a copy of the plan, which nothing kept fits.
+    expect(retainingProfiles(structuredClone(plan), base.survey.origin, earth.result.grid)).toEqual(first)
+    // On the natural ground, its own answer, and the finished ground's is still kept.
+    const natural = retainingProfiles(plan, base.survey.origin, base.terrain.grid)
+    expect(natural).not.toEqual(first)
+    expect(natural).toEqual(retainingProfiles(structuredClone(plan), base.survey.origin, base.terrain.grid))
+    expect(retainingProfiles(plan, base.survey.origin, earth.result.grid)).toBe(first)
+  })
 })
 
 describe('the earth side', () => {

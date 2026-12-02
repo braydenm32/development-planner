@@ -1,8 +1,9 @@
 // Every key number within two taps on a phone. The numbers are all in the Overview, which
 // the peek sheet at the bottom of the canvas opens with one tap, and so does the Key numbers
 // button in the head of a tab's panel. When a sheet covers the peek, one tap closes it; and from
-// anywhere, Site in the bottom bar opens Site's panel on the 3D view, whose Key numbers button is
-// one tap more. The shell decides what shows with these same rules.
+// anywhere, Site in the bottom bar opens Site's panel (putting down what was picked, whose sheet
+// would cover it on the plan), whose Key numbers button is one tap more. The shell decides what
+// shows with these same rules.
 
 import { areaById, type AreaId } from '../nav/menu'
 import { areaRoute, canvasOf } from '../nav/route'
@@ -78,16 +79,23 @@ export function peekShows(s: Screen): boolean {
   return s.phone && s.loaded && !s.inspector && !s.panel && !s.toolCard && !s.overview
 }
 
+/**
+ * Whether a tap on Site in a phone's bottom bar puts down what was picked: where it lands on the
+ * plan, the selection's sheet would cover the panel the tap asked for. (In 3D no sheet shows.)
+ */
+export const siteTapClears = (canvas: Canvas) => canvas === 'plan'
+
 /** What a phone shows after a tap on an area in the bottom bar, with something selected or not: the tab's panel open, since it was tapped. */
 export function arriveAt(area: AreaId, selected: boolean): Screen {
   const route = areaRoute(area)
   const canvas = canvasOf(route)
   const tab = areaById(area)!.tabs.find(t => t.id === route.tab)!
+  const picked = selected && !(area === 'site' && siteTapClears(canvas))
   return {
     phone: true,
     loaded: true,
     canvas,
-    inspector: inspectorShows(canvas, true, selected, false),
+    inspector: inspectorShows(canvas, true, picked, false),
     panel: !tab.noPanel,
     toolCard: false,
     overview: false,

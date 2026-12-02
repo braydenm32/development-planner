@@ -2,9 +2,14 @@
 // them. The record is loaded with each project (registerRecordKind), like the other features'.
 
 import { create } from 'zustand'
+import { useCosts } from '../costs/store'
 import type { Plan } from '../plan/model'
 import { flushHistory } from '../projects/undoHistory'
 import { registerRecordKind, swapPlan } from '../projects/session'
+import { forgetFileStep } from '../safety/fileUndo'
+import { showToast } from '../safety/store'
+import { undoTarget } from '../shell/undoTarget'
+import { useSiteStore } from '../site/store'
 import {
   copiedFrom,
   freeOptionName,
@@ -46,10 +51,28 @@ async function busy<T>(fn: () => Promise<T>): Promise<T | undefined> {
   }
 }
 
+/** Whether Undo or Redo has anything to take, anywhere in the project. */
+const anyUndo = () => undoTarget('undo').kind !== null || undoTarget('redo').kind !== null
+
+/**
+ * Undo starts afresh in the option just opened, everywhere. The plan's steps went with the plan
+ * it swapped out (session.swapPlan); the site features' and the Estimate's are the project's, not
+ * an option's, but an Undo there right after a switch took back a change made long before in the
+ * option left ("Undo: change rate"), and they were never saved past a switch anyway. When there
+ * was something to undo, a line says it's gone.
+ */
+function undoAfresh(had: boolean, text: string) {
+  useSiteStore.setState({ past: [], future: [] })
+  useCosts.setState({ past: [], future: [] })
+  forgetFileStep()
+  if (had) showToast({ text: `${text} Undo starts afresh here: what was done before the switch can’t be undone now.` })
+}
+
 /** Open another option: the plan in the editor is filed under the one open now. Undo starts afresh. */
 export function openOption(id: string): Promise<void | undefined> {
   return busy(async () => {
     if (id === get().rec.current) return
+    const had = anyUndo()
     await flushHistory()
     let next = get().rec
     await swapPlan(open => {
@@ -58,6 +81,7 @@ export function openOption(id: string): Promise<void | undefined> {
       return { records: { [OPTIONS_KIND]: s.rec }, plan: s.plan }
     })
     set({ rec: next })
+    undoAfresh(had, `Opened “${next.items.find(i => i.id === id)?.name ?? 'the option'}”.`)
   })
 }
 
@@ -69,6 +93,7 @@ export function copyOption(name?: string): Promise<string | undefined> {
     const cur = rec0.items.find(i => i.id === rec0.current)
     const id = newOptionId()
     const label = freeOptionName(rec0.items, name?.trim() || `${cur?.name ?? 'Option'} copy`)
+    const had = anyUndo()
     await flushHistory()
     let next = rec0
     await swapPlan(open => {
@@ -76,6 +101,7 @@ export function copyOption(name?: string): Promise<string | undefined> {
       return { records: { [OPTIONS_KIND]: next }, plan: structuredClone(open) }
     })
     set({ rec: next })
+    undoAfresh(had, `Opened the copy, “${label}”.`)
     return id
   })
 }
@@ -128,6 +154,8 @@ export function removeOption(id: string): Promise<Removed | null | undefined> {
       return { records: { [OPTIONS_KIND]: next }, plan: s.plan }
     })
     set({ rec: next })
+    // Its own toast says it was deleted, with Undo to bring it back: no second line.
+    undoAfresh(false, '')
     return { item, index, wasOpen }
   })
 }

@@ -10,6 +10,8 @@ import { driveEnds, drivewayGrade, longAxis, MAX_DRIVE_GRADE, type DriveGrade, t
 import { otherGroundAt, setsGroundAt, type EarthworksResult, type Platform, type PreparedEarthworks } from '../lib/earthworks'
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import type { SurveyPoint } from '../lib/survey'
+import { checkSettingsOf } from '../checks/councils'
+import { accessHandle, drivePath, pathGrade, pathLength, pointAlong } from './drivePath'
 import { floorTypeInfo, levelBuildsAs, roomFloorType } from './floorTypes'
 import { buildingOutline, planarFaces } from './geometry'
 import { areaKind, earthworksOf, floorRL, houseWalls, pointOnWall, sortedLevels, toSite, type Area, type DriveLevels, type Plan } from './model'
@@ -64,6 +66,12 @@ export interface DriveEndPoints {
   crosswise: boolean
   /** Whether the garage end is at the house, where the ground is the pad levelled under the slab. */
   atHouse: boolean
+  /**
+   * A drive that bends (down a battle-axe lot's access handle, say): its centreline from the garage
+   * end to the street end, in the survey's local frame. Missing for a straight drive, which runs
+   * straight from `garage` to `street`.
+   */
+  path?: Vec2[]
 }
 
 /** A garage end within this (m) of the house, past the pad's margin, is at the house. */
@@ -109,6 +117,11 @@ export function driveEndPoints(plan: Plan, area: Area, origin: Vec2, boundary: V
   const long = driveEnds(poly)
   if (!long) return null
   const house = houseRings(plan, origin)
+  // On a battle-axe lot the drive can bend down the access handle to the street: it runs along its centreline.
+  if (house.length && (checkSettingsOf(plan.checks).battleAxe || accessHandle(boundary))) {
+    const bent = bentEnds(plan, area, poly, house, origin, boundary)
+    if (bent) return bent
+  }
   let streetIsA: boolean
   if (house.length) streetIsA = distToRings(long.a, house) >= distToRings(long.b, house)
   else streetIsA = boundary.length < 2 || distToBoundary(long.a, boundary) <= distToBoundary(long.b, boundary)
@@ -171,6 +184,133 @@ export function driveEndPoints(plan: Plan, area: Area, origin: Vec2, boundary: V
 }
 
 const sub = (a: Vec2, b: Vec2): Vec2 => [a[0] - b[0], a[1] - b[1]]
+
+/** How far past its drawn street end a drive runs on to the street, when it's been given (m). */
+export const streetPastOf = (area: Pick<Area, 'streetPast'>): number => {
+  const v = area.streetPast
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(v, MAX_STREET_PAST) : 0
+}
+/** The most a drive can be said to run on past its drawn end (m): a long access handle. */
+export const MAX_STREET_PAST = 200
+
+/**
+ * A drive on a battle-axe lot, along its centreline: from the garage door it leads to (or the part
+ * of it nearest the house) to the far end of its outline, however it bends, and on past that by
+ * `streetPast` when the street is further down a handle the survey leaves out.
+ */
+function bentEnds(plan: Plan, area: Area, poly: Vec2[], house: Vec2[][], origin: Vec2, boundary: Vec2[]): DriveEndPoints | null {
+  const door = garageDoors(plan, origin)
+    .map(d => ({ ...d, d: distToRings(d.at, [poly]) }))
+    .filter(d => d.d <= DOOR_NEAR)
+    .sort((p, q) => p.d - q.d)[0]
+  let from: Vec2 | null = door ? door.at : null
+  if (!from) {
+    // The stretch of its edge nearest the house, and the middle of it.
+    const pts: { p: Vec2; d: number }[] = []
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i]
+      const b = poly[(i + 1) % poly.length]
+      const n = Math.max(1, Math.ceil(dist(a, b) / 0.25))
+      for (let k = 0; k < n; k++) {
+        const p: Vec2 = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]
+        pts.push({ p, d: distToRings(p, house) })
+      }
+    }
+    const near = Math.min(...pts.map(q => q.d))
+    const close = pts.filter(q => q.d <= near + 0.3)
+    from = [close.reduce((t, q) => t + q.p[0], 0) / close.length, close.reduce((t, q) => t + q.p[1], 0) / close.length]
+  }
+  let found = drivePath(poly, from)
+  if (!found) return null
+  // A drive that doesn't run out past the boundary down the handle ends where it meets the
+  // boundary: the middle of the stretch of its edge out at the boundary, away from the house.
+  let mouth: number | null = null
+  if (boundary.length >= 3 && outsideOf(found.street, boundary) <= LEAVES) {
+    const at = edgeSamples(poly).filter(p => outsideOf(p, boundary) > -0.3 && distToRings(p, house) > 1)
+    if (at.length) {
+      const to: Vec2 = [at.reduce((t, p) => t + p[0], 0) / at.length, at.reduce((t, p) => t + p[1], 0) / at.length]
+      found = drivePath(poly, from, to) ?? found
+      // The handle leaves the lot through the side facing the lot in front, when that's been picked.
+      const front = checkSettingsOf(plan.checks).frontEdge
+      const f = front !== undefined && front < boundary.length ? front : null
+      mouth = f !== null && dist(to, onSegment(to, boundary[f], boundary[(f + 1) % boundary.length])) <= LEAVES ? f : nearestSide(to, boundary)
+    }
+  }
+  let path = found.path.slice()
+  if (area.swapEnds) path = path.reverse()
+  const past = streetPastOf(area)
+  if (past > 0) {
+    // On down the handle: square out of the boundary where it meets it, else straight on.
+    const end = path[path.length - 1]
+    const dir = mouth !== null && !area.swapEnds ? outwardOf(boundary, mouth) : pointAlong(path, pathLength(path)).dir
+    path.push([end[0] + dir[0] * past, end[1] + dir[1] * past])
+  }
+  const garage = path[0]
+  const street = path[path.length - 1]
+  const run = sub(street, garage)
+  const l = Math.hypot(run[0], run[1]) || 1
+  return {
+    poly,
+    street,
+    garage,
+    streetIsA: false,
+    length: pathLength(path),
+    along: [run[0] / l, run[1] / l],
+    crosswise: false,
+    atHouse: distToRings(garage, house) <= earthworksOf(plan).margin + AT_HOUSE,
+    path,
+  }
+}
+
+/** A drive whose far end is more than this (m) outside the boundary runs out down the handle. */
+const LEAVES = 2
+
+/** How far outside a lot's boundary a point is (m), negative inside it. */
+function outsideOf(p: Vec2, boundary: Vec2[]): number {
+  const d = distToBoundary(p, boundary)
+  return pointInPolygon(p[0], p[1], boundary) ? -d : d
+}
+
+/** Points every quarter metre round an outline. */
+function edgeSamples(poly: Vec2[]): Vec2[] {
+  const out: Vec2[] = []
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i]
+    const b = poly[(i + 1) % poly.length]
+    const n = Math.max(1, Math.ceil(dist(a, b) / 0.25))
+    for (let k = 0; k < n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n])
+  }
+  return out
+}
+
+/** The side of the block nearest a point, by index. */
+function nearestSide(p: Vec2, boundary: Vec2[]): number {
+  let best = 0
+  let d = Infinity
+  boundary.forEach((q, i) => {
+    const e = dist(p, onSegment(p, q, boundary[(i + 1) % boundary.length]))
+    if (e < d) {
+      d = e
+      best = i
+    }
+  })
+  return best
+}
+
+/** Square out of a side of the block, away from it (unit). */
+function outwardOf(boundary: Vec2[], i: number): Vec2 {
+  const a = boundary[i]
+  const b = boundary[(i + 1) % boundary.length]
+  const l = dist(a, b) || 1
+  const n: Vec2 = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]
+  const mid: Vec2 = [(a[0] + b[0]) / 2 + n[0] * 0.01, (a[1] + b[1]) / 2 + n[1] * 0.01]
+  return pointInPolygon(mid[0], mid[1], boundary) ? [-n[0], -n[1]] : n
+}
+
+/** A drive's grade on some ground: along its centreline when it bends (pathGrade), else along its axis (drivewayGrade). */
+export function gradeOf(ground: Surface, ends: Pick<DriveEndPoints, 'poly' | 'along' | 'path'>, own?: (p: Vec2) => boolean): DriveGrade | null {
+  return ends.path ? pathGrade(ground, ends.poly, ends.path, own) : drivewayGrade(ground, ends.poly, own, ends.along)
+}
 
 /** The longest side of an outline that faces a direction within 35°: its outward normal (unit). */
 function sideFacing(poly: Vec2[], d: Vec2): Vec2 | null {
@@ -274,7 +414,8 @@ export function drivewayPlatforms(plan: Plan, origin: Vec2, boundary: Vec2[]): P
   for (const area of plan.areas) {
     if (areaKind(area) !== 'driveway') continue
     const ends = driveEndPoints(plan, area, origin, boundary)
-    const axis = ends && driveEnds(ends.poly, ends.along)
+    // A bent drive's ramp runs along its centreline, from the garage end to the street end.
+    const axis = ends?.path ? { a: ends.garage, b: ends.street, u: ends.along } : ends && driveEnds(ends.poly, ends.along)
     if (!ends || !axis) continue
     const levels = driveLevelsOf(plan, area, ends)
     const street = streetRL(levels)
@@ -291,7 +432,7 @@ export function drivewayPlatforms(plan: Plan, origin: Vec2, boundary: Vec2[]): P
       fill: true,
       margin: 0,
       softer: true,
-      ramp: { a: axis.a, b: axis.b, u: axis.u, za, zb, followA: ends.streetIsA ? 0 : slab, followB: ends.streetIsA ? slab : 0 },
+      ramp: { a: axis.a, b: axis.b, u: axis.u, za, zb, followA: ends.streetIsA ? 0 : slab, followB: ends.streetIsA ? slab : 0, ...(ends.path ? { path: ends.path } : {}) },
     })
   }
   return out
@@ -318,7 +459,7 @@ export function driveDesign(plan: Plan, area: Area, ends: DriveEndPoints, ground
   if (s === null && g === null) return null
   const street = s ?? ground.follow(ends.street)
   const garage = g ?? ground.follow(ends.garage)
-  const grade = drivewayGrade(ground.finished, ends.poly, p => ground.own(area.id, p), ends.along)
+  const grade = gradeOf(ground.finished, ends, p => ground.own(area.id, p))
   if (!grade) return null
   return { street, garage, grade, tooSteep: grade.steepest > MAX_DRIVE_GRADE }
 }

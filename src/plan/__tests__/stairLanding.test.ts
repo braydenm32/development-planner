@@ -53,6 +53,32 @@ describe('where a stair lands', () => {
     expect(ids({ ...p, openings }, s)).toEqual([])
   })
 
+  it('says when a wall stands across the bottom step, and which side it’s on', () => {
+    const p = plan()
+    // Up the lower wing from its south wall: the wall is right behind the bottom step.
+    const s = stair({ at: [4, 0.3], angle: 90, rise: 1.2, toLevel: 'level_mid', going: 0.25 })
+    expect(ids(p, s)).toContain('wall-foot')
+    const text = stairLandingIssues(p, s).find(i => i.id === 'wall-foot')!.text
+    expect(text).toBe('Its foot is blocked: a wall on Lower level stands across the bottom step with no door or opening, on its south side, so there’s no way onto the stair. Move the stair, or put an opening in the wall.')
+    // A door there is a way on.
+    const door: Opening = { id: 'd', wall: 'low_0', kind: 'door', offset: 4, width: 0.82, height: 2.04, sill: 0, flipHinge: false, flipSwing: false }
+    expect(ids({ ...p, openings: [door] }, s)).not.toContain('wall-foot')
+  })
+
+  it('checks the foot on the floor a split level’s stair starts from, not the one it’s drawn on', () => {
+    const p = plan()
+    // Drawn on the middle level, coming up from the lower one (1.2 m below) to the middle floor, its foot just north of the wall between the wings.
+    const s = stair({ level: 'level_mid', at: [4, 6.3], angle: 90, base: -1.2, rise: 1.2, toLevel: undefined })
+    expect(stairJoins(p, s)).toEqual({ from: 'Lower level 82.00', to: 'Middle level 83.20', risers: '7 risers of 171.4 mm', joined: true })
+    const text = stairLandingIssues(p, s).find(i => i.id === 'wall-foot')?.text
+    expect(text).toMatch(/^Its foot is blocked: a wall on Lower level/)
+  })
+
+  it('names the side a wall blocks the top from', () => {
+    const s = plan().stairs[0]
+    expect(stairLandingIssues(plan(), s)[0].text).toBe('Its top is blocked: a wall on Lower level stands across the top step with no door or opening, on its north side, so there’s no way off the stair. Move the stair, or put an opening in the wall.')
+  })
+
   it('allows 18 risers in a flight, and says what to do past that', () => {
     expect(flightRisers({ rise: 3, shape: 'straight' })).toEqual([16])
     expect(flightRisers({ rise: 3, shape: 'u' })).toEqual([8, 8])

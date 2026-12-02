@@ -101,11 +101,18 @@ export function FurniturePicker() {
   // The option Tab lands on: the one last focused, else the piece picked, else the first.
   const [active, setActive] = useState<string | null>(null)
   const roving = (items.find(c => c.key === active) ?? items.find(c => c.key === defaults.kind) ?? items[0])?.key
+  // A new search picks the first piece it finds, unless the one picked is among them: what is
+  // placed next, and what "Put it in a room" adds, is a piece the list shows, not the old pick.
+  const find = (q: string) => {
+    setQuery(q)
+    const found = q.trim() ? searchCatalog(q) : []
+    if (found.length && !found.some(c => c.key === defaults.kind)) st.setFurnitureDefaults({ ...defaults, kind: found[0].key })
+  }
   return (
     <div className="tool-options">
       <label className="num furniture-search">
         <span>Find a piece</span>
-        <input className="text" type="search" value={query} placeholder="bed, couch, fridge…" onChange={e => setQuery(e.target.value)} onKeyDown={e => e.key === 'Escape' && query && (e.stopPropagation(), setQuery(''))} />
+        <input className="text" type="search" value={query} placeholder="bed, couch, fridge…" onChange={e => find(e.target.value)} onKeyDown={e => e.key === 'Escape' && query && (e.stopPropagation(), setQuery(''))} />
       </label>
       {!searching && (
         <Select<FurnitureGroup>

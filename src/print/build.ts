@@ -7,6 +7,8 @@ import { furnitureSolids } from '../plan/furniture'
 import { buildingOutline, planarFaces, postGrid, sliceAlong, wallPieces, wallPolygons } from '../plan/geometry'
 import {
   areaKind,
+  areaGoesWith,
+  areaTopRL,
   DECK_DEPTH,
   FLOOR_STRUCTURE,
   floorRL,
@@ -415,11 +417,11 @@ export function buildPrintModel(wasm: ManifoldToplevel, input: PrintInput, setti
       }
     }
 
-    // Balconies and decks on upper levels go with their floor.
+    // Balconies and decks that go with an upper level go with its floor; those that go with the site are the terrain's.
     if (i > 0) {
-      for (const a of plan.areas.filter(x => x.level === L.level.id)) {
+      for (const a of plan.areas.filter(x => areaGoesWith(x, L.level.id))) {
         const kind = areaKind(a)
-        const top = L.ffl + (a.top ?? 0)
+        const top = areaTopRL(plan, a)
         if (kind === 'slab') pieces.push(prism([site(a.pts)], top - SLAB_THICKNESS, top))
         if (kind === 'deck') pieces.push(prism([site(a.pts)], top - DECK_DEPTH, top))
       }
@@ -539,9 +541,10 @@ export function buildPrintModel(wasm: ManifoldToplevel, input: PrintInput, setti
 
   const extras: (Manifold | null)[] = []
   if (ground0) {
-    for (const a of plan.areas.filter(x => x.level === ground0.level.id)) {
+    // Areas that go with the site or the lowest level are on the ground.
+    for (const a of plan.areas.filter(x => x.site || x.level === ground0.level.id)) {
       const kind = areaKind(a)
-      const top = ground0.ffl + (a.top ?? 0)
+      const top = areaTopRL(plan, a)
       const ring = site(a.pts)
       if (kind === 'slab') extras.push(prism([ring], top - SLAB_THICKNESS - 0.05, top))
       if (kind === 'deck') {

@@ -223,6 +223,22 @@ const HOUSE_TOUCH = 0.15
  * strip and the checks count. A wall drawn inside the house holds no earth, so it isn't one of them.
  */
 export function retainingProfiles(plan: Plan, origin: Vec2, ground: Heightfield): RetainingProfile[] {
+  // The strip, Costs, the checks and the plan all ask for the same plan on the same ground: kept for each plan.
+  const mine = keptProfiles.get(plan)
+  const kept = mine?.find(k => k.origin === origin && k.ground === ground)
+  if (kept) return kept.out
+  const out = profilesOf(plan, origin, ground)
+  const list = mine ?? []
+  list.push({ origin, ground, out })
+  if (list.length > 3) list.shift()
+  if (!mine) keptProfiles.set(plan, list)
+  return out
+}
+
+/** Each plan's profiles, by the origin and the ground (the finished ground, or without the drives for the checks). */
+const keptProfiles = new WeakMap<Plan, { origin: Vec2; ground: Heightfield; out: RetainingProfile[] }[]>()
+
+function profilesOf(plan: Plan, origin: Vec2, ground: Heightfield): RetainingProfile[] {
   const rings = new Map<string, Vec2[][]>()
   const ringsOf = (level: string) => rings.get(level) ?? rings.set(level, houseRings(plan, level)).get(level)!
   return plan.walls
@@ -262,8 +278,17 @@ const NEAR_TIE = 0.05
  * on the ground yet); with a tie between others, the lower.
  */
 export function nearestPadLevel(plan: Plan, w: Pick<Wall, 'a' | 'b' | 'level'>): string {
+  const dist = padLevelDistances(plan, w)
+  if (!dist.size) return w.level
+  const levels = [...dist.keys()]
+  const min = Math.min(...dist.values())
+  if (dist.has(w.level) && dist.get(w.level)! <= min + NEAR_TIE) return w.level
+  return levels.find(id => dist.get(id)! <= min + NEAR_TIE) ?? w.level
+}
+
+/** How far a wall comes to each part of the house on the ground (m, 0 where it's inside it), lowest level first. */
+export function padLevelDistances(plan: Plan, w: Pick<Wall, 'a' | 'b'>): Map<string, number> {
   const levels = padLevels(plan)
-  if (!levels.length) return w.level
   const far = (id: string) => {
     const rings = buildingOutline(planarFaces(plan.walls.filter(x => x.level === id && !isRetaining(x)))).outlines
     let best = Infinity
@@ -276,10 +301,21 @@ export function nearestPadLevel(plan: Plan, w: Pick<Wall, 'a' | 'b' | 'level'>):
     }
     return best
   }
-  const dist = new Map(levels.map(id => [id, far(id)]))
-  const min = Math.min(...dist.values())
-  if (dist.has(w.level) && dist.get(w.level)! <= min + NEAR_TIE) return w.level
-  return levels.find(id => dist.get(id)! <= min + NEAR_TIE) ?? w.level
+  return new Map(levels.map(id => [id, far(id)]))
+}
+
+/**
+ * The part of the house a retaining wall's card says it's beside: the level whose pad its levels
+ * follow when it has any ('pad' on a side, or a level picked), else the nearest part of the house
+ * on the ground, wherever it was drawn. `near` is false when that part is further than HOUSE_REACH
+ * away (and the wall isn't levelled to a pad): the wall is out in the yard, beside no part of the house.
+ */
+export function besideLevel(plan: Plan, w: Pick<Wall, 'a' | 'b' | 'level' | 'retain'>): { level: string; near: boolean; follows: boolean } {
+  const follows = !!w.retain && (w.retain.pad !== undefined || w.retain.highLevel === 'pad' || w.retain.lowLevel === 'pad')
+  const dist = padLevelDistances(plan, w)
+  const level = follows ? padLevelOf(plan, w) : nearestPadLevel(plan, w)
+  // A wall levelled to a pad is beside that pad, wherever its outline is measured from.
+  return { level, near: follows || (dist.get(level) ?? Infinity) <= HOUSE_REACH, follows }
 }
 
 /** How far into the house a wall's face has to reach before the house counts as being on that side (m). */

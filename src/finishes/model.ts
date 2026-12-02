@@ -84,8 +84,8 @@ export const FLOOR_FINISHES: { id: FloorFinish; label: string; colour: string }[
 ]
 
 export const FLOOR_ZONES: { id: FloorZone; label: string; hint: string }[] = [
-  { id: 'living', label: 'Living areas', hint: 'Living, kitchen, dining, hall' },
-  { id: 'bedrooms', label: 'Bedrooms', hint: 'Bedrooms and study' },
+  { id: 'living', label: 'Living areas', hint: 'Living, rumpus, kitchen, pantry, dining, hall, stair' },
+  { id: 'bedrooms', label: 'Bedrooms', hint: 'Bedrooms, robes and study' },
   { id: 'wet', label: 'Bathrooms and laundry', hint: 'Bathroom, ensuite, toilet, laundry' },
   { id: 'garage', label: 'Garage', hint: 'Garage or carport' },
 ]
@@ -273,7 +273,7 @@ export function floorZoneOf(room: Pick<Room, 'name' | 'type'>): FloorZone {
   const wet = roomWet(room)
   if (wet && wet !== 'kitchen') return 'wet'
   const t = roomTypeInfo(room)
-  if (t ? t.id === 'bedroom' || t.id === 'study' : /bed|study/i.test(room.name)) return 'bedrooms'
+  if (t ? !!t.bedroomFloor : /bed|study/i.test(room.name)) return 'bedrooms'
   return 'living'
 }
 
