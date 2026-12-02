@@ -64,6 +64,7 @@ import './present/present.css'
 import './steps/steps.css'
 import './shell/shell.css'
 import './phone/phone.css'
+// After the phone's rules, which it adjusts for a window both short and narrow (400% zoom).
 import './a11y/reflow.css'
 import './safety/safety.css'
 import './formats/formats.css'

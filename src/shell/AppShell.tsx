@@ -91,7 +91,6 @@ import { DOCK_CANVAS_MIN, dockedWidth, toggleDocked, useDock, useDockable, useDo
 import { DockHandle } from './DockHandle'
 import { closeSteps, openSteps, toggleSteps, useStepsPanel } from '../steps/store'
 import { useExplain } from './explain'
-// After the phone's rules, which it adjusts for a window both short and narrow (400% zoom).
 import { useHasAerial } from '../map/aerialGround'
 import { useKeptScroll } from './keptScroll'
 
