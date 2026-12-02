@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { drapePolygon } from '../lib/drape'
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
@@ -121,6 +121,14 @@ function Line({ f, pts, ground, refZ }: { f: SiteFeature; pts: Vec2[]; ground: H
     l.computeLineDistances()
     return l
   }, [f, pts, ground, refZ])
+  // Handed over as a primitive, so react-three-fiber leaves freeing it to us.
+  useEffect(
+    () => () => {
+      line.geometry.dispose()
+      line.material.dispose()
+    },
+    [line],
+  )
   return <primitive object={line} />
 }
 
@@ -138,6 +146,7 @@ function Fence({ pts, height, ground, refZ }: { pts: Vec2[]; height: number; gro
     g.computeVertexNormals()
     return g
   }, [pts, height, ground, refZ])
+  useEffect(() => () => geom.dispose(), [geom])
   return (
     <mesh geometry={geom} castShadow>
       <meshStandardMaterial color="#7d8288" roughness={0.85} side={THREE.DoubleSide} transparent opacity={0.92} />
@@ -162,6 +171,7 @@ function Building({ f, pts, ground, refZ }: { f: SiteFeature; pts: Vec2[]; groun
     g.computeVertexNormals()
     return g
   }, [f.height, pts, ground, refZ])
+  useEffect(() => () => geom.dispose(), [geom])
   const ghost = !!f.remove
   return (
     <mesh geometry={geom} castShadow={!ghost}>
@@ -220,6 +230,7 @@ function Patch({ f, pts, boundary, ground, refZ }: { f: SiteFeature; pts: Vec2[]
     g.computeVertexNormals()
     return g
   }, [pts, boundary, ground, refZ])
+  useEffect(() => () => geom.dispose(), [geom])
   if (f.type === 'easement') {
     return (
       <mesh geometry={geom} renderOrder={2}>

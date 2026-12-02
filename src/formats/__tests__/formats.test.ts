@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parseDxf } from '../../lib/dxf'
 import { isLandXml, readLandXml } from '../../lib/landxml'
-import { NeedColumns, guessColumns, readPointsCsv, readTable } from '../../lib/pointsCsv'
+import { NeedColumns, guessColumns, looksLikePoints, readPointsCsv, readTable } from '../../lib/pointsCsv'
 import { analyzeLayers, buildSurvey, guessRoles } from '../../lib/survey'
 import { buildTerrain } from '../../lib/terrain'
 import { detectFile } from '../../safety/files'
@@ -141,6 +141,12 @@ describe('CSV spot levels', () => {
     expect(() => readPointsCsv('a.csv', 'E,N,RL\n1,2,3\n4,5,6')).toThrow(/only 2 points/)
     expect(() => readPointsCsv('a.csv', 'E,N,RL\nx,y,z\nx,y,z\nx,y,z', { roles: ['e', 'n', 'rl'], header: true })).toThrow(/no points with a level/)
     expect(() => readPointsCsv('a.csv', 'E,N,RL\n1,2,3', { roles: ['e', 'e', 'skip'], header: true })).toThrow(/easting, a northing and an RL/)
+  })
+  it('reads a points file of 150,000 rows', () => {
+    // Made-up rows on a 0.25 m grid. A spread of every row into Math.max overflowed the stack.
+    const big = ['E,N,RL', ...Array.from({ length: 150_000 }, (_, i) => `${500000 + (i % 400) / 4},${6000000 + Math.floor(i / 400) / 4},${(40 + (i % 97) / 100).toFixed(2)}`)].join('\n')
+    expect(looksLikePoints(big)).toBe(true)
+    expect(readPointsCsv('big.csv', big).dxfText).toContain('SURVEY_POINTS')
   })
   it('detectFile hands csv and txt to the reader, and the DXF still wins', () => {
     expect(detectFile('s.csv', sample('sample-block.csv')).kind).toBe('survey')

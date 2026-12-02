@@ -45,7 +45,7 @@ let dataFor: string | null = null
 let filesFor: string | null = null
 /** Set while a project's site features are put in place, so that isn't saved back as an edit. */
 let applying = false
-let saveData: (v: SiteRecord) => Promise<void> = () => Promise.resolve()
+let saveData: (v: SiteRecord, id?: string) => Promise<void> = () => Promise.resolve()
 let saveFiles: (v: SiteFiles) => Promise<void> = () => Promise.resolve()
 let pending: { id: string; data: SiteData } | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -62,13 +62,12 @@ function apply(data: SiteData, files: SiteFiles) {
   historyCanRestore('site')
 }
 
-/** Save the waiting edit now, if its project is still the one open (a save always goes to the open one). */
+/** Save the waiting edit now, to the project it was made in (another may have opened since). */
 function flush(): Promise<void> {
   clearTimeout(timer)
   const job = pending
   pending = null
-  if (!job || projectsNow().currentId !== job.id) return Promise.resolve()
-  return saveData({ version: 1, data: job.data })
+  return job ? saveData({ version: 1, data: job.data }, job.id) : Promise.resolve()
 }
 
 /** Both records of the open project are in: let go of drawing files nothing can bring back. */

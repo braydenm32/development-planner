@@ -274,6 +274,11 @@ export function buildSurvey(doc: DxfDocument, roles: Record<string, LayerRole>):
   if (zeroContours > 0) {
     warnings.push(`${zeroContours} contour line(s) have an elevation of 0, so they may be missing their heights.`)
   }
+  // A 2D survey may write each level only as text beside its point, leaving the point at 0.
+  const zeroLevels = levels.filter(p => p.z === 0).length
+  if (zeroLevels > 0) {
+    warnings.push(`${zeroLevels} spot level(s) have an RL of 0, so they may be missing their heights.`)
+  }
 
   const toLocal = (p: SurveyPoint): SurveyPoint => {
     const [x, y] = local(p.x, p.y)

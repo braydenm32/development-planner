@@ -1,9 +1,9 @@
 // Tracing help: an easement's corners snap onto the boundary line, and a feature traced wholly
-// off the block is caught. A made-up 20 × 30 m block.
+// off the block is caught, and a traced tree takes the canopy width typed. A made-up 20 × 30 m block.
 
 import { describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../lib/geom'
-import { snapToEdges, touchesBlock } from '../traceSnap'
+import { snapToEdges, touchesBlock, tracedCanopy } from '../traceSnap'
 
 const block: Vec2[] = [
   [0, 0],
@@ -40,5 +40,19 @@ describe('whether a feature reaches the block', () => {
     expect(touchesBlock([[30, 10]], false, block)).toBe(false)
     expect(touchesBlock([[25, 0], [30, 5]], false, block)).toBe(false)
     expect(touchesBlock([[25, 5], [30, 5], [30, 10], [25, 10]], true, block)).toBe(false)
+  })
+})
+
+describe('a traced tree’s canopy', () => {
+  it('is the width typed, wherever the click lands', () => {
+    // Typed 6000 (mm) then a click: 6 m across, as the tag shows and Enter gives, not 12 m.
+    expect(tracedCanopy([5, 5], [11, 5], '6000')).toBe(6)
+    expect(tracedCanopy([5, 5], [5, 6], '6000')).toBe(6)
+  })
+
+  it('is twice the distance to the click when nothing is typed', () => {
+    expect(tracedCanopy([5, 5], [8, 5], '')).toBe(6)
+    // A click on the trunk itself gives no canopy (the default stays).
+    expect(tracedCanopy([5, 5], [5.1, 5], '')).toBeUndefined()
   })
 })

@@ -41,10 +41,6 @@ export class Tin {
     this.sign = Math.sign(this.orient(t[0], t[1], this.xs[t[2]], this.ys[t[2]])) || 1
   }
 
-  get triangleCount(): number {
-    return this.d.triangles.length / 3
-  }
-
   private orient(a: number, b: number, px: number, py: number): number {
     return (this.xs[b] - this.xs[a]) * (py - this.ys[a]) - (this.ys[b] - this.ys[a]) * (px - this.xs[a])
   }

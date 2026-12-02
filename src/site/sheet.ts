@@ -76,10 +76,10 @@ function upright(deg: number) {
   return a
 }
 
-/** Areas, under the house and boundary: easements hatched, paving, buildings, other areas. */
 /** Sides for a circle of radius r (mm on paper) to look round. */
 const sides = (r: number) => Math.max(24, Math.min(120, Math.ceil(r * 4)))
 
+/** Areas, under the house and boundary: easements hatched, paving, buildings, other areas. */
 export function drawFeatureAreas(a: SheetArgs, features: SiteFeature[]) {
   const { pg, toPaper } = a
   const r = a.clip
@@ -274,12 +274,12 @@ function legendRows(features: SiteFeature[], warned: Set<string>): LegendRow[] {
   return rows
 }
 
+const NOTES_HEAD = 'Check with council, and an arborist for trees'
+
 /**
  * The legend of the features shown, with what to check, in a box whose bottom-right corner
  * is at (right, bottom). Returns its height (0 when there is nothing to show).
  */
-const NOTES_HEAD = 'Check with council, and an arborist for trees'
-
 export function drawFeatureLegend(pg: PdfPage, right: number, bottom: number, features: SiteFeature[], warnings: SiteWarning[]): number {
   const attn = warnings.filter(w => w.severity === 'attn').sort((p, q) => Number(q.kind === 'easement') - Number(p.kind === 'easement'))
   const rows = legendRows(features, new Set(attn.filter(w => w.kind === 'tree').map(w => w.feature)))
