@@ -12,6 +12,7 @@
 
 import type { Vec2 } from '../lib/geom'
 import { gda2020To94, type LonLat } from './geo'
+import { titleCase } from './words'
 
 export const SIX = 'https://maps.six.nsw.gov.au/arcgis/rest/services/public'
 export const PORTAL = 'https://api.apps1.nsw.gov.au/planning/viewersf/V1/ePlanningApi'
@@ -137,8 +138,6 @@ export async function searchAddress(text: string, signal?: AbortSignal): Promise
   }
   return out
 }
-
-const titleCase = (s: string) => s.toLowerCase().replace(/\b([a-z])/g, c => c.toUpperCase())
 
 const mercToLonLat = ([x, y]: Vec2): LonLat => [(x / 6378137) * (180 / Math.PI), (2 * Math.atan(Math.exp(y / 6378137)) - Math.PI / 2) * (180 / Math.PI)]
 

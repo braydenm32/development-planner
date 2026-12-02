@@ -35,6 +35,23 @@ describe('finding a lot', () => {
     ])
   })
 
+  it('keeps O’Connell’s capital but not a possessive’s, and capitalises each part of a hyphened name', async () => {
+    // Made-up addresses.
+    setFetch(() =>
+      reply([
+        { address: "12 ST JOHN'S ROAD SAMPLETOWN 2000", propId: 1 },
+        { address: "4 O'CONNELL STREET SAMPLETOWN 2000", propId: 2 },
+        { address: '1 KU-RING-GAI CHASE ROAD SAMPLETOWN 2000', propId: 3 },
+      ]),
+    )
+    expect((await searchAddress('x')).map(h => h.address)).toEqual([
+      // Before: "12 St John'S Road".
+      "12 St John's Road Sampletown 2000",
+      "4 O'Connell Street Sampletown 2000",
+      '1 Ku-Ring-Gai Chase Road Sampletown 2000',
+    ])
+  })
+
   it('turns the portal’s lot into the cadastre’s id and lon/lat', async () => {
     setFetch(() => reply(LOT_REPLY))
     const [lot] = await lotsOfProperty(3204805)
