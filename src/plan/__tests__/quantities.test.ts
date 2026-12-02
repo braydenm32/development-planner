@@ -207,7 +207,10 @@ describe('designQuantities with more drawn', () => {
 
   it('measures each floor’s outside walls at its own height', () => {
     expect(q.walls.perimeter).toBeCloseTo(43.2 + 16.8, 6)
-    expect(q.walls.gross).toBeCloseTo(116.64 + 16.8 * 2.4, 6)
+    // Upstairs' south and west faces are flush with the ground floor's (50 mm in, on its 300 mm
+    // walls), so the 300 mm band between the ground floor's 2.7 m ceiling and the floor at 3.0 m is
+    // theirs too (2 × 4.2 m); its north and east faces stand back over the ground floor's roof.
+    expect(q.walls.gross).toBeCloseTo(116.64 + 16.8 * 2.4 + 8.4 * 0.3, 6)
     expect(q.walls.openings).toBeCloseTo(10.5168 + 1, 6)
     expect(q.windows.count).toBe(3)
   })
