@@ -13,7 +13,7 @@ import { buildingOutline, planarFaces } from '../plan/geometry'
 import { buildingHeight, floorAreasOf, levelSummaries, roomsTotal, sideLabel } from '../plan/keyNumbers'
 import { areaKind, earthworksOf, houseWalls, isRetaining, sortedLevels, toSite, wallLength, type Plan, type Wall } from '../plan/model'
 import { driveLines, type DriveLine } from '../plan/crossing'
-import { sweptPaths, type SweptPath } from '../plan/swept'
+import { sweptPaths, type SweptImplied, type SweptPath } from '../plan/swept'
 import { driveGround } from '../plan/driveway'
 import { boundaryClearances, outsideLot, signedClearance, type BoundaryClearance } from '../plan/placement'
 import { retainingProfiles } from '../plan/retaining'
@@ -181,6 +181,8 @@ export interface Measures {
   drives: DriveLine[]
   /** Each driveway's swept path: the design car driven in, and on a battle-axe lot turned round to leave forwards (src/plan/swept.ts). */
   swept?: SweptPath[]
+  /** The implied walls the swept paths were measured against, so they can be measured again with other trees (src/checks/kept.ts). */
+  sweptImplied?: SweptImplied[]
   /** A driveway with levels is in the cut and fill, and the earthworks and retaining wall rows leave its works out (see checkedEarth). */
   drivesLeftOut?: boolean
   /** The same for a pool or tank set in or on the ground. */
@@ -509,6 +511,9 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
     return n ? { ...n, disturbed: numbersOf(whole).disturbed } : null
   }
 
+  // The walls the earthworks need but nobody has drawn are in the car's way as a drawn one would be.
+  const sweptImplied = impliedList.flatMap((w, i): SweptImplied[] => (w.step ? [] : [{ path: w.path, ...(implied[i]?.name ? { name: implied[i].name } : {}) }]))
+
   const out = outsideLot(all, pl, survey)
   const roomsArea = summaries.reduce((t, s) => t + roomsTotal(s.rooms), 0)
   const floors = floorAreasOf(summaries)
@@ -546,8 +551,8 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
       battleAxe: settings.battleAxe,
       natural: dem ? undefined : p => terrain.grid.sample(p[0], p[1]),
     }),
-    // The walls the earthworks need but nobody has drawn are in the car's way as a drawn one would be.
-    swept: sweptPaths(plan, survey.origin, b, trees, { battleAxe: settings.battleAxe, implied: impliedList.flatMap((w, i) => (w.step ? [] : [{ path: w.path, ...(implied[i]?.name ? { name: implied[i].name } : {}) }])) }),
+    swept: sweptPaths(plan, survey.origin, b, trees, { battleAxe: settings.battleAxe, implied: sweptImplied }),
+    sweptImplied,
     ...(checked !== earth && earth?.prep.platforms.some(p => !isPieceId(p.id) && plan.areas.some(a => a.id === p.id && areaKind(a) === 'driveway')) ? { drivesLeftOut: true } : {}),
     ...(checked !== earth && earth?.prep.platforms.some(p => isPieceId(p.id)) ? { piecesLeftOut: true } : {}),
     drawing: drawingFacts(plan, survey.origin),
