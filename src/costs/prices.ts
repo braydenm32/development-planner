@@ -73,4 +73,8 @@ export const PRICE_SOURCES: { label: string; url: string }[] = [
   { label: 'Painter costs, Sydney (What’s the Damage)', url: 'https://whatsthedamage.com.au/painter-cost-sydney/' },
   { label: 'Rendering costs (What’s the Damage)', url: 'https://whatsthedamage.com.au/rendering-cost/' },
   { label: 'Insulation costs (What’s the Damage)', url: 'https://whatsthedamage.com.au/insulation-cost/' },
+  { label: 'Plastering costs, Sydney (What’s the Damage)', url: 'https://whatsthedamage.com.au/plastering-cost-sydney/' },
+  { label: 'Gyprock 2400 x 1200 x 10 mm plasterboard (Bunnings)', url: 'https://www.bunnings.com.au/gyprock-csr-2400-x-1200-x-10mm-2-88sqm-plasterboard-re_p0731415' },
+  { label: 'Gyprock Aquachek 2400 x 1200 x 10 mm wet-area plasterboard (Bunnings Trade)', url: 'https://trade.bunnings.com.au/gyprock-csr-2400-x-1200-x-10mm-2-88sqm-aquachek-plasterboard-re_p0730710' },
+  { label: 'Built-in wardrobe costs, NSW (TheQuoteYard)', url: 'https://www.thequoteyard.com.au/services/built-in-wardrobe-cost-nsw' },
 ]
