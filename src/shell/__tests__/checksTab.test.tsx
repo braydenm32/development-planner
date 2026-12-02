@@ -2,9 +2,11 @@
 // approval route as one control, the verdict card, the topic groups with Fix / Confirm / OK, what
 // was measured beside what's allowed, the street side asked in the row that waits for it, and the
 // pins on the plan. And the route's own rules: picking a council puts the route on DA, CDC keeps
-// the council, and the map's council fills in only when none was picked.
+// the council, and the map's council fills in only when none was picked. Lot facts' LEP height
+// limit stays empty until one is entered, with the council's DCP figure in grey.
 
 import { readFileSync } from 'node:fs'
+import { act } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseDxf } from '../../lib/dxf'
@@ -19,6 +21,7 @@ import { ChecksMarks, ChecksPlanLayer } from '../../checks/ChecksPlanLayer'
 import { clearCheckPins, hoverCheck, pointedRow, setCheckPins, useChecksPointing, type Pin } from '../../checks/pointStore'
 import type { CheckTarget } from '../../checks/targets'
 import { TREE_REMOVAL_LABEL } from '../../checks/TreeRemoval'
+import { fakePage, fakePages, type FakeNode } from '../../__tests__/fakePage'
 
 const doc = parseDxf(readFileSync(new URL('../../../samples/sample-block.dxf', import.meta.url), 'utf8'))
 const survey = buildSurvey(doc, guessRoles(analyzeLayers(doc)))
@@ -193,5 +196,47 @@ describe('the approval route', () => {
     expect(settings().councils).toEqual({})
     setCheckSettings({ frontEdge: 0 })
     expect(settings().frontEdge).toBe(0)
+  })
+})
+
+describe('Lot facts’ LEP height limit (shell-02)', () => {
+  fakePages()
+  /** What Review › Checks shows in Lot facts' LEP height limit box, opened, and typing in it. */
+  function heightBox(checks: Plan['checks']) {
+    act(() => usePlan.getState().load(sample(checks)))
+    const page = fakePage()
+    page.render(<ChecksTab />)
+    page.box.all().find(n => n.nodeName === 'BUTTON' && n.textContent.includes('Lot facts'))!.click()
+    const label = page.box.all().find(n => n.nodeName === 'LABEL' && n.textContent.startsWith('LEP height limit'))!
+    const input = label.all().find(n => n.nodeName === 'INPUT')! as FakeNode & { value: string }
+    const on = () => {
+      const key = Object.keys(input).find(k => k.startsWith('__reactProps$'))!
+      return (input as unknown as Record<string, { onFocus: () => void; onChange: (e: object) => void; onKeyDown: (e: object) => void }>)[key]
+    }
+    const type = (t: string) => {
+      act(() => on().onFocus())
+      act(() => on().onChange({ target: { value: t } }))
+      act(() => on().onKeyDown({ key: 'Enter', target: input }))
+    }
+    const shows = { value: input.value, placeholder: input.attributes.placeholder }
+    return { shows, type, unmount: page.unmount }
+  }
+
+  it('is empty until a limit is entered, with the council’s DCP figure in grey where it has one', () => {
+    const shown = (councils: Record<string, boolean>) => {
+      const box = heightBox({ pathway: 'da', battleAxe: false, councils })
+      box.unmount()
+      return box.shows
+    }
+    expect(shown({ wollongong: true })).toEqual({ value: '', placeholder: 'Not set (DCP 9 m)' })
+    // No council, or one whose DCP has no figure: never a 9 or a 0 nobody entered.
+    expect(shown({})).toEqual({ value: '', placeholder: 'Not set' })
+    expect(shown({ kiama: true })).toEqual({ value: '', placeholder: 'Not set' })
+  })
+
+  it('keeps the DCP’s own figure when it is typed in as the lot’s', () => {
+    const { type } = heightBox({ pathway: 'da', battleAxe: false, councils: { wollongong: true } })
+    type('9')
+    expect(settings().lepHeight).toBe(9)
   })
 })
