@@ -108,11 +108,13 @@ export function levelledThings(plan: Plan, earth: Earth | null): LevelledThing[]
   prep.platforms.forEach((p, i) => {
     if (!p.id) return
     const d = describe(plan, p.id, p.level)
+    // Earth dug and put back that the finished ground doesn't show (a pool's working room) is in both totals: its own too.
+    const extra = p.extra ?? 0
     const had = things.get(d.id)
     if (had) {
-      had.cut += cut[i]
-      had.fill += fill[i]
-    } else things.set(d.id, { ...d, cut: cut[i], fill: fill[i] })
+      had.cut += cut[i] + extra
+      had.fill += fill[i] + extra
+    } else things.set(d.id, { ...d, cut: cut[i] + extra, fill: fill[i] + extra })
   })
   const value = [...things.values()].sort((x, y) => ORDER.indexOf(x.kind) - ORDER.indexOf(y.kind))
   cache.set(earth, { plan, value })
