@@ -104,6 +104,7 @@ export async function purgeAccounts(env: Env, now: number): Promise<string[]> {
       env.DB.prepare('DELETE FROM blobs WHERE user_id = ?').bind(id),
       env.DB.prepare('DELETE FROM project_records WHERE user_id = ?').bind(id),
       env.DB.prepare('DELETE FROM share_comments WHERE user_id = ?').bind(id),
+      env.DB.prepare('DELETE FROM share_comments_deleted WHERE user_id = ?').bind(id),
       env.DB.prepare('DELETE FROM share_links WHERE user_id = ?').bind(id),
       env.DB.prepare('DELETE FROM projects WHERE user_id = ?').bind(id),
       env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),

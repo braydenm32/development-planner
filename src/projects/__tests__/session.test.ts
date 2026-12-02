@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { goToStep, guideKnown, loadGuide } from '../../firsthouse/store'
 import { keepFitInfo, readFitInfos } from '../../fitplan/fitInfo'
 import { keepPhoto, keptPhoto } from '../../map/groundPhoto'
 import { garageFloor } from '../../plan/__tests__/fixtures'
@@ -86,28 +87,30 @@ describe('a project deleted for good', () => {
   afterEach(() => vi.unstubAllGlobals())
   const info = { name: 'Acacia', source: 'A builder', scale: '1:100 at A3', area: 116 }
 
-  /** A project with an aerial photo, a plan view and a builder's plan kept in this browser beside it. */
+  /** A project with an aerial photo, a plan view, a builder's plan and a place in the first-house guide kept in this browser beside it. */
   async function withExtras() {
     const { id } = await projectActions.create({ survey: { fileName: 'a.dxf', dxfText: '', roles: {} } })
     await keepPhoto(id, 'placement', new Blob(['jpeg']))
     savePlanView(id, { cx: 4, cy: 5, k: 30 })
     keepFitInfo(id, info)
+    loadGuide(id)
+    goToStep(2)
     return id
   }
-  const kept = async (id: string) => ({ photo: !!(await keptPhoto(id, 'placement')), view: loadPlanView(id), fit: readFitInfos()[id] ?? null })
+  const kept = async (id: string) => ({ photo: !!(await keptPhoto(id, 'placement')), view: loadPlanView(id), fit: readFitInfos()[id] ?? null, guide: guideKnown(id) })
 
-  it('takes what this browser kept beside it: the photo of its lot, its plan view and its builder’s plan', async () => {
+  it('takes what this browser kept beside it: the photo of its lot, its plan view, its builder’s plan and its place in the guide', async () => {
     const m = new Map<string, string>()
     vi.stubGlobal('localStorage', { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) })
     await ensureProjects()
     const gone = await withExtras()
     const stays = await withExtras()
-    expect(await kept(gone)).toEqual({ photo: true, view: { cx: 4, cy: 5, k: 30 }, fit: info })
+    expect(await kept(gone)).toEqual({ photo: true, view: { cx: 4, cy: 5, k: 30 }, fit: info, guide: true })
     await projectActions.archive(gone)
     await projectActions.deleteForGood(gone)
-    // Before, all three were left behind.
-    expect(await kept(gone)).toEqual({ photo: false, view: null, fit: null })
-    expect(await kept(stays)).toEqual({ photo: true, view: { cx: 4, cy: 5, k: 30 }, fit: info })
+    // Before, all four were left behind.
+    expect(await kept(gone)).toEqual({ photo: false, view: null, fit: null, guide: false })
+    expect(await kept(stays)).toEqual({ photo: true, view: { cx: 4, cy: 5, k: 30 }, fit: info, guide: true })
   })
 
   it('takes it too when it was deleted on another device and cloud sync removes it here', async () => {
@@ -118,6 +121,6 @@ describe('a project deleted for good', () => {
     await projectActions.archive(id)
     await projectSync.landed([], [id])
     await new Promise(r => setTimeout(r, 20))
-    expect(await kept(id)).toEqual({ photo: false, view: null, fit: null })
+    expect(await kept(id)).toEqual({ photo: false, view: null, fit: null, guide: false })
   })
 })

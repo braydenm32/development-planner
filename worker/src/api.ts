@@ -5,7 +5,7 @@
 // never a cookie (./session.ts, ./appLink.ts), so a page elsewhere has nothing to borrow.
 
 import { account, canSave, deleteAccount, keepAccount } from './account'
-import { COMMENTER_HEADER, addComment, deleteComment, listComments, resolveComment, setLinkComments, sharedComments } from './comments'
+import { COMMENTER_HEADER, addComment, deleteComment, listComments, resolveComment, restoreComment, setLinkComments, sharedComments } from './comments'
 import { loginOptions, loginVerify, logout, newCode, passkeyOptions, passkeyVerify, recoverOptions, recoverVerify, signupOptions, signupState, signupVerify } from './auth'
 import { emailOn } from './email'
 import { emailAddConfirm, emailAddStart, emailRemove, emailSigninStart, emailSigninVerify } from './emailAuth'
@@ -90,7 +90,8 @@ const ROUTES: [method: string, path: RegExp, handler: Handler][] = [
   ['POST', /^\/api\/projects\/([^/]+)\/shares\/([^/]+)\/comments$/, toSave((env, req, user, now, [id, link]) => setLinkComments(env, req, user, id, link, now))],
   ['GET', /^\/api\/projects\/([^/]+)\/comments$/, withUser((env, _req, user, _now, [id]) => listComments(env, user, id))],
   ['POST', /^\/api\/projects\/([^/]+)\/comments\/([^/]+)\/resolve$/, toSave((env, req, user, now, [id, c]) => resolveComment(env, req, user, id, c, now))],
-  ['DELETE', /^\/api\/projects\/([^/]+)\/comments\/([^/]+)$/, withUser((env, _req, user, _now, [id, c]) => deleteComment(env, user, id, c))],
+  ['DELETE', /^\/api\/projects\/([^/]+)\/comments\/([^/]+)$/, withUser((env, _req, user, now, [id, c]) => deleteComment(env, user, id, c, now))],
+  ['POST', /^\/api\/projects\/([^/]+)\/comments\/([^/]+)\/restore$/, toSave((env, _req, user, now, [id, c]) => restoreComment(env, user, id, c, now))],
   // …and the viewer's, with the token only (in the X-BHP-Share header). GET only, but for a comment.
   ['GET', /^\/api\/shared$/, (env, req, now) => openShared(env, req, now)],
   ['GET', /^\/api\/shared\/blobs\/([^/]+)\/([^/]+)$/, (env, req, now, [hash, part]) => sharedBlob(env, req, hash, part, now)],

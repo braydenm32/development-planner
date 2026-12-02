@@ -10,7 +10,7 @@
 // site-extra-dxf; the first project to open without a site record takes them, once.
 
 import { delMany, get, getMany, keys, type UseStore } from 'idb-keyval'
-import { projectActions, projectsNow, registerRecordKind } from '../projects/session'
+import { projectActions, projectsNow, registerRecordKind, type Waiting } from '../projects/session'
 import { historyCanRestore } from '../projects/undoHistory'
 import type { VectorPage } from './pdfVector'
 import {
@@ -62,12 +62,18 @@ function apply(data: SiteData, files: SiteFiles) {
   historyCanRestore('site')
 }
 
-/** Save the waiting edit now, to the project it was made in (another may have opened since). */
-function flush(): Promise<void> {
+/** Take the edit waiting, if any, and stop its wait. */
+function take(): Waiting<SiteRecord> {
   clearTimeout(timer)
   const job = pending
   pending = null
-  return job ? saveData({ version: 1, data: job.data }, job.id) : Promise.resolve()
+  return job && { id: job.id, value: { version: 1, data: job.data } }
+}
+
+/** Save the waiting edit now, to the project it was made in (another may have opened since). */
+function flush(): Promise<void> {
+  const job = take()
+  return job ? saveData(job.value, job.id) : Promise.resolve()
 }
 
 /** Both records of the open project are in: let go of drawing files nothing can bring back. */
@@ -201,7 +207,8 @@ export function startSiteRecords() {
   if (started) return
   started = true
   saveFiles = registerRecordKind<SiteFiles>(SITE_FILES_KIND, loadFiles)
-  saveData = registerRecordKind<SiteRecord>(SITE_KIND, loadData)
+  // Leaving the page writes the edit waiting with everything else (session.ts leavePage).
+  saveData = registerRecordKind<SiteRecord>(SITE_KIND, loadData, { waiting: take })
 
   useSiteStore.subscribe((state, prev) => {
     if (applying || !state.loaded) return
@@ -218,12 +225,5 @@ export function startSiteRecords() {
       timer = setTimeout(() => void flush(), SAVE_DELAY)
     }
   })
-
-  if (typeof window !== 'undefined') {
-    window.addEventListener('pagehide', () => void flush())
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') void flush()
-    })
-  }
 }
 

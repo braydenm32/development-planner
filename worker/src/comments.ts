@@ -9,9 +9,9 @@
 // own comments again and nobody else can. A comment is plain text, kept as sent: the app shows
 // it as text, never as markup.
 //
-// The owner's side, signed in: the project's comments (from links that are on), Resolve and
-// Delete, and each link's setting. Nothing of another account is ever read or changed: every
-// statement names the account it works on.
+// The owner's side, signed in: the project's comments (from links that are on), Resolve, Delete
+// (with Undo for a few minutes), and each link's setting. Nothing of another account is ever read
+// or changed: every statement names the account it works on.
 //
 // Limits, for a public app on the free plan: a comment is up to 500 characters and a name up to
 // 40, with no control characters; an address can send a few a minute, a link takes so many a
@@ -74,6 +74,8 @@ interface CommentRow {
   resolved: number | null
 }
 const COLUMNS = 'id, link_id, floor, x, y, text, name, created, resolved'
+/** Every column of a comment, for the copy a Delete keeps so its Undo can put it back as it was. */
+const ALL_COLUMNS = 'id, link_id, user_id, project_id, floor, x, y, text, name, created, resolved, viewer_hash'
 
 /** A comment as a viewer gets it: whether it is theirs and whether it was resolved, nothing about who else wrote it. */
 const viewerOut = (r: CommentRow, mine: boolean) => ({ id: r.id, floor: r.floor, x: r.x, y: r.y, text: r.text, name: r.name, created: r.created, resolved: r.resolved !== null, mine })
@@ -217,13 +219,42 @@ export async function resolveComment(env: Env, req: Request, user: string, rawId
   return json({ comment: ownerOut(row) })
 }
 
-/** Delete a comment for good. */
-export async function deleteComment(env: Env, user: string, rawId: string, rawComment: string): Promise<Response> {
+/**
+ * Delete a comment: it goes at once, for the owner and for everyone with the link. A copy is kept
+ * for as long as Undo lasts (UNDO_MS), so the toast's Undo can put it back (restoreComment).
+ */
+export async function deleteComment(env: Env, user: string, rawId: string, rawComment: string, now: number): Promise<Response> {
   const id = checkId(rawId)
   const cid = commentId(rawComment)
-  const res = await env.DB.prepare('DELETE FROM share_comments WHERE id = ? AND user_id = ? AND project_id = ?').bind(cid, user, id).run()
+  const which = 'id = ? AND user_id = ? AND project_id = ?'
+  const [, res] = await env.DB.batch([
+    env.DB.prepare(`INSERT OR REPLACE INTO share_comments_deleted (${ALL_COLUMNS}, deleted) SELECT ${ALL_COLUMNS}, ? FROM share_comments WHERE ${which}`).bind(now, cid, user, id),
+    env.DB.prepare(`DELETE FROM share_comments WHERE ${which}`).bind(cid, user, id),
+  ])
   if (!res.meta.changes) throw notFound()
   return json({ ok: true })
+}
+
+/**
+ * Undo a Delete, within a few minutes of it: the comment comes back as it was (its words, name,
+ * spot, link, time, whether it was resolved, and its writer, who sees it as theirs again). It
+ * counts towards its link's limit again even if the link filled up meanwhile: it was there before.
+ */
+export async function restoreComment(env: Env, user: string, rawId: string, rawComment: string, now: number): Promise<Response> {
+  const id = checkId(rawId)
+  const cid = commentId(rawComment)
+  const kept = 'id = ? AND user_id = ? AND project_id = ? AND deleted >= ?'
+  const [back] = await env.DB.batch([
+    env.DB.prepare(`INSERT INTO share_comments (${ALL_COLUMNS}) SELECT ${ALL_COLUMNS} FROM share_comments_deleted WHERE ${kept}`).bind(cid, user, id, now - UNDO_MS),
+    env.DB.prepare(`DELETE FROM share_comments_deleted WHERE ${kept}`).bind(cid, user, id, now - UNDO_MS),
+  ])
+  if (!back.meta.changes) {
+    const old = await env.DB.prepare('SELECT 1 AS n FROM share_comments_deleted WHERE id = ? AND user_id = ? AND project_id = ?').bind(cid, user, id).first()
+    if (old) throw new HttpError(409, 'too-late', 'That comment was deleted a while ago and can’t come back.')
+    throw notFound()
+  }
+  const row = await env.DB.prepare(`SELECT ${COLUMNS} FROM share_comments WHERE id = ?`).bind(cid).first<CommentRow>()
+  return json({ comment: ownerOut(row!) })
 }
 
 /** Change a link's comments setting: off, each person's own, or everyone's. Only a link that works now. */
@@ -247,9 +278,13 @@ export async function setLinkComments(env: Env, req: Request, user: string, rawI
 
 /**
  * Delete the comments of links turned off for longer than Undo allows (deleting a project turns
- * its links off, so its comments go too). The Worker's hourly trigger runs it. Returns how many went.
+ * its links off, so its comments go too), and the copies of deleted comments whose Undo has
+ * passed. The Worker's hourly trigger runs it. Returns how many went.
  */
 export async function tidyComments(env: Env, now: number): Promise<number> {
-  const res = await env.DB.prepare('DELETE FROM share_comments WHERE link_id IN (SELECT token_hash FROM share_links WHERE revoked IS NOT NULL AND revoked < ?)').bind(now - UNDO_MS).run()
-  return res.meta.changes
+  const [off, deleted] = await env.DB.batch([
+    env.DB.prepare('DELETE FROM share_comments WHERE link_id IN (SELECT token_hash FROM share_links WHERE revoked IS NOT NULL AND revoked < ?)').bind(now - UNDO_MS),
+    env.DB.prepare('DELETE FROM share_comments_deleted WHERE deleted < ?').bind(now - UNDO_MS),
+  ])
+  return off.meta.changes + deleted.meta.changes
 }
