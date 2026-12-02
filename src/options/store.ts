@@ -38,9 +38,6 @@ const get = useOptions.getState
 
 const saveRecord = registerRecordKind<OptionsRecord>(OPTIONS_KIND, value => set({ rec: normalizeOptions(value) ?? singleOption() }))
 
-/** Whether the project has ever had a second option (the Options tab says so in its first words). */
-export const hasSeveral = (rec: OptionsRecord) => rec.items.length > 1
-
 async function busy<T>(fn: () => Promise<T>): Promise<T | undefined> {
   if (get().busy) return undefined
   set({ busy: true })
