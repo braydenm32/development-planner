@@ -6,7 +6,7 @@ import { analyzeLayers, buildSurvey, guessRoles } from '../../lib/survey'
 import { buildTerrain, Heightfield } from '../../lib/terrain'
 import { plane, planeSurvey } from '../../lib/__tests__/fixtures'
 import { planarFaces, roomShape, wallPolygons } from '../geometry'
-import { earthworksOf, FLOOR_STRUCTURE, houseWalls, toSite, type Plan, type Wall } from '../model'
+import { earthworksOf, emptyPlan, FLOOR_STRUCTURE, houseWalls, toSite, type Plan, type Wall } from '../model'
 import { addLevelAbove } from '../ops'
 import { benchRing, earthworksPlatforms, housePadRL, retainingBenches } from '../platforms'
 import {
@@ -49,7 +49,7 @@ import {
 import { benchNote, retainingTypes, sideLabel } from '../../components/retainingWords'
 import { usePlan } from '../store'
 import { earthFrom, earthInputs } from '../useEarthworks'
-import { garageFloor } from './fixtures'
+import { box, garageFloor } from './fixtures'
 import { earthworksBarriers, highSideBearing } from './helpers'
 
 // A retaining wall 0.9 m north of the open area slab, across the back of the block.
@@ -188,6 +188,55 @@ describe('retaining walls told what to hold', () => {
     // Along a contour of level ground there is no uphill side.
     const flat = new Heightfield(terrain.grid.x0, terrain.grid.y0, terrain.grid.cell, terrain.grid.nx, terrain.grid.ny, new Float32Array(terrain.grid.z.length).fill(84))
     expect(uphillSide(up, plan, survey.origin, flat)).toBeNull()
+  })
+
+  describe('on a gentle slope, beside a house pad filled above or dug below the ground there', () => {
+    // A made-up block rising 1 in 25 to the north: across a wall's own 200 mm that reads as level,
+    // a metre off each face it doesn't (uphillSide). A 10 × 8 m house on it at x 20..30, y 20..28,
+    // its pad set to stand `pad`.
+    const cell = 0.5
+    const n = 101
+    const z = new Float32Array(n * n)
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) z[j * n + i] = 80 + (j * cell) / 25
+    const ground = new Heightfield(0, 0, cell, n, n, z)
+    const origin: Vec2 = [0, 0]
+    const onPad = (pad: number): Plan => {
+      const plan: Plan = { ...emptyPlan({ e: 20, n: 20, rotation: 0, ffl: 0 }), walls: box('level_ground', 'h', 0, 0, 10, 8) }
+      return { ...plan, placement: { ...plan.placement, ffl: pad - housePadRL(plan) } }
+    }
+    // Both drawn west to east, a metre clear of the house: uphill (north) is on their left.
+    const north: Wall = { id: 'rn', level: 'level_ground', a: [-1, 9.2], b: [11, 9.2], thickness: 0.2, kind: 'retaining' }
+    const south: Wall = { id: 'rs', level: 'level_ground', a: [-1, -1.2], b: [11, -1.2], thickness: 0.2, kind: 'retaining' }
+    // The natural ground at each wall.
+    const atNorth = 80 + (20 + 9.2) / 25
+    const atSouth = 80 + (20 - 1.2) / 25
+
+    it('holds up a pad filled 0.3 m above the ground on the uphill side: the house side', () => {
+      const plan = onPad(atNorth + 0.3)
+      expect(retainingProfile(north, plan, origin, ground).high).toBeNull()
+      expect(uphillSide(north, plan, origin, ground)).toBe('left')
+      expect(houseGap(north, plan, 'right')).not.toBeNull()
+      // It used to be the uphill side, away from the house, leaving the pad's fill unheld.
+      const r = retainDefaults(north, plan, origin, ground)
+      expect(r).toMatchObject({ high: 'right', highLevel: 'pad' })
+      expect(r.highBench).toBeCloseTo(9.2 - 0.1 - (8 + 0.135), 2)
+    })
+
+    it('holds back the ground beyond a pad dug 0.3 m below it on the downhill side: the side away from the house', () => {
+      const plan = onPad(atSouth - 0.3)
+      expect(retainingProfile(south, plan, origin, ground).high).toBeNull()
+      expect(uphillSide(south, plan, origin, ground)).toBe('left')
+      expect(houseGap(south, plan, 'left')).not.toBeNull()
+      // It used to be the uphill side, the house's, with the pad lower than the ground in front.
+      const r = retainDefaults(south, plan, origin, ground)
+      expect(r).toMatchObject({ high: 'right', lowLevel: 'pad' })
+      expect(r.lowBench).toBeCloseTo(-0.135 - (-1.2 + 0.1), 2)
+    })
+
+    it('goes by the slope where the pad is level with the ground at the wall', () => {
+      expect(retainDefaults(north, onPad(atNorth), origin, ground).high).toBe('left')
+      expect(retainDefaults(south, onPad(atSouth), origin, ground).high).toBe('left')
+    })
   })
 
   it('makes level ground beside the wall on each side with a level, square off its face', () => {
