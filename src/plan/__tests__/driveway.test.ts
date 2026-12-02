@@ -3,7 +3,7 @@ import { driveEnds, driveVerdict, gradeText, type Surface } from '../../lib/drap
 import { evaluateEarthworks, prepareEarthworks } from '../../lib/earthworks'
 import type { Vec2 } from '../../lib/geom'
 import { Heightfield } from '../../lib/terrain'
-import { driveDesign, driveEndPoints, driveGround, driveLevelsOf, drivewayPlatforms, garageSlab, MAX_DRIVE_GRADE, nearestKerbPoint, nearSpotLevels } from '../driveway'
+import { driveDesign, driveEndPoints, driveGround, driveLevelsOf, drivewayPlatforms, garageLevel, garageSlab, MAX_DRIVE_GRADE, nearestKerbPoint, nearSpotLevels } from '../driveway'
 import { earthworksOf, emptyPlan, type Area, type DriveLevels, type Plan } from '../model'
 import { addRoom, addWall } from '../ops'
 import { earthworksPlatforms } from '../platforms'
@@ -199,6 +199,25 @@ describe('driveway built to its own levels', () => {
   it('names the slab it takes', () => {
     expect(garageSlab(site(undefined, 'Double carport').plan).name).toBe('Double carport slab')
     expect(garageSlab(site(undefined, 'Living').plan)).toEqual({ rl: 84, name: 'Ground floor slab' })
+  })
+
+  it('on a split level, the garage slab is the floor the garage is on, not the lowest wing', () => {
+    // A lower wing 2 m down, with nothing built on it yet, and no room called Garage: the garage
+    // is where the garage door is. (The drive used to be built down to the wing's floor, 2 m under
+    // the garage, and its cut wrapped round the garage walls.)
+    const base = site(undefined, 'Living').plan
+    const split: Plan = { ...base, levels: [...base.levels, { id: 'level_wing', name: 'Living wing', elevation: -2, height: 2.7 }] }
+    const wall = split.walls[0]
+    const door: Plan = { ...split, rooms: [], openings: [{ id: 'g', wall: wall.id, kind: 'garage', offset: 3, width: 4.8, height: 2.1, sill: 0, flipHinge: false, flipSwing: false }] }
+    expect(garageLevel(door)).toBe(L)
+    expect(garageSlab(door)).toEqual({ rl: 84, name: `${split.levels.find(l => l.id === L)!.name} slab` })
+    // With no door either, it is the lowest level that has house walls.
+    expect(garageLevel({ ...split, rooms: [] })).toBe(L)
+    expect(garageSlab({ ...split, rooms: [] }).rl).toBe(84)
+    // A room called Garage still has the first say, whatever level it is on.
+    expect(garageSlab({ ...door, rooms: [{ id: 'r', level: 'level_wing', name: 'Garage', at: [5, 4] }] })).toEqual({ rl: 82, name: 'Garage slab' })
+    // One level, as before: the ground floor's.
+    expect(garageSlab(site(undefined, 'Living').plan).name).toBe('Ground floor slab')
   })
 })
 

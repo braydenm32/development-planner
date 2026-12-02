@@ -14,7 +14,7 @@ import { checkSettingsOf } from '../checks/councils'
 import { accessHandle, drivePath, pathGrade, pathLength, pointAlong } from './drivePath'
 import { floorTypeInfo, levelBuildsAs, roomFloorType } from './floorTypes'
 import { buildingOutline, planarFaces } from './geometry'
-import { areaKind, earthworksOf, floorRL, houseWalls, pointOnWall, sortedLevels, toSite, type Area, type DriveLevels, type Plan } from './model'
+import { areaKind, earthworksOf, floorRL, houseWalls, isRetaining, levelById, pointOnWall, sortedLevels, toSite, type Area, type DriveLevels, type Plan } from './model'
 import { roomIsGarage } from './roomTypes'
 
 export { MAX_DRIVE_GRADE }
@@ -344,17 +344,38 @@ function squareToEnds(poly: Vec2[], d: Vec2): Vec2 | null {
   return (out[0] * d[0] + out[1] * d[1]) / l < Math.cos((2 * Math.PI) / 180) ? out : null
 }
 
-/** The garage's slab: the floor of the level the garage (by its type, or a room called Garage) is on, or the ground floor's. */
-export function garageSlab(plan: Plan): { rl: number; name: string } {
-  const garage = plan.rooms.find(roomIsGarage)
-  return garage ? { rl: floorRL(plan, garage.level), name: `${garage.name} slab` } : { rl: floorRL(plan), name: 'Ground floor slab' }
+/**
+ * The level the garage is on: the room that is a garage (by its type, or called Garage); with none
+ * named yet, the level of the wall a garage door is in; with no door either, the lowest level that
+ * has house walls. Only then the lowest level of all: on a split level that can be a wing metres
+ * below the garage, and a drive built down to its floor cuts a trench beside the garage.
+ */
+export function garageLevel(plan: Plan): string | undefined {
+  const room = plan.rooms.find(roomIsGarage) ?? plan.rooms.find(r => /garage|carport/i.test(r.name))
+  if (room) return room.level
+  const door = plan.openings.find(o => o.kind === 'garage')
+  const doorWall = door && plan.walls.find(w => w.id === door.wall)
+  if (doorWall) return doorWall.level
+  const levels = sortedLevels(plan)
+  return (levels.find(l => plan.walls.some(w => w.level === l.id && !isRetaining(w))) ?? levels[0])?.id
 }
 
-/** Whether the garage's floor is a slab on a levelled pad: the room called Garage's, or the lowest level's. */
+/** The garage's slab: the floor of the level the garage is on (garageLevel). */
+export function garageSlab(plan: Plan): { rl: number; name: string } {
+  const garage = plan.rooms.find(roomIsGarage)
+  if (garage) return { rl: floorRL(plan, garage.level), name: `${garage.name} slab` }
+  const id = garageLevel(plan)
+  const level = id !== undefined ? levelById(plan, id) : undefined
+  // One floor, or the lowest: "Ground floor slab", as before. Another level is named, so the panel says which floor it means.
+  const lowest = sortedLevels(plan)[0]
+  return { rl: floorRL(plan, id), name: level && lowest && level.id !== lowest.id ? `${level.name} slab` : 'Ground floor slab' }
+}
+
+/** Whether the garage's floor is a slab on a levelled pad: the room called Garage's, or its level's. */
 function garageOnPad(plan: Plan): boolean {
   const garage = plan.rooms.find(r => /garage|carport/i.test(r.name))
-  const lowest = sortedLevels(plan)[0]
-  const type = garage ? roomFloorType(plan, garage) : lowest ? levelBuildsAs(plan, lowest.id) : 'framed'
+  const id = garageLevel(plan)
+  const type = garage ? roomFloorType(plan, garage) : id !== undefined ? levelBuildsAs(plan, id) : 'framed'
   return type !== 'framed' && floorTypeInfo(type).ground === 'pad'
 }
 
