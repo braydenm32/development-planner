@@ -127,11 +127,6 @@ export function sideBearing(w: Pick<Wall, 'a' | 'b'>, side: Side, plan: Plan): n
   return ((Math.atan2(e, no) * 180) / Math.PI + 360) % 360
 }
 
-/** Compass bearing (degrees from north) of the side holding back the higher ground, or null when level. */
-export function highSideBearing(p: RetainingProfile, plan: Plan): number | null {
-  return p.high ? sideBearing(p.wall, p.high, plan) : null
-}
-
 /** The most the wall stands above the lower ground beside it: the face seen from the low side (m). */
 export function exposedHeight(p: RetainingProfile): number {
   let h = 0

@@ -7,13 +7,13 @@ import { bearingName, buildTerrain } from '../../lib/terrain'
 import { garageFloor } from '../../plan/__tests__/fixtures'
 import { normalizePlan, type Plan } from '../../plan/model'
 import { addRoof } from '../../plan/ops'
+import { edgeFacing } from '../../plan/streetSide'
 import { levelOutlines, roofGeometry } from '../../plan/roof'
 import { stormwaterOf } from '../model'
 import {
   boundaryEdges,
   boundaryLowPoint,
   downpipeSpots,
-  edgeFacing,
   fallReport,
   KERB_MAX_FLOW,
   litresFromRain,
@@ -146,7 +146,7 @@ describe('the fall of the sample block', () => {
   })
 
   it('drains to the street by gravity when the street is the low side', () => {
-    const low = edgeFacing(survey.boundary, terrain.stats.fallBearing)!
+    const low = edgeFacing(survey.boundary, terrain.stats.fallBearing)
     const r = fallReport(plan, survey, terrain, { edge: low, from: 'set' })
     expect(r.verdict).toBe('street')
     expect(r.house).not.toBeNull()
@@ -162,7 +162,7 @@ describe('the fall of the sample block', () => {
     const edges = boundaryEdges(survey.boundary)
     const low = boundaryLowPoint(survey.boundary, terrain.grid)!
     // The side facing the other way from the fall.
-    const high = edgeFacing(survey.boundary, (terrain.stats.fallBearing + 180) % 360)!
+    const high = edgeFacing(survey.boundary, (terrain.stats.fallBearing + 180) % 360)
     expect(high).not.toBe(low.edge)
     const r = fallReport(plan, survey, terrain, { edge: high, from: 'set' })
     expect(r.verdict).toBe('away')

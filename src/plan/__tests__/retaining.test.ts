@@ -8,13 +8,12 @@ import { plane, planeSurvey } from '../../lib/__tests__/fixtures'
 import { planarFaces, roomShape, wallPolygons } from '../geometry'
 import { earthworksOf, FLOOR_STRUCTURE, houseWalls, toSite, type Plan, type Wall } from '../model'
 import { addLevelAbove } from '../ops'
-import { benchRing, earthworksBarriers, earthworksPlatforms, housePadRL, retainingBenches } from '../platforms'
+import { benchRing, earthworksPlatforms, housePadRL, retainingBenches } from '../platforms'
 import {
   ENGINEER_HEIGHT,
   exposedHeight,
   heightNote,
   highestOn,
-  highSideBearing,
   houseCaps,
   houseGap,
   insideHouse,
@@ -51,6 +50,7 @@ import { benchNote, retainingTypes, sideLabel } from '../../components/retaining
 import { usePlan } from '../store'
 import { earthFrom, earthInputs } from '../useEarthworks'
 import { garageFloor } from './fixtures'
+import { earthworksBarriers, highSideBearing } from './helpers'
 
 // A retaining wall 0.9 m north of the open area slab, across the back of the block.
 const backWall: Wall = { id: 'rw', level: 'level_ground', a: [-1, 17], b: [10, 17], thickness: 0.2, kind: 'retaining' }

@@ -375,11 +375,6 @@ export function piersGroundNote(ew: Earthworks): string {
   return `A floor on piers leaves the ground as it is, except where it's less than ${Math.round(ew.subfloor * 1000)} mm under the floor framing; that ground is cut back to leave room underneath.`
 }
 
-/** Retaining walls, as lines in the survey's local frame that cut and fill stops at. */
-export function earthworksBarriers(plan: Plan, origin: Vec2): Barrier[] {
-  return plan.walls.filter(isRetaining).map(w => [toSite(w.a, plan.placement, origin), toSite(w.b, plan.placement, origin)])
-}
-
 /** Retaining walls' footprints in the survey's local frame, so the 3D ground keeps each wall's step inside it. */
 export function retainingStrips(plan: Plan, origin: Vec2): WallStrip[] {
   return plan.walls.filter(isRetaining).map(w => ({ a: toSite(w.a, plan.placement, origin), b: toSite(w.b, plan.placement, origin), half: w.thickness / 2 }))

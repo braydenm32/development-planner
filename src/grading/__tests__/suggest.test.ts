@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { ENGINEER_HEIGHT } from '../../checks/engineer'
 import { prepareEarthworks, type Barrier, type Platform } from '../../lib/earthworks'
 import type { Vec2 } from '../../lib/geom'
 import { Heightfield } from '../../lib/terrain'
-import { ENGINEER_OVER, SUGGEST_RULES, suggestWalls, TALL_BATTER, WIDE_BATTER, WORKS_CLEARANCE, type SuggestInput } from '../suggest'
+import { SUGGEST_RULES, suggestWalls, TALL_BATTER, WIDE_BATTER, WORKS_CLEARANCE, type SuggestInput } from '../suggest'
 
 /** A 40 m square block on a 0.25 m grid with ground level z(x, y); its west side is edge 3. */
 function block(z: (x: number, y: number) => number = () => 10) {
@@ -86,7 +87,7 @@ describe('retaining wall suggestions', () => {
     expect((s[0].a[0] + s[0].b[0]) / 2).toBeLessThan(1.6)
     expect(Math.abs(s[0].b[1] - s[0].a[1])).toBeGreaterThan(9)
     expect(s[0].height).toBeCloseTo(1, 1)
-    expect(s[0].engineer).toBe(s[0].height > ENGINEER_OVER)
+    expect(s[0].engineer).toBe(s[0].height > ENGINEER_HEIGHT)
   })
 
   it('suggests one where a batter comes within the clearance of a side or rear boundary, but not the front', () => {
