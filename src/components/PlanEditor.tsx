@@ -2572,6 +2572,12 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       e.preventDefault()
       return
     }
+    // Esc during a press and drag that draws: the run ends below, as it would anyway, and letting go starts no new one.
+    if (e.key === 'Escape' && drag.current?.type === 'draw') {
+      drag.current = null
+      setDragKind(null)
+      escaped.current = true
+    }
     // A drag holding the plan keeps it: an edit key's change would be lost on the next move, and the undo history scrambled.
     if (usePlan.getState().gestureStart && editsPlan(e)) {
       e.preventDefault()
