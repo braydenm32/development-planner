@@ -12,6 +12,7 @@ import { centroidOf, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { levelBuildsAs, roomFloorType, type FloorTypeId } from './floorTypes'
 import { faceAround, levelsBeside, offsetPolygon, planarFaces, type Face } from './geometry'
 import { levelSummaries } from './keyNumbers'
+import { AREA_STEP } from './areaLevel'
 import { areaKind, areaTopRL, floorRL, isRetaining, levelById, toSite, type AreaKind, type Opening, type Plan, type Roof, type Wall } from './model'
 import type { Heightfield } from '../lib/terrain'
 import type { RetainingProfile } from './retaining'
@@ -500,9 +501,10 @@ export function designQuantities(
   const ground = onGround.length ? groundFloors(plan, onGround) : null
   const uppers = summaries.filter(s => s.gross.area > 0 && !onGround.includes(s))
 
-  // A slab area under an upper level's outline is that level's floor, poured on the ground (a
-  // split level's way before each level had a floor type), not an outdoor slab and not a framed
-  // floor. A level given a floor type of its own is counted above instead.
+  // A slab area under an upper level's outline, with its top at that level's floor, is that
+  // level's floor, poured on the ground (a split level's way before each level had a floor type),
+  // not an outdoor slab and not a framed floor. A level given a floor type of its own is counted
+  // above instead. A slab lower down (an alfresco under a first floor's overhang) stays outdoors.
   const slabUnder = { ...counted(), names: [] as string[], areas: [] as string[] }
   const claimed = new Set<string>()
   // Levels whose whole floor is such a slab: built on the ground too, for the steps between levels.
@@ -514,6 +516,7 @@ export function designQuantities(
       if (areaKind(a) !== 'slab' || claimed.has(a.id) || a.pts.length < 3) continue
       const c = centroidOf(a.pts)
       if (!s.gross.outlines.some(o => pointInPolygon(c[0], c[1], o))) continue
+      if (Math.abs(areaTopRL(plan, a) - floorRL(plan, s.level.id)) > AREA_STEP + 1e-6) continue
       claimed.add(a.id)
       covered += Math.abs(signedArea(a.pts))
       slabUnder.count++
