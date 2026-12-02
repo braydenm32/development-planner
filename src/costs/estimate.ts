@@ -8,6 +8,7 @@
 import { floorTypeInfo, type FloorTypeId } from '../plan/floorTypes'
 import { WET_ROOMS, type DesignQuantities } from '../plan/quantities'
 import { BULKING, looseVolume, SLEEPER_MAX_RETAINED } from '../plan/builderDefaults'
+import { offSite } from '../plan/topsoil'
 import { contribution, DA_FEE_YEAR, daFee, LSL, longServiceLevy, NO_FEE_CONTEXT, type FeeContext } from './govFees'
 import type { CostsData, Quote, Who } from './model'
 import { BALUSTRADE_OVER } from '../plan/quantities'
@@ -285,9 +286,14 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   const landFill = land?.fill ?? 0
   const moved = !!e || landCut + landFill >= 0.05
   const net = (e?.net ?? 0) + landCut - landFill
+  // Topsoil comes off the disturbed ground first (CE-14): stockpiled to spread back, or carted away.
+  // Carted away, it takes the place of as much spare earth on the trucks, and what that leaves
+  // short is brought in (../plan/topsoil.ts offSite).
+  const soil = e?.topsoil ?? null
+  const trucked = offSite(net, soil)
   // Fill comes from the site's own cut as far as that goes, placed and compacted at the fill rate;
   // only the rest is brought in, at the import rate, which already has placing and compacting in it.
-  const imported = moved && net <= -0.05 ? -net : 0
+  const imported = trucked.bringIn
   add('fill', 'fill', e ? Math.max(0, e.fill - imported) : 0, {
     label: 'Fill from the site, placed and compacted',
     from: imported > 0 ? 'Fill, less what’s brought in, from Design › Ground' : 'From Design › Ground',
@@ -302,8 +308,6 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   const landFromSite = Math.max(0, landFill - Math.max(0, imported - (e?.fill ?? 0)))
   if (landFromSite >= 0.05)
     add('land-fill', 'fill', landFromSite, { label: 'Fill under paths and steps, placed and compacted', from: 'The landscaping, from Design › Ground › Levelling', dp: 1, at: 'design/ground/levelling' })
-  // Topsoil comes off the disturbed ground first (CE-14): stockpiled to spread back, or carted away.
-  const soil = e?.topsoil ?? null
   if (soil && soil.volume >= 0.05)
     add('topsoil', 'topsoil', soil.area, {
       label: `Strip ${Math.round(soil.depth * 1000)} mm of topsoil, ${soil.away ? 'to cart away' : 'kept on site to spread back'}`,
@@ -313,17 +317,23 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       at: 'design/ground/levelling',
     })
   // Spare earth goes on the trucks loose: dug earth bulks up (BULKING), so it's priced at that volume.
-  const leftOver = moved && net >= 0.05 ? net : 0
-  const away = leftOver + (soil?.away ? soil.volume : 0)
+  const { leftOver, away } = trucked
   if (moved && away >= 0.05)
     add('spoil', 'spoil', looseVolume(away), {
       label: 'Take away spare earth (loose)',
-      from: `${[leftOver > 0 && `cut less fill, ${leftOver.toFixed(1)} m³`, soil?.away && `topsoil, ${soil.volume.toFixed(1)} m³`].filter(Boolean).join(', and ').replace(/^./, c => c.toUpperCase())} in the ground, bulked up by ${Math.round((BULKING - 1) * 100)}% once dug`,
+      from: `${[leftOver > 0 && `cut less fill${soil?.away ? ' and topsoil' : ''}, ${leftOver.toFixed(1)} m³`, soil?.away && `topsoil, ${soil.volume.toFixed(1)} m³`].filter(Boolean).join(', and ').replace(/^./, c => c.toUpperCase())} in the ground, bulked up by ${Math.round((BULKING - 1) * 100)}% once dug`,
       dp: 1,
       target: { kind: 'cut' },
       at: 'design/ground/levelling',
     })
-  if (imported > 0) add('import', 'import', imported, { label: 'Bring in fill, placed and compacted', from: 'Fill less cut, from Design › Ground', dp: 1, target: { kind: 'fill' }, at: 'design/ground/levelling' })
+  if (imported > 0)
+    add('import', 'import', imported, {
+      label: 'Bring in fill, placed and compacted',
+      from: soil?.away ? `Fill and the ${soil.volume.toFixed(1)} m³ of topsoil carted away, less cut, from Design › Ground` : 'Fill less cut, from Design › Ground',
+      dp: 1,
+      target: { kind: 'fill' },
+      at: 'design/ground/levelling',
+    })
   for (const kind of ['sleeper', 'block'] as const) {
     const r = q.retaining[kind]
     if (!r.count) continue

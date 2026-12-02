@@ -12,7 +12,7 @@
 //    would (the rule: wider than WIDE_BATTER).
 // Neighbouring edge nodes with the same finding are joined into one straight wall along the edge.
 
-import { ENGINEER_HEIGHT, needsEngineer } from '../checks/engineer'
+import { needsEngineer } from '../checks/engineer'
 import { crosses, type Barrier, type PreparedEarthworks, type PreparedPlatform } from '../lib/earthworks'
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { bearingName } from '../lib/terrain'
@@ -32,8 +32,6 @@ export const WIDE_BATTER = 3
 export const MIN_WALL_HEIGHT = 0.15
 /** Nor shorter than this (m). */
 export const MIN_WALL_LENGTH = 1
-/** Over this, a retaining wall needs a professional engineer's certificate: the app's one figure (src/checks/engineer.ts) (m). */
-export const ENGINEER_OVER = ENGINEER_HEIGHT
 /** Levelled ground within this of the batter's level takes the batter in, rather than blocking it (m). */
 const ABSORB = 0.3
 /** The furthest a batter is walked (m). */

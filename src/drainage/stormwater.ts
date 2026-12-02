@@ -211,27 +211,6 @@ export function boundaryEdges(boundary: Vec2[]): BoundaryEdge[] {
   })
 }
 
-/**
- * The side of the block that faces a bearing: the longest side within 60° of it, weighted the
- * way the 3D view's Street view picks its side (see streetBearing in src/phone/camera.ts).
- */
-export function edgeFacing(boundary: Vec2[], bearing: number): number | null {
-  let best: number | null = null
-  let score = 0
-  for (const e of boundaryEdges(boundary)) {
-    if (e.length < 1e-6) continue
-    const d = (((e.outBearing - bearing) % 360) + 540) % 360 - 180
-    const c = Math.cos((d * Math.PI) / 180)
-    if (c <= 0.5) continue
-    const s = e.length * c * c
-    if (s > score) {
-      score = s
-      best = e.index
-    }
-  }
-  return best
-}
-
 /** Where the street side came from: only ever the plan's own setting. */
 export type StreetFrom = 'set'
 

@@ -224,18 +224,6 @@ function depths(grid: Heightfield, rl: number): { up: Float64Array; down: Float6
   return { up, down }
 }
 
-/**
- * Everywhere the floor is at least `k` steps above the natural ground (`above[k]`) or below
- * it (`below[k]`), as rings in the site frame to fill even-odd. `above[0]` is all the
- * ground lower than the floor, and `below[0]` all the ground higher than it.
- */
-export function groundLayers(grid: Heightfield, rl: number, step = BAND_STEP): { above: Vec2[][][]; below: Vec2[][][] } {
-  const { up, down } = depths(grid, rl)
-  const site = (rings: Vec2[][]) => rings.map(r => r.map(([u, v]): Vec2 => [grid.x0 + u * grid.cell, grid.y0 + v * grid.cell]))
-  const layers = (vals: Float64Array) => Array.from({ length: BANDS }, (_, k) => site(superlevel(vals, grid.nx, grid.ny, k * step).rings))
-  return { above: layers(up), below: layers(down) }
-}
-
 export interface GroundOverlay {
   /** The floor RL it was worked out for. */
   rl: number

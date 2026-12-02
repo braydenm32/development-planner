@@ -127,11 +127,6 @@ export function sideBearing(w: Pick<Wall, 'a' | 'b'>, side: Side, plan: Plan): n
   return ((Math.atan2(e, no) * 180) / Math.PI + 360) % 360
 }
 
-/** Compass bearing (degrees from north) of the side holding back the higher ground, or null when level. */
-export function highSideBearing(p: RetainingProfile, plan: Plan): number | null {
-  return p.high ? sideBearing(p.wall, p.high, plan) : null
-}
-
 /** The most the wall stands above the lower ground beside it: the face seen from the low side (m). */
 export function exposedHeight(p: RetainingProfile): number {
   let h = 0
@@ -439,7 +434,8 @@ export function uphillSide(w: Pick<Wall, 'a' | 'b' | 'thickness'>, plan: Plan, o
 
 /**
  * What a new retaining wall holds, before it's asked: the side whose natural ground is higher (or `high`),
- * read at its faces and, on a gentler slope, a metre off them (uphillSide).
+ * read at its faces and, on a gentler slope, a metre off them (uphillSide), unless the house pad beside
+ * it stands above or below the ground there.
  * When the house is on the other side, that side is cut to the house pad out to the house; when the
  * house is on the earth side and its pad stands above the open side, the wall holds up the pad,
  * levelled out to the house. The house and its pad are those of the level the wall is beside: for
@@ -453,14 +449,18 @@ export function retainDefaults(w: Wall, plan: Plan, origin: Vec2, natural: Heigh
   const gap = { left: houseGap(w, plan, 'left', rings), right: houseGap(w, plan, 'right', rings) }
   const pad = housePadRL(plan, wl)
   if (!high) {
-    const up = prof.high ?? uphillSide(w, plan, origin, natural)
-    if (up) high = up
+    if (prof.high) high = prof.high
     else {
-      // On level ground: the house's side holds back where its pad is filled up above the ground
-      // here, otherwise the side away from the house.
+      // Gentler than about 1 in 10: beside the house, its pad decides first. The house's side holds
+      // back where its pad is filled up above the ground here, the side away from it where the pad
+      // is dug down below it. Otherwise (the pad about level with the ground, or no house beside the
+      // wall) the side the ground rises to a metre off its faces, and on level ground the side away
+      // from the house.
       const house: Side | null = gap.left !== null && (gap.right === null || gap.left <= gap.right) ? 'left' : gap.right !== null ? 'right' : null
       const ground = prof.samples.reduce((t, x) => t + (x.left + x.right) / 2, 0) / prof.samples.length
-      high = house ? (pad > ground + 0.05 ? house : otherSide(house)) : 'left'
+      if (house && pad > ground + 0.05) high = house
+      else if (house && pad < ground - 0.05) high = otherSide(house)
+      else high = uphillSide(w, plan, origin, natural) ?? (house ? otherSide(house) : 'left')
     }
   }
   const low = otherSide(high)

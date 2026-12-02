@@ -310,7 +310,7 @@ export function useEarthAway(terrain: Terrain | null): Earth | null {
   return terrain && shown.terrain === terrain ? shown.earth : null
 }
 
-/** Outside React: the same. */
+/** Outside React: the same. Only the tests use it, but it reads this file's own store, so it stays here. */
 export function earthShownNow(terrain: Terrain | null): Earth | null {
   const shown = useShown.getState()
   return terrain && shown.terrain === terrain ? shown.earth : null
