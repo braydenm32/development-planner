@@ -1,7 +1,7 @@
 // The project menu at the right of the top bar: the projects home, the project's name and
 // survey, and its files. Rendered from the menu config.
 
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, type KeyboardEvent } from 'react'
 import { CloudMenuItem } from '../cloud/CloudCard'
 import { LocalSaveLine } from '../cloud/LocalSave'
 import { TextField } from '../components/fields'
@@ -36,7 +36,8 @@ export function ProjectMenu({ open, onOpenChange, focusItem, run }: Props) {
 
   // Tab stays in the menu, Esc closes it wherever focus is, and focus goes back to its button (src/nav/useModal.ts).
   useModal(pop, open, () => onOpenChange(false), { focus: 'none', returnTo: button })
-  // Focus the asked-for item, or the first, when the menu opens; close on a click outside.
+  // Focus the asked-for item, or the first, when the menu opens: only then, so a rename that redraws
+  // the frame (a new onOpenChange) leaves the focus in the name box rather than on the first item.
   useEffect(() => {
     if (!open) return
     const el = pop.current
@@ -44,12 +45,17 @@ export function ProjectMenu({ open, onOpenChange, focusItem, run }: Props) {
     const focusable = target?.matches('button, input') ? target : target?.querySelector<HTMLElement>('input, button')
     focusable?.focus()
     if (focusItem) target?.classList.add('flash')
+  }, [open, focusItem])
+  // Close on a click outside: one listener while the menu is open, not one per redraw.
+  const close = useEffectEvent(() => onOpenChange(false))
+  useEffect(() => {
+    if (!open) return
     const away = (e: PointerEvent) => {
-      if (!el?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) onOpenChange(false)
+      if (!pop.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) close()
     }
     window.addEventListener('pointerdown', away)
     return () => window.removeEventListener('pointerdown', away)
-  }, [open, focusItem, onOpenChange])
+  }, [open])
 
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
