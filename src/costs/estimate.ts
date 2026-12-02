@@ -11,6 +11,8 @@ import { BULKING, looseVolume, SLEEPER_MAX_RETAINED } from '../plan/builderDefau
 import { contribution, DA_FEE_YEAR, daFee, LSL, longServiceLevy, NO_FEE_CONTEXT, type FeeContext } from './govFees'
 import type { CostsData, Quote, Who } from './model'
 import { BALUSTRADE_OVER } from '../plan/quantities'
+import { tradeOf, type Component } from './buildup'
+import { priceFor, priceInfo, type TradeId } from './prices'
 import { CHOICE_GROUPS, CHOICES, choiceRate, finishFactor, finishGuide, finishLevel, GROUPS, HOUSE_GROUPS, MASONRY_CHOICE, RANGE, rateInfo, STAIR_FULL_FLIGHT, STAIR_LEAST_RISE, WORKS_GROUPS, type ChoiceGroup, type FinishLevel, type GroupId, type RateId, type Unit } from './rates'
 
 /** What a line measures, to point out on the plan. */
@@ -61,6 +63,15 @@ export interface CostLine {
   link?: { label: string; at: string } | null
   /** A share of other lines (margin, contingency): it can't be quoted. */
   computed: boolean
+  /**
+   * Built up from what it is made of (src/costs/buildup): its components, which add up to its
+   * estimate. Its rate is then the estimate over the quantity, and its materials share theirs.
+   */
+  parts?: Component[]
+  /** The trade that builds it up, where one does (its prices are in More › Rates under it). */
+  trade?: TradeId
+  /** A trade would build it up, but the project changed its flat rate: that rate is used instead. */
+  ownRate?: boolean
 }
 
 export interface CostGroup {
@@ -194,8 +205,27 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     o: { label?: string; from: string; dp?: number; target?: Target | null; at?: string | null; missing?: string | null; link?: CostLine['link'] },
   ) => {
     const info = rateInfo(rateId)
-    const rate = rateFor(data, rateId) * (info.finish ? finish : 1)
-    const est = qty * rate
+    let rate = rateFor(data, rateId) * (info.finish ? finish : 1)
+    let est = qty * rate
+    let share: number = info.materials
+    // Built up from what it is made of, where a trade does it and has something to count; a flat
+    // rate the project changed itself wins.
+    const trade = tradeOf(rateId)
+    const takeoff = trade ? q.takeoff?.[trade.id] : null
+    let built: Pick<CostLine, 'parts' | 'trade' | 'ownRate'> = {}
+    if (trade && takeoff != null && qty > 0) {
+      if (data.rates[rateId] !== undefined) built = { trade: trade.id, ownRate: true }
+      else {
+        const price = (pid: string) => priceFor(data, pid) * (priceInfo(pid)?.finish ? finish : 1)
+        const parts = trade.build({ line: id, rate: rateId, qty, choices: data.choices, price }, takeoff)
+        if (parts?.length) {
+          est = parts.reduce((t, c) => t + c.amount, 0)
+          rate = est / qty
+          share = est > 0 ? parts.filter(c => c.kind === 'materials').reduce((t, c) => t + c.amount, 0) / est : info.materials
+          built = { parts, trade: trade.id }
+        }
+      }
+    }
     const quote = data.quotes[id] ?? null
     const amount = quote ? quote.amount : est
     lines.push({
@@ -211,14 +241,15 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       estimate: est,
       quote,
       amount,
-      share: info.materials,
-      materials: amount * info.materials,
-      labour: amount * (1 - info.materials),
+      share,
+      materials: amount * share,
+      labour: amount * (1 - share),
       target: o.target ?? null,
       at: o.at ?? null,
       missing: o.missing ?? null,
       ...(o.link ? { link: o.link } : {}),
       computed: false,
+      ...built,
     })
   }
   // A quote for a whole group goes on its lines that have no quote of their own, each its share by its estimate.

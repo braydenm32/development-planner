@@ -10,7 +10,9 @@
 
 import { CAVEAT_LINE } from '../legal/caveat'
 import { areaById, TAB_PARTS } from '../nav/menu'
+import type { Component } from './buildup'
 import type { CostLine, Estimate } from './estimate'
+import { priceUnitText } from './prices'
 import { CHOICES, FINISH_GUIDE_SOURCE, finishGuide, NOT_COUNTED, type Unit } from './rates'
 
 const commas = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
@@ -47,6 +49,21 @@ export function qtyText(l: Pick<CostLine, 'qty' | 'unit' | 'dp'>): string {
   if (l.unit === 'each') return `${n} each`
   if (l.unit === 'room') return `${n} ${l.qty === 1 ? 'room' : 'rooms'}`
   return `${n} ${l.unit}`
+}
+
+/** A component's quantity: "12.34 thousand", "3 each", "$4,567 of materials" for a share. */
+export function partQty(c: Pick<Component, 'qty' | 'unit'>): string {
+  if (c.unit === 'share') return `${money(c.qty)} of materials`
+  const n = c.unit === 'each' ? String(Math.round(c.qty * 100) / 100) : c.qty < 10 ? c.qty.toFixed(2) : c.qty.toFixed(1)
+  return `${n} ${c.unit === 'thousand' ? 'thousand' : c.unit === 'bag' ? (c.qty === 1 ? 'bag' : 'bags') : c.unit}`
+}
+
+/** A component's price: "$1,725 a thousand", "$0.45 each", "$3.50/m²", "5%". */
+export function partPrice(c: Pick<Component, 'price' | 'unit'>): string {
+  if (c.unit === 'share') return `${Number((c.price * 100).toFixed(1))}%`
+  const m = c.price < 100 && Math.round(c.price) !== c.price ? `$${c.price.toFixed(2)}` : money(c.price)
+  const u = priceUnitText(c.unit)
+  return u.startsWith('/') ? `${m}${u}` : `${m} ${u}`
 }
 
 /** A quote's date, as "8 Nov 2026". */
@@ -131,7 +148,7 @@ export function estimateCsv(e: Estimate, name: string, asAt: string): string {
   const head = ['Group', 'Item', 'Where the quantity comes from', 'Quantity', 'Unit', 'Rate ($)', 'Estimate ($)', 'Quote ($)', 'Quote from', 'Amount ($)', ...(ob ? ['Materials and fees ($)', 'Labour ($)'] : [])]
   const rows: (string | number)[][] = [head]
   for (const g of e.groups) {
-    for (const l of g.lines)
+    for (const l of g.lines) {
       rows.push([
         g.label,
         l.label,
@@ -145,6 +162,23 @@ export function estimateCsv(e: Estimate, name: string, asAt: string): string {
         dollars(l.amount),
         ...(ob ? [dollars(l.materials), dollars(l.labour)] : []),
       ])
+      // What a built-up line is made of, a row each under it: quantity, unit and price, its amount
+      // in words, and the money columns left empty so they still add up to the lines and totals.
+      for (const c of l.parts ?? [])
+        rows.push([
+          g.label,
+          `– ${c.label}`,
+          `Part of the line above, ${c.kind}: ${money(c.amount)}`,
+          c.unit === 'share' ? dollars(c.qty) : String(Math.round(c.qty * 100) / 100),
+          c.unit === 'share' ? '$ of materials' : c.unit,
+          c.unit === 'share' ? partPrice(c) : String(Math.round(c.price * 100) / 100),
+          '',
+          '',
+          '',
+          '',
+          ...(ob ? ['', ''] : []),
+        ])
+    }
     rows.push([g.label, `${g.label} total`, '', '', '', '', '', '', '', dollars(g.total), ...(ob ? ['', ''] : [])])
   }
   const blank = head.map(() => '')

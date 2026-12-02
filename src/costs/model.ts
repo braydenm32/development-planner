@@ -2,6 +2,7 @@
 // ones, and quotes. Kept with the project as its `costs` record (src/costs/persist.ts), in the
 // project file and in cloud saves, and never in a share link.
 
+import { isPriceId, priceInfo } from './prices'
 import { CHOICE_GROUPS, CHOICES, CONTINGENCY, DEFAULT_CHOICES, isRateId, MARGIN, STAIR_OLD_RISE, type Choices, type RateId } from './rates'
 
 /** The project record that keeps them. */
@@ -31,6 +32,11 @@ export interface CostsData {
   margin: number
   /** Quotes, by the line they replace. */
   quotes: Record<string, Quote>
+  /**
+   * Prices changed from the starting price, by id (src/costs/prices.ts), for the lines built up from
+   * what they are made of. Missing while none is changed, so older projects read as they were.
+   */
+  prices?: Record<string, number>
 }
 
 export const emptyCosts = (): CostsData => ({ version: 1, who: 'builder', choices: { ...DEFAULT_CHOICES }, rates: {}, contingency: CONTINGENCY, margin: MARGIN, quotes: {} })
@@ -60,6 +66,14 @@ export function normalizeCosts(raw: unknown): CostsData {
     const old = money(rates.stairs, 1e7)
     if (old !== null && out.rates['stairs-rise'] === undefined) out.rates['stairs-rise'] = Math.round(old / STAIR_OLD_RISE / 50) * 50
   }
+  if (d.prices && typeof d.prices === 'object') {
+    const prices: Record<string, number> = {}
+    for (const [k, v] of Object.entries(d.prices as Record<string, unknown>)) {
+      const n = money(v, priceInfo(k)?.unit === 'share' ? 1 : 1e7)
+      if (isPriceId(k) && n !== null) prices[k] = n
+    }
+    if (Object.keys(prices).length) out.prices = prices
+  }
   out.contingency = share(d.contingency, CONTINGENCY)
   out.margin = share(d.margin, MARGIN)
   if (d.quotes && typeof d.quotes === 'object')
@@ -74,7 +88,7 @@ export function normalizeCosts(raw: unknown): CostsData {
 /** In a few words, what a project's costs hold beyond the starting point: "2 quotes, 1 changed rate". */
 export function costsSummary(d: CostsData): string {
   const n = (c: number, one: string) => (c ? `${c} ${one}${c === 1 ? '' : 's'}` : null)
-  const parts = [n(Object.keys(d.quotes).length, 'quote'), n(Object.keys(d.rates).length, 'changed rate'), d.who === 'owner' ? 'built by the owner' : null].filter(Boolean)
+  const parts = [n(Object.keys(d.quotes).length, 'quote'), n(Object.keys(d.rates).length, 'changed rate'), n(Object.keys(d.prices ?? {}).length, 'changed price'), d.who === 'owner' ? 'built by the owner' : null].filter(Boolean)
   return parts.length ? parts.join(', ') : 'Material choices'
 }
 

@@ -1331,3 +1331,61 @@ div.ce-guide {
 .app-shell.phone .ce-rate-link {
   min-height: 44px;
 }
+
+/* A built-up line: "What it's made of" opens its components under it, a little in from the line. */
+.ce-made-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  text-align: left;
+}
+
+.ce-made-fold svg {
+  transition: transform 0.15s;
+}
+
+.ce-made-fold[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+.ce-own-rate {
+  display: block;
+  color: var(--warn-ink);
+  font-size: 12px;
+}
+
+.ce-parts {
+  margin: 0 0 8px 4px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line-soft);
+}
+
+.ce-ln-main.ce-part {
+  padding: 3px 0;
+  font-size: 12.5px;
+  cursor: auto;
+}
+
+.ce-part .ce-what small {
+  font-size: 11px;
+}
+
+/* Printed, the estimate keeps one row per line. */
+@media print {
+  .ce-parts,
+  .ce-made-fold {
+    display: none;
+  }
+}
+
+.app-shell.phone .ce-ln-main.ce-part {
+  min-height: 0;
+  padding: 4px 0;
+  font-size: 14px;
+}
+
+.app-shell.phone .ce-made-fold {
+  min-height: 32px;
+  font-size: 14px;
+}

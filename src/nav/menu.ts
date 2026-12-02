@@ -785,8 +785,8 @@ export const AREAS: Area[] = [
         report: true,
         subtitle: 'What the design would cost to build, from its own quantities.',
         shows: ['cost'],
-        keywords: ['cost', 'estimate', 'budget', 'total', 'per m2', 'square metre', 'owner-builder', 'builder', 'labour', 'contingency', 'csv', 'spreadsheet', 'range', 'finish', 'guide', 'basic', 'high end', 'incomplete', 'margin', 'subtotal', 'DA fee', 'council fees', 'long service levy', 'section 7.12', 'contributions', 'preliminaries', 'all in', 'house only', 'cross-check', 'custom built', 'not in the quantities', 'floor not a budget', 'no bathroom', 'no kitchen', 'change rates', 'edit rate'],
-        features: ['cost-incomplete', 'cost-estimate', 'cost-line-source', 'cost-range', 'cost-finish-guide', 'cost-bridge', 'cost-who-builds', 'cost-owner-builder-split', 'cost-quote-add', 'cost-plan-highlight', 'cost-csv', 'cost-summary', 'cost-gov-fees', 'cost-materials-fold', 'cost-masonry-walls', 'cost-rate-links', 'cost-implied-walls-said'],
+        keywords: ['cost', 'estimate', 'budget', 'total', 'per m2', 'square metre', 'owner-builder', 'builder', 'labour', 'contingency', 'csv', 'spreadsheet', 'range', 'finish', 'guide', 'basic', 'high end', 'incomplete', 'margin', 'subtotal', 'DA fee', 'council fees', 'long service levy', 'section 7.12', 'contributions', 'preliminaries', 'all in', 'house only', 'cross-check', 'custom built', 'not in the quantities', 'floor not a budget', 'no bathroom', 'no kitchen', 'change rates', 'edit rate', 'what it’s made of', 'bill of materials', 'materials list', 'bricks', 'how many bricks'],
+        features: ['cost-incomplete', 'cost-estimate', 'cost-line-source', 'cost-range', 'cost-finish-guide', 'cost-bridge', 'cost-who-builds', 'cost-owner-builder-split', 'cost-quote-add', 'cost-plan-highlight', 'cost-csv', 'cost-summary', 'cost-gov-fees', 'cost-materials-fold', 'cost-masonry-walls', 'cost-rate-links', 'cost-implied-walls-said', 'cost-buildup', 'cost-own-rate'],
       },
       {
         id: 'materials',
@@ -832,8 +832,8 @@ export const AREAS: Area[] = [
           id: 'cost-rates',
           label: 'Rates',
           icon: 'sliders',
-          keywords: ['rate', 'price per m2', 'starting rate', 'reset', 'contingency', 'margin', 'allowance', 'fees', 'changed', 'show only changed'],
-          features: ['cost-rates', 'cost-reset-rate', 'cost-allowances', 'cost-rates-changed'],
+          keywords: ['rate', 'price per m2', 'starting rate', 'reset', 'contingency', 'margin', 'allowance', 'fees', 'changed', 'show only changed', 'prices', 'starting price', 'brick price', 'labour price'],
+          features: ['cost-rates', 'cost-reset-rate', 'cost-allowances', 'cost-rates-changed', 'cost-prices'],
         },
         {
           id: 'cost-about',
