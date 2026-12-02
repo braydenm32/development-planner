@@ -6,7 +6,7 @@ import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, vi } from 'vitest'
 
-class FakeNode {
+export class FakeNode {
   childNodes: FakeNode[] = []
   parentNode: FakeNode | null = null
   nodeValue: string | null = null
@@ -48,6 +48,9 @@ class FakeNode {
     c.parentNode = this
     return c
   }
+  contains(n: FakeNode | null): boolean {
+    return n === this || this.childNodes.some(c => c.contains(n))
+  }
   removeChild(c: FakeNode) {
     this.childNodes = this.childNodes.filter(x => x !== c)
     c.parentNode = null
@@ -73,7 +76,7 @@ export function fakePages() {
   })
 }
 
-/** A page with one root, to render into, read the text of and unmount. */
+/** A page with one root, to render into, read the text of and unmount; `box` holds what is rendered. */
 export function fakePage() {
   const doc = Object.assign(new FakeNode(9, '#document', null), {
     defaultView: {} as object,
@@ -85,6 +88,7 @@ export function fakePage() {
   const root = createRoot(box as unknown as Element)
   roots.push(root)
   return {
+    box,
     render: (ui: ReactNode) => act(() => root.render(ui)),
     unmount: () => act(() => root.unmount()),
     text: () => box.textContent,
