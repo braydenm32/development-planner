@@ -211,9 +211,6 @@ export function boundaryEdges(boundary: Vec2[]): BoundaryEdge[] {
   })
 }
 
-/** Where the street side came from: only ever the plan's own setting. */
-export type StreetFrom = 'set'
-
 /**
  * Which side of the block the street is on: the plan's street side (set under Site › Block or
  * Review › Checks › Lot facts), the same one the driveway's crossing uses. Null until it is
@@ -221,11 +218,11 @@ export type StreetFrom = 'set'
  * It used to be taken as the low side, which could be a different side from the one the driveway
  * ran to.
  */
-export function streetEdgeOf(plan: Plan, survey: Survey): { edge: number; from: StreetFrom } | null {
+export function streetEdgeOf(plan: Plan, survey: Survey): { edge: number } | null {
   const b = survey.boundary
   if (b.length < 3) return null
   const front = frontEdgeOf(plan, b)
-  return front === undefined ? null : { edge: front, from: 'set' }
+  return front === undefined ? null : { edge: front }
 }
 
 export interface GroundPoint {
@@ -273,7 +270,7 @@ export interface FallReport {
   /** Where the water leaves the house: the ground floor corner nearest the side it heads for. */
   house: GroundPoint | null
   /** The street side and the point on it the water would reach. */
-  street: (GroundPoint & { edge: number; name: string; from: StreetFrom }) | null
+  street: (GroundPoint & { edge: number; name: string }) | null
   /** The lowest ground along the boundary. */
   low: (GroundPoint & { edge: number; name: string }) | null
   verdict: Verdict
@@ -304,7 +301,7 @@ const nearest = (pts: Vec2[], e: BoundaryEdge): { from: Vec2; to: Vec2; dist: nu
  * gravity. Otherwise the block falls away from the street, and the path runs to the low point
  * of the boundary instead, where an easement through a downhill neighbour or a pump is needed.
  */
-export function fallReport(plan: Plan, survey: Survey, terrain: Terrain, street: { edge: number; from: StreetFrom } | null): FallReport {
+export function fallReport(plan: Plan, survey: Survey, terrain: Terrain, street: { edge: number } | null): FallReport {
   const grid = terrain.grid
   const edges = boundaryEdges(survey.boundary)
   const at = (p: Vec2): GroundPoint => ({ p, rl: grid.sample(p[0], p[1]) })
@@ -316,7 +313,7 @@ export function fallReport(plan: Plan, survey: Survey, terrain: Terrain, street:
   if (!corners.length) {
     const s = street ? edges[street.edge] : null
     const mid: Vec2 | null = s ? [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2] : null
-    return { ...base, house: null, street: s && mid ? { ...at(mid), edge: s.index, name: s.name, from: street!.from } : null, verdict: 'no-house', fall: null, run: null, path: [] }
+    return { ...base, house: null, street: s && mid ? { ...at(mid), edge: s.index, name: s.name } : null, verdict: 'no-house', fall: null, run: null, path: [] }
   }
   if (!street) {
     // No street side known: the water can only be shown heading for the low point.
@@ -327,7 +324,7 @@ export function fallReport(plan: Plan, survey: Survey, terrain: Terrain, street:
   const s = edges[street.edge]
   const toStreet = nearest(corners, s)!
   const house = at(toStreet.from)
-  const streetPoint = { ...at(toStreet.to), edge: s.index, name: s.name, from: street.from }
+  const streetPoint = { ...at(toStreet.to), edge: s.index, name: s.name }
   if (streetPoint.rl < house.rl) {
     return { ...base, house, street: streetPoint, verdict: 'street', fall: house.rl - streetPoint.rl, run: toStreet.dist, path: [house.p, streetPoint.p] }
   }
