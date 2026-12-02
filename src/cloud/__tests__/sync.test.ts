@@ -480,4 +480,27 @@ describe('deleting', () => {
     await a.settle()
     expect(await createCloudProjectStore(a.api).list()).toEqual([])
   })
+
+  it('tries a lost delete again at the archived revision, and doesn’t bring the project back', async () => {
+    const w = await world()
+    // The delete after the archive commit (from revision 2) is lost once.
+    let losses = 1
+    const a = await device(w, { lose: c => c.kind === 'delete' && c.base === 2 && losses-- > 0 })
+    const p = await a.app.create({ name: 'Quick' })
+    await a.settle()
+    w.online.on = false
+    await a.app.save(p.id, { meta: { archived: true }, touch: false })
+    await a.app.remove(p.id)
+    await a.settle()
+    w.online.on = true
+    await a.sync.syncNow()
+    await a.settle()
+    await a.sync.syncNow()
+    await a.settle()
+    expect(await a.local.list()).toEqual([])
+    expect(a.notices).toEqual([])
+    expect((await createCloudProjectStore(a.api).remotes()).map(r => ({ id: r.id, deleted: !!r.deleted }))).toEqual([{ id: p.id, deleted: true }])
+    // The lost one was sent again from revision 2.
+    expect(losses).toBe(-1)
+  })
 })

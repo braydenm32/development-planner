@@ -255,6 +255,9 @@ export function createSync(d: SyncDeps) {
         if (e.code === 'not-archived' && r.revision === base) {
           // Archived here, but that never reached the cloud: archive it there, then delete.
           const archived = await cloud.put(id, base, { ...metaOf(r), archived: true }, {})
+          // Noted now, so if the delete is lost a retry deletes at this revision, rather than take
+          // this device's own archive for another device's change.
+          await setM(id, { cloudRevision: archived.revision, localRevision: -1, hashes: hashesOf(archived) })
           await cloud.deleteAt(id, archived.revision)
         } else {
           // Changed on another device since this one last saw it: bring it back rather than lose that.
