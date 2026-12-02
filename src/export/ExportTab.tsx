@@ -7,7 +7,7 @@ import { DesktopFolders } from '../desktop/DesktopPanel'
 import { Waiting } from '../shell/tabs/Waiting'
 import { useLoaded } from '../shell/useSite'
 import { sortedLevels } from '../plan/model'
-import { dxfText, saveDxf, saveModel, savePicture, saveScheduleCsv, scheduleRows, type ModelFormat } from './files'
+import { saveDxf, saveModel, savePicture, saveScheduleCsv, scheduleRows, type ModelFormat } from './files'
 import { openingLayer, wallLayer } from './planDxf'
 
 const mm = (m: number) => Math.round(m * 1000)
@@ -37,8 +37,7 @@ export function ExportTab() {
   const dxf = () => {
     setDxfError(null)
     try {
-      // Written first, so a plan that can't be drawn says so instead of saving an empty file.
-      dxfText({ plan: d.plan, survey: d.survey, terrain: d.terrain, earth: d.earth })
+      // A plan that can't be drawn throws before anything is saved, and says so here.
       toastDownloaded(saveDxf({ plan: d.plan, survey: d.survey, terrain: d.terrain, earth: d.earth }))
     } catch (err) {
       setDxfError((err as Error).message || 'The DXF could not be written.')
