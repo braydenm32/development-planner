@@ -159,6 +159,20 @@ describe('changes of grade', () => {
     // Plain first, the engineer's word after it (HO-22).
     expect(r.value).toMatch(/16\.7% hump \(summit\) at the garage/)
   })
+  it('reads a change of grade split between two samples as one, with room for its transition on either side', () => {
+    // Level for 1.25 m from the garage, 0.25 m at 1 in 10, then 1 in 5: one 20% hump, read point
+    // by point as two 10% ones (which passed). Its 3 m transition wants 1.5 m on the garage side.
+    const along = Array.from({ length: 41 }, (_, k) => {
+      const x = k * 0.25
+      return { x, z: x <= 1.25 ? 46 : x <= 1.5 ? 46 - (x - 1.25) * 0.1 : 45.975 - (x - 1.5) * 0.2 }
+    })
+    const r = row(rows(line({ along })), 'drive-transitions')
+    expect(r.status).toBe('fail')
+    expect(r.value).toMatch(/^Too sharp, needs easing \(transitions\): a 20% hump \(summit\) 8\.6 m in from the boundary/)
+    // The 0.25 m between the two samples is part of it: 1.5 − 0.125 m on the 1.25 m level stretch.
+    expect(r.note).toMatch(/No room to ease them: the stretch 9\.4 m in from the boundary is 1\.3 m long and its transitions need 1\.4 m/)
+  })
+
   it('fails when the drive is too short to fit its transitions', () => {
     // Level, then 2 m at 1 in 3, then level to the boundary: 33% changes 2 m apart need 3 m each.
     const along = Array.from({ length: 33 }, (_, k) => {
@@ -197,6 +211,8 @@ describe('turning in', () => {
     expect(r.status).toBe('warn')
     expect(r.value).toBe('Check with the designer')
     expect(r.note).toMatch(/Not checked here: .*swept path row/)
+    // The same ordinary car as the swept path's row, B85 car can drive in (it used to say 4.9 × 1.9 m here).
+    expect(r.limit).toMatch(/^An ordinary car \(4\.91 × 1\.87 m\) can turn in/)
   })
   it('can be ticked as checked while it can only say "check with the designer", and the tick is about where the drive runs', () => {
     const r = row(rows(line()), 'drive-turn')

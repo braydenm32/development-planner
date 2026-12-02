@@ -57,6 +57,8 @@ export interface DriveLine {
   beyondSurvey?: { level: boolean }
   /** The finished ground down the centreline from the garage end (x = 0) to the boundary, or to the drive's street end when it doesn't reach. */
   along: { x: number; z: number }[]
+  /** The finished ground's grid cell (m): a sharp change of grade between two of its points reads as two smaller ones a cell apart. */
+  cell?: number
   /** The drive's own level at its garage end (the garage's slab, or typed); null when it follows the ground, so the step to the floor isn't known. */
   floor: number | null
   /** The natural ground at the boundary crossing, from a real survey (null on rough state data or with no crossing). */
@@ -187,6 +189,7 @@ function driveLine(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[], groun
     edge: why ? null : edge,
     why,
     along,
+    cell: ground.finished.cell,
     floor,
     natural: crossing && opts.natural ? opts.natural(crossing) : null,
     width,
@@ -324,6 +327,7 @@ function bentLine(plan: Plan, area: Area, ends: DriveEndPoints & { path: Vec2[] 
     edge,
     why,
     along,
+    cell: ground.finished.cell,
     floor,
     // The survey's level at the crossing, when the survey reaches it.
     natural: crossing && opts.natural && onSurvey(crossing) ? opts.natural(crossing) : null,
@@ -502,13 +506,18 @@ export interface GradeBreak {
   /** The grades either side, garage side first. */
   before: number
   after: number
+  /** One change of grade the ground's grid spread over a few points: the chainages of the first and last of them. */
+  span?: { from: number; to: number }
 }
 
 /**
  * The changes of grade from the garage floor (level) to the boundary, where the drive meets the
- * footpath: the ones the design sets. The layback and gutter are the council's own.
+ * footpath: the ones the design sets. The layback and gutter are the council's own. Changes of
+ * the same kind no more than `merge` (m) from the first to the last are one change: the ground
+ * is read off a grid, which spreads a sharp change over a cell (pass a cell and a sample step).
+ * A transition eased over a couple of metres stays as its own changes.
  */
-export function gradeBreaks(p: DriveProfile): GradeBreak[] {
+export function gradeBreaks(p: DriveProfile, merge = 0): GradeBreak[] {
   const segs = segmentsOf(p.points)
   const out: GradeBreak[] = []
   let before = 0
@@ -516,7 +525,17 @@ export function gradeBreaks(p: DriveProfile): GradeBreak[] {
   for (const s of segs) {
     if (x > p.boundary + 1e-6) break
     const d = s.grade - before
-    if (Math.abs(d) > 0.005) out.push({ x, mark: p.points.find(q => Math.abs(q.x - x) < 1e-6)?.mark, change: Math.abs(d), kind: d < 0 ? 'summit' : 'sag', before, after: s.grade })
+    if (Math.abs(d) > 0.005) {
+      const b: GradeBreak = { x, mark: p.points.find(q => Math.abs(q.x - x) < 1e-6)?.mark, change: Math.abs(d), kind: d < 0 ? 'summit' : 'sag', before, after: s.grade }
+      const last = out[out.length - 1]
+      const from = last ? (last.span?.from ?? last.x) : 0
+      if (last && last.kind === b.kind && x - from <= merge + 1e-6) {
+        // At the middle of the changes, weighted by each: where the grades either side meet.
+        const change = last.change + b.change
+        const mark = last.mark ?? b.mark
+        out[out.length - 1] = { x: (last.x * last.change + x * b.change) / change, ...(mark ? { mark } : {}), change, kind: b.kind, before: last.before, after: b.after, span: { from, to: x } }
+      } else out.push(b)
+    }
     before = s.grade
     x = s.x1
   }
@@ -615,7 +634,7 @@ export function scrapeAlong(p: DriveProfile, car: ClearanceTemplate, roadFall: n
 // ---------------------------------------------------------------------------
 // A car turning in from the road
 
-/** A design car for turning: its size, and the turning circle its outer front corner sweeps (m). */
+/** A design car for turning: its size, and the turning circle its outer front tyre runs on (m). */
 export interface TurningCar {
   length: number
   width: number
@@ -649,10 +668,12 @@ export interface TurnIn {
  */
 export function turnIn(car: TurningCar, opening: { kerbHalf: number; boundaryHalf: number; footpath: number }, gap = 0.5): TurnIn {
   const w = car.width / 2
-  // The outer front corner sweeps the turning circle: (R + w)² + (L + F)² = (circle / 2)².
+  // The outer front tyre runs on the turning circle (kerb to kerb, as minRadius in ./swept.ts
+  // reads it), 150 mm in from the body's side: (R + w − 0.15)² + L² = (circle / 2)².
   const reach = car.wheelbase + car.front
-  const outer = car.circle / 2
-  const axle = Math.sqrt(Math.max(outer ** 2 - reach ** 2, 0)) - w
+  const axle = Math.sqrt(Math.max((car.circle / 2) ** 2 - car.wheelbase ** 2, 0)) - (w - 0.15)
+  // The body's outer front corner swings wider than the tyre.
+  const outer = Math.hypot(axle + w, reach)
   const rIn = axle - w
   // The turn's centre is `yc` in from the kerb line (negative: out in the road). Starting on the near side caps it.
   let yc = rIn - gap
