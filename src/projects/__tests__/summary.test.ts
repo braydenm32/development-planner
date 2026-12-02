@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import { META_MAX } from '../../../worker/src/projects'
+import type { Vec2 } from '../../lib/geom'
 import { planeSurvey } from '../../lib/__tests__/fixtures'
 import { parseDxf } from '../../lib/dxf'
 import { analyzeLayers, buildSurvey, guessRoles } from '../../lib/survey'
 import { buildTerrain } from '../../lib/terrain'
 import { garageFloor } from '../../plan/__tests__/fixtures'
 import { buildingOutline, planarFaces } from '../../plan/geometry'
-import { floorRL, type Plan } from '../../plan/model'
+import { floorRL, type Plan, type Wall } from '../../plan/model'
 import { addLevelAbove } from '../../plan/ops'
 import { ARCHIVED_PROJECTS, formatHash, NEW_PROJECT, parseHash, PROJECTS, resumeRoute } from '../../nav/route'
 import { projectNumbers, projectThumbnail, totalFloorArea } from '../summary'
@@ -72,6 +74,36 @@ describe('the card thumbnail', () => {
     expect(t.house.match(/M/g)).toHaveLength(1)
     // Small enough to sit in the project index.
     expect(JSON.stringify(t).length).toBeLessThan(2000)
+  })
+
+  it('keeps a project’s summary well inside what the cloud takes, even for a made-up extreme', () => {
+    // A 200 m × 150 m block whose north side follows a winding creek in 4,000 points.
+    const boundary: Vec2[] = [
+      [0, 0],
+      [200, 0],
+    ]
+    for (let i = 0; i <= 4000; i++) boundary.push([200 - i / 20, 150 + 3 * Math.sin(i * 0.9) + 2 * Math.sin(i * 0.37) + 1.5 * Math.cos(i * 2.3)])
+    // A four-storey house, each floor 30 m × 24 m with every side stepped 60 times: 1,920 outside walls.
+    const step = (i: number) => (i % 2) * 0.6
+    const floor = (level: string): Wall[] => {
+      const pts: Vec2[] = []
+      for (let i = 0; i < 60; i++) pts.push([i * 0.5, step(i)], [(i + 1) * 0.5, step(i)])
+      for (let i = 0; i < 60; i++) pts.push([30 + step(i), i * 0.4], [30 + step(i), (i + 1) * 0.4])
+      for (let i = 0; i < 60; i++) pts.push([30 - i * 0.5, 24 + step(i)], [30 - (i + 1) * 0.5, 24 + step(i)])
+      for (let i = 0; i < 60; i++) pts.push([step(i), 24 - i * 0.4], [step(i), 24 - (i + 1) * 0.4])
+      const ring = pts.filter((p, i) => i === 0 || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1])
+      return ring.map((a, i) => ({ id: `${level}_${i}`, level, a, b: ring[(i + 1) % ring.length], thickness: 0.3, kind: 'external' }))
+    }
+    const levels = [0, 1, 2, 3].map(l => ({ id: `level_${l}`, name: `Level ${l}`, elevation: l * 3, height: 2.7 }))
+    const plan: Plan = { ...garageFloor(), levels, walls: levels.flatMap(l => floor(l.id)), openings: [], rooms: [], areas: [], placement: { e: 60, n: 60, rotation: 13, ffl: 84 } }
+    expect(plan.walls).toHaveLength(1920)
+    const site = { boundary, origin: [0, 0] as Vec2, area: 30000 }
+    // Every field at its longest: a 200-letter name, a long file name, big numbers.
+    const meta = { name: 'x'.repeat(200), created: 1.8e12, updated: 1.8e12, edits: 999999, archived: false, surveyFileName: `${'y'.repeat(250)}.dxf`, thumbnail: projectThumbnail(site, plan), numbers: projectNumbers(site, plan), id: 'p_0123456789abcdef', revision: 999999 }
+    const size = new TextEncoder().encode(JSON.stringify(meta)).byteLength
+    expect(size).toBeGreaterThan(15_000)
+    // The Worker refuses a summary over META_MAX: this leaves more than three times the room.
+    expect(size * 3).toBeLessThan(META_MAX)
   })
 
   it('draws the block alone before there is a plan, and nothing without a survey', () => {

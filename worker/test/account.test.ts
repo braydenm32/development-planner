@@ -169,11 +169,14 @@ describe('the clean-up of deleted accounts', () => {
 })
 
 describe('the storage limit', () => {
-  it('is 50 MB a person unless set otherwise, and the account says how much is used', async () => {
+  it('is 50 MB a person unless set otherwise, and the account says how much is used: records and project summaries', async () => {
     const { s, ana, plan, survey } = await setUp()
     expect(QUOTA_MB_DEFAULT).toBe(50)
     const { storage } = await (await ana.fetch('/api/account')).json()
-    expect(storage).toEqual({ used: plan.size + survey.size, limit: 50 * 1024 * 1024 })
+    // The summary as kept, in bytes (the ’ is three).
+    const summary = new TextEncoder().encode(JSON.stringify({ ...meta('Ana’s house'), id: 'p_home', revision: 1 })).byteLength
+    expect(summary).toBe(190)
+    expect(storage).toEqual({ used: plan.size + survey.size + summary, limit: 50 * 1024 * 1024 })
     s.env.QUOTA_MB = '2'
     expect((await (await ana.fetch('/api/account')).json()).storage.limit).toBe(2 * 1024 * 1024)
   })
