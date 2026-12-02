@@ -53,7 +53,7 @@ describe('docked panels', () => {
 
   it('switches from search, and says so', () => {
     const said: string[] = []
-    const ctx = { shell: {} as never, toast: (m: string) => said.push(m), openOverview: () => {}, pickFile: () => {} }
+    const ctx = { shell: {} as never, toast: (m: string) => said.push(m), openOverview: () => {} }
     expect(runAction('dock-panels', ctx)).toBe(true)
     expect(useDock.getState().docked).toBe(true)
     expect(said[0]).toMatch(/docked beside the plan/)

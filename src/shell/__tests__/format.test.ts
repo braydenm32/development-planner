@@ -6,14 +6,13 @@ import { gradeText } from '../../lib/drape'
 import { slopeText } from '../../components/siteWords'
 import { tagSize } from '../../grading/tags'
 import { ROWS as COMPARE_ROWS } from '../../options/compare'
-import { m2, shownArea, siteM2 } from '../format'
+import { m2, siteM2 } from '../format'
 import { floorsText } from '../headline'
 
 describe('one format per quantity', () => {
   it('floor areas to 2 decimals, the block’s area in whole m²', () => {
     expect(m2(82.694)).toBe('82.69 m²')
     expect(siteM2(810.3)).toBe('810 m²')
-    expect(shownArea(70.434)).toBe(70.43)
   })
 
   it('levels always start with RL, one floor or several', () => {

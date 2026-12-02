@@ -26,6 +26,7 @@ import { waitingWords, type CheckCounts } from '../checks/rules'
 import { checkedAgainst } from '../checks/settings'
 import type { Pathway } from '../checks/types'
 import { ScrollCue } from './ScrollCue'
+import { openPlace } from './useSite'
 import { onGroundTabs } from './parts'
 import { FLOOR_AREA_HOW } from '../plan/floorAreaWords'
 
@@ -54,7 +55,8 @@ interface Props {
   /** Numbers already in view: on the plan or in the open panel or inspector, and where. */
   shown: Partial<Record<NumberId, string>>
   onBalance: () => void
-  onOverview: () => void
+  /** Open or close the Overview; left out while the project is still loading, when there is no Overview to open. */
+  onOverview?: () => void
   overviewOpen: boolean
   /** A shared view (src/share-links): the same numbers, as plain labels, with nothing to go to or change. */
   readOnly?: boolean
@@ -68,7 +70,7 @@ interface Props {
 
 function Chip({ id, label, shown, children, title, term, route, readOnly }: { id: NumberId; label: string; shown?: string; children: ReactNode; title?: string; term?: string; route: AppRoute; readOnly?: boolean }) {
   const [area, tab, item] = HOME[id]
-  const go = () => navigate({ kind: 'app', area, tab, item, view: areaById(area)!.tabs.find(t => t.id === tab)?.view ?? route.view, level: route.level, sel: route.sel })
+  const go = () => openPlace({ kind: 'app', area, tab, item, view: areaById(area)!.tabs.find(t => t.id === tab)?.view ?? route.view, level: route.level, sel: route.sel })
   // A chip whose label is a planning word says what it means (src/guide/Term.tsx), with its own note under that.
   const note = shown ? [title, `Also ${shown}.`].filter(Boolean).join(' ') : title
   const tip = term ? { 'data-term': term, 'data-term-note': note } : { title: note }
@@ -191,7 +193,15 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
           <button className="attn-text" data-term="out-of-balance" onClick={() => navigate({ kind: 'app', area: 'design', tab: 'ground', item: 'levelling', view: 'plan', level: route.level, sel: route.sel })}>
             Out of balance<span className="attn-net"> · {netText(n.earth.net)}</span>
           </button>
-          <button className="act" onClick={onBalance} title={`Move the floor to RL ${n.earth.balancedRL?.toFixed(2)}, where cut and fill are about equal, so less earth is trucked away or brought in`}>
+          <button
+            className="act"
+            onClick={onBalance}
+            title={
+              n.earth.balancedRL === null
+                ? 'Moving the floor can’t balance cut and fill here; see Levelling'
+                : `Move the floor to RL ${n.earth.balancedRL.toFixed(2)}, where cut and fill are about equal, so less earth is trucked away or brought in`
+            }
+          >
             {balanceWords(n.ffl, n.earth.balancedRL)}
           </button>
         </span>
@@ -303,9 +313,11 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
           </div>
         )}
       />
-      <button className={`overview-button${overviewOpen ? ' on' : ''}`} onClick={onOverview} aria-expanded={overviewOpen}>
-        Overview <Icon name={overviewOpen ? 'chevU' : 'chevD'} size={14} />
-      </button>
+      {onOverview && (
+        <button className={`overview-button${overviewOpen ? ' on' : ''}`} onClick={onOverview} aria-expanded={overviewOpen}>
+          Overview <Icon name={overviewOpen ? 'chevU' : 'chevD'} size={14} />
+        </button>
+      )}
     </div>
   )
 }

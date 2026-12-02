@@ -11,6 +11,8 @@ import { Suspense, type ComponentType, type ReactNode } from 'react'
 
 /** Every part's loader, in the order they were declared. */
 const loaders: (() => Promise<void>)[] = []
+/** The same, for the background warm-up: a failure there isn't kept. */
+const warmers: (() => Promise<void>)[] = []
 
 /** What shows in a panel for the moment its part takes to arrive. */
 const OPENING = (
@@ -28,20 +30,25 @@ export type LazyPart<P> = ComponentType<P> & {
  * A component whose code is fetched when it is first drawn. `load` is the import, picking the
  * component out of its module; `waiting` shows meanwhile (pass null for a layer that should show
  * nothing). A fetch that fails is thrown to the nearest error boundary, whose Reload tries again.
+ * A fetch that fails in the background warm-up (warmParts) is forgotten instead, so the part is
+ * fetched afresh when it is first drawn rather than broken by a request nobody asked for.
  */
 export function lazily<P extends object>(load: () => Promise<ComponentType<P>>, waiting: ReactNode = OPENING): LazyPart<P> {
   let Got: ComponentType<P> | null = null
   let failed: { error: unknown } | null = null
   let asked: Promise<void> | null = null
-  const ask = () =>
+  const fetchPart = (warm: boolean) =>
     (asked ??= load().then(
       c => {
         Got = c
       },
       error => {
-        failed = { error }
+        if (warm) asked = null
+        else failed = { error }
       },
     ))
+  const ask = () => fetchPart(false)
+  const warm = () => fetchPart(true)
   function Part(props: P) {
     if (failed) throw failed.error
     // Not here yet: React shows the Suspense fallback and draws again when the fetch settles.
@@ -55,6 +62,7 @@ export function lazily<P extends object>(load: () => Promise<ComponentType<P>>, 
     </Suspense>
   )) as LazyPart<P>
   Lazy.load = ask
+  warmers.push(warm)
   loaders.push(ask)
   return Lazy
 }
@@ -81,9 +89,9 @@ let warming = false
 export async function warmParts(): Promise<void> {
   if (warming) return
   warming = true
-  for (let i = 0; i < loaders.length; i++) {
+  for (let i = 0; i < warmers.length; i++) {
     await idle()
-    await loaders[i]()
+    await warmers[i]()
   }
   warming = false
 }

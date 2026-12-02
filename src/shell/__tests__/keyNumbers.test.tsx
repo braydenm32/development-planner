@@ -32,7 +32,8 @@ import { OverviewSheet } from '../OverviewSheet'
 import { MORE_SECTIONS, TAB_PANELS, tabTool } from '../sections'
 import { CutFillTab } from '../tabs/EarthworksTabs'
 import { RetainingWallsTab } from '../tabs/RetainingWallsTab'
-import { whereShown } from '../format'
+import { balanceFact } from '../headline'
+import { resultsWords } from '../../a11y/announce'
 import { SummaryStrip } from '../SummaryStrip'
 import { useKeyNumbers, type KeyNumbers } from '../useKeyNumbers'
 import { loadParts } from '../lazily'
@@ -207,6 +208,13 @@ describe('floor area and FFL', () => {
   it('shows a waiting line until the survey and plan load', () => {
     expect(words(strip(null))).toContain('Key numbers show once the survey and plan load.')
   })
+
+  it('has no Overview button to press while the project loads, only once there is an Overview to open (shell-10)', () => {
+    // A press then did nothing, and the Overview opened by itself once the project had loaded.
+    const loading = renderToStaticMarkup(<SummaryStrip route={areaRoute('design')} numbers={null} shown={{}} onBalance={() => {}} overviewOpen={false} />)
+    expect(loading).not.toContain('overview-button')
+    expect(strip(null)).toContain('overview-button')
+  })
 })
 
 describe('cut, fill and Out of balance', () => {
@@ -307,6 +315,51 @@ describe('cut, fill and Out of balance', () => {
     expect(balancedRL(63.2, null)).toBeNull()
     expect(balancedRL(63.2, 0.2349)).toBe(63.43)
     expect(balancedRL(63.2, 0.004)).toBe(63.2)
+  })
+
+  it('says earth taken away on purpose as meant, not as in balance (shell-01)', () => {
+    // The low floor again, with "I mean to take earth away" ticked: nothing to flag, but it isn't balanced either.
+    const kept = house({ placement: { ...plan.placement, ffl: 62.7 }, earthworks: { ...plan.earthworks!, keepNet: true } })
+    const n = numbersOf(kept, survey, terrain, earthOf(kept, survey, terrain))
+    const e = n.earth!
+    expect(e.balance).toBe('away')
+    expect(e.outOfBalance).toBe(false)
+    const overview = words(renderToStaticMarkup(<OverviewSheet numbers={n} stats={terrain.stats} onClose={() => {}} onBalance={() => {}} />))
+    expect(overview).toContain(`${netText(e.net)}, as you mean to.`)
+    expect(overview).not.toContain('in balance')
+    expect(overview).not.toContain('Out of balance')
+    // Balanced, it still says so.
+    const level = house({ placement: { ...plan.placement, ffl: Math.round((groundAtCentre + 0.3) * 100) / 100 } })
+    const nb = numbersOf(level, survey, terrain, earthOf(level, survey, terrain))
+    expect(nb.earth!.balance).toBe('balanced')
+    expect(words(renderToStaticMarkup(<OverviewSheet numbers={nb} stats={terrain.stats} onClose={() => {}} onBalance={() => {}} />))).toContain(`Cut and fill are in balance: ${netText(nb.earth!.net)}.`)
+  })
+
+  it('tells a screen reader a kept net as meant, not as back in balance (shell-V-01)', () => {
+    const low = house({ placement: { ...plan.placement, ffl: 62.7 } })
+    const kept = { ...low, earthworks: { ...low.earthworks!, keepNet: true } }
+    const out = balanceFact(numbersOf(low, survey, terrain, earthOf(low, survey, terrain)).earth)
+    const meant = balanceFact(numbersOf(kept, survey, terrain, earthOf(kept, survey, terrain)).earth)
+    const e = numbersOf(kept, survey, terrain, earthOf(kept, survey, terrain)).earth!
+    expect(out).toBe(`Out of balance, ${netText(e.net)}`)
+    expect(meant).toBe(`${netText(e.net)}, as you mean to`)
+    // Ticking "I mean to take earth away" is said as that, never as balanced.
+    const facts = (balance: string | null) => ({ checks: null, balance, batters: null, site: 0 })
+    expect(resultsWords(facts(out), facts(meant))).toBe(`${netText(e.net)}, as you mean to.`)
+    // The slab's own bed and a balanced floor have nothing to say.
+    expect(balanceFact(numbersOf(plan, survey, terrain, earthOf(plan, survey, terrain)).earth)).toBeNull()
+    expect(balanceFact(null)).toBeNull()
+  })
+
+  it('names no floor level on Balance when moving the floor can’t balance it (shell-09)', () => {
+    const low = house({ placement: { ...plan.placement, ffl: 62.7 } })
+    const n = numbersOf(low, survey, terrain, earthOf(low, survey, terrain))
+    // As with a framed floor beside an in-ground pool: nothing moving balances, but it is still out of balance.
+    const stuck: KeyNumbers = { ...n, earth: { ...n.earth!, balancedRL: null } }
+    const html = strip(stuck)
+    expect(html).not.toContain('undefined')
+    expect(html).toContain('title="Moving the floor can’t balance cut and fill here; see Levelling"')
+    expect(words(html)).toContain(`Out of balance · ${netText(n.earth!.net)}`)
   })
 
   it('has no earthworks numbers without walls to level under', () => {
@@ -538,12 +591,6 @@ describe('chips step back when the number is already in view (CALM 5)', () => {
     expect(words(html)).not.toContain('→')
     // Echoed chips aren't buttons: there's nowhere to go for a number already in view.
     expect(html).not.toMatch(/<button class="chip[^"]*"[^>]*>.*Floor 114/)
-  })
-
-  it('says where in a word or two', () => {
-    expect(whereShown('in the panel')).toBe('→ panel')
-    expect(whereShown('on plan')).toBe('→ plan')
-    expect(whereShown('selected')).toBe('→ selected')
   })
 
   it('lets the panel showing cut and fill take over Out of balance', () => {

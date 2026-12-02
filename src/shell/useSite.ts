@@ -1,6 +1,6 @@
 import { navigate, useRouter } from '../nav/router'
-import { areaById, tabOf, type CanvasView } from '../nav/menu'
-import { canvasOf } from '../nav/route'
+import { areaById, MORE, tabOf, type CanvasView } from '../nav/menu'
+import { canvasOf, type AppRoute } from '../nav/route'
 import { usePlan, type Selection, type Tool } from '../plan/store'
 import { useShell, type ShellData } from './context'
 import { pickToolByKey } from './toolHome'
@@ -41,6 +41,14 @@ export function showPlan() {
   const tab = area.tabs.find(t => t.id === r.tab)
   if (!area.rail || tab?.canvas) navigate({ kind: 'app', area: 'design', tab: 'plan', view: 'plan', level: r.level, sel: r.sel })
   else if (r.view !== 'plan') navigate({ ...r, view: 'plan' }, { replace: true })
+}
+
+/**
+ * Go to a place. A More item in it opens there, unfolded, scrolled to and flashed, as ⌘K's does:
+ * the address carries the item, but only the router's focus opens it (AppShell's MorePanel).
+ */
+export function openPlace(route: AppRoute) {
+  navigate(route, route.tab === MORE && route.item ? { focus: route.item } : {})
 }
 
 /** Select an item on its own level and show it on the plan. */

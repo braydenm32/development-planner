@@ -2,7 +2,7 @@
 // change anywhere is what Undo takes back, the buttons name the step, and a step taken back on
 // another screen is said in a toast. Synthetic data only: the test garage.
 
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useCosts } from '../../costs/store'
 import { emptyCosts } from '../../costs/model'
 import { areaRoute } from '../../nav/route'
@@ -13,6 +13,7 @@ import { usePlan } from '../../plan/store'
 import { useSafety } from '../../safety/store'
 import { emptySiteData, useSiteStore, type SiteData } from '../../site/store'
 import { undoTarget } from '../undoTarget'
+import { openPlace } from '../useSite'
 import { nameCostsStep, namePlanStep, nameSiteStep, placeLabel } from '../undoSteps'
 
 const plan = () => usePlan.getState().plan!
@@ -193,6 +194,30 @@ describe('a step taken back on another screen', () => {
     useRouter.setState({ route: areaRoute('design', 'plan') })
     undoTarget('undo').undo()
     expect(toast()?.text).toBe('Undone: change builder’s margin, in Review › Estimate.')
+  })
+
+  it('shows a step in a More item with that item unfolded, as search does (shell-04)', () => {
+    vi.stubGlobal('location', { hash: '' })
+    vi.stubGlobal('history', { state: null, length: 1, pushState: () => {}, replaceState: () => {} })
+    try {
+      usePlan.getState().commit(p => ({ ...p, rooms: p.rooms.map((r, i) => (i === 0 ? { ...r, name: 'Made-up room' } : r)) }))
+      useRouter.setState({ route: areaRoute('review', 'estimate'), focus: null })
+      undoTarget('undo').undo()
+      expect(toast()?.text).toBe('Undone: rename room, in Design › Rooms & areas.')
+      toast()!.link!.go()
+      // The router's focus is what unfolds, scrolls to and flashes the item (AppShell's MorePanel).
+      expect(useRouter.getState()).toMatchObject({ route: { area: 'design', tab: 'more', item: 'rooms' }, focus: 'rooms' })
+      // The strip's Floor chip and the Overview's House link go the same way.
+      useRouter.setState({ route: areaRoute('design', 'plan'), focus: null })
+      openPlace({ ...areaRoute('design', 'more'), item: 'rooms' })
+      expect(useRouter.getState()).toMatchObject({ route: { tab: 'more', item: 'rooms' }, focus: 'rooms' })
+      // Elsewhere an item is the route's alone: no focus is left waiting for a More panel.
+      useRouter.setState({ route: areaRoute('design', 'plan'), focus: null })
+      openPlace({ ...areaRoute('design', 'ground'), item: 'levelling' })
+      expect(useRouter.getState()).toMatchObject({ route: { tab: 'ground', item: 'levelling' }, focus: null })
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('says nothing when the change shows on the screen that’s open', () => {

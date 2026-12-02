@@ -124,8 +124,6 @@ export interface Area extends Entry {
   id: AreaId
   tabs: Tab[]
   defaultTab: string
-  /** Coming back to the area this visit opens the tab it was left on, not the first again (src/shell/lastTab.ts). */
-  remembersTab?: boolean
   /** The canvas the area opens on. */
   view: CanvasView
   /** The plan tools sit on a rail on the plan canvas. */

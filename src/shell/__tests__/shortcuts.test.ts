@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { TOOLS } from '../../components/tools'
 import { allPlaces } from '../../nav/menu'
 import { planHelp } from '../../a11y/summary'
-import { SHORTCUTS } from '../shortcuts'
+import { framesKey, SHORTCUTS } from '../shortcuts'
 
 describe('the keyboard shortcuts list', () => {
   const rows = SHORTCUTS.flatMap(g => g.rows)
@@ -37,5 +37,21 @@ describe('the keyboard shortcuts list', () => {
     expect(planHelp(true)).toMatch(/add them by typing in Design, More, Walls and doors, and furniture in Design, Interior/)
     // A plan that only reads (Review, Share, a phone's View) adds nothing.
     expect(planHelp(false)).not.toMatch(/add them/)
+  })
+})
+
+describe('keys pressed in the search box (shell-05)', () => {
+  const key = (k: string, mod: 'meta' | 'ctrl' | null = null) => framesKey({ key: k, metaKey: mod === 'meta', ctrlKey: mod === 'ctrl' })
+
+  it('lets ⌘K and ⌘S (Ctrl+K, Ctrl+S) go on to the frame, which closes the search and saves', () => {
+    for (const k of ['k', 'K', 's', 'S']) {
+      expect(key(k, 'meta'), `meta+${k}`).toBe(true)
+      expect(key(k, 'ctrl'), `ctrl+${k}`).toBe(true)
+    }
+  })
+
+  it('keeps every other key in the search: typing, moving, and ⌘Enter to run', () => {
+    for (const k of ['k', 's', 'a', 'Enter', 'ArrowDown', 'Escape']) expect(key(k), k).toBe(false)
+    for (const k of ['Enter', 'Home', 'End', 'a', 'z']) expect(key(k, 'ctrl'), `ctrl+${k}`).toBe(false)
   })
 })
