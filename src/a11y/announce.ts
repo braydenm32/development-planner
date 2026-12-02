@@ -43,7 +43,7 @@ export function takeSaid(after: number): string[] {
   return queue.filter(q => q.n > after).map(q => q.text)
 }
 
-/** "Wall tool. W." as the rail's button is named. */
+/** "Wall tool": the tool's name as the rail's button gives it. */
 export function toolWords(tool: Tool): string {
   const def = TOOLS.find(t => t.id === tool)
   return def ? `${def.label} tool` : ''

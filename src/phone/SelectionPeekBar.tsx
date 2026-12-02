@@ -10,7 +10,7 @@ import { selectionPeek } from './selectionPeek'
 
 interface Props {
   plan: Plan
-  /** Whether it can be deleted here (Edit, in Design or Earthworks). */
+  /** Whether it can be deleted here: in Edit, and not in Review or Share, which only read the house. */
   canDelete: boolean
   onOpen: () => void
 }

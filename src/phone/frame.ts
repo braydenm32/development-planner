@@ -106,8 +106,8 @@ export interface OpenArea {
  * The part of the 3D canvas nothing covers. On a phone, the camera buttons and the peek sheet
  * cover the top and bottom. On a desktop, a tab panel (or a tool's card) covers the left, the
  * selection the right, and the view bars the top and bottom, so Street view, From above and
- * Rear frame the house in what's left instead of behind the panel. With no insets (the old
- * layout), it's the whole canvas.
+ * Rear frame the house in what's left instead of behind the panel. With no insets (a view
+ * rendered on its own, as in a test), it's the whole canvas.
  */
 export function openArea(w: number, h: number, insets: Insets | null | undefined, phone: boolean): OpenArea {
   const t = insets?.t ?? 0

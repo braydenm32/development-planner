@@ -1,5 +1,5 @@
 // Inside the 3D view: moves the camera to the presets, smoothly, remembers where it was
-// left for each project, and tames the controls for fingers. Only the new layout adds it.
+// left for each project, and tames the controls for fingers.
 
 import { useFrame, useThree, type RootState } from '@react-three/fiber'
 import { useContext, useEffect, useState } from 'react'
