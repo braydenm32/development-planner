@@ -98,10 +98,14 @@ describe('turning in from the road', () => {
   it('fits a B85 through a 5.6 m crossing at the kerb, starting close to the kerb', () => {
     const t = turnIn(B85, { kerbHalf: 2.8, boundaryHalf: 1.5, footpath: 3.5 })
     expect(t.fits).toBe(true)
-    // The 11.5 m turning circle at the outer front corner puts the rear axle on about a 3.47 m radius.
-    expect(t.axle).toBeCloseTo(3.466, 2)
+    // The 11.5 m turning circle at the outer front tyre puts the rear axle on about a 4.24 m radius
+    // (3.47 m when it was read at the body's corner), so the inner rear wheel cuts in to 2.49 m (1.89 m).
+    expect(t.axle).toBeCloseTo(4.237, 2)
+    expect(t.inner).toBeCloseTo(2.49, 2)
     expect(t.inner).toBeLessThanOrEqual(2.8)
     expect(t.road).toBeCloseTo(2.4, 1)
+    // The body's front corner swings wider than the tyre: 2.08 m out from the centreline at the boundary.
+    expect(t.corner).toBeCloseTo(2.08, 2)
   })
 
   it('swings wider for a narrow crossing, so it needs more of the road', () => {

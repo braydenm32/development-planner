@@ -3,7 +3,7 @@ import type { Vec2 } from '../../lib/geom'
 import { sweptChecks } from '../../checks/swept'
 import { emptyPlan, type Area, type Plan } from '../model'
 import { addOpening, addRoom, addWall } from '../ops'
-import { DESIGN_CARS, DOOR_CLEARANCE, followPath, measureRun, minRadius, obstacle, poseGap, roundCorners, sweptPath, sweptSite } from '../swept'
+import { DESIGN_CARS, DOOR_CLEARANCE, followPath, measureRun, minRadius, obstacle, poseGap, roundCorners, sweptPath, sweptSite, wheels } from '../swept'
 
 // A made-up 20 m by 40 m block, the street on its south side; survey origin (1000, 2000).
 const origin: Vec2 = [1000, 2000]
@@ -57,13 +57,21 @@ const swept = (plan: Plan, car = DESIGN_CARS.B85, battleAxe = false) => {
 
 describe('the design cars', () => {
   it('turn as tight as their turning circles say', () => {
-    // The outer front corner sweeps the kerb to kerb circle at full lock.
+    // Kerb to kerb is the outer front tyre's path at full lock, not the body's corner.
     for (const car of Object.values(DESIGN_CARS)) {
       const r = minRadius(car)
-      expect(Math.hypot(r + car.width / 2, car.wheelbase + car.front)).toBeCloseTo(car.circle / 2, 6)
+      // Turning left about a centre r to the left of the rear axle: the right front tyre runs on the circle.
+      const [, , , rightFront] = wheels(car, { p: [0, 0], h: 0 })
+      expect(Math.hypot(rightFront[0], rightFront[1] - r) * 2).toBeCloseTo(car.circle, 6)
+      // That takes about the 40° on the inner front wheel the standard says (the body's corner took over 45°).
+      const inner = (Math.atan(car.wheelbase / (r + rightFront[1])) * 180) / Math.PI
+      expect(inner).toBeGreaterThan(38)
+      expect(inner).toBeLessThan(40)
       expect(car.front + car.wheelbase + car.rear).toBeCloseTo(car.length, 6)
     }
-    expect(minRadius(DESIGN_CARS.B99)).toBeGreaterThan(minRadius(DESIGN_CARS.B85))
+    // The rear axle on 4.24 m (it was 3.47 m) and 4.64 m (3.86 m).
+    expect(minRadius(DESIGN_CARS.B85)).toBeCloseTo(4.237, 3)
+    expect(minRadius(DESIGN_CARS.B99)).toBeCloseTo(4.635, 3)
   })
 })
 
@@ -174,8 +182,12 @@ describe('bends', () => {
   it('a bend the ordinary car (B85) makes, the large car (B99) doesn’t', () => {
     const b85 = followPath(DESIGN_CARS.B85, path(2.5))
     const b99 = followPath(DESIGN_CARS.B99, path(2.5))
-    expect(measureRun(DESIGN_CARS.B85, b85.poses, bend(3.2)).worst).toBe('clear')
-    expect(measureRun(DESIGN_CARS.B99, b99.poses, bend(3.2)).worst).toBe('hit')
+    // The wall 3.8 m outside the bend: room to spare for the B85, not for the B99.
+    expect(measureRun(DESIGN_CARS.B85, b85.poses, bend(3.8)).worst).toBe('clear')
+    expect(measureRun(DESIGN_CARS.B99, b99.poses, bend(3.8)).worst).toBe('tight')
+    // At 3.5 m the B99 runs into it; the B85 only comes close.
+    expect(measureRun(DESIGN_CARS.B85, b85.poses, bend(3.5)).worst).toBe('tight')
+    expect(measureRun(DESIGN_CARS.B99, b99.poses, bend(3.5)).worst).toBe('hit')
   })
 
   it('the large car fails on a real drive where the ordinary one passes: a short garage', () => {

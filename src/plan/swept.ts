@@ -25,7 +25,7 @@ import { roomIsGarage } from './roomTypes'
 
 export type CarId = 'B85' | 'B99'
 
-/** A design car as a box on a bicycle: its size, overhangs and the turning circle its outer front corner sweeps. */
+/** A design car as a box on a bicycle: its size, overhangs and the turning circle its outer front tyre runs on. */
 export interface DesignCar {
   id: CarId
   /** In plain words: "an ordinary car". */
@@ -36,7 +36,7 @@ export interface DesignCar {
   /** Front and rear overhang past the axles (m). */
   front: number
   rear: number
-  /** Kerb to kerb turning circle: the diameter the outer front corner sweeps at full lock (m). */
+  /** Kerb to kerb turning circle: the diameter the outer front tyre runs on at full lock (m). The body's front corner swings wider. */
   circle: number
 }
 
@@ -59,10 +59,18 @@ export const CLEARANCE = 0.3
 /** At the garage door's sides, where the car creeps straight in: 150 mm, as the garage door check takes (a door at least the car's width plus 300 mm). */
 export const DOOR_CLEARANCE = 0.15
 
-/** The tightest the rear axle's middle can turn (m): from the turning circle, (R + W/2)² + (L + F)² = (circle / 2)². */
+/** How far in from the body's side each tyre runs (m). */
+const TYRE_IN = 0.15
+
+/**
+ * The tightest the rear axle's middle can turn (m), from the turning circle. Kerb to kerb is the
+ * outer front tyre's path, not the body's corner: the standard's B85 circle (11.5 m) is "based on
+ * a maximum angle turned by the inner front wheel of 40 degrees" (the 2004 text's Appendix A, and
+ * the 2024 draft's A.3), which only the tyre's path gives (about 39°; the corner would need 46°).
+ * So (R + W/2 − 0.15)² + L² = (circle / 2)².
+ */
 export function minRadius(car: DesignCar): number {
-  const reach = car.wheelbase + car.front
-  return Math.sqrt(Math.max((car.circle / 2) ** 2 - reach ** 2, 0)) - car.width / 2
+  return Math.sqrt(Math.max((car.circle / 2) ** 2 - car.wheelbase ** 2, 0)) - (car.width / 2 - TYRE_IN)
 }
 
 // ---------------------------------------------------------------------------
@@ -100,7 +108,7 @@ export function corners(car: DesignCar, pose: Pose, grow = 0): Vec2[] {
 export function wheels(car: DesignCar, pose: Pose): Vec2[] {
   const c = Math.cos(pose.h)
   const s = Math.sin(pose.h)
-  const y = car.width / 2 - 0.15
+  const y = car.width / 2 - TYRE_IN
   const at = (x: number, yy: number): Vec2 => [pose.p[0] + x * c - yy * s, pose.p[1] + x * s + yy * c]
   return [at(0, y), at(0, -y), at(car.wheelbase, y), at(car.wheelbase, -y)]
 }

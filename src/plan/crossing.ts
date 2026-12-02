@@ -615,7 +615,7 @@ export function scrapeAlong(p: DriveProfile, car: ClearanceTemplate, roadFall: n
 // ---------------------------------------------------------------------------
 // A car turning in from the road
 
-/** A design car for turning: its size, and the turning circle its outer front corner sweeps (m). */
+/** A design car for turning: its size, and the turning circle its outer front tyre runs on (m). */
 export interface TurningCar {
   length: number
   width: number
@@ -649,10 +649,12 @@ export interface TurnIn {
  */
 export function turnIn(car: TurningCar, opening: { kerbHalf: number; boundaryHalf: number; footpath: number }, gap = 0.5): TurnIn {
   const w = car.width / 2
-  // The outer front corner sweeps the turning circle: (R + w)² + (L + F)² = (circle / 2)².
+  // The outer front tyre runs on the turning circle (kerb to kerb, as minRadius in ./swept.ts
+  // reads it), 150 mm in from the body's side: (R + w − 0.15)² + L² = (circle / 2)².
   const reach = car.wheelbase + car.front
-  const outer = car.circle / 2
-  const axle = Math.sqrt(Math.max(outer ** 2 - reach ** 2, 0)) - w
+  const axle = Math.sqrt(Math.max((car.circle / 2) ** 2 - car.wheelbase ** 2, 0)) - (w - 0.15)
+  // The body's outer front corner swings wider than the tyre.
+  const outer = Math.hypot(axle + w, reach)
   const rIn = axle - w
   // The turn's centre is `yc` in from the kerb line (negative: out in the road). Starting on the near side caps it.
   let yc = rIn - gap
