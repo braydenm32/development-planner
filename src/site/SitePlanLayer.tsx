@@ -382,8 +382,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   const overlayImages = data.overlays.map(o => {
     const url = images[o.id]
     if (!url || !o.visible) return null
-    const t = o.id === alignOverlay?.id ? o.transform : o.transform
-    const m = compose(compose(screenAffine(toScreen, origin), t), pictureToDrawing(o))
+    const m = compose(compose(screenAffine(toScreen, origin), o.transform), pictureToDrawing(o))
     return (
       <image
         key={o.id}
