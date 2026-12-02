@@ -41,6 +41,17 @@ describe('the stylesheets', () => {
     expect(elsewhere).toEqual([])
   })
 
+  it('never put inherit (or another CSS-wide word) in a font shorthand with other parts, which browsers drop', () => {
+    // The build's CSS minifier folds a font-family after it into the one bad line, so it goes too.
+    const bad = cssIn(src).flatMap(f =>
+      [...readFileSync(join(src, f), 'utf8').matchAll(/(?:^|[;{\s])font:\s*([^;}]+)/g)]
+        .map(m => m[1].trim())
+        .filter(v => /\b(inherit|initial|unset|revert)\b/.test(v) && v.split(/\s+/).length > 1)
+        .map(v => `${f}: font: ${v}`),
+    )
+    expect(bad).toEqual([])
+  })
+
   it('load before the app, from src/main.tsx', () => {
     const main = readFileSync(join(src, 'main.tsx'), 'utf8')
     // The first of the app's own files that main.tsx imports.
