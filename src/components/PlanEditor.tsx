@@ -228,8 +228,8 @@ type Drag =
 /** How near a side of the boundary the moved house snaps onto it (px). */
 const MOVE_SNAP_PX = 8
 
-/** The drags Esc puts back where they began; a pan has nothing to put back, and the brush, a drawing drag and sketch lines see to their own. */
-const ESC_CANCELS = new Set<Drag['type']>(['joint', 'wall', 'opening', 'room', 'areaVertex', 'move', 'houseTurn', 'roofVertex', 'stair', 'furniture', 'furnitureTurn', 'group', 'box'])
+/** The drags Esc puts back where they began; a pan has nothing to put back, and the brush and a drawing drag see to their own. */
+const ESC_CANCELS = new Set<Drag['type']>(['joint', 'wall', 'opening', 'room', 'areaVertex', 'move', 'houseTurn', 'roofVertex', 'stair', 'furniture', 'furnitureTurn', 'group', 'box', 'sketch', 'land'])
 
 /** From a plan that only reads the house to Design › Plan, with what's selected still selected. */
 function toDesign() {
@@ -1360,6 +1360,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     setDragKind(null)
     // A drag that was drawing: the first point it put down goes again.
     if (d?.type === 'draw' && d.placedFirst) drawRun().drop()
+    // The sketch and landscape layers let go of what they were dragging; the plan goes back below.
+    if (d?.type === 'sketch') sk.release()
+    if (d?.type === 'land') ld.release()
     if (d?.type === 'brush') brush.cancel()
     else if (d && d.type !== 'pan') {
       const start = usePlan.getState().gestureStart
