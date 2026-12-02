@@ -116,6 +116,35 @@ describe('CSV spot levels', () => {
     const g = guessColumns(readTable(rows.map((r, i) => `${i + 1},${r},TOP`).join('\n')))
     expect(g.roles).toEqual(['id', 'e', 'n', 'rl', 'code'])
   })
+  it('reads decimal commas in a file separated by semicolons, and commas only as thousands elsewhere', () => {
+    // Made-up points as a spreadsheet set to decimal commas saves them. Before, the commas were
+    // dropped: RLs of 4512 to 4612 and an origin of [500123456, 6000123789], taken without asking.
+    const semi = ['E;N;RL', '500123,456;6000123,789;45,12', '500133,456;6000123,789;45,62', '500133,456;6000143,789;46,12', '500123,456;6000143,789;45,82'].join('\n')
+    const s = readPointsCsv('p.csv', semi)
+    const doc = parseDxf(s.dxfText)
+    expect(doc.entities.map(e => e.kind === 'point' && e.p)).toEqual([
+      [500123.456, 6000123.789, 45.12],
+      [500133.456, 6000123.789, 45.62],
+      [500133.456, 6000143.789, 46.12],
+      [500123.456, 6000143.789, 45.82],
+    ])
+    expect(buildSurvey(doc, s.roles).origin).toEqual([500123, 6000123])
+    // Commas that group thousands are still dropped, with any separator.
+    const grouped = readPointsCsv('p.csv', ['E,N,RL', ...['"500,123.4","6,000,123.7",45.1', '"500,133.4","6,000,123.7",45.6', '"500,133.4","6,000,143.7",46.1']].join('\n'))
+    expect(parseDxf(grouped.dxfText).entities.map(e => e.kind === 'point' && e.p[0])).toEqual([500123.4, 500133.4, 500133.4])
+    // Any other comma makes the value not a number, rather than a number 100 times too big.
+    expect(() => readPointsCsv('p.txt', ['E\tN\tRL', '500123.4\t6000123.7\t45,12', '500133.4\t6000123.7\t45,62', '500133.4\t6000143.7\t46,12'].join('\n'))).toThrow(
+      /only 2 of its columns are numbers/,
+    )
+  })
+  it('asks which column is which when the RLs come out higher than any ground', () => {
+    // Made-up levels in millimetres, or decimal commas read as thousands: RL 45,120 m.
+    const rows = ['500123.4,6000123.7,45120', '500133.4,6000123.7,45620', '500133.4,6000143.7,46120']
+    expect(() => readPointsCsv('p.csv', ['E,N,RL', ...rows].join('\n'))).toThrow(NeedColumns)
+    expect(guessColumns(readTable(['E,N,RL', ...rows].join('\n'))).roles).toEqual(['e', 'n', 'rl'])
+    expect(() => readPointsCsv('p.txt', ['E\tN\tRL', '500123.4\t6000123.7\t45,120', '500133.4\t6000123.7\t45,620', '500133.4\t6000143.7\t46,120'].join('\n'))).toThrow(NeedColumns)
+    expect(guessColumns(readTable(['E,N,RL', '500123.4,6000123.7,4999', '500133.4,6000123.7,4998'].join('\n'))).sure).toBe(true)
+  })
   it('is sure without a header when northing is clearly the seven-digit number', () => {
     const g = guessColumns(readTable('1 345000.5 6250000.2 80.1\n2 345010.5 6250012.2 80.9\n3 345004 6250020 81.3'))
     expect(g.roles).toEqual(['id', 'e', 'n', 'rl'])
