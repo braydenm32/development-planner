@@ -205,6 +205,16 @@ describe('dragging a roof’s eaves', () => {
     expect(back.own).toBe(true)
     expect(placeEaves(plan, 'roof_entry', back).roofs.find(r => r.id === 'roof_entry')!.eaves).toBeUndefined()
   })
+
+  it('snaps to nothing with Alt (Option) held or snapping off: 150 mm above its walls stays there', () => {
+    const own = ceilingRL(plan, 'entry')
+    expect(snapEaves(plan, entry, own + 0.15, 30).own).toBe(true)
+    const free = snapEaves(plan, entry, own + 0.15, 30, true)
+    expect(free).toEqual({ rl: Math.round((own + 0.15) * 100) / 100, target: null, own: false })
+    // Nor onto another roof's roofline 5 px away, nor its walls 10 mm away.
+    expect(snapEaves(plan, entry, bedEaves - 5 / 30, 30, true).target).toBeNull()
+    expect(snapEaves(plan, entry, own + 0.01, 30, true).own).toBe(false)
+  })
 })
 
 describe('what the strip remembers', () => {
