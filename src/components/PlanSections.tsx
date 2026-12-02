@@ -60,7 +60,7 @@ import { onNaturalGround } from '../plan/floorTypes'
 import { retainingProfiles, type RetainingProfile } from '../plan/retaining'
 import { useRetaining } from '../plan/retainingSession'
 import { earthAgainstWall, roomArea, roofAboveGround, sameSpaceAs, sideLabel, type PlacementInfo } from '../plan/keyNumbers'
-import { openingClear, wallClear } from '../plan/openingFit'
+import { MIN_OPENING, openingClear, wallClear, widestOpening } from '../plan/openingFit'
 import { roomInside, roomSizeText } from '../plan/roomSize'
 import { offsetForGap, openingGaps } from '../pointer/openingGaps'
 import { showMovingEnd } from '../plan/movingEnd'
@@ -214,7 +214,7 @@ export function OpeningOptions({ kind: tool }: { kind: OpeningKind }) {
   return (
     <div className="tool-options">
       <ToolOpeningKind kind={tool} />
-      <Num label="Width" unit="mm" value={openingDefaults[tool].width} min={0.3} max={MAX_OPENING.width} onCommit={width => st.setOpeningDefaults(tool, { ...openingDefaults[tool], width })} />
+      <Num label="Width" unit="mm" value={openingDefaults[tool].width} min={MIN_OPENING} max={MAX_OPENING.width} onCommit={width => st.setOpeningDefaults(tool, { ...openingDefaults[tool], width })} />
       <Num label="Height" unit="mm" value={openingDefaults[tool].height} min={0.3} max={MAX_OPENING.height} onCommit={height => st.setOpeningDefaults(tool, { ...openingDefaults[tool], height })} />
       {tool === 'window' && (
         <Num label="Sill height" unit="mm" value={openingDefaults.window.sill} min={0} max={MAX_OPENING.sill} onCommit={sill => st.setOpeningDefaults('window', { ...openingDefaults.window, sill })} />
@@ -508,6 +508,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     }
     // What it has to fit in: the wall's clear run between the walls that turn off its ends, and the wall's height.
     const run = wallClear(plan.walls, w)
+    const widest = widestOpening(plan.walls, w)
     const high = wallTopRL(plan, w) - floorRL(plan, w.level)
     const nib = run.from > 0.0005 || run.to < wallLength(w) - 0.0005
     const head = o.sill + o.height
@@ -536,8 +537,8 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
           label="Width"
           unit="mm"
           value={o.width}
-          min={0.3}
-          check={v => (v > run.to - run.from + 1e-9 ? `Max ${mm(run.to - run.from)} mm, the widest that fits ${nib ? 'between the corners of its wall' : 'its wall'}` : null)}
+          min={MIN_OPENING}
+          check={v => (v > widest + 1e-9 ? `Max ${mm(widest)} mm, the widest that fits ${nib ? 'between the corners of its wall' : 'its wall'}` : null)}
           onCommit={width => set({ width })}
         />
         <Num
@@ -560,8 +561,8 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         )}
         {!openingClear(plan.walls, w, o) && (
           <p className="notice small">
-            {o.width > run.to - run.from + 0.0005
-              ? `It’s wider than the ${mm(run.to - run.from)} mm that fits ${nib ? 'between the corners of its wall' : 'in its wall'}. Make it narrower.`
+            {o.width > widest + 0.0005
+              ? `It’s wider than the ${mm(widest)} mm that fits ${nib ? 'between the corners of its wall' : 'in its wall'}. Make it narrower.`
               : 'It runs into the wall at the corner. Move it clear of the corner, or make it narrower.'}
           </p>
         )}

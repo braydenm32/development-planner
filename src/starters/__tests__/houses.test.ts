@@ -6,8 +6,8 @@ import { pointInPolygon, type Vec2 } from '../../lib/geom'
 import { furnitureCorners } from '../../plan/furniture'
 import { closestOnSegment, faceAround, planarFaces, roomShape, type Face } from '../../plan/geometry'
 import { roomsForNewSpaces } from '../../plan/autoRooms'
-import { emptyPlan, normalizePlan, pointOnWall, wallDir, wallLength, type Plan, type Wall } from '../../plan/model'
-import { fitOpenings, openingWallHeight } from '../../plan/openingFit'
+import { emptyPlan, levelById, normalizePlan, pointOnWall, wallDir, wallLength, type Plan, type Wall } from '../../plan/model'
+import { fitOpenings } from '../../plan/openingFit'
 import { roomWet } from '../../plan/roomTypes'
 import { stairLayout, stairMeetsNoFloor, stairRules, stairTopLevel } from '../../plan/stairs'
 import { buildStarter, door, rect, type StarterSpec } from '../build'
@@ -28,6 +28,9 @@ const CLAIMS: Record<string, { beds: number; baths: number; cars: number; storey
 
 /** Rooms that need light and air: a window each. */
 const HABITABLE = new Set(['bedroom', 'living', 'kitchen', 'open', 'dining', 'study'])
+
+/** Height of a wall's level, floor to ceiling (m): what an opening's head has to stay under. */
+const openingWallHeight = (plan: Plan, w: Wall): number => levelById(plan, w.level)?.height ?? Infinity
 
 const faceOn = (plan: Plan, level: string) => planarFaces(plan.walls.filter(w => w.level === level))
 
