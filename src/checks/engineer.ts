@@ -18,11 +18,14 @@ export const ENGINEER_TEXT = `${Math.round(ENGINEER_HEIGHT * 1000)} mm`
 /** Where the figure comes from, for places that aren't the Housing Code's own check. */
 export const ENGINEER_SOURCE = 'NSW Housing Code cl 3.30'
 
+/** Is a wall holding back `h` metres over a height limit (m), as it reads to 10 mm? One that reads as the limit is at it. */
+export const overFigure = (h: number, limit: number) => h > limit + AT_THE_FIGURE
+
 /**
  * Does a wall holding back `h` metres need an engineer? Only over the figure, as every label says
  * ("over 600 mm", the Housing Code's "more than 600 mm"): a wall built to sit at 600 mm does not.
  */
-export const needsEngineer = (h: number) => h > ENGINEER_HEIGHT + AT_THE_FIGURE
+export const needsEngineer = (h: number) => overFigure(h, ENGINEER_HEIGHT)
 
 /** The one sentence on it, as the hc-retaining check says it. */
 export const ENGINEER_NOTE = `Over ${ENGINEER_TEXT}: needs a professional engineer’s certificate.`

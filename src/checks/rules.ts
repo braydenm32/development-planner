@@ -7,7 +7,7 @@
 import type { Vec2 } from '../lib/geom'
 import type { EarthNumbers, EarthSpot, Edge, Measures, WallNumbers } from './measure'
 import { sourceWords } from './earthSources'
-import { ENGINEER_SOURCE, ENGINEER_TEXT, needsEngineer } from './engineer'
+import { ENGINEER_SOURCE, ENGINEER_TEXT, needsEngineer, overFigure } from './engineer'
 import { encroachment, isMajor, MINOR_ENCROACHMENT, treeTitles } from './trees'
 import { activeCouncil, COUNCIL_TABLES } from './councils'
 import {
@@ -1106,8 +1106,9 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
     const every = allWalls(ms)
     const any = rw.nearEdges === 'any'
     const toNear = (w: WallNumbers) => (any ? w.toBoundary : (w.toSideRear ?? w.toBoundary))
-    const bad = every.filter(w => w.height > (near && toNear(w) <= near.within ? near.max : rw.max) + 1e-6)
-    const eng = rw.tall ? every.filter(w => w.height > rw.tall!.over) : []
+    // Heights read to 10 mm: a wall that reads as the limit is at it, as the engineer flag counts it.
+    const bad = every.filter(w => overFigure(w.height, near && toNear(w) <= near.within ? near.max : rw.max))
+    const eng = rw.tall ? every.filter(w => overFigure(w.height, rw.tall!.over)) : []
     const heights = near ? `${len(near.max)} within ${len(near.within)} of ${any ? 'any boundary' : 'a side or rear boundary'}, ${len(rw.max)} elsewhere` : `${len(rw.max)}`
     // A wall turning corners is several stretches: it counts once, as the list counts it.
     const badW = wholeWalls(bad)
