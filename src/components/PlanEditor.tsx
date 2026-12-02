@@ -162,6 +162,7 @@ import { continuesRun, DRAW_SLOP, dragDraws, PAN_WHILE_DRAWING, pastSlop } from 
 import { startSectionLine, useSections } from '../sections/store'
 import { faceGuides } from '../pointer/faceSnap'
 import { openingGapDims } from '../pointer/openingGaps'
+import { useRestedWhile } from './restedWhile'
 import { frontEdgeOf } from '../plan/streetSide'
 import { StreetMark } from './StreetMark'
 
@@ -3740,20 +3741,6 @@ function centroid(pts: Vec2[]): Vec2 {
     y += p[1]
   }
   return [x / pts.length, y / pts.length]
-}
-
-/** How long a value has to stay the same during a drag before the ground tint follows it (ms). */
-const TINT_REST_MS = 140
-
-/** `value`, but while `hold` (a drag) only as it was when it last stayed the same for a beat. */
-function useRestedWhile(value: string, hold: boolean): string {
-  const [kept, setKept] = useState(value)
-  useEffect(() => {
-    if (kept === value) return
-    const t = setTimeout(() => setKept(value), hold ? TINT_REST_MS : 0)
-    return () => clearTimeout(t)
-  }, [value, hold, kept])
-  return hold ? kept : value
 }
 
 /** Where the pointer snapped: a square on a corner, a diamond on a wall, dashed for another level's faint wall. */
