@@ -44,9 +44,10 @@ export interface DesignCar {
  * The AS/NZS 2890.1:2004 design cars. The standard is paid and not read; these are the commonly
  * quoted 2004 sizes (research doc, "Design vehicles", marked unverified): B85 4.91 × 1.87 m on a
  * 2.80 m wheelbase, B99 5.20 × 1.94 m on 3.05 m. The overhangs split what's left in the 2024
- * draft's B85 proportion (0.82 : 1.10, its Table 2.6), as src/checks/crossing.ts does for the
- * B99. Turning circles: the B85's 11.5 m kerb to kerb is the 2024 draft's A.3 (secondary); the
- * B99's 12.5 m (about 6.25 m radius) is commonly quoted, not read.
+ * draft's B85 proportion (0.82 : 1.10, its Table 2.6). Turning circles: the B85's 11.5 m kerb to
+ * kerb is the 2024 draft's A.3 (secondary); the B99's 12.5 m (about 6.25 m radius) is commonly
+ * quoted, not read. These are the app's only B85 and B99: the crossing checks' car turning in and
+ * their ground clearance template (src/checks/crossing.ts) are built from them.
  */
 export const DESIGN_CARS: Record<CarId, DesignCar> = {
   B85: { id: 'B85', plain: 'an ordinary car', length: 4.91, width: 1.87, wheelbase: 2.8, front: 0.9, rear: 1.21, circle: 11.5 },

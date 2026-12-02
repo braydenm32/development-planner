@@ -27,6 +27,7 @@ import {
   type TurnIn,
   type TurningCar,
 } from '../plan/crossing'
+import { DESIGN_CARS } from '../plan/swept'
 import type { Council, RuleSource } from './councils/types'
 import { SWEPT_CHECKS } from './swept'
 import { NEED_FRONT, type CheckResult, type CheckStatus, type Source } from './types'
@@ -62,15 +63,22 @@ export const MIN_WIDTH = 3
 export const MIN_DOOR = 2.5
 
 /**
- * The B99 ground clearance template (2004 Appendix C). The 120 mm clearance is read (the 2004
- * foreword); the car's size is the commonly quoted 2004 B99 (5.20 m long, wheelbase 3.05 m,
- * unverified), its overhangs split in the B85's proportion. The template's approach and departure
- * angles weren't read: the app takes a low 10° each, which is stricter than most cars.
+ * The B99 ground clearance template (2004 Appendix C): the swept path's B99 (DESIGN_CARS, the
+ * commonly quoted 2004 car) riding 120 mm off the ground. The 120 mm clearance is read (the 2004
+ * foreword). The template's approach and departure angles weren't read: the app takes a low 10°
+ * each, which is stricter than most cars.
  */
-export const B99: ClearanceTemplate = { wheelbase: 3.05, front: 0.92, rear: 1.23, clearance: 0.12, approach: 10, departure: 10 }
+export const B99: ClearanceTemplate = {
+  wheelbase: DESIGN_CARS.B99.wheelbase,
+  front: DESIGN_CARS.B99.front,
+  rear: DESIGN_CARS.B99.rear,
+  clearance: 0.12,
+  approach: 10,
+  departure: 10,
+}
 
-/** The B85 car for turning (2024 draft A.3 and Table 2.6): 4.9 × 1.9 m, overhangs 0.82 and 1.10 m, an 11.5 m turning circle. */
-export const B85: TurningCar = { length: 4.9, width: 1.9, wheelbase: 2.98, front: 0.82, circle: 11.5 }
+/** The B85 car for turning: the same car the swept path drives in (DESIGN_CARS), 4.91 × 1.87 m on a 2.80 m wheelbase with an 11.5 m turning circle. */
+export const B85: TurningCar = DESIGN_CARS.B85
 
 /** The app's own assumptions, until the council's drawing is in the app or the person measures it. */
 const ASSUMED = {
@@ -263,7 +271,7 @@ const FLOOR_NOTE = 'Its garage end follows the ground, so the step to the garage
  */
 const CROSS_SOURCE = AS('cl 2.4.6 (1 in 16 across where cars park)', 'unverified', 'not read: as commonly restated for a driveway’s cross-fall')
 const SCRAPE_SOURCE = AS('Appendix C (ground clearance template)', 'unverified', '120 mm clearance read (foreword); the car’s size and angles not read')
-const TURN_SOURCE = AS('cl 2.6.1 and the B85 car (turning circle)', 'secondary', 'from the 2024 draft’s Appendix A and Table 2.6')
+const TURN_SOURCE = AS('cl 2.6.1 and the B85 car (turning circle)', 'secondary', 'turning circle from the 2024 draft’s Appendix A; the car’s 2004 size as commonly quoted')
 
 /** What a tick on a driveway's row is about: where it runs and how wide it is, and its garage door. Moving the drive clears the tick. */
 export function driveAbout(line: DriveLine): string {
@@ -551,14 +559,14 @@ function turnCheck(d: DriveCrossing, id: string, title: string): CheckResult {
   const t: TurnIn = turnIn(B85, { kerbHalf: atKerb / 2, boundaryHalf: atBoundary / 2, footpath: shape.footpath }, ASSUMED.gap)
   const fails: string[] = []
   const checks: string[] = []
-  if (!t.fits) fails.push(`an ordinary car (${B85.width.toFixed(1)} m wide) can’t turn in at full lock and stay on the crossing: it’s ${atKerb.toFixed(1)} m wide at the kerb and ${atBoundary.toFixed(1)} m at the boundary`)
+  if (!t.fits) fails.push(`an ordinary car (${B85.width.toFixed(2)} m wide) can’t turn in at full lock and stay on the crossing: it’s ${atKerb.toFixed(1)} m wide at the kerb and ${atBoundary.toFixed(1)} m at the boundary`)
   else checks.push(`Turning in at full lock from the near side of the road, its inner rear wheel passes ${t.inner.toFixed(2)} m from the drive’s centreline at the kerb (the crossing is ${atKerb.toFixed(1)} m wide there), and it starts with its far side ${t.road.toFixed(1)} m out from the kerb${t.road > ASSUMED.lane ? ', more than a lane, so it swings over the middle of the road' : ''}.`)
   if (t.corner !== null) checks.push(`Its front corner swings ${t.corner.toFixed(1)} m out from the centreline as it crosses the boundary: keep fences, walls and letterboxes clear there.`)
   if (line.width.min < MIN_WIDTH - 0.005) checks.push(`The drive is ${line.width.min.toFixed(2)} m at its narrowest, under the ${MIN_WIDTH.toFixed(1)} m a driveway needs.`)
   const door = line.door
   if (!door) checks.push('No garage door found at the drive’s garage end, so getting into the garage isn’t checked.')
   else {
-    if (door.width < B85.width + 0.3) fails.push(`the garage door is ${door.width.toFixed(2)} m wide, too narrow for a ${B85.width.toFixed(1)} m car`)
+    if (door.width < B85.width + 0.3) fails.push(`the garage door is ${door.width.toFixed(2)} m wide, too narrow for a ${B85.width.toFixed(2)} m car`)
     else if (door.width < MIN_DOOR) checks.push(`The garage door is ${door.width.toFixed(2)} m wide, under the ${MIN_DOOR.toFixed(1)} m a single garage wants.`)
     if (door.skew > 20) checks.push(`The garage door is turned ${Math.round(door.skew)}° to the drive, so the car turns again to get in: that turn isn’t checked.`)
     else if (door.offset > Math.max(0, (door.width - B85.width) / 2)) checks.push(`The garage door’s middle is ${door.offset.toFixed(2)} m off the drive’s centreline, so the car has to angle in.`)
@@ -572,7 +580,7 @@ function turnCheck(d: DriveCrossing, id: string, title: string): CheckResult {
     // A simple check can't pass the turn in: once it finds nothing wrong, the person checks it and ticks it.
     ...(status === 'warn' ? { confirmable: true, about: driveAbout(line), aboutWhat: 'the driveway' } : {}),
     value: fails.length ? `${fails[0][0].toUpperCase()}${fails[0].slice(1)}` : 'Check with the designer',
-    limit: `An ordinary car (${B85.length.toFixed(1)} × ${B85.width.toFixed(1)} m) can turn in from the road and into the garage; driveways at least ${MIN_WIDTH.toFixed(1)} m wide`,
+    limit: `An ordinary car (${B85.length.toFixed(2)} × ${B85.width.toFixed(2)} m) can turn in from the road and into the garage; driveways at least ${MIN_WIDTH.toFixed(1)} m wide`,
     note: [
       ...fails.slice(1).map(f => `Also, ${f}.`),
       ...checks,

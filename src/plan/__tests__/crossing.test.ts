@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../lib/geom'
 import { analyseDrive, B85, B99, crossingStandard, driveChecks } from '../../checks/crossing'
 import { driveLines, driveProfile, gradeBreaks, kerbFromBoundary, kerbPoint, levelAt, scrapeAlong, simplify, turnIn, type CrossingShape } from '../crossing'
+import { DESIGN_CARS, minRadius } from '../swept'
 import { driveGround } from '../driveway'
 import { emptyPlan, type Area, type DriveLevels, type Plan } from '../model'
 import { addRoom, addWall } from '../ops'
@@ -97,8 +98,8 @@ describe('turning in from the road', () => {
   it('fits a B85 through a 5.6 m crossing at the kerb, starting close to the kerb', () => {
     const t = turnIn(B85, { kerbHalf: 2.8, boundaryHalf: 1.5, footpath: 3.5 })
     expect(t.fits).toBe(true)
-    // The 11.5 m turning circle at the outer front corner puts the rear axle on about a 3.37 m radius.
-    expect(t.axle).toBeCloseTo(3.365, 2)
+    // The 11.5 m turning circle at the outer front corner puts the rear axle on about a 3.47 m radius.
+    expect(t.axle).toBeCloseTo(3.466, 2)
     expect(t.inner).toBeLessThanOrEqual(2.8)
     expect(t.road).toBeCloseTo(2.4, 1)
   })
@@ -109,6 +110,13 @@ describe('turning in from the road', () => {
     expect(narrow.fits).toBe(true)
     expect(narrow.inner).toBeLessThanOrEqual(1.5 + 1e-6)
     expect(narrow.road).toBeGreaterThan(wide.road)
+  })
+
+  it('turns the same B85 as the swept path, on the same turning circle', () => {
+    // There used to be two: 4.9 × 1.9 m on 2.98 m here, 4.91 × 1.87 m on 2.80 m in the swept path.
+    expect(B85).toMatchObject({ length: DESIGN_CARS.B85.length, width: DESIGN_CARS.B85.width, wheelbase: DESIGN_CARS.B85.wheelbase, front: DESIGN_CARS.B85.front, circle: DESIGN_CARS.B85.circle })
+    expect(turnIn(B85, { kerbHalf: 2.8, boundaryHalf: 1.5, footpath: 3.5 }).axle).toBeCloseTo(minRadius(DESIGN_CARS.B85), 9)
+    expect(B99).toMatchObject({ wheelbase: DESIGN_CARS.B99.wheelbase, front: DESIGN_CARS.B99.front, rear: DESIGN_CARS.B99.rear })
   })
 
   it('can’t fit a crossing narrower than the car', () => {

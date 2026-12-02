@@ -197,6 +197,8 @@ describe('turning in', () => {
     expect(r.status).toBe('warn')
     expect(r.value).toBe('Check with the designer')
     expect(r.note).toMatch(/Not checked here: .*swept path row/)
+    // The same ordinary car as the swept path's row, B85 car can drive in (it used to say 4.9 × 1.9 m here).
+    expect(r.limit).toMatch(/^An ordinary car \(4\.91 × 1\.87 m\) can turn in/)
   })
   it('can be ticked as checked while it can only say "check with the designer", and the tick is about where the drive runs', () => {
     const r = row(rows(line()), 'drive-turn')
