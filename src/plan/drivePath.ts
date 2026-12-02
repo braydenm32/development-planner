@@ -34,19 +34,6 @@ export function pointAlong(line: Vec2[], s: number): { at: Vec2; dir: Vec2 } {
   return { at: line[line.length - 1] ?? [0, 0], dir: line.length > 1 ? unit(sub(line[line.length - 1], line[0])) : [1, 0] }
 }
 
-/** How far along a line the point on it nearest `p` is (m). */
-export function chainageOf(p: Vec2, line: Vec2[]): number {
-  let best = { d: Infinity, s: 0 }
-  let run = 0
-  for (let i = 0; i + 1 < line.length; i++) {
-    const c = closestOnSegment(p, line[i], line[i + 1])
-    const l = len(sub(line[i + 1], line[i]))
-    if (c.dist < best.d - 1e-9) best = { d: c.dist, s: run + c.t * l }
-    run += l
-  }
-  return best.s
-}
-
 /**
  * A narrow handle in a lot's boundary: a short side (2 to 8 m) between two long, nearly parallel
  * sides about that far apart, as a battle-axe lot's access handle is drawn when the survey takes
