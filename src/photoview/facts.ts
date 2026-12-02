@@ -13,11 +13,21 @@ import { wrap360 } from './model'
 /** A phone's position further than this from the block (m) is no help: it isn't used. */
 export const GUESS_REACH = 150
 
+/**
+ * Magnetic declination taken for a photo's compass (degrees east of true north): added to a
+ * direction the photo gives from magnetic north to turn it to true north. One figure for NSW, where
+ * this app's blocks are: right to about a degree along the coast (about 12 to 13 degrees east), and
+ * a few degrees out in the far west, where it is less. Rough, as the phone's compass is.
+ */
+export const NSW_DECLINATION = 12.5
+
 export interface SpotGuess {
   /** Survey grid (easting, northing). */
   at: Vec2
   /** Compass bearing from the survey's north, when the photo said which way it faced. */
   heading: number | null
+  /** The photo gave its direction from magnetic north: it was turned to true north (NSW_DECLINATION). */
+  fromMagnetic: boolean
   /** How far from the middle of the block (m). */
   away: number
 }
@@ -32,9 +42,12 @@ export function guessSpot(facts: PhotoFacts, place: MapPlace | null, blockMiddle
   const at = mgaToGrid(place.fit, toMga([facts.gps.lon, facts.gps.lat], place.zone))
   const away = Math.hypot(at[0] - blockMiddle[0], at[1] - blockMiddle[1])
   if (!Number.isFinite(away) || away > GUESS_REACH) return null
+  // A bearing from magnetic north is one from true north less the declination.
+  const fromMagnetic = facts.facing?.north === 'magnetic'
+  const deg = facts.facing ? facts.facing.deg + (fromMagnetic ? NSW_DECLINATION : 0) : null
   // A bearing from the map's north is one from the survey's north turned by the fit (which turns the survey anticlockwise onto the map).
-  const heading = facts.facing ? wrap360(facts.facing.deg + place.fit.rotation) : null
-  return { at, heading, away }
+  const heading = deg !== null ? wrap360(deg + place.fit.rotation) : null
+  return { at, heading, fromMagnetic, away }
 }
 
 export interface SunTime {
