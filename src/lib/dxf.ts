@@ -111,7 +111,10 @@ function readPairs(text: string): Pair[] {
       // Where it went wrong is no help to the person, but is to whoever looks at the file.
       throw new DxfError(`This file doesn’t read as a DXF (it goes wrong at line ${line + 1}). It may be damaged, or saved in a form the planner can’t read. Ask your surveyor to send it again as an ASCII DXF.`)
     }
-    pairs.push([neg ? -code : code, trimmed(text, c, d)])
+    const value = trimmed(text, c, d)
+    pairs.push([neg ? -code : code, value])
+    // Nothing after the end marker is read: some files end with a blank line or two.
+    if (code === 0 && value === 'EOF') break
     at = after
     line += 2
   }
@@ -178,16 +181,48 @@ function lwpolyline(g: Group): DxfEntity {
   const layer = first(g, 8) ?? '0'
   const elevation = firstNum(g, 38)
   const flags = firstNum(g, 70)
+  const closed = (flags & 1) === 1
   const points: Vec3[] = []
+  const bulges: number[] = []
   let x: number | null = null
   for (const [code, v] of g.pairs) {
     if (code === 10) x = num(v)
     else if (code === 20 && x !== null) {
       points.push([x, num(v), elevation])
+      bulges.push(0)
       x = null
+    } else if (code === 42 && points.length) bulges[points.length - 1] = num(v)
+  }
+  return { kind: 'polyline', layer, points: withArcs(points, bulges, closed), closed, is3d: false }
+}
+
+/** Arc segments (a vertex's bulge: tan of a quarter of the included angle, + anticlockwise) as short chords. */
+function withArcs(pts: Vec3[], bulges: number[], closed: boolean): Vec3[] {
+  if (!bulges.some(b => b)) return pts
+  const out: Vec3[] = []
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i]
+    out.push(a)
+    const j = i + 1 < pts.length ? i + 1 : closed ? 0 : -1
+    if (j < 0 || !bulges[i]) continue
+    const b = pts[j]
+    const chord = Math.hypot(b[0] - a[0], b[1] - a[1])
+    if (chord < 1e-9) continue
+    const theta = 4 * Math.atan(bulges[i])
+    const r = chord / (2 * Math.sin(Math.abs(theta) / 2))
+    const h = chord / 2 / Math.tan(theta / 2)
+    const ux = (b[0] - a[0]) / chord
+    const uy = (b[1] - a[1]) / chord
+    const cx = (a[0] + b[0]) / 2 - uy * h
+    const cy = (a[1] + b[1]) / 2 + ux * h
+    const a0 = Math.atan2(a[1] - cy, a[0] - cx)
+    const steps = Math.max(2, Math.ceil((Math.abs(theta) / (2 * Math.PI)) * 32))
+    for (let k = 1; k < steps; k++) {
+      const t = a0 + (theta * k) / steps
+      out.push([cx + r * Math.cos(t), cy + r * Math.sin(t), a[2] + ((b[2] - a[2]) * k) / steps])
     }
   }
-  return { kind: 'polyline', layer, points, closed: (flags & 1) === 1, is3d: false }
+  return out
 }
 
 /** How far each block's drawing reaches from its base point, from the BLOCKS section. */
@@ -230,6 +265,19 @@ function readBlockSizes(pairs: Pair[]): Map<string, number> {
   return out
 }
 
+let lastRead: { text: string; doc: DxfDocument } | null = null
+
+/**
+ * The open survey's DXF, read once for both the ground (lib/builtSite.ts) and the site features
+ * (site/store.ts): the same text gives the same document. Callers must not change it.
+ */
+export function parseDxfOnce(text: string): DxfDocument {
+  if (lastRead?.text === text) return lastRead.doc
+  const doc = parseDxf(text)
+  lastRead = { text, doc }
+  return doc
+}
+
 export function parseDxf(text: string): DxfDocument {
   const pairs = readPairs(text)
   const unitScale = readUnitScale(pairs)
@@ -251,20 +299,25 @@ export function parseDxf(text: string): DxfDocument {
       case 'POLYLINE': {
         const flags = firstNum(g, 70)
         const is3d = (flags & 8) === 8
-        if ((flags & (16 | 64)) !== 0) {
-          // polygon/polyface meshes: keep their vertices as points
-          skipped['POLYLINE mesh'] = (skipped['POLYLINE mesh'] ?? 0) + 1
-        }
+        // Polygon and polyface meshes (a TIN, say): keep their vertices as points, at their own
+        // levels. A polyface's face records (flag 128 without 64) hold only vertex numbers.
+        const mesh = (flags & (16 | 64)) !== 0
         const elevation = firstNum(g, 30)
         const points: Vec3[] = []
+        const bulges: number[] = []
         while (i + 1 < groups.length && groups[i + 1].type === 'VERTEX') {
           i++
           const v = groups[i]
           const p = pointAt(v, 10)
+          if (mesh) {
+            if ((firstNum(v, 70) & 192) !== 128) entities.push({ kind: 'point', layer, p })
+            continue
+          }
           points.push(is3d ? p : [p[0], p[1], elevation])
+          bulges.push(firstNum(v, 42))
         }
         if (i + 1 < groups.length && groups[i + 1].type === 'SEQEND') i++
-        entities.push({ kind: 'polyline', layer, points, closed: (flags & 1) === 1, is3d })
+        if (!mesh) entities.push({ kind: 'polyline', layer, points: withArcs(points, bulges, (flags & 1) === 1), closed: (flags & 1) === 1, is3d })
         break
       }
       case 'LINE': {

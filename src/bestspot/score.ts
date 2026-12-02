@@ -145,10 +145,15 @@ export interface SetupInput {
   trees?: CheckTree[]
   dem?: boolean
   weights?: Partial<SpotWeights>
+  /**
+   * Degrees from the survey's north to true north, as the sun takes it (src/sun/location.ts
+   * locationOf: from the map fit once the block is placed). Left out, the plan's own.
+   */
+  north?: number
 }
 
 /** Everything a search needs, or null when there's no house outline to place. */
-export function spotSetup({ plan, survey, natural, terrain, trees = [], dem = false, weights }: SetupInput): SpotSetup | null {
+export function spotSetup({ plan, survey, natural, terrain, trees = [], dem = false, weights, north }: SetupInput): SpotSetup | null {
   const levels = sortedLevels(plan)
   const byLevel = levels.map(l => outlinesOf(plan, l.id))
   const rings = byLevel.flat()
@@ -181,7 +186,7 @@ export function spotSetup({ plan, survey, natural, terrain, trees = [], dem = fa
     platforms: earthworksPlatforms(home, origin).filter(p => !p.ramp),
     opts: earthworksOf(plan),
     ...livingOf(home),
-    trueNorth: plan.location?.trueNorth ?? 0,
+    trueNorth: north ?? plan.location?.trueNorth ?? 0,
     lotArea,
     footprint: unionArea(rings),
     measures,
@@ -277,6 +282,8 @@ const padArea = (platforms: Platform[]) => Math.max(1, platforms.reduce((t, p) =
 
 /** How far the earthworks can be raised or lowered to balance (m), as balancingShift. */
 const BALANCE_RANGE = 6
+/** A shift this near an end of the range (m) may be the steps piling up against it. */
+const EDGE = 0.1
 
 /**
  * The raise (or drop) of the house's levelled ground that balances cut and fill, to about 20 mm:
@@ -301,7 +308,15 @@ export function quickBalance(prep: PreparedEarthworks, area: number): number | n
     if (v < 0) lo = Math.max(lo, s)
     else hi = Math.min(hi, s)
     const v1 = f(s1)
-    if (Math.abs(v1) < 0.5 || Math.abs(s1 - s) < 0.02) return s1
+    if (Math.abs(v1) < 0.5) return s1
+    if (Math.abs(s1 - s) < 0.02) {
+      // Steps piling up against the end of the range the balance lies beyond: it may not balance
+      // in range at all. One more try, at that end, only for such a spot.
+      const end = v1 < 0 ? BALANCE_RANGE : -BALANCE_RANGE
+      if (Math.abs(end - s1) >= EDGE) return s1
+      const atEnd = s1 === end ? v1 : f(end)
+      return (v1 < 0 ? atEnd < 0 : atEnd > 0) ? null : s1
+    }
     if (v1 < 0) lo = Math.max(lo, s1)
     else hi = Math.min(hi, s1)
     let next = v1 !== v ? s1 - (v1 * (s1 - s)) / (v1 - v) : (lo + hi) / 2

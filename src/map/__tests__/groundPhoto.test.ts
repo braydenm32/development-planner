@@ -3,12 +3,15 @@
 
 import 'fake-indexeddb/auto'
 import { createStore } from 'idb-keyval'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyAffine } from '../../site/align'
 import { gridToMga } from '../fit'
 import { fromMga, tileXY } from '../geo'
 import type { MapPlace } from '../model'
-import { clearGroundPhoto, ensureGroundPhoto, keepPhoto, keptPhoto, paintPhoto, photoPlan, setPhotoDb, useGroundPhoto, type PaintContext, type PhotoPainter } from '../groundPhoto'
+import { BROWSER_PAINTER, clearGroundPhoto, ensureGroundPhoto, keepPhoto, keptPhoto, paintPhoto, photoPlan, RETRY_MS, setPhotoDb, useGroundPhoto, type PaintContext, type PhotoPainter } from '../groundPhoto'
+import { useOffline } from '../../offline/state'
+import { removePlace, useMap } from '../store'
+import { MapServiceError, setFetch } from '../services'
 
 const place: MapPlace = {
   version: 1,
@@ -29,12 +32,15 @@ const place: MapPlace = {
 const origin: [number, number] = [5000, 8000]
 const box = { x0: -2, y0: -3, x1: 28, y1: 42 }
 
-/** A painter that records what it draws, with 1-pixel stand-ins for the tiles. */
-function fakePainter(missing = new Set<string>()) {
+/** A painter that records what it draws, with 1-pixel stand-ins for the tiles; `failing` ones fail this time (503). */
+function fakePainter(missing = new Set<string>(), failing = new Set<string>()) {
   const drawn: { url: string; m: number[] }[] = []
   let m: number[] = [1, 0, 0, 1, 0, 0]
   const painter: PhotoPainter = {
-    loadTile: async url => (missing.has(url) ? null : ({ url } as unknown as CanvasImageSource)),
+    loadTile: async url => {
+      if (failing.has(url)) throw new MapServiceError('The NSW map service answered with an error (503).', 503)
+      return missing.has(url) ? null : ({ url } as unknown as CanvasImageSource)
+    },
     canvas: (w, h) => {
       const ctx = {
         fillStyle: '',
@@ -86,10 +92,36 @@ describe('the photo for the ground', () => {
 
   it('draws every tile that came, and leaves gaps for those that did not', async () => {
     const { painter, drawn } = fakePainter(new Set([plan.tiles[0].url]))
-    const blob = await paintPhoto(plan, painter)
-    expect(blob).toBeTruthy()
+    const painted = await paintPhoto(plan, painter)
+    expect(painted?.blob).toBeTruthy()
+    // A tile the service hasn't got: the picture is still whole, worth keeping.
+    expect(painted?.whole).toBe(true)
     expect(drawn.length).toBe(plan.tiles.length - 1)
     expect(drawn[0].m).toEqual(plan.tiles[1].toCanvas)
+  })
+
+  it('tells a tile that failed this time from one the service hasn’t got', async () => {
+    const { painter, drawn } = fakePainter(new Set(), new Set([plan.tiles[1].url]))
+    const painted = await paintPhoto(plan, painter)
+    expect(painted?.blob).toBeTruthy()
+    expect(painted?.whole).toBe(false)
+    expect(drawn.length).toBe(plan.tiles.length - 1)
+  })
+
+  it('reads the service’s 404 as a gap, and no answer or an error as a failure', async () => {
+    const answer = (status: number) => setFetch(() => Promise.resolve(new Response('x', { status })))
+    try {
+      answer(404)
+      expect(await BROWSER_PAINTER.loadTile(plan.tiles[0].url)).toBeNull()
+      answer(503)
+      await expect(BROWSER_PAINTER.loadTile(plan.tiles[0].url)).rejects.toThrow(/503/)
+      answer(429)
+      await expect(BROWSER_PAINTER.loadTile(plan.tiles[0].url)).rejects.toThrow(/429/)
+      setFetch(() => Promise.reject(new TypeError('offline')))
+      await expect(BROWSER_PAINTER.loadTile(plan.tiles[0].url)).rejects.toThrow(/didn’t answer/)
+    } finally {
+      setFetch(null)
+    }
   })
 
   it('makes nothing when no tile came (offline)', async () => {
@@ -126,5 +158,66 @@ describe('kept for each project', () => {
     expect(again.drawn.length).toBe(0)
     expect(await kept!.blob.text()).toBe(await shown!.blob.text())
     expect(useGroundPhoto.getState().photo?.key).toBe(kept!.key)
+  })
+
+  it('shows a picture with a tile that failed this time, but doesn’t keep it: the next visit asks again', async () => {
+    const box2 = { ...box, x1: 22 }
+    const p = photoPlan(place, origin, box2)
+    const first = fakePainter(new Set(), new Set([p.tiles[0].url]))
+    expect(await ensureGroundPhoto('p1', place, origin, box2, first.painter)).not.toBeNull()
+    expect(first.drawn.length).toBe(p.tiles.length - 1)
+    await new Promise(r => setTimeout(r, 20))
+    expect(await keptPhoto('p1', p.key)).toBeNull()
+    clearGroundPhoto()
+    // Before, the picture with its grey square was kept and no tile was asked for again.
+    const again = fakePainter()
+    await ensureGroundPhoto('p1', place, origin, box2, again.painter)
+    expect(again.drawn.length).toBe(p.tiles.length)
+    await new Promise(r => setTimeout(r, 20))
+    expect(await keptPhoto('p1', p.key)).not.toBeNull()
+  })
+})
+
+describe('a photo that failed', () => {
+  const box3 = { ...box, x1: 24 }
+  /** Offline: every tile fails. */
+  const offline = () => fakePainter(new Set(photoPlan(place, origin, box3).tiles.map(t => t.url)))
+
+  beforeEach(() => {
+    setPhotoDb(createStore(`photos-${Math.random()}`, 'photos'))
+    clearGroundPhoto()
+  })
+  afterEach(() => {
+    setPhotoDb(null)
+    vi.restoreAllMocks()
+  })
+
+  it('isn’t asked for again straight away, but is after a minute', async () => {
+    expect(await ensureGroundPhoto('p1', place, origin, box3, offline().painter)).toBeNull()
+    expect(useGroundPhoto.getState().failed).toBe(photoPlan(place, origin, box3).key)
+    const online = fakePainter()
+    expect(await ensureGroundPhoto('p1', place, origin, box3, online.painter)).toBeNull()
+    expect(online.drawn).toHaveLength(0)
+    // A minute on: asked for again (before, never until a reload).
+    const now = Date.now()
+    vi.spyOn(Date, 'now').mockReturnValue(now + RETRY_MS + 1)
+    expect(await ensureGroundPhoto('p1', place, origin, box3, online.painter)).not.toBeNull()
+    expect(online.drawn.length).toBeGreaterThan(0)
+  })
+
+  it('is asked for again as soon as the browser is back online', async () => {
+    useOffline.setState({ online: false })
+    expect(await ensureGroundPhoto('p1', place, origin, box3, offline().painter)).toBeNull()
+    useOffline.setState({ online: true })
+    const online = fakePainter()
+    expect(await ensureGroundPhoto('p1', place, origin, box3, online.painter)).not.toBeNull()
+    expect(online.drawn.length).toBeGreaterThan(0)
+  })
+
+  it('is forgotten when the block comes off the map', async () => {
+    expect(await ensureGroundPhoto('p1', place, origin, box3, offline().painter)).toBeNull()
+    useMap.setState({ place })
+    removePlace()
+    expect(useGroundPhoto.getState()).toMatchObject({ photo: null, failed: null })
   })
 })

@@ -109,11 +109,6 @@ export function levelOutlines(walls: Wall[]): Vec2[][] {
     .filter(o => o.length >= 3 && signedArea(o) > 0)
 }
 
-/** The outline of the building around point p, or null. */
-export function outlineAround(walls: Wall[], p: Vec2): Vec2[] | null {
-  return levelOutlines(walls).find(o => pointInPolygon(p[0], p[1], o)) ?? null
-}
-
 /** Gable ends for a new gable roof: the short end edges of each wing. */
 export function defaultGables(pts: Vec2[]): boolean[] {
   const n = pts.length
@@ -347,7 +342,7 @@ function buildRoof(roof: Roof, edge: number): RoofGeometry {
   const issues: string[] = []
   ;(roof.dormers ?? []).forEach((d, k) => {
     const i = keptEdge(simple.edges, d.edge)
-    const r = walls[i] ? 'That side meets the wall of the storey above: put it on a sloping side.' : ends[i] ? 'It’s on a gable end: put it on a sloping side.' : addDormer(m, d, simple.pts, i, built.faces[i], tan, z0 + Math.max(0, roof.overhang) * tan)
+    const r = walls[i] ? 'That side meets the wall of the storey above: put it on a sloping side.' : ends[i] ? 'It’s on a gable end: put it on a sloping side.' : addDormer(m, d, simple.pts, i, built.faces[i], tan, z0 + (sides[i] === 'eaves' ? Math.max(0, roof.overhang) : 0) * tan)
     if (typeof r === 'string') issues.push(`Dormer ${k + 1} is left out. ${r}`)
     else {
       area += r.area

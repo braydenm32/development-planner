@@ -93,3 +93,27 @@ describe('a dormer on a roof too shallow for it', () => {
     if (!fit.fits) expect(dormerMisfitText(roof({ pitch: 20 }), fit)).toContain('at any pitch up to 60°')
   })
 })
+
+describe('a dormer on a side that meets a taller part of the house', () => {
+  // The roof's south side (edge 0) a gutter against a storey, so no overhang there; the rest eaves, 600 mm out.
+  const sides = ['gutter', 'eaves', 'eaves', 'eaves'] as const
+  const sided = (side: 'gutter' | 'eaves') => roof({ pitch: 40, overhang: 0.6, sides: [side, ...sides.slice(1)] })
+  const d: Dormer = { id: 'd', edge: 0, at: 0.5, width: 2, type: 'gable', pitch: 40 }
+  /** How high the dormer's front wall starts (its corner on the roof, 0.6 m in from the wall line), above the roof's outer edge. */
+  const frontFoot = (r: Roof) => {
+    const g = roofGeometry({ ...r, dormers: [d] })
+    const zs = (x: number, y: number) => {
+      const out: number[] = []
+      for (let i = 0; i < g.mesh.pos.length; i += 3) if (Math.abs(g.mesh.pos[i] - x) < 1e-6 && Math.abs(g.mesh.pos[i + 1] - y) < 1e-6) out.push(g.mesh.pos[i + 2])
+      return out
+    }
+    return Math.min(...zs(5, DORMER_SETBACK)) - Math.max(...zs(...g.outline[0]))
+  }
+
+  it('sits on the roof there, not the overhang it doesn’t have above it', () => {
+    const tan = Math.tan((40 * Math.PI) / 180)
+    // With no overhang on the gutter side, the roof's outer edge is the wall line: it used to float 0.5 m above the roof.
+    expect(frontFoot(sided('gutter'))).toBeCloseTo(DORMER_SETBACK * tan, 6)
+    expect(frontFoot(sided('eaves'))).toBeCloseTo((0.6 + DORMER_SETBACK) * tan, 6)
+  })
+})

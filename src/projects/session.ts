@@ -8,6 +8,7 @@ import type { PrintPrefs } from '../print/prefs'
 import { legacySource, migrateLegacy } from './legacy'
 import { askToKeep, isKept, localFlags } from './keep'
 import { createLocalProjectStore, type LocalProjectStore } from './localStore'
+import { forgetProjectExtras } from './extras'
 import { createMemoryProjectStore } from './memoryStore'
 import { archiveProject, createFromProjectFile, deleteProject, duplicateProject, freeName, renameProject, restoreProject } from './ops'
 import { withWriteQueue, type QueuedProjectStore } from './queue'
@@ -424,6 +425,8 @@ export async function deleteForGood(id: string): Promise<void> {
   doomed.delete(id)
   await deleteProject(store, id)
   set({ list: get().list.filter(m => m.id !== id) })
+  // Its aerial photo, plan view and builder's plan name, kept beside the project, go too.
+  await forgetProjectExtras(id)
 }
 
 // Delete for good, with a moment to undo: the project leaves the list straight away, and is
@@ -745,6 +748,8 @@ export const projectSync = {
    */
   async landed(changed: string[], removed: string[] = []): Promise<boolean> {
     for (const id of [...changed, ...removed]) announce(id)
+    // Deleted on another device: what this browser kept beside it goes, as with Delete for good here.
+    for (const id of removed) void forgetProjectExtras(id)
     await refresh()
     const cur = get().currentId
     if (cur && removed.includes(cur)) await closeProject()
@@ -758,6 +763,15 @@ export const projectSync = {
     }
     return true
   },
+}
+
+/**
+ * One part of the projects state, for a component that needs only that part: it draws again only
+ * when what `pick` returns changes, so an autosave (a new list) doesn't draw it again. It doesn't
+ * start the store; call ensureProjects() for that, as useProjects does.
+ */
+export function useProjectsState<T>(pick: (s: ProjectsState) => T): T {
+  return useProjectsStore(pick)
 }
 
 /**

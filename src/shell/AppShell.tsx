@@ -16,7 +16,6 @@ import { useFlow } from '../flow/store'
 import { COSTS_ASIDE_W, COSTS_W, INSPECTOR_W, PANEL_W, panelIsWide, STEPS_W, WIDE_W } from './panelWidth'
 import { useCosts } from '../costs/store'
 import { useEstimate, useWideForAside } from '../costs/useEstimate'
-import { importPlanFile } from '../components/planFile'
 import { Icon, Logo } from '../nav/icons'
 import { nameWithKey, shortcutAllowed, shortcutText } from '../nav/keys'
 import { KeyboardHelp } from './KeyboardHelp'
@@ -59,10 +58,9 @@ import { useChecks } from '../checks/useChecks'
 import { SummaryStrip } from './SummaryStrip'
 import { floorDrawn, outlineClosed, stripWaitText } from './drawn'
 import { useKeyNumbers } from './useKeyNumbers'
-import { checksHeadline, costHeadline } from './headline'
+import { balanceFact, checksHeadline, costHeadline } from './headline'
 import { setQuestionFacts } from '../flow/questions'
 import { useRouteSync } from './useRouteSync'
-import { rememberTab } from './lastTab'
 import { switchView, type Loaded } from './useSite'
 import { forgetPose, projectKey } from '../phone/camera'
 import { useCamera } from '../phone/cameraStore'
@@ -89,12 +87,10 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { Announcer } from '../a11y/Announcer'
 import { useAnnounceResults } from '../a11y/announceResults'
 import { SkipLinks } from '../a11y/SkipLinks'
-import { netText } from './format'
-import { dockedWidth, toggleDocked, useDock, useDockable, useDocked } from './dock'
+import { DOCK_CANVAS_MIN, dockedWidth, toggleDocked, useDock, useDockable, useDocked } from './dock'
 import { DockHandle } from './DockHandle'
 import { closeSteps, openSteps, toggleSteps, useStepsPanel } from '../steps/store'
 import { useExplain } from './explain'
-// After the phone's rules, which it adjusts for a window both short and narrow (400% zoom).
 import { useHasAerial } from '../map/aerialGround'
 import { useKeptScroll } from './keptScroll'
 
@@ -123,11 +119,9 @@ interface Props {
   data: ShellData
   /** The plan, the 3D view or the print preview (App.tsx renders them). */
   canvas: ReactNode
-  /** The Projects home (src/projects), shown at #/projects. */
-  projectsHome: ReactNode
 }
 
-export function AppShell({ data: app, canvas, projectsHome }: Props) {
+export function AppShell({ data: app, canvas }: Props) {
   const route = useRouter(s => s.route)
   const plan = usePlan(s => s.plan)
   const phone = usePhone()
@@ -146,8 +140,6 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
     [phone],
   )
   const opener = useRef<HTMLElement | null>(null)
-  const projectInput = useRef<HTMLInputElement>(null)
-  const planInput = useRef<HTMLInputElement>(null)
   const shellRef = useRef<HTMLDivElement>(null)
   const mode = usePhoneMode(s => s.mode)
 
@@ -181,15 +173,19 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
   // The 3D camera is remembered per project: by its id in Projects, or by its survey before that.
   // A new survey object comes with every project opened, so the id is current when it changes.
   const key = useMemo(() => projectsNow().opened?.id ?? projectKey(app.project), [app.project])
-  // Opening a file says what happened itself, with Undo (src/safety).
-  const data: ShellData = {
-    ...app,
-    // Reset forgets where the camera was left, so the view starts afresh.
-    resetCamera: () => {
-      forgetPose(key)
-      app.resetCamera()
-    },
-  }
+  // Opening a file says what happened itself, with Undo (src/safety). One value while the app's data
+  // and the project stay the same: the kept 3D view's canvas reads every context above it.
+  const data: ShellData = useMemo(
+    () => ({
+      ...app,
+      // Reset forgets where the camera was left, so the view starts afresh.
+      resetCamera: () => {
+        forgetPose(key)
+        app.resetCamera()
+      },
+    }),
+    [app, key],
+  )
 
   const run = (a: ActionId) => {
     // The 3D camera: presets, north up and (on a phone) reset move it smoothly instead of starting it again.
@@ -208,7 +204,6 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
       shell: data,
       toast: say,
       openOverview: () => setOverview(true),
-      pickFile: kind => (kind === 'project' ? projectInput : planInput).current?.click(),
     })
   }
 
@@ -354,33 +349,6 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
     return 'done'
   }
 
-  const fileInputs = (
-    <>
-      <input
-        ref={projectInput}
-        type="file"
-        accept=".json,application/json"
-        hidden
-        onChange={e => {
-          const f = e.target.files?.[0]
-          e.target.value = ''
-          if (f) void data.openProject(f)
-        }}
-      />
-      <input
-        ref={planInput}
-        type="file"
-        accept=".json,application/json"
-        hidden
-        onChange={async e => {
-          const f = e.target.files?.[0]
-          e.target.value = ''
-          if (f) await importPlanFile(f)
-        }}
-      />
-    </>
-  )
-
   const topRight = (
     <div className="top-actions">
       {route.kind === 'app' && (
@@ -413,15 +381,8 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
       <div ref={shellRef} className={`app-shell${phone ? ' phone' : ''}${presenting ? ' presenting' : ''}${explainOn ? '' : ' explain-off'}`}>
         <SkipLinks />
         <AreaNav route={route} go={tapTo} variant="rail" />
-        {route.kind === 'projects' ? (
-          <>
-            <header className="top-bar">
-              <div className="top-title">All projects</div>
-              {topRight}
-            </header>
-            <main className="shell-main projects">{projectsHome}</main>
-          </>
-        ) : route.kind === 'page' ? null /* the pages about the app show alone (src/legal), never in the frame */ : (
+        {/* All projects and the pages about the app show on their own (App.tsx), never in the frame. */}
+        {route.kind === 'app' && (
           <AreaView
             route={route}
             loaded={loaded}
@@ -442,10 +403,14 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
           />
         )}
         <AreaNav route={route} go={tapTo} variant="bottom" />
-        {fileInputs}
         <KeyboardHelp />
         <Announcer />
-        {palette && <CommandPalette things={things} choose={choose} run={item => item.entry.action && run(item.entry.action)} onClose={closePalette} />}
+        {/* Each part fetched when first opened has a boundary of its own, so one that fails takes nothing else down (./lazily.tsx). */}
+        {palette && (
+          <ErrorBoundary variant="float">
+            <CommandPalette things={things} choose={choose} run={item => item.entry.action && run(item.entry.action)} onClose={closePalette} />
+          </ErrorBoundary>
+        )}
         {toast && (
           <div key={toast.n} className="toast" role="status">
             {toast.text}
@@ -624,9 +589,11 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
     return { l: (rail ? RAIL_CLEAR.desk : 14) + col, r: right + (steps ? STEPS_W + 14 : 0), t: 56, b: Math.max(56, sunClear) }
   }, [phone, presenting, rail, showPanel, toolCard, inspector, wide, wideInspector, peek, slim, peekH, report, aside, sunClear, steps, sideways, sheetH, panelClear, canvasKind, docked, dockInsp])
   const touch = useMemo(() => ({ phone, viewOnly: (phone && !editing) || report || reads, projectKey }), [phone, editing, projectKey, report, reads])
-
-  // The rail brings you back to the tab an area was left on, where the area remembers (Earthworks).
-  useEffect(() => rememberTab(projectsNow().opened?.id, area, route.tab), [projectKey, area, route.tab])
+  // One value while what's in it stays the same: a new object on each redraw of the frame (the search,
+  // a toast) would draw the whole plan again, which reads it.
+  const withCard = !!toolCard
+  const railPx = rail && !docked ? (phone ? RAIL_CLEAR.phone : RAIL_CLEAR.desk) : 0
+  const frame = useMemo(() => ({ insets, toolCard: withCard, rail: railPx, sheet: sheetH }), [insets, withCard, railPx, sheetH])
 
   // Since the panel can hide, a new tab brings it back. On a phone the 3D view needs the
   // whole screen, so there the panel starts tucked away as a pill, unless the tab was tapped:
@@ -751,7 +718,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
           onPeekHeight={setPeekH}
         />
       ) : (
-        !phone && <SummaryStrip route={route} numbers={null} shown={{}} onBalance={() => {}} onOverview={() => setOverview(!overview)} overviewOpen={false} />
+        // Still loading: no Overview to open yet, so no button that would open it later, unasked.
+        !phone && <SummaryStrip route={route} numbers={null} shown={{}} onBalance={() => {}} overviewOpen={false} />
       )}
       <main
         ref={setMainEl}
@@ -766,8 +734,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
           ...(docked
             ? {
                 ['--dock-rail' as string]: `${dockRail}px`,
-                // The canvas keeps 360 px however wide the panel was dragged.
-                ['--dock-panel' as string]: dockCol ? `min(${dockPanelW}px, max(240px, calc(100% - ${dockRail + dockRight + dockSteps + 360}px)))` : '0px',
+                // The canvas keeps DOCK_CANVAS_MIN (360 px) however wide the panel was dragged.
+                ['--dock-panel' as string]: dockCol ? `min(${dockPanelW}px, max(240px, calc(100% - ${dockRail + dockRight + dockSteps + DOCK_CANVAS_MIN}px)))` : '0px',
                 ['--dock-panel-px' as string]: dockCol ? `${dockPanelW}px` : '0px',
                 ['--dock-right' as string]: `${dockRight}px`,
                 ['--dock-steps' as string]: `${dockSteps}px`,
@@ -787,7 +755,11 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
               extra={reads ? undefined : <FinishesButton phone={phone} />}
             />
           )}
-          {canvasKind === '3d' && loaded && !presenting && <SunCard plan={loaded.plan} onHeight={setSunH} />}
+          {canvasKind === '3d' && loaded && !presenting && (
+            <ErrorBoundary variant="float">
+              <SunCard plan={loaded.plan} onHeight={setSunH} />
+            </ErrorBoundary>
+          )}
           {rail && <ToolRail earthworks={onGroundTabs(route)} />}
           <div className={`float-col${wide ? ' wide' : ''}${report ? ' report' : ''}${tall ? ' tall' : ''}${dockCol ? ' docked-col' : ''}`}>
             {/* The tab's panel is the subject: a tool's card above it stays one line, its options a tap away, rather than push the panel down. */}
@@ -877,11 +849,15 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
           </div>
           {/* The canvas after the rail and the panel, as they sit on the screen, left to right: Tab reaches the tools and the
               panel before the plan and its section strip (AP-19). Each is placed by its own position, not by this order. */}
-          <CanvasFrame.Provider value={{ insets, toolCard: !!toolCard, rail: rail && !docked ? (phone ? RAIL_CLEAR.phone : RAIL_CLEAR.desk) : 0, sheet: sheetH }}>
+          <CanvasFrame.Provider value={frame}>
             <ErrorBoundary key={canvasKind === 'print' ? 'print' : 'canvas'}>{canvas}</ErrorBoundary>
           </CanvasFrame.Provider>
           {dockCol && showPanel && <DockHandle base={colBase} width={dockPanelW} />}
-          {aside && Aside && <Aside />}
+          {aside && Aside && (
+            <ErrorBoundary variant="float">
+              <Aside />
+            </ErrorBoundary>
+          )}
           {inspector && loaded && selPeek && <SelectionPeek plan={loaded.plan} canDelete={!((phone && !editing) || reads)} onOpen={() => setFullFor(selection!.id)} />}
           {inspector && loaded && !selPeek && (
             <ErrorBoundary variant="float">
@@ -986,7 +962,7 @@ function NumbersHost({
   // What changed after an edit is said to screen readers, once it holds still (src/a11y/announce.ts).
   useAnnounceResults(
     drawn
-      ? { checks: `${verdict.name} checks: ${verdict.head}`, balance: numbers.earth?.outOfBalance ? `Out of balance, ${netText(numbers.earth.net)}` : null, batters: numbers.batters ?? null, site: siteChecks }
+      ? { checks: `${verdict.name} checks: ${verdict.head}`, balance: balanceFact(numbers.earth), batters: numbers.batters ?? null, site: siteChecks }
       : null,
     projectsNow().opened?.id ?? '',
   )
@@ -1001,8 +977,14 @@ function NumbersHost({
   if (reportsOn(route))
     return (
       <>
-        <CostsStrip d={d} route={route} shown={shown} onOverview={() => setOverview(!overview)} overviewOpen={overview} />
-        {overview && <OverviewSheet numbers={numbers} stats={d.terrain.stats} verdict={drawn ? verdict : undefined} cost={cost} onBalance={() => run('balance')} onClose={() => setOverview(false)} onSteps={() => stepsFromOverview(setOverview)} />}
+        <ErrorBoundary variant="inline">
+          <CostsStrip d={d} route={route} shown={shown} onOverview={() => setOverview(!overview)} overviewOpen={overview} />
+        </ErrorBoundary>
+        {overview && (
+          <ErrorBoundary variant="float">
+            <OverviewSheet numbers={numbers} stats={d.terrain.stats} verdict={drawn ? verdict : undefined} cost={cost} onBalance={() => run('balance')} onClose={() => setOverview(false)} onSteps={() => stepsFromOverview(setOverview)} />
+          </ErrorBoundary>
+        )}
       </>
     )
   return (
@@ -1042,15 +1024,17 @@ function NumbersHost({
         />
       )}
       {overview && (
-        <OverviewSheet
-          numbers={numbers}
-          stats={d.terrain.stats}
-          verdict={drawn ? verdict : undefined}
-          cost={drawn ? cost : undefined}
-          onBalance={() => run('balance')}
-          onClose={() => setOverview(false)}
-          onSteps={() => stepsFromOverview(setOverview)}
-        />
+        <ErrorBoundary variant="float">
+          <OverviewSheet
+            numbers={numbers}
+            stats={d.terrain.stats}
+            verdict={drawn ? verdict : undefined}
+            cost={drawn ? cost : undefined}
+            onBalance={() => run('balance')}
+            onClose={() => setOverview(false)}
+            onSteps={() => stepsFromOverview(setOverview)}
+          />
+        </ErrorBoundary>
       )}
     </>
   )

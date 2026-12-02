@@ -15,27 +15,29 @@ export const NOTICE_MS = 5000
  * been shown, so the same slip (another tap on empty ground) says it again.
  */
 export function watchNotices(say: (text: string) => void, ms = NOTICE_MS): () => void {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const show = (text: string, drop: () => void) => {
+  // One timer for each store: a plan notice soon after a Site one mustn't stop Site's being dropped.
+  const timers: { plan?: ReturnType<typeof setTimeout>; site?: ReturnType<typeof setTimeout> } = {}
+  const show = (from: 'plan' | 'site', text: string, drop: () => void) => {
     say(touchWords(text))
-    clearTimeout(timer)
-    timer = setTimeout(drop, ms)
+    clearTimeout(timers[from])
+    timers[from] = setTimeout(drop, ms)
   }
   const offPlan = usePlan.subscribe((s, prev) => {
     const text = s.notice
     if (!text || text === prev.notice) return
-    show(text, () => usePlan.getState().notice === text && usePlan.getState().notify(null))
+    show('plan', text, () => usePlan.getState().notice === text && usePlan.getState().notify(null))
   })
   const offSite = useSiteStore.subscribe((s, prev) => {
     const text = s.notice
     // Site's notices show only while its tab or one of its tools has the plan, as on a computer.
     if (!text || text === prev.notice || !(s.tool || s.focus)) return
-    show(text, () => useSiteStore.getState().notice === text && useSiteStore.getState().notify(null))
+    show('site', text, () => useSiteStore.getState().notice === text && useSiteStore.getState().notify(null))
   })
   return () => {
     offPlan()
     offSite()
-    clearTimeout(timer)
+    clearTimeout(timers.plan)
+    clearTimeout(timers.site)
   }
 }
 

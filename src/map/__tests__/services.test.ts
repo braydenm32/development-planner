@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toMga } from '../geo'
-import { layerAt, lotById, lotLabel, lotsOfProperty, parseLotDp, searchAddress, setFetch } from '../services'
+import { layerAt, lotById, lotLabel, lotsOfProperty, parseLotDp, searchAddress, setFetch, TIMEOUT } from '../services'
 import { ADDRESS_REPLY, LOT_REPLY } from './replies'
 
 const reply = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }))
@@ -35,6 +35,23 @@ describe('finding a lot', () => {
     ])
   })
 
+  it('keeps O’Connell’s capital but not a possessive’s, and capitalises each part of a hyphened name', async () => {
+    // Made-up addresses.
+    setFetch(() =>
+      reply([
+        { address: "12 ST JOHN'S ROAD SAMPLETOWN 2000", propId: 1 },
+        { address: "4 O'CONNELL STREET SAMPLETOWN 2000", propId: 2 },
+        { address: '1 KU-RING-GAI CHASE ROAD SAMPLETOWN 2000', propId: 3 },
+      ]),
+    )
+    expect((await searchAddress('x')).map(h => h.address)).toEqual([
+      // Before: "12 St John'S Road".
+      "12 St John's Road Sampletown 2000",
+      "4 O'Connell Street Sampletown 2000",
+      '1 Ku-Ring-Gai Chase Road Sampletown 2000',
+    ])
+  })
+
   it('turns the portal’s lot into the cadastre’s id and lon/lat', async () => {
     setFetch(() => reply(LOT_REPLY))
     const [lot] = await lotsOfProperty(3204805)
@@ -45,6 +62,27 @@ describe('finding a lot', () => {
     const b = toMga([150.89888135083896, -34.426957414198725], 56)
     const nearest = Math.min(...lot.ring.map(p => toMga(p, 56)).map(a => Math.hypot(a[0] - b[0], a[1] - b[1])))
     expect(nearest).toBeLessThan(0.1)
+  })
+
+  it('fits a lot in parts to its largest part, found by address or by Lot/DP alike', async () => {
+    // A made-up lot in two pieces, a 10 m square first and then 40 m by 30 m, in Web Mercator as
+    // the portal answers and in lon/lat as the cadastre does.
+    const [x0, y0] = [16797900, -4086300]
+    const small = [[x0, y0], [x0 + 10, y0], [x0 + 10, y0 + 10], [x0, y0 + 10], [x0, y0]]
+    const big = [[x0 + 50, y0], [x0 + 90, y0], [x0 + 90, y0 + 30], [x0 + 50, y0 + 30], [x0 + 50, y0]]
+    const lonLat = ([x, y]: number[]) => [(x / 6378137) * (180 / Math.PI), (2 * Math.atan(Math.exp(y / 6378137)) - Math.PI / 2) * (180 / Math.PI)]
+    const width = (ring: [number, number][]) => {
+      const xs = ring.map(p => toMga(p, 56)[0])
+      return Math.max(...xs) - Math.min(...xs)
+    }
+    setFetch(() => reply([{ geometry: { rings: [small, big] }, attributes: { LotDescription: '5/-/DP3000003' } }]))
+    const [byAddress] = await lotsOfProperty(1)
+    setFetch(() => reply({ features: [{ attributes: { lotidstring: '5//DP3000003' }, geometry: { rings: [small.map(lonLat), big.map(lonLat)] } }] }))
+    const byLot = (await lotById('5//DP3000003'))!
+    expect(byAddress.id).toBe(byLot.id)
+    // Before, by address it was the 10 m piece (about 8 m across on the ground at this latitude).
+    expect(width(byAddress.ring)).toBeCloseTo(width(byLot.ring), 1)
+    expect(width(byAddress.ring)).toBeGreaterThan(30)
   })
 
   it('asks the cadastre for the lot by its id, quoting it safely', async () => {
@@ -65,6 +103,32 @@ describe('finding a lot', () => {
     await expect(searchAddress('x')).rejects.toThrow(/didn’t answer/)
     setFetch(() => reply({ error: { code: 400, message: 'Invalid query' } }))
     await expect(lotById('1//DP1')).rejects.toThrow(/Invalid query/)
+  })
+
+  it('gives up on a service that never answers, and still stops when asked to', async () => {
+    // A request that hangs until it's stopped.
+    const asked: AbortSignal[] = []
+    setFetch((_u, init) => {
+      const s = init!.signal!
+      asked.push(s)
+      return new Promise((_ok, no) => s.addEventListener('abort', () => no(new DOMException('The operation was aborted.', 'AbortError'))))
+    })
+    vi.useFakeTimers()
+    try {
+      const late = searchAddress('41 Burelli')
+      const said = expect(late).rejects.toThrow(/didn’t answer in time/)
+      await vi.advanceTimersByTimeAsync(TIMEOUT - 1)
+      expect(asked[0].aborted).toBe(false)
+      // Before, it waited for as long as the browser did: 'Reading…' stuck until a reload.
+      await vi.advanceTimersByTimeAsync(1)
+      await said
+      const ctrl = new AbortController()
+      const stopped = searchAddress('41 Burelli', ctrl.signal)
+      ctrl.abort()
+      await expect(stopped).rejects.toThrow(/aborted/)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

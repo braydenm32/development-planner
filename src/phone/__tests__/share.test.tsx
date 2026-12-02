@@ -4,7 +4,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OutFile } from '../../components/printFiles'
-import { PHONE_SHARE_ORDER, canShareFiles, shareOrSave } from '../share'
+import { canShareFiles, shareOrSave } from '../share'
 import { ShareFirst } from '../ShareFirst'
 import { PeekSheet } from '../PeekSheet'
 import { earthOf, house, loadBlock, numbersOf, shellData, words } from './block'
@@ -28,10 +28,6 @@ function sharer(outcome: 'ok' | 'cancel' | 'fail' = 'ok', files = true) {
 }
 
 describe('the order on a phone', () => {
-  it('is the PDF plans, then the project file, then the 3D print', () => {
-    expect([...PHONE_SHARE_ORDER]).toEqual(['pdf', 'project', '3d-print'])
-  })
-
   const { survey, terrain } = loadBlock()
   const d = { ...shellData(survey, terrain, null), plan: house(), survey, terrain }
   afterEach(() => vi.unstubAllGlobals())

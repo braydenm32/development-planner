@@ -10,7 +10,8 @@ import { dxf, lwpolyline, point } from '../../lib/__tests__/fixtures'
 import { earthworksOf, type Plan, type Roof, type Wall } from '../../plan/model'
 import { earthworksBarriers, earthworksPlatforms } from '../../plan/platforms'
 import { measure, rearEdgeOf } from '../measure'
-import { countChecks, countsWords, waitingWords, dcpCoverage, dcpLandscaped, hcLandscapedShare, hcMaxGfa, hcRearSetback, hcSideSetback, minWidth, runChecks } from '../rules'
+import { countChecks, countsWords, waitingWords, coverageShare, hcLandscapedShare, hcMaxGfa, hcRearSetback, hcSideSetback, landscapedNeed, minWidth, runChecks } from '../rules'
+import { WOLLONGONG } from '../councils/wollongong'
 import { encroachment, srzRadius, tpzRadius, treeTitles } from '../trees'
 import { siteWarnings } from '../../site/warnings'
 import { checkTreesOf } from '../siteTrees'
@@ -104,11 +105,13 @@ describe('rule tables (hand values from the research)', () => {
     expect(hcRearSetback(650)).toEqual([3, 8])
   })
   it('Wollongong DCP coverage and landscaping (B1 4.4.2, 4.5.2)', () => {
-    expect(dcpCoverage(650) * 650).toBe(325)
-    expect(dcpCoverage(720) * 720).toBeCloseTo(360, 6)
-    expect(dcpLandscaped(650)).toBeCloseTo(135, 6)
-    expect(dcpLandscaped(720)).toBeCloseTo(156, 6)
-    expect(dcpLandscaped(500)).toBe(100)
+    const coverage = (a: number) => coverageShare(WOLLONGONG.coverage!, a)
+    const landscaped = (a: number) => landscapedNeed(WOLLONGONG.landscaped!, a)
+    expect(coverage(650) * 650).toBe(325)
+    expect(coverage(720) * 720).toBeCloseTo(360, 6)
+    expect(landscaped(650)).toBeCloseTo(135, 6)
+    expect(landscaped(720)).toBeCloseTo(156, 6)
+    expect(landscaped(500)).toBe(100)
   })
   it('AS 4970 zones match the research table', () => {
     expect([0.7, 0.5, 0.9, 0.3].map(tpzRadius)).toEqual([8.4, 6, 10.8, 3.6].map(v => expect.closeTo(v, 9)))
@@ -178,6 +181,9 @@ describe('Housing Code (CDC)', () => {
     // West side 2 m away: passes 1.5 m (20 m wide), fails 2.5 m (30 m).
     const p = house({ frontEdge: 0 }, { placement: { e: 5002.1, n: 8005.1, rotation: 0, ffl: 50.6 } })
     expect(byId(run(p).cdc, 'hc-side').status).toBe('warn')
+    // An ordinary lot: the width isn't set, nothing about battle-axe lots.
+    expect(byId(run(p).cdc, 'hc-side').note).toBe('The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.')
+    expect(byId(run(house({ frontEdge: 0, battleAxe: true }, { placement: p.placement })).cdc, 'hc-side').note).toMatch(/^How the lot width at the building line is read on a battle-axe lot isn’t confirmed/)
     expect(byId(run(flatRoof(house({ frontEdge: 0, lotWidth: 20 }, { placement: p.placement }))).cdc, 'hc-side').status).toBe('pass')
     expect(byId(run(house({ frontEdge: 0, lotWidth: 30 }, { placement: p.placement })).cdc, 'hc-side').status).toBe('fail')
     const q = house({ frontEdge: 0 }, { placement: { e: 5001.1, n: 8005.1, rotation: 0, ffl: 50.6 } })

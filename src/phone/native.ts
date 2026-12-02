@@ -1,7 +1,7 @@
-// What makes the new layout feel like an app on a phone rather than a page: it runs edge
-// to edge (clear of the notch and the home bar, through the safe-area insets in the CSS),
-// and the page itself never zooms, so pinches belong to the plan and the 3D view. The old
-// layout keeps the page as it was.
+// What makes the app feel like an app on a phone rather than a page: it runs edge to edge
+// (clear of the notch and the home bar, through the safe-area insets in the CSS), and the page
+// itself never zooms, so pinches belong to the plan and the 3D view. A computer keeps the page
+// as it is.
 
 import { useEffect } from 'react'
 

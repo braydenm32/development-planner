@@ -4,7 +4,7 @@
 // filled into a grid between its cast corners, and the grid's outline is the shadow. Long edges
 // are split first so a shadow running over a slope bends with the ground.
 
-import { bounds, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
+import { bounds, signedArea, type Vec2 } from '../lib/geom'
 import { bearingName } from '../lib/terrain'
 import { Raster, simplifyRing, traceRings } from './raster'
 import type { HouseSolids } from './solids'
@@ -262,6 +262,3 @@ export function dayFrame(solids: HouseSolids, boundary: Vec2[], ground: Ground, 
   const reach = Math.min(MAX_REACH, Math.max(0, solids.top - low) / Math.max(lowestTanE, 0.05)) + 2
   return Raster.around(b.minX - reach, b.minY - reach, b.maxX + reach, b.maxY + reach, cell)
 }
-
-/** True when a point is on the block. */
-export const onBlock = (p: Vec2, boundary: Vec2[]) => pointInPolygon(p[0], p[1], boundary)

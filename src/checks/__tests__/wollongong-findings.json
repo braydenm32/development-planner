@@ -783,7 +783,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "1.50 m if the lot is 23.41 m along the front; 2.50 m if the lot is 33.61 m along the sides",
-    "note": "So far: 6.19 m to the west side. How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.",
+    "note": "So far: 6.19 m to the west side. The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.",
     "source": {
      "clause": "Housing Code cl 3.10(4) (table)",
      "confidence": "read",
@@ -1259,7 +1259,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "2.50 m if the lot is 24.91 m along the front; 2.50 m if the lot is 33.51 m along the sides",
-    "note": "So far: 3.59 m to the south side. How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.",
+    "note": "So far: 3.59 m to the south side. The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.",
     "source": {
      "clause": "Housing Code cl 3.10(4) (table)",
      "confidence": "read",
@@ -1736,7 +1736,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "1.50 m if the lot is 23.41 m along the front; 2.50 m if the lot is 33.61 m along the sides",
-    "note": "So far: 6.19 m to the west side. How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.",
+    "note": "So far: 6.19 m to the west side. The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.",
     "source": {
      "clause": "Housing Code cl 3.10(4) (table)",
      "confidence": "read",
@@ -2212,7 +2212,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "1.50 m if the lot is 23.41 m along the front; 2.50 m if the lot is 33.61 m along the sides",
-    "note": "So far: 6.19 m to the west side. How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.",
+    "note": "So far: 6.19 m to the west side. The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.",
     "source": {
      "clause": "Housing Code cl 3.10(4) (table)",
      "confidence": "read",
@@ -4706,7 +4706,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "2.07 m if the lot is 23.41 m along the front; 2.50 m if the lot is 33.61 m along the sides",
-    "note": "So far: 6.19 m to the west side. How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.",
+    "note": "So far: 6.19 m to the west side. The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.",
     "source": {
      "clause": "Housing Code cl 3.10(4) (table)",
      "confidence": "read",
@@ -6202,7 +6202,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "2.52 m if the lot is 23.41 m along the front; 2.50 m if the lot is 33.61 m along the sides",
-    "note": "So far: 6.19 m to the west side. How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.",
+    "note": "So far: 6.19 m to the west side. The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.",
     "source": {
      "clause": "Housing Code cl 3.10(4) (table)",
      "confidence": "read",
@@ -7166,7 +7166,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "1.50 m if the lot is 23.41 m along the front; 2.50 m if the lot is 33.61 m along the sides",
-    "note": "So far: 6.19 m to the west side. How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.",
+    "note": "So far: 6.19 m to the west side. The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.",
     "source": {
      "clause": "Housing Code cl 3.10(4) (table)",
      "confidence": "read",
@@ -7733,7 +7733,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "1.50 m if the lot is 23.41 m along the front; 2.50 m if the lot is 33.61 m along the sides",
-    "note": "So far: 6.19 m to the west side. How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.",
+    "note": "So far: 6.19 m to the west side. The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.",
     "source": {
      "clause": "Housing Code cl 3.10(4) (table)",
      "confidence": "read",
@@ -8353,7 +8353,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "1.50 m if the lot is 23.41 m along the front; 2.50 m if the lot is 33.61 m along the sides",
-    "note": "So far: 6.19 m to the west side. How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.",
+    "note": "So far: 6.19 m to the west side. The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.",
     "source": {
      "clause": "Housing Code cl 3.10(4) (table)",
      "confidence": "read",
@@ -8902,7 +8902,7 @@
     "status": "incomplete",
     "value": "Draw the outside walls as a closed outline to check this.",
     "limit": "1.50 m if the lot is 23.41 m along the front; 2.50 m if the lot is 33.61 m along the sides",
-    "note": "How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.",
+    "note": "The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.",
     "source": {
      "clause": "Housing Code cl 3.10(4) (table)",
      "confidence": "read",
@@ -9377,7 +9377,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "1.50 m if the lot is 23.41 m along the front; 2.50 m if the lot is 33.61 m along the sides",
-    "note": "So far: 6.19 m to the west side. How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.",
+    "note": "So far: 6.19 m to the west side. The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.",
     "source": {
      "clause": "Housing Code cl 3.10(4) (table)",
      "confidence": "read",
@@ -9852,7 +9852,7 @@
     "status": "fail",
     "value": "0.59 m to the west side",
     "limit": "1.50 m if the lot is 23.41 m along the front; 2.50 m if the lot is 33.61 m along the sides",
-    "note": "How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.",
+    "note": "The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.",
     "source": {
      "clause": "Housing Code cl 3.10(4) (table)",
      "confidence": "read",
@@ -10811,7 +10811,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "2.71 m if the lot is 23.41 m along the front; 2.50 m if the lot is 33.61 m along the sides",
-    "note": "So far: 6.19 m to the west side. How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.",
+    "note": "So far: 6.19 m to the west side. The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.",
     "source": {
      "clause": "Housing Code cl 3.10(4) (table)",
      "confidence": "read",
@@ -11811,7 +11811,7 @@
     "status": "fail",
     "value": "1.30 m to the east side",
     "limit": "1.71 m if the lot is 23.41 m along the front; 2.50 m if the lot is 33.61 m along the sides",
-    "note": "How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.",
+    "note": "The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.",
     "source": {
      "clause": "Housing Code cl 3.10(4) (table)",
      "confidence": "read",
@@ -13312,7 +13312,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "1.50 m if the lot is 23.41 m along the front; 2.50 m if the lot is 33.61 m along the sides",
-    "note": "So far: 6.19 m to the west side. How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.",
+    "note": "So far: 6.19 m to the west side. The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.",
     "source": {
      "clause": "Housing Code cl 3.10(4) (table)",
      "confidence": "read",
@@ -13788,7 +13788,7 @@
     "status": "incomplete",
     "value": "Add a roof to check this.",
     "limit": "1.50 m if the lot is 23.41 m along the front; 2.50 m if the lot is 33.61 m along the sides",
-    "note": "So far: 6.19 m to the west side. How the lot width at the building line is read on a battle-axe lot isn’t confirmed; enter the width under Lot facts to settle it. Uses the house’s tallest point.",
+    "note": "So far: 6.19 m to the west side. The lot width at the building line isn’t set, so this shows the result for both the front’s length and the sides’ length until it is: enter it under Lot facts. Uses the house’s tallest point.",
     "source": {
      "clause": "Housing Code cl 3.10(4) (table)",
      "confidence": "read",

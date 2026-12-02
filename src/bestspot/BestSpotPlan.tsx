@@ -12,6 +12,7 @@ import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { toSite, type Plan } from '../plan/model'
 import { useProjects } from '../projects/session'
+import { useMapNorth } from '../sun/mapNorth'
 import { heatColour, heatShade, HEAT_SHADES } from './heat'
 import type { Heat } from './search'
 import { freshResult, setHeat, startSearch, useBestSpot } from './store'
@@ -48,6 +49,8 @@ interface Props {
 
 export function BestSpotLayer({ plan, survey, toScreen }: Props) {
   const st = useBestSpot()
+  // The results are for true north as it was: placing or re-fitting the block on the map changes it.
+  useMapNorth(s => s.north)
   const result = freshResult(st, plan, survey)
   const rings = useMemo(() => houseOutline(plan).rings, [plan])
   if (!result || (!st.heat && st.preview === null)) return null
@@ -90,6 +93,7 @@ export function BestSpotLayer({ plan, survey, toScreen }: Props) {
 /** The plan key's switch for the heat map, with what its colours mean. */
 export function BestSpotKey({ plan, survey, terrain }: { plan: Plan; survey: Survey; terrain: Terrain }) {
   const st = useBestSpot()
+  useMapNorth(s => s.north)
   const trees = useCheckTrees()
   const dem = !!useProjects().opened?.survey?.dem
   const result = freshResult(st, plan, survey)

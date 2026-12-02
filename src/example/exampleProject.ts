@@ -4,8 +4,8 @@
 // named plainly as an example, and never overwrites one.
 
 import { emptyCosts } from '../costs/model'
-import type { Vec2 } from '../lib/geom'
 import type { SavedProject } from '../lib/storage'
+import { edgeFacing } from '../plan/streetSide'
 import { readSite, readSurvey } from '../safety/files'
 import type { ProjectFile } from '../share/project'
 import type { SiteFeature } from '../site/model'
@@ -16,30 +16,6 @@ import { SAMPLE_E0, SAMPLE_FILE_NAME, SAMPLE_N0, sampleSurveyDxf } from './sampl
 /** The example's survey record, its layers read as any imported DXF's are. */
 export function exampleSurvey(): SavedProject {
   return readSurvey(SAMPLE_FILE_NAME, sampleSurveyDxf())
-}
-
-/** The boundary edge that faces most nearly `bearing` (degrees from north), by its outward normal. */
-export function edgeFacing(boundary: Vec2[], bearing: number): number {
-  let area = 0
-  boundary.forEach(([x1, y1], i) => {
-    const [x2, y2] = boundary[(i + 1) % boundary.length]
-    area += x1 * y2 - x2 * y1
-  })
-  const want: Vec2 = [Math.sin((bearing * Math.PI) / 180), Math.cos((bearing * Math.PI) / 180)]
-  let best = 0
-  let bestDot = -Infinity
-  boundary.forEach(([x1, y1], i) => {
-    const [x2, y2] = boundary[(i + 1) % boundary.length]
-    const len = Math.hypot(x2 - x1, y2 - y1) || 1
-    // Outward: to the right of the way round for an anticlockwise boundary.
-    const n: Vec2 = area > 0 ? [(y2 - y1) / len, -(x2 - x1) / len] : [-(y2 - y1) / len, (x2 - x1) / len]
-    const dot = n[0] * want[0] + n[1] * want[1]
-    if (dot > bestDot) {
-      bestDot = dot
-      best = i
-    }
-  })
-  return best
 }
 
 /** A gum in the back yard, well clear of the house, so the checks show a tree passing. */

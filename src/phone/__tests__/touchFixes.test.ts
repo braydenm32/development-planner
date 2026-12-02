@@ -82,6 +82,32 @@ describe('the plan’s messages on a phone (PH-11)', () => {
     expect(said).toHaveLength(2)
   })
 
+  // nav-phone-06: one timer for both stores let a plan notice stop a Site one being dropped, and the reverse.
+  it('drops a Site notice and a plan notice each in its own time, so each can be said again', () => {
+    vi.useFakeTimers()
+    const said: string[] = []
+    useSiteStore.setState({ focus: true, notice: null })
+    usePlan.getState().notify(null)
+    const stop = watchNotices(t => said.push(t), 5000)
+    useSiteStore.getState().notify('Removed. Undo brings it back.')
+    vi.advanceTimersByTime(2000)
+    usePlan.getState().notify('Click on a wall to place it.')
+    vi.advanceTimersByTime(3000)
+    expect(useSiteStore.getState().notice).toBeNull()
+    expect(usePlan.getState().notice).toBe('Click on a wall to place it.')
+    useSiteStore.getState().notify('Removed. Undo brings it back.')
+    expect(said).toEqual(['Removed. Undo brings it back.', 'Tap on a wall to place it.', 'Removed. Undo brings it back.'])
+    // The other way round: the plan's is dropped on time though Site spoke since.
+    vi.advanceTimersByTime(2000)
+    expect(usePlan.getState().notice).toBeNull()
+    usePlan.getState().notify('Click on a wall to place it.')
+    expect(said).toHaveLength(4)
+    stop()
+    useSiteStore.setState({ focus: false, notice: null })
+    usePlan.getState().notify(null)
+    vi.useRealTimers()
+  })
+
   it('passes on Site’s notices only while Site has the plan', () => {
     const said: string[] = []
     const stop = watchNotices(t => said.push(t))

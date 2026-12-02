@@ -228,10 +228,19 @@ export function driveWidth(poly: Vec2[], along?: Vec2): { min: number; max: numb
     return c ? c[1] - c[0] : 0
   }
   const n = Math.max(2, Math.ceil(f.length / 0.25))
-  // Away from the very ends, where a skewed end tapers to a point.
+  // Away from the very ends. An end cut at an angle (along a street boundary that isn't square to
+  // the drive) tapers to a point: read it past the taper, where the drive reaches 90% of its full
+  // width (in0/in1). An end that narrows on purpose, to a single crossing say, is read as drawn.
   const inset = Math.min(0.25, f.length / 4)
+  const pointed = (end: number, inner: number) => w(end) < w(inner) / 4
+  let lo = (pointed(f.s0, f.in0) ? f.in0 : f.s0) + inset
+  let hi = (pointed(f.s1, f.in1) ? f.in1 : f.s1) - inset
+  if (hi <= lo) {
+    lo = f.s0 + inset
+    hi = f.s1 - inset
+  }
   const ws: number[] = []
-  for (let k = 0; k <= n; k++) ws.push(w(f.s0 + inset + ((f.s1 - f.s0 - 2 * inset) * k) / n))
+  for (let k = 0; k <= n; k++) ws.push(w(lo + ((hi - lo) * k) / n))
   return { min: Math.min(...ws), max: Math.max(...ws), a: ws[0], b: ws[ws.length - 1] }
 }
 

@@ -11,9 +11,6 @@ import type { ModelFormat } from '../export/files'
 const printFiles = () => import('../components/printFiles')
 const exportFiles = () => import('../export/files')
 
-/** What went wrong, in the builder's own words; `otherwise` when it said nothing or its code couldn't be fetched. */
-const said = (err: unknown, otherwise: string): string => (err instanceof TypeError ? '' : (err as Error)?.message) || otherwise
-
 const MODEL_ACTION: Record<'download-glb' | 'download-obj' | 'download-dae' | 'download-ifc' | 'download-model-stl', ModelFormat> = {
   'download-glb': 'glb',
   'download-obj': 'obj',
@@ -31,7 +28,7 @@ import { NEW_PROJECT, pageRoute, PROJECTS, tabRoute } from '../nav/route'
 import { navigate, useRouter } from '../nav/router'
 import { usePlan, type Tool } from '../plan/store'
 import { zoomPlan } from '../plan/viewMemory'
-import { pickFile } from '../safety/store'
+import { pickFile, said } from '../safety/store'
 import { beginSectionLine } from '../sections/SectionMarks'
 import { setStripOpen, toggleStrip } from '../sectionStrip/store'
 import { beginBrush } from '../grading/store'
@@ -50,8 +47,6 @@ export interface ActionContext {
   /** Say what happened, briefly. */
   toast: (msg: string) => void
   openOverview: () => void
-  /** The shell's own file inputs; the file actions use the one picker in src/safety instead. */
-  pickFile: (kind: 'project' | 'plan') => void
 }
 
 /** Whether this area has the live section under its plan: Design. */

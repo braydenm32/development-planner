@@ -103,7 +103,7 @@ export function useModal(box: RefObject<HTMLElement | null>, open: boolean, onCl
         el.focus()
       }
     }
-    let back = false
+    let shiftTab = false
     // A click on the page beside a menu closes it and takes focus where it landed; only the keyboard is kept in.
     let pointer = false
     const onPointer = () => (pointer = true)
@@ -119,17 +119,17 @@ export function useModal(box: RefObject<HTMLElement | null>, open: boolean, onCl
       }
       const el = box.current
       if (e.key !== 'Tab' || !el) return
-      back = e.shiftKey
+      shiftTab = e.shiftKey
       const stops = stopsIn(el)
       const at = stops.indexOf(document.activeElement as HTMLElement)
       // In the middle, Tab is the browser's own; at either end, or from outside, it comes round.
       if (at > 0 && at < stops.length - 1) return
-      if (at === 0 && !back && stops.length > 1) return
-      if (at === stops.length - 1 && back && stops.length > 1) return
+      if (at === 0 && !shiftTab && stops.length > 1) return
+      if (at === stops.length - 1 && shiftTab && stops.length > 1) return
       // A radio that isn't the group's picked one is skipped by the browser: leave those to it and to focusin below.
       if (at < 0 && el.contains(document.activeElement) && document.activeElement !== el) return
       e.preventDefault()
-      const next = stops[trapStep(stops.length, at, back)]
+      const next = stops[trapStep(stops.length, at, shiftTab)]
       ;(next ?? el).focus()
     }
     // Focus that still got out by keyboard (past a skipped radio at the end, say) comes back in.
@@ -138,7 +138,7 @@ export function useModal(box: RefObject<HTMLElement | null>, open: boolean, onCl
       const to = e.target as Node | null
       if (pointer || !top() || !el || !to || el.contains(to)) return
       const stops = stopsIn(el)
-      ;(stops[trapStep(stops.length, -1, back)] ?? el).focus()
+      ;(stops[trapStep(stops.length, -1, shiftTab)] ?? el).focus()
     }
     document.addEventListener('keydown', onKey, true)
     document.addEventListener('focusin', onFocus, true)

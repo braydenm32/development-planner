@@ -13,7 +13,6 @@ import { navigate, startRouter, useRouter } from '../router'
 import { areaRoute, canvasOf, carriesSelection, defaultRoute, everyRoute, formatHash, PAGE_IDS, pageOf, pageRoute, parseHash, PROJECTS, resumeRoute, tabRoute, unknownHash, type AppRoute, type Route } from '../route'
 import { buildIndex, featureLabel, projectItems, search, specOnly, stem, thingItems, withoutCloud, type SearchItem } from '../search'
 import { LEADS, MORE_WORDS, NOT_HERE } from '../searchWords'
-import { forgetTabs, openingTab, rememberTab } from '../../shell/lastTab'
 
 const places = allPlaces()
 const entries = places.map(p => p.entry)
@@ -469,15 +468,19 @@ describe('routes', () => {
     for (const h of ['', '#', '#/', '#/design', '#/earthworks/cut-fill?view=3d', '#/design/checks', '#/share/print'.replace('print', 'plans'), '#/projects', '#/projects/new', '#/about', '#/design/more/wall-preset']) expect(unknownHash(h), h).toBe(false)
   })
 
-  // HO-40: Ground opens on Place, its first step; an area that doesn't remember always opens on its first tab.
-  it('open Ground on Place, and Design on Plan', () => {
-    forgetTabs()
-    const design = areaById('design')!
+  // nav-phone-01: an address naming one of JavaScript's own names threw, and the app showed its error page.
+  it('treat #/constructor, #/toString and the like as no page here, without throwing', () => {
+    for (const h of ['#/constructor', '#/toString', '#/valueOf', '#/hasOwnProperty', '#/__proto__', '#/isPrototypeOf', '#/constructor?view=plan', '#/toString/plan']) {
+      expect(parseHash(h), h).toBeNull()
+      expect(unknownHash(h), h).toBe(true)
+      expect(resumeRoute(h), h).toMatchObject({ area: 'design', tab: 'plan' })
+    }
+  })
+
+  // HO-40: Ground opens on Place, its first step.
+  it('open Ground on Place', () => {
     expect(parseHash('#/design/ground')).toMatchObject({ tab: 'ground' })
     expect(TAB_PARTS['design/ground'][0].id).toBe('place')
-    rememberTab('p1', design, 'roofs')
-    expect(openingTab('p1', design)).toBe('plan')
-    forgetTabs()
   })
 
   it('take old links to Checks, BASIX and Stormwater to Review', () => {
@@ -957,7 +960,7 @@ describe('⌘K search', () => {
     expect(found('underlay', 'tab:site/features')).toBe(true)
     expect(found('bedroom', 'more:rooms')).toBe(true)
     // Every word list points at a real entry, and every lead at a real result.
-    const ids = new Set(index.flatMap(i => [i.entry.id, ...(i.place.kind === 'tab' ? [`${i.place.area.id}/${i.entry.id}`] : [])]))
+    const ids = new Set(index.map(i => i.entry.id))
     const keys = new Set(index.map(i => i.key))
     expect(Object.keys(MORE_WORDS).filter(id => !ids.has(id))).toEqual([])
     expect(Object.values(LEADS).filter(k => !keys.has(k))).toEqual([])

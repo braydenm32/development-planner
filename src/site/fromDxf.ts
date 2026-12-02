@@ -56,7 +56,11 @@ export function featuresFromDxf(doc: DxfDocument, roles: Record<string, LayerRol
     for (const t of texts) {
       if (t.layer !== layer || !t.text) continue
       const f = nearestFeature(made, xy(t.p), 3)
-      if (f && !f.label) {
+      if (f && role === 'tree' && TREE_TEXT.test(t.text)) {
+        // A label with sizes ("T6 Ø0.9 H14 S10"): read them, as from a text layer.
+        applyTreeText(f, t.text)
+        t.used = true
+      } else if (f && !f.label) {
         f.label = t.text
         t.used = true
       } else if (f && role !== 'tree') {

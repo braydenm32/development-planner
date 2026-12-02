@@ -57,6 +57,15 @@ export function sectionAlong(plan: Pick<Plan, 'sections'>, cut: { a: Vec2; b: Ve
 export const sectionName = (s: Pick<SectionLine, 'label'>) => `Section ${s.label}–${s.label}`
 
 /**
+ * Shift held: the end of a line being drawn keeps it square to the house, along the house's x or y
+ * from its start, whichever the pointer is nearer, however far off and with snapping off too (as
+ * walls do, src/plan/snap.ts).
+ */
+export function squareEnd(a: Vec2, p: Vec2): Vec2 {
+  return Math.abs(p[0] - a[0]) >= Math.abs(p[1] - a[1]) ? [p[0], a[1]] : [a[0], p[1]]
+}
+
+/**
  * Snap the end of a line being drawn so it runs square to the house (or at 45°) when it is
  * within a few degrees of that; `free` (Alt, or snapping switched off) leaves it where it is.
  */

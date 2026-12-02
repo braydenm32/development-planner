@@ -250,11 +250,12 @@ export function eavesTargets(plan: Plan, roof: Roof): EavesTarget[] {
 /**
  * Where a dragged eaves line lands: on a target within `snapPx` on the screen (a roof wins over a
  * ceiling at the same height, since it shares a whole roof plane), its own walls, or else the
- * dragged RL to the 10 mm.
+ * dragged RL to the 10 mm. `free` (Alt/Option held, or the Key's Snapping switch off): the
+ * dragged RL to the 10 mm, whatever it's near.
  */
-export function snapEaves(plan: Plan, roof: Roof, rl: number, k: number, snapPx = 8): { rl: number; target: EavesTarget | null; own: boolean } {
+export function snapEaves(plan: Plan, roof: Roof, rl: number, k: number, free = false, snapPx = 8): { rl: number; target: EavesTarget | null; own: boolean } {
   const own: EavesTarget = { key: '', rl: ceilingRL(plan, roof.level), label: 'its own walls' }
-  const near = [own, ...eavesTargets(plan, roof)].filter(t => Math.abs(t.rl - rl) * k <= snapPx)
+  const near = free ? [] : [own, ...eavesTargets(plan, roof)].filter(t => Math.abs(t.rl - rl) * k <= snapPx)
   if (!near.length) return { rl: Math.round(rl * 100) / 100, target: null, own: false }
   const off = (t: EavesTarget) => Math.abs(t.rl - rl)
   const isRoof = (t: EavesTarget) => t.key.startsWith('roof:')

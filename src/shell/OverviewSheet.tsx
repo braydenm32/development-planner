@@ -9,17 +9,18 @@ import { retainedText } from '../components/planNumbers'
 import { SiteFacts } from '../components/SiteSections'
 import { Icon, type IconName } from '../nav/icons'
 import { navigate } from '../nav/router'
+import { MORE } from '../nav/menu'
 import type { AppRoute } from '../nav/route'
 import { ENGINEER_TEXT } from '../checks/engineer'
 import { sideLabel } from '../plan/keyNumbers'
 import { overText } from '../plan/setbacks'
 import type { SiteStats } from '../lib/terrain'
 import { shortMoney } from '../costs/format'
-import { m2, netText, slabBedText } from './format'
+import { keptText, m2, netText, slabBedText } from './format'
 import { balanceWords, checksName, type ChecksHeadline, type CostHeadline } from './headline'
 import type { KeyNumbers, RoofNumbers } from './useKeyNumbers'
 import { hoursText, overText as shadowText, type SunFacts } from '../sun/facts'
-import { selectOnPlan } from './useSite'
+import { openPlace, selectOnPlan } from './useSite'
 import { FLOOR_AREA_SHORT } from '../plan/floorAreaWords'
 
 const ROOF_NAMES = { hip: 'Hip', gable: 'Gable', skillion: 'Skillion', flat: 'Flat', dutch: 'Dutch gable' }
@@ -48,7 +49,7 @@ function Group({ icon, title, to, action, children }: { icon: IconName; title: s
         <h3>{title}</h3>
         {action}
         {to && !action && (
-          <button className="link quiet" aria-label={`Open ${title}`} onClick={() => navigate(to)}>
+          <button className="link quiet" aria-label={`Open ${title}`} onClick={() => openPlace(to)}>
             Open
           </button>
         )}
@@ -117,7 +118,7 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
               {stats ? <SiteFacts stats={stats} /> : <p className="muted small">The survey could not be read.</p>}
             </Group>
             {n && (
-              <Group icon="design" title="House" to={at('design', 'rooms')}>
+              <Group icon="design" title="House" to={readOnly ? undefined : { ...at('design', MORE)!, item: 'rooms' }}>
                 <dl className="stats">
                   {n.levels.map(l => (
                     <FragmentRow key={l.id} label={n.levels.length > 1 ? `Floor area, ${l.name}` : `Floor area (${FLOOR_AREA_SHORT})`} value={m2(l.area)} strong />
@@ -180,7 +181,10 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
                         )}
                       </div>
                     ) : (
-                      <p className="muted small">{n.earth.bedOnly ? `The ${slabBedText(n.earth.net, n.earth.slabBed)}.` : `Cut and fill are in balance: ${netText(n.earth.net)}.`}</p>
+                      // Not out of balance: about balanced, the slab's own bed, or earth taken away or brought in on purpose.
+                      <p className="muted small">
+                        {n.earth.bedOnly ? `The ${slabBedText(n.earth.net, n.earth.slabBed)}.` : n.earth.balance === 'balanced' ? `Cut and fill are in balance: ${netText(n.earth.net)}.` : `${keptText(n.earth.net)}.`}
+                      </p>
                     )}
                   </>
                 ) : (

@@ -5,6 +5,7 @@ import { DEFAULT_BENCH, earthworksOf, levelById, sortedLevels, wallLength, type 
 import { moveWall, setWallLength, updateWall } from '../plan/ops'
 import { wallLengthProblem } from '../plan/wallJoins'
 import { housePadRL, MIN_BENCH, sideRL } from '../plan/platforms'
+import { batterText } from '../plan/batters'
 import { gapShift, HOUSE_WALL_NOTE } from '../plan/retainOffer'
 import { ENGINEER_TEXT, needsEngineer } from '../checks/engineer'
 import {
@@ -465,7 +466,6 @@ const NO_RUN: string[] = []
 
 /** A side's two-line label under the section. */
 type SideText = { head: string; change: string }
-const batterText = (b: number) => (b > 0 ? `a 1 in ${b} batter` : 'a vertical edge')
 
 function Row({ n, label, hint, warn, children }: { n?: number; label: string; hint?: ReactNode; warn?: boolean; children: ReactNode }) {
   return (

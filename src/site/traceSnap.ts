@@ -1,6 +1,7 @@
 // Tracing help for site features: an easement's corners snap onto the boundary (the line, not
 // just its corners), since an easement runs along it; and whether a feature reaches the block
-// at all, so one traced wholly off it says so. All in the survey's local frame (metres).
+// at all, so one traced wholly off it says so; and a traced tree's canopy. All in the survey's
+// local frame (metres).
 
 import { pointInPolygon, type Vec2 } from '../lib/geom'
 
@@ -37,6 +38,18 @@ function crosses(a: Vec2, b: Vec2, c: Vec2, d: Vec2): boolean {
   const d3 = o(a, b, c)
   const d4 = o(a, b, d)
   return ((d1 > 0) !== (d2 > 0) || d1 === 0 || d2 === 0) && ((d3 > 0) !== (d4 > 0) || d3 === 0 || d4 === 0)
+}
+
+/**
+ * The canopy (metres across) of a tree traced by clicking its trunk and then its canopy's edge:
+ * the width typed in mm, as the tag shows and Enter takes it, or else twice the distance from
+ * the trunk to the click.
+ */
+export function tracedCanopy(trunk: Vec2, click: Vec2, typed: string): number | undefined {
+  const across = typed ? parseFloat(typed) / 1000 : NaN
+  if (across > 0) return across
+  const r = Math.hypot(click[0] - trunk[0], click[1] - trunk[1])
+  return r > 0.2 ? Math.round(r * 2 * 10) / 10 : undefined
 }
 
 /**

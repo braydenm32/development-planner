@@ -106,8 +106,9 @@ export function locationForCouncil(plan: Pick<Plan, 'location' | 'checks'>, id: 
   const picked = isSet(l) && !(before && l.place === before.place && l.lat === before.lat && l.lon === before.lon)
   if (picked) return l
   const town = councilLocation(id)
-  // Keep the north turn the survey was given; only the town moves.
-  return town ? { ...town, trueNorth: l?.trueNorth } : l
+  if (!town) return l
+  // Keep the survey's MGA north if it was set, worked out again for the new town as Site › Sun does.
+  return { ...town, trueNorth: l?.trueNorth ? -Number(mgaConvergence(town.lat, town.lon).toFixed(2)) : l?.trueNorth }
 }
 
 /** Roughly NSW and the ACT; outside it, AEST may not be the local time. */

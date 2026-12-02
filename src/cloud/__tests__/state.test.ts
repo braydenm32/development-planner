@@ -158,6 +158,44 @@ describe('cloud saves in the app', () => {
     expect(app.useCloud.getState().sync.offline).toBe(true)
   })
 
+  it('stays signed in when the check of who is signed in fails for a moment, if he was signed in here last', async () => {
+    const server = testServer()
+    const browser = server.browser()
+    const before = await freshApp(browser)
+    await before.startCloud()
+    await before.cloudActions.createAccount('Tester')
+    /** This browser, with the first check of who is signed in answered by `failure`. */
+    const failingOnce = (failure: () => Promise<Response>): typeof fetch => {
+      let failed = false
+      return (input, init) => (!failed && String(input).endsWith('/session') ? ((failed = true), failure()) : browser(input, init))
+    }
+    const failures = [
+      async () => new Response(JSON.stringify({ error: 'error', message: 'Something went wrong.' }), { status: 500, headers: { 'content-type': 'application/json' } }),
+      async () => new Response('bad gateway', { status: 503 }),
+      async () => Promise.reject(new TypeError('Failed to fetch')),
+    ]
+    for (const failure of failures) {
+      const app = await freshApp(failingOnce(failure))
+      await app.startCloud()
+      expect(app.useCloud.getState()).toMatchObject({ phase: 'signed-in', user: { name: 'Tester' } })
+      // The session was still good: saving to the cloud carries on.
+      await vi.waitFor(() => expect(app.useCloud.getState().sync).toMatchObject({ busy: 0, offline: false, signedOut: false, lastSynced: expect.any(Number) }))
+    }
+    // Never signed in here: still signed out.
+    localStorage.removeItem('cloud-user-v1')
+    const fresh = await freshApp(failingOnce(failures[0]))
+    await fresh.startCloud()
+    expect(fresh.useCloud.getState()).toMatchObject({ phase: 'signed-out', user: null })
+  })
+
+  it('signs out here when the cloud says no one is signed in, even if he was signed in here last', async () => {
+    localStorage.setItem('cloud-user-v1', JSON.stringify({ id: 'u_1', name: 'Tester' }))
+    const app = await freshApp(testServer().fetch)
+    await app.startCloud()
+    expect(app.useCloud.getState()).toMatchObject({ phase: 'signed-out', user: null })
+    expect(localStorage.getItem('cloud-user-v1')).toBeNull()
+  })
+
   it('says plainly why an account couldn’t be made', async () => {
     const server = testServer({ SIGNUP: 'invite', INVITE_CODE: 'right-code' })
     const app = await freshApp(server.fetch)

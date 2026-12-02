@@ -27,8 +27,6 @@ import { pickFromDisk } from '../desktop/files'
 import { FLOOR_AREA_HOW } from '../plan/floorAreaWords'
 
 interface Props {
-  /** Inside the app's frame, which brings its own top bar: no logo bar here, the actions sit by the heading. */
-  inShell?: boolean
   /** Show archived projects instead of active ones (`#/projects/archived`). */
   archived: boolean
   onFilterChange: (archived: boolean) => void
@@ -288,11 +286,8 @@ export function ProjectsHome(props: Props) {
       </button>
     </div>
   )
-  // The app's frame has its own <main>.
-  const Main = props.inShell ? 'div' : 'main'
-
   return (
-    <div className={`projects-home${props.inShell ? ' in-shell' : ''}`} aria-busy={busy || !p.ready}>
+    <div className="projects-home" aria-busy={busy || !p.ready}>
       <input
         ref={fileInput}
         type="file"
@@ -304,18 +299,16 @@ export function ProjectsHome(props: Props) {
           if (f) void openFile(f)
         }}
       />
-      {!props.inShell && (
-        <header className="ph-top">
-          <div className="ph-brand">
-            <Logo />
-            <span>Contour &amp; Gable</span>
-          </div>
-          {actions}
-        </header>
-      )}
+      <header className="ph-top">
+        <div className="ph-brand">
+          <Logo />
+          <span>Contour &amp; Gable</span>
+        </div>
+        {actions}
+      </header>
 
-      <Main className="ph-main">
-        {current && !props.inShell && (
+      <main className="ph-main">
+        {current && (
           <button className="ph-back" onClick={() => void open(current.id)}>
             <Icon name="back" size={16} />
             Back to {current.name}
@@ -333,7 +326,6 @@ export function ProjectsHome(props: Props) {
               </button>
             </div>
           )}
-          {props.inShell && actions}
         </div>
 
         {p.memoryOnly && (
@@ -564,7 +556,7 @@ export function ProjectsHome(props: Props) {
           </ul>
         )}
         <FolderProjects />
-      </Main>
+      </main>
       <LegalFooter />
 
       {review && (

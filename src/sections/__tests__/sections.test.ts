@@ -17,7 +17,7 @@ import { earthFrom, earthInputs } from '../../plan/useEarthworks'
 import { planSetPdf } from '../../share/plans'
 import { spansInside, type Pt } from '../common'
 import { elevationDrawing, elevationSides, highestPoint, SIDES } from '../elevation'
-import { addSection, flipSection, nextLabel, removeSection, sectionAlong, sectionsOf, snapEnd } from '../lines'
+import { addSection, flipSection, nextLabel, removeSection, sectionAlong, sectionsOf, snapEnd, squareEnd } from '../lines'
 import { paintDrawing, spread, type Painter } from '../paint'
 import { roofCutShape, roofProfile, sectionDrawing } from '../section'
 import { textWidth, type PdfPage } from '../../share/pdfWriter'
@@ -93,10 +93,17 @@ describe('section lines kept with the plan', () => {
     expect(sectionAlong(plan, { a: [-12, 7.5], b: [24, 7.5] })).toBeNull()
   })
 
-  it('snaps a line square to the house unless Shift is held', () => {
+  it('snaps a line square to the house when it is close, unless snapping is off', () => {
     expect(snapEnd([0, 0], [10, 0.4], false)[1]).toBeCloseTo(0, 9)
     expect(snapEnd([0, 0], [10, 0.4], true)).toEqual([10, 0.4])
     expect(snapEnd([0, 0], [10, 3], false)).toEqual([10, 3])
+  })
+
+  it('keeps a line square to the house with Shift, however far off it is', () => {
+    // 10 m east and 1.76 m north is 10° off square: it runs east, as far as the pointer is east.
+    expect(squareEnd([0, 0], [10, 1.76])).toEqual([10, 0])
+    expect(squareEnd([2, 3], [1, -7])).toEqual([2, -7])
+    expect(squareEnd([0, 0], [-4, 3])).toEqual([-4, 0])
   })
 })
 

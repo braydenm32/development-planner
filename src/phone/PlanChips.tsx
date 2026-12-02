@@ -3,9 +3,8 @@
 
 import { useState, type ReactNode } from 'react'
 import { Icon } from '../nav/icons'
-import { sortedLevels, type Plan } from '../plan/model'
+import { floorRL, sortedLevels, type Plan } from '../plan/model'
 import { levelFloorText } from '../plan/floorTypes'
-import { levelFloorRL } from '../plan/groundOverlay'
 import { usePlan } from '../plan/store'
 import { useDismiss } from './useDismiss'
 
@@ -36,7 +35,7 @@ export function PhoneLevelChip({ plan, level, rl }: { plan: Plan; level: string;
       {open && (
         <ul className="level-pick" role="listbox" aria-label="Floors">
           {[...levels].reverse().map(l => (
-            <li key={l.id}>
+            <li key={l.id} role="none">
               <button
                 role="option"
                 aria-selected={l.id === level}
@@ -48,7 +47,7 @@ export function PhoneLevelChip({ plan, level, rl }: { plan: Plan; level: string;
               >
                 <span>{l.name}</span>
                 <span className="muted">
-                  RL {levelFloorRL(plan, l.id).toFixed(2)} · {levelFloorText(plan, l.id)}
+                  RL {floorRL(plan, l.id).toFixed(2)} · {levelFloorText(plan, l.id)}
                 </span>
               </button>
             </li>

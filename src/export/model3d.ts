@@ -1,6 +1,6 @@
 // The whole model as a 3D file for Blender, SketchUp or a renderer: glTF binary (.glb) or OBJ with
 // its .mtl (CB-26, LF-32). Built by the very components the 3D view draws with (Site in SiteView,
-// House3D), mounted on their own in a react-three-fiber root with no canvas, so the file and the
+// Landscape3D, House3D), mounted on their own in a react-three-fiber root with no canvas, so the file and the
 // view can't drift apart and it works with the 3D view closed. Whatever materials and textures
 // those meshes carry at export time go into the file as they are.
 //
@@ -20,6 +20,7 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js'
 import { House3D } from '../components/House3D'
 import { Site } from '../components/SiteView'
+import { Landscape3D } from '../landscape/Landscape3D'
 import { CAVEAT_LINE } from '../legal/caveat'
 import { DEFAULT_VIEW, type ViewSettings } from '../lib/storage'
 import type { Survey } from '../lib/survey'
@@ -145,6 +146,24 @@ export function modelParts(scene: THREE.Object3D): THREE.Group {
   return out
 }
 
+/**
+ * Each level's group name in the model, by level id: its own name, made unique. The files key
+ * storeys and groups on it, and "Ground" is the site's, so two levels with one name (or one named
+ * Ground) would merge. Lowest first, case aside; a blank name is "Level"; a clash gets " (2)", " (3)".
+ */
+function levelGroupNames(plan: Plan): Map<string, string> {
+  const taken = new Set(['ground'])
+  const out = new Map<string, string>()
+  for (const l of sortedLevels(plan)) {
+    const base = l.name && l.name.trim() ? l.name : 'Level'
+    let name = base
+    for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${base} (${k})`
+    taken.add(name.toLowerCase())
+    out.set(l.id, name)
+  }
+  return out
+}
+
 /** Build the model's meshes from the 3D view's own components. */
 export async function buildModel(i: ModelInput): Promise<BuiltModel> {
   extend(THREE as unknown as Parameters<typeof extend>[0])
@@ -152,6 +171,7 @@ export async function buildModel(i: ModelInput): Promise<BuiltModel> {
   const withGround = i.ground !== false
   const refZ = Math.floor(terrain.stats.minRL) - 1
   const { ground, base, solid } = groundOf(i)
+  const names = levelGroupNames(plan)
   let failed: Error | null = null
 
   const key = {} as HTMLCanvasElement
@@ -183,12 +203,14 @@ export async function buildModel(i: ModelInput): Promise<BuiltModel> {
             upBearing: 0,
             refZ,
           }),
+          // Paths, steps, beds and fences, on the site with the ground, as the 3D view draws them.
+          !!plan.landscape?.length && h(Landscape3D, { plan, origin: survey.origin, refZ, ground }),
         ),
       // One House3D per level, so each level is its own group of walls, floors and roof.
       ...sortedLevels(plan).map(l =>
         h(
           'group',
-          { key: l.id, name: l.name || 'Level' },
+          { key: l.id, name: names.get(l.id) },
           h(House3D, { plan, origin: survey.origin, refZ, showLevels: new Set([l.id]), showRoof: true, showFurniture: i.furniture !== false, ground, natural: terrain.grid }),
         ),
       ),
@@ -222,13 +244,18 @@ export async function buildModel(i: ModelInput): Promise<BuiltModel> {
 
 const fixed = (v: number) => v.toFixed(3)
 
-/** The notes every model carries: units, axes, where the origin is, and the caveat. */
-export const modelNotes = (o: ModelOrigin): string[] => [
+const AXES = { y: 'Y is up; north is -Z, east is +X.', z: 'Z is up; north is +Y, east is +X.' }
+
+/** The notes every model carries: units, axes (Y up, as the .glb and OBJ are), where the origin is, and the caveat. */
+export const modelNotes = (o: ModelOrigin, up: keyof typeof AXES = 'y'): string[] => [
   'Made with Contour and Gable.',
-  'Sizes are in metres. Y is up; north is -Z, east is +X.',
+  `Sizes are in metres. ${AXES[up]}`,
   `The origin (0, 0, 0) is the middle of the block at the bottom of the block's base: easting ${fixed(o.easting)}, northing ${fixed(o.northing)}, RL ${fixed(o.rl)}.`,
   CAVEAT_LINE,
 ]
+
+/** The notes for the .dae and .ifc, which flatten turns Z up with north +Y. */
+const zUpNotes = (o: ModelOrigin): string[] => modelNotes(o, 'z')
 
 /** The model as glTF binary (.glb), its notes in the scene's extras. */
 export async function modelGlb(i: ModelInput): Promise<Uint8Array> {
@@ -249,7 +276,7 @@ export async function modelGlb(i: ModelInput): Promise<Uint8Array> {
 export async function modelDae(i: ModelInput): Promise<string> {
   const m = await buildModel(i)
   try {
-    return daeText(flatten(m.root), modelNotes(m.origin))
+    return daeText(flatten(m.root), zUpNotes(m.origin))
   } finally {
     m.dispose()
   }
@@ -261,9 +288,8 @@ export async function modelIfc(i: ModelInput & { fileName: string; projectName: 
   try {
     // Each storey at its finished floor, in the file's own heights (0 is the block's base).
     const elevations: Record<string, number> = {}
-    for (const l of sortedLevels(i.plan)) elevations[l.name || 'Level'] = floorRL(i.plan, l.id) - m.origin.rl
-    const notes = modelNotes(m.origin).map(l => l.replace('Y is up; north is -Z, east is +X.', 'Z is up; north is +Y, east is +X.'))
-    return ifcText(flatten(m.root), { fileName: i.fileName, projectName: i.projectName, notes, elevations })
+    for (const [id, name] of levelGroupNames(i.plan)) elevations[name] = floorRL(i.plan, id) - m.origin.rl
+    return ifcText(flatten(m.root), { fileName: i.fileName, projectName: i.projectName, notes: zUpNotes(m.origin), elevations })
   } finally {
     m.dispose()
   }

@@ -149,6 +149,9 @@ export function chooseInReview(id: string) {
 
 let toastId = 0
 
+/** What went wrong, in the builder's own words; `otherwise` when it said nothing or its code couldn't be fetched. */
+export const said = (err: unknown, otherwise: string): string => (err instanceof TypeError ? '' : (err as Error)?.message) || otherwise
+
 /** Show a toast; with `undo`, it offers Undo for at least UNDO_MS. A toast already showing settles first. */
 export function showToast(t: { text: string; link?: Toast['link']; undo?: Toast['undo']; settle?: Toast['settle']; project?: boolean; error?: boolean; ms?: number }): number {
   const old = get().toast

@@ -39,6 +39,7 @@ import { hasToolCard } from './toolCard'
 import { pickEarthworksTool, toolCardLabel, toolDone } from './toolHome'
 import { useOnGroundTabs } from './parts'
 import { lazily } from './lazily'
+import { ErrorBoundary } from './ErrorBoundary'
 import type { Loaded } from './useSite'
 
 // What a selection or a tool's card shows arrives the first time one opens (./lazily.tsx).
@@ -395,7 +396,10 @@ export function ToolCard({ compact = false }: { compact?: boolean }) {
             </p>
           </div>
         ) : (
-          <ToolOptions />
+          // Fetched when first opened (./lazily.tsx): a fetch that fails leaves the card and the plan as they are.
+          <ErrorBoundary variant="inline">
+            <ToolOptions />
+          </ErrorBoundary>
         ))}
     </section>
   )

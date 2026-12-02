@@ -14,8 +14,6 @@ import type { KeyNumbers } from '../shell/useKeyNumbers'
 import { peekRelease, type PeekSize } from './peekSize'
 import { FLOOR_AREA_HOW } from '../plan/floorAreaWords'
 
-export { PULL_TO_OPEN } from './peekSize'
-
 interface Props {
   numbers: KeyNumbers
   stats: SiteStats

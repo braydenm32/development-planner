@@ -140,7 +140,7 @@ export async function createShare(env: Env, req: Request, user: string, rawId: s
   if (!(await liveProject(env, user, id))) throw new HttpError(404, 'not-in-cloud', 'This project isn’t in the cloud yet. Upload it, then make a link.')
   const count = await env.DB.prepare(`SELECT COUNT(*) AS n FROM share_links WHERE user_id = ? AND project_id = ? AND revoked IS NULL AND ${WORKS}`).bind(user, id, now).first<{ n: number }>()
   if ((count?.n ?? 0) >= LINKS_MAX) throw new HttpError(409, 'too-many-links', `This project has ${LINKS_MAX} links already. Turn off some you no longer need.`)
-  const token = randomId(32)
+  const token = newShareToken()
   const hash = await sha256Hex(token)
   // The project could go between the check and here: the link is made only while it is there.
   const res = await env.DB.prepare(
@@ -298,5 +298,5 @@ export async function sharedBlob(env: Env, req: Request, hash: string, part: str
   return getBlob(env, link.user_id, hash, part, PUBLIC_HEADERS)
 }
 
-/** A token as the app makes links with (for tests). */
+/** A new link's token, as createShare makes it. */
 export const newShareToken = () => randomId(32)

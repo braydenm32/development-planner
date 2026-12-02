@@ -98,7 +98,7 @@ function LocationFields({ location, council, ownTurn }: { location: SiteLocation
       ) : (
         <>
           <p className="muted small">
-            The sun takes the survey&rsquo;s north as true north{turned ? `, turned by ${Math.abs(conv).toFixed(1)}° for the MGA grid` : ''}. The house sits on the survey as placed in Design › Ground › Place.
+            The sun takes the survey&rsquo;s north as true north{turned ? `, turned by ${Math.abs(location.trueNorth ?? conv).toFixed(1)}° for the MGA grid` : ''}. The house sits on the survey as placed in Design › Ground › Place.
           </p>
           <label className="check">
             <input type="checkbox" checked={turned} onChange={e => go(location, e.target.checked)} />

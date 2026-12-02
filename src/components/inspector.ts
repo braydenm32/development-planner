@@ -7,9 +7,9 @@ import { catalogItem, furnitureName } from '../plan/furniture'
 import { LAND_NAMES, landById, landName } from '../landscape/model'
 import { areaKind, isRetaining, type AreaKind, type Plan, type RoofType } from '../plan/model'
 import { openingName } from '../plan/openingStyles'
-import { selectionCounts } from '../plan/editing'
 import type { Selection } from '../plan/store'
 import { ROOM_TYPES } from '../plan/roomTypes'
+import { SKETCH_NAMES } from '../sketch/useSketchLayer'
 
 export interface InspectorHeadText {
   /** What kind of thing it is: "Wall", "Roof", "Driveway". */
@@ -30,8 +30,6 @@ const AREA_WORDS: Record<AreaKind, { kind: string; name: string }> = {
   deck: { kind: 'Outdoor area', name: 'Deck' },
   garden: { kind: 'Outdoor area', name: 'Garden' },
 }
-
-const SKETCH_WORDS: Record<string, string> = { line: 'Sketch line', arc: 'Sketch arc', circle: 'Sketch circle', curve: 'Sketch curve', measure: 'Measurement' }
 
 /** The header for the plan's selection; null when it is no longer on the plan. `retainingTitle` is a new retaining wall's own words. */
 export function inspectorHead(plan: Plan, sel: Selection, extra: Selection[] = [], retainingTitle?: string): InspectorHeadText | null {
@@ -74,7 +72,7 @@ export function inspectorHead(plan: Plan, sel: Selection, extra: Selection[] = [
     }
     case 'sketch': {
       const k = (plan.sketch ?? []).find(x => x.id === sel.id)
-      return k ? { kind: k.kind === 'measure' ? 'Measurement' : 'Sketch', name: SKETCH_WORDS[k.kind] ?? 'Sketch line' } : null
+      return k ? { kind: k.kind === 'measure' ? 'Measurement' : 'Sketch', name: SKETCH_NAMES[k.kind] ?? 'Sketch line' } : null
     }
     // Painted ground has no card: Levelling lists it.
     case 'grade':
@@ -85,6 +83,3 @@ export function inspectorHead(plan: Plan, sel: Selection, extra: Selection[] = [
     }
   }
 }
-
-/** A group's line under its header: "2 walls, 1 door". */
-export const groupLine = (all: Selection[]) => selectionCounts(all)

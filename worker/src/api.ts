@@ -109,7 +109,6 @@ function decodePart(s: string): string {
   }
 }
 
-/** `ctx`: the Worker's, for work after the reply (tests leave it out, and that work is done first). */
 /** What the desktop app may send across origins (CORS). */
 const APP_CORS = {
   'access-control-allow-methods': 'GET, HEAD, POST, PUT, DELETE',
@@ -117,6 +116,7 @@ const APP_CORS = {
   'access-control-max-age': '86400',
 }
 
+/** `ctx`: the Worker's, for work after the reply (tests leave it out, and that work is done first). */
 export async function handleApi(req: Request, env: Env, now = Date.now(), ctx?: WaitUntil): Promise<Response> {
   const origin = req.headers.get('origin') ?? ''
   const app = APP_ORIGINS.has(origin)

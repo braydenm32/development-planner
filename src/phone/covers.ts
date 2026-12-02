@@ -60,6 +60,3 @@ export function useCovers(svg: RefObject<Element | null>, on: boolean): Box[] {
   }, [svg, on])
   return on ? boxes : []
 }
-
-/** Whether a tab (or anything in a row that scrolls sideways) is cut off by the row's edges (AP-20). */
-export const cutOff = (item: { left: number; right: number }, row: { left: number; right: number }) => item.left < row.left - 0.5 || item.right > row.right + 0.5

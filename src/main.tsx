@@ -6,7 +6,7 @@ import './nav/arrowKeys'
 import './a11y/keyboardRing'
 import './a11y/keepFocus'
 import App from './App.tsx'
-import { CloudLayer } from './cloud/CloudGate'
+import { CloudGate } from './cloud/CloudGate'
 import { GuideLayer } from './guide/GuideGate'
 import { TermTip } from './guide/Term'
 import { lazily } from './shell/lazily'
@@ -64,7 +64,7 @@ createRoot(document.getElementById('root')!).render(
           <App />
         </ErrorBoundary>
         <ErrorBoundary variant="float">
-          <CloudLayer />
+          <CloudGate />
         </ErrorBoundary>
       </>
     )}

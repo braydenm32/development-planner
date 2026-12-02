@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { TERMS } from '../../guide/glossary'
 import { Accuracy } from '../../legal/pages'
 import features from '../../nav/features.json'
-import { ENGINEER_HEIGHT, ENGINEER_NOTE, ENGINEER_RULE, ENGINEER_TEXT, needsEngineer } from '../engineer'
+import { ENGINEER_HEIGHT, ENGINEER_NOTE, ENGINEER_RULE, ENGINEER_TEXT, needsEngineer, overFigure } from '../engineer'
 import { runChecks } from '../rules'
 import { fixOf } from '../targets'
 import { measureSample, withRetaining } from './sample'
@@ -90,5 +90,20 @@ describe('one engineer figure, said the same everywhere (LF-06, HO-24, DB-23)', 
     const row = runChecks(ms, 'da', 'wollongong').find(r => r.id === 'da-retaining')!
     if (rw) expect(row.note).toContain(`over ${ENGINEER_TEXT}`)
     expect(row.limit).toContain('1 m')
+  })
+
+  it('reads a wall shown as 0.60 m as at a council’s 600 mm, not over it', () => {
+    // The west wall (0.75 m from the west side) holding back 603 mm: "0.60 m" wherever it's shown.
+    const ms = measureSample({ checks: { frontEdge: 0 }, plan: withRetaining, earth: { cutBatter: 2, fillBatter: 2 } })
+    const at = { ...ms, walls: ms.walls.map(w => (w.id === 'rw_west' ? { ...w, height: 0.603 } : { ...w, height: 0.3 })), implied: [] }
+    expect(needsEngineer(0.603)).toBe(false)
+    expect(overFigure(0.603, 0.6)).toBe(false)
+    expect(overFigure(0.606, 0.6)).toBe(true)
+    expect(runChecks(at, 'cdc').find(r => r.id === 'hc-retaining')!.status).toBe('pass')
+    expect(runChecks(at, 'da', 'wollongong').find(r => r.id === 'da-retaining')!.status).toBe('pass')
+    expect(runChecks(at, 'da', 'central-coast').find(r => r.id === 'da-retaining')!.status).toBe('pass')
+    const over = { ...at, walls: at.walls.map(w => (w.id === 'rw_west' ? { ...w, height: 0.61 } : w)) }
+    expect(runChecks(over, 'da', 'wollongong').find(r => r.id === 'da-retaining')!.status).toBe('fail')
+    expect(runChecks(over, 'da', 'central-coast').find(r => r.id === 'da-retaining')!.status).toBe('warn')
   })
 })

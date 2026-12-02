@@ -244,11 +244,6 @@
 
 /* ---- Site › Sun ---- */
 
-.sun-tab .sun-hours {
-  margin: 0;
-}
-
-.sun-tab .sun-hours b,
 .sun-room b {
   font-variant-numeric: tabular-nums;
 }

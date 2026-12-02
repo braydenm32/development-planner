@@ -1,6 +1,7 @@
 // House walls built on retaining walls (src/plan/wallOnRetaining.ts): found by where they are, the
 // house's levelled ground stops at them, the tick puts one on and takes it off, a wall drawn a
-// little off one goes onto it, and the retaining wall rises to the floor under it.
+// little off one goes onto it, the retaining wall rises to the floor under it, and a thin one
+// under a house wall is priced as block on its panel and in Costs alike.
 
 import { beforeAll, describe, expect, it } from 'vitest'
 import { parseDxf } from '../../lib/dxf'
@@ -16,6 +17,10 @@ import { earthworksPlatforms, openWallOutlines } from '../platforms'
 import { retainingProfile, seatTops } from '../retaining'
 import { earthFrom, earthInputs } from '../useEarthworks'
 import { hasHouseOnTop, putHouseOnTop, retainingUnder, seatAlong, seatedShare, seatsOf, takeHouseOffTop, unseatedSpans, wallsOnTop } from '../wallOnRetaining'
+import { wallChange } from '../wallChange'
+import { designQuantities } from '../quantities'
+import { rateFor } from '../../costs/estimate'
+import { emptyCosts } from '../../costs/model'
 
 const L = 'level_ground'
 // A 10 × 8 m ring on ground rising 0.2 in 1 to the north, counter-clockwise: the inside is on each wall's left.
@@ -194,5 +199,32 @@ describe('house walls on retaining walls', () => {
     usePlan.getState().commit(p => putHouseOnTop(p, ['retaining3'], 0.27))
     wallsPlaced(b2, L)
     expect(useFlow.getState().edges).toBeNull()
+  })
+})
+
+describe('a thin retaining wall with a house wall on top', () => {
+  // The 150 mm sleeper preset round the ring, a house wall ticked onto the south one.
+  const thin = () => putHouseOnTop(planOf(ring('retaining', 0.15).map((w, i) => ({ ...w, retain: retains[i] }))), ['retaining0'], 0.27)
+
+  it('is priced as block on its panel, as Costs prices it', () => {
+    const plan = thin()
+    const wall = plan.walls.find(w => w.id === 'retaining0')!
+    const earth = earthFrom(terrain.grid, survey.boundary, earthInputs(plan, survey))
+    const c = wallChange(plan, wall, survey, terrain.grid, earth, emptyCosts())
+    expect(c.face).toBeGreaterThan(0)
+    expect(c.cost).toBeCloseTo(c.face * rateFor(emptyCosts(), 'retaining-block'), 6)
+    const profiles = plan.walls.filter(w => w.kind === 'retaining').map(w => retainingProfile(w, plan, survey.origin, earth.result.grid))
+    expect(designQuantities(plan, null, profiles).retaining.block.ids).toEqual(['retaining0'])
+  })
+
+  it('puts a copy drawn along it on the block line, where the wall itself is counted', () => {
+    const plan = thin()
+    const copy: Wall = { ...plan.walls.find(w => w.id === 'retaining0')!, id: 'copy' }
+    const twice = { ...plan, walls: [...plan.walls, copy] }
+    const earth = earthFrom(terrain.grid, survey.boundary, earthInputs(twice, survey))
+    const profiles = twice.walls.filter(w => w.kind === 'retaining').map(w => retainingProfile(w, twice, survey.origin, earth.result.grid))
+    const q = designQuantities(twice, null, profiles)
+    expect(q.retaining.block).toMatchObject({ count: 2, copies: 1 })
+    expect(q.retaining.sleeper.copies).toBeUndefined()
   })
 })

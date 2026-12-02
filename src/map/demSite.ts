@@ -172,8 +172,6 @@ export function demSurvey(lotMga: EN[], zone: number, grid: SampleGrid, levels: 
 
 export const DEM_FILE_NAME = 'Ground levels from NSW elevation data'
 
-export const isDem = (p: Pick<SavedProject, 'dem'> | null | undefined): boolean => !!p?.dem
-
 /** The map record for a block made from the model: on its lot exactly, since the lot is its boundary. */
 export function demPlace(block: DemBlock, lot: Lot, before?: MapPlace | null): MapPlace {
   return {

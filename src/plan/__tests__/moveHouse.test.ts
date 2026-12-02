@@ -9,6 +9,8 @@ import { emptyPlan, toSite, type Area, type Opening, type Plan } from '../model'
 import { keptText, moveHouse, thingsWithHouse } from '../moveHouse'
 import { addRoom, addWall } from '../ops'
 import { usePlan } from '../store'
+import { sayKept } from '../../components/houseMove'
+import { dismissToast, showToast, useSafety } from '../../safety/store'
 
 // A made-up 20 m by 40 m block, the street along its south side; its survey origin at (1000, 2000).
 const origin: Vec2 = [1000, 2000]
@@ -120,6 +122,32 @@ describe('the driveway when the house moves', () => {
     expect(m.kept).toEqual([{ id: 'drive', name: 'Driveway', why: 'short' }])
     m.plan.areas[0].pts.forEach((q, i) => close(onSite(m.plan, q), was[i]))
     expect(keptText(m.kept)).toBe('Driveway stayed where it was: it would be too short. Redraw it to the garage, or Undo the move.')
+  })
+
+  it('says so with Undo, and the toast goes (letting go of the plan) once the plan changes or another toast takes its place', () => {
+    const plan = house()
+    const st = usePlan.getState
+    const toast = () => useSafety.getState().toast
+    const moveTooFar = () => {
+      st().commit(p => moveHouse(p, { ...p.placement, n: p.placement.n - 9.6 }, site).plan)
+      sayKept([{ id: 'drive', name: 'Driveway', why: 'short' }])
+    }
+    st().load(plan)
+    moveTooFar()
+    expect(toast()?.text).toMatch(/^Driveway stayed where it was/)
+    toast()!.undo!()
+    expect(st().plan).toBe(plan)
+    // Something else changes the plan: the toast goes, so its Undo never undoes that.
+    moveTooFar()
+    st().commit(p => ({ ...p, openings: [] }))
+    expect(toast()).toBeNull()
+    // Another toast takes its place: it lets go as it goes.
+    moveTooFar()
+    expect(toast()?.settle).toBeTypeOf('function')
+    showToast({ text: 'Something else' })
+    st().commit(p => ({ ...p, openings: [] }))
+    expect(toast()?.text).toBe('Something else')
+    dismissToast(toast()!.id)
   })
 
   it('stays where it was when the move would run it through the house', () => {

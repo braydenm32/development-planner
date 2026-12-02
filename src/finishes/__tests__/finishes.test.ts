@@ -10,7 +10,6 @@ import { namePlanStep } from '../../shell/undoSteps'
 import { houseMaterials } from '../materials'
 import {
   floorZoneOf,
-  finishesSummary,
   normalizeFinishes,
   pickFloorFinish,
   pickRoofFinish,
@@ -58,7 +57,6 @@ describe('finishes in the plan', () => {
     expect(resolveFinishes(pickRoofFinish(plan, 'tiles').finishes).roofColour).toBe('#a65a3c')
     const sage = withFinishes(pickWallFinish(plan, 'render'), { wallColour: '#9fab8f' })
     expect(resolveFinishes(pickWallFinish(sage, 'weatherboard').finishes).wallColour).toBe('#9fab8f')
-    expect(finishesSummary(sage.finishes)).toBe('Walls: Rendered, sage · Roof: Plain, slate grey')
   })
 
   it('pick a floor by the kind of room, by type or else by name', () => {

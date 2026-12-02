@@ -6,7 +6,7 @@ import type { ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { SelectionPanel } from '../../components/PlanSections'
-import { balanceCutFill, retainedText } from '../../components/planNumbers'
+import { retainedText } from '../../components/planNumbers'
 import { parseDxf } from '../../lib/dxf'
 import { evaluateEarthworks, prepareEarthworks, type Barrier, type EarthworksResult } from '../../lib/earthworks'
 import { DEFAULT_VIEW } from '../../lib/storage'
@@ -16,7 +16,9 @@ import { dxf, lwpolyline, point } from '../../lib/__tests__/fixtures'
 import { areaRoute } from '../../nav/route'
 import { houseHeight, measure } from '../../checks/measure'
 import { runChecks } from '../../checks/rules'
-import { balancedRL, boundarySides, buildingHeight, crossedBoundaries, ENGINEER_HEIGHT, levelSummaries, movesFloor, outOfBalance, roomArea, slabBedOnly } from '../../plan/keyNumbers'
+import { balancePreview } from '../../grading/balance'
+import { balanceStatus } from '../../grading/balanceStatus'
+import { balancedRL, boundarySides, buildingHeight, crossedBoundaries, ENGINEER_HEIGHT, levelSummaries, roomArea } from '../../plan/keyNumbers'
 import { earthworksOf, type Plan, type Roof, type Wall } from '../../plan/model'
 import { addLevelAbove } from '../../plan/ops'
 import { earthworksPlatforms, retainingStrips } from '../../plan/platforms'
@@ -31,7 +33,8 @@ import { OverviewSheet } from '../OverviewSheet'
 import { MORE_SECTIONS, TAB_PANELS, tabTool } from '../sections'
 import { CutFillTab } from '../tabs/EarthworksTabs'
 import { RetainingWallsTab } from '../tabs/RetainingWallsTab'
-import { whereShown } from '../format'
+import { balanceFact } from '../headline'
+import { resultsWords } from '../../a11y/announce'
 import { SummaryStrip } from '../SummaryStrip'
 import { useKeyNumbers, type KeyNumbers } from '../useKeyNumbers'
 import { loadParts } from '../lazily'
@@ -206,6 +209,13 @@ describe('floor area and FFL', () => {
   it('shows a waiting line until the survey and plan load', () => {
     expect(words(strip(null))).toContain('Key numbers show once the survey and plan load.')
   })
+
+  it('has no Overview button to press while the project loads, only once there is an Overview to open (shell-10)', () => {
+    // A press then did nothing, and the Overview opened by itself once the project had loaded.
+    const loading = renderToStaticMarkup(<SummaryStrip route={areaRoute('design')} numbers={null} shown={{}} onBalance={() => {}} overviewOpen={false} />)
+    expect(loading).not.toContain('overview-button')
+    expect(strip(null)).toContain('overview-button')
+  })
 })
 
 describe('cut, fill and Out of balance', () => {
@@ -249,17 +259,15 @@ describe('cut, fill and Out of balance', () => {
     const earth = earthOf(plan, survey, terrain)
     const e = numbersOf(plan, survey, terrain, earth).earth!
     expect(e.bedOnly).toBe(true)
+    expect(e.balance).toBe('bed')
     expect(e.outOfBalance).toBe(false)
-    expect(outOfBalance(plan, earth.prep)).toBe(false)
+    expect(balanceStatus(plan, earth.prep, earth.result)).toMatchObject({ kind: 'bed', out: false })
     const html = strip(numbersOf(plan, survey, terrain, earth))
     expect(words(html)).not.toContain('Out of balance')
     expect(words(html)).toContain(`Cut · fill ${e.cut.toFixed(1)} · ${e.fill.toFixed(1)} m³`)
     expect(html).toContain('the slab’s own 300 mm bed (the site scrape under it)')
-    expect(slabBedOnly(63.43, 63.2, 0.3, true)).toBe(true)
-    expect(slabBedOnly(63.51, 63.2, 0.3, true)).toBe(false)
-    // earth to bring in is never the bed, nor is anything without a slab pad
-    expect(slabBedOnly(63.1, 63.2, 0.3, true)).toBe(false)
-    expect(slabBedOnly(63.43, 63.2, 0.3, false)).toBe(false)
+    // earth to bring in is never the bed
+    expect(balanceStatus(plan, earth.prep, { cut: earth.result.fill, fill: earth.result.cut })).toMatchObject({ kind: 'in', out: true })
     // A shallower bed (Earthworks › More) lifts the pad: less is dug, and less is left over.
     const thin = { ...plan, earthworks: { ...plan.earthworks!, slabBed: 0.1 } }
     const thinEarth = earthOf(thin, survey, terrain)
@@ -278,8 +286,9 @@ describe('cut, fill and Out of balance', () => {
     const n = numbersOf(low, survey, terrain, earth)
     const e = n.earth!
     expect(e.bedOnly).toBe(false)
+    expect(e.balance).toBe('away')
     expect(e.outOfBalance).toBe(true)
-    expect(outOfBalance(low, earth.prep)).toBe(true)
+    expect(balanceStatus(low, earth.prep, earth.result)).toMatchObject({ kind: 'away', out: true })
     expect(Math.abs(e.balancedRL! - (groundAtCentre + 0.3))).toBeLessThan(0.02)
     expect(e.balancedRL! * 100).toBeCloseTo(Math.round(e.balancedRL! * 100), 9)
 
@@ -289,13 +298,17 @@ describe('cut, fill and Out of balance', () => {
     expect(text).not.toContain('Cut · fill')
     expect(strip(n)).toContain(`Move the floor to RL ${e.balancedRL!.toFixed(2)}`)
 
-    // Balance, as the strip's button and the panel's button both do
-    expect(balanceCutFill(earth)).toBe(`Floor moved to RL ${e.balancedRL!.toFixed(2)}, where cut and fill are about equal.`)
+    // Balance, as the strip's button and the panel's button both do: Balance's card previews the
+    // move (src/grading/BalanceBlock.tsx), and Move the floor keeps the plan it shows.
+    const preview = balancePreview(low, survey, terrain, earth)!
+    expect(preview.to).toBe(e.balancedRL)
+    usePlan.getState().commit(() => preview.plan)
     const after = usePlan.getState().plan!
     expect(after.placement.ffl).toBe(e.balancedRL)
     const earth2 = earthOf(after, survey, terrain)
     const n2 = numbersOf(after, survey, terrain, earth2)
     expect(n2.earth!.outOfBalance).toBe(false)
+    expect(n2.earth!.balance).toBe('balanced')
     expect(Math.abs(n2.earth!.net)).toBeLessThan(0.01 * (n2.earth!.cut + n2.earth!.fill) + 0.5)
     const text2 = words(strip(n2))
     expect(text2).not.toContain('Out of balance')
@@ -306,11 +319,51 @@ describe('cut, fill and Out of balance', () => {
     expect(balancedRL(63.2, null)).toBeNull()
     expect(balancedRL(63.2, 0.2349)).toBe(63.43)
     expect(balancedRL(63.2, 0.004)).toBe(63.2)
-    expect(movesFloor(null, 63.2)).toBe(false)
-    expect(movesFloor(63.2, 63.2)).toBe(false)
-    expect(movesFloor(63.2, 63.204)).toBe(false)
-    expect(movesFloor(63.21, 63.2)).toBe(true)
-    expect(movesFloor(63.19, 63.2)).toBe(true)
+  })
+
+  it('says earth taken away on purpose as meant, not as in balance (shell-01)', () => {
+    // The low floor again, with "I mean to take earth away" ticked: nothing to flag, but it isn't balanced either.
+    const kept = house({ placement: { ...plan.placement, ffl: 62.7 }, earthworks: { ...plan.earthworks!, keepNet: true } })
+    const n = numbersOf(kept, survey, terrain, earthOf(kept, survey, terrain))
+    const e = n.earth!
+    expect(e.balance).toBe('away')
+    expect(e.outOfBalance).toBe(false)
+    const overview = words(renderToStaticMarkup(<OverviewSheet numbers={n} stats={terrain.stats} onClose={() => {}} onBalance={() => {}} />))
+    expect(overview).toContain(`${netText(e.net)}, as you mean to.`)
+    expect(overview).not.toContain('in balance')
+    expect(overview).not.toContain('Out of balance')
+    // Balanced, it still says so.
+    const level = house({ placement: { ...plan.placement, ffl: Math.round((groundAtCentre + 0.3) * 100) / 100 } })
+    const nb = numbersOf(level, survey, terrain, earthOf(level, survey, terrain))
+    expect(nb.earth!.balance).toBe('balanced')
+    expect(words(renderToStaticMarkup(<OverviewSheet numbers={nb} stats={terrain.stats} onClose={() => {}} onBalance={() => {}} />))).toContain(`Cut and fill are in balance: ${netText(nb.earth!.net)}.`)
+  })
+
+  it('tells a screen reader a kept net as meant, not as back in balance (shell-V-01)', () => {
+    const low = house({ placement: { ...plan.placement, ffl: 62.7 } })
+    const kept = { ...low, earthworks: { ...low.earthworks!, keepNet: true } }
+    const out = balanceFact(numbersOf(low, survey, terrain, earthOf(low, survey, terrain)).earth)
+    const meant = balanceFact(numbersOf(kept, survey, terrain, earthOf(kept, survey, terrain)).earth)
+    const e = numbersOf(kept, survey, terrain, earthOf(kept, survey, terrain)).earth!
+    expect(out).toBe(`Out of balance, ${netText(e.net)}`)
+    expect(meant).toBe(`${netText(e.net)}, as you mean to`)
+    // Ticking "I mean to take earth away" is said as that, never as balanced.
+    const facts = (balance: string | null) => ({ checks: null, balance, batters: null, site: 0 })
+    expect(resultsWords(facts(out), facts(meant))).toBe(`${netText(e.net)}, as you mean to.`)
+    // The slab's own bed and a balanced floor have nothing to say.
+    expect(balanceFact(numbersOf(plan, survey, terrain, earthOf(plan, survey, terrain)).earth)).toBeNull()
+    expect(balanceFact(null)).toBeNull()
+  })
+
+  it('names no floor level on Balance when moving the floor can’t balance it (shell-09)', () => {
+    const low = house({ placement: { ...plan.placement, ffl: 62.7 } })
+    const n = numbersOf(low, survey, terrain, earthOf(low, survey, terrain))
+    // As with a framed floor beside an in-ground pool: nothing moving balances, but it is still out of balance.
+    const stuck: KeyNumbers = { ...n, earth: { ...n.earth!, balancedRL: null } }
+    const html = strip(stuck)
+    expect(html).not.toContain('undefined')
+    expect(html).toContain('title="Moving the floor can’t balance cut and fill here; see Levelling"')
+    expect(words(html)).toContain(`Out of balance · ${netText(n.earth!.net)}`)
   })
 
   it('has no earthworks numbers without walls to level under', () => {
@@ -542,12 +595,6 @@ describe('chips step back when the number is already in view (CALM 5)', () => {
     expect(words(html)).not.toContain('→')
     // Echoed chips aren't buttons: there's nowhere to go for a number already in view.
     expect(html).not.toMatch(/<button class="chip[^"]*"[^>]*>.*Floor 114/)
-  })
-
-  it('says where in a word or two', () => {
-    expect(whereShown('in the panel')).toBe('→ panel')
-    expect(whereShown('on plan')).toBe('→ plan')
-    expect(whereShown('selected')).toBe('→ selected')
   })
 
   it('lets the panel showing cut and fill take over Out of balance', () => {

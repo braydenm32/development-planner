@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { signedArea, type Vec2 } from '../../lib/geom'
+import { pointInPolygon, signedArea, type Vec2 } from '../../lib/geom'
 import { isWatertight } from '../../lib/terrainMesh'
 import type { Roof, RoofType } from '../model'
 import { addRoof, updateRoof } from '../ops'
-import { defaultGables, fallText, FLAT_ROOF, slopeAsDegrees, levelOutlines, outlineAround, ROOF_EDGE, roofGeometry, roofPlateLift } from '../roof'
+import { defaultGables, fallText, FLAT_ROOF, slopeAsDegrees, levelOutlines, ROOF_EDGE, roofGeometry, roofPlateLift } from '../roof'
 import { straightSkeleton } from '../skeleton'
 import { garageFloor } from './fixtures'
 
@@ -201,7 +201,7 @@ describe('roofs', () => {
     const plan = garageFloor()
     const outlines = levelOutlines(plan.walls)
     expect(outlines).toHaveLength(1)
-    const outline = outlineAround(plan.walls, [3.8, 7])!
+    const outline = outlines.find(o => pointInPolygon(3.8, 7, o))!
     // garage and east wing, out to the outside face of the walls
     expect(Math.abs(signedArea(outline))).toBeGreaterThan(70)
     const p = addRoof(plan, 'level_ground', outline, { type: 'hip', pitch: 22.5, overhang: 0.45 })

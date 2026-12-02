@@ -4,7 +4,7 @@
 
 import { CloudError, CSRF_HEADER, OfflineError } from '../cloud/api'
 import { apiBase, signedInWith } from '../cloud/endpoint'
-import { SHARE_HEADER, type ShareLink } from '../share-links/api'
+import { BadAnswerError, SHARE_HEADER, type ShareLink } from '../share-links/api'
 import type { CommentCounts, CommentMode, OwnerComment, Spot, ViewerComment } from './model'
 
 /** The header this browser's commenter token goes in. */
@@ -51,12 +51,17 @@ export function createCommentsApi(opts: { base?: string; fetch?: typeof fetch } 
     }
     if (res.status === 502 || res.status === 503 || res.status === 504) throw new OfflineError()
     if (!res.ok) throw new CloudError(res.status, (await res.json().catch(() => null)) as Record<string, unknown> | null)
-    return (await res.json()) as T
+    try {
+      return (await res.json()) as T
+    } catch {
+      // A web page where the answer should be (a wifi sign-in page, a host's error page): say so plainly, never the parser's words.
+      throw new BadAnswerError()
+    }
   }
   const enc = encodeURIComponent
   const body = (v: unknown) => JSON.stringify(v)
-  // A reply missing a part (an older worker, a proxy's page) reads as none, rather than
-  // breaking the panels that list them.
+  // A reply missing a part (an older worker) reads as none, rather than breaking the panels
+  // that list them. A reply that isn't the app's answer at all is a BadAnswerError (above).
   const list = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
   const record = <T,>(v: unknown): T => (v && typeof v === 'object' && !Array.isArray(v) ? (v as T) : ({} as T))
 

@@ -10,9 +10,6 @@ export type Handed = 'shared' | 'saved' | 'cancelled'
 
 export type ShareKind = 'pdf' | 'project'
 
-/** What goes first in Share on a phone, in order: the two files to send, then the 3D print. */
-export const PHONE_SHARE_ORDER = ['pdf', 'project', '3d-print'] as const
-
 const asFile = (f: OutFile) => new File([typeof f.data === 'string' ? f.data : new Uint8Array(f.data)], f.name, { type: f.type })
 
 /** Whether this browser can put files in the system share sheet. */

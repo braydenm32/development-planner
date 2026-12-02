@@ -96,7 +96,7 @@ describe('designQuantities on one floor', () => {
     expect(q.floorArea).toBeCloseTo(114.39, 6)
     expect(q.ground).toMatchObject({ level: G, name: 'Ground floor' })
     expect(q.ground!.area).toBeCloseTo(114.39, 6)
-    expect(q.upper).toEqual({ area: 0, names: [] })
+    expect(q.upper).toEqual({ area: 0, names: [], parts: [] })
   })
 
   it('splits the floor by how it is built: the living room on piers to the outside of its walls, the rest a slab', () => {
@@ -338,5 +338,49 @@ describe('designQuantities on a split level', () => {
     expect(under[0].from).toBe('Middle slab')
     expect(e.lines.some(l => l.id === 'outdoor-slab')).toBe(false)
     expect(e.lines.find(l => l.id === 'floor-upper')!.qty).toBeCloseTo(gross, 9)
+  })
+})
+
+describe('an outdoor slab under an upper floor', () => {
+  // A made-up L-shaped ground floor, 10 x 11 m less a 4 x 3 m notch (270 mm walls), an alfresco
+  // slab in the notch a step below the floor, and a 10 x 11 m first floor over all of it.
+  const t = 0.27
+  const ring = (level: string, id: string, pts: [number, number][]): Wall[] => pts.map((p, i) => wall(`${id}${i}`, p, pts[(i + 1) % pts.length], t, level))
+  const plan = (): Plan => ({
+    version: 1,
+    levels: [
+      { id: G, name: 'Ground floor', elevation: 0, height: 2.7 },
+      { id: U, name: 'First floor', elevation: 3, height: 2.55 },
+    ],
+    walls: [
+      ...ring(G, 'g', [[0, 0], [10, 0], [10, 8], [6, 8], [6, 11], [0, 11]]),
+      ...ring(U, 'u', rect(0, 0, 10, 11)),
+    ],
+    openings: [],
+    rooms: [
+      { id: 'living', level: G, name: 'Living', at: [4, 4] },
+      { id: 'bed', level: U, name: 'Bedroom', at: [5, 5] },
+    ],
+    areas: [{ ...area('alfresco', 'Alfresco', rect(6 + t / 2, 8 + t / 2, 10, 11), 'slab'), top: -0.05 }],
+    roofs: [],
+    stairs: [],
+    furniture: [],
+    placement: { e: 1000, n: 1000, rotation: 0, ffl: 50 },
+  })
+  const alfresco = (4 - t / 2) * (3 - t / 2)
+  const upper = (10 + t) * (11 + t)
+
+  it('leaves it an outdoor slab, and frames the whole first floor over it', () => {
+    const q = designQuantities(plan(), null, [])
+    expect(alfresco).toBeCloseTo(11.07, 2)
+    expect(q.slabUnder.count).toBe(0)
+    expect(q.outdoor.slab.ids).toEqual(['alfresco'])
+    expect(q.outdoor.slab.area).toBeCloseTo(alfresco, 9)
+    expect(q.upper.area).toBeCloseTo(upper, 9)
+    expect(q.upper.area).toBeCloseTo(115.74, 2)
+    const e = estimate(q, emptyCosts())
+    expect(e.lines.some(l => l.id === 'floor-slab-under')).toBe(false)
+    expect(e.lines.find(l => l.id === 'outdoor-slab')!.qty).toBeCloseTo(alfresco, 9)
+    expect(e.lines.find(l => l.id === 'floor-upper')!.qty).toBeCloseTo(upper, 9)
   })
 })

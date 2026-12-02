@@ -1,10 +1,12 @@
 // Doors, windows and garage doors against the wall they sit in: the clear run between the walls
-// that turn off its ends, the wall's height, and keeping an opening inside both. An opening is
-// never dropped for being too big: it's narrowed to fit, and the store says so (src/plan/store.ts).
+// that turn off its ends, and keeping an opening inside it. An opening is never dropped for being
+// too big: it's narrowed to fit, and the store says so (src/plan/store.ts). Its head is checked
+// against the wall's height only as it's typed, on the opening's card: a ceiling lowered later
+// doesn't trim it.
 
 import type { Vec2 } from '../lib/geom'
 import { closestOnSegment } from './geometry'
-import { isRetaining, levelById, OPENING_NAMES, wallLength, type Opening, type Plan, type Wall } from './model'
+import { isRetaining, OPENING_NAMES, wallLength, type Opening, type Plan, type Wall } from './model'
 
 const TOL = 1e-3
 const same = (a: Vec2, b: Vec2) => Math.abs(a[0] - b[0]) <= TOL && Math.abs(a[1] - b[1]) <= TOL
@@ -41,18 +43,13 @@ export function wallClear(walls: Wall[], w: Wall): { from: number; to: number } 
   return { from, to: Math.max(len - nib(w.b), len / 2) }
 }
 
-/** Height of a wall's level, floor to ceiling (m): what an opening's head has to stay under. */
-export function openingWallHeight(plan: Plan, w: Wall): number {
-  return levelById(plan, w.level)?.height ?? Infinity
-}
-
 /** The widest an opening can be in its wall (m). */
 export const widestOpening = (walls: Wall[], w: Wall): number => {
   const run = wallClear(walls, w)
   return Math.max(0, run.to - run.from)
 }
 
-/** What clampOpenings did to an opening that no longer fitted. */
+/** What fitOpenings did to an opening that no longer fitted. */
 export interface OpeningFix {
   id: string
   kind: Opening['kind']
@@ -133,9 +130,6 @@ export function openingClear(walls: Wall[], w: Wall, o: Pick<Opening, 'offset' |
   const run = wallClear(walls, w)
   return o.offset - o.width / 2 >= run.from - 0.0005 && o.offset + o.width / 2 <= run.to + 0.0005
 }
-
-/** Keep openings inside their walls (see fitOpenings). */
-export const clampOpenings = (plan: Plan): Plan => fitOpenings(plan).plan
 
 /** What to say about openings that were narrowed or dropped to fit a shorter wall. */
 export function fixesText(fixes: OpeningFix[]): string | null {

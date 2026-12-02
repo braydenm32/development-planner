@@ -150,4 +150,23 @@ describe('site features with each project', () => {
     await settled()
     expect(projectSiteFromRecords(await projectActions.read(meta.id))).toEqual(again.site)
   })
+
+  it('saves an edit made just before another project opens to the project it was made in', async () => {
+    const a = await projectActions.create({ survey: survey('d') })
+    await settled()
+    const b = await projectActions.create({ survey: survey('e') })
+    await settled()
+    await projectActions.open(a.id)
+    await settled()
+    addFeatures([tree('slow', [1040, 2040])])
+    await saved()
+    // Within the save delay, another project opens.
+    addFeatures([tree('quick', [1050, 2050])])
+    await projectActions.open(b.id)
+    await settled()
+    await saved()
+    expect(ids(useSiteStore.getState().data)).toEqual([])
+    expect(ids((await siteOf(a.id)).data)).toEqual(['slow', 'quick'])
+    expect(ids((await siteOf(b.id))?.data ?? emptySiteData())).toEqual([])
+  })
 })

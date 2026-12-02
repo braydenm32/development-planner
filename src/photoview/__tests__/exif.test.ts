@@ -10,7 +10,6 @@ describe('reading what a photo says about itself', () => {
     for (const le of [true, false]) {
       const f = readPhotoFacts(fakeJpeg(FACTS, le))
       expect(f.focal35).toBe(26)
-      expect(f.focal).toBeCloseTo(5.1, 3)
       expect(f.taken).toBe('2026-03-14T15:30:12')
       expect(f.offset).toBe(660)
       expect(f.gps!.lat).toBeCloseTo(-34.5, 5)

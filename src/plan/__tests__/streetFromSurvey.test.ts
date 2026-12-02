@@ -67,6 +67,14 @@ describe('the street side the survey shows', () => {
     expect(streetFromSurvey(RECT, [])).toBeNull()
   })
 
+  it('isn’t the back of a narrow lot with an extra point on its front, and asks', () => {
+    // 7.5 m wide and 40 m deep, a slight kink in its front: the back used to be taken for the street.
+    expect(streetFromSurvey([[0, 0], [3.75, -0.2], [7.5, 0], [7.5, 40], [0, 40]], [])).toBeNull()
+    // The kink at the back instead: the front was taken, but only by luck.
+    expect(streetFromSurvey([[0, 0], [7.5, 0], [7.5, 40], [3.75, 40.2], [0, 40]], [])).toBeNull()
+    expect(streetFromSurvey([[0, 0], [3, -0.2], [6, 0], [6, 35], [0, 35]], [])).toBeNull()
+  })
+
   it('reads kerbs, road edges, footpaths and crossings from the site features, and nothing else', () => {
     const lines = streetLines([
       { type: 'kerb', geom: { kind: 'line', pts: [[0, -4], [20, -4]] } },

@@ -6,12 +6,11 @@ import { signedArea, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { buildingOutline, planarFaces } from '../plan/geometry'
-import { balancedFloorRL, placementInfo, type PlacementInfo } from '../plan/keyNumbers'
-import { fflForGroundRL, houseWalls, sortedLevels, type Plan } from '../plan/model'
+import { placementInfo, type PlacementInfo } from '../plan/keyNumbers'
+import { houseWalls, sortedLevels, type Plan } from '../plan/model'
 import { planBounds } from '../plan/ops'
 import { ringsCentre, rotatedPlacement } from '../plan/placement'
 import { RETAINING_FREEBOARD, retainingProfiles } from '../plan/retaining'
-import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 
 /** Ground held back (ground to ground) and the wall's height, which adds the upstand: "2.74 m · wall 2.84 m high". */
@@ -26,17 +25,6 @@ export function areaSizeText(pts: Vec2[]): string {
 /** Every retaining wall, measured against the finished ground. */
 export function useRetainingWalls(plan: Plan, survey: Survey, terrain: Terrain, earth: Earth | null) {
   return useMemo(() => retainingProfiles(plan, survey.origin, earth?.result.grid ?? terrain.grid), [plan, survey, earth, terrain])
-}
-
-/** Move the floor up or down until cut and fill are about equal. Returns what happened, to show. */
-export function balanceCutFill(earth: Earth | null): string | null {
-  const st = usePlan.getState()
-  const plan = st.plan
-  if (!earth || !plan) return null
-  const rl = balancedFloorRL(plan, earth.prep)
-  if (rl === null) return "Cut and fill can't be balanced by moving the floor up or down within 6 m."
-  st.commit(p => ({ ...p, placement: { ...p.placement, ffl: fflForGroundRL(p, rl) } }))
-  return `Floor moved to RL ${rl.toFixed(2)}, where cut and fill are about equal.`
 }
 
 /**

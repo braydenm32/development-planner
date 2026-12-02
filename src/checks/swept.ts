@@ -79,7 +79,6 @@ export function sweptChecks(s: SweptPath, suffix = '', battleAxe = false): Check
   return rows
 }
 
-/** A battle-axe lot: the car turns round on the lot and leaves forwards (cl 3.16(3)). */
 /**
  * What hems the car in where it has to turn round: the walls, corners, boundary and trees nearest
  * where it parks (within a turning circle and a car length), nearest first, each named once.
@@ -103,6 +102,7 @@ export function hemmedBy(s: SweptPath, most = 2): Obstacle[] {
     .map(x => x.o)
 }
 
+/** A battle-axe lot: the car turns round on the lot and leaves forwards (cl 3.16(3)). */
 function leaveCheck(s: SweptPath, id: string, title: string): CheckResult {
   const { car } = s
   const t = s.turn

@@ -8,10 +8,11 @@ import { councilFor } from '../councils'
 import { BLUE_MOUNTAINS } from '../councils/blueMountains'
 import { CENTRAL_COAST } from '../councils/centralCoast'
 import { KIAMA } from '../councils/kiama'
+import { WOLLONGONG } from '../councils/wollongong'
 import type { Council } from '../councils/types'
 import { controlCount, councilChecks, notChecked } from '../rules'
 import type { CheckResult } from '../types'
-import type { Plan } from '../../plan/model'
+import { toSite, type Plan } from '../../plan/model'
 import { measureSample, PLACEMENT, site, threeStorey, twoStorey, withRetaining, type Scenario } from './sample'
 
 const s = site()
@@ -117,6 +118,28 @@ describe('Blue Mountains', () => {
     expect(r['da-landscaped']).toMatchObject({ title: 'Pervious area', status: 'pass', limit: '324.1 m² on an 810 m² lot' })
     expect(r['da-cut-fill']).toMatchObject({ status: 'warn', value: 'Cut 1.33 m; fill 0.92 m, outside the house' })
     expect(r['da-erosion'].limit).toBe('An erosion and sediment control plan (under 2,500 m²)')
+  })
+})
+
+describe('a retaining wall near the front boundary', () => {
+  // About 0.5 m inside the front (south) boundary and 8 m from the west side, holding back 0.76 m.
+  const at = toSite([5, -3], PLACEMENT, s.survey.origin)
+  const ground = s.terrain.grid.sample(at[0], at[1])
+  const nearFront = (p: Plan): Plan => ({ ...p, walls: [...p.walls, { id: 'rw_front', level: 'level_ground', a: [2, -3], b: [8, -3], thickness: 0.2, kind: 'retaining', retain: { high: 'left', highLevel: ground + 0.5 } }] })
+  it('is measured to the sides and rear on Wollongong, whose 600 mm is near those only (B1 4.17.3)', () => {
+    const ms = measureSample({ checks: front, plan: nearFront, earth: steep }, s)
+    const w = ms.walls.find(w => w.id === 'rw_front')!
+    expect(w.height).toBeCloseTo(0.76, 2)
+    expect(w.toBoundary).toBeLessThan(0.9)
+    expect(w.toSideRear).toBeGreaterThan(7.5)
+    expect(run(WOLLONGONG, { checks: front, plan: nearFront, earth: steep })['da-retaining']).toMatchObject({ status: 'pass', limit: '600 mm within 900 mm of a side or rear boundary, 1 m elsewhere; over 1 m terraced and engineered' })
+  })
+  it('and to every boundary with no street side, the safer reading', () => {
+    expect(measureSample({ checks: {}, plan: nearFront, earth: steep }, s).walls.find(w => w.id === 'rw_front')!.toSideRear).toBeUndefined()
+    expect(run(WOLLONGONG, { checks: {}, plan: nearFront, earth: steep })['da-retaining'].status).toBe('fail')
+  })
+  it('still counts on Central Coast, whose rule is any boundary (2.1.6.2)', () => {
+    expect(run(CENTRAL_COAST, { checks: front, plan: nearFront, earth: steep })['da-retaining']).toMatchObject({ status: 'warn', limit: 'Over 600 mm within 1 m of any boundary, 1 m elsewhere: designed by a professional engineer' })
   })
 })
 

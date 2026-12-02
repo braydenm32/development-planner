@@ -175,8 +175,8 @@ function beams(ctx: BuildContext, b: UpperBeams): Component[] {
 }
 
 function upper(ctx: BuildContext, t: SlabTakeoff, a: number): Component[] {
-  // The edge round the levels, shared down to the framed part where a slab is drawn under some of it.
-  const edge = t.upper.area > 0 ? (t.upper.edge * a) / t.upper.area : 0
+  // The edge round the framed part of the levels (the take-off shares it level by level).
+  const edge = t.upper.edge
   return [
     part(ctx, P.upperJoists, withWaste(a / UPPER.joists, WASTE.joists), `Floor joists ${m(UPPER.joists)} apart, with ${pct(WASTE.joists)} for rim boards, trimmers and waste`),
     part(ctx, P.flooring, withWaste(a, WASTE.flooring), `Sheet flooring, 19 mm particleboard${w(WASTE.flooring)}`),

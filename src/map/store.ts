@@ -6,6 +6,7 @@ import { councilFromMap } from '../checks/settings'
 import { showToast } from '../safety/store'
 import type { Vec2 } from '../lib/geom'
 import { demPlace, type DemBlock } from './demSite'
+import { clearGroundPhoto } from './groundPhoto'
 import { errorsOf, fitBoundary, nudgeFit, type GridFit } from './fit'
 import { toMga, zoneOf } from './geo'
 import { MAP_KIND, normalizeMapPlace, type MapPlace } from './model'
@@ -50,6 +51,8 @@ export function startMapRecords() {
   save = registerRecordKind<MapPlace | null>(MAP_KIND, value => {
     void flushMap()
     reader?.abort()
+    // Another project's photo (or its failure) has nothing to do with this one.
+    clearGroundPhoto()
     applying = true
     try {
       useMap.setState({ place: normalizeMapPlace(value), reading: false, error: null })
@@ -127,8 +130,17 @@ export function removePlace() {
   const p = useMap.getState().place
   if (!p) return
   reader?.abort()
+  clearGroundPhoto()
   useMap.setState({ place: null, reading: false, error: null })
-  showToast({ text: 'Taken off the map.', undo: () => useMap.setState({ place: p }) })
+  const project = projectsNow().currentId
+  showToast({
+    text: 'Taken off the map.',
+    // About this project: it goes on the way to All projects, and its Undo never puts this lot on another one.
+    project: true,
+    undo: () => {
+      if (projectsNow().currentId === project && !useMap.getState().place) useMap.setState({ place: p })
+    },
+  })
 }
 
 /** Read the planning layers for the placed lot again. */

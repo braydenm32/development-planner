@@ -42,6 +42,7 @@ export function useSteps(d: Loaded): Step[] {
   const level = usePlan(s => s.activeLevel)
   const ask = useFlow(s => s.ask)
   const offer = useFlow(s => s.offer)
+  const edges = useFlow(s => s.edges)
   const dismissed = useFlow(s => s.dismissed)
   const street = useStreetPending(plan, survey.boundary)
   const hints = useHintPrefs()
@@ -49,8 +50,8 @@ export function useSteps(d: Loaded): Step[] {
   // The levels on the natural ground, as the flow asks their floor types.
   const onGround = useMemo(() => [...onGroundLevels(plan, q => groundAtPlan(q, plan.placement, survey, terrain.grid))], [plan, survey, terrain])
   const questions = useMemo(
-    () => questionsFor({ plan, level, street, ask: ask && { level: ask.space.level }, dismissed, onGround: new Set(onGround), offer, hints, facts }),
-    [plan, level, street, ask, dismissed, onGround, offer, hints, facts],
+    () => questionsFor({ plan, level, street, ask: ask && { level: ask.space.level }, dismissed, onGround: new Set(onGround), offer, edges, hints, facts }),
+    [plan, level, street, ask, dismissed, onGround, offer, edges, hints, facts],
   )
 
   const drawn = floorDrawn(plan)

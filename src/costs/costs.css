@@ -1041,7 +1041,6 @@ div.ce-guide {
 }
 
 .app-shell.phone .shell-main.report .plan-editor,
-.app-shell.phone .shell-main.report .canvas-3d,
 .app-shell.phone .shell-main.report canvas {
   visibility: hidden;
 }

@@ -1,5 +1,5 @@
 import type { Vec2 } from '../lib/geom'
-import { applyAffine, compose, type Affine } from './align'
+import { applyAffine, compose, scaleOf, type Affine } from './align'
 
 /**
  * What a vector PDF page holds, in a plain form the feature reader can work on: its words
@@ -97,8 +97,6 @@ interface GState {
   stroke: string
   fill: string
 }
-
-const scaleOf = (m: Affine) => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]))
 
 /** Turn pdf.js's operator list for a page into line work in page points. */
 export function pathsFromOps(fnArray: ArrayLike<number>, argsArray: ArrayLike<unknown>, OPS: OpCodes, view: number[]): { paths: VPath[]; imageCover: number } {

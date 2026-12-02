@@ -8,7 +8,7 @@ import { areaById, MORE, tabOf } from '../nav/menu'
 import { useRouter } from '../nav/router'
 import { NEW_PROJECT, PROJECTS, type Route } from '../nav/route'
 import { usePlan } from '../plan/store'
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 
 export const APP_NAME = 'Contour & Gable'
 
@@ -40,11 +40,16 @@ export function titleFor(route: Route, project?: string | null): string | null {
 export function usePageTitle() {
   const route = useRouter(s => s.route)
   const planName = usePlan(s => s.plan?.name)
-  const p = useProjects()
+  // Only what the title says, so an autosave (a new list) doesn't draw the app it is used in again.
+  const ready = useProjectsState(s => s.ready)
+  const opened = useProjectsState(s => !!s.opened)
+  const hasSite = useProjectsState(s => !!s.opened?.survey)
+  const anyProjects = useProjectsState(s => s.list.length > 0)
+  const name = useProjectsState(s => s.list.find(m => m.id === s.currentId)?.name)
   // With no project open, or one with no block yet, the address still names a tab but the screen is
   // All projects or the start screen: the title says what shows.
-  const shown: Route = route.kind !== 'app' || !p.ready ? route : !p.opened ? (p.list.length ? PROJECTS : NEW_PROJECT) : !p.opened.survey ? NEW_PROJECT : route
-  const title = titleFor(shown, planName?.trim() || p.current?.name)
+  const shown: Route = route.kind !== 'app' || !ready ? route : !opened ? (anyProjects ? PROJECTS : NEW_PROJECT) : !hasSite ? NEW_PROJECT : route
+  const title = titleFor(shown, planName?.trim() || name)
   useEffect(() => {
     if (title) document.title = title
   }, [title])

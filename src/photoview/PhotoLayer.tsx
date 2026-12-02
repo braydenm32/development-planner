@@ -17,7 +17,7 @@ import { useSiteStore } from '../site/store'
 import { clockText } from '../sun/solar'
 import { useSun } from '../sun/store'
 import { InsetPlan } from './InsetPlan'
-import { STEP_DEG, STEP_M } from './keySteps'
+import { keyPatch, STEP_DEG, STEP_M } from './keySteps'
 import { addPhotoFile, PHOTO_ACCEPT } from './load'
 import { addedWords } from './words'
 import { clampFov, FOV_MAX, FOV_MIN, wrap180, wrap360, type PhotoView } from './model'
@@ -318,7 +318,7 @@ function PhotoControls({ photo, image, survey, plan, narrow, exag, note, setNote
               ['ArrowRight', 'Right', 'chevR'],
             ] as const
           ).map(([key, label, icon]) => (
-            <button key={key} type="button" className="pv-btn icon" aria-label={`Move the spot ${label.toLowerCase()} ${STEP_M * 1000} mm`} title={withKey(label, key.replace('Arrow', ''), touch)} onClick={() => set(moveSpot(photo, key))}>
+            <button key={key} type="button" className="pv-btn icon" aria-label={`Move the spot ${label.toLowerCase()} ${STEP_M * 1000} mm`} title={withKey(label, key.replace('Arrow', ''), touch)} onClick={() => set(keyPatch(key, photo) ?? {})}>
               <Icon name={icon} size={16} />
             </button>
           ))}
@@ -386,13 +386,6 @@ function PhotoControls({ photo, image, survey, plan, narrow, exag, note, setNote
 
 function MissingPicture() {
   return <p className="pv-warn">The photo itself isn’t in this browser (the project came without it). Where it was taken is kept; add the photo again to see it.</p>
-}
-
-/** The arrows' move of the spot, as the keys do it. */
-function moveSpot(v: PhotoView, key: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight'): Partial<PhotoView> {
-  const h = (v.heading * Math.PI) / 180
-  const [f, s] = key === 'ArrowUp' ? [STEP_M, 0] : key === 'ArrowDown' ? [-STEP_M, 0] : key === 'ArrowLeft' ? [0, -STEP_M] : [0, STEP_M]
-  return v.at ? { at: [v.at[0] + Math.sin(h) * f + Math.cos(h) * s, v.at[1] + Math.cos(h) * f - Math.sin(h) * s], guessed: false } : {}
 }
 
 function setSun(photo: PhotoView) {

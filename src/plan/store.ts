@@ -5,7 +5,6 @@ import { roomsForNewSpaces } from './autoRooms'
 import { followWalls } from './roofFollow'
 import { keepFloorTypes } from './floorTypes'
 import { followLevels, linkStairs } from './stairs'
-import type { Vec2 } from '../lib/geom'
 import { NEW_WINDOW_STYLE, type OpeningStyle } from './openingStyles'
 import type { RoomTypeId } from './roomTypes'
 import { fitOpenings, fixesText, type OpeningFix } from './openingFit'
@@ -362,11 +361,6 @@ export const usePlan = create<PlanStore>((setState, getState) => ({
 }))
 
 // Saving lives in src/projects: each project's plan autosaves to that project (session.ts).
-
-/** Points of all wall ends on a level, used for snapping and joining. */
-export function levelEndpoints(plan: Plan, level: string): Vec2[] {
-  return plan.walls.filter(w => w.level === level).flatMap(w => [w.a, w.b])
-}
 
 export function parsePlanFile(text: string): Plan {
   const p = JSON.parse(text) as Plan

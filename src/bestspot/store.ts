@@ -16,6 +16,7 @@ import { spotPlan, spotSetup, type SpotScore } from './score'
 import { moveHouse, type SiteFrame } from '../plan/moveHouse'
 import { moveHouseTo } from '../components/houseMove'
 import { findBestSpots, type SearchResult } from './search'
+import { locationOf } from '../sun/location'
 
 const PREF = 'plan-best-spot-heat-v1'
 
@@ -50,10 +51,16 @@ useBestSpot.subscribe(s => {
   if (useSpotDrawn.getState().any !== any) useSpotDrawn.setState({ any })
 })
 
-/** Everything about the plan a search depends on, less where the house sits and its floor level (what it finds). */
+/** True north as the sun takes it: from the map fit while the block is placed (src/sun/location.ts). */
+export const spotNorth = (plan: Plan) => locationOf(plan).trueNorth ?? 0
+
+/**
+ * Everything about the plan a search depends on, less where the house sits and its floor level
+ * (what it finds). With true north, so placing or re-fitting the block on the map puts it out of date.
+ */
 export function spotKey(plan: Plan, survey: Pick<Survey, 'boundary'>): string {
   const { placement: _placement, name: _name, notes: _notes, sketch: _sketch, sketchNames: _sn, finishes: _f, sections: _s, da: _da, basix: _b, ...rest } = plan
-  return JSON.stringify([rest, survey.boundary])
+  return JSON.stringify([rest, survey.boundary, spotNorth(plan)])
 }
 
 /** The result, when it is for the house as drawn now. */
@@ -83,7 +90,7 @@ export interface SearchInput {
 /** Search the block for the house as drawn. Resolves when it is done or stopped; a new search stops the old one. */
 export async function startSearch({ plan, survey, terrain, trees = [], dem = false }: SearchInput): Promise<SearchResult | null> {
   const me = ++run
-  const setup = spotSetup({ plan, survey, natural: terrain.grid, terrain, trees, dem })
+  const setup = spotSetup({ plan, survey, natural: terrain.grid, terrain, trees, dem, north: spotNorth(plan) })
   if (!setup) {
     set({ running: false, progress: 0 })
     return null

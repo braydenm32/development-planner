@@ -124,8 +124,6 @@ export interface Area extends Entry {
   id: AreaId
   tabs: Tab[]
   defaultTab: string
-  /** Coming back to the area this visit opens the tab it was left on, not the first again (src/shell/lastTab.ts). */
-  remembersTab?: boolean
   /** The canvas the area opens on. */
   view: CanvasView
   /** The plan tools sit on a rail on the plan canvas. */
@@ -180,7 +178,7 @@ export function partOfFeature(featureId: string): string | undefined {
 }
 
 // ---------------------------------------------------------------------------
-// The five areas
+// The areas
 
 export const AREAS: Area[] = [
   {
@@ -1909,7 +1907,6 @@ export function tabOf(area: Area, tab: string): Tab | undefined {
   return area.tabs.find(t => t.id === tab)
 }
 
-/** Every tab id an area has, More last. */
 /** An area's tab ids, ending in More when it has anything in it. */
 export const tabIds = (area: Area) => [...area.tabs.map(t => t.id), ...(area.more.items.length ? [MORE] : [])]
 

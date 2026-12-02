@@ -209,7 +209,7 @@ export interface PoseGap {
   ob: Obstacle | null
 }
 
-/** How the car sits at a pose: the obstacle it comes closest to, measured against each one's own clearance. */
+/** How the car sits at a pose: the obstacle it comes closest to, measured against each one's own clearance (one it touches first). */
 export function poseGap(car: DesignCar, pose: Pose, obstacles: Obstacle[]): PoseGap {
   // The body's middle, and the circle round it: an obstacle further than that plus its clearance can't be the nearest that matters.
   const mid = (car.wheelbase + car.front - car.rear) / 2
@@ -225,7 +225,8 @@ export function poseGap(car: DesignCar, pose: Pose, obstacles: Obstacle[]): Pose
     if (toSeg(cx, cy, o.a[0], o.a[1], dx, dy, dx * dx + dy * dy) - o.r > reach) continue
     const g = gapTo(car, pose, o)
     const short = g - o.clear
-    if (short < best.short) best = { gap: g, short, ob: o }
+    // Anything the body touches comes first, whatever room the rest want: a touch is a hit.
+    if ((g < 0) !== (best.gap < 0) ? g < 0 : short < best.short) best = { gap: g, short, ob: o }
   }
   return best
 }
@@ -406,9 +407,12 @@ export function sweptSite(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[]
   }
 
   // The boundary, open across the drive's mouth.
-  const open = (m: Vec2) => {
+  const open = (m: Vec2, across: boolean) => {
     const q = sub(m, ends.garage)
-    return Math.abs(cross(u, q)) < width / 2 + 0.05 && dot(u, q) >= length - 0.75
+    if (Math.abs(cross(u, q)) >= width / 2 + 0.05) return false
+    const along = dot(u, q)
+    // A side of the block that crosses the drive at a slant: open where it runs through the drive's own outline.
+    return along >= length - 0.75 || (across && along >= length - width && distToPoly(m, ends.poly) < 0.05)
   }
   for (let i = 0; i < boundary.length && boundary.length >= 3; i++) {
     const a = boundary[i]
@@ -417,8 +421,9 @@ export function sweptSite(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[]
     const n = Math.max(1, Math.ceil(L / 0.25))
     let from: number | null = null
     const at = (k: number): Vec2 => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]
+    const across = L > 1e-9 && Math.abs(dot(sub(b, a), u)) / L < Math.cos(Math.PI / 6)
     for (let k = 0; k <= n; k++) {
-      const shut = k < n && !open(at(k + 0.5))
+      const shut = k < n && !open(at(k + 0.5), across)
       if (shut && from === null) from = k
       if (!shut && from !== null) {
         obstacles.push(obstacle('boundary', 'the boundary', at(from), at(k)))

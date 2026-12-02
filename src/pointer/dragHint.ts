@@ -1,17 +1,16 @@
-// The tools that draw by clicking each point, said to someone who pressed and dragged instead
-// (the habit from programs that draw a wall from press to release). Here a drag always moves the
-// plan, with every tool, so the drag did that; the line says how the tool does draw.
+// The tools that draw by clicking each point, said to someone who pressed and dragged instead.
+// Most drawing tools draw from the press to the release (./dragDraw.ts); an outdoor area's or a
+// roof outline's corners and a sketch arc's three points are clicked one by one, so with those a
+// drag moves the plan, and the line says how the tool does draw. The Wall tool's Rectangle room
+// pans on a drag once its first corner is down, or with a finger; its own hint says how it draws.
 
 import type { Tool } from '../plan/store'
 
 const HINTS: Partial<Record<Tool, string>> = {
-  wall: 'Walls are drawn click by click: click the start, then each corner. A drag moves the plan.',
-  retaining: 'A retaining wall is drawn click by click: click its start, then each corner. A drag moves the plan.',
   area: 'An area is drawn click by click: click each corner in turn. A drag moves the plan.',
   roof: 'A roof outline is drawn click by click: click each corner in turn. A drag moves the plan.',
-  stair: 'A stair takes two clicks: where it starts, then the way it goes up. A drag moves the plan.',
-  measure: 'Measure with two clicks: one point, then another. A drag moves the plan.',
-  sketch: 'Sketch lines are drawn click by click: click the start, then each point. A drag moves the plan.',
+  // Only an arc: the Sketch tool's other ways draw by a drag.
+  sketch: 'An arc takes three clicks: its start, its end, then how far it bulges. A drag moves the plan.',
 }
 
 /**

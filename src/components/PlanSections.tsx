@@ -1,5 +1,5 @@
-// The plan's sections: tool settings, levels, areas, the selection, position on site, cut and
-// fill, and the plan file. Design, Earthworks and their More render them (src/shell/tabs), and
+// The plan's sections: tool settings, levels, areas, the selection, position on site and the
+// plan file. Design, Earthworks and their More render them (src/shell/tabs), and
 // the plan's floating card shows the selection (src/shell/CanvasChrome.tsx).
 
 import { kindPatch } from '../plan/areaLevel'
@@ -15,9 +15,7 @@ import { driveEndPoints, driveLevelsOf, garageRL, gradeOf, streetRL } from '../p
 import {
   AREA_KINDS,
   areaKind,
-  DEFAULT_SLAB_BED,
   earthworksOf,
-  padDepthFor,
   isRetaining,
   floorRL,
   levelById,
@@ -28,7 +26,6 @@ import {
   WALL_PRESETS,
   type Area,
   type AreaKind,
-  type Earthworks,
   type OpeningKind,
   type Plan,
   type RoofType,
@@ -60,7 +57,7 @@ import { onNaturalGround } from '../plan/floorTypes'
 import { retainingProfiles, type RetainingProfile } from '../plan/retaining'
 import { useRetaining } from '../plan/retainingSession'
 import { earthAgainstWall, roomArea, roofAboveGround, sameSpaceAs, sideLabel, type PlacementInfo } from '../plan/keyNumbers'
-import { openingClear, wallClear } from '../plan/openingFit'
+import { MIN_OPENING, openingClear, wallClear, widestOpening } from '../plan/openingFit'
 import { roomInside, roomSizeText } from '../plan/roomSize'
 import { offsetForGap, openingGaps } from '../pointer/openingGaps'
 import { showMovingEnd } from '../plan/movingEnd'
@@ -89,7 +86,7 @@ import { openingStyle, slidesInWall } from '../plan/openingStyles'
 import { RetainingWallPanel } from './RetainingWallPanel'
 import { OnRetainingNote } from './HouseOnTop'
 import { WallsHere } from './WallsHere'
-import { areaSizeText, houseOutline, retainedText } from './planNumbers'
+import { areaSizeText, houseOutline } from './planNumbers'
 import { downloadPlan, importPlanFile, startNewPlan } from './planFile'
 import { navigate } from '../nav/router'
 import { RoofModeSwitch } from './RoofModeSwitch'
@@ -214,7 +211,7 @@ export function OpeningOptions({ kind: tool }: { kind: OpeningKind }) {
   return (
     <div className="tool-options">
       <ToolOpeningKind kind={tool} />
-      <Num label="Width" unit="mm" value={openingDefaults[tool].width} min={0.3} max={MAX_OPENING.width} onCommit={width => st.setOpeningDefaults(tool, { ...openingDefaults[tool], width })} />
+      <Num label="Width" unit="mm" value={openingDefaults[tool].width} min={MIN_OPENING} max={MAX_OPENING.width} onCommit={width => st.setOpeningDefaults(tool, { ...openingDefaults[tool], width })} />
       <Num label="Height" unit="mm" value={openingDefaults[tool].height} min={0.3} max={MAX_OPENING.height} onCommit={height => st.setOpeningDefaults(tool, { ...openingDefaults[tool], height })} />
       {tool === 'window' && (
         <Num label="Sill height" unit="mm" value={openingDefaults.window.sill} min={0} max={MAX_OPENING.sill} onCommit={sill => st.setOpeningDefaults('window', { ...openingDefaults.window, sill })} />
@@ -508,6 +505,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     }
     // What it has to fit in: the wall's clear run between the walls that turn off its ends, and the wall's height.
     const run = wallClear(plan.walls, w)
+    const widest = widestOpening(plan.walls, w)
     const high = wallTopRL(plan, w) - floorRL(plan, w.level)
     const nib = run.from > 0.0005 || run.to < wallLength(w) - 0.0005
     const head = o.sill + o.height
@@ -536,8 +534,8 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
           label="Width"
           unit="mm"
           value={o.width}
-          min={0.3}
-          check={v => (v > run.to - run.from + 1e-9 ? `Max ${mm(run.to - run.from)} mm, the widest that fits ${nib ? 'between the corners of its wall' : 'its wall'}` : null)}
+          min={MIN_OPENING}
+          check={v => (v > widest + 1e-9 ? `Max ${mm(widest)} mm, the widest that fits ${nib ? 'between the corners of its wall' : 'its wall'}` : null)}
           onCommit={width => set({ width })}
         />
         <Num
@@ -560,8 +558,8 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         )}
         {!openingClear(plan.walls, w, o) && (
           <p className="notice small">
-            {o.width > run.to - run.from + 0.0005
-              ? `It’s wider than the ${mm(run.to - run.from)} mm that fits ${nib ? 'between the corners of its wall' : 'in its wall'}. Make it narrower.`
+            {o.width > widest + 0.0005
+              ? `It’s wider than the ${mm(widest)} mm that fits ${nib ? 'between the corners of its wall' : 'in its wall'}. Make it narrower.`
               : 'It runs into the wall at the corner. Move it clear of the corner, or make it narrower.'}
           </p>
         )}
@@ -1009,50 +1007,6 @@ export function DrivewayGrade({ plan, area: a, survey, terrain, earth, crossing 
       </p>
     </>
   )
-}
-
-
-/** All the retaining walls together: how many, how long, the most any holds back, and their face. */
-export function RetainingTotals({ walls }: { walls: RetainingProfile[] }) {
-  return (
-    <>
-      <h3>Retaining walls</h3>
-      <dl className="stats">
-        <FragmentRow label={`${walls.length} wall${walls.length > 1 ? 's' : ''}, total length`} value={`${walls.reduce((t, w) => t + w.length, 0).toFixed(1)} m`} />
-        <FragmentRow label="Holds back up to" value={retainedText(Math.max(...walls.map(w => w.maxHeight)))} />
-        <FragmentRow label="Face, ground to ground" value={`${walls.reduce((t, w) => t + w.faceArea, 0).toFixed(1)} m²`} strong />
-      </dl>
-    </>
-  )
-}
-
-
-// ---------------------------------------------------------------------------
-// Cut and fill
-
-
-const setEarthworks = (patch: Partial<Earthworks>) =>
-  usePlan.getState().commit(p => ({ ...p, earthworks: { ...earthworksOf(p), ...patch } }))
-
-export function MarginField({ plan }: { plan: Plan }) {
-  return <Num label="Level area past slab edges" unit="mm" value={earthworksOf(plan).margin} min={0} onCommit={margin => setEarthworks({ margin })} />
-}
-
-/** How deep the ground is dug under a slab on ground, below its finished floor: the slab and its bed. */
-export function SlabBedField({ plan }: { plan: Plan }) {
-  return (
-    <>
-      <Num label="Depth dug under a slab" unit="mm" value={padDepthFor(plan, 'slab')} min={0} max={1} onCommit={slabBed => setEarthworks({ slabBed })} />
-      <p className="muted small">
-        The house pad sits this far below the finished floor: the slab and its bed (the site scrape under it). {Math.round(DEFAULT_SLAB_BED * 1000)} mm unless you change it. A
-        waffle pod slab has its own, deeper pad, set under the floor in Design › Ground › Levelling.
-      </p>
-    </>
-  )
-}
-
-export function SubfloorField({ plan }: { plan: Plan }) {
-  return <Num label="Gap under floors on piers" unit="mm" value={earthworksOf(plan).subfloor} min={0} onCommit={subfloor => setEarthworks({ subfloor })} />
 }
 
 

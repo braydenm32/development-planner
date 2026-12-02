@@ -163,8 +163,10 @@ export function drawTitleBlock(pg: PdfPage, f: SheetFrame, text: TitleText, view
       y -= 9 * t
     }
     label(x, y, 'Prepared by')
-    if (text.preparedBy) pg.text(x, y - 4 * t, text.preparedBy, { size: 2.8 * t })
-    else pg.lineWidth(0.2).stroke(GREY).line([x, y - 4.6 * t], [x + cw, y - 4.6 * t])
+    // Wrapped like the other cells: two lines fit above the frame.
+    const by = wrapText(text.preparedBy, cw, 2.8 * t).slice(0, 2)
+    by.forEach((l, i) => pg.text(x, y - 4 * t - i * lineH(2.8 * t), l, { size: 2.8 * t }))
+    if (!by.length) pg.lineWidth(0.2).stroke(GREY).line([x, y - 4.6 * t], [x + cw, y - 4.6 * t])
   }
 
   // Concept only, and the caveat

@@ -6,6 +6,8 @@
 import { verdictOf, type Verdict, type Word } from '../checks/topics'
 import type { CheckResult, Pathway } from '../checks/types'
 import type { Estimate } from '../costs/estimate'
+import { keptText, netText } from './format'
+import type { KeyNumbers } from './useKeyNumbers'
 
 export interface ChecksHeadline {
   /** "DA" or "CDC": the approval route the checks are for. */
@@ -82,4 +84,14 @@ export function balanceWords(ffl: number, balanced: number | null): string {
   const d = balanced - ffl
   // In metres, as every other length in the strip and the Overview is.
   return `Balance: ${d > 0 ? 'raise' : 'lower'} the floor ${Math.abs(d).toFixed(2)} m`
+}
+
+/**
+ * Cut and fill as the results said to a screen reader put it (src/a11y/announce.ts): out of
+ * balance, or earth taken away or brought in on purpose; null when about balanced or the slab's bed.
+ */
+export function balanceFact(e: KeyNumbers['earth']): string | null {
+  if (!e) return null
+  if (e.outOfBalance) return `Out of balance, ${netText(e.net)}`
+  return e.balance === 'away' || e.balance === 'in' ? keptText(e.net) : null
 }

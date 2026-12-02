@@ -168,6 +168,39 @@ describe('a pool in the ground', () => {
   })
 })
 
+describe('landscaping in the 3D model', () => {
+  // A 1.2 m concrete path and a Colorbond fence a little south of the house, in survey coordinates.
+  const at = (x: number, y: number): [number, number] => [survey.origin[0] + x, survey.origin[1] + y]
+  const withLand = {
+    ...plan,
+    landscape: [
+      { id: 'path', kind: 'path' as const, pts: [at(2, -2), at(8, -2)], width: 1.2, paving: 'concrete' as const },
+      { id: 'fence', kind: 'fence' as const, pts: [at(0, -4), at(10, -4)], height: 1.8, type: 'colorbond' as const },
+    ],
+  }
+
+  it('comes through with the ground, as the 3D view shows it', async () => {
+    const m = await buildModel({ plan: withLand, survey, terrain, earth: null })
+    const ground = m.root.getObjectByName('Ground')!
+    const names: string[] = []
+    ground.traverse(o => (o as THREE.Mesh).isMesh && names.push(o.name))
+    expect(names).toEqual(expect.arrayContaining(['Paths', 'Fence colorbond', 'Fence posts']))
+    // The path is 1.2 m wide and 6 m long.
+    const box = new THREE.Box3().setFromObject(ground.getObjectByName('Paths')!)
+    expect(box.max.x - box.min.x).toBeCloseTo(6, 1)
+    expect(box.max.z - box.min.z).toBeCloseTo(1.2, 1)
+    m.dispose()
+  })
+
+  it('is left out with the ground', async () => {
+    const m = await buildModel({ plan: withLand, survey, terrain, earth: null, ground: false })
+    const names: string[] = []
+    m.root.traverse(o => names.push(o.name))
+    expect(names.some(n => /paths|fence/i.test(n))).toBe(false)
+    m.dispose()
+  })
+})
+
 describe('the 3D model with a wall’s own finish', () => {
   it('has a part for each finish in use, in its colour, with the brick base under weatherboard', async () => {
     const own = editWallFinishes(withFinishes(plan, { walls: 'weatherboard' }), ['south', 'east'], () => ({ upper: { walls: 'weatherboard' }, lower: { walls: 'brick' }, at: 1 }))

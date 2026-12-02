@@ -4,7 +4,6 @@ import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, 
 import { useCheckTrees } from './checks/siteTrees'
 import { planWallSuggestions } from './grading/walls'
 import { FoldingContext } from './components/folding'
-import { OrientationControl } from './components/OrientationControl'
 import { PlanEditor } from './components/PlanEditor'
 import { GroundReadout } from './components/GroundReadout'
 import { pointAtGround } from './components/groundPointed'
@@ -32,7 +31,7 @@ import { setEarthSite, useEarthAway } from './plan/earthAway'
 import type { PrintInput } from './print/build'
 import { loadPrintPrefs, savePrintPrefs, type PrintPrefs } from './print/prefs'
 import { usePrintModel } from './print/usePrintModel'
-import { projectActions, projectsNow, useProjects, useProjectSite } from './projects'
+import { ensureProjects, projectActions, projectsNow, useProjectsState, useProjectSite } from './projects'
 import { printFor, viewFor, viewToSave } from './projects/prefs'
 import { AppShell } from './shell/AppShell'
 import { connectHost, openFile, setOpenSite } from './safety/flows'
@@ -80,10 +79,18 @@ const building3d = (
 const earthSolids = new WeakMap<object, { site: object; solid: SiteSolid }>()
 
 export default function App() {
-  // Everything below works on the current project, read through the project store.
-  const projects = useProjects()
-  const project = projects.opened?.survey ?? null
-  const openedId = projects.opened?.id ?? null
+  // Everything below works on the current project, read through the project store: only the parts
+  // used here, so an autosave (a new list) doesn't draw the whole app, plan and all, again.
+  const opened = useProjectsState(s => s.opened)
+  const ready = useProjectsState(s => s.ready)
+  const anyProjects = useProjectsState(s => s.list.length > 0)
+  const saveError = useProjectsState(s => s.saveError)
+  const memoryOnly = useProjectsState(s => s.memoryOnly)
+  useEffect(() => {
+    void ensureProjects()
+  }, [])
+  const project = opened?.survey ?? null
+  const openedId = opened?.id ?? null
   const [view, setView] = useState<ViewSettings>(loadView)
   const [cameraKey, setCameraKey] = useState(0)
   const compassRef = useRef<HTMLDivElement>(null)
@@ -148,7 +155,7 @@ export default function App() {
   const toProject = (replace = false) => navigate(resumeRoute(projectsNow().opened?.prefs.place), { replace })
   // With no project open, a project's address (a first visit's, or an old bookmark's) becomes the
   // start screen's or the Projects home's own, so the address always says what is on screen (LD-31).
-  const nowhere = projects.ready && !openedId && route.kind === 'app'
+  const nowhere = ready && !openedId && route.kind === 'app'
   useEffect(() => {
     if (nowhere) navigate(projectsNow().list.length ? PROJECTS : NEW_PROJECT, { replace: true })
   }, [nowhere])
@@ -185,8 +192,8 @@ export default function App() {
   const [prefsFor, setPrefsFor] = useState<string | null>(null)
   if (openedId && prefsFor !== openedId) {
     setPrefsFor(openedId)
-    setView(v => ({ ...viewFor(projects.opened?.prefs, loadView()), collapsed: v.collapsed }))
-    setPrintPrefs(printFor(projects.opened?.prefs, loadPrintPrefs()))
+    setView(v => ({ ...viewFor(opened?.prefs, loadView()), collapsed: v.collapsed }))
+    setPrintPrefs(printFor(opened?.prefs, loadPrintPrefs()))
   }
 
   const { layers, site } = useBuiltSite(project)
@@ -246,7 +253,7 @@ export default function App() {
     const next = { ...printPrefs, ...patch }
     setPrintPrefs(next)
     savePrintPrefs(next)
-    void projects.savePrefs({ print: next })
+    void projectActions.savePrefs({ print: next })
   }
   // Assembled or Apart in the print preview, remembered with the other print settings.
   const apart = !!printPrefs.apart
@@ -292,13 +299,13 @@ export default function App() {
 
   const changeRole = (layer: string, role: LayerRole) => {
     if (!project) return
-    void projects.saveSurvey({ ...project, roles: { ...project.roles, [layer]: role } })
+    void projectActions.saveSurvey({ ...project, roles: { ...project.roles, [layer]: role } })
   }
 
   const changeView = (v: ViewSettings) => {
     setView(v)
     saveView(v)
-    void projects.savePrefs({ view: viewToSave(v) })
+    void projectActions.savePrefs({ view: viewToSave(v) })
   }
 
   const folding = {
@@ -325,12 +332,12 @@ export default function App() {
         <SafetyLayer />
       </>
     )
-  if (!projects.ready) return null
-  const home = (inShell: boolean) => (
+  if (!ready) return null
+  const home = () => (
     <>
-      <ProjectsHome inShell={inShell} archived={showArchived} onFilterChange={a => toProjects(a)} onOpen={() => toProject()} onNew={toNewProject} />
+      <ProjectsHome archived={showArchived} onFilterChange={a => toProjects(a)} onOpen={() => toProject()} onNew={toNewProject} />
       {/* Ctrl+K here finds a project by its name (LF-31). */}
-      {!inShell && <ProjectsSearch onOpen={id => void projectActions.open(id).then(() => toProject())} />}
+      <ProjectsSearch onOpen={id => void projectActions.open(id).then(() => toProject())} />
     </>
   )
   // The review sheet, the Undo toast and the one file picker, over every screen.
@@ -343,13 +350,13 @@ export default function App() {
   )
   // The start screen shows alone until a site exists, real or sketched. Back and Esc leave it
   // whenever there is anywhere to go; a first visit has nowhere else, and needs nowhere.
-  const somewhere = projects.list.length > 0 || !!openedId
+  const somewhere = anyProjects || !!openedId
   if (page === 'new') return alone(<StartScreen into="new" onCancel={somewhere ? () => toProjects(false, true) : undefined} cancelLabel="All projects" />)
   // Nothing open: pick a project, or (on a first visit) start the first one.
-  if (!openedId) return alone(page === 'projects' || projects.list.length ? home(false) : <StartScreen into="new" />)
+  if (!openedId) return alone(page === 'projects' || anyProjects ? home() : <StartScreen into="new" />)
   // The home is one page whether a project is open or not, so archiving the open one doesn't
   // change its layout; it has a way back to the project open now.
-  if (page === 'projects') return alone(home(false))
+  if (page === 'projects') return alone(home())
   // A project with no site yet (never a project with one): its start screen, with the way out.
   if (!project) return alone(<StartScreen into="current" onCancel={() => toProjects()} cancelLabel="All projects" />)
 
@@ -358,29 +365,32 @@ export default function App() {
     <>
       {isSketch(project) && mode !== 'print' && <SketchChip />}
       {project.dem && mode !== 'print' && <DemChip in3d={mode === '3d'} />}
-      {(projects.saveError || projects.memoryOnly) && (
+      {(saveError || memoryOnly) && (
         <p className="bhp-save-problem" role="status">
-          {projects.memoryOnly
+          {memoryOnly
             ? 'This browser isn’t saving. Download a project file to keep your work.'
             : 'Your last change hasn’t saved yet. It’s kept and will be tried again.'}
         </p>
       )}
       {site?.survey && site.terrain && (mode === 'plan' || building) ? (
         plan ? (
-          <PlanEditor
-            survey={site.survey}
-            terrain={site.terrain}
-            up={view.up}
-            onUpChange={changeUp}
-            showGround={view.planGround}
-            onShowGroundChange={planGround => changeView({ ...view, planGround })}
-            earth={earth}
-            viewKey={openedId}
-            // In Earthworks the boundary distances are Place's: shown there, and not repeated as a Key switch on its other tabs.
-            showSetbacks={placing || (view.planSetbacks && !inEarthworks)}
-            setbacksSwitch={placing || inEarthworks ? undefined : { on: view.planSetbacks, onChange: planSetbacks => changeView({ ...view, planSetbacks }) }}
-            earthworks={inEarthworks}
-          />
+          // A boundary of its own, as the 3D view has: a bug in the plan leaves 3D to switch to, and the plan tries again on the way back.
+          <ErrorBoundary key="plan">
+            <PlanEditor
+              survey={site.survey}
+              terrain={site.terrain}
+              up={view.up}
+              onUpChange={changeUp}
+              showGround={view.planGround}
+              onShowGroundChange={planGround => changeView({ ...view, planGround })}
+              earth={earth}
+              viewKey={openedId}
+              // In Earthworks the boundary distances are Place's: shown there, and not repeated as a Key switch on its other tabs.
+              showSetbacks={placing || (view.planSetbacks && !inEarthworks)}
+              setbacksSwitch={placing || inEarthworks ? undefined : { on: view.planSetbacks, onChange: planSetbacks => changeView({ ...view, planSetbacks }) }}
+              earthworks={inEarthworks}
+            />
+          </ErrorBoundary>
         ) : null
       ) : site?.survey && site.terrain && mode === 'print' ? (
         // Keyed so React doesn't reuse the 3D view's overlays, which the 3D view turns by hand.
@@ -463,9 +473,6 @@ export default function App() {
               <span>N</span>
             </div>
           </div>
-          <div className="view-actions">
-            <OrientationControl value={view.up} onChange={changeUp} />
-          </div>
           <div className="legend" aria-label="Key">
             {/* With the cut and fill shown the ground is plain, so the height ramp's key goes too (NU-15). */}
             {/* …and on flat ground (a sketch block) a ramp from one RL to the same RL says nothing (U13). */}
@@ -535,7 +542,6 @@ export default function App() {
       <ProjectCopyKeeper project={project} />
       <AppShell
         canvas={canvas}
-        projectsHome={home(true)}
         data={{
           project,
           layers,

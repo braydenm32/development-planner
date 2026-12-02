@@ -7,7 +7,7 @@ import { parseProjectFile, projectFileText } from '../../share/project'
 import { buildSurvey } from '../../lib/survey'
 import { buildTerrain } from '../../lib/terrain'
 import { BATCH, clearElevationCache, DEM, ElevationError, groundAt, readSample, setElevationFetch, TIMEOUT } from '../elevation'
-import { blockFromLot, demPlace, demSurvey, DEM_FILE_NAME, gridOverLot, isDem, MARGIN, MAX_POINTS } from '../demSite'
+import { blockFromLot, demPlace, demSurvey, DEM_FILE_NAME, gridOverLot, MARGIN, MAX_POINTS } from '../demSite'
 import { gridToMga } from '../fit'
 import { toMga, type EN } from '../geo'
 import { lotsOfProperty, setFetch } from '../services'
@@ -223,7 +223,7 @@ describe('a block from the model', () => {
   it('keeps where the levels came from on the survey, and never where the block is', () => {
     const b = demSurvey(lot, 56, grid, levels, DEM, at)
     expect(b.survey.fileName).toBe(DEM_FILE_NAME)
-    expect(isDem(b.survey)).toBe(true)
+    expect(!!b.survey.dem).toBe(true)
     expect(b.survey.dem).toEqual({
       service: DEM.id,
       name: DEM.name,
@@ -284,7 +284,7 @@ describe('projects that came from a real survey', () => {
     const back = parseProjectFile(text).survey
     expect(back).toEqual(real)
     expect('dem' in back).toBe(false)
-    expect(isDem(back)).toBe(false)
+    expect(!!back.dem).toBe(false)
   })
 
   it('keep the source label on a block from the model through a project file', () => {

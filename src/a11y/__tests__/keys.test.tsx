@@ -32,9 +32,8 @@ describe('skip links', () => {
     expect(skipsFor(at('design', 'more'), true, false)[0].label).toBe('Skip to the More panel')
   })
 
-  it('offer only the panel until the plan has loaded, and the projects on All projects', () => {
+  it('offer only the panel until the plan has loaded', () => {
     expect(skipsFor(at('review', 'checks'), false, false).map(s => s.id)).toEqual(['panel'])
-    expect(skipsFor({ kind: 'projects' }, false, false).map(s => s.label)).toEqual(['Skip to the projects'])
     expect(skipsFor({ kind: 'page', page: 'about' }, false, false)).toEqual([])
   })
 

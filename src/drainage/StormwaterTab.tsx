@@ -4,6 +4,7 @@
 
 import { Num } from '../components/fields'
 import { StreetSidePick } from '../components/StreetSidePick'
+import { isLevel } from '../components/siteWords'
 import { navigate } from '../nav/router'
 import { bearingName } from '../lib/terrain'
 import { levelById } from '../plan/model'
@@ -64,7 +65,7 @@ function Stormwater({ d }: { d: Loaded }) {
   const held = rainHeldByTank(sw.tankLitres, tankArea)
   const report = useFallReport(d)
   const stats = d.terrain.stats
-  const level = stats.maxSlopePct < 0.05
+  const level = isLevel(stats)
   return (
     <div className="stormwater">
       {/* The answer first: where the water goes. The how and why are folded under each part. */}

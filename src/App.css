@@ -250,11 +250,6 @@ button.secondary:hover {
   padding: 24px;
 }
 
-.lede {
-  color: var(--muted);
-  margin: 0 0 20px;
-}
-
 .error {
   color: var(--danger);
   margin: 12px 0 0;
@@ -947,8 +942,7 @@ button.danger {
 
 @media (max-width: 760px) {
   .plan-status .muted,
-  .plan-actions,
-  .view-actions {
+  .plan-actions {
     display: none;
   }
 
@@ -976,13 +970,6 @@ button.danger {
 }
 
 /* ---- Orientation ---- */
-
-.view-actions {
-  position: absolute;
-  top: 16px;
-  right: 80px;
-  z-index: 2;
-}
 
 .orientation {
   display: grid;
@@ -1165,32 +1152,15 @@ button.danger {
   color: var(--warn-text);
 }
 
-.fine-tuning {
-  margin-top: 10px;
-}
-
-.fine-tuning summary {
-  cursor: pointer;
-  color: var(--accent);
-}
-
 @media (max-width: 760px) {
   .print-key {
     display: none;
   }
 }
 
-/* Keep the view's buttons clear of each other when the viewport is narrow. */
+/* The view's overlays fit themselves to its width (the @container rules), not the window's. */
 .viewport {
   container-type: inline-size;
-}
-
-@container (max-width: 700px) {
-  .view-actions {
-    top: 64px;
-    left: 16px;
-    right: auto;
-  }
 }
 
 /* ---- Ground vs this floor ---- */

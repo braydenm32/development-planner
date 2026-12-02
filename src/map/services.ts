@@ -12,6 +12,7 @@
 
 import type { Vec2 } from '../lib/geom'
 import { gda2020To94, type LonLat } from './geo'
+import { titleCase } from './words'
 
 export const SIX = 'https://maps.six.nsw.gov.au/arcgis/rest/services/public'
 export const PORTAL = 'https://api.apps1.nsw.gov.au/planning/viewersf/V1/ePlanningApi'
@@ -45,7 +46,14 @@ export function setFetch(f: Fetch | null) {
   fetcher = f ?? ((...a) => fetch(...a))
 }
 
-export class MapServiceError extends Error {}
+export class MapServiceError extends Error {
+  /** The status the service answered with (404, 503…); none when it didn't answer. */
+  status?: number
+  constructor(message: string, status?: number) {
+    super(message)
+    this.status = status
+  }
+}
 
 /** A file (an imagery tile) through the same fetch the rest uses, so tests can hand back small fixture images. */
 export async function fetchBlob(url: string, signal?: AbortSignal): Promise<Blob> {
@@ -56,22 +64,43 @@ export async function fetchBlob(url: string, signal?: AbortSignal): Promise<Blob
     if ((e as Error).name === 'AbortError') throw e
     throw new MapServiceError('The NSW map service didn’t answer. Check you’re online, then try again.')
   }
-  if (!r.ok) throw new MapServiceError(`The NSW map service answered with an error (${r.status}). Try again in a minute.`)
+  if (!r.ok) throw new MapServiceError(`The NSW map service answered with an error (${r.status}). Try again in a minute.`, r.status)
   return r.blob()
 }
 
+/** How long one search or layer may take to answer before it's given up on (ms). */
+export const TIMEOUT = 60000
+const LATE = 'The NSW map service didn’t answer in time. Try again in a minute.'
+
 async function getJson(url: string, init?: RequestInit, signal?: AbortSignal): Promise<unknown> {
-  let r: Response
+  // Its own time limit, which also stops when the caller does (AbortSignal.any needs Safari 17.4).
+  const ctrl = new AbortController()
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    ctrl.abort()
+  }, TIMEOUT)
+  const stop = () => ctrl.abort()
+  if (signal?.aborted) ctrl.abort()
+  signal?.addEventListener('abort', stop)
   try {
-    r = await fetcher(url, { ...init, signal })
-  } catch (e) {
-    if ((e as Error).name === 'AbortError') throw e
-    throw new MapServiceError('The NSW map service didn’t answer. Check you’re online, then try again.')
+    let r: Response
+    try {
+      r = await fetcher(url, { ...init, signal: ctrl.signal })
+    } catch (e) {
+      if (timedOut) throw new MapServiceError(LATE)
+      if ((e as Error).name === 'AbortError') throw e
+      throw new MapServiceError('The NSW map service didn’t answer. Check you’re online, then try again.')
+    }
+    if (!r.ok) throw new MapServiceError(`The NSW map service answered with an error (${r.status}). Try again in a minute.`, r.status)
+    const j = (await r.json().catch(() => null)) as { error?: { message?: string } } | null
+    if (timedOut) throw new MapServiceError(LATE)
+    if (j && typeof j === 'object' && 'error' in j && j.error) throw new MapServiceError(`The NSW map service couldn’t answer that (${j.error.message ?? 'error'}).`)
+    return j
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', stop)
   }
-  if (!r.ok) throw new MapServiceError(`The NSW map service answered with an error (${r.status}). Try again in a minute.`)
-  const j = (await r.json().catch(() => null)) as { error?: { message?: string } } | null
-  if (j && typeof j === 'object' && 'error' in j && j.error) throw new MapServiceError(`The NSW map service couldn’t answer that (${j.error.message ?? 'error'}).`)
-  return j
 }
 
 // ---- Finding the lot ----
@@ -110,8 +139,6 @@ export async function searchAddress(text: string, signal?: AbortSignal): Promise
   return out
 }
 
-const titleCase = (s: string) => s.toLowerCase().replace(/\b([a-z])/g, c => c.toUpperCase())
-
 const mercToLonLat = ([x, y]: Vec2): LonLat => [(x / 6378137) * (180 / Math.PI), (2 * Math.atan(Math.exp(y / 6378137)) - Math.PI / 2) * (180 / Math.PI)]
 
 /** The lots an address stands on (the Planning Portal's property, in Web Mercator). */
@@ -119,9 +146,9 @@ export async function lotsOfProperty(propId: number, signal?: AbortSignal): Prom
   const j = await getJson(`${PORTAL}/lot?propId=${propId}`, undefined, signal)
   if (!Array.isArray(j)) return []
   return (j as { geometry?: { rings?: number[][][] }; attributes?: { LotDescription?: string } }[]).flatMap(x => {
-    const ring = x.geometry?.rings?.[0]
+    const ring = largestRing(x.geometry?.rings)
     const desc = x.attributes?.LotDescription
-    if (!ring || ring.length < 4 || typeof desc !== 'string') return []
+    if (!ring || typeof desc !== 'string') return []
     // The portal writes "401/-/DP715513"; the cadastre "401//DP715513".
     const id = desc.replace('/-/', '//')
     return [{ id, label: lotLabel(id), ring: openRing(ring.map(p => mercToLonLat([p[0], p[1]]))) }]
@@ -137,12 +164,16 @@ function lotsOf(j: unknown): Lot[] {
   const feats = (j as CadastreReply | null)?.features ?? []
   return feats.flatMap(f => {
     const id = f.attributes?.lotidstring
-    // A lot can be in parts; the largest ring is the one to fit to.
-    const rings = (f.geometry?.rings ?? []).filter(r => r.length >= 4)
-    if (!id || !rings.length) return []
-    const ring = rings.reduce((a, b) => (Math.abs(ringArea(b)) > Math.abs(ringArea(a)) ? b : a))
+    const ring = largestRing(f.geometry?.rings)
+    if (!id || !ring) return []
     return [{ id, label: lotLabel(id), ring: openRing(ring.map(p => [p[0], p[1]] as LonLat)) }]
   })
+}
+
+/** A lot can be in parts, in any order: the largest ring (of 4 points or more) is the one to fit to. */
+function largestRing(rings: number[][][] | undefined): number[][] | null {
+  const ok = (rings ?? []).filter(r => r.length >= 4)
+  return ok.length ? ok.reduce((a, b) => (Math.abs(ringArea(b)) > Math.abs(ringArea(a)) ? b : a)) : null
 }
 
 const ringArea = (r: number[][]) => r.reduce((s, p, i) => s + p[0] * r[(i + 1) % r.length][1] - r[(i + 1) % r.length][0] * p[1], 0) / 2

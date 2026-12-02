@@ -122,3 +122,26 @@ describe('a split level beside the lowest level', () => {
     expect(labels).not.toContain(setbackText(lowestOnly.dist))
   })
 })
+
+// Index contours every 0.5 m, as some surveyors draw them: a layer named INDEX makes each one major.
+describe('index contours at half metres', () => {
+  const dxfText = planeSurvey().replaceAll('CONTOUR_MINOR', 'CONTOUR_INDEX')
+  const { survey, terrain } = readSite({ fileName: 'index.dxf', dxfText, roles: guessRoles(analyzeLayers(parseDxf(dxfText))) })
+  const plan = walled(emptyPlan({ e: 1010, n: 1009, rotation: 0, ffl: 83 }), 'level_ground', 0, 0, 6, 6)
+  // Whole metres short, the rest to the centimetre: never 80.5 rounded to 81 beside the real 81.
+  const LABELS = ['80.50', '81', '81.50', '82', '82.50', '83', '83.50', '84', '84.50', '85', '85.50', '86', '86.50', '87', '87.50', '88']
+
+  it('are labelled with their own level on the PDF site plan', () => {
+    const pdf = text(planSetPdf({ plan, survey, siteArea: terrain.stats.area, earthworks: null, up: 'house', paper: 'A3', title: 'Index', date: '2 December 2026' }))
+    expect([...pdf.matchAll(/\((\d\d(?:\.\d\d)?)\) Tj/g)].map(m => m[1])).toEqual(LABELS)
+  })
+
+  it('are labelled with their own level on the plan', () => {
+    usePlan.getState().load(plan)
+    Object.assign(usePlan.getInitialState(), usePlan.getState())
+    const html = renderToStaticMarkup(
+      <PlanEditor survey={survey} terrain={terrain} up="house" onUpChange={() => {}} showGround={false} onShowGroundChange={() => {}} earth={null} viewKey={null} showSetbacks={false} />,
+    )
+    expect([...html.matchAll(/class="contour-label"[^>]*>([^<]*)</g)].map(m => m[1])).toEqual(LABELS)
+  })
+})

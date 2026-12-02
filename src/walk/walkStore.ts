@@ -5,6 +5,9 @@
 import { create } from 'zustand'
 import { takeKeys } from '../nav/keys'
 
+/** The walking speed a walk starts at, as an index into SPEEDS (./walk.ts): 1.4 m/s, a steady walk. */
+export const START_SPEED = 1
+
 /** A way to move: from the keys, or the on-screen pad. */
 export type WalkMove = 'forward' | 'back' | 'left' | 'right' | 'turnLeft' | 'turnRight'
 
@@ -40,7 +43,7 @@ export const useWalk = create<WalkState>((set, get) => ({
   level: 0,
   up: false,
   down: false,
-  speed: 1,
+  speed: START_SPEED,
   climb: null,
   leaveN: 0,
   start: (room = null) => set({ ask: { room, n: (get().ask?.n ?? 0) + 1 } }),

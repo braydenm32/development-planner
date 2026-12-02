@@ -12,20 +12,34 @@ export interface PrintJob {
   settings: PrintSettings
 }
 
-export type PrintAnswer = { id: number; model: PrintModel } | { id: number; error: string }
+/**
+ * The parts, or why not. `final` means the build itself failed: the job is plain data, so the
+ * page would fail the same way and doesn't try again. Without it, the page builds the parts itself.
+ */
+export type PrintAnswer = { id: number; model: PrintModel } | { id: number; error: string; final?: true }
 
 const scope = self as unknown as { onmessage: ((e: MessageEvent<PrintJob>) => void) | null; postMessage: (m: PrintAnswer, transfer?: Transferable[]) => void }
+
+const messageOf = (err: unknown) => (err as Error)?.message || 'The print model could not be made.'
 
 scope.onmessage = async e => {
   const { id, input, settings } = e.data
   try {
     const wasm = await loadManifold()
-    const model = buildPrintModel(wasm, { ...input, ground: reviveGround(input.ground) }, settings)
+    const ground = reviveGround(input.ground)
+    let model: PrintModel
+    try {
+      model = buildPrintModel(wasm, { ...input, ground }, settings)
+    } catch (err) {
+      scope.postMessage({ id, error: messageOf(err), final: true })
+      return
+    }
     // The parts' own numbers are handed over, not copied.
     const buffers = new Set<ArrayBufferLike>()
     for (const p of model.parts) buffers.add(p.positions.buffer).add(p.indices.buffer)
     scope.postMessage({ id, model }, [...buffers] as Transferable[])
   } catch (err) {
-    scope.postMessage({ id, error: (err as Error)?.message || 'The print model could not be made.' })
+    // The geometry engine didn't load here, or the parts couldn't be handed over: the page builds them.
+    scope.postMessage({ id, error: messageOf(err) })
   }
 }

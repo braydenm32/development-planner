@@ -17,7 +17,7 @@ import { gridSteps } from '../grid'
 import { menuItems } from '../menuItems'
 import { PlanGrid, SnapKey } from '../PlanGrid'
 import { openPlanMenu, usePlanMenu } from '../planMenuStore'
-import { snapFree, snapSquare, useSnapping } from '../snapping'
+import { snapFree, useSnapping } from '../snapping'
 
 const st = () => usePlan.getState()
 const plan = () => st().plan!
@@ -157,10 +157,9 @@ describe('a wall’s length typed on the plan (CB-10, HO-29)', () => {
 })
 
 describe('snapping keys and switches (CB-07, LD-38)', () => {
-  it('turns snapping off with Alt, or with the switch off; Shift is square, not free', () => {
+  it('turns snapping off with Alt, or with the switch off', () => {
     expect(snapFree({ altKey: false })).toBe(false)
     expect(snapFree({ altKey: true })).toBe(true)
-    expect(snapSquare({ shiftKey: true })).toBe(true)
     useSnapping.getState().setOn(false)
     expect(snapFree({ altKey: false })).toBe(true)
   })
@@ -190,14 +189,18 @@ describe('snapping keys and switches (CB-07, LD-38)', () => {
 })
 
 describe('the line after a press-and-drag with a click-to-click tool (CB-12)', () => {
-  it('says how the tool draws, for the tools that draw from point to point', () => {
-    expect(dragHint('wall', { started: false })).toMatch(/click by click.*A drag moves the plan/)
-    expect(dragHint('measure', { started: false })).toMatch(/two clicks/)
+  it('says how the tool draws, for the tools a drag pans with: an area, a roof outline, a sketch arc', () => {
+    expect(dragHint('area', { started: false })).toMatch(/click by click.*A drag moves the plan/)
     expect(dragHint('roof', { started: false, roofOutline: true })).toMatch(/roof outline/)
+    expect(dragHint('sketch', { started: false })).toMatch(/arc takes three clicks.*how far it bulges/)
+  })
+
+  it('says nothing for the tools a drag draws with, nor for the rectangle room, which has its own hint', () => {
+    for (const tool of ['wall', 'retaining', 'stair', 'measure'] as const) expect(dragHint(tool, { started: false }), tool).toBeNull()
   })
 
   it('says nothing once a point is down, for Select, or for tools that take one click', () => {
-    expect(dragHint('wall', { started: true })).toBeNull()
+    expect(dragHint('area', { started: true })).toBeNull()
     expect(dragHint('select', { started: false })).toBeNull()
     expect(dragHint('door', { started: false })).toBeNull()
     expect(dragHint('roof', { started: false, roofOutline: false })).toBeNull()

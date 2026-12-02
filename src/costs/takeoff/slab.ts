@@ -26,7 +26,10 @@ export interface SlabTakeoff {
   ground: Partial<Record<string, GroundFloor>>
   /** A split level's slab under an upper level (q.slabUnder). */
   under: GroundFloor | null
-  /** The framed upper floors: their area (q.upper), the edge round those levels (m) and the beams under them. */
+  /**
+   * The framed upper floors: their area (q.upper), the edge round those levels (m), each level's
+   * shared down to its framed part where a slab is drawn under some of it, and the beams under them.
+   */
   upper: { area: number; edge: number; beams: UpperBeams }
 }
 
@@ -112,12 +115,19 @@ export function slabTakeoff(plan: Plan, q: DesignQuantities): SlabTakeoff | null
   const first = byType.slab ?? byType.waffle
   if (first) first.visit = true
 
-  // The framed upper floors: round the whole of each level named, for the scaffold.
+  // The framed upper floors: round each level named, for the scaffold, shared down to the level's
+  // framed part where a slab is drawn under some of it (levels of one name share theirs).
   const named = new Set(q.upper.names)
   const uppers = summaries.filter(s => s.gross.area > 0 && levelBuildsAs(plan, s.level.id) === 'framed' && named.has(s.level.name))
+  const sum = (xs: { area: number }[]) => xs.reduce((t, x) => t + x.area, 0)
+  const framedShare = (name: string) => {
+    const parts = q.upper.parts?.filter(p => p.name === name)
+    const gross = sum(uppers.filter(s => s.level.name === name).map(s => s.gross))
+    return parts && gross > 0 ? Math.min(1, sum(parts) / gross) : 1
+  }
   return {
     ground: byType,
     under: under.area > 0 ? { area: under.area, edge: share(under.area), pours: Math.max(1, under.names.length), visit: !first } : null,
-    upper: { area: q.upper.area, edge: uppers.reduce((t, s) => t + ringsEdge(s.gross.outlines), 0), beams: beamsUnder(plan, uppers, summaries) },
+    upper: { area: q.upper.area, edge: uppers.reduce((t, s) => t + ringsEdge(s.gross.outlines) * framedShare(s.level.name), 0), beams: beamsUnder(plan, uppers, summaries) },
   }
 }

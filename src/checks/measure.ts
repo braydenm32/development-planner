@@ -13,7 +13,7 @@ import { buildingOutline, planarFaces } from '../plan/geometry'
 import { buildingHeight, floorAreasOf, levelSummaries, roomsTotal, sideLabel } from '../plan/keyNumbers'
 import { areaKind, earthworksOf, houseWalls, isRetaining, sortedLevels, toSite, wallLength, type Plan, type Wall } from '../plan/model'
 import { driveLines, type DriveLine } from '../plan/crossing'
-import { sweptPaths, type SweptPath } from '../plan/swept'
+import { sweptPaths, type SweptImplied, type SweptPath } from '../plan/swept'
 import { driveGround } from '../plan/driveway'
 import { boundaryClearances, outsideLot, signedClearance, type BoundaryClearance } from '../plan/placement'
 import { retainingProfiles } from '../plan/retaining'
@@ -98,6 +98,11 @@ export interface WallNumbers {
   /** Ground held back (m), and the closest the wall comes to the boundary (m). */
   height: number
   toBoundary: number
+  /**
+   * The closest it comes to a side or rear boundary (m), the edges earthNumbers counts: set only when
+   * the front boundary is left out (a street side set, not a battle-axe lot); missing is toBoundary.
+   */
+  toSideRear?: number
   /** Its ends (site frame), for the spacing between walls and the pins on the plan. */
   a: Vec2
   b: Vec2
@@ -176,6 +181,8 @@ export interface Measures {
   drives: DriveLine[]
   /** Each driveway's swept path: the design car driven in, and on a battle-axe lot turned round to leave forwards (src/plan/swept.ts). */
   swept?: SweptPath[]
+  /** The implied walls the swept paths were measured against, so they can be measured again with other trees (src/checks/kept.ts). */
+  sweptImplied?: SweptImplied[]
   /** A driveway with levels is in the cut and fill, and the earthworks and retaining wall rows leave its works out (see checkedEarth). */
   drivesLeftOut?: boolean
   /** The same for a pool or tank set in or on the ground. */
@@ -439,14 +446,21 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
   }
   // With the works left out counted too: the ground as built, which the wall list and the strip measure.
   const asBuilt = earth && checked !== earth ? new Map(retainingProfiles(plan, survey.origin, earth.result.grid).map(p => [p.wall.id, p.maxHeight])) : null
+  const sideRear = settings.battleAxe ? undefined : front
+  // A limit near the side and rear boundaries only (Wollongong's) measures to these edges, as earthNumbers does.
+  const sideRearEdges = sideRear === undefined ? null : b.map((_, i) => i).filter(i => i !== sideRear)
+  const toEdges = (p: Vec2, edges: number[]) => edges.reduce((d, i) => Math.min(d, distToSeg(p, b[i], b[(i + 1) % b.length])), Infinity)
   const walls = retainingProfiles(plan, survey.origin, ground).map(p => {
     const a = toSite(p.wall.a, pl, survey.origin)
     const z = toSite(p.wall.b, pl, survey.origin)
     let d = Infinity
+    let dsr = Infinity
     const steps = Math.max(1, Math.ceil(p.length / 0.25))
     for (let s = 0; s <= steps; s++) {
       const t = s / steps
-      d = Math.min(d, distToRing([a[0] + (z[0] - a[0]) * t, a[1] + (z[1] - a[1]) * t], b))
+      const q: Vec2 = [a[0] + (z[0] - a[0]) * t, a[1] + (z[1] - a[1]) * t]
+      d = Math.min(d, distToRing(q, b))
+      if (sideRearEdges) dsr = Math.min(dsr, toEdges(q, sideRearEdges))
     }
     // The wall's face is half its thickness nearer the boundary than its centreline.
     const built = asBuilt?.get(p.wall.id)
@@ -454,6 +468,7 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
       id: p.wall.id,
       height: p.maxHeight,
       toBoundary: Math.max(0, d - p.wall.thickness / 2),
+      ...(sideRearEdges ? { toSideRear: Math.max(0, dsr - p.wall.thickness / 2) } : {}),
       a,
       b: z,
       name: wallNames.get(p.wall.id),
@@ -473,16 +488,20 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
   const impliedNames = impliedList.length ? retainingNames({ ...plan, walls: [...plan.walls, ...impliedMain.filter((w): w is Wall => !!w)] }, survey) : new Map<string, string>()
   const implied = impliedList.map((w, i): WallNumbers => {
     let d = Infinity
+    let dsr = Infinity
     for (const [p, q] of segmentsOf(w.path)) {
       const steps = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.25))
-      for (let s = 0; s <= steps; s++) d = Math.min(d, distToRing([p[0] + ((q[0] - p[0]) * s) / steps, p[1] + ((q[1] - p[1]) * s) / steps], b))
+      for (let s = 0; s <= steps; s++) {
+        const r: Vec2 = [p[0] + ((q[0] - p[0]) * s) / steps, p[1] + ((q[1] - p[1]) * s) / steps]
+        d = Math.min(d, distToRing(r, b))
+        if (sideRearEdges) dsr = Math.min(dsr, toEdges(r, sideRearEdges))
+      }
     }
     const name = impliedMain[i] && impliedNames.get(impliedMain[i]!.id)
-    return { id: `implied:${i}`, height: w.height, toBoundary: Math.max(0, d), a: w.a, b: w.b, implied: true, ...(name ? { name } : {}) }
+    return { id: `implied:${i}`, height: w.height, toBoundary: Math.max(0, d), ...(sideRearEdges ? { toSideRear: Math.max(0, dsr) } : {}), a: w.a, b: w.b, implied: true, ...(name ? { name } : {}) }
   })
 
   const footprintSite = all.map(site)
-  const sideRear = settings.battleAxe ? undefined : front
   const numbersOf = (e: NonNullable<MeasureInput['earth']>) => earthNumbers(plan, survey.origin, e.prep, e.result, b, footprintSite, sideRear)
   /** The checked earthworks' numbers; the ground disturbed (for erosion control, which never fails) counts the drives too. */
   const earthOf = (c: MeasureInput['earth'], whole: MeasureInput['earth']): EarthNumbers | null => {
@@ -491,6 +510,9 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
     if (c === whole || !whole.platforms.length) return n
     return n ? { ...n, disturbed: numbersOf(whole).disturbed } : null
   }
+
+  // The walls the earthworks need but nobody has drawn are in the car's way as a drawn one would be.
+  const sweptImplied = impliedList.flatMap((w, i): SweptImplied[] => (w.step ? [] : [{ path: w.path, ...(implied[i]?.name ? { name: implied[i].name } : {}) }]))
 
   const out = outsideLot(all, pl, survey)
   const roomsArea = summaries.reduce((t, s) => t + roomsTotal(s.rooms), 0)
@@ -529,8 +551,8 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
       battleAxe: settings.battleAxe,
       natural: dem ? undefined : p => terrain.grid.sample(p[0], p[1]),
     }),
-    // The walls the earthworks need but nobody has drawn are in the car's way as a drawn one would be.
-    swept: sweptPaths(plan, survey.origin, b, trees, { battleAxe: settings.battleAxe, implied: impliedList.flatMap((w, i) => (w.step ? [] : [{ path: w.path, ...(implied[i]?.name ? { name: implied[i].name } : {}) }])) }),
+    swept: sweptPaths(plan, survey.origin, b, trees, { battleAxe: settings.battleAxe, implied: sweptImplied }),
+    sweptImplied,
     ...(checked !== earth && earth?.prep.platforms.some(p => !isPieceId(p.id) && plan.areas.some(a => a.id === p.id && areaKind(a) === 'driveway')) ? { drivesLeftOut: true } : {}),
     ...(checked !== earth && earth?.prep.platforms.some(p => isPieceId(p.id)) ? { piecesLeftOut: true } : {}),
     drawing: drawingFacts(plan, survey.origin),

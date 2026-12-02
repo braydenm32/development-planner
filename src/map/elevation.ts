@@ -59,7 +59,7 @@ const CACHE_MAX = 50000
 const cache = new Map<string, number | null>()
 const keyOf = (zone: number, [e, n]: EN) => `${zone}|${e.toFixed(2)}|${n.toFixed(2)}`
 
-/** Forget what the service said (tests, and Read again). */
+/** Forget what the service said (tests). */
 export function clearElevationCache() {
   cache.clear()
 }

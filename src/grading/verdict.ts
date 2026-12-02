@@ -26,7 +26,9 @@ export function earthworksVerdict(n: Pick<KeyNumbers, 'earth' | 'retaining' | 'b
   if (n.batters) issues.push(`earth slopes (batters) cross ${n.batters}`)
   if (issues.length) return { ok: false, text: `Needs attention: ${issues.join('; ')}.`, issues }
   const walls = n.retaining && n.retaining.maxHeight > 0 ? `retaining walls up to ${n.retaining.maxHeight.toFixed(2)} m` : `no retaining wall over ${ENGINEER_TEXT}`
-  const balance = Math.abs(e.net) < 0.05 || e.bedOnly ? 'balanced' : `${netText(e.net)}, as you meant`
+  // Left over within the tolerance is about balanced; only earth taken away or brought in on purpose (keepNet) is meant.
+  const left = `${Math.abs(e.net).toFixed(1)} m³ ${e.net > 0 ? 'left over' : 'short'}`
+  const balance = Math.abs(e.net) < 0.05 || e.bedOnly ? 'balanced' : e.balance === 'balanced' ? `about balanced, ${left}` : `${netText(e.net)}, as you meant`
   return { ok: true, text: `Looks OK: ${balance}, ${walls}, nothing past the boundary.`, issues }
 }
 

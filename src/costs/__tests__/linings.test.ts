@@ -209,6 +209,23 @@ describe('what each space gets', () => {
     expect(qtyOf(l, P.board.id)).toBeCloseTo((t.dry.inside + t.dry.ceiling) * 1.1, 6)
   })
 
+  it('walls on retaining walls are block, not rendered: under double brick their inside face is still boarded', () => {
+    const plan = house()
+    // The south wall stands on a 200 mm retaining wall: block with it, on a line of its own.
+    const q = quantities({ ...plan, walls: [...plan.walls, { id: 'rw', level: G, a: [0, 0], b: [10, 0], thickness: 0.2, kind: 'retaining', retain: { high: 'left' } }] })
+    const t = q.takeoff!.linings as LiningsTakeoff
+    const block = q.walls.block!.net
+    expect(block).toBeGreaterThan(20)
+    // Double brick renders the inside of only the walls on its own line, not the block one.
+    const rendered = line(estimate(q, walls('double-brick')), 'cladding').qty
+    expect(rendered).toBeCloseTo(q.walls.net - block, 9)
+    const dbl = boardAreas(walls('double-brick'), t)
+    expect(dbl.masonryShare).toBeCloseTo(rendered / q.walls.net, 9)
+    expect(dbl.dry).toBeCloseTo((t.dry.outside * block) / q.walls.net + t.dry.inside + t.dry.ceiling, 9)
+    // Brick veneer boards the whole of the outside walls' inside face, as before.
+    expect(boardAreas(walls('brick'), t).masonryShare).toBe(0)
+  })
+
   it('a walk-in robe is its bedroom’s wardrobe, not another', () => {
     const plan = house()
     const withRobe: Plan = {

@@ -16,16 +16,13 @@ export const m2 = (v: number) => `${v.toFixed(2)} m²`
 /** The block's area, in whole square metres: "810 m²". */
 export const siteM2 = (v: number) => `${Math.round(v)} m²`
 
-/** To the cent, as an area is shown: totals add the shown values, so a column adds up by hand. */
-export const shownArea = (v: number) => Math.round(v * 100) / 100
-
 export { andList } from '../plan/keyNumbers'
 
-/** What's left over after levelling, as the Ground panel words it: "160.2 m³ to take away". */
 /** The earth left over when it's no more than the slab's own bed: said plainly, never as a warning. */
 export const slabBedText = (net: number, bed: number) => `${Math.abs(net).toFixed(1)} m³ to take away is the slab’s own ${Math.round(bed * 1000)} mm bed (the site scrape under it)`
 
+/** What's left over after levelling, as the Ground panel words it: "160.2 m³ to take away". */
 export const netText = (net: number) => `${Math.abs(net).toFixed(1)} m³ ${net >= 0 ? 'to take away' : 'to bring in'}`
 
-/** Where a number already shows, as a short pointer for a chip: "in the panel" reads as "→ panel". */
-export const whereShown = (shown: string) => `→ ${shown.replace(/^(in the|on the|on) /, '')}`
+/** Earth taken away or brought in on purpose (Design › Ground › Levelling's tick), as Levelling says it: "83.9 m³ to take away, as you mean to". */
+export const keptText = (net: number) => `${netText(net)}, as you mean to`

@@ -38,9 +38,3 @@ export function skyColours(elevation: number | null): SkyColours {
 export function fogRange(span: number): [number, number] {
   return [span * 2.5, span * 9]
 }
-
-/** How bright the scene's light is overall, so the picture doesn't brighten past day as the sky dims. */
-export function skyLight(elevation: number | null): number {
-  if (elevation === null) return 1
-  return Math.max(0.25, Math.min(1, (elevation + 4) / 20))
-}

@@ -83,10 +83,3 @@ body.dragging-furniture * {
 .transform-tools .row button.secondary {
   margin-top: 0;
 }
-
-/* Dragging from the list needs a mouse or pen: a finger scrolls the list, so a touch screen isn't told to drag. */
-@media (hover: none) {
-  .mouse-only {
-    display: none;
-  }
-}
