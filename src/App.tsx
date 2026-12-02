@@ -334,11 +334,11 @@ export default function App() {
       </>
     )
   if (!ready) return null
-  const home = (inShell: boolean) => (
+  const home = () => (
     <>
-      <ProjectsHome inShell={inShell} archived={showArchived} onFilterChange={a => toProjects(a)} onOpen={() => toProject()} onNew={toNewProject} />
+      <ProjectsHome archived={showArchived} onFilterChange={a => toProjects(a)} onOpen={() => toProject()} onNew={toNewProject} />
       {/* Ctrl+K here finds a project by its name (LF-31). */}
-      {!inShell && <ProjectsSearch onOpen={id => void projectActions.open(id).then(() => toProject())} />}
+      <ProjectsSearch onOpen={id => void projectActions.open(id).then(() => toProject())} />
     </>
   )
   // The review sheet, the Undo toast and the one file picker, over every screen.
@@ -354,10 +354,10 @@ export default function App() {
   const somewhere = anyProjects || !!openedId
   if (page === 'new') return alone(<StartScreen into="new" onCancel={somewhere ? () => toProjects(false, true) : undefined} cancelLabel="All projects" />)
   // Nothing open: pick a project, or (on a first visit) start the first one.
-  if (!openedId) return alone(page === 'projects' || anyProjects ? home(false) : <StartScreen into="new" />)
+  if (!openedId) return alone(page === 'projects' || anyProjects ? home() : <StartScreen into="new" />)
   // The home is one page whether a project is open or not, so archiving the open one doesn't
   // change its layout; it has a way back to the project open now.
-  if (page === 'projects') return alone(home(false))
+  if (page === 'projects') return alone(home())
   // A project with no site yet (never a project with one): its start screen, with the way out.
   if (!project) return alone(<StartScreen into="current" onCancel={() => toProjects()} cancelLabel="All projects" />)
 
@@ -543,7 +543,6 @@ export default function App() {
       <ProjectCopyKeeper project={project} />
       <AppShell
         canvas={canvas}
-        projectsHome={home(true)}
         data={{
           project,
           layers,

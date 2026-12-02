@@ -123,11 +123,9 @@ interface Props {
   data: ShellData
   /** The plan, the 3D view or the print preview (App.tsx renders them). */
   canvas: ReactNode
-  /** The Projects home (src/projects), shown at #/projects. */
-  projectsHome: ReactNode
 }
 
-export function AppShell({ data: app, canvas, projectsHome }: Props) {
+export function AppShell({ data: app, canvas }: Props) {
   const route = useRouter(s => s.route)
   const plan = usePlan(s => s.plan)
   const phone = usePhone()
@@ -413,15 +411,8 @@ export function AppShell({ data: app, canvas, projectsHome }: Props) {
       <div ref={shellRef} className={`app-shell${phone ? ' phone' : ''}${presenting ? ' presenting' : ''}${explainOn ? '' : ' explain-off'}`}>
         <SkipLinks />
         <AreaNav route={route} go={tapTo} variant="rail" />
-        {route.kind === 'projects' ? (
-          <>
-            <header className="top-bar">
-              <div className="top-title">All projects</div>
-              {topRight}
-            </header>
-            <main className="shell-main projects">{projectsHome}</main>
-          </>
-        ) : route.kind === 'page' ? null /* the pages about the app show alone (src/legal), never in the frame */ : (
+        {/* All projects and the pages about the app show on their own (App.tsx), never in the frame. */}
+        {route.kind === 'app' && (
           <AreaView
             route={route}
             loaded={loaded}

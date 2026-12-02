@@ -1,6 +1,6 @@
 /**
  * Projects: several projects saved in this browser and opened from the Projects home.
- * The app mounts <ProjectsHome /> at #/projects, inside its frame, and reads useProjects()
+ * The app shows <ProjectsHome /> at #/projects, on a page of its own, and reads useProjects()
  * for the current project and for opening, creating and saving.
  */
 // (The home itself, ./ProjectsHome, is fetched when it is first shown: src/App.tsx.)

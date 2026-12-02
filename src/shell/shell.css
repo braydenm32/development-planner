@@ -131,15 +131,6 @@ body:has(.app-shell) {
   background: #ffffff;
 }
 
-.top-title {
-  display: flex;
-  align-items: center;
-  padding: 0 4px;
-  font-weight: 600;
-  font-size: 15px;
-  flex: 1;
-}
-
 .tab-bar {
   display: flex;
   align-items: stretch;
@@ -903,16 +894,6 @@ button.chip:hover .chip-label {
   min-height: 0;
   overflow: hidden;
   background: #fcfcfd;
-}
-
-.shell-main.projects {
-  overflow: auto;
-  background: #fafbfc;
-}
-
-/* The Projects home has no summary strip, so it takes that row too. */
-.app-shell .shell-main.projects {
-  grid-row: strip-start / main-end;
 }
 
 /* The canvas's own overlays that the frame's view bar and More replace. */
