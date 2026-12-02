@@ -16,6 +16,7 @@ import {
   scrapeAlong,
   segmentsOf,
   simplify,
+  STEP,
   turnIn,
   type ClearanceTemplate,
   type CrossingShape,
@@ -213,8 +214,10 @@ export function analyseDrive(line: DriveLine, std: CrossingStandard): DriveCross
   const kerb = line.boundary ? kerbLevel(line, shape) : null
   const profile = kerb ? driveProfile(line.along, kerb.rl, shape) : null
   const own = segmentsOf(profile ? profile.points.filter(p => p.x <= profile.boundary + 1e-6) : simplify(line.along))
+  // A sharp change of grade between two of the ground's grid points reads as two, a cell and a sample apart: one change.
+  const merge = (line.cell ?? 0) + STEP
   // Without the kerb, the changes of grade on the drive itself and at the garage can still be read.
-  const breaks = profile ? gradeBreaks(profile) : gradeBreaks({ points: simplify(line.along), boundary: Infinity, gutter: 0, kerb: 0, boundaryRL: 0, footpathFall: 0 }).filter(b => b.x < (line.along[line.along.length - 1]?.x ?? 0) - 1e-6)
+  const breaks = profile ? gradeBreaks(profile, merge) : gradeBreaks({ points: simplify(line.along), boundary: Infinity, gutter: 0, kerb: 0, boundaryRL: 0, footpathFall: 0 }, merge).filter(b => b.x < (line.along[line.along.length - 1]?.x ?? 0) - 1e-6)
   return { line, std, shape, kerb, profile, own, breaks, scrape: profile ? scrapeAlong(profile, B99, std.road) : null }
 }
 
@@ -472,17 +475,21 @@ export function driveChecks(d: DriveCrossing, suffix = ''): CheckResult[] {
   const tr = std.transitions
   const limit = (b: GradeBreak) => (b.kind === 'summit' ? tr.summit : tr.sag)
   const need = d.breaks.filter(b => b.change > limit(b) + 1e-6)
-  // Room for each transition: half each side of the change, all of it on the drive side at the garage.
+  // Room for each transition: half each side of the change, all of it on the drive side at the
+  // garage. A change the ground's grid spread over a cell already has that much of it.
   const segs = profile ? segmentsOf(profile.points) : segmentsOf(simplify(line.along))
   const claims = segs.map(() => 0)
   for (const b of need) {
     const t = tr.length(b.change)
-    const i = segs.findIndex(s => Math.abs(s.x0 - b.x) < 1e-6)
-    if (i < 0) continue
-    if (b.x < 1e-6) claims[i] += t
+    const from = b.span?.from ?? b.x
+    const to = b.span?.to ?? b.x
+    const i = segs.findIndex(s => Math.abs(s.x0 - from) < 1e-6)
+    const j = segs.findIndex(s => Math.abs(s.x0 - to) < 1e-6)
+    if (i < 0 || j < 0) continue
+    if (from < 1e-6) claims[j] += Math.max(0, t - to)
     else {
-      claims[i] += t / 2
-      if (i > 0) claims[i - 1] += t / 2
+      claims[j] += Math.max(0, t / 2 - (to - b.x))
+      if (i > 0) claims[i - 1] += Math.max(0, t / 2 - (b.x - from))
     }
   }
   const short = segs.map((s, i) => ({ s, need: claims[i] })).filter(c => c.need > c.s.x1 - c.s.x0 + 0.05)

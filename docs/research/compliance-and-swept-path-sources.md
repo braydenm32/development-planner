@@ -363,7 +363,7 @@ The first two steps of the build order below are in the app: Earthworks › Driv
 | --- | --- | --- |
 | Steepest grade on the property | 25%, or the council's (Wollongong C33, Blue Mountains E2.3.3 C4 "generally") | secondary (AS), read (councils) |
 | Non-slip finish | Over 1 in 5 (20%) warns | secondary |
-| Changes of grade | A transition over 12.5% at a summit or 15% at a sag (Blue Mountains: 12.5% either way); about 2 m long up to an 18% change, 3 m beyond (Wollongong and Blue Mountains: at least 2 m). Fails when the stretch either side is too short to hold them. | secondary (AS), read (councils) |
+| Changes of grade | A transition over 12.5% at a summit or 15% at a sag (Blue Mountains: 12.5% either way); about 2 m long up to an 18% change, 3 m beyond (Wollongong and Blue Mountains: at least 2 m). Fails when the stretch either side is too short to hold them. Changes of the same kind no more than a grid cell and a 0.25 m sample apart are read as one: the finished ground is a grid, which spreads a sharp change over a cell. | secondary (AS), read (councils) |
 | Footpath crossing | Wollongong: 2.5% from the layback to the boundary (C30, C33), a warning outside it since C33 allows a 2 m curve to the boundary; Blue Mountains: up to 5% (C4, "generally"); otherwise about 1 in 33, within 50 mm of that level at the boundary. Falling into the lot fails. | read (councils), secondary (AS) |
 | Layback | Wollongong C30: a 450 mm kerb break (taken as level, its rise isn't on the drawing) then 1.52 m at 1 in 8. Used as the typical layback for councils without a drawing in the app. | read (Wollongong), **assumed** elsewhere |
 | Footpath width | 3.5 m (the footpath on Wollongong's C30) until the person types theirs | **assumed** |
