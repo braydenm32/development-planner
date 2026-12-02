@@ -223,10 +223,11 @@ function bentEnds(plan: Plan, area: Area, poly: Vec2[], house: Vec2[][], origin:
   let found = drivePath(poly, from)
   if (!found) return null
   // A drive that doesn't run out past the boundary down the handle ends where it meets the
-  // boundary: the middle of the stretch of its edge out at the boundary, away from the house.
+  // boundary: the middle of the stretch of its end out at the boundary, away from the house (not
+  // its sides, which can run right along the boundary down a handle the drive fills).
   let mouth: number | null = null
   if (boundary.length >= 3 && outsideOf(found.street, boundary) <= LEAVES) {
-    const at = edgeSamples(poly).filter(p => outsideOf(p, boundary) > -0.3 && distToRings(p, house) > 1)
+    const at = endSamples(poly, found.path).filter(p => outsideOf(p, boundary) > -0.3 && distToRings(p, house) > 1)
     if (at.length) {
       const to: Vec2 = [at.reduce((t, p) => t + p[0], 0) / at.length, at.reduce((t, p) => t + p[1], 0) / at.length]
       found = drivePath(poly, from, to) ?? found
@@ -271,14 +272,37 @@ function outsideOf(p: Vec2, boundary: Vec2[]): number {
   return pointInPolygon(p[0], p[1], boundary) ? -d : d
 }
 
-/** Points every quarter metre round an outline. */
-function edgeSamples(poly: Vec2[]): Vec2[] {
+/** The way a line runs at its point nearest `p` (unit). */
+function dirNear(line: Vec2[], p: Vec2): Vec2 {
+  let best = { d: Infinity, dir: [1, 0] as Vec2 }
+  for (let i = 0; i + 1 < line.length; i++) {
+    const l = dist(line[i], line[i + 1])
+    if (l < 1e-9) continue
+    const d = dist(p, onSegment(p, line[i], line[i + 1]))
+    if (d < best.d) best = { d, dir: [(line[i + 1][0] - line[i][0]) / l, (line[i + 1][1] - line[i][1]) / l] }
+  }
+  return best.dir
+}
+
+/**
+ * Points every quarter metre round a drive's outline, ends included, less its sides: any edge
+ * that runs within 30 degrees of the centreline `line` beside it, anywhere along it. A side drawn
+ * along a boundary (down a handle, or a fence) isn't where the drive meets it.
+ */
+function endSamples(poly: Vec2[], line: Vec2[]): Vec2[] {
   const out: Vec2[] = []
   for (let i = 0; i < poly.length; i++) {
     const a = poly[i]
     const b = poly[(i + 1) % poly.length]
-    const n = Math.max(1, Math.ceil(dist(a, b) / 0.25))
-    for (let k = 0; k < n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n])
+    const l = dist(a, b)
+    if (l < 1e-9) continue
+    const n = Math.max(1, Math.ceil(l / 0.25))
+    const pts = Array.from({ length: n + 1 }, (_, k): Vec2 => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n])
+    const along = (p: Vec2) => {
+      const d = dirNear(line, p)
+      return Math.abs(((b[0] - a[0]) * d[0] + (b[1] - a[1]) * d[1]) / l) > Math.cos(Math.PI / 6)
+    }
+    if (!pts.some(along)) out.push(...pts)
   }
   return out
 }
