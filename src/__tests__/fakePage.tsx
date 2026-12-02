@@ -1,6 +1,7 @@
 // Just enough of a page for react-dom to mount a component and run its effects, as the app does,
-// with no browser: the tests run without a DOM. Text and the tree are kept; attributes, styles and
-// events are not. Call fakePages() in a describe, then fakePage() in its tests.
+// with no browser: the tests run without a DOM. Text, attributes and the tree are kept; styles and
+// events are not (click() calls an element's onClick). Call fakePages() in a describe, then
+// fakePage() in its tests.
 
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -56,18 +57,33 @@ export class FakeNode {
     c.parentNode = null
     return c
   }
-  setAttribute() {}
-  removeAttribute() {}
+  attributes: Record<string, string> = {}
+  setAttribute(name: string, value: unknown) {
+    this.attributes[name] = String(value)
+  }
+  removeAttribute(name: string) {
+    delete this.attributes[name]
+  }
+  /** Every element under this one, in order. */
+  all(): FakeNode[] {
+    return this.childNodes.filter(c => c.nodeType === 1).flatMap(c => [c, ...c.all()])
+  }
+  /** What a click would do: the element's own onClick, as React handed it. */
+  click() {
+    const key = Object.keys(this).find(k => k.startsWith('__reactProps$')) as keyof this | undefined
+    return act(() => (key ? (this[key] as { onClick?: () => void }).onClick?.() : undefined))
+  }
   addEventListener() {}
   removeEventListener() {}
 }
 
 const roots: Root[] = []
 
-/** Stubs what react-dom reads from the window, and unmounts each test's pages after it. */
+/** Stubs what react-dom (and a component's own listeners) read from the window and the document, and unmounts each test's pages after it. */
 export function fakePages() {
   beforeEach(() => {
     vi.stubGlobal('window', globalThis)
+    vi.stubGlobal('document', new FakeNode(9, '#document', null))
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   })
   afterEach(() => {
@@ -81,6 +97,7 @@ export function fakePage() {
   const doc = Object.assign(new FakeNode(9, '#document', null), {
     defaultView: {} as object,
     createElement: (tag: string) => new FakeNode(1, tag.toUpperCase(), doc),
+    createElementNS: (_ns: string, tag: string) => new FakeNode(1, tag, doc),
     createTextNode: (t: string) => Object.assign(new FakeNode(3, '#text', doc), { nodeValue: t }),
   })
   doc.defaultView = { document: doc, HTMLIFrameElement: class {} }
