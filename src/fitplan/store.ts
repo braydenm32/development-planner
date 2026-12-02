@@ -106,15 +106,24 @@ export function fittedFor(project: string | null): FitInfo | null {
   return readFitInfos()[project] ?? null
 }
 
+const freePdf = (pdf: PlanPdf | null) => {
+  for (const p of pdf?.pages ?? []) URL.revokeObjectURL(p.url)
+}
+
 function freePictures() {
   const { pdf, page } = get()
-  for (const p of pdf?.pages ?? []) URL.revokeObjectURL(p.url)
+  freePdf(pdf)
   if (page) URL.revokeObjectURL(page.url)
 }
+
+// Opening a PDF and reading a page each take a moment. One started since (another PDF dropped
+// in, or the sheet closed) makes what an earlier one finds stale: it's dropped, its pictures freed.
+let reading = 0
 
 export const openFitSheet = () => set({ open: true, error: null })
 
 export function closeFitSheet() {
+  reading++
   freePictures()
   set({ open: false, busy: null, error: null, pdf: null, page: null, readings: [], traced: [], traceDone: false, mode: 'view', measure: [], scale: null, title: NO_TITLE })
 }
@@ -129,15 +138,17 @@ export function nameFromFile(file: string): string {
 
 /** Open a PDF: pictures of its pages, the floor plan page picked if one says it is. */
 export async function chooseFile(file: File) {
+  const me = ++reading
   freePictures()
   set({ busy: 'Opening the PDF…', error: null, pdf: null, page: null, readings: [], traced: [], traceDone: false, mode: 'view', measure: [], scale: null })
   try {
     const pdf = await openPlanPdf(file)
+    if (me !== reading) return freePdf(pdf)
     set({ pdf, busy: null, name: get().name || nameFromFile(file.name) })
     const floor = pdf.pages.find(p => p.floorPlan) ?? (pdf.pages.length === 1 ? pdf.pages[0] : null)
     if (floor) await pickPage(floor.page)
   } catch (e) {
-    set({ busy: null, error: (e as Error)?.message ? `That PDF couldn’t be read: ${(e as Error).message}` : 'That PDF couldn’t be read.' })
+    if (me === reading) set({ busy: null, error: (e as Error)?.message ? `That PDF couldn’t be read: ${(e as Error).message}` : 'That PDF couldn’t be read.' })
   }
 }
 
@@ -145,17 +156,19 @@ export async function chooseFile(file: File) {
 export async function pickPage(n: number) {
   const pdf = get().pdf
   if (!pdf) return
+  const me = ++reading
   const old = get().page
   set({ busy: 'Reading the page…', error: null, readings: [], pick: 0, traced: [], traceDone: false, mode: 'view', measure: [] })
   try {
     const page = await readPlanPage(pdf, n)
+    if (me !== reading) return URL.revokeObjectURL(page.url)
     if (old) URL.revokeObjectURL(old.url)
     const title = readTitle(page.vector.texts.map(t => t.str))
     const scale = titleScale(title, page.vector)
     set({ page, title, scale, busy: scale ? 'Reading the outline…' : null, mode: scale ? 'view' : 'measure' })
     if (scale) await readNow()
   } catch (e) {
-    set({ busy: null, error: (e as Error)?.message || 'That page couldn’t be read.' })
+    if (me === reading) set({ busy: null, error: (e as Error)?.message || 'That page couldn’t be read.' })
   }
 }
 
@@ -165,6 +178,8 @@ async function readNow() {
   if (!page || !scale) return
   set({ busy: 'Reading the outline…' })
   await new Promise(r => setTimeout(r, 30))
+  // Another page (or PDF) since: its own reading follows.
+  if (get().page !== page) return
   try {
     const readings = readOutlines(page.vector, { metresPerPoint: scale.metresPerPoint })
     set({ readings, pick: 0, busy: null, mode: readings.length ? 'view' : 'trace' })
