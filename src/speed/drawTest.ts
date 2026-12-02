@@ -116,11 +116,16 @@ function unhatch(root: Element): Hidden {
   return { count: els.length, back: () => els.forEach((el, i) => (el.style.fill = was[i])) }
 }
 
-/** Hide one layer of the plan drawing. */
-export function hideLayer(root: Element, layer: DrawLayer): Hidden {
-  const parts = [hide(root, layer.selector), ...(layer.unhatch ? [unhatch(root)] : [])]
-  return { count: parts.reduce((n, p) => n + p.count, 0), back: () => parts.forEach(p => p.back()) }
+/** Several hidings as one, put back last first: something two of them hid (a contour label is text too) shows again. */
+function together(parts: Hidden[]): Hidden {
+  return { count: parts.reduce((n, p) => n + p.count, 0), back: () => [...parts].reverse().forEach(p => p.back()) }
 }
+
+/** Hide one layer of the plan drawing. */
+export const hideLayer = (root: Element, layer: DrawLayer): Hidden => together([hide(root, layer.selector), ...(layer.unhatch ? [unhatch(root)] : [])])
+
+/** Hide every layer at once. */
+export const hideLayers = (root: Element, layers: DrawLayer[] = DRAW_LAYERS): Hidden => together(layers.map(l => hideLayer(root, l)))
 
 /** What the plan drawing holds: sizes and counts, no names. */
 function factsOf(svg: SVGSVGElement, over: SVGSVGElement | null): string[] {
@@ -185,7 +190,6 @@ export async function runDrawTest(): Promise<void> {
     await time('A dot moving in the plan drawing', dot.move)
 
     // The same, with one layer hidden at a time.
-    const all: (() => void)[] = []
     for (const layer of DRAW_LAYERS) {
       const hidden = hideLayer(svg, layer)
       if (hidden.count) {
@@ -194,13 +198,10 @@ export async function runDrawTest(): Promise<void> {
         hidden.back()
       }
     }
-    for (const layer of DRAW_LAYERS) {
-      const hidden = hideLayer(svg, layer)
-      undo.push(hidden.back)
-      all.push(hidden.back)
-    }
+    const all = hideLayers(svg)
+    undo.push(all.back)
     await time('  … with all of those hidden', dot.move)
-    for (const back of all) back()
+    all.back()
 
     // With the pan margin the other way: the drawing a quarter bigger all round and on a layer of its own, or not.
     if (hadMargin) coolGlide(stage)

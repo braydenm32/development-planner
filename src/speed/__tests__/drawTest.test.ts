@@ -2,7 +2,7 @@
 // and what it hides is read here from a stand-in for the plan drawing.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DRAW_LAYERS, drawTestLines, hideLayer, middle, rowOf } from '../drawTest'
+import { DRAW_LAYERS, drawTestLines, hideLayer, hideLayers, middle, rowOf } from '../drawTest'
 
 describe('the drawing test', () => {
   it('takes the middle frame as the usual one, leaving out the first', () => {
@@ -66,5 +66,14 @@ describe('what the drawing test hides', () => {
     expect(wall.style).toEqual({ display: '', fill: '' })
     hidden.back()
     for (const p of all) expect(p.style).toEqual({ display: '', fill: '' })
+  })
+
+  it('shows everything again after hiding every layer, a contour label (words too) included', () => {
+    const label = piece('text', ['contour-label'])
+    const all = [label, piece('path', ['contour-minor']), piece('text', ['dim']), piece('image', ['site-overlay'])]
+    const hidden = hideLayers(drawing(all))
+    for (const p of all) expect(p.style.display).toBe('none')
+    hidden.back()
+    for (const p of all) expect(p.style.display).toBe('')
   })
 })
