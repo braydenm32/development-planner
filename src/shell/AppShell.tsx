@@ -61,7 +61,6 @@ import { useKeyNumbers } from './useKeyNumbers'
 import { balanceFact, checksHeadline, costHeadline } from './headline'
 import { setQuestionFacts } from '../flow/questions'
 import { useRouteSync } from './useRouteSync'
-import { rememberTab } from './lastTab'
 import { switchView, type Loaded } from './useSite'
 import { forgetPose, projectKey } from '../phone/camera'
 import { useCamera } from '../phone/cameraStore'
@@ -605,9 +604,6 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const withCard = !!toolCard
   const railPx = rail && !docked ? (phone ? RAIL_CLEAR.phone : RAIL_CLEAR.desk) : 0
   const frame = useMemo(() => ({ insets, toolCard: withCard, rail: railPx, sheet: sheetH }), [insets, withCard, railPx, sheetH])
-
-  // The rail brings you back to the tab an area was left on, where the area remembers (Earthworks).
-  useEffect(() => rememberTab(projectsNow().opened?.id, area, route.tab), [projectKey, area, route.tab])
 
   // Since the panel can hide, a new tab brings it back. On a phone the 3D view needs the
   // whole screen, so there the panel starts tucked away as a pill, unless the tab was tapped:

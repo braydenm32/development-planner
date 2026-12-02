@@ -13,7 +13,6 @@ import { navigate, startRouter, useRouter } from '../router'
 import { areaRoute, canvasOf, carriesSelection, defaultRoute, everyRoute, formatHash, PAGE_IDS, pageOf, pageRoute, parseHash, PROJECTS, resumeRoute, tabRoute, unknownHash, type AppRoute, type Route } from '../route'
 import { buildIndex, featureLabel, projectItems, search, specOnly, stem, thingItems, withoutCloud, type SearchItem } from '../search'
 import { LEADS, MORE_WORDS, NOT_HERE } from '../searchWords'
-import { forgetTabs, openingTab, rememberTab } from '../../shell/lastTab'
 
 const places = allPlaces()
 const entries = places.map(p => p.entry)
@@ -469,15 +468,10 @@ describe('routes', () => {
     for (const h of ['', '#', '#/', '#/design', '#/earthworks/cut-fill?view=3d', '#/design/checks', '#/share/print'.replace('print', 'plans'), '#/projects', '#/projects/new', '#/about', '#/design/more/wall-preset']) expect(unknownHash(h), h).toBe(false)
   })
 
-  // HO-40: Ground opens on Place, its first step; an area that doesn't remember always opens on its first tab.
-  it('open Ground on Place, and Design on Plan', () => {
-    forgetTabs()
-    const design = areaById('design')!
+  // HO-40: Ground opens on Place, its first step.
+  it('open Ground on Place', () => {
     expect(parseHash('#/design/ground')).toMatchObject({ tab: 'ground' })
     expect(TAB_PARTS['design/ground'][0].id).toBe('place')
-    rememberTab('p1', design, 'roofs')
-    expect(openingTab('p1', design)).toBe('plan')
-    forgetTabs()
   })
 
   it('take old links to Checks, BASIX and Stormwater to Review', () => {
