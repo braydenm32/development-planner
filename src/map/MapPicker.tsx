@@ -9,7 +9,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { pointInPolygon } from '../lib/geom'
 import { tileLonLat, tileXY, type LonLat } from './geo'
-import { crossWords, lotAt, mapKey, mapWheel, newWheelMemo, PAN_STEP } from './keys'
+import { crossWords, lotAt, lotsViewKey, mapKey, mapWheel, newWheelMemo, PAN_STEP } from './keys'
 import { imageryTile, IMAGERY_CREDIT, lotsInBox, type Lot } from './services'
 import { pointWord } from './words'
 
@@ -87,8 +87,8 @@ export function MapPicker({ view, onView, lots, selected, onPick, outline, heigh
   }
   const toLonLat = (x: number, y: number): LonLat => tileLonLat((x + left) / TILE, (y + top) / TILE, z)
 
-  // The lots in view, a moment after the map stops moving.
-  const viewKey = `${z}|${view.center[0].toFixed(5)}|${view.center[1].toFixed(5)}|${width}`
+  // The lots in view, a moment after the map stops moving (or changes size).
+  const viewKey = lotsViewKey(view, width, height)
   useEffect(() => {
     if (z < LOTS_FROM) {
       setNearby([])

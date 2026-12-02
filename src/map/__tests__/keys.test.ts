@@ -2,7 +2,7 @@
 // under the cross, and the words a screen reader hears as it moves.
 
 import { describe, expect, it } from 'vitest'
-import { crossWords, lotAt, mapKey, mapWheel, newWheelMemo, PAN_STEP } from '../keys'
+import { crossWords, lotAt, lotsViewKey, mapKey, mapWheel, newWheelMemo, PAN_STEP } from '../keys'
 import type { Lot } from '../services'
 
 // Two made-up lots side by side.
@@ -81,5 +81,17 @@ describe('the wheel on the map', () => {
     expect(mapWheel(ev(-60, 3500, { ctrlKey: true }), m)).toBeNull()
     expect(mapWheel(ev(60, 3516, { ctrlKey: true }), m)).toBeNull()
     expect(mapWheel(ev(60, 3532, { ctrlKey: true }), m)).toEqual({ zoom: -1 })
+  })
+})
+
+describe('the lots in view', () => {
+  it('are fetched again when the map changes height alone, as when it moves, zooms or widens', () => {
+    const view = { zoom: 18, center: [150.893, -34.425] as [number, number] }
+    const key = lotsViewKey(view, 800, 600)
+    expect(lotsViewKey(view, 800, 600)).toBe(key)
+    // Before, a taller map kept the key, so the strip it added had no lots to click.
+    expect(lotsViewKey(view, 800, 760)).not.toBe(key)
+    expect(lotsViewKey(view, 900, 600)).not.toBe(key)
+    expect(lotsViewKey({ ...view, zoom: 19 }, 800, 600)).not.toBe(key)
   })
 })

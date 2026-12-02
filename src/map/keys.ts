@@ -1,5 +1,6 @@
-// The aerial map from the keyboard, and without dragging: what each key and the wheel does, and
-// the lot that sits under the cross in the middle of the map (the one Enter picks).
+// The aerial map from the keyboard, and without dragging: what each key and the wheel does, the
+// lot that sits under the cross in the middle of the map (the one Enter picks), and when the lots
+// in view are fetched again.
 
 import { pointInPolygon } from '../lib/geom'
 import { wheelPan, type WheelLike } from '../pointer/wheel'
@@ -37,6 +38,13 @@ export function mapKey(key: string, shift = false): MapKey | null {
       return null
   }
 }
+
+/**
+ * What the lots in view are fetched for: the zoom, the middle and the map's size, both ways. The
+ * full-screen map can change height alone (a taller window, a phone's address bar hiding).
+ */
+export const lotsViewKey = (view: { zoom: number; center: LonLat }, width: number, height: number) =>
+  `${view.zoom}|${view.center[0].toFixed(5)}|${view.center[1].toFixed(5)}|${width}|${height}`
 
 /** The lot the middle of the map is over, if any. */
 export function lotAt(center: LonLat, lots: Lot[]): Lot | null {
