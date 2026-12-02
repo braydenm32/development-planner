@@ -265,6 +265,19 @@ function readBlockSizes(pairs: Pair[]): Map<string, number> {
   return out
 }
 
+let lastRead: { text: string; doc: DxfDocument } | null = null
+
+/**
+ * The open survey's DXF, read once for both the ground (lib/builtSite.ts) and the site features
+ * (site/store.ts): the same text gives the same document. Callers must not change it.
+ */
+export function parseDxfOnce(text: string): DxfDocument {
+  if (lastRead?.text === text) return lastRead.doc
+  const doc = parseDxf(text)
+  lastRead = { text, doc }
+  return doc
+}
+
 export function parseDxf(text: string): DxfDocument {
   const pairs = readPairs(text)
   const unitScale = readUnitScale(pairs)

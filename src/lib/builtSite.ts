@@ -4,7 +4,7 @@
 // from the same record.
 
 import { useMemo } from 'react'
-import { parseDxf } from './dxf'
+import { parseDxfOnce } from './dxf'
 import type { SavedProject } from './storage'
 import { analyzeLayers, buildSurvey } from './survey'
 import { buildTerrain } from './terrain'
@@ -19,7 +19,7 @@ export function useBuiltSite(project: SavedProject | null) {
   const doc = useMemo(() => {
     if (!dxfText) return null
     try {
-      return parseDxf(dxfText)
+      return parseDxfOnce(dxfText)
     } catch {
       return null
     }

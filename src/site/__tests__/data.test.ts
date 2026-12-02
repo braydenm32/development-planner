@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { lwpolyline, planeSurvey } from '../../lib/__tests__/fixtures'
+import { parseDxfOnce } from '../../lib/dxf'
 import { emptyPlan } from '../../plan/model'
 import { parseProjectFile, projectFileText } from '../../share/project'
 import { normalizeFeature } from '../model'
@@ -156,5 +157,15 @@ describe('features read from a DXF', () => {
     removeFeature('t')
     expect(state().data.features).toEqual([])
     expect(allFeatures(state())).toHaveLength(2)
+  })
+
+  it('are not read again for the same roles in a new object, and share one reading of the file', () => {
+    const before = allFeatures(state())
+    useSiteStore.setState({ main: { dxfText, roles: { ...roles } } })
+    expect(allFeatures(state())[0]).toBe(before[0])
+    // A real change of role reads them again.
+    useSiteStore.setState({ main: { dxfText, roles: { FENCE: 'kerb' } } })
+    expect(allFeatures(state()).map(f => f.type)).toEqual(['kerb', 'kerb'])
+    expect(parseDxfOnce(dxfText)).toBe(parseDxfOnce(dxfText))
   })
 })

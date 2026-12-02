@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { create } from 'zustand'
-import { parseDxf } from '../lib/dxf'
+import { parseDxfOnce } from '../lib/dxf'
 import { centroidOf, pointInPolygon, type Vec2 } from '../lib/geom'
 import type { Heightfield } from '../lib/terrain'
 import { isFeatureRole, type LayerRole } from '../lib/survey'
@@ -283,19 +283,27 @@ export async function storeExtraDxf(fileName: string, text: string, roles: Recor
 // ---------------------------------------------------------------------------
 // The features: stored ones plus those read from DXF layers, with their edits.
 
-const dxfCache = new Map<string, { text: string; roles: Record<string, LayerRole>; features: SiteFeature[] }>()
+const dxfCache = new Map<string, { text: string; roles: Record<string, LayerRole>; rolesKey: string; features: SiteFeature[] }>()
 
 function dxfFeatures(key: string, text: string | null | undefined, roles: Record<string, LayerRole> | undefined): SiteFeature[] {
   if (!text || !roles || !Object.values(roles).some(isFeatureRole)) return []
   const hit = dxfCache.get(key)
-  if (hit && hit.text === text && hit.roles === roles) return hit.features
+  if (hit && hit.text === text) {
+    if (hit.roles === roles) return hit.features
+    // The same roles in a new object (the record read again): the same features.
+    const rolesKey = JSON.stringify(roles)
+    if (hit.rolesKey === rolesKey) {
+      hit.roles = roles
+      return hit.features
+    }
+  }
   let features: SiteFeature[] = []
   try {
-    features = featuresFromDxf(parseDxf(text), roles, key)
+    features = featuresFromDxf(parseDxfOnce(text), roles, key)
   } catch {
     features = []
   }
-  dxfCache.set(key, { text, roles, features })
+  dxfCache.set(key, { text, roles, rolesKey: JSON.stringify(roles), features })
   return features
 }
 
