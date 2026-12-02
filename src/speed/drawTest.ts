@@ -34,13 +34,24 @@ export interface DrawTest {
 
 export const useDrawTest = create<DrawTest>(() => ({ running: false, step: '', facts: [], rows: [], problem: null }))
 
-/** The layers hidden one at a time, by what they are on the page. */
-export const DRAW_LAYERS: { label: string; selector: string }[] = [
+/** A layer of the plan drawing, by what it is on the page. */
+export interface DrawLayer {
+  label: string
+  selector: string
+  /**
+   * Also take the pattern off whatever the stylesheets fill with one (a retaining wall, a pier
+   * floor, an easement): hiding those would leave out the wall, not just its hatch.
+   */
+  unhatch?: boolean
+}
+
+/** The layers hidden one at a time. */
+export const DRAW_LAYERS: DrawLayer[] = [
   { label: 'survey picture', selector: 'image.site-overlay' },
   { label: 'aerial photo', selector: 'g.map-aerial' },
   { label: 'ground tint', selector: 'g.ground-overlay' },
   { label: 'contours', selector: '.contour-minor, .contour-major, .contour-label' },
-  { label: 'hatching', selector: '[fill^="url(#"], .plan-grid' },
+  { label: 'hatching', selector: '[fill^="url(#"], .plan-grid', unhatch: true },
   { label: 'words and numbers', selector: 'text' },
 ]
 
@@ -83,12 +94,32 @@ async function timeFrames(change: (i: number) => void, n = 7): Promise<number[]>
   return gaps
 }
 
-/** Hide what matches, on the page only; returns how many, and what puts them back. */
-function hide(root: Element, selector: string): { count: number; back: () => void } {
+/** What was hidden, on the page only: how many things, and what puts them back. */
+export interface Hidden {
+  count: number
+  back: () => void
+}
+
+/** Hide what matches. */
+function hide(root: Element, selector: string): Hidden {
   const els = [...root.querySelectorAll<SVGElement>(selector)]
   const was = els.map(el => el.style.display)
   for (const el of els) el.style.display = 'none'
   return { count: els.length, back: () => els.forEach((el, i) => (el.style.display = was[i])) }
+}
+
+/** Take the pattern fill off everything filled with one, the stylesheets' own included, leaving the things themselves. */
+function unhatch(root: Element): Hidden {
+  const els = [...root.querySelectorAll<SVGElement>('*')].filter(el => getComputedStyle(el).fill.startsWith('url('))
+  const was = els.map(el => el.style.fill)
+  for (const el of els) el.style.fill = 'none'
+  return { count: els.length, back: () => els.forEach((el, i) => (el.style.fill = was[i])) }
+}
+
+/** Hide one layer of the plan drawing. */
+export function hideLayer(root: Element, layer: DrawLayer): Hidden {
+  const parts = [hide(root, layer.selector), ...(layer.unhatch ? [unhatch(root)] : [])]
+  return { count: parts.reduce((n, p) => n + p.count, 0), back: () => parts.forEach(p => p.back()) }
 }
 
 /** What the plan drawing holds: sizes and counts, no names. */
@@ -156,7 +187,7 @@ export async function runDrawTest(): Promise<void> {
     // The same, with one layer hidden at a time.
     const all: (() => void)[] = []
     for (const layer of DRAW_LAYERS) {
-      const hidden = hide(svg, layer.selector)
+      const hidden = hideLayer(svg, layer)
       if (hidden.count) {
         undo.push(hidden.back)
         await time(`  … with the ${layer.label} hidden`, dot.move)
@@ -164,7 +195,7 @@ export async function runDrawTest(): Promise<void> {
       }
     }
     for (const layer of DRAW_LAYERS) {
-      const hidden = hide(svg, layer.selector)
+      const hidden = hideLayer(svg, layer)
       undo.push(hidden.back)
       all.push(hidden.back)
     }
