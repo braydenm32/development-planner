@@ -428,9 +428,9 @@ export function nearRings(s: NearShapes, dists: number[], cell = 1): Vec2[][][] 
 // works make, so it stops where the batters meet the ground.
 
 /** Ground changed by less than this (m) is left untouched in the tint, so rounding doesn't show as works. */
-export const WORKS_MIN = 0.02
+const WORKS_MIN = 0.02
 /** The depths (m) where the works tint gets a shade stronger: the edge of the works, then every half metre. */
-export const WORKS_BANDS = [WORKS_MIN, 0.5, 1, 1.5, 2]
+const WORKS_BANDS = [WORKS_MIN, 0.5, 1, 1.5, 2]
 
 export interface WorksOverlay {
   x0: number

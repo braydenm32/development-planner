@@ -13,7 +13,7 @@ import { houseWalls, newId, type Plan, type Room, type Wall, type WallKind } fro
 import { addWall, wallStyleAt } from './ops'
 
 /** A closed space smaller than this is a sliver between walls, not a room (m²): Check everything leaves those out too. */
-export const MIN_ROOM_AREA = 1
+const MIN_ROOM_AREA = 1
 
 /** A rectangle room's shortest side (m). */
 export const MIN_RECT_SIDE = 0.3

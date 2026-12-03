@@ -61,7 +61,7 @@ export const COUNCIL_TOWN: Record<CouncilId, string> = {
 }
 
 /** A council's town as a location; null for a council with no town in the list. */
-export function councilLocation(id: CouncilId): SiteLocation | null {
+function councilLocation(id: CouncilId): SiteLocation | null {
   const t = NSW_TOWNS.find(x => x.name === COUNCIL_TOWN[id])
   return t ? { lat: t.lat, lon: t.lon, place: t.name } : null
 }
@@ -72,7 +72,7 @@ const isSet = (l: SiteLocation | undefined): l is SiteLocation => !!l && Number.
  * Where the sun works from when no place has been picked: the town of the council whose rules are
  * on (so the DA checks and the sun are for the same place), or Sydney.
  */
-export function defaultLocationOf(plan: Pick<Plan, 'checks'> | null | undefined): SiteLocation {
+function defaultLocationOf(plan: Pick<Plan, 'checks'> | null | undefined): SiteLocation {
   const council = plan?.checks ? activeCouncil(checkSettingsOf(plan.checks)) : null
   return (council && councilLocation(council.id)) || DEFAULT_LOCATION
 }

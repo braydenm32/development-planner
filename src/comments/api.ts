@@ -8,7 +8,7 @@ import { BadAnswerError, SHARE_HEADER, type ShareLink } from '../share-links/api
 import type { CommentCounts, CommentMode, OwnerComment, Spot, ViewerComment } from './model'
 
 /** The header this browser's commenter token goes in. */
-export const COMMENTER_HEADER = 'x-bhp-commenter'
+const COMMENTER_HEADER = 'x-bhp-commenter'
 
 export interface NewComment extends Spot {
   text: string

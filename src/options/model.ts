@@ -27,8 +27,8 @@ export interface OptionsRecord {
 }
 
 /** The id the lone, unnamed option of an older project gets. */
-export const FIRST_OPTION = 'option-1'
-export const FIRST_NAME = 'Option 1'
+const FIRST_OPTION = 'option-1'
+const FIRST_NAME = 'Option 1'
 
 export const MAX_OPTIONS = 8
 export const MAX_NAME = 40

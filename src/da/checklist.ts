@@ -317,7 +317,7 @@ export interface ChecklistInput {
 }
 
 /** What the maps say that put a hazard row on the list: "The NSW planning maps show bush fire prone land (Vegetation Category 1)." */
-export function hazardWords(h: Hazard, f: PlanningFacts): string | null {
+function hazardWords(h: Hazard, f: PlanningFacts): string | null {
   const names = (hits: { name: string }[]) => andList([...new Set(hits.map(x => x.name))])
   switch (h) {
     case 'bushfire':

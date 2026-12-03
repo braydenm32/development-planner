@@ -87,7 +87,7 @@ function curveThrough(pts: Vec2[], perSpan = 24): Vec2[] {
 }
 
 /** Drop points that stray less than `tol` from the line through their neighbours (Douglas-Peucker). */
-export function simplify(pts: Vec2[], tol: number): Vec2[] {
+function simplify(pts: Vec2[], tol: number): Vec2[] {
   if (pts.length < 3) return pts
   const keep = new Uint8Array(pts.length)
   keep[0] = 1

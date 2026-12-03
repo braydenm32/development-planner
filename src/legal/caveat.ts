@@ -11,7 +11,7 @@ export const ACCURACY_UPDATED = '2 December 2026'
 export const STORAGE_LIMIT_MB = 50
 
 /** The app's public address, for text in files where a hash link would not be clickable. */
-export const APP_HOST = 'contourandgable.com'
+const APP_HOST = 'contourandgable.com'
 
 export const CAVEAT = 'Concept planning aid only. Checks, volumes and costs are estimates: confirm with your council, certifier, engineer and builder.'
 export const ACCURACY_TITLE = 'How accurate is this?'

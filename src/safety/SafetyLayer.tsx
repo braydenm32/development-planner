@@ -13,7 +13,7 @@ import { chooseInReview, dismissToast, pickedFor, registerPicked, registerPicker
 import { sayFileError } from './surveyor'
 
 /** A north-up drawing of the block with the house on it. */
-export function BlockThumb({ t, label }: { t: ProjectThumbnail | null | undefined; label?: string }) {
+function BlockThumb({ t, label }: { t: ProjectThumbnail | null | undefined; label?: string }) {
   if (!t) return null
   return (
     <svg className="sf-thumb" viewBox={t.viewBox} preserveAspectRatio="xMidYMid meet" role="img" aria-label={label ?? 'The block with the house on it'}>

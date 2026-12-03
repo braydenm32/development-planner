@@ -88,7 +88,7 @@ const QUAD = 3
 const CLOSE = 4
 
 /** Most segments read from one page; enough for a busy survey, short of hanging the browser. */
-export const MAX_PATHS = 40000
+const MAX_PATHS = 40000
 
 interface GState {
   ctm: Affine

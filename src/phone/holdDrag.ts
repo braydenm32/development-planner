@@ -17,7 +17,7 @@ export function holdState(dist: number, ms: number): 'waiting' | 'scroll' | 'hel
 }
 
 /** The plan under a point on the screen, if any. */
-export const planAt = (x: number, y: number): Element | null => document.elementFromPoint(x, y)?.closest('.plan-svg') ?? null
+const planAt = (x: number, y: number): Element | null => document.elementFromPoint(x, y)?.closest('.plan-svg') ?? null
 
 /** Hand the plan what a mouse would send there: a move (it draws the piece) or the button let go (it places it). */
 function toPlan(plan: Element, type: 'pointermove' | 'pointerup', x: number, y: number) {

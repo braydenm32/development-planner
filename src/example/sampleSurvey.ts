@@ -8,10 +8,10 @@ export const SAMPLE_E0 = 5000
 export const SAMPLE_N0 = 8000
 
 /** Ground level: falls about 16% to the east and 5% to the north, with a gentle gully. */
-export const sampleGround = (x: number, y: number) => 47.5 - 0.16 * x - 0.05 * y + 0.4 * Math.sin(y / 9)
+const sampleGround = (x: number, y: number) => 47.5 - 0.16 * x - 0.05 * y + 0.4 * Math.sin(y / 9)
 
 /** The lot boundary, in metres from the south-west corner. */
-export const SAMPLE_BOUNDARY: [number, number][] = [
+const SAMPLE_BOUNDARY: [number, number][] = [
   [0, 0],
   [23.4, 0.6],
   [24.1, 34.2],

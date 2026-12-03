@@ -50,7 +50,7 @@ export const BASIX_LINKS: BasixLink[] = [
  * rule numbers in this module.
  */
 export const WHEN_NEEDED = 'A BASIX certificate is needed for a new home, for renovations of $50,000 or more, and for a pool or spa over 40,000 L.'
-export const POOL_LITRES_NEEDING_BASIX = 40_000
+const POOL_LITRES_NEEDING_BASIX = 40_000
 
 // ---------------------------------------------------------------------------
 // From the plan
@@ -131,7 +131,7 @@ export function windowAreaByFacade(plan: Plan): Record<Facade, number> {
   return byFacade(windowFacings(plan))
 }
 
-export const LIVING_ROOM = /living|lounge|family|dining|kitchen|rumpus|meals|open plan|great room/i
+const LIVING_ROOM = /living|lounge|family|dining|kitchen|rumpus|meals|open plan|great room/i
 
 export interface LivingOrientation {
   room: string

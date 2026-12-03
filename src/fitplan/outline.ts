@@ -54,7 +54,7 @@ function bbox(pts: Vec2[]) {
  * length of line, heaviest first. Title blocks and borders aside, walls are the heaviest lines
  * on a floor plan.
  */
-export function wallWeights(page: VectorPage): number[] {
+function wallWeights(page: VectorPage): number[] {
   const byWidth = new Map<number, number>()
   for (const p of page.paths) {
     if (!p.stroke || luminance(p.stroke) > 0.6 || p.dash.length) continue
@@ -82,7 +82,7 @@ const isBorder = (p: VPath, page: VectorPage) => {
  * over): four or more short straight pieces of one style on one line, much the same length.
  * Walls broken by windows are pieces on a line too, but of all different lengths.
  */
-export function dashPieces(paths: VPath[], mpp: number): Set<VPath> {
+function dashPieces(paths: VPath[], mpp: number): Set<VPath> {
   const maxLen = 1.5 / mpp
   const lines = new Map<string, { p: VPath; len: number }[]>()
   for (const p of paths) {
@@ -112,7 +112,7 @@ export function dashPieces(paths: VPath[], mpp: number): Set<VPath> {
 }
 
 /** The line work that can be walls: strokes at least `minWidth` points and dark solid fills shaped like wall pieces. */
-export function wallPaths(page: VectorPage, minWidth: number, mpp: number, dashes = dashPieces(page.paths, mpp), dark = 0.6): VPath[] {
+function wallPaths(page: VectorPage, minWidth: number, mpp: number, dashes = dashPieces(page.paths, mpp), dark = 0.6): VPath[] {
   const out: VPath[] = []
   for (const p of page.paths) {
     if (p.pts.length < 2 || isBorder(p, page) || dashes.has(p)) continue
@@ -139,7 +139,7 @@ export function wallPaths(page: VectorPage, minWidth: number, mpp: number, dashe
  * running alongside it 80 to 400 mm away on one side only (hatching and tiles have them on both
  * sides), as the solid strip between the two. Reads walls whatever weight the drafter gave them.
  */
-export function wallPairs(paths: VPath[], mpp: number, dashes: Set<VPath>): VPath[] {
+function wallPairs(paths: VPath[], mpp: number, dashes: Set<VPath>): VPath[] {
   type Seg = { a: Vec2; b: Vec2; len: number; d: Vec2; n: Vec2; off: number; s0: number; s1: number }
   const segs: Seg[] = []
   const minLen = 0.3 / mpp
@@ -324,7 +324,7 @@ function fillPolygon(pts: Vec2[], c: number, nx: number, ny: number, v: Uint8Arr
 }
 
 /** Squared distance (in cells) from each cell to the nearest set cell: the exact transform, a row then a column at a time. */
-export function distanceSq(g: { nx: number; ny: number; v: Uint8Array }): Float64Array {
+function distanceSq(g: { nx: number; ny: number; v: Uint8Array }): Float64Array {
   const { nx, ny, v } = g
   const INF = 1e12
   const d = new Float64Array(nx * ny)
@@ -409,7 +409,7 @@ function floodFromEdge(nx: number, ny: number, open: (k: number) => boolean): Ui
 }
 
 /** The shapes the walls close round, with gaps up to 2 × `reach` cells bridged: 1 inside, 0 outside. */
-export function closedShapes(g: Grid, reach: number): Uint8Array {
+function closedShapes(g: Grid, reach: number): Uint8Array {
   const r2 = reach * reach
   const toWall = distanceSq(g)
   const outside = floodFromEdge(g.nx, g.ny, k => toWall[k] > r2)
@@ -450,7 +450,7 @@ function components(nx: number, ny: number, v: Uint8Array): { cells: number[]; e
 }
 
 /** The outer boundary of a set of cells, as a ring of cell corners (in cells), anticlockwise. */
-export function traceOuter(nx: number, ny: number, cells: number[]): Vec2[] {
+function traceOuter(nx: number, ny: number, cells: number[]): Vec2[] {
   const inSet = new Uint8Array(nx * ny)
   for (const k of cells) inSet[k] = 1
   const on = (i: number, j: number) => i >= 0 && j >= 0 && i < nx && j < ny && inSet[j * nx + i] === 1
@@ -514,7 +514,7 @@ export function traceOuter(nx: number, ny: number, cells: number[]): Vec2[] {
 }
 
 /** Douglas–Peucker on a closed ring. */
-export function simplifyRing(pts: Vec2[], tol: number): Vec2[] {
+function simplifyRing(pts: Vec2[], tol: number): Vec2[] {
   if (pts.length <= 4) return pts
   // Split at the two corners furthest apart, then simplify each half as a line.
   let far = 0
@@ -587,7 +587,7 @@ const rot = (p: Vec2, a: number): Vec2 => [p[0] * Math.cos(a) - p[1] * Math.sin(
  * short slanted sides left by rounded inside corners give way to the corner they cut off. A ring
  * with a truly slanted side is left as it is.
  */
-export function squareUp(ring: Vec2[], axis: number, minSide: number): Vec2[] {
+function squareUp(ring: Vec2[], axis: number, minSide: number): Vec2[] {
   const r = ring.map(p => rot(p, -axis))
   const n = r.length
   type Side = { o: 'h' | 'v' | 'd'; a: Vec2; b: Vec2; len: number }
@@ -659,7 +659,7 @@ function dropStraight(ok: Vec2[]): Vec2[] {
  * Move each side of a squared ring onto the nearest wall line running the same way, within
  * `tol` points: the outline lands on the drawing's own outer wall face, not the grid's step.
  */
-export function snapSides(ring: Vec2[], axis: number, paths: VPath[], tol: number): Vec2[] {
+function snapSides(ring: Vec2[], axis: number, paths: VPath[], tol: number): Vec2[] {
   const xs: number[] = []
   const ys: number[] = []
   for (const p of paths) {

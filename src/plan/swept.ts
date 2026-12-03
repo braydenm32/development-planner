@@ -115,7 +115,7 @@ export function wheels(car: DesignCar, pose: Pose): Vec2[] {
 }
 
 /** Move along an arc of curvature k (1/m, left positive) by s metres (negative backs up). */
-export function move(pose: Pose, k: number, s: number): Pose {
+function move(pose: Pose, k: number, s: number): Pose {
   const { p, h } = pose
   if (Math.abs(k) < 1e-9) return { p: [p[0] + s * Math.cos(h), p[1] + s * Math.sin(h)], h }
   const h2 = h + k * s
@@ -201,7 +201,7 @@ function segBoxDist(ax: number, ay: number, bx: number, by: number, x0: number, 
 }
 
 /** The gap from the car's bare body to an obstacle (m); negative inside it (only as deep as the trunk's radius tells). */
-export function gapTo(car: DesignCar, pose: Pose, o: Obstacle): number {
+function gapTo(car: DesignCar, pose: Pose, o: Obstacle): number {
   const c = Math.cos(pose.h)
   const s = Math.sin(pose.h)
   const ax = o.a[0] - pose.p[0]
@@ -904,7 +904,7 @@ class Heap {
  * when no way is found within MAX_MOVES moves. `strict` keeps every obstacle's clearance;
  * otherwise only the body has to clear.
  */
-export function turnRound(car: DesignCar, site: SweptSite, start: Pose, strict = true): TurnRound | null {
+function turnRound(car: DesignCar, site: SweptSite, start: Pose, strict = true): TurnRound | null {
   const kMax = 1 / minRadius(car)
   const curves = [-kMax, -kMax / 2, 0, kMax / 2, kMax]
   const { u, garage, length } = site

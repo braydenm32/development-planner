@@ -29,7 +29,7 @@ export interface PlanPage {
 }
 
 /** Most pages offered: a plan set is rarely longer, and each picture takes memory. */
-export const MAX_PAGES = 30
+const MAX_PAGES = 30
 const THUMB_PX = 220
 const PAGE_PX = 2400
 
@@ -56,13 +56,13 @@ async function draw(page: Awaited<ReturnType<Doc['getPage']>>, longPx: number): 
 }
 
 /** What a title block calls its drawing: "Drawing title: Floor Plan". */
-export function drawingTitle(words: string[]): string | null {
+function drawingTitle(words: string[]): string | null {
   const text = words.join(' ')
   const m = /drawing\s*(?:title|name)?\s*:\s*([A-Za-z][A-Za-z0-9 \-–]{2,40}?)(?=\s+(?:scale|paper|drawing|date|sheet|project|rev)\b|$)/i.exec(text)
   return m ? m[1].trim() : null
 }
 
-export const isFloorPlanTitle = (t: string | null) => !!t && /floor\s*plan|\bplan\b.*\bfloor\b|^ground floor|^plan$/i.test(t) && !/setout|set out|roof|site/i.test(t)
+const isFloorPlanTitle = (t: string | null) => !!t && /floor\s*plan|\bplan\b.*\bfloor\b|^ground floor|^plan$/i.test(t) && !/setout|set out|roof|site/i.test(t)
 
 /** Open a PDF and draw a small picture of each page. */
 export async function openPlanPdf(file: File): Promise<PlanPdf> {

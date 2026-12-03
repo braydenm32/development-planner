@@ -71,7 +71,7 @@ export const DESIGN_RAIL: ToolDef[] = TOOL_GROUPS.flatMap(g => TOOLS.filter(t =>
 export const EARTHWORKS_RAIL = ['select', 'move', 'retaining', 'driveway', 'brush', 'measure'] as const
 
 /** Each group's name on the rail and in its flyout. */
-export const GROUP_LABELS: Record<ToolGroup, string> = { select: 'Select', draw: 'Draw', build: 'Build', site: 'Site', notes: 'Notes' }
+const GROUP_LABELS: Record<ToolGroup, string> = { select: 'Select', draw: 'Draw', build: 'Build', site: 'Site', notes: 'Notes' }
 
 export interface RailGroup {
   id: ToolGroup

@@ -349,7 +349,7 @@ export function balancedFloorRL(plan: Plan, prep: PreparedEarthworks): number | 
 }
 
 /** Retaining walls holding back more than this (ground to ground) need an engineer: the app's one figure, from the checks. */
-export { ENGINEER_HEIGHT, needsEngineer } from '../checks/engineer'
+export { ENGINEER_HEIGHT } from '../checks/engineer'
 
 /**
  * How far the ground comes up a house wall above its floor (m): the most, along both faces, of

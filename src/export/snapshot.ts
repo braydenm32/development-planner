@@ -30,7 +30,7 @@ const STYLE_PROPS = [
 ] as const
 
 /** Copy what the page's style sheets do to each element into the element itself, in a copy of the SVG. */
-export function inlineStyles(svg: SVGSVGElement): SVGSVGElement {
+function inlineStyles(svg: SVGSVGElement): SVGSVGElement {
   const copy = svg.cloneNode(true) as SVGSVGElement
   const from = [svg, ...svg.querySelectorAll('*')]
   const to = [copy, ...copy.querySelectorAll('*')]
@@ -72,7 +72,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): strin
 }
 
 /** The picture on a canvas with the caveat strip under it, as PNG bytes. */
-export async function withCaveat(source: CanvasImageSource, w: number, h: number, background = '#ffffff'): Promise<Uint8Array> {
+async function withCaveat(source: CanvasImageSource, w: number, h: number, background = '#ffffff'): Promise<Uint8Array> {
   const scale = Math.min(1, MAX_SIDE / Math.max(w, h))
   const pw = Math.round(w * scale)
   const ph = Math.round(h * scale)

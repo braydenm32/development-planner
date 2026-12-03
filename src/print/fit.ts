@@ -9,7 +9,7 @@ import { planBounds } from '../plan/ops'
 import { fitsBed, type PrintInput, type PrintModel, type PrintSettings } from './build'
 
 /** The scales the panel offers, largest model first. */
-export const PRINT_SCALES = [50, 75, 100, 150, 200, 250]
+const PRINT_SCALES = [50, 75, 100, 150, 200, 250]
 
 /** A litre, in cm³: above it, the panel warns. */
 export const LITRE = 1000

@@ -36,7 +36,7 @@ function ascii(b: Uint8Array, at: number, n: number): string {
 }
 
 /** The TIFF block holding the EXIF, wherever the file format keeps it; null when there is none. */
-export function findTiff(b: Uint8Array): Uint8Array | null {
+function findTiff(b: Uint8Array): Uint8Array | null {
   const kind = pictureKind(b)
   if (kind === 'jpeg') {
     let i = 2

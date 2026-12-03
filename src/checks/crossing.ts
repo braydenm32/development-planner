@@ -50,19 +50,19 @@ const AS = (clause: string, confidence: Source['confidence'] = 'secondary', asAt
 })
 
 /** The steepest grade (1 in 4), and steeper than 1 in 5 wants a non-slip finish. */
-export const AS_MAX_GRADE = 0.25
-export const NON_SLIP_GRADE = 0.2
+const AS_MAX_GRADE = 0.25
+const NON_SLIP_GRADE = 0.2
 /** A change of grade over these needs a transition: summits (crests) and sags (dips). */
-export const SUMMIT = 0.125
-export const SAG = 0.15
+const SUMMIT = 0.125
+const SAG = 0.15
 /** Transition length: about 2 m up to an 18% change, 3 m beyond. */
-export const transitionLength = (change: number) => (change <= 0.18 ? 2 : 3)
+const transitionLength = (change: number) => (change <= 0.18 ? 2 : 3)
 /** Across the footpath, about 1 in 33 (the council's drawing decides). */
-export const AS_FALL = 0.03
+const AS_FALL = 0.03
 /** The narrowest domestic driveway. */
-export const MIN_WIDTH = 3
+const MIN_WIDTH = 3
 /** A garage door for one car, at least. */
-export const MIN_DOOR = 2.5
+const MIN_DOOR = 2.5
 
 /**
  * The B99 ground clearance template (2004 Appendix C): the swept path's B99 (DESIGN_CARS, the
@@ -232,7 +232,7 @@ export const fallText = (g: number) => (Math.abs(g) < 0.0005 ? 'level (0%)' : `$
 const metres = (m: number) => `${m.toFixed(1)} m`
 
 /** Where along the drive a chainage is, in words. */
-export function whereText(p: DriveProfile | null, x: number, boundary = p?.boundary ?? Infinity): string {
+function whereText(p: DriveProfile | null, x: number, boundary = p?.boundary ?? Infinity): string {
   const near = 0.6
   if (p && x >= p.gutter - near) return 'at the gutter'
   const top = p?.points.find(q => q.mark === 'layback')
@@ -254,7 +254,7 @@ const BREAK_TEXT = (b: GradeBreak, p: DriveProfile | null) => `${/^(8|11|18)/.te
 // ---------------------------------------------------------------------------
 // The checks
 
-export const DRIVE_CHECKS = ['drive-grade', 'drive-crossfall', 'drive-footpath', 'drive-transitions', 'drive-scrape', 'drive-turn'] as const
+const DRIVE_CHECKS = ['drive-grade', 'drive-crossfall', 'drive-footpath', 'drive-transitions', 'drive-scrape', 'drive-turn'] as const
 const TITLES: Record<(typeof DRIVE_CHECKS)[number], string> = {
   'drive-grade': 'Driveway grade',
   'drive-crossfall': 'Tilt across the drive (cross-fall)',
@@ -277,7 +277,7 @@ const SCRAPE_SOURCE = AS('Appendix C (ground clearance template)', 'unverified',
 const TURN_SOURCE = AS('cl 2.6.1 and the B85 car (turning circle)', 'secondary', 'turning circle from the 2024 draft’s Appendix A; the car’s 2004 size as commonly quoted')
 
 /** What a tick on a driveway's row is about: where it runs and how wide it is, and its garage door. Moving the drive clears the tick. */
-export function driveAbout(line: DriveLine): string {
+function driveAbout(line: DriveLine): string {
   const r = (v: number) => Math.round(v * 100)
   const p = (v: Vec2 | null) => (v ? `${r(v[0])},${r(v[1])}` : '-')
   const door = line.door ? `${r(line.door.width)},${r(line.door.offset)},${Math.round(line.door.skew)}` : '-'
@@ -325,7 +325,7 @@ export interface GradeVerdict {
  * under 0.5 m left out unless that's all there is), against the council's limit or the
  * standard's. The Driveway panel's headline says the same (driveHeadline). Null with no grades.
  */
-export function gradeVerdict(d: DriveCrossing): GradeVerdict | null {
+function gradeVerdict(d: DriveCrossing): GradeVerdict | null {
   const { line, std } = d
   const max = std.maxGrade.max
   const long = d.own.filter(s => s.x1 - s.x0 >= 0.5)
@@ -599,7 +599,7 @@ function turnCheck(d: DriveCrossing, id: string, title: string): CheckResult {
 }
 
 /** Placeholder rows for a plan with no driveway: waitForDesign turns them into "Not drawn yet". */
-export function noDriveChecks(std: CrossingStandard): CheckResult[] {
+function noDriveChecks(std: CrossingStandard): CheckResult[] {
   const src: Record<(typeof DRIVE_CHECKS)[number], Source> = {
     'drive-grade': std.maxGrade.source,
     'drive-crossfall': CROSS_SOURCE,

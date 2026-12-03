@@ -29,7 +29,7 @@ import { cancelContourPick, pickContour, setFlowGround, startContourPick, useFlo
 import { tooltipText, type TipSubject } from './tooltip'
 
 /** How long the pointer rests on something before its tooltip shows (ms). */
-export const TOOLTIP_DELAY = 400
+const TOOLTIP_DELAY = 400
 
 /** A contour this close to the pointer (px) is the one under it; a finger reaches further. */
 const CONTOUR_PX = 7

@@ -26,7 +26,7 @@ export interface BasixAnswers {
   poolLitres?: number
 }
 
-export const DEFAULT_BASIX: BasixAnswers = {}
+const DEFAULT_BASIX: BasixAnswers = {}
 
 /** The plan's BASIX answers, defaults filled in. */
 export function basixOf(plan: Pick<Plan, 'basix'>): BasixAnswers {

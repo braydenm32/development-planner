@@ -185,7 +185,7 @@ function loadFiles(value: SiteFiles | undefined) {
 }
 
 /** Read the old single set of site features; null when there is none. */
-export async function readLegacySite(db?: UseStore): Promise<{ data: SiteData; files: SiteFiles } | null> {
+async function readLegacySite(db?: UseStore): Promise<{ data: SiteData; files: SiteFiles } | null> {
   const raw = await get(LEGACY_SITE_KEYS.data, db)
   if (raw === undefined) return null
   const data = normalizeSiteData(raw)
@@ -200,7 +200,7 @@ export async function readLegacySite(db?: UseStore): Promise<{ data: SiteData; f
 }
 
 /** Remove the old keys, the drawings' files with them. */
-export async function clearLegacySite(db?: UseStore): Promise<void> {
+async function clearLegacySite(db?: UseStore): Promise<void> {
   const old = (await keys(db)).filter(k => typeof k === 'string' && (k === LEGACY_SITE_KEYS.data || k === LEGACY_SITE_KEYS.extraDxf || /^site-overlay-(?:image|vector)-/.test(k)))
   await delMany(old, db)
 }

@@ -9,16 +9,16 @@ import { scoreOnWorkers, workersHere } from './pool'
 import { fullyChecked, spotsToTry, turnsToTry, type SpotScore, type SpotSetup } from './score'
 
 /** At most this many spot-and-turn tries: a few seconds on an ordinary laptop. */
-export const MAX_TRIES = 12000
+const MAX_TRIES = 12000
 /** Grid steps (m): no finer than this, and as fine as MAX_TRIES allows. */
-export const MIN_STEP = 0.5
+const MIN_STEP = 0.5
 /** Two of the top three are the same spot when their middles are closer than this (m) at much the same turn. */
-export const SAME_SPOT = 2
+const SAME_SPOT = 2
 const SAME_TURN = 45
 /** How many of the best have every check run on them before the top three are picked. */
-export const FINALISTS = 8
+const FINALISTS = 8
 /** A search stops where it is after this long (ms), and keeps what it has. */
-export const TIME_LIMIT = 12000
+const TIME_LIMIT = 12000
 
 export interface HeatCell {
   at: Vec2
@@ -58,7 +58,7 @@ export interface SearchOptions {
 }
 
 /** The grid step that keeps the tries within MAX_TRIES. */
-export function stepFor(lotArea: number, turns: number): number {
+function stepFor(lotArea: number, turns: number): number {
   const s = Math.sqrt((lotArea * turns) / MAX_TRIES)
   return Math.max(MIN_STEP, Math.ceil(s * 4) / 4)
 }

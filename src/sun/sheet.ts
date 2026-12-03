@@ -92,7 +92,7 @@ export function drawShadowLabels({ pg, toPaper }: ShadowSheetArgs, d: ShadowDiag
 }
 
 /** What each time's shadow is, in words: "sun 19° up in the north-east; 152 m², 3.1 m² over the south boundary". */
-export function shadowLine(s: ShadowDiagram['shadows'][number]): string {
+function shadowLine(s: ShadowDiagram['shadows'][number]): string {
   const sun = `sun ${Math.round(s.sun.elevation)}° up in the ${bearingName(s.sun.azimuth)}`
   if (!s.shadow) return `${sun}; no shadow`
   const over = s.shadow.over.area >= OVER_MIN ? `, ${s.shadow.over.area.toFixed(1)} m² over ${boundaryText(s.shadow.over.sides)}` : ', all on the block'

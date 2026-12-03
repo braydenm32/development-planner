@@ -18,7 +18,7 @@ import { Num, Select } from './fields'
 const SITE = ''
 
 /** Belongs with: the site, or one of the levels, and what that means for the plans and the 3D print. */
-export function AreaBelongsWith({ plan, area: a }: { plan: Plan; area: Area }) {
+function AreaBelongsWith({ plan, area: a }: { plan: Plan; area: Area }) {
   const st = usePlan.getState()
   const options = [{ id: SITE, label: 'The site' }, ...sortedLevels(plan).map(l => ({ id: l.id, label: l.name }))]
   const value = a.site ? SITE : a.level

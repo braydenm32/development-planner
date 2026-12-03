@@ -10,9 +10,9 @@ import { ceilingRL } from './roofline'
 import { mmText, rlText } from '../shell/format'
 
 /** The least a ceiling can be for a living room or bedroom (NCC Housing Provisions 10.3.1), m. */
-export const MIN_CEILING = 2.4
+const MIN_CEILING = 2.4
 /** And for a kitchen, bathroom, laundry or hall. */
-export const MIN_CEILING_SERVICE = 2.1
+const MIN_CEILING_SERVICE = 2.1
 
 /** How far inside both outlines a spot must be for two levels to count as stacked (m), and how far apart spots are tried. */
 const STACK_INSET = 0.5

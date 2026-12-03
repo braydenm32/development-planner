@@ -45,7 +45,7 @@ export interface SnapContext {
 }
 
 /** How much nearer a faint wall of another level has to be than one of this level's to be snapped to. */
-export const FAINT_REACH = 0.5
+const FAINT_REACH = 0.5
 
 const round = (v: number, step: number) => Math.round(v / step) * step
 

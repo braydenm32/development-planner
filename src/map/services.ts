@@ -14,9 +14,9 @@ import type { Vec2 } from '../lib/geom'
 import { gda2020To94, type LonLat } from './geo'
 import { titleCase } from './words'
 
-export const SIX = 'https://maps.six.nsw.gov.au/arcgis/rest/services/public'
-export const PORTAL = 'https://api.apps1.nsw.gov.au/planning/viewersf/V1/ePlanningApi'
-export const EPLAN = 'https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/ePlanning'
+const SIX = 'https://maps.six.nsw.gov.au/arcgis/rest/services/public'
+const PORTAL = 'https://api.apps1.nsw.gov.au/planning/viewersf/V1/ePlanningApi'
+const EPLAN = 'https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/ePlanning'
 
 /** Aerial imagery tile (Web Mercator, 256 px). Answers to zoom 21; about 0.15 m a pixel at 20. */
 export const imageryTile = (z: number, x: number, y: number) => `${SIX}/NSW_Imagery/MapServer/tile/${z}/${y}/${x}`

@@ -21,14 +21,14 @@ import { toMga, zoneOf, type EN } from './geo'
 import type { MapPlace } from './model'
 import type { Lot } from './services'
 
-export const DEM_LAYERS: Record<string, LayerRole> = {
+const DEM_LAYERS: Record<string, LayerRole> = {
   STATE_DEM_BOUNDARY: 'boundary',
   STATE_DEM_LEVELS: 'levels',
   STATE_DEM_CONTOURS: 'contour',
 }
 
 /** Sample about this far apart (m) where the model is fine enough; never closer. */
-export const FINEST = 1
+const FINEST = 1
 /** Ground sampled this far (m) past the lot's lines, so the edges have ground beyond them. */
 export const MARGIN = 5
 /** At most this many levels for one block (three requests): a big lot is sampled further apart. */
@@ -75,7 +75,7 @@ const r3 = (n: number) => String(Math.round(n * 1000) / 1000)
 const pairs = (...items: (string | number)[]) => items.map(String).join('\n')
 
 /** The contour step for the relief: half metres, or metres on steep ground. Finer would claim more than the model knows. */
-export function demInterval(lo: number, hi: number): number {
+function demInterval(lo: number, hi: number): number {
   return hi - lo > 15 ? 1 : 0.5
 }
 

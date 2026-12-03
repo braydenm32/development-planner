@@ -75,7 +75,7 @@ const field = (v: string | number) => {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-export const SCHEDULE_HEAD = ['Mark', 'Floor', 'Type', 'Room', 'Wall', 'Width (mm)', 'Height (mm)', 'Sill height (mm)']
+const SCHEDULE_HEAD = ['Mark', 'Floor', 'Type', 'Room', 'Wall', 'Width (mm)', 'Height (mm)', 'Sill height (mm)']
 
 /** The schedule as a CSV file for a spreadsheet: sizes in millimetres, the caveat on the last line. */
 export function scheduleCsv(rows: ScheduleRow[]): string {

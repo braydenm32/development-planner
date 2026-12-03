@@ -74,7 +74,7 @@ function useColumns(open: boolean, plan: Plan, work: () => ChangeColumn[], away:
 const withPlans = (plan: Plan, id: string, cols: PlainColumn[]): ChangeColumn[] => cols.map(c => ({ ...c, plan: c.now ? plan : withEdge(plan, id, c.key as EdgeChoice) }))
 
 /** The columns side by side, the one picked in bold, what got worse than now flagged. */
-export function ChangeTable({ cols, picked }: { cols: ChangeColumn[]; picked?: string }) {
+function ChangeTable({ cols, picked }: { cols: ChangeColumn[]; picked?: string }) {
   const rows = changeRows(cols)
   return (
     <table className="cf-delta cf-compare">

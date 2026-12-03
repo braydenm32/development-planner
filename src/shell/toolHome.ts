@@ -13,13 +13,13 @@ import { showToast } from '../safety/store'
 import { groundRoute, onGroundTabs, useParts, type GroundPart } from './parts'
 
 /** The plan tools on the ground's rail (its Driveway button is the Area tool, set to a driveway). */
-export const EARTHWORKS_TOOLS: readonly Tool[] = ['select', 'move', 'retaining', 'area', 'measure']
+const EARTHWORKS_TOOLS: readonly Tool[] = ['select', 'move', 'retaining', 'area', 'measure']
 
 /** Where on the ground's tabs each rail tool opens, by the rail's button id: a part of Ground, or the Driveway tab. Select and Measure stay where they are. */
-export const EARTHWORKS_TOOL_TAB: Readonly<Record<string, GroundPart | 'driveway'>> = { move: 'place', retaining: 'retaining', driveway: 'driveway', brush: 'levelling' }
+const EARTHWORKS_TOOL_TAB: Readonly<Record<string, GroundPart | 'driveway'>> = { move: 'place', retaining: 'retaining', driveway: 'driveway', brush: 'levelling' }
 
 /** Where on the ground's tabs a route is: the Driveway tab, or the part of Ground shown; null elsewhere. */
-export function groundSpot(r: Route): GroundPart | 'driveway' | null {
+function groundSpot(r: Route): GroundPart | 'driveway' | null {
   if (!onGroundTabs(r) || r.kind !== 'app') return null
   return r.tab === 'driveway' ? 'driveway' : useParts.getState().ground
 }
@@ -101,7 +101,7 @@ export function toolDone() {
  * Leaving the ground's tabs puts the Area tool back to the type picked for it, after the Driveway
  * button had it drawing driveways: the Outdoor area tool never comes up on Driveway by itself.
  */
-export function leaveGroundTabs(from: Route, to: Route) {
+function leaveGroundTabs(from: Route, to: Route) {
   if (onGroundTabs(from) && !onGroundTabs(to)) usePlan.getState().endDriveway()
 }
 

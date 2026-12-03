@@ -83,7 +83,7 @@ export function sweptChecks(s: SweptPath, suffix = '', battleAxe = false): Check
  * What hems the car in where it has to turn round: the walls, corners, boundary and trees nearest
  * where it parks (within a turning circle and a car length), nearest first, each named once.
  */
-export function hemmedBy(s: SweptPath, most = 2): Obstacle[] {
+function hemmedBy(s: SweptPath, most = 2): Obstacle[] {
   const reach = minRadius(s.car) + s.car.length
   const p = s.park.p
   const near = (o: Obstacle) => {
@@ -143,7 +143,7 @@ function leaveCheck(s: SweptPath, id: string, title: string): CheckResult {
 }
 
 /** Placeholder rows for a plan with no driveway: waitForDesign turns them into "Not drawn yet". */
-export function noSweptChecks(battleAxe: boolean): CheckResult[] {
+function noSweptChecks(battleAxe: boolean): CheckResult[] {
   return [
     { id: 'drive-swept', title: 'B85 car can drive in', status: 'pass', source: SWEPT_SOURCE },
     ...(battleAxe ? [{ id: 'drive-leave', title: 'B85 car can leave forwards', status: 'pass' as const, source: LEAVE_SOURCE }] : []),

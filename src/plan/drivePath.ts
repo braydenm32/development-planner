@@ -305,7 +305,7 @@ function workOutPath(poly: Vec2[], from: Vec2, to?: Vec2): { garage: Vec2; stree
 }
 
 /** The point on an outline nearest `p`. */
-export function nearestOnOutline(p: Vec2, poly: Vec2[]): Vec2 {
+function nearestOnOutline(p: Vec2, poly: Vec2[]): Vec2 {
   let best: Vec2 = p
   let d = Infinity
   for (let i = 0; i < poly.length; i++) {

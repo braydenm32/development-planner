@@ -123,7 +123,7 @@ function segmentsCross(a: Vec2, b: Vec2, c: Vec2, d: Vec2): boolean {
 }
 
 /** Less than this past the boundary (m) is on it: survey and drawing tolerance, not a house over the line. */
-export const OVER_MIN = 0.005
+const OVER_MIN = 0.005
 
 /** The distance to a side as the panels and checks show it: negative by how far the house goes past it. */
 export const signedClearance = (c: Pick<BoundaryClearance, 'dist' | 'over'>): number => (c.over > 0 ? -c.over : c.dist)
@@ -242,7 +242,7 @@ export function snapToBoundary(rings: Vec2[][], pl: Placement, survey: Survey, t
 
 /** A turn of the house dragged by its handle snaps to this (degrees), and squares to a side of the block within TURN_SQUARE. */
 export const TURN_STEP = 15
-export const TURN_SQUARE = 3
+const TURN_SQUARE = 3
 
 /**
  * Where a house turned by its handle to `rotation` (anticlockwise, degrees) lands (TI-12): square

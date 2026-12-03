@@ -498,7 +498,7 @@ export function driveDesign(plan: Plan, area: Area, ends: DriveEndPoints, ground
 }
 
 /** A spot level further than this (m) to one side of the drive's line isn't its street end's level. */
-export const SPOT_OFF_LINE = 1.2
+const SPOT_OFF_LINE = 1.2
 
 /**
  * Surveyed spot levels nearest the street end, closest first. Given the garage end too, only

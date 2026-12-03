@@ -45,7 +45,7 @@ function take(): Waiting<MapPlace | null> {
   return job && { id: job.id, value: job.place }
 }
 
-export function flushMap(): Promise<void> {
+function flushMap(): Promise<void> {
   const job = take()
   return job && save ? save(job.value, job.id) : Promise.resolve()
 }

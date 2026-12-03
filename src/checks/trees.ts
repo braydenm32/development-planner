@@ -25,7 +25,7 @@ export function srzRadius(trunk: number): number {
 }
 
 /** Over this share of its protection zone, AS 4970-2009 calls the encroachment major. */
-export const MAJOR_ENCROACHMENT = 0.1
+const MAJOR_ENCROACHMENT = 0.1
 
 /** Share of a TPZ that can be built in without detailed root investigation (AS 4970-2009). */
 export const MINOR_ENCROACHMENT = MAJOR_ENCROACHMENT

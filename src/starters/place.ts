@@ -70,7 +70,7 @@ function middleOf(plan: Plan): Vec2 {
  * mean ground under its walls (a slab kept out of a dish), as a house's first walls set it
  * (src/plan/levelGround.ts).
  */
-export function starterPlacement(house: Plan, now: Plan, site: StarterSite | null): Placement {
+function starterPlacement(house: Plan, now: Plan, site: StarterSite | null): Placement {
   const boundary = site?.survey.boundary ?? []
   const front = site ? frontEdgeOf(now, boundary) : undefined
   const bearing = front === undefined ? null : edgeBearings(boundary)[front]

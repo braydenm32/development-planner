@@ -237,7 +237,7 @@ const AREA_NOTES: Record<AreaKind, string> = {
   garden: 'An outline on the ground for a lawn or garden bed. It leaves the ground as it is, until you pick Level this area on its card.',
 }
 
-export function AreaOptions() {
+function AreaOptions() {
   const areaDefault = usePlan(s => s.areaDefault)
   const st = usePlan.getState()
   return (

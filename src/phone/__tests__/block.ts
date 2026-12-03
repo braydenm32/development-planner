@@ -19,9 +19,9 @@ import { useKeyNumbers, type KeyNumbers } from '../../shell/useKeyNumbers'
 type P2 = [number, number]
 
 /** Falls 0.1 m per metre to the north, and a little to the east. */
-export const ground = (E: number, N: number) => 30 - 0.1 * (N - 1000) - 0.02 * (E - 500)
+const ground = (E: number, N: number) => 30 - 0.1 * (N - 1000) - 0.02 * (E - 500)
 
-export const BOUNDARY: P2[] = [
+const BOUNDARY: P2[] = [
   [500, 1000],
   [530, 1000],
   [530, 1040],
@@ -40,7 +40,7 @@ export function loadBlock(): { survey: Survey; terrain: Terrain } {
 const L0 = 'level_ground'
 const wall = (id: string, a: P2, b: P2, kind: Wall['kind'] = 'external'): Wall => ({ id, level: L0, a, b, thickness: 0.3, kind })
 
-export const roof: Roof = {
+const roof: Roof = {
   id: 'roof1',
   level: L0,
   pts: [

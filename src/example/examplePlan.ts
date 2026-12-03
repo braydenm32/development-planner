@@ -24,7 +24,7 @@ const BEDROOMS = 'level_bedrooms'
 /** How far the bedroom level sits above the living level (m): six risers of about 167 mm. */
 export const SPLIT = 1
 /** RL of the living level's floor: where its cut and fill about balance, the driveway's included. */
-export const EXAMPLE_FFL = 45.28
+const EXAMPLE_FFL = 45.28
 
 const EXT = 0.27 // brick veneer
 const INT = 0.11 // stud
@@ -191,7 +191,7 @@ const furniture: Furniture[] = [
 ]
 
 /** Sensible facts for the checks: a CDC on an ordinary lot, the street to the south. */
-export function exampleChecks(frontEdge: number): CheckSettings {
+function exampleChecks(frontEdge: number): CheckSettings {
   return { pathway: 'cdc', councils: {}, battleAxe: false, frontEdge, lotWidth: 23.4 }
 }
 

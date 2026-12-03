@@ -35,9 +35,9 @@ export const WORKING_ROOM = 0.3
 export const POOL_SURROUND = 1
 
 /** Ids of the earthworks a piece makes start with this, so they can be told from the house's. */
-export const PIECE_PREFIX = 'piece:'
+const PIECE_PREFIX = 'piece:'
 export const isPieceId = (id: string | undefined) => !!id?.startsWith(PIECE_PREFIX)
-export const piecePlatformId = (furnitureId: string) => `${PIECE_PREFIX}${furnitureId}`
+const piecePlatformId = (furnitureId: string) => `${PIECE_PREFIX}${furnitureId}`
 /** The level paving round a pool's coping: one of the pool's own earthworks. */
 export const SURROUND_SUFFIX = ':surround'
 /** The piece a platform id belongs to (its dig or its surround), or null for one that isn't a piece's. */
@@ -151,7 +151,7 @@ export function meanGround(ring: Vec2[], ground: Ground): number {
 /** A piece's levels once the ground is read: in the ground, its top edge and floor; above it, its base. */
 export type PieceLevels = { sits: 'in'; top: number; floor: number } | { sits: 'above'; base: number }
 
-export function pieceLevels(spec: Pick<PieceSpec, 'sits' | 'ring' | 'depth' | 'top' | 'base' | 'topAt'>, natural: Ground): PieceLevels {
+function pieceLevels(spec: Pick<PieceSpec, 'sits' | 'ring' | 'depth' | 'top' | 'base' | 'topAt'>, natural: Ground): PieceLevels {
   if (spec.sits === 'in') {
     const top = spec.top ?? (spec.topAt === 'mean' ? meanGround(spec.ring, natural) : highestGround(spec.ring, natural))
     return { sits: 'in', top, floor: top - spec.depth }
@@ -196,7 +196,7 @@ function workingRoom(ring: Vec2[], walled: boolean): number {
 }
 
 /** How far under its top edge a pool's water sits (m). */
-export const WATER_DOWN = 0.15
+const WATER_DOWN = 0.15
 
 /** The levels for one piece of the plan, or null when it stands at its floor as drawn. */
 export function levelsOf(plan: Plan, f: Furniture, origin: Vec2, natural: Ground): PieceLevels | null {

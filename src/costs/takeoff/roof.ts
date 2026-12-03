@@ -52,7 +52,7 @@ export interface RoofTakeoff extends RoofEdges {
 /** One downpipe for each this many metres of gutter, and at least two a roof (a common roof plumber's rule). */
 export const DOWNPIPE_EVERY = 12
 /** A downpipe runs at least this far (m), from a single storey's eaves into the stormwater pipe. */
-export const MIN_DROP = 2.4
+const MIN_DROP = 2.4
 
 type P3 = [number, number, number]
 

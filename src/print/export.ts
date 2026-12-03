@@ -234,7 +234,7 @@ export function backupFileName(title: string, at: Date): string {
  * What the README beside the STLs says. STL carries no units and no scale, so the note says both:
  * the scale the parts were made at (the same one as in the ZIP's name) and that sizes are millimetres.
  */
-export const stlReadme = (scale?: number): string =>
+const stlReadme = (scale?: number): string =>
   ['Made with Contour and Gable.', ...(scale ? [`Scale 1:${scale}. Sizes are in millimetres: if your slicer asks for the units, pick millimetres.`] : ['Sizes are in millimetres.']), CAVEAT_LINE]
     .map(line => `${line}\r\n`)
     .join('\r\n')

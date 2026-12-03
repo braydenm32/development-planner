@@ -21,7 +21,7 @@ import { earthFrom, earthInputs } from '../useEarthworks'
 
 const SAMPLE_DXF = new URL('../../../samples/sample-block.dxf', import.meta.url)
 
-export function sampleSite() {
+function sampleSite() {
   const doc = parseDxf(readFileSync(SAMPLE_DXF, 'utf8'))
   const survey = buildSurvey(doc, guessRoles(analyzeLayers(doc)))
   return { survey, terrain: buildTerrain(survey) }
@@ -41,7 +41,7 @@ const box = (level: string, x0: number, y0: number, x1: number, y1: number): Wal
   ).map(([a, b], i) => ({ id: `${level}_${i}`, level, a, b, thickness: 0.27, kind: 'external' }))
 
 /** The split-level design, in the middle of the sample block. */
-export function splitLevelPlan(split: 'slab' | 'piers' = 'slab'): Plan {
+function splitLevelPlan(split: 'slab' | 'piers' = 'slab'): Plan {
   return normalizePlan({
     version: 1,
     levels: [

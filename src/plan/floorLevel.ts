@@ -9,7 +9,7 @@ import { setLevelRL } from './ops'
 const mm = (v: number) => Math.round(v * 1000) / 1000
 
 /** The level the house's floor level is: the lowest, the one that sits on the ground. */
-export const houseFloorLevel = (plan: Plan) => sortedLevels(plan)[0]
+const houseFloorLevel = (plan: Plan) => sortedLevels(plan)[0]
 
 /** Setting this level's floor moves the whole house (it's the lowest level). */
 export const movesHouse = (plan: Plan, levelId: string): boolean => houseFloorLevel(plan)?.id === levelId
@@ -44,7 +44,7 @@ export function floorMoveWords(plan: Plan, levelId: string, done = false): strin
 }
 
 /** The nearest gap kept between a dragged level and its neighbours (m), so a drag never swaps two levels round. */
-export const LEVEL_GAP = 0.05
+const LEVEL_GAP = 0.05
 
 /**
  * Where a level dragged to `rl` on its own may go: between the floors of the levels either side of

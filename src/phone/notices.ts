@@ -8,7 +8,7 @@ import { useSiteStore } from '../site/store'
 import { touchWords } from './words'
 
 /** How long a notice stays before the same one can be said again (ms): the toast's own life. */
-export const NOTICE_MS = 5000
+const NOTICE_MS = 5000
 
 /**
  * Sends each new plan or site notice to `say`. A notice is dropped from its store once it has

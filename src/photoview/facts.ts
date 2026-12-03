@@ -11,7 +11,7 @@ import type { PhotoFacts } from './exif'
 import { wrap360 } from './model'
 
 /** A phone's position further than this from the block (m) is no help: it isn't used. */
-export const GUESS_REACH = 150
+const GUESS_REACH = 150
 
 /**
  * Magnetic declination taken for a photo's compass (degrees east of true north): added to a

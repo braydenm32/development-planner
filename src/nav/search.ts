@@ -42,7 +42,7 @@ export interface SearchItem {
 }
 
 /** Lower case words, with punctuation and symbols dropped. */
-export function words(text: string): string[] {
+function words(text: string): string[] {
   return text
     .toLowerCase()
     .normalize('NFKD')

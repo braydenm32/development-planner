@@ -154,7 +154,7 @@ function groundedLevels(p: Plan): Set<string> {
 }
 
 /** A room or space was just made: ask its level's floor type if it hasn't one, else see whether it needs a retaining wall. */
-export function spaceMade(space: Space) {
+function spaceMade(space: Space) {
   const p = plan()
   if (!p) return
   if (shouldAskFloorType(p, space.level, get().dismissed, groundedLevels(p))) {
@@ -177,7 +177,7 @@ function afterFloor(space: Space) {
  * its other sides (slopes and fill, retaining walls, or walls where needed), once for its pad.
  * True when it asks (or there's nothing to ask because every side is on a wall).
  */
-export function edgesFor(space: Space): boolean {
+function edgesFor(space: Space): boolean {
   const p = plan()
   if (!p || !spaceOnPad(p, space)) return false
   const walls = p.walls.filter(w => w.level === space.level && w.kind === 'external')

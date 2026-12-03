@@ -4,7 +4,7 @@
 const D = Math.PI / 180
 
 /** A normal phone's main lens, about 65° across its long side, when the photo doesn't say. */
-export const PHONE_FOV_LONG = 65
+const PHONE_FOV_LONG = 65
 
 /** The lens angle across a photo `w` × `h` px from its 35 mm-equivalent focal length (which is by the frame's diagonal). */
 export function fovFromFocal35(focal35: number, w: number, h: number): number {

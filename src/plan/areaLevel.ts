@@ -29,7 +29,7 @@ import { rlText } from '../shell/format'
 export const AREA_STEP = 0.15
 
 /** The gap left under a deck's frame over the highest ground under it, when it's out in the yard (m). */
-export const DECK_GAP = 0.15
+const DECK_GAP = 0.15
 
 /** How near the house's outside an area's edge has to come to touch it (m). */
 const TOUCH = 0.3

@@ -126,7 +126,7 @@ export function mapGeom(g: Geometry, fn: (p: Vec2) => Vec2): Geometry {
 }
 
 /** A shape in the kind a feature type needs: lines close into areas, areas open into lines, anything shrinks to a point. */
-export function convertGeom(g: Geometry, to: GeometryKind): Geometry | null {
+function convertGeom(g: Geometry, to: GeometryKind): Geometry | null {
   if (g.kind === to) return g
   const pts = geomPoints(g)
   if (to === 'point') {

@@ -82,7 +82,7 @@ function closestOnRing(p: Vec2, ring: Vec2[]): Vec2 {
 }
 
 /** Points along the ring about every `step` metres, corners included. */
-export function densify(ring: Vec2[], step = 1): Vec2[] {
+function densify(ring: Vec2[], step = 1): Vec2[] {
   const out: Vec2[] = []
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i]

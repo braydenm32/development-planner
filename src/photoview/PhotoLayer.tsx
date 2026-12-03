@@ -25,7 +25,7 @@ import { sunTimeOf } from './facts'
 import { leavePhotoView, openPhotoView, removePhoto, updatePhoto, usePhotoView, type ShowOver } from './store'
 
 /** How to look round, as written for a mouse and keys (src/phone/words.ts rewords it for a finger). */
-export const PHOTO_HINT = 'Drag to turn the model onto the photo; the wheel changes the lens angle. Arrow keys move the spot, Q and E turn, R and F tilt, [ and ] lean, + and − change the lens.'
+const PHOTO_HINT = 'Drag to turn the model onto the photo; the wheel changes the lens angle. Arrow keys move the spot, Q and E turn, R and F tilt, [ and ] lean, + and − change the lens.'
 const PHOTO_HINT_TOUCH = 'Drag to turn the model onto the photo; pinch to change the lens angle.'
 
 /** One empty list, so a project with no photos doesn't draw again and again. */
@@ -36,8 +36,6 @@ const SHOW: { id: ShowOver; label: string }[] = [
   { id: 'earthworks', label: 'The house with cut and fill' },
   { id: 'all', label: 'Everything' },
 ]
-
-export { PhotoViewButton } from './PhotoViewButton'
 
 /** The photo, the shade round it and the panel, while the photo view is on. */
 export function PhotoLayer({ survey, plan, exag }: { survey: Survey; plan: Plan | null; exag: number }) {
@@ -156,7 +154,7 @@ function Privacy() {
   )
 }
 
-export function AddPhoto({ onAdded, compact }: { onAdded?: (note: string) => void; compact?: boolean }) {
+function AddPhoto({ onAdded, compact }: { onAdded?: (note: string) => void; compact?: boolean }) {
   const file = useRef<HTMLInputElement>(null)
   const camera = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)

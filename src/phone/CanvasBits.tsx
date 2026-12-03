@@ -50,7 +50,7 @@ export interface ShowProps {
 }
 
 /** Roof, each level, trees and furniture: a small list of switches that drops from the bar. */
-export function ShowMenu({ view, set, levels, phone, aerial }: ShowProps & { phone: boolean }) {
+function ShowMenu({ view, set, levels, phone, aerial }: ShowProps & { phone: boolean }) {
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
   const ref = useDismiss(open, close)

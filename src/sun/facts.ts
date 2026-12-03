@@ -17,7 +17,7 @@ import { houseSolids, isEmpty, solidTriangles } from './solids'
 import { hourText, sunAt, type SunDate, type SunPosition } from './solar'
 
 /** The winter solstice: the shortest day, with the longest shadows at noon. */
-export const WINTER = { month: 6, day: 21 }
+const WINTER = { month: 6, day: 21 }
 /** The times councils ask for shadow diagrams at (AEST minutes after midnight). */
 export const DIAGRAM_TIMES = [9 * 60, 12 * 60, 15 * 60]
 /** The window of the day the sun rules look at: 9 am to 3 pm. */
@@ -234,12 +234,12 @@ export function overRuns(over: OverSample[]): [number, number][] {
 }
 
 /** "9 am to 11:30 am, and 2:30 pm to 3 pm". */
-export function runsText(runs: [number, number][]): string {
+function runsText(runs: [number, number][]): string {
   return andList(runs.map(([a, b]) => (a === b ? `at ${hourText(a)}` : `${hourText(a)} to ${hourText(b)}`)))
 }
 
 /** The sides the shadow goes over, all day: "south and west". */
-export function overSides(over: OverSample[]): string[] {
+function overSides(over: OverSample[]): string[] {
   const seen = new Map<string, number>()
   for (const o of over) for (const s of o.sides) seen.set(s, (seen.get(s) ?? 0) + o.area)
   return [...seen].sort((a, b) => b[1] - a[1]).map(([s]) => s)

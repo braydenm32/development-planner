@@ -18,7 +18,7 @@ import { normalizeSiteData, useSiteStore, type SiteData } from '../site/store'
 import { putBackOrder, quietly, undoOrderNow, type UndoKind } from '../shell/undoTarget'
 import { projectsNow, registerRecordKind, saveBesidePlan, type Waiting } from './session'
 
-export const HISTORY_KIND = 'history'
+const HISTORY_KIND = 'history'
 /** Steps kept each way. */
 export const HISTORY_KEEP = 100
 /** Written this long after the last step (ms). */

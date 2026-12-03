@@ -50,8 +50,8 @@ export function presentKey(key: string, n = SPOTS.length): PresentMove | null {
 }
 
 /** A swipe moves on (to the left) or back (to the right): quick, mostly sideways and long enough to mean it. */
-export const SWIPE_MIN = 50
-export const SWIPE_MS = 800
+const SWIPE_MIN = 50
+const SWIPE_MS = 800
 
 export function swipeStep(dx: number, dy: number, ms: number): 1 | -1 | 0 {
   if (ms > SWIPE_MS || Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy) * 1.5) return 0

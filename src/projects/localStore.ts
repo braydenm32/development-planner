@@ -32,7 +32,7 @@ export interface LocalProjectStore extends ProjectStore {
   putWhole(meta: ProjectMeta, records: ProjectRecords, ifRevision: number | null): Promise<ProjectMeta | null>
 }
 
-export const PROJECTS_DB = 'block-and-house-planner'
+const PROJECTS_DB = 'block-and-house-planner'
 
 const META = 'meta:'
 const SYS = 'sys:'

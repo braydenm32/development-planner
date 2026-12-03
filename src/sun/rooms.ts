@@ -102,7 +102,7 @@ function hits(tris: Float64Array, k: number, o: [number, number, number], d: [nu
 }
 
 /** Does a straight line from p towards the sun clear the house and the ground? */
-export function seesSun(p: [number, number, number], ray: SunRay, tris: Float64Array, ground: Ground, top: number): boolean {
+function seesSun(p: [number, number, number], ray: SunRay, tris: Float64Array, ground: Ground, top: number): boolean {
   const d: [number, number, number] = [ray.dx, ray.dy, ray.tanE]
   for (let k = 0; k + 8 < tris.length; k += 9) if (hits(tris, k, p, d)) return false
   // The ground in front: walk out until the line is above anything there could be.

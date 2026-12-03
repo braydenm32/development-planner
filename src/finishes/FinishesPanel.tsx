@@ -96,7 +96,7 @@ export function Swatches({ label, palette, value, onPick, field, drag }: { label
   )
 }
 
-export function FinishesPanel({ plan }: { plan: Plan }) {
+function FinishesPanel({ plan }: { plan: Plan }) {
   const r = resolveFinishes(plan.finishes)
   const f = plan.finishes
   return (

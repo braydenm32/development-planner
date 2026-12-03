@@ -44,19 +44,19 @@ export const P = {
 } satisfies Record<string, StartingPrice>
 
 /** Bricks in a m² of one skin. */
-export const BRICKS_PER_M2 = 50
+const BRICKS_PER_M2 = 50
 /** Mortar for a thousand bricks: brickie’s sand (m³), cement and lime (20 kg bags), a 1 : 1 : 6 mix. */
-export const MORTAR = { sand: 0.5, cement: 6, lime: 2.5 }
+const MORTAR = { sand: 0.5, cement: 6, lime: 2.5 }
 /** Brick ties per m² (600 mm apart each way, more beside openings). */
-export const TIES_PER_M2 = 3
+const TIES_PER_M2 = 3
 /** A lintel's bearing at each end (m). */
-export const LINTEL_BEARING = 0.15
+const LINTEL_BEARING = 0.15
 /** Paint: coats, and the m² a litre covers each coat. */
-export const PAINT = { coats: 3, cover: 14 }
+const PAINT = { coats: 3, cover: 14 }
 /** Cavity battens per m² of wall (600 mm apart, with the extra at openings and corners). */
-export const BATTENS_PER_M2 = 1.8
+const BATTENS_PER_M2 = 1.8
 /** Waste on each material, as a share. */
-export const WASTE = { bricks: 0.05, cladding: 0.1, wrap: 0.1, batts: 0.05, trims: 0.1, paint: 0.05, cavity: 0.05 }
+const WASTE = { bricks: 0.05, cladding: 0.1, wrap: 0.1, batts: 0.05, trims: 0.1, paint: 0.05, cavity: 0.05 }
 
 const w = (x: number) => (x > 0 ? `, with ${pct(x)} waste` : '')
 
@@ -131,7 +131,7 @@ function wallsOf(ctx: BuildContext, t: CladdingTakeoff): WallSet {
   return t.masonryWalls > 0 && ctx.choices.walls !== 'double-brick' ? t.clad : (t.rest ?? t.all)
 }
 
-export function buildCladding(ctx: BuildContext, t: CladdingTakeoff): Component[] | null {
+function buildCladding(ctx: BuildContext, t: CladdingTakeoff): Component[] | null {
   const s = wallsOf(ctx, t)
   const a = ctx.qty
   const parts =

@@ -45,14 +45,14 @@ function planFacts(plan: Plan): Review['facts'] {
 const thumbOf = (site: Site, plan: Plan | null) => projectThumbnail({ boundary: site.survey.boundary, origin: site.survey.origin }, plan)
 
 /** How far off, in words: "about 700 m", "about 2.4 km". */
-export function howFar(m: number): string {
+function howFar(m: number): string {
   if (m >= 1000) return `about ${(m / 1000).toFixed(1)} km`
   if (m >= 100) return `about ${Math.round(m / 10) * 10} m`
   return `about ${Math.max(1, Math.round(m))} m`
 }
 
 /** The warning for a plan that would land off the block, or null when it sits on it. */
-export function offBlockWarning(fit: { fit: Fit; distance: number }, what = 'the house'): string | null {
+function offBlockWarning(fit: { fit: Fit; distance: number }, what = 'the house'): string | null {
   if (fit.fit === 'outside') return `Where the file puts it, ${what} would land outside your block, ${howFar(fit.distance)} from it.`
   if (fit.fit === 'partly') return `Where the file puts it, part of ${what} would sit over the boundary.`
   return null
@@ -278,7 +278,7 @@ export interface ProjectReviewInput {
 }
 
 /** What a project file holds besides its plan, in words: "12 site features · 2 levels · block 480 m²". */
-export function holds(i: Pick<ProjectReviewInput, 'siteFeatures' | 'plan' | 'blockArea'>): string {
+function holds(i: Pick<ProjectReviewInput, 'siteFeatures' | 'plan' | 'blockArea'>): string {
   const levels = sortedLevels(i.plan).length
   return [
     i.siteFeatures ? count(i.siteFeatures, 'site feature') : 'no site features',

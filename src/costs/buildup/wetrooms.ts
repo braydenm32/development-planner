@@ -50,23 +50,23 @@ export const P = {
 } satisfies Record<string, StartingPrice>
 
 /** Waste on each material, as a share. */
-export const WASTE = { tiles: 0.1, membrane: 0.1 }
+const WASTE = { tiles: 0.1, membrane: 0.1 }
 /** How high the walls are tiled round a bathroom, by finish level (m); `null` is to the ceiling. */
-export const BATHROOM_TILE_HEIGHT: Record<FinishLevel, number | null> = { basic: 1.2, mid: 2.1, high: null }
+const BATHROOM_TILE_HEIGHT: Record<FinishLevel, number | null> = { basic: 1.2, mid: 2.1, high: null }
 /** Shower walls are tiled at least this high, whatever the rest (m). */
-export const SHOWER_TILE_HEIGHT = 2.1
+const SHOWER_TILE_HEIGHT = 2.1
 /** Shower walls are waterproofed this high, and every wet floor's edge this far up the wall (AS 3740, m). */
-export const WATERPROOF = { shower: 1.8, upturn: 0.15 }
+const WATERPROOF = { shower: 1.8, upturn: 0.15 }
 /** A toilet room or laundry has a tile skirting this high round it (m), and a laundry a splashback this high behind its tub. */
-export const SKIRTING = 0.1
-export const SPLASHBACK = 0.6
+const SKIRTING = 0.1
+const SPLASHBACK = 0.6
 /** The shower priced in a bathroom with none drawn: 900 × 900 with glass on the front and one side. */
-export const SHOWER_ASSUMED = { width: 0.9, depth: 0.9, screen: 'corner' } as const
+const SHOWER_ASSUMED = { width: 0.9, depth: 0.9, screen: 'corner' } as const
 /** A laundry bench's width when none is drawn (m). */
-export const TUB_BENCH_ASSUMED = 1.2
+const TUB_BENCH_ASSUMED = 1.2
 
 /** What is priced in a room of each kind with no fixture of its own drawn, in words and as fixtures. */
-export const ASSUMED: Record<FitOutKind, { words: string; one?: boolean; fixtures: FixturesDrawn }> = {
+const ASSUMED: Record<FitOutKind, { words: string; one?: boolean; fixtures: FixturesDrawn }> = {
   bathroom: { words: 'a bath, a shower, a vanity and a toilet', fixtures: { baths: 1, freestandingBaths: 0, showers: [{ ...SHOWER_ASSUMED }], vanities: 1, doubleVanities: 0, toilets: 1, tubs: 0, tubBenches: 0, tubWidth: 0 } },
   toilet: { words: 'a toilet', one: true, fixtures: { baths: 0, freestandingBaths: 0, showers: [], vanities: 0, doubleVanities: 0, toilets: 1, tubs: 0, tubBenches: 0, tubWidth: 0 } },
   laundry: { words: 'a laundry bench with its tub', one: true, fixtures: { baths: 0, freestandingBaths: 0, showers: [], vanities: 0, doubleVanities: 0, toilets: 0, tubs: 0, tubBenches: 1, tubWidth: TUB_BENCH_ASSUMED } },
@@ -129,7 +129,7 @@ function totalsOf(rooms: WetRoomCount[], level: FinishLevel): Totals {
 
 const w = (x: number) => (x > 0 ? `, with ${pct(x)} waste` : '')
 
-export function buildWetrooms(ctx: BuildContext, takeoff: WetroomsTakeoff): Component[] | null {
+function buildWetrooms(ctx: BuildContext, takeoff: WetroomsTakeoff): Component[] | null {
   const kind = ctx.rate
   if (!isKind(kind)) return null
   const rooms = takeoff.rooms.filter(r => r.kind === kind)

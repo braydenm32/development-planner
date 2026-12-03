@@ -14,7 +14,7 @@ export interface Stormwater {
   tankRoofs?: string[]
 }
 
-export const DEFAULT_STORMWATER: Stormwater = { tankLitres: 0 }
+const DEFAULT_STORMWATER: Stormwater = { tankLitres: 0 }
 
 /** The plan's stormwater settings, defaults filled in. */
 export function stormwaterOf(plan: Pick<Plan, 'stormwater'>): Stormwater {

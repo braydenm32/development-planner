@@ -71,7 +71,7 @@ export function useEstimate(d: Loaded): Estimate {
 }
 
 /** Wide enough for the materials card beside the plan (px of window). */
-export const ASIDE_MIN_WIDTH = 1300
+const ASIDE_MIN_WIDTH = 1300
 
 const wideQuery = `(min-width: ${ASIDE_MIN_WIDTH}px)`
 

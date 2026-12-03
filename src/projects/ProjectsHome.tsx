@@ -117,7 +117,7 @@ function Icon({ name, size = 18 }: { name: keyof typeof ICONS; size?: number }) 
 }
 
 /** The drafted mark: a gable roof over two contour lines. */
-export function Logo({ size = 24 }: { size?: number }) {
+function Logo({ size = 24 }: { size?: number }) {
   return (
     <svg className="ph-ic" width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path d="M3.4 11.4 12 4l8.6 7.4" stroke="#16181b" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />

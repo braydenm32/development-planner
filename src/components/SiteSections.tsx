@@ -108,7 +108,7 @@ export function ViewToggles({ view, onChange: set }: { view: ViewSettings; onCha
 }
 
 /** Past this many layers, the rest wait behind a link, so a long list doesn't push everything else away. */
-export const LAYERS_SHOWN = 5
+const LAYERS_SHOWN = 5
 
 export function SurveyLayers({
   layers,

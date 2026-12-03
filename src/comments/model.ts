@@ -92,7 +92,7 @@ export function numbered<T extends { id: string; created: number }>(list: T[]): 
 }
 
 /** A control character (a line break is fine where `breaks` says so), or a mark that turns text around: as the Worker refuses them. */
-export function hasControl(text: string, breaks = false): boolean {
+function hasControl(text: string, breaks = false): boolean {
   for (const ch of text) {
     const c = ch.codePointAt(0)!
     if ((c < 0x20 && !(breaks && c === 0x0a)) || (c >= 0x7f && c <= 0x9f)) return true

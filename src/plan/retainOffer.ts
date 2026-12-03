@@ -24,7 +24,7 @@ export const OFFER_THRESHOLD = TALL_BATTER
 export const OFFER_GAP = 1
 
 /** Thickness of a suggested wall: concrete block (m). */
-export const OFFER_THICKNESS = 0.2
+const OFFER_THICKNESS = 0.2
 
 /**
  * Where a suggested wall goes:
@@ -156,7 +156,7 @@ export function houseSides(plan: Plan, level: string): HouseSide[] {
 }
 
 /** The whole side of the house a room's outside edge is part of (or the edge itself). */
-export function sideOf(edge: HouseSide, sides: HouseSide[]): HouseSide {
+function sideOf(edge: HouseSide, sides: HouseSide[]): HouseSide {
   const d = unit(sub(edge.b, edge.a))
   const m: Vec2 = [(edge.a[0] + edge.b[0]) / 2, (edge.a[1] + edge.b[1]) / 2]
   for (const s of sides) {
@@ -170,7 +170,7 @@ export function sideOf(edge: HouseSide, sides: HouseSide[]): HouseSide {
 }
 
 /** Is there already a retaining wall along the outside of this side, within `reach` of it? */
-export function retainedAlready(plan: Plan, level: string, side: HouseSide, reach = OFFER_GAP * 3 + 1): boolean {
+function retainedAlready(plan: Plan, level: string, side: HouseSide, reach = OFFER_GAP * 3 + 1): boolean {
   const d = unit(sub(side.b, side.a))
   const n = leftOf(d)
   const L = len(sub(side.b, side.a))
@@ -281,7 +281,7 @@ export function newEnclosures(before: Plan, after: Plan, level: string): Face[] 
 const levelFacesOf = (plan: Plan, level: string) => planarFaces(houseWalls(plan.walls).filter(w => w.level === level))
 
 /** A point just inside a counter-clockwise polygon. */
-export function insidePoint(pts: Vec2[]): Vec2 | null {
+function insidePoint(pts: Vec2[]): Vec2 | null {
   const n = pts.length
   for (let i = 0; i < n; i++) {
     const p = pts[i]

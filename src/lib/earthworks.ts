@@ -538,7 +538,7 @@ const SLIVER_SHARE = 0.2
  * never across a wall), and of the pieces that were one before, every piece but the largest goes
  * if it's narrow (nothing in it more than SLIVER from its edge) or small beside the largest.
  */
-export function trimAtBarriers(mask: Uint8Array, nx: number, ny: number, blocked: Uint8Array, cell: number): void {
+function trimAtBarriers(mask: Uint8Array, nx: number, ny: number, blocked: Uint8Array, cell: number): void {
   const total = nx * ny
   // Each node's piece, with and without the walls.
   const label = (walls: boolean): Int32Array => {

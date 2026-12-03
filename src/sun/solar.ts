@@ -7,7 +7,7 @@
 // hour later than the times shown.
 
 /** NSW local standard time (AEST) is UTC plus this many minutes. */
-export const AEST_OFFSET_MIN = 600
+const AEST_OFFSET_MIN = 600
 
 /** A calendar day; month is 1 to 12. */
 export interface SunDate {
@@ -32,7 +32,7 @@ const DEG = 180 / Math.PI
 const mod = (a: number, n: number) => ((a % n) + n) % n
 
 /** Julian day for a moment (milliseconds since 1970 UTC). */
-export const julianDay = (utcMs: number) => utcMs / 86_400_000 + 2_440_587.5
+const julianDay = (utcMs: number) => utcMs / 86_400_000 + 2_440_587.5
 
 /** The moment (UTC milliseconds) a given AEST clock time falls on a day. `minutes` is minutes after midnight. */
 export function aestToUtc(d: SunDate, minutes: number): number {

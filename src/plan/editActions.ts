@@ -12,10 +12,10 @@ import { useSketch } from '../sketch/store'
 import { rlText } from '../shell/format'
 
 /** An arrow key moves 10 mm; with Shift, 100 mm. */
-export const NUDGE = 0.01
-export const NUDGE_BIG = 0.1
+const NUDGE = 0.01
+const NUDGE_BIG = 0.1
 /** Pasted things land this far from where they were (m), a little further for each paste in a row. */
-export const PASTE_OFFSET = 0.3
+const PASTE_OFFSET = 0.3
 
 /** An Undo toast that goes away on its own once something else changes the plan, so its Undo never undoes another thing. */
 export function undoToastFor(text: string, restore?: () => void) {
@@ -179,7 +179,7 @@ export function selectAllOnLevel(): boolean {
 const count = (n: number, one: string, many = `${one}s`) => (n ? [`${n} ${n === 1 ? one : many}`] : [])
 
 /** What a level holds, in words, for the review before it's deleted. */
-export function levelContents(plan: Plan, id: string): string[] {
+function levelContents(plan: Plan, id: string): string[] {
   const walls = new Set(plan.walls.filter(w => w.level === id).map(w => w.id))
   return [
     ...count(walls.size, 'wall'),

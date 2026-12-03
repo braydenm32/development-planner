@@ -48,7 +48,7 @@ const dist = (a: Vec2, b: Vec2) => Math.hypot(a[0] - b[0], a[1] - b[1])
 const NUM = /^-?\d+(?:\.\d+)?$/
 
 /** Join words that sit on one baseline with no more than a short space between them. */
-export function textLines(texts: VText[]): TextLine[] {
+function textLines(texts: VText[]): TextLine[] {
   const rad = (t: VText) => (t.angle * Math.PI) / 180
   const items = [...texts].sort((a, b) => a.angle - b.angle || b.y - a.y || a.x - b.x)
   const used = new Uint8Array(items.length)

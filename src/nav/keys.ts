@@ -73,14 +73,14 @@ const BUTTONISH = 'button, a[href], summary, [role="button"], [role="tab"], [rol
 const DRAWING = '.plan-editor, .tool-rail, .scene-keys'
 
 /** A dialog, sheet, menu or the search palette: while one is open the keyboard is its, not the plan's behind it. */
-export const OVERLAY = '[aria-modal="true"], [role="menu"], [data-overlay]'
+const OVERLAY = '[aria-modal="true"], [role="menu"], [data-overlay]'
 
 /**
  * A panel that stays open beside the plan (Check everything, a comment card): Tab may leave it, so
  * it isn't a dialog over everything, but while focus is inside it plain keys are its own and never
  * reach the plan behind (Delete there must not delete what's selected).
  */
-export const OWNS_KEYS = '[data-owns-keys]'
+const OWNS_KEYS = '[data-owns-keys]'
 
 export const overlayOpen = (): boolean => {
   try {

@@ -13,9 +13,9 @@ import { stairArrivesAt, stairLayout } from '../plan/stairs'
 /** Eye height above the floor (m). */
 export const EYE = EYE_HEIGHT
 /** How close the eye comes to a wall (m): enough that the near clip never cuts into it. */
-export const RADIUS = 0.25
+const RADIUS = 0.25
 /** The most the floor may rise or drop in one stride (m): a door's few steps down to the yard, never off an upper floor. */
-export const STEP_MAX = 1.0
+const STEP_MAX = 1.0
 /** The part of a wall a person's body meets (m above the floor): a sill below it stops you, a door's head above it doesn't. */
 const BODY: [number, number] = [0.2, 1.75]
 /** No single move is cut into strides longer than this (m), so a fast step never jumps a wall. */
@@ -275,7 +275,7 @@ export function moveBy(map: WalkMap, li: number, from: Vec2, delta: Vec2, r = RA
 }
 
 /** How far you could walk from p in a direction before a wall or the floor's edge stops you (m, up to `most`). */
-export function clearAhead(map: WalkMap, li: number, p: Vec2, heading: number, most = 12): number {
+function clearAhead(map: WalkMap, li: number, p: Vec2, heading: number, most = 12): number {
   const level = map.levels[li]
   const d: Vec2 = [Math.cos(heading), Math.sin(heading)]
   const h = floorAt(map, li, p)
@@ -288,7 +288,7 @@ export function clearAhead(map: WalkMap, li: number, p: Vec2, heading: number, m
 }
 
 /** The way with the most room in front, from p: 24 directions tried. */
-export function openestHeading(map: WalkMap, li: number, p: Vec2): number {
+function openestHeading(map: WalkMap, li: number, p: Vec2): number {
   let best = 0
   let bestD = -1
   for (let k = 0; k < 24; k++) {

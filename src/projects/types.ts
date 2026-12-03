@@ -14,7 +14,7 @@
  *
  * Adding one (site features' `site`, say), from the feature's store module:
  *
- *   import { registerRecordKind } from '../projects'
+ *   import { registerRecordKind } from '../projects/session'
  *   const saveSite = registerRecordKind<SiteFeatures>('site', value => useSite.setState(value ?? EMPTY_SITE))
  *   useSite.subscribe(s => void saveSite(s))   // debounce it if it changes per keystroke
  *
