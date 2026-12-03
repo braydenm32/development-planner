@@ -54,6 +54,18 @@ describe('cut and fill', () => {
     expect(r.grid.sample(25.5, 20)).toBeLessThan(9.7)
   })
 
+  it("doesn't hide a bench's batter under a floor on piers that is clear of the ground", () => {
+    // A soft bench at 8 cuts into flat ground at 10; a floor on piers over its batter is well above the ground.
+    const { grid, boundary } = site(() => 10)
+    const bench: Platform = { include: [square(5, 15, 10)], exclude: [], level: 8, fill: true, soft: true, margin: 0 }
+    const piers: Platform = { include: [square(16, 15, 6)], exclude: [], level: 11, fill: false, margin: 0 }
+    const opts = { margin: 0, cutBatter: 4, fillBatter: 4 }
+    const alone = evaluateEarthworks(prepareEarthworks(grid, boundary, [bench], opts))
+    const under = evaluateEarthworks(prepareEarthworks(grid, boundary, [bench, piers], opts))
+    expect(under.grid.sample(18, 20)).toBeCloseTo(alone.grid.sample(18, 20), 3)
+    expect(under.cut).toBeCloseTo(alone.cut, 3)
+  })
+
   it('only cuts under a floor on piers', () => {
     const { grid, boundary } = site(() => 10)
     const r = evaluateEarthworks(prepareEarthworks(grid, boundary, [pad(11, false)], { margin: 0.5, cutBatter: 2, fillBatter: 2 }))
