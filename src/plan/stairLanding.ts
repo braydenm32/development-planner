@@ -5,12 +5,14 @@
 
 import { pointInPolygon, ringDistance, type Vec2 } from '../lib/geom'
 import { areaKind, houseWalls, levelById, type Plan, type Stair, type Wall } from './model'
-import { riserCount, stairArrivalLevel, stairBottomLevel, stairLayout, stairMeetsNoFloor } from './stairs'
+import { stairArrivalLevel, stairBottomLevel, stairFlights, stairLayout, stairMeetsNoFloor } from './stairs'
 import { compassWord } from '../sections/common'
 import { levelRings } from './storeys'
 
 /** The most risers the NCC allows in one flight (Housing Provisions 11.2.2). */
 const MAX_FLIGHT_RISERS = 18
+/** The fewest risers the NCC allows in a flight. */
+const MIN_FLIGHT_RISERS = 2
 
 /** How far past the top riser the first step onto the floor lands (m), and how far the way off the top is checked for a wall. */
 const STEP_OFF = 0.3
@@ -26,13 +28,8 @@ export interface StairIssue {
 /** The issues that mean nobody can walk up the stair, in the order they're said: blocked at its foot or its top, through a wall, or arriving off the floor. */
 export const UNWALKABLE: StairIssue['id'][] = ['wall-foot', 'wall-top', 'wall', 'outside']
 
-/** The risers in each flight: one for a straight stair, two either side of an L or U stair's landing. */
-export function flightRisers(s: Pick<Stair, 'rise' | 'shape'>): number[] {
-  const n = riserCount(s.rise)
-  if (s.shape === 'straight') return [n]
-  const first = Math.ceil(n / 2)
-  return [first, n - first]
-}
+/** The risers in each flight: one for a straight stair, two either side of a landing. */
+export const flightRisers = (s: Pick<Stair, 'rise' | 'shape' | 'risers' | 'split' | 'landing'>): number[] => stairFlights(s)
 
 /** Where segment p–q crosses wall w's centreline, as the distance along the wall from its start; null when it doesn't. */
 function crossing(p: Vec2, q: Vec2, w: Pick<Wall, 'a' | 'b'>): number | null {
@@ -83,7 +80,11 @@ export function stairLandingIssues(plan: Plan, s: Stair): StairIssue[] {
 
   // The flight itself, through its own level's walls.
   const through = wallAcross(plan, walk, houseWalls(plan.walls.filter(w => w.level === s.level)))
-  if (through) out.push({ id: 'wall', text: `It runs through a wall on ${own?.name ?? 'its level'} where there’s no door or opening. Move the stair, or put an opening in the wall.` })
+  if (through)
+    out.push({
+      id: 'wall',
+      text: `It runs through a wall on ${own?.name ?? 'its level'} where there’s no door or opening. Move the stair, or put an opening in the wall.`,
+    })
 
   if (to) {
     // The first step onto the floor it joins: on that floor (inside its walls, or on a slab or deck drawn on it).
@@ -94,7 +95,10 @@ export function stairLandingIssues(plan: Plan, s: Stair): StairIssue[] {
     // On it, or within a wall's thickness of its edge (the floor carries on under the wall between two levels).
     const on = rings.some(r => pointInPolygon(foot[0], foot[1], r)) || decks.some(r => pointInPolygon(foot[0], foot[1], r)) || d <= EDGE_REACH
     if ((rings.length || decks.length) && !on) {
-      out.push({ id: 'outside', text: `It arrives outside ${to.name}’s walls: the top step is ${d.toFixed(2)} m from that floor. Move the stair under ${to.name}, or draw ${to.name} over where it arrives.` })
+      out.push({
+        id: 'outside',
+        text: `It arrives outside ${to.name}’s walls: the top step is ${d.toFixed(2)} m from that floor. Move the stair under ${to.name}, or draw ${to.name} over where it arrives.`,
+      })
     }
     // The way off the top step: no wall across it, on the level it leaves or the one it joins.
     if (!through) {
@@ -128,7 +132,12 @@ export function stairLandingIssues(plan: Plan, s: Stair): StairIssue[] {
   if (longest > MAX_FLIGHT_RISERS)
     out.push({
       id: 'flight',
-      text: `${longest} risers in one flight: the building code (NCC) allows ${MAX_FLIGHT_RISERS} before a landing. ${s.shape === 'straight' ? 'Make it an L or U stair, which has a landing half way.' : 'Split the climb between two stairs with a floor or landing between.'}`,
+      text: `${longest} risers in one flight: the building code (NCC) allows ${MAX_FLIGHT_RISERS} before a landing. ${flights.length === 1 ? 'Add a landing part way, or make it an L or U stair.' : 'Move treads from that flight to the other one, or split the climb between two stairs.'}`,
+    })
+  else if (flights.length > 1 && Math.min(...flights) < MIN_FLIGHT_RISERS)
+    out.push({
+      id: 'flight',
+      text: `One riser ${flights[0] < MIN_FLIGHT_RISERS ? 'before' : 'after'} the landing: the building code (NCC) wants at least ${MIN_FLIGHT_RISERS} in each flight. Move a tread to that side of the landing.`,
     })
   return out
 }

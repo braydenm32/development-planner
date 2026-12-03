@@ -29,8 +29,33 @@ export function riserCount(rise: number): number {
   return Math.max(2, Math.ceil(rise / MAX_RISER - 1e-9))
 }
 
+/** The most risers a stair can be set to (a 4 m climb at the NCC's shortest 115 mm riser is 35). */
+export const MAX_RISERS = 60
+
+/** The least a straight stair's landing can be (m): the NCC's 750 mm. */
+export const MIN_LANDING = 0.75
+
+/** The stair has a landing part way: an L or U stair always, a straight one when its landing is set. */
+export const hasLanding = (s: Pick<Stair, 'shape' | 'landing'>) => s.shape !== 'straight' || (s.landing ?? 0) > 0
+
+/** How many risers the stair has: the number the person set, or the fewest that keep each within 190 mm. */
+export function stairRisers(s: Pick<Stair, 'rise' | 'risers' | 'shape' | 'landing'>): number {
+  const least = hasLanding(s) ? 3 : 2
+  const set = s.risers
+  return set !== undefined && Number.isFinite(set) ? Math.min(MAX_RISERS, Math.max(least, Math.round(set))) : Math.max(least, riserCount(s.rise))
+}
+
+/** The risers in each flight: one for a straight stair, two either side of the landing. */
+export function stairFlights(s: Pick<Stair, 'rise' | 'risers' | 'shape' | 'landing' | 'split'>): number[] {
+  const n = stairRisers(s)
+  if (!hasLanding(s)) return [n]
+  // The landing is the top of the first flight's last riser, so each flight has at least one riser.
+  const first = s.split !== undefined && Number.isFinite(s.split) ? Math.min(n - 1, Math.max(1, Math.round(s.split))) : Math.ceil(n / 2)
+  return [first, n - first]
+}
+
 export function stairLayout(s: Stair): StairLayout {
-  const n = riserCount(s.rise)
+  const n = stairRisers(s)
   const r = s.rise / n
   const g = s.going
   const W = s.width
@@ -46,23 +71,39 @@ export function stairLayout(s: Stair): StairLayout {
   const treadLines: [Vec2, Vec2][] = []
   let outline: Vec2[]
   let walk: Vec2[]
+  const [n1, n2 = 0] = stairFlights(s)
 
-  if (s.shape === 'straight') {
+  if (s.shape === 'straight' && !n2) {
     for (let k = 1; k < n; k++) steps.push({ pts: rect((k - 1) * g, k * g, -W / 2, W / 2), top: k * r })
     for (let k = 0; k < n; k++) treadLines.push([P(k * g, -W / 2), P(k * g, W / 2)])
     const L = (n - 1) * g
     outline = rect(0, L, -W / 2, W / 2)
     walk = [P(0, 0), P(L, 0)]
   } else {
-    const n1 = Math.ceil(n / 2)
-    const n2 = n - n1
     const L1 = (n1 - 1) * g
     for (let k = 1; k < n1; k++) steps.push({ pts: rect((k - 1) * g, k * g, -W / 2, W / 2), top: k * r })
     for (let k = 0; k < n1; k++) treadLines.push([P(k * g, -W / 2), P(k * g, W / 2)])
-    if (s.shape === 'l') {
+    if (s.shape === 'straight') {
+      // A landing part way, then the second flight carries on the same way.
+      const D = Math.max(MIN_LANDING, s.landing ?? 0)
+      const L2 = L1 + D
+      steps.push({ pts: rect(L1, L2, -W / 2, W / 2), top: n1 * r })
+      for (let j = 1; j < n2; j++)
+        steps.push({
+          pts: rect(L2 + (j - 1) * g, L2 + j * g, -W / 2, W / 2),
+          top: (n1 + j) * r,
+        })
+      for (let j = 0; j < n2; j++) treadLines.push([P(L2 + j * g, -W / 2), P(L2 + j * g, W / 2)])
+      const end = L2 + (n2 - 1) * g
+      outline = rect(0, end, -W / 2, W / 2)
+      walk = [P(0, 0), P(end, 0)]
+    } else if (s.shape === 'l') {
       steps.push({ pts: rect(L1, L1 + W, -W / 2, W / 2), top: n1 * r })
       for (let j = 1; j < n2; j++) {
-        steps.push({ pts: rect(L1, L1 + W, W / 2 + (j - 1) * g, W / 2 + j * g), top: (n1 + j) * r })
+        steps.push({
+          pts: rect(L1, L1 + W, W / 2 + (j - 1) * g, W / 2 + j * g),
+          top: (n1 + j) * r,
+        })
       }
       for (let j = 0; j < n2; j++) treadLines.push([P(L1, W / 2 + j * g), P(L1 + W, W / 2 + j * g)])
       const end = W / 2 + (n2 - 1) * g
@@ -71,10 +112,14 @@ export function stairLayout(s: Stair): StairLayout {
     } else {
       steps.push({ pts: rect(L1, L1 + W, -W / 2, (3 * W) / 2), top: n1 * r })
       for (let j = 1; j < n2; j++) {
-        steps.push({ pts: rect(L1 - j * g, L1 - (j - 1) * g, W / 2, (3 * W) / 2), top: (n1 + j) * r })
+        steps.push({
+          pts: rect(L1 - j * g, L1 - (j - 1) * g, W / 2, (3 * W) / 2),
+          top: (n1 + j) * r,
+        })
       }
       for (let j = 0; j < n2; j++) treadLines.push([P(L1 - j * g, W / 2), P(L1 - j * g, (3 * W) / 2)])
       const end = L1 - (n2 - 1) * g
+      // Also right when the second flight is the longer one and runs back past the bottom step.
       outline = [P(0, -W / 2), P(L1 + W, -W / 2), P(L1 + W, (3 * W) / 2), P(end, (3 * W) / 2), P(end, W / 2), P(0, W / 2)]
       walk = [P(0, 0), P(L1 + W / 2, 0), P(L1 + W / 2, W), P(end, W)]
     }
@@ -86,9 +131,18 @@ export function stairLayout(s: Stair): StairLayout {
   })
   // Counter-clockwise, whichever way the stair turns.
   if (side < 0) outline.reverse()
-  // One step fewer than risers; on an L or U stair one of those steps is the landing.
-  const landing = s.shape !== 'straight'
-  return { risers: n, riser: r, treads: n - 1 - (landing ? 1 : 0), landing, steps, outline, treadLines, walk }
+  // One step fewer than risers; with a landing, one of those steps is the landing.
+  const landing = hasLanding(s)
+  return {
+    risers: n,
+    riser: r,
+    treads: n - 1 - (landing ? 1 : 0),
+    landing,
+    steps,
+    outline,
+    treadLines,
+    walk,
+  }
 }
 
 /**
@@ -240,12 +294,18 @@ export interface StairRule {
 
 /** Each of the NCC's limits, checked against the stair: risers, going, and 2R + G. */
 export function stairRules(s: Stair): StairRule[] {
-  const r = s.rise / riserCount(s.rise)
+  const r = s.rise / stairRisers(s)
   const rule = (id: StairRule['id'], label: string, value: number): StairRule => {
     const range = NCC_STAIR[id]
     // To the 0.1 mm the panel shows, so a 190 mm riser passes.
     const v = Math.round(value * 10000) / 10000
-    return { id, label, value, range, ok: v >= range[0] - 1e-9 && v <= range[1] + 1e-9 }
+    return {
+      id,
+      label,
+      value,
+      range,
+      ok: v >= range[0] - 1e-9 && v <= range[1] + 1e-9,
+    }
   }
   return [rule('riser', 'Risers', r), rule('going', 'Going', s.going), rule('twoRG', '2R + G', 2 * r + s.going)]
 }

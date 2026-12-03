@@ -91,7 +91,8 @@ function syntheticPlan() {
       { id: 'lawn', level: L, site: true, name: 'Side lawn', kind: 'garden', rl: 83.2, pts: [[-8, 0], [-3, 0], [-3, 8], [-8, 8]] },
     ],
     roofs: [{ id: 'roof', level: L, pts: [[-0.45, -0.45], [12.45, -0.45], [12.45, 9.45], [-0.45, 9.45]], type: 'hip', pitch: 22.5, overhang: 0.45 }],
-    stairs: [],
+    // A straight stair with a landing part way and its treads set by hand, so its card shows every tread count.
+    stairs: [{ id: 'st', level: L, at: [7, 1], angle: 90, width: 1, base: 0, rise: 3, going: 0.25, shape: 'straight', turn: 'left', toLevel: 'level_upper', risers: 17, split: 9, landing: 1 }],
     furniture: [],
     placement: { e: 1009, n: 1012, rotation: 0, ffl: 82.4 },
   }
@@ -283,6 +284,7 @@ async function everyPlace(browser, survey, phone, size) {
     ['area', 'patio'],
     ['area', 'lawn'],
     ['roof', 'roof'],
+    ['stair', 'st'],
   ]) {
     await select(page, { type, id })
     await check(page, `${tag} inspector: ${type} ${id}`)
