@@ -67,52 +67,55 @@ jobs:
       - run: npm ci
       - name: Desktop tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
-      # Mac signing and notarising, once the Apple secrets are in the repo (Settings › Secrets and
-      # variables › Actions; see README › Desktop app). Only the secrets that are set are passed on, so
-      # with none the Mac app is still built, signed ad hoc ("-") as before.
-      - name: Mac signing
+      # The same site key as the website's build. The desktop window itself never runs the widget
+      # (its address isn't a website's); sign-up and email codes go through the browser.
+      - name: Build
+        if: matrix.name != 'mac'
+        env:
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY || '0x4AAAAAAGZXkbX7XZsGo_fa' }}
+        run: npx tauri build ${{ matrix.args }}
+      # The Mac build, signed and notarised once the Apple secrets are in the repo (Settings ›
+      # Secrets and variables › Actions; see README › Desktop app). The secrets are given to this
+      # step alone (the Tauri bundler signs as it builds), never written to $GITHUB_ENV, so no
+      # other step or action sees them. Only the ones that are set are passed on, so with none the
+      # Mac app is still built, signed ad hoc ("-") as before.
+      - name: Build
         if: matrix.name == 'mac'
         shell: bash
         env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY || '0x4AAAAAAGZXkbX7XZsGo_fa' }}
+          SECRET_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          SECRET_APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          SECRET_APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          SECRET_APPLE_ID: ${{ secrets.APPLE_ID }}
+          SECRET_APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          SECRET_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          # Which secrets this job can see (never their values).
+          # Which secrets this step can see (never their values).
           for n in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
-            if [ -n "${!n}" ]; then echo "$n: set"; else echo "$n: missing"; fi
+            v="SECRET_$n"
+            if [ -n "${!v}" ]; then echo "$n: set"; else echo "$n: missing"; fi
           done
-          if [ -n "$APPLE_CERTIFICATE" ] && [ -n "$APPLE_CERTIFICATE_PASSWORD" ] && [ -n "$APPLE_SIGNING_IDENTITY" ]; then
-            {
-              # One line, whichever way the .p12 was turned into base64.
-              echo "APPLE_CERTIFICATE=$(printf %s "$APPLE_CERTIFICATE" | tr -d '\n\r ')"
-              echo "APPLE_CERTIFICATE_PASSWORD=$APPLE_CERTIFICATE_PASSWORD"
-              echo "APPLE_SIGNING_IDENTITY=$APPLE_SIGNING_IDENTITY"
-            } >> "$GITHUB_ENV"
+          if [ -n "$SECRET_APPLE_CERTIFICATE" ] && [ -n "$SECRET_APPLE_CERTIFICATE_PASSWORD" ] && [ -n "$SECRET_APPLE_SIGNING_IDENTITY" ]; then
+            # One line, whichever way the .p12 was turned into base64.
+            APPLE_CERTIFICATE="$(printf %s "$SECRET_APPLE_CERTIFICATE" | tr -d '\n\r ')"
+            export APPLE_CERTIFICATE
+            export APPLE_CERTIFICATE_PASSWORD="$SECRET_APPLE_CERTIFICATE_PASSWORD"
+            export APPLE_SIGNING_IDENTITY="$SECRET_APPLE_SIGNING_IDENTITY"
             echo "Signing with the Developer ID certificate."
-            if [ -n "$APPLE_ID" ] && [ -n "$APPLE_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
-              {
-                echo "APPLE_ID=$APPLE_ID"
-                echo "APPLE_PASSWORD=$APPLE_PASSWORD"
-                echo "APPLE_TEAM_ID=$APPLE_TEAM_ID"
-              } >> "$GITHUB_ENV"
+            if [ -n "$SECRET_APPLE_ID" ] && [ -n "$SECRET_APPLE_PASSWORD" ] && [ -n "$SECRET_APPLE_TEAM_ID" ]; then
+              export APPLE_ID="$SECRET_APPLE_ID"
+              export APPLE_PASSWORD="$SECRET_APPLE_PASSWORD"
+              export APPLE_TEAM_ID="$SECRET_APPLE_TEAM_ID"
               echo "Notarising with Apple."
             else
               echo "::warning::Signed but not notarised: APPLE_ID, APPLE_PASSWORD or APPLE_TEAM_ID is missing."
             fi
           else
-            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+            export APPLE_SIGNING_IDENTITY=-
             echo "No Developer ID certificate in the secrets: signing ad hoc."
           fi
-      # The same site key as the website's build. The desktop window itself never runs the widget
-      # (its address isn't a website's); sign-up and email codes go through the browser.
-      - name: Build
-        env:
-          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY || '0x4AAAAAAGZXkbX7XZsGo_fa' }}
-        run: npx tauri build ${{ matrix.args }}
+          npx tauri build ${{ matrix.args }}
       - name: Check the Mac signature
         if: matrix.name == 'mac'
         shell: bash

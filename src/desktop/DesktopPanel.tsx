@@ -2,13 +2,12 @@
 // (Share › Print), the project files in the projects folder (All projects), and the copy of the
 // open project it keeps in that folder as you work. Each renders nothing on the website.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { DownloadProps } from '../components/printFiles'
-import type { SavedProject } from '../lib/storage'
 import { Select } from '../components/fields'
-import { usePlan } from '../plan/store'
 import { findSlicers, isDesktop, listFiles, pickFile, pickFolder, reveal, type FolderFile, type Slicer } from './bridge'
-import { openPathAsNew, saveToFolder, sendToSlicer } from './files'
+import { openPathAsNew, sendToSlicer } from './files'
+import { keepCopyOf } from './keeper'
 import { projectsDir, setDesktop, useDesktop } from './settings'
 import { checkAndTell } from './updates'
 import { Icon } from '../nav/icons'
@@ -188,27 +187,13 @@ export function FolderProjects() {
   )
 }
 
-/** How long after the last change the project's file is written. */
-const KEEP_AFTER_MS = 4000
-
-/** Keeps the open project's file in the projects folder up to date, a few seconds after each change. */
-export function ProjectCopyKeeper({ project }: { project: SavedProject | null }) {
+/** Keeps the open project's file in the projects folder up to date, a few seconds after each save to it (./keeper.ts). */
+export function ProjectCopyKeeper({ projectId }: { projectId: string | null }) {
   const keep = useDesktop(s => s.keepCopy)
-  const plan = usePlan(s => s.plan)
-  // The project last seen: opening one (or switching to another) isn't a change to it.
-  const seen = useRef<SavedProject | null>(null)
+  // Another project opened is told by its id.
   useEffect(() => {
-    if (!isDesktop() || !keep || !project || !plan) return
-    if (seen.current !== project) {
-      seen.current = project
-      return
-    }
-    const t = setTimeout(() => {
-      void printFiles()
-        .then(m => m.projectFile(project, plan))
-        .then(f => saveToFolder(f.name, f.data, { quiet: true }))
-    }, KEEP_AFTER_MS)
-    return () => clearTimeout(t)
-  }, [keep, project, plan])
+    if (!isDesktop() || !keep || !projectId) return
+    return keepCopyOf(projectId)
+  }, [keep, projectId])
   return null
 }

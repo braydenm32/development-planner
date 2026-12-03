@@ -22,8 +22,6 @@
 //     with import('/src/…')), when the name appears anywhere in the script
 //   - src/nav/features.json or src/nav/menu.ts naming the file and the name together, as in
 //     "src/projects/session.ts (boot)"
-// Exports in src/desktop/ aren't checked for now (what it imports still counts): a pull request
-// that changes the desktop shell's files starts a desktop build.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { posix } from 'node:path'
@@ -35,7 +33,6 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url)).replaceAll('\\', '/')
 const CONFIGS = ['tsconfig.app.json', 'tsconfig.test.json', 'tsconfig.worker.json', 'tsconfig.node.json']
 /** Where an exported value must have a user. */
 const CHECKED = /^(src|worker\/src)\//
-const SKIPPED = /^src\/desktop\//
 const WORD = /[A-Za-z_$][\w$]*/g
 
 const read = rel => (existsSync(ROOT + rel) ? readFileSync(ROOT + rel, 'utf8') : '')
@@ -334,7 +331,7 @@ for (const line of read('src/nav/menu.ts').split('\n')) cited(line)
 
 const unused = []
 for (const [file, mod] of files) {
-  if (!CHECKED.test(file) || SKIPPED.test(file) || file.endsWith('.d.ts')) continue
+  if (!CHECKED.test(file) || file.endsWith('.d.ts')) continue
   for (const [name, e] of mod.exports) if (e.value && !used.has(`${file}\0${name}`)) unused.push({ file, line: e.line, name, reexport: !!e.from })
 }
 unused.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)

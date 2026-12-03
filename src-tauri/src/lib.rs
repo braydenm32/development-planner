@@ -2,21 +2,29 @@
 // browser can't do. Every command here is called from src/desktop/bridge.ts.
 //
 // - Files straight into folders: projects into the projects folder, everything else (PDFs, DXFs,
-//   models, prints) into the exports folder, with no save prompt (write_file).
+//   models, prints) into the exports folder, with no save prompt (write_file). The copy of a
+//   project kept there as you work never replaces another project's (./kept.rs), and an older
+//   copy is taken on under its newer name (rename_file).
 // - Files read straight from disk, however big (read_file), and the projects folder listed
 //   (list_files).
 // - A print sent straight to the slicer (find_slicers, open_with).
 // - Folder and app pickers, and "Show in folder".
+// - Closing the window or quitting waits (a few seconds at most) while the page writes what it
+//   was waiting to write, the project's file in the projects folder too (./closing.rs).
 //
 // Which paths and programs those commands take is decided here, not by the page (./allow.rs):
 // the app's own folders, and what the person picked in the computer's own pickers. The window's
-// Content-Security-Policy (tauri.conf.json) is the website's (public/_headers) plus Tauri's IPC and
-// the cloud's address; Tauri is told not to add nonces to style-src, which would turn off the
-// inline styles the 3D view and the plan set.
+// Content-Security-Policy (tauri.conf.json) is the website's (public/_headers) without what the
+// desktop app never loads (the analytics beacon, and the Turnstile bot check, which its sign-in
+// leaves to the browser), plus Tauri's IPC and the cloud's address; Tauri is told not to add
+// nonces to style-src, which would turn off the inline styles the 3D view and the plan set.
 
 mod allow;
+mod closing;
+mod kept;
 
 use allow::Allowed;
+use closing::{Closing, Hold};
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -24,7 +32,7 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::time::UNIX_EPOCH;
 use tauri::ipc::{InvokeBody, Request, Response};
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
 
 #[derive(Serialize)]
@@ -100,6 +108,9 @@ impl Guard {
 
 const NOT_HERE: &str = "That isn’t in one of the app’s folders, or one you picked.";
 
+/// write_file's answer when the file is another project's kept copy (src/desktop/bridge.ts has the same words).
+const KEPT_FOR_ANOTHER: &str = "That file is the copy of another project.";
+
 /// %XX in a header value back to what it was (file names travel percent-encoded).
 fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
@@ -129,7 +140,9 @@ fn safe_name(name: &str) -> String {
             c => c,
         })
         .collect();
-    let trimmed = cleaned.trim().trim_matches('.').to_string();
+    // Any mix of spaces and dots at the ends goes: Windows drops them from a name, so "x.exe ."
+    // would be saved as x.exe.
+    let trimmed = cleaned.trim_matches(|c: char| c == '.' || c.is_whitespace()).to_string();
     if trimmed.is_empty() {
         "file".to_string()
     } else {
@@ -139,7 +152,9 @@ fn safe_name(name: &str) -> String {
 
 /// Write a file into a folder (made if need be), replacing one of the same name. The bytes come
 /// raw, the folder and name in the x-dir and x-name headers. Written beside it first and then
-/// moved into place, so a crash never leaves half a file. Returns where it went.
+/// moved into place, so a crash never leaves half a file. Returns where it went. With x-owner (a
+/// project's id) it is that project's kept copy, and a file there that says it is another
+/// project's is left as it is (KEPT_FOR_ANOTHER).
 #[tauri::command]
 async fn write_file(guard: tauri::State<'_, Guard>, request: Request<'_>) -> Result<String, String> {
     let header = |k: &str| -> Result<String, String> {
@@ -152,8 +167,12 @@ async fn write_file(guard: tauri::State<'_, Guard>, request: Request<'_>) -> Res
     };
     let dir = PathBuf::from(header("x-dir")?);
     let name = safe_name(&header("x-name")?);
+    let owner = header("x-owner").ok().filter(|o| !o.is_empty());
     if !guard.with(|a| a.writable(&dir, &name)) {
         return Err(if allow::name_ok(&name) { NOT_HERE.into() } else { format!("{name} is a kind of file the app doesn’t save.") });
+    }
+    if owner.as_deref().is_some_and(|me| !kept::may_keep(&dir.join(&name), me)) {
+        return Err(KEPT_FOR_ANOTHER.into());
     }
     let data = match request.body() {
         InvokeBody::Raw(b) => b.clone(),
@@ -168,6 +187,23 @@ async fn write_file(guard: tauri::State<'_, Guard>, request: Request<'_>) -> Res
         format!("Couldn’t save {}: {e}", path.display())
     })?;
     Ok(path.display().to_string())
+}
+
+/// Rename a project file in a folder: an older kept copy of a project, taken on under its newer
+/// name. Never replaces a file (refused if one of the new name is there) and never moves a link.
+#[tauri::command]
+async fn rename_file(guard: tauri::State<'_, Guard>, dir: String, from: String, to: String) -> Result<String, String> {
+    let dir = PathBuf::from(dir);
+    let (from, to) = (safe_name(&from), safe_name(&to));
+    if !kept::is_project_file(&from) || !kept::is_project_file(&to) {
+        return Err("Only project files are renamed.".into());
+    }
+    if !guard.with(|a| a.writable(&dir, &from) && a.writable(&dir, &to)) {
+        return Err(NOT_HERE.into());
+    }
+    let new = dir.join(&to);
+    kept::rename_new(&dir.join(&from), &new).map_err(|e| format!("Couldn’t rename {from}: {e}"))?;
+    Ok(new.display().to_string())
 }
 
 /// A file's bytes, straight from disk, however big.
@@ -270,9 +306,12 @@ async fn pick_file(
     Ok(picked.map(|p| p.display().to_string()))
 }
 
-/// Show a file in Finder, Explorer or the file manager.
+/// Show a file in Finder, Explorer or the file manager: one in the app's folders or one picked.
 #[tauri::command]
-async fn reveal(path: String) -> Result<(), String> {
+async fn reveal(guard: tauri::State<'_, Guard>, path: String) -> Result<(), String> {
+    if !guard.with(|a| a.readable(Path::new(&path))) {
+        return Err(NOT_HERE.into());
+    }
     tauri_plugin_opener::reveal_item_in_dir(&path).map_err(|e| e.to_string())
 }
 
@@ -472,20 +511,70 @@ async fn adopt_settings(guard: tauri::State<'_, Guard>, folders: Vec<String>, sl
     Ok(true)
 }
 
+/// What the page hears when the window is to close or the app to quit (src/desktop/bridge.ts):
+/// write what's waiting, then say so with ready_to_close.
+const CLOSING_EVENT: &str = "app-closing";
+
+/// A close or quit asked for: true to hold it while the page writes what it was waiting to write.
+/// The page is asked the first time; the app closes when it's done, or after CLOSE_WAIT.
+fn hold_close(app: &tauri::AppHandle) -> bool {
+    let state = app.state::<Closing>();
+    match state.request() {
+        Hold::Go => false,
+        Hold::Wait => true,
+        Hold::Ask => {
+            if app.emit(CLOSING_EVENT, ()).is_err() {
+                // The page can't be asked: close now.
+                state.finish();
+                return false;
+            }
+            let app = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(closing::CLOSE_WAIT);
+                close_now(&app);
+            });
+            true
+        }
+    }
+}
+
+/// The page is done (or the wait is over): the app closes, once.
+fn close_now(app: &tauri::AppHandle) {
+    if app.state::<Closing>().finish() {
+        app.exit(0);
+    }
+}
+
+/// The page has written what it was waiting to write: close now. Does nothing unless it was asked.
+#[tauri::command]
+fn ready_to_close(app: tauri::AppHandle) {
+    close_now(&app);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .manage(Closing::default())
         .setup(|app| {
             let guard = Guard::load(app.handle());
             app.manage(guard);
             Ok(())
         })
+        // Closing the window waits for the page first (hold_close).
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if hold_close(window.app_handle()) {
+                    api.prevent_close();
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             adopt_settings,
             desktop_info,
             write_file,
+            rename_file,
             read_file,
             list_files,
             pick_folder,
@@ -494,10 +583,20 @@ pub fn run() {
             open_default,
             open_url,
             find_slicers,
-            open_with
+            open_with,
+            ready_to_close
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Contour and Gable");
+        .build(tauri::generate_context!())
+        .expect("error while running Contour and Gable")
+        // Quitting (Cmd+Q, say) waits for the page too, while its window is there to ask. The
+        // app's own exit, once the page is done, has a code and goes ahead.
+        .run(|app, event| {
+            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = &event {
+                if app.get_webview_window("main").is_some() && hold_close(app) {
+                    api.prevent_exit();
+                }
+            }
+        });
 }
 
 #[cfg(test)]
@@ -533,6 +632,12 @@ mod tests {
         assert_eq!(safe_name("My house.project.json"), "My house.project.json");
         assert_eq!(safe_name("a:b?.3mf"), "a-b-.3mf");
         assert_eq!(safe_name("..."), "file");
+        assert_eq!(safe_name(" . "), "file");
+        // Windows drops spaces and dots from the end of a name, so they go here, before the kind is checked.
+        assert_eq!(safe_name("x.exe ."), "x.exe");
+        assert_eq!(safe_name("Plans.pdf.exe . ."), "Plans.pdf.exe");
+        assert!(!allow::name_ok(&safe_name("Plans.pdf.exe .")));
+        assert_eq!(safe_name("plans.pdf "), "plans.pdf");
     }
 
     #[test]

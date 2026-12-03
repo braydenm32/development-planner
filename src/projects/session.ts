@@ -73,7 +73,8 @@ export const projectsNow = () => useProjectsStore.getState()
 let local: LocalProjectStore | null = null
 /** `local`, as cloud sync sees it (see projectSync.local). */
 let syncLocal: LocalProjectStore | null = null
-let store: QueuedProjectStore = withWriteQueue(createMemoryProjectStore())
+// In memory until the browser's own store opens, and for good when it won't (memoryOnly).
+let store: QueuedProjectStore = withWriteQueue(told(createMemoryProjectStore()))
 
 // ---------------------------------------------------------------------------
 // Which project this browser has open; per device, so it lives in localStorage.
@@ -513,7 +514,7 @@ export async function swapPlan(build: (open: Plan) => { records: Record<string, 
 }
 
 /** Records of any project, for the delete review and the project-file download. */
-const readProject = (id: string) => store.read(id)
+export const readProject = (id: string) => store.read(id)
 
 /**
  * Replace the current project's survey (an import, or a layer role change). `previous`, when
@@ -596,6 +597,30 @@ function tell(w: StoreWrite) {
     } catch {
       // a watcher's trouble is its own
     }
+  }
+}
+
+/**
+ * The memory store, telling the watchers too: when this browser won't save, the desktop app's
+ * copy of the project in its projects folder (src/desktop/keeper.ts) is what's kept.
+ */
+function told(s: ProjectStore): ProjectStore {
+  return {
+    ...s,
+    create: async init => {
+      const meta = await s.create(init)
+      tell({ op: 'create', id: meta.id })
+      return meta
+    },
+    save: async (id, change) => {
+      const meta = await s.save(id, change)
+      tell({ op: 'save', id, kinds: Object.keys(change.records ?? {}) })
+      return meta
+    },
+    remove: async id => {
+      await s.remove(id)
+      tell({ op: 'remove', id })
+    },
   }
 }
 
