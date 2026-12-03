@@ -433,6 +433,16 @@ export interface Stair {
   shape: StairShape
   /** L and U stairs: which way the second flight turns. */
   turn: 'left' | 'right'
+  /**
+   * How many risers the person set (the treads are one fewer, less a landing). Missing: the fewest
+   * that keep each riser within 190 mm, as before. Set, it stays put when the rise changes, and the
+   * NCC ticks say when the risers it gives are too tall or too short.
+   */
+  risers?: number
+  /** Risers up to the landing (L and U stairs, and a straight stair with a landing). Missing: half, the extra one before it. */
+  split?: number
+  /** A straight stair's landing part way up: its length along the stair (m). Missing or 0: no landing. */
+  landing?: number
 }
 
 /**

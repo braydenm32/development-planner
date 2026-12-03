@@ -30,6 +30,7 @@ import {
   type Plan,
   type RoofType,
   type Room,
+  type Stair,
   type StairShape,
   type Wall,
 } from '../plan/model'
@@ -45,7 +46,7 @@ import {
   updateWall,
 } from '../plan/ops'
 import { defaultGables, roofGeometry } from '../plan/roof'
-import { mm1, stairArrivalLevel, stairCounts, stairJoins, stairLayout, stairMeetsNoFloor, stairRules, type StairRule } from '../plan/stairs'
+import { hasLanding, MAX_RISERS, MIN_LANDING, mm1, stairArrivalLevel, stairCounts, stairFlights, stairJoins, stairLayout, stairMeetsNoFloor, stairRules, type StairRule } from '../plan/stairs'
 import { stairLandingIssues, UNWALKABLE } from '../plan/stairLanding'
 import { DrawnTwiceNote } from './DrawnTwiceNote'
 import { openingOutlook } from '../plan/openingOutlook'
@@ -724,7 +725,15 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     const joins = stairJoins(plan, s)
     const counts = stairCounts(s)
     const set = (patch: Partial<typeof s>) => st.commit(p => updateStair(p, s.id, patch))
-    const length = s.shape === 'straight' ? (L.risers - 1) * s.going : null
+    // Its size along the way it climbs and across it, from its footprint.
+    const size = stairSize(s, L.outline)
+    const flights = stairFlights(s)
+    const landed = hasLanding(s)
+    /** Add or take away treads in one flight (0 before the landing, 1 after it, or the only one). */
+    const treads = (flight: number, by: number) => {
+      const n = L.risers + by
+      set({ risers: n, ...(landed ? { split: flights[0] + (flight === 0 ? by : 0) } : {}) })
+    }
     // The floors it can go up to: any above its bottom step, or a top typed in by hand.
     const from = levelById(plan, s.level)
     const ups = sortedLevels(plan).filter(l => l.id !== s.level && l.elevation > (from?.elevation ?? 0) + s.base + 0.1)
@@ -767,7 +776,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
             </li>
           ))}
         </ul>
-        {rules.some(r => !r.ok) && <p className="notice small">{stairRuleAdvice(rules)}</p>}
+        {rules.some(r => !r.ok) && <p className="notice small">{stairRuleAdvice(rules, s.risers !== undefined)}</p>}
         <Select<StairShape> label="Shape" value={s.shape} options={STAIR_SHAPES} onChange={shape => set({ shape })} />
         {s.shape !== 'straight' && (
           <Select
@@ -782,6 +791,36 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         )}
         <Num label="Width" unit="mm" value={s.width} min={0.5} max={MAX_STAIR_WIDTH} onCommit={width => set({ width })} />
         <Num label="Tread depth (going)" unit="mm" value={s.going} min={0.15} max={MAX_GOING} onCommit={going => set({ going })} />
+        {s.shape === 'straight' && (
+          <Select
+            label="Landing"
+            value={landed ? 'yes' : 'no'}
+            options={[
+              { id: 'no', label: 'None' },
+              { id: 'yes', label: 'Part way up' },
+            ]}
+            onChange={v => set({ landing: v === 'yes' ? Math.max(MIN_LANDING, s.width) : 0 })}
+          />
+        )}
+        {s.shape === 'straight' && landed && (
+          <Num label="Landing length" unit="mm" value={Math.max(MIN_LANDING, s.landing ?? 0)} min={MIN_LANDING} max={6} range="750 mm (the NCC's least) to 6 m" onCommit={landing => set({ landing })} />
+        )}
+        {landed ? (
+          <>
+            <TreadCount label="Treads before landing" value={flights[0] - 1} min={0} more={L.risers < MAX_RISERS} onStep={by => treads(0, by)} />
+            <TreadCount label="Treads after landing" value={flights[1] - 1} min={0} more={L.risers < MAX_RISERS} onStep={by => treads(1, by)} />
+          </>
+        ) : (
+          <TreadCount label="Treads" value={L.risers - 1} min={1} more={L.risers < MAX_RISERS} onStep={by => treads(0, by)} />
+        )}
+        {(s.risers !== undefined || s.split !== undefined) && (
+          <p className="muted small tread-set">
+            Treads set by hand: each riser is {mm1(L.riser)} mm.{' '}
+            <button className="link" onClick={() => set({ risers: undefined, split: undefined })}>
+              Fit to 190 mm risers
+            </button>
+          </p>
+        )}
         <Select label="Goes up to" value={joined} options={goesTo} onChange={id => (id === s.level ? undefined : set({ toLevel: id === CUSTOM_TOP ? null : id }))} />
         <Num
           label="Bottom"
@@ -820,7 +859,8 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         <Num label="Direction" unit="°" value={s.angle} onCommit={angle => set({ angle: ((angle % 360) + 360) % 360 })} />
         <dl className="stats">
           <FragmentRow label="Treads" value={counts.treads} />
-          {length !== null && <FragmentRow label="Length" value={`${length.toFixed(2)} m`} />}
+          <FragmentRow label="Length" value={`${size.along.toFixed(2)} m`} />
+          {s.shape !== 'straight' && <FragmentRow label="Across" value={`${size.across.toFixed(2)} m`} />}
         </dl>
         <p className="muted small explain">The limits are the NCC’s for a house stair: risers 115–190 mm, going 240–355 mm, 2 risers + going 550–700 mm (the range people find comfortable), and no more than 18 risers in a flight.</p>
         <div className="row">
@@ -966,8 +1006,37 @@ function WallFacts({ plan, wall: w, groundAt, retained }: { plan: Plan; wall: Wa
 }
 
 /** What to change when a stair is outside the NCC's limits, in a sentence. */
-function stairRuleAdvice(rules: StairRule[]): string {
+/** A stair's footprint along the way it climbs and across it (m). */
+function stairSize(s: Stair, outline: Vec2[]): { along: number; across: number } {
+  const t = (s.angle * Math.PI) / 180
+  const a = outline.map(p => p[0] * Math.cos(t) + p[1] * Math.sin(t))
+  const b = outline.map(p => -p[0] * Math.sin(t) + p[1] * Math.cos(t))
+  return { along: Math.max(...a) - Math.min(...a), across: Math.max(...b) - Math.min(...b) }
+}
+
+/** A count with − and + beside it: the treads in a flight. */
+function TreadCount({ label, value, min, more, onStep }: { label: string; value: number; min: number; more: boolean; onStep: (by: number) => void }) {
+  return (
+    <div className="num tread-count">
+      <span>{label}</span>
+      <span className="tread-count-steps" role="group" aria-label={label}>
+        <button type="button" aria-label={`One fewer (${label.toLowerCase()})`} disabled={value <= min} onClick={() => onStep(-1)}>
+          −
+        </button>
+        <output aria-live="polite">{value}</output>
+        <button type="button" aria-label={`One more (${label.toLowerCase()})`} disabled={!more} onClick={() => onStep(1)}>
+          +
+        </button>
+      </span>
+    </div>
+  )
+}
+
+function stairRuleAdvice(rules: StairRule[], treadsSet = false): string {
   const bad = new Set(rules.filter(r => !r.ok).map(r => r.id))
+  const riser = rules.find(r => r.id === 'riser')
+  if (treadsSet && riser && !riser.ok)
+    return riser.value > riser.range[1] ? 'Its risers are over 190 mm: add treads, or fit it to 190 mm risers.' : 'Its risers are under 115 mm: take treads away, or fit it to 190 mm risers.'
   if (bad.has('riser')) return 'Its risers are under 115 mm: the climb is too small for a stair. Use a ramp, or start the stair lower.'
   if (bad.has('going')) return 'Its tread depth (going) is outside 240–355 mm. Change it to bring the stair into range.'
   return 'Comfortable stairs have 2 risers + going between 550 and 700 mm. Change the tread depth to bring it into range.'

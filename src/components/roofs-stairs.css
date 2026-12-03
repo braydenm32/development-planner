@@ -92,3 +92,42 @@ body:has(.app-shell.phone) .stair-rules li {
   opacity: 0.45;
   pointer-events: none;
 }
+
+/* The stair panel's tread counts: − n + (src/components/PlanSections.tsx). */
+.tread-count-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tread-count-steps button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.tread-count-steps button:disabled {
+  opacity: 0.4;
+}
+
+.tread-count-steps output {
+  min-width: 32px;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+body:has(.app-shell.phone) .tread-count-steps button {
+  width: 36px;
+  height: 36px;
+}
+
+.tread-set .link {
+  white-space: nowrap;
+}
