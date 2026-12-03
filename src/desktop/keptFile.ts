@@ -48,7 +48,7 @@ export interface FileFacts {
 }
 
 /** What a project file says about itself, or null when it isn't one. */
-export function fileFacts(bytes: Uint8Array): FileFacts | null {
+function fileFacts(bytes: Uint8Array): FileFacts | null {
   try {
     const f = JSON.parse(new TextDecoder().decode(bytes)) as { app?: unknown; projectId?: unknown; name?: unknown; savedAt?: unknown } | null
     if (!f || typeof f !== 'object' || f.app !== 'block-and-house-planner') return null

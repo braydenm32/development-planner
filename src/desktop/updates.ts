@@ -64,7 +64,7 @@ export function readReleases(releases: Release[], current: string, os: string): 
 }
 
 /** Ask GitHub for the published releases and read them. Throws when there's no connection or GitHub says no. */
-export async function checkForUpdates(current: string, os: string, get: typeof fetch = fetch): Promise<UpdateResult> {
+async function checkForUpdates(current: string, os: string, get: typeof fetch = fetch): Promise<UpdateResult> {
   const res = await get(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } })
   if (!res.ok) throw new Error(res.status === 403 || res.status === 429 ? 'GitHub is busy just now; try again in a few minutes' : `GitHub answered ${res.status}`)
   return readReleases((await res.json()) as Release[], current, os)

@@ -21,12 +21,12 @@ import { keepNow } from './keeper'
 import { exportsDir, folderLabel, projectsDir, setInfo, useDesktop } from './settings'
 
 /** Project files go in the projects folder; anything else in the exports folder. */
-export const isProjectFileName = (name: string): boolean => /\.project\.json$/i.test(name)
+const isProjectFileName = (name: string): boolean => /\.project\.json$/i.test(name)
 
 export const folderFor = (name: string): string => (isProjectFileName(name) ? projectsDir() : exportsDir())
 
 /** Save a file into its folder and say where, with Show in folder. Resolves to its path, or null if it couldn't be saved (the toast says why). */
-export async function saveToFolder(name: string, data: Uint8Array | string, opts: { quiet?: boolean } = {}): Promise<string | null> {
+async function saveToFolder(name: string, data: Uint8Array | string, opts: { quiet?: boolean } = {}): Promise<string | null> {
   const dir = folderFor(name)
   try {
     const path = await writeFile(dir, name, data)
@@ -50,14 +50,14 @@ const FILTERS: Record<PickMode, [string, string[]][]> = {
 }
 
 /** Pick a file with the computer's own picker and open it as the hidden input would. */
-export async function openFromDisk(mode: PickMode): Promise<void> {
+async function openFromDisk(mode: PickMode): Promise<void> {
   const path = await pickFile(mode === 'plan' ? 'Import a plan' : mode === 'survey' ? 'Choose the survey' : 'Open a project, survey or plan', FILTERS[mode], projectsDir())
   if (!path) return
   await openPath(path, mode)
 }
 
 /** Open a file on disk, by its path, as if it had been picked. */
-export async function openPath(path: string, mode: PickMode = 'any'): Promise<void> {
+async function openPath(path: string, mode: PickMode = 'any'): Promise<void> {
   try {
     const bytes = await readFile(path)
     handlePicked(new File([bytes as Uint8Array<ArrayBuffer>], baseName(path)), mode)
@@ -89,7 +89,7 @@ export async function openPathAsNew(path: string): Promise<void> {
 }
 
 /** The slicer to send prints to: the one chosen, or the first one found on this computer. */
-export async function slicerToUse(): Promise<Slicer | 'default' | null> {
+async function slicerToUse(): Promise<Slicer | 'default' | null> {
   const chosen = useDesktop.getState().slicer
   if (chosen) return chosen
   return (await findSlicers().catch(() => []))[0] ?? null
@@ -115,7 +115,7 @@ export async function sendToSlicer(file: { name: string; data: Uint8Array | stri
  * keeps its value, and the plan's last edit and the rest are saved without their short waits),
  * then the project's file in the projects folder, if it's due.
  */
-export async function beforeClosing(): Promise<void> {
+async function beforeClosing(): Promise<void> {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('pagehide'))
   await projectSync.flush().catch(() => undefined)
   await keepNow()
