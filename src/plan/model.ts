@@ -201,6 +201,13 @@ export interface Retain {
    * Missing (and in older plans) means the wall's own level.
    */
   pad?: string
+  /**
+   * The level ground beside it slopes (batters) back to the natural ground at its open edges. Missing
+   * (the default) leaves those edges as they are: the wall holds its step and nothing else is dug or
+   * filled; where the level ground meets the natural ground at a different level the step is flagged
+   * (an open edge, src/grading/implied.ts) until it's sloped here or a wall is drawn along it.
+   */
+  slopes?: boolean
 }
 
 /** Level ground beside a retaining wall when its width isn't set (m). */

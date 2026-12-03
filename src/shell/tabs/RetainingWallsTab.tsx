@@ -11,7 +11,7 @@ import { RETAINING_FREEBOARD } from '../../plan/retaining'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DemFlag } from '../../map/DemNotes'
 import { EarthworksSummary } from '../../grading/EarthworksSummary'
-import { addSuggestion, dismissWall } from '../../grading/actions'
+import { addSuggestion, dismissWall, slopeOpenEdge } from '../../grading/actions'
 import { AddAllWalls } from '../../grading/AddAllWalls'
 import { impliedWalls } from '../../grading/implied'
 import { ENGINEER_NOTE } from '../../grading/suggest'
@@ -105,6 +105,7 @@ function Walls({ d }: { d: Loaded }) {
             <FragmentRow label={of(counts.drawn.n, 'wall drawn', 'walls drawn')} value={m(counts.drawn.length)} />
             {counts.suggested.n > 0 && <FragmentRow label={of(counts.suggested.n, 'wall suggested', 'walls suggested')} value={m(counts.suggested.length)} />}
             {counts.implied.n > 0 && <FragmentRow label={of(counts.implied.n, 'wall the earthworks need', 'walls the earthworks need')} value={m(counts.implied.length)} />}
+            {counts.open.n > 0 && <FragmentRow label={of(counts.open.n, 'open edge flagged', 'open edges flagged')} value={m(counts.open.length)} />}
             {drawn.length > 0 && <FragmentRow label="Drawn walls hold back up to" value={retainedText(Math.max(...drawn.map(w => w.maxHeight)))} />}
             {drawn.length > 0 && <FragmentRow label="Drawn walls’ face, ground to ground" value={`${drawn.reduce((t, w) => t + w.faceArea, 0).toFixed(1)} m²`} strong />}
           </dl>
@@ -116,7 +117,7 @@ function Walls({ d }: { d: Loaded }) {
               {tall === 1 ? 'it needs' : 'they need'} a professional engineer’s certificate.
             </p>
           )}
-          <AddAllWalls list={rows.flatMap(r => (r.kind === 'drawn' ? [] : [r.suggestion]))} survey={d.survey} />
+          <AddAllWalls list={rows.flatMap(r => (r.kind === 'drawn' || r.suggestion.edge === 'open' ? [] : [r.suggestion]))} survey={d.survey} />
           <ul className="pick-list rw-list" ref={list} onPointerLeave={() => hoverWall(null)}>
             {rows.map(r => (r.kind === 'drawn' ? <DrawnRow key={r.id} r={r} d={d} split={split} phone={phone} names={names} /> : <SuggestedRow key={r.id} r={r} d={d} natural={natural} />))}
           </ul>
@@ -206,7 +207,8 @@ function SuggestedRow({ r, d, natural }: { r: Extract<WallRow, { kind: 'suggeste
   const eng = needsEngineer(r.height)
   // Its pieces round a corner said as lengths, not "returns" (NU-08), as Add's note says them.
   const returns = r.returns.length ? `${r.returns.map(x => ` + ${x.toFixed(1)} m`).join('')} round the corner${r.returns.length > 1 ? 's' : ''}` : ''
-  const tag = r.kind === 'implied' ? (s.step ? 'Step between floor levels' : 'Needed by the earthworks') : 'Suggested'
+  const open = s.edge === 'open'
+  const tag = r.kind === 'implied' ? (s.step ? 'Step between floor levels' : open ? 'Open edge' : 'Needed by the earthworks') : 'Suggested'
   return (
     <li className={`rw-suggested ${r.kind}`}>
       <div className="rw-suggested-body" onPointerEnter={() => hoverWall(null)}>
@@ -233,6 +235,11 @@ function SuggestedRow({ r, d, natural }: { r: Extract<WallRow, { kind: 'suggeste
         >
           Add wall
         </button>
+        {open && (
+          <button type="button" className="secondary" onClick={() => slopeOpenEdge(s)}>
+            Slope it
+          </button>
+        )}
         {r.kind === 'suggested' && (
           <button type="button" className="link" onClick={() => dismissWall(s, d.survey.origin)}>
             Dismiss

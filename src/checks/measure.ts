@@ -477,7 +477,9 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
   const whole = checked ? (checked.strips ? (checked as Earth) : ({ ...checked, strips: [] } as Earth)) : null
   // With the drives left out of these earthworks, their outlines still say where a wall can't be: across a drive.
   const full = earth && earth !== checked && earth.strips ? (earth as Earth) : null
-  const impliedList = full ? clipSuggestions(impliedWalls(survey, whole), { ...keepOutOf(full), house: [], drawn: [] }) : impliedWalls(survey, whole)
+  // An open edge (level ground beside a retaining wall, its slopes not asked for) is flagged, not a wall to check.
+  const built = impliedWalls(survey, whole).filter(w => w.edge !== 'open')
+  const impliedList = full ? clipSuggestions(built, { ...keepOutOf(full), house: [], drawn: [] }) : built
   // Named as Design › Ground › Retaining walls names them, as they'd be once added.
   const impliedMain = impliedList.map(s => suggestedWalls(plan, s, survey.origin).reduce<Wall | null>((a, b) => (!a || wallLength(b) > wallLength(a) ? b : a), null))
   const impliedNames = impliedList.length ? retainingNames({ ...plan, walls: [...plan.walls, ...impliedMain.filter((w): w is Wall => !!w)] }, survey) : new Map<string, string>()

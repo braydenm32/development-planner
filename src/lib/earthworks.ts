@@ -701,6 +701,20 @@ export interface GroundSource {
 }
 
 /**
+ * Whether a platform is level at node k and holds the ground there, so the platforms that give way to
+ * it are left out. One that only cuts (the gap under a floor on piers) or only fills holds nothing
+ * where the natural ground is already on its right side: it leaves the ground alone there, and so
+ * mustn't push the others out either (a framed upper floor hid a bench's batter under its overhang).
+ */
+export function holdsGroundAt(prep: PreparedEarthworks, p: PreparedPlatform, k: number, shift = 0): boolean {
+  if (p.dist[k] !== 0) return false
+  if (p.fill && p.cut) return true
+  const g = prep.natural.z[k]
+  const level = p.levels && p.follow ? p.levels[k] + shift * p.follow[k] : p.fixed ? p.level : p.level + shift
+  return p.fill ? g < level : g > level
+}
+
+/**
  * Finished level at node k with every platform (except fixed ones) raised by `shift`, and
  * without the ramps if `noRamps`. With `why`, also what set it there (see GroundSource).
  */
@@ -715,7 +729,7 @@ function designAt(prep: PreparedEarthworks, k: number, shift: number, noRamps = 
   // softest (a driveway) is level, it alone sets the ground: it is built to its own levels, and
   // the batters of the pad and benches stop at its edge.
   let firmest = Infinity
-  if (prep.anySoft) for (const p of prep.platforms) if (p.dist[k] === 0 && !(noRamps && p.isRamp)) firmest = Math.min(firmest, p.rank)
+  if (prep.anySoft) for (const p of prep.platforms) if (p.rank < firmest && !(noRamps && p.isRamp) && holdsGroundAt(prep, p, k, shift)) firmest = p.rank
   let cutBy = -1
   let fillBy = -1
   // Where one building pad is level the other pads stop at its edge: the step between them is

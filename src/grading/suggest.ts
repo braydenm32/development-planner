@@ -13,7 +13,7 @@
 // Neighbouring edge nodes with the same finding are joined into one straight wall along the edge.
 
 import { needsEngineer } from '../checks/engineer'
-import { crosses, type Barrier, type PreparedEarthworks, type PreparedPlatform } from '../lib/earthworks'
+import { crosses, holdsGroundAt, type Barrier, type PreparedEarthworks, type PreparedPlatform } from '../lib/earthworks'
 import { pathLength, pointInPolygon, segmentDistance, signedArea, type Vec2 } from '../lib/geom'
 import { bearingName } from '../lib/terrain'
 
@@ -152,8 +152,12 @@ export interface WallSuggestion {
   engineer: boolean
   /** An implied wall that is the step between two of the house's pads (a split level), whatever the slopes are set to. */
   step?: true
-  /** A wall a thing's edge choice makes (src/plan/edges.ts): Walls all round, or Walls where needed. */
-  edge?: 'walls' | 'auto'
+  /**
+   * A wall a thing's edge choice makes (src/plan/edges.ts): Walls all round, or Walls where needed.
+   * 'open': the edge of the level ground beside a retaining wall whose slopes weren't asked for
+   * (Retain.slopes): flagged, not counted or priced.
+   */
+  edge?: 'walls' | 'auto' | 'open'
 }
 
 /** A suggestion already turned down: a point on its line and its direction (degrees, 0 to 180), in the survey's local frame. */
@@ -190,6 +194,11 @@ export interface SuggestInput {
    * house's own walls and footings, so it isn't an implied wall; only edges outside the house are.
    */
   house?: Vec2[][]
+  /**
+   * Outlines of floors framed over the ground (on piers): an edge along one stands on its footings,
+   * but one under it is open ground, not held by the house.
+   */
+  framed?: Vec2[][]
 }
 
 /** A vertical edge this close to the house's outline is the house's own wall (m). */
@@ -282,7 +291,7 @@ export function suggestWalls(inp: SuggestInput): WallSuggestion[] {
         }
       }
       // Not where it gives way to firmer levelled ground (a painted area under the house pad).
-      if (!edge || prep.platforms.some(q => q !== P && q.rank < P.rank && q.dist[k] === 0)) continue
+      if (!edge || prep.platforms.some(q => q !== P && q.rank < P.rank && holdsGroundAt(prep, q, k))) continue
       // Outward: away from the middle of the area's own nodes nearby.
       let sx = 0
       let sy = 0
@@ -312,7 +321,8 @@ export function suggestWalls(inp: SuggestInput): WallSuggestion[] {
       if (wall < MIN_WALL_HEIGHT) continue
       // No batter: a vertical edge, which is a wall whatever else is near it.
       if (batter <= 0) {
-        if (inp.house?.some(r => pointInPolygon(pos[0], pos[1], r) || segmentsOf([...r, r[0]]).some(([a, b]) => segmentDistance(pos, a, b) < HOUSE_HOLDS))) continue
+        const along = (r: Vec2[]) => segmentsOf([...r, r[0]]).some(([a, b]) => segmentDistance(pos, a, b) < HOUSE_HOLDS)
+        if (inp.house?.some(r => pointInPolygon(pos[0], pos[1], r) || along(r)) || inp.framed?.some(along)) continue
         hits.push({ k, i, j, pos, n, kind, wall, height: wall, width: 0, rule: 'implied' })
         continue
       }

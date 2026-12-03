@@ -19,7 +19,7 @@ import { showToast } from '../safety/store'
 import { areaLabelAt, areaName, areaOutline, paintedAt, paintPlan, strokeCells } from './model'
 import { onGroundTabs, useParts, type GroundPart } from '../shell/parts'
 import { BRUSH_KEY, beginBrush, isGroundTab, isWallsTab, onCutFill, setBrushLevel, stepBrushRadius, stopBrush, stopLevelPick, useBrush } from './store'
-import { addSuggestion, dismissWall } from './actions'
+import { addSuggestion, dismissWall, slopeOpenEdge } from './actions'
 import { Suggested } from './SuggestedWall'
 import { placeTags } from './tags'
 import { useCovers } from '../phone/covers'
@@ -267,7 +267,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
             return [
               ...suggestions.map((s, n) => <path key={`l${n}`} className={`grade-suggest-line${s.rule === 'implied' ? ' implied' : ''}`} d={`M${s.path.map(p => scr(p).map(v => v.toFixed(1)).join(' ')).join('L')}`} />),
               ...suggestions.map((s, n) => (
-                <Suggested key={s.key} n={n + 1} s={s} at={at[n]} readOnly={viewOnly} onAdd={() => addSuggestion(s, survey, terrain.grid)} onDismiss={() => dismissWall(s, o)} />
+                <Suggested key={s.key} n={n + 1} s={s} at={at[n]} readOnly={viewOnly} onAdd={() => addSuggestion(s, survey, terrain.grid)} onDismiss={() => dismissWall(s, o)} onSlope={() => slopeOpenEdge(s)} />
               )),
             ]
           })()}

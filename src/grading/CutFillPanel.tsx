@@ -91,7 +91,7 @@ export function CutFillPanel({ plan: live, survey, terrain, earth }: Props) {
           </button>
         </p>
       )}
-      <AddAllWalls list={[...suggestions, ...implied]} survey={survey} />
+      <AddAllWalls list={[...suggestions, ...implied.filter(w => w.edge !== 'open')]} survey={survey} />
       <Fold id="how" title="How this works">
         <HowItWorks />
       </Fold>

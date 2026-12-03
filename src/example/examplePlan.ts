@@ -97,7 +97,7 @@ const walls: Wall[] = [
     thickness: 0.2,
     kind: 'retaining',
     // Looking from its start (south) to its end (north), the bedroom level is on the left.
-    retain: { high: 'left', highLevel: BEDROOM_PAD, highBench: STEP_X - 0.1 - (X_WEST - EXT / 2), lowLevel: 'pad', lowBench: 0.5 },
+    retain: { high: 'left', highLevel: BEDROOM_PAD, highBench: STEP_X - 0.1 - (X_WEST - EXT / 2), lowLevel: 'pad', lowBench: 0.5, slopes: true },
   },
 ]
 

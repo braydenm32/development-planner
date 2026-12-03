@@ -17,7 +17,8 @@ import type { Earth } from '../plan/useEarthworks'
 import { needsEngineer } from '../checks/engineer'
 import { proposedWallThickness, SLEEPER_WALL_THICKNESS } from '../plan/builderDefaults'
 import type { WallSuggestion } from './suggest'
-import { clipSuggestions, keepOutOf, planImpliedWalls, stepWalls } from './walls'
+import { asOpenEdge, clipSuggestions, keepOutOf, planImpliedWalls, stepWalls } from './walls'
+import { BENCH_PREFIX } from '../plan/platforms'
 
 /** The plan's implied walls: the steps between the house's pads, and the vertical edges its earthworks leave. */
 export function impliedWalls(survey: Pick<Survey, 'boundary'>, earth: Earth | null): WallSuggestion[] {
@@ -32,7 +33,7 @@ export function impliedWalls(survey: Pick<Survey, 'boundary'>, earth: Earth | nu
   const walled = new Set(earth.prep.platforms.filter(p => p.wallCut || p.wallFill).map(p => p.id))
   const vertical = planImpliedWalls(survey, earth)
     .filter(s => s.rule === 'implied')
-    .map(s => (walled.has(s.source) ? { ...s, edge: 'walls' as const } : s))
+    .map(s => (s.source.startsWith(BENCH_PREFIX) ? asOpenEdge(s) : walled.has(s.source) ? { ...s, edge: 'walls' as const } : s))
   return [...steps, ...vertical, ...auto]
 }
 
@@ -52,7 +53,9 @@ export interface ImpliedTotals {
 }
 
 /** The implied walls together, or null when there are none. */
-export function impliedTotals(walls: WallSuggestion[]): ImpliedTotals | null {
+export function impliedTotals(all: WallSuggestion[]): ImpliedTotals | null {
+  // An open edge is flagged, not built: it isn't counted or priced until it's sloped or walled.
+  const walls = all.filter(w => w.edge !== 'open')
   if (!walls.length) return null
   return {
     count: walls.length,

@@ -11,6 +11,7 @@ import { showToast } from '../safety/store'
 import type { WallSuggestion } from './suggest'
 import { addSuggestedWall, dismissSuggestion } from './walls'
 import { joinNewWalls } from '../plan/retainJoin'
+import { BENCH_PREFIX } from '../plan/platforms'
 
 /**
  * What the toast says once a suggestion's walls are in: their height measured on the finished ground
@@ -96,4 +97,30 @@ export function addAllSuggestions(list: WallSuggestion[], survey: Pick<Survey, '
       if (usePlan.getState().plan === after) usePlan.getState().undo()
     },
   })
+}
+
+/** The retaining wall whose level ground an open edge is the edge of (its id), from the edge's source. */
+export const openEdgeWall = (s: Pick<WallSuggestion, 'source'>): string | null => {
+  if (!s.source.startsWith(BENCH_PREFIX)) return null
+  const rest = s.source.slice(BENCH_PREFIX.length)
+  const i = rest.lastIndexOf(':')
+  return i > 0 ? rest.slice(0, i) : null
+}
+
+/** The plan with a retaining wall's level ground sloped back to the natural ground at its open edges (or not). */
+export function withWallSlopes(plan: Plan, wallId: string, slopes: boolean): Plan {
+  return {
+    ...plan,
+    walls: plan.walls.map(w => {
+      if (w.id !== wallId || !w.retain) return w
+      const { slopes: _, ...rest } = w.retain
+      return { ...w, retain: slopes ? { ...rest, slopes: true } : rest }
+    }),
+  }
+}
+
+/** Slope an open edge: its wall's level ground batters back to the natural ground (Retain.slopes). */
+export function slopeOpenEdge(s: Pick<WallSuggestion, 'source'>) {
+  const id = openEdgeWall(s)
+  if (id) usePlan.getState().commit(p => withWallSlopes(p, id, true))
 }

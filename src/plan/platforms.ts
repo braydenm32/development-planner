@@ -125,6 +125,9 @@ export function retainingBenches(plan: Plan, origin: Vec2): Platform[] {
         // The house pad wins where they meet; a bench at the pad follows the floor when it's balanced.
         soft: true,
         fixed: level !== 'pad',
+        // A wall only holds its own step: the level ground beside it stops in a flagged open edge
+        // until its slopes are asked for, so nothing past it is dug or filled unasked.
+        ...(r.slopes ? {} : { walled: 'both' as const }),
       })
     }
   }
