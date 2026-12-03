@@ -514,7 +514,7 @@ export async function swapPlan(build: (open: Plan) => { records: Record<string, 
 }
 
 /** Records of any project, for the delete review and the project-file download. */
-const readProject = (id: string) => store.read(id)
+export const readProject = (id: string) => store.read(id)
 
 /**
  * Replace the current project's survey (an import, or a layer role change). `previous`, when
