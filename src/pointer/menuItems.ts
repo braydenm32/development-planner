@@ -88,6 +88,7 @@ export function menuItems({ plan, sels, tool, at }: MenuScene): MenuItem[] {
     if (!o) return []
     // As its card does: a sliding door has nothing to flip, and a pair of doors is hinged at both sides.
     const style = openingStyle(o)
+    if (o.kind === 'door' && style === 'pocket') own.push({ id: 'flip-hinge', label: 'Flip pocket side', run: () => st.commit(p => updateOpening(p, o.id, { flipHinge: !o.flipHinge })) })
     if (o.kind === 'door' && !slidesInWall(style)) {
       if (style !== 'double') own.push({ id: 'flip-hinge', label: 'Flip hinge', run: () => st.commit(p => updateOpening(p, o.id, { flipHinge: !o.flipHinge })) })
       own.push({ id: 'flip-swing', label: 'Flip swing', run: () => st.commit(p => updateOpening(p, o.id, { flipSwing: !o.flipSwing })) })

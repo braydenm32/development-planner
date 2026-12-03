@@ -87,6 +87,17 @@ export function openingMarks(o: Pick<ElevationOpening, 'kind' | 'style' | 'hinge
     inner(mx, x1, y0, y1)
     swing(x0, mx, y0, y1, 'l')
     swing(mx, x1, y0, y1, 'r')
+  } else if (style === 'pocket' || style === 'pocket-double') {
+    // A pocket door: its leaf (or pair), and an arrow the way each slides into the wall.
+    inner(x0, x1, y0, y1)
+    if (style === 'pocket-double') {
+      line('detail', [mx, y0 + f], [mx, y1 - f])
+      arrow([mx - w * 0.08, my], [x0 + w * 0.06, my])
+      arrow([mx + w * 0.08, my], [x1 - w * 0.06, my])
+    } else {
+      // Its hinge side is the side its pocket is on.
+      arrow(left ? [x1 - w * 0.15, my] : [x0 + w * 0.15, my], left ? [x0 + w * 0.1, my] : [x1 - w * 0.1, my])
+    }
   } else if (style === 'sliding') {
     inner(x0, x1, y0, y1)
     line('detail', [mx, y0 + f], [mx, y1 - f])

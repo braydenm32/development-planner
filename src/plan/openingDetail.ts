@@ -10,7 +10,7 @@
 
 import type { Vec2 } from '../lib/geom'
 import type { Opening } from './model'
-import { openingStyle, stackerPanels } from './openingStyles'
+import { openingStyle, pocketLeaves, stackerPanels } from './openingStyles'
 
 /** What a piece is, which decides its material and its mesh's name. */
 export type DetailPart = 'frame' | 'leaf' | 'glass' | 'track' | 'sill' | 'rib'
@@ -126,6 +126,12 @@ export function openingDetail(o: Pick<Opening, 'kind' | 'style' | 'width' | 'sil
   const zb = z0 + 0.01
   if (style === 'hinged') {
     add(box('leaf', s0, s1, -LEAF / 2, LEAF / 2, zb, head))
+  } else if (pocketLeaves(style)) {
+    // A pocket door shut: its leaf (or a pair meeting in the middle), sliding into the wall beside it.
+    const n = pocketLeaves(style)
+    const mid = w / 2
+    if (n === 2) add(box('leaf', s0, mid, -LEAF / 2, LEAF / 2, zb, head), box('leaf', mid, s1, -LEAF / 2, LEAF / 2, zb, head))
+    else add(box('leaf', s0, s1, -LEAF / 2, LEAF / 2, zb, head))
   } else if (style === 'double') {
     // French doors: two glazed leaves meeting in the middle.
     const mid = w / 2

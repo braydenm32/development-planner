@@ -133,7 +133,8 @@ function windows(ctx: BuildContext, list: WindowCount[]): Component[] | null {
 
 function internalDoors(ctx: BuildContext, list: DoorCount[]): Component[] {
   const hinged = list.filter(d => d.style === 'hinged').length
-  const sliders = list.filter(d => d.style === 'sliding').length
+  // A sliding door inside the house is a cavity slider, as a pocket door is; a pair of pocket doors is two.
+  const sliders = list.filter(d => d.style === 'sliding' || d.style === 'pocket').length + 2 * list.filter(d => d.style === 'pocket-double').length
   const pairs = list.filter(d => d.style === 'double').length
   const bifolds = list.filter(d => d.style === 'bifold').length
   const leaves = hinged + sliders + 2 * pairs
