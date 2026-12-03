@@ -54,7 +54,7 @@ useBestSpot.subscribe(s => {
 })
 
 /** True north as the sun takes it: from the map fit while the block is placed (src/sun/location.ts). */
-export const spotNorth = (plan: Plan) => locationOf(plan).trueNorth ?? 0
+const spotNorth = (plan: Plan) => locationOf(plan).trueNorth ?? 0
 
 /** What a search was worked out for (spotKey). */
 export interface SpotKey {

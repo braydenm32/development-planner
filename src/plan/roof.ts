@@ -100,7 +100,7 @@ export const hasLowSide = (roof: Pick<Roof, 'type' | 'fall'>) => roof.type === '
 export const hasRoofMarkers = (roof: Pick<Roof, 'type' | 'fall'>) => roof.type === 'gable' || roof.type === 'dutch' || hasLowSide(roof)
 
 /** Whether a roof meets a storey on any side, so it has no overhang there. */
-export const meetsStorey = (roof: Pick<Roof, 'sides'>) => !!roof.sides?.some(s => s === 'wall' || s === 'gutter')
+const meetsStorey = (roof: Pick<Roof, 'sides'>) => !!roof.sides?.some(s => s === 'wall' || s === 'gutter')
 
 /** Outer outlines (outside face of the walls) of the buildings on one level, counter-clockwise. */
 export function levelOutlines(walls: Wall[]): Vec2[][] {
@@ -155,7 +155,7 @@ export function toggleGable(gables: boolean[], n: number, m: number): { gables: 
 export const MAX_FALL = 10
 
 /** A flat roof's fall as a slope (rise over run); 0 for one that's dead level, as flat roofs were drawn before falls. */
-export const fallTan = (roof: Pick<Roof, 'type' | 'fall'>) =>
+const fallTan = (roof: Pick<Roof, 'type' | 'fall'>) =>
   roof.type === 'flat' && typeof roof.fall === 'number' && Number.isFinite(roof.fall) && roof.fall > 0 ? Math.tan((Math.min(roof.fall, MAX_FALL) * Math.PI) / 180) : 0
 
 /** "1 in 57": a fall in degrees as people say it. */
@@ -171,7 +171,7 @@ export function slopeAsDegrees(typed: string): string {
 const pitchTan = (pitch: number) => Math.tan((Math.min(Math.max(pitch, 1), 75) * Math.PI) / 180)
 
 /** How far a sloping roof's surface drops from the wall line to the outer edge of its overhang (m). */
-export const eaveDrop = (roof: Pick<Roof, 'type' | 'pitch' | 'overhang'>) => (roof.type === 'flat' ? 0 : Math.max(0, roof.overhang) * pitchTan(roof.pitch))
+const eaveDrop = (roof: Pick<Roof, 'type' | 'pitch' | 'overhang'>) => (roof.type === 'flat' ? 0 : Math.max(0, roof.overhang) * pitchTan(roof.pitch))
 
 /**
  * How far the roof's surface sits above its usual height over the wall line: its own `plateLift`,

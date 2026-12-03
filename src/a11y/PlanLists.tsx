@@ -23,7 +23,7 @@ import { focusLost, rowFocusAfter } from './rowFocus'
 const toSelectionPanel = () => focusSoon('.inspector input:not([type="hidden"])', '.inspector select', '.inspector button:not(.inspector-close)')
 
 /** A list of things on the plan: each row picks its item and frames it, as Rooms & areas' rows do. */
-export function PickRows({ rows, level, label, empty }: { rows: PlanRow[]; level: string; label: string; empty: string }) {
+function PickRows({ rows, level, label, empty }: { rows: PlanRow[]; level: string; label: string; empty: string }) {
   const selection = usePlan(s => s.selection)
   const anchor = useRowFocus(rows, selection)
   if (!rows.length)

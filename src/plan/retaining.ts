@@ -21,7 +21,7 @@ export const engineerNote = (h: number) =>
   `Holds back ${h.toFixed(2)} m. Under the NSW Housing Code a wall holding back over ${ENGINEER_TEXT} needs a professional engineer's certificate. Check with your council or certifier; this isn't legal advice.`
 
 /** A house further than this from a retaining wall isn't next to it (m). */
-export const HOUSE_REACH = 8
+const HOUSE_REACH = 8
 
 export type Side = 'left' | 'right'
 export const otherSide = (s: Side): Side => (s === 'left' ? 'right' : 'left')
@@ -300,7 +300,7 @@ export function nearestPadLevel(plan: Plan, w: Pick<Wall, 'a' | 'b' | 'level'>):
 }
 
 /** How far a wall comes to each part of the house on the ground (m, 0 where it's inside it), lowest level first. */
-export function padLevelDistances(plan: Plan, w: Pick<Wall, 'a' | 'b'>): Map<string, number> {
+function padLevelDistances(plan: Plan, w: Pick<Wall, 'a' | 'b'>): Map<string, number> {
   const levels = padLevels(plan)
   const far = (id: string) => {
     const rings = buildingOutline(planarFaces(plan.walls.filter(x => x.level === id && !isRetaining(x)))).outlines

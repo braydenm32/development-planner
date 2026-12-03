@@ -40,16 +40,16 @@ export interface LevelMark {
 }
 
 /** Pier spacing under framed floors and decks (m), as the 3D view draws them. */
-export const PIER_SPACING = 1.8
+const PIER_SPACING = 1.8
 
 /** A direction in the house frame turned onto the site (x east, y north). */
-export function onSite(v: Vec2, rotation: number): Vec2 {
+function onSite(v: Vec2, rotation: number): Vec2 {
   const t = (rotation * Math.PI) / 180
   return [v[0] * Math.cos(t) - v[1] * Math.sin(t), v[0] * Math.sin(t) + v[1] * Math.cos(t)]
 }
 
 /** Compass bearing (degrees clockwise from north) of a direction in the house frame. */
-export function bearingOf(v: Vec2, rotation: number): number {
+function bearingOf(v: Vec2, rotation: number): number {
   const s = onSite(v, rotation)
   return ((Math.atan2(s[0], s[1]) * 180) / Math.PI + 360) % 360
 }

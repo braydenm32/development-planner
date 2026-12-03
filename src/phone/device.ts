@@ -20,7 +20,7 @@ export const PHONE_QUERY = `(max-width: 760px), (pointer: coarse) and (max-width
 export const isPhoneLayout = (width: number, coarse: boolean) => width <= 760 || (coarse && width <= TOUCH_MAX_W)
 
 /** A phone turned sideways: the screen is short, so sheets go to the side and the numbers to one line. */
-export const SIDEWAYS_QUERY = '(orientation: landscape) and (max-height: 500px)'
+const SIDEWAYS_QUERY = '(orientation: landscape) and (max-height: 500px)'
 
 const PHONE = watchMedia(PHONE_QUERY)
 const SIDEWAYS = watchMedia(SIDEWAYS_QUERY)

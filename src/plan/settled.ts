@@ -71,12 +71,12 @@ usePlan.subscribe(s => {
 })
 
 /** How far a drag has to carry a wall, an area or a piece before the numbers catch up mid-drag (m). */
-export const DRAG_STEP = 1
+const DRAG_STEP = 1
 
 const far = (p: Vec2, q: Vec2) => Math.hypot(p[0] - q[0], p[1] - q[1]) >= DRAG_STEP
 
 /** Has anything been added, taken away or moved DRAG_STEP or more between two plans? Openings, rooms and the rest sliding along don't count. */
-export function movedFar(from: Plan, to: Plan): boolean {
+function movedFar(from: Plan, to: Plan): boolean {
   const list = <T extends { id: string }>(a: T[], b: T[], moved: (x: T, y: T) => boolean) => {
     if (a === b) return false
     if (a.length !== b.length) return true

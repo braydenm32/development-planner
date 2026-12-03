@@ -36,7 +36,7 @@ export { isGarageRoom, WET_ROOMS, wetRoomOf, type WetRoom }
  * Outside walls this thick or more are masonry (the Wall tool's "External (masonry, 300 mm)"):
  * priced as masonry whatever Materials picks for the rest of the house (m).
  */
-export const MASONRY_MIN_THICKNESS = 0.295
+const MASONRY_MIN_THICKNESS = 0.295
 
 /** An outside wall drawn as masonry. */
 export const isMasonryWall = (w: Pick<Wall, 'kind' | 'thickness'>) => w.kind === 'external' && w.thickness >= MASONRY_MIN_THICKNESS
@@ -356,7 +356,7 @@ function groundFloors(plan: Plan, levels: ReturnType<typeof levelSummaries>): No
 export const BALUSTRADE_OVER = 1
 
 /** Steps between floor levels smaller than this aren't priced as a wall (m). */
-export const STEP_WALL_LEAST = 0.2
+const STEP_WALL_LEAST = 0.2
 
 /** A retaining wall this close to the step between two levels (beyond its own half thickness) is drawn along it (m). */
 const STEP_WALL_NEAR = 0.5

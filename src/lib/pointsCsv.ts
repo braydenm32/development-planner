@@ -208,7 +208,7 @@ function columnsAreNumbers(body: string[][], roles: ColumnRole[], delimiter: str
 }
 
 /** Points and boundary from a table once each column's role is known. Throws a plain message. */
-export function pointsFromTable(table: PointsTable, roles: ColumnRole[]): SurveyPoints {
+function pointsFromTable(table: PointsTable, roles: ColumnRole[]): SurveyPoints {
   const col = (r: ColumnRole) => roles.indexOf(r)
   const [ce, cn, cz, cc] = [col('e'), col('n'), col('rl'), col('code')]
   if (ce < 0 || cn < 0 || cz < 0) throw new Error('Pick an easting, a northing and an RL column.')

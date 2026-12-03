@@ -30,11 +30,11 @@ export interface HouseMove {
 }
 
 /** How near the house's outside an outdoor thing's edge has to come to touch it (m), as an area drawn against it does. */
-export const TOUCH_HOUSE = 0.3
+const TOUCH_HOUSE = 0.3
 /** How near two outdoor things have to come to touch (m). */
-export const TOUCH_THING = 0.15
+const TOUCH_THING = 0.15
 /** A driveway shorter than this (m) after a move is too short to be one. */
-export const MIN_DRIVE = 1
+const MIN_DRIVE = 1
 /** A driveway running this much further into the house (m²) than it did is running through it. */
 const INTO_HOUSE = 0.5
 

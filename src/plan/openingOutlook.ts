@@ -24,7 +24,7 @@ const PAST = 0.2
 const SLACK = 0.05
 
 /** Whether the opening lets light through: a window, or a glass door. */
-export const seesOut = (o: Opening): boolean => o.kind === 'window' || isGlassDoor(o)
+const seesOut = (o: Opening): boolean => o.kind === 'window' || isGlassDoor(o)
 
 /** Points just past each face of the wall along the opening's width, by side (+1 left of the wall, -1 right). */
 function besideOpening(w: Wall, o: Opening): { side: 1 | -1; pts: Vec2[] }[] {

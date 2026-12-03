@@ -63,7 +63,7 @@ export function withEdge(plan: Plan, id: string, choice: EdgeChoice): Plan {
 }
 
 /** A platform's vertical edges for its choice (lib/earthworks Platform.walled). */
-export function walledFor(choice: EdgeChoice): Platform['walled'] {
+function walledFor(choice: EdgeChoice): Platform['walled'] {
   return choice === 'walls' ? 'both' : choice === 'cut-walls' ? 'cut' : choice === 'fill-walls' ? 'fill' : undefined
 }
 

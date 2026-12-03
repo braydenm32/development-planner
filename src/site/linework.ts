@@ -46,7 +46,7 @@ const dist = (a: Vec2, b: Vec2) => Math.hypot(a[0] - b[0], a[1] - b[1])
 const polyLength = (pts: Vec2[], closed: boolean) => pathLength(pts) + (closed && pts.length > 2 ? dist(pts[pts.length - 1], pts[0]) : 0)
 
 /** Join strokes of one style that meet end to end into longer chains, breaking at forks. */
-export function chainPaths(paths: VPath[], tol = 0.05): Chain[] {
+function chainPaths(paths: VPath[], tol = 0.05): Chain[] {
   const out: Chain[] = []
   const byStyle = new Map<string, VPath[]>()
   for (const p of paths) {
@@ -120,7 +120,7 @@ export function chainPaths(paths: VPath[], tol = 0.05): Chain[] {
 
 
 /** A closed chain that is round enough to be a circle (a tree trunk, a manhole). */
-export function asCircle(ch: Chain): Circle | null {
+function asCircle(ch: Chain): Circle | null {
   if (!ch.closed || ch.pts.length < 8) return null
   const n = ch.pts.length
   const c: Vec2 = [ch.pts.reduce((s, p) => s + p[0], 0) / n, ch.pts.reduce((s, p) => s + p[1], 0) / n]
@@ -135,7 +135,7 @@ export function asCircle(ch: Chain): Circle | null {
  * Straight lines drawn as dashes: short straight strokes lying on one line with regular
  * gaps between them, joined into one run per line.
  */
-export function findDashedRuns(chains: Chain[], maxDash = 12): DashedRun[] {
+function findDashedRuns(chains: Chain[], maxDash = 12): DashedRun[] {
   interface Piece {
     a: Vec2
     b: Vec2

@@ -9,7 +9,7 @@ import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 
 /** The pieces that can go in the ground, as the catalogue has them, in the order they're offered. */
-export const GROUND_PIECES = ['pool', 'tank'] as const
+const GROUND_PIECES = ['pool', 'tank'] as const
 
 /** What a piece in or on the ground digs and fills, its own share of the whole (m³), or null when it moves no earth. */
 export function pieceVolumes(earth: Earth | null, f: Pick<Furniture, 'id'>): { cut: number; fill: number } | null {

@@ -323,7 +323,7 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
 }
 
 /** What the Floor and Estimate chips say while the outside walls have a gap. */
-export const OUTLINE_OPEN = 'Outline not closed'
+const OUTLINE_OPEN = 'Outline not closed'
 const OUTLINE_OPEN_WHY = 'The outside walls don’t join up all the way round, so there is no floor to measure or price yet. Close the gap and the floor area and the estimate come back.'
 
 /** Floor, with no area to give: the walls don't close. It goes to the plan, where the gap is. */
@@ -405,7 +405,7 @@ function VerdictChip({ verdict, route, readOnly }: { verdict: ChecksHeadline; ro
 }
 
 /** The checks: a warning chip when something fails or needs checking, otherwise a quiet label (the strip is crowded on a phone). */
-export function ChecksChip({ checks: { pathway, council, counts }, shown, route, readOnly = false }: { checks: { pathway: Pathway; council: Council | null; counts: CheckCounts }; shown?: string; route: AppRoute; readOnly?: boolean }) {
+function ChecksChip({ checks: { pathway, council, counts }, shown, route, readOnly = false }: { checks: { pathway: Pathway; council: Council | null; counts: CheckCounts }; shown?: string; route: AppRoute; readOnly?: boolean }) {
   const name = checksName(pathway === 'cdc' ? 'CDC' : 'DA')
   const term = pathway === 'cdc' ? 'cdc' : 'da'
   const go = () => navigate({ kind: 'app', area: 'review', tab: 'checks', view: route.view, level: route.level, sel: route.sel })

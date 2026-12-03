@@ -125,7 +125,7 @@ export const INSIDE_COLOURS: Swatch[] = [
 const HEX = /^#[0-9a-f]{6}$/
 
 /** A colour as the finishes keep it: lower-case #rrggbb, or undefined when it isn't one. */
-export function hexOf(v: unknown): string | undefined {
+function hexOf(v: unknown): string | undefined {
   if (typeof v !== 'string') return undefined
   const s = v.trim().toLowerCase()
   return HEX.test(s) ? s : undefined
@@ -287,7 +287,7 @@ export interface Band {
   key: string
 }
 
-export const ownColour = (walls: WallFinish) => WALL_FINISHES.find(x => x.id === walls)!.colour
+const ownColour = (walls: WallFinish) => WALL_FINISHES.find(x => x.id === walls)!.colour
 
 export function band(p: FinishPick): Band {
   const colour = p.colour ?? ownColour(p.walls)
@@ -306,7 +306,7 @@ export function houseLower(f: Finishes | undefined): FinishPick | undefined {
 }
 
 /** A split height kept inside a wall of `height` (m), leaving MIN_BAND of each finish. */
-export const clampSplit = (at: number, height: number) => Math.min(Math.max(at, MIN_BAND), height - MIN_BAND)
+const clampSplit = (at: number, height: number) => Math.min(Math.max(at, MIN_BAND), height - MIN_BAND)
 
 /**
  * What an outside wall `height` metres high is finished in: its own setting, else the house's

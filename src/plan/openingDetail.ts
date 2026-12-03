@@ -24,7 +24,7 @@ export interface DetailSolid {
 }
 
 /** How wide a frame member is on the face (m). */
-export const FRAME = 0.05
+const FRAME = 0.05
 /** How deep a frame is across the wall, at most (m). */
 const FRAME_DEPTH = 0.1
 /** A door leaf's thickness (m). */

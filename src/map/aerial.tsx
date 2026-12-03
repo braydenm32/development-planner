@@ -23,10 +23,10 @@ export interface AerialTile {
 }
 
 /** A zoom with about one photo pixel per screen pixel or finer, within what the service has. */
-export const zoomFor = (pxPerMetre: number) => (pxPerMetre > 5 ? 20 : pxPerMetre > 2.5 ? 19 : 18)
+const zoomFor = (pxPerMetre: number) => (pxPerMetre > 5 ? 20 : pxPerMetre > 2.5 ? 19 : 18)
 
 /** The tiles that cover the lot and some ground around it, each laid on the survey grid. */
-export function aerialTiles(place: MapPlace, z: number): AerialTile[] {
+function aerialTiles(place: MapPlace, z: number): AerialTile[] {
   const mga = place.lot.ring.map(p => toMga(p, place.zone))
   const xs = mga.map(p => p[0])
   const ys = mga.map(p => p[1])
@@ -51,7 +51,7 @@ export function aerialTiles(place: MapPlace, z: number): AerialTile[] {
 }
 
 /** The lot's lines from the cadastre, in survey grid coordinates. */
-export const lotOnGrid = (place: MapPlace): Vec2[] => place.lot.ring.map(p => mgaToGrid(place.fit, toMga(p, place.zone)))
+const lotOnGrid = (place: MapPlace): Vec2[] => place.lot.ring.map(p => mgaToGrid(place.fit, toMga(p, place.zone)))
 
 /** Under the plan: the photo, then the lot's lines. `worldToScreen` maps the survey grid to screen pixels. */
 export function useAerialLayer(worldToScreen: Affine, pxPerMetre: number) {

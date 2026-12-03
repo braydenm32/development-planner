@@ -18,14 +18,14 @@ export interface SurveyPoints {
   notes: string[]
 }
 
-export const POINTS_LAYER = 'SURVEY_POINTS'
-export const BOUNDARY_LAYER = 'LOT_BOUNDARY'
+const POINTS_LAYER = 'SURVEY_POINTS'
+const BOUNDARY_LAYER = 'LOT_BOUNDARY'
 
 const r3 = (v: number) => String(Math.round(v * 1000) / 1000)
 const pairs = (...items: (string | number)[]) => items.map(String).join('\n')
 
 /** Needs at least this many points to make a ground. */
-export const MIN_POINTS = 3
+const MIN_POINTS = 3
 
 /** A survey record from points and boundaries. Throws a plain message when there is too little to make ground. */
 export function surveyFromPoints(fileName: string, data: SurveyPoints): SavedProject {

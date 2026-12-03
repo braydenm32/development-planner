@@ -21,7 +21,7 @@ export interface LegacySource {
   clear(): Promise<void>
 }
 
-export const LEGACY_KEYS = { survey: 'project-v1', plan: 'plan-v1', view: 'view-v1', print: 'print-v1' } as const
+const LEGACY_KEYS = { survey: 'project-v1', plan: 'plan-v1', view: 'view-v1', print: 'print-v1' } as const
 
 /** The old keys in idb-keyval's default database, and localStorage for the old preferences. */
 export function legacySource(opts: { db?: UseStore; prefs?: Pick<Storage, 'getItem'> | null } = {}): LegacySource {
@@ -61,7 +61,7 @@ interface Marker {
 const MARKER = 'legacy-v1'
 
 /** FNV-1a over the text, with its length: cheap, and enough to tell whether old data changed. */
-export function fingerprint(text: string): string {
+function fingerprint(text: string): string {
   let h = 0x811c9dc5
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i)
@@ -81,7 +81,7 @@ async function clearQuietly(legacy: LegacySource) {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 
-export function legacyName(plan: unknown): string {
+function legacyName(plan: unknown): string {
   const name = (plan as { name?: unknown } | undefined)?.name
   return typeof name === 'string' && name.trim() ? name.trim() : 'My house'
 }

@@ -39,7 +39,7 @@ export function meanGroundUnder(walls: Pick<Wall, 'a' | 'b'>[], plan: Plan, surv
 }
 
 /** The mean and the lowest natural ground along some walls, sampled every half metre or so; null with none on the block. */
-export function groundUnderWalls(walls: Pick<Wall, 'a' | 'b'>[], plan: Plan, survey: Pick<Survey, 'origin'>, natural: Heightfield): { mean: number; min: number } | null {
+function groundUnderWalls(walls: Pick<Wall, 'a' | 'b'>[], plan: Plan, survey: Pick<Survey, 'origin'>, natural: Heightfield): { mean: number; min: number } | null {
   let sum = 0
   let n = 0
   let min = Infinity

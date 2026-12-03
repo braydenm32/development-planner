@@ -34,7 +34,7 @@ import { usePlan } from './store'
 import { earthFrom, earthInputs, type Earth, type EarthInputs } from './useEarthworks'
 
 /** A worker that hasn't answered in this long (ms) is given up on, and the page works it out itself. */
-export const GIVE_UP_MS = 6000
+const GIVE_UP_MS = 6000
 
 interface Site {
   survey: Survey

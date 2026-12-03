@@ -26,7 +26,7 @@ export interface SunRay {
 }
 
 /** Below this the sun is too low to cast a shadow worth drawing (degrees). */
-export const LOW_SUN = 1
+const LOW_SUN = 1
 
 /** The sun as a ray in the survey's frame, or null when it's down (or nearly). */
 export function sunRay(sun: Pick<SunPosition, 'azimuth' | 'elevation'>, loc: SiteLocation): SunRay | null {
@@ -36,7 +36,7 @@ export function sunRay(sun: Pick<SunPosition, 'azimuth' | 'elevation'>, loc: Sit
 }
 
 /** No shadow is followed further than this from what casts it (m). */
-export const MAX_REACH = 120
+const MAX_REACH = 120
 
 /**
  * Where the sun ray through a point meets the ground. A point below the ground is followed back
@@ -185,7 +185,7 @@ export interface Shadow {
 }
 
 /** Cell size for drawn shadows (m). */
-export const DRAW_CELL = 0.1
+const DRAW_CELL = 0.1
 
 /** The house's shadow at one moment, with the part that falls over the boundary. */
 export function shadowOf(solids: HouseSolids, ray: SunRay, ground: Ground, boundary: Vec2[], cell = DRAW_CELL): Shadow {
@@ -208,7 +208,7 @@ export function shadowOf(solids: HouseSolids, ray: SunRay, ground: Ground, bound
 }
 
 /** Which way each side of the block faces ("south"), by edge. */
-export function edgeFacings(boundary: Vec2[]): string[] {
+function edgeFacings(boundary: Vec2[]): string[] {
   const ccw = signedArea(boundary) > 0
   return boundary.map((a, i) => {
     const b = boundary[(i + 1) % boundary.length]

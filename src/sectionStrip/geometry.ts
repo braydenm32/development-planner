@@ -43,7 +43,7 @@ const SQUARE_WITHIN = 20
  * the box round the house; null when the ground there is flat or unknown. Within SQUARE_WITHIN
  * degrees of a side of the house it's taken square to that side.
  */
-export function fallAcross(box: { x0: number; x1: number; y0: number; y1: number }, ground: (p: Vec2) => number): Vec2 | null {
+function fallAcross(box: { x0: number; x1: number; y0: number; y1: number }, ground: (p: Vec2) => number): Vec2 | null {
   const cx = (box.x0 + box.x1) / 2
   const cy = (box.y0 + box.y1) / 2
   const hx = Math.max(0.5, (box.x1 - box.x0) / 2)
@@ -89,7 +89,7 @@ export function defaultCut(plan: Plan, boundary: Vec2[], ground?: (p: Vec2) => n
 }
 
 /** Within this angle of level on the screen (degrees), the strip lines up with the plan. */
-export const LINED_UP_DEG = 3
+const LINED_UP_DEG = 3
 
 /** How a cut sits on the screen, and so on the strip. */
 export interface StripFrame {
@@ -240,7 +240,7 @@ export interface EavesTarget {
 }
 
 /** Where a roof's eaves can snap to: every other level's ceiling and every other roof's eaves. */
-export function eavesTargets(plan: Plan, roof: Roof): EavesTarget[] {
+function eavesTargets(plan: Plan, roof: Roof): EavesTarget[] {
   const out: EavesTarget[] = []
   for (const l of sortedLevels(plan)) if (l.id !== roof.level) out.push({ key: `level:${l.id}`, rl: ceilingRL(plan, l.id), label: `${l.name} ceiling` })
   for (const r of plan.roofs) if (r.id !== roof.id) out.push({ key: `roof:${r.id}`, rl: roofEavesRL(plan, r), label: `${roofName(plan, r)} roofline` })

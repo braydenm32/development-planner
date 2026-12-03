@@ -8,7 +8,7 @@ import { areaKind, toSite, type Area, type Plan } from './model'
 import { updateArea } from './ops'
 
 /** A slab this close to the street side's boundary (m) reaches the street. */
-export const STREET_NEAR = 1.5
+const STREET_NEAR = 1.5
 
 /** Why a slab looks like a driveway: its name, or it reaches the street side. Null when it doesn't. */
 export function driveReason(a: Area, plan: Plan, survey: Pick<Survey, 'origin' | 'boundary'>): 'name' | 'street' | null {

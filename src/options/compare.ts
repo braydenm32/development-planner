@@ -105,7 +105,7 @@ export function differs(row: Row, nums: OptionNumbers[]): boolean {
 export const checksText = (n: OptionNumbers): string => countsWords(n.checks.counts).join(' · ')
 
 /** What the checks were run against: "DA (Wollongong)", or "CDC (Housing Code)". */
-export const pathwayText = (n: OptionNumbers): string => (n.checks.pathway === 'cdc' ? 'CDC (Housing Code)' : `DA (${n.checks.council ?? 'no council’s rules on'})`)
+const pathwayText = (n: OptionNumbers): string => (n.checks.pathway === 'cdc' ? 'CDC (Housing Code)' : `DA (${n.checks.council ?? 'no council’s rules on'})`)
 
 /**
  * Which options hold the best value in a row. Nothing is marked when the row has no better

@@ -42,11 +42,11 @@ export const P = {
 } satisfies Record<string, StartingPrice>
 
 /** Waste on each material, as a share. Sheets carry their cutting at hips and valleys. */
-export const WASTE = { sheets: 0.1, tiles: 0.05, blanket: 0.1, sarking: 0.1, battens: 0.05, cappings: 0.1, gutters: 0.05 }
+const WASTE = { sheets: 0.1, tiles: 0.05, blanket: 0.1, sarking: 0.1, battens: 0.05, cappings: 0.1, gutters: 0.05 }
 /** Batten spacing up the slope (m): sheets span further than tiles hang. */
-export const BATTEN_SPACING = { sheets: 0.9, tiles: 0.33 }
+const BATTEN_SPACING = { sheets: 0.9, tiles: 0.33 }
 /** Tiles to the m² of roof: Monier’s figures for its Atura (concrete) and Marseille (terracotta). */
-export const TILES_PER_M2 = { concrete: 11, terracotta: 13 }
+const TILES_PER_M2 = { concrete: 11, terracotta: 13 }
 
 const w = (x: number) => (x > 0 ? `, with ${pct(x)} waste` : '')
 const m = (x: number) => `${x.toFixed(1)} m`
@@ -104,7 +104,7 @@ function drainage(ctx: BuildContext, t: RoofTakeoff): Component[] {
   ]
 }
 
-export function buildRoof(ctx: BuildContext, t: RoofTakeoff): Component[] | null {
+function buildRoof(ctx: BuildContext, t: RoofTakeoff): Component[] | null {
   const a = ctx.qty
   const cover =
     ctx.rate === 'roof-colorbond' ? colorbond(ctx, a, t) : ctx.rate === 'roof-concrete-tile' ? tiles(ctx, a, t, false) : ctx.rate === 'roof-terracotta' ? tiles(ctx, a, t, true) : null

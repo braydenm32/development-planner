@@ -46,7 +46,7 @@ const HC = (clause: string): Source => ({ clause: `Housing Code ${clause}`, conf
 const HC_TABLE = (clause: string): Source => ({ clause: `Housing Code ${clause} (table)`, confidence: 'read', asAt: 'table from AustLII, as at 5 Jul 2024; text as at 29 Aug 2025' })
 
 /** Housing Code cl 3.33(1): a CDC covers removing a tree under this height (m) within 3 m of a building over 25 m². */
-export const CDC_REMOVABLE_HEIGHT = 8
+const CDC_REMOVABLE_HEIGHT = 8
 /** A council rule's source as a finding shows it: the instrument's cite and the clause, how sure, and the version read. */
 const cite = (c: Council, r: RuleSource, after = ''): Source => ({ clause: `${c.instruments[r.in].cite} ${r.clause}${after}`, confidence: r.sure, asAt: r.version ?? c.instruments[r.in].version })
 
@@ -197,7 +197,7 @@ function cdcRemoval(height: number | undefined, toHouse: number | null): string 
 }
 
 /** What a tree planned for removal shows, in Checks and the DA pack. */
-export const TO_REMOVE = 'To remove (needs approval)'
+const TO_REMOVE = 'To remove (needs approval)'
 
 /** A council's note with {name} filled in from `vars`. */
 const fill = (note: string, vars: Record<string, string>) => note.replace(/\{(\w+)\}/g, (all, k: string) => vars[k] ?? all)
@@ -579,7 +579,7 @@ function worksEdgeName(ms: Measures, e: EarthNumbers): string {
 }
 
 /** What changes the ground at a spot, as a sentence: "There the ground is filled 0.42 m by the fill batter of the Garage floor's slab pad." */
-export function spotWords(spot: EarthSpot): string {
+function spotWords(spot: EarthSpot): string {
   const amount = `${spot.dz >= 0 ? 'filled' : 'cut'} ${m(Math.abs(spot.dz))}`
   return spot.source ? `There the ground is ${amount} by ${sourceWords(spot.source)}.` : `There the ground is ${amount}.`
 }
@@ -617,7 +617,7 @@ function worstCutWords(e: EarthNumbers): string {
 // A council's LEP and DCP (DA), from its data table in ./councils
 
 /** Housing Code cl 3.30: retaining walls at least this far apart (m). */
-export const CDC_WALL_SPACING = 2
+const CDC_WALL_SPACING = 2
 /** Walls closer than this (m) touch: a corner or a T, one wall bent, not two walls side by side. */
 const TOUCHING = 0.05
 

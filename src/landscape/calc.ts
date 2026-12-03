@@ -61,19 +61,19 @@ export const BOUNDARY_FENCE_MAX = 1.8
 export const POOL_BARRIER = { height: 1.2, gapUnder: 0.1, clearZone: 0.9 }
 
 /** A fence this close to the boundary (m) is on it. */
-export const ON_BOUNDARY = 0.5
+const ON_BOUNDARY = 0.5
 
 /** How deep a path's base is dug, under its paving (m): the paving, its bedding and a compacted base. */
 export const PATH_BASE: Record<Paving, number> = { concrete: 0.15, pavers: 0.15, gravel: 0.1, stepping: 0.1 }
 
 /** How deep the ground under steps is dug for their footing or base (m). */
-export const STEP_BASE: Record<StepMaterial, number> = { concrete: 0.1, sleeper: 0.05, stone: 0.1 }
+const STEP_BASE: Record<StepMaterial, number> = { concrete: 0.1, sleeper: 0.05, stone: 0.1 }
 
 /** Fence posts this far apart at most (m): a Colorbond or paling panel, or a pool fence panel. */
-export const POST_SPACING = 2.4
+const POST_SPACING = 2.4
 
 /** Each post's hole (m³): about 300 mm across and 600 mm deep, filled with concrete. */
-export const POST_HOLE = 0.3 * 0.3 * 0.6
+const POST_HOLE = 0.3 * 0.3 * 0.6
 
 // ---------------------------------------------------------------------------
 // Along a line
@@ -82,7 +82,7 @@ const dist = (a: Vec2, b: Vec2) => Math.hypot(b[0] - a[0], b[1] - a[1])
 const lerp = (a: Vec2, b: Vec2, t: number): Vec2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
 
 /** Short pieces along a line, each with its middle, how far along that is, and its length: for adding up along it. */
-export function along(pts: Vec2[], step = 0.25): { p: Vec2; s: number; ds: number }[] {
+function along(pts: Vec2[], step = 0.25): { p: Vec2; s: number; ds: number }[] {
   const out: { p: Vec2; s: number; ds: number }[] = []
   let s0 = 0
   for (let i = 1; i < pts.length; i++) {

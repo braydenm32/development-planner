@@ -222,7 +222,7 @@ export function PrintDownloads(p: DownloadProps) {
   )
 }
 
-export function Download3mfButton(p: DownloadProps) {
+function Download3mfButton(p: DownloadProps) {
   return (
     <button className="secondary" disabled={!printReady(p.print)} onClick={() => save3mf(p)}>
       Download 3MF
@@ -230,7 +230,7 @@ export function Download3mfButton(p: DownloadProps) {
   )
 }
 
-export function DownloadStlsButton(p: DownloadProps) {
+function DownloadStlsButton(p: DownloadProps) {
   return (
     <button className="secondary" disabled={!printReady(p.print)} onClick={() => saveStls(p)}>
       Download STLs
@@ -321,7 +321,7 @@ function cutOffSheets(names: string[]): string {
  * Under the plan set's buttons: a picked scale that would cut a plan off says which, and what Auto
  * prints at. It sits below Download, so the button doesn't move when it shows.
  */
-export function FloorScaleNote(p: FloorScaleInput) {
+function FloorScaleNote(p: FloorScaleInput) {
   const { picked, auto, cut } = useFloorScaleFit(p)
   if (picked === 'auto' || !cut.length) return null
   return (

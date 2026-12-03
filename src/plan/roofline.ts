@@ -8,7 +8,7 @@ import { floorRL, houseWalls, levelById, sortedLevels, type Level, type Plan, ty
 import { growRing, keepPlateLift, levelOutlines } from './roof'
 
 /** Ceilings this close (m) line up, for one roof over both and for the Floors helper. */
-export const CEILING_MATCH = 0.005
+const CEILING_MATCH = 0.005
 
 /** RL of a level's ceiling: its floor plus its floor-to-ceiling height. */
 export function ceilingRL(plan: Plan, levelId: string): number {

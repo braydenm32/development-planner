@@ -13,7 +13,7 @@ import { decodeRecord, encodeForCloud, encodeRecord } from '../codec'
 import { projectStoreContract } from './storeContract'
 
 /** The Worker in-process (real SQL, a KV map), an account signed in, and the cloud store on it. */
-export async function signedInCloud() {
+async function signedInCloud() {
   const server = testServer()
   const api = createCloudApi({ fetch: server.fetch })
   const key = softPasskey(ORIGIN)

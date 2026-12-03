@@ -33,7 +33,7 @@ export interface OpenProject {
 }
 
 /** The record that keeps the survey a Replace survey took the place of. */
-export const PREVIOUS_SURVEY = 'previous-survey'
+const PREVIOUS_SURVEY = 'previous-survey'
 
 export interface ProjectsState {
   /** Projects have been read (and any old single project moved in). */
@@ -380,7 +380,7 @@ export function ensureProjects(): Promise<void> {
 // ---------------------------------------------------------------------------
 // What the app and the Projects home can do.
 
-export async function openProject(id: string): Promise<void> {
+async function openProject(id: string): Promise<void> {
   await flushPlan()
   // Cloud sync brings it up to date first, when it can (it gives up quickly offline).
   if (beforeOpen && !reloading) await beforeOpen(id).catch(() => {})
@@ -421,7 +421,7 @@ async function closeProject() {
 
 /** A new project, opened straight away. Without a survey, the start screen asks for one. */
 /** A new project, opened. Named `name` when the file or address it starts from gives one, or My house / New house. */
-export async function createProject(records: ProjectRecords = {}, name0?: string | null): Promise<ProjectMeta> {
+async function createProject(records: ProjectRecords = {}, name0?: string | null): Promise<ProjectMeta> {
   const survey = records.survey as SavedProject | undefined
   const name = await freeName(store, name0?.trim() || (get().list.length ? 'New house' : 'My house'))
   const meta = await store.create({ name, records, meta: { surveyFileName: survey?.fileName ?? null } })
@@ -432,7 +432,7 @@ export async function createProject(records: ProjectRecords = {}, name0?: string
 }
 
 /** A project file (.json) becomes a new project, opened straight away; it never overwrites one. */
-export async function openProjectFile(text: string): Promise<ProjectMeta> {
+async function openProjectFile(text: string): Promise<ProjectMeta> {
   const meta = await createFromProjectFile(store, text)
   keepSaved()
   await refresh()
@@ -454,16 +454,16 @@ export async function rename(id: string, name: string): Promise<void> {
   if (id === get().currentId && plan) usePlan.setState({ plan: { ...plan, name: name.trim() } })
 }
 
-export async function archive(id: string): Promise<void> {
+async function archive(id: string): Promise<void> {
   if (id === get().currentId) await closeProject()
   upsert(await archiveProject(store, id))
 }
 
-export async function restore(id: string): Promise<void> {
+async function restore(id: string): Promise<void> {
   upsert(await restoreProject(store, id))
 }
 
-export async function deleteForGood(id: string): Promise<void> {
+async function deleteForGood(id: string): Promise<void> {
   doomed.delete(id)
   await deleteProject(store, id)
   set({ list: get().list.filter(m => m.id !== id) })
@@ -513,13 +513,13 @@ export async function swapPlan(build: (open: Plan) => { records: Record<string, 
 }
 
 /** Records of any project, for the delete review and the project-file download. */
-export const readProject = (id: string) => store.read(id)
+const readProject = (id: string) => store.read(id)
 
 /**
  * Replace the current project's survey (an import, or a layer role change). `previous`, when
  * given, is kept as the survey it replaced (null forgets it).
  */
-export function saveSurvey(survey: SavedProject, previous?: SavedProject | null): Promise<void> {
+function saveSurvey(survey: SavedProject, previous?: SavedProject | null): Promise<void> {
   const { opened } = get()
   if (!opened) return Promise.resolve()
   set({ opened: { ...opened, survey, ...(previous !== undefined ? { previousSurvey: previous } : {}) } })
@@ -529,7 +529,7 @@ export function saveSurvey(survey: SavedProject, previous?: SavedProject | null)
   })
 }
 
-export function savePrefs(patch: ProjectPrefs): Promise<void> {
+function savePrefs(patch: ProjectPrefs): Promise<void> {
   const { opened } = get()
   if (!opened) return Promise.resolve()
   const prefs = { ...opened.prefs, ...patch }

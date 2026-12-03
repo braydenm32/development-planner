@@ -15,7 +15,7 @@ import type { Furniture, Level, Opening, OpeningKind, Plan, Roof, Room, Stair, W
 
 /** Brick veneer outside, stud inside: the app's usual presets (src/plan/model.ts WALL_PRESETS). */
 export const EXT = 0.27
-export const INT = 0.11
+const INT = 0.11
 
 export interface OpeningSpec {
   kind: OpeningKind

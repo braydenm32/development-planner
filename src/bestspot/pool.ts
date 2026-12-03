@@ -10,7 +10,7 @@ import type { SpotAnswer, SpotJob } from './spot.worker'
 /** Spots handed to a worker at a time: small enough that progress, Stop and the time limit stay prompt. */
 export const CHUNK = 6
 /** At most this many workers: past it the gain is small and each has the search's setup to copy. */
-export const MAX_WORKERS = 6
+const MAX_WORKERS = 6
 
 /** How many workers to use here: one core is left for the page. None where workers aren't available. */
 export function workersHere(): number {

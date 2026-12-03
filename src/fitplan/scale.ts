@@ -9,7 +9,7 @@ import { statedScale } from '../site/pdfLoad'
 export type PaperName = 'A0' | 'A1' | 'A2' | 'A3' | 'A4'
 
 /** Paper sizes, long side by short side (mm). */
-export const PAPERS: Record<PaperName, [number, number]> = { A0: [1189, 841], A1: [841, 594], A2: [594, 420], A3: [420, 297], A4: [297, 210] }
+const PAPERS: Record<PaperName, [number, number]> = { A0: [1189, 841], A1: [841, 594], A2: [594, 420], A3: [420, 297], A4: [297, 210] }
 
 /** Millimetres in a PDF point. */
 export const MM_PER_POINT = 25.4 / 72

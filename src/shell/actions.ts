@@ -50,7 +50,7 @@ export interface ActionContext {
 }
 
 /** Whether this area has the live section under its plan: Design. */
-export const stripArea = (r = useRouter.getState().route): boolean => r.kind === 'app' && r.area === 'design'
+const stripArea = (r = useRouter.getState().route): boolean => r.kind === 'app' && r.area === 'design'
 
 /** Run an action. Returns false when it can't run yet (nothing loaded). A file is written a moment later, and says so itself. */
 export function runAction(a: ActionId, c: ActionContext): boolean {

@@ -16,7 +16,7 @@ const HOUSING_CODE_ZONES = ['R1', 'R2', 'R3', 'R4', 'RU5']
  * parks, industry, infrastructure and special uses, public recreation, and waterways. Other zones
  * (R4, the centres, C2) vary from LEP to LEP, so they warn instead.
  */
-export const NO_HOUSE_ZONE = /^(C1|E4|E5|IN[1-4]|SP[12]|RE1|W[1-4])$/
+const NO_HOUSE_ZONE = /^(C1|E4|E5|IN[1-4]|SP[12]|RE1|W[1-4])$/
 
 /** Why a dwelling house isn't allowed in a zone, in a few words. */
 const NO_HOUSE_WHY: [RegExp, string][] = [

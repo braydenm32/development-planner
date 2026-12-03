@@ -29,7 +29,7 @@ export const TALL_BATTER = 1
  */
 export const WIDE_BATTER = 3
 /** Walls lower than this aren't worth suggesting (m). */
-export const MIN_WALL_HEIGHT = 0.15
+const MIN_WALL_HEIGHT = 0.15
 /** Nor shorter than this (m). */
 export const MIN_WALL_LENGTH = 1
 /** Levelled ground within this of the batter's level takes the batter in, rather than blocking it (m). */
@@ -112,7 +112,7 @@ export const SUGGEST_RULES: SuggestRule[] = [
  * it. Traced like the suggestions, it shows dashed with its height, and counts as an implied wall
  * (./implied.ts).
  */
-export const IMPLIED_RULE: SuggestRule = {
+const IMPLIED_RULE: SuggestRule = {
   id: 'implied',
   title: 'Vertical edge',
   rule: 'The slopes are set to Retaining wall, so the ground stops in a vertical face here: a wall someone has to build.',
@@ -124,7 +124,7 @@ export const stepWhy = (height: number) => `Two parts of the house sit on the gr
 
 // The implied walls come before every suggestion: they're already in the design.
 const RANK: Record<RuleId, number> = { implied: -1, ...(Object.fromEntries(SUGGEST_RULES.map((r, i) => [r.id, i])) as Record<Exclude<RuleId, 'implied'>, number>) }
-export const ruleOf = (id: RuleId) => (id === 'implied' ? IMPLIED_RULE : SUGGEST_RULES[RANK[id]])
+const ruleOf = (id: RuleId) => (id === 'implied' ? IMPLIED_RULE : SUGGEST_RULES[RANK[id]])
 
 /** A retaining wall worth adding, with why. */
 export interface WallSuggestion {
@@ -193,7 +193,7 @@ export interface SuggestInput {
 }
 
 /** A vertical edge this close to the house's outline is the house's own wall (m). */
-export const HOUSE_HOLDS = 0.3
+const HOUSE_HOLDS = 0.3
 
 interface Hit {
   k: number
@@ -211,7 +211,7 @@ interface Hit {
 }
 
 /** Which way each boundary edge faces, outward: "east". */
-export function edgeNames(boundary: Vec2[]): string[] {
+function edgeNames(boundary: Vec2[]): string[] {
   const ccw = signedArea(boundary) > 0
   return boundary.map((a, i) => {
     const b = boundary[(i + 1) % boundary.length]

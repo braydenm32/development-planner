@@ -118,7 +118,7 @@ export interface StepsInput {
   questions: Question[]
 }
 
-export const STEP_TITLES: Record<StepId, string> = {
+const STEP_TITLES: Record<StepId, string> = {
   block: 'Block',
   levels: 'Levels & rooms',
   ground: 'Ground & walls',

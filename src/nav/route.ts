@@ -77,7 +77,7 @@ export const MOVED: Record<string, [AreaId, string, string?]> = {
 }
 
 /** Areas that went (R1), by their old id, to where their first tab is now: for a link to the area or a tab it no longer has. */
-export const MOVED_AREAS: Record<string, [AreaId, string, string?]> = {
+const MOVED_AREAS: Record<string, [AreaId, string, string?]> = {
   earthworks: ['design', 'ground', 'place'],
   approvals: ['review', 'checks'],
   costs: ['review', 'estimate'],
@@ -87,7 +87,7 @@ export const MOVED_AREAS: Record<string, [AreaId, string, string?]> = {
 const movedArea = (id?: string) => (id && Object.hasOwn(MOVED_AREAS, id) ? MOVED_AREAS[id] : undefined)
 
 /** More items that moved, by their old `area/more/item`, to the `area/tab/item` they are at now. */
-export const MOVED_ITEMS: Record<string, [AreaId, string, string?]> = {
+const MOVED_ITEMS: Record<string, [AreaId, string, string?]> = {
   'earthworks/more/origin': ['site', MORE, 'origin'],
   'earthworks/more/earthworks-margin': ['design', 'ground', 'under-floor'],
   'earthworks/more/slab-bed': ['design', 'ground', 'under-floor'],

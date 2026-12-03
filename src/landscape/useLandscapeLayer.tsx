@@ -46,7 +46,7 @@ const dist = (a: Vec2, b: Vec2) => Math.hypot(b[0] - a[0], b[1] - a[1])
 const lineDist = (p: Vec2, pts: Vec2[]) => pts.slice(1).reduce((m, q, i) => Math.min(m, closestOnSegment(p, pts[i], q).dist), Infinity)
 
 /** What a piece says on the plan beside it, in a few words. */
-export function landTag(f: LandFacts): string {
+function landTag(f: LandFacts): string {
   switch (f.kind) {
     case 'path':
       return f.facts.verdict === 'ok' ? `Path ${gradeWords(f.facts.steepest)}` : `Path ${gradeWords(f.facts.steepest)}: ${f.facts.verdict === 'steps' ? 'make it steps' : 'steep'}`

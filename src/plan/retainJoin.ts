@@ -10,14 +10,14 @@ import { segmentDistance, type Vec2 } from '../lib/geom'
 import { isRetaining, type Plan, type Wall } from './model'
 
 /** Ends this close (m) are one corner: the walls are joined there. */
-export const SAME_END = 0.005
+const SAME_END = 0.005
 /** Ends this close (m) but not on one corner touch: they can be joined. */
-export const JOIN_REACH = 0.5
+const JOIN_REACH = 0.5
 /**
  * Walls at a corner whose ends both stop this close (m) to where their lines cross meet there:
  * pieces added round a pad's corner often stop a metre or so short of it.
  */
-export const CORNER_REACH = 1.5
+const CORNER_REACH = 1.5
 /** Walls this far off parallel (degrees) or more turn a corner, rather than running on. */
 const CORNER_DEG = 45
 /** Thicknesses this close (m) are the same kind of wall. */
@@ -25,7 +25,7 @@ const SAME_THICKNESS = 0.005
 /** Walls whose lines are closer to parallel than this (degrees) run the same way. */
 const PARALLEL_DEG = 30
 /** A wall within this (m) of another's line for most of its length lies along it: it was drawn twice. */
-export const COPY_NEAR = 0.15
+const COPY_NEAR = 0.15
 /** "Most of its length": the share of a wall that has to lie along the other. */
 const COPY_SHARE = 0.6
 
@@ -38,7 +38,7 @@ const other = (e: End): End => (e === 'a' ? 'b' : 'a')
 const len = (w: Seg) => dist(w.a, w.b)
 
 /** The angle between two walls' lines, 0 to 90 degrees. */
-export function angleBetween(w: Seg, v: Seg): number {
+function angleBetween(w: Seg, v: Seg): number {
   const a = Math.atan2(w.b[1] - w.a[1], w.b[0] - w.a[0])
   const b = Math.atan2(v.b[1] - v.a[1], v.b[0] - v.a[0])
   const d = Math.abs(((((a - b) * 180) / Math.PI) % 180) + 180) % 180
@@ -78,7 +78,7 @@ function crossing(w: Seg, v: Seg): Vec2 | null {
  * Two walls turning a corner whose ends stop short of it: they're well off parallel, and an end of
  * each is within CORNER_REACH of where their lines cross. The ends, and that corner.
  */
-export function cornerGap(w: Seg, v: Seg): { wEnd: End; vEnd: End; at: Vec2 } | null {
+function cornerGap(w: Seg, v: Seg): { wEnd: End; vEnd: End; at: Vec2 } | null {
   if (angleBetween(w, v) < CORNER_DEG) return null
   const x = crossing(w, v)
   if (!x) return null
@@ -111,14 +111,14 @@ export function meetAtEnds(w: Seg, v: Seg, all: Seg[] = []): boolean {
 }
 
 /** The same kind of wall: built the same way (sleepers or block, by thickness). */
-export const sameKind = (w: Pick<Wall, 'thickness'>, v: Pick<Wall, 'thickness'>) => Math.abs(w.thickness - v.thickness) < SAME_THICKNESS
+const sameKind = (w: Pick<Wall, 'thickness'>, v: Pick<Wall, 'thickness'>) => Math.abs(w.thickness - v.thickness) < SAME_THICKNESS
 
 /**
  * Whether two walls meeting at `wEnd` of `w` and `vEnd` of `v` hold back the same side of the
  * ground, taking which way each was drawn into account. A wall with no side set yet (an older
  * plan's, which follows the ground) can't disagree.
  */
-export function sidesAgree(w: Pick<Wall, 'retain'>, wEnd: End, v: Pick<Wall, 'retain'>, vEnd: End): boolean {
+function sidesAgree(w: Pick<Wall, 'retain'>, wEnd: End, v: Pick<Wall, 'retain'>, vEnd: End): boolean {
   const hw = w.retain?.high
   const hv = v.retain?.high
   if (!hw || !hv) return true
@@ -127,7 +127,7 @@ export function sidesAgree(w: Pick<Wall, 'retain'>, wEnd: End, v: Pick<Wall, 're
 }
 
 /** The closest pair of ends of two walls, and how far apart they are. */
-export function nearestEnds(w: Seg, v: Seg): { wEnd: End; vEnd: End; gap: number } {
+function nearestEnds(w: Seg, v: Seg): { wEnd: End; vEnd: End; gap: number } {
   let best = { wEnd: 'a' as End, vEnd: 'a' as End, gap: Infinity }
   for (const we of ['a', 'b'] as const)
     for (const ve of ['a', 'b'] as const) {

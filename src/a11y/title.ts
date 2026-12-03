@@ -13,7 +13,7 @@ import { useProjectsState } from '../projects/session'
 export const APP_NAME = 'Contour & Gable'
 
 /** The tab and the area a route shows, as the menu names them; null for a page with no project. */
-export function placeParts(route: Route): { tab: string; area: string } | null {
+function placeParts(route: Route): { tab: string; area: string } | null {
   if (route.kind !== 'app') return null
   const area = areaById(route.area)
   if (!area) return null

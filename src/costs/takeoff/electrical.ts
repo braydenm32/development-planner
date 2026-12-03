@@ -93,7 +93,7 @@ export function roomPoints(kind: PointsRoom, area: number) {
 }
 
 /** A space with no room in it, or an "other" room, smaller than this is counted as a robe or pantry (m²). */
-export const SMALL_SPACE = 6
+const SMALL_SPACE = 6
 
 export interface ElectricalTakeoff {
   /** The rooms counted, by kind: how many and their area (m²). */

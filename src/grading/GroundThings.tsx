@@ -217,7 +217,7 @@ const TOPSOIL_GOES: { id: 'kept' | 'away'; label: string }[] = [
 ]
 
 /** How deep the topsoil is stripped, and whether it stays on site or goes on the trucks (CE-14). */
-export function TopsoilFields({ plan }: { plan: Plan }) {
+function TopsoilFields({ plan }: { plan: Plan }) {
   const ew = earthworksOf(plan)
   return (
     <div className="cf-topsoil">

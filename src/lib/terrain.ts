@@ -101,7 +101,7 @@ export const SPOT_REACH = 1.5
  * of a wall, a kerb and its gutter, the scatter in a dense points file) are left to the TIN:
  * pulling each towards its own level would dig a hollow beside one and raise a hump beside the other.
  */
-export function honourSpotLevels(grid: Heightfield, spots: { x: number; y: number; z: number }[]): void {
+function honourSpotLevels(grid: Heightfield, spots: { x: number; y: number; z: number }[]): void {
   const { x0, y0, cell, nx, ny, z } = grid
   type Missed = { x: number; y: number; target: number; miss: number }
   const missed: Missed[] = []
@@ -168,7 +168,7 @@ export function terrainPoints(survey: Survey): { x: number; y: number; z: number
   return pts
 }
 
-export function autoCellSize(boundary: Vec2[]): number {
+function autoCellSize(boundary: Vec2[]): number {
   const area = Math.abs(signedArea(boundary))
   // Aim for at most ~200k grid nodes; never finer than 0.25 m.
   const cell = Math.sqrt(area / 200_000)

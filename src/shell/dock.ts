@@ -9,7 +9,7 @@ import { useMedia, watchMedia } from '../phone/media'
 const KEY = 'panel-layout-v1'
 
 /** The narrowest window that docks (px): narrower, the panels float as before, whatever was chosen. */
-export const DOCK_MIN_W = 1024
+const DOCK_MIN_W = 1024
 export const DOCK_QUERY = `(min-width: ${DOCK_MIN_W}px)`
 
 /** How far the docked panel's edge can move from its own width (px), and how far each arrow key moves it. */

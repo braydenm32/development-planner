@@ -24,7 +24,7 @@ const dmsOf = (deg: number) => {
 }
 
 /** A TIFF block with IFD0, an Exif IFD and a GPS IFD. */
-export function fakeTiff(f: FakeExif, littleEndian = true): Uint8Array {
+function fakeTiff(f: FakeExif, littleEndian = true): Uint8Array {
   const exif: Entry[] = []
   if (f.focal !== undefined) exif.push({ tag: 0x920a, type: 5, value: [f.focal] })
   if (f.taken) exif.push({ tag: 0x9003, type: 2, value: f.taken })

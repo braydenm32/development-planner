@@ -27,7 +27,7 @@ export interface TitleInfo {
 }
 
 export const NOT_SET = 'Site address not set'
-export const CONCEPT = 'Concept only: not for construction'
+const CONCEPT = 'Concept only: not for construction'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 

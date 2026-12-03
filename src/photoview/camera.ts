@@ -27,7 +27,7 @@ export function aimQuaternion(a: Pick<Aim, 'heading' | 'tilt' | 'roll'>, out = n
 }
 
 /** tan of half the lens angle across the photo's width, and up its height. */
-export function halfTans(s: Pick<Shot, 'fov' | 'aspect'>): { x: number; y: number } {
+function halfTans(s: Pick<Shot, 'fov' | 'aspect'>): { x: number; y: number } {
   const x = Math.tan((s.fov * D) / 2)
   return { x, y: x / s.aspect }
 }

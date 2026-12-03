@@ -108,9 +108,9 @@ export const useStrip = create<StripState>(() => {
 const openNow = (s: Pick<StripState, 'choice' | 'tight' | 'tightShown'>) => (s.choice ?? false) && (!s.tight || s.tightShown)
 
 /** Plan narrower than this between the panel and the selection's card (px)… */
-export const TIGHT_W = 400
+const TIGHT_W = 400
 /** …on a window shorter than this (px): the strip folds to leave the plan some room. */
-export const TIGHT_H = 900
+const TIGHT_H = 900
 
 /**
  * Whether the plan is too cramped for the strip on a computer: a small window with a panel and the

@@ -169,7 +169,7 @@ export function featureRoleFromName(name: string): FeatureRole | null {
   return null
 }
 
-export function guessRole(info: LayerInfo): LayerRole {
+function guessRole(info: LayerInfo): LayerRole {
   const n = info.name.toLowerCase()
   if (info.closedPolylines > 0 && /bound|lot|title|cadast|property|parcel|site/.test(n)) return 'boundary'
   if (info.polylines > 0 && /contour|cont|topo|^c[-_ ]/.test(n)) return 'contour'

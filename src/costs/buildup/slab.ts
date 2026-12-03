@@ -56,20 +56,20 @@ export const P = {
  * articulated brick veneer beams 400 mm deep with 3-L11TM trench mesh, no more than 6 m apart, and
  * SL72 mesh; 300 mm is a usual beam width.
  */
-export const RAFT = { slab: 0.1, edge: { width: 0.3, depth: 0.4 }, internal: { width: 0.3, depth: 0.4 }, spacing: 6, sandBed: 0.05 }
+const RAFT = { slab: 0.1, edge: { width: 0.3, depth: 0.4 }, internal: { width: 0.3, depth: 0.4 }, spacing: 6, sandBed: 0.05 }
 /** A waffle pod slab: pod size and spacing (centre to centre, so 110 mm ribs), pod depth, topping, edge beam width (m); 385 mm deep overall, as the earthworks dig for it. */
-export const WAFFLE = { pod: 1.09, module: 1.2, depth: 0.3, topping: 0.085, edge: 0.3 }
+const WAFFLE = { pod: 1.09, module: 1.2, depth: 0.3, topping: 0.085, edge: 0.3 }
 /** Bearers and joists on piers: piers along bearers this far apart each way, joists this far apart (m). */
-export const PIERS = { grid: 1.8, joists: 0.45 }
+const PIERS = { grid: 1.8, joists: 0.45 }
 /** Upper floor joists this far apart (m). */
-export const UPPER = { joists: 0.45 }
+const UPPER = { joists: 0.45 }
 /** Waste on each material, as a share. */
-export const WASTE = { concrete: 0.05, sand: 0.1, membrane: 0.15, mesh: 0.15, trenchMesh: 0.1, bars: 0.1, timber: 0.1, flooring: 0.1, joists: 0.15, pods: 0.02 }
+const WASTE = { concrete: 0.05, sand: 0.1, membrane: 0.15, mesh: 0.15, trenchMesh: 0.1, bars: 0.1, timber: 0.1, flooring: 0.1, joists: 0.15, pods: 0.02 }
 
 const w = (x: number) => (x > 0 ? `, with ${pct(x)} waste` : '')
 
 /** Internal beams both ways about RAFT.spacing apart: length (m) inside an edge of `edge` m round `a` m². */
-export const internalBeams = (a: number, edge: number) => Math.max(0, (2 * a) / RAFT.spacing - edge / 4)
+const internalBeams = (a: number, edge: number) => Math.max(0, (2 * a) / RAFT.spacing - edge / 4)
 
 /**
  * The pump: one visit for the house, on the first line poured, and an hour more for each other
@@ -193,7 +193,7 @@ function groundOf(ctx: BuildContext, t: SlabTakeoff): GroundFloor | null {
   return t.ground[ctx.rate.replace(/^floor-/, '')] ?? null
 }
 
-export function buildSlab(ctx: BuildContext, t: SlabTakeoff): Component[] | null {
+function buildSlab(ctx: BuildContext, t: SlabTakeoff): Component[] | null {
   const a = ctx.qty
   let parts: Component[] | null = null
   if (ctx.rate === 'floor-upper') parts = upper(ctx, t, a)

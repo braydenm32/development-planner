@@ -22,7 +22,7 @@ interface Props {
 }
 
 /** What the levels are good for, in one line, wherever they're offered. */
-export const DEM_GOOD_FOR = `Accurate to about ±${DEM.accuracy} m: good for a first look before you buy, not for design or earthworks quantities.`
+const DEM_GOOD_FOR = `Accurate to about ±${DEM.accuracy} m: good for a first look before you buy, not for design or earthworks quantities.`
 
 export function StateGround({ lot, into, buttonClass = 'primary', ask = true }: Props) {
   const [progress, setProgress] = useState<number | null>(null)

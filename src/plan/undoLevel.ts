@@ -39,7 +39,7 @@ export function levelsChanged(a: Plan, b: Plan): string[] {
  * After an Undo or Redo that changed only levels other than the one shown, show the one it
  * changed (the lowest, if several) and say so. Returns the level it went to, or null.
  */
-export function showUndoneLevel(before: Plan, after: Plan, what: 'Undone' | 'Redone'): string | null {
+function showUndoneLevel(before: Plan, after: Plan, what: 'Undone' | 'Redone'): string | null {
   const st = usePlan.getState()
   const changed = levelsChanged(before, after).filter(id => after.levels.some(l => l.id === id))
   if (!changed.length || changed.includes(st.activeLevel)) return null

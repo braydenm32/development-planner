@@ -145,7 +145,7 @@ function parcelRing(parcel: XNode): [number, number][] {
 }
 
 /** Points and lot boundaries from LandXML text. Throws a plain message when it isn't one or has nothing usable. */
-export function readLandXmlPoints(name: string, text: string): SurveyPoints {
+function readLandXmlPoints(name: string, text: string): SurveyPoints {
   if (!isLandXml(text)) throw new Error(NOT_LANDXML(name))
   const root = parseXml(text)
   const k = unitScale(root)

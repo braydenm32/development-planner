@@ -85,7 +85,7 @@ export function leavePhotoView() {
   st.set({ ask: null, leaveN: st.leaveN + 1, picking: null })
 }
 
-export const photosNow = (): PhotoView[] => useSiteStore.getState().data.photos ?? []
+const photosNow = (): PhotoView[] => useSiteStore.getState().data.photos ?? []
 
 export const photoById = (id: string | null): PhotoView | null => (id ? (photosNow().find(p => p.id === id) ?? null) : null)
 

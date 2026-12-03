@@ -173,7 +173,7 @@ type TypedWhat = 'rect' | string
  * Level an area by typing (AP-02): the brush's work from the keyboard. Pick an outdoor area or give
  * a rectangle (its middle from the house's middle, and its size), then Cut or Fill and a level.
  */
-export function LevelByTyping({ plan }: { plan: Plan }) {
+function LevelByTyping({ plan }: { plan: Plan }) {
   const brush = useBrush()
   const [what, setWhat] = useState<TypedWhat>(() => plan.areas[0]?.id ?? 'rect')
   const [mode, setMode] = useState<GradeMode>('cut')

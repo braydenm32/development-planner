@@ -10,7 +10,7 @@ import { compassWord } from '../sections/common'
 import { levelRings } from './storeys'
 
 /** The most risers the NCC allows in one flight (Housing Provisions 11.2.2). */
-export const MAX_FLIGHT_RISERS = 18
+const MAX_FLIGHT_RISERS = 18
 
 /** How far past the top riser the first step onto the floor lands (m), and how far the way off the top is checked for a wall. */
 const STEP_OFF = 0.3

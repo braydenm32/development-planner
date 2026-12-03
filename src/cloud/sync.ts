@@ -102,7 +102,7 @@ function canonical(v: unknown): string {
   return JSON.stringify(v) ?? 'null'
 }
 
-export const hashesOf = (r: RemoteProject) => Object.fromEntries(Object.entries(r.records).map(([k, ref]) => [k, ref.hash]))
+const hashesOf = (r: RemoteProject) => Object.fromEntries(Object.entries(r.records).map(([k, ref]) => [k, ref.hash]))
 
 const sameHashes = (a: Record<string, string>, b: Record<string, string>) => {
   const ka = Object.keys(a)

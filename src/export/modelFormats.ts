@@ -39,7 +39,7 @@ export interface Part {
 }
 
 /** The material's colour as most programs read one: sRGB, with vertex colours (the ground's) averaged in. */
-export function materialColour(mesh: THREE.Mesh, mat: THREE.Material): THREE.Color {
+function materialColour(mesh: THREE.Mesh, mat: THREE.Material): THREE.Color {
   let colour = (mat as THREE.MeshStandardMaterial).color?.clone() ?? new THREE.Color(1, 1, 1)
   const cols = mesh.geometry.getAttribute('color')
   if ((mat as THREE.MeshStandardMaterial).vertexColors && cols) {

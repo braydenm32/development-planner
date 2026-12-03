@@ -13,7 +13,7 @@ import { roomIsGarage, roomTypeInfo, roomWet } from '../../plan/roomTypes'
 import { claddingTakeoff, type CladdingTakeoff } from './cladding'
 
 /** An opening this big or bigger (m², in its wall) is taken off the board; smaller ones are boarded over and cut out, as plasterers price it. */
-export const OPENING_DEDUCTED = 2
+const OPENING_DEDUCTED = 2
 
 /** What a space is, for what goes in it. */
 export type SpaceKind = 'garage' | 'wet' | 'bedroom' | 'robe' | 'room'

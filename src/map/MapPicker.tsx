@@ -14,8 +14,8 @@ import { imageryTile, IMAGERY_CREDIT, lotsInBox, type Lot } from './services'
 import { pointWord } from './words'
 
 const TILE = 256
-export const MIN_ZOOM = 15
-export const MAX_ZOOM = 20
+const MIN_ZOOM = 15
+const MAX_ZOOM = 20
 /** Lots are fetched from this zoom in; further out there are too many to draw. */
 const LOTS_FROM = 17
 

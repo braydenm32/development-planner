@@ -70,12 +70,12 @@ export const HOUSE_TURN = 35
 export const FRONT_ELEVATION = 14
 /** Present's Aerial: high over a front corner, the house and the block round it. */
 export const AERIAL_ELEVATION = 52
-export const AERIAL_TURN = -45
+const AERIAL_TURN = -45
 
 const RAD = Math.PI / 180
 
 /** A unit step along the ground towards a compass bearing. */
-export function towards(bearing: number): Vec3 {
+function towards(bearing: number): Vec3 {
   return [Math.sin(bearing * RAD), 0, -Math.cos(bearing * RAD)]
 }
 

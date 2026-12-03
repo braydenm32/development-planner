@@ -8,7 +8,7 @@ import { findTerm, LABEL_TERMS, termById, termTitle } from './glossary'
 import { openGuide } from './store'
 
 /** A word with its meaning a hover or tap away. Inside a label, a tap shows it without focusing the field. */
-export function TermWord({ id, children }: { id: string; children: ReactNode }) {
+function TermWord({ id, children }: { id: string; children: ReactNode }) {
   const pin = (e: MouseEvent | KeyboardEvent) => {
     e.preventDefault()
     e.stopPropagation()
