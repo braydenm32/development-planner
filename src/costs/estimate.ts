@@ -8,6 +8,7 @@
 import { floorTypeInfo, type FloorTypeId } from '../plan/floorTypes'
 import { WET_ROOMS, type DesignQuantities } from '../plan/quantities'
 import { BULKING, looseVolume, SLEEPER_MAX_RETAINED } from '../plan/builderDefaults'
+import { offSite } from '../plan/topsoil'
 import { contribution, DA_FEE_YEAR, daFee, LSL, longServiceLevy, NO_FEE_CONTEXT, type FeeContext } from './govFees'
 import type { CostsData, Quote, Who } from './model'
 import { BALUSTRADE_OVER } from '../plan/quantities'
@@ -16,6 +17,7 @@ import { priceFor, priceInfo, type TradeId } from './prices'
 import { assumedNote, tiledFloors } from './buildup/wetrooms'
 import type { WetroomsTakeoff } from './takeoff/wetrooms'
 import { CHOICE_GROUPS, CHOICES, choiceRate, finishFactor, finishGuide, finishLevel, GROUPS, HOUSE_GROUPS, MASONRY_CHOICE, RANGE, rateInfo, STAIR_FULL_FLIGHT, STAIR_LEAST_RISE, WORKS_GROUPS, type ChoiceGroup, type FinishLevel, type GroupId, type RateId, type Unit } from './rates'
+import { andList } from '../shell/format'
 
 /** What a line measures, to point out on the plan. */
 export interface Target {
@@ -101,8 +103,6 @@ export interface Estimate {
   margin: { amount: number; share: number }
   /** The contingency on the subtotal and margin, and its share. */
   contingency: { amount: number; share: number }
-  /** The estimated cost of the building work the council and government fees go on. */
-  feeBasis: number
   total: number
   low: number
   high: number
@@ -180,7 +180,6 @@ const money0 = (n: number) => `$${String(Math.round(n)).replace(/\B(?=(\d{3})+(?
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
-const listOf = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`)
 
 /** Where a quote for a whole group is kept, among the quotes by line. */
 export const groupQuoteId = (g: GroupId) => `group:${g}`
@@ -285,9 +284,14 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   const landFill = land?.fill ?? 0
   const moved = !!e || landCut + landFill >= 0.05
   const net = (e?.net ?? 0) + landCut - landFill
+  // Topsoil comes off the disturbed ground first (CE-14): stockpiled to spread back, or carted away.
+  // Carted away, it takes the place of as much spare earth on the trucks, and what that leaves
+  // short is brought in (../plan/topsoil.ts offSite).
+  const soil = e?.topsoil ?? null
+  const trucked = offSite(net, soil)
   // Fill comes from the site's own cut as far as that goes, placed and compacted at the fill rate;
   // only the rest is brought in, at the import rate, which already has placing and compacting in it.
-  const imported = moved && net <= -0.05 ? -net : 0
+  const imported = trucked.bringIn
   add('fill', 'fill', e ? Math.max(0, e.fill - imported) : 0, {
     label: 'Fill from the site, placed and compacted',
     from: imported > 0 ? 'Fill, less what’s brought in, from Design › Ground' : 'From Design › Ground',
@@ -302,8 +306,6 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   const landFromSite = Math.max(0, landFill - Math.max(0, imported - (e?.fill ?? 0)))
   if (landFromSite >= 0.05)
     add('land-fill', 'fill', landFromSite, { label: 'Fill under paths and steps, placed and compacted', from: 'The landscaping, from Design › Ground › Levelling', dp: 1, at: 'design/ground/levelling' })
-  // Topsoil comes off the disturbed ground first (CE-14): stockpiled to spread back, or carted away.
-  const soil = e?.topsoil ?? null
   if (soil && soil.volume >= 0.05)
     add('topsoil', 'topsoil', soil.area, {
       label: `Strip ${Math.round(soil.depth * 1000)} mm of topsoil, ${soil.away ? 'to cart away' : 'kept on site to spread back'}`,
@@ -313,17 +315,23 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       at: 'design/ground/levelling',
     })
   // Spare earth goes on the trucks loose: dug earth bulks up (BULKING), so it's priced at that volume.
-  const leftOver = moved && net >= 0.05 ? net : 0
-  const away = leftOver + (soil?.away ? soil.volume : 0)
+  const { leftOver, away } = trucked
   if (moved && away >= 0.05)
     add('spoil', 'spoil', looseVolume(away), {
       label: 'Take away spare earth (loose)',
-      from: `${[leftOver > 0 && `cut less fill, ${leftOver.toFixed(1)} m³`, soil?.away && `topsoil, ${soil.volume.toFixed(1)} m³`].filter(Boolean).join(', and ').replace(/^./, c => c.toUpperCase())} in the ground, bulked up by ${Math.round((BULKING - 1) * 100)}% once dug`,
+      from: `${[leftOver > 0 && `cut less fill${soil?.away ? ' and topsoil' : ''}, ${leftOver.toFixed(1)} m³`, soil?.away && `topsoil, ${soil.volume.toFixed(1)} m³`].filter(Boolean).join(', and ').replace(/^./, c => c.toUpperCase())} in the ground, bulked up by ${Math.round((BULKING - 1) * 100)}% once dug`,
       dp: 1,
       target: { kind: 'cut' },
       at: 'design/ground/levelling',
     })
-  if (imported > 0) add('import', 'import', imported, { label: 'Bring in fill, placed and compacted', from: 'Fill less cut, from Design › Ground', dp: 1, target: { kind: 'fill' }, at: 'design/ground/levelling' })
+  if (imported > 0)
+    add('import', 'import', imported, {
+      label: 'Bring in fill, placed and compacted',
+      from: soil?.away ? `Fill and the ${soil.volume.toFixed(1)} m³ of topsoil carted away, less cut, from Design › Ground` : 'Fill less cut, from Design › Ground',
+      dp: 1,
+      target: { kind: 'fill' },
+      at: 'design/ground/levelling',
+    })
   for (const kind of ['sleeper', 'block'] as const) {
     const r = q.retaining[kind]
     if (!r.count) continue
@@ -384,12 +392,12 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       })
     }
   else add('floor-slab', 'floor-slab', 0, { label: 'Slab on ground', from: 'From Design › Levels', dp: 2, at: 'design/floors', missing: 'No floor enclosed by walls yet' })
-  if (q.upper.area > 0) add('floor-upper', 'floor-upper', q.upper.area, { from: listOf(q.upper.names), dp: 2, target: { kind: 'floor' }, at: 'design/floors' })
+  if (q.upper.area > 0) add('floor-upper', 'floor-upper', q.upper.area, { from: andList(q.upper.names), dp: 2, target: { kind: 'floor' }, at: 'design/floors' })
   // A split level's slab poured on the ground under an upper level: once, as slab on ground.
   if (q.slabUnder.area > 0)
     add('floor-slab-under', 'floor-slab', q.slabUnder.area, {
-      label: `Slab on ground under the ${listOf(q.slabUnder.names.map(n => n.toLowerCase()))}`,
-      from: listOf(q.slabUnder.areas),
+      label: `Slab on ground under the ${andList(q.slabUnder.names.map(n => n.toLowerCase()))}`,
+      from: andList(q.slabUnder.areas),
       dp: 2,
       target: { kind: 'areas', ids: q.slabUnder.ids },
       at: 'design/floors',
@@ -539,7 +547,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     const assumed = data.rates[w.id] === undefined ? assumedNote(wetTakeoff, w.id) : ''
     add(w.id, w.id, c.count, {
       label: cap(c.count === 1 ? w.label : w.plural),
-      from: `${c.count === 1 ? `${c.names[0]}, ${c.area.toFixed(2)} m²` : listOf(c.names)}${assumed ? `; ${assumed}` : ''}`,
+      from: `${c.count === 1 ? `${c.names[0]}, ${c.area.toFixed(2)} m²` : andList(c.names)}${assumed ? `; ${assumed}` : ''}`,
       target: { kind: 'rooms', ids: c.ids },
       at: 'design/more/rooms',
     })
@@ -573,7 +581,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   for (const [kind, id, label, at] of outdoor) {
     const c = q.outdoor[kind]
     if (!c.count) continue
-    add(id, id, c.area, { label: c.count === 1 && kind !== 'garden' ? label.replace(/s$/, '') : label, from: kind === 'driveway' ? 'From Design › Driveway' : listOf(c.names), dp: 2, target: { kind: 'areas', ids: c.ids }, at })
+    add(id, id, c.area, { label: c.count === 1 && kind !== 'garden' ? label.replace(/s$/, '') : label, from: kind === 'driveway' ? 'From Design › Driveway' : andList(c.names), dp: 2, target: { kind: 'areas', ids: c.ids }, at })
   }
 
   // Balustrades along the decks' high edges.
@@ -581,7 +589,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   if (bal?.count)
     add('balustrade', 'balustrade', bal.length, {
       label: bal.count === 1 ? 'Balustrade on the deck' : 'Balustrades on the decks',
-      from: `${listOf(bal.names)}: the edges over ${BALUSTRADE_OVER} m above the ground, not against the house`,
+      from: `${andList(bal.names)}: the edges over ${BALUSTRADE_OVER} m above the ground, not against the house`,
       dp: 1,
       target: { kind: 'areas', ids: bal.ids },
       at: 'design/more/rooms',
@@ -727,7 +735,6 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     subtotal,
     margin: { amount: marginAmount, share: data.who === 'builder' ? data.margin : 0 },
     contingency: { amount: cont, share: data.contingency },
-    feeBasis,
     total,
     low: total * (1 - RANGE),
     high: total * (1 + RANGE),
@@ -746,18 +753,43 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   }
 }
 
-/** For each material choice, how much each other option adds to the total (negative saves). */
-export function choiceDeltas(q: DesignQuantities, data: CostsData, fees: FeeContext = NO_FEE_CONTEXT, site: SiteWorks = NO_SITE_WORKS): Record<ChoiceGroup, Record<string, number>> {
-  const now = estimate(q, data, fees, site).total
-  const out = {} as Record<ChoiceGroup, Record<string, number>>
+/** What a material option does against the one picked. */
+export interface ChoiceDelta {
+  /** What it adds to the total (negative saves). */
+  total: number
+  /**
+   * The building work's lines (by id) whose estimate it changes, quoted or not: Double brick moves
+   * the frame and the linings as well as the outside walls. The fees that follow the total aren't counted.
+   */
+  lines: string[]
+}
+
+/** The building work's estimate by line: what an option is compared on. */
+const workEstimates = (e: Estimate) => new Map(e.lines.filter(l => WORKS_GROUPS.includes(l.group as GroupId)).map(l => [l.id, l.estimate]))
+
+/** For each material choice, what each other option adds to the total (negative saves) and the lines it changes. */
+export function choiceDeltas(q: DesignQuantities, data: CostsData, fees: FeeContext = NO_FEE_CONTEXT, site: SiteWorks = NO_SITE_WORKS): Record<ChoiceGroup, Record<string, ChoiceDelta>> {
+  const now = estimate(q, data, fees, site)
+  const was = workEstimates(now)
+  const out = {} as Record<ChoiceGroup, Record<string, ChoiceDelta>>
   for (const g of CHOICE_GROUPS) {
     out[g] = {}
-    for (const o of CHOICES[g].options) out[g][o.id] = o.id === data.choices[g] ? 0 : estimate(q, { ...data, choices: { ...data.choices, [g]: o.id } }, fees, site).total - now
+    for (const o of CHOICES[g].options) {
+      if (o.id === data.choices[g]) {
+        out[g][o.id] = { total: 0, lines: [] }
+        continue
+      }
+      const e = estimate(q, { ...data, choices: { ...data.choices, [g]: o.id } }, fees, site)
+      const then = workEstimates(e)
+      // A line can come or go with the option (walls drawn as masonry get their own line unless the whole house is double brick).
+      const ids = new Set([...was.keys(), ...then.keys()])
+      out[g][o.id] = { total: e.total - now.total, lines: [...ids].filter(id => Math.abs((then.get(id) ?? 0) - (was.get(id) ?? 0)) >= 0.5) }
+    }
   }
   return out
 }
 
-/** The lines a choice changes, by id. */
+/** The lines a choice prices, by id: the note under it says what they come to. */
 export const CHOICE_LINES: Record<ChoiceGroup, string[]> = {
   frame: ['frame'],
   walls: ['cladding', 'cladding-masonry'],

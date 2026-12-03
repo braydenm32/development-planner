@@ -1,21 +1,5 @@
-import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
+import { pointInPolygon, ringDistance, segmentDistance, signedArea, type Vec2 } from '../lib/geom'
 import type { SiteFeature } from './model'
-
-/** Distance from p to the segment a–b. */
-export function segmentDistance(p: Vec2, a: Vec2, b: Vec2): number {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const l2 = dx * dx + dy * dy
-  const t = l2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
-}
-
-/** Distance from p to a closed ring's outline. */
-export function ringDistance(p: Vec2, ring: Vec2[]): number {
-  let d = Infinity
-  for (let i = 0; i < ring.length; i++) d = Math.min(d, segmentDistance(p, ring[i], ring[(i + 1) % ring.length]))
-  return d
-}
 
 function segmentsCross(a: Vec2, b: Vec2, c: Vec2, d: Vec2): boolean {
   const o = (p: Vec2, q: Vec2, r: Vec2) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]))

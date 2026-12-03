@@ -99,7 +99,7 @@ describe('walls drawn as masonry', () => {
     expect(line(e, 'cladding')).toBeUndefined()
     expect(line(e, 'cladding-masonry')!.from).toBe('4 walls priced as masonry, as drawn, less windows and doors')
     // Picking a cladding for the house then changes nothing.
-    expect(Math.round(choiceDeltas(q, emptyCosts()).walls.weatherboard)).toBe(0)
+    expect(Math.round(choiceDeltas(q, emptyCosts()).walls.weatherboard.total)).toBe(0)
   })
 
   it('have a rate that says where it comes from, as the others do', () => {

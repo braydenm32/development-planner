@@ -24,10 +24,10 @@ export const INTERIOR_PARTS: { id: InteriorPart; label: string }[] = [
 /** Folds in Levelling's panel: a link to one shows Levelling. */
 const LEVELLING_FOLDS = ['levelling', 'brush', 'under-floor', 'how']
 
-export const groundPartOf = (item?: string | null): GroundPart | null =>
+const groundPartOf = (item?: string | null): GroundPart | null =>
   item === 'place' || item === 'retaining' ? item : item && LEVELLING_FOLDS.includes(item) ? 'levelling' : null
 
-export const interiorPartOf = (item?: string | null): InteriorPart | null => (item === 'furniture' || item === 'finishes' ? item : null)
+const interiorPartOf = (item?: string | null): InteriorPart | null => (item === 'furniture' || item === 'finishes' ? item : null)
 
 export const useParts = create<{ ground: GroundPart; interior: InteriorPart }>(() => ({ ground: 'place', interior: 'furniture' }))
 

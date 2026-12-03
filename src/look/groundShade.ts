@@ -8,7 +8,7 @@ import { houseWalls, sortedLevels, toSite, type Plan } from '../plan/model'
 
 /** How dark the ground gets right against a wall (0 none, 1 black), and how fast it fades (m). */
 export const SHADE_DEPTH = 0.32
-export const SHADE_FADE = 0.9
+const SHADE_FADE = 0.9
 /** Past this far from every wall (m), the ground is left alone. */
 const REACH = SHADE_FADE * 4
 

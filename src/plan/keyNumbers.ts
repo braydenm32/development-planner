@@ -2,16 +2,19 @@
 // here once, so a number reads the same wherever it appears (moved out of PlanSections).
 
 import { balancingShift, type EarthworksResult, type PreparedEarthworks } from '../lib/earthworks'
-import { centroidOf, signedArea, type Vec2 } from '../lib/geom'
+import { centroidOf, pointInPolygon, signedArea, unionArea, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
-import { buildingOutline, faceAround, levelFloorAreas, offsetPolygon, planarFaces, roomShape, type Face } from './geometry'
-import { floorRL, houseWalls, sortedLevels, toSite, type Area, type Level, type Plan, type Placement, type Roof, type Room, type Wall } from './model'
+import { AREA_STEP } from './areaLevel'
+import { levelBuildsAs } from './floorTypes'
+import { buildingOutline, faceAround, islandFaces, islandsArea, levelFloorAreas, offsetPolygon, planarFaces, roomShape, type Face } from './geometry'
+import { areaKind, areaTopRL, floorRL, houseWalls, sortedLevels, toSite, type Area, type Level, type Plan, type Placement, type Roof, type Room, type Wall } from './model'
 import { boundaryClearances, type BoundaryClearance } from './placement'
 import type { RetainingProfile } from './retaining'
-import { roomIsGarage } from './roomTypes'
+import { roomIsGarage, roomTypeInfo } from './roomTypes'
 import { roofGeometry, type RoofGeometry } from './roof'
 import { roofEavesRL, wallTopRL } from './roofline'
+import { boundaryText } from '../shell/format'
 
 export interface LevelSummary {
   level: Level
@@ -19,48 +22,127 @@ export interface LevelSummary {
    * `sameAs` is set on a label that sits in a space another label already names (a wall between
    * them went): its area is that same space's, and totals count the space once, under the first.
    */
-  rooms: { room: Room; area: number | null; sameAs?: Room }[]
+  rooms: { room: Room; area: number | null; sameAs?: Room; courtyard?: true }[]
   areas: { area: Area; size: number }[]
   /**
    * The outside of the walls: its rings and floor area. A wall shared with a lower level beside it
-   * (a split level) is counted in that level's area, not twice (levelFloorAreas).
+   * (a split level) is counted in that level's area, not twice (levelFloorAreas). Its courtyards
+   * are off the area, though not cut out of the rings.
    */
   gross: { outlines: Vec2[][]; area: number }
   /** The same floor to the inside of its outside walls, the walls between rooms included (m²): what gross floor area counts. */
   inside: number
+  /**
+   * Spaces its walls close in all round that are outside all the same (courtyardsOf), each with its
+   * ring to the courtyard side of its walls. Off `gross` and `inside`; their walls are outside walls.
+   */
+  courtyards: { face: Face; ring: Vec2[] }[]
 }
 
-/** The level's floor inside its outside walls: the outline's inner face, where `outside` is to its outer face. */
-function insideArea(faces: Face[], rawOutside: number, floorArea: number): number {
-  let inside = 0
+/**
+ * The level's floor inside its outside walls: the outline's inner face, where `outside` is to its outer
+ * face, less its courtyards (`yards`) to the house side of their walls.
+ */
+function insideArea(faces: Face[], rawOutside: number, floorArea: number, yards: Iterable<Face>): number {
   // The outer face runs clockwise, so a negative offset moves the centreline in to the walls' inside face.
-  for (const f of faces) if (f.area < 0) inside += Math.abs(signedArea(offsetPolygon(f.pts, f.thickness.map(t => -t / 2))))
+  // A group of walls standing free in a room is inside the house already (islandFaces).
+  const islands = islandFaces(faces)
+  const rings = faces.filter(f => f.area < 0 && !islands.has(f)).map(f => offsetPolygon(f.pts, f.thickness.map(t => -t / 2)))
+  const within = rings.reduce((t, r) => t + Math.abs(signedArea(r)), 0)
+  let inside = within
+  // A courtyard against an outside wall stops at that wall's inside face: only the part within the rings comes off.
+  for (const y of yards) {
+    const round = offsetPolygon(y.pts, y.thickness.map(t => -t / 2))
+    inside -= within + Math.abs(signedArea(round)) - unionArea([...rings, round]) - islandsArea(y, faces)
+  }
   // A wall shared with a split level beside it is inside the house: its strip was taken off `floorArea`, and counts here
   // (with its two ends, 0.1 m² or so more than the wall between the inside faces).
   return Math.min(floorArea, Math.max(0, inside + (rawOutside - floorArea)))
 }
 
 /**
+ * Is this outdoor area a level's floor: a concrete slab under the level's outline with its top within
+ * one step (AREA_STEP) of its floor? A split level drawn before each level had a floor type has its
+ * floor drawn that way, on a level built framed (designQuantities counts it as slab on ground).
+ */
+export function slabIsFloorOf(plan: Plan, a: Area, levelId: string, outlines: Vec2[][]): boolean {
+  if (areaKind(a) !== 'slab' || a.pts.length < 3) return false
+  const c = centroidOf(a.pts)
+  if (!outlines.some(o => pointInPolygon(c[0], c[1], o))) return false
+  return Math.abs(areaTopRL(plan, a) - floorRL(plan, levelId)) <= AREA_STEP + 1e-6
+}
+
+/** A name that says courtyard ("Courtyard", "Rear courtyard"), any case. */
+const COURTYARD = /courtyard/i
+
+/** A room labelled as a courtyard: by its name, unless its type says it is a room of another kind. */
+const courtyardRoom = (r: Room) => COURTYARD.test(r.name) && (roomTypeInfo(r) === null || r.type === 'other')
+
+/**
+ * A level's courtyards: spaces its walls close in all round that are outside all the same. A space
+ * with no room in it is one only when an outdoor area that goes with the level (or the site) has its
+ * middle there and says so: a garden (a lawn or garden bed, which can't be a floor), or another kind
+ * named a courtyard. Never a driveway, nor a slab that is an upper level's floor (`floorSlab`), and a
+ * plain slab or deck stays floor: an older split level's floor was drawn that way. A room labelled as
+ * a courtyard (courtyardRoom) makes its space one too.
+ */
+function courtyardsOf(plan: Plan, levelId: string, faces: Face[], floorSlab: (a: Area) => boolean): Set<Face> {
+  const out = new Set<Face>()
+  const roomed = new Set<Face>()
+  for (const r of plan.rooms) {
+    if (r.level !== levelId) continue
+    const f = faceAround(r.at, faces)
+    if (!f) continue
+    if (courtyardRoom(r)) out.add(f)
+    else roomed.add(f)
+  }
+  for (const a of plan.areas) {
+    if (a.pts.length < 3 || (a.level !== levelId && !a.site)) continue
+    const kind = areaKind(a)
+    if (kind === 'driveway' || (kind !== 'garden' && !COURTYARD.test(a.name)) || floorSlab(a)) continue
+    const f = faceAround(centroidOf(a.pts), faces)
+    if (f) out.add(f)
+  }
+  for (const f of roomed) out.delete(f)
+  return out
+}
+
+/**
  * The last summaries, by the parts of the plan they're worked out from: the strip, the checks,
  * Costs and the plan's own words all ask after each change, and most changes (a slope, a floor
- * level, a cost choice) leave the levels, walls, rooms and outdoor areas as they were.
+ * level, a cost choice) leave the levels, walls, rooms and outdoor areas as they were. `ffl` is the
+ * floor level they were worked out at when they depend on it (fflMatters), else null.
  */
-let lastSummaries: { of: [Plan['levels'], Plan['walls'], Plan['rooms'], Plan['areas']]; out: LevelSummary[] } | null = null
+let lastSummaries: { of: [Plan['levels'], Plan['walls'], Plan['rooms'], Plan['areas']]; ffl: number | null; out: LevelSummary[] } | null = null
+
+/**
+ * Whether the summaries depend on where the floors are as well: a slab named a courtyard with an RL
+ * of its own is an upper level's floor, or not, as the floors move (slabIsFloorOf), and so a
+ * courtyard or not. Other areas' tops move with the floors.
+ */
+const fflMatters = (plan: Plan) => plan.areas.some(a => a.rl !== undefined && areaKind(a) === 'slab' && COURTYARD.test(a.name))
 
 /** Rooms, outdoor areas and floor area of each level, lowest first. */
 export function levelSummaries(plan: Plan): LevelSummary[] {
   const of: [Plan['levels'], Plan['walls'], Plan['rooms'], Plan['areas']] = [plan.levels, plan.walls, plan.rooms, plan.areas]
-  if (lastSummaries && lastSummaries.of.every((x, i) => x === of[i])) return lastSummaries.out
+  const ffl = fflMatters(plan) ? plan.placement.ffl : null
+  if (lastSummaries && lastSummaries.ffl === ffl && lastSummaries.of.every((x, i) => x === of[i])) return lastSummaries.out
   const out = summariesOf(plan)
-  lastSummaries = { of, out }
+  lastSummaries = { of, ffl, out }
   return out
 }
 
 function summariesOf(plan: Plan): LevelSummary[] {
   const floor = levelFloorAreas(plan)
-  return sortedLevels(plan).map(l => {
-    const walls = plan.walls.filter(w => w.level === l.id)
-    const faces = planarFaces(walls)
+  const levels = sortedLevels(plan)
+  const facesOf = levels.map(l => planarFaces(plan.walls.filter(w => w.level === l.id)))
+  const outlineOf = facesOf.map(faces => buildingOutline(faces))
+  // Levels built framed, whose floor a slab area under them can be (as designQuantities counts it).
+  const framed = levels.flatMap((l, i) => (levelBuildsAs(plan, l.id) === 'framed' && outlineOf[i].area > 0 ? [{ id: l.id, outlines: outlineOf[i].outlines }] : []))
+  const floorSlab = (a: Area) => framed.some(u => slabIsFloorOf(plan, a, u.id, u.outlines))
+  return levels.map((l, i) => {
+    const faces = facesOf[i]
+    const yards = courtyardsOf(plan, l.id, faces, floorSlab)
     const named = new Map<Face, Room>()
     const rooms = plan.rooms
       .filter(r => r.level === l.id)
@@ -68,12 +150,15 @@ function summariesOf(plan: Plan): LevelSummary[] {
         const face = faceAround(r.at, faces)
         const first = face ? named.get(face) : undefined
         if (face && !first) named.set(face, r)
-        return { room: r, area: roomShape(r, faces)?.area ?? null, ...(first ? { sameAs: first } : {}) }
+        return { room: r, area: roomShape(r, faces)?.area ?? null, ...(first ? { sameAs: first } : {}), ...(face && yards.has(face) ? { courtyard: true as const } : {}) }
       })
     const areas = plan.areas.filter(a => a.level === l.id).map(a => ({ area: a, size: Math.abs(signedArea(a.pts)) }))
-    const outline = buildingOutline(faces)
-    const area = floor.get(l.id) ?? 0
-    return { level: l, rooms, areas, gross: { outlines: outline.outlines, area }, inside: insideArea(faces, outline.area, area) }
+    const outline = outlineOf[i]
+    const floorArea = floor.get(l.id) ?? 0
+    // A courtyard comes off the floor to the outside of the walls round it: the courtyard side.
+    const courtyards = [...yards].map(face => ({ face, ring: offsetPolygon(face.pts, face.thickness.map(t => t / 2)) }))
+    const area = Math.max(0, courtyards.reduce((t, c) => t - (Math.abs(signedArea(c.ring)) - islandsArea(c.face, faces)), floorArea))
+    return { level: l, rooms, areas, gross: { outlines: outline.outlines, area }, inside: Math.min(area, insideArea(faces, outline.area, floorArea, yards)), courtyards }
   })
 }
 
@@ -186,14 +271,11 @@ export function boundarySides(r: Pick<EarthworksResult, 'boundaryEdges'>, survey
       r.boundaryEdges.map(i => {
         const a = survey.boundary[i]
         const b = survey.boundary[(i + 1) % survey.boundary.length]
-        return bearingName(((Math.atan2(b[1] - a[1], -(b[0] - a[0])) * 180) / Math.PI + 360) % 360)
+        return bearingName((Math.atan2(b[1] - a[1], -(b[0] - a[0])) * 180) / Math.PI)
       }),
     ),
   ]
 }
-
-/** "east, north and west" */
-export const andList = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
 
 const ALL = ['', '', 'both', 'all three', 'all four', 'all five', 'all six']
 
@@ -207,7 +289,7 @@ export function crossedBoundaries(r: Pick<EarthworksResult, 'boundaryEdges'>, su
   const n = survey.boundary.length
   if (edges.size === n && n > 1) return ALL[n] ? `${ALL[n]} boundaries` : 'every boundary'
   const sides = boundarySides(r, survey)
-  return `the ${andList(sides)} boundar${sides.length > 1 ? 'ies' : 'y'}`
+  return boundaryText(sides)
 }
 
 export interface PlacementInfo {
@@ -267,7 +349,7 @@ export function balancedFloorRL(plan: Plan, prep: PreparedEarthworks): number | 
 }
 
 /** Retaining walls holding back more than this (ground to ground) need an engineer: the app's one figure, from the checks. */
-export { ENGINEER_HEIGHT, needsEngineer } from '../checks/engineer'
+export { ENGINEER_HEIGHT } from '../checks/engineer'
 
 /**
  * How far the ground comes up a house wall above its floor (m): the most, along both faces, of

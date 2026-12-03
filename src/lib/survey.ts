@@ -68,6 +68,8 @@ export interface LayerInfo {
   circles: number
   /** Blocks placed on the layer (trees, pits, poles). */
   inserts: number
+  /** Blocks placed at a height other than RL 0, as spot levels drawn as blocks are; symbols sit at 0. */
+  raisedInserts: number
   /** Polylines whose vertices all share one non-zero elevation. */
   levelPolylines: number
 }
@@ -113,7 +115,7 @@ export function analyzeLayers(doc: DxfDocument): LayerInfo[] {
   const get = (name: string) => {
     let info = map.get(name)
     if (!info) {
-      info = { name, polylines: 0, closedPolylines: 0, points: 0, texts: 0, faces: 0, circles: 0, inserts: 0, levelPolylines: 0 }
+      info = { name, polylines: 0, closedPolylines: 0, points: 0, texts: 0, faces: 0, circles: 0, inserts: 0, raisedInserts: 0, levelPolylines: 0 }
       map.set(name, info)
     }
     return info
@@ -128,8 +130,10 @@ export function analyzeLayers(doc: DxfDocument): LayerInfo[] {
     } else if (e.kind === 'point') info.points++
     else if (e.kind === 'text') info.texts++
     else if (e.kind === 'circle') info.circles++
-    else if (e.kind === 'insert') info.inserts++
-    else info.faces++
+    else if (e.kind === 'insert') {
+      info.inserts++
+      if (e.p[2] !== 0) info.raisedInserts++
+    } else info.faces++
   }
   return [...map.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
@@ -165,14 +169,16 @@ export function featureRoleFromName(name: string): FeatureRole | null {
   return null
 }
 
-export function guessRole(info: LayerInfo): LayerRole {
+function guessRole(info: LayerInfo): LayerRole {
   const n = info.name.toLowerCase()
   if (info.closedPolylines > 0 && /bound|lot|title|cadast|property|parcel|site/.test(n)) return 'boundary'
   if (info.polylines > 0 && /contour|cont|topo|^c[-_ ]/.test(n)) return 'contour'
   const feature = featureRoleFromName(info.name)
   if (feature) return feature
-  if (info.texts > 0 && info.points + info.polylines + info.faces === 0) return 'ignore'
-  if (info.points + info.faces > 0) {
+  if (info.texts > 0 && info.points + info.polylines + info.faces + info.inserts === 0) return 'ignore'
+  // Spot levels drawn as blocks: only where the name says so or most sit at a height, as plain symbols (pits, signs) sit at 0.
+  const blockLevels = info.inserts > 0 && (/spot|level|(^|[^a-z])rls?([^a-z]|$)/.test(n) || info.raisedInserts * 2 > info.inserts)
+  if (info.points + info.faces > 0 || blockLevels) {
     if (/sketch|check|ref|my|own|tape/.test(n)) return 'reference'
     return 'levels'
   }
@@ -197,6 +203,15 @@ export class NoGroundError extends Error {
   }
 }
 
+/** A block's level from its RL, LEVEL, ELEV or HEIGHT attribute (in metres, as written), or null if it has none. */
+function levelAttribute(attribs: Record<string, string>): number | null {
+  for (const tag of ['RL', 'LEVEL', 'ELEV', 'HEIGHT']) {
+    const m = attribs[tag]?.match(/^\s*(?:RL\s*)?([-+]?\d+(?:\.\d+)?)\s*m?\s*$/i)
+    if (m) return Number(m[1])
+  }
+  return null
+}
+
 function median(values: number[]): number {
   const s = [...values].sort((a, b) => a - b)
   const m = s.length >> 1
@@ -209,6 +224,8 @@ export function buildSurvey(doc: DxfDocument, roles: Record<string, LayerRole>):
   const rings: Vec2[][] = []
   const levels: SurveyPoint[] = []
   const reference: SurveyPoint[] = []
+  /** Blocks on a spot levels layer with no height: placed at RL 0 with no level attribute. */
+  let levelessBlocks = 0
 
   for (const e of doc.entities) {
     const role = roles[e.layer] ?? 'ignore'
@@ -222,6 +239,11 @@ export function buildSurvey(doc: DxfDocument, roles: Record<string, LayerRole>):
       const pts = e.kind === 'point' ? [e.p] : e.points
       const target = role === 'levels' ? levels : role === 'reference' ? reference : null
       if (target) for (const p of pts) target.push({ x: p[0], y: p[1], z: p[2], layer: e.layer })
+    } else if (e.kind === 'insert' && (role === 'levels' || role === 'reference')) {
+      // A spot level drawn as a block: placed at its level, or at 0 with the level in an attribute.
+      const z = e.p[2] !== 0 ? e.p[2] : levelAttribute(e.attribs)
+      if (z !== null) (role === 'levels' ? levels : reference).push({ x: e.p[0], y: e.p[1], z, layer: e.layer })
+      else if (role === 'levels') levelessBlocks++
     }
   }
 
@@ -275,7 +297,7 @@ export function buildSurvey(doc: DxfDocument, roles: Record<string, LayerRole>):
     warnings.push(`${zeroContours} contour line(s) have an elevation of 0, so they may be missing their heights.`)
   }
   // A 2D survey may write each level only as text beside its point, leaving the point at 0.
-  const zeroLevels = levels.filter(p => p.z === 0).length
+  const zeroLevels = levels.filter(p => p.z === 0).length + levelessBlocks
   if (zeroLevels > 0) {
     warnings.push(`${zeroLevels} spot level(s) have an RL of 0, so they may be missing their heights.`)
   }

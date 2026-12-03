@@ -6,20 +6,27 @@ import { ORIGIN, testServer } from '../../../worker/test/fakes'
 import { garageFloor } from '../../plan/__tests__/fixtures'
 import { createLocalProjectStore } from '../../projects/localStore'
 import { createMemoryProjectStore } from '../../projects/memoryStore'
-import { createCloudApi } from '../api'
-import { createCloudProjectStore } from '../cloudStore'
-import { decodeRecord, encodeRecord } from '../codec'
+import { EMPTY_NUMBERS, type ProjectMeta } from '../../projects/types'
+import { ConflictError, createCloudApi } from '../api'
+import { createCloudProjectStore, metaOf } from '../cloudStore'
+import { decodeRecord, encodeForCloud, encodeRecord } from '../codec'
 import { projectStoreContract } from './storeContract'
 
 /** The Worker in-process (real SQL, a KV map), an account signed in, and the cloud store on it. */
-export async function signedInCloud(clock = { t: 1_000_000 }) {
+async function signedInCloud() {
   const server = testServer()
   const api = createCloudApi({ fetch: server.fetch })
   const key = softPasskey(ORIGIN)
   const o = await api.signupOptions('Test Person')
   await api.signupVerify(o.challengeId, await key.create(o.options as never))
-  return { server, api, key, store: createCloudProjectStore(api, () => clock.t), clock }
+  return { server, api, key, store: createCloudProjectStore(api) }
 }
+
+/** A project's index entry as the app keeps one. */
+const metaFor = (id: string, name: string, extra: Partial<ProjectMeta> = {}): ProjectMeta => ({ id, name, created: 1, updated: 1, revision: 1, archived: false, surveyFileName: null, thumbnail: null, numbers: EMPTY_NUMBERS, ...extra })
+/** Records as sync puts them: each encoded, or null to remove it. */
+const encoded = async (records: Record<string, unknown>) => Object.fromEntries(await Promise.all(Object.entries(records).map(async ([k, v]) => [k, v === null ? null : await encodeForCloud(v)])))
+const survey = { fileName: 'plane.dxf', dxfText: '0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n', roles: { CONTOURS: 'contours' } }
 
 let n = 0
 projectStoreContract('the in-memory store', async () => {
@@ -30,11 +37,6 @@ projectStoreContract('the in-memory store', async () => {
 projectStoreContract('this browser’s store (IndexedDB)', async () => {
   const clock = { t: 1_000_000 }
   return { store: createLocalProjectStore({ db: createStore(`contract-${++n}`, 'projects'), now: () => clock.t }), tick: ms => (clock.t += ms) }
-})
-
-projectStoreContract('the cloud store', async () => {
-  const c = await signedInCloud()
-  return { store: c.store, tick: ms => (c.clock.t += ms) }
 })
 
 describe('putting a whole project in place (cloud sync’s download)', () => {
@@ -96,29 +98,59 @@ describe('the record codec', () => {
 })
 
 describe('the cloud store on the Worker', () => {
+  it('puts a project and reads it back as it was, the revision moved on, only from the revision it saw', async () => {
+    const { store } = await signedInCloud()
+    // A record it knows nothing about comes back as it went, too.
+    const site = { version: 1, features: [{ id: 't1', kind: 'tree', at: [1, 2] }], note: 'ünïcödé “quotes”' }
+    const made = await store.put('p_one', 0, metaFor('p_one', 'First'), await encoded({ survey, plan: garageFloor(), site }))
+    expect(made).toMatchObject({ id: 'p_one', revision: 1, deleted: false, meta: { name: 'First' } })
+    expect(await store.remotes()).toEqual([made])
+    expect(await store.remote('p_one')).toEqual(made)
+    expect(await store.remote('p_missing')).toBeNull()
+    expect(await store.fetch(made.records)).toEqual({ survey, plan: garageFloor(), site })
+    // A record put as null goes; those not named stay.
+    const next = await store.put('p_one', 1, { ...metaOf(made), name: 'First, renamed' }, await encoded({ survey: null }))
+    expect(next).toMatchObject({ revision: 2, meta: { name: 'First, renamed' } })
+    expect(await store.fetch(next.records)).toEqual({ plan: garageFloor(), site })
+    // From a revision the server has moved past, or as new over one that's there: refused, and nothing changes.
+    await expect(store.put('p_one', 1, metaOf(made), {})).rejects.toBeInstanceOf(ConflictError)
+    await expect(store.put('p_one', 0, metaFor('p_one', 'Again'), {})).rejects.toBeInstanceOf(ConflictError)
+    expect(await store.remote('p_one')).toEqual(next)
+  })
+
+  it('deletes only an archived project, at the revision it saw, leaving a tombstone', async () => {
+    const { store } = await signedInCloud()
+    const p = await store.put('p_d', 0, metaFor('p_d', 'Doomed'), await encoded({ plan: garageFloor() }))
+    await expect(store.deleteAt('p_d', 1)).rejects.toMatchObject({ code: 'not-archived' })
+    const archived = await store.put('p_d', 1, { ...metaOf(p), archived: true }, {})
+    await expect(store.deleteAt('p_d', 1)).rejects.toBeInstanceOf(ConflictError)
+    await store.deleteAt('p_d', archived.revision)
+    expect(await store.remotes()).toEqual([{ id: 'p_d', revision: 3, deleted: true, records: {}, meta: { id: 'p_d', name: 'Doomed' } }])
+  })
+
   it('keeps small records out of KV, and puts a large one there', async () => {
     const { server, store } = await signedInCloud()
-    const p = await store.create({ name: 'Sizes', records: { plan: garageFloor(), 'site-files': { version: 1, drawings: { d1: { image: 'data:image/png;base64,' + 'A'.repeat(700_000) } } } } })
+    const p = await store.put('p_sizes', 0, metaFor('p_sizes', 'Sizes'), await encoded({ plan: garageFloor(), 'site-files': { version: 1, drawings: { d1: { image: 'data:image/png;base64,' + 'A'.repeat(700_000) } } } }))
     expect(server.env.BLOBS.writes).toBe(1)
-    const back = (await store.read(p.id, ['site-files'])) ?? {}
+    const back = await store.fetch({ 'site-files': p.records['site-files'] })
     expect((back['site-files'] as { drawings: { d1: { image: string } } }).drawings.d1.image).toHaveLength(700_000 + 22)
   })
 
   it('doesn’t upload a record the server already has', async () => {
     const { server, store } = await signedInCloud()
-    const big = { dxfText: 'x'.repeat(600_000) }
-    const a = await store.create({ name: 'A', records: { survey: big } })
-    await store.create({ name: 'B', records: { survey: big } })
-    await store.save(a.id, { meta: { name: 'A2' } })
+    const big = await encoded({ survey: { dxfText: 'x'.repeat(600_000) } })
+    await store.put('p_a', 0, metaFor('p_a', 'A'), big)
+    await store.put('p_b', 0, metaFor('p_b', 'B'), big)
+    await store.put('p_a', 1, metaFor('p_a', 'A2'), big)
     expect(server.env.BLOBS.writes).toBe(1)
   })
 
   it('notices a record that arrives changed', async () => {
     const { server, store } = await signedInCloud()
-    const p = await store.create({ name: 'Bad', records: { survey: { dxfText: 'y'.repeat(600_000) } } })
+    const p = await store.put('p_bad', 0, metaFor('p_bad', 'Bad'), await encoded({ survey: { dxfText: 'y'.repeat(600_000) } }))
     const [key] = server.env.BLOBS.map.keys()
     server.env.BLOBS.map.set(key, new TextEncoder().encode(new TextDecoder().decode(server.env.BLOBS.map.get(key)).replace('yyy', 'yyz')))
-    await expect(store.read(p.id)).rejects.toThrow(/didn’t arrive whole/)
+    await expect(store.fetch(p.records)).rejects.toThrow(/didn’t arrive whole/)
   })
 
   it('says nothing to the server but “are you there?” before signing in', async () => {

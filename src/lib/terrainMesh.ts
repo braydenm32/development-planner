@@ -15,7 +15,6 @@ export interface SiteSolid {
   indices: Uint32Array
   /** The first `surfaceIndexCount` indices are the top surface; the rest are sides and base. */
   surfaceIndexCount: number
-  baseZ: number
 }
 
 /**
@@ -295,7 +294,6 @@ export function buildSiteSolid(grid: Heightfield, boundary: Vec2[], baseZ: numbe
     positions: new Float32Array(pos),
     indices: joined(surface, solid),
     surfaceIndexCount: surface.length,
-    baseZ,
   }
 }
 

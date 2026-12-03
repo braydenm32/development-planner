@@ -67,7 +67,7 @@ export const MORE_SECTIONS: Record<string, ComponentType> = {
 }
 
 /** Tabs whose panel already holds a tool's options, so the tool's own options card stays away. */
-export const TAB_TOOL: Record<string, Tool> = {
+const TAB_TOOL: Record<string, Tool> = {
   'design/roofs': 'roof',
 }
 

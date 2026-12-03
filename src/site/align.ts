@@ -38,7 +38,7 @@ export function rotationOf(m: Affine): number {
  * The turn, scale and shift (no stretch or mirror) that takes two points on a drawing to
  * two points on the survey: drawing a → survey A and b → B exactly.
  */
-export function similarityFromPairs(a: Vec2, b: Vec2, A: Vec2, B: Vec2): Affine | null {
+function similarityFromPairs(a: Vec2, b: Vec2, A: Vec2, B: Vec2): Affine | null {
   const dx = b[0] - a[0]
   const dy = b[1] - a[1]
   const den = dx * dx + dy * dy
@@ -52,7 +52,7 @@ export function similarityFromPairs(a: Vec2, b: Vec2, A: Vec2, B: Vec2): Affine 
 }
 
 /** Keep a map's turn and scale but shift it so drawing point `a` lands on survey point `A`. */
-export function moveToPair(m: Affine, a: Vec2, A: Vec2): Affine {
+function moveToPair(m: Affine, a: Vec2, A: Vec2): Affine {
   const p = applyAffine(m, a)
   return [m[0], m[1], m[2], m[3], m[4] + A[0] - p[0], m[5] + A[1] - p[1]]
 }

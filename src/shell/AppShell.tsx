@@ -938,7 +938,7 @@ function NumbersHost({
   const all = useKeyNumbers(plan, d.survey, d.terrain, d.earth)
   // While the first outline is still open its walls' own footings aren't earthworks worth a warning:
   // the peek sheet and the Overview hold the cut and fill back too, as the strip does.
-  const numbers = useMemo(() => (floorDrawn(plan) && !outlineClosed(plan) ? { ...all, earth: null, batters: null, batterSides: [] } : all), [all, plan])
+  const numbers = useMemo(() => (floorDrawn(plan) && !outlineClosed(plan) ? { ...all, earth: null, batters: null } : all), [all, plan])
   // The strip counts the site checks itself; on a phone the peek sheet says them.
   const siteChecks = useSiteWarnings().filter(w => w.severity === 'attn').length
   const checks = useChecks(plan, d.survey, d.terrain, d.earth)

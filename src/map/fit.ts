@@ -9,7 +9,7 @@
 // wins. Square-ish lots match nearly as well turned a quarter or half way, so among fits about as
 // close as the best, the one nearest the survey's own north wins (surveyors draw to grid north).
 
-import { signedArea, type Vec2 } from '../lib/geom'
+import { closestOnSegment, signedArea, type Vec2 } from '../lib/geom'
 
 /** Survey grid (the DXF's own eastings and northings) to MGA: rotate about `from`, then put it at `at`. */
 export interface GridFit {
@@ -66,19 +66,12 @@ export function nudgeFit(fit: GridFit, move: { turn?: number; about?: Vec2; shif
 
 const normalizeDeg = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180
 
-function closestOnSegment(p: Vec2, a: Vec2, b: Vec2): Vec2 {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const L = dx * dx + dy * dy
-  const t = L > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0
-  return [a[0] + t * dx, a[1] + t * dy]
-}
-
+// Not lib/geom's closestOnRing: this picks by squared distance, as the fit always has.
 function closestOnRing(p: Vec2, ring: Vec2[]): Vec2 {
   let best: Vec2 = ring[0]
   let bd = Infinity
   for (let i = 0; i < ring.length; i++) {
-    const q = closestOnSegment(p, ring[i], ring[(i + 1) % ring.length])
+    const q = closestOnSegment(p, ring[i], ring[(i + 1) % ring.length]).point
     const d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2
     if (d < bd) {
       bd = d
@@ -89,7 +82,7 @@ function closestOnRing(p: Vec2, ring: Vec2[]): Vec2 {
 }
 
 /** Points along the ring about every `step` metres, corners included. */
-export function densify(ring: Vec2[], step = 1): Vec2[] {
+function densify(ring: Vec2[], step = 1): Vec2[] {
   const out: Vec2[] = []
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i]

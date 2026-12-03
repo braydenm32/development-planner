@@ -5,7 +5,7 @@
 export type Vec3 = [number, number, number]
 
 export type DxfEntity =
-  | { kind: 'polyline'; layer: string; points: Vec3[]; closed: boolean; is3d: boolean }
+  | { kind: 'polyline'; layer: string; points: Vec3[]; closed: boolean }
   | { kind: 'point'; layer: string; p: Vec3 }
   | { kind: 'text'; layer: string; p: Vec3; text: string }
   | { kind: 'face'; layer: string; points: Vec3[] }
@@ -139,6 +139,45 @@ function pointAt(g: Group, xCode: number): Vec3 {
   return [firstNum(g, xCode), firstNum(g, xCode + 10), firstNum(g, xCode + 20)]
 }
 
+type Turn = (p: Vec3) => Vec3
+
+/**
+ * Flat entities (LWPOLYLINE, 2D POLYLINE, CIRCLE, ARC, TEXT, INSERT) are written in their own
+ * coordinates, set by their extrusion direction (codes 210, 220, 230): the map from those to the
+ * drawing's, or null for the usual straight up, where they are the same. One mirrored in CAD points
+ * straight down, so its x and z change sign; any other direction uses the DXF's arbitrary axis rule.
+ */
+function ownToDrawing(g: Group): Turn | null {
+  // One look along the entity's codes, not three: a long polyline has thousands.
+  const n: Vec3 = [0, 0, 1]
+  const seen = [false, false, false]
+  for (const [code, v] of g.pairs) {
+    const k = (code - 210) / 10
+    if ((k === 0 || k === 1 || k === 2) && !seen[k]) {
+      n[k] = num(v)
+      seen[k] = true
+    }
+  }
+  const len = Math.hypot(...n)
+  if (!len || (n[0] === 0 && n[1] === 0 && n[2] > 0)) return null
+  if (n[0] === 0 && n[1] === 0) return p => [-p[0], p[1], -p[2]]
+  const unit = (v: Vec3): Vec3 => {
+    const l = Math.hypot(...v)
+    return [v[0] / l, v[1] / l, v[2] / l]
+  }
+  const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+  const z = unit(n)
+  const x = unit(Math.abs(z[0]) < 1 / 64 && Math.abs(z[1]) < 1 / 64 ? cross([0, 1, 0], z) : cross([0, 0, 1], z))
+  const y = unit(cross(z, x))
+  return p => [p[0] * x[0] + p[1] * y[0] + p[2] * z[0], p[0] * x[1] + p[1] * y[1] + p[2] * z[1], p[0] * x[2] + p[1] * y[2] + p[2] * z[2]]
+}
+
+/** The entity's point at `xCode`, in the drawing's coordinates (see ownToDrawing). */
+function ownPointAt(g: Group, xCode: number): Vec3 {
+  const p = pointAt(g, xCode)
+  return ownToDrawing(g)?.(p) ?? p
+}
+
 /** Split a section's pairs into entity groups, each starting at a code-0 pair. */
 function groupEntities(pairs: Pair[]): Group[] {
   const groups: Group[] = []
@@ -193,7 +232,9 @@ function lwpolyline(g: Group): DxfEntity {
       x = null
     } else if (code === 42 && points.length) bulges[points.length - 1] = num(v)
   }
-  return { kind: 'polyline', layer, points: withArcs(points, bulges, closed), closed, is3d: false }
+  const turn = ownToDrawing(g)
+  const drawn = withArcs(points, bulges, closed)
+  return { kind: 'polyline', layer, points: turn ? drawn.map(turn) : drawn, closed }
 }
 
 /** Arc segments (a vertex's bulge: tan of a quarter of the included angle, + anticlockwise) as short chords. */
@@ -317,27 +358,33 @@ export function parseDxf(text: string): DxfDocument {
           bulges.push(firstNum(v, 42))
         }
         if (i + 1 < groups.length && groups[i + 1].type === 'SEQEND') i++
-        if (!mesh) entities.push({ kind: 'polyline', layer, points: withArcs(points, bulges, (flags & 1) === 1), closed: (flags & 1) === 1, is3d })
+        // A 2D polyline's vertices are in its own coordinates, a 3D one's in the drawing's.
+        const turn = is3d || mesh ? null : ownToDrawing(g)
+        const drawn = withArcs(points, bulges, (flags & 1) === 1)
+        if (!mesh) entities.push({ kind: 'polyline', layer, points: turn ? drawn.map(turn) : drawn, closed: (flags & 1) === 1 })
         break
       }
       case 'LINE': {
         const a = pointAt(g, 10)
         const b = pointAt(g, 11)
-        entities.push({ kind: 'polyline', layer, points: [a, b], closed: false, is3d: a[2] !== b[2] })
+        entities.push({ kind: 'polyline', layer, points: [a, b], closed: false })
         break
       }
       case 'POINT':
         entities.push({ kind: 'point', layer, p: pointAt(g, 10) })
         break
       case 'TEXT':
+        entities.push({ kind: 'text', layer, p: ownPointAt(g, 10), text: first(g, 1) ?? '' })
+        break
       case 'MTEXT':
+        // Unlike TEXT, MTEXT's insertion point is in the drawing's coordinates.
         entities.push({ kind: 'text', layer, p: pointAt(g, 10), text: first(g, 1) ?? '' })
         break
       case 'CIRCLE':
-        entities.push({ kind: 'circle', layer, p: pointAt(g, 10), r: firstNum(g, 40) })
+        entities.push({ kind: 'circle', layer, p: ownPointAt(g, 10), r: firstNum(g, 40) })
         break
       case 'ARC': {
-        // Kept as a polyline along the arc, as drawn.
+        // Kept as a polyline along the arc, as drawn: worked out in its own coordinates, then turned.
         const c = pointAt(g, 10)
         const r = firstNum(g, 40)
         const a0 = (firstNum(g, 50) * Math.PI) / 180
@@ -349,7 +396,8 @@ export function parseDxf(text: string): DxfDocument {
           const t = a0 + ((a1 - a0) * k) / n
           points.push([c[0] + r * Math.cos(t), c[1] + r * Math.sin(t), c[2]])
         }
-        entities.push({ kind: 'polyline', layer, points, closed: false, is3d: false })
+        const turn = ownToDrawing(g)
+        entities.push({ kind: 'polyline', layer, points: turn ? points.map(turn) : points, closed: false })
         break
       }
       case 'INSERT': {
@@ -366,7 +414,7 @@ export function parseDxf(text: string): DxfDocument {
         }
         const block = first(g, 2) ?? ''
         const scale = Math.abs(firstNum(g, 41, 1)) || 1
-        entities.push({ kind: 'insert', layer, p: pointAt(g, 10), block, attribs, scale, radius: (blockSizes.get(block) ?? 0) * scale })
+        entities.push({ kind: 'insert', layer, p: ownPointAt(g, 10), block, attribs, scale, radius: (blockSizes.get(block) ?? 0) * scale })
         break
       }
       case '3DFACE': {

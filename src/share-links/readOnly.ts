@@ -6,6 +6,7 @@
 
 import { normalizePlan, type Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
+import { moveOldDxfEdits } from '../site/dxfIds'
 import { emptySiteData, emptySiteFiles, normalizeSiteData, openSite, useSiteStore } from '../site/store'
 import type { SharedProject } from './load'
 
@@ -24,7 +25,11 @@ export function showReadOnly(p: SharedProject): void {
   const plan = sharedPlan(p)
   usePlan.getState().load(plan)
   if (plan?.levels.some(l => l.id === level)) usePlan.setState({ activeLevel: level })
-  openSite(p.site?.data ? normalizeSiteData(p.site.data) : emptySiteData(), emptySiteFiles())
+  const site = p.site?.data ? normalizeSiteData(p.site.data) : emptySiteData()
+  // Saved before the owner's app moved its changes to DXF features to their new ids: moved here
+  // the same way, so they show on the same features (a second DXF's features don't show here).
+  const survey = p.survey ? { text: p.survey.dxfText, roles: p.survey.roles } : null
+  openSite(moveOldDxfEdits(site, survey, null)?.data ?? site, emptySiteFiles())
   const data = useSiteStore.getState().data
   const offPlan = usePlan.subscribe(s => {
     if (s.plan !== plan || s.past.length || s.future.length) usePlan.setState({ plan, past: [], future: [] })

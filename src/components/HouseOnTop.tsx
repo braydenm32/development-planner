@@ -7,7 +7,7 @@ import { wallsPlaced } from '../flow/store'
 import { hasHouseOnTop, putHouseOnTop, retainingUnder, seatedShare, takeHouseOffTop, wallsOnTop } from '../plan/wallOnRetaining'
 
 /** What the tick does, in a line under it. */
-export const HOUSE_ON_TOP_NOTE =
+const HOUSE_ON_TOP_NOTE =
   'The house’s outside wall stands on this wall, as one blockwork wall. The ground stops at it: no slope or fill past it. Where the floor is below its top, it’s the house’s own lower wall, holding back the earth.'
 
 /** The thickness a house wall put on top gets: the Wall tool's, when it's set to outside walls, else the usual outside wall. */

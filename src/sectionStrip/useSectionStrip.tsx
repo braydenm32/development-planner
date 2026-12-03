@@ -6,10 +6,11 @@ import { useMemo, useRef, type PointerEvent as ReactPointerEvent, type ReactNode
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
-import { fromSite, toSite, type Plan } from '../plan/model'
+import type { Plan } from '../plan/model'
 import type { Earth } from '../plan/useEarthworks'
 import { snapEnd } from '../sections/lines'
-import { bearingToLineUp, defaultCut } from './geometry'
+import { bearingToLineUp } from './geometry'
+import { stripCut } from './keep'
 import { SectionStrip } from './SectionStrip'
 import { setCut, useStrip, type Cut } from './store'
 import { FREE_KEY, snapFree } from '../pointer/snapping'
@@ -46,13 +47,10 @@ export function useSectionStrip(a: SectionStripArgs): { over: ReactNode; html: R
   const key = projectKey ?? 'this-view'
   const stored = useStrip(s => s.cuts[key])
   const open = useStrip(s => s.open)
-  const boundary = useMemo(() => survey.boundary.map(p => fromSite(p, plan.placement, survey.origin)), [survey, plan.placement])
-  // Until it's moved, the cut follows the house as it's drawn, down the way the ground falls across it.
-  const grid = a.terrain.grid
-  const auto = useMemo(() => defaultCut(plan, boundary, p => {
-    const q = toSite(p, plan.placement, survey.origin)
-    return grid.sample(q[0], q[1])
-  }), [plan, boundary, grid, survey.origin])
+  // Until it's moved, the cut follows the house as it's drawn, down the way the ground falls across
+  // it: the same cut Keep turns into a section line (./keep.ts), so the line kept is the one shown.
+  const terrain = a.terrain
+  const auto = useMemo(() => stripCut(plan, survey, terrain, null), [plan, survey, terrain])
   const cut = stored ?? auto
   const drag = useRef<{ end: 'a' | 'b' | 'mid'; from: Vec2; start: Cut } | null>(null)
 

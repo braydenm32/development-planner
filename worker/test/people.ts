@@ -91,6 +91,7 @@ export function rowsOf(s: TestServer, user: string) {
     ['share_links', 'user_id'],
     ['email_codes', 'user_id'],
     ['share_comments', 'user_id'],
+    ['share_comments_deleted', 'user_id'],
   ] as const)
     out[table] = db.prepare(`SELECT * FROM ${table} WHERE ${col} = ? ORDER BY 1, 2`).all(user)
   out.kv = [...s.env.BLOBS.map.keys()].filter(k => k.startsWith(`b:${user}:`)).sort()

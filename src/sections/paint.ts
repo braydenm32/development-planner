@@ -65,14 +65,14 @@ const PAD_BELOW = 0.6
 const PAD_ABOVE = 1.1
 
 /** The drawing's extent across (m) and up (RL). */
-export function extent(d: Drawing): { s0: number; s1: number; z0: number; z1: number } {
+function extent(d: Drawing): { s0: number; s1: number; z0: number; z1: number } {
   return d.kind === 'section'
     ? { s0: 0, s1: d.length, z0: d.zMin - PAD_BELOW, z1: d.zMax + PAD_ABOVE }
     : { s0: d.s0, s1: d.s1, z0: d.zMin - PAD_BELOW, z1: d.zMax + PAD_ABOVE }
 }
 
 /** The margins round the drawn part: the title above, the RL labels on the left, the scale bar below. */
-export function margins(p: Painter, d: Drawing): { top: number; left: number; bottom: number; right: number } {
+function margins(p: Painter, d: Drawing): { top: number; left: number; bottom: number; right: number } {
   const labels = d.levels.map(m => levelText(m))
   const widest = Math.max(p.measure('RL 00.00', p.size.small), ...labels.map(t => p.measure(t, p.size.label, true)))
   return { top: p.size.title * 2.2, left: widest + p.unit * 16, bottom: p.size.label * 3.4, right: p.unit * 10 }
@@ -122,7 +122,7 @@ export function spread(ys: number[], gap: number): number[] {
 }
 
 /** A scale bar's length (m): a round number at least `min` output units long. */
-export function barLength(k: number, min: number): number {
+function barLength(k: number, min: number): number {
   return [0.5, 1, 2, 5, 10, 20, 50].find(l => l * k >= min) ?? 50
 }
 

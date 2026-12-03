@@ -21,15 +21,17 @@ import { DRIVE_RUN, driveVerdict, drivewayGrade, gradeText } from '../../lib/dra
 import { parseDxf } from '../../lib/dxf'
 import { balancingShift, evaluateEarthworks, prepareEarthworks, type EarthworksResult, type PreparedEarthworks } from '../../lib/earthworks'
 import { analyzeLayers, buildSurvey, guessRoles, type Survey } from '../../lib/survey'
-import { bearingName, buildTerrain, type Terrain } from '../../lib/terrain'
+import { bearingName, buildTerrain, terrainPoints, type Terrain } from '../../lib/terrain'
+import { Tin } from '../../lib/tin'
 import { dxf, lwpolyline, point, polyline3d } from '../../lib/__tests__/fixtures'
 import { garageFloor } from '../../plan/__tests__/fixtures'
 import { buildingOutline, planarFaces, roomShape } from '../../plan/geometry'
 import { earthworksOf, normalizePlan, sortedLevels, wallLength, type Plan, type Retain, type Roof, type RoofType, type Stair, type Wall } from '../../plan/model'
 import { addRoof, defaultRise, newStair } from '../../plan/ops'
 import { boundaryClearances, defaultPlacement } from '../../plan/placement'
-import { earthworksBarriers, earthworksPlatforms, piersGroundNote } from '../../plan/platforms'
-import { exposedHeight, highSideBearing, retainingProfile, retainingProfiles, RETAINING_FREEBOARD } from '../../plan/retaining'
+import { earthworksPlatforms, piersGroundNote } from '../../plan/platforms'
+import { exposedHeight, retainingProfile, retainingProfiles, RETAINING_FREEBOARD } from '../../plan/retaining'
+import { earthworksBarriers, highSideBearing } from '../../plan/__tests__/helpers'
 import { defaultGables, levelOutlines, roofGeometry } from '../../plan/roof'
 import { riserCount, stairCounts, stairLayout, stairRules } from '../../plan/stairs'
 import { buildPrintModel, DEFAULT_PRINT, fitsBed, type PrintModel, type PrintSettings } from '../../print/build'
@@ -1620,12 +1622,14 @@ describe('sample survey and plan (made up)', () => {
   // the smoothed surface. So each spot is now within 50 mm, or within half of what smoothing alone missed by.
   it('the modelled RL at each professional spot level is within 50 mm, or halfway back from the smoothed miss', () => {
     const smoothedOnly = buildTerrain(survey, { honourSpots: false })
+    // The TIN the grid is sampled from, built as buildTerrain builds it.
+    const tin = new Tin(terrainPoints(survey))
     const rows = raw.ents
       .filter(e => e.type === 'POINT' && e.layer === 'PRO_SPOTS' && inside(raw.num(e, 10), raw.num(e, 20), boundaryW))
       .map(e => {
         const x = raw.num(e, 10) - survey.origin[0]
         const y = raw.num(e, 20) - survey.origin[1]
-        return { x, y, surveyed: raw.num(e, 30), tin: terrain.tin.heightAt(x, y), grid: terrain.grid.sample(x, y), smoothed: smoothedOnly.grid.sample(x, y) }
+        return { x, y, surveyed: raw.num(e, 30), tin: tin.heightAt(x, y), grid: terrain.grid.sample(x, y), smoothed: smoothedOnly.grid.sample(x, y) }
       })
     const worst = rows.reduce((a, b) => (Math.abs(b.smoothed - b.surveyed) > Math.abs(a.smoothed - a.surveyed) ? b : a))
     record('worstSpotLevel', { ...worst, smoothedMinusSurveyed_mm: 1000 * (worst.smoothed - worst.surveyed), gridMinusSurveyed_mm: 1000 * (worst.grid - worst.surveyed) })

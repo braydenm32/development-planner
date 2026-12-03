@@ -2,7 +2,7 @@
 // shortcuts setting.
 
 import { afterEach, describe, expect, it } from 'vitest'
-import { editsPlan, nameWithKey, setSingleKeys, shortcutAllowed, shortcutText, singleKeysOn, textEntry, type KeyScene, type KeyTarget } from '../keys'
+import { editsPlan, endTyping, nameWithKey, setSingleKeys, shortcutAllowed, shortcutText, singleKeysOn, textEntry, type KeyScene, type KeyTarget } from '../keys'
 
 const CALM: KeyScene = { overlay: false, tabbing: false, singleKeys: true }
 
@@ -31,6 +31,14 @@ describe('what counts as typing', () => {
   it('is a text or number box, a text area or editable text, and nothing else', () => {
     expect([text, number, area, el('DIV', { isContentEditable: true })].map(textEntry)).toEqual([true, true, true, true])
     expect([tick, radio, dropdown, panelButton, body, el('INPUT', { type: 'range' }), null].map(textEntry)).toEqual([false, false, false, false, false, false, false])
+  })
+
+  it('is left before a press on the plan acts, so it keeps what was typed; nothing else is (panels-01)', () => {
+    const left: string[] = []
+    const leaving = (target: KeyTarget, name: string) => ({ ...target, blur: () => left.push(name) }) as unknown as Element
+    for (const [target, name] of [[text, 'text'], [area, 'area'], [tick, 'tick'], [dropdown, 'dropdown'], [panelButton, 'button'], [body, 'body']] as const) endTyping(leaving(target, name))
+    endTyping(null)
+    expect(left).toEqual(['text', 'area'])
   })
 })
 

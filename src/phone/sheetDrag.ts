@@ -49,7 +49,7 @@ export function release(dy: number, height: number, ms: number, grow: boolean, t
 export const sheetOffset = (dy: number, grow = false) => (dy >= 0 || grow ? dy : -Math.min(-dy, 60) * 0.25)
 
 /** A finger that moved less than this (px) on the handle tapped it; further is a drag. */
-export const TAP_SLOP = 6
+const TAP_SLOP = 6
 
 /** Drops the click that the browser sends after a drag which ended over a button. */
 function swallowClick(el: HTMLElement) {

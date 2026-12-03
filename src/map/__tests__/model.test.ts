@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseProjectFile, projectFileText } from '../../share/project'
 import { normalizePlan } from '../../plan/model'
 import { garageFloor } from '../../plan/__tests__/fixtures'
+import { mapChecks } from '../checks'
 import { MAP_KIND, normalizeMapPlace, type MapPlace } from '../model'
 import { mapFromRecords } from '../store'
 import { fitWords } from '../words'
@@ -53,6 +54,19 @@ describe('the map record', () => {
     expect(normalizeMapPlace(null)).toBeNull()
     expect(normalizeMapPlace({ fit: { from: [1, 2], at: [3, 'x'], rotation: 0 }, lot: place().lot })).toBeNull()
     expect(normalizeMapPlace({ fit: place().fit, lot: { id: 'x', ring: [[1, 2]] } })).toBeNull()
+  })
+
+  it('opens an older record whose heritage items still carry their significance, and checks them as before', () => {
+    // Saved before the significance (the layer's SIG) stopped being kept: nothing reads it, so it is let be.
+    const facts = { at: '2026-11-09T05:00:00Z', lga: 'WOLLONGONG', lep: null, zones: [], height: null, fsr: null, lotSize: null, bushfire: [], flood: [], landslide: [], failed: [] }
+    const heritage = [{ name: 'Row Of Shops', middle: true, kind: 'Item - General', item: '6240', significance: 'Local' }]
+    const old = JSON.parse(JSON.stringify(place({ include: true, planning: { ...facts, heritage } })))
+    const fromFile = parseProjectFile(projectFileText({ fileName: 'sample.dxf', dxfText: '0\nEOF', roles: {} }, normalizePlan(garageFloor()), undefined, undefined, undefined, old)).map
+    for (const p of [normalizeMapPlace(old), fromFile]) {
+      expect(p!.planning!.heritage).toMatchObject([{ name: 'Row Of Shops', middle: true, kind: 'Item - General', item: '6240' }])
+      const row = mapChecks(p!.planning!, 'cdc').find(r => r.id === 'map:heritage')!
+      expect(row).toMatchObject({ status: 'fail', value: 'Row Of Shops (item 6240)' })
+    }
   })
 
   it('goes in a project file only when the owner says so', () => {

@@ -8,11 +8,11 @@ import { findTerm, LABEL_TERMS, termById, termTitle } from './glossary'
 import { openGuide } from './store'
 
 /** A word with its meaning a hover or tap away. Inside a label, a tap shows it without focusing the field. */
-export function TermWord({ id, children }: { id: string; children: ReactNode }) {
+function TermWord({ id, children }: { id: string; children: ReactNode }) {
   const pin = (e: MouseEvent | KeyboardEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    showTerm(e.currentTarget as HTMLElement, true)
+    showTerm(e.currentTarget as HTMLElement)
   }
   return (
     <span className="term" data-term={id} tabIndex={0} role="button" onClick={pin} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && pin(e)}>
@@ -42,14 +42,12 @@ interface Tip {
   note: string | null
   /** Where the word is on screen. */
   rect: { left: number; top: number; bottom: number; width: number }
-  /** Shown by a tap or a click, rather than by pointing at it. */
-  pinned: boolean
 }
 
-let show: ((el: HTMLElement, pinned: boolean) => void) | null = null
+let show: ((el: HTMLElement) => void) | null = null
 
-function showTerm(el: HTMLElement, pinned: boolean) {
-  show?.(el, pinned)
+function showTerm(el: HTMLElement) {
+  show?.(el)
 }
 
 /** The element a planning word hangs on, if the event happened on one. */
@@ -68,13 +66,13 @@ export function TermTip() {
       owner.current = el
       el?.setAttribute('aria-describedby', 'term-tip')
     }
-    const open = (el: HTMLElement, pinned: boolean) => {
+    const open = (el: HTMLElement) => {
       const id = el.dataset.term
       if (!id || !termById(id)) return
       clear()
       const r = el.getBoundingClientRect()
       describe(el)
-      setTip({ id, note: el.dataset.termNote || null, rect: { left: r.left, top: r.top, bottom: r.bottom, width: r.width }, pinned })
+      setTip({ id, note: el.dataset.termNote || null, rect: { left: r.left, top: r.top, bottom: r.bottom, width: r.width } })
     }
     const close = () => {
       clear()
@@ -91,7 +89,7 @@ export function TermTip() {
       if (e.pointerType !== 'mouse') return
       const el = termEl(e.target)
       if (el) {
-        if (el !== owner.current) later(() => open(el, false), 300)
+        if (el !== owner.current) later(() => open(el), 300)
         else clear()
       } else if (ref.current?.contains(e.target as Node)) clear()
       else if (owner.current) later(close, 150)
@@ -101,13 +99,13 @@ export function TermTip() {
       if (ref.current?.contains(e.target as Node)) return
       const el = termEl(e.target)
       if (el && e.pointerType !== 'mouse') {
-        open(el, true)
+        open(el)
         later(close, 6000)
       } else if (owner.current) close()
     }
     const focus = (e: FocusEvent) => {
       const el = termEl(e.target)
-      if (el && el.matches(':focus-visible')) open(el, false)
+      if (el && el.matches(':focus-visible')) open(el)
     }
     const blur = (e: FocusEvent) => {
       if (termEl(e.target) === owner.current && !ref.current?.contains(e.relatedTarget as Node)) later(close, 100)

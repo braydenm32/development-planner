@@ -2,13 +2,15 @@
 // and heat map, which of the three is shown on the plan, and whether the plan shows the heat map.
 // The heat map's switch is how you're looking, so it's remembered in this browser like the
 // plan's other switches; the results are for the house as drawn, so a change to it puts them out
-// of date (moving or turning the house doesn't: that's what they're about).
+// of date (moving or turning the house doesn't: that's what they're about, and that holds for what
+// a move takes with it or leaves on the block too, src/plan/moveHouse.ts).
 
 import { create } from 'zustand'
 import type { CheckTree } from '../checks/types'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
-import type { Plan } from '../plan/model'
+import type { Vec2 } from '../lib/geom'
+import { areaKind, toSite, type Plan } from '../plan/model'
 import { addOptions, dropOptions } from '../options/store'
 import { showToast } from '../safety/store'
 import { useSpotDrawn } from './drawn'
@@ -34,14 +36,14 @@ interface BestSpotState {
   progress: number
   result: SearchResult | null
   /** What the result was worked out for (spotKey). */
-  key: string
+  key: SpotKey | null
   /** Which of the top three is drawn on the plan, if any. */
   preview: number | null
   /** The plan tints the block by how good each spot is. */
   heat: boolean
 }
 
-export const useBestSpot = create<BestSpotState>(() => ({ running: false, progress: 0, result: null, key: '', preview: null, heat: readPref() }))
+export const useBestSpot = create<BestSpotState>(() => ({ running: false, progress: 0, result: null, key: null, preview: null, heat: readPref() }))
 
 const set = useBestSpot.setState
 
@@ -52,19 +54,52 @@ useBestSpot.subscribe(s => {
 })
 
 /** True north as the sun takes it: from the map fit while the block is placed (src/sun/location.ts). */
-export const spotNorth = (plan: Plan) => locationOf(plan).trueNorth ?? 0
+const spotNorth = (plan: Plan) => locationOf(plan).trueNorth ?? 0
+
+/** What a search was worked out for (spotKey). */
+export interface SpotKey {
+  /** The plan as text, less what a move of the house rewrites. */
+  text: string
+  /**
+   * Each outdoor area's place, two ways: in the house's frame with its top over the floor, as it is
+   * when it goes with the house, and on the block, as it is when a move leaves it there. A move
+   * rewrites these to a fraction of a millimetre, so they're compared to the millimetre.
+   */
+  areas: { house: number[]; block: number[] }[]
+}
 
 /**
  * Everything about the plan a search depends on, less where the house sits and its floor level
- * (what it finds). With true north, so placing or re-fitting the block on the map puts it out of date.
+ * (what it finds), and less what moving the house rewrites that the search doesn't read: the
+ * driveways (they stretch) and the landscaping. With true north, so placing or re-fitting the
+ * block on the map puts it out of date.
  */
-export function spotKey(plan: Plan, survey: Pick<Survey, 'boundary'>): string {
-  const { placement: _placement, name: _name, notes: _notes, sketch: _sketch, sketchNames: _sn, finishes: _f, sections: _s, da: _da, basix: _b, ...rest } = plan
-  return JSON.stringify([rest, survey.boundary, spotNorth(plan)])
+export function spotKey(plan: Plan, survey: Pick<Survey, 'boundary'>): SpotKey {
+  const north = spotNorth(plan)
+  if (lastKey && lastKey.plan === plan && lastKey.boundary === survey.boundary && lastKey.north === north) return lastKey.key
+  const { placement: pl, name: _name, notes: _notes, sketch: _sketch, sketchNames: _sn, finishes: _f, sections: _s, da: _da, basix: _b, landscape: _land, areas: all, ...rest } = plan
+  const outdoor = all.filter(a => areaKind(a) !== 'driveway')
+  const areas = outdoor.map(a => ({
+    house: [...a.pts.flat(), ...(a.rl === undefined ? [] : [a.rl - pl.ffl])],
+    block: [...a.pts.flatMap(p => toSite(p, pl, [0, 0])), ...(a.rl === undefined ? [] : [a.rl])],
+  }))
+  const shapes = outdoor.map(({ pts, rl, ...a }) => ({ ...a, n: pts.length, rl: rl !== undefined }))
+  const key = { text: JSON.stringify([rest, shapes, survey.boundary, north]), areas }
+  lastKey = { plan, boundary: survey.boundary, north, key }
+  return key
 }
+// The panel, the plan and its key all ask for the same plan's key as it draws.
+let lastKey: { plan: Plan; boundary: Vec2[]; north: number; key: SpotKey } | null = null
+
+/** A move rewrites an area's corners to 0.1 mm and its top to the millimetre: closer than this (m) is the same. */
+const SAME = 0.002
+const near = (a: number[], b: number[]) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < SAME)
+
+/** Two keys are for the same search: the same plan, and each area where it was, with the house or on the block. */
+export const sameSpotKey = (a: SpotKey, b: SpotKey) => a.text === b.text && a.areas.length === b.areas.length && a.areas.every((x, i) => near(x.house, b.areas[i].house) || near(x.block, b.areas[i].block))
 
 /** The result, when it is for the house as drawn now. */
-export const freshResult = (s: Pick<BestSpotState, 'result' | 'key'>, plan: Plan, survey: Pick<Survey, 'boundary'>) => (s.result && s.key === spotKey(plan, survey) ? s.result : null)
+export const freshResult = (s: Pick<BestSpotState, 'result' | 'key'>, plan: Plan, survey: Pick<Survey, 'boundary'>) => (s.result && s.key && sameSpotKey(s.key, spotKey(plan, survey)) ? s.result : null)
 
 export function setHeat(on: boolean) {
   try {

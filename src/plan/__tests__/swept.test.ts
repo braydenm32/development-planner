@@ -3,7 +3,7 @@ import type { Vec2 } from '../../lib/geom'
 import { sweptChecks } from '../../checks/swept'
 import { emptyPlan, type Area, type Plan } from '../model'
 import { addOpening, addRoom, addWall } from '../ops'
-import { DESIGN_CARS, DOOR_CLEARANCE, followPath, measureRun, minRadius, obstacle, poseGap, roundCorners, sweptPath, sweptSite } from '../swept'
+import { DESIGN_CARS, DOOR_CLEARANCE, drivePath, followPath, measureRun, minRadius, obstacle, poseGap, roundCorners, sweptPath, sweptSite, wheels } from '../swept'
 
 // A made-up 20 m by 40 m block, the street on its south side; survey origin (1000, 2000).
 const origin: Vec2 = [1000, 2000]
@@ -15,6 +15,17 @@ const boundary: Vec2[] = [
 ]
 const L = 'level_ground'
 const style = { kind: 'external' as const, thickness: 0.27 }
+
+/** How far off the path the rear axle got at worst, over the poses drawn (m). */
+function strayed(poses: { p: Vec2 }[], path: Vec2[]): number {
+  const off = (p: Vec2, a: Vec2, b: Vec2) => {
+    const d: Vec2 = [b[0] - a[0], b[1] - a[1]]
+    const l2 = d[0] ** 2 + d[1] ** 2
+    const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / l2)) : 0
+    return Math.hypot(p[0] - a[0] - t * d[0], p[1] - a[1] - t * d[1])
+  }
+  return Math.max(...poses.map(({ p }) => Math.min(...path.slice(1).map((b, i) => off(p, path[i], b)))))
+}
 
 /**
  * A 10 by 8 m house 22 m back from the street, a garage door in its south wall, and a 4 m wide
@@ -57,13 +68,21 @@ const swept = (plan: Plan, car = DESIGN_CARS.B85, battleAxe = false) => {
 
 describe('the design cars', () => {
   it('turn as tight as their turning circles say', () => {
-    // The outer front corner sweeps the kerb to kerb circle at full lock.
+    // Kerb to kerb is the outer front tyre's path at full lock, not the body's corner.
     for (const car of Object.values(DESIGN_CARS)) {
       const r = minRadius(car)
-      expect(Math.hypot(r + car.width / 2, car.wheelbase + car.front)).toBeCloseTo(car.circle / 2, 6)
+      // Turning left about a centre r to the left of the rear axle: the right front tyre runs on the circle.
+      const [, , , rightFront] = wheels(car, { p: [0, 0], h: 0 })
+      expect(Math.hypot(rightFront[0], rightFront[1] - r) * 2).toBeCloseTo(car.circle, 6)
+      // That takes about the 40° on the inner front wheel the standard says (the body's corner took over 45°).
+      const inner = (Math.atan(car.wheelbase / (r + rightFront[1])) * 180) / Math.PI
+      expect(inner).toBeGreaterThan(38)
+      expect(inner).toBeLessThan(40)
       expect(car.front + car.wheelbase + car.rear).toBeCloseTo(car.length, 6)
     }
-    expect(minRadius(DESIGN_CARS.B99)).toBeGreaterThan(minRadius(DESIGN_CARS.B85))
+    // The rear axle on 4.24 m (it was 3.47 m) and 4.64 m (3.86 m).
+    expect(minRadius(DESIGN_CARS.B85)).toBeCloseTo(4.237, 3)
+    expect(minRadius(DESIGN_CARS.B99)).toBeCloseTo(4.635, 3)
   })
 })
 
@@ -72,12 +91,36 @@ describe('driving in along the drive', () => {
     const r = swept(site())
     expect(r.site.door).not.toBeNull()
     expect(r.drive.reached).toBe(true)
-    expect(r.drive.strayed).toBeLessThan(0.02)
+    expect(strayed(r.drive.poses, r.path)).toBeLessThan(0.02)
     expect(r.run.worst).toBe('clear')
     expect(r.run.offPaving).toBeNull()
     // It starts out past the street boundary and ends inside the garage.
     expect(r.drive.poses[0].p[1]).toBeLessThan(0)
     expect(r.park.p[1]).toBeGreaterThan(22)
+  })
+
+  it('a straight drive is driven as it always was, straight down its middle', () => {
+    // Pinned when drives that bend began to be followed round their bends (drive-roof-02).
+    const plan = site()
+    const s = sweptSite(plan, plan.areas[0], origin, boundary)!
+    expect(s.path).toBeUndefined()
+    const { path, park } = drivePath(DESIGN_CARS.B85, s)
+    const want: Vec2[] = [
+      [9, -4.7],
+      [9, 0],
+      [9, 19.2],
+      [9, 22],
+      [9, 23.645],
+    ]
+    expect(path).toHaveLength(want.length)
+    path.forEach((p, i) => {
+      expect(p[0]).toBeCloseTo(want[i][0], 4)
+      expect(p[1]).toBeCloseTo(want[i][1], 4)
+    })
+    expect(park.h).toBeCloseTo(Math.PI / 2, 9)
+    const r = sweptPath(s, DESIGN_CARS.B85)
+    expect(r.drive.poses).toHaveLength(285)
+    expect(r.run.closest!.gap).toBeCloseTo(0.415, 6)
   })
 
   it('a garage door narrower than the car is a hit, and a snug one is tight', () => {
@@ -167,15 +210,19 @@ describe('bends', () => {
   it('a tight corner fails: the car can’t turn sharply enough and runs into the wall', () => {
     const car = DESIGN_CARS.B85
     const d = followPath(car, path(2.5))
-    expect(d.strayed).toBeGreaterThan(0.3)
+    expect(strayed(d.poses, path(2.5))).toBeGreaterThan(0.3)
     expect(measureRun(car, d.poses, bend(2.5)).worst).toBe('hit')
   })
 
   it('a bend the ordinary car (B85) makes, the large car (B99) doesn’t', () => {
     const b85 = followPath(DESIGN_CARS.B85, path(2.5))
     const b99 = followPath(DESIGN_CARS.B99, path(2.5))
-    expect(measureRun(DESIGN_CARS.B85, b85.poses, bend(3.2)).worst).toBe('clear')
-    expect(measureRun(DESIGN_CARS.B99, b99.poses, bend(3.2)).worst).toBe('hit')
+    // The wall 3.8 m outside the bend: room to spare for the B85, not for the B99.
+    expect(measureRun(DESIGN_CARS.B85, b85.poses, bend(3.8)).worst).toBe('clear')
+    expect(measureRun(DESIGN_CARS.B99, b99.poses, bend(3.8)).worst).toBe('tight')
+    // At 3.5 m the B99 runs into it; the B85 only comes close.
+    expect(measureRun(DESIGN_CARS.B85, b85.poses, bend(3.5)).worst).toBe('tight')
+    expect(measureRun(DESIGN_CARS.B99, b99.poses, bend(3.5)).worst).toBe('hit')
   })
 
   it('the large car fails on a real drive where the ordinary one passes: a short garage', () => {
@@ -210,7 +257,9 @@ describe('leaving forwards (a battle-axe lot)', { timeout: 30000 }, () => {
     const r = swept(site({ extra: [bay] }), DESIGN_CARS.B85, true)
     expect(performance.now() - t0).toBeLessThan(5000)
     expect(r.turn).toBeTruthy()
-    expect(r.turn!.moves).toBeGreaterThanOrEqual(2)
+    // As it was before drives that bend were followed round their bends.
+    expect(r.turn!.moves).toBe(4)
+    expect(r.turn!.poses).toHaveLength(167)
     expect(r.turn!.run.worst).not.toBe('hit')
     // It ends facing the street.
     const last = r.turn!.poses[r.turn!.poses.length - 1]

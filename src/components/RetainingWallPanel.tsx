@@ -37,18 +37,20 @@ import { showChanged } from '../plan/wallFocus'
 import { useCosts } from '../costs/store'
 import { money } from '../costs/format'
 import { usePlan } from '../plan/store'
+import { useSettledPlan } from '../plan/settled'
 import type { Earth } from '../plan/useEarthworks'
 import { Num, Select } from './fields'
+import { LevelBox, NumberBox } from './RetainingBoxes'
 import { benchNote, retainingTypes } from './retainingWords'
 import { holdsBackSentence, levelLabel, SIDE_WORDS, sideLabel as sideWords } from './retainingWords'
 import { WallsHere } from './WallsHere'
 import { HouseOnTop } from './HouseOnTop'
 import { RetainingSetNotes } from './RetainingSetNotes'
-import { keepAndStay, settled } from './fieldKeys'
 import { forTouch } from '../phone/words'
 import { runBend } from '../plan/wallList'
 import { focusLost } from '../a11y/rowFocus'
 import { wallPanelOpened } from '../plan/wallFocus'
+import { metres, rlText } from '../shell/format'
 
 interface Props {
   wall: Wall
@@ -58,9 +60,6 @@ interface Props {
   earth: Earth | null
 }
 
-const rl = (v: number) => `RL ${v.toFixed(2)}`
-const m2 = (v: number) => `${v.toFixed(2)} m`
-
 /**
  * A retaining wall's panel. The simple flow first: the earth side (a click on the plan, or the
  * uphill and downhill buttons), how high the earth behind it is, a live section, then Done. A wall
@@ -68,7 +67,15 @@ const m2 = (v: number) => `${v.toFixed(2)} m`
  * Exact levels either side, the levelled benches and the wall's size and kind wait under one
  * disclosure. Asks about a wall just drawn, and edits one selected.
  */
-export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Props) {
+export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, earth }: Props) {
+  // While a drag is under way the card reads the plan as it last rested, as the plan's words do
+  // (src/plan/settled.ts): its profiles, section and earthworks change follow when the drag ends,
+  // not on every pointer move. A wall the drag itself made reads the plan as it is.
+  const gesturing = usePlan(s => s.gestureStart !== null)
+  const calmPlan = useSettledPlan(livePlan)
+  const calmWall = gesturing ? calmPlan.walls.find(x => x.id === wall.id) : undefined
+  const plan = calmWall ? calmPlan : livePlan
+  const w = calmWall ?? wall
   const isNew = useRetaining(s => s.newWall === w.id)
   const pieces = useRetaining(s => (s.newWall === w.id ? s.run.length : 1))
   const picking = useRetaining(s => s.sidePick === w.id)
@@ -152,9 +159,9 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
     const level = levelRL(lv)
     const cut = highestOn(nat, s) - level
     const fill = level - lowestOn(nat, s)
-    if (cut > 0.005 && fill > 0.005) return `Cut up to ${m2(cut)}, filled up to ${m2(fill)}`
-    if (cut > 0.005) return `${lv === 'pad' ? 'Cut to pad, up' : 'Cut up'} to ${m2(cut)} deep`
-    if (fill > 0.005) return `${lv === 'pad' ? 'Filled to pad, up' : 'Filled up'} to ${m2(fill)} deep`
+    if (cut > 0.005 && fill > 0.005) return `Cut up to ${metres(cut)}, filled up to ${metres(fill)}`
+    if (cut > 0.005) return `${lv === 'pad' ? 'Cut to pad, up' : 'Cut up'} to ${metres(cut)} deep`
+    if (fill > 0.005) return `${lv === 'pad' ? 'Filled to pad, up' : 'Filled up'} to ${metres(fill)} deep`
     return 'Level with the ground'
   }
   const faces = (s: Side) => gaps[s] !== null
@@ -195,7 +202,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
     const byPad = Math.abs(prof.samples[most][s] - pad) < 0.02
     return sideWords({
       slope: slopeWord(s),
-      level: lv === undefined ? null : lv === 'pad' ? `${padName}, ${rl(pad)}` : rl(lv),
+      level: lv === undefined ? null : lv === 'pad' ? `${padName}, ${rlText(pad)}` : rlText(lv),
       ...ch,
       by: byPad ? padName : null,
     })
@@ -205,15 +212,15 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
   const alongNote = (s: Side, words: string) => {
     const here = sideChangeAt(prof, nat, s, section.at)
     const all = sideChange(prof, nat, s)
-    if (all.cut > here.cut + 0.05) return `Along the wall the ground ${words} is cut up to ${m2(all.cut)}, where the batters wrap round its ends.`
-    if (all.fill > here.fill + 0.05) return `Along the wall the ground ${words} is filled up to ${m2(all.fill)}, where the batters wrap round its ends.`
+    if (all.cut > here.cut + 0.05) return `Along the wall the ground ${words} is cut up to ${metres(all.cut)}, where the batters wrap round its ends.`
+    if (all.fill > here.fill + 0.05) return `Along the wall the ground ${words} is filled up to ${metres(all.fill)}, where the batters wrap round its ends.`
     return ''
   }
   const along = [alongNote(r.high, 'behind it'), alongNote(low, 'in front of it')].filter(Boolean).join(' ')
 
   const levelsSummary = [
-    r.lowLevel === undefined ? 'Open side kept natural' : r.lowLevel === 'pad' ? `Open side cut to the ${padName}, ${rl(pad)}` : `Open side finished at ${rl(r.lowLevel)}`,
-    r.highLevel === undefined ? 'earth side kept natural' : `earth side finished at ${rl(levelRL(r.highLevel))}`,
+    r.lowLevel === undefined ? 'Open side kept natural' : r.lowLevel === 'pad' ? `Open side cut to the ${padName}, ${rlText(pad)}` : `Open side finished at ${rlText(r.lowLevel)}`,
+    r.highLevel === undefined ? 'earth side kept natural' : `earth side finished at ${rlText(levelRL(r.highLevel))}`,
   ].join(', ')
   // The height box shows the wall's real height, the one its tag, sentence and list give; the note
   // under it says what was typed and why the ground gives another height when it does (TI-06).
@@ -234,7 +241,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
           label={`Width of level ground beside the wall, ${s === r.high ? 'earth side' : 'open side'}`}
           value={Math.max(benchOf(s) ?? DEFAULT_BENCH, MIN_BENCH)}
           decimals={1}
-          suffix="m"
+          unit="m"
           min={MIN_BENCH}
           max={30}
           onCommit={v => v !== undefined && setBench(s, v)}
@@ -294,11 +301,11 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
               options={besides.map(id => ({ id, label: levelById(plan, id)?.name ?? id }))}
               onChange={id => set({ ...r, pad: id === w.level ? undefined : id })}
             />
-            <p className="rw-note">The part of the house this wall is next to: “the pad” here means the {padName}, {rl(pad)}.</p>
+            <p className="rw-note">The part of the house this wall is next to: “the pad” here means the {padName}, {rlText(pad)}.</p>
           </div>
         )}
         {wrongWay && <p className="rw-note rw-warn-text">The earth side is still lower than the open side. Say how high the earth behind it is, and that side is filled up.</p>}
-        {filledTo !== null && <p className="rw-note">The downhill side is filled up to {rl(filledTo)} behind the wall.</p>}
+        {filledTo !== null && <p className="rw-note">The downhill side is filled up to {rlText(filledTo)} behind the wall.</p>}
       </div>
 
       {!inside && <HouseOnTop wall={w} plan={plan} />}
@@ -310,7 +317,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
               label={SIDE_WORDS.question}
               value={height}
               decimals={2}
-              suffix="m"
+              unit="m"
               min={0.05}
               max={10}
               onCommit={h => {
@@ -327,7 +334,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
           {change && <p className="rw-note rw-change">{wallChangeText(change, n => money(Math.round(n / 100) * 100))}</p>}
           {houseSide && gapNow !== null && (
             <Row label="Gap to the house" hint={gapNow < 0.05 ? HOUSE_WALL_NOTE : benchNote(gapNow, houseSide === low ? (change?.cut ?? 0) : 0)}>
-            <NumberBox label="Gap between the wall and the house" value={gapNow} decimals={2} suffix="m" min={0} max={8} onCommit={g => g !== undefined && setGap(g)} />
+            <NumberBox label="Gap between the wall and the house" value={gapNow} decimals={2} unit="m" min={0} max={8} onCommit={g => g !== undefined && setGap(g)} />
             </Row>
           )}
         </div>
@@ -357,9 +364,9 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
           label={SIDE_WORDS.top}
           hint={
             r.top === undefined
-              ? `Now ${prof.top[1] - prof.top[0] < 0.01 ? rl(prof.top[1]) : `RL ${prof.top[0].toFixed(2)}–${prof.top[1].toFixed(2)}`}, ${Math.round(RETAINING_FREEBOARD * 1000)} mm above the earth`
+              ? `Now ${prof.top[1] - prof.top[0] < 0.01 ? rlText(prof.top[1]) : `RL ${prof.top[0].toFixed(2)}–${prof.top[1].toFixed(2)}`}, ${Math.round(RETAINING_FREEBOARD * 1000)} mm above the earth`
               : r.top < highGround - 0.005
-                ? `Below the earth behind it (${rl(highGround)}), so it stands at the earth there: a wall can’t hold back earth above its top`
+                ? `Below the earth behind it (${rlText(highGround)}), so it stands at the earth there: a wall can’t hold back earth above its top`
                 : undefined
           }
           warn={r.top !== undefined && r.top < highGround - 0.005}
@@ -407,7 +414,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
                 <>
                   {' · '}
                   <button type="button" className="rw-link" onClick={() => setLevel(low, 'pad')}>
-                    cut to the {padName} ({rl(pad)})
+                    cut to the {padName} ({rlText(pad)})
                   </button>
                 </>
               )}
@@ -423,7 +430,7 @@ export function RetainingWallPanel({ wall: w, plan, survey, terrain, earth }: Pr
           />
         </Row>
         <p className="rw-note">
-          {levelsSummary}. {r.top === undefined ? `Its top stands ${Math.round(RETAINING_FREEBOARD * 1000)} mm above the earth.` : `Its top is at ${rl(r.top)}.`}
+          {levelsSummary}. {r.top === undefined ? `Its top stands ${Math.round(RETAINING_FREEBOARD * 1000)} mm above the earth.` : `Its top is at ${rlText(r.top)}.`}
         </p>
         <dl className="rw-kv">
           <div>
@@ -475,89 +482,6 @@ function Row({ n, label, hint, warn, children }: { n?: number; label: string; hi
       {children}
       {hint && <span className={`rw-hint${warn ? ' rw-warn-text' : ''}`}>{hint}</span>}
     </div>
-  )
-}
-
-/** An RL box that can be left empty (natural ground, or a top that follows the ground). */
-function LevelBox({ label, value, placeholder, onCommit }: { label: string; value: number | undefined; placeholder: string; onCommit: (v: number | undefined) => void }) {
-  return (
-    <span className="rw-field">
-      <em>RL</em>
-      <NumberBox label={label} value={value} decimals={2} placeholder={placeholder} allowEmpty onCommit={onCommit} bare />
-    </span>
-  )
-}
-
-interface NumberBoxProps {
-  label: string
-  value: number | undefined
-  decimals: number
-  onCommit: (v: number | undefined) => void
-  placeholder?: string
-  suffix?: string
-  min?: number
-  max?: number
-  /** Clearing the box commits undefined. */
-  allowEmpty?: boolean
-  /** No border of its own (inside an rw-field). */
-  bare?: boolean
-  onFocus?: () => void
-  onBlur?: () => void
-}
-
-/** A number box that commits on Enter or when it loses focus; Esc puts it back. */
-function NumberBox({ label, value, decimals, onCommit, placeholder, suffix, min, max, allowEmpty, bare, onFocus, onBlur }: NumberBoxProps) {
-  const shown = value === undefined ? '' : value.toFixed(decimals)
-  const [editing, setEditing] = useState<string | null>(null)
-  const cancelled = useRef(false)
-  const commit = () => {
-    const text = editing
-    setEditing(null)
-    if (cancelled.current) {
-      cancelled.current = false
-      return
-    }
-    if (text === null || text.trim() === shown) return
-    if (!text.trim()) {
-      if (allowEmpty && value !== undefined) onCommit(undefined)
-      return
-    }
-    const v = parseFloat(text)
-    if (!Number.isFinite(v)) return
-    if ((min !== undefined && v < min) || (max !== undefined && v > max)) return
-    onCommit(v)
-  }
-  const input = (
-    <input
-      aria-label={label}
-      inputMode="decimal"
-      placeholder={placeholder}
-      value={editing ?? shown}
-      onFocus={e => {
-        e.target.select()
-        onFocus?.()
-      }}
-      onChange={e => setEditing(e.target.value)}
-      onBlur={() => {
-        onBlur?.()
-        commit()
-      }}
-      data-settled={settled(editing, shown)}
-      onKeyDown={e => {
-        if (e.key === 'Enter') keepAndStay(e.target as HTMLInputElement)
-        if (e.key === 'Escape') {
-          cancelled.current = true
-          ;(e.target as HTMLInputElement).blur()
-        }
-      }}
-    />
-  )
-  if (bare) return input
-  return (
-    <span className="rw-field rw-field-num">
-      {input}
-      {suffix && <em>{suffix}</em>}
-    </span>
   )
 }
 

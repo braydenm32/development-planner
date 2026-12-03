@@ -6,6 +6,7 @@ import { planarFaces, roomShape } from '../plan/geometry'
 import { levelById, pointOnWall, sortedLevels, wallDir, wallLength, type OpeningKind, type Plan } from '../plan/model'
 import { openingName } from '../plan/openingStyles'
 import { EXPORT_CAVEAT } from './exportCaveat'
+import { mm } from '../shell/format'
 
 export interface ScheduleRow {
   /** The mark: D1, W1, … numbered in order down the schedule, by kind, so a builder can call one out. */
@@ -74,9 +75,7 @@ const field = (v: string | number) => {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-export const SCHEDULE_HEAD = ['Mark', 'Floor', 'Type', 'Room', 'Wall', 'Width (mm)', 'Height (mm)', 'Sill height (mm)']
-
-const mm = (m: number) => String(Math.round(m * 1000))
+const SCHEDULE_HEAD = ['Mark', 'Floor', 'Type', 'Room', 'Wall', 'Width (mm)', 'Height (mm)', 'Sill height (mm)']
 
 /** The schedule as a CSV file for a spreadsheet: sizes in millimetres, the caveat on the last line. */
 export function scheduleCsv(rows: ScheduleRow[]): string {

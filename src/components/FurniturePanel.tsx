@@ -9,8 +9,7 @@ import { usePlan } from '../plan/store'
 import { Num, Select, TextField } from './fields'
 import { forTouch, isTouch } from '../phone/words'
 import { followHold } from '../phone/holdDrag'
-
-const mm = (m: number) => Math.round(m * 1000)
+import { mm } from '../shell/format'
 
 /** A small drawing of a catalog item, fitted to a square. */
 function Thumb({ item }: { item: CatalogItem }) {

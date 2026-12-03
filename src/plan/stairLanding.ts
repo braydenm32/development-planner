@@ -3,14 +3,14 @@
 // no wall across the flight or across the step off the top, and no flight longer than the NCC allows.
 // The stair's card lists what's wrong, in the same amber line as "Its top meets no floor".
 
-import { pointInPolygon, type Vec2 } from '../lib/geom'
+import { pointInPolygon, ringDistance, type Vec2 } from '../lib/geom'
 import { areaKind, houseWalls, levelById, type Plan, type Stair, type Wall } from './model'
 import { riserCount, stairArrivalLevel, stairBottomLevel, stairLayout, stairMeetsNoFloor } from './stairs'
 import { compassWord } from '../sections/common'
 import { levelRings } from './storeys'
 
 /** The most risers the NCC allows in one flight (Housing Provisions 11.2.2). */
-export const MAX_FLIGHT_RISERS = 18
+const MAX_FLIGHT_RISERS = 18
 
 /** How far past the top riser the first step onto the floor lands (m), and how far the way off the top is checked for a wall. */
 const STEP_OFF = 0.3
@@ -61,18 +61,7 @@ function wallAcross(plan: Plan, path: Vec2[], walls: Wall[]): Wall | undefined {
 }
 
 function distToRings(p: Vec2, rings: Vec2[][]): number {
-  let d = Infinity
-  for (const ring of rings)
-    for (let i = 0; i < ring.length; i++) {
-      const a = ring[i]
-      const b = ring[(i + 1) % ring.length]
-      const dx = b[0] - a[0]
-      const dy = b[1] - a[1]
-      const l2 = dx * dx + dy * dy
-      const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-      d = Math.min(d, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy))
-    }
-  return d
+  return rings.reduce((d, ring) => Math.min(d, ringDistance(p, ring)), Infinity)
 }
 
 /**

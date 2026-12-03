@@ -54,6 +54,15 @@ export function textEntry(target: EventTarget | KeyTarget | null): boolean {
   return el.tagName === 'INPUT' && !NOT_TEXT.has((el.type || 'text').toLowerCase())
 }
 
+/**
+ * Leave the box being typed in, if there is one, so it keeps what was typed as leaving it does
+ * (src/components/fields.tsx). A press on the plan does this before it picks anything (panels-01):
+ * the value goes to the thing it was typed for, not to whatever the press picks next.
+ */
+export function endTyping(active: Element | null = typeof document === 'undefined' ? null : document.activeElement): void {
+  if (active && textEntry(active)) (active as HTMLElement).blur()
+}
+
 /** A dropdown, tick box, radio or slider: arrows, letters and Space are its own, but it has no undo of its own. */
 const choiceField = (el: KeyTarget): boolean => el.tagName === 'SELECT' || (el.tagName === 'INPUT' && !textEntry(el))
 
@@ -64,14 +73,14 @@ const BUTTONISH = 'button, a[href], summary, [role="button"], [role="tab"], [rol
 const DRAWING = '.plan-editor, .tool-rail, .scene-keys'
 
 /** A dialog, sheet, menu or the search palette: while one is open the keyboard is its, not the plan's behind it. */
-export const OVERLAY = '[aria-modal="true"], [role="menu"], [data-overlay]'
+const OVERLAY = '[aria-modal="true"], [role="menu"], [data-overlay]'
 
 /**
  * A panel that stays open beside the plan (Check everything, a comment card): Tab may leave it, so
  * it isn't a dialog over everything, but while focus is inside it plain keys are its own and never
  * reach the plan behind (Delete there must not delete what's selected).
  */
-export const OWNS_KEYS = '[data-owns-keys]'
+const OWNS_KEYS = '[data-owns-keys]'
 
 export const overlayOpen = (): boolean => {
   try {

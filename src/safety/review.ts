@@ -4,14 +4,13 @@
 import type { SavedProject } from '../lib/storage'
 import { floorRL, sortedLevels, type Plan } from '../plan/model'
 import { projectThumbnail, totalFloorArea } from '../projects/summary'
-import { m2 } from '../shell/format'
+import { m2, rlText } from '../shell/format'
 import { describeSketch, isSketch } from '../start/sketch'
 import { fitOnBlock, groundUnder, heightToKeep, levelsOff, type Fit, type Site } from './align'
 import { foundText, rlRangeText, siteAreaText } from './readBack'
 import type { Review, ReviewChoice } from './store'
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-const rl = (v: number) => `RL ${v.toFixed(2)}`
 
 /** "2 levels: Ground floor, First floor". */
 function floors(plan: Plan): string {
@@ -46,14 +45,14 @@ function planFacts(plan: Plan): Review['facts'] {
 const thumbOf = (site: Site, plan: Plan | null) => projectThumbnail({ boundary: site.survey.boundary, origin: site.survey.origin }, plan)
 
 /** How far off, in words: "about 700 m", "about 2.4 km". */
-export function howFar(m: number): string {
+function howFar(m: number): string {
   if (m >= 1000) return `about ${(m / 1000).toFixed(1)} km`
   if (m >= 100) return `about ${Math.round(m / 10) * 10} m`
   return `about ${Math.max(1, Math.round(m))} m`
 }
 
 /** The warning for a plan that would land off the block, or null when it sits on it. */
-export function offBlockWarning(fit: { fit: Fit; distance: number }, what = 'the house'): string | null {
+function offBlockWarning(fit: { fit: Fit; distance: number }, what = 'the house'): string | null {
   if (fit.fit === 'outside') return `Where the file puts it, ${what} would land outside your block, ${howFar(fit.distance)} from it.`
   if (fit.fit === 'partly') return `Where the file puts it, part of ${what} would sit over the boundary.`
   return null
@@ -79,6 +78,11 @@ export interface SurveyReviewInput {
    * coordinates: centring the house takes them with it, keeping it leaves them with it.
    */
   siteFeaturesOff?: boolean
+  /**
+   * Changes made to features read from the survey (sizes, removal marks, hidden ones): how many
+   * the new file has the feature for, and how many showed before and match nothing in it.
+   */
+  surveyEdits?: { kept: number; lost: number }
 }
 
 export function surveyReview(i: SurveyReviewInput): Review {
@@ -90,6 +94,7 @@ export function surveyReview(i: SurveyReviewInput): Review {
   const featuresOff = !!i.siteFeatures && !!i.siteFeaturesOff
   const features = i.siteFeatures ? count(i.siteFeatures, 'site feature') : ''
   const one = i.siteFeatures === 1
+  const lost = i.surveyEdits?.lost ?? 0
 
   const choices: ReviewChoice[] = []
   const movedChoice = (): ReviewChoice | null => {
@@ -104,7 +109,7 @@ export function surveyReview(i: SurveyReviewInput): Review {
       id: 'centre',
       label: sketchBefore ? 'Centre the house on the surveyed block' : 'Centre the house on the new block',
       detail: drawn
-        ? `Turned square to it as it was to the old block. Floor at ${rl(ffl)}${was !== null && Math.abs(was - ffl) >= 0.005 ? ` (was ${rl(was)})` : ''}, ${how}${g ? `; the ground under it is ${rl(g.min)} to ${rl(g.max).slice(3)}` : ''}.${withIt}`
+        ? `Turned square to it as it was to the old block. Floor at ${rlText(ffl)}${was !== null && Math.abs(was - ffl) >= 0.005 ? ` (was ${rlText(was)})` : ''}, ${how}${g ? `; the ground under it is ${rlText(g.min)} to ${rlText(g.max).slice(3)}` : ''}.${withIt}`
         : `Your plan starts in the middle of the new block, floor at ground level.${withIt}`,
       thumb: thumbOf(to, i.moved),
     }
@@ -114,11 +119,11 @@ export function surveyReview(i: SurveyReviewInput): Review {
     // Off the block there's no ground to read: the levels there are only the edge of the survey, carried out.
     const off = fitOnBlock(i.kept, to.survey).fit === 'outside'
     const g = off ? null : groundUnder(i.kept, to)
-    const ground = off ? '; it’s off the new block, so there’s no ground under it to read' : g ? `; the ground under it is ${rl(g.min)} to ${rl(g.max).slice(3)}` : ''
+    const ground = off ? '; it’s off the new block, so there’s no ground under it to read' : g ? `; the ground under it is ${rlText(g.min)} to ${rlText(g.max).slice(3)}` : ''
     return {
       id: 'keep',
       label: 'Keep the house where it is',
-      detail: `Same coordinates as now. Floor stays at ${rl(floorRL(i.kept))}${ground}.${featuresOff ? ` Your ${features} ${one ? 'stays' : 'stay'} with it, off the new block.` : ''}`,
+      detail: `Same coordinates as now. Floor stays at ${rlText(floorRL(i.kept))}${ground}.${featuresOff ? ` Your ${features} ${one ? 'stays' : 'stay'} with it, off the new block.` : ''}`,
       thumb: thumbOf(to, i.kept),
     }
   }
@@ -141,12 +146,18 @@ export function surveyReview(i: SurveyReviewInput): Review {
     sketchAfter ? 'The block is a sketch until the survey comes.' : `The block: ${siteAreaText(to.terrain.stats)}, ${rlRangeText(to.terrain.stats)}.`,
     ...(next.sketch ? [] : ['Survey layers are read fresh from the new file.']),
     ...(only?.detail ? [drawn ? `The house goes in the middle of the ${sketchBefore ? 'surveyed' : 'new'} block. ${only.detail}` : only.detail] : []),
+    ...(lost
+      ? [
+          `Your changes to ${count(lost, 'survey feature')} match nothing in ${next.fileName}, so they won’t show. They’re kept, and show again if a later survey has ${lost === 1 ? 'that feature' : 'those features'}.`,
+        ]
+      : []),
   ]
   const kept = [
     drawn ? `Your plan: ${planLine(plan)}.` : 'Your plan.',
     ...(i.siteFeatures
       ? [featuresOff ? `Your site features (${count(i.siteFeatures, 'feature')}). ${one ? 'It’s' : 'They’re'} off the new block, so ${one ? 'it goes' : 'they go'} where the house goes.` : `Your site features (${count(i.siteFeatures, 'feature')}).`]
       : []),
+    ...(i.surveyEdits?.kept ? [`Your changes to ${count(i.surveyEdits.kept, 'survey feature')}.`] : []),
     ...(i.old && !sketchBefore ? [`${i.old.fileName}, with its layer settings: Undo, or Replace survey later, can put it back.`] : []),
   ]
   return {
@@ -196,19 +207,19 @@ export function planReview(i: PlanReviewInput): Review {
     const centre: ReviewChoice = {
       id: 'centre',
       label: 'Centre it on the block',
-      detail: `Floor at ${rl(floorRL(i.centred))}, as Centre on block would put it.`,
+      detail: `Floor at ${rlText(floorRL(i.centred))}, as Centre on block would put it.`,
       thumb: thumbOf(i.site, i.centred),
     }
     const keep: ReviewChoice = {
       id: 'keep',
       label: 'Keep it where the file puts it',
-      detail: `Floor at ${rl(floorRL(i.next))}.`,
+      detail: `Floor at ${rlText(floorRL(i.next))}.`,
       thumb: thumbOf(i.site, i.next),
     }
     choices.push(...(fit.fit === 'outside' || levels ? [centre, keep] : [keep, centre]))
   }
   const levelNote = levels
-    ? `Its floor, ${rl(floorRL(i.next))}, is ${howFar(Math.abs(levels))} ${levels < 0 ? 'below' : 'above'} the ${levels < 0 ? 'lowest' : 'highest'} ground on this block (${rl(levels < 0 ? stats.minRL : stats.maxRL)}).`
+    ? `Its floor, ${rlText(floorRL(i.next))}, is ${howFar(Math.abs(levels))} ${levels < 0 ? 'below' : 'above'} the ${levels < 0 ? 'lowest' : 'highest'} ground on this block (${rlText(levels < 0 ? stats.minRL : stats.maxRL)}).`
     : null
   const warning = [offBlockWarning(fit), levelNote].filter(Boolean).join(' ') || null
   return {
@@ -236,7 +247,7 @@ export function newPlanReview(plan: Plan, site: Site | null): Review {
     facts: [{ label: 'Now', value: planLine(plan) }],
     changes: ['Clears the walls, rooms, roofs, stairs, outdoor areas and furniture on every level of this project, and the cut and fill settings.'],
     kept: [
-      `The survey, and the house’s spot on the block (floor at ${rl(floorRL(plan))}).`,
+      `The survey, and the house’s spot on the block (floor at ${rlText(floorRL(plan))}).`,
       'Undo puts this plan back. To keep it and draw another, use Duplicate under All projects, or New project for another block.',
     ],
     thumb: site ? thumbOf(site, plan) : null,
@@ -267,7 +278,7 @@ export interface ProjectReviewInput {
 }
 
 /** What a project file holds besides its plan, in words: "12 site features · 2 levels · block 480 m²". */
-export function holds(i: Pick<ProjectReviewInput, 'siteFeatures' | 'plan' | 'blockArea'>): string {
+function holds(i: Pick<ProjectReviewInput, 'siteFeatures' | 'plan' | 'blockArea'>): string {
   const levels = sortedLevels(i.plan).length
   return [
     i.siteFeatures ? count(i.siteFeatures, 'site feature') : 'no site features',

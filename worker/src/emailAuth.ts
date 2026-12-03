@@ -25,11 +25,15 @@ const MINUTE = 60 * 1000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 /** How long a code works. */
-export const CODE_MINUTES = 10
+const CODE_MINUTES = 10
 /** Wrong tries a code takes before it's dead. */
 export const CODE_TRIES = 5
 /** Emails sent in a day, at most, whoever asks: Resend's free plan sends 100 a day. */
 export const EMAILS_A_DAY = 100
+/** Of those, the most that can be codes to add an address, so adding can't use up the day's sign-in codes. */
+export const ADD_EMAILS_A_DAY = 30
+/** Codes to add an address that one account can ask for in a day. */
+export const ADDS_A_DAY = 5
 
 // ---------------------------------------------------------------------------
 // Addresses and codes.
@@ -84,6 +88,8 @@ const codeFailed = () => new HttpError(400, 'email-code', 'That code didn’t wo
 const TOO_MANY = 'Too many codes asked for. Try again in a few minutes.'
 const TOO_MANY_TODAY = 'Too many codes asked for today. Try again tomorrow, or use your passkey or recovery code.'
 const BUSY_TODAY = 'Too many email codes have gone out today. Try again tomorrow, or use your passkey or recovery code.'
+const ADDS_TODAY = 'Too many codes asked for today. Try again tomorrow.'
+const BUSY_ADDING = 'Too many codes to add an email have gone out today. Try again tomorrow.'
 const TOO_MANY_TRIES = 'Too many wrong codes for this email today. Try again tomorrow, or use your passkey or recovery code.'
 
 /** An address in rate_limits' keys: a hash, so that table never holds an address. */
@@ -106,8 +112,14 @@ async function limitTries(env: Env, req: Request, email: string, now: number) {
   await rateLimit(env, `email-try-day:${await addressKey(email)}`, 20, DAY, now, TOO_MANY_TRIES)
 }
 
-/** Count an email about to go against the day's cap, so a flood can't use up the free plan. */
-const countSend = (env: Env, now: number) => rateLimit(env, 'email-sent', EMAILS_A_DAY, DAY, now, BUSY_TODAY)
+/**
+ * Count an email about to go against the day's cap, so a flood can't use up the free plan. A code
+ * to add an address counts against its own smaller cap first, which keeps the rest for sign-in codes.
+ */
+async function countSend(env: Env, now: number, purpose: CodePurpose) {
+  if (purpose === 'verify') await rateLimit(env, 'email-sent-add', ADD_EMAILS_A_DAY, DAY, now, BUSY_ADDING)
+  await rateLimit(env, 'email-sent', EMAILS_A_DAY, DAY, now, BUSY_TODAY)
+}
 
 /**
  * Make a code and keep its hash, in place of any the account had for this purpose. With no
@@ -194,7 +206,7 @@ export async function emailSigninStart(env: Env, req: Request, now: number, ctx?
       ctx,
       (async () => {
         try {
-          await countSend(env, now)
+          await countSend(env, now, 'signin')
           await sendCode(env, email, code, 'signin')
         } catch (e) {
           console.warn('A sign-in code wasn’t sent:', e instanceof HttpError ? 'the day’s emails are used up' : (e as Error)?.message)
@@ -234,11 +246,11 @@ export async function emailAddStart(env: Env, req: Request, now: number): Promis
   const user = canSave(await requireUser(env, req, now))
   if (!emailOn(env)) throw emailOff()
   const email = needEmail((await readJson<{ email?: unknown }>(req)).email)
-  await rateLimit(env, `email-add:${user.id}`, 10, HOUR, now, TOO_MANY)
+  await rateLimit(env, `email-add:${user.id}`, ADDS_A_DAY, DAY, now, ADDS_TODAY)
   await limitAsks(env, req, email, now)
   // Sent even to an address another account has, so asking says nothing about it; the
   // confirming fails, as a wrong code does.
-  await countSend(env, now)
+  await countSend(env, now, 'verify')
   const code = await saveCode(env, user.id, 'verify', email, now)
   try {
     await sendCode(env, email, code, 'verify')

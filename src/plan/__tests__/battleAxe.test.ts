@@ -5,17 +5,19 @@
 
 import { describe, expect, it } from 'vitest'
 import { analyseDrive, crossingStandard, driveChecks } from '../../checks/crossing'
+import { sweptChecks } from '../../checks/swept'
 import type { Surface } from '../../lib/drape'
 import { evaluateEarthworks, prepareEarthworks } from '../../lib/earthworks'
-import type { Vec2 } from '../../lib/geom'
+import { pathLength, type Vec2 } from '../../lib/geom'
 import { Heightfield } from '../../lib/terrain'
 import { driveLines } from '../crossing'
-import { accessHandle, pathLength } from '../drivePath'
+import { accessHandle } from '../drivePath'
 import { driveEndPoints, driveGround, drivewayPlatforms } from '../driveway'
 import { earthworksOf, emptyPlan, type Area, type Opening, type Plan } from '../model'
 import { moveHouse } from '../moveHouse'
 import { addRoom, addWall } from '../ops'
 import { earthworksPlatforms } from '../platforms'
+import { DESIGN_CARS, sweptPath, sweptSite } from '../swept'
 
 const origin: Vec2 = [2000, 3000]
 const L = 'level_ground'
@@ -44,9 +46,10 @@ const north: Surface = { cell: 0.5, sample: (_x, y) => 50 + 0.1 * y }
 
 /**
  * A 10 m by 8 m house on the lot (x 5 to 15, y 40 to 48) with its garage door in the south wall at
- * x 13, and a drive from the door across a 6.5 m apron and down the handle's middle 3 m.
+ * x 13 (or `door` m along the wall from x 5), and a drive from the door across a 6.5 m apron and
+ * down the handle's middle 3 m.
  */
-function battleAxe(extra: Partial<Area> = {}, checks: Plan['checks'] = undefined, pts?: Vec2[]): { plan: Plan; area: Area } {
+function battleAxe(extra: Partial<Area> = {}, checks: Plan['checks'] = undefined, pts?: Vec2[], doorAt = 8): { plan: Plan; area: Area } {
   let plan = emptyPlan({ e: 2005, n: 3040, rotation: 0, ffl: 54.2 })
   const c: Vec2[] = [
     [0, 0],
@@ -56,7 +59,7 @@ function battleAxe(extra: Partial<Area> = {}, checks: Plan['checks'] = undefined
   ]
   for (let i = 0; i < 4; i++) plan = addWall(plan, L, c[i], c[(i + 1) % 4], { kind: 'external', thickness: 0.27 })
   plan = addRoom(plan, L, [5, 4], 'Garage')
-  const door: Opening = { id: 'door', wall: plan.walls[0].id, kind: 'garage', offset: 8, width: 2.7, height: 2.1, sill: 0, flipHinge: false, flipSwing: false }
+  const door: Opening = { id: 'door', wall: plan.walls[0].id, kind: 'garage', offset: doorAt, width: 2.7, height: 2.1, sill: 0, flipHinge: false, flipSwing: false }
   // In the house's frame: the block's x less 5, y less 40.
   const drive: Vec2[] = pts ?? [
     [3.5, -40],
@@ -297,6 +300,69 @@ describe('a survey that leaves the handle out', () => {
     expect(line.why).toBeUndefined()
     close(line.boundary!, [10, 0])
     expect(line.beyondSurvey).toMatchObject({ level: false })
+  })
+})
+
+describe('the swept path down the handle', { timeout: 30000 }, () => {
+  const swept = (s: { plan: Plan; area: Area }, lot = withHandle) => sweptPath(sweptSite(s.plan, s.area, origin, lot)!, DESIGN_CARS.B85, { battleAxe: true })
+  /** The drive down the handle and an apron `depth` m deep across the front of the house. */
+  const apron = (depth: number): Vec2[] => [
+    [3.5, -40],
+    [6.5, -40],
+    [6.5, -depth],
+    [10, -depth],
+    [10, 0],
+    [3.5, 0],
+  ]
+
+  it('drives the car down the handle and across the apron, not straight across the lot through the handle’s fence', () => {
+    // The door 3 m east of the handle's line: the car used to be driven straight from the street
+    // to the door, through the handle's east fence ('Runs into the boundary').
+    const r = swept(battleAxe())
+    expect(r.site.path).toBeDefined()
+    for (const q of r.drive.poses.filter(q => q.p[1] < 30)) expect(Math.abs(q.p[0] - 10)).toBeLessThan(0.05)
+    expect(r.run.hits.some(h => h.kind === 'boundary')).toBe(false)
+    // It still can't line up with a door 3 m off the handle's line across a 6 m apron in one go:
+    // the house is in the way, not the fence.
+    expect(r.run.hits[0].kind).toBe('wall')
+    // The boundary is open across the end of the handle (y 0, x 8.5 to 11.5), and shut along its sides.
+    const bounds = r.site.obstacles.filter(o => o.kind === 'boundary')
+    expect(bounds.some(o => Math.max(o.a[1], o.b[1]) < 0.01 && Math.min(o.a[0], o.b[0]) < 11.4 && Math.max(o.a[0], o.b[0]) > 8.6)).toBe(false)
+    expect(bounds.some(o => o.a[0] === 12 && o.b[0] === 12)).toBe(true)
+  })
+
+  it('passes a door just off the handle’s line with room on the apron to line up', () => {
+    // 1 m east of the handle's middle, across a 9 m apron: it used to run into the handle's fence.
+    const [row] = sweptChecks(swept(battleAxe({}, undefined, apron(9), 6)), '', true)
+    expect(row.status).toBe('pass')
+    expect(row.note).toMatch(/driven from the street end down the drive’s centreline and round its bends, square in through the garage door/)
+  })
+
+  it('turns round on the apron and leaves forwards down the handle', () => {
+    // It used to look for a way out straight along the line from the garage to the street, through the fence: no way found.
+    const t = swept(battleAxe()).turn!
+    expect(t).toBeTruthy()
+    expect(t.run.worst).not.toBe('hit')
+    for (const q of t.poses.filter(q => q.p[1] < 28)) expect(Math.abs(q.p[0] - 10)).toBeLessThan(0.3)
+    const last = t.poses[t.poses.length - 1]
+    expect(last.p[1]).toBeLessThan(0)
+    expect(Math.sin(last.h)).toBeLessThan(-0.99)
+  })
+
+  it('is open where the drive leaves the lot when the survey leaves the handle out and the street is further on', () => {
+    // The door in line with the handle; the drive stops at the survey's boundary and runs on 30 m.
+    // The boundary used to be opened only out at the street ('Runs into the boundary').
+    const short: Vec2[] = [
+      [3.5, -10],
+      [6.5, -10],
+      [6.5, -6],
+      [10, -6],
+      [10, 0],
+      [3.5, 0],
+    ]
+    const s = battleAxe({ streetPast: 30 }, { pathway: 'cdc' as const, battleAxe: true, frontEdge: 0 }, short, 5)
+    const [row] = sweptChecks(swept(s, noHandle), '', true)
+    expect(row.status).toBe('pass')
   })
 })
 

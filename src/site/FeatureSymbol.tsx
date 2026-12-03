@@ -1,6 +1,7 @@
 import type { ReactNode, PointerEvent as ReactPointerEvent } from 'react'
 import { centroidOf, type Vec2 } from '../lib/geom'
-import { serviceInfo, type SiteFeature } from './model'
+import { geomPoints, serviceInfo, type SiteFeature } from './model'
+import { useCornerDrag } from './cornerDrag'
 import { srzRadius, tpzRadius } from './warnings'
 
 /** Site features as quiet plan symbols, and the small labels used while tracing. */
@@ -198,5 +199,18 @@ export function FeatureSymbol({
       <path className="line" d={d} />
       <path className="hit" d={d} {...pick} />
     </g>
+  )
+}
+
+/** The feature whose corner is being dragged, as it will be on letting go, with that corner's handle: on the plan's top sheet. */
+export function DraggedCorner({ toScreen, k }: { toScreen: (p: Vec2) => Vec2; k: number }) {
+  const drag = useCornerDrag(s => s.drag)
+  if (!drag) return null
+  const [x, y] = toScreen(geomPoints(drag.f.geom)[drag.index])
+  return (
+    <>
+      <FeatureSymbol f={drag.f} toScreen={toScreen} k={k} selected warned={false} preview unlabelled />
+      <circle className="handle" cx={x} cy={y} r={5} />
+    </>
   )
 }

@@ -12,7 +12,7 @@ export const CLOUD_ORIGIN = 'https://contourandgable.com'
 
 const TOKEN = 'cloud-app-token-v1'
 
-export function appToken(): string | null {
+function appToken(): string | null {
   try {
     return localStorage.getItem(TOKEN)
   } catch {

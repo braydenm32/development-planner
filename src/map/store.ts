@@ -1,7 +1,7 @@
 // The open project's place on the map, saved as its own "map" record (see model.ts for why).
 
 import { create } from 'zustand'
-import { projectsNow, registerRecordKind } from '../projects/session'
+import { projectsNow, registerRecordKind, type Waiting } from '../projects/session'
 import { councilFromMap } from '../checks/settings'
 import { showToast } from '../safety/store'
 import type { Vec2 } from '../lib/geom'
@@ -37,29 +37,40 @@ let pending: { id: string; place: MapPlace | null } | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
 let reader: AbortController | null = null
 
-export function flushMap(): Promise<void> {
+/** Take the change waiting, if any, and stop its wait. */
+function take(): Waiting<MapPlace | null> {
   clearTimeout(timer)
   const job = pending
   pending = null
-  return job && save ? save(job.place, job.id) : Promise.resolve()
+  return job && { id: job.id, value: job.place }
+}
+
+function flushMap(): Promise<void> {
+  const job = take()
+  return job && save ? save(job.value, job.id) : Promise.resolve()
 }
 
 /** Load and save the map record with each project. Called once at start-up. */
 export function startMapRecords() {
   if (started) return
   started = true
-  save = registerRecordKind<MapPlace | null>(MAP_KIND, value => {
-    void flushMap()
-    reader?.abort()
-    // Another project's photo (or its failure) has nothing to do with this one.
-    clearGroundPhoto()
-    applying = true
-    try {
-      useMap.setState({ place: normalizeMapPlace(value), reading: false, error: null })
-    } finally {
-      applying = false
-    }
-  })
+  save = registerRecordKind<MapPlace | null>(
+    MAP_KIND,
+    value => {
+      void flushMap()
+      reader?.abort()
+      // Another project's photo (or its failure) has nothing to do with this one.
+      clearGroundPhoto()
+      applying = true
+      try {
+        useMap.setState({ place: normalizeMapPlace(value), reading: false, error: null })
+      } finally {
+        applying = false
+      }
+    },
+    // Leaving the page writes the change waiting with everything else (session.ts leavePage).
+    { waiting: take },
+  )
   useMap.subscribe((s, prev) => {
     if (applying || s.place === prev.place) return
     const id = projectsNow().currentId
@@ -69,7 +80,6 @@ export function startMapRecords() {
     clearTimeout(timer)
     timer = setTimeout(() => void flushMap(), SAVE_DELAY)
   })
-  if (typeof window !== 'undefined') window.addEventListener('pagehide', () => void flushMap())
 }
 
 /** Survey boundary (survey grid) as the map needs it. */

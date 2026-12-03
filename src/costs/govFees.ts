@@ -51,7 +51,7 @@ interface Band {
 }
 
 /** The DA fee scale for 2026/27 (item 2.1), in $; the first band is a flat fee. */
-export const DA_FEE_SCALE: Band[] = [
+const DA_FEE_SCALE: Band[] = [
   { over: 0, base: 153, perK: 0 },
   { over: 5_000, base: 235, perK: 3 },
   { over: 50_000, base: 488, perK: 3.64 },
@@ -94,7 +94,7 @@ interface Contributions {
 }
 
 /** Each council's development contribution, where the app has it. */
-export const CONTRIBUTIONS: Partial<Record<CouncilId, Contributions>> = {
+const CONTRIBUTIONS: Partial<Record<CouncilId, Contributions>> = {
   wollongong: {
     plan: 'Wollongong section 7.12 levy',
     bands: [

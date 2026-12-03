@@ -4,14 +4,16 @@ import type { Survey } from '../lib/survey'
 import { fromSite, toSite, type Placement } from '../plan/model'
 import { usePlan } from '../plan/store'
 import { alignFromPairs, applyAffine, compose, impliedScale, invert, scaleOf, type Affine } from './align'
-import { featureId, featureName, geomPoints, serviceInfo, typeInfo, withDefaults, type SiteFeature } from './model'
+import { featureId, featureName, geomPoints, mapGeom, serviceInfo, typeInfo, withDefaults, type SiteFeature } from './model'
 import { addFeatures, removeFeature, updateOverlay, useSiteFeatures, useSiteStore, type Overlay, type SiteTool } from './store'
 import { useSiteWarnings } from './sync'
-import { FeatureSymbol, LiveDim, Tag } from './FeatureSymbol'
+import { DraggedCorner, FeatureSymbol, LiveDim, Tag } from './FeatureSymbol'
+import { useCornerDrag } from './cornerDrag'
 import { snapPoints } from './pdfVector'
 import { snapToEdges, touchesBlock, tracedCanopy } from './traceSnap'
 import { useAerialLayer } from '../map/aerial'
 import { FREE_KEY } from '../pointer/snapping'
+import { mm } from '../shell/format'
 
 /**
  * Site features on the plan: the drawings laid under it, the features drawn as quiet
@@ -32,10 +34,12 @@ export interface SitePlanArgs {
   snapHouse?: (p: Vec2, tol: number) => Vec2 | null
 }
 
-const fmtMm = (m: number) => Math.round(m * 1000).toString()
 const SNAP_PX = 10
 /** When a feature was last picked, so the click's pointer-up on the plan doesn't drop it again. */
 let pickedAt = 0
+
+/** Ends the corner drag under way (useCornerDrag): kept where it is (let go) or put back (Esc). Null when there's none. */
+let endCornerDrag: ((keep: boolean) => void) | null = null
 
 /** Where a drawing's picture pixel lands in drawing units (y up). */
 const pictureToDrawing = (o: Overlay): Affine => [1 / o.pxPerUnit, 0, 0, -1 / o.pxPerUnit, 0, o.height]
@@ -50,6 +54,8 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   const notice = useSiteStore(s => s.notice)
   const noticeOk = useSiteStore(s => s.noticeOk)
   const focus = useSiteStore(s => s.focus)
+  // Only whether a corner is being dragged: where it is redraws DraggedCorner alone.
+  const cornerDragging = useCornerDrag(s => s.drag !== null)
   const features = useSiteFeatures()
   const warnings = useSiteWarnings()
   const origin = survey.origin
@@ -213,7 +219,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     const worst = Math.max(0, ...miss)
     st().notify(
       `Lined up${scale ? ` at 1:${scale.toFixed(scale > 50 ? 0 : 1)}` : ''}${o.scale ? ` (the drawing says 1:${o.scale})` : ''} and locked.` +
-        (worst > 0.005 ? ` The points are ${fmtMm(worst)} mm off at most.` : '') +
+        (worst > 0.005 ? ` The points are ${mm(worst)} mm off at most.` : '') +
         (o.vector ? ' What it shows is listed under Site features, to add.' : ''),
     )
   }
@@ -332,6 +338,12 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     if (performance.now() - pickedAt > 400 && st().selected) st().select(null)
   }
   const key = (e: KeyboardEvent): boolean => {
+    // Esc while a corner is dragged puts it back where it was.
+    if (e.key === 'Escape' && endCornerDrag) {
+      endCornerDrag(false)
+      st().notify('Put back where it was.')
+      return true
+    }
     const mod = e.ctrlKey || e.metaKey
     if (mod && e.key.toLowerCase() === 'z' && (active || focus || selected)) {
       if (pts.length) setPts(pts.slice(0, -1))
@@ -410,29 +422,42 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     st().select(f.id)
   }
 
+  // A corner follows the pointer on the plan's top sheet (useCornerDrag), and the site data takes
+  // it once, on letting go: one undo step for the drag.
   const startVertexDrag = (f: SiteFeature, index: number) => (e: ReactPointerEvent) => {
     if (tool || e.button !== 0) return
     e.stopPropagation()
     e.preventDefault()
-    const before = useSiteStore.getState().data
-    const world = (cx: number, cy: number) => localToWorld(houseToLocal(toHouse(cx, cy)))
+    endCornerDrag?.(true)
     const onMove = (ev: PointerEvent) => {
-      const p = world(ev.clientX, ev.clientY)
+      const p = houseToLocal(toHouse(ev.clientX, ev.clientY))
       const g = f.geom
-      const geom = g.kind === 'point' ? { kind: 'point' as const, at: p } : { kind: g.kind, pts: g.pts.map((q, i) => (i === index ? p : localToWorld(q))) }
-      useSiteStore.getState().preview(d =>
-        d.features.some(x => x.id === f.id)
-          ? { ...d, features: d.features.map(x => (x.id === f.id ? { ...x, geom } : x)) }
-          : { ...d, edits: { ...d.edits, [f.id]: { ...d.edits[f.id], geom } } },
-      )
+      const geom = g.kind === 'point' ? { kind: 'point' as const, at: p } : { kind: g.kind, pts: g.pts.map((q, i) => (i === index ? p : q)) }
+      useCornerDrag.setState({ drag: { f: { ...f, geom }, index } })
     }
-    const onUp = () => {
+    const end = (keep: boolean) => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
-      useSiteStore.getState().settle(before)
+      window.removeEventListener('pointercancel', onCancel)
+      endCornerDrag = null
+      const moved = useCornerDrag.getState().drag
+      if (keep && moved) {
+        // In survey grid coordinates, as stored.
+        const geom = mapGeom(moved.f.geom, localToWorld)
+        useSiteStore.getState().commit(d =>
+          d.features.some(x => x.id === f.id)
+            ? { ...d, features: d.features.map(x => (x.id === f.id ? { ...x, geom } : x)) }
+            : { ...d, edits: { ...d.edits, [f.id]: { ...d.edits[f.id], geom } } },
+        )
+      }
+      useCornerDrag.setState({ drag: null })
     }
+    const onUp = () => end(true)
+    const onCancel = () => end(false)
+    endCornerDrag = end
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
   }
 
   const shape = (f: SiteFeature, hit: boolean) => (
@@ -487,7 +512,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
         <g>
           <circle className="site-draft" cx={c[0]} cy={c[1]} r={Math.max(r * k, 2)} />
           <circle className="site-draft-dot" cx={c[0]} cy={c[1]} r={3} />
-          <Tag at={toScreen(p)} lines={[typed ? `Canopy Ø ${typed}▌ mm` : `Canopy Ø ${fmtMm(r * 2)} mm`, 'Click, or type mm and Enter']} />
+          <Tag at={toScreen(p)} lines={[typed ? `Canopy Ø ${typed}▌ mm` : `Canopy Ø ${mm(r * 2)} mm`, 'Click, or type mm and Enter']} />
         </g>
       )
     }
@@ -498,14 +523,14 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     const len = Math.hypot(p[0] - a[0], p[1] - a[1])
     const ang = ((Math.atan2(p[1] - a[1], p[0] - a[0]) * 180) / Math.PI + 360) % 360
     const total = chain.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - chain[i][0], q[1] - chain[i][1]), 0)
-    const lines = [typed ? `${typed}▌ mm` : `${fmtMm(len)} mm  ${ang.toFixed(0)}°`]
+    const lines = [typed ? `${typed}▌ mm` : `${mm(len)} mm  ${ang.toFixed(0)}°`]
     if (traceTool.geom === 'area' && chain.length >= 3) lines.push(`${Math.abs(signedArea(chain)).toFixed(1)} m²`)
-    else if (chain.length > 2) lines.push(`Total ${fmtMm(total)} mm`)
+    else if (chain.length > 2) lines.push(`Total ${mm(total)} mm`)
     return (
       <g>
         <path className={`site-draft${traceTool.geom === 'area' ? ' area' : ''}`} d={pathOf(chain.map(toScreen), traceTool.geom === 'area')} />
         {chain.slice(1).map((q, i) => (
-          <LiveDim key={i} a={toScreen(chain[i])} b={toScreen(q)} text={fmtMm(Math.hypot(q[0] - chain[i][0], q[1] - chain[i][1]))} />
+          <LiveDim key={i} a={toScreen(chain[i])} b={toScreen(q)} text={mm(Math.hypot(q[0] - chain[i][0], q[1] - chain[i][1]))} />
         ))}
         <Tag at={toScreen(p)} lines={lines} />
       </g>
@@ -561,13 +586,15 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   // What follows the pointer (the feature being traced, the lining-up cross, the snap square) goes
   // on the plan's top sheet, not in the plan: a pointer move then redraws that sheet alone.
   const snapSquare = pointer?.snapped && traceTool ? <rect className="snap" x={toScreen(pointer.p)[0] - 5} y={toScreen(pointer.p)[1] - 5} width={10} height={10} /> : null
+  const dragged = cornerDragging ? <DraggedCorner toScreen={toScreen} k={k} /> : null
   const live =
-    preview || alignCursor || snapSquare || foundMarks?.length ? (
+    preview || alignCursor || snapSquare || dragged || foundMarks?.length ? (
       <g className="site-over">
         {foundMarks}
         {preview}
         {alignCursor}
         {snapSquare}
+        {dragged}
       </g>
     ) : null
 

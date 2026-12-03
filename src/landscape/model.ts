@@ -80,7 +80,7 @@ export interface LandFence extends Base {
 export type LandPiece = LandPath | LandSteps | LandBed | LandFence
 
 /** The tools that draw each kind (src/plan/store.ts Tool). */
-export const LAND_TOOLS = ['path', 'steps', 'bed', 'fence'] as const
+const LAND_TOOLS = ['path', 'steps', 'bed', 'fence'] as const
 export type LandTool = (typeof LAND_TOOLS)[number]
 export const isLandTool = (t: string): t is LandTool => (LAND_TOOLS as readonly string[]).includes(t)
 

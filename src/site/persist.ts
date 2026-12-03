@@ -10,8 +10,11 @@
 // site-extra-dxf; the first project to open without a site record takes them, once.
 
 import { delMany, get, getMany, keys, type UseStore } from 'idb-keyval'
-import { projectActions, projectsNow, registerRecordKind } from '../projects/session'
+import { useRouter } from '../nav/router'
+import { projectActions, projectsNow, registerRecordKind, type Waiting } from '../projects/session'
 import { historyCanRestore } from '../projects/undoHistory'
+import { showToast } from '../safety/store'
+import { moveOldDxfEdits, sharedTreesNote } from './dxfIds'
 import type { VectorPage } from './pdfVector'
 import {
   blobToDataUrl,
@@ -62,12 +65,18 @@ function apply(data: SiteData, files: SiteFiles) {
   historyCanRestore('site')
 }
 
-/** Save the waiting edit now, to the project it was made in (another may have opened since). */
-function flush(): Promise<void> {
+/** Take the edit waiting, if any, and stop its wait. */
+function take(): Waiting<SiteRecord> {
   clearTimeout(timer)
   const job = pending
   pending = null
-  return job ? saveData({ version: 1, data: job.data }, job.id) : Promise.resolve()
+  return job && { id: job.id, value: { version: 1, data: job.data } }
+}
+
+/** Save the waiting edit now, to the project it was made in (another may have opened since). */
+function flush(): Promise<void> {
+  const job = take()
+  return job ? saveData(job.value, job.id) : Promise.resolve()
 }
 
 /** Both records of the open project are in: let go of drawing files nothing can bring back. */
@@ -88,6 +97,40 @@ function tidy() {
   void saveFiles({ ...s.files, drawings })
 }
 
+/**
+ * Both records of the open project are in, and its survey: changes to DXF features saved under
+ * the old ids (one for every tree on a layer) move to the new ones, once (./dxfIds.ts). That's
+ * saved, but isn't an undo step; the undo steps from before hold the old ids, so they go.
+ */
+function moveOldIds() {
+  const { currentId: id, opened } = projectsNow()
+  if (!id || dataFor !== id || filesFor !== id || opened?.id !== id) return
+  const s = useSiteStore.getState()
+  const extra = s.data.extraDxf
+  const moved = moveOldDxfEdits(
+    s.data,
+    opened.survey ? { text: opened.survey.dxfText, roles: opened.survey.roles } : null,
+    extra && s.extraDxfText ? { text: s.extraDxfText, roles: extra.roles, name: extra.fileName } : null,
+  )
+  if (!moved) return
+  const since = (steps: SiteData[]) => (steps.every(d => d.dxfIds) ? steps : steps.filter(d => d.dxfIds))
+  useSiteStore.setState({ data: moved.data, past: since(s.past), future: since(s.future) })
+  const note = sharedTreesNote(moved.trees)
+  if (note) noteInProject(id, note)
+}
+
+/** A note about the project, shown once it is on screen (it may open behind All projects at start-up). It stays until it's closed. */
+function noteInProject(id: string, text: string) {
+  const show = () => void showToast({ text, project: true, error: true })
+  if (useRouter.getState().route.kind !== 'projects') return show()
+  const off = useRouter.subscribe(r => {
+    if (projectsNow().currentId !== id) return off()
+    if (r.route.kind === 'projects') return
+    off()
+    show()
+  })
+}
+
 function loadData(value: SiteRecord | undefined) {
   void flush()
   const id = projectsNow().currentId
@@ -106,6 +149,7 @@ function loadData(value: SiteRecord | undefined) {
   apply(normalizeSiteData(value?.data), filesFor === id ? s.files : emptySiteFiles())
   dataFor = id
   tidy()
+  moveOldIds()
 }
 
 function loadFiles(value: SiteFiles | undefined) {
@@ -129,6 +173,7 @@ function loadFiles(value: SiteFiles | undefined) {
       applying = false
     }
     tidy()
+    moveOldIds()
   } else {
     applying = true
     try {
@@ -140,7 +185,7 @@ function loadFiles(value: SiteFiles | undefined) {
 }
 
 /** Read the old single set of site features; null when there is none. */
-export async function readLegacySite(db?: UseStore): Promise<{ data: SiteData; files: SiteFiles } | null> {
+async function readLegacySite(db?: UseStore): Promise<{ data: SiteData; files: SiteFiles } | null> {
   const raw = await get(LEGACY_SITE_KEYS.data, db)
   if (raw === undefined) return null
   const data = normalizeSiteData(raw)
@@ -155,7 +200,7 @@ export async function readLegacySite(db?: UseStore): Promise<{ data: SiteData; f
 }
 
 /** Remove the old keys, the drawings' files with them. */
-export async function clearLegacySite(db?: UseStore): Promise<void> {
+async function clearLegacySite(db?: UseStore): Promise<void> {
   const old = (await keys(db)).filter(k => typeof k === 'string' && (k === LEGACY_SITE_KEYS.data || k === LEGACY_SITE_KEYS.extraDxf || /^site-overlay-(?:image|vector)-/.test(k)))
   await delMany(old, db)
 }
@@ -194,6 +239,7 @@ async function moveLegacyInto(id: string) {
   apply(old.data, old.files)
   dataFor = id
   filesFor = id
+  moveOldIds()
 }
 
 /** Keep site features with each project. Call once the app starts; later calls do nothing. */
@@ -201,7 +247,8 @@ export function startSiteRecords() {
   if (started) return
   started = true
   saveFiles = registerRecordKind<SiteFiles>(SITE_FILES_KIND, loadFiles)
-  saveData = registerRecordKind<SiteRecord>(SITE_KIND, loadData)
+  // Leaving the page writes the edit waiting with everything else (session.ts leavePage).
+  saveData = registerRecordKind<SiteRecord>(SITE_KIND, loadData, { waiting: take })
 
   useSiteStore.subscribe((state, prev) => {
     if (applying || !state.loaded) return
@@ -218,12 +265,5 @@ export function startSiteRecords() {
       timer = setTimeout(() => void flush(), SAVE_DELAY)
     }
   })
-
-  if (typeof window !== 'undefined') {
-    window.addEventListener('pagehide', () => void flush())
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') void flush()
-    })
-  }
 }
 

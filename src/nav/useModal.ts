@@ -28,7 +28,7 @@ const reachable = (el: HTMLElement | null): el is HTMLElement => !!el && el.isCo
  * Somewhere sensible for focus when the control that had it has gone: the open tab's panel, else
  * the main part of the page. Never the page body, where the next Tab starts from the very top.
  */
-export function focusHome() {
+function focusHome() {
   const home = document.querySelector<HTMLElement>('[data-focus-home]') ?? document.querySelector<HTMLElement>('main')
   if (!home) return
   if (!home.hasAttribute('tabindex')) {
@@ -40,7 +40,7 @@ export function focusHome() {
 }
 
 /** Give focus back to `to`; if it has gone, to somewhere sensible. Nothing had focus before: nothing to give back. */
-export function returnFocus(to: HTMLElement | null) {
+function returnFocus(to: HTMLElement | null) {
   if (!to || to === document.body) return
   if (reachable(to)) to.focus({ preventScroll: true })
   if (document.activeElement !== to) focusHome()

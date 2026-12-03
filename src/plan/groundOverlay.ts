@@ -1,4 +1,4 @@
-import { bounds, pointInPolygon, type Vec2 } from '../lib/geom'
+import { bounds, pointInPolygon, segmentDistance, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Heightfield } from '../lib/terrain'
 import { toSite, type Placement, type Plan } from './model'
@@ -224,18 +224,6 @@ function depths(grid: Heightfield, rl: number): { up: Float64Array; down: Float6
   return { up, down }
 }
 
-/**
- * Everywhere the floor is at least `k` steps above the natural ground (`above[k]`) or below
- * it (`below[k]`), as rings in the site frame to fill even-odd. `above[0]` is all the
- * ground lower than the floor, and `below[0]` all the ground higher than it.
- */
-export function groundLayers(grid: Heightfield, rl: number, step = BAND_STEP): { above: Vec2[][][]; below: Vec2[][][] } {
-  const { up, down } = depths(grid, rl)
-  const site = (rings: Vec2[][]) => rings.map(r => r.map(([u, v]): Vec2 => [grid.x0 + u * grid.cell, grid.y0 + v * grid.cell]))
-  const layers = (vals: Float64Array) => Array.from({ length: BANDS }, (_, k) => site(superlevel(vals, grid.nx, grid.ny, k * step).rings))
-  return { above: layers(up), below: layers(down) }
-}
-
 export interface GroundOverlay {
   /** The floor RL it was worked out for. */
   rl: number
@@ -341,21 +329,13 @@ export function nearShapes(plan: Plan, level: string, outline: (levelId: string)
   return { filled, lines: [...s.lines, ...draft] }
 }
 
-function segDist(p: Vec2, a: Vec2, b: Vec2): number {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const l2 = dx * dx + dy * dy
-  const t = l2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy))
-}
-
 /** Whether a plan point is within `reach` metres of the shapes (inside a filled one counts). */
 export function isNear(p: Vec2, s: NearShapes, reach: number): boolean {
   if (s.filled.some(r => pointInPolygon(p[0], p[1], r))) return true
   const near = (pts: Vec2[], closed: boolean) => {
     if (pts.length === 1) return Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1]) <= reach
     const n = closed ? pts.length : pts.length - 1
-    for (let i = 0; i < n; i++) if (segDist(p, pts[i], pts[(i + 1) % pts.length]) <= reach) return true
+    for (let i = 0; i < n; i++) if (segmentDistance(p, pts[i], pts[(i + 1) % pts.length]) <= reach) return true
     return false
   }
   return s.filled.some(r => near(r, true)) || s.lines.some(l => near(l, false))
@@ -448,9 +428,9 @@ export function nearRings(s: NearShapes, dists: number[], cell = 1): Vec2[][][] 
 // works make, so it stops where the batters meet the ground.
 
 /** Ground changed by less than this (m) is left untouched in the tint, so rounding doesn't show as works. */
-export const WORKS_MIN = 0.02
+const WORKS_MIN = 0.02
 /** The depths (m) where the works tint gets a shade stronger: the edge of the works, then every half metre. */
-export const WORKS_BANDS = [WORKS_MIN, 0.5, 1, 1.5, 2]
+const WORKS_BANDS = [WORKS_MIN, 0.5, 1, 1.5, 2]
 
 export interface WorksOverlay {
   x0: number

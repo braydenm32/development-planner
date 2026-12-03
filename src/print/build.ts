@@ -36,7 +36,7 @@ import { thinSpots } from './thin'
 
 import { leastWidth, thinnest, type PrintSettings } from './settings'
 
-export { DEFAULT_PRINT, leastWidth, thinnest, withCurrentBed, type PrintSettings } from './settings'
+export { DEFAULT_PRINT, leastWidth, thinnest, type PrintSettings } from './settings'
 
 /**
  * How far over the stated bed a part can be and still count as fitting (mm). A part a millimetre
@@ -101,7 +101,7 @@ export function longSideTurn(ring: Vec2[]): number {
 }
 
 /** The fewest tiles, nx across and ny up, that cut a w x d footprint into pieces that fit the bed. */
-export function tileGrid(w: number, d: number, s: Pick<PrintSettings, 'bedX' | 'bedY'>): [number, number] | null {
+function tileGrid(w: number, d: number, s: Pick<PrintSettings, 'bedX' | 'bedY'>): [number, number] | null {
   let best: [number, number] | null = null
   for (let nx = 1; nx <= 8; nx++) {
     for (let ny = 1; ny <= 8; ny++) {

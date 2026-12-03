@@ -6,7 +6,7 @@ import { create } from 'zustand'
 
 const KEY = 'explain-v1'
 /** Sessions the explanations show before they fold, unless the ⓘ was used. */
-export const EXPLAIN_SESSIONS = 3
+const EXPLAIN_SESSIONS = 3
 
 type Saved = { sessions: number; choice?: 'on' | 'off' }
 
@@ -28,7 +28,7 @@ function write(v: Saved) {
 }
 
 /** Whether explanations show, from what's saved: the ⓘ's choice, else on for the first sessions. */
-export const explainShows = (v: Saved) => (v.choice ? v.choice === 'on' : v.sessions <= EXPLAIN_SESSIONS)
+const explainShows = (v: Saved) => (v.choice ? v.choice === 'on' : v.sessions <= EXPLAIN_SESSIONS)
 
 function startSession(): boolean {
   const v = read()

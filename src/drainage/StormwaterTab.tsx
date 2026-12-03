@@ -27,7 +27,6 @@ import {
   totalCatchment,
   verdictText,
   type FallReport,
-  type StreetFrom,
 } from './stormwater'
 
 const ROOF_NAMES = { hip: 'Hip roof', gable: 'Gable roof', skillion: 'Skillion roof', flat: 'Flat roof', dutch: 'Dutch gable roof' }
@@ -36,9 +35,6 @@ const CONFIDENCE_TIP = {
   read: 'Read from the official text',
   secondary: 'From an official summary or explainer, not the legal text',
   unverified: 'Not confirmed yet: check before relying on it',
-}
-const STREET_FROM: Record<StreetFrom, string> = {
-  set: 'as set for the plan (Site › Block, or Review › Checks › Lot facts): the driveway’s crossing uses the same side',
 }
 
 const fmt = (n: number, d = 1) => n.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d })
@@ -201,7 +197,9 @@ function Stormwater({ d }: { d: Loaded }) {
           </>
         )}
       </dl>
-      {report.street && <p className="muted small">Street side {STREET_FROM[report.street.from]}.</p>}
+      {report.street && (
+        <p className="muted small">Street side as set for the plan (Site › Block, or Review › Checks › Lot facts): the driveway’s crossing uses the same side.</p>
+      )}
       {/* Not assumed to be the low side: the driveway's crossing and the setbacks wait for the same answer. */}
       <StreetSidePick survey={d.survey} terrain={d.terrain} why="Until the street side is picked, the water is shown heading for the low point of the block. The driveway’s crossing and the setbacks use the same side." />
 

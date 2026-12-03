@@ -6,7 +6,7 @@ import { featureName, type SiteFeature } from './model'
 
 // The zones and the works in them are worked out once, in src/checks/trees.ts, so these warnings
 // and Review › Checks always give a tree the same share. Re-exported for the code that reads them here.
-export { circlePolygon, levelChanges, MAJOR_ENCROACHMENT, overlapArea, srzRadius, tpzRadius, worksOf, type Works } from '../checks/trees'
+export { circlePolygon, levelChanges, overlapArea, srzRadius, tpzRadius, type Works } from '../checks/trees'
 
 /**
  * Warnings about the house and works meeting site features: building over an easement,

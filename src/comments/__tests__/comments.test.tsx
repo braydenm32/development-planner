@@ -417,27 +417,52 @@ describe('the owner’s comments (against the Worker)', () => {
     expect(useComments.getState().counts[link.id]).toMatchObject({ new: 3 })
   })
 
-  it('deletes one at once with Undo, and for good only once the toast goes', async () => {
+  // checks-V-01: the delete used to be sent only once the toast went, so closing or reloading the
+  // page while Undo was offered brought the comment back. It goes at once now (this test pinned
+  // the old way: "for good only once the toast goes"), and Undo puts it back as it was.
+  it('deletes one at once, on the Worker too, and Undo puts it back as it was', async () => {
     const { s, link } = await withComments()
+    const onWorker = () => (s.env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM share_comments').get() as { n: number }).n
     const second = useComments.getState().comments!.find(c => c.text === 'Second')!
     commentActions.remove(second.id)
     expect(useComments.getState().comments!.map(c => c.text)).toEqual(['Third', 'First'])
     expect(useComments.getState().counts[link.id]).toMatchObject({ total: 2, new: 2 })
+    // Reading again while the delete is on its way keeps it out.
+    const reading = commentActions.loadOwner('p_home')
     const toast = useSafety.getState().toast!
     expect(toast.text).toBe('Comment deleted.')
-    // Still on the Worker until the toast goes; reading again meanwhile keeps it out.
-    expect(s.env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM share_comments').get()).toEqual({ n: 3 })
-    await commentActions.loadOwner('p_home')
+    // Gone from the Worker with the toast still up: a page closed now leaves it deleted.
+    await vi.waitFor(() => expect(onWorker()).toBe(2))
+    await reading
     expect(useComments.getState().comments!.map(c => c.text)).toEqual(['Third', 'First'])
+    expect(useSafety.getState().toast?.id).toBe(toast.id)
+
     await undoToast(toast.id)
     expect(useComments.getState().comments!.map(c => c.text)).toEqual(['Third', 'Second', 'First'])
     expect(useComments.getState().counts[link.id]).toMatchObject({ total: 3, new: 3 })
+    expect(onWorker()).toBe(3)
+    await commentActions.loadOwner('p_home')
+    expect(useComments.getState().comments!.find(c => c.id === second.id)).toEqual(second)
+    expect(useComments.getState().counts[link.id]).toMatchObject({ total: 3, new: 3 })
 
+    // Let the toast go: it stays deleted.
     commentActions.remove(second.id)
     dismissToast(useSafety.getState().toast!.id)
-    await vi.waitFor(() => expect(s.env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM share_comments').get()).toEqual({ n: 2 }))
+    await vi.waitFor(() => expect(onWorker()).toBe(2))
     await commentActions.loadOwner('p_home')
     expect(useComments.getState().comments!.map(c => c.text)).toEqual(['Third', 'First'])
+  })
+
+  it('puts a comment back, and says so, when its delete doesn’t go through', async () => {
+    const { s, ana } = await withComments()
+    setCommentsApi(createCommentsApi({ fetch: ((input, init) => (init?.method === 'DELETE' ? Promise.reject(new TypeError('Failed to fetch')) : ana.fetch(input, init))) as typeof fetch }))
+    const second = useComments.getState().comments!.find(c => c.text === 'Second')!
+    commentActions.remove(second.id)
+    await vi.waitFor(() => expect(useComments.getState().problem).toBe('That comment couldn’t be deleted. You’re offline. Try again when you’re back online.'))
+    expect(useComments.getState().comments!.map(c => c.text)).toEqual(['Third', 'Second', 'First'])
+    // No Undo offered for a delete that didn't happen.
+    expect(useSafety.getState().toast).toBeNull()
+    expect(s.env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM share_comments').get()).toEqual({ n: 3 })
   })
 
   it('changes a link’s setting, and shows it in the list of links', async () => {

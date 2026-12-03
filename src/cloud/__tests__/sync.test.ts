@@ -11,8 +11,8 @@ import { garageFloor } from '../../plan/__tests__/fixtures'
 import { createLocalProjectStore, type LocalProjectStore } from '../../projects/localStore'
 import type { StoreWrite } from '../../projects/session'
 import type { NewProject, ProjectChange } from '../../projects/types'
-import { createCloudApi } from '../api'
-import { createCloudProjectStore } from '../cloudStore'
+import { createCloudApi, type CloudApi } from '../api'
+import { createCloudProjectStore, metaOf } from '../cloudStore'
 import { createSync, type SyncHost, type SyncNotice, type SyncState } from '../sync'
 
 let n = 0
@@ -137,6 +137,26 @@ async function device(w: World, opts: { local?: LocalProjectStore; signIn?: bool
   }
 }
 
+/** What the cloud has for the account, read through the API as another device would: its live projects' index entries, and their records. */
+function inCloud(api: CloudApi) {
+  const cloud = createCloudProjectStore(api)
+  const live = async (id: string) => {
+    const r = await cloud.remote(id)
+    return r && !r.deleted ? r : null
+  }
+  return {
+    list: async () => (await cloud.remotes()).filter(r => !r.deleted).map(metaOf),
+    get: async (id: string) => {
+      const r = await live(id)
+      return r ? metaOf(r) : null
+    },
+    read: async (id: string, kinds?: string[]) => {
+      const r = await live(id)
+      return r ? cloud.fetch(kinds ? Object.fromEntries(Object.entries(r.records).filter(([k]) => kinds.includes(k))) : r.records) : null
+    },
+  }
+}
+
 const planOf = async (local: LocalProjectStore, id: string) => (await local.read(id, ['plan']))?.plan as { name?: string; walls: unknown[] }
 
 describe('cloud sync', () => {
@@ -148,7 +168,7 @@ describe('cloud sync', () => {
     const a = await device(w, { settleMs: 1000 })
     const p = await a.app.create({ name: 'My house', records: { survey: { dxfText: 'survey text' }, plan: garageFloor() } })
     await a.settle()
-    const store = createCloudProjectStore(a.api)
+    const store = inCloud(a.api)
     expect((await store.get(p.id))?.name).toBe('My house')
     expect(await store.read(p.id)).toEqual(await a.local.read(p.id))
     // A burst of edits: one push, with the plan only.
@@ -167,7 +187,7 @@ describe('cloud sync', () => {
     const options = { version: 1, current: 'o1', items: [{ id: 'o1', name: 'Slab' }, { id: 'o2', name: 'Piers', plan: { ...garageFloor(), name: 'piers plan' } }] }
     const p = await a.app.create({ name: 'Two ways', records: { survey: { dxfText: 'survey text' }, plan: garageFloor(), options } })
     await a.settle()
-    const store = createCloudProjectStore(a.api)
+    const store = inCloud(a.api)
     expect((await store.read(p.id, ['options']))?.options).toEqual(options)
     // Switching option writes the plan and the options record together.
     a.requests.length = 0
@@ -222,7 +242,7 @@ describe('cloud sync', () => {
     expect((await planOf(b.local, p.id)).name).toBe('phone')
     const copy = (await b.local.list()).find(m => m.name.endsWith('(from another device)'))!
     expect((await planOf(b.local, copy.id)).name).toBe('desk')
-    expect(b.notices).toMatchObject([{ kind: 'conflict', name: 'My house', copyId: copy.id, copyName: 'My house (from another device)' }])
+    expect(b.notices).toMatchObject([{ kind: 'conflict', name: 'My house', copyName: 'My house (from another device)' }])
     // Both went up, so A sees both too, and nothing was lost.
     await b.settle()
     await a.sync.syncNow()
@@ -253,7 +273,7 @@ describe('cloud sync', () => {
     expect(await b.names()).toEqual(['My house', 'My house (from another device)'])
     expect(b.notices.filter(x => x.kind === 'conflict')).toHaveLength(1)
     // B's own edit still went up under the project's id, and A gets both, once.
-    expect((await createCloudProjectStore(b.api).read(p.id, ['plan']))?.plan).toMatchObject({ name: 'phone' })
+    expect((await inCloud(b.api).read(p.id, ['plan']))?.plan).toMatchObject({ name: 'phone' })
     await a.sync.syncNow()
     expect(await a.names()).toEqual(['My house', 'My house (from another device)'])
     expect((await planOf(a.local, p.id)).name).toBe('phone')
@@ -278,7 +298,7 @@ describe('cloud sync', () => {
     await again.sync.syncNow()
     await again.settle()
     expect(await again.names()).toEqual(['My house', 'My house (from another device)'])
-    expect((await createCloudProjectStore(again.api).read(p.id, ['plan']))?.plan).toMatchObject({ name: 'phone' })
+    expect((await inCloud(again.api).read(p.id, ['plan']))?.plan).toMatchObject({ name: 'phone' })
   })
 
   it('treats an edit waiting in the editor during a download as made on the old copy, and keeps both', async () => {
@@ -360,18 +380,18 @@ describe('the first upload', () => {
     await a.sync.upload([up.id])
     await a.sync.keepHere([keep.id])
     await a.settle()
-    const there = await createCloudProjectStore(a.api).list()
+    const there = await inCloud(a.api).list()
     expect(there.map(m => m.name)).toEqual(['Upload me'])
     // Kept-here projects aren't offered again, and their edits stay here.
     expect((await a.sync.localOnly()).waiting).toEqual([])
     expect((await a.sync.localOnly()).kept.map(m => m.id)).toEqual([keep.id])
     await a.app.save(keep.id, { meta: { name: 'Still here only' } })
     await a.settle()
-    expect((await createCloudProjectStore(a.api).list()).map(m => m.name)).toEqual(['Upload me'])
+    expect((await inCloud(a.api).list()).map(m => m.name)).toEqual(['Upload me'])
     // A project made while signed in goes up by itself.
     await a.app.create({ name: 'New while signed in' })
     await a.settle()
-    expect((await createCloudProjectStore(a.api).list()).map(m => m.name).sort()).toEqual(['New while signed in', 'Upload me'])
+    expect((await inCloud(a.api).list()).map(m => m.name).sort()).toEqual(['New while signed in', 'Upload me'])
     expect([...(await a.sync.inCloud())].length).toBe(2)
   })
 })
@@ -393,7 +413,7 @@ describe('offline', () => {
     const again = await device(w, { local: a.local })
     await again.sync.syncNow()
     await again.settle()
-    expect((await createCloudProjectStore(again.api).read(p.id, ['plan']))?.plan).toMatchObject({ name: 'written offline' })
+    expect((await inCloud(again.api).read(p.id, ['plan']))?.plan).toMatchObject({ name: 'written offline' })
     expect(again.states.at(-1)).toMatchObject({ offline: false, busy: 0 })
   })
 
@@ -406,7 +426,7 @@ describe('offline', () => {
     await a.app.save(p.id, { meta: { name: 'Retry 2' } })
     await vi.waitFor(() => expect(a.states.at(-1)?.offline).toBe(true))
     w.online.on = true
-    await vi.waitFor(async () => expect((await createCloudProjectStore(a.api).get(p.id))?.name).toBe('Retry 2'))
+    await vi.waitFor(async () => expect((await inCloud(a.api).get(p.id))?.name).toBe('Retry 2'))
     await vi.waitFor(() => expect(a.states.at(-1)).toMatchObject({ offline: false, busy: 0 }))
   })
 })
@@ -423,7 +443,7 @@ describe('deleting', () => {
     await a.app.save(p.id, { meta: { archived: true }, touch: false })
     await a.app.remove(p.id)
     await a.settle()
-    expect((await createCloudProjectStore(a.api).list()).map(m => m.id)).toEqual([keep.id])
+    expect((await inCloud(a.api).list()).map(m => m.id)).toEqual([keep.id])
     await b.sync.syncNow()
     expect(await b.names()).toEqual(['Keeper'])
     expect(b.notices).toMatchObject([{ kind: 'deleted-elsewhere', name: 'Doomed' }])
@@ -442,7 +462,7 @@ describe('deleting', () => {
     await b.app.save(p.id, { records: { plan: { ...garageFloor(), name: 'worked on' } } })
     await b.settle()
     expect(b.notices).toMatchObject([{ kind: 'kept-edited', name: 'Disputed' }])
-    expect((await createCloudProjectStore(b.api).read(p.id, ['plan']))?.plan).toMatchObject({ name: 'worked on' })
+    expect((await inCloud(b.api).read(p.id, ['plan']))?.plan).toMatchObject({ name: 'worked on' })
   })
 
   it('says once that a project deleted elsewhere was kept, when the commit sending it back is lost', async () => {
@@ -462,7 +482,7 @@ describe('deleting', () => {
     await b.settle()
     expect(losses).toBe(-1)
     expect(b.notices).toMatchObject([{ kind: 'kept-edited', name: 'Disputed' }])
-    expect((await createCloudProjectStore(b.api).read(p.id, ['plan']))?.plan).toMatchObject({ name: 'worked on' })
+    expect((await inCloud(b.api).read(p.id, ['plan']))?.plan).toMatchObject({ name: 'worked on' })
   })
 
   it('archives the cloud copy first when that never got there', async () => {
@@ -478,7 +498,7 @@ describe('deleting', () => {
     w.online.on = true
     await a.sync.syncNow()
     await a.settle()
-    expect(await createCloudProjectStore(a.api).list()).toEqual([])
+    expect(await inCloud(a.api).list()).toEqual([])
   })
 
   it('tries a lost delete again at the archived revision, and doesn’t bring the project back', async () => {

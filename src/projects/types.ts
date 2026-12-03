@@ -5,7 +5,8 @@
  *
  * The store treats every record as an opaque value: it never looks inside the survey or the plan,
  * so their shapes can change without touching it. Whatever implements ProjectStore (this
- * browser's IndexedDB today, a cloud store later) only has to keep records and the index.
+ * browser's IndexedDB, or the in-memory fallback) only has to keep records and the index; cloud
+ * sync (src/cloud/sync.ts) copies both to and from the cloud.
  */
 
 /**
@@ -13,14 +14,14 @@
  *
  * Adding one (site features' `site`, say), from the feature's store module:
  *
- *   import { registerRecordKind } from '../projects'
+ *   import { registerRecordKind } from '../projects/session'
  *   const saveSite = registerRecordKind<SiteFeatures>('site', value => useSite.setState(value ?? EMPTY_SITE))
  *   useSite.subscribe(s => void saveSite(s))   // debounce it if it changes per keystroke
  *
  * `load` runs whenever a project opens (undefined for a project without the record) and when
  * the last one closes; `saveSite` writes to the project open now, through the same write queue
  * as the plan, and moves its `updated` and revision. Duplicate copies the record, delete removes
- * it, and a cloud store later syncs it like any other, with no change here. Keep the value plain
+ * it, and cloud sync carries it like any other, with no change here. Keep the value plain
  * data (structured-cloneable) and version it inside (`{ version: 1, … }`); the store never looks
  * in. Moving an older global key (`site-v1`) in is the feature's own one-off: on the first load,
  * if the current project has no `site` record, save the old value to it, read it back, then

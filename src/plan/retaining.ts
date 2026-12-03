@@ -1,5 +1,5 @@
 import { ENGINEER_TEXT } from '../checks/engineer'
-import { pointInPolygon, type Vec2 } from '../lib/geom'
+import { pointInPolygon, segmentDistance, type Vec2 } from '../lib/geom'
 import type { Heightfield } from '../lib/terrain'
 import { buildingOutline, planarFaces } from './geometry'
 import { levelBuildsAs } from './floorTypes'
@@ -21,7 +21,7 @@ export const engineerNote = (h: number) =>
   `Holds back ${h.toFixed(2)} m. Under the NSW Housing Code a wall holding back over ${ENGINEER_TEXT} needs a professional engineer's certificate. Check with your council or certifier; this isn't legal advice.`
 
 /** A house further than this from a retaining wall isn't next to it (m). */
-export const HOUSE_REACH = 8
+const HOUSE_REACH = 8
 
 export type Side = 'left' | 'right'
 export const otherSide = (s: Side): Side => (s === 'left' ? 'right' : 'left')
@@ -127,11 +127,6 @@ export function sideBearing(w: Pick<Wall, 'a' | 'b'>, side: Side, plan: Plan): n
   return ((Math.atan2(e, no) * 180) / Math.PI + 360) % 360
 }
 
-/** Compass bearing (degrees from north) of the side holding back the higher ground, or null when level. */
-export function highSideBearing(p: RetainingProfile, plan: Plan): number | null {
-  return p.high ? sideBearing(p.wall, p.high, plan) : null
-}
-
 /** The most the wall stands above the lower ground beside it: the face seen from the low side (m). */
 export function exposedHeight(p: RetainingProfile): number {
   let h = 0
@@ -209,7 +204,7 @@ export function houseCaps(p: RetainingProfile, plan: Plan): (number | null)[] {
   const reach = w.thickness / 2 + HOUSE_TOUCH
   const inHouse = (q: Vec2) => rings.some(r => pointInPolygon(q[0], q[1], r))
   // Round a corner the house is off at an angle, so the distance to its outline counts too.
-  const nearHouse = (q: Vec2) => rings.some(r => r.some((v, k) => segDist(q, v, r[(k + 1) % r.length]) <= reach))
+  const nearHouse = (q: Vec2) => rings.some(r => r.some((v, k) => segmentDistance(q, v, r[(k + 1) % r.length]) <= reach))
   return p.samples.map(x => {
     const c: Vec2 = [w.a[0] + d[0] * x.s, w.a[1] + d[1] * x.s]
     const against = inHouse([c[0] + n[0] * reach, c[1] + n[1] * reach]) || inHouse([c[0] - n[0] * reach, c[1] - n[1] * reach]) || inHouse(c) || nearHouse(c)
@@ -305,7 +300,7 @@ export function nearestPadLevel(plan: Plan, w: Pick<Wall, 'a' | 'b' | 'level'>):
 }
 
 /** How far a wall comes to each part of the house on the ground (m, 0 where it's inside it), lowest level first. */
-export function padLevelDistances(plan: Plan, w: Pick<Wall, 'a' | 'b'>): Map<string, number> {
+function padLevelDistances(plan: Plan, w: Pick<Wall, 'a' | 'b'>): Map<string, number> {
   const levels = padLevels(plan)
   const far = (id: string) => {
     const rings = buildingOutline(planarFaces(plan.walls.filter(x => x.level === id && !isRetaining(x)))).outlines
@@ -314,7 +309,7 @@ export function padLevelDistances(plan: Plan, w: Pick<Wall, 'a' | 'b'>): Map<str
       const p: Vec2 = [w.a[0] + ((w.b[0] - w.a[0]) * i) / 8, w.a[1] + ((w.b[1] - w.a[1]) * i) / 8]
       for (const r of rings) {
         if (pointInPolygon(p[0], p[1], r)) best = 0
-        else for (let k = 0; k < r.length; k++) best = Math.min(best, segDist(p, r[k], r[(k + 1) % r.length]))
+        else for (let k = 0; k < r.length; k++) best = Math.min(best, segmentDistance(p, r[k], r[(k + 1) % r.length]))
       }
     }
     return best
@@ -341,14 +336,6 @@ const HOUSE_DEPTH = 0.5
 /** A wall further than this inside the house's outline is inside the house, not along its wall (m). */
 const INSIDE_DEPTH = 0.4
 
-/** Distance from p to the segment ab. */
-function segDist(p: Vec2, a: Vec2, b: Vec2): number {
-  const e: Vec2 = [b[0] - a[0], b[1] - a[1]]
-  const l2 = e[0] * e[0] + e[1] * e[1]
-  const t = l2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * e[0] + (p[1] - a[1]) * e[1]) / l2)) : 0
-  return Math.hypot(p[0] - a[0] - e[0] * t, p[1] - a[1] - e[1] * t)
-}
-
 /**
  * True when a retaining wall stands wholly inside the house, clear of its outside walls: there is
  * no earth there for it to hold back. A wall along the house's own wall line isn't inside.
@@ -360,7 +347,7 @@ export function insideHouse(w: Pick<Wall, 'a' | 'b'> & { level?: string; retain?
     const p: Vec2 = [w.a[0] + (w.b[0] - w.a[0]) * f, w.a[1] + (w.b[1] - w.a[1]) * f]
     const ring = rings.find(r => pointInPolygon(p[0], p[1], r))
     if (!ring) return false
-    for (let k = 0; k < ring.length; k++) if (segDist(p, ring[k], ring[(k + 1) % ring.length]) < INSIDE_DEPTH) return false
+    for (let k = 0; k < ring.length; k++) if (segmentDistance(p, ring[k], ring[(k + 1) % ring.length]) < INSIDE_DEPTH) return false
   }
   return true
 }
@@ -439,7 +426,8 @@ export function uphillSide(w: Pick<Wall, 'a' | 'b' | 'thickness'>, plan: Plan, o
 
 /**
  * What a new retaining wall holds, before it's asked: the side whose natural ground is higher (or `high`),
- * read at its faces and, on a gentler slope, a metre off them (uphillSide).
+ * read at its faces and, on a gentler slope, a metre off them (uphillSide), unless the house pad beside
+ * it stands above or below the ground there.
  * When the house is on the other side, that side is cut to the house pad out to the house; when the
  * house is on the earth side and its pad stands above the open side, the wall holds up the pad,
  * levelled out to the house. The house and its pad are those of the level the wall is beside: for
@@ -453,14 +441,18 @@ export function retainDefaults(w: Wall, plan: Plan, origin: Vec2, natural: Heigh
   const gap = { left: houseGap(w, plan, 'left', rings), right: houseGap(w, plan, 'right', rings) }
   const pad = housePadRL(plan, wl)
   if (!high) {
-    const up = prof.high ?? uphillSide(w, plan, origin, natural)
-    if (up) high = up
+    if (prof.high) high = prof.high
     else {
-      // On level ground: the house's side holds back where its pad is filled up above the ground
-      // here, otherwise the side away from the house.
+      // Gentler than about 1 in 10: beside the house, its pad decides first. The house's side holds
+      // back where its pad is filled up above the ground here, the side away from it where the pad
+      // is dug down below it. Otherwise (the pad about level with the ground, or no house beside the
+      // wall) the side the ground rises to a metre off its faces, and on level ground the side away
+      // from the house.
       const house: Side | null = gap.left !== null && (gap.right === null || gap.left <= gap.right) ? 'left' : gap.right !== null ? 'right' : null
       const ground = prof.samples.reduce((t, x) => t + (x.left + x.right) / 2, 0) / prof.samples.length
-      high = house ? (pad > ground + 0.05 ? house : otherSide(house)) : 'left'
+      if (house && pad > ground + 0.05) high = house
+      else if (house && pad < ground - 0.05) high = otherSide(house)
+      else high = uphillSide(w, plan, origin, natural) ?? (house ? otherSide(house) : 'left')
     }
   }
   const low = otherSide(high)

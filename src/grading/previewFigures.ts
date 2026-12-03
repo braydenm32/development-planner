@@ -7,6 +7,7 @@
 
 import type { CostsData } from '../costs/model'
 import { estimate } from '../costs/estimate'
+import { money } from '../costs/format'
 import { feeContextOf } from '../costs/govFees'
 import { landQuantities } from '../landscape/calc'
 import { landFactsOf } from '../landscape/facts'
@@ -17,13 +18,13 @@ import { crossedBoundaries } from '../plan/keyNumbers'
 import type { EdgeChoice, Plan } from '../plan/model'
 import { designQuantities } from '../plan/quantities'
 import { retainingProfiles } from '../plan/retaining'
-import { takeAwayVolume, topsoilStrip } from '../plan/topsoil'
+import { offSite, topsoilStrip } from '../plan/topsoil'
 import { earthFrom, earthInputs, type Earth } from '../plan/useEarthworks'
 import type { CountFails } from './balance'
 import { boundaryCrossings } from './counted'
 import { impliedTotals, impliedWalls } from './implied'
-import { pathLength } from './suggest'
 import { earthworksCost } from './verdict'
+import { pathLength } from '../lib/geom'
 
 export interface ChangeFacts {
   cut: number
@@ -32,6 +33,8 @@ export interface ChangeFacts {
   net: number
   /** Earth to cart away, the topsoil with it when it goes (m³ in the ground). */
   away: number
+  /** Fill to bring in, with the topsoil's place filled back when it goes (m³ in the ground). */
+  bringIn: number
   /** Retaining walls, drawn and implied: how many, how long (m) and the tallest (m held back). */
   walls: number
   wallLength: number
@@ -53,11 +56,13 @@ export function changeFacts(plan: Plan, survey: Survey, earth: Earth, costs: Cos
   const land = plan.landscape?.length ? landFactsOf({ landscape: plan.landscape }, survey, r.grid) : []
   const est = estimate({ ...designQuantities(plan, r, drawn, impliedTotals(implied)), landscape: landQuantities(land) }, costs, feeContextOf(plan))
   const net = r.cut - r.fill
+  const { away, bringIn } = offSite(net, topsoilStrip(plan, r))
   return {
     cut: r.cut,
     fill: r.fill,
     net,
-    away: takeAwayVolume(net >= 0.05 ? net : 0, topsoilStrip(plan, r)),
+    away,
+    bringIn,
     walls: drawn.length + implied.length,
     wallLength: drawn.reduce((t, w) => t + w.length, 0) + implied.reduce((t, w) => t + pathLength(w.path), 0),
     tallestWall: Math.max(0, ...drawn.map(w => w.maxHeight), ...implied.map(w => w.height)),
@@ -151,7 +156,6 @@ export interface ChangeRow {
 }
 
 const m3 = (v: number) => `${v.toFixed(1)} m³`
-const money = (v: number) => `$${Math.round(v).toLocaleString('en-AU')}`
 const sides = (t: string | null) => (!t ? 0 : /all|every/.test(t) ? 9 : t.split(/,| and /).length)
 
 /** The columns as rows to show: each value, and which got worse than now. */
@@ -164,7 +168,7 @@ export function changeRows(cols: ChangeColumn[]): ChangeRow[] {
   const rows = [
     row('Cut · fill', f => `${f.cut.toFixed(1)} · ${f.fill.toFixed(1)} m³`, f => f.cut + f.fill > now.cut + now.fill + 0.5),
     row('Earth to take away', f => (f.away < 0.05 ? 'none' : m3(f.away)), f => f.away > now.away + 0.05),
-    row('Fill to bring in', f => (f.net > -0.05 ? 'none' : m3(-f.net)), f => -f.net > Math.max(0, -now.net) + 0.05),
+    row('Fill to bring in', f => (f.bringIn < 0.05 ? 'none' : m3(f.bringIn)), f => f.bringIn > now.bringIn + 0.05),
     row('Retaining walls', f => (f.walls ? `${f.walls} · ${f.wallLength.toFixed(1)} m` : 'none'), f => f.wallLength > now.wallLength + 0.05),
     row('Tallest wall', f => (f.tallestWall > 0 ? `${f.tallestWall.toFixed(2)} m` : 'none'), f => f.tallestWall > now.tallestWall + 0.005),
     row('Earthworks and walls cost', f => money(f.cost), f => f.cost > now.cost + 1),

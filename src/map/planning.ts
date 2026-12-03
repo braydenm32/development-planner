@@ -6,7 +6,7 @@
 // EDGE_GAP from its lines. A hit inside but not at the middle reads as "part of the lot". Points,
 // not the outline, because an outline touches the next lot's zone and the road's.
 
-import { centroidOf, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
+import { centroidOf, closestOnRing, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { fromMga, toMga, zoneOf, type LonLat } from './geo'
 import { layerAt, LAYERS, type Attrs, type LayerKey } from './services'
 
@@ -22,7 +22,6 @@ export interface HeritageHit extends Hit {
   kind: string
   /** Its number in the LEP schedule. */
   item?: string
-  significance?: string
 }
 
 export interface PlanningFacts {
@@ -65,12 +64,12 @@ export function samplePoints(ring: LonLat[]): { middle: LonLat; inside: LonLat[]
   for (let tries = 0; tries < 4; tries++) {
     inside.length = 0
     for (let x = x0 + step / 2; x < x1; x += step)
-      for (let y = y0 + step / 2; y < y1; y += step) if (pointInPolygon(x, y, poly) && edgeDistance([x, y], poly) >= EDGE_GAP) inside.push([x, y])
+      for (let y = y0 + step / 2; y < y1; y += step) if (pointInPolygon(x, y, poly) && closestOnRing([x, y], poly).dist >= EDGE_GAP) inside.push([x, y])
     if (inside.length >= 4 || step <= 1) break
     step /= 2
   }
   // An L-shaped or battle-axe lot's centroid can fall outside it, or on its line: use the inside point nearest it.
-  if (!pointInPolygon(middle[0], middle[1], poly) || edgeDistance(middle, poly) < EDGE_GAP) {
+  if (!pointInPolygon(middle[0], middle[1], poly) || closestOnRing(middle, poly).dist < EDGE_GAP) {
     const near = inside.reduce<Vec2 | null>((b, p) => (!b || dist(p, middle) < dist(b, middle) ? p : b), null)
     if (near) middle = near
   }
@@ -79,20 +78,6 @@ export function samplePoints(ring: LonLat[]): { middle: LonLat; inside: LonLat[]
 }
 
 const dist = (a: Vec2, b: Vec2) => Math.hypot(a[0] - b[0], a[1] - b[1])
-
-function edgeDistance(p: Vec2, poly: Vec2[]): number {
-  let best = Infinity
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i]
-    const b = poly[(i + 1) % poly.length]
-    const dx = b[0] - a[0]
-    const dy = b[1] - a[1]
-    const L = dx * dx + dy * dy
-    const t = L > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0
-    best = Math.min(best, Math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]))
-  }
-  return best
-}
 
 const str = (v: unknown) => (typeof v === 'string' && v.trim() && v !== '<Null>' ? v.trim() : null)
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
@@ -130,7 +115,7 @@ export function factsFrom(
   const heritageRows = [...r('heritage').middle, ...r('heritage').inside]
   const heritage: HeritageHit[] = hits(r('heritage').middle, r('heritage').inside, heritageName).map(h => {
     const row = heritageRows.find(a => heritageName(a) === h.name) ?? {}
-    return { ...h, kind: str(row.LAY_CLASS) ?? 'Heritage', item: str(row.H_ID) ?? undefined, significance: str(row.SIG) ?? undefined }
+    return { ...h, kind: str(row.LAY_CLASS) ?? 'Heritage', item: str(row.H_ID) ?? undefined }
   })
   const ls = first('lotSize')
   const lotSize = ls && num(ls.LOT_SIZE) !== null ? `${num(ls.LOT_SIZE)} ${str(ls.UNITS) ?? 'm²'}` : null

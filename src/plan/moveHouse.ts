@@ -8,7 +8,7 @@
 // short or running through the house it stays as it was, and the move says so. One change, so one
 // undo step.
 
-import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
+import { pathLength, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { landOf, type LandPiece } from '../landscape/model'
 import { driveEndPoints } from './driveway'
 import { buildingOutline, closestOnSegment, planarFaces } from './geometry'
@@ -27,16 +27,14 @@ export interface HouseMove {
   plan: Plan
   /** Driveways left where they were on the block, and why. */
   kept: { id: string; name: string; why: KeptWhy }[]
-  /** Outdoor things (areas and landscaping, by id) that went with the house. */
-  carried: string[]
 }
 
 /** How near the house's outside an outdoor thing's edge has to come to touch it (m), as an area drawn against it does. */
-export const TOUCH_HOUSE = 0.3
+const TOUCH_HOUSE = 0.3
 /** How near two outdoor things have to come to touch (m). */
-export const TOUCH_THING = 0.15
+const TOUCH_THING = 0.15
 /** A driveway shorter than this (m) after a move is too short to be one. */
-export const MIN_DRIVE = 1
+const MIN_DRIVE = 1
 /** A driveway running this much further into the house (m²) than it did is running through it. */
 const INTO_HOUSE = 0.5
 
@@ -155,8 +153,6 @@ function chainage(p: Vec2, line: Vec2[]): number {
   return best.s
 }
 
-const lengthOf = (line: Vec2[]) => line.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - line[i][0], p[1] - line[i][1]), 0)
-
 /**
  * A driveway after the house moves from `from` to `to`, its street end staying where it is on the
  * block: each corner goes with the house by how near it is to the garage end along the drive, all
@@ -168,7 +164,7 @@ function stretchDrive(plan: Plan, area: Area, to: Placement, site: SiteFrame): {
   const ends = driveEndPoints(plan, area, o, site.boundary)
   if (!ends || !ends.atHouse) return null
   const line = ends.path ?? [ends.garage, ends.street]
-  const length = lengthOf(line)
+  const length = pathLength(line)
   if (length < 1e-6) return null
   const carry = (q: Vec2): Vec2 => toSite(fromSite(q, plan.placement, o), to, o)
   const before = houseOutlines(plan).map(r => r.map(p => toSite(p, plan.placement, o)))
@@ -204,7 +200,7 @@ const sameSpot = (a: Placement, b: Placement) => a.e === b.e && a.n === b.n && a
  */
 export function moveHouse(plan: Plan, to: Placement, site: SiteFrame): HouseMove {
   const from = plan.placement
-  if (sameSpot(from, to)) return { plan: from.ffl === to.ffl ? plan : { ...plan, placement: to }, kept: [], carried: [] }
+  if (sameSpot(from, to)) return { plan: from.ffl === to.ffl ? plan : { ...plan, placement: to }, kept: [] }
   const o = site.origin
   const carried = thingsWithHouse(plan)
   const up = Math.round((to.ffl - from.ffl) * 1000) / 1000
@@ -264,7 +260,6 @@ export function moveHouse(plan: Plan, to: Placement, site: SiteFrame): HouseMove
   return {
     plan: { ...plan, placement: to, areas, ...(plan.landscape ? { landscape } : {}) },
     kept,
-    carried: [...carried],
   }
 }
 

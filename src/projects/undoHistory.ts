@@ -16,9 +16,9 @@ import { normalizeSiteData, useSiteStore, type SiteData } from '../site/store'
 // Imported first so the order is up to date by the time a change here is saved (zustand calls
 // listeners in the order they subscribed).
 import { putBackOrder, quietly, undoOrderNow, type UndoKind } from '../shell/undoTarget'
-import { projectsNow, registerRecordKind, saveBesidePlan } from './session'
+import { projectsNow, registerRecordKind, saveBesidePlan, type Waiting } from './session'
 
-export const HISTORY_KIND = 'history'
+const HISTORY_KIND = 'history'
 /** Steps kept each way. */
 export const HISTORY_KEEP = 100
 /** Written this long after the last step (ms). */
@@ -57,6 +57,8 @@ interface Kind<T> {
   saved: (v: SavedHistory) => SavedSteps<T> | undefined
   /** Reads a saved step as one opened now is read, where that converts older data (the costs). */
   read?: (saved: T) => T
+  /** Whether a saved step can still be gone back to, given what opened (all of them, when this isn't given). */
+  keep?: (saved: T, now: T) => boolean
 }
 
 const json = (v: unknown) => JSON.stringify(v)
@@ -82,6 +84,9 @@ const KINDS: { plan: Kind<Plan>; site: Kind<SiteData>; costs: Kind<CostsData> } 
     now: () => useSiteStore.getState().data,
     same: (a, b) => json(a) === json(b) || json(normalizeSiteData(a)) === json(b),
     saved: v => v.site,
+    // Steps from before the changes to DXF features moved to their new ids (src/site/dxfIds.ts)
+    // hold the old ids: Undo mustn't bring those back.
+    keep: (saved, now) => !now.dxfIds || saved.dxfIds === now.dxfIds,
   },
   costs: {
     store: useCosts as unknown as StoreApi<Hist<CostsData>>,
@@ -120,13 +125,16 @@ function putBackOne<T>(k: Kind<T>, w: NonNullable<typeof waiting>): boolean {
   const now = k.now()
   if (!steps || !now || !Array.isArray(steps.past) || !Array.isArray(steps.future)) return false
   if (!steps.past.length && !steps.future.length) return false
+  const keep = (x: T) => !k.keep || k.keep(x, now)
+  // What it led to can't be gone back to, so nothing before it can either.
+  if (steps.present && !keep(steps.present)) return false
   // Saved after its history (a reload before it settled): keep the steps that led to what was
   // saved, with that as one more step, and drop Redo, which no longer fits. A reload that changed
   // nothing never adds a step that undoes nothing.
   const fits = !!steps.present && k.same(steps.present, now)
   const read = k.read ?? ((x: T) => x)
-  const past = (fits ? steps.past : [...steps.past, steps.present].filter((x): x is T => !!x)).slice(-HISTORY_KEEP).map(read)
-  const future = (fits ? steps.future.slice(0, HISTORY_KEEP) : []).map(read)
+  const past = (fits ? steps.past : [...steps.past, steps.present].filter((x): x is T => !!x)).filter(keep).slice(-HISTORY_KEEP).map(read)
+  const future = (fits ? steps.future.slice(0, HISTORY_KEEP) : []).filter(keep).map(read)
   if (!fits) w.dropRedo = true
   k.store.setState({ past, future })
   return true
@@ -166,25 +174,26 @@ function restore(value: SavedHistory | undefined) {
   putBack()
 }
 
-const saveHistory = registerRecordKind<SavedHistory>(HISTORY_KIND, restore)
-
-/** Write the waiting history now. */
-export function flushHistory(): Promise<void> {
+/** Take the history waiting, if any, and stop its wait. */
+function takeHistory(): Waiting<SavedHistory> {
   clearTimeout(timer)
   const job = pending
   pending = null
+  return job && { id: job.id, value: job.value }
+}
+
+// Leaving the page writes the history waiting with everything else (session.ts leavePage).
+const saveHistory = registerRecordKind<SavedHistory>(HISTORY_KIND, restore, { waiting: takeHistory })
+
+/** Write the waiting history now. */
+export function flushHistory(): Promise<void> {
+  const job = takeHistory()
   return job ? saveHistory(job.value, job.id) : Promise.resolve()
 }
 
 // The history waiting goes in the same write as the plan it belongs to, whenever that is saved:
 // a reload within the second it would otherwise wait (after an Undo, say) keeps Redo.
-saveBesidePlan(id => {
-  if (pending?.id !== id) return null
-  clearTimeout(timer)
-  const value = pending.value
-  pending = null
-  return { [HISTORY_KIND]: value }
-})
+saveBesidePlan(id => (pending?.id === id ? { [HISTORY_KIND]: takeHistory()!.value } : null))
 
 function steps<T>(k: Kind<T>): SavedSteps<T> {
   const s = k.store.getState()
@@ -214,10 +223,3 @@ function changed(kind: UndoKind, s: Hist<unknown>, prev: Hist<unknown>) {
 }
 
 for (const n of NAMES) (KINDS[n].store as StoreApi<Hist<unknown>>).subscribe((s, prev) => changed(n, s, prev))
-
-if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-  window.addEventListener('pagehide', () => void flushHistory())
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') void flushHistory()
-  })
-}

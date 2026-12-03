@@ -16,6 +16,7 @@ import { addFurniture, addOpening, drawWall, wallAlreadyThere, wallStyleAt } fro
 import { wallClear } from './openingFit'
 import { ringsCentre } from './placement'
 import type { OpeningDefaults, Selection } from './store'
+import { mmText } from '../shell/format'
 
 export interface PlanRow {
   id: string
@@ -32,7 +33,6 @@ export interface PlanRow {
   pts: Vec2[]
 }
 
-const mm = (m: number) => `${Math.round(m * 1000)} mm`
 const KIND = { external: 'External wall', internal: 'Internal wall', retaining: 'Retaining wall' } as const
 /** How far either side of a wall's centreline to look for the rooms beside it (m). */
 const SIDE = 0.15
@@ -77,11 +77,11 @@ export function wallRows(plan: Plan, level: string): PlanRow[] {
     const parts: string[] = []
     if (w.kind === 'external' && centre) {
       const [m, c] = [site(mid), site(centre)]
-      if (Math.hypot(m[0] - c[0], m[1] - c[1]) > 0.5) parts.push(`${bearingName(((Math.atan2(m[0] - c[0], m[1] - c[1]) * 180) / Math.PI + 360) % 360)} side`)
+      if (Math.hypot(m[0] - c[0], m[1] - c[1]) > 0.5) parts.push(`${bearingName((Math.atan2(m[0] - c[0], m[1] - c[1]) * 180) / Math.PI)} side`)
     }
     // The rooms it runs beside, as the door and window schedule writes them: "Hall / Study".
     if (beside.length) parts.push(`${beside.slice(0, 3).join(' / ')}${beside.length > 3 ? ' / …' : ''}`)
-    return { id: w.id, sel: { type: 'wall', id: w.id }, name: KIND[w.kind], kind: 'wall', where: parts.join(' · '), detail: mm(wallLength(w)), pts: [w.a, w.b] }
+    return { id: w.id, sel: { type: 'wall', id: w.id }, name: KIND[w.kind], kind: 'wall', where: parts.join(' · '), detail: mmText(wallLength(w)), pts: [w.a, w.b] }
   })
 }
 
@@ -99,7 +99,7 @@ export function openingRows(plan: Plan, level: string): PlanRow[] {
       name: `${r.type} ${r.id}`,
       kind: r.type.toLowerCase(),
       where: r.room === 'Outside' ? '' : r.room,
-      detail: `${Math.round(o.width * 1000)} × ${mm(o.height)}`,
+      detail: `${Math.round(o.width * 1000)} × ${mmText(o.height)}`,
       pts: [pointOnWall(w, o.offset - o.width / 2), pointOnWall(w, o.offset + o.width / 2)],
     })
   }
@@ -119,7 +119,7 @@ export function stairRows(plan: Plan, level: string): PlanRow[] {
         name: all.length > 1 ? `Stair ${i + 1}` : 'Stair',
         kind: 'stair',
         where: to ? `up to ${to}` : '',
-        detail: `${SHAPES[s.shape]} · ${mm(s.width)} wide`,
+        detail: `${SHAPES[s.shape]} · ${mmText(s.width)} wide`,
         pts: [s.at],
       }
     })
@@ -137,7 +137,7 @@ export function furnitureRows(plan: Plan, level: string): PlanRow[] {
         name: furnitureName(f),
         kind: 'piece',
         where: room ? `in ${room.room.name}` : '',
-        detail: `${Math.round(f.width * 1000)} × ${mm(f.depth)}`,
+        detail: `${Math.round(f.width * 1000)} × ${mmText(f.depth)}`,
         pts: furnitureCorners(f),
       }
     })

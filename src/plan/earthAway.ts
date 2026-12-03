@@ -34,7 +34,7 @@ import { usePlan } from './store'
 import { earthFrom, earthInputs, type Earth, type EarthInputs } from './useEarthworks'
 
 /** A worker that hasn't answered in this long (ms) is given up on, and the page works it out itself. */
-export const GIVE_UP_MS = 6000
+const GIVE_UP_MS = 6000
 
 interface Site {
   survey: Survey
@@ -310,7 +310,7 @@ export function useEarthAway(terrain: Terrain | null): Earth | null {
   return terrain && shown.terrain === terrain ? shown.earth : null
 }
 
-/** Outside React: the same. */
+/** Outside React: the same. Only the tests use it, but it reads this file's own store, so it stays here. */
 export function earthShownNow(terrain: Terrain | null): Earth | null {
   const shown = useShown.getState()
   return terrain && shown.terrain === terrain ? shown.earth : null

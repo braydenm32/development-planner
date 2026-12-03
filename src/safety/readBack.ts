@@ -3,7 +3,7 @@
 // survey's own (what the ground is built from) and the area and levels are the terrain stats
 // the Site panel shows, in the same format, so no number is worked out a second way (CALM 8).
 
-import { andList } from '../plan/keyNumbers'
+import { andList } from '../shell/format'
 import type { Survey } from '../lib/survey'
 import type { SiteStats } from '../lib/terrain'
 import type { Site } from './align'

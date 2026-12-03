@@ -73,6 +73,19 @@ describe('reading other number boxes', () => {
     expect(readNumber('abc', '°', false)).toEqual({ ok: false, hint: 'Enter a number' })
   })
 
+  it('reads one comma with no point as a decimal comma in metres, RLs and degrees (panels-06)', () => {
+    expect(readNumber('52,125', 'RL', false)).toMatchObject({ ok: true, value: 52.125 })
+    expect(readNumber('-1,250', 'RL', false)).toMatchObject({ ok: true, value: -1.25 })
+    expect(readNumber('2,400', 'm', false)).toMatchObject({ ok: true, value: 2.4 })
+    expect(readNumber('22,500', '°', false)).toMatchObject({ ok: true, value: 22.5 })
+    // With a point, or more than one group, the commas still group thousands.
+    expect(readNumber('1,234,567', 'RL', false)).toMatchObject({ ok: true, value: 1234567 })
+    // Millimetres, areas and litres keep "1,200" as twelve hundred.
+    expect(readNumber('12,000', 'mm', true)).toMatchObject({ ok: true, value: 12000 })
+    expect(readNumber('1,200', 'm²', false)).toMatchObject({ ok: true, value: 1200 })
+    expect(readNumber('5,000', 'L', false)).toMatchObject({ ok: true, value: 5000 })
+  })
+
   it('does not scale a box that is already in its unit', () => {
     expect(readNumber('0.9', 'mm', true)).toEqual({ ok: true, value: 0.9, said: undefined })
   })

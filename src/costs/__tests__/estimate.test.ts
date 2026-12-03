@@ -122,7 +122,6 @@ describe('the estimate, built by a builder', () => {
     expect(e.works).toBeCloseTo(WORKS, 6)
     expect(line(e, 'fees').amount).toBe(R('fees'))
     // The DA fee and the levy go on what the work would cost, the builder's margin included.
-    expect(e.feeBasis).toBeCloseTo(WORKS * (1 + MARGIN), 6)
     expect(line(e, 'da-fee')).toMatchObject({ group: 'gov', computed: false, rate: null, quote: null })
     expect(line(e, 'da-fee').amount).toBeCloseTo(daFee(WORKS * (1 + MARGIN)), 6)
     expect(line(e, 'lsl').amount).toBeCloseTo(longServiceLevy(WORKS * (1 + MARGIN)), 6)
@@ -287,7 +286,8 @@ describe('quotes', () => {
   it('carry into the margin and the contingency', () => {
     const change = 2000 - 50 * R('cut') + 3500 - 4 * R('win-aluminium')
     expect(e.works - plain.works).toBeCloseTo(change, 6)
-    expect(plain.feeBasis).toBeGreaterThan(250_000)
+    // Over $250,000 of work, so the levy is 0.25% of all of it.
+    expect(line(plain, 'lsl').from).toMatch(/^0\.25% of .+ of work$/)
     expect(e.total - plain.total).toBeCloseTo(change * (1 + MARGIN) * LEVIED * (1 + CONTINGENCY), 6)
   })
 
@@ -302,13 +302,13 @@ describe('quotes', () => {
   it('stay put when a material choice changes the rate under them', () => {
     const x = estimate(quantities(), { ...data, choices: { ...data.choices, windows: 'double' } })
     expect(line(x, 'windows')).toMatchObject({ amount: 3500, estimate: 4 * R('win-double') })
-    expect(choiceDeltas(quantities(), data, CDC).windows.double).toBeCloseTo(0, 6)
+    expect(choiceDeltas(quantities(), data, CDC).windows.double.total).toBeCloseTo(0, 6)
   })
 
   it('take the council’s own figure in place of a rough council or government fee', () => {
     const x = estimate(quantities(), { ...emptyCosts(), quotes: { 'da-fee': quote(2100, 'Council') } })
     expect(line(x, 'da-fee')).toMatchObject({ amount: 2100, quote: { from: 'Council' } })
-    expect(line(x, 'da-fee').estimate).toBeCloseTo(daFee(x.feeBasis), 6)
+    expect(line(x, 'da-fee').estimate).toBeCloseTo(daFee(x.works + x.margin.amount), 6)
     expect(x.groups.find(g => g.id === 'gov')!.quoted).toBe(1)
   })
 })
@@ -322,7 +322,7 @@ describe('building it yourself', () => {
     expect(line(e, 'permit')).toMatchObject({ amount: R('permit'), group: 'fees' })
     const works = WORKS - 50 * R('cut') + 2000
     // No margin, so the council and government fees go on the work alone.
-    expect(e.feeBasis).toBeCloseTo(works, 6)
+    expect(line(e, 'lsl').amount).toBeCloseTo(longServiceLevy(works), 6)
     expect(e.margin).toEqual({ amount: 0, share: 0 })
     expect(e.total).toBeCloseTo((works + FEES + R('permit') + GOV(works)) * (1 + CONTINGENCY), 6)
     expect(e.quotable).toBe(estimate(quantities(), emptyCosts()).quotable + 1)
@@ -362,20 +362,20 @@ describe('material choices', () => {
   const onTop = (1 + MARGIN) * LEVIED * (1 + CONTINGENCY)
 
   it('show what each other option adds or saves, with the margin and contingency on top', () => {
-    expect(d.walls.brick).toBe(0)
-    expect(d.walls.weatherboard).toBeCloseTo(100 * (R('wall-weatherboard') - R('wall-brick')) * onTop, 6)
-    expect(d.walls['fibre-cement']).toBeCloseTo(100 * (R('wall-fibre-cement') - R('wall-brick')) * onTop, 6)
-    expect(d.frame.steel).toBeCloseTo(100 * (R('frame-steel') - R('frame-timber')) * onTop, 6)
-    expect(d.roof.terracotta).toBeCloseTo(120 * (R('roof-terracotta') - R('roof-colorbond')) * onTop, 6)
-    expect(d.windows.timber).toBeCloseTo(4 * (R('win-timber') - R('win-aluminium')) * onTop, 6)
-    expect(d.walls.weatherboard).toBeLessThan(0)
-    expect(d.frame.steel).toBeGreaterThan(0)
+    expect(d.walls.brick.total).toBe(0)
+    expect(d.walls.weatherboard.total).toBeCloseTo(100 * (R('wall-weatherboard') - R('wall-brick')) * onTop, 6)
+    expect(d.walls['fibre-cement'].total).toBeCloseTo(100 * (R('wall-fibre-cement') - R('wall-brick')) * onTop, 6)
+    expect(d.frame.steel.total).toBeCloseTo(100 * (R('frame-steel') - R('frame-timber')) * onTop, 6)
+    expect(d.roof.terracotta.total).toBeCloseTo(120 * (R('roof-terracotta') - R('roof-colorbond')) * onTop, 6)
+    expect(d.windows.timber.total).toBeCloseTo(4 * (R('win-timber') - R('win-aluminium')) * onTop, 6)
+    expect(d.walls.weatherboard.total).toBeLessThan(0)
+    expect(d.frame.steel.total).toBeGreaterThan(0)
   })
 
   it('scale the fit-out with the finish', () => {
     const fitout = 4 * R('win-aluminium') + R('door-external') + 2 * R('door-internal') + 100 * R('linings') + 100 * R('fix-out') + 80 * R('floor-finishes') + R('kitchen') + R('bathroom') + 100 * R('electrical') + R('window-coverings')
-    expect(d.finish.high).toBeCloseTo(fitout * (FINISH_LEVELS.high - 1) * onTop, 6)
-    expect(d.finish.basic).toBeCloseTo(fitout * (FINISH_LEVELS.basic - 1) * onTop, 6)
+    expect(d.finish.high.total).toBeCloseTo(fitout * (FINISH_LEVELS.high - 1) * onTop, 6)
+    expect(d.finish.basic.total).toBeCloseTo(fitout * (FINISH_LEVELS.basic - 1) * onTop, 6)
     const high = estimate(q, { ...data, choices: { ...data.choices, finish: 'high' } })
     expect(line(high, 'linings').rate).toBeCloseTo(R('linings') * FINISH_LEVELS.high, 9)
     // a rate the finish doesn't touch doesn't move

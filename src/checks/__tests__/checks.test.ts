@@ -8,7 +8,8 @@ import { analyzeLayers, buildSurvey, guessRoles, type Survey } from '../../lib/s
 import { buildTerrain, type Terrain } from '../../lib/terrain'
 import { dxf, lwpolyline, point } from '../../lib/__tests__/fixtures'
 import { earthworksOf, type Plan, type Roof, type Wall } from '../../plan/model'
-import { earthworksBarriers, earthworksPlatforms } from '../../plan/platforms'
+import { earthworksPlatforms } from '../../plan/platforms'
+import { earthworksBarriers } from '../../plan/__tests__/helpers'
 import { measure, rearEdgeOf } from '../measure'
 import { countChecks, countsWords, waitingWords, coverageShare, hcLandscapedShare, hcMaxGfa, hcRearSetback, hcSideSetback, landscapedNeed, minWidth, runChecks } from '../rules'
 import { WOLLONGONG } from '../councils/wollongong'
@@ -133,7 +134,7 @@ describe('measurements', () => {
     // Outside 10.2 × 8.2 m.
     expect(ms.footprint).toBeCloseTo(83.64, 4)
     expect(ms.grossArea).toBeCloseTo(83.64, 4)
-    expect(ms.roomsArea).toBeCloseTo(9.8 * 7.8, 4)
+    expect(ms.hasRooms).toBe(true)
     // Gross floor area is inside the outside walls: 9.8 × 7.8 m, with no garage to leave out.
     expect(ms.gfa).toBeCloseTo(9.8 * 7.8, 4)
     expect(ms.garageSpace).toBe(0)

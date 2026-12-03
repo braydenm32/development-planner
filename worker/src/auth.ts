@@ -54,7 +54,7 @@ export async function limitAuth(env: Env, req: Request, now: number) {
 
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 
-export function newRecoveryCode(): string {
+function newRecoveryCode(): string {
   const bytes = randomBytes(20)
   let s = ''
   for (let i = 0; i < 20; i++) s += ALPHABET[bytes[i] & 31]
@@ -216,7 +216,7 @@ export function inviteCodes(raw: string | undefined): Invite[] {
  * The invite a typed code is, or null. A code matches as its own words, or as its whole entry,
  * so one code set before lists existed (even one with a colon or a comma) still works as it did.
  */
-export async function matchInvite(env: Env, typed: unknown): Promise<string | null> {
+async function matchInvite(env: Env, typed: unknown): Promise<string | null> {
   if (typeof typed !== 'string' || !env.INVITE_CODE) return null
   const t = typed.trim()
   if (!t) return null
@@ -315,8 +315,9 @@ export async function loginVerify(env: Env, req: Request, now: number): Promise<
 
 export async function recoverOptions(env: Env, req: Request, now: number): Promise<Response> {
   await limitAuth(env, req, now)
+  // Per address only: a code has 100 random bits, so a limit for the whole site would add no
+  // safety, and a few addresses could fill it and lock everyone out.
   await rateLimit(env, `recover:${clientIp(req)}`, 8, 60 * MINUTE, now)
-  await rateLimit(env, 'recover:all', 60, 60 * MINUTE, now)
   const body = await readJson<{ code?: unknown }>(req)
   if (typeof body.code !== 'string' || normalizeCode(body.code).length !== 20) throw new HttpError(400, 'recovery-code', 'A recovery code has 20 letters and numbers, like ABCD-EFGH-JKMN-PQRS-TVWX.')
   const hash = await codeHash(body.code)

@@ -85,9 +85,9 @@ export const P = {
 } satisfies Record<string, StartingPrice>
 
 /** Waste on the reveals and the flashing tape, as a share. */
-export const WASTE = { reveals: 0.1, tape: 0.1 }
+const WASTE = { reveals: 0.1, tape: 0.1 }
 /** Hinges on each leaf of a door. */
-export const HINGES_PER_LEAF = 3
+const HINGES_PER_LEAF = 3
 
 const KIND: Record<WindowStyle, string> = { sliding: 'sliding', awning: 'awning', 'double-hung': 'double-hung', fixed: 'fixed' }
 const PER_WINDOW: Record<'aluminium' | 'timber', Record<WindowStyle, StartingPrice>> = {
@@ -172,7 +172,7 @@ function externalDoors(ctx: BuildContext, list: DoorCount[]): Component[] {
   ]
 }
 
-export function buildOpenings(ctx: BuildContext, t: OpeningsTakeoff): Component[] | null {
+function buildOpenings(ctx: BuildContext, t: OpeningsTakeoff): Component[] | null {
   const parts =
     ctx.line === 'windows'
       ? windows(ctx, t.windows)

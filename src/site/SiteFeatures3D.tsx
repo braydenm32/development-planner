@@ -1,12 +1,12 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { drapePolygon } from '../lib/drape'
-import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
+import { pointInPolygon, ringDistance, signedArea, type Vec2 } from '../lib/geom'
 import type { Heightfield } from '../lib/terrain'
 import { triangulate } from '../lib/triangulate'
 import { BUILDING_HEIGHT, FENCE_HEIGHT, serviceInfo, TREE_DEFAULT, type SiteFeature } from './model'
 import { useSiteFeatures } from './store'
-import { clipToBoundary, linePartsOnBlock, nearBlock, ringDistance } from './shape'
+import { clipToBoundary, linePartsOnBlock, nearBlock } from './shape'
 
 /**
  * Site features in the 3D view, on the ground the block shows: trees with trunk and canopy,

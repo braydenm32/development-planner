@@ -1,8 +1,8 @@
 // Swept path: does a car fit along the driveway and into the garage, the way AutoTURN shows it?
 // A design car (the standard's B85 or B99) is driven along a path made from the drive (in from the
-// street end, down the centreline, square in through the garage door and parked), its body traced
-// at every step, and each step measured to the walls, the boundary, the trees and the retaining
-// walls. Backing out retraces the same ground (the bicycle model below runs the same way either
+// street end, down the centreline and round its bends, square in through the garage door and
+// parked), its body traced at every step, and each step measured to the walls, the boundary, the
+// trees and the retaining walls. Backing out retraces the same ground (the bicycle model below runs the same way either
 // way round). On a battle-axe lot it also searches for a way to turn and leave forwards (Housing
 // Code cl 3.16(3)), forward and reverse arcs at full lock, as a driver shuffles round.
 //
@@ -13,8 +13,9 @@
 // The cars and their sources are in DESIGN_CARS. In the survey's local frame throughout.
 
 import { driveWidth } from '../lib/drape'
-import { pointInPolygon, type Vec2 } from '../lib/geom'
-import { driveEndPoints, houseRings } from './driveway'
+import { distanceOutside, pathLength, pointInPolygon, ringDistance, type Vec2 } from '../lib/geom'
+import { pointAlong } from './drivePath'
+import { driveEndPoints, houseRings, streetPastOf } from './driveway'
 import { areaKind, floorRL, isRetaining, pointOnWall, toSite, wallLength, type Area, type Plan } from './model'
 import { retainingNames } from './wallNames'
 import { bearingName } from '../lib/terrain'
@@ -25,7 +26,7 @@ import { roomIsGarage } from './roomTypes'
 
 export type CarId = 'B85' | 'B99'
 
-/** A design car as a box on a bicycle: its size, overhangs and the turning circle its outer front corner sweeps. */
+/** A design car as a box on a bicycle: its size, overhangs and the turning circle its outer front tyre runs on. */
 export interface DesignCar {
   id: CarId
   /** In plain words: "an ordinary car". */
@@ -36,7 +37,7 @@ export interface DesignCar {
   /** Front and rear overhang past the axles (m). */
   front: number
   rear: number
-  /** Kerb to kerb turning circle: the diameter the outer front corner sweeps at full lock (m). */
+  /** Kerb to kerb turning circle: the diameter the outer front tyre runs on at full lock (m). The body's front corner swings wider. */
   circle: number
 }
 
@@ -44,9 +45,10 @@ export interface DesignCar {
  * The AS/NZS 2890.1:2004 design cars. The standard is paid and not read; these are the commonly
  * quoted 2004 sizes (research doc, "Design vehicles", marked unverified): B85 4.91 × 1.87 m on a
  * 2.80 m wheelbase, B99 5.20 × 1.94 m on 3.05 m. The overhangs split what's left in the 2024
- * draft's B85 proportion (0.82 : 1.10, its Table 2.6), as src/checks/crossing.ts does for the
- * B99. Turning circles: the B85's 11.5 m kerb to kerb is the 2024 draft's A.3 (secondary); the
- * B99's 12.5 m (about 6.25 m radius) is commonly quoted, not read.
+ * draft's B85 proportion (0.82 : 1.10, its Table 2.6). Turning circles: the B85's 11.5 m kerb to
+ * kerb is the 2024 draft's A.3 (secondary); the B99's 12.5 m (about 6.25 m radius) is commonly
+ * quoted, not read. These are the app's only B85 and B99: the crossing checks' car turning in and
+ * their ground clearance template (src/checks/crossing.ts) are built from them.
  */
 export const DESIGN_CARS: Record<CarId, DesignCar> = {
   B85: { id: 'B85', plain: 'an ordinary car', length: 4.91, width: 1.87, wheelbase: 2.8, front: 0.9, rear: 1.21, circle: 11.5 },
@@ -58,10 +60,18 @@ export const CLEARANCE = 0.3
 /** At the garage door's sides, where the car creeps straight in: 150 mm, as the garage door check takes (a door at least the car's width plus 300 mm). */
 export const DOOR_CLEARANCE = 0.15
 
-/** The tightest the rear axle's middle can turn (m): from the turning circle, (R + W/2)² + (L + F)² = (circle / 2)². */
+/** How far in from the body's side each tyre runs (m). */
+const TYRE_IN = 0.15
+
+/**
+ * The tightest the rear axle's middle can turn (m), from the turning circle. Kerb to kerb is the
+ * outer front tyre's path, not the body's corner: the standard's B85 circle (11.5 m) is "based on
+ * a maximum angle turned by the inner front wheel of 40 degrees" (the 2004 text's Appendix A, and
+ * the 2024 draft's A.3), which only the tyre's path gives (about 39°; the corner would need 46°).
+ * So (R + W/2 − 0.15)² + L² = (circle / 2)².
+ */
 export function minRadius(car: DesignCar): number {
-  const reach = car.wheelbase + car.front
-  return Math.sqrt(Math.max((car.circle / 2) ** 2 - reach ** 2, 0)) - car.width / 2
+  return Math.sqrt(Math.max((car.circle / 2) ** 2 - car.wheelbase ** 2, 0)) - (car.width / 2 - TYRE_IN)
 }
 
 // ---------------------------------------------------------------------------
@@ -99,13 +109,13 @@ export function corners(car: DesignCar, pose: Pose, grow = 0): Vec2[] {
 export function wheels(car: DesignCar, pose: Pose): Vec2[] {
   const c = Math.cos(pose.h)
   const s = Math.sin(pose.h)
-  const y = car.width / 2 - 0.15
+  const y = car.width / 2 - TYRE_IN
   const at = (x: number, yy: number): Vec2 => [pose.p[0] + x * c - yy * s, pose.p[1] + x * s + yy * c]
   return [at(0, y), at(0, -y), at(car.wheelbase, y), at(car.wheelbase, -y)]
 }
 
 /** Move along an arc of curvature k (1/m, left positive) by s metres (negative backs up). */
-export function move(pose: Pose, k: number, s: number): Pose {
+function move(pose: Pose, k: number, s: number): Pose {
   const { p, h } = pose
   if (Math.abs(k) < 1e-9) return { p: [p[0] + s * Math.cos(h), p[1] + s * Math.sin(h)], h }
   const h2 = h + k * s
@@ -191,7 +201,7 @@ function segBoxDist(ax: number, ay: number, bx: number, by: number, x0: number, 
 }
 
 /** The gap from the car's bare body to an obstacle (m); negative inside it (only as deep as the trunk's radius tells). */
-export function gapTo(car: DesignCar, pose: Pose, o: Obstacle): number {
+function gapTo(car: DesignCar, pose: Pose, o: Obstacle): number {
   const c = Math.cos(pose.h)
   const s = Math.sin(pose.h)
   const ax = o.a[0] - pose.p[0]
@@ -249,9 +259,16 @@ export interface SweptSite {
   poly: Vec2[]
   street: Vec2
   garage: Vec2
-  /** Garage end to street end (unit). */
+  /** Garage end to street end (unit); on a drive that bends, the way its last stretch runs out to the street. */
   u: Vec2
+  /** Garage end to street end (m), along the centreline. */
   length: number
+  /**
+   * A drive that bends (down a battle-axe lot's access handle, say): its centreline from the
+   * garage end to the street end (driveEndPoints' path), which the car follows. Missing for a
+   * straight drive, which runs straight from `garage` to `street`.
+   */
+  path?: Vec2[]
   /** The drive's width at its street end (m). */
   width: number
   door: SweptDoor | null
@@ -300,18 +317,19 @@ export interface SweptExtras {
 /** A house wall face or end, in words, by where it is from the middle of the house: "the house’s south wall". */
 function houseWords(centre: Vec2 | null, at: Vec2, what: 'wall' | 'corner'): string {
   if (!centre || Math.hypot(at[0] - centre[0], at[1] - centre[1]) < 0.5) return what === 'wall' ? 'a wall of the house' : 'a corner of the house'
-  return `the house’s ${bearingName(((Math.atan2(at[0] - centre[0], at[1] - centre[1]) * 180) / Math.PI + 360) % 360)} ${what}`
+  return `the house’s ${bearingName((Math.atan2(at[0] - centre[0], at[1] - centre[1]) * 180) / Math.PI)} ${what}`
 }
 
 export function sweptSite(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[], trees: SweptTree[] = [], extras: SweptExtras = {}): SweptSite | null {
   const ends = driveEndPoints(plan, area, origin, boundary)
   if (!ends) return null
   const run = sub(ends.street, ends.garage)
-  const length = len(run)
-  if (length < 0.5) return null
-  const u = unit(run)
-  const widths = driveWidth(ends.poly, ends.along)
-  const width = widths ? (ends.streetIsA ? widths.a : widths.b) : 3
+  if (len(run) < 0.5) return null
+  const bent = ends.path && ends.path.length >= 2 ? streetEnd(ends.poly, ends.path, streetPastOf(area) > 0) : null
+  const length = bent ? pathLength(ends.path!) : len(run)
+  const u = bent ? bent.u : unit(run)
+  const widths = bent ? null : driveWidth(ends.poly, ends.along)
+  const width = bent ? bent.width : widths ? (ends.streetIsA ? widths.a : widths.b) : 3
   const site = (p: Vec2) => toSite(p, plan.placement, origin)
 
   // The garage door the drive leads to: the nearest one within 1.5 m of its outline, closest to its garage end.
@@ -322,7 +340,7 @@ export function sweptSite(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[]
     const w = plan.walls.find(x => x.id === o.wall)
     if (!w) continue
     const at = site(pointOnWall(w, o.offset))
-    const near = distToPoly(at, ends.poly)
+    const near = distanceOutside(at, ends.poly)
     if (near > 1.5) continue
     const d = near + len(sub(at, ends.garage)) * 0.1
     if (door && door.d <= d) continue
@@ -406,13 +424,16 @@ export function sweptSite(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[]
     }
   }
 
-  // The boundary, open across the drive's mouth.
+  // The boundary, open across the drive's mouth: where its centreline runs out to the street (on
+  // a drive that bends, its last stretch, from where it leaves the lot).
+  const base = bent ? bent.at : ends.garage
+  const reach = bent ? 0 : length
   const open = (m: Vec2, across: boolean) => {
-    const q = sub(m, ends.garage)
+    const q = sub(m, base)
     if (Math.abs(cross(u, q)) >= width / 2 + 0.05) return false
     const along = dot(u, q)
     // A side of the block that crosses the drive at a slant: open where it runs through the drive's own outline.
-    return along >= length - 0.75 || (across && along >= length - width && distToPoly(m, ends.poly) < 0.05)
+    return along >= reach - 0.75 || (across && along >= reach - width && distanceOutside(m, ends.poly) < 0.05)
   }
   for (let i = 0; i < boundary.length && boundary.length >= 3; i++) {
     const a = boundary[i]
@@ -440,27 +461,77 @@ export function sweptSite(plan: Plan, area: Area, origin: Vec2, boundary: Vec2[]
   }
 
   // Past the street end, out to the street: the crossing, which the drive runs on to wherever it stops short of the boundary.
+  const from = bent ? bent.at : ends.street
   const side: Vec2 = [-u[1] * (width / 2), u[0] * (width / 2)]
-  const far: Vec2 = [ends.street[0] + u[0] * 10, ends.street[1] + u[1] * 10]
+  const far: Vec2 = [from[0] + u[0] * 10, from[1] + u[1] * 10]
   const mouth: Vec2[] = [
-    [ends.street[0] + side[0], ends.street[1] + side[1]],
+    [from[0] + side[0], from[1] + side[1]],
     [far[0] + side[0], far[1] + side[1]],
     [far[0] - side[0], far[1] - side[1]],
-    [ends.street[0] - side[0], ends.street[1] - side[1]],
+    [from[0] - side[0], from[1] - side[1]],
   ]
   const paving = [...plan.areas.filter(a => areaKind(a) === 'driveway' || areaKind(a) === 'slab').map(a => a.pts.map(site)), ...rings]
-  return { id: area.id, name: area.name, poly: ends.poly, street: ends.street, garage: ends.garage, u, length, width, mouth, door: door && { at: door.at, n: door.n, width: door.width, thickness: door.thickness }, obstacles, paving, lot: boundary }
+  return { id: area.id, name: area.name, poly: ends.poly, street: ends.street, garage: ends.garage, u, length, ...(bent ? { path: ends.path } : {}), width, mouth, door: door && { at: door.at, n: door.n, width: door.width, thickness: door.thickness }, obstacles, paving, lot: boundary }
 }
 
-function distToPoly(p: Vec2, poly: Vec2[]): number {
-  if (poly.length >= 3 && pointInPolygon(p[0], p[1], poly)) return 0
-  let best = Infinity
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i]
-    const d = sub(poly[(i + 1) % poly.length], a)
-    const l2 = dot(d, d)
-    const t = l2 ? Math.max(0, Math.min(1, dot(sub(p, a), d) / l2)) : 0
-    best = Math.min(best, Math.hypot(p[0] - a[0] - t * d[0], p[1] - a[1] - t * d[1]))
+/**
+ * Where a drive that bends leaves the lot, as the car comes in: the way its last stretch runs out
+ * to the street, from the drawn drive's street end (where a drive the survey stops short of the
+ * street runs on past the boundary, its drawn end there), and the drive's width across it there.
+ */
+function streetEnd(poly: Vec2[], path: Vec2[], runsOn: boolean): { at: Vec2; u: Vec2; width: number } {
+  const n = path.length
+  const u = unit(sub(path[n - 1], path[n - 2]))
+  const drawn = runsOn && n > 2 ? path.slice(0, n - 1) : path
+  const total = pathLength(drawn)
+  // Across the drawn drive over its last 3 m, in from its end: the middle reading.
+  const ws: number[] = []
+  for (let s = 0.5; s <= Math.min(3, total - 0.25) + 1e-9; s += 0.25) {
+    const { at, dir } = pointAlong(drawn, total - s)
+    const w = widthAcross(poly, at, dir)
+    if (w !== null) ws.push(w)
+  }
+  ws.sort((a, b) => a - b)
+  return { at: drawn[drawn.length - 1], u, width: ws.length ? ws[Math.floor(ws.length / 2)] : 3 }
+}
+
+/** How wide an outline is square across `dir` through `p` (m), or null when `p` isn't in it. */
+function widthAcross(poly: Vec2[], p: Vec2, dir: Vec2): number | null {
+  if (!pointInPolygon(p[0], p[1], poly)) return null
+  const hit = (w: Vec2) => {
+    let best: number | null = null
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i]
+      const e = sub(poly[(i + 1) % poly.length], a)
+      const d = cross(w, e)
+      if (Math.abs(d) < 1e-12) continue
+      const ap = sub(a, p)
+      const t = cross(ap, e) / d
+      const q = cross(ap, w) / d
+      if (q >= -1e-9 && q <= 1 + 1e-9 && t >= 0 && (best === null || t < best)) best = t
+    }
+    return best
+  }
+  const l = hit([-dir[1], dir[0]])
+  const r = hit([dir[1], -dir[0]])
+  return l === null || r === null ? null : l + r
+}
+
+/** The nearest point on a line to `p`: how far along it (m), how far off it, and the way it runs there. With `runOn`, its first and last stretches run on past its ends. */
+function nearestOnLine(line: Vec2[], p: Vec2, runOn = false): { at: Vec2; s: number; off: number; dir: Vec2 } {
+  let best = { at: line[0], s: 0, off: Infinity, dir: unit(sub(line[1], line[0])) }
+  let run = 0
+  for (let i = 0; i + 1 < line.length; i++) {
+    const a = line[i]
+    const d = sub(line[i + 1], a)
+    const l = len(d)
+    if (l < 1e-9) continue
+    let t = dot(sub(p, a), d) / (l * l)
+    t = Math.min(runOn && i + 2 === line.length ? Infinity : 1, Math.max(runOn && i === 0 ? -Infinity : 0, t))
+    const at: Vec2 = [a[0] + d[0] * t, a[1] + d[1] * t]
+    const off = len(sub(p, at))
+    if (off < best.off - 1e-9) best = { at, s: run + t * l, off, dir: [d[0] / l, d[1] / l] }
+    run += l
   }
   return best
 }
@@ -472,8 +543,8 @@ function distToPoly(p: Vec2, poly: Vec2[]): number {
 function onPaving(site: Pick<SweptSite, 'paving' | 'lot' | 'mouth'>, q: Vec2, turning = false): boolean {
   const off = site.lot.length >= 3 && !pointInPolygon(q[0], q[1], site.lot)
   if (off) return !turning
-  if (!turning && site.mouth && distToPoly(q, site.mouth) < 0.05) return true
-  return site.paving.some(r => r.length >= 3 && (pointInPolygon(q[0], q[1], r) || distToPoly(q, r) < 0.05))
+  if (!turning && site.mouth && distanceOutside(q, site.mouth) < 0.05) return true
+  return site.paving.some(r => r.length >= 3 && (pointInPolygon(q[0], q[1], r) || distanceOutside(q, r) < 0.05))
 }
 
 // ---------------------------------------------------------------------------
@@ -481,17 +552,20 @@ function onPaving(site: Pick<SweptSite, 'paving' | 'lot' | 'mouth'>, q: Vec2, tu
 
 /** How far out past the drive's street end the car starts (m): its own length and a little. */
 const LEAD = 1
+/** On a drive that bends, how far out from the garage door the car would rather be square to it (m): straight before its nose reaches the door. */
+const LEAD_IN = 5
 
 /**
  * The path the rear axle's middle follows, street to garage: from a car length out past the street
- * end, down the drive's centreline, then square in through the garage door and parked with its back
- * bumper clear of the door. With no garage door, it parks on the drive, its front just short of the
- * garage end. And the pose it should end in.
+ * end, down the drive's centreline (round its bends), then square in through the garage door and
+ * parked with its back bumper clear of the door. With no garage door, it parks on the drive, its
+ * front just short of the garage end. And the pose it should end in.
  */
-export function drivePath(car: DesignCar, site: Pick<SweptSite, 'street' | 'garage' | 'u' | 'length' | 'door'>): { path: Vec2[]; park: Pose } {
+export function drivePath(car: DesignCar, site: Pick<SweptSite, 'street' | 'garage' | 'u' | 'length' | 'door' | 'path' | 'poly'>): { path: Vec2[]; park: Pose } {
   const { u, street, garage, door } = site
   const reach = car.wheelbase + car.front
   const start: Vec2 = [street[0] + u[0] * (reach + LEAD), street[1] + u[1] * (reach + LEAD)]
+  if (site.path) return bentPath(car, site.path, site.poly, start, door)
   if (!door) {
     const back = reach + CLEARANCE
     const end: Vec2 = [garage[0] + u[0] * back, garage[1] + u[1] * back]
@@ -514,6 +588,59 @@ export function drivePath(car: DesignCar, site: Pick<SweptSite, 'street' | 'gara
   // Drop points closer than 5 cm together.
   const clean = path.filter((p, i) => i === 0 || len(sub(p, path[i - 1])) > 0.05)
   return { path: clean, park: { p: park, h: Math.atan2(door.n[1], door.n[0]) } }
+}
+
+/** drivePath for a drive that bends: in along its centreline (`way`, garage end to street end) from `start`. */
+function bentPath(car: DesignCar, way: Vec2[], poly: Vec2[], start: Vec2, door: SweptDoor | null): { path: Vec2[]; park: Pose } {
+  const into = way.slice().reverse()
+  const cum = [0]
+  for (let i = 1; i < into.length; i++) cum.push(cum[i - 1] + len(sub(into[i], into[i - 1])))
+  const total = cum[cum.length - 1]
+  // Down the centreline as far as `s` along it from the street end, then on to `to`.
+  const upTo = (s: number, to: Vec2[]) => {
+    const path: Vec2[] = [start, ...into.filter((_, i) => cum[i] < s - 0.3)]
+    const on = pointAlong(into, s).at
+    if (len(sub(on, to[0])) > 0.05 && s > 0.3 && s < total - 0.3) path.push(on)
+    path.push(...to)
+    return path.filter((p, i) => i === 0 || len(sub(p, path[i - 1])) > 0.05)
+  }
+  if (!door) {
+    // Parked on the drive, its front just short of the garage end, facing it.
+    const back = car.wheelbase + car.front + CLEARANCE
+    const s = total - back
+    if (s < 0) {
+      // A drive shorter than the car: it parks as far in as it goes.
+      const d = unit(sub(into[0], into[1]))
+      const end: Vec2 = [into[0][0] - d[0] * s, into[0][1] - d[1] * s]
+      return { path: [start, end], park: { p: end, h: Math.atan2(-d[1], -d[0]) } }
+    }
+    const { at, dir } = pointAlong(into, s)
+    return { path: upTo(s, [at]), park: { p: at, h: Math.atan2(dir[1], dir[0]) } }
+  }
+  const inside = car.rear + CLEARANCE + door.thickness / 2
+  const park: Vec2 = [door.at[0] + door.n[0] * inside, door.at[1] + door.n[1] * inside]
+  // Lined up square to the door a wheelbase out, so the car comes in straight.
+  const out = (d: number): Vec2 => [door.at[0] - door.n[0] * d, door.at[1] - door.n[1] * d]
+  const lineUp = out(car.wheelbase)
+  const h = Math.atan2(door.n[1], door.n[0])
+  // Along the centreline until the driver can head straight for a point square out from the door
+  // with the car over the drive (the centreline wanders over a wide apron): far enough out to be
+  // straight before its nose reaches the door where the drive has room, else a wheelbase out.
+  // Failing both, as far as the point on the centreline nearest the wheelbase.
+  const over = (q: Vec2) => pointInPolygon(q[0], q[1], poly) && ringDistance(q, poly) >= car.width / 2
+  const sees = (p: Vec2, to: Vec2) => {
+    const n = Math.max(1, Math.ceil(len(sub(to, p)) / 0.25))
+    for (let k = 0; k <= n; k++) if (!over([p[0] + ((to[0] - p[0]) * k) / n, p[1] + ((to[1] - p[1]) * k) / n])) return false
+    return true
+  }
+  for (const to of [out(LEAD_IN), lineUp]) {
+    const k = into.findIndex((p, i) => i < into.length - 1 && sees(p, to))
+    if (k >= 0) {
+      const path = [start, ...into.slice(0, k + 1), to, lineUp, door.at, park]
+      return { path: path.filter((p, i) => i === 0 || len(sub(p, path[i - 1])) > 0.05), park: { p: park, h } }
+    }
+  }
+  return { path: upTo(nearestOnLine(into, lineUp).s, [lineUp, door.at, park]), park: { p: park, h } }
 }
 
 /**
@@ -577,26 +704,24 @@ export interface Drive {
   poses: Pose[]
   /** Whether it got to the end of the path lined up: within 150 mm and 5° of where it should park. */
   reached: boolean
-  /** How far off the path the rear axle strayed at worst (m): where it couldn't turn tightly enough. */
-  strayed: number
 }
 
 /**
  * Drive the car along a path, its rear axle chasing a point a little ahead (pure pursuit), never
- * turning tighter than full lock. Poses every `step` metres. It starts on the path, facing along it.
+ * turning tighter than full lock. Poses every `step` metres. It starts on the path, facing along
+ * it, or at `from`.
  */
-export function followPath(car: DesignCar, path: Vec2[], park?: Pose, step = 0.1): Drive {
-  if (path.length < 2) return { poses: [], reached: false, strayed: 0 }
+export function followPath(car: DesignCar, path: Vec2[], park?: Pose, step = 0.1, from?: Pose): Drive {
+  if (path.length < 2) return { poses: [], reached: false }
   const cum = [0]
   for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + len(sub(path[i], path[i - 1])))
   const total = cum[cum.length - 1]
   const kMax = 1 / minRadius(car)
   const look = Math.max(1.2, car.wheelbase * 0.6)
-  let pose: Pose = { p: path[0], h: Math.atan2(path[1][1] - path[0][1], path[1][0] - path[0][0]) }
+  let pose: Pose = from ?? { p: path[0], h: Math.atan2(path[1][1] - path[0][1], path[1][0] - path[0][0]) }
   const poses: Pose[] = [pose]
   let s = 0
   let seg = 0
-  let strayed = 0
   const end = path[path.length - 1]
   const endDir = unit(sub(end, path[path.length - 2]))
   const ds = 0.02
@@ -616,7 +741,6 @@ export function followPath(car: DesignCar, path: Vec2[], park?: Pose, step = 0.1
         s = cum[i] + t * Math.sqrt(l2)
       }
     }
-    strayed = Math.max(strayed, best)
     if (dot(sub(pose.p, end), endDir) >= 0) break
     const target = along(path, cum, s + look)
     const to = sub(target, pose.p)
@@ -633,7 +757,7 @@ export function followPath(car: DesignCar, path: Vec2[], park?: Pose, step = 0.1
   const goal = park ?? { p: end, h: Math.atan2(endDir[1], endDir[0]) }
   const last = poses[poses.length - 1]
   const reached = len(sub(last.p, goal.p)) <= 0.15 && Math.abs(wrap(last.h - goal.h)) <= (5 * Math.PI) / 180
-  return { poses, reached, strayed }
+  return { poses, reached }
 }
 
 // ---------------------------------------------------------------------------
@@ -776,10 +900,11 @@ class Heap {
 
 /**
  * Whether the car can get from parked to facing the street on the drive, forwards and backwards at
- * up to full lock, then drive out forwards. Null when no way is found within MAX_MOVES moves.
- * `strict` keeps every obstacle's clearance; otherwise only the body has to clear.
+ * up to full lock, then drive out forwards (on a drive that bends, along its centreline). Null
+ * when no way is found within MAX_MOVES moves. `strict` keeps every obstacle's clearance;
+ * otherwise only the body has to clear.
  */
-export function turnRound(car: DesignCar, site: SweptSite, start: Pose, strict = true): TurnRound | null {
+function turnRound(car: DesignCar, site: SweptSite, start: Pose, strict = true): TurnRound | null {
   const kMax = 1 / minRadius(car)
   const curves = [-kMax, -kMax / 2, 0, kMax / 2, kMax]
   const { u, garage, length } = site
@@ -793,12 +918,40 @@ export function turnRound(car: DesignCar, site: SweptSite, start: Pose, strict =
     if (g.ob && (strict ? g.short < 0 : g.gap < 0)) return false
     return wheels(car, pose).every(q => onPaving(site, q, !out))
   }
-  // Facing the street, near the centreline, on the drive: from there it drives straight out.
+  const way = site.path
+  // Facing the street, near the centreline, on the drive: from there it drives straight out (on a
+  // drive that bends, out along its centreline).
   const lined = (pose: Pose) => {
+    if (way) {
+      // On a drive that bends: lined up on its centreline, facing the way it runs to the street there.
+      const n = nearestOnLine(way, pose.p, true)
+      return Math.abs(wrap(pose.h - Math.atan2(n.dir[1], n.dir[0]))) <= (8 * Math.PI) / 180 && n.off <= 0.35 && n.s >= -0.5 && n.s <= length
+    }
     const q = sub(pose.p, garage)
     return Math.abs(wrap(pose.h - out)) <= (8 * Math.PI) / 180 && Math.abs(cross(u, q)) <= 0.35 && dot(u, q) >= -0.5 && dot(u, q) <= length
   }
+  // Out along a drive that bends, as the car drives in: on along its centreline to past the street end.
+  const followOut = (pose: Pose, way: Vec2[]): Pose[] | null => {
+    const n = nearestOnLine(way, pose.p, true)
+    const street = way[way.length - 1]
+    const past: Vec2 = [street[0] + u[0] * (car.rear + 0.5), street[1] + u[1] * (car.rear + 0.5)]
+    const ahead: Vec2[] = [pose.p]
+    let run = 0
+    for (let i = 1; i < way.length; i++) {
+      run += len(sub(way[i], way[i - 1]))
+      if (run > n.s + 0.3) ahead.push(way[i])
+    }
+    ahead.push(past)
+    const pts = ahead.filter((p, i) => i === 0 || len(sub(p, ahead[i - 1])) > 0.05)
+    if (pts.length < 2) return null
+    const d = followPath(car, pts, undefined, 0.25, pose)
+    // It got out past the street end, clear all the way.
+    if (dot(sub(d.poses[d.poses.length - 1].p, past), unit(sub(past, pts[pts.length - 2]))) < 0) return null
+    const rest = d.poses.slice(1)
+    return rest.every(p => fits(p, true)) ? rest : null
+  }
   const straightOut = (pose: Pose): Pose[] | null => {
+    if (way) return followOut(pose, way)
     const poses: Pose[] = []
     let p = pose
     const until = length + car.rear + 0.5
@@ -811,6 +964,10 @@ export function turnRound(car: DesignCar, site: SweptSite, start: Pose, strict =
     return poses
   }
   const h = (pose: Pose) => {
+    if (way) {
+      const n = nearestOnLine(way, pose.p)
+      return n.off + Math.abs(wrap(pose.h - Math.atan2(n.dir[1], n.dir[0]))) * 2
+    }
     const q = sub(pose.p, garage)
     const t = Math.max(0, Math.min(length, dot(u, q)))
     const off = Math.hypot(q[0] - u[0] * t, q[1] - u[1] * t)
@@ -891,7 +1048,7 @@ export function sweptPath(site: SweptSite, car: DesignCar, opts: { battleAxe?: b
 const turns = new Map<string, (TurnRound & { run: SweptRun }) | null>()
 
 function turnCached(car: DesignCar, site: SweptSite, park: Pose): (TurnRound & { run: SweptRun }) | null {
-  const key = JSON.stringify([car, park, site.u, site.garage, site.length, site.obstacles, site.paving, site.lot, site.mouth])
+  const key = JSON.stringify([car, park, site.u, site.garage, site.length, site.path, site.obstacles, site.paving, site.lot, site.mouth])
   const had = turns.get(key)
   if (had !== undefined) return had
   const t = turnRound(car, site, park, true) ?? turnRound(car, site, park, false)

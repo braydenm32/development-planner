@@ -8,7 +8,7 @@ import type { RootState } from '@react-three/fiber'
 import type * as THREE from 'three'
 
 /** Lets the page answer whatever is waiting (a click, a key, a paint) before the next step. */
-export const pause = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 0))
+const pause = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 0))
 
 /** Something the renderer draws, with the material(s) that pick its shaders. */
 interface Drawn extends THREE.Object3D {

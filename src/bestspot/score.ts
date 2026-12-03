@@ -22,9 +22,10 @@ import { activeCouncil } from '../checks/councils'
 import type { CheckTree } from '../checks/types'
 import { setHouseFloor } from '../plan/floorLevel'
 import { buildingOutline, planarFaces } from '../plan/geometry'
-import { earthworksOf, floorRL, houseWalls, sortedLevels, toSite, type Placement, type Plan } from '../plan/model'
+import { earthworksOf, floorRL, houseWalls, levelsGround, sortedLevels, toSite, type Placement, type Plan } from '../plan/model'
 import { boundaryClearances, outsideLot, ringsCentre, signedClearance } from '../plan/placement'
-import { earthworksPlatforms } from '../plan/platforms'
+import { thingsWithHouse } from '../plan/moveHouse'
+import { earthworksPlatforms, slabPlatformId } from '../plan/platforms'
 import { WALL_LIKELY } from '../plan/floorLevel'
 import { isLiving, roomWindows } from '../sun/rooms'
 
@@ -33,9 +34,9 @@ export type PartKey = 'earth' | 'walls' | 'north' | 'yard' | 'room' | 'checks'
 /** How much each part counts. They needn't add to 1; the score is their weighted mean. */
 export type SpotWeights = Record<PartKey, number>
 
-export const DEFAULT_WEIGHTS: SpotWeights = { earth: 0.35, walls: 0.15, north: 0.15, yard: 0.15, room: 0.1, checks: 0.1 }
+const DEFAULT_WEIGHTS: SpotWeights = { earth: 0.35, walls: 0.15, north: 0.15, yard: 0.15, room: 0.1, checks: 0.1 }
 
-export const PART_NAMES: Record<PartKey, string> = {
+const PART_NAMES: Record<PartKey, string> = {
   earth: 'Earthworks',
   walls: 'Retaining walls',
   north: 'Living areas to the north',
@@ -45,13 +46,13 @@ export const PART_NAMES: Record<PartKey, string> = {
 }
 
 /** Every side gets at least this much room (m) when the checks can't say what the setbacks are (no street side picked). */
-export const FALLBACK_SETBACK = 0.9
+const FALLBACK_SETBACK = 0.9
 /** A backyard this big (m²) or bigger gets full marks: more lawn than that is a matter of taste. */
-export const YARD_GOAL = 80
+const YARD_GOAL = 80
 /** A backyard narrower than this (m) isn't one: a side passage doesn't count. */
-export const YARD_MIN_SIDE = 3
+const YARD_MIN_SIDE = 3
 /** Finished ground steeper than this (rise over run) isn't flat enough for a yard: 1 in 8. */
-export const YARD_FLAT = 0.125
+const YARD_FLAT = 0.125
 /** Living windows within this of north (degrees) count in full; square to north, not at all. */
 const NORTH_FULL = 20
 
@@ -101,8 +102,14 @@ export interface SpotSetup {
   ground: Vec2[][]
   /** The middle of the house, house frame: what sits on each spot tried. */
   mid: Vec2
-  /** The house's levelled ground at today's floor, in the house frame. */
+  /** The house's levelled ground at today's floor, in the house frame: it goes to each spot tried. */
   platforms: Platform[]
+  /**
+   * Concrete slabs and levelled gardens that stay where they are on the block when the house moves
+   * (they touch nothing that goes with it, src/plan/moveHouse.ts), as Move the house here leaves
+   * them: in the survey frame, never moved. One with its own level keeps it (fixed); the rest follow the floor.
+   */
+  staying: Platform[]
   opts: EarthworksOptions
   /** The living areas' windows, outward in the house frame, by width. */
   living: { out: Vec2; weight: number }[]
@@ -121,7 +128,7 @@ export interface SpotSetup {
 const outlinesOf = (plan: Plan, levelId: string) => buildingOutline(planarFaces(houseWalls(plan.walls.filter(w => w.level === levelId)))).outlines
 
 /** The ground again at about `cell` metres over the block, so each try is quick. */
-export function coarseGround(natural: Heightfield, boundary: Vec2[], cell: number): Heightfield {
+function coarseGround(natural: Heightfield, boundary: Vec2[], cell: number): Heightfield {
   if (natural.cell >= cell) return natural
   const b = bounds(boundary)
   const x0 = Math.floor(b.minX / cell) * cell - cell
@@ -134,7 +141,7 @@ export function coarseGround(natural: Heightfield, boundary: Vec2[], cell: numbe
 }
 
 /** The coarse grid's cell for a lot this big: about 1500 cells over the block, 0.5 m to 2 m. */
-export const coarseCell = (lotArea: number) => Math.min(2, Math.max(0.5, Math.round(Math.sqrt(lotArea / 1500) * 4) / 4))
+const coarseCell = (lotArea: number) => Math.min(2, Math.max(0.5, Math.round(Math.sqrt(lotArea / 1500) * 4) / 4))
 
 export interface SetupInput {
   plan: Plan
@@ -166,6 +173,9 @@ export function spotSetup({ plan, survey, natural, terrain, trees = [], dem = fa
   // Laid out with the house frame as the site frame, so each try only moves the rings.
   const home: Plan = { ...plan, placement: { ...plan.placement, e: origin[0], n: origin[1], rotation: 0 } }
   const lotArea = Math.abs(signedArea(survey.boundary))
+  // A slab or levelled garden that nothing ties to the house is left where it is by a move.
+  const carried = thingsWithHouse(plan)
+  const left = new Map(plan.areas.filter(a => levelsGround(a) && !carried.has(a.id)).map(a => [slabPlatformId(a.id), a]))
   let measures: Measures | null = null
   const full = terrain && 'contours' in survey ? { survey: survey as Survey, terrain, trees, dem } : undefined
   if (full) {
@@ -183,7 +193,11 @@ export function spotSetup({ plan, survey, natural, terrain, trees = [], dem = fa
     upper,
     ground,
     mid,
-    platforms: earthworksPlatforms(home, origin).filter(p => !p.ramp),
+    platforms: earthworksPlatforms(home, origin).filter(p => !p.ramp && !left.has(p.id ?? '')),
+    staying: left.size ? earthworksPlatforms(plan, origin).flatMap(p => {
+      const a = left.get(p.id ?? '')
+      return !a ? [] : a.rl !== undefined ? [{ ...p, fixed: true }] : [p]
+    }) : [],
     opts: earthworksOf(plan),
     ...livingOf(home),
     trueNorth: north ?? plan.location?.trueNorth ?? 0,
@@ -271,7 +285,11 @@ export function spotEarth(setup: SpotSetup, pl: Placement): SpotEarth {
   const now = floorRL(setup.plan)
   const start = midGround(setup, pl)
   const move = (ring: Vec2[]) => ring.map(p => toSite(p, pl, o))
-  const platforms = setup.platforms.map(p => ({ ...p, include: p.include.map(move), exclude: p.exclude.map(move), level: p.fixed ? p.level : p.level + start - now }))
+  const platforms = [
+    ...setup.platforms.map(p => ({ ...p, include: p.include.map(move), exclude: p.exclude.map(move), level: p.fixed ? p.level : p.level + start - now })),
+    // Left where they are on the block; one without its own level still follows the floor.
+    ...setup.staying.map(p => (p.fixed ? p : { ...p, level: p.level + start - now })),
+  ]
   const prep = prepareEarthworks(setup.coarse, setup.survey.boundary, platforms, setup.opts)
   const shift = quickBalance(prep, padArea(platforms))
   const floor = round20(start + (shift ?? 0))
@@ -333,7 +351,7 @@ export function quickBalance(prep: PreparedEarthworks, area: number): number | n
  * The largest flat open rectangle left on the block (m²): cells inside the lot, outside the house,
  * where the finished ground is flatter than YARD_FLAT, at least YARD_MIN_SIDE across each way.
  */
-export function yardArea(result: EarthworksResult, inside: Uint8Array, house: Vec2[][]): number {
+function yardArea(result: EarthworksResult, inside: Uint8Array, house: Vec2[][]): number {
   const g = result.grid
   const { nx, ny, cell } = g
   const open = new Uint8Array(nx * ny)
@@ -399,7 +417,7 @@ export type Fit = { fits: true; clear: number[]; fails: number; fallback: boolea
  * (the app's own setback rows, run on the house there). Without a street side picked the checks
  * can't tell the sides apart, so every side gets FALLBACK_SETBACK instead.
  */
-export function fitAt(setup: SpotSetup, pl: Placement): Fit {
+function fitAt(setup: SpotSetup, pl: Placement): Fit {
   const s = setup.survey as Survey
   if (outsideLot(setup.rings, pl, s).any) return { fits: false, why: 'outside' }
   const clear = boundaryClearances(setup.rings, pl, s)
@@ -496,7 +514,7 @@ const checksScore = (fails: number) => 100 * Math.max(0, 1 - fails / 4)
 const checksWords = (fails: number, all: boolean) =>
   fails ? `${fails} check${fails === 1 ? '' : 's'} fail${fails === 1 ? 's' : ''} here${all ? ' (Review › Checks)' : ''}.` : `No check fails here${all ? '' : ' that moving the house changes'}.`
 
-export function totalOf(parts: SpotPart[]): number {
+function totalOf(parts: SpotPart[]): number {
   const all = parts.reduce((t, p) => t + p.weight, 0)
   return all ? parts.reduce((t, p) => t + p.score * p.weight, 0) / all : 0
 }

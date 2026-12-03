@@ -28,7 +28,7 @@ export const SHARE_HEADER = 'x-bhp-share'
  * site features. Not the undo history, the survey a Replace took the place of, the tools'
  * settings, or the site drawings and second DXF (which the project file leaves out unless asked).
  */
-export const SHARED_KINDS = ['survey', 'plan', 'prefs', 'site'] as const
+const SHARED_KINDS = ['survey', 'plan', 'prefs', 'site'] as const
 
 /** 32 random bytes, base64url: 43 characters. */
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/
@@ -38,17 +38,17 @@ const MINUTE = 60 * 1000
 const DAY = 24 * 60 * MINUTE
 
 /** How long a new link can last, in days: at least 30 (decided 9 November). */
-export const LINK_DAYS = [30, 90, 365] as const
-export const DEFAULT_DAYS = 30
+const LINK_DAYS = [30, 90, 365] as const
+const DEFAULT_DAYS = 30
 /** What Extend adds to a link that still works, and the furthest from now it can reach. */
-export const EXTEND_DAYS = 30
-export const MAX_DAYS = 365
+const EXTEND_DAYS = 30
+const MAX_DAYS = 365
 
 /**
  * Comments on a link (share_links.comments, by position): off, on with each person seeing only
  * their own, or on with everyone with the link seeing all of them.
  */
-export const COMMENT_MODES = ['off', 'own', 'all'] as const
+const COMMENT_MODES = ['off', 'own', 'all'] as const
 export type CommentMode = (typeof COMMENT_MODES)[number]
 export const commentMode = (n: number | null | undefined): CommentMode => COMMENT_MODES[n ?? 0] ?? 'off'
 

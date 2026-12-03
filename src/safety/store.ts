@@ -192,12 +192,6 @@ export async function undoToast(id: number): Promise<void> {
   }
 }
 
-/** Settle any toast now (the page is closing). */
-export function settleToast() {
-  const t = get().toast
-  if (t) dismissToast(t.id)
-}
-
 // The one file picker: a hidden input the layer registers. Browsers open a picker only from
 // inside the click (or key press) that asked, so it's clicked straight away, not after a render.
 

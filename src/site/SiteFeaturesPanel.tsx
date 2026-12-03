@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { parseDxf } from '../lib/dxf'
-import { signedArea, type Vec2 } from '../lib/geom'
+import { pathLength, signedArea, type Vec2 } from '../lib/geom'
 import { analyzeLayers, FEATURE_ROLES, guessRoles, isFeatureRole, ROLE_LABELS, type LayerRole, type Survey } from '../lib/survey'
 import { Num, Select, TextField } from '../components/fields'
 import { applyAffine, firstPlacement, impliedScale, invert, scaleOf } from './align'
@@ -669,17 +669,15 @@ function FeatureList() {
   )
 }
 
-const lengthOf = (pts: Vec2[]) => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0)
-
 /** A picked site feature's settings: the body of the plan's one inspector (its header has the name, Remove and Close). */
 export function SiteFeatureBody({ f }: { f: SiteFeature }) {
   const set = (patch: Partial<SiteFeature>) => updateFeature(f.id, patch)
   const g = f.geom
   const measure =
     g.kind === 'area'
-      ? `${Math.abs(signedArea(g.pts)).toFixed(1)} m², ${lengthOf([...g.pts, g.pts[0]]).toFixed(1)} m round`
+      ? `${Math.abs(signedArea(g.pts)).toFixed(1)} m², ${pathLength([...g.pts, g.pts[0]]).toFixed(1)} m round`
       : g.kind === 'line'
-        ? `${lengthOf(g.pts).toFixed(1)} m long`
+        ? `${pathLength(g.pts).toFixed(1)} m long`
         : `E ${g.at[0].toFixed(2)}, N ${g.at[1].toFixed(2)}`
   const from = f.source === 'dxf' ? `From the DXF layer ${f.layer ?? ''}` : f.source === 'pdf' ? 'Read off a drawing' : 'Traced'
   return (

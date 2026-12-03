@@ -1,4 +1,4 @@
-import { clipPolygonToRect, pointInPolygon, type Vec2 } from '../lib/geom'
+import { clipPolygonToRect, closestOnSegment, pointInPolygon, type Vec2 } from '../lib/geom'
 import { analyseLinework, type Chain, type DashedRun, type Linework } from './linework'
 import { featureId, withDefaults, type FeatureType, type ServiceKind, type SiteFeature } from './model'
 import type { VectorPage, VText } from './pdfVector'
@@ -48,7 +48,7 @@ const dist = (a: Vec2, b: Vec2) => Math.hypot(a[0] - b[0], a[1] - b[1])
 const NUM = /^-?\d+(?:\.\d+)?$/
 
 /** Join words that sit on one baseline with no more than a short space between them. */
-export function textLines(texts: VText[]): TextLine[] {
+function textLines(texts: VText[]): TextLine[] {
   const rad = (t: VText) => (t.angle * Math.PI) / 180
   const items = [...texts].sort((a, b) => a.angle - b.angle || b.y - a.y || a.x - b.x)
   const used = new Uint8Array(items.length)
@@ -225,14 +225,6 @@ function straightPieces(lw: Linework, page: VectorPage): Ctx['straights'] {
   return out
 }
 
-function segDist(p: Vec2, a: Vec2, b: Vec2): { d: number; t: number } {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const L2 = dx * dx + dy * dy || 1
-  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2))
-  return { d: dist(p, [a[0] + dx * t, a[1] + dy * t]), t }
-}
-
 const angleBetween = (deg: number, a: Vec2, b: Vec2) => {
   const s = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI
   const d = Math.abs((((s - deg) % 180) + 180) % 180)
@@ -248,7 +240,7 @@ function lineBeside(ctx: Ctx, l: TextLine, reach: number, dashed?: boolean): Vec
   for (const s of ctx.straights) {
     if (dashed !== undefined && s.dashed !== dashed) continue
     if (angleBetween(l.angle, s.a, s.b) > 8) continue
-    const { d, t } = segDist(l.mid, s.a, s.b)
+    const { dist: d, t } = closestOnSegment(l.mid, s.a, s.b)
     if (t <= 0 || t >= 1 || d > reach) continue
     if (!best || d < best.d) best = { a: s.a, b: s.b, d }
   }
@@ -536,7 +528,7 @@ function lotOutsideBoundary(ctx: Ctx): FoundGroup | null {
   const B = ctx.boundary
   if (!B || B.length < 3) return null
   const areaLabel = ctx.lines.find(l => /^\d+(?:\.\d+)?\s*m(?:²|2)$/.test(l.str) && onPage(l.mid, ctx.page))
-  const probe: Vec2 = areaLabel ? areaLabel.mid : centroid(B)
+  const probe: Vec2 = areaLabel ? areaLabel.mid : cornerAverage(B)
   const widest = Math.max(...ctx.lw.chains.map(c => c.width))
   let lot = null as Vec2[] | null
   let lotArea = Infinity
@@ -544,7 +536,7 @@ function lotOutsideBoundary(ctx: Ctx): FoundGroup | null {
     if (ch.pts.length < 4 || ch.length < 100 || ch.width < widest * 0.6) continue
     if (!pointInPolygon(probe[0], probe[1], ch.pts)) continue
     // Most of the survey boundary should sit on or inside it.
-    const inside = B.filter(p => pointInPolygon(p[0], p[1], ch.pts) || ch.pts.some((q, i) => segDist(p, q, ch.pts[(i + 1) % ch.pts.length]).d < 1.5)).length
+    const inside = B.filter(p => pointInPolygon(p[0], p[1], ch.pts) || ch.pts.some((q, i) => closestOnSegment(p, q, ch.pts[(i + 1) % ch.pts.length]).dist < 1.5)).length
     if (inside < B.length * 0.75) continue
     const a = Math.abs(ringArea(ch.pts))
     if (a < lotArea) {
@@ -574,11 +566,12 @@ function lotOutsideBoundary(ctx: Ctx): FoundGroup | null {
     title: features.some(f => f.label === 'Access handle') ? 'An access handle outside the site boundary' : 'Part of the lot outside the site boundary',
     detail: [`${m2.toFixed(0)} m² of the lot on the drawing lies past the survey boundary. The site area stays as surveyed.`],
     features,
-    marks: parts.map(centroid),
+    marks: parts.map(cornerAverage),
   }
 }
 
-function centroid(pts: Vec2[]): Vec2 {
+/** The average of the corners (not the area's centre, as lib/geom's centroidOf is). */
+function cornerAverage(pts: Vec2[]): Vec2 {
   return [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length]
 }
 
@@ -588,7 +581,7 @@ function centroid(pts: Vec2[]): Vec2 {
  * closed back along B's outline, the shorter way round.
  */
 export function outsideParts(P: Vec2[], B: Vec2[], tol: number): Vec2[][] {
-  const onB = (p: Vec2) => B.some((q, i) => segDist(p, q, B[(i + 1) % B.length]).d < tol)
+  const onB = (p: Vec2) => B.some((q, i) => closestOnSegment(p, q, B[(i + 1) % B.length]).dist < tol)
   const outside = (p: Vec2) => !onB(p) && !pointInPolygon(p[0], p[1], B)
   // P's outline with every crossing of B's outline added as a vertex.
   const ring: { p: Vec2; out: boolean }[] = []
@@ -634,8 +627,8 @@ function closeAlong(run: Vec2[], B: Vec2[]): Vec2[] {
   const at = (p: Vec2) => {
     let best = { i: 0, t: 0, d: Infinity }
     B.forEach((q, i) => {
-      const r = segDist(p, q, B[(i + 1) % B.length])
-      if (r.d < best.d) best = { i, t: r.t, d: r.d }
+      const r = closestOnSegment(p, q, B[(i + 1) % B.length])
+      if (r.dist < best.d) best = { i, t: r.t, d: r.dist }
     })
     return best
   }
@@ -777,7 +770,7 @@ function easementStrip(ctx: Ctx, at: Vec2, width?: number): Vec2[] | null {
   const reach = w !== undefined ? w * 1.5 : points(5, ctx)
   let edge = null as { a: Vec2; b: Vec2; d: number } | null
   for (const r of ctx.lw.dashed) {
-    const { d, t } = segDist(at, r.a, r.b)
+    const { dist: d, t } = closestOnSegment(at, r.a, r.b)
     if (t <= 0 || t >= 1 || d > reach) continue
     if (!edge || d < edge.d) edge = { a: r.a, b: r.b, d }
   }
@@ -795,7 +788,7 @@ function easementStrip(ctx: Ctx, at: Vec2, width?: number): Vec2[] | null {
     const mid: Vec2 = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2]
     const off = (mid[0] - a[0]) * n[0] + (mid[1] - a[1]) * n[1]
     if (off <= Math.abs(side) + 0.5) continue
-    const { t } = segDist(at, s.a, s.b)
+    const { t } = closestOnSegment(at, s.a, s.b)
     if (t <= 0 || t >= 1) continue
     if (w !== undefined && Math.abs(off - w) > w * 0.35) continue
     if (w === undefined && off > reach * 2) continue

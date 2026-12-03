@@ -12,9 +12,10 @@
 import { CAVEAT_LINE } from '../legal/caveat'
 import { areaById, TAB_PARTS } from '../nav/menu'
 import type { Component } from './buildup'
-import type { CostLine, Estimate } from './estimate'
+import { andList } from '../shell/format'
+import { CHOICE_LINES, type ChoiceDelta, type CostLine, type Estimate } from './estimate'
 import { priceUnitText } from './prices'
-import { CHOICES, FINISH_GUIDE_SOURCE, finishGuide, NOT_COUNTED, type Unit } from './rates'
+import { CHOICES, FINISH_GUIDE_SOURCE, finishGuide, NOT_COUNTED, type ChoiceGroup, type Unit } from './rates'
 
 const commas = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 
@@ -98,6 +99,41 @@ const pct = (x: number) => `${Number((x * 100).toFixed(1))}%`
 
 /** The finish picked, as the choices name it: "Mid". */
 export const finishName = (e: Pick<Estimate, 'finish'>) => CHOICES.finish.options.find(o => o.id === e.finish)?.label ?? 'Mid'
+
+/** A line by the first words of its name, short enough to list in a sentence: "wall frames", "linings". */
+const lineName = (l: CostLine) => {
+  const n = l.label.split(/,|:| and /)[0]
+  return n.charAt(0).toLowerCase() + n.slice(1)
+}
+
+/**
+ * The end of the note under a material choice: the lines an option changes besides the ones the
+ * choice prices ("Double brick also changes the wall frames and the linings."), and
+ * whether what a change moves is quoted, from the lines choiceDeltas finds each option moves.
+ */
+export function choiceMovesText(g: ChoiceGroup, e: Estimate, deltas: Record<string, ChoiceDelta>): string {
+  const own = CHOICE_LINES[g]
+  const others = CHOICES[g].options.filter(o => deltas[o.id]?.lines.length)
+  // Options that change the same other lines are named together.
+  const also = new Map<string, { options: string[]; lines: CostLine[] }>()
+  for (const o of others) {
+    const lines = e.lines.filter(l => !own.includes(l.id) && deltas[o.id].lines.includes(l.id))
+    if (!lines.length) continue
+    const key = lines.map(l => l.id).join()
+    const had = also.get(key)
+    if (had) had.options.push(o.label)
+    else also.set(key, { options: [o.label], lines })
+  }
+  const all = CHOICES[g].options.length - 1
+  const words = [...also.values()].map(a => {
+    const who = a.options.length === all && all > 1 ? 'The other options also change' : `${andList(a.options)} also ${a.options.length > 1 ? 'change' : 'changes'}`
+    return `${who} ${andList(a.lines.map(l => `the ${lineName(l)}`))}.`
+  })
+  const moved = e.lines.filter(l => own.includes(l.id) || others.some(o => deltas[o.id].lines.includes(l.id)))
+  const quoted = moved.filter(l => l.quote)
+  if (quoted.length) words.push(`${quoted.length === moved.length ? 'It is' : 'Part is'} quoted, so a change here doesn’t move the quote.`)
+  return words.join(' ')
+}
 
 /** The cross-check for a complete estimate, in a sentence: where it sits against the guide and what to make of it. */
 export function crossCheckText(e: Estimate): string {

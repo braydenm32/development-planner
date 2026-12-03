@@ -4,7 +4,7 @@ import { signedArea } from '../geom'
 import { analyzeLayers, buildSurvey, guessRoles } from '../survey'
 import { buildTerrain } from '../terrain'
 import { buildSiteSolid, isWatertight } from '../terrainMesh'
-import { dxf, lwpolyline, plane, planeSurvey, point, polyline3d, text } from './fixtures'
+import { dxf, insert, lwpolyline, plane, planeSurvey, point, polyline3d, text } from './fixtures'
 
 describe('parseDxf', () => {
   it('reads 3D polylines, LWPOLYLINE elevation, points and text', () => {
@@ -68,6 +68,48 @@ describe('parseDxf', () => {
       expect(roles.TIN).toBe('levels')
       expect(buildSurvey(doc, roles).levels.map(l => l.z)).toEqual([45, 46, 47, 48])
     }
+  })
+
+  describe('entities mirrored in CAD (an extrusion direction other than straight up)', () => {
+    const down = [210, 0, 220, 0, 230, -1]
+    const read = (...ents: (string | number)[][]) => parseDxf(dxf(ents.map(e => e.join('\n')))).entities
+
+    it('reads a mirrored polyline, circle, text and block where they are drawn', () => {
+      // Made-up: stored at easting -500123 and RL -41 in their own coordinates, which point down.
+      const [lw, circle, txt, block] = read(
+        [0, 'LWPOLYLINE', 8, 'C', 90, 2, 70, 0, 38, -41, 10, -500123, 20, 6000100, 10, -500133, 20, 6000110, ...down],
+        [0, 'CIRCLE', 8, 'TREES', 10, -500125, 20, 6000105, 30, -40, 40, 2, ...down],
+        [0, 'TEXT', 8, 'LABELS', 10, -500124, 20, 6000106, 30, -41, 40, 0.25, 1, '41.00', ...down],
+        [0, 'INSERT', 8, 'PITS', 2, 'PIT', 10, -500126, 20, 6000107, 30, -40.5, ...down],
+      )
+      expect(lw).toEqual({ kind: 'polyline', layer: 'C', points: [[500123, 6000100, 41], [500133, 6000110, 41]], closed: false })
+      expect(circle.kind === 'circle' && [circle.p, circle.r]).toEqual([[500125, 6000105, 40], 2])
+      expect(txt.kind === 'text' && txt.p).toEqual([500124, 6000106, 41])
+      expect(block.kind === 'insert' && block.p).toEqual([500126, 6000107, 40.5])
+    })
+
+    it('mirrors an arc and a 2D polyline, but not a 3D polyline or MTEXT, whose points are the drawing’s own', () => {
+      // An arc a quarter round from 0° to 90° about (-10, 5), seen from below: from (9, 5) to (10, 6) as drawn.
+      const [arc, poly2d, poly3d, mtext] = read(
+        [0, 'ARC', 8, 'A', 10, -10, 20, 5, 30, -2, 40, 1, 50, 0, 51, 90, ...down],
+        [0, 'POLYLINE', 8, 'P', 66, 1, 10, 0, 20, 0, 30, -7, 70, 0, ...down, 0, 'VERTEX', 8, 'P', 10, -1, 20, 2, 0, 'VERTEX', 8, 'P', 10, -3, 20, 4, 0, 'SEQEND'],
+        [0, 'POLYLINE', 8, 'P', 66, 1, 10, 0, 20, 0, 30, 0, 70, 8, ...down, 0, 'VERTEX', 8, 'P', 10, -1, 20, 2, 30, 5, 70, 32, 0, 'VERTEX', 8, 'P', 10, -3, 20, 4, 30, 6, 70, 32, 0, 'SEQEND'],
+        [0, 'MTEXT', 8, 'LABELS', 10, 3, 20, 4, 30, 0, 40, 0.25, 1, 'TREE', ...down],
+      )
+      const ends = (e: typeof arc) => (e.kind === 'polyline' ? [e.points[0], e.points[e.points.length - 1]].map(p => p.map(v => Math.round(v * 1e9) / 1e9 || 0)) : null)
+      expect(ends(arc)).toEqual([[9, 5, 2], [10, 6, 2]])
+      expect(poly2d.kind === 'polyline' && poly2d.points).toEqual([[1, 2, 7], [3, 4, 7]])
+      expect(poly3d.kind === 'polyline' && poly3d.points).toEqual([[-1, 2, 5], [-3, 4, 6]])
+      expect(mtext.kind === 'text' && mtext.p).toEqual([3, 4, 0])
+    })
+
+    it('turns one on its side by the arbitrary axis rule, and reads one pointing straight up as before', () => {
+      // Pointing east (1, 0, 0): its own x runs north, y up and z east.
+      const [side] = read([0, 'CIRCLE', 8, 'C', 10, 2, 20, 3, 30, 4, 40, 1, 210, 1, 220, 0, 230, 0])
+      expect(side.kind === 'circle' && side.p.map(v => Math.round(v * 1e9) / 1e9)).toEqual([4, 2, 3])
+      const lw = [0, 'LWPOLYLINE', 8, 'C', 90, 2, 70, 0, 38, 41, 10, 500123, 20, 6000100, 10, 500133, 20, 6000110]
+      expect(read([...lw, 210, 0, 220, 0, 230, 1])).toEqual(read(lw))
+    })
   })
 
   describe('curved sides (a vertex bulge)', () => {
@@ -143,6 +185,75 @@ describe('survey warnings', () => {
     }
     expect(read(41.1)).toEqual([])
     expect(read(0)).toEqual(['1 spot level(s) have an RL of 0, so they may be missing their heights.'])
+  })
+})
+
+describe('spot levels drawn as blocks', () => {
+  // A made-up 30 x 20 m lot with no contours.
+  const lot = lwpolyline('LOT_BOUNDARY', [[1000, 1000], [1030, 1000], [1030, 1020], [1000, 1020], [1000, 1000]])
+  const spots: [number, number, number][] = [
+    [1005, 1005, 41.2],
+    [1025, 1005, 41.6],
+    [1025, 1015, 42.4],
+    [1005, 1015, 42.0],
+  ]
+
+  it('are guessed as spot levels and shape the ground at their heights', () => {
+    // Before, the layer was guessed 'ignore', and set to spot levels by hand still gave "No contours or spot levels found".
+    const doc = parseDxf(dxf([lot, ...spots.map(p => insert('SPOT_LEVELS', 'SPOT', p, { RL: String(p[2]) }))]))
+    const roles = guessRoles(analyzeLayers(doc))
+    expect(roles).toEqual({ LOT_BOUNDARY: 'boundary', SPOT_LEVELS: 'levels' })
+    const survey = buildSurvey(doc, roles)
+    expect(survey.levels.map(p => [p.x + survey.origin[0], p.y + survey.origin[1], p.z])).toEqual(spots)
+    expect(survey.warnings).toEqual([])
+  })
+
+  it('take a block at RL 0 from its RL, LEVEL, ELEV or HEIGHT attribute, and leave one with none out with a warning', () => {
+    const doc = parseDxf(
+      dxf([
+        lot,
+        insert('SPOT_LEVELS', 'SPOT', [1005, 1005, 0], { RL: '41.20' }),
+        insert('SPOT_LEVELS', 'SPOT', [1025, 1005, 0], { NO: '7', LEVEL: 'RL 41.6' }),
+        insert('SPOT_LEVELS', 'SPOT', [1025, 1015, 0], { ELEV: '42.4m' }),
+        insert('SPOT_LEVELS', 'SPOT', [1005, 1015, 42]),
+        // No level: left out rather than pulling the ground to RL 0.
+        insert('SPOT_LEVELS', 'SPOT', [1015, 1010, 0]),
+        insert('SPOT_LEVELS', 'SPOT', [1016, 1010, 0], { RL: '41,90' }),
+        // Reference points drawn as blocks are kept for display too.
+        insert('CHECK_SPOTS', 'X', [1010, 1010, 41.7]),
+      ]),
+    )
+    const roles = guessRoles(analyzeLayers(doc))
+    expect(roles).toEqual({ CHECK_SPOTS: 'reference', LOT_BOUNDARY: 'boundary', SPOT_LEVELS: 'levels' })
+    const survey = buildSurvey(doc, roles)
+    expect(survey.levels.map(p => p.z)).toEqual([41.2, 41.6, 42.4, 42])
+    expect(survey.reference.map(p => p.z)).toEqual([41.7])
+    expect(survey.warnings).toEqual(['2 spot level(s) have an RL of 0, so they may be missing their heights.'])
+  })
+
+  it('are guessed only where the name says so or most blocks sit at a height, so plain symbols stay ignored', () => {
+    const layer = (name: string, zs: number[], label = false) => [
+      ...zs.map((z, k) => insert(name, 'SYM', [1005 + k, 1005, z])),
+      ...(label ? [text(name, [1005, 1006, 0], '41.20')] : []),
+    ]
+    const doc = parseDxf(
+      dxf([
+        lot,
+        ...layer('SYMBOLS', [0, 0, 0, 41.2]),
+        ...layer('SURVEY_MARKS', [41.2, 41.3, 0]),
+        ...layer('RL', [0, 0], true),
+        ...layer('SPOT_HEIGHTS', [0], true),
+        ...layer('PITS', [41.2, 41.3]),
+      ]),
+    )
+    expect(guessRoles(analyzeLayers(doc))).toEqual({
+      LOT_BOUNDARY: 'boundary',
+      PITS: 'service-stormwater',
+      RL: 'levels',
+      SPOT_HEIGHTS: 'levels',
+      SURVEY_MARKS: 'levels',
+      SYMBOLS: 'ignore',
+    })
   })
 })
 

@@ -17,6 +17,7 @@ import { sectionName } from '../sections/lines'
 import { usePlan } from '../plan/store'
 import { Num, Select } from './fields'
 import { printReady, save3mf, savePlansPdf, saveProjectFile, saveStls, toastDownloaded, type DownloadProps, type PdfInput, type PrintState } from './printFiles'
+import { andList } from '../shell/format'
 
 export type { PrintState }
 
@@ -221,7 +222,7 @@ export function PrintDownloads(p: DownloadProps) {
   )
 }
 
-export function Download3mfButton(p: DownloadProps) {
+function Download3mfButton(p: DownloadProps) {
   return (
     <button className="secondary" disabled={!printReady(p.print)} onClick={() => save3mf(p)}>
       Download 3MF
@@ -229,7 +230,7 @@ export function Download3mfButton(p: DownloadProps) {
   )
 }
 
-export function DownloadStlsButton(p: DownloadProps) {
+function DownloadStlsButton(p: DownloadProps) {
   return (
     <button className="secondary" disabled={!printReady(p.print)} onClick={() => saveStls(p)}>
       Download STLs
@@ -311,7 +312,7 @@ function useFloorScaleFit(p: FloorScaleInput) {
 function cutOffSheets(names: string[]): string {
   const floors = names.filter(n => n !== 'roof')
   const parts = []
-  if (floors.length) parts.push(`the ${floors.length === 1 ? floors[0] : `${floors.slice(0, -1).join(', ')} and ${floors[floors.length - 1]}`} plan${floors.length === 1 ? '' : 's'}`)
+  if (floors.length) parts.push(`the ${andList(floors)} plan${floors.length === 1 ? '' : 's'}`)
   if (names.includes('roof')) parts.push('the roof plan')
   return parts.join(' and ')
 }
@@ -320,7 +321,7 @@ function cutOffSheets(names: string[]): string {
  * Under the plan set's buttons: a picked scale that would cut a plan off says which, and what Auto
  * prints at. It sits below Download, so the button doesn't move when it shows.
  */
-export function FloorScaleNote(p: FloorScaleInput) {
+function FloorScaleNote(p: FloorScaleInput) {
   const { picked, auto, cut } = useFloorScaleFit(p)
   if (picked === 'auto' || !cut.length) return null
   return (
@@ -363,7 +364,7 @@ export function PlansCaveat() {
 }
 
 /** The pages of the plan set, each with a switch to leave it out; `furniture` adds its own switches under them. */
-export function PdfPages(p: Pick<PdfInput, 'plan' | 'survey' | 'leaveOut'> & { onLeaveOut: (keys: string[]) => void; furniture: ReactNode }) {
+export function PdfPages(p: Pick<PdfInput, 'plan' | 'survey' | 'terrain' | 'leaveOut'> & { onLeaveOut: (keys: string[]) => void; furniture: ReactNode }) {
   const leaveOut = p.leaveOut ?? []
   const pages = useMemo(() => planPages(p.plan), [p.plan])
   const tick = (key: string, on: boolean) => p.onLeaveOut(on ? leaveOut.filter(k => k !== key) : [...leaveOut, key])
@@ -371,7 +372,7 @@ export function PdfPages(p: Pick<PdfInput, 'plan' | 'survey' | 'leaveOut'> & { o
   // one click keeps it as Section A–A, which the PDF then draws.
   const hasHouse = pages.some(x => x.key === 'elevation' && x.drawn)
   const useStripSection = () => {
-    const line = keepStripSection(p.survey, projectsNow().opened?.id ?? null)
+    const line = keepStripSection(p.survey, p.terrain, projectsNow().opened?.id ?? null)
     if (!line) return
     const after = usePlan.getState().plan
     showToast({
@@ -426,7 +427,7 @@ export function PdfPlans(p: PdfInput & { onLeaveOut: (keys: string[]) => void; o
   return (
     <>
       <PlansCaveat />
-      <PdfPages plan={p.plan} survey={p.survey} leaveOut={p.leaveOut} onLeaveOut={p.onLeaveOut} furniture={p.furniture} />
+      <PdfPages plan={p.plan} survey={p.survey} terrain={p.terrain} leaveOut={p.leaveOut} onLeaveOut={p.onLeaveOut} furniture={p.furniture} />
       <div className="pdf-go">
         <label className="pdf-paper">
           <span>Paper</span>

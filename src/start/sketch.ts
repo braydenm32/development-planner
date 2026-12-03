@@ -49,7 +49,7 @@ export const ROUGH_SIZE = { width: 20, depth: 40 }
 const CORNER = { e: 1000, n: 1000 }
 const LIMITS = { min: 5, max: 500, fall: 30 }
 
-export const SKETCH_LAYERS: Record<string, LayerRole> = {
+const SKETCH_LAYERS: Record<string, LayerRole> = {
   SKETCH_BOUNDARY: 'boundary',
   SKETCH_LEVELS: 'levels',
   SKETCH_CONTOURS: 'contour',

@@ -1,4 +1,4 @@
-import { pointInPolygon, type Vec2 } from './geom'
+import { pointInPolygon, segmentDistance, type Vec2 } from './geom'
 import { Heightfield } from './terrain'
 
 /**
@@ -351,14 +351,6 @@ function stepDistance(mask: Uint8Array, nx: number, ny: number, blocked: Uint8Ar
   return dist
 }
 
-function distToSegment(p: Vec2, a: Vec2, b: Vec2): number {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const l2 = dx * dx + dy * dy
-  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
-}
-
 const masks = new WeakMap<Heightfield, { boundary: Vec2[]; inside: Uint8Array; edgeNear: Int16Array }>()
 
 /** Which grid nodes are on the site, and which boundary edge each one near the boundary is next to. */
@@ -377,7 +369,7 @@ function siteMask(natural: Heightfield, boundary: Vec2[]): { inside: Uint8Array;
       let best = -1
       let bestD = cell * 1.5
       boundary.forEach((a, e) => {
-        const d = distToSegment(p, a, boundary[(e + 1) % boundary.length])
+        const d = segmentDistance(p, a, boundary[(e + 1) % boundary.length])
         if (d < bestD) {
           bestD = d
           best = e
@@ -546,7 +538,7 @@ const SLIVER_SHARE = 0.2
  * never across a wall), and of the pieces that were one before, every piece but the largest goes
  * if it's narrow (nothing in it more than SLIVER from its edge) or small beside the largest.
  */
-export function trimAtBarriers(mask: Uint8Array, nx: number, ny: number, blocked: Uint8Array, cell: number): void {
+function trimAtBarriers(mask: Uint8Array, nx: number, ny: number, blocked: Uint8Array, cell: number): void {
   const total = nx * ny
   // Each node's piece, with and without the walls.
   const label = (walls: boolean): Int32Array => {

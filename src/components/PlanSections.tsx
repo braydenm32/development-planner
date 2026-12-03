@@ -82,7 +82,7 @@ import { LandSelection, LandToolOptions } from '../landscape/LandscapePanel'
 import { isLandTool } from '../landscape/model'
 import { GlassDoorField, OpeningKindField, ToolOpeningKind } from './OpeningKind'
 import { rememberOpening } from './openingMemory'
-import { openingStyle, slidesInWall } from '../plan/openingStyles'
+import { openingStyle, setOpeningKind, slidesInWall } from '../plan/openingStyles'
 import { RetainingWallPanel } from './RetainingWallPanel'
 import { OnRetainingNote } from './HouseOnTop'
 import { WallsHere } from './WallsHere'
@@ -99,6 +99,7 @@ import { coveredRoofWords, moveRoofUp, roofCoveredBy, roofEavesRL, wallTopRL } f
 import { forTouch } from '../phone/words'
 import { WalkFromHere } from '../walk/WalkPanel'
 import { WallFinishField } from '../finishes/WallFinishField'
+import { mm } from '../shell/format'
 
 const ROOF_TYPES: { id: RoofType; label: string }[] = [
   { id: 'hip', label: 'Hip' },
@@ -122,8 +123,6 @@ const MAX_OVERHANG = 5
 const MAX_STAIR_WIDTH = 3
 const MAX_GOING = 0.6
 const MAX_STAIR_RISE = 20
-
-const mm = (m: number) => Math.round(m * 1000)
 
 /** The stair panel's "Goes up to" choice for a top typed in by hand, not joined to a level. */
 const CUSTOM_TOP = '__custom'
@@ -238,7 +237,7 @@ const AREA_NOTES: Record<AreaKind, string> = {
   garden: 'An outline on the ground for a lawn or garden bed. It leaves the ground as it is, until you pick Level this area on its card.',
 }
 
-export function AreaOptions() {
+function AreaOptions() {
   const areaDefault = usePlan(s => s.areaDefault)
   const st = usePlan.getState()
   return (
@@ -522,7 +521,8 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         )}
         <label className="num">
           <span>Type</span>
-          <select value={o.kind} onChange={e => set({ kind: e.target.value as OpeningKind, sill: e.target.value === 'window' ? Math.max(o.sill, 0.9) : 0 })}>
+          {/* A door made a window takes a window's size while it's still a door's usual one, and its head stays under the wall. */}
+          <select value={o.kind} onChange={e => st.commit(p => setOpeningKind(p, o.id, e.target.value as OpeningKind, usePlan.getState().openingDefaults, high))}>
             <option value="door">Door</option>
             <option value="garage">Garage door</option>
             <option value="window">Window</option>
@@ -879,7 +879,7 @@ function endName(plan: Plan, w: Wall, end: WallEnd): string {
   const dy = to[1] - from[1]
   const e = dx * Math.cos(t) - dy * Math.sin(t)
   const n = dx * Math.sin(t) + dy * Math.cos(t)
-  const name = bearingName(((Math.atan2(e, n) * 180) / Math.PI + 360) % 360)
+  const name = bearingName((Math.atan2(e, n) * 180) / Math.PI)
   return `${name[0].toUpperCase()}${name.slice(1)} end`
 }
 

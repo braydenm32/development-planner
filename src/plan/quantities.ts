@@ -8,11 +8,10 @@
 import type { EarthworksResult } from '../lib/earthworks'
 import type { LandQuantities } from '../landscape/calc'
 import type { Takeoffs } from '../costs/takeoff'
-import { centroidOf, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
+import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { levelBuildsAs, roomFloorType, type FloorTypeId } from './floorTypes'
-import { faceAround, levelsBeside, offsetPolygon, planarFaces, type Face } from './geometry'
-import { levelSummaries } from './keyNumbers'
-import { AREA_STEP } from './areaLevel'
+import { faceAround, islandFaces, islandsArea, levelsBeside, offsetPolygon, planarFaces, type Face } from './geometry'
+import { levelSummaries, slabIsFloorOf, type LevelSummary } from './keyNumbers'
 import { areaKind, areaTopRL, floorRL, isRetaining, levelById, toSite, type AreaKind, type Opening, type Plan, type Roof, type Wall } from './model'
 import type { Heightfield } from '../lib/terrain'
 import type { RetainingProfile } from './retaining'
@@ -27,7 +26,8 @@ import { openingStyle, stackerPanels } from './openingStyles'
 
 /** Outside glass sliders and bifolds are priced by their area with the stackers, not as a hinged door (pricing check, Nov 2026). */
 const GLASS_PANEL_DOORS = ['sliding', 'bifold']
-import { insideEdgeMid, roofCoveredBy, wallTopAt } from './roofline'
+import { ceilingRL, insideEdgeMid, roofCoveredBy, wallTopAt } from './roofline'
+import { andList } from '../shell/format'
 
 // A room's kind (wet rooms, garages) is its type's, or for a room with none its name's: src/plan/roomTypes.ts.
 export { isGarageRoom, WET_ROOMS, wetRoomOf, type WetRoom }
@@ -36,7 +36,7 @@ export { isGarageRoom, WET_ROOMS, wetRoomOf, type WetRoom }
  * Outside walls this thick or more are masonry (the Wall tool's "External (masonry, 300 mm)"):
  * priced as masonry whatever Materials picks for the rest of the house (m).
  */
-export const MASONRY_MIN_THICKNESS = 0.295
+const MASONRY_MIN_THICKNESS = 0.295
 
 /** An outside wall drawn as masonry. */
 export const isMasonryWall = (w: Pick<Wall, 'kind' | 'thickness'>) => w.kind === 'external' && w.thickness >= MASONRY_MIN_THICKNESS
@@ -83,16 +83,16 @@ export interface DesignQuantities {
    * under, `areas` the slab areas' own names.
    */
   slabUnder: Counted & { names: string[]; areas: string[] }
-  /** Rooms with a floor finish: every enclosed room except garages and carports (room areas, inside the walls). */
+  /** Rooms with a floor finish: every enclosed room except garages, carports and courtyards (room areas, inside the walls). */
   finishes: Counted
   /**
-   * Spaces the walls enclose with no room in them yet (their areas, inside the walls): they have a
-   * floor to finish all the same. Missing in quantities made before it was counted.
+   * Spaces the walls enclose with no room in them yet, bar courtyards (their areas, inside the walls):
+   * they have a floor to finish all the same. Missing in quantities made before it was counted.
    */
   unroomed?: Counted
   /** Rooms with a fit-out of their own, by kind, with their names. */
   wet: Record<WetRoom, Counted & { names: string[] }>
-  /** The outside walls: the outline's perimeter times each level's height, less the openings in them (m, m²). */
+  /** The outside walls: the outline's perimeter and its courtyards' times each level's height, less the openings in them (m, m²). */
   walls: {
     perimeter: number
     gross: number
@@ -178,10 +178,11 @@ export function openingArea(o: Pick<Opening, 'width' | 'height' | 'sill'>, wallH
   return o.width * Math.max(0, Math.min(o.height, wallHeight - o.sill))
 }
 
-/** The ids of the walls on a level's outside: those along the outer faces of its walls. */
+/** The ids of the walls on a level's outside: those along the outer faces of its walls, bar a group standing free in a room (islandFaces). */
 function outsideWallIds(faces: Face[]): Set<string> {
   const out = new Set<string>()
-  for (const f of faces) if (f.area < 0) for (const w of f.walls) out.add(w)
+  const islands = islandFaces(faces)
+  for (const f of faces) if (f.area < 0 && !islands.has(f)) for (const w of f.walls) out.add(w)
   return out
 }
 
@@ -190,9 +191,11 @@ const SHARED_PROBE = 0.02
 
 /**
  * How much of an outline's edge p→q is outside wall, when other parts of the house stand beside
- * this level: its length that shows at all, and its area. `coverAt` gives the RL the part of the
- * house against a spot rises to (read just past the edge and just inside it), or -Infinity where
- * there is none; the wall is outside only above that.
+ * this level or under it: its length that shows at all, and its area. `coverAt` gives the RL the
+ * part of the house against a spot rises to (read just past the edge and just inside it), or
+ * -Infinity where there is none; the wall is outside only above that. `bandAt` gives how far below
+ * the floor the face runs at a spot (the band where it stands on the storey below), from the spot
+ * and the way out.
  */
 function outsideRun(
   p: Vec2,
@@ -203,6 +206,7 @@ function outsideRun(
   coverAt: (out: Vec2, inn: Vec2) => number,
   /** Where along the edge to add up apart (`part`): the masonry walls. */
   apart?: (at: Vec2) => boolean,
+  bandAt?: (at: Vec2, out: Vec2) => number,
 ): { length: number; area: number; part: number } {
   const len = Math.hypot(q[0] - p[0], q[1] - p[1])
   const d: Vec2 = [(q[0] - p[0]) / len, (q[1] - p[1]) / len]
@@ -217,7 +221,8 @@ function outsideRun(
     const t = (k + 0.5) * each
     const m: Vec2 = [p[0] + d[0] * t, p[1] + d[1] * t]
     const cover = coverAt([m[0] + n[0] * 0.05, m[1] + n[1] * 0.05], [m[0] - n[0] * 0.05, m[1] - n[1] * 0.05])
-    const shows = Math.max(0, Math.min(high, floor + high - cover))
+    const band = bandAt?.(m, n) ?? 0
+    const shows = Math.max(0, Math.min(high + band, floor + high - cover))
     if (shows > 0.01) length += each
     area += each * shows
     if (shows > 0 && apart?.(m)) part += each * shows
@@ -251,6 +256,12 @@ function wallOnOutline(walls: Wall[], m: Vec2): Wall | null {
   return best
 }
 
+/**
+ * How far out from an upper storey's face the storey below is looked for (m): a face standing back
+ * less than this from the one below stands on that storey's walls, with no roof between.
+ */
+const FLUSH_PROBE = 0.3
+
 /** How far out from a wall's face an opening's sides are read (m). */
 const OPENING_PROBE = 0.05
 
@@ -272,28 +283,6 @@ function openingOutside(o: Pick<Opening, 'offset' | 'width'>, w: Pick<Wall, 'a' 
     if (open([m[0] + n[0] * off, m[1] + n[1] * off]) || open([m[0] - n[0] * off, m[1] - n[1] * off])) return true
   }
   return false
-}
-
-/**
- * A level's courtyards: spaces its walls close in all round that are outside all the same, with
- * an outdoor area drawn in them (a lawn, a slab, a deck) and no room, or a room called a courtyard.
- */
-function courtyards(plan: Plan, levelId: string, faces: Face[], claimed: Set<string>): Face[] {
-  const out = new Set<Face>()
-  const roomed = new Set<Face>()
-  for (const r of plan.rooms) {
-    if (r.level !== levelId) continue
-    const f = faceAround(r.at, faces)
-    if (!f) continue
-    if (/courtyard/i.test(r.name)) out.add(f)
-    else roomed.add(f)
-  }
-  for (const a of plan.areas) {
-    if (claimed.has(a.id) || a.pts.length < 3 || (a.level !== levelId && !a.site) || areaKind(a) === 'driveway') continue
-    const f = faceAround(centroidOf(a.pts), faces)
-    if (f && !roomed.has(f)) out.add(f)
-  }
-  return [...out].filter(f => !roomed.has(f))
 }
 
 /** Is this wall between two parts of the house: this level's floor on one side, a level beside it on the other? */
@@ -325,15 +314,16 @@ const SLAB_LEVEL_SHARE = 0.8
  * from their level's take their outline to the outside of their walls (as the earthworks leave the
  * ground natural under piers); the rest of the floor area is the level's own type.
  */
-function groundParts(plan: Plan, levelId: string, gross: number): { type: FloorTypeId; area: number }[] {
+function groundParts(plan: Plan, s: LevelSummary): { type: FloorTypeId; area: number }[] {
+  const levelId = s.level.id
   const own = levelBuildsAs(plan, levelId)
   if (own === 'framed') return []
   const levelType: FloorTypeId = own
   const faces = planarFaces(plan.walls.filter(w => w.level === levelId))
   const seen = new Set<Face>()
   const other = new Map<FloorTypeId, number>()
-  for (const r of plan.rooms) {
-    if (r.level !== levelId) continue
+  // A courtyard has no floor (and is off the level's area already).
+  for (const { room: r } of s.rooms.filter(x => !x.courtyard)) {
     const t = roomFloorType(plan, r)
     if (t === 'framed' || t === levelType) continue
     const f = faceAround(r.at, faces)
@@ -343,20 +333,20 @@ function groundParts(plan: Plan, levelId: string, gross: number): { type: FloorT
       f.pts,
       f.thickness.map(th => -th / 2),
     )
-    other.set(t, (other.get(t) ?? 0) + Math.abs(signedArea(ring)))
+    other.set(t, (other.get(t) ?? 0) + Math.abs(signedArea(ring)) - islandsArea(f, faces))
   }
-  const rest = Math.max(0, gross - [...other.values()].reduce((a, b) => a + b, 0))
+  const rest = Math.max(0, s.gross.area - [...other.values()].reduce((a, b) => a + b, 0))
   return [{ type: levelType, area: rest }, ...[...other].map(([type, area]) => ({ type, area }))].filter(p => p.area > 1e-9)
 }
 
 /** The floors built on the ground, their parts added up by type. */
 function groundFloors(plan: Plan, levels: ReturnType<typeof levelSummaries>): NonNullable<DesignQuantities['ground']> {
   const byType = new Map<FloorTypeId, number>()
-  for (const s of levels) for (const p of groundParts(plan, s.level.id, s.gross.area)) byType.set(p.type, (byType.get(p.type) ?? 0) + p.area)
+  for (const s of levels) for (const p of groundParts(plan, s)) byType.set(p.type, (byType.get(p.type) ?? 0) + p.area)
   const names = levels.map(s => s.level.name)
   return {
     level: levels[0].level.id,
-    name: names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0],
+    name: andList(names),
     area: levels.reduce((t, s) => t + s.gross.area, 0),
     parts: [...byType].map(([type, area]) => ({ type, area })),
   }
@@ -366,7 +356,7 @@ function groundFloors(plan: Plan, levels: ReturnType<typeof levelSummaries>): No
 export const BALUSTRADE_OVER = 1
 
 /** Steps between floor levels smaller than this aren't priced as a wall (m). */
-export const STEP_WALL_LEAST = 0.2
+const STEP_WALL_LEAST = 0.2
 
 /** A retaining wall this close to the step between two levels (beyond its own half thickness) is drawn along it (m). */
 const STEP_WALL_NEAR = 0.5
@@ -517,10 +507,7 @@ export function designQuantities(
   for (const s of uppers) {
     let covered = 0
     for (const a of plan.areas) {
-      if (areaKind(a) !== 'slab' || claimed.has(a.id) || a.pts.length < 3) continue
-      const c = centroidOf(a.pts)
-      if (!s.gross.outlines.some(o => pointInPolygon(c[0], c[1], o))) continue
-      if (Math.abs(areaTopRL(plan, a) - floorRL(plan, s.level.id)) > AREA_STEP + 1e-6) continue
+      if (claimed.has(a.id) || !slabIsFloorOf(plan, a, s.level.id, s.gross.outlines)) continue
       claimed.add(a.id)
       covered += Math.abs(signedArea(a.pts))
       slabUnder.count++
@@ -548,7 +535,8 @@ export function designQuantities(
     for (const r of s.rooms) {
       // A second label in a space already named adds no floor.
       if (r.area === null || r.sameAs) continue
-      if (!roomIsGarage(r.room)) {
+      // A courtyard is outside: no floor finish.
+      if (!roomIsGarage(r.room) && !r.courtyard) {
         finishes.count++
         finishes.area += r.area
         finishes.ids.push(r.room.id)
@@ -567,7 +555,7 @@ export function designQuantities(
   const unroomed = counted()
   for (const s of summaries) {
     const faces = planarFaces(plan.walls.filter(w => w.level === s.level.id))
-    const taken = new Set(s.rooms.map(r => faceAround(r.room.at, faces)))
+    const taken = new Set([...s.rooms.map(r => faceAround(r.room.at, faces)), ...s.courtyards.map(c => c.face)])
     for (const f of faces) {
       if (f.area <= 0 || taken.has(f)) continue
       const inner = offsetPolygon(
@@ -575,7 +563,7 @@ export function designQuantities(
         f.thickness.map(t => t / 2),
       )
       unroomed.count++
-      unroomed.area += Math.abs(signedArea(inner))
+      unroomed.area += Math.abs(signedArea(inner)) - islandsArea(f, faces)
     }
   }
 
@@ -631,30 +619,52 @@ export function designQuantities(
       return true
     }
     // Each face to its own top: up to a roof whose eaves sit above the ceiling, else the ceiling.
+    // The outline's, and each courtyard's, whose outside is inside its ring: `ccw` says the outside
+    // is to the right of the ring (outsideRun), `into` how far in from the ring the house is.
     const floor = floorRL(plan, s.level.id)
-    for (const ring of s.gross.outlines) {
-      const ccw = signedArea(ring) > 0
+    // Down from the floor, the band between it and the ceiling of the storey below (the floor's
+    // structure) is this storey's face too where that face is flush with the one below, or overhangs
+    // it: the cladding runs on through. Where it stands back over the storey below, that storey's roof
+    // is in front of it. Not against a level beside this one (a split level), nor under the lowest floor.
+    const beside = new Set(levelsBeside(plan, s.level.id).map(l => l.id))
+    const under = summaries
+      .filter(o => o.level.elevation < s.level.elevation && !beside.has(o.level.id) && o.gross.area > 0)
+      .map(o => ({ top: ceilingRL(plan, o.level.id), has: (x: Vec2) => o.gross.outlines.some(r => pointInPolygon(x[0], x[1], r)) && !o.courtyards.some(c => pointInPolygon(x[0], x[1], c.ring)) }))
+    const bandAt = under.length
+      ? (m: Vec2, n: Vec2) => {
+          if (under.some(u => u.has([m[0] + n[0] * FLUSH_PROBE, m[1] + n[1] * FLUSH_PROBE]))) return 0
+          // Down to the ceiling of the storey it stands on there, or (overhanging) of the highest below.
+          const on = under.filter(u => u.has([m[0] - n[0] * 0.05, m[1] - n[1] * 0.05]))
+          return Math.max(0, floor - Math.max(...(on.length ? on : under).map(u => u.top)))
+        }
+      : undefined
+    const cover = others.length ? coverAt : () => -Infinity
+    const rings = [
+      ...s.gross.outlines.map(ring => ({ ring, ccw: signedArea(ring) > 0, into: 0.05 })),
+      ...s.courtyards.map(c => ({ ring: c.ring, ccw: signedArea(c.ring) < 0, into: -0.05 })),
+    ]
+    for (const { ring, ccw, into } of rings) {
       for (let i = 0; i < ring.length; i++) {
         const p = ring[i]
         const q = ring[(i + 1) % ring.length]
         const len = Math.hypot(q[0] - p[0], q[1] - p[1])
-        const high = wallTopAt(plan, s.level.id, insideEdgeMid(ring, i)) - floor
-        if (!others.length || len < 1e-9) {
+        const high = wallTopAt(plan, s.level.id, insideEdgeMid(ring, i, into)) - floor
+        if ((!others.length && !bandAt) || len < 1e-9) {
           walls.perimeter += len
           walls.gross += len * high
           if (masonryOn && len >= 1e-9) masonry.gross += outsideRun(p, q, ccw, high, floor, () => -Infinity, onMasonry).part
           if (blockOn && len >= 1e-9) block.gross += outsideRun(p, q, ccw, high, floor, () => -Infinity, onBlock).part
           continue
         }
-        const open = outsideRun(p, q, ccw, high, floor, coverAt, masonryOn ? onMasonry : undefined)
+        const open = outsideRun(p, q, ccw, high, floor, cover, masonryOn ? onMasonry : undefined, bandAt)
         walls.perimeter += open.length
         walls.gross += open.area
         masonry.gross += open.part
-        if (blockOn) block.gross += outsideRun(p, q, ccw, high, floor, coverAt, onBlock).part
+        if (blockOn) block.gross += outsideRun(p, q, ccw, high, floor, cover, onBlock, bandAt).part
       }
     }
-    const faces = planarFaces(levelWalls)
-    const outside = outsideWallIds(faces)
+    const outside = outsideWallIds(planarFaces(levelWalls))
+    for (const c of s.courtyards) for (const w of c.face.walls) outside.add(w)
     const outer = new Set(outside)
     if (others.length) {
       const own = (p: Vec2) => s.gross.outlines.some(r => pointInPolygon(p[0], p[1], r))
@@ -666,8 +676,7 @@ export function designQuantities(
     // outside this level's outline, or in a courtyard its walls close in, and not against a split
     // level beside it, unless it sits wholly above that level's ceiling. What other storeys over
     // or under it do makes no difference.
-    const yards = courtyards(plan, s.level.id, faces, claimed)
-    const inside = (p: Vec2) => s.gross.outlines.some(r => pointInPolygon(p[0], p[1], r)) && !yards.some(f => pointInPolygon(p[0], p[1], f.pts))
+    const inside = (p: Vec2) => s.gross.outlines.some(r => pointInPolygon(p[0], p[1], r)) && !s.courtyards.some(c => pointInPolygon(p[0], p[1], c.ring))
     for (const o of plan.openings) {
       const w = levelWalls.find(x => x.id === o.wall)
       if (!w) continue

@@ -446,7 +446,12 @@ export function Inspector({ d, readOnly = false, wide = false, elsewhere }: { d:
   const close = () => (onPlan ? usePlan.getState().select(null) : useSiteStore.getState().select(null))
   const del = readOnly ? undefined : onPlan ? (isNew ? cancelNewRetaining : () => void deleteSelected()) : () => removePickedFeature(feature!)
   const delLabel = onPlan ? (isNew && pieces > 1 ? `Delete all ${pieces} pieces` : 'Delete') : 'Remove'
-  const panel = onPlan ? <SelectionPanel plan={d.plan} survey={d.survey} terrain={d.terrain} earth={d.earth} /> : <SiteFeatureBody f={feature!} />
+  // Keyed by what is picked: a box being typed in can't carry its text over to another thing's box (panels-01).
+  const panel = onPlan ? (
+    <SelectionPanel key={`${selection!.type}:${selection!.id}`} plan={d.plan} survey={d.survey} terrain={d.terrain} earth={d.earth} />
+  ) : (
+    <SiteFeatureBody f={feature!} />
+  )
   return (
     <aside className={`float-card inspector${wide ? ' wide' : ''}${readOnly ? ' read-only' : ''}`} aria-label="Selection" tabIndex={-1} data-esc-owner>
       <div className="sheet-grab" aria-hidden="true" />

@@ -14,8 +14,6 @@ import { groundFor, keptShadowDiagram, keptSunFacts, winterDay, type ShadowDiagr
 /** How long the design must sit still before the sun is worked out again (ms). */
 const SETTLE_MS = 300
 
-export { groundFor } from './facts'
-
 /**
  * The input as it was when it last sat still; a new survey (another project) goes straight through,
  * and so does an input whose result is `ready` (a background worker has already worked it out).

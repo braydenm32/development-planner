@@ -3,7 +3,6 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  bearingWord,
   between,
   edgeNormals,
   fitDistance,
@@ -40,6 +39,7 @@ import { withStreetSide } from '../../plan/streetSide'
 import { edgeDistance, siteFrame } from '../frame'
 import { pinLabel } from '../pin'
 import { house, loadBlock } from './block'
+import { bearingName, bearingShort } from '../../lib/terrain'
 
 const frame: Frame = { target: [4, 2, -6], radius: 7, blockRadius: 25, street: 0 }
 const FOV = 45
@@ -332,17 +332,21 @@ describe('the street side', () => {
   })
 
   it('says the bearing in words', () => {
-    expect(bearingWord(0)).toBe('north')
-    expect(bearingWord(44)).toBe('north-east')
-    expect(bearingWord(-90)).toBe('west')
-    expect(bearingWord(359)).toBe('north')
+    expect(bearingName(0)).toBe('north')
+    expect(bearingName(44)).toBe('north-east')
+    expect(bearingName(-90)).toBe('west')
+    expect(bearingName(359)).toBe('north')
+    // Any angle, past a full turn or negative, as an atan2 gives it.
+    expect(bearingName(405)).toBe('north-east')
+    expect(bearingName(-170)).toBe('south')
+    expect(bearingShort(-135)).toBe('SW')
   })
 
   it('frames the house on the synthetic block, looking from its low (north) side', () => {
     const { survey, terrain } = loadBlock()
     const plan = house()
     const f = siteFrame(plan, survey, terrain, 0, 1)
-    expect(bearingWord(f.street)).toBe('north')
+    expect(bearingName(f.street)).toBe('north')
     expect(f.radius).toBeGreaterThan(5)
     expect(f.blockRadius).toBeCloseTo(25, 6)
     // The house's middle, 1.5 m above its floor.

@@ -48,6 +48,12 @@ export interface SiteData {
   features: SiteFeature[]
   /** Changes to DXF features by id. */
   edits: Record<string, FeatureEdit>
+  /**
+   * 2: the edits are by the ids DXF features have had since December 2026, from where each is
+   * (fromDxf.ts). Missing in older data, whose edits may be by the old numbered ids: those are
+   * moved to the new ones once, as the project opens (./dxfIds.ts), and this is set.
+   */
+  dxfIds?: 2
   overlays: Overlay[]
   /** Feature types hidden on the plan, in 3D and on the PDF plans. */
   hidden: FeatureType[]
@@ -194,6 +200,7 @@ export function normalizeSiteData(raw: unknown): SiteData {
     version: 1,
     features,
     edits: d.edits && typeof d.edits === 'object' ? d.edits : {},
+    ...(d.dxfIds === 2 ? { dxfIds: 2 as const } : {}),
     overlays: overlays.map(o => ({ ...o, added: Array.isArray(o.added) ? o.added : [], opacity: Number.isFinite(o.opacity) ? o.opacity : 0.6 })),
     hidden: Array.isArray(d.hidden) ? d.hidden.filter(t => FEATURE_TYPES.some(x => x.type === t)) : [],
     extraDxf: d.extraDxf && typeof d.extraDxf.fileName === 'string' ? { fileName: d.extraDxf.fileName, roles: d.extraDxf.roles ?? {} } : null,

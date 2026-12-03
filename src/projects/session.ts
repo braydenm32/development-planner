@@ -11,7 +11,7 @@ import { createLocalProjectStore, type LocalProjectStore } from './localStore'
 import { forgetProjectExtras } from './extras'
 import { createMemoryProjectStore } from './memoryStore'
 import { archiveProject, createFromProjectFile, deleteProject, duplicateProject, freeName, renameProject, restoreProject } from './ops'
-import { withWriteQueue, type QueuedProjectStore } from './queue'
+import { mergeChanges, withWriteQueue, type QueuedProjectStore } from './queue'
 import { projectNumbers, projectThumbnail, type SiteForSummary } from './summary'
 import { NotArchivedError, StaleProjectError, type MetaPatch, type ProjectChange, type ProjectMeta, type ProjectRecords, type ProjectStore } from './types'
 
@@ -33,7 +33,7 @@ export interface OpenProject {
 }
 
 /** The record that keeps the survey a Replace survey took the place of. */
-export const PREVIOUS_SURVEY = 'previous-survey'
+const PREVIOUS_SURVEY = 'previous-survey'
 
 export interface ProjectsState {
   /** Projects have been read (and any old single project moved in). */
@@ -161,14 +161,46 @@ export function saveBesidePlan(fn: (id: string) => Record<string, unknown> | nul
   besidePlan = fn
 }
 
+/** A waiting plan edit's save: the plan, the records beside it and the card's numbers. */
+function planChange(job: { id: string; plan: Plan }): ProjectChange {
+  const name = job.plan.name?.trim()
+  return { records: { plan: job.plan, ...besidePlan?.(job.id) }, meta: { ...summaryFor(job.id, job.plan), ...(name ? { name } : {}) } }
+}
+
 /** Save the plan edit that is waiting, now. */
 export function flushPlan(): Promise<void> {
   clearTimeout(timer)
   const job = pendingPlan
   pendingPlan = null
-  if (!job) return Promise.resolve()
-  const name = job.plan.name?.trim()
-  return save(job.id, { records: { plan: job.plan, ...besidePlan?.(job.id) }, meta: { ...summaryFor(job.id, job.plan), ...(name ? { name } : {}) } })
+  return job ? save(job.id, planChange(job)) : Promise.resolve()
+}
+
+/** What a record kind has waiting to be saved, taken from its wait: the project it belongs to, and the value. */
+export type Waiting<T> = { id: string; value: T } | null
+
+/** Each record kind that waits before it saves: how to take what is waiting (see registerRecordKind). */
+const waitingKinds = new Map<string, { take: () => Waiting<unknown>; touch: boolean }>()
+
+/**
+ * Every edit waiting, now: the plan's and each record kind's, taken from their waits and saved as
+ * one write to each project. A page being left runs nothing after the event, and a second save to
+ * a project would only start once the first had landed, so it would never be written.
+ */
+function saveAllWaiting() {
+  const changes = new Map<string, ProjectChange>()
+  const add = (id: string, change: ProjectChange) => {
+    const was = changes.get(id)
+    changes.set(id, was ? mergeChanges(was, change) : change)
+  }
+  clearTimeout(timer)
+  const job = pendingPlan
+  pendingPlan = null
+  if (job) add(job.id, planChange(job))
+  for (const [kind, k] of waitingKinds) {
+    const w = k.take()
+    if (w) add(w.id, { records: { [kind]: w.value }, ...(k.touch ? {} : { touch: false }) })
+  }
+  for (const [id, change] of changes) void save(id, change)
 }
 
 usePlan.subscribe((state, prev) => {
@@ -190,13 +222,15 @@ usePlan.subscribe((state, prev) => {
 /**
  * Leaving the page (closing or reloading it, or hiding its tab): a box being typed in keeps its
  * value first, as it would on losing focus (src/components/fields.tsx), so what was typed is
- * saved too; then the plan edit waiting goes now, without its 400 ms wait, with the undo history
- * beside it. Returns the box, so focus can go back to it when the tab shows again.
+ * saved too; then every edit waiting goes now, without its wait, in one write: the plan, its undo
+ * history, and each record kind's (the site features, the costs, the map). This is the only
+ * listener that saves them as the page goes. Returns the box, so focus can go back to it when
+ * the tab shows again.
  */
 export function leavePage(active: Element | null = typeof document === 'undefined' ? null : document.activeElement): HTMLElement | null {
   const box = active && textEntry(active) ? (active as HTMLElement) : null
   box?.blur()
-  void flushPlan()
+  saveAllWaiting()
   void store.flush()
   return box
 }
@@ -251,11 +285,19 @@ function loadKinds(records: ProjectRecords | null) {
 export function registerRecordKind<T>(
   kind: string,
   load: (value: T | undefined) => void,
-  /** `touch: false` for a record of choices rather than content (tool defaults, say): saving it doesn't count as an edit. */
-  opts: { touch?: boolean } = {},
+  opts: {
+    /** `touch: false` for a record of choices rather than content (tool defaults, say): saving it doesn't count as an edit. */
+    touch?: boolean
+    /**
+     * For a kind that saves a moment after edits stop: take what is waiting (and stop its wait),
+     * so leaving the page writes it in the one write with everything else. Called only then.
+     */
+    waiting?: () => Waiting<T>
+  } = {},
 ): (value: T, id?: string) => Promise<void> {
   if (['survey', 'plan', 'prefs'].includes(kind)) throw new Error(`"${kind}" is the app's own record kind.`)
   kinds.set(kind, load as (value: unknown) => void)
+  if (opts.waiting) waitingKinds.set(kind, { take: opts.waiting, touch: opts.touch !== false })
   const id = get().currentId
   if (id)
     void store.read(id, [kind]).then(
@@ -338,7 +380,7 @@ export function ensureProjects(): Promise<void> {
 // ---------------------------------------------------------------------------
 // What the app and the Projects home can do.
 
-export async function openProject(id: string): Promise<void> {
+async function openProject(id: string): Promise<void> {
   await flushPlan()
   // Cloud sync brings it up to date first, when it can (it gives up quickly offline).
   if (beforeOpen && !reloading) await beforeOpen(id).catch(() => {})
@@ -379,7 +421,7 @@ async function closeProject() {
 
 /** A new project, opened straight away. Without a survey, the start screen asks for one. */
 /** A new project, opened. Named `name` when the file or address it starts from gives one, or My house / New house. */
-export async function createProject(records: ProjectRecords = {}, name0?: string | null): Promise<ProjectMeta> {
+async function createProject(records: ProjectRecords = {}, name0?: string | null): Promise<ProjectMeta> {
   const survey = records.survey as SavedProject | undefined
   const name = await freeName(store, name0?.trim() || (get().list.length ? 'New house' : 'My house'))
   const meta = await store.create({ name, records, meta: { surveyFileName: survey?.fileName ?? null } })
@@ -390,7 +432,7 @@ export async function createProject(records: ProjectRecords = {}, name0?: string
 }
 
 /** A project file (.json) becomes a new project, opened straight away; it never overwrites one. */
-export async function openProjectFile(text: string): Promise<ProjectMeta> {
+async function openProjectFile(text: string): Promise<ProjectMeta> {
   const meta = await createFromProjectFile(store, text)
   keepSaved()
   await refresh()
@@ -412,20 +454,20 @@ export async function rename(id: string, name: string): Promise<void> {
   if (id === get().currentId && plan) usePlan.setState({ plan: { ...plan, name: name.trim() } })
 }
 
-export async function archive(id: string): Promise<void> {
+async function archive(id: string): Promise<void> {
   if (id === get().currentId) await closeProject()
   upsert(await archiveProject(store, id))
 }
 
-export async function restore(id: string): Promise<void> {
+async function restore(id: string): Promise<void> {
   upsert(await restoreProject(store, id))
 }
 
-export async function deleteForGood(id: string): Promise<void> {
+async function deleteForGood(id: string): Promise<void> {
   doomed.delete(id)
   await deleteProject(store, id)
   set({ list: get().list.filter(m => m.id !== id) })
-  // Its aerial photo, plan view and builder's plan name, kept beside the project, go too.
+  // Its aerial photo, plan view, builder's plan name and place in the first-house guide, kept beside the project, go too.
   await forgetProjectExtras(id)
 }
 
@@ -471,13 +513,13 @@ export async function swapPlan(build: (open: Plan) => { records: Record<string, 
 }
 
 /** Records of any project, for the delete review and the project-file download. */
-export const readProject = (id: string) => store.read(id)
+const readProject = (id: string) => store.read(id)
 
 /**
  * Replace the current project's survey (an import, or a layer role change). `previous`, when
  * given, is kept as the survey it replaced (null forgets it).
  */
-export function saveSurvey(survey: SavedProject, previous?: SavedProject | null): Promise<void> {
+function saveSurvey(survey: SavedProject, previous?: SavedProject | null): Promise<void> {
   const { opened } = get()
   if (!opened) return Promise.resolve()
   set({ opened: { ...opened, survey, ...(previous !== undefined ? { previousSurvey: previous } : {}) } })
@@ -487,7 +529,7 @@ export function saveSurvey(survey: SavedProject, previous?: SavedProject | null)
   })
 }
 
-export function savePrefs(patch: ProjectPrefs): Promise<void> {
+function savePrefs(patch: ProjectPrefs): Promise<void> {
   const { opened } = get()
   if (!opened) return Promise.resolve()
   const prefs = { ...opened.prefs, ...patch }

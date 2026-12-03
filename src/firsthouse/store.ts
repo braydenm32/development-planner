@@ -58,6 +58,18 @@ function save(patch: Partial<GuideState>) {
 /** Whether a saved place exists for the project, so the guide offers itself only to a new one. */
 export const guideKnown = (project: string) => project in readAll()
 
+/** A project deleted for good: its place in the guide goes too (src/projects/extras.ts). */
+export function forgetGuide(project: string) {
+  try {
+    const all = readAll()
+    if (!(project in all)) return
+    delete all[project]
+    localStorage.setItem(KEY, JSON.stringify(all))
+  } catch {
+    // Storage blocked: nothing was kept.
+  }
+}
+
 /** Open the guide at a step (the one it was left at, unless told). */
 export function openGuide(step?: number) {
   const s = useFirstHouse.getState()

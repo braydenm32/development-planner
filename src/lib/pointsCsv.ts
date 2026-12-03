@@ -36,8 +36,25 @@ export interface ColumnGuess {
 /** Coded points that draw the lot boundary, in the order they were taken. */
 const BOUNDARY_CODE = /^(bdy|boundary|bndry|lot|lotbdy|title|cadastral|prop(erty)?|pb|bdry)\d*$/i
 
-const isNum = (s: string) => s.trim() !== '' && Number.isFinite(Number(s.trim().replace(/,/g, '')))
-const num = (s: string) => Number(s.trim())
+/** Above this an RL (m) is surely misread, such as a decimal comma taken for thousands: the person is asked. */
+const MAX_RL = 5000
+
+/**
+ * A value as a number, NaN if it isn't one. With ';' between the columns a single comma inside a
+ * number is its decimal mark (45,12), as spreadsheets set to use decimal commas write it;
+ * otherwise only commas that group thousands (1,234,567.8) are allowed, and dropped.
+ */
+function toNumber(s: string, delimiter: string): number {
+  let t = s.trim()
+  if (t === '') return NaN
+  if (t.includes(',')) {
+    if (delimiter === ';' && /^[-+]?\d+,\d+$/.test(t)) t = t.replace(',', '.')
+    else if (/^[-+]?\d{1,3}(,\d{3})+(\.\d*)?$/.test(t)) t = t.replace(/,/g, '')
+    else return NaN
+  }
+  return Number(t)
+}
+const isNum = (s: string, delimiter: string) => Number.isFinite(toNumber(s, delimiter))
 /** The most columns in any row. A loop, not Math.max(...): a spread of 100,000+ rows overflows the stack. */
 const widthOf = (rows: string[][]) => rows.reduce((m, r) => Math.max(m, r.length), 0)
 
@@ -73,7 +90,7 @@ export function readTable(text: string): PointsTable {
   if (width < 3) throw new Error('Spot levels need at least three columns: easting, northing and RL.')
   // A header has words and no more than a couple of numbers.
   const first = rows[0]
-  const header = first.filter(isNum).length < 2 && first.some(c => /[a-z]/i.test(c))
+  const header = first.filter(c => isNum(c, delimiter)).length < 2 && first.some(c => /[a-z]/i.test(c))
   return { rows, header, delimiter }
 }
 
@@ -85,9 +102,9 @@ const HEADER_NAMES: [ColumnRole, RegExp][] = [
   ['code', /^(code|codes|desc|description|feature|fc|fcode|note|notes|remark|remarks|comment|label|layer)$/],
 ]
 
-function columnStats(rows: string[][], c: number) {
+function columnStats(rows: string[][], c: number, delimiter: string) {
   const vals = rows.map(r => r[c] ?? '').filter(v => v !== '')
-  const numeric = vals.filter(isNum).map(v => num(v.replace(/,/g, '')))
+  const numeric = vals.map(v => toNumber(v, delimiter)).filter(Number.isFinite)
   const isNumeric = vals.length > 0 && numeric.length >= vals.length * 0.9
   let min = Infinity
   let max = -Infinity
@@ -98,7 +115,7 @@ function columnStats(rows: string[][], c: number) {
   const ints = isNumeric && numeric.every(Number.isInteger)
   const unique = new Set(numeric).size === numeric.length
   const median = numeric.length ? [...numeric].sort((a, b) => a - b)[numeric.length >> 1] : 0
-  return { isNumeric, spread: max - min, ints, unique, median, count: vals.length }
+  return { isNumeric, max, spread: max - min, ints, unique, median, count: vals.length }
 }
 
 /** Whether text reads as rows of numbers (three or more numeric columns), as opposed to prose. */
@@ -106,7 +123,7 @@ export function looksLikePoints(text: string): boolean {
   try {
     const t = readTable(text)
     const body = t.rows.slice(t.header ? 1 : 0)
-    return body.length > 0 && Array.from({ length: widthOf(t.rows) }, (_, c) => columnStats(body, c)).filter(s => s.isNumeric).length >= 3
+    return body.length > 0 && Array.from({ length: widthOf(t.rows) }, (_, c) => columnStats(body, c, t.delimiter)).filter(s => s.isNumeric).length >= 3
   } catch {
     return false
   }
@@ -129,10 +146,10 @@ export function guessColumns(table: PointsTable): ColumnGuess {
         }
       }
     })
-    if (used.has('e') && used.has('n') && used.has('rl')) return { roles, sure: body.length > 0 && columnsAreNumbers(body, roles) }
+    if (used.has('e') && used.has('n') && used.has('rl')) return { roles, sure: body.length > 0 && columnsAreNumbers(body, roles, table.delimiter) }
   }
   // By values. Text columns: the first is a point number, a later one a code.
-  const stats = Array.from({ length: width }, (_, c) => columnStats(body, c))
+  const stats = Array.from({ length: width }, (_, c) => columnStats(body, c, table.delimiter))
   const numericCols = stats.map((s, c) => (s.isNumeric ? c : -1)).filter(c => c >= 0)
   const guess: ColumnRole[] = Array(width).fill('skip')
   let pool = numericCols.filter(c => roles[c] === 'skip' || !table.header)
@@ -177,18 +194,21 @@ export function guessColumns(table: PointsTable): ColumnGuess {
     guess[c] = role
   }
   const complete = guess.includes('e') && guess.includes('n') && guess.includes('rl')
-  return { roles: guess, sure: complete && !ambiguous && !!numericCols.length && body.length > 0 && columnsAreNumbers(body, guess) }
+  return { roles: guess, sure: complete && !ambiguous && !!numericCols.length && body.length > 0 && columnsAreNumbers(body, guess, table.delimiter) }
 }
 
-function columnsAreNumbers(body: string[][], roles: ColumnRole[]): boolean {
+/** Easting, northing and RL are columns of numbers, and the RLs are no higher than any ground is. */
+function columnsAreNumbers(body: string[][], roles: ColumnRole[], delimiter: string): boolean {
   return (['e', 'n', 'rl'] as const).every(r => {
     const c = roles.indexOf(r)
-    return c >= 0 && columnStats(body, c).isNumeric
+    if (c < 0) return false
+    const stats = columnStats(body, c, delimiter)
+    return stats.isNumeric && (r !== 'rl' || stats.max <= MAX_RL)
   })
 }
 
 /** Points and boundary from a table once each column's role is known. Throws a plain message. */
-export function pointsFromTable(table: PointsTable, roles: ColumnRole[]): SurveyPoints {
+function pointsFromTable(table: PointsTable, roles: ColumnRole[]): SurveyPoints {
   const col = (r: ColumnRole) => roles.indexOf(r)
   const [ce, cn, cz, cc] = [col('e'), col('n'), col('rl'), col('code')]
   if (ce < 0 || cn < 0 || cz < 0) throw new Error('Pick an easting, a northing and an RL column.')
@@ -199,11 +219,11 @@ export function pointsFromTable(table: PointsTable, roles: ColumnRole[]): Survey
   let skipped = 0
   for (const r of body) {
     const vals = [r[ce], r[cn], r[cz]]
-    if (!vals.every(v => v !== undefined && isNum(v))) {
+    if (!vals.every(v => v !== undefined && isNum(v, table.delimiter))) {
       skipped++
       continue
     }
-    const [e, n, z] = vals.map(v => num(v!.replace(/,/g, '')))
+    const [e, n, z] = vals.map(v => toNumber(v!, table.delimiter))
     points.push([e, n, z])
     if (cc >= 0 && BOUNDARY_CODE.test((r[cc] ?? '').trim())) ring.push([e, n])
   }
@@ -240,7 +260,7 @@ export function readPointsCsv(name: string, text: string, confirmed?: { roles: C
   // step could ever be used: say the file is the problem instead of asking.
   const body = table.rows.slice(table.header ? 1 : 0)
   const width = widthOf(table.rows)
-  const numeric = Array.from({ length: width }, (_, c) => columnStats(body, c)).filter(s => s.isNumeric).length
+  const numeric = Array.from({ length: width }, (_, c) => columnStats(body, c, table.delimiter)).filter(s => s.isNumeric).length
   if (numeric < 3) {
     const found = !body.length ? 'it has a heading row and nothing under it' : numeric === 0 ? 'none of its columns are numbers' : `only ${numeric} of its columns ${numeric === 1 ? 'is' : 'are'} numbers`
     throw new Error(`${name} has no spot levels in it: easting, northing and RL need three columns of numbers, and ${found}. Ask your surveyor for the points as a CSV (easting, northing, RL), or for a DXF.`)

@@ -27,7 +27,7 @@ export const SKETCH_PAINT: Record<SketchColour, SketchPaint> = {
 export const colourOf = (s: Pick<SketchItem, 'colour'>): SketchColour => s.colour ?? 'blue'
 
 /** What a colour is called on this plan: the name given to it, or none. */
-export const sketchName = (plan: Plan, c: SketchColour): string | undefined => plan.sketchNames?.[c]
+const sketchName = (plan: Plan, c: SketchColour): string | undefined => plan.sketchNames?.[c]
 
 /** The colours the plan's sketch lines use, in palette order. */
 export function coloursUsed(plan: Plan): SketchColour[] {

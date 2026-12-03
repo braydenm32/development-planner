@@ -7,7 +7,7 @@
 // hour later than the times shown.
 
 /** NSW local standard time (AEST) is UTC plus this many minutes. */
-export const AEST_OFFSET_MIN = 600
+const AEST_OFFSET_MIN = 600
 
 /** A calendar day; month is 1 to 12. */
 export interface SunDate {
@@ -23,8 +23,6 @@ export interface SunPosition {
   elevation: number
   /** The same without refraction, for sunrise and sunset. */
   trueElevation: number
-  /** The sun's declination (degrees). */
-  declination: number
   /** Equation of time (minutes): sundial time less mean solar time. */
   eqTime: number
 }
@@ -34,7 +32,7 @@ const DEG = 180 / Math.PI
 const mod = (a: number, n: number) => ((a % n) + n) % n
 
 /** Julian day for a moment (milliseconds since 1970 UTC). */
-export const julianDay = (utcMs: number) => utcMs / 86_400_000 + 2_440_587.5
+const julianDay = (utcMs: number) => utcMs / 86_400_000 + 2_440_587.5
 
 /** The moment (UTC milliseconds) a given AEST clock time falls on a day. `minutes` is minutes after midnight. */
 export function aestToUtc(d: SunDate, minutes: number): number {
@@ -88,7 +86,7 @@ export function sunPosition(lat: number, lon: number, utcMs: number): SunPositio
   const cosZ = Math.sin(phi) * Math.sin(decl) + Math.cos(phi) * Math.cos(decl) * Math.cos(H)
   const trueElevation = 90 - Math.acos(Math.min(1, Math.max(-1, cosZ))) * DEG
   const azimuth = mod(Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(decl) * Math.cos(phi)) * DEG + 180, 360)
-  return { azimuth, elevation: trueElevation + refraction(trueElevation), trueElevation, declination: decl * DEG, eqTime }
+  return { azimuth, elevation: trueElevation + refraction(trueElevation), trueElevation, eqTime }
 }
 
 /** Where the sun is at an AEST clock time on a day. */
@@ -103,17 +101,18 @@ export interface SunDay {
   /** AEST minutes after midnight; null when the sun doesn't rise or set that day. */
   sunrise: number | null
   sunset: number | null
-  /** When the sun is highest, and how high. */
-  noon: number
-  noonElevation: number
 }
 
-/** Sunrise, solar noon and sunset on a day, in AEST minutes after midnight. */
+/** Solar noon on a day, when the sun is highest: AEST minutes after midnight, from the equation of time at midday, refined once. */
+export function solarNoon(lat: number, lon: number, d: SunDate): number {
+  const noon = 720 - 4 * lon + AEST_OFFSET_MIN - sunAt(lat, lon, d, 720).eqTime
+  return 720 - 4 * lon + AEST_OFFSET_MIN - sunAt(lat, lon, d, noon).eqTime
+}
+
+/** Sunrise and sunset on a day, in AEST minutes after midnight: either side of solar noon. */
 export function sunDay(lat: number, lon: number, d: SunDate): SunDay {
   const elev = (m: number) => sunAt(lat, lon, d, m).trueElevation - RISE_ELEVATION
-  // Solar noon from the equation of time at midday, refined once.
-  let noon = 720 - 4 * lon + AEST_OFFSET_MIN - sunAt(lat, lon, d, 720).eqTime
-  noon = 720 - 4 * lon + AEST_OFFSET_MIN - sunAt(lat, lon, d, noon).eqTime
+  const noon = solarNoon(lat, lon, d)
   const cross = (a: number, b: number): number | null => {
     let fa = elev(a)
     const fb = elev(b)
@@ -134,8 +133,6 @@ export function sunDay(lat: number, lon: number, d: SunDate): SunDay {
   return {
     sunrise: cross(noon - 720, noon),
     sunset: cross(noon, noon + 720),
-    noon,
-    noonElevation: sunAt(lat, lon, d, noon).elevation,
   }
 }
 
@@ -155,8 +152,3 @@ export function hourText(minutes: number): string {
   const h = m / 60
   return `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? 'am' : 'pm'}`
 }
-
-const POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
-
-/** The compass point nearest a bearing: "north-east". */
-export const compassPoint = (bearing: number) => POINTS[Math.round(mod(bearing, 360) / 45) % 8]

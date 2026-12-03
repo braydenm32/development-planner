@@ -16,7 +16,7 @@ export const WORD_TEXT: Record<Word, string> = { fix: 'Fix', confirm: 'Confirm',
 
 /** Worst first. */
 const RANK: Word[] = ['fix', 'confirm', 'fact', 'draw', 'remove', 'ok', 'info']
-export const rankOf = (w: Word) => RANK.indexOf(w)
+const rankOf = (w: Word) => RANK.indexOf(w)
 
 /** Rows a group shows open; the rest fold into its count line. */
 const LOUD: Word[] = ['fix', 'confirm', 'fact']
@@ -25,7 +25,7 @@ export const isLoud = (r: CheckResult) => LOUD.includes(WORD_OF[r.status])
 export type TopicId = 'land' | 'size' | 'setbacks' | 'earth' | 'trees' | 'sun' | 'driveway' | 'drawing'
 
 /** The topics, in the order they list when nothing in them needs doing. */
-export const TOPICS: { id: TopicId; title: string }[] = [
+const TOPICS: { id: TopicId; title: string }[] = [
   { id: 'land', title: 'Zone & land' },
   { id: 'size', title: 'Building size & height' },
   { id: 'setbacks', title: 'Setbacks' },

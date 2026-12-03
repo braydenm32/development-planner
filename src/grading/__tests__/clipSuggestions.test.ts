@@ -2,9 +2,9 @@
 // already drawn (made-up shapes, survey frame).
 
 import { describe, expect, it } from 'vitest'
-import type { Vec2 } from '../../lib/geom'
+import { pathLength, type Vec2 } from '../../lib/geom'
 import { ghostBoxes } from '../ghosts'
-import { pathLength, type WallSuggestion } from '../suggest'
+import type { WallSuggestion } from '../suggest'
 import { clipSuggestions, type KeepOut } from '../walls'
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [

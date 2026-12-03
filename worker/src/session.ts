@@ -1,14 +1,16 @@
 // Signed-in browsers: a random token in an HttpOnly, Secure, SameSite=Lax cookie, with only its
 // hash kept in D1. Sessions last 30 days from the last visit (refreshed at most once a day).
+// A browser counts the cookie's Max-Age from when it was last set, so the cookie is sent again
+// on every page load (GET /api/session) and whenever the session is moved on.
 // The desktop app (./appLink.ts) holds the same kind of token and sends it as
 // `Authorization: Bearer`; a request from the app never uses a cookie.
 
 import type { Env } from './env'
-import { cookie, HttpError, randomId, sha256Hex } from './http'
+import { cookie, HttpError, json, randomId, sha256Hex } from './http'
 
-export const SESSION_COOKIE = '__Host-bhp_session'
+const SESSION_COOKIE = '__Host-bhp_session'
 const DAY = 24 * 60 * 60 * 1000
-export const SESSION_DAYS = 30
+const SESSION_DAYS = 30
 
 export interface User {
   id: string
@@ -49,14 +51,25 @@ export const APP_ORIGINS: ReadonlySet<string> = new Set(['tauri://localhost', 'h
 /** Whether the request comes from the desktop app, which signs in with a token, never a cookie. */
 export const fromApp = (req: Request) => APP_ORIGINS.has(req.headers.get('origin') ?? '')
 
+/** Whether the request signs in with a token (the desktop app's, as Bearer), never the cookie. */
+const byToken = (req: Request) => req.headers.get('authorization') !== null || fromApp(req)
+
 /** The session token: the app's Bearer token if it sent one (or comes from the app), else the browser's cookie. */
 function sessionToken(req: Request): string | null {
-  const auth = req.headers.get('authorization')
-  if (auth !== null || fromApp(req)) {
-    const m = /^Bearer ([A-Za-z0-9_-]{1,100})$/.exec(auth ?? '')
+  if (byToken(req)) {
+    const m = /^Bearer ([A-Za-z0-9_-]{1,100})$/.exec(req.headers.get('authorization') ?? '')
     return m ? m[1] : null
   }
   return cookie(req, SESSION_COOKIE)
+}
+
+/** Browsers' sessions that readSession moved on, by request: the reply sends the cookie again (renewedCookie). */
+const renewed = new WeakMap<Request, string>()
+
+/** The cookie again, for 30 more days, if this request's session is a browser's and was moved on; null otherwise. */
+export function renewedCookie(req: Request): string | null {
+  const token = renewed.get(req)
+  return token ? sessionCookie(token) : null
 }
 
 /** Who this request is signed in as, if anyone. */
@@ -76,8 +89,21 @@ export async function readSession(env: Env, req: Request, now: number): Promise<
     await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(hash).run()
     return null
   }
-  if (now - row.seen > DAY) await env.DB.prepare('UPDATE sessions SET seen = ?, expires = ? WHERE token_hash = ?').bind(now, now + SESSION_DAYS * DAY, hash).run()
+  if (now - row.seen > DAY) {
+    await env.DB.prepare('UPDATE sessions SET seen = ?, expires = ? WHERE token_hash = ?').bind(now, now + SESSION_DAYS * DAY, hash).run()
+    if (!byToken(req)) renewed.set(req, token)
+  }
   return { id: row.id, name: row.name, deleteAfter: row.delete_after }
+}
+
+/**
+ * GET /api/session, which the app asks on every page load: who is signed in. A signed-in
+ * browser gets its cookie again, so it lasts 30 days from this visit, not from signing in.
+ */
+export async function sessionReply(env: Env, req: Request, now: number): Promise<Response> {
+  const user = await readSession(env, req, now)
+  const token = user && !byToken(req) ? cookie(req, SESSION_COOKIE) : null
+  return json({ user }, 200, token ? { 'set-cookie': sessionCookie(token) } : {})
 }
 
 export async function requireUser(env: Env, req: Request, now: number): Promise<User> {

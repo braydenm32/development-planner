@@ -6,10 +6,12 @@
 
 import type { Vec2 } from '../lib/geom'
 import { textWidth, type PdfPage, type RGB } from '../share/pdfWriter'
-import { boundaryText, OVER_MIN, type ShadowDiagram } from './facts'
+import { OVER_MIN, type ShadowDiagram } from './facts'
 import { coordsText, gridBearing, inNsw } from './location'
 import { mapNorthText } from './mapNorth'
-import { compassPoint, hourText } from './solar'
+import { hourText } from './solar'
+import { bearingName } from '../lib/terrain'
+import { boundaryText } from '../shell/format'
 
 type P = [number, number]
 
@@ -90,8 +92,8 @@ export function drawShadowLabels({ pg, toPaper }: ShadowSheetArgs, d: ShadowDiag
 }
 
 /** What each time's shadow is, in words: "sun 19° up in the north-east; 152 m², 3.1 m² over the south boundary". */
-export function shadowLine(s: ShadowDiagram['shadows'][number]): string {
-  const sun = `sun ${Math.round(s.sun.elevation)}° up in the ${compassPoint(s.sun.azimuth)}`
+function shadowLine(s: ShadowDiagram['shadows'][number]): string {
+  const sun = `sun ${Math.round(s.sun.elevation)}° up in the ${bearingName(s.sun.azimuth)}`
   if (!s.shadow) return `${sun}; no shadow`
   const over = s.shadow.over.area >= OVER_MIN ? `, ${s.shadow.over.area.toFixed(1)} m² over ${boundaryText(s.shadow.over.sides)}` : ', all on the block'
   return `${sun}; shadow ${Math.round(s.shadow.area)} m²${over}`

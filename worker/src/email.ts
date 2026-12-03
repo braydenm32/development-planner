@@ -13,7 +13,7 @@ export type CodePurpose = 'verify' | 'signin'
 export const emailOn = (env: Env) => !!env.RESEND_API_KEY?.trim()
 
 /** The email for a code: its subject, plain text and HTML. Nothing in it comes from what someone typed. */
-export function codeEmail(code: string, purpose: CodePurpose) {
+function codeEmail(code: string, purpose: CodePurpose) {
   const what = purpose === 'signin' ? 'Type it into Contour & Gable to sign in.' : 'Type it into Contour & Gable to add this email to your account.'
   const after = 'It works for 10 minutes. If you didn’t ask for it, you can ignore this email.'
   const text = [`Your Contour & Gable code is ${code}`, '', what, '', after, ''].join('\n')

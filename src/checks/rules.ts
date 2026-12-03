@@ -46,7 +46,7 @@ const HC = (clause: string): Source => ({ clause: `Housing Code ${clause}`, conf
 const HC_TABLE = (clause: string): Source => ({ clause: `Housing Code ${clause} (table)`, confidence: 'read', asAt: 'table from AustLII, as at 5 Jul 2024; text as at 29 Aug 2025' })
 
 /** Housing Code cl 3.33(1): a CDC covers removing a tree under this height (m) within 3 m of a building over 25 m². */
-export const CDC_REMOVABLE_HEIGHT = 8
+const CDC_REMOVABLE_HEIGHT = 8
 /** A council rule's source as a finding shows it: the instrument's cite and the clause, how sure, and the version read. */
 const cite = (c: Council, r: RuleSource, after = ''): Source => ({ clause: `${c.instruments[r.in].cite} ${r.clause}${after}`, confidence: r.sure, asAt: r.version ?? c.instruments[r.in].version })
 
@@ -197,7 +197,7 @@ function cdcRemoval(height: number | undefined, toHouse: number | null): string 
 }
 
 /** What a tree planned for removal shows, in Checks and the DA pack. */
-export const TO_REMOVE = 'To remove (needs approval)'
+const TO_REMOVE = 'To remove (needs approval)'
 
 /** A council's note with {name} filled in from `vars`. */
 const fill = (note: string, vars: Record<string, string>) => note.replace(/\{(\w+)\}/g, (all, k: string) => vars[k] ?? all)
@@ -579,7 +579,7 @@ function worksEdgeName(ms: Measures, e: EarthNumbers): string {
 }
 
 /** What changes the ground at a spot, as a sentence: "There the ground is filled 0.42 m by the fill batter of the Garage floor's slab pad." */
-export function spotWords(spot: EarthSpot): string {
+function spotWords(spot: EarthSpot): string {
   const amount = `${spot.dz >= 0 ? 'filled' : 'cut'} ${m(Math.abs(spot.dz))}`
   return spot.source ? `There the ground is ${amount} by ${sourceWords(spot.source)}.` : `There the ground is ${amount}.`
 }
@@ -617,7 +617,7 @@ function worstCutWords(e: EarthNumbers): string {
 // A council's LEP and DCP (DA), from its data table in ./councils
 
 /** Housing Code cl 3.30: retaining walls at least this far apart (m). */
-export const CDC_WALL_SPACING = 2
+const CDC_WALL_SPACING = 2
 /** Walls closer than this (m) touch: a corner or a T, one wall bent, not two walls side by side. */
 const TOUCHING = 0.05
 
@@ -888,19 +888,45 @@ function frontCheck(ms: Measures, c: Council, fr: FrontRule, f: Edge | undefined
   }
 }
 
+/**
+ * The cut within 1 m of a boundary and further away, measured to the boundaries a council's rule
+ * names (CutFillRule.nearEdges): the side and rear ones as the Housing Code counts them, or any.
+ */
+function cutBands(e: EarthNumbers, r: CutFillRule): { near: number; nearAt: EarthSpot | null; far: number; farAt: EarthSpot | null } {
+  if (r.nearEdges === 'any') return { near: e.cutNearAny, nearAt: e.cutNearAnyAt, far: e.cutFarAny, farAt: e.cutFarAnyAt }
+  return { near: e.cutNear, nearAt: e.cutNearAt, far: Math.max(e.cutMid, e.cutFar), farAt: e.cutMid > e.cutFar ? e.cutMidAt : e.cutFarAt }
+}
+
+/** "any boundary" or "a side or rear boundary": the boundaries a rule's cut near the boundary is measured to. */
+const nearCutEdges = (r: CutFillRule) => (r.nearEdges === 'any' ? 'any boundary' : 'a side or rear boundary')
+
+/** Where the row is pinned: the cut over its limit near the boundary or elsewhere (the worse, for its limit), for a rule held lower near the boundary. */
+export function cutFillSpot(e: EarthNumbers, r: CutFillRule): EarthSpot | null {
+  if (r.nearCut === undefined) return null
+  const b = cutBands(e, r)
+  const worst = [
+    { c: b.near, at: b.nearAt, limit: r.nearCut },
+    { c: b.far, at: b.farAt, limit: r.cut },
+  ]
+    .filter(x => x.at && x.c > x.limit + 1e-6)
+    .sort((p, q) => q.c / q.limit - p.c / p.limit)[0]
+  return worst?.at ?? null
+}
+
 /** The depth of cut and the height of fill, against a council's limits. */
 function cutFillCheck(ms: Measures, c: Council, r: CutFillRule): CheckResult {
   const e = ms.earth
-  const limit = `${r.nearCut !== undefined ? `Cut ${len(r.nearCut)} within 1 m of a boundary, ${len(r.cut)} elsewhere` : `Cut ${len(r.cut)}`}; fill ${len(r.fill)}${r.outsideHouse ? ', outside the house' : ''}`
+  const limit = `${r.nearCut !== undefined ? `Cut ${len(r.nearCut)} within 1 m of ${nearCutEdges(r)}, ${len(r.cut)} elsewhere` : `Cut ${len(r.cut)}`}; fill ${len(r.fill)}${r.outsideHouse ? ', outside the house' : ''}`
   if (!e) return { id: 'da-cut-fill', title: 'Depth of cut and fill', status: 'pass', value: noCutFill(ms), limit, note: drivesNote(ms) || undefined, source: cite(c, r.source) }
-  const cut = r.outsideHouse ? e.cutOutside : r.nearCut !== undefined ? Math.max(e.cutMid, e.cutFar) : e.maxCut
+  const bands = cutBands(e, r)
+  const cut = r.outsideHouse ? e.cutOutside : r.nearCut !== undefined ? bands.far : e.maxCut
   const fill = r.outsideHouse ? e.fillOutside : e.maxFill
-  const over = cut > r.cut + 1e-6 || fill > r.fill + 1e-6 || (r.nearCut !== undefined && e.cutNear > r.nearCut + 1e-6)
+  const over = cut > r.cut + 1e-6 || fill > r.fill + 1e-6 || (r.nearCut !== undefined && bands.near > r.nearCut + 1e-6)
   return {
     id: 'da-cut-fill',
     title: 'Depth of cut and fill',
     status: over ? (r.generally ? 'warn' : 'fail') : 'pass',
-    value: `${r.nearCut !== undefined ? `Cut ${m(e.cutNear)} within 1 m of the boundary, ${m(cut)} elsewhere` : `Cut ${m(cut)}`}; fill ${m(fill)}${r.outsideHouse ? ', outside the house' : ''}`,
+    value: `${r.nearCut !== undefined ? `Cut ${m(bands.near)} within 1 m of ${nearCutEdges(r)}, ${m(cut)} elsewhere` : `Cut ${m(cut)}`}; fill ${m(fill)}${r.outsideHouse ? ', outside the house' : ''}`,
     limit,
     note: [`${over && r.generally ? 'The DCP says “generally”, so more needs a case in the DA. ' : ''}Measured from the natural ground to the levelled ground.`, drivesNote(ms)].filter(Boolean).join(' '),
     source: cite(c, r.source),

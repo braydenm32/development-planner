@@ -5,7 +5,7 @@
 // where the lot meets the street.
 
 import { DRIVE_RUN, type DriveGrade, type Surface } from '../lib/drape'
-import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
+import { pathLength, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { closestOnSegment } from './geometry'
 
 const sub = (a: Vec2, b: Vec2): Vec2 => [a[0] - b[0], a[1] - b[1]]
@@ -14,9 +14,6 @@ const unit = (a: Vec2): Vec2 => {
   const l = len(a) || 1
   return [a[0] / l, a[1] / l]
 }
-
-/** A line's length (m). */
-export const pathLength = (line: Vec2[]) => line.slice(1).reduce((t, p, i) => t + len(sub(p, line[i])), 0)
 
 /** The point `s` metres along a line from its start (clamped to its ends), and the way it runs there. */
 export function pointAlong(line: Vec2[], s: number): { at: Vec2; dir: Vec2 } {
@@ -308,7 +305,7 @@ function workOutPath(poly: Vec2[], from: Vec2, to?: Vec2): { garage: Vec2; stree
 }
 
 /** The point on an outline nearest `p`. */
-export function nearestOnOutline(p: Vec2, poly: Vec2[]): Vec2 {
+function nearestOnOutline(p: Vec2, poly: Vec2[]): Vec2 {
   let best: Vec2 = p
   let d = Infinity
   for (let i = 0; i < poly.length; i++) {

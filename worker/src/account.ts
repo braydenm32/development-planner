@@ -23,7 +23,7 @@ export const DELETE_DAYS = 30
  * One purge run does at most this much: the free plan allows 50 D1 queries and 50 subrequests
  * per run, and 1,000 KV deletes a day. Hourly, that is still 24 accounts a day.
  */
-export const PURGE_ACCOUNTS = 1
+const PURGE_ACCOUNTS = 1
 export const PURGE_KV_DELETES = 25
 /** Blobs looked at in one go while emptying KV. */
 const KV_PAGE = 10
@@ -104,6 +104,7 @@ export async function purgeAccounts(env: Env, now: number): Promise<string[]> {
       env.DB.prepare('DELETE FROM blobs WHERE user_id = ?').bind(id),
       env.DB.prepare('DELETE FROM project_records WHERE user_id = ?').bind(id),
       env.DB.prepare('DELETE FROM share_comments WHERE user_id = ?').bind(id),
+      env.DB.prepare('DELETE FROM share_comments_deleted WHERE user_id = ?').bind(id),
       env.DB.prepare('DELETE FROM share_links WHERE user_id = ?').bind(id),
       env.DB.prepare('DELETE FROM projects WHERE user_id = ?').bind(id),
       env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),

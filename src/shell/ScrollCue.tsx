@@ -6,7 +6,7 @@ import { Icon } from '../nav/icons'
 import { moreText, overflowOf, pageTo, type Span } from './overflow'
 
 /** How wide an arrow is: an item under it hides. */
-export const ARROW_W = 28
+const ARROW_W = 28
 /** The "+2" at the end of a row that counts what's hidden, and the tabs' "+3" that lists them. */
 const COUNT_W = ARROW_W + 14
 const MENU_W = 50

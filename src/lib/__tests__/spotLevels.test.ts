@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { parseDxf } from '../dxf'
 import { readLandXml } from '../landxml'
 import { readPointsCsv } from '../pointsCsv'
-import { analyzeLayers, buildSurvey, guessRoles } from '../survey'
+import { analyzeLayers, buildSurvey, guessRoles, type Survey } from '../survey'
 import { buildTerrain, SPOT_REACH, SPOT_TOLERANCE } from '../terrain'
 import { plane, planeSurvey, point } from './fixtures'
 
@@ -48,6 +48,81 @@ describe('spot levels the smoothing pulls away from', () => {
     const a = buildTerrain(survey, { honourSpots: false }).grid
     const b = buildTerrain(survey).grid
     expect(Array.from(b.z)).toEqual(Array.from(a.z))
+  })
+})
+
+describe('spot levels close together', () => {
+  /** A made-up survey of spot levels only, on a rectangular lot from (0, 0) to (w, h). */
+  const spotsOnly = (w: number, h: number, levels: [number, number, number][]): Survey => ({
+    origin: [0, 0],
+    boundary: [[0, 0], [w, 0], [w, h], [0, h]],
+    boundaryIsGuess: false,
+    contours: [],
+    levels: levels.map(([x, y, z]) => ({ x, y, z, layer: 'SPOTS' })),
+    reference: [],
+    warnings: [],
+  })
+
+  it('the top and foot of a wall do not dig a hollow in front of it or raise a hump behind', () => {
+    // A made-up 30 x 40 m lot, flat at RL 50.0 south of a 1 m wall along y = 20 and at 51.0 north
+    // of it: spots every 5 m, and the foot and top of the wall shot 0.3 m apart every 2 m along it.
+    const pts: [number, number, number][] = []
+    for (let x = 0; x <= 30; x += 5) for (const y of [0, 5, 10, 15, 25, 30, 35, 40]) pts.push([x, y, y < 20 ? 50 : 51])
+    for (let x = 0; x <= 30; x += 2) pts.push([x, 19.85, 50], [x, 20.15, 51])
+    const survey = spotsOnly(30, 40, pts)
+    const off = buildTerrain(survey, { honourSpots: false })
+    const on = buildTerrain(survey)
+    // Before, 1 m in front of the wall read 49.87 and 1 m behind 51.14; the lowest RL 49.67 and the mean slope 5.7%.
+    for (let x = 3; x <= 27; x += 2) {
+      expect(on.grid.sample(x, 19)).toBeCloseTo(50, 2)
+      expect(on.grid.sample(x, 21)).toBeCloseTo(51, 2)
+    }
+    expect(on.stats.minRL).toBeCloseTo(off.stats.minRL, 2)
+    expect(on.stats.maxRL).toBeCloseTo(off.stats.maxRL, 2)
+    expect(on.stats.meanSlopePct).toBeCloseTo(off.stats.meanSlopePct, 1)
+  })
+
+  it('a dense, noisy points file keeps the slope it has', () => {
+    // A made-up 30 x 30 m plane falling 11.2%, shot by 9,000 points (10 a square metre) each up to
+    // 0.1 m off. Before, the pull towards each point fought its neighbours': the mean slope read
+    // 42% (12% without the pull), over the 15% that asks for a geotechnical report.
+    let seed = 7
+    const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32)
+    const pts: [number, number, number][] = []
+    for (let k = 0; k < 9000; k++) {
+      const x = rand() * 30
+      const y = rand() * 30
+      pts.push([x, y, 60 + 0.112 * y + (rand() - 0.5) * 0.2])
+    }
+    const survey = spotsOnly(30, 30, pts)
+    const off = buildTerrain(survey, { honourSpots: false })
+    const on = buildTerrain(survey)
+    expect(on.stats.meanSlopePct).toBeLessThan(15)
+    expect(Math.abs(on.stats.meanSlopePct - off.stats.meanSlopePct)).toBeLessThan(1)
+    expect(Math.abs(on.stats.maxSlopePct - off.stats.maxSlopePct)).toBeLessThan(2)
+    let spike = 0
+    for (let n = 0; n < on.grid.z.length; n++) spike = Math.max(spike, Math.abs(on.grid.z[n] - off.grid.z[n]))
+    expect(spike).toBeLessThan(0.1)
+  })
+
+  it('a mound shot by several spots that agree is still pulled halfway back to them', () => {
+    // The plane block with a made-up mound: its top 0.8 m above the plane, four spots round it 0.8 m away 0.2 m above.
+    const mound: [number, number, number][] = [
+      [12, 20, 0.8],
+      [12.8, 20, 0.2],
+      [11.2, 20, 0.2],
+      [12, 20.8, 0.2],
+      [12, 19.2, 0.2],
+    ]
+    const extra = mound.map(([x, y, up]) => point('SPOTS', [1000 + x, 1000 + y, plane(x, y) + up])).join('\n')
+    const doc = parseDxf(planeSurvey().replace('0\nENDSEC\n0\nEOF', `${extra}\n0\nENDSEC\n0\nEOF`))
+    const survey = buildSurvey(doc, guessRoles(analyzeLayers(doc)))
+    const top = survey.levels.find(p => Math.abs(p.z - (plane(12, 20) + 0.8)) < 1e-9)!
+    const smoothed = buildTerrain(survey, { honourSpots: false }).grid.sample(top.x, top.y)
+    const honoured = buildTerrain(survey).grid.sample(top.x, top.y)
+    expect(top.z - smoothed).toBeGreaterThan(0.15)
+    // 0.28 m below the top before honouring, 0.14 m after, before and after the fix for spots that disagree.
+    expect(top.z - honoured).toBeCloseTo((top.z - smoothed) / 2, 2)
   })
 })
 

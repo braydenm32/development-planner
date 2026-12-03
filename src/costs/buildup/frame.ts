@@ -38,13 +38,13 @@ export const P = {
 } satisfies Record<string, StartingPrice>
 
 /** Waste on each material, as a share. Frames and trusses are made to size: none. */
-export const WASTE = { battens: 0.1, bracing: 0.05, fascia: 0.05, lining: 0.1 }
+const WASTE = { battens: 0.1, bracing: 0.05, fascia: 0.05, lining: 0.1 }
 
 const w = (x: number) => `, with ${pct(x)} waste`
 const m2 = (x: number) => `${x.toFixed(1)} m²`
 const openings = (n: number) => `${n} opening${n === 1 ? '' : 's'}`
 
-export function buildFrame(ctx: BuildContext, t: FrameTakeoff): Component[] | null {
+function buildFrame(ctx: BuildContext, t: FrameTakeoff): Component[] | null {
   const steel = ctx.rate === 'frame-steel'
   if (!steel && ctx.rate !== 'frame-timber') return null
   // Double brick picked in Materials: every outside wall is two skins of brick, with no frame, and

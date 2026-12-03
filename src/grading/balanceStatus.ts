@@ -10,14 +10,14 @@ import { looseVolume } from '../plan/builderDefaults'
 import type { Topsoil } from '../plan/topsoil'
 
 /** Cut and fill this close (m³, or this share of the larger) are in balance: what Balance leaves. */
-export const BALANCE_TOLERANCE = 1
-export const BALANCE_SHARE = 0.05
+const BALANCE_TOLERANCE = 1
+const BALANCE_SHARE = 0.05
 
 /** Earth left over up to this much more than the slab's own bed still counts as the bed (the grid's edge falls between nodes). */
 const BED_ALLOWANCE = 1.1
 
 /** One truck's load of earth (m³): a tandem tipper. */
-export const TRUCK_LOAD = 10
+const TRUCK_LOAD = 10
 
 /**
  * Earth to cart away as it loads onto a truck (m³), from its volume in the ground: the builder's
@@ -57,7 +57,7 @@ export interface BalanceStatus {
  * level ground (the slabs and the level area past them) times the bed's depth, and the little
  * batter that trims its edge back up to the ground: area (m²) and volume (m³).
  */
-export function padBed(prep: PreparedEarthworks, depth: number): { area: number; volume: number } {
+function padBed(prep: PreparedEarthworks, depth: number): { area: number; volume: number } {
   const { nx, ny, cell } = prep.natural
   const level = new Uint8Array(prep.inside.length)
   let n = 0

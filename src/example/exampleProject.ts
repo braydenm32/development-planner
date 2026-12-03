@@ -14,7 +14,7 @@ import { EXAMPLE_NAME, examplePlan } from './examplePlan'
 import { SAMPLE_E0, SAMPLE_FILE_NAME, SAMPLE_N0, sampleSurveyDxf } from './sampleSurvey'
 
 /** The example's survey record, its layers read as any imported DXF's are. */
-export function exampleSurvey(): SavedProject {
+function exampleSurvey(): SavedProject {
   return readSurvey(SAMPLE_FILE_NAME, sampleSurveyDxf())
 }
 
@@ -24,7 +24,7 @@ function backYardTree(): SiteFeature {
 }
 
 /** Everything the example opens with, as one project file. */
-export function exampleProjectFile(): ProjectFile {
+function exampleProjectFile(): ProjectFile {
   const survey = exampleSurvey()
   // The street is the block's south side.
   const front = edgeFacing(readSite(survey).survey.boundary, 180)

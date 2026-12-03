@@ -62,6 +62,7 @@ export function setbackLines(boundary: Vec2[], needs: EdgeNeed[]): SetbackLine[]
 }
 
 /** The shortest distance from point p to the segment a–b. */
+// Not lib/geom's segmentDistance: a segment under a micron long counts as its start point here.
 function pointSeg(p: Vec2, a: Vec2, b: Vec2): number {
   const d = sub(b, a)
   const l2 = d[0] * d[0] + d[1] * d[1]

@@ -3,7 +3,7 @@
 // is in the site's frame (metres, x east, y north), as the 3D view lays the house out; heights are
 // RLs. The view (./WalkRig.tsx) turns them into the scene's.
 
-import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
+import { centroidOf, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { EYE_HEIGHT } from '../phone/camera'
 import { buildingOutline, planarFaces, roomShape, sliceAlong, wallPieces, wallPolygons } from '../plan/geometry'
 import { areaKind, areaTopRL, floorRL, houseWalls, isRetaining, sortedLevels, toSite, wallDir, wallLength, type Plan } from '../plan/model'
@@ -13,9 +13,9 @@ import { stairArrivesAt, stairLayout } from '../plan/stairs'
 /** Eye height above the floor (m). */
 export const EYE = EYE_HEIGHT
 /** How close the eye comes to a wall (m): enough that the near clip never cuts into it. */
-export const RADIUS = 0.25
+const RADIUS = 0.25
 /** The most the floor may rise or drop in one stride (m): a door's few steps down to the yard, never off an upper floor. */
-export const STEP_MAX = 1.0
+const STEP_MAX = 1.0
 /** The part of a wall a person's body meets (m above the floor): a sill below it stops you, a door's head above it doesn't. */
 const BODY: [number, number] = [0.2, 1.75]
 /** No single move is cut into strides longer than this (m), so a fast step never jumps a wall. */
@@ -90,20 +90,14 @@ function solid(pts: Vec2[]): WalkSolid {
   return { pts, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }
 }
 
-/** The centre of a polygon's area. */
-export function centroid(pts: Vec2[]): Vec2 {
-  const a = signedArea(pts)
-  if (Math.abs(a) < 1e-9) return scale(pts.reduce(add, [0, 0]), 1 / Math.max(1, pts.length))
-  let cx = 0
-  let cy = 0
-  for (let i = 0; i < pts.length; i++) {
-    const [x0, y0] = pts[i]
-    const [x1, y1] = pts[(i + 1) % pts.length]
-    const k = x0 * y1 - x1 * y0
-    cx += (x0 + x1) * k
-    cy += (y0 + y1) * k
-  }
-  return [cx / (6 * a), cy / (6 * a)]
+/**
+ * The centre of a polygon's area (centroidOf); the corners' average when it has next to none. The
+ * walk's own 1e-9 m² guard stays: centroidOf's 1e-12 would divide by rounding for a room squeezed
+ * to nothing at site coordinates.
+ */
+function centroid(pts: Vec2[]): Vec2 {
+  if (Math.abs(signedArea(pts)) < 1e-9) return scale(pts.reduce(add, [0, 0]), 1 / Math.max(1, pts.length))
+  return centroidOf(pts)
 }
 
 /** What a room is called in the readout: its name, its type, or Room. */
@@ -281,7 +275,7 @@ export function moveBy(map: WalkMap, li: number, from: Vec2, delta: Vec2, r = RA
 }
 
 /** How far you could walk from p in a direction before a wall or the floor's edge stops you (m, up to `most`). */
-export function clearAhead(map: WalkMap, li: number, p: Vec2, heading: number, most = 12): number {
+function clearAhead(map: WalkMap, li: number, p: Vec2, heading: number, most = 12): number {
   const level = map.levels[li]
   const d: Vec2 = [Math.cos(heading), Math.sin(heading)]
   const h = floorAt(map, li, p)
@@ -294,7 +288,7 @@ export function clearAhead(map: WalkMap, li: number, p: Vec2, heading: number, m
 }
 
 /** The way with the most room in front, from p: 24 directions tried. */
-export function openestHeading(map: WalkMap, li: number, p: Vec2): number {
+function openestHeading(map: WalkMap, li: number, p: Vec2): number {
   let best = 0
   let bestD = -1
   for (let k = 0; k < 24; k++) {

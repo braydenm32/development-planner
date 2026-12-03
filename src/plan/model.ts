@@ -716,7 +716,7 @@ function gradingField(g: unknown): { grading?: Grading } {
 const isPoint = (v: unknown): v is Vec2 => Array.isArray(v) && v.length === 2 && v.every(n => typeof n === 'number' && Number.isFinite(n))
 
 /** A section line that can be drawn: an id, a label and two ends. */
-export const isSectionLine = (s: unknown): s is SectionLine => {
+const isSectionLine = (s: unknown): s is SectionLine => {
   const x = s as SectionLine | null
   return !!x && typeof x.id === 'string' && typeof x.label === 'string' && isPoint(x.a) && isPoint(x.b)
 }
@@ -731,7 +731,7 @@ const SKETCH_POINTS: Record<SketchKind, { min: number; exact?: boolean }> = {
 }
 
 /** A sketch item that can be drawn: an id, a level, a known kind and the right number of points. */
-export const isSketchItem = (s: unknown): s is SketchItem => {
+const isSketchItem = (s: unknown): s is SketchItem => {
   const x = s as SketchItem | null
   const want = x && typeof x.kind === 'string' && Object.hasOwn(SKETCH_POINTS, x.kind) ? SKETCH_POINTS[x.kind] : undefined
   return !!x && !!want && typeof x.id === 'string' && typeof x.level === 'string' && Array.isArray(x.pts) && x.pts.every(isPoint) && (want.exact ? x.pts.length === want.min : x.pts.length >= want.min)

@@ -19,12 +19,10 @@ const ALONG_DEG = 3
 /** Stretches shorter than this (m) don't count: walls that only cross or touch at a corner. */
 const MIN_SEAT = 0.3
 
-/** A stretch of a house wall that stands on a retaining wall, measured along the house wall from its start (m). */
+/** A house wall that stands on a retaining wall along part of its length (seatAlong says which part). */
 export interface Seat {
   wall: string
   retaining: string
-  t0: number
-  t1: number
 }
 
 type Line = Pick<Wall, 'a' | 'b' | 'thickness'>
@@ -66,8 +64,7 @@ export function seatsOf(plan: Pick<Plan, 'walls' | 'levels'>): Seat[] {
     if (isRetaining(w)) continue
     for (const r of rws) {
       if (!sameFloor(plan, w, r)) continue
-      const s = seatAlong(w, r)
-      if (s) out.push({ wall: w.id, retaining: r.id, t0: s[0], t1: s[1] })
+      if (seatAlong(w, r)) out.push({ wall: w.id, retaining: r.id })
     }
   }
   return out

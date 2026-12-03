@@ -14,7 +14,7 @@ import { EYE_HEIGHT, photoName, type PhotoView } from './model'
 import { addPhoto } from './store'
 
 /** The stored photo's long side (px). */
-export const LONG_SIDE = 2560
+const LONG_SIDE = 2560
 const QUALITY = 0.88
 
 export const PHOTO_ACCEPT = '.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif'
@@ -30,7 +30,7 @@ export interface ReadPhoto {
 }
 
 /** Read a photo file, sized and saved again as a JPEG; throws with a plain reason when it can't be. */
-export async function readPhotoFile(file: File): Promise<ReadPhoto> {
+async function readPhotoFile(file: File): Promise<ReadPhoto> {
   const bytes = new Uint8Array(await file.arrayBuffer())
   const kind = pictureKind(bytes)
   const facts = readPhotoFacts(bytes)

@@ -81,7 +81,11 @@ export function startOffline(): void {
   else window.addEventListener('load', go, { once: true })
 }
 
-/** Reload, the person's choice: what's waiting to save is saved first, then the new version takes over. */
+/**
+ * Reload, the person's choice: what's waiting to save is saved first (leavePage takes every edit
+ * still waiting, the plan's and each feature's, into one write, and the flush waits for it), then
+ * the new version takes over.
+ */
 export async function reloadNow(): Promise<void> {
   leavePage()
   await projectActions.flush().catch(() => undefined)

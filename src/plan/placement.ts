@@ -1,4 +1,4 @@
-import { centroidOf, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
+import { centroidOf, closestOnRing, closestOnSegment, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
 import { fromSite, toSite, type Placement } from './model'
@@ -113,14 +113,6 @@ export interface BoundaryClearance {
   level?: string
 }
 
-function closestOnSeg(p: Vec2, a: Vec2, b: Vec2): Vec2 {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const l2 = dx * dx + dy * dy
-  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-  return [a[0] + t * dx, a[1] + t * dy]
-}
-
 function segmentsCross(a: Vec2, b: Vec2, c: Vec2, d: Vec2): boolean {
   const o = (p: Vec2, q: Vec2, r: Vec2) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
   const d1 = o(a, b, c)
@@ -131,7 +123,7 @@ function segmentsCross(a: Vec2, b: Vec2, c: Vec2, d: Vec2): boolean {
 }
 
 /** Less than this past the boundary (m) is on it: survey and drawing tolerance, not a house over the line. */
-export const OVER_MIN = 0.005
+const OVER_MIN = 0.005
 
 /** The distance to a side as the panels and checks show it: negative by how far the house goes past it. */
 export const signedClearance = (c: Pick<BoundaryClearance, 'dist' | 'over'>): number => (c.over > 0 ? -c.over : c.dist)
@@ -149,12 +141,11 @@ function overBySide(site: Vec2[][], b: Vec2[]): { over: number; from: Vec2; to: 
       let best = Infinity
       let at: Vec2 = p
       b.forEach((a, i) => {
-        const q = closestOnSeg(p, a, b[(i + 1) % b.length])
-        const d = Math.hypot(p[0] - q[0], p[1] - q[1])
-        if (d < best) {
-          best = d
+        const c = closestOnSegment(p, a, b[(i + 1) % b.length])
+        if (c.dist < best) {
+          best = c.dist
           side = i
-          at = q
+          at = c.point
         }
       })
       if (side >= 0 && best >= OVER_MIN && best > out[side].over) out[side] = { over: best, from: p, to: at }
@@ -173,19 +164,10 @@ export function outsideLot(rings: Vec2[][], pl: Placement, survey: Survey): { an
   if (!site.length || b.length < 3) return { any: false, by: 0, all: false }
   const by = Math.max(0, ...overBySide(site, b).map(o => o.over))
   // A corner of the lot inside the house puts part of it outside too, even with every house corner inside.
-  const lotCorner = b.some(q => site.some(r => pointInPolygon(q[0], q[1], r) && distToRing(q, r) >= OVER_MIN))
+  const lotCorner = b.some(q => site.some(r => pointInPolygon(q[0], q[1], r) && closestOnRing(q, r).dist >= OVER_MIN))
   const any = by > 0 || lotCorner
-  const cornerInside = site.some(r => r.some(p => pointInPolygon(p[0], p[1], b) && distToRing(p, b) >= OVER_MIN))
+  const cornerInside = site.some(r => r.some(p => pointInPolygon(p[0], p[1], b) && closestOnRing(p, b).dist >= OVER_MIN))
   return { any, by, all: any && !cornerInside && !lotCorner }
-}
-
-function distToRing(p: Vec2, ring: Vec2[]): number {
-  let d = Infinity
-  for (let i = 0; i < ring.length; i++) {
-    const q = closestOnSeg(p, ring[i], ring[(i + 1) % ring.length])
-    d = Math.min(d, Math.hypot(p[0] - q[0], p[1] - q[1]))
-  }
-  return d
 }
 
 /**
@@ -217,13 +199,13 @@ export function boundaryClearances(rings: Vec2[][], pl: Placement, survey: Surve
         const r0 = ring[k]
         const r1 = ring[(k + 1) % ring.length]
         if (segmentsCross(p, q, r0, r1)) {
-          const c = closestOnSeg(r0, p, q)
+          const c = closestOnSegment(r0, p, q).point
           best = { dist: 0, from: c, to: c }
           break
         }
-        consider(r0, closestOnSeg(r0, p, q))
-        consider(closestOnSeg(p, r0, r1), p)
-        consider(closestOnSeg(q, r0, r1), q)
+        consider(r0, closestOnSegment(r0, p, q).point)
+        consider(closestOnSegment(p, r0, r1).point, p)
+        consider(closestOnSegment(q, r0, r1).point, q)
       }
       if (best.dist === 0) break
     }
@@ -260,7 +242,7 @@ export function snapToBoundary(rings: Vec2[][], pl: Placement, survey: Survey, t
 
 /** A turn of the house dragged by its handle snaps to this (degrees), and squares to a side of the block within TURN_SQUARE. */
 export const TURN_STEP = 15
-export const TURN_SQUARE = 3
+const TURN_SQUARE = 3
 
 /**
  * Where a house turned by its handle to `rotation` (anticlockwise, degrees) lands (TI-12): square

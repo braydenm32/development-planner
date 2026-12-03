@@ -91,16 +91,21 @@ describe('keeping each person’s data to themselves', () => {
     expect((await openLink(s, link.token)).status).toBe(200)
   })
 
-  it('doesn’t list, resolve, delete or change the comments on another person’s links', async () => {
+  it('doesn’t list, resolve, delete, restore or change the comments on another person’s links', async () => {
     const { s, ana, ben } = await twoPeople()
     const open = await ana.share('p_home', { comments: 'all' })
     const id = (await (await commenter(s, open.token).add(pin('For Ana only'))).json()).comment.id
+    // One Ana deleted, with its copy kept for her Undo.
+    const gone = (await (await commenter(s, open.token).add(pin('Deleted by Ana'))).json()).comment.id
+    expect((await del(ana.fetch, `/api/projects/p_home/comments/${gone}`)).status).toBe(200)
     const before = rowsOf(s, ana.id)
+    expect(before.share_comments_deleted).toHaveLength(1)
     const tryAll = async () => {
       expect(await (await ben.fetch('/api/projects/p_home/comments')).json()).toEqual({ comments: [], links: {} })
       expect((await ben.fetch(`/api/projects/p_home/comments/${id}/resolve`, post({}))).status).toBe(404)
       expect((await ben.fetch(`/api/projects/p_home/comments/${id}/resolve`, post({ resolved: false }))).status).toBe(404)
       expect((await del(ben.fetch, `/api/projects/p_home/comments/${id}`)).status).toBe(404)
+      expect((await ben.fetch(`/api/projects/p_home/comments/${gone}/restore`, post({}))).status).toBe(404)
       expect((await ben.fetch(`/api/projects/p_home/shares/${open.id}/comments`, post({ comments: 'off' }))).status).toBe(404)
     }
     await tryAll()

@@ -114,7 +114,7 @@ export function useLabelDeclutter(svg: RefObject<SVGSVGElement | null>, far: boo
 const BUSY_REST_MS = 140
 
 /** About how wide one character of a room's name is on the plan (12 px, semibold), in px. */
-export const NAME_CHAR_PX = 7
+const NAME_CHAR_PX = 7
 
 /**
  * A room's name as it fits across the room, `roomPx` wide on screen: whole where it fits,

@@ -19,10 +19,10 @@ export interface SceneFrame {
 }
 
 /** The spot in the survey's local frame. */
-export const localSpot = (v: Pick<PhotoView, 'at'>, origin: Vec2): Vec2 | null => (v.at ? [v.at[0] - origin[0], v.at[1] - origin[1]] : null)
+const localSpot = (v: Pick<PhotoView, 'at'>, origin: Vec2): Vec2 | null => (v.at ? [v.at[0] - origin[0], v.at[1] - origin[1]] : null)
 
 /** What the eye's height is measured from: the ground at the spot, or the floor of a level the plan still has. */
-export function baseRL(v: Pick<PhotoView, 'at' | 'level'>, f: SceneFrame): number | null {
+function baseRL(v: Pick<PhotoView, 'at' | 'level'>, f: SceneFrame): number | null {
   const p = localSpot(v, f.origin)
   if (!p) return null
   if (v.level && f.plan && levelById(f.plan, v.level)) return floorRL(f.plan, v.level)

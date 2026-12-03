@@ -11,13 +11,13 @@ import {
   floorVsGround,
   formatOffset,
   groundAtPlan,
-  groundLayers,
   groundOverlay,
   groundRange,
   groundUnder,
   isNear,
   NEAR_HOUSE,
   nearShapes,
+  superlevel,
 } from '../groundOverlay'
 import { floorRL, fromSite, toSite, type Placement, type Plan } from '../model'
 import { addLevelAbove } from '../ops'
@@ -29,6 +29,17 @@ import { garageFloor } from './fixtures'
  * (fill or piers), -1 to -BANDS where it is below (cut), further from 0 the deeper it is.
  */
 const bandOf = (above: number) => Math.min(BANDS - 1, Math.max(-BANDS, Math.floor(above / BAND_STEP)))
+
+/**
+ * The shades groundOverlay draws, as rings in the site frame to fill even-odd: everywhere the floor
+ * is at least `k` steps above the natural ground (`above[k]`) or below it (`below[k]`). `above[0]`
+ * is all the ground lower than the floor, and `below[0]` all the ground higher than it.
+ */
+function groundLayers(grid: Heightfield, rl: number): { above: Vec2[][][]; below: Vec2[][][] } {
+  const site = (rings: Vec2[][]) => rings.map(r => r.map(([u, v]): Vec2 => [grid.x0 + u * grid.cell, grid.y0 + v * grid.cell]))
+  const layers = (vals: Float64Array) => Array.from({ length: BANDS }, (_, k) => site(superlevel(vals, grid.nx, grid.ny, k * BAND_STEP).rings))
+  return { above: layers(Float64Array.from(grid.z, z => rl - z)), below: layers(Float64Array.from(grid.z, z => z - rl)) }
+}
 
 /** A 40 m square block on a 0.25 m grid, rising 1 in 10 to the east and 1 in 5 to the north. */
 const ground = (x: number, y: number) => 80 + 0.1 * x + 0.2 * y

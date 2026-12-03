@@ -64,13 +64,13 @@ export const P = {
 } satisfies Record<string, StartingPrice>
 
 /** Cable to a point, from the board or the point before it (m), and the waste on it. */
-export const CABLE_PER_POINT = 10
-export const CABLE_WASTE = 0.1
+const CABLE_PER_POINT = 10
+const CABLE_WASTE = 0.1
 
 const n = (x: number, one: string, many = `${one}s`) => `${x} ${x === 1 ? one : many}`
 const R = ROOM_POINTS
 
-export function buildElectrical(ctx: BuildContext, t: ElectricalTakeoff): Component[] | null {
+function buildElectrical(ctx: BuildContext, t: ElectricalTakeoff): Component[] | null {
   if (ctx.line !== 'electrical') return null
   const inside = t.power + t.lights + t.switches + t.data + t.tv + t.fans + t.smokeAlarms
   const outside = t.outsideLights + t.outsidePower

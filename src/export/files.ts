@@ -13,6 +13,7 @@ import { projectTitle } from '../share/project'
 import { planDxf } from './planDxf'
 import { doorWindowSchedule, scheduleCsv } from './schedule'
 import { has3dView, planPicture, view3dPicture } from './snapshot'
+import { todayText } from '../shell/format'
 
 export interface ExportInput {
   plan: Plan
@@ -21,13 +22,11 @@ export interface ExportInput {
   earth: Earth | null
 }
 
-const today = () => new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
-
 /** The DXF text, with the finished contours once the ground is cut or filled. */
-export function dxfText({ plan, survey, terrain, earth }: ExportInput): string {
+function dxfText({ plan, survey, terrain, earth }: ExportInput): string {
   const e = earth?.result
   const finished = e && e.cut + e.fill > 0.01 ? finishedContours(survey, terrain.grid, e.grid, earth?.strips).finished : null
-  return planDxf({ plan, survey, finished, ground: e?.grid ?? terrain.grid, pads: earth?.platforms, title: projectTitle(plan), date: today() })
+  return planDxf({ plan, survey, finished, ground: e?.grid ?? terrain.grid, pads: earth?.platforms, title: projectTitle(plan), date: todayText() })
 }
 
 /**
@@ -53,10 +52,10 @@ export type ModelFormat = 'glb' | 'obj' | 'dae' | 'ifc' | 'stl'
 const MODEL_ENDING: Record<ModelFormat, string> = { glb: '.glb', obj: '-obj.zip', dae: '.dae', ifc: '.ifc', stl: '.stl' }
 
 /** The 3D model's file name: a .glb, .dae, .ifc or .stl, or a ZIP holding the .obj with its .mtl. */
-export const modelFileName = (plan: Plan, format: ModelFormat): string => `${fileSafe(projectTitle(plan))}-3d-model${MODEL_ENDING[format]}`
+const modelFileName = (plan: Plan, format: ModelFormat): string => `${fileSafe(projectTitle(plan))}-3d-model${MODEL_ENDING[format]}`
 
 /** The model file's bytes (or text) and its type, for saving or handing to another program. */
-export async function modelFile(i: ExportInput & { format: ModelFormat; ground?: boolean; furniture?: boolean }): Promise<{ name: string; data: Uint8Array | string; type: string }> {
+async function modelFile(i: ExportInput & { format: ModelFormat; ground?: boolean; furniture?: boolean }): Promise<{ name: string; data: Uint8Array | string; type: string }> {
   const m = await import('./model3d')
   const name = modelFileName(i.plan, i.format)
   switch (i.format) {

@@ -10,7 +10,7 @@ export interface DaSettings {
   revision: string
 }
 
-export const DEFAULT_DA: DaSettings = { revision: 'A' }
+const DEFAULT_DA: DaSettings = { revision: 'A' }
 
 /** The plan's DA pack settings, defaults filled in. */
 export function daOf(plan: Pick<Plan, 'da'>): DaSettings {

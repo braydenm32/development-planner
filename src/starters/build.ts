@@ -15,7 +15,7 @@ import type { Furniture, Level, Opening, OpeningKind, Plan, Roof, Room, Stair, W
 
 /** Brick veneer outside, stud inside: the app's usual presets (src/plan/model.ts WALL_PRESETS). */
 export const EXT = 0.27
-export const INT = 0.11
+const INT = 0.11
 
 export interface OpeningSpec {
   kind: OpeningKind
@@ -61,6 +61,8 @@ export interface LevelSpec {
   openings: OpeningSpec[]
   /** A hip roof over this level's outside walls. */
   roof?: boolean
+  /** That roof's pitch (degrees): 22.5 unless said. */
+  roofPitch?: number
   /** A few pieces from the furniture catalog: [kind, middle, turn in degrees]. */
   furniture?: [string, Vec2, number][]
 }
@@ -149,7 +151,7 @@ export function buildStarter(spec: StarterSpec): Plan {
       const ys = l.outline.map(p => p[1])
       const h = EXT / 2
       const [x0, x1, y0, y1] = [Math.min(...xs) - h, Math.max(...xs) + h, Math.min(...ys) - h, Math.max(...ys) + h]
-      roofs.push({ id: id('roof', 1, li), level, pts: rect(x1 - x0, y1 - y0, x0, y0), type: 'hip', pitch: 22.5, overhang: 0.45, gables: [false, false, false, false], lowEdge: 0, plateLift: 0 })
+      roofs.push({ id: id('roof', 1, li), level, pts: rect(x1 - x0, y1 - y0, x0, y0), type: 'hip', pitch: l.roofPitch ?? 22.5, overhang: 0.45, gables: [false, false, false, false], lowEdge: 0, plateLift: 0 })
     }
 
     ;(l.furniture ?? []).forEach(([kind, at, rotation], i) => {

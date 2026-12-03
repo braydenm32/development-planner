@@ -12,7 +12,7 @@ import { setMapNorth } from '../../sun/mapNorth'
 import { findFitSpots } from '../../fitplan/spots'
 import { BestSpot } from '../BestSpotSection'
 import { northShare, scoreSpot, spotSetup, type SpotSetup } from '../score'
-import { spotKey, startSearch, useBestSpot } from '../store'
+import { sameSpotKey, spotKey, startSearch, useBestSpot } from '../store'
 import type { SearchResult } from '../search'
 
 const seen: SpotSetup[] = []
@@ -85,7 +85,7 @@ describe('true north for Best spot', () => {
     Object.assign(useBestSpot.getInitialState(), { result: { top: [], heat: { step: 1, cells: [], min: 0, max: 0 }, tried: 1, fitted: 0, turns: 1, stopped: false }, key: before, running: false })
     expect(renderToStaticMarkup(<BestSpot plan={plan} survey={survey} terrain={terrain} hasHouse />)).not.toContain('The house has changed')
     setMapNorth({ trueNorth: 45 })
-    expect(spotKey(plan, survey)).not.toBe(before)
+    expect(sameSpotKey(spotKey(plan, survey), before)).toBe(false)
     expect(renderToStaticMarkup(<BestSpot plan={plan} survey={survey} terrain={terrain} hasHouse />)).toContain('The house has changed')
   })
 })

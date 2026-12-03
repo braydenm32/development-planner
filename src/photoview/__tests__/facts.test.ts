@@ -3,6 +3,8 @@ import { toMga } from '../../map/geo'
 import type { MapPlace } from '../../map/model'
 import { NO_FACTS } from '../exif'
 import { guessSpot, inDaylightSaving, sunTimeOf } from '../facts'
+import type { PhotoView } from '../model'
+import { addedWords } from '../words'
 
 // A made-up place: a point in the ocean, with a survey grid turned 10° onto the map.
 const LONLAT: [number, number] = [151.3, -34.6]
@@ -16,6 +18,20 @@ describe('a first guess of the spot from the phone', () => {
     expect(g!.at[1]).toBeCloseTo(2000, 3)
     expect(g!.heading).toBeCloseTo(100, 9)
     expect(g!.away).toBeCloseTo(10, 3)
+  })
+
+  it('turns a direction from magnetic north to true north, and says so; one from true north stays', () => {
+    const gps = { lat: LONLAT[1], lon: LONLAT[0] }
+    // Facing true north in NSW, a compass reads 347.5° from magnetic north (12.5° east of true).
+    const mag = guessSpot({ ...NO_FACTS, gps, facing: { deg: 347.5, north: 'magnetic' } }, place, [1010, 2000])!
+    expect(mag.heading).toBeCloseTo(10, 9)
+    expect(mag.fromMagnetic).toBe(true)
+    const tru = guessSpot({ ...NO_FACTS, gps, facing: { deg: 347.5, north: 'true' } }, place, [1010, 2000])!
+    expect(tru.heading).toBeCloseTo(357.5, 9)
+    expect(tru.fromMagnetic).toBe(false)
+    const view = { lens: 'phone', fov: 65 } as PhotoView
+    expect(addedWords({ view, guess: mag, gpsUnused: null })).toContain('The spot and direction are a rough guess from the phone’s location and compass: check them. The compass read from magnetic north, so the direction was turned 12.5° to true north.')
+    expect(addedWords({ view, guess: tru, gpsUnused: null })).not.toContain('magnetic')
   })
 
   it('makes no guess off the map, with no position, or far from the block', () => {

@@ -102,7 +102,7 @@ export const floorTypeChoices = (more: boolean, id?: FloorTypeId) => FLOOR_TYPES
 export const isFloorType = (id: unknown): id is FloorTypeId => FLOOR_TYPES.some(t => t.id === id)
 
 /** Is this something a level's floor can be? */
-export const isLevelFloor = (id: unknown): id is LevelFloor => id === FRAMED_FLOOR.id || isFloorType(id)
+const isLevelFloor = (id: unknown): id is LevelFloor => id === FRAMED_FLOOR.id || isFloorType(id)
 
 /** The lowest level: the one that always sits on the ground. */
 const lowest = (plan: Pick<Plan, 'levels'>): Level | undefined => [...plan.levels].sort((a, b) => a.elevation - b.elevation)[0]

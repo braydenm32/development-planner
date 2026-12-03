@@ -9,8 +9,7 @@ import { useLoaded } from '../shell/useSite'
 import { sortedLevels } from '../plan/model'
 import { saveDxf, saveModel, savePicture, saveScheduleCsv, scheduleRows, type ModelFormat } from './files'
 import { openingLayer, wallLayer } from './planDxf'
-
-const mm = (m: number) => Math.round(m * 1000)
+import { mm } from '../shell/format'
 
 // .glb first, the one to pick for most programs; then SketchUp's, BIM's, and the plain ones.
 const MODEL_BUTTONS: [ModelFormat, string][] = [

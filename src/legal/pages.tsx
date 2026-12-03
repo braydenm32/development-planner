@@ -97,7 +97,7 @@ export function Privacy() {
           A view-only link shows the survey and plan of that project to anyone who has the link, with no sign-in. Share it only with people you’re happy to see your block and house. You can end a link at any time from the project, and links stop working when you delete your account. A link’s page asks search engines not to list it and doesn’t pass on where the visitor came from.
         </p>
         <p>
-          If you tick Comments on a link, anyone with it can pin a short note on the plan for you. For each comment we keep its text, where on the plan it sits, the name the commenter chose to give (if any), when it was left and whether you’ve marked it done. To let them see their own comments again, their browser keeps a random token and we keep only a hash of it. We don’t ask for an email or sign-in, and we keep nothing else about them. You can delete a comment at any time. Comments go when you end the link (after a short while to undo) or delete your account.
+          If you tick Comments on a link, anyone with it can pin a short note on the plan for you. For each comment we keep its text, where on the plan it sits, the name the commenter chose to give (if any), when it was left and whether you’ve marked it done. To let them see their own comments again, their browser keeps a random token and we keep only a hash of it. We don’t ask for an email or sign-in, and we keep nothing else about them. You can delete a comment at any time: it goes at once, and we keep a copy for a short while so you can undo that. Comments go when you end the link (after a short while to undo) or delete your account.
         </p>
       </S>
       <S id="use" title="What we use it for">

@@ -20,7 +20,7 @@ import { withStreetSide } from '../../plan/streetSide'
 import { defaultPlacement } from '../../plan/placement'
 import { earthFrom, earthInputs } from '../../plan/useEarthworks'
 import { readSite } from '../../safety/files'
-import { sketchSurvey, type StreetSide } from '../../start/sketch'
+import { ROUGH_SIZE, sketchSurvey, type StreetSide } from '../../start/sketch'
 import { examplePlan } from '../../example/examplePlan'
 import { starterFacts } from '../facts'
 import { starterById, starters } from '../houses'
@@ -125,6 +125,19 @@ describe('a starter on an empty block', () => {
       expect(e.lines.filter(l => l.missing).map(l => l.label), s.id).toEqual([])
       expect(e.total, s.id).toBeGreaterThan(100_000)
       for (const r of next.roofs) expect(roofGeometry(r), s.id).toMatchObject({ error: null, height: expect.any(Number) as number })
+    }
+  })
+})
+
+describe('on the rough flat sheet', () => {
+  // What "Start from a house" puts a starter on with no size typed: a flat 20 × 40 m sketch block.
+  it('every starter is under the Housing Code’s 8.5 m height', () => {
+    const site = readSite(sketchSurvey({ ...ROUGH_SIZE, fall: 0, street: 'S', rough: true }))
+    const plan = withStreetSide(emptyPlan(defaultPlacement(site.survey, site.terrain)), site.survey.boundary, 'S')
+    for (const s of starters()) {
+      const { plan: next } = placeStarter(plan, starterHouseFor(s, plan, site), site, 'replace')
+      const height = runChecks(measure({ plan: next, survey: site.survey, terrain: site.terrain, earth: null }), 'cdc').find(r => r.id === 'hc-height')!
+      expect([height.status, height.value], s.id).toEqual(['pass', expect.stringMatching(/above existing ground$/)])
     }
   })
 })

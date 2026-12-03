@@ -46,13 +46,13 @@ export const P = {
 } satisfies Record<string, StartingPrice>
 
 /** Paint: coats (a sealer and two top coats), and the m² a litre covers each coat. */
-export const PAINT = { coats: 3, cover: 14 }
+const PAINT = { coats: 3, cover: 14 }
 /** The share of a wet room's walls that is painted: the rest is tiled. */
-export const WET_WALL_PAINTED = 0.5
+const WET_WALL_PAINTED = 0.5
 /** A built-in wardrobe's width in each bedroom without a walk-in robe (m). */
-export const ROBE_WIDTH = 1.8
+const ROBE_WIDTH = 1.8
 /** Waste on each material, as a share. */
-export const WASTE = { board: 0.1, cornice: 0.1, batts: 0.05, paint: 0.05, trim: 0.1 }
+const WASTE = { board: 0.1, cornice: 0.1, batts: 0.05, paint: 0.05, trim: 0.1 }
 
 const w = (x: number) => (x > 0 ? `, with ${pct(x)} waste` : '')
 const m2 = (x: number) => `${Math.round(x)} m²`
@@ -106,7 +106,7 @@ function fixOut(ctx: BuildContext, t: LiningsTakeoff): Component[] {
   ]
 }
 
-export function buildLinings(ctx: BuildContext, t: LiningsTakeoff): Component[] | null {
+function buildLinings(ctx: BuildContext, t: LiningsTakeoff): Component[] | null {
   const parts = ctx.rate === 'linings' ? linings(ctx, t) : ctx.rate === 'fix-out' ? fixOut(ctx, t) : null
   if (!parts) return null
   const kept = nonZero(parts)

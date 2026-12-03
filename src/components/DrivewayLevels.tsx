@@ -17,6 +17,7 @@ import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { useSiteFeatures } from '../site/store'
 import { Num } from './fields'
+import { rlText } from '../shell/format'
 
 interface Props {
   plan: Plan
@@ -27,8 +28,6 @@ interface Props {
   /** The drive's crossing as the checks work it out: the headline says what its Driveway grade check says. */
   crossing: DriveCrossing | null
 }
-
-const rlText = (rl: number) => `RL ${rl.toFixed(2)}`
 
 /** Kerb lines in the survey's local frame, from the site features (hidden ones too: a kerb is a kerb). */
 function useKerbs(): Vec2[][] {
@@ -95,7 +94,7 @@ export function DrivewayLevels({ plan, area, survey, terrain, earth, crossing }:
   const head = design && crossing ? driveHeadline(crossing, design.grade.average) : null
   const bad = !!head?.bad
   // Which way the plan's arrow points: north is up the survey's y.
-  const heading = bearingName(((Math.atan2(ends.street[0] - ends.garage[0], ends.street[1] - ends.garage[1]) * 180) / Math.PI + 360) % 360)
+  const heading = bearingName((Math.atan2(ends.street[0] - ends.garage[0], ends.street[1] - ends.garage[1]) * 180) / Math.PI)
   return (
     <div className="drive-levels">
       <h4>Direction</h4>

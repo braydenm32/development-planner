@@ -20,7 +20,7 @@ export interface DrawingFact {
 }
 
 /** Not a rule: the plan as drawn. */
-export const DRAWING_SOURCE: Source = { clause: 'The plan as drawn', confidence: 'read', asAt: 'now' }
+const DRAWING_SOURCE: Source = { clause: 'The plan as drawn', confidence: 'read', asAt: 'now' }
 
 const SHORT: Partial<Record<StairIssue['id'], string>> = {
   'wall-foot': 'a wall blocks its foot',

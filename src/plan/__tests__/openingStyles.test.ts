@@ -3,8 +3,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { doorWindowSchedule } from '../../export/schedule'
 import { rememberOpening } from '../../components/openingMemory'
-import { DOOR_DEFAULT, emptyPlan, normalizePlan, WINDOW_DEFAULT, type Opening } from '../model'
-import { DOOR_STYLES, isGlassDoor, NEW_WINDOW_STYLE, openingName, openingStyle, setOpeningStyle, styleSize, styleSymbol, WINDOW_STYLES } from '../openingStyles'
+import { DOOR_DEFAULT, emptyPlan, GARAGE_DOOR_DEFAULT, normalizePlan, OPENING_DEFAULT, WINDOW_DEFAULT, type Opening, type OpeningKind } from '../model'
+import { DOOR_STYLES, isGlassDoor, NEW_WINDOW_STYLE, openingName, openingStyle, setOpeningKind, setOpeningStyle, styleSize, styleSymbol, WINDOW_STYLES } from '../openingStyles'
 import { addOpening } from '../ops'
 import { usePlan } from '../store'
 import { applyToolDefaults, currentToolDefaults, toolDefaultsRecord } from '../toolDefaults'
@@ -100,6 +100,40 @@ describe('changing the kind', () => {
     expect(plain).toMatchObject(WINDOW_DEFAULT)
     expect(setOpeningStyle(p, 'w', 'bifold')).toBe(p)
     expect(setOpeningStyle(p, 'w', 'awning')).toBe(p)
+  })
+})
+
+describe('changing a door to a window, or any kind to another (panels-07)', () => {
+  // What the tools draw as they start: a sliding window 1200 x 1200 on a 900 sill.
+  const usual = { door: DOOR_DEFAULT, window: { ...WINDOW_DEFAULT, style: NEW_WINDOW_STYLE }, opening: OPENING_DEFAULT, garage: GARAGE_DOOR_DEFAULT }
+  const made = (o: Opening, kind: OpeningKind, high = 2.7, tools: Record<OpeningKind, typeof DOOR_DEFAULT> = usual) => setOpeningKind({ ...garageFloor(), openings: [o] }, o.id, kind, tools, high).openings[0]
+
+  it('takes the new kind’s usual size while the size is still the old kind’s usual one', () => {
+    // An 820 x 2040 door made a window was 2040 high on a 900 sill, its head 240 mm over a 2.7 m wall.
+    expect(made(door(), 'window')).toMatchObject({ kind: 'window', width: 1.2, height: 1.2, sill: 0.9 })
+    expect(made(win(), 'garage')).toMatchObject({ kind: 'garage', width: 4.8, height: 2.1, sill: 0 })
+    expect(made(door({ style: 'sliding', ...styleSize('door', 'sliding')! }), 'window')).toMatchObject({ width: 1.2, height: 1.2, sill: 0.9 })
+    // The size the tools are set to counts as usual too, both ways.
+    const tools = { ...usual, door: { width: 0.92, height: 2.1, sill: 0 }, window: { width: 1.5, height: 0.9, sill: 1.2 } }
+    expect(made(door({ width: 0.92, height: 2.1 }), 'window', 2.7, tools)).toMatchObject({ width: 1.5, height: 0.9, sill: 1.2 })
+  })
+
+  it('keeps a typed size, its sill lowered so its head stays under the wall', () => {
+    // A 920 x 2040 door made a window in a 2.7 m wall: 2040 high on a 660 sill, its head at the wall's top.
+    expect(made(door({ width: 0.92 }), 'window')).toMatchObject({ kind: 'window', width: 0.92, height: 2.04, sill: 0.66 })
+    // A typed window that fits keeps its sill at the Window tool's.
+    expect(made({ ...door({ width: 1.5, height: 1.5 }), kind: 'opening' }, 'window')).toMatchObject({ width: 1.5, height: 1.5, sill: 0.9 })
+    // A window made a door stands on the floor at the size it was typed.
+    expect(made(win({ width: 1.5, height: 1.5, sill: 1 }), 'door')).toMatchObject({ kind: 'door', width: 1.5, height: 1.5, sill: 0 })
+  })
+
+  it('lowers its height when the sill can’t come down far enough', () => {
+    expect(made({ ...door({ width: 2, height: 2.4 }), kind: 'opening' }, 'door', 2.2)).toMatchObject({ kind: 'door', width: 2, height: 2.2, sill: 0 })
+  })
+
+  it('leaves an opening alone when its kind isn’t changed', () => {
+    const p = { ...garageFloor(), openings: [door()] }
+    expect(setOpeningKind(p, 'd', 'door', usual, 2.7)).toBe(p)
   })
 })
 

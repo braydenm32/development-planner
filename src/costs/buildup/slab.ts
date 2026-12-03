@@ -5,6 +5,7 @@
 import type { StartingPrice } from '../prices'
 import { JOIST_SPAN, slabTakeoff, type GroundFloor, type SlabTakeoff, type UpperBeams } from '../takeoff/slab'
 import { defineTrade, nonZero, part, pct, sundries, withWaste, type BuildContext, type Component } from './parts'
+import { mmText } from '../../shell/format'
 
 const TRADE = 'slab'
 const p = (id: string, label: string, unit: StartingPrice['unit'], price: number, kind: StartingPrice['kind'], source: string): StartingPrice => ({ id: `slab-${id}`, trade: TRADE, label, unit, price, kind, source })
@@ -55,21 +56,20 @@ export const P = {
  * articulated brick veneer beams 400 mm deep with 3-L11TM trench mesh, no more than 6 m apart, and
  * SL72 mesh; 300 mm is a usual beam width.
  */
-export const RAFT = { slab: 0.1, edge: { width: 0.3, depth: 0.4 }, internal: { width: 0.3, depth: 0.4 }, spacing: 6, sandBed: 0.05 }
+const RAFT = { slab: 0.1, edge: { width: 0.3, depth: 0.4 }, internal: { width: 0.3, depth: 0.4 }, spacing: 6, sandBed: 0.05 }
 /** A waffle pod slab: pod size and spacing (centre to centre, so 110 mm ribs), pod depth, topping, edge beam width (m); 385 mm deep overall, as the earthworks dig for it. */
-export const WAFFLE = { pod: 1.09, module: 1.2, depth: 0.3, topping: 0.085, edge: 0.3 }
+const WAFFLE = { pod: 1.09, module: 1.2, depth: 0.3, topping: 0.085, edge: 0.3 }
 /** Bearers and joists on piers: piers along bearers this far apart each way, joists this far apart (m). */
-export const PIERS = { grid: 1.8, joists: 0.45 }
+const PIERS = { grid: 1.8, joists: 0.45 }
 /** Upper floor joists this far apart (m). */
-export const UPPER = { joists: 0.45 }
+const UPPER = { joists: 0.45 }
 /** Waste on each material, as a share. */
-export const WASTE = { concrete: 0.05, sand: 0.1, membrane: 0.15, mesh: 0.15, trenchMesh: 0.1, bars: 0.1, timber: 0.1, flooring: 0.1, joists: 0.15, pods: 0.02 }
+const WASTE = { concrete: 0.05, sand: 0.1, membrane: 0.15, mesh: 0.15, trenchMesh: 0.1, bars: 0.1, timber: 0.1, flooring: 0.1, joists: 0.15, pods: 0.02 }
 
 const w = (x: number) => (x > 0 ? `, with ${pct(x)} waste` : '')
-const m = (x: number) => `${Math.round(x * 1000)} mm`
 
 /** Internal beams both ways about RAFT.spacing apart: length (m) inside an edge of `edge` m round `a` m². */
-export const internalBeams = (a: number, edge: number) => Math.max(0, (2 * a) / RAFT.spacing - edge / 4)
+const internalBeams = (a: number, edge: number) => Math.max(0, (2 * a) / RAFT.spacing - edge / 4)
 
 /**
  * The pump: one visit for the house, on the first line poured, and an hour more for each other
@@ -99,7 +99,7 @@ function raft(ctx: BuildContext, f: GroundFloor, a: number): Component[] {
   const concrete = withWaste(a * RAFT.slab + f.edge * edge.width * (edge.depth - RAFT.slab) + inner * internal.width * (internal.depth - RAFT.slab), WASTE.concrete)
   return [
     part(ctx, P.sitePrep, a),
-    part(ctx, P.sand, withWaste(a * RAFT.sandBed, WASTE.sand), `Sand bed under the slab, ${m(RAFT.sandBed)}${w(WASTE.sand)}`),
+    part(ctx, P.sand, withWaste(a * RAFT.sandBed, WASTE.sand), `Sand bed under the slab, ${mmText(RAFT.sandBed)}${w(WASTE.sand)}`),
     part(ctx, P.membrane, withWaste(a, WASTE.membrane), `Vapour membrane, 0.2 mm polythene, with ${pct(WASTE.membrane)} for laps`),
     part(ctx, P.trenches, f.edge + inner, `Digging the beam trenches: ${f.edge.toFixed(1)} m of edge beam and ${inner.toFixed(1)} m of internal beams`),
     part(ctx, P.formwork, f.edge, 'Edge formwork round the slab, set up and stripped'),
@@ -107,7 +107,7 @@ function raft(ctx: BuildContext, f: GroundFloor, a: number): Component[] {
       ctx,
       P.concrete,
       concrete,
-      `Concrete: a ${m(RAFT.slab)} slab, edge beams ${m(edge.width)} wide and ${m(edge.depth)} deep, internal beams ${m(internal.width)} × ${m(internal.depth)} about ${RAFT.spacing} m apart each way${w(WASTE.concrete)}`,
+      `Concrete: a ${mmText(RAFT.slab)} slab, edge beams ${mmText(edge.width)} wide and ${mmText(edge.depth)} deep, internal beams ${mmText(internal.width)} × ${mmText(internal.depth)} about ${RAFT.spacing} m apart each way${w(WASTE.concrete)}`,
     ),
     part(ctx, P.mesh, withWaste(a, WASTE.mesh), `Slab mesh, SL72, with ${pct(WASTE.mesh)} for laps`),
     part(ctx, P.trenchMesh, withWaste(f.edge + inner, WASTE.trenchMesh), `Trench mesh in the edge and internal beams, with ${pct(WASTE.trenchMesh)} for laps`),
@@ -129,13 +129,13 @@ function waffle(ctx: BuildContext, f: GroundFloor, a: number): Component[] {
     part(ctx, P.sitePrep, a),
     part(ctx, P.membrane, withWaste(a, WASTE.membrane), `Vapour membrane, 0.2 mm polythene, with ${pct(WASTE.membrane)} for laps`),
     part(ctx, P.formwork, f.edge, 'Edge formwork round the slab, set up and stripped'),
-    part(ctx, P.pods, Math.ceil(withWaste(pods, WASTE.pods)), `Waffle pods, ${pods} at ${WAFFLE.module} m apart inside a ${m(WAFFLE.edge)} edge beam${w(WASTE.pods)}`),
+    part(ctx, P.pods, Math.ceil(withWaste(pods, WASTE.pods)), `Waffle pods, ${pods} at ${WAFFLE.module} m apart inside a ${mmText(WAFFLE.edge)} edge beam${w(WASTE.pods)}`),
     part(ctx, P.podSpacers, pods, 'Pod spacers, one a pod'),
     part(
       ctx,
       P.concrete,
       concrete,
-      `Concrete: an ${m(WAFFLE.topping)} topping, ${m(WAFFLE.module - WAFFLE.pod)} ribs between the pods and a ${m(WAFFLE.edge)} edge beam, ${m(WAFFLE.topping + WAFFLE.depth)} deep overall${w(WASTE.concrete)}`,
+      `Concrete: an ${mmText(WAFFLE.topping)} topping, ${mmText(WAFFLE.module - WAFFLE.pod)} ribs between the pods and a ${mmText(WAFFLE.edge)} edge beam, ${mmText(WAFFLE.topping + WAFFLE.depth)} deep overall${w(WASTE.concrete)}`,
     ),
     part(ctx, P.mesh, withWaste(a, WASTE.mesh), `Slab mesh, SL72, with ${pct(WASTE.mesh)} for laps`),
     part(ctx, P.ribBars, withWaste(ribs, WASTE.bars), `One N12 bar along each rib${w(WASTE.bars)}`),
@@ -157,7 +157,7 @@ function onPiers(ctx: BuildContext, f: GroundFloor, a: number): Component[] {
     part(ctx, P.pierLabour, piers, 'Digging and setting the piers'),
     part(ctx, P.antCaps, piers, 'Ant caps, one on each pier'),
     part(ctx, P.bearers, withWaste(bearers, WASTE.timber), `Bearers ${PIERS.grid} m apart${w(WASTE.timber)}`),
-    part(ctx, P.joists, withWaste(joists, WASTE.timber), `Floor joists ${m(PIERS.joists)} apart${w(WASTE.timber)}`),
+    part(ctx, P.joists, withWaste(joists, WASTE.timber), `Floor joists ${mmText(PIERS.joists)} apart${w(WASTE.timber)}`),
     part(ctx, P.flooring, withWaste(a, WASTE.flooring), `Sheet flooring, 19 mm particleboard${w(WASTE.flooring)}`),
     part(ctx, P.glue, a),
     part(ctx, P.carpenter, a),
@@ -178,7 +178,7 @@ function upper(ctx: BuildContext, t: SlabTakeoff, a: number): Component[] {
   // The edge round the framed part of the levels (the take-off shares it level by level).
   const edge = t.upper.edge
   return [
-    part(ctx, P.upperJoists, withWaste(a / UPPER.joists, WASTE.joists), `Floor joists ${m(UPPER.joists)} apart, with ${pct(WASTE.joists)} for rim boards, trimmers and waste`),
+    part(ctx, P.upperJoists, withWaste(a / UPPER.joists, WASTE.joists), `Floor joists ${mmText(UPPER.joists)} apart, with ${pct(WASTE.joists)} for rim boards, trimmers and waste`),
     part(ctx, P.flooring, withWaste(a, WASTE.flooring), `Sheet flooring, 19 mm particleboard${w(WASTE.flooring)}`),
     part(ctx, P.glue, a),
     part(ctx, P.upperCarpenter, a),
@@ -193,7 +193,7 @@ function groundOf(ctx: BuildContext, t: SlabTakeoff): GroundFloor | null {
   return t.ground[ctx.rate.replace(/^floor-/, '')] ?? null
 }
 
-export function buildSlab(ctx: BuildContext, t: SlabTakeoff): Component[] | null {
+function buildSlab(ctx: BuildContext, t: SlabTakeoff): Component[] | null {
   const a = ctx.qty
   let parts: Component[] | null = null
   if (ctx.rate === 'floor-upper') parts = upper(ctx, t, a)

@@ -3,15 +3,16 @@
 // next floor, too little room for the floor's structure, a very low ceiling. Design › Floors shows
 // these beside the level's fields, and Check everything lists them.
 
-import { pointInPolygon, type Vec2 } from '../lib/geom'
+import { pointInPolygon, ringDistance, type Vec2 } from '../lib/geom'
 import { FLOOR_STRUCTURE, floorRL, houseWalls, levelById, sortedLevels, type Level, type Plan } from './model'
 import { levelOutlines } from './roof'
 import { ceilingRL } from './roofline'
+import { mmText, rlText } from '../shell/format'
 
 /** The least a ceiling can be for a living room or bedroom (NCC Housing Provisions 10.3.1), m. */
-export const MIN_CEILING = 2.4
+const MIN_CEILING = 2.4
 /** And for a kitchen, bathroom, laundry or hall. */
-export const MIN_CEILING_SERVICE = 2.1
+const MIN_CEILING_SERVICE = 2.1
 
 /** How far inside both outlines a spot must be for two levels to count as stacked (m), and how far apart spots are tried. */
 const STACK_INSET = 0.5
@@ -28,21 +29,7 @@ export function levelRings(plan: Plan, levelId: string): Vec2[][] {
   return o
 }
 
-function distToRing(p: Vec2, ring: Vec2[]): number {
-  let d = Infinity
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i]
-    const b = ring[(i + 1) % ring.length]
-    const dx = b[0] - a[0]
-    const dy = b[1] - a[1]
-    const l2 = dx * dx + dy * dy
-    const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-    d = Math.min(d, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy))
-  }
-  return d
-}
-
-const wellInside = (p: Vec2, rings: Vec2[][]) => rings.some(r => pointInPolygon(p[0], p[1], r) && distToRing(p, r) >= STACK_INSET)
+const wellInside = (p: Vec2, rings: Vec2[][]) => rings.some(r => pointInPolygon(p[0], p[1], r) && ringDistance(p, r) >= STACK_INSET)
 
 /**
  * Is one of these levels built over the other? True when some spot is well inside both outlines.
@@ -67,9 +54,6 @@ export interface StoreyWarning {
   text: string
 }
 
-const mm = (m: number) => `${Math.round(m * 1000)} mm`
-const rl = (z: number) => `RL ${z.toFixed(2)}`
-
 /**
  * What's wrong with a level's heights against the levels built over and under it: its ceiling
  * above the next floor, its floor inside the storey below, too little room between them for the
@@ -89,17 +73,17 @@ export function storeyWarnings(plan: Plan, levelId: string): StoreyWarning[] {
       const gap = oFloor - ceiling
       const fits = Math.max(0, oFloor - FLOOR_STRUCTURE - floor)
       if (gap < -0.0005)
-        out.push({ id: `ceiling-over:${o.id}`, tone: 'bad', text: `Its ceiling (${rl(ceiling)}) is ${mm(-gap)} above ${o.name}’s floor (${rl(oFloor)}), which is built over it. Bring the ceiling down to ${mm(fits)} or less, or raise ${o.name}.` })
+        out.push({ id: `ceiling-over:${o.id}`, tone: 'bad', text: `Its ceiling (${rlText(ceiling)}) is ${mmText(-gap)} above ${o.name}’s floor (${rlText(oFloor)}), which is built over it. Bring the ceiling down to ${mmText(fits)} or less, or raise ${o.name}.` })
       else if (gap < FLOOR_STRUCTURE - 0.0005)
-        out.push({ id: `thin-over:${o.id}`, tone: 'warn', text: `Only ${mm(gap)} between its ceiling and ${o.name}’s floor above: the floor’s structure needs about ${mm(FLOOR_STRUCTURE)}. A ceiling of ${mm(fits)} leaves room.` })
+        out.push({ id: `thin-over:${o.id}`, tone: 'warn', text: `Only ${mmText(gap)} between its ceiling and ${o.name}’s floor above: the floor’s structure needs about ${mmText(FLOOR_STRUCTURE)}. A ceiling of ${mmText(fits)} leaves room.` })
     } else if (oFloor < floor - 0.05) {
       // `o` is the storey below.
       const oCeiling = ceilingRL(plan, o.id)
       const gap = floor - oCeiling
       if (gap < -0.0005)
-        out.push({ id: `floor-in:${o.id}`, tone: 'bad', text: `Its floor (${rl(floor)}) is ${mm(-gap)} below ${o.name}’s ceiling (${rl(oCeiling)}): it’s set inside the level under it. Raise it to ${rl(oCeiling + FLOOR_STRUCTURE)} or more, or lower ${o.name}’s ceiling.` })
+        out.push({ id: `floor-in:${o.id}`, tone: 'bad', text: `Its floor (${rlText(floor)}) is ${mmText(-gap)} below ${o.name}’s ceiling (${rlText(oCeiling)}): it’s set inside the level under it. Raise it to ${rlText(oCeiling + FLOOR_STRUCTURE)} or more, or lower ${o.name}’s ceiling.` })
       else if (gap < FLOOR_STRUCTURE - 0.0005)
-        out.push({ id: `thin-under:${o.id}`, tone: 'warn', text: `Only ${mm(gap)} between ${o.name}’s ceiling below and this floor: its structure needs about ${mm(FLOOR_STRUCTURE)}. ${rl(oCeiling + FLOOR_STRUCTURE)} or more leaves room.` })
+        out.push({ id: `thin-under:${o.id}`, tone: 'warn', text: `Only ${mmText(gap)} between ${o.name}’s ceiling below and this floor: its structure needs about ${mmText(FLOOR_STRUCTURE)}. ${rlText(oCeiling + FLOOR_STRUCTURE)} or more leaves room.` })
     }
   }
   if (l.height < MIN_CEILING - 0.0005)
@@ -108,8 +92,8 @@ export function storeyWarnings(plan: Plan, levelId: string): StoreyWarning[] {
       tone: l.height < MIN_CEILING_SERVICE - 0.0005 ? 'bad' : 'warn',
       text:
         l.height < MIN_CEILING_SERVICE - 0.0005
-          ? `A ${mm(l.height)} ceiling is too low to live under: the building code (NCC) asks for ${mm(MIN_CEILING)} in living rooms and bedrooms, and ${mm(MIN_CEILING_SERVICE)} in kitchens, bathrooms, laundries and halls.`
-          : `A ${mm(l.height)} ceiling is too low for living rooms and bedrooms: the building code (NCC) asks for ${mm(MIN_CEILING)} there (${mm(MIN_CEILING_SERVICE)} does for kitchens, bathrooms, laundries and halls).`,
+          ? `A ${mmText(l.height)} ceiling is too low to live under: the building code (NCC) asks for ${mmText(MIN_CEILING)} in living rooms and bedrooms, and ${mmText(MIN_CEILING_SERVICE)} in kitchens, bathrooms, laundries and halls.`
+          : `A ${mmText(l.height)} ceiling is too low for living rooms and bedrooms: the building code (NCC) asks for ${mmText(MIN_CEILING)} there (${mmText(MIN_CEILING_SERVICE)} does for kitchens, bathrooms, laundries and halls).`,
     })
   return out
 }

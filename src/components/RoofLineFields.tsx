@@ -77,7 +77,8 @@ export function CeilingLineUp({ plan, levelId }: { plan: Plan; levelId: string }
   const can = others.filter(l => ceilingHeightToMatch(plan, levelId, l.id) !== null)
   if (!can.length) return <p className="muted small">{here}</p>
   const options = [
-    { id: '', label: lined ? 'Its own height' : 'No other level' },
+    // Lined up, there's no height of its own to go back to: that's a new Ceiling height, as the note says.
+    ...(lined ? [] : [{ id: '', label: 'No other level' }]),
     ...others.map(l => {
       const h = ceilingHeightToMatch(plan, levelId, l.id)
       return { id: l.id, label: h === null ? `${l.name} (can’t: its ceiling is at or below this floor)` : `${l.name} (RL ${rl(ceilingRL(plan, l.id))})` }
@@ -97,7 +98,7 @@ export function CeilingLineUp({ plan, levelId }: { plan: Plan; levelId: string }
       />
       <p className="muted small">
         {here}
-        {lined ? ' Roof this building puts one roof over both.' : ' Line it up with another level to put one roof over both.'}
+        {lined ? ' Roof this building puts one roof over both. To give it a ceiling of its own, change its Ceiling height above.' : ' Line it up with another level to put one roof over both.'}
       </p>
     </>
   )

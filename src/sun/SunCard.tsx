@@ -7,8 +7,9 @@ import { Icon } from '../nav/icons'
 import { navigate } from '../nav/router'
 import type { Plan } from '../plan/model'
 import { inNsw, locationText, useSiteLocation } from './location'
-import { clockText, compassPoint, sunAt, sunDay } from './solar'
+import { clockText, sunAt, sunDay } from './solar'
 import { DAY_END, DAY_START, PLAY_MS, QUICK_DAYS, studyDate, useSun } from './store'
+import { bearingName } from '../lib/terrain'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -98,7 +99,7 @@ export function SunCard({ plan, onHeight }: { plan: Plan; onHeight?: (h: number)
       <p className="sun-readout" aria-live="polite">
         {sun.elevation > 0 ? (
           <>
-            Sun {Math.round(sun.elevation)}° up in the {compassPoint(sun.azimuth)} ({Math.round(sun.azimuth)}° from true north)
+            Sun {Math.round(sun.elevation)}° up in the {bearingName(sun.azimuth)} ({Math.round(sun.azimuth)}° from true north)
           </>
         ) : (
           <>The sun is down.</>

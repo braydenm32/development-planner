@@ -5,15 +5,16 @@
 // (the house's) is only how they're drawn, so they stay put when the house moves.
 
 import { useMemo, useRef, useState, type ReactNode } from 'react'
-import { pointInPolygon, type Vec2 } from '../lib/geom'
+import { closestOnSegment, pathLength, pointInPolygon, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { fromSite, toSite, type Plan } from '../plan/model'
 import type { SnapResult } from '../plan/snap'
 import { usePlan, type Tool } from '../plan/store'
 import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
-import { gradeWords, landFacts, lineLength, LANDING, stepsOutline, type Ground, type LandFacts } from './calc'
+import { gradeWords, landFacts, LANDING, stepsOutline, type Ground, type LandFacts } from './calc'
 import { addLand, isLandTool, landId, landOf, moveLand, type LandPiece, type LandTool } from './model'
 import { useLandDefaults } from './store'
+import { mm } from '../shell/format'
 
 export type SnapAt = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean }) => SnapResult
 
@@ -41,28 +42,18 @@ const HINTS: Record<LandTool, string> = {
 /** A click this close to the last point (m) is the second click of a double-click. */
 const SAME_POINT = 0.005
 const dist = (a: Vec2, b: Vec2) => Math.hypot(b[0] - a[0], b[1] - a[1])
-const fmtMm = (m: number) => Math.round(m * 1000).toString()
 
-function segDist(p: Vec2, a: Vec2, b: Vec2): { d: number; at: Vec2 } {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const l2 = dx * dx + dy * dy
-  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-  const at: Vec2 = [a[0] + t * dx, a[1] + t * dy]
-  return { d: dist(p, at), at }
-}
-
-const lineDist = (p: Vec2, pts: Vec2[]) => pts.slice(1).reduce((m, q, i) => Math.min(m, segDist(p, pts[i], q).d), Infinity)
+const lineDist = (p: Vec2, pts: Vec2[]) => pts.slice(1).reduce((m, q, i) => Math.min(m, closestOnSegment(p, pts[i], q).dist), Infinity)
 
 /** What a piece says on the plan beside it, in a few words. */
-export function landTag(f: LandFacts): string {
+function landTag(f: LandFacts): string {
   switch (f.kind) {
     case 'path':
       return f.facts.verdict === 'ok' ? `Path ${gradeWords(f.facts.steepest)}` : `Path ${gradeWords(f.facts.steepest)}: ${f.facts.verdict === 'steps' ? 'make it steps' : 'steep'}`
     case 'steps':
       return f.facts.risers ? `${f.facts.risers}R up${f.facts.short ? ', too short' : ''}` : 'Steps: level'
     case 'bed':
-      return `${f.piece.sunk ? 'Sunk' : 'Raised'} bed ${fmtMm(f.piece.height)}`
+      return `${f.piece.sunk ? 'Sunk' : 'Raised'} bed ${mm(f.piece.height)}`
     case 'fence':
       return `Fence ${(f.piece.height).toFixed(1)} m`
   }
@@ -130,10 +121,10 @@ export function useLandscapeLayer(a: LandArgs) {
     let best: Vec2 | null = null
     let bestD = tol
     ring.forEach((c, i) => {
-      const r = segDist(world, c, ring[(i + 1) % ring.length])
-      if (r.d < bestD) {
-        bestD = r.d
-        best = r.at
+      const r = closestOnSegment(world, c, ring[(i + 1) % ring.length])
+      if (r.dist < bestD) {
+        bestD = r.dist
+        best = r.point
       }
     })
     return best ? { p: best, kind: 'wall', guides: [] } : s
@@ -339,14 +330,14 @@ export function useLandscapeLayer(a: LandArgs) {
     const to = draft.typed ? typedPoint(last, c, draft.typed) : c
     if (!to) return null
     const run = [...draft.pts, to]
-    const total = lineLength(run)
+    const total = pathLength(run)
     const words =
       tool === 'steps'
         ? (() => {
             const dz = ground(toAbs(to)) - ground(toAbs(draft.pts[0]))
-            return [`${fmtMm(dist(last, to))} mm long`, `${dz >= 0 ? 'Up' : 'Down'} ${fmtMm(Math.abs(dz))} mm`]
+            return [`${mm(dist(last, to))} mm long`, `${dz >= 0 ? 'Up' : 'Down'} ${mm(Math.abs(dz))} mm`]
           })()
-        : [draft.typed ? typedLabel(draft.typed) : `${fmtMm(dist(last, to))} mm`, ...(draft.pts.length > 1 && tool !== 'bed' ? [`${total.toFixed(2)} m in all`] : [])]
+        : [draft.typed ? typedLabel(draft.typed) : `${mm(dist(last, to))} mm`, ...(draft.pts.length > 1 && tool !== 'bed' ? [`${total.toFixed(2)} m in all`] : [])]
     return (
       <g className={`land-draft tool-${tool}`}>
         <path className="land-draft-line" d={path(tool === 'bed' && run.length > 2 ? [...run, run[0]] : run)} />
@@ -394,7 +385,7 @@ export function useLandscapeLayer(a: LandArgs) {
 const rank = (p: LandPiece) => ({ fence: 3, steps: 2, path: 1, bed: 0 })[p.kind]
 
 function midway(pts: Vec2[]): Vec2 {
-  const half = lineLength(pts) / 2
+  const half = pathLength(pts) / 2
   let left = half
   for (let i = 1; i < pts.length; i++) {
     const len = dist(pts[i - 1], pts[i])

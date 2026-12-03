@@ -12,9 +12,9 @@
 //    would (the rule: wider than WIDE_BATTER).
 // Neighbouring edge nodes with the same finding are joined into one straight wall along the edge.
 
-import { ENGINEER_HEIGHT, needsEngineer } from '../checks/engineer'
+import { needsEngineer } from '../checks/engineer'
 import { crosses, type Barrier, type PreparedEarthworks, type PreparedPlatform } from '../lib/earthworks'
-import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
+import { pathLength, pointInPolygon, segmentDistance, signedArea, type Vec2 } from '../lib/geom'
 import { bearingName } from '../lib/terrain'
 
 export type RuleId = 'boundary' | 'clearance' | 'room' | 'tall' | 'wide' | 'implied'
@@ -29,11 +29,9 @@ export const TALL_BATTER = 1
  */
 export const WIDE_BATTER = 3
 /** Walls lower than this aren't worth suggesting (m). */
-export const MIN_WALL_HEIGHT = 0.15
+const MIN_WALL_HEIGHT = 0.15
 /** Nor shorter than this (m). */
 export const MIN_WALL_LENGTH = 1
-/** Over this, a retaining wall needs a professional engineer's certificate: the app's one figure (src/checks/engineer.ts) (m). */
-export const ENGINEER_OVER = ENGINEER_HEIGHT
 /** Levelled ground within this of the batter's level takes the batter in, rather than blocking it (m). */
 const ABSORB = 0.3
 /** The furthest a batter is walked (m). */
@@ -114,7 +112,7 @@ export const SUGGEST_RULES: SuggestRule[] = [
  * it. Traced like the suggestions, it shows dashed with its height, and counts as an implied wall
  * (./implied.ts).
  */
-export const IMPLIED_RULE: SuggestRule = {
+const IMPLIED_RULE: SuggestRule = {
   id: 'implied',
   title: 'Vertical edge',
   rule: 'The slopes are set to Retaining wall, so the ground stops in a vertical face here: a wall someone has to build.',
@@ -126,7 +124,7 @@ export const stepWhy = (height: number) => `Two parts of the house sit on the gr
 
 // The implied walls come before every suggestion: they're already in the design.
 const RANK: Record<RuleId, number> = { implied: -1, ...(Object.fromEntries(SUGGEST_RULES.map((r, i) => [r.id, i])) as Record<Exclude<RuleId, 'implied'>, number>) }
-export const ruleOf = (id: RuleId) => (id === 'implied' ? IMPLIED_RULE : SUGGEST_RULES[RANK[id]])
+const ruleOf = (id: RuleId) => (id === 'implied' ? IMPLIED_RULE : SUGGEST_RULES[RANK[id]])
 
 /** A retaining wall worth adding, with why. */
 export interface WallSuggestion {
@@ -195,7 +193,7 @@ export interface SuggestInput {
 }
 
 /** A vertical edge this close to the house's outline is the house's own wall (m). */
-export const HOUSE_HOLDS = 0.3
+const HOUSE_HOLDS = 0.3
 
 interface Hit {
   k: number
@@ -212,16 +210,8 @@ interface Hit {
   width: number
 }
 
-function distToSegment(p: Vec2, a: Vec2, b: Vec2): number {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const l2 = dx * dx + dy * dy
-  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
-}
-
 /** Which way each boundary edge faces, outward: "east". */
-export function edgeNames(boundary: Vec2[]): string[] {
+function edgeNames(boundary: Vec2[]): string[] {
   const ccw = signedArea(boundary) > 0
   return boundary.map((a, i) => {
     const b = boundary[(i + 1) % boundary.length]
@@ -229,7 +219,7 @@ export function edgeNames(boundary: Vec2[]): string[] {
     const dy = b[1] - a[1]
     // Outward is to the right of a counter-clockwise ring.
     const out: Vec2 = ccw ? [dy, -dx] : [-dy, dx]
-    return bearingName(((Math.atan2(out[0], out[1]) * 180) / Math.PI + 360) % 360)
+    return bearingName((Math.atan2(out[0], out[1]) * 180) / Math.PI)
   })
 }
 
@@ -257,7 +247,7 @@ export function suggestWalls(inp: SuggestInput): WallSuggestion[] {
     let best = -1
     let d = Infinity
     for (const e of among) {
-      const x = distToSegment(p, boundary[e], boundary[(e + 1) % boundary.length])
+      const x = segmentDistance(p, boundary[e], boundary[(e + 1) % boundary.length])
       if (x < d) {
         d = x
         best = e
@@ -322,7 +312,7 @@ export function suggestWalls(inp: SuggestInput): WallSuggestion[] {
       if (wall < MIN_WALL_HEIGHT) continue
       // No batter: a vertical edge, which is a wall whatever else is near it.
       if (batter <= 0) {
-        if (inp.house?.some(r => pointInPolygon(pos[0], pos[1], r) || segmentsOf([...r, r[0]]).some(([a, b]) => distToSegment(pos, a, b) < HOUSE_HOLDS))) continue
+        if (inp.house?.some(r => pointInPolygon(pos[0], pos[1], r) || segmentsOf([...r, r[0]]).some(([a, b]) => segmentDistance(pos, a, b) < HOUSE_HOLDS))) continue
         hits.push({ k, i, j, pos, n, kind, wall, height: wall, width: 0, rule: 'implied' })
         continue
       }
@@ -389,11 +379,11 @@ export function suggestWalls(inp: SuggestInput): WallSuggestion[] {
     // Compared by its longest run: the same line as one already kept or a wall already drawn, or one turned down.
     const dir = lineDir(s.a, s.b)
     const m: Vec2 = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2]
-    const near = (a: Vec2, b: Vec2, tol: number) => angleApart(dir, lineDir(a, b)) < 25 && distToSegment(m, a, b) < tol
+    const near = (a: Vec2, b: Vec2, tol: number) => angleApart(dir, lineDir(a, b)) < 25 && segmentDistance(m, a, b) < tol
     if (kept.some(t => segmentsOf(t.path).some(([a, b]) => near(a, b, 1.5)))) continue
     if (inp.barriers.some(([a, b]) => near(a, b, 1.5))) continue
     // An implied wall is in the design already: turning it down doesn't take it away.
-    if (s.rule !== 'implied' && inp.dismissed?.some(d => angleApart(dir, d.dir) < 20 && distToSegment(d.at, s.a, s.b) < 1)) continue
+    if (s.rule !== 'implied' && inp.dismissed?.some(d => angleApart(dir, d.dir) < 20 && segmentDistance(d.at, s.a, s.b) < 1)) continue
     kept.push(s)
   }
   return kept
@@ -401,9 +391,6 @@ export function suggestWalls(inp: SuggestInput): WallSuggestion[] {
 
 /** The straight runs of a path. */
 export const segmentsOf = (path: Vec2[]): [Vec2, Vec2][] => path.slice(1).map((p, i) => [path[i], p])
-
-/** A path's length (m). */
-export const pathLength = (path: Vec2[]) => segmentsOf(path).reduce((t, [a, b]) => t + Math.hypot(b[0] - a[0], b[1] - a[1]), 0)
 
 /** Runs whose ends are this close (m) are one wall turning a corner. */
 const JOIN = 2

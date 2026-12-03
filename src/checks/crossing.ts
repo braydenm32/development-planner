@@ -16,6 +16,7 @@ import {
   scrapeAlong,
   segmentsOf,
   simplify,
+  STEP,
   turnIn,
   type ClearanceTemplate,
   type CrossingShape,
@@ -27,10 +28,12 @@ import {
   type TurnIn,
   type TurningCar,
 } from '../plan/crossing'
+import { DESIGN_CARS } from '../plan/swept'
 import type { Council, RuleSource } from './councils/types'
 import { SWEPT_CHECKS } from './swept'
 import { NEED_FRONT, type CheckResult, type CheckStatus, type Source } from './types'
 import type { Vec2 } from '../lib/geom'
+import { mmText } from '../shell/format'
 
 // ---------------------------------------------------------------------------
 // AS/NZS 2890.1 and the design cars, as the research has them
@@ -47,30 +50,37 @@ const AS = (clause: string, confidence: Source['confidence'] = 'secondary', asAt
 })
 
 /** The steepest grade (1 in 4), and steeper than 1 in 5 wants a non-slip finish. */
-export const AS_MAX_GRADE = 0.25
-export const NON_SLIP_GRADE = 0.2
+const AS_MAX_GRADE = 0.25
+const NON_SLIP_GRADE = 0.2
 /** A change of grade over these needs a transition: summits (crests) and sags (dips). */
-export const SUMMIT = 0.125
-export const SAG = 0.15
+const SUMMIT = 0.125
+const SAG = 0.15
 /** Transition length: about 2 m up to an 18% change, 3 m beyond. */
-export const transitionLength = (change: number) => (change <= 0.18 ? 2 : 3)
+const transitionLength = (change: number) => (change <= 0.18 ? 2 : 3)
 /** Across the footpath, about 1 in 33 (the council's drawing decides). */
-export const AS_FALL = 0.03
+const AS_FALL = 0.03
 /** The narrowest domestic driveway. */
-export const MIN_WIDTH = 3
+const MIN_WIDTH = 3
 /** A garage door for one car, at least. */
-export const MIN_DOOR = 2.5
+const MIN_DOOR = 2.5
 
 /**
- * The B99 ground clearance template (2004 Appendix C). The 120 mm clearance is read (the 2004
- * foreword); the car's size is the commonly quoted 2004 B99 (5.20 m long, wheelbase 3.05 m,
- * unverified), its overhangs split in the B85's proportion. The template's approach and departure
- * angles weren't read: the app takes a low 10° each, which is stricter than most cars.
+ * The B99 ground clearance template (2004 Appendix C): the swept path's B99 (DESIGN_CARS, the
+ * commonly quoted 2004 car) riding 120 mm off the ground. The 120 mm clearance is read (the 2004
+ * foreword). The template's approach and departure angles weren't read: the app takes a low 10°
+ * each, which is stricter than most cars.
  */
-export const B99: ClearanceTemplate = { wheelbase: 3.05, front: 0.92, rear: 1.23, clearance: 0.12, approach: 10, departure: 10 }
+export const B99: ClearanceTemplate = {
+  wheelbase: DESIGN_CARS.B99.wheelbase,
+  front: DESIGN_CARS.B99.front,
+  rear: DESIGN_CARS.B99.rear,
+  clearance: 0.12,
+  approach: 10,
+  departure: 10,
+}
 
-/** The B85 car for turning (2024 draft A.3 and Table 2.6): 4.9 × 1.9 m, overhangs 0.82 and 1.10 m, an 11.5 m turning circle. */
-export const B85: TurningCar = { length: 4.9, width: 1.9, wheelbase: 2.98, front: 0.82, circle: 11.5 }
+/** The B85 car for turning: the same car the swept path drives in (DESIGN_CARS), 4.91 × 1.87 m on a 2.80 m wheelbase with an 11.5 m turning circle. */
+export const B85: TurningCar = DESIGN_CARS.B85
 
 /** The app's own assumptions, until the council's drawing is in the app or the person measures it. */
 const ASSUMED = {
@@ -205,8 +215,10 @@ export function analyseDrive(line: DriveLine, std: CrossingStandard): DriveCross
   const kerb = line.boundary ? kerbLevel(line, shape) : null
   const profile = kerb ? driveProfile(line.along, kerb.rl, shape) : null
   const own = segmentsOf(profile ? profile.points.filter(p => p.x <= profile.boundary + 1e-6) : simplify(line.along))
+  // A sharp change of grade between two of the ground's grid points reads as two, a cell and a sample apart: one change.
+  const merge = (line.cell ?? 0) + STEP
   // Without the kerb, the changes of grade on the drive itself and at the garage can still be read.
-  const breaks = profile ? gradeBreaks(profile) : gradeBreaks({ points: simplify(line.along), boundary: Infinity, gutter: 0, kerb: 0, boundaryRL: 0, footpathFall: 0 }).filter(b => b.x < (line.along[line.along.length - 1]?.x ?? 0) - 1e-6)
+  const breaks = profile ? gradeBreaks(profile, merge) : gradeBreaks({ points: simplify(line.along), boundary: Infinity, gutter: 0, kerb: 0, boundaryRL: 0, footpathFall: 0 }, merge).filter(b => b.x < (line.along[line.along.length - 1]?.x ?? 0) - 1e-6)
   return { line, std, shape, kerb, profile, own, breaks, scrape: profile ? scrapeAlong(profile, B99, std.road) : null }
 }
 
@@ -217,11 +229,10 @@ const pctText = (g: number) => `${(Math.abs(g) * 100).toFixed(1).replace(/\.0$/,
 const oneIn = (g: number) => (Math.abs(g) < 0.005 ? 'level' : `1 in ${(1 / Math.abs(g)).toFixed(1).replace(/\.0$/, '')}`)
 /** "1 in 40 (2.5%)": a fall or grade, finer than gradeText for the gentle ones across a footpath. */
 export const fallText = (g: number) => (Math.abs(g) < 0.0005 ? 'level (0%)' : `${oneIn(g)} (${pctText(g)})`)
-const mm = (m: number) => `${Math.round(Math.abs(m) * 1000)} mm`
 const metres = (m: number) => `${m.toFixed(1)} m`
 
 /** Where along the drive a chainage is, in words. */
-export function whereText(p: DriveProfile | null, x: number, boundary = p?.boundary ?? Infinity): string {
+function whereText(p: DriveProfile | null, x: number, boundary = p?.boundary ?? Infinity): string {
   const near = 0.6
   if (p && x >= p.gutter - near) return 'at the gutter'
   const top = p?.points.find(q => q.mark === 'layback')
@@ -243,7 +254,7 @@ const BREAK_TEXT = (b: GradeBreak, p: DriveProfile | null) => `${/^(8|11|18)/.te
 // ---------------------------------------------------------------------------
 // The checks
 
-export const DRIVE_CHECKS = ['drive-grade', 'drive-crossfall', 'drive-footpath', 'drive-transitions', 'drive-scrape', 'drive-turn'] as const
+const DRIVE_CHECKS = ['drive-grade', 'drive-crossfall', 'drive-footpath', 'drive-transitions', 'drive-scrape', 'drive-turn'] as const
 const TITLES: Record<(typeof DRIVE_CHECKS)[number], string> = {
   'drive-grade': 'Driveway grade',
   'drive-crossfall': 'Tilt across the drive (cross-fall)',
@@ -263,10 +274,10 @@ const FLOOR_NOTE = 'Its garage end follows the ground, so the step to the garage
  */
 const CROSS_SOURCE = AS('cl 2.4.6 (1 in 16 across where cars park)', 'unverified', 'not read: as commonly restated for a driveway’s cross-fall')
 const SCRAPE_SOURCE = AS('Appendix C (ground clearance template)', 'unverified', '120 mm clearance read (foreword); the car’s size and angles not read')
-const TURN_SOURCE = AS('cl 2.6.1 and the B85 car (turning circle)', 'secondary', 'from the 2024 draft’s Appendix A and Table 2.6')
+const TURN_SOURCE = AS('cl 2.6.1 and the B85 car (turning circle)', 'secondary', 'turning circle from the 2024 draft’s Appendix A; the car’s 2004 size as commonly quoted')
 
 /** What a tick on a driveway's row is about: where it runs and how wide it is, and its garage door. Moving the drive clears the tick. */
-export function driveAbout(line: DriveLine): string {
+function driveAbout(line: DriveLine): string {
   const r = (v: number) => Math.round(v * 100)
   const p = (v: Vec2 | null) => (v ? `${r(v[0])},${r(v[1])}` : '-')
   const door = line.door ? `${r(line.door.width)},${r(line.door.offset)},${Math.round(line.door.skew)}` : '-'
@@ -314,7 +325,7 @@ export interface GradeVerdict {
  * under 0.5 m left out unless that's all there is), against the council's limit or the
  * standard's. The Driveway panel's headline says the same (driveHeadline). Null with no grades.
  */
-export function gradeVerdict(d: DriveCrossing): GradeVerdict | null {
+function gradeVerdict(d: DriveCrossing): GradeVerdict | null {
   const { line, std } = d
   const max = std.maxGrade.max
   const long = d.own.filter(s => s.x1 - s.x0 >= 0.5)
@@ -452,7 +463,7 @@ export function driveChecks(d: DriveCrossing, suffix = ''): CheckResult[] {
         tooSteep ? `Too steep to walk across: ${fp.steepest!.says}.` : null,
         status === 'warn' && fp.note ? fp.note : null,
         status !== 'pass' ? fix.trim() : null,
-        `Across ${shape.footpath.toFixed(1)} m of footpath, from the boundary to the top of the kerb ramp (the layback: ${r.length.toFixed(2)} m, ${mm(r.rise)} up from the gutter${fp.assumed ? ', a typical one' : ''}).${kerbNote}`,
+        `Across ${shape.footpath.toFixed(1)} m of footpath, from the boundary to the top of the kerb ramp (the layback: ${r.length.toFixed(2)} m, ${mmText(Math.abs(r.rise))} up from the gutter${fp.assumed ? ', a typical one' : ''}).${kerbNote}`,
       ]
         .filter(Boolean)
         .join(' '),
@@ -464,17 +475,21 @@ export function driveChecks(d: DriveCrossing, suffix = ''): CheckResult[] {
   const tr = std.transitions
   const limit = (b: GradeBreak) => (b.kind === 'summit' ? tr.summit : tr.sag)
   const need = d.breaks.filter(b => b.change > limit(b) + 1e-6)
-  // Room for each transition: half each side of the change, all of it on the drive side at the garage.
+  // Room for each transition: half each side of the change, all of it on the drive side at the
+  // garage. A change the ground's grid spread over a cell already has that much of it.
   const segs = profile ? segmentsOf(profile.points) : segmentsOf(simplify(line.along))
   const claims = segs.map(() => 0)
   for (const b of need) {
     const t = tr.length(b.change)
-    const i = segs.findIndex(s => Math.abs(s.x0 - b.x) < 1e-6)
-    if (i < 0) continue
-    if (b.x < 1e-6) claims[i] += t
+    const from = b.span?.from ?? b.x
+    const to = b.span?.to ?? b.x
+    const i = segs.findIndex(s => Math.abs(s.x0 - from) < 1e-6)
+    const j = segs.findIndex(s => Math.abs(s.x0 - to) < 1e-6)
+    if (i < 0 || j < 0) continue
+    if (from < 1e-6) claims[j] += Math.max(0, t - to)
     else {
-      claims[i] += t / 2
-      if (i > 0) claims[i - 1] += t / 2
+      claims[j] += Math.max(0, t / 2 - (to - b.x))
+      if (i > 0) claims[i - 1] += Math.max(0, t / 2 - (b.x - from))
     }
   }
   const short = segs.map((s, i) => ({ s, need: claims[i] })).filter(c => c.need > c.s.x1 - c.s.x0 + 0.05)
@@ -520,8 +535,8 @@ export function driveChecks(d: DriveCrossing, suffix = ''): CheckResult[] {
       id: id('drive-scrape'),
       title: title('drive-scrape'),
       status: hits ? 'fail' : 'pass',
-      value: hits ? `A car’s underside would scrape by ${mm(s.clearance)} ${where} (${PART[s.part]})` : `A car clears by ${mm(s.clearance)}; tightest ${where}`,
-      limit: `A large car that rides ${mm(B99.clearance)} off the ground must not scrape, driving in or reversing in`,
+      value: hits ? `A car’s underside would scrape by ${mmText(Math.abs(s.clearance))} ${where} (${PART[s.part]})` : `A car clears by ${mmText(Math.abs(s.clearance))}; tightest ${where}`,
+      limit: `A large car that rides ${mmText(B99.clearance)} off the ground must not scrape, driving in or reversing in`,
       note: [
         hits && fixAt ? `The change of grade there needs easing with a transition (see Changes of grade), which is what fixes it.` : null,
         hits && !fixAt ? 'Ease the change of grade there, or ask the designer to run the council’s template.' : null,
@@ -551,14 +566,14 @@ function turnCheck(d: DriveCrossing, id: string, title: string): CheckResult {
   const t: TurnIn = turnIn(B85, { kerbHalf: atKerb / 2, boundaryHalf: atBoundary / 2, footpath: shape.footpath }, ASSUMED.gap)
   const fails: string[] = []
   const checks: string[] = []
-  if (!t.fits) fails.push(`an ordinary car (${B85.width.toFixed(1)} m wide) can’t turn in at full lock and stay on the crossing: it’s ${atKerb.toFixed(1)} m wide at the kerb and ${atBoundary.toFixed(1)} m at the boundary`)
+  if (!t.fits) fails.push(`an ordinary car (${B85.width.toFixed(2)} m wide) can’t turn in at full lock and stay on the crossing: it’s ${atKerb.toFixed(1)} m wide at the kerb and ${atBoundary.toFixed(1)} m at the boundary`)
   else checks.push(`Turning in at full lock from the near side of the road, its inner rear wheel passes ${t.inner.toFixed(2)} m from the drive’s centreline at the kerb (the crossing is ${atKerb.toFixed(1)} m wide there), and it starts with its far side ${t.road.toFixed(1)} m out from the kerb${t.road > ASSUMED.lane ? ', more than a lane, so it swings over the middle of the road' : ''}.`)
   if (t.corner !== null) checks.push(`Its front corner swings ${t.corner.toFixed(1)} m out from the centreline as it crosses the boundary: keep fences, walls and letterboxes clear there.`)
   if (line.width.min < MIN_WIDTH - 0.005) checks.push(`The drive is ${line.width.min.toFixed(2)} m at its narrowest, under the ${MIN_WIDTH.toFixed(1)} m a driveway needs.`)
   const door = line.door
   if (!door) checks.push('No garage door found at the drive’s garage end, so getting into the garage isn’t checked.')
   else {
-    if (door.width < B85.width + 0.3) fails.push(`the garage door is ${door.width.toFixed(2)} m wide, too narrow for a ${B85.width.toFixed(1)} m car`)
+    if (door.width < B85.width + 0.3) fails.push(`the garage door is ${door.width.toFixed(2)} m wide, too narrow for a ${B85.width.toFixed(2)} m car`)
     else if (door.width < MIN_DOOR) checks.push(`The garage door is ${door.width.toFixed(2)} m wide, under the ${MIN_DOOR.toFixed(1)} m a single garage wants.`)
     if (door.skew > 20) checks.push(`The garage door is turned ${Math.round(door.skew)}° to the drive, so the car turns again to get in: that turn isn’t checked.`)
     else if (door.offset > Math.max(0, (door.width - B85.width) / 2)) checks.push(`The garage door’s middle is ${door.offset.toFixed(2)} m off the drive’s centreline, so the car has to angle in.`)
@@ -572,7 +587,7 @@ function turnCheck(d: DriveCrossing, id: string, title: string): CheckResult {
     // A simple check can't pass the turn in: once it finds nothing wrong, the person checks it and ticks it.
     ...(status === 'warn' ? { confirmable: true, about: driveAbout(line), aboutWhat: 'the driveway' } : {}),
     value: fails.length ? `${fails[0][0].toUpperCase()}${fails[0].slice(1)}` : 'Check with the designer',
-    limit: `An ordinary car (${B85.length.toFixed(1)} × ${B85.width.toFixed(1)} m) can turn in from the road and into the garage; driveways at least ${MIN_WIDTH.toFixed(1)} m wide`,
+    limit: `An ordinary car (${B85.length.toFixed(2)} × ${B85.width.toFixed(2)} m) can turn in from the road and into the garage; driveways at least ${MIN_WIDTH.toFixed(1)} m wide`,
     note: [
       ...fails.slice(1).map(f => `Also, ${f}.`),
       ...checks,
@@ -584,7 +599,7 @@ function turnCheck(d: DriveCrossing, id: string, title: string): CheckResult {
 }
 
 /** Placeholder rows for a plan with no driveway: waitForDesign turns them into "Not drawn yet". */
-export function noDriveChecks(std: CrossingStandard): CheckResult[] {
+function noDriveChecks(std: CrossingStandard): CheckResult[] {
   const src: Record<(typeof DRIVE_CHECKS)[number], Source> = {
     'drive-grade': std.maxGrade.source,
     'drive-crossfall': CROSS_SOURCE,

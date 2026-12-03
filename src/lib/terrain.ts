@@ -65,7 +65,6 @@ export interface SiteStats {
 
 export interface Terrain {
   grid: Heightfield
-  tin: Tin
   stats: SiteStats
 }
 
@@ -95,30 +94,70 @@ export const SPOT_REACH = 1.5
  * grid it is sampled onto and the light smoothing pull it back towards them. Where the
  * modelled ground misses a spot level by more than SPOT_TOLERANCE, set the ground there to the
  * average of the surveyed level and the smoothed surface, blending the change out smoothly
- * over SPOT_REACH. Spot levels close together are solved together, a few rounds over.
+ * over SPOT_REACH. Spot levels close together that agree (a mound shot by several) are solved
+ * together, a few rounds over: each round measures every spot on the same grid and averages
+ * the corrections where they overlap, so they never add up past what any spot asks for.
+ * Spot levels close together that the ground misses in opposite directions (the foot and top
+ * of a wall, a kerb and its gutter, the scatter in a dense points file) are left to the TIN:
+ * pulling each towards its own level would dig a hollow beside one and raise a hump beside the other.
  */
-export function honourSpotLevels(grid: Heightfield, spots: { x: number; y: number; z: number }[]): void {
+function honourSpotLevels(grid: Heightfield, spots: { x: number; y: number; z: number }[]): void {
   const { x0, y0, cell, nx, ny, z } = grid
-  const targets: { x: number; y: number; target: number }[] = []
+  type Missed = { x: number; y: number; target: number; miss: number }
+  const missed: Missed[] = []
   for (const s of spots) {
     const g = grid.sample(s.x, s.y)
-    if (Math.abs(g - s.z) > SPOT_TOLERANCE) targets.push({ x: s.x, y: s.y, target: (g + s.z) / 2 })
+    if (Math.abs(g - s.z) > SPOT_TOLERANCE) missed.push({ x: s.x, y: s.y, target: (g + s.z) / 2, miss: s.z - g })
   }
+  // Missed spots in SPOT_REACH squares, to find each one's neighbours quickly.
+  const square = (v: number) => Math.floor(v / SPOT_REACH)
+  const squares = new Map<string, Missed[]>()
+  for (const s of missed) {
+    const k = `${square(s.x)},${square(s.y)}`
+    const b = squares.get(k)
+    if (b) b.push(s)
+    else squares.set(k, [s])
+  }
+  const torn = (s: Missed) => {
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (const q of squares.get(`${square(s.x) + dx},${square(s.y) + dy}`) ?? []) {
+          if (q !== s && Math.sign(q.miss) !== Math.sign(s.miss) && Math.hypot(q.x - s.x, q.y - s.y) < SPOT_REACH) return true
+        }
+      }
+    }
+    return false
+  }
+  const targets = missed.filter(s => !torn(s))
+  if (!targets.length) return
   const r = Math.ceil(SPOT_REACH / cell)
+  const sum = new Float64Array(nx * ny)
+  const weight = new Float64Array(nx * ny)
   for (let round = 0; round < 6; round++) {
-    for (const t of targets) {
-      const c = t.target - grid.sample(t.x, t.y)
-      if (Math.abs(c) < 1e-4) continue
+    sum.fill(0)
+    weight.fill(0)
+    // Every spot measured on the same grid first, then the corrections averaged where they overlap.
+    const corrections = targets.map(t => t.target - grid.sample(t.x, t.y))
+    let moved = false
+    targets.forEach((t, k) => {
+      const c = corrections[k]
+      if (Math.abs(c) < 1e-4) return
+      moved = true
       const ci = (t.x - x0) / cell
       const cj = (t.y - y0) / cell
       for (let j = Math.max(0, Math.floor(cj) - r); j <= Math.min(ny - 1, Math.ceil(cj) + r); j++) {
         for (let i = Math.max(0, Math.floor(ci) - r); i <= Math.min(nx - 1, Math.ceil(ci) + r); i++) {
           const d = Math.hypot((i - ci) * cell, (j - cj) * cell) / SPOT_REACH
           if (d >= 1) continue
-          z[j * nx + i] += c * (1 - d * d) ** 2
+          const w = (1 - d * d) ** 2
+          sum[j * nx + i] += w * c
+          weight[j * nx + i] += w
         }
       }
-    }
+    })
+    if (!moved) break
+    // A lone spot's correction fades out over SPOT_REACH as before; where several overlap, their average.
+    for (let n = 0; n < z.length; n++) if (weight[n] > 0) z[n] += sum[n] / Math.max(1, weight[n])
   }
 }
 
@@ -129,7 +168,7 @@ export function terrainPoints(survey: Survey): { x: number; y: number; z: number
   return pts
 }
 
-export function autoCellSize(boundary: Vec2[]): number {
+function autoCellSize(boundary: Vec2[]): number {
   const area = Math.abs(signedArea(boundary))
   // Aim for at most ~200k grid nodes; never finer than 0.25 m.
   const cell = Math.sqrt(area / 200_000)
@@ -188,7 +227,7 @@ export function buildTerrain(survey: Survey, opts: TerrainOptions = {}): Terrain
 
   const grid = new Heightfield(x0, y0, cell, nx, ny, z)
   if (opts.honourSpots !== false) honourSpotLevels(grid, survey.levels)
-  return { grid, tin, stats: siteStats(grid, survey.boundary) }
+  return { grid, stats: siteStats(grid, survey.boundary) }
 }
 
 /** Which cell slope counts as 'Steepest' (see SiteStats.maxSlopePct). */
@@ -249,7 +288,15 @@ function siteStats(grid: Heightfield, boundary: Vec2[]): SiteStats {
   }
 }
 
+/** Which of the eight compass points a bearing (degrees from north, any angle) is nearest: 0 north to 7 north-west. */
+const compassIndex = (deg: number) => ((Math.round(deg / 45) % 8) + 8) % 8
+
+/** A bearing in words, for any angle (negative, or past a full turn): "north-east". */
 export function bearingName(deg: number): string {
-  const names = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
-  return names[Math.round(deg / 45) % 8]
+  return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][compassIndex(deg)]
+}
+
+/** A bearing as its compass point's letters, as the tree schedule writes it: "NE". */
+export function bearingShort(deg: number): string {
+  return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][compassIndex(deg)]
 }

@@ -18,7 +18,7 @@ export type TypedShape =
 const toAbs = (plan: Plan, p: Vec2): Vec2 => toSite(p, plan.placement, [0, 0])
 
 /** The middle of the house (survey coordinates): the middle of the box round its walls; the placement point with none. */
-export function houseMiddle(plan: Plan): Vec2 {
+function houseMiddle(plan: Plan): Vec2 {
   const pts = houseOutline(plan).rings.flat().map(p => toAbs(plan, p))
   if (!pts.length) return [plan.placement.e, plan.placement.n]
   const xs = pts.map(p => p[0])

@@ -19,10 +19,10 @@ import { m2 } from '../shell/format'
 import { ScrollCue } from '../shell/ScrollCue'
 import { useLoaded, type Loaded } from '../shell/useSite'
 import { Waiting } from '../shell/tabs/Waiting'
-import { CHOICE_LINES, choiceDeltas, groupQuoteId, quotedGroup, rateFor, type CostLine, type Estimate } from './estimate'
+import { CHOICE_LINES, choiceDeltas, groupQuoteId, quotedGroup, rateFor, type ChoiceDelta, type CostLine, type Estimate } from './estimate'
 import { TRADES } from './buildup'
 import { PRICE_SOURCES, priceFor, priceUnitText, type StartingPrice } from './prices'
-import { atName, bridgeSteps, partPrice, partQty, crossCheckText, dateText, delta, estimateCsv, finishName, incompleteText, money, NO_TOTAL, parseMoney, qtyText, rateText, shortMoney } from './format'
+import { atName, bridgeSteps, choiceMovesText, partPrice, partQty, crossCheckText, dateText, delta, estimateCsv, finishName, incompleteText, money, NO_TOTAL, parseMoney, qtyText, rateText, shortMoney } from './format'
 import { today, type CostsData } from './model'
 import {
   CHOICE_GROUPS,
@@ -616,7 +616,7 @@ function MaterialRows({ d, detail = false }: { d: Loaded; detail?: boolean }) {
             <div className="cm-chips" role="group" aria-label={CHOICES[g].label}>
               {CHOICES[g].options.map(o => {
                 const on = data.choices[g] === o.id
-                const dv = deltas[g][o.id]
+                const dv = deltas[g][o.id].total
                 return (
                   <button key={o.id} className={`cm-chip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => commit(x => ({ ...x, choices: { ...x.choices, [g]: o.id } }))}>
                     <span>{o.label}</span>
@@ -626,7 +626,7 @@ function MaterialRows({ d, detail = false }: { d: Loaded; detail?: boolean }) {
                 )
               })}
             </div>
-            {detail && <ChoiceNote g={g} e={e} />}
+            {detail && <ChoiceNote g={g} e={e} deltas={deltas[g]} />}
           </div>
         </div>
       ))}
@@ -756,11 +756,11 @@ const guidesText = () =>
     })
     .join(', ')
 
-/** Which lines a choice changes, and how much they come to now. */
-function ChoiceNote({ g, e }: { g: ChoiceGroup; e: Estimate }) {
+/** Which lines a choice prices and how much they come to now, the other lines an option changes, and whether they're quoted. */
+function ChoiceNote({ g, e, deltas }: { g: ChoiceGroup; e: Estimate; deltas: Record<string, ChoiceDelta> }) {
   const lines = e.lines.filter(l => CHOICE_LINES[g].includes(l.id))
   if (!lines.length) return <p className="muted small">Nothing in the design uses it yet.</p>
-  const quoted = lines.filter(l => l.quote)
+  const moves = choiceMovesText(g, e, deltas)
   const words =
     g === 'finish'
       ? `Scales ${lines.map(l => l.label.toLowerCase()).join(', ')}: ${money(lines.reduce((t, l) => t + l.amount, 0))} now.`
@@ -778,7 +778,7 @@ function ChoiceNote({ g, e }: { g: ChoiceGroup; e: Estimate }) {
     // Two lines kept for it, whatever is picked: a shorter or longer note never moves the rows below.
     <p className={`muted small${g === 'finish' ? '' : ' cm-note'}`}>
       {words}
-      {quoted.length > 0 && ` ${quoted.length === lines.length ? 'It is' : 'Part is'} quoted, so a change here doesn’t move the quote.`}
+      {moves && ` ${moves}`}
       {g === 'finish' && ` Rough guides per m² of the house itself: ${guidesText()} (co-architecture’s 2026 NSW figures for a new house, fees taken out).${e.housePerM2 === null ? '' : ` This design: ${money(e.housePerM2)}.`}`}
     </p>
   )

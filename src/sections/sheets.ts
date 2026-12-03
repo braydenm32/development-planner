@@ -12,7 +12,7 @@ import { drawingSize, paintDrawing, type Drawing, type Ink, type LineStyle, type
 import { sectionDrawing } from './section'
 
 /** The scales sheets try, largest first. */
-export const SHEET_SCALES = [100, 200, 250, 500, 1000]
+const SHEET_SCALES = [100, 200, 250, 500, 1000]
 
 /** Room between two drawings on one sheet (mm). */
 const BETWEEN = 12

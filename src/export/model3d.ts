@@ -247,7 +247,7 @@ const fixed = (v: number) => v.toFixed(3)
 const AXES = { y: 'Y is up; north is -Z, east is +X.', z: 'Z is up; north is +Y, east is +X.' }
 
 /** The notes every model carries: units, axes (Y up, as the .glb and OBJ are), where the origin is, and the caveat. */
-export const modelNotes = (o: ModelOrigin, up: keyof typeof AXES = 'y'): string[] => [
+const modelNotes = (o: ModelOrigin, up: keyof typeof AXES = 'y'): string[] => [
   'Made with Contour and Gable.',
   `Sizes are in metres. ${AXES[up]}`,
   `The origin (0, 0, 0) is the middle of the block at the bottom of the block's base: easting ${fixed(o.easting)}, northing ${fixed(o.northing)}, RL ${fixed(o.rl)}.`,

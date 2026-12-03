@@ -55,7 +55,7 @@ export function houseMaterials(f: Finishes | undefined): HouseMaterials {
   }
 }
 
-export function floorMaterial(f: FloorFinish): THREE.MeshStandardMaterial {
+function floorMaterial(f: FloorFinish): THREE.MeshStandardMaterial {
   const m = material(`finish-floor-${f}`, FLOOR_FINISHES.find(x => x.id === f)!.colour, FLOOR_LOOK[f])
   // Laid on the floor structure: drawn over it, not fighting it.
   m.polygonOffset = true

@@ -131,7 +131,7 @@ export function closeFitSheet() {
 export const setFitText = (patch: Partial<Pick<FitState, 'name' | 'source'>>) => set(patch)
 
 /** A plain name from a file's: "acacia-drawings.pdf" → "Acacia drawings". */
-export function nameFromFile(file: string): string {
+function nameFromFile(file: string): string {
   const base = file.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim()
   return base ? base[0].toUpperCase() + base.slice(1) : ''
 }
