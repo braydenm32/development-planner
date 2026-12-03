@@ -114,14 +114,14 @@ export function planImpliedWalls(survey: Pick<Survey, 'boundary'>, earth: Earth 
 }
 
 /** An open edge's one line: what it is, and what can be done about it. */
-export const openEdgeWhy = (kind: 'cut' | 'fill', height: number) =>
+const openEdgeWhy = (kind: 'cut' | 'fill', height: number) =>
   `The level ground beside a retaining wall ${kind === 'cut' ? 'is cut' : 'is filled'} ${height.toFixed(1)} m ${kind === 'cut' ? 'below' : 'above'} the natural ground here, and nothing is done past its edge yet. Slope it from the wall's panel, or draw a wall along it`
 
 /** A vertical edge of a retaining wall's level ground, as the open edge it is (WallSuggestion.edge). */
 export const asOpenEdge = (s: WallSuggestion): WallSuggestion => ({ ...s, edge: 'open', why: openEdgeWhy(s.kind, s.height) })
 
 /** The open edges of the level ground beside retaining walls whose slopes weren't asked for (Retain.slopes). */
-export function openEdges(survey: Pick<Survey, 'boundary'>, earth: Earth): WallSuggestion[] {
+function openEdges(survey: Pick<Survey, 'boundary'>, earth: Earth): WallSuggestion[] {
   return planImpliedWalls(survey, earth)
     .filter(s => s.rule === 'implied' && s.source.startsWith(BENCH_PREFIX))
     .map(asOpenEdge)
