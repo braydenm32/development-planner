@@ -572,3 +572,28 @@ describe('nothing too thin to print', () => {
     expect(stout.notes.some(n => /printed thicker than drawn/.test(n))).toBe(false)
   })
 })
+
+describe('a floor on piers with its framing shown', () => {
+  it('prints its bearers and joists as their own part, between the piers and the floor', () => {
+    const { plan: base, survey, terrain } = setup()
+    // Just the ground floor, all of it on piers, framing shown.
+    const lowest = sortedLevels(base)[0]
+    const one: Plan = { ...base, levels: [{ ...lowest, floorType: 'piers', framing: { show: true } }], walls: base.walls.filter(w => w.level === lowest.id), stairs: [], roofs: [], rooms: base.rooms.filter(r => r.level === lowest.id).map(r => ({ ...r, foundation: undefined })) }
+    const prep = prepareEarthworks(terrain.grid, survey.boundary, earthworksPlatforms(one, survey.origin), earthworksOf(one))
+    const ground = evaluateEarthworks(prep).grid
+    const framed = buildPrintModel(wasm, { plan: one, survey, ground }, { ...SOLID, tiles: false, scale: 50 })
+    const frame = framed.parts.find(p => p.name === `${lowest.name} framing`)!
+    const floor = framed.parts.find(p => p.name === lowest.name)!
+    expect(frame).toBeTruthy()
+    expect(framed.parts.indexOf(frame)).toBe(framed.parts.indexOf(floor) - 1)
+    // The frame sits under the floor and doesn't run into it.
+    expect(frame.max[2]).toBeLessThanOrEqual(floor.min[2] + 0.02)
+    expect(overlap(frame, floor)).toBeLessThan(0.01)
+    // At 1:50 the frame is 280 mm deep less the flooring's thickening: a few mm.
+    expect(frame.max[2] - frame.min[2]).toBeGreaterThan(3)
+    expect(framed.notes.some(n => n.includes('bearers and joists print as a part of their own'))).toBe(true)
+    // Unticked, no frame part, as before.
+    const plain = buildPrintModel(wasm, { plan: { ...one, levels: [{ ...one.levels[0], framing: undefined }] }, survey, ground }, { ...SOLID, tiles: false, scale: 50 })
+    expect(plain.parts.some(p => p.name.endsWith('framing'))).toBe(false)
+  })
+})

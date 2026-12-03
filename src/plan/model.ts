@@ -109,6 +109,26 @@ export interface SketchItem {
   colour?: SketchColour
 }
 
+/** A floor on piers' framing: sizes and spacings in metres. Any left out take the usual one (FRAMING_DEFAULTS in ./framing). */
+export interface FloorFraming {
+  /** Show the piers, bearers and joists in 3D and on the plan, and print them as a part of their own. */
+  show?: boolean
+  /** Which way the bearers run, degrees from the plan's x axis: 0 or 90. The joists cross them. */
+  angle?: number
+  /** Centre to centre between bearers: the joists' span. */
+  bearerSpacing?: number
+  /** Centre to centre between piers along a bearer: the bearers' span. */
+  pierSpacing?: number
+  /** Centre to centre between joists. */
+  joistSpacing?: number
+  bearerWidth?: number
+  bearerDepth?: number
+  joistWidth?: number
+  joistDepth?: number
+  /** Square piers, this wide. */
+  pierSize?: number
+}
+
 export interface Level {
   id: string
   name: string
@@ -123,6 +143,11 @@ export interface Level {
    * slab on ground, any other as a framed floor.
    */
   floorType?: LevelFloor
+  /**
+   * A floor on piers: how its bearers, joists and piers are laid out (see ./framing). Missing
+   * uses the usual sizes and spacings; the framing then shows in 3D only once `show` is set.
+   */
+  framing?: FloorFraming
 }
 
 /** Retaining walls hold back earth on the site; they aren't part of the house. */

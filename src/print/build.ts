@@ -26,6 +26,8 @@ import {
 } from '../plan/model'
 import { planBounds } from '../plan/ops'
 import { pierOutlines } from '../plan/platforms'
+import { levelBuildsAs } from '../plan/floorTypes'
+import { FLOORING, levelFraming, memberFootprint, subfloorFraming } from '../plan/framing'
 import { houseCaps, retainingProfile, retainingSolid, seatTops } from '../plan/retaining'
 import { ROOF_EDGE, roofGeometry } from '../plan/roof'
 import { roofEavesRL, wallTopRL } from '../plan/roofline'
@@ -304,9 +306,27 @@ export function buildPrintModel(wasm: ManifoldToplevel, input: PrintInput, setti
   if (levels.length > 1 && !slot) notes.push('The floors are too thin at this scale to key into the walls below; they just sit on them.')
 
   const ground0 = info[0]
+  // The lowest floor on piers with its framing shown: its piers stand on the ground, its bearers and
+  // joists print as a part of their own, and its floor is the flooring alone on top of them.
+  const subfloor = ground0 && levelFraming(plan, ground0.level.id).show && levelBuildsAs(plan, ground0.level.id) === 'piers' ? subfloorFraming(plan, ground0.level.id) : null
+  const framed = !!subfloor && subfloor.piers.length > 0
   const piers = pierOutlines(plan)
   const pierSize = Math.max(PIER, minW)
-  const pierPosts = piers.flatMap(r => postGrid(r, 1.8)).map(p => toSite(p, pl, survey.origin))
+  const pierPosts = framed ? subfloor!.piers.map(p => toSite(p.at, pl, survey.origin)) : piers.flatMap(r => postGrid(r, 1.8)).map(p => toSite(p, pl, survey.origin))
+  /** Where the house stops going down into the ground: the underside of its bearers, or of its lowest floor's plate. */
+  const under0 = ground0 ? (framed ? ground0.ffl - subfloor!.depth : ground0.bottom) : 0
+  let frame: Manifold | null = null
+  if (framed) {
+    // The flooring, thickened to print, sits on the joists; the joists give up what it gains.
+    const plate = Math.max(FLOORING, toM(Math.max(1, leastMm)))
+    ground0.bottom = ground0.ffl - plate
+    const members = [...subfloor!.bearers, ...subfloor!.joists].map(m =>
+      prism([site(memberFootprint({ ...m, width: Math.max(m.width, minW) }))], ground0.ffl + m.bottom, Math.min(ground0.ffl + m.top, ground0.bottom)),
+    )
+    frame = union(members)
+    notes.push(`${ground0.level.name}’s bearers and joists print as a part of their own: it sits on the piers, and the floor sits on it${plate > FLOORING + 1e-9 ? ` (its flooring printed ${Math.round(plate * k * 10) / 10} mm thick)` : ''}. Glue them as you stack them.`)
+    if (subfloor!.bearers.some(m => m.width < minW) || subfloor!.joists.some(m => m.width < minW)) notes.push(`Bearers and joists thinner than ${minMm} mm are printed ${minMm} mm wide.`)
+  }
 
   /** Stairs that stand on the ground outside the house belong to the terrain. */
   const outdoorStair = (levelIndex: number, st: (typeof plan.stairs)[number]) => {
@@ -432,7 +452,7 @@ export function buildPrintModel(wasm: ManifoldToplevel, input: PrintInput, setti
     if (i > 0) {
       const below = info[i - 1]
       if (slot && below.footprint) solid = minus(solid, extrude(grow(below.footprint, c), L.bottom - eps, L.bottom + slot + c))
-    } else if (pierPosts.length) {
+    } else if (pierPosts.length && !framed) {
       solid = minus(
         solid,
         prism(
@@ -443,6 +463,8 @@ export function buildPrintModel(wasm: ManifoldToplevel, input: PrintInput, setti
       )
     }
     if (solid) parts.push({ id: L.level.id, name: L.level.name, kind: 'floor', solid })
+    // The lowest floor's framing goes just under it, in the order they stack.
+    if (i === 0 && frame) parts.splice(parts.length - (solid ? 1 : 0), 0, { id: `${L.level.id}-framing`, name: `${L.level.name} framing`, kind: 'floor', solid: frame })
   })
 
   // ---- Roofs ----
@@ -599,10 +621,11 @@ export function buildPrintModel(wasm: ManifoldToplevel, input: PrintInput, setti
   if (cropped && terrain) terrain = keep(terrain.intersect(prism([lot], baseZ - 1, 1e4)!))
   if (ground0 && ground0.outlines.length) {
     // A shallow pocket the lowest floor drops into.
-    terrain = minus(terrain, extrude(grow(shape(ground0.outlines), c), ground0.bottom, ground0.top + 1000))
+    terrain = minus(terrain, extrude(grow(shape(ground0.outlines), c), under0, ground0.top + 1000))
     terrain = union([
       terrain,
-      ...pierPosts.map(p => prism([square(p, pierSize)], groundAt(p) - 0.2, ground0.bottom + key)),
+      // Framed, a pier stops under its bearer; otherwise it keys into a socket under the floor.
+      ...pierPosts.map(p => prism([square(p, pierSize)], groundAt(p) - 0.2, framed ? under0 : ground0.bottom + key)),
     ])
   }
   // Turned so the block's long side runs along the bed (x): where a terrain too big for the bed
@@ -678,7 +701,7 @@ export function buildPrintModel(wasm: ManifoldToplevel, input: PrintInput, setti
           ],
         ])
         if (!r) continue
-        if (house && !keep(r.intersect(house)).isEmpty()) top = Math.min(top, ground0!.bottom - skin)
+        if (house && !keep(r.intersect(house)).isEmpty()) top = Math.min(top, under0 - skin)
         if (top - baseZ < toM(3)) continue
         const inside = keep(r.intersect(inset))
         if (inside.isEmpty()) continue

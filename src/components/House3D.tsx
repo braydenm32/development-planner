@@ -26,6 +26,7 @@ import { levelsOf, pieceShape } from '../plan/groundPieces'
 import { garagePanelFootprint } from '../plan/garageDoor'
 import { levelBuildsAs } from '../plan/floorTypes'
 import { openWallOutlines, pierOutlines } from '../plan/platforms'
+import { FLOORING, levelFraming, memberFootprint, subfloorFraming } from '../plan/framing'
 import { houseCaps, retainingProfile, retainingSolid, seatTops } from '../plan/retaining'
 import { roofGeometry } from '../plan/roof'
 import { stairArrivesAt, stairLayout } from '../plan/stairs'
@@ -166,6 +167,15 @@ export function House3D({ plan, origin, refZ, showLevels, showRoof, showFurnitur
         }
       }
 
+      // A floor on piers with its framing shown: the flooring alone, on joists, on bearers, on piers.
+      const framing = levelFraming(plan, level.id).show ? subfloorFraming(plan, level.id) : null
+      const framed = !!framing && framing.piers.length > 0 && levelBuildsAs(plan, level.id) === 'piers'
+      if (framing) {
+        for (const m of [...framing.bearers, ...framing.joists]) {
+          const g = prism(memberFootprint(m).map(site), floorY + m.bottom, floorY + m.top)
+          if (g) timber.push(g)
+        }
+      }
       // Floor structure under the outside of the walls, with a hole where a stair comes up.
       const arriving = plan.stairs.filter(st => stairArrivesAt(plan, st, level.id))
       for (const outline of buildingOutline(planarFaces(walls)).outlines) {
@@ -173,7 +183,7 @@ export function House3D({ plan, origin, refZ, showLevels, showRoof, showFurnitur
         const g = prism(
           outline.map(site),
           // A slab on the ground goes down to its pad, when its bed is set deeper than the usual floor structure.
-          floorY - (levelBuildsAs(plan, level.id) !== 'framed' ? Math.max(FLOOR_STRUCTURE, slabBedOf(plan, level.id)) : FLOOR_STRUCTURE),
+          floorY - (framed ? FLOORING : levelBuildsAs(plan, level.id) !== 'framed' ? Math.max(FLOOR_STRUCTURE, slabBedOf(plan, level.id)) : FLOOR_STRUCTURE),
           floorY,
           holes.map(h => h.map(site)),
         )
@@ -189,7 +199,8 @@ export function House3D({ plan, origin, refZ, showLevels, showRoof, showFurnitur
       }
 
       // Piers under the parts of each floor built on the ground that aren't a slab.
-      for (const ring of pierOutlines(plan, level.id)) for (const p of postGrid(ring, 1.8)) post(p, floorY - FLOOR_STRUCTURE, 0.2)
+      if (framing) for (const p of framing.piers) post(p.at, floorY + p.top, p.size)
+      else for (const ring of pierOutlines(plan, level.id)) for (const p of postGrid(ring, 1.8)) post(p, floorY - FLOOR_STRUCTURE, 0.2)
 
       for (const st of plan.stairs.filter(x => x.level === level.id)) {
         const base = floorY + st.base
