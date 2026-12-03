@@ -103,9 +103,11 @@ export function wallRows(plan: Plan, survey: Pick<Survey, 'origin' | 'boundary'>
 
 /** What the list's head counts: drawn, suggested and implied walls side by side (FL-08). A wall turning corners counts once. */
 export function wallCounts(rows: WallRow[], over: (h: number) => boolean) {
-  const of = (k: WallRow['kind']) => rows.filter(r => r.kind === k)
-  const count = (k: WallRow['kind']) => ({ n: of(k).length, length: of(k).reduce((t, r) => t + r.length + (r.kind === 'drawn' ? 0 : r.returns.reduce((u, v) => u + v, 0)), 0), tall: of(k).filter(r => over(r.height)).length })
-  return { drawn: count('drawn'), suggested: count('suggested'), implied: count('implied') }
+  // An open edge (the level ground beside a retaining wall, its slopes not asked for) is flagged on its own, not counted as a wall.
+  const isOpen = (r: WallRow) => r.kind !== 'drawn' && r.suggestion.edge === 'open'
+  const of = (k: WallRow['kind'] | 'open') => rows.filter(r => (k === 'open' ? isOpen(r) : r.kind === k && !isOpen(r)))
+  const count = (k: WallRow['kind'] | 'open') => ({ n: of(k).length, length: of(k).reduce((t, r) => t + r.length + (r.kind === 'drawn' ? 0 : r.returns.reduce((u, v) => u + v, 0)), 0), tall: of(k).filter(r => over(r.height)).length })
+  return { drawn: count('drawn'), suggested: count('suggested'), implied: count('implied'), open: count('open') }
 }
 
 // ---------------------------------------------------------------------------

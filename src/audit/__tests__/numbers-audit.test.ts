@@ -937,7 +937,8 @@ describe('retaining walls with levels: height, level ground and batters by hand'
   })
 
   it('batters run out from the level ground at 1 in 2 until they meet the natural ground', () => {
-    const w = rw({ high: 'left', highLevel: HIGH, highBench: BENCH, lowLevel: LOW, lowBench: BENCH })
+    // Only once its slopes are asked for: by default the level ground stops in a flagged open edge.
+    const w = rw({ high: 'left', highLevel: HIGH, highBench: BENCH, lowLevel: LOW, lowBench: BENCH, slopes: true })
     const { result } = run(w, 2)
     const x = 14 // a column of grid nodes, well clear of the wall's ends
     // Uphill of the fill, the batter falls 1 in 2 while the ground rises 0.12 per metre, so they meet

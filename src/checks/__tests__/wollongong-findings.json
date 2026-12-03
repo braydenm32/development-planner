@@ -6979,7 +6979,7 @@
     "id": "da-erosion",
     "title": "Erosion and sediment control",
     "status": "pass",
-    "value": "About 345.1 m² of ground disturbed",
+    "value": "About 299.8 m² of ground disturbed",
     "limit": "A basic erosion and sediment control plan (under 1,000 m²)",
     "note": "What the DA has to include; a fuller plan is needed within 50 m of a watercourse or next to sensitive land. The disturbed area counts the cut and fill and the house’s footprint.",
     "source": {
@@ -6992,9 +6992,9 @@
     "id": "da-retaining",
     "title": "Retaining walls",
     "status": "fail",
-    "value": "Tallest holds back 2.10 m: West boundary wall",
+    "value": "Tallest holds back 2.14 m: West boundary wall",
     "limit": "600 mm within 900 mm of a side or rear boundary, 1 m elsewhere; over 1 m terraced and engineered",
-    "note": "2 walls are over the limit; walls over 1 m need an engineer and justification. West boundary wall, 2.10 m; South wall by Study, 1.20 m.",
+    "note": "2 walls are over the limit; walls over 1 m need an engineer and justification. West boundary wall, 2.14 m; South wall by Study, 1.49 m.",
     "source": {
      "clause": "Wollongong DCP B1 4.17.3",
      "confidence": "read",
@@ -7203,7 +7203,7 @@
     "id": "hc-cut",
     "title": "Depth of cut",
     "status": "fail",
-    "value": "2.29 m within 1 m of the boundary, 2.02 m at 1 to 1.5 m, 1.72 m beyond",
+    "value": "2.29 m within 1 m of the boundary, 2.02 m at 1 to 1.5 m, 1.48 m beyond",
     "limit": "1 m, 2 m and 3 m",
     "note": "There the ground is cut 2.29 m by the level ground beside a retaining wall. Measured on the levelled ground, so pier holes don’t count (since the Oct 2024 update they’re left out where an engineer supports them). Limited to 1 m on class 3 or 4 acid sulfate soils or within 40 m of a natural waterbody (not looked up yet).",
     "source": {
@@ -7243,9 +7243,9 @@
     "id": "hc-retaining",
     "title": "Retaining walls",
     "status": "warn",
-    "value": "Tallest holds back 2.10 m: West boundary wall",
+    "value": "Tallest holds back 2.14 m: West boundary wall",
     "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
-    "note": "2 walls over 600 mm: allowed with an engineer’s certificate. West boundary wall, 2.10 m; South wall by Study, 1.20 m.",
+    "note": "2 walls over 600 mm: allowed with an engineer’s certificate. West boundary wall, 2.14 m; South wall by Study, 1.49 m.",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",

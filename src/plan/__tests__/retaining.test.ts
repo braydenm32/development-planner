@@ -432,7 +432,8 @@ describe('the height question', () => {
 
   it('asked for more than the ground beside the house allows, says the most it allows', () => {
     const base = setup(false)
-    const r = retainDefaults(southWall, base.plan, base.survey.origin, base.terrain.grid)
+    // With its level ground sloped back to the ground (Retain.slopes), the pad's batters have a say.
+    const r = { ...retainDefaults(southWall, base.plan, base.survey.origin, base.terrain.grid), slopes: true }
     const now = measured(base, { ...southWall, retain: r })
     const asked = levelsForHeight(r, now.plan, now.prof, 3)
     const after = measured(base, { ...southWall, retain: asked })

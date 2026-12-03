@@ -31,6 +31,7 @@ export function edgeWallLabel(p: PreparedPlatform): string {
   if (isPadId(p.id) || isPiersId(p.id)) return 'the house'
   if (p.id?.startsWith('slab:')) return 'a slab'
   if (p.id?.startsWith('grade:')) return 'other painted ground'
+  if (p.id?.startsWith(BENCH_PREFIX)) return 'the level ground beside a retaining wall'
   if (p.isRamp) return 'the driveway'
   return 'other levelled ground'
 }
@@ -61,7 +62,7 @@ export interface SuggesterSettings {
  */
 export function planWallSuggestions(plan: Plan, survey: Pick<Survey, 'origin' | 'boundary'>, earth: Earth | null, trees: CheckTree[] = [], settings?: SuggesterSettings): WallSuggestion[] {
   if (!earth || !earth.platforms.length) return []
-  if (settings && !settings.offers) return stepWalls(earth)
+  if (settings && !settings.offers) return [...stepWalls(earth), ...openEdges(survey, earth)]
   const o = survey.origin
   const counted = sideAndRear(plan, survey.boundary)
   const zones = trees.filter(t => !t.remove).map(t => ({ at: t.at, r: tpzRadius(t.trunk) }))
@@ -73,7 +74,8 @@ export function planWallSuggestions(plan: Plan, survey: Pick<Survey, 'origin' | 
   const house = earth.platforms.filter(p => isPadId(p.id) || isPiersId(p.id)).flatMap(p => p.include)
   // The steps between the house's own pads come first: they're in the design whatever the slopes are.
   const found = suggestWalls({ ...inputs(survey, earth), counted, trees: zones, dismissed, house, ...(tall !== undefined ? { tall } : {}) })
-  const value = [...stepWalls(earth), ...clipSuggestions(found, keepOutOf(earth))]
+  // The open edges of retaining walls' level ground are flagged on the plan with the rest.
+  const value = [...stepWalls(earth), ...openEdges(survey, earth), ...clipSuggestions(found, keepOutOf(earth))]
   cache.set(earth, { key, value })
   return value
 }
@@ -101,10 +103,28 @@ export function planImpliedWalls(survey: Pick<Survey, 'boundary'>, earth: Earth 
   if (!earth || !earth.platforms.length) return []
   const hit = impliedCache.get(earth)
   if (hit) return hit
-  const house = earth.platforms.filter(p => isPadId(p.id) || isPiersId(p.id)).flatMap(p => p.include)
-  const value = clipSuggestions(suggestWalls({ ...inputs(survey, earth), counted: [], trees: [], impliedOnly: true, house }), keepOutOf(earth))
+  const house = earth.platforms.filter(p => isPadId(p.id)).flatMap(p => p.include)
+  const framed = earth.platforms.filter(p => isPiersId(p.id)).flatMap(p => p.include)
+  const base = inputs(survey, earth)
+  // The level ground beside a retaining wall whose slopes weren't asked for stops in an open edge: flagged here too.
+  const open = earth.prep.platforms.flatMap(p => (p.id?.startsWith(BENCH_PREFIX) && (p.wallCut || p.wallFill) ? [p.id] : []))
+  const value = clipSuggestions(suggestWalls({ ...base, sources: [...base.sources, ...open], counted: [], trees: [], impliedOnly: true, house, framed }), keepOutOf(earth))
   impliedCache.set(earth, value)
   return value
+}
+
+/** An open edge's one line: what it is, and what can be done about it. */
+export const openEdgeWhy = (kind: 'cut' | 'fill', height: number) =>
+  `The level ground beside a retaining wall ${kind === 'cut' ? 'is cut' : 'is filled'} ${height.toFixed(1)} m ${kind === 'cut' ? 'below' : 'above'} the natural ground here, and nothing is done past its edge yet. Slope it from the wall's panel, or draw a wall along it`
+
+/** A vertical edge of a retaining wall's level ground, as the open edge it is (WallSuggestion.edge). */
+export const asOpenEdge = (s: WallSuggestion): WallSuggestion => ({ ...s, edge: 'open', why: openEdgeWhy(s.kind, s.height) })
+
+/** The open edges of the level ground beside retaining walls whose slopes weren't asked for (Retain.slopes). */
+export function openEdges(survey: Pick<Survey, 'boundary'>, earth: Earth): WallSuggestion[] {
+  return planImpliedWalls(survey, earth)
+    .filter(s => s.rule === 'implied' && s.source.startsWith(BENCH_PREFIX))
+    .map(asOpenEdge)
 }
 
 // ---------------------------------------------------------------------------
@@ -157,7 +177,8 @@ export function keepOutOf(earth: Earth): KeepOut {
   const lineKey = (a: Vec2, b: Vec2) => `${a[0]},${a[1]},${b[0]},${b[1]}`
   const edge = new Set((earth.edgeWalls ?? []).flatMap(w => segmentsOf(w.path).map(([a, b]) => lineKey(a, b))))
   const value: KeepOut = {
-    house: earth.platforms.filter(p => isPadId(p.id) || isPiersId(p.id)).flatMap(p => p.include),
+    // The house's pads: a floor on piers stands over open ground, where a wall can be.
+    house: earth.platforms.filter(p => isPadId(p.id)).flatMap(p => p.include),
     drives,
     // Walls where needed's own lines are strips too; they aren't drawn walls.
     drawn: earth.strips.filter(s => !s.shell && !edge.has(lineKey(s.a, s.b))).map(s => [s.a, s.b] as [Vec2, Vec2]),

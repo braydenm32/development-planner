@@ -123,14 +123,15 @@ describe('Blue Mountains', () => {
 })
 
 describe('a retaining wall near the front boundary', () => {
-  // About 0.5 m inside the front (south) boundary and 8 m from the west side, holding back 0.76 m.
+  // About 0.5 m inside the front (south) boundary and 8 m from the west side, holding back 0.86 m
+  // (its level ground stops in an open edge, not a batter that would ease the ends).
   const at = toSite([5, -3], PLACEMENT, s.survey.origin)
   const ground = s.terrain.grid.sample(at[0], at[1])
   const nearFront = (p: Plan): Plan => ({ ...p, walls: [...p.walls, { id: 'rw_front', level: 'level_ground', a: [2, -3], b: [8, -3], thickness: 0.2, kind: 'retaining', retain: { high: 'left', highLevel: ground + 0.5 } }] })
   it('is measured to the sides and rear on Wollongong, whose 600 mm is near those only (B1 4.17.3)', () => {
     const ms = measureSample({ checks: front, plan: nearFront, earth: steep }, s)
     const w = ms.walls.find(w => w.id === 'rw_front')!
-    expect(w.height).toBeCloseTo(0.76, 2)
+    expect(w.height).toBeCloseTo(0.86, 2)
     expect(w.toBoundary).toBeLessThan(0.9)
     expect(w.toSideRear).toBeGreaterThan(7.5)
     expect(run(WOLLONGONG, { checks: front, plan: nearFront, earth: steep })['da-retaining']).toMatchObject({ status: 'pass', limit: '600 mm within 900 mm of a side or rear boundary, 1 m elsewhere; over 1 m terraced and engineered' })

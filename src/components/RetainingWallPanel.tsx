@@ -246,7 +246,7 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
           max={30}
           onCommit={v => v !== undefined && setBench(s, v)}
         />
-        then {batterText(cuts ? ew.cutBatter : ew.fillBatter)}
+        {r.slopes ? <>then {batterText(cuts ? ew.cutBatter : ew.fillBatter)}</> : 'then an open edge'}
       </span>
     )
   }
@@ -429,6 +429,24 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
             onCommit={v => setLevel(low, v)}
           />
         </Row>
+        {(r.highLevel !== undefined || r.lowLevel !== undefined) && (
+          <div className="rw-slopes">
+            <Select<'flag' | 'slope'>
+              label="Open edges of the level ground"
+              value={r.slopes ? 'slope' : 'flag'}
+              options={[
+                { id: 'flag', label: 'Flag them, dig nothing' },
+                { id: 'slope', label: 'Slope back to the ground' },
+              ]}
+              onChange={v => set(withoutSlopes(r, v === 'slope'))}
+            />
+            <p className="rw-note">
+              {r.slopes
+                ? 'Past the ends and outer edge of the level ground, earth slopes (batters) back to the natural ground.'
+                : 'The wall only holds its own step. Where the level ground meets the natural ground at another level, it’s flagged as an open edge and nothing past it is dug or filled.'}
+            </p>
+          </div>
+        )}
         <p className="rw-note">
           {levelsSummary}. {r.top === undefined ? `Its top stands ${Math.round(RETAINING_FREEBOARD * 1000)} mm above the earth.` : `Its top is at ${rlText(r.top)}.`}
         </p>
@@ -594,4 +612,10 @@ function SectionDrawing({ section: c, highLabel, lowLabel, tags }: { section: Re
       </svg>
     </figure>
   )
+}
+
+/** A wall's Retain with its open edges sloped, or flagged (the default, so the field goes). */
+function withoutSlopes(r: Retain, slopes: boolean): Retain {
+  const { slopes: _, ...rest } = r
+  return slopes ? { ...rest, slopes: true } : rest
 }
