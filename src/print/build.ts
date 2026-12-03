@@ -36,7 +36,7 @@ import { thinSpots } from './thin'
 
 import { leastWidth, thinnest, type PrintSettings } from './settings'
 
-export { DEFAULT_PRINT, leastWidth, thinnest, withCurrentBed, type PrintSettings } from './settings'
+export { DEFAULT_PRINT, leastWidth, thinnest, type PrintSettings } from './settings'
 
 /**
  * How far over the stated bed a part can be and still count as fitting (mm). A part a millimetre

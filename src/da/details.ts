@@ -8,7 +8,7 @@ import { create } from 'zustand'
 import { registerRecordKind } from '../projects/session'
 import { cleanDaDetail, daDetailsForFile, DA_DETAILS_KIND, emptyDaDetails, normalizeDaDetails, type DaDetails } from './detailsModel'
 
-export { DA_DETAILS_KIND, daDetailsForFile, emptyDaDetails, normalizeDaDetails, type DaDetails } from './detailsModel'
+export { DA_DETAILS_KIND, emptyDaDetails, normalizeDaDetails, type DaDetails } from './detailsModel'
 
 const clean = cleanDaDetail
 

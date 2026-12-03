@@ -37,8 +37,6 @@ const SHOW: { id: ShowOver; label: string }[] = [
   { id: 'all', label: 'Everything' },
 ]
 
-export { PhotoViewButton } from './PhotoViewButton'
-
 /** The photo, the shade round it and the panel, while the photo view is on. */
 export function PhotoLayer({ survey, plan, exag }: { survey: Survey; plan: Plan | null; exag: number }) {
   const active = usePhotoView(s => s.active)

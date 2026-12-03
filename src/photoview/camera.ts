@@ -9,7 +9,7 @@
 import * as THREE from 'three'
 import type { Aim } from './model'
 export { clampFov, FOV_MAX, FOV_MIN, wrap180, wrap360, type Aim } from './model'
-export { fovFromFocal35, PHONE_FOV_LONG, phoneFov } from './lens'
+export { fovFromFocal35, phoneFov } from './lens'
 
 const D = Math.PI / 180
 

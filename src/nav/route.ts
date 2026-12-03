@@ -283,5 +283,3 @@ export function everyRoute(): Route[] {
   for (const a of AREAS) for (const t of tabIds(a)) for (const view of VIEWS) out.push({ kind: 'app', area: a.id, tab: t, view })
   return out
 }
-
-export { MORE }
