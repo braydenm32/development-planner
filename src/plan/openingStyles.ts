@@ -3,10 +3,10 @@
 // then a hinged door and a window is drawn as it always was, so older plans open unchanged.
 
 import type { Vec2 } from '../lib/geom'
-import { DOOR_DEFAULT, GARAGE_DOOR_DEFAULT, OPENING_DEFAULT, OPENING_NAMES, WINDOW_DEFAULT, type Opening, type OpeningKind, type Plan } from './model'
+import { DOOR_DEFAULT, GARAGE_DOOR_DEFAULT, OPENING_DEFAULT, OPENING_NAMES, WINDOW_DEFAULT, wallLength, type Opening, type OpeningKind, type Plan } from './model'
 import { MIN_OPENING } from './openingFit'
 
-export type DoorStyle = 'hinged' | 'sliding' | 'stacker-2' | 'stacker-3' | 'stacker-4' | 'double' | 'bifold'
+export type DoorStyle = 'hinged' | 'sliding' | 'pocket' | 'pocket-double' | 'stacker-2' | 'stacker-3' | 'stacker-4' | 'double' | 'bifold'
 export type WindowStyle = 'sliding' | 'awning' | 'double-hung' | 'fixed'
 export type OpeningStyle = DoorStyle | WindowStyle
 
@@ -23,6 +23,9 @@ export interface StyleInfo<T extends OpeningStyle = OpeningStyle> {
 export const DOOR_STYLES: StyleInfo<DoorStyle>[] = [
   { id: 'hinged', label: 'Hinged (swings)', name: OPENING_NAMES.door, size: DOOR_DEFAULT },
   { id: 'sliding', label: 'Sliding (glass slider)', name: 'Sliding door', size: { width: 2.1, height: 2.1, sill: 0 } },
+  // A pocket (cavity sliding) door slides into a cavity in the wall beside it; a pair slides into one each side.
+  { id: 'pocket', label: 'Pocket (cavity slider)', name: 'Pocket door', size: { width: 0.82, height: 2.04, sill: 0 } },
+  { id: 'pocket-double', label: 'Pocket, pair (one each side)', name: 'Pocket door (pair)', size: { width: 1.64, height: 2.04, sill: 0 } },
   // A stacker's panels each run on their own track and stack behind one another at one end.
   { id: 'stacker-2', label: 'Stacker, 2 panels', name: 'Stacker door (2 panels)', size: { width: 2.4, height: 2.1, sill: 0 } },
   { id: 'stacker-3', label: 'Stacker, 3 panels', name: 'Stacker door (3 panels)', size: { width: 3.3, height: 2.1, sill: 0 } },
@@ -58,8 +61,27 @@ export function openingStyle(o: Pick<Opening, 'kind' | 'style'>): OpeningStyle |
 /** How many panels a stacker door has; 0 for any other kind. */
 export const stackerPanels = (style: OpeningStyle | undefined): number => (style?.startsWith('stacker-') ? Number(style.slice('stacker-'.length)) : 0)
 
-/** A door kind that slides in its wall (a slider or a stacker): no swing, nothing to flip. */
-export const slidesInWall = (style: OpeningStyle | undefined) => style === 'sliding' || stackerPanels(style) > 0
+/** How many leaves a pocket door has, each sliding into a cavity in the wall beside it; 0 for any other kind. */
+export const pocketLeaves = (style: OpeningStyle | undefined): number => (style === 'pocket' ? 1 : style === 'pocket-double' ? 2 : 0)
+
+/** A door kind that slides in its wall (a slider, a pocket door or a stacker): no swing to flip. */
+export const slidesInWall = (style: OpeningStyle | undefined) => style === 'sliding' || pocketLeaves(style) > 0 || stackerPanels(style) > 0
+
+/**
+ * The wall a pocket door's leaves slide into, as stretches along its wall from the wall's start
+ * (m): one leaf's width beside the opening, on its start side (or the far side with flipHinge),
+ * or one each side for a pair. Empty for any other kind.
+ */
+export function pocketSpans(o: Pick<Opening, 'kind' | 'style' | 'offset' | 'width' | 'flipHinge'>): [number, number][] {
+  const n = o.kind === 'door' ? pocketLeaves(openingStyle(o)) : 0
+  if (!n) return []
+  const leaf = o.width / n
+  const a = o.offset - o.width / 2
+  const b = o.offset + o.width / 2
+  const start: [number, number] = [a - leaf, a]
+  const end: [number, number] = [b, b + leaf]
+  return n === 2 ? [start, end] : [o.flipHinge ? end : start]
+}
 
 /** Door kinds that are glass unless the person says otherwise: sliders, stackers, bifolds and French doors. */
 const GLASS_DOOR_STYLES: OpeningStyle[] = ['sliding', 'stacker-2', 'stacker-3', 'stacker-4', 'bifold', 'double']
@@ -166,6 +188,18 @@ export function styleSymbol(o: Pick<Opening, 'kind' | 'style' | 'width' | 'flipH
     return { lines: [...jambs, [at(0, ht / 3), at(w, ht / 3)], [at(0, -ht / 3), at(w, -ht / 3)], [at(w / 2, -ht / 3), at(w / 2, ht / 3)]], light: [] }
   }
   const side = o.flipSwing ? -1 : 1
+  const pockets = pocketLeaves(style)
+  if (pockets) {
+    // Each leaf drawn shut across the opening, and the cavity it slides into in the wall beside it.
+    const leaf = w / pockets
+    const t = Math.min(ht / 2, 0.025)
+    const cavity = (from: number, to: number): Vec2[] => [at(from, -t), at(to, -t), at(to, t), at(from, t), at(from, -t)]
+    const sides = pockets === 2 ? [-1, 1] : [o.flipHinge ? 1 : -1]
+    return {
+      lines: [...jambs, [at(0, 0), at(w, 0)]],
+      light: sides.map(sd => (sd < 0 ? cavity(-leaf, 0) : cavity(w, w + leaf))),
+    }
+  }
   if (style === 'sliding') {
     // A fixed panel and the one that slides past it, drawn thick in the wall.
     const t = Math.min(ht / 2, 0.04)
@@ -213,4 +247,25 @@ export function styleSymbol(o: Pick<Opening, 'kind' | 'style' | 'width' | 'flipH
     zig.push(at(o.flipHinge ? w - along : along, side * (ht + (i % 2 ? len * 0.866 : 0))))
   }
   return { lines: [...jambs, zig], light: [] }
+}
+
+/**
+ * What stops a pocket door's leaves sliding into the wall, in words, or null when nothing does:
+ * the wall ends before the cavity does, or another door or window is in the way.
+ */
+export function pocketClash(plan: Plan, o: Opening): string | null {
+  const spans = pocketSpans(o)
+  const w = plan.walls.find(x => x.id === o.wall)
+  if (!spans.length || !w) return null
+  const len = wallLength(w)
+  const mm = (m: number) => Math.round(m * 1000)
+  for (const [a, b] of spans) {
+    if (a < -1e-6 || b > len + 1e-6) {
+      const short = a < 0 ? -a : b - len
+      return `Its wall ends ${mm(short)} mm before the pocket does: a pocket door needs ${mm(b - a)} mm of plain wall beside it to slide into. Move it along the wall, or flip the pocket side.`
+    }
+    const hit = plan.openings.find(x => x.id !== o.id && x.wall === o.wall && x.offset + x.width / 2 > a + 1e-6 && x.offset - x.width / 2 < b - 1e-6)
+    if (hit) return `The ${openingName(hit).toLowerCase()} beside it is where its leaf slides to: a pocket door needs ${mm(b - a)} mm of plain wall beside it. Move one of them, or flip the pocket side.`
+  }
+  return null
 }

@@ -49,7 +49,7 @@ describe('kinds', () => {
   })
 
   it('names each kind for the schedule and the drawings', () => {
-    expect(DOOR_STYLES.map(s => openingName(door({ style: s.id })))).toEqual(['Door', 'Sliding door', 'Stacker door (2 panels)', 'Stacker door (3 panels)', 'Stacker door (4 panels)', 'Double door', 'Bifold door'])
+    expect(DOOR_STYLES.map(s => openingName(door({ style: s.id })))).toEqual(['Door', 'Sliding door', 'Pocket door', 'Pocket door (pair)', 'Stacker door (2 panels)', 'Stacker door (3 panels)', 'Stacker door (4 panels)', 'Double door', 'Bifold door'])
     expect(WINDOW_STYLES.map(s => openingName(win({ style: s.id })))).toEqual(['Sliding window', 'Awning window', 'Double-hung window', 'Fixed window'])
     const p = garageFloor()
     p.openings[1] = { ...p.openings[1], style: 'sliding' }
@@ -57,11 +57,13 @@ describe('kinds', () => {
     expect(doorWindowSchedule(p).map(r => r.type)).toEqual(['Sliding door', 'Door', 'Awning window', 'Opening', 'Opening'])
   })
 
-  it('every kind but the hinged door has a plan symbol that stays between its jambs along the wall', () => {
+  it('every kind but the hinged door has a plan symbol that stays between its jambs along the wall (all but a pocket door’s cavity)', () => {
     for (const s of [...DOOR_STYLES.filter(x => x.id !== 'hinged').map(x => door({ style: x.id, width: x.size.width })), ...WINDOW_STYLES.map(x => win({ style: x.id, width: x.size.width }))]) {
       const sym = styleSymbol(s, [1, 5], [1 + s.width, 5], [0, 1], 0.135)!
       expect(sym, s.style).not.toBeNull()
-      const pts = [...sym.lines, ...sym.light].flat()
+      // A pocket door's cavity, drawn light, is in the wall beside it, where its leaf slides to.
+      const pocket = s.style?.startsWith('pocket')
+      const pts = [...sym.lines, ...(pocket ? [] : sym.light)].flat()
       expect(pts.length).toBeGreaterThan(3)
       for (const p of pts) {
         expect(p[0]).toBeGreaterThanOrEqual(1 - 1e-9)

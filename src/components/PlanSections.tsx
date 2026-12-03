@@ -83,7 +83,7 @@ import { LandSelection, LandToolOptions } from '../landscape/LandscapePanel'
 import { isLandTool } from '../landscape/model'
 import { GlassDoorField, OpeningKindField, ToolOpeningKind } from './OpeningKind'
 import { rememberOpening } from './openingMemory'
-import { openingStyle, setOpeningKind, slidesInWall } from '../plan/openingStyles'
+import { openingStyle, pocketClash, setOpeningKind, slidesInWall } from '../plan/openingStyles'
 import { RetainingWallPanel } from './RetainingWallPanel'
 import { OnRetainingNote } from './HouseOnTop'
 import { WallsHere } from './WallsHere'
@@ -582,6 +582,18 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         ))}
         <p className="muted small">Each is from its edge to {nib ? 'the inside corner at that end of its wall' : 'that end of its wall'}. Both show on the plan beside it.</p>
         <GlassDoorField plan={plan} opening={o} />
+        {openingStyle(o) === 'pocket' && (
+          <div className="row">
+            <button className="secondary" onClick={() => set({ flipHinge: !o.flipHinge })}>
+              Flip pocket side
+            </button>
+          </div>
+        )}
+        {pocketClash(plan, o) && (
+          <p className="notice small" role="note">
+            {pocketClash(plan, o)}
+          </p>
+        )}
         {o.kind === 'door' && !slidesInWall(openingStyle(o)) && (
           <div className="row">
             {/* A pair of doors is hinged at both sides, so only its swing flips. */}

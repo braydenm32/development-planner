@@ -5,7 +5,8 @@
 import { useContext, useState } from 'react'
 import type { Vec2 } from '../lib/geom'
 import { buildingOutline, faceAround, offsetPolygon, planarFaces } from '../plan/geometry'
-import { cutUnderPiers } from '../plan/platforms'
+import { cutUnderPiers, pierOutlines } from '../plan/platforms'
+import { framingSummary, levelFraming, subfloorFraming } from '../plan/framing'
 import { ShellContext } from '../shell/context'
 import {
   DEFAULT_FLOOR_TYPE,
@@ -24,10 +25,10 @@ import {
   type FloorTypeId,
   type LevelFloor,
 } from '../plan/floorTypes'
-import { earthworksOf, levelById, type Plan, type Room } from '../plan/model'
-import { updateRoom } from '../plan/ops'
+import { earthworksOf, FLOOR_STRUCTURE, levelById, type FloorFraming, type Plan, type Room } from '../plan/model'
+import { updateLevel, updateRoom } from '../plan/ops'
 import { usePlan } from '../plan/store'
-import { Select } from './fields'
+import { Num, Select } from './fields'
 
 /** The "More floor types" link, while some are hidden. */
 function MoreLink({ shown, onMore }: { shown: number; onMore: () => void }) {
@@ -80,6 +81,7 @@ export function LevelFloorType({ plan, level, onGround }: { plan: Plan; level: s
       {(t === 'framed' || floorTypeInfo(t).ground === 'natural') && (
         <PiersCut plan={plan} level={level} rings={buildingOutline(planarFaces(plan.walls.filter(w => w.level === level))).outlines} />
       )}
+      <FloorFramingFields plan={plan} level={level} />
     </div>
   )
 }
@@ -134,5 +136,60 @@ function PiersCut({ plan, level, rings }: { plan: Plan; level: string; rings: Ve
       The ground here is up to {depth.toFixed(2)} m too high to leave the {gap} mm gap under the floor, so it’s dug out under it. A slab on ground, or a
       higher floor, would need less cut.
     </p>
+  )
+}
+
+/**
+ * A floor on piers' framing: whether its piers, bearers and joists show (in 3D, on the plan and as a
+ * print part of their own), which way the bearers run, and, folded away, their sizes and spacings.
+ */
+function FloorFramingFields({ plan, level }: { plan: Plan; level: string }) {
+  if (!pierOutlines(plan, level).length) return null
+  const f = levelFraming(plan, level)
+  const own = levelById(plan, level)?.framing ?? {}
+  const set = (patch: Partial<FloorFraming>) => usePlan.getState().commit(p => updateLevel(p, level, { framing: { ...own, ...patch } }))
+  const fr = subfloorFraming(plan, level)
+  const mm = (label: string, key: 'bearerSpacing' | 'pierSpacing' | 'joistSpacing' | 'bearerWidth' | 'bearerDepth' | 'joistWidth' | 'joistDepth' | 'pierSize', min: number, max: number) => (
+    <Num label={label} unit="mm" value={f[key]} min={min} max={max} onCommit={v => set({ [key]: v })} />
+  )
+  return (
+    <div className="floor-framing">
+      <label className="check">
+        <input type="checkbox" checked={f.show} onChange={e => set({ show: e.target.checked })} />
+        Show the framing (piers, bearers and joists)
+      </label>
+      <p className="muted small">{f.show ? `${framingSummary(fr)}. In 3D, on the plan and as its own print part.` : `${framingSummary(fr)}, laid out under the floor. Tick to see them in 3D and on the plan, and to print them.`}</p>
+      {f.show && (
+        <Select
+          label="Bearers run"
+          value={String(f.angle)}
+          options={[
+            { id: '0', label: 'Across the plan (x)' },
+            { id: '90', label: 'Up the plan (y)' },
+          ]}
+          onChange={v => set({ angle: Number(v) })}
+        />
+      )}
+      {f.show && (
+        <details className="framing-sizes">
+          <summary>Sizes and spacings</summary>
+          {mm('Bearer spacing', 'bearerSpacing', 0.3, 6)}
+          {mm('Pier spacing', 'pierSpacing', 0.3, 6)}
+          {mm('Joist spacing', 'joistSpacing', 0.15, 1.2)}
+          {mm('Bearer width', 'bearerWidth', 0.03, 0.4)}
+          {mm('Bearer depth', 'bearerDepth', 0.05, 0.6)}
+          {mm('Joist width', 'joistWidth', 0.03, 0.2)}
+          {mm('Joist depth', 'joistDepth', 0.05, 0.4)}
+          {mm('Pier size', 'pierSize', 0.05, 0.6)}
+          <p className="muted small">
+            The usual: 90 × 140 bearers 1.8 m apart on 200 mm piers 1.8 m apart, and 45 × 140 joists at 450 mm. With 20 mm flooring that’s {Math.round(fr.depth * 1000)} mm from the floor to the top of the piers
+            {Math.abs(fr.depth - FLOOR_STRUCTURE) > 0.0005 ? `; the earthworks still keep the gap under a ${Math.round(FLOOR_STRUCTURE * 1000)} mm floor` : ''}.
+          </p>
+          <button type="button" className="link" onClick={() => usePlan.getState().commit(p => updateLevel(p, level, { framing: { show: true } }))}>
+            Back to the usual sizes
+          </button>
+        </details>
+      )}
+    </div>
   )
 }

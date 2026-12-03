@@ -1514,3 +1514,26 @@ button.danger {
   flex: none;
   white-space: nowrap;
 }
+
+/* A floor on piers' framing on the plan (src/plan/framing.ts): piers, bearers and joists, faint, under the walls. */
+.subfloor {
+  pointer-events: none;
+}
+
+.subfloor .sub-pier {
+  fill: #8a8f96;
+  stroke: none;
+}
+
+.subfloor .sub-bearer {
+  fill: rgba(176, 128, 72, 0.35);
+  stroke: #9a6a34;
+  stroke-width: 1;
+}
+
+.subfloor .sub-joist {
+  fill: none;
+  stroke: #b8864e;
+  stroke-width: 0.8;
+  opacity: 0.7;
+}

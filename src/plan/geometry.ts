@@ -82,6 +82,42 @@ function endCorners(e: Vec2, u: Vec2, t: number, arms: Arm[]): { left: Vec2; rig
   return { left: lc, right: rc }
 }
 
+/** The direction into wall w from its end at e, or null when w doesn't end there. */
+function intoFrom(e: Vec2, w: Wall): Vec2 | null {
+  const d = wallDir(w)
+  return near(w.a, e) ? d : near(w.b, e) ? [-d[0], -d[1]] : null
+}
+
+/**
+ * Where three or more walls end at one point, the mitred ends leave a small hub between them
+ * that no wall's end covers: a wedge where two walls in line meet a third, or the outside corner
+ * of an L with a wall carrying on in line. One of those walls (the thickest, then the first by
+ * id) takes the hub: the corners of the others, ccw round the point from its own left corner to
+ * its right, which go between its two end corners. Empty for that wall when there's no hub, or
+ * another wall takes it, or a wall passes straight through the point (it covers the middle).
+ */
+function hubCorners(e: Vec2, self: Wall, walls: Wall[]): Vec2[] {
+  const at: { w: Wall; u: Vec2 }[] = []
+  for (const w of walls) {
+    if (w.level !== self.level || isRetaining(w) !== isRetaining(self) || wallLength(w) < TOL) continue
+    const u = intoFrom(e, w)
+    if (u) at.push({ w, u })
+    else if (closestOnSegment(e, w.a, w.b).dist <= TOL) return []
+  }
+  if (at.length < 3) return []
+  const owner = [...at].sort((a, b) => b.w.thickness - a.w.thickness || (a.w.id < b.w.id ? -1 : a.w.id > b.w.id ? 1 : 0))[0]
+  if (owner.w.id !== self.id) return []
+  const a0 = Math.atan2(owner.u[1], owner.u[0])
+  const turn = (u: Vec2) => {
+    let t = Math.atan2(u[1], u[0]) - a0
+    while (t <= 1e-6) t += 2 * Math.PI
+    return t
+  }
+  // The others ccw from this wall; each one's left corner is the corner between it and the next.
+  const others = at.filter(x => x.w.id !== self.id).sort((a, b) => turn(a.u) - turn(b.u))
+  return others.slice(0, -1).map(x => endCorners(e, x.u, x.w.thickness, armsAt(e, x.w, walls)).left)
+}
+
 /** Outline of each wall with its corners mitred into the walls it meets (counter-clockwise). */
 export function wallPolygons(walls: Wall[]): Map<string, Vec2[]> {
   const out = new Map<string, Vec2[]>()
@@ -90,7 +126,8 @@ export function wallPolygons(walls: Wall[]): Map<string, Vec2[]> {
     const d = wallDir(w)
     const atA = endCorners(w.a, d, w.thickness, armsAt(w.a, w, walls))
     const atB = endCorners(w.b, [-d[0], -d[1]], w.thickness, armsAt(w.b, w, walls))
-    out.set(w.id, [atA.right, atB.left, atB.right, atA.left])
+    // Across each end, left corner to right: round the hub between the walls meeting there, when this wall takes it.
+    out.set(w.id, [atA.right, atB.left, ...hubCorners(w.b, w, walls), atB.right, atA.left, ...hubCorners(w.a, w, walls)])
   }
   return out
 }

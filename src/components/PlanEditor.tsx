@@ -63,6 +63,7 @@ import { setRoomType, suggestedRoomName } from '../plan/roomTypes'
 import { extendRun, keepAskedHeights, newRetainingWall, placeRetainingWall, useRetaining, waitingForSide } from '../plan/retainingSession'
 import { snap, typedLengthEnd, type Guides, type SnapResult } from '../plan/snap'
 import { stairArrivesAt, stairContains, stairLayout, stairMeetsNoFloor, stairPlanTag } from '../plan/stairs'
+import { levelFraming, memberFootprint, pierFootprint, subfloorFraming } from '../plan/framing'
 import { deleteSelected, copySelected, cutSelected, duplicateSelected, nudgeSelected, pasteCopied, selectAllOnLevel, undoToastFor } from '../plan/editActions'
 import { itemsWhere, selectedList, translateSelection } from '../plan/editing'
 import { editsPlan, endTyping, modKey, shortcutAllowed, singleKeysOn } from '../nav/keys'
@@ -516,6 +517,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     return { cut: r.cut, fill: r.fill, maxCut: r.maxCut, maxFill: r.maxFill, boundarySides: r.boundaryEdges.length, walls }
   }, [groundTabs, earth, calmPlan, survey.origin])
   const walls = useMemo(() => plan.walls.filter(w => w.level === level), [plan.walls, level])
+  // The level's subfloor framing, when it's set to show (src/plan/framing.ts).
+  const subfloor = useMemo(() => (levelFraming(plan, level).show ? subfloorFraming(plan, level) : null), [plan, level])
   const polys = useMemo(() => wallPolygons(walls), [walls])
   const faces = useMemo(() => planarFaces(walls), [walls])
   // The levels as the level menu lists them, and which of them show faintly under this one.
@@ -3383,6 +3386,21 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           shape ? (
             <path key={room.id} className={`room-fill${onNaturalGround(plan, room) ? ' piers' : ''}`} d={path(shape.inner)} />
           ) : null,
+        )}
+
+        {/* A floor on piers' framing, when its level shows it: joists over bearers over piers, under everything else */}
+        {subfloor && (
+          <g className="subfloor" aria-hidden="true">
+            {subfloor.piers.map((p, i) => (
+              <path key={`p${i}`} className="sub-pier" d={path(pierFootprint(p))} />
+            ))}
+            {subfloor.bearers.map((m, i) => (
+              <path key={`b${i}`} className="sub-bearer" d={path(memberFootprint(m))} />
+            ))}
+            {subfloor.joists.map((m, i) => (
+              <path key={`j${i}`} className="sub-joist" d={path([m.a, m.b], false)} />
+            ))}
+          </g>
         )}
 
         {/* Stairs coming up through this floor: the hole in it, over the rooms' fill */}

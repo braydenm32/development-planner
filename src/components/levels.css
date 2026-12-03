@@ -232,3 +232,20 @@
 .area-picks {
   margin-bottom: 8px;
 }
+
+/* A floor on piers' framing (src/components/FloorTypeFields.tsx): its sizes folded away. */
+.floor-framing {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.framing-sizes summary {
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.framing-sizes[open] {
+  display: grid;
+  gap: 8px;
+}
