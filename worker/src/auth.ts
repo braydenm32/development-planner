@@ -54,7 +54,7 @@ export async function limitAuth(env: Env, req: Request, now: number) {
 
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 
-export function newRecoveryCode(): string {
+function newRecoveryCode(): string {
   const bytes = randomBytes(20)
   let s = ''
   for (let i = 0; i < 20; i++) s += ALPHABET[bytes[i] & 31]
@@ -216,7 +216,7 @@ export function inviteCodes(raw: string | undefined): Invite[] {
  * The invite a typed code is, or null. A code matches as its own words, or as its whole entry,
  * so one code set before lists existed (even one with a colon or a comma) still works as it did.
  */
-export async function matchInvite(env: Env, typed: unknown): Promise<string | null> {
+async function matchInvite(env: Env, typed: unknown): Promise<string | null> {
   if (typeof typed !== 'string' || !env.INVITE_CODE) return null
   const t = typed.trim()
   if (!t) return null

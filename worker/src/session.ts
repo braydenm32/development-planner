@@ -8,9 +8,9 @@
 import type { Env } from './env'
 import { cookie, HttpError, json, randomId, sha256Hex } from './http'
 
-export const SESSION_COOKIE = '__Host-bhp_session'
+const SESSION_COOKIE = '__Host-bhp_session'
 const DAY = 24 * 60 * 60 * 1000
-export const SESSION_DAYS = 30
+const SESSION_DAYS = 30
 
 export interface User {
   id: string

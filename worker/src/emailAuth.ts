@@ -25,7 +25,7 @@ const MINUTE = 60 * 1000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 /** How long a code works. */
-export const CODE_MINUTES = 10
+const CODE_MINUTES = 10
 /** Wrong tries a code takes before it's dead. */
 export const CODE_TRIES = 5
 /** Emails sent in a day, at most, whoever asks: Resend's free plan sends 100 a day. */

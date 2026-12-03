@@ -49,7 +49,7 @@ const FLOOR_RE = /^[A-Za-z0-9_-]{1,64}$/
  * one of the invisible marks that turn text around or split lines: they have no place in a short
  * note, and can make one read as something it isn't.
  */
-export function hasControl(text: string, breaks = false): boolean {
+function hasControl(text: string, breaks = false): boolean {
   for (const ch of text) {
     const c = ch.codePointAt(0)!
     if ((c < 0x20 && !(breaks && c === 0x0a)) || (c >= 0x7f && c <= 0x9f)) return true

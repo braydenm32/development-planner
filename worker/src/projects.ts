@@ -15,7 +15,7 @@ import { HttpError, json, randomId, rawJson, readBytes, readJson } from './http'
 
 export const PART_MAX = 20 * 1024 * 1024
 export const INLINE_MAX = 512 * 1024
-export const RECORD_MAX = 200 * 1024 * 1024
+const RECORD_MAX = 200 * 1024 * 1024
 /**
  * A project's summary (its index entry, as JSON): the app's is about 0.5 KB, and a made-up
  * extreme (a 4,000-point creek boundary and a four-storey house with 1,920 outside walls in its
@@ -340,7 +340,7 @@ export async function getBlob(env: Env, user: string, hash: string, partText: st
 }
 
 /** Let go of a few blobs no project uses any more (each save or delete tidies a little). */
-export async function tidy(env: Env, user: string, now: number): Promise<number> {
+async function tidy(env: Env, user: string, now: number): Promise<number> {
   const old = now - GRACE_MS
   const unused = 'used < ? AND NOT EXISTS (SELECT 1 FROM project_records r WHERE r.user_id = blobs.user_id AND r.hash = blobs.hash)'
   const pick = await env.DB.prepare(`SELECT hash FROM blobs WHERE user_id = ? AND ${unused} LIMIT 10`).bind(user, old).all<{ hash: string }>()
