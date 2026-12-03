@@ -26,6 +26,8 @@ vi.mock('../bridge', () => ({
   openDefault: async (file: string) => void calls.push({ cmd: 'openDefault', args: [file] }),
   reveal: async () => undefined,
   adoptSettings: async (folders: string[], slicer: string | null) => (calls.push({ cmd: 'adopt', args: [folders, slicer] }), true),
+  whenClosing: async () => undefined,
+  readyToClose: async () => undefined,
 }))
 
 const { adoptOlderSettings, startDesktop, folderFor, sendToSlicer } = await import('../files')

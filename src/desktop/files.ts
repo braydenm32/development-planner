@@ -6,13 +6,18 @@
 // - Open shows the computer's own file picker, starting in the projects folder, and reads the
 //   file straight from disk however big it is.
 // - A print goes straight to the slicer (sendToSlicer).
-// - The open project can be kept as a file in the projects folder as you work (keepProjectCopy).
+// - The open project can be kept as a file in the projects folder as you work (ProjectCopyKeeper,
+//   src/desktop/DesktopPanel.tsx).
+// - Closing the window or quitting waits, a few seconds at most, while what was waiting to be
+//   written is written: the open project, and its file in the projects folder (beforeClosing).
 
 import { setFileSaver } from '../lib/download'
+import { projectSync } from '../projects/session'
 import { openFile } from '../safety/flows'
 import { handlePicked, setOwnPicker, showToast, type PickMode } from '../safety/store'
 import { sayFileError } from '../safety/surveyor'
-import { adoptSettings, baseName, desktopInfo, findSlicers, isDesktop, openDefault, openWith, pickFile, readFile, reveal, writeFile, type Slicer } from './bridge'
+import { adoptSettings, baseName, desktopInfo, findSlicers, isDesktop, openDefault, openWith, pickFile, readFile, readyToClose, reveal, whenClosing, writeFile, type Slicer } from './bridge'
+import { keepNow } from './keeper'
 import { exportsDir, folderLabel, projectsDir, setInfo, useDesktop } from './settings'
 
 /** Project files go in the projects folder; anything else in the exports folder. */
@@ -90,11 +95,11 @@ export async function slicerToUse(): Promise<Slicer | 'default' | null> {
   return (await findSlicers().catch(() => []))[0] ?? null
 }
 
-/** Save the print's 3MF into the exports folder and open it in the slicer. False if there's no slicer to open it in. */
-export async function sendToSlicer(file: { name: string; data: Uint8Array | string }): Promise<boolean> {
+/** Save the print's 3MF into the exports folder and open it in the slicer, or the computer's own app for 3MF files when there's none. */
+export async function sendToSlicer(file: { name: string; data: Uint8Array | string }): Promise<void> {
   const slicer = await slicerToUse()
   const path = await saveToFolder(file.name, file.data, { quiet: true })
-  if (!path) return true
+  if (!path) return
   try {
     if (slicer === 'default' || slicer === null) await openDefault(path)
     else await openWith(slicer.path, path)
@@ -103,7 +108,17 @@ export async function sendToSlicer(file: { name: string; data: Uint8Array | stri
   } catch (err) {
     showToast({ text: `The slicer didn’t open: ${(err as Error)?.message ?? err}. ${file.name} is saved in ${folderLabel(exportsDir())}.`, error: true, link: { label: 'Show in folder', go: () => void reveal(path) } })
   }
-  return true
+}
+
+/**
+ * Before the app closes: what each part of the page does as the page goes (a box being typed in
+ * keeps its value, and the plan's last edit and the rest are saved without their short waits),
+ * then the project's file in the projects folder, if it's due.
+ */
+export async function beforeClosing(): Promise<void> {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('pagehide'))
+  await projectSync.flush().catch(() => undefined)
+  await keepNow()
 }
 
 /** Turn the desktop app's file handling on. Does nothing on the website. */
@@ -112,6 +127,8 @@ export function startDesktop(): void {
   document.documentElement.dataset.desktop = 'true'
   setFileSaver((name, data) => void saveToFolder(name, data))
   setOwnPicker(mode => void openFromDisk(mode))
+  // Closing waits for this (the app closes anyway after a few seconds).
+  void whenClosing(() => void beforeClosing().finally(() => void readyToClose().catch(() => undefined))).catch(() => undefined)
   void desktopInfo()
     .then(info => {
       setInfo(info)
