@@ -25,6 +25,7 @@ import {
 import { earthworksPlatforms, padSteps, pierOutlines } from '../plan/platforms'
 import { slabBedOf } from '../plan/model'
 import { levelBuildsAs } from '../plan/floorTypes'
+import { floorsBelow, levelFraming, subfloorFraming } from '../plan/framing'
 import { levelsOf, pieceShape } from '../plan/groundPieces'
 import { retainingProfile, topAt } from '../plan/retaining'
 import { ROOF_EDGE, roofGeometry, type RoofMesh } from '../plan/roof'
@@ -302,6 +303,11 @@ export function sectionDrawing(line: SectionLine, input: DrawingInput): SectionD
     for (const [s0, s1] of solid) slabs.push({ s0, s1, z0: rl - Math.max(FLOOR_STRUCTURE, slabBedOf(plan, level.id)), z1: rl })
     for (const [s0, s1] of grounded ? onPiers : spans) framing.push({ s0, s1, z0: rl - FLOOR_STRUCTURE, z1: rl })
     for (const [s0, s1] of onPiers) for (const s of postStations(s0, s1)) post(s, rl - FLOOR_STRUCTURE, PIER_W)
+    // A framed floor's parts with no floor under them, where they stand on piers.
+    if (!grounded && levelFraming(plan, level.id).open === 'piers' && subfloorFraming(plan, level.id).piers.length) {
+      const open = subtractSpans(spans, spansInside(a, b, floorsBelow(plan, level.id)))
+      for (const [s0, s1] of open) if (s1 - s0 > 0.3) for (const s of postStations(s0, s1)) post(s, rl - FLOOR_STRUCTURE, PIER_W)
+    }
 
     // Walls the line passes through, with the gap where it passes through an opening.
     const polys = wallPolygons(lw)

@@ -106,6 +106,7 @@ export const STARTING_RATES = [
   { id: 'floor-piers', group: 'floor', label: 'Bearers and joists on piers, with flooring', unit: 'm²', rate: 250, materials: 0.5, source: 'Rough figure.' },
   { id: 'floor-suspended', group: 'floor', label: 'Suspended slab', unit: 'm²', rate: 570, materials: 0.45, source: 'Rough figure: formwork, propping and more steel.' },
   { id: 'floor-upper', group: 'floor', label: 'Upper floor framing and flooring', unit: 'm²', rate: 400, materials: 0.5, source: 'Rough figure: framing, flooring and the extra a second storey costs (scaffold, cranage, structure). Double storeys run 10–20% more per m² than single (co-architecture and homebuilds.com.au, Nov 2026).' },
+  { id: 'piers-upper', group: 'floor', label: 'Piers under an upper floor where there’s no floor below', unit: 'each', rate: 550, materials: 0.45, source: 'Rough figure: a steel or timber post on a concrete pad footing, a storey or so tall, with its bearer’s share and subfloor bracing. Over 3 m, an engineer’s design (AS 1684 cl 3.7.3).' },
   { id: 'step-wall', group: 'floor', label: 'Step between floor levels: retaining wall or deep edge beam', unit: 'm² face', rate: 650, materials: 0.45, source: 'Priced as a reinforced block retaining wall.' },
   // Frame
   { id: 'frame-timber', group: 'frame', label: 'Wall frames and roof trusses, timber', unit: 'm²', rate: 325, materials: 0.55, source: 'Rough figure per m² of floor, with the carpentry to lock-up: eaves, fascia and wrap.' },

@@ -127,6 +127,11 @@ export interface FloorFraming {
   joistDepth?: number
   /** Square piers, this wide. */
   pierSize?: number
+  /**
+   * A framed floor's parts with no floor under them: on piers (bearers on piers to the ground, the
+   * default) or cantilevered (the joists run out past the walls below, with nothing under them).
+   */
+  open?: 'piers' | 'cantilever'
 }
 
 export interface Level {

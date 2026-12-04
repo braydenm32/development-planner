@@ -313,6 +313,17 @@ export function buildPrintModel(wasm: ManifoldToplevel, input: PrintInput, setti
   const piers = pierOutlines(plan)
   const pierSize = Math.max(PIER, minW)
   const pierPosts = framed ? subfloor!.piers.map(p => toSite(p.at, pl, survey.origin)) : piers.flatMap(r => postGrid(r, 1.8)).map(p => toSite(p, pl, survey.origin))
+  // A framed floor higher up stands on piers where it has no floor under it: they print with the
+  // ground, up to the underside of that floor, which rests on them (and on the walls below).
+  const upperPosts = info.slice(1).flatMap(L => {
+    if (levelBuildsAs(plan, L.level.id) !== 'framed') return []
+    const fr = subfloorFraming(plan, L.level.id)
+    return fr.piers.map(p => ({ at: toSite(p.at, pl, survey.origin), top: L.bottom }))
+  })
+  if (upperPosts.length) {
+    const names = [...new Set(info.slice(1).filter(L => levelBuildsAs(plan, L.level.id) === 'framed' && subfloorFraming(plan, L.level.id).piers.length).map(L => L.level.name))]
+    notes.push(`The piers under ${names.join(' and ')} print with the ground; the floor sits on them.`)
+  }
   /** Where the house stops going down into the ground: the underside of its bearers, or of its lowest floor's plate. */
   const under0 = ground0 ? (framed ? ground0.ffl - subfloor!.depth : ground0.bottom) : 0
   let frame: Manifold | null = null
@@ -626,6 +637,7 @@ export function buildPrintModel(wasm: ManifoldToplevel, input: PrintInput, setti
       terrain,
       // Framed, a pier stops under its bearer; otherwise it keys into a socket under the floor.
       ...pierPosts.map(p => prism([square(p, pierSize)], groundAt(p) - 0.2, framed ? under0 : ground0.bottom + key)),
+      ...upperPosts.filter(p => p.top - groundAt(p.at) > 0.05).map(p => prism([square(p.at, pierSize)], groundAt(p.at) - 0.2, p.top)),
     ])
   }
   // Turned so the block's long side runs along the bed (x): where a terrain too big for the bed

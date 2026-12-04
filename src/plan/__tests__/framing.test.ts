@@ -2,9 +2,10 @@
 // laid out from the level's own sizes and spacings or the usual ones.
 
 import { describe, expect, it } from 'vitest'
-import { FLOORING, framingSummary, levelFraming, subfloorFraming } from '../framing'
+import { cantileverWarning, FLOORING, framingSummary, levelFraming, subfloorFraming, tallestPier, tallPierWarning } from '../framing'
+import { designQuantities } from '../quantities'
 import { FLOOR_STRUCTURE, type Level, type Plan } from '../model'
-import { garageFloor } from './fixtures'
+import { box, garageFloor, partUpper } from './fixtures'
 
 /** The garage house with its whole ground floor on piers, framed as `framing` says. */
 const onPiers = (framing: Level['framing'] = {}): Plan => {
@@ -67,5 +68,71 @@ describe('subfloor framing', () => {
     const fr = subfloorFraming(onPiers(), 'level_ground')
     expect(framingSummary(fr)).toMatch(/^\d+ piers · \d+ bearers, \d+\.\d m · \d+ joists, \d+\.\d m$/)
     expect(fr.joists.every(j => len(j) > 0)).toBe(true)
+  })
+})
+
+/** A made-up house: a 6 × 8 m ground floor, and a framed floor over it that runs `out` m further east. */
+const runsOut = (out: number, framing: Level['framing'] = {}): Plan => {
+  const p = partUpper()
+  return {
+    ...p,
+    levels: p.levels.map(l => (l.id === 'level_up' ? { ...l, framing } : l)),
+    walls: [...box('level_ground', 'g', 0, 0, 6, 8), ...box('level_up', 'u', 0, 0, 6 + out, 8)],
+    rooms: [
+      { id: 'r_g', level: 'level_ground', name: 'Garage', at: [3, 4] },
+      { id: 'r_u', level: 'level_up', name: 'Bedroom', at: [3, 4] },
+    ],
+  }
+}
+
+describe('a framed floor', () => {
+  it('over a floor below all over, has its joists alone, on the walls below', () => {
+    const fr = subfloorFraming(partUpper(), 'level_up')
+    expect(fr.open).toBeUndefined()
+    expect(fr.piers).toHaveLength(0)
+    expect(fr.bearers).toHaveLength(0)
+    expect(fr.joists.length).toBeGreaterThan(10)
+    expect(framingSummary(fr)).toMatch(/^\d+ joists, \d+\.\d m$/)
+  })
+
+  it('stands on piers only where it runs out past the floor below', () => {
+    const fr = subfloorFraming(runsOut(4), 'level_up')
+    expect(fr.open?.as).toBe('piers')
+    // The outside of the walls: 4 m further out, 8.27 m deep.
+    expect(fr.open?.area).toBeCloseTo(4 * 8.27, 1)
+    expect(fr.piers.length).toBeGreaterThan(4)
+    for (const p of fr.piers) expect(p.at[0]).toBeGreaterThan(6.135)
+    for (const b of fr.bearers) expect(Math.min(b.a[0], b.b[0])).toBeGreaterThan(6.13)
+    // Joists over all of it.
+    expect(fr.joists.some(j => j.a[0] < 6)).toBe(true)
+    expect(framingSummary(fr)).toMatch(/piers · \d+ bearers/)
+  })
+
+  it('cantilevered, has no piers and says how far its joists reach out', () => {
+    // Joists along x (bearers turned up the plan): 1 m out over 6.27 m behind is fine.
+    const short = subfloorFraming(runsOut(1, { open: 'cantilever', angle: 90 }), 'level_up')
+    expect(short.piers).toHaveLength(0)
+    expect(short.open?.overhang).toBeCloseTo(1, 1)
+    expect(short.open?.backspan).toBeCloseTo(6.27, 1)
+    expect(cantileverWarning(short)).toBeNull()
+    // 4 m out is more than 30% of its backspan.
+    const long = subfloorFraming(runsOut(4, { open: 'cantilever', angle: 90 }), 'level_up')
+    expect(cantileverWarning(long)).toMatch(/engineer/)
+    // Joists along y, parallel to the wall below: the ones out past it have nothing under them.
+    const along = subfloorFraming(runsOut(4, { open: 'cantilever' }), 'level_up')
+    expect(along.open?.unsupported).toBeGreaterThan(0)
+    expect(cantileverWarning(along)).toMatch(/no floor under them/)
+  })
+
+  it('counts its piers in the quantities', () => {
+    expect(designQuantities(runsOut(4), null, []).upper.piers?.count).toBe(subfloorFraming(runsOut(4), 'level_up').piers.length)
+    expect(designQuantities(runsOut(4, { open: 'cantilever', angle: 90 }), null, []).upper.piers).toBeUndefined()
+    expect(designQuantities(partUpper(), null, []).upper.piers).toBeUndefined()
+  })
+
+  it('flags a pier more than 15 times its width tall', () => {
+    const fr = subfloorFraming(runsOut(4), 'level_up')
+    expect(tallPierWarning(tallestPier(fr, 100, () => 97.5))).toBeNull()
+    expect(tallPierWarning(tallestPier(fr, 100, () => 96))).toMatch(/engineer/)
   })
 })

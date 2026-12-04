@@ -10,6 +10,7 @@ import type { LandQuantities } from '../landscape/calc'
 import type { Takeoffs } from '../costs/takeoff'
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { levelBuildsAs, roomFloorType, type FloorTypeId } from './floorTypes'
+import { subfloorFraming } from './framing'
 import { faceAround, islandFaces, islandsArea, levelsBeside, offsetPolygon, planarFaces, type Face } from './geometry'
 import { levelSummaries, slabIsFloorOf, type LevelSummary } from './keyNumbers'
 import { areaKind, areaTopRL, floorRL, isRetaining, levelById, toSite, type AreaKind, type Opening, type Plan, type Roof, type Wall } from './model'
@@ -75,7 +76,13 @@ export interface DesignQuantities {
    */
   ground: { level: string; name: string; area: number; parts: { type: FloorTypeId; area: number }[] } | null
   /** Framed floors: their floor areas, less any slab on ground under them (slabUnder); `parts` each level's, by name. */
-  upper: { area: number; names: string[]; parts?: { name: string; area: number }[] }
+  upper: {
+    area: number
+    names: string[]
+    parts?: { name: string; area: number }[]
+    /** Piers under the parts of the framed upper floors with no floor under them, and those floors' names. */
+    piers?: { count: number; names: string[] }
+  }
   /**
    * Concrete slab areas that sit under an upper level's rooms: on a split level that level's floor
    * is a slab on the ground, drawn as a slab area. Counted once here, as slab on ground, and taken
@@ -527,7 +534,14 @@ export function designQuantities(
     upperParts.push({ name: s.level.name, area: whole ? 0 : Math.max(0, s.gross.area - covered) })
   }
   const framed = upperParts.filter(u => u.area > 0.01)
-  const upper = { area: framed.reduce((t, u) => t + u.area, 0), names: framed.map(u => u.name), parts: framed }
+  // Where a framed upper floor has no floor under it, it stands on piers of its own (./framing).
+  const pierLevels = uppers.filter(s => levelBuildsAs(plan, s.level.id) === 'framed').map(s => ({ name: s.level.name, count: subfloorFraming(plan, s.level.id).piers.length })).filter(x => x.count > 0)
+  const upper = {
+    area: framed.reduce((t, u) => t + u.area, 0),
+    names: framed.map(u => u.name),
+    parts: framed,
+    ...(pierLevels.length ? { piers: { count: pierLevels.reduce((t, x) => t + x.count, 0), names: pierLevels.map(x => x.name) } } : {}),
+  }
 
   const finishes = counted()
   const wet = Object.fromEntries(WET_ROOMS.map(w => [w.id, { ...counted(), names: [] as string[] }])) as DesignQuantities['wet']
