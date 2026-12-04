@@ -6,7 +6,8 @@ import { useContext, useState } from 'react'
 import type { Vec2 } from '../lib/geom'
 import { buildingOutline, faceAround, offsetPolygon, planarFaces } from '../plan/geometry'
 import { cutUnderPiers, pierOutlines } from '../plan/platforms'
-import { framingSummary, levelFraming, subfloorFraming } from '../plan/framing'
+import { cantileverWarning, framingSummary, levelFraming, subfloorFraming, tallestPier, tallPierWarning } from '../plan/framing'
+import { groundAtPlan } from '../plan/groundOverlay'
 import { ShellContext } from '../shell/context'
 import {
   DEFAULT_FLOOR_TYPE,
@@ -25,7 +26,7 @@ import {
   type FloorTypeId,
   type LevelFloor,
 } from '../plan/floorTypes'
-import { earthworksOf, FLOOR_STRUCTURE, levelById, type FloorFraming, type Plan, type Room } from '../plan/model'
+import { earthworksOf, FLOOR_STRUCTURE, floorRL, levelById, type FloorFraming, type Plan, type Room } from '../plan/model'
 import { updateLevel, updateRoom } from '../plan/ops'
 import { usePlan } from '../plan/store'
 import { Num, Select } from './fields'
@@ -140,26 +141,73 @@ function PiersCut({ plan, level, rings }: { plan: Plan; level: string; rings: Ve
 }
 
 /**
- * A floor on piers' framing: whether its piers, bearers and joists show (in 3D, on the plan and as a
- * print part of their own), which way the bearers run, and, folded away, their sizes and spacings.
+ * A floor's framing: whether its piers, bearers and joists show (in 3D, on the plan and as a print
+ * part of their own), which way the bearers run, and, folded away, their sizes and spacings. On a
+ * floor on piers it's all of it; on a framed floor, its joists over the walls below, and where part
+ * of it has no floor under it, how that part is held up: on piers, or cantilevered.
  */
 function FloorFramingFields({ plan, level }: { plan: Plan; level: string }) {
-  if (!pierOutlines(plan, level).length) return null
+  const shell = useContext(ShellContext)
+  const framedLevel = levelBuildsAs(plan, level) === 'framed'
+  const fr = subfloorFraming(plan, level)
+  if (!(framedLevel ? fr.joists.length : pierOutlines(plan, level).length)) return null
   const f = levelFraming(plan, level)
   const own = levelById(plan, level)?.framing ?? {}
   const set = (patch: Partial<FloorFraming>) => usePlan.getState().commit(p => updateLevel(p, level, { framing: { ...own, ...patch } }))
-  const fr = subfloorFraming(plan, level)
+  const survey = shell?.survey
+  const grid = shell?.terrain?.grid
+  const tall = survey && grid ? tallPierWarning(tallestPier(fr, floorRL(plan, level), q => groundAtPlan(q, plan.placement, survey, grid))) : null
+  const cantilever = cantileverWarning(fr)
   const mm = (label: string, key: 'bearerSpacing' | 'pierSpacing' | 'joistSpacing' | 'bearerWidth' | 'bearerDepth' | 'joistWidth' | 'joistDepth' | 'pierSize', min: number, max: number) => (
     <Num label={label} unit="mm" value={f[key]} min={min} max={max} onCommit={v => set({ [key]: v })} />
   )
+  // A framed floor with no piers under it: its joists alone, on the walls below.
+  const joistsOnly = framedLevel && !fr.piers.length
+  const what = joistsOnly ? 'joists' : 'piers, bearers and joists'
   return (
     <div className="floor-framing">
+      {fr.open && (
+        <>
+          <Select
+            label="Where there’s no floor below"
+            value={f.open}
+            options={[
+              { id: 'piers', label: 'On piers' },
+              { id: 'cantilever', label: 'Cantilevered' },
+            ]}
+            onChange={v => set({ open: v === 'cantilever' ? 'cantilever' : 'piers' })}
+          />
+          <p className="muted small">
+            {fr.open.area.toFixed(1)} m² of this floor has no floor under it.{' '}
+            {f.open === 'piers'
+              ? 'There it sits on bearers on piers down to the ground; the walls below carry the rest.'
+              : `There its joists run out past the walls below${fr.open.overhang > 0 ? `, up to ${fr.open.overhang.toFixed(2)} m` : ''}. A joist cantilevers along its length: turn them with Joists run.`}
+          </p>
+        </>
+      )}
+      {cantilever && <p className="small floor-type-warn">{cantilever}</p>}
+      {tall && <p className="small floor-type-warn">{tall}</p>}
       <label className="check">
         <input type="checkbox" checked={f.show} onChange={e => set({ show: e.target.checked })} />
-        Show the framing (piers, bearers and joists)
+        Show the framing ({what})
       </label>
-      <p className="muted small">{f.show ? `${framingSummary(fr)}. In 3D, on the plan and as its own print part.` : `${framingSummary(fr)}, laid out under the floor. Tick to see them in 3D and on the plan, and to print them.`}</p>
-      {f.show && (
+      <p className="muted small">
+        {f.show
+          ? `${framingSummary(fr)}. In 3D, on the plan${framedLevel ? '' : ' and as its own print part'}.`
+          : `${framingSummary(fr)}, laid out under the floor. Tick to see them in 3D and on the plan${framedLevel ? '' : ', and to print them'}.`}
+      </p>
+      {joistsOnly && (f.show || f.open === 'cantilever') && (
+        <Select
+          label="Joists run"
+          value={String(f.angle)}
+          options={[
+            { id: '0', label: 'Up the plan (y)' },
+            { id: '90', label: 'Across the plan (x)' },
+          ]}
+          onChange={v => set({ angle: Number(v) })}
+        />
+      )}
+      {!joistsOnly && f.show && (
         <Select
           label="Bearers run"
           value={String(f.angle)}
@@ -173,19 +221,20 @@ function FloorFramingFields({ plan, level }: { plan: Plan; level: string }) {
       {f.show && (
         <details className="framing-sizes">
           <summary>Sizes and spacings</summary>
-          {mm('Bearer spacing', 'bearerSpacing', 0.3, 6)}
-          {mm('Pier spacing', 'pierSpacing', 0.3, 6)}
+          {!joistsOnly && mm('Bearer spacing', 'bearerSpacing', 0.3, 6)}
+          {!joistsOnly && mm('Pier spacing', 'pierSpacing', 0.3, 6)}
           {mm('Joist spacing', 'joistSpacing', 0.15, 1.2)}
-          {mm('Bearer width', 'bearerWidth', 0.03, 0.4)}
-          {mm('Bearer depth', 'bearerDepth', 0.05, 0.6)}
+          {!joistsOnly && mm('Bearer width', 'bearerWidth', 0.03, 0.4)}
+          {!joistsOnly && mm('Bearer depth', 'bearerDepth', 0.05, 0.6)}
           {mm('Joist width', 'joistWidth', 0.03, 0.2)}
           {mm('Joist depth', 'joistDepth', 0.05, 0.4)}
-          {mm('Pier size', 'pierSize', 0.05, 0.6)}
+          {!joistsOnly && mm('Pier size', 'pierSize', 0.05, 0.6)}
           <p className="muted small">
-            The usual: 90 × 140 bearers 1.8 m apart on 200 mm piers 1.8 m apart, and 45 × 140 joists at 450 mm. With 20 mm flooring that’s {Math.round(fr.depth * 1000)} mm from the floor to the top of the piers
-            {Math.abs(fr.depth - FLOOR_STRUCTURE) > 0.0005 ? `; the earthworks still keep the gap under a ${Math.round(FLOOR_STRUCTURE * 1000)} mm floor` : ''}.
+            {joistsOnly ? 'The usual: 45 × 140 joists at 450 mm, with 20 mm flooring.' : null}
+            {joistsOnly ? null : <>The usual: 90 × 140 bearers 1.8 m apart on 200 mm piers 1.8 m apart, and 45 × 140 joists at 450 mm. With 20 mm flooring that’s {Math.round(fr.depth * 1000)} mm from the floor to the top of the piers
+            {Math.abs(fr.depth - FLOOR_STRUCTURE) > 0.0005 ? `; the earthworks still keep the gap under a ${Math.round(FLOOR_STRUCTURE * 1000)} mm floor` : ''}.</>}
           </p>
-          <button type="button" className="link" onClick={() => usePlan.getState().commit(p => updateLevel(p, level, { framing: { show: true } }))}>
+          <button type="button" className="link" onClick={() => usePlan.getState().commit(p => updateLevel(p, level, { framing: { show: true, ...(own.open ? { open: own.open } : {}) } }))}>
             Back to the usual sizes
           </button>
         </details>
