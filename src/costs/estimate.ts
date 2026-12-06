@@ -393,6 +393,9 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     }
   else add('floor-slab', 'floor-slab', 0, { label: 'Slab on ground', from: 'From Design › Levels', dp: 2, at: 'design/floors', missing: 'No floor enclosed by walls yet' })
   if (q.upper.area > 0) add('floor-upper', 'floor-upper', q.upper.area, { from: andList(q.upper.names), dp: 2, target: { kind: 'floor' }, at: 'design/floors' })
+  // Where an upper floor has no floor under it and stands on piers of its own.
+  if (q.upper.piers?.count)
+    add('piers-upper', 'piers-upper', q.upper.piers.count, { from: `Under the open part of the ${andList(q.upper.piers.names.map(n => n.toLowerCase()))}, from Design › Levels`, at: 'design/floors' })
   // A split level's slab poured on the ground under an upper level: once, as slab on ground.
   if (q.slabUnder.area > 0)
     add('floor-slab-under', 'floor-slab', q.slabUnder.area, {

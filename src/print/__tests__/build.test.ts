@@ -597,3 +597,31 @@ describe('a floor on piers with its framing shown', () => {
     expect(plain.parts.some(p => p.name.endsWith('framing'))).toBe(false)
   })
 })
+
+describe('a framed floor that runs out past the floor below', () => {
+  it('prints the piers under its open part with the ground, up to its underside', () => {
+    const { plan: base, survey, terrain } = setup()
+    const [low, up] = sortedLevels(base)
+    // The upper floor moved 3 m east, so part of it has no floor under it; no roof or stair.
+    const shift = (p: Vec2): Vec2 => [p[0] + 3, p[1]]
+    const plan: Plan = {
+      ...base,
+      walls: base.walls.map(w => (w.level === up.id ? { ...w, a: shift(w.a), b: shift(w.b) } : w)),
+      rooms: base.rooms.map(r => (r.level === up.id ? { ...r, at: shift(r.at) } : r)),
+      stairs: [],
+      roofs: [],
+    }
+    const prep = prepareEarthworks(terrain.grid, survey.boundary, earthworksPlatforms(plan, survey.origin), earthworksOf(plan))
+    const ground = evaluateEarthworks(prep).grid
+    const m = buildPrintModel(wasm, { plan, survey, ground }, { ...SOLID, tiles: false, scale: 50 })
+    expect(m.notes.some(n => n.includes(`The piers under ${up.name} print with the ground`))).toBe(true)
+    const terrainPart = m.parts.find(p => p.kind === 'terrain')!
+    const upper = m.parts.find(p => p.name === up.name)!
+    // The piers reach the upper floor's underside, and don't run into it.
+    expect(terrainPart.max[2]).toBeGreaterThan(m.parts.find(p => p.name === low.name)!.min[2] + 20)
+    expect(overlap(terrainPart, upper)).toBeLessThan(0.01)
+    // Cantilevered, no piers.
+    const out = buildPrintModel(wasm, { plan: { ...plan, levels: plan.levels.map(l => (l.id === up.id ? { ...l, framing: { open: 'cantilever' as const } } : l)) }, survey, ground }, { ...SOLID, tiles: false, scale: 50 })
+    expect(out.notes.some(n => n.includes('print with the ground'))).toBe(false)
+  })
+})
