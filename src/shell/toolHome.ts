@@ -6,7 +6,7 @@
 
 import { navigate, useRouter } from '../nav/router'
 import { tabRoute, type AppRoute, type Route } from '../nav/route'
-import { TOOLS } from '../components/tools'
+import { DESIGN_RAIL, TOOLS } from '../components/tools'
 import { usePlan, type Tool } from '../plan/store'
 import { stopBrush } from '../grading/store'
 import { showToast } from '../safety/store'
@@ -78,7 +78,8 @@ export function pickToolByKey(tool: Tool) {
     // The tool's Done comes back here: Ground (or Driveway) was where they were working.
     cameFrom = r
   }
-  showToast({ text: `${def?.label ?? 'That'} draws the house, so this is Design › Plan now. Its Done takes you back to ${r.kind === 'app' && r.tab === 'driveway' ? 'Driveway' : 'Ground'}.` })
+  // Said the same for a wall, a fence or a note: where it is drawn, not what it is part of.
+  showToast({ text: `${def?.label ?? 'That'} is drawn on Design › Plan, so you are there now. Its Done takes you back to ${r.kind === 'app' && r.tab === 'driveway' ? 'Driveway' : 'Ground'}.` })
 }
 
 /**
@@ -105,8 +106,31 @@ function leaveGroundTabs(from: Route, to: Route) {
   if (onGroundTabs(from) && !onGroundTabs(to)) usePlan.getState().endDriveway()
 }
 
+/** Whether the rail shown on a route has a button that lights for the tool in hand. */
+export function toolOnRail(tool: Tool, areaKind: string, ground: boolean): boolean {
+  if (tool === 'select') return true
+  // The ground's Driveway button is the Area tool only while it draws driveways.
+  if (ground) return EARTHWORKS_TOOLS.includes(tool) && (tool !== 'area' || areaKind === 'driveway')
+  return DESIGN_RAIL.some(t => t.id === tool)
+}
+
+/**
+ * The rail changes between the ground's tabs and the rest of Design. A tool in hand that the new
+ * rail has no button for is put down, so the lit button always says what a click will do (as the
+ * brush is put down on leaving Ground). What was drawn so far stays: each wall is kept as it's clicked.
+ */
+function putDownOffRail(from: Route, to: Route) {
+  const ground = onGroundTabs(to)
+  if (onGroundTabs(from) === ground) return
+  const st = usePlan.getState()
+  if (!toolOnRail(st.tool, st.areaDefault, ground)) st.setTool('select')
+}
+
 useRouter.subscribe((s, prev) => {
-  if (s.route !== prev.route) leaveGroundTabs(prev.route, s.route)
+  if (s.route !== prev.route) {
+    leaveGroundTabs(prev.route, s.route)
+    putDownOffRail(prev.route, s.route)
+  }
   // Gone on from the plan a key brought them to: Done stays where it is then.
   if (cameFrom && !onDesignPlan(s.route)) cameFrom = null
 })

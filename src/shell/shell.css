@@ -2843,43 +2843,31 @@ button.ov-verdict:hover {
   flex: 1;
 }
 
-/* Design's rail, grouped (U10): one button a group, with a corner arrow for the group's flyout. */
+/* Design's rail, grouped (U10): one button a group, named for the group, with a corner arrow that says it opens a menu. */
 .tool-rail .rail-group {
   position: relative;
   display: block;
 }
 
-/* Written to outweigh every size the rail's tool buttons are given, phone or not, as .rail-more is. */
-:is(.app-shell, .app-shell:not(.phone)) .tool-rail:is(.full, :not(.full)) .rail-group > button.rail-fly {
+.tool-rail .rail-group > button.rail-menu {
+  position: relative;
+}
+
+.tool-rail .rail-group > button.rail-menu > svg.rail-fly {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  display: grid;
-  place-items: end;
-  width: 12px;
-  height: 12px;
-  padding: 0 2px 2px 0;
-  min-height: 0;
-  border-radius: 3px;
-  background: none;
-  color: var(--muted);
-}
-
-.tool-rail .rail-group > button.rail-fly svg {
+  right: 2px;
+  bottom: 2px;
   fill: currentColor;
+  color: var(--muted);
+  pointer-events: none;
 }
 
-:is(.app-shell, .app-shell:not(.phone)) .tool-rail .rail-group > button.on + button.rail-fly {
-  color: #ffffff;
+/* The group whose menu is open. */
+.tool-rail .rail-group > button.rail-menu.open {
+  background: var(--line-soft);
 }
 
-/* Only the arrow darkens on hover, so the tool's name beside it stays readable. */
-:is(.app-shell, .app-shell:not(.phone)) .tool-rail .rail-group > button.rail-fly:hover {
-  background: none;
-  color: var(--accent);
-}
-
-/* A tool of the group picked by its key: lit on a button of its own under the group's, only while it's in hand. */
+/* The group's tool in hand: lit on a button of its own under the group's, only while it's in hand. */
 .tool-rail .rail-group > button.rail-held {
   margin-top: 2px;
 }

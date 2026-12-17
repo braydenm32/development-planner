@@ -9,7 +9,7 @@ import { useSafety } from '../../safety/store'
 import { runAction, type ActionContext } from '../actions'
 import { setStripOpen, useStrip } from '../../sectionStrip/store'
 import { examplePlan } from '../../example/examplePlan'
-import { earthworksTabFor, pickEarthworksTool, pickToolByKey, toolCardLabel, toolDone, toolGoes } from '../toolHome'
+import { earthworksTabFor, pickEarthworksTool, pickToolByKey, toolCardLabel, toolDone, toolGoes, toolOnRail } from '../toolHome'
 import { currentToolDefaults } from '../../plan/toolDefaults'
 
 const at = (area: 'design', tab: string, view: 'plan' | '3d' = 'plan') => useRouter.setState({ route: { kind: 'app', area, tab, view }, focus: null })
@@ -110,7 +110,17 @@ describe('tool keys in Earthworks (TI-19)', () => {
     expect(usePlan.getState().tool).toBe('wall')
     expect(route()).toMatchObject({ area: 'design', tab: 'plan', view: 'plan' })
     expect(useBrush.getState().on).toBe(false)
-    expect(JSON.stringify(useSafety.getState())).toMatch(/Wall draws the house, so this is Design › Plan now\. Its Done takes you back to Ground\./)
+    expect(JSON.stringify(useSafety.getState())).toMatch(/Wall is drawn on Design › Plan, so you are there now\. Its Done takes you back to Ground\./)
+  })
+
+  it('say the truth for a yard tool: a fence is drawn on Design › Plan, it does not draw the house', () => {
+    at('design', 'ground')
+    pickToolByKey('fence')
+    expect(usePlan.getState().tool).toBe('fence')
+    expect(route()).toMatchObject({ area: 'design', tab: 'plan', view: 'plan' })
+    const said = JSON.stringify(useSafety.getState())
+    expect(said).toMatch(/Fence is drawn on Design › Plan, so you are there now\. Its Done takes you back to Ground\./)
+    expect(said).not.toMatch(/draws the house/)
   })
 
   it('come back to the panel they were pressed in with the tool’s Done', () => {
@@ -147,6 +157,51 @@ describe('tool keys in Earthworks (TI-19)', () => {
     pickToolByKey('door')
     expect(usePlan.getState().tool).toBe('door')
     expect(route()).toMatchObject({ area: 'design', tab: 'plan' })
+  })
+})
+
+describe('a tool in hand when the rail changes', () => {
+  it('is put down when the new rail has no button for it', () => {
+    at('design', 'plan')
+    usePlan.getState().setTool('wall')
+    // The Ground tab clicked with Wall in hand: the ground's rail has no Wall, so nothing is held.
+    at('design', 'ground')
+    expect(usePlan.getState().tool).toBe('select')
+    // Move the house is only on the ground's rail.
+    pickEarthworksTool('move')
+    at('design', 'roofs')
+    expect(usePlan.getState().tool).toBe('select')
+    // An outdoor area that isn't a driveway has no button on the ground's rail either.
+    at('design', 'plan')
+    usePlan.getState().setAreaDefault('deck')
+    usePlan.getState().setTool('area')
+    at('design', 'driveway')
+    expect(usePlan.getState().tool).toBe('select')
+  })
+
+  it('stays in hand where both rails have it, and between tabs that share a rail', () => {
+    at('design', 'plan')
+    usePlan.getState().setTool('retaining')
+    at('design', 'ground')
+    expect(usePlan.getState().tool).toBe('retaining')
+    at('design', 'plan')
+    expect(usePlan.getState().tool).toBe('retaining')
+    usePlan.getState().setTool('wall')
+    at('design', 'floors')
+    expect(usePlan.getState().tool).toBe('wall')
+    usePlan.getState().setTool('measure')
+    at('design', 'ground')
+    expect(usePlan.getState().tool).toBe('measure')
+  })
+
+  it('knows which tools each rail can light', () => {
+    expect(toolOnRail('wall', 'slab', true)).toBe(false)
+    expect(toolOnRail('fence', 'slab', true)).toBe(false)
+    expect(toolOnRail('area', 'driveway', true)).toBe(true)
+    expect(toolOnRail('area', 'slab', true)).toBe(false)
+    expect(toolOnRail('move', 'slab', false)).toBe(false)
+    expect(toolOnRail('fence', 'slab', false)).toBe(true)
+    expect(toolOnRail('select', 'slab', true)).toBe(true)
   })
 })
 
