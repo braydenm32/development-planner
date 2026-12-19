@@ -1388,3 +1388,44 @@ div.ce-guide {
   min-height: 32px;
   font-size: 14px;
 }
+
+/* ---- One Costs tab: its parts' switch, and the folds at the foot of Estimate ---- */
+
+/* The estimate's panel has no padding of its own, so the switch brings its own. */
+.app-shell .panel-body:has(> .costs-est) > .tab-parts {
+  flex: none;
+  margin: 12px 20px;
+}
+
+/* A fold's body, under the estimate's lines: Rates and About the estimate, as they read in a panel. */
+.ce-footfold-body {
+  padding: 4px 20px 16px;
+}
+
+.ce-footfold-body .costs-about {
+  max-width: 62ch;
+}
+
+/* Margin and contingency, typed over on their own rows. */
+.ce-pct {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.ce-pct input {
+  width: 4.2ch;
+  box-sizing: content-box;
+  padding: 1px 4px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface, #fff);
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.app-shell.phone .ce-pct input {
+  font-size: 16px;
+}

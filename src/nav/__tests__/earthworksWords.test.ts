@@ -87,8 +87,8 @@ describe('⌘K for earthworks', () => {
     for (const q of ['raise the floor', 'lower the floor', 'floor height', 'how high', 'raise the house', 'raise floor']) expect(first(q)?.key, q).toBe('tab:design/ground/place')
   })
 
-  it('takes the words for its price to Review › Estimate', () => {
-    for (const q of ['earthworks cost', 'cost of earthworks', 'site costs', 'wall cost', 'retaining wall cost', 'tip fees']) expect(first(q)?.key, q).toBe('tab:review/estimate')
+  it('takes the words for its price to Review › Costs', () => {
+    for (const q of ['earthworks cost', 'cost of earthworks', 'site costs', 'wall cost', 'retaining wall cost', 'tip fees']) expect(first(q)?.key, q).toBe('tab:review/costs/estimate')
   })
 
   it('takes digging, dirt and levelling words to Ground', () => {

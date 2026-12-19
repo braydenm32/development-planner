@@ -36,7 +36,7 @@ export interface BuildContext {
 
 export interface Trade<T = unknown> {
   id: TradeId
-  /** Its name in Review › More › Rates: "Wall cladding". */
+  /** Its name in Review › Costs › Rates: "Wall cladding". */
   label: string
   /** The flat rates whose lines it builds up; empty for a trade not built yet (its lines stay flat). */
   rates: readonly RateId[]

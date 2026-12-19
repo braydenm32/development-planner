@@ -30,7 +30,7 @@ interface CostsStore {
   /** The built-up lines opened to what they are made of, by line id: none to start. */
   made: string[]
   /**
-   * A rate asked for from a line (its rate, or Change rates): More › Rates opens at it, then clears
+   * A rate asked for from a line (its rate, or Change rates): Costs › Rates opens at it, then clears
    * it. A built-up line asks for its trade's prices instead, as `trade:<id>`.
    */
   rateAt: RateId | `trade:${string}` | null

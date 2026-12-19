@@ -1,12 +1,12 @@
-// The Costs area: Estimate (with the material choices folded into it), Materials and Quotes,
-// the strip's line, the card beside the plan that says what a line measures, and More's rates
-// and notes. Everything reads the one estimate (src/costs/estimate.ts) worked
+// Review › Costs: its two parts, Estimate and Quotes; the folds in Estimate (the material choices
+// at its head, Rates and About the estimate at its foot); the strip's line; and the card beside
+// the plan that says what a line measures. Everything reads the one estimate (src/costs/estimate.ts) worked
 // out from the design's own quantities.
 
 import { PausedChip } from '../speed/PausedChip'
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { Icon } from '../nav/icons'
-import { areaById, MORE, type NumberId } from '../nav/menu'
+import { areaById, type NumberId } from '../nav/menu'
 import { navigate, useRouter } from '../nav/router'
 import { tabRoute, type AppRoute } from '../nav/route'
 import { floorTypeInfo } from '../plan/floorTypes'
@@ -44,18 +44,20 @@ import {
 } from './rates'
 import { useCosts, type Pointed } from './store'
 import { keepAndStay, settled } from '../components/fieldKeys'
+import { VerdictChip } from '../shell/SummaryStrip'
+import type { ChecksHeadline } from '../shell/headline'
 import { useEstimate, useFeeContext, useQuantities, useSiteWorks } from './useEstimate'
 import { useKeptScroll } from '../shell/keptScroll'
+import { COSTS_PARTS, costsRoute, goCosts, useParts, type CostsPart } from '../shell/parts'
+import { PartSwitch } from '../shell/PartSwitch'
+import { useFoldFocus } from '../nav/foldFocus'
 import { FLOOR_AREA_HOW } from '../plan/floorAreaWords'
 
 /** The route now: links from here keep its floor and selection. */
 const here = (): AppRoute => {
   const r = useRouter.getState().route
-  return r.kind === 'app' ? r : { kind: 'app', area: 'review', tab: 'estimate', view: 'plan' }
+  return r.kind === 'app' ? r : { kind: 'app', area: 'review', tab: 'costs', view: 'plan' }
 }
-
-/** Go to one of Review's cost tabs (and a More item in it). */
-const go = (tab: string, focus?: string) => navigate(tabRoute(here(), 'review', tab), focus ? { focus } : {})
 
 /** Go to where a line's quantity lives: "design/roofs", or a part or More item of a tab, "design/ground/levelling". */
 function goAt(at: string) {
@@ -68,10 +70,10 @@ const commit = (fn: (d: CostsData) => CostsData) => useCosts.getState().commit(f
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
-/** Open More › Rates, at one rate when it's given (its group unfolded, its box ready to type in), or at a trade's prices. */
+/** Open Rates (the fold at the foot of Estimate), at one rate when it's given (its group unfolded, its box ready to type in), or at a trade's prices. */
 function openRates(id: RateId | `trade:${string}` | null = null) {
   useCosts.setState({ rateAt: id })
-  go(MORE, 'cost-rates')
+  goCosts('cost-rates')
 }
 
 /** What a line points out, in words, for the card over the plan. */
@@ -81,6 +83,21 @@ const pointedOf = (l: CostLine): Pointed => ({
   what: [l.missing ?? l.from, qtyText(l)].filter(Boolean).join(' · '),
   target: l.missing ? null : l.target,
 })
+
+// ---------------------------------------------------------------------------
+// The tab: one part at a time
+
+/** Review › Costs: Estimate or Quotes, switched under the panel's title as Design › Ground's parts are. */
+export function CostsTab() {
+  const part = useParts(s => s.costs)
+  const go = (p: CostsPart) => navigate(costsRoute(useRouter.getState().route, p))
+  return (
+    <>
+      <PartSwitch label="Parts of Costs" parts={COSTS_PARTS} on={part} go={go} />
+      {part === 'quotes' ? <QuotesTab /> : <EstimateTab />}
+    </>
+  )
+}
 
 // ---------------------------------------------------------------------------
 // Estimate
@@ -200,6 +217,12 @@ function EstimateBody({ d }: { d: Loaded }) {
           <Summary e={e} />
         </div>
         <BridgeTable e={e} />
+        <FootFold id="cost-rates" title="Rates" says="Every rate and price, to change for this project">
+          <RatesSection />
+        </FootFold>
+        <FootFold id="cost-about" title="About the estimate" says="How it is worked out, and where the figures come from">
+          <AboutCostsSection />
+        </FootFold>
       </div>
       <div className="ce-foot">
         <p className="muted">
@@ -245,7 +268,6 @@ function Wide({ className, children }: { className?: string; children: ReactNode
  * the total, so the two biggest additions aren't hidden in a group of their own.
  */
 function Summary({ e }: { e: Estimate }) {
-  const pct = (x: number) => `${Number((x * 100).toFixed(1))}%`
   const ob = e.who === 'owner'
   return (
     <div className="ce-sum tnum" role="rowgroup">
@@ -256,7 +278,7 @@ function Summary({ e }: { e: Estimate }) {
       {e.who === 'builder' ? (
         <div className="ce-sum-row" role="row" onMouseEnter={() => useCosts.setState({ hover: null })}>
           <span role="rowheader">
-            Builder’s margin {pct(e.margin.share)}
+            Builder’s margin <SharePct label="Builder’s margin" value={e.margin.share} onCommit={v => commit(x => ({ ...x, margin: v }))} />
             <small>Overheads and profit, on the building work</small>
           </span>
           <Tail ob={ob}>+{money(e.margin.amount)}</Tail>
@@ -272,7 +294,7 @@ function Summary({ e }: { e: Estimate }) {
       )}
       <div className="ce-sum-row" role="row">
         <span role="rowheader">
-          Contingency {pct(e.contingency.share)}
+          Contingency <SharePct label="Contingency" value={e.contingency.share} onCommit={v => commit(x => ({ ...x, contingency: v }))} />
           <small>For what can’t be seen yet, on everything above</small>
         </span>
         <Tail ob={ob}>+{money(e.contingency.amount)}</Tail>
@@ -282,26 +304,75 @@ function Summary({ e }: { e: Estimate }) {
         <Tail ob={ob}>{e.ready ? money(e.total) : '—'}</Tail>
       </div>
       <Wide className="muted small ce-sum-note">
-        Change the margin or contingency in{' '}
-        <button className="link" onClick={() => go(MORE, 'cost-rates')}>
-          More › Rates
-        </button>
-        .
+        Type a new margin or contingency in its box above.{' '}
+        <button className="link" onClick={() => openRates()}>
+          Rates
+        </button>{' '}
+        has them too, with every other rate.
       </Wide>
     </div>
   )
 }
 
-/** The material choices, folded into the estimate: a line that says what's picked, opening to the chips. */
+/** Folds opened this visit: they stay as left when Costs is left and come back to, or its part switched. */
+const unfolded = new Set<string>()
+
+/** A fold's open state, kept for the visit, that a link or ⌘K result naming it opens (TAB_FOLDS in ../nav/menu.ts). */
+function useFold<T extends HTMLElement>(id: string) {
+  const [on, setOn] = useState(() => unfolded.has(id))
+  const set = (v: boolean) => {
+    if (v) unfolded.add(id)
+    else unfolded.delete(id)
+    setOn(v)
+  }
+  const ref = useFoldFocus<T>(id, () => set(true))
+  return { on, set, ref }
+}
+
+/** A share of the total (the margin, the contingency) to type over where it shows, as a percentage; Rates lists the same two. */
+function SharePct({ label, value, onCommit }: { label: string; value: number; onCommit: (v: number) => void }) {
+  const shown = String(Number((value * 100).toFixed(1)))
+  const [editing, setEditing] = useState<string | null>(null)
+  const commitText = () => {
+    const t = editing
+    setEditing(null)
+    const n = t === null ? null : parseMoney(t)
+    if (n === null || n > 100) return
+    if (Math.abs(n / 100 - value) > 1e-9) onCommit(n / 100)
+  }
+  return (
+    <span className="ce-pct">
+      <input
+        aria-label={`${label}, percent`}
+        inputMode="decimal"
+        value={editing ?? shown}
+        onChange={e => setEditing(e.target.value)}
+        onBlur={commitText}
+        onClick={e => e.stopPropagation()}
+        data-settled={settled(editing, shown)}
+        onKeyDown={e => {
+          if (e.key === 'Enter') keepAndStay(e.target as HTMLInputElement)
+          if (e.key === 'Escape') {
+            setEditing(null)
+            ;(e.target as HTMLInputElement).blur()
+          }
+        }}
+      />
+      %
+    </span>
+  )
+}
+
+/** The material choices, folded into the estimate: a line that says what's picked, opening to the chips and what each choice prices. */
 function MaterialsFold({ d }: { d: Loaded }) {
-  const [on, setOn] = useState(false)
+  const { on, set, ref } = useFold<HTMLDivElement>('materials')
   const choices = useCosts(s => s.data.choices)
   const picked = CHOICE_GROUPS.map(g => CHOICES[g].options.find(o => o.id === choices[g])?.label)
     .filter(Boolean)
     .join(' · ')
   return (
-    <div className={`ce-grp ce-mat${on ? ' open' : ''}`}>
-      <button className="ce-gh" aria-expanded={on} onClick={() => setOn(!on)}>
+    <div ref={ref} className={`ce-grp ce-mat${on ? ' open' : ''}`}>
+      <button className="ce-gh" aria-expanded={on} onClick={() => set(!on)}>
         <Icon name="chevR" size={14} />
         <span className="ce-gl">Materials</span>
         <span className="ce-picked">{picked} finish</span>
@@ -309,15 +380,26 @@ function MaterialsFold({ d }: { d: Loaded }) {
       </button>
       {on && (
         <div className="ce-lines">
-          <MaterialRows d={d} />
-          <p className="muted small">
-            Each choice shows what it adds or saves.{' '}
-            <button className="link" onClick={() => go('materials')}>
-              More on each choice
-            </button>
-          </p>
+          <MaterialRows d={d} detail />
+          <p className="muted small">Each choice shows what it adds or saves against the one picked now, with every other line as it is. How the floor is built is chosen in Design › Levels, where it also sets the earthworks.</p>
         </div>
       )}
+    </div>
+  )
+}
+
+/** A fold at the foot of the estimate's list (Rates, About the estimate): collapsed until asked for. */
+function FootFold({ id, title, says, children }: { id: string; title: string; says: string; children: ReactNode }) {
+  const { on, set, ref } = useFold<HTMLDivElement>(id)
+  return (
+    <div ref={ref} id={`costs-${id}`} className={`ce-grp ce-footfold${on ? ' open' : ''}`}>
+      <button className="ce-gh" aria-expanded={on} onClick={() => set(!on)}>
+        <Icon name="chevR" size={14} />
+        <span className="ce-gl">{title}</span>
+        <span className="ce-picked">{says}</span>
+        <span />
+      </button>
+      {on && <div className="ce-footfold-body">{children}</div>}
     </div>
   )
 }
@@ -430,7 +512,7 @@ function Line({ l, ob, on }: { l: CostLine; ob: boolean; on: boolean }) {
         ) : (
           <>
             <span role="cell" className={`ce-rate tnum${l.unit === 'item' ? ' item' : ''}`}>
-              {/* The line's rate opens it in More › Rates, ready to change. */}
+              {/* The line's rate opens it in Costs › Rates, ready to change. */}
               {l.rate !== null && l.rateId && (
                 <button
                   className="ce-rate-link"
@@ -784,24 +866,13 @@ function ChoiceNote({ g, e, deltas }: { g: ChoiceGroup; e: Estimate; deltas: Rec
   )
 }
 
-export function MaterialsTab() {
-  const d = useLoaded()
-  return d ? (
-    <>
-      <MaterialRows d={d} detail />
-      <p className="muted small explain">Each choice shows what it adds or saves against the one picked now, with every other line as it is. How the floor is built is chosen in Design › Levels, where it also sets the earthworks.</p>
-    </>
-  ) : (
-    <Waiting />
-  )
-}
-
 /** Over the plan on a desktop, on the Estimate tab: what a hovered line measures. The material choices are in the panel. */
 export function EstimateAside() {
   const d = useLoaded()
   const pointed = useCosts(s => s.hover ?? s.opened)
   const phone = usePhone()
-  if (!d || phone) return null
+  const part = useParts(s => s.costs)
+  if (!d || phone || part !== 'estimate') return null
   return <Aside pointed={pointed} />
 }
 
@@ -1324,7 +1395,7 @@ export function AboutCostsSection() {
       </p>
       <p className="small">
         Some lines are built up from what they are made of instead: the outside walls, for one, count the bricks, mortar, ties, lintels and laying (or the boards, paint and
-        carpenter) their area needs, each with its waste, and the labour to put them in. Open one in the estimate to see them, and change any price in More › Rates. A
+        carpenter) their area needs, each with its waste, and the labour to put them in. Open one in the estimate to see them, and change any price in Rates, the fold above this one. A
         rate you changed for such a line before it was built up is kept, and the line says so.
       </p>
       <p className="small">
@@ -1386,18 +1457,23 @@ export function CostsStrip({
   d,
   route,
   shown,
+  verdict,
   onOverview,
   overviewOpen,
 }: {
   d: Loaded
   route: AppRoute
+  /** The checks' verdict, so the two answers Review gives (is it allowed, what will it cost) stay side by side. */
+  verdict?: ChecksHeadline
   shown: Partial<Record<NumberId, string>>
   onOverview: () => void
   overviewOpen: boolean
 }) {
   const e = useEstimate(d)
   const phone = usePhone()
-  const to = (tab: string) => () => navigate(tabRoute(route, 'review', tab))
+  const to = (part: CostsPart) => () => navigate(costsRoute(route, part))
+  // The panel shows the total on Estimate only: on Quotes the strip's own chip is the one to read.
+  const inPanel = useParts(s => s.costs) === 'estimate' ? shown.cost : undefined
   const exact = `${money(e.total)}, likely ${money(e.low)} to ${money(e.high)}`
   const perM2 = e.perM2 !== null && (
     <>
@@ -1425,10 +1501,11 @@ export function CostsStrip({
         onMore={onOverview}
         render={ref => (
           <div className="chips" ref={ref as RefObject<HTMLDivElement | null>}>
-            {shown.cost ? (
+            {verdict && <VerdictChip verdict={verdict} route={route} readOnly={false} />}
+            {inPanel ? (
               // Already in the panel: still there to read, quieter (C33).
               <>
-                <span className="chip echo" title={`${exact}. Also ${shown.cost}.`}>
+                <span className="chip echo" title={`${exact}. Also ${inPanel}.`}>
                   <span className="chip-label">Estimate</span> <b className="tnum">{e.ready ? shortMoney(e.total) : '–'}</b>
                 </span>
                 {check && (
@@ -1437,7 +1514,7 @@ export function CostsStrip({
                   </span>
                 )}
                 {perM2 && (
-                  <span className="chip echo" title={`Also ${shown.cost}.`}>
+                  <span className="chip echo" title={`Also ${inPanel}.`}>
                     {perM2}
                   </span>
                 )}

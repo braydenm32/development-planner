@@ -22,5 +22,5 @@ export const panelIsWide = (tabKey: string) => WIDE_TABS.has(tabKey)
 /** Review's cost tabs are wider still: an estimate line has its quantity, rate and amount side by side (px). */
 export const COSTS_W = 560
 
-/** The materials card beside the plan on Review › Estimate (px). */
+/** The materials card beside the plan on Review › Costs (px). */
 export const COSTS_ASIDE_W = 360

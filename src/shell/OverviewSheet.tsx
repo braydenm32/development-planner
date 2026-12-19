@@ -107,7 +107,7 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
                 label="Estimate"
                 value={cost.ready ? shortMoney(cost.total) : 'No total yet'}
                 note={cost.ready ? `likely ${shortMoney(cost.low)} to ${shortMoney(cost.high)}${cost.missing.length ? ` · incomplete: no ${cost.missing.join(', no ')}` : ''}` : 'Draw the house’s outside walls to start it.'}
-                to={readOnly ? undefined : () => navigate({ kind: 'app', area: 'review', tab: 'estimate', view: 'plan' })}
+                to={readOnly ? undefined : () => navigate({ kind: 'app', area: 'review', tab: 'costs', item: 'estimate', view: 'plan' })}
               />
             )}
           </div>

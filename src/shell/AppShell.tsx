@@ -567,7 +567,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const dockRight = dockInsp ? (wideInspector ? WIDE_W : INSPECTOR_W) : 0
   const dockSteps = docked && steps ? STEPS_W : 0
   const dockRail = docked && rail ? RAIL_CLEAR.desk - 6 : 0
-  // What floats on the right of the plan for this tab (Review › Estimate's materials), on a window wide enough.
+  // What floats on the right of the plan for this tab (Review › Costs's materials), on a window wide enough.
   const Aside = TAB_ASIDES[tabKey]
   const wideWindow = useWideForAside()
   const aside = !!Aside && !phone && showPanel && wideWindow && !!loaded && canvasKind !== 'print' && !steps
@@ -978,7 +978,7 @@ function NumbersHost({
     return (
       <>
         <ErrorBoundary variant="inline">
-          <CostsStrip d={d} route={route} shown={shown} onOverview={() => setOverview(!overview)} overviewOpen={overview} />
+          <CostsStrip d={d} route={route} shown={shown} verdict={drawn ? verdict : undefined} onOverview={() => setOverview(!overview)} overviewOpen={overview} />
         </ErrorBoundary>
         {overview && (
           <ErrorBoundary variant="float">

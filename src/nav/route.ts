@@ -66,10 +66,15 @@ export const MOVED: Record<string, [AreaId, string, string?]> = {
   'approvals/basix': ['review', 'basix'],
   'approvals/stormwater': ['review', 'stormwater'],
   'approvals/da-pack': ['share', 'da-pack'],
-  'costs/estimate': ['review', 'estimate'],
-  'costs/materials': ['review', 'materials'],
-  'costs/quotes': ['review', 'quotes'],
-  'costs/more': ['review', 'more'],
+  // One Costs tab: Estimate and Quotes are its parts, Materials a fold in Estimate (as Rates and About the estimate are, below).
+  'costs/estimate': ['review', 'costs', 'estimate'],
+  'costs/materials': ['review', 'costs', 'materials'],
+  'costs/quotes': ['review', 'costs', 'quotes'],
+  'costs/more': ['review', 'costs', 'cost-rates'],
+  'review/estimate': ['review', 'costs', 'estimate'],
+  'review/materials': ['review', 'costs', 'materials'],
+  'review/quotes': ['review', 'costs', 'quotes'],
+  'review/more': ['review', 'costs', 'cost-rates'],
   'design/furniture': ['design', 'interior', 'furniture'],
   'design/finishes': ['design', 'interior', 'finishes'],
   'design/rooms': ['design', 'more', 'rooms'],
@@ -80,7 +85,7 @@ export const MOVED: Record<string, [AreaId, string, string?]> = {
 const MOVED_AREAS: Record<string, [AreaId, string, string?]> = {
   earthworks: ['design', 'ground', 'place'],
   approvals: ['review', 'checks'],
-  costs: ['review', 'estimate'],
+  costs: ['review', 'costs', 'estimate'],
 }
 
 /** An area that went, by its own keys only: `#/constructor` or `#/toString` is not one (they would find Object's own). */
@@ -93,8 +98,10 @@ const MOVED_ITEMS: Record<string, [AreaId, string, string?]> = {
   'earthworks/more/slab-bed': ['design', 'ground', 'under-floor'],
   'earthworks/more/subfloor-gap': ['design', 'ground', 'under-floor'],
   'earthworks/more/retaining-offer': ['design', 'ground', 'retaining'],
-  'costs/more/cost-rates': ['review', MORE, 'cost-rates'],
-  'costs/more/cost-about': ['review', MORE, 'cost-about'],
+  'costs/more/cost-rates': ['review', 'costs', 'cost-rates'],
+  'costs/more/cost-about': ['review', 'costs', 'cost-about'],
+  'review/more/cost-rates': ['review', 'costs', 'cost-rates'],
+  'review/more/cost-about': ['review', 'costs', 'cost-about'],
   // A fold of Design › Ground › Levelling, by its old address.
   'earthworks/ground/brush': ['design', 'ground', 'brush'],
   'earthworks/ground/under-floor': ['design', 'ground', 'under-floor'],
@@ -108,6 +115,12 @@ const MOVED_ITEMS: Record<string, [AreaId, string, string?]> = {
 export function currentTab(area: AreaId, tab: string): [AreaId, string] {
   const m = MOVED[`${area}/${tab}`]
   return m ? [m[0], m[1]] : [area, tab]
+}
+
+/** The part or fold a moved tab is now, when its new tab has it as one (TAB_FOLDS). */
+function movedPart(area: AreaId, tab: string): string | undefined {
+  const m = MOVED[`${area}/${tab}`]
+  return m?.[2] && TAB_FOLDS[`${m[0]}/${m[1]}`]?.includes(m[2]) ? m[2] : undefined
 }
 
 /** The page a route is on, whatever is selected or which level shows: an area's tab, or a page of its own. */
@@ -193,10 +206,14 @@ export function unknownHash(hash: string): boolean {
 
 /** An area's own tab, on its own canvas. */
 export function areaRoute(id: AreaId, tab?: string): AppRoute {
+  // A tab that became a part or a fold of another (Review › Costs › Quotes is Costs › Quotes) lands on that part.
+  const part = tab ? movedPart(id, tab) : undefined
   if (tab) [id, tab] = currentTab(id, tab)
   const area = areaById(id)!
   const t = tab ?? area.defaultTab
-  return { kind: 'app', area: area.id, tab: t, view: tabOf(area, t)?.view ?? area.view }
+  const route: AppRoute = { kind: 'app', area: area.id, tab: t, view: tabOf(area, t)?.view ?? area.view }
+  if (part) route.item = part
+  return route
 }
 
 /**
@@ -223,8 +240,8 @@ export function resumeRoute(place?: string | null): AppRoute {
 
 /** Going to a tab: the same canvas within an area, the tab's own canvas from another area; the level and selection stay. */
 export function tabRoute(from: Route, area: AreaId, tab: string): AppRoute {
-  ;[area, tab] = currentTab(area, tab)
   const target = areaRoute(area, tab)
+  ;[area, tab] = currentTab(area, tab)
   if (from.kind !== 'app') return target
   const t = tabOf(areaById(area)!, tab)
   const view = from.area === area && !t?.view ? from.view : target.view

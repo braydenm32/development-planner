@@ -1,4 +1,4 @@
-// Review › Estimate and the Costs strip as drawn, on the example project (a made-up house on the
+// Review › Costs and the Costs strip as drawn, on the example project (a made-up house on the
 // made-up sample block): one headline with the cross-check under it and the bridge between them
 // under the total, the estimate marked up as a table, and the strip rounded as every strip is.
 
@@ -48,7 +48,7 @@ const text = (html: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-describe('Review › Estimate', () => {
+describe('Review › Costs', () => {
   setCosts({ open: ['site'] })
   const html = renderToStaticMarkup(<EstimateTab />)
 
@@ -93,7 +93,7 @@ describe('Review › Estimate', () => {
     // A group's row: its name is the button that folds it, and its total sits under Amount.
     expect(html).toMatch(/<div role="row" class="ce-gh"><span role="rowheader" class="ce-gl"><button class="ce-fold" aria-expanded="true">.*?Site works<\/button><\/span><span role="cell" class="ce-fill" aria-colspan="2"><\/span><span role="cell" class="ce-amt tnum">\$[\d,]+<\/span><\/div>/)
     // A line: name, quantity, rate, amount, each a cell of its own (they used to be one button). Its
-    // rate is a button of its own that opens it in More › Rates.
+    // rate is a button of its own that opens it in Costs › Rates.
     const cut = e.lines.find(l => l.id === 'cut')!
     expect(html).toMatch(
       new RegExp(
@@ -130,7 +130,7 @@ describe('rates within reach', () => {
   })
 })
 
-describe('Review › Quotes', () => {
+describe('Review › Costs › Quotes', () => {
   it('can add a quote, and lists a whole group’s quote once, with its own lines’ quotes, each with Change and Remove', () => {
     const before = useCosts.getState().data
     setCosts({ data: { ...before, quotes: { 'group:openings': { amount: 30000, from: 'Window Co', date: '2026-11-28' }, cut: { amount: 9000, from: 'Digger', date: '2026-11-29' } } } })

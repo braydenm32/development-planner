@@ -412,7 +412,7 @@ function costsStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: boole
       // A bathroom or a kitchen is a room given that type, not something else to draw.
       detail: c.missing.every(m => m === 'bathroom' || m === 'kitchen') ? 'Give a room that type on its card and its line fills in.' : 'Draw them and their lines fill in.',
       tone: 'todo',
-      go: place('review', 'estimate'),
+      go: place('review', 'costs', { focus: 'estimate' }),
     })
   return { id: 'costs', title: STEP_TITLES.costs, headline: ready ? `About ${shortMoney(c!.total)}` : 'No estimate yet', items, started: ready }
 }

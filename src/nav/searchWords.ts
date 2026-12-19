@@ -39,7 +39,7 @@ export const MORE_WORDS: Record<string, string[]> = {
   'plan-overlays': ['grid', 'snapping'],
   sun: ['daylight'],
   // Earthworks in everyday and trade words (NU-16, FL-10): how high the house sits, the digging and
-  // the dirt are Design › Ground's Place and Levelling (was Earthworks), what it costs is Review › Estimate.
+  // the dirt are Design › Ground's Place and Levelling (was Earthworks), what it costs is Review › Costs.
   // Ground's parts are searched by their own ids (src/nav/search.ts).
   levelling: ['soil', 'spoil', 'dirt', 'earth', 'slope', 'slopes', 'angle of slope', 'excavate', 'excavator', 'digging', 'dig out', 'earthmoving', 'earth moving', 'embankment', 'flatten', 'platform', 'cubic metres', 'cubic meters', 'cart away', 'take away', 'truck', 'trucks', 'tip', 'compaction', 'compacted fill', 'bulking', 'swell', 'mound', 'import fill', 'build up', 'level the block', 'level the site', 'levelled ground', 'house pad', 'site scrape', 'cut and fill', 'cut & fill', 'margin', 'apron', 'working space', 'level area past the slab', 'slab bed', 'slab thickness', 'depth dug under a slab', 'waffle pod', 'strip topsoil', 'subfloor', 'gap under floors', 'stumps', 'suspended slab', 'under the floor', 'pool', 'swimming pool', 'add a pool', 'water tank', 'tank', 'pool surround', 'pool paving', 'pool dig', 'tank dig', 'pools and tanks'],
   estimate: ['earthworks cost', 'cost of earthworks', 'site works', 'site costs', 'excavation cost', 'wall cost', 'retaining wall cost', 'cost of walls', 'tip fees', 'cart away cost'],
@@ -79,7 +79,7 @@ export const LEADS: Record<string, string> = {
   balcony: 'command:tool-area',
   curved: 'command:tool-sketch',
   rectangle: 'command:rect-room',
-  // How the house looks in 3D (CB-21); a price for a material is Review › Materials.
+  // How the house looks in 3D (CB-21); a price for a material is Review › Costs › Materials.
   colour: 'tab:design/interior/finishes',
   color: 'tab:design/interior/finishes',
   texture: 'tab:design/interior/finishes',
@@ -91,11 +91,11 @@ export const LEADS: Record<string, string> = {
   'how high': 'tab:design/ground/place',
   'raise the house': 'tab:design/ground/place',
   'lower the house': 'tab:design/ground/place',
-  'earthworks cost': 'tab:review/estimate',
-  'cost of earthworks': 'tab:review/estimate',
-  'site costs': 'tab:review/estimate',
-  'wall cost': 'tab:review/estimate',
-  'retaining wall cost': 'tab:review/estimate',
+  'earthworks cost': 'tab:review/costs/estimate',
+  'cost of earthworks': 'tab:review/costs/estimate',
+  'site costs': 'tab:review/costs/estimate',
+  'wall cost': 'tab:review/costs/estimate',
+  'retaining wall cost': 'tab:review/costs/estimate',
   soil: 'tab:design/ground/levelling',
   spoil: 'tab:design/ground/levelling',
   dirt: 'tab:design/ground/levelling',

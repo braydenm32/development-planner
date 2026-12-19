@@ -207,7 +207,8 @@ export function nameSiteStep(a: SiteData, b: SiteData): StepName {
 
 /** A costs step. */
 export function nameCostsStep(a: CostsData, b: CostsData): StepName {
-  const at = (tab: string, what: string): StepName => ({ what, area: 'review', tab })
+  // Costs is one tab; a quote's step names its part, the rest are Estimate's.
+  const at = (part: 'estimate' | 'quotes', what: string): StepName => ({ what, area: 'review', tab: 'costs', item: part })
   if (differ(a.quotes, b.quotes)) {
     const n = Object.keys(b.quotes).length - Object.keys(a.quotes).length
     return at('estimate', n > 0 ? 'add quote' : n < 0 ? 'remove quote' : 'change quote')
