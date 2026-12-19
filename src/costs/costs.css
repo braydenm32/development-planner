@@ -1429,3 +1429,8 @@ div.ce-guide {
 .app-shell.phone .ce-pct input {
   font-size: 16px;
 }
+
+/* A link to a fold at Estimate's foot scrolls its list; the canvas behind must not be scrolled with it. */
+.shell-main.report:has(.costs-est) {
+  overflow: clip;
+}

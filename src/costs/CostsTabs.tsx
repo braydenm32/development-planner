@@ -1501,7 +1501,8 @@ export function CostsStrip({
         onMore={onOverview}
         render={ref => (
           <div className="chips" ref={ref as RefObject<HTMLDivElement | null>}>
-            {verdict && <VerdictChip verdict={verdict} route={route} readOnly={false} />}
+            {/* On a phone the strip has room for the estimate only; Checks is a tab away. */}
+            {verdict && !phone && <VerdictChip verdict={verdict} route={route} readOnly={false} />}
             {inPanel ? (
               // Already in the panel: still there to read, quieter (C33).
               <>
