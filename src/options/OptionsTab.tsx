@@ -190,7 +190,7 @@ function useColumns(d: Loaded): Column[] | null {
       // The open option's sun, where the page has it already.
       const input = open >= 0 ? { plan: plans[open].plan, boundary: d.survey.boundary, origin: d.survey.origin, ground: groundFor(d.terrain, d.earth), date } : null
       const openSun = input && keptSunFacts.has(input) ? keptSunFacts(input) : undefined
-      const north = mapNorthNow()?.trueNorth ?? null
+      const north = mapNorthNow()
       off = workAside({ kind: 'options', plans: plans.map(p => p.plan), open, openSun, costs, trees: features, site, planning, dem, north, date }, got => (got ? shown(got) : here()))
       if (!off) here()
     }, 20)

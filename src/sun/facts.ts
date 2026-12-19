@@ -10,7 +10,7 @@ import type { Earth } from '../plan/useEarthworks'
 import { andList, boundaryText } from '../shell/format'
 import { locationOf, type SiteLocation } from './location'
 import { span } from '../speed/readout'
-import { mapNorthNow } from './mapNorth'
+import { mapNorthNow, northKey } from './mapNorth'
 import { facingOf, isLiving, roomWindows, windowSunny, type RoomSun } from './rooms'
 import { castFaces, dayFrame, polygonMask, shadowOf, shadowRaster, sidesCrossed, sunRay, type Ground, type Shadow } from './shadow'
 import { houseSolids, isEmpty, solidTriangles } from './solids'
@@ -39,7 +39,7 @@ export interface SiteInput {
   ground: Heightfield | Ground
   date: SunDate
   /** Not read: true north from the map fit comes through locationOf. Here so a kept result is worked out again when it turns. */
-  north?: number
+  north?: string | null
 }
 
 export interface DiagramShadow {
@@ -194,18 +194,18 @@ function lastOne<T>(what: string, fn: (s: SiteInput) => T): Kept<T> {
   let last: { s: SiteInput; out: T } | null = null
   const has = (s: SiteInput) => {
     const l = last?.s
-    const north = mapNorthNow()?.trueNorth
+    const north = northKey(mapNorthNow())
     return !!l && l.north === north && l.plan === s.plan && l.boundary === s.boundary && l.origin === s.origin && l.ground === s.ground && l.date.year === s.date.year && l.date.month === s.date.month && l.date.day === s.date.day
   }
   const kept = (s: SiteInput) => {
     if (has(s)) return last!.out
     const out = span(what, () => fn(s))
-    last = { s: { ...s, north: mapNorthNow()?.trueNorth }, out }
+    last = { s: { ...s, north: northKey(mapNorthNow()) }, out }
     return out
   }
   kept.has = has
   kept.seed = (s: SiteInput, out: T) => {
-    last = { s: { ...s, north: mapNorthNow()?.trueNorth }, out }
+    last = { s: { ...s, north: northKey(mapNorthNow()) }, out }
   }
   return kept
 }

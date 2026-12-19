@@ -18,6 +18,7 @@ import { RoomSun } from '../RoomSun'
 import { ShadowsKey } from '../ShadowPlan'
 import { useSun } from '../store'
 import { loadParts } from '../../shell/lazily'
+import { fakePage, fakePages } from '../../__tests__/fakePage'
 
 // The panels arrive when first opened (src/shell/lazily.tsx): here they are all fetched first.
 beforeAll(loadParts)
@@ -120,5 +121,47 @@ describe('the sun in the panels', () => {
     expect(text).toContain('The house’s shadow stays on your block from 9 am to 3 pm.')
     expect(text).toContain('Living: 6 h (north window 6 h)')
     expect(text).toContain('Shadows are estimates.')
+  })
+
+  it('labels its two ticks as the Sun button’s and the Key’s, and the empty living areas lead to the plan, not a tab that went', () => {
+    const Tab = TAB_PANELS['site/sun']
+    const data = { survey, terrain, earth: null } as unknown as ShellData
+    const show = (p: Plan) => {
+      load(p)
+      return words(renderToStaticMarkup(<ShellContext.Provider value={data}><Tab /></ShellContext.Provider>))
+    }
+    const text = show(plan)
+    expect(text).toContain('The same switch as Sun on the 3D view’s bar.')
+    expect(text).toContain('The same switch as Shadows, 21 June in the plan’s Key.')
+    const none = show({ ...plan, rooms: plan.rooms.map(r => ({ ...r, name: 'Bed 1', type: 'bedroom' as const })) })
+    expect(none).toContain('pick a room on the plan and tick Living area on its card')
+    expect(none).not.toContain('Design › Rooms')
+  })
+})
+
+describe('leaving Site › Sun (SHELL-6)', () => {
+  fakePages()
+  const data = { survey, terrain, earth: null } as unknown as ShellData
+  const visit = () => {
+    const Tab = TAB_PANELS['site/sun']
+    const page = fakePage()
+    page.render(
+      <ShellContext.Provider value={data}>
+        <Tab />
+      </ShellContext.Provider>,
+    )
+    return page
+  }
+  it('lights the 3D view while it is open, and puts the light back as it was after', () => {
+    load(plan)
+    useSun.setState({ on: false })
+    const page = visit()
+    expect(useSun.getState().on).toBe(true)
+    page.unmount()
+    expect(useSun.getState().on).toBe(false)
+    // Already on: it stays on.
+    useSun.setState({ on: true })
+    visit().unmount()
+    expect(useSun.getState().on).toBe(true)
   })
 })

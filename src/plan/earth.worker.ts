@@ -19,7 +19,7 @@ import { reviveGround, type PlainGround } from '../lib/reviveGround'
 import type { Survey } from '../lib/survey'
 import type { Heightfield, SiteStats, Terrain } from '../lib/terrain'
 import { sunFacts, type SunFacts } from '../sun/facts'
-import { setMapNorth } from '../sun/mapNorth'
+import { setMapNorth, type MapNorth } from '../sun/mapNorth'
 import type { SunDate } from '../sun/solar'
 import type { Plan } from './model'
 import { finishedContours, type PlainContours } from './finishedContours'
@@ -32,7 +32,7 @@ export interface NumbersAsk {
   trees: CheckTree[]
   dem: boolean
   /** True north from the block's place on the map (src/sun/mapNorth.ts), when it's placed. */
-  north: number | null
+  north: MapNorth | null
   date: SunDate
   /** The suggester's setting, for the suggested walls the page lists (src/plan/earthSeeds.ts). */
   suggester: SuggesterSettings
@@ -114,7 +114,7 @@ async function work(m: Extract<EarthJob, { id: number }>) {
         measures = { ...rest, ground: !!had }
         await breath()
         if (newest !== m.id) return
-        setMapNorth(n.north === null ? null : { trueNorth: n.north })
+        setMapNorth(n.north)
         sun = sunFacts({ plan: n.plan, boundary: survey.boundary, origin: survey.origin, ground: earth.result.grid, date: n.date })
       } catch (err) {
         // The page works out whichever didn't come, as it always did.
