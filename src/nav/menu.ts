@@ -101,6 +101,11 @@ export interface Entry {
   at?: string
   /** What ⌘K says about it when choosing it can't show it by itself: where to look, or how to use it. */
   hint?: string
+  /**
+   * It lives on the 3D view, in every area: ⌘K says "In the 3D view" and shows 3D where you are,
+   * rather than taking you to a tab. `show` opens the 3D view's Show menu too.
+   */
+  in3d?: true | 'show'
 }
 
 export interface Tab extends Entry {
@@ -153,6 +158,8 @@ export const TAB_FOLDS: Record<string, readonly string[]> = {
   // Ground's parts (Place, Levelling, Retaining walls) are named the same way, so a link opens one.
   'design/ground': ['place', 'levelling', 'retaining', 'brush', 'under-floor', 'how'],
   'design/interior': ['furniture', 'finishes'],
+  // Not a fold of the panel: the 3D view's Show menu, which an old link to Site › 3D opens (src/phone/CanvasBits.tsx).
+  'site/block': ['show'],
 }
 
 /**
@@ -188,7 +195,7 @@ export const AREAS: Area[] = [
     keywords: ['block', 'survey', 'land', 'terrain', 'lot'],
     features: [],
     // Site opens on its plan: the 3D view is built only when it's asked for (the 2D/3D switch,
-    // the 3D and Sun tabs, a camera view), as it is the slowest thing the app draws.
+    // the Sun tab, a camera view), as it is the slowest thing the app draws.
     view: 'plan',
     rail: false,
     // Site opens on the block's facts (and the street side) rather than the 3D view's settings.
@@ -293,43 +300,6 @@ export const AREAS: Area[] = [
           'no survey',
         ],
         features: ['map-find-lot', 'map-pick-lot', 'map-fit-survey', 'map-state-ground', 'map-nudge', 'map-aerial-plan', 'map-planning-layers', 'map-checks', 'map-include-file', 'map-remove', 'map-on-canvas', 'map-trouble', 'map-move-keys'],
-      },
-      {
-        id: '3d',
-        label: '3D',
-        icon: 'cube',
-        view: '3d',
-        subtitle: 'What the 3D view shows.',
-        keywords: ['view', 'show', 'hide', 'contours', 'spot levels', 'model', 'camera', 'orbit', 'solid', 'present', 'full screen', 'quality'],
-        features: [
-          'show-contours-3d',
-          'show-spot-levels-3d',
-          'show-reference-points-3d',
-          'show-solid-block-3d',
-          'show-house-3d',
-          'show-roof-3d',
-          'show-furniture-3d',
-          'show-cut-fill-3d',
-          'reset-camera-3d',
-          'street-side-3d',
-          'orbit-3d',
-          'house-model-3d',
-          'furniture-3d',
-          'opening-kinds-3d',
-          'terrain-elevation-colours',
-          'survey-markers-3d',
-          'walk-through-3d',
-          'photo-view-3d',
-          'photo-view-line-up',
-          'photo-view-point-pairs',
-          'photo-view-show-over',
-          'photo-view-sun',
-          'photo-view-picture',
-          'photo-view-in-file',
-          'present-3d',
-          'look-quality-3d',
-          'look-sky-shadows-3d',
-        ],
       },
       {
         id: 'sun',
@@ -1365,7 +1335,7 @@ export const HOMES: Home[] = [
       { id: 'cmd-model-stl', label: 'Save the whole 3D model as one STL', icon: 'download', keywords: ['stl', 'mesh', 'sketchup free', 'model export', '3d model', 'export'], features: [], action: 'download-model-stl', run: 'offer', at: 'share/export' },
       { id: 'cmd-3mf', label: 'Download 3MF for printing', icon: 'download', keywords: ['3D print', 'model'], features: [], action: 'download-3mf', run: 'offer', at: 'share/3d-print' },
       { id: 'cmd-stl', label: 'Download STL files for printing', icon: 'download', keywords: ['stl', 'zip', 'slicer', '3D print'], features: [], action: 'download-stls', run: 'offer', at: 'share/3d-print' },
-      { id: 'cmd-walk-through', label: 'Walk through the house in 3D', icon: 'walk', keywords: ['walk-through', 'walkthrough', 'eye height', 'inside', 'first person', 'virtual visit', 'stand in a room', 'tour'], features: [], action: 'walk-through', run: 'now', at: 'site/3d' },
+      { id: 'cmd-walk-through', label: 'Walk through the house in 3D', icon: 'walk', keywords: ['walk-through', 'walkthrough', 'eye height', 'inside', 'first person', 'virtual visit', 'stand in a room', 'tour'], features: [], action: 'walk-through', run: 'now', in3d: true },
       {
         id: 'cmd-photo-view',
         label: 'View from a photo taken on the block',
@@ -1374,9 +1344,9 @@ export const HOMES: Home[] = [
         features: [],
         action: 'photo-view',
         run: 'now',
-        at: 'site/3d',
+        in3d: true,
       },
-      { id: 'cmd-reset-camera', label: 'Reset the 3D camera', icon: 'rotate', keywords: ['view', 'orbit', 'home'], features: [], action: 'reset-camera', run: 'now', at: 'site/3d' },
+      { id: 'cmd-reset-camera', label: 'Reset the 3D camera', icon: 'rotate', keywords: ['view', 'orbit', 'home'], features: [], action: 'reset-camera', run: 'now', in3d: true },
     ],
   },
   {
@@ -1411,9 +1381,45 @@ export const HOMES: Home[] = [
         id: '3d-overlays',
         label: 'In the 3D view',
         icon: 'cube',
-        keywords: ['compass', 'legend', 'key', 'colours', 'contour labels', 'point at the ground', 'orbit'],
-        features: ['compass-3d', 'elevation-legend-3d', 'key-3d', 'contour-labels-3d', 'ground-hover-readout', 'marker-hover-readout', 'orbit-controls-hint', 'survey-problem-message', 'ground-tap-level'],
-        at: 'site/3d',
+        // 'site 3d': the Site › 3D tab went (its ticks are in the 3D view's Show menu), and its old name still finds the view.
+        keywords: ['compass', 'legend', 'key', 'colours', 'contour labels', 'point at the ground', 'orbit', 'site 3d', 'model', 'camera', 'present', 'full screen'],
+        features: [
+          'compass-3d',
+          'elevation-legend-3d',
+          'key-3d',
+          'contour-labels-3d',
+          'ground-hover-readout',
+          'marker-hover-readout',
+          'orbit-controls-hint',
+          'survey-problem-message',
+          'ground-tap-level',
+          'reset-camera-3d',
+          'orbit-3d',
+          'house-model-3d',
+          'furniture-3d',
+          'opening-kinds-3d',
+          'terrain-elevation-colours',
+          'survey-markers-3d',
+          'walk-through-3d',
+          'photo-view-3d',
+          'photo-view-line-up',
+          'photo-view-point-pairs',
+          'photo-view-show-over',
+          'photo-view-sun',
+          'photo-view-picture',
+          'photo-view-in-file',
+          'present-3d',
+          'look-sky-shadows-3d',
+        ],
+        in3d: true,
+      },
+      {
+        id: '3d-show',
+        label: 'What the 3D view shows',
+        icon: 'layers',
+        keywords: ['show', 'hide', 'view', 'house', 'roof', 'furniture', 'trees', 'contours', 'spot levels', 'reference points', 'solid', 'solid block', 'cut and fill', 'quality', 'picture quality', 'site 3d', 'show menu'],
+        features: ['show-house-3d', 'show-roof-3d', 'show-furniture-3d', 'show-cut-fill-3d', 'show-contours-3d', 'show-spot-levels-3d', 'show-reference-points-3d', 'show-solid-block-3d', 'street-side-3d', 'look-quality-3d'],
+        in3d: 'show',
       },
       {
         id: 'plan-tooltips',
@@ -1788,7 +1794,7 @@ export const HOMES: Home[] = [
         label: 'Turn and zoom the 3D view with keys',
         keywords: ['orbit', 'rotate', 'turn left', 'turn right', 'tilt', 'zoom 3D', 'arrows', 'keyboard', 'without a mouse', 'no mouse', 'pinch'],
         features: ['scene-keys', 'scene-zoom-buttons', 'scene-turn-buttons'],
-        at: 'site/3d',
+        in3d: true,
         hint: 'In the 3D view the left and right arrows turn it, up and down tilt it, and + and − zoom. Zoom and Turn buttons at the bottom right do the same.',
       },
       {

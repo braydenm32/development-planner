@@ -74,7 +74,12 @@ export const MOVED: Record<string, [AreaId, string, string?]> = {
   'design/finishes': ['design', 'interior', 'finishes'],
   'design/rooms': ['design', 'more', 'rooms'],
   'design/walls': ['design', 'more', 'walls'],
+  // Site › 3D went: its ticks are in the 3D view's Show menu. An old link lands on Site in 3D with Show open (was3d).
+  'site/3d': ['site', 'block', 'show'],
 }
+
+/** The 3D view's settings tab that went: what named it means "Site, in the 3D view". */
+const was3d = (area?: string, tab?: string) => area === 'site' && tab === '3d'
 
 /** Areas that went (R1), by their old id, to where their first tab is now: for a link to the area or a tab it no longer has. */
 const MOVED_AREAS: Record<string, [AreaId, string, string?]> = {
@@ -144,6 +149,7 @@ export function parseHash(hash: string): Route | null {
   if (parts[0] === 'projects') return parts[1] === 'archived' ? ARCHIVED_PROJECTS : parts[1] === 'new' ? NEW_PROJECT : PROJECTS
   // Tabs that moved keep their old links working: Checks, BASIX and Stormwater went to Approvals.
   // A More item that moved goes where it is now (the plan origin to Site › More).
+  const in3d = was3d(parts[0], parts[1])
   const movedItem = MOVED_ITEMS[`${parts[0]}/${parts[1]}/${parts[2]}`]
   if (movedItem) parts.splice(0, 3, ...(movedItem.filter(Boolean) as string[]))
   const moved = MOVED[`${parts[0]}/${parts[1]}`]
@@ -157,7 +163,7 @@ export function parseHash(hash: string): Route | null {
   const tab = parts[1] && tabIds(area).includes(parts[1]) ? parts[1] : area.defaultTab
   const q = new URLSearchParams(m[2] ?? '')
   const v = q.get('view') as CanvasView | null
-  const view = v && VIEWS.includes(v) ? v : (tabOf(area, tab)?.view ?? area.view)
+  const view = in3d ? '3d' : v && VIEWS.includes(v) ? v : (tabOf(area, tab)?.view ?? area.view)
   const route: AppRoute = { kind: 'app', area: area.id, tab, view }
   const level = q.get('level')
   const sel = q.get('sel')
@@ -193,15 +199,16 @@ export function unknownHash(hash: string): boolean {
 
 /** An area's own tab, on its own canvas. */
 export function areaRoute(id: AreaId, tab?: string): AppRoute {
+  const in3d = was3d(id, tab)
   if (tab) [id, tab] = currentTab(id, tab)
   const area = areaById(id)!
   const t = tab ?? area.defaultTab
-  return { kind: 'app', area: area.id, tab: t, view: tabOf(area, t)?.view ?? area.view }
+  return { kind: 'app', area: area.id, tab: t, view: in3d ? '3d' : (tabOf(area, t)?.view ?? area.view) }
 }
 
 /**
  * Where a first visit lands. Before routes, the old layout kept its mode in view-v1:
- * the floor plan opens Design › Plan, the 3D site opens Site › 3D, and Print and share
+ * the floor plan opens Design › Plan, the 3D site opens Site in 3D, and Print and share
  * opens Share › Plans (PDF). With nothing saved, Design › Plan.
  */
 export function defaultRoute(legacyMode?: string | null): AppRoute {
@@ -218,16 +225,20 @@ export function defaultRoute(legacyMode?: string | null): AppRoute {
  */
 export function resumeRoute(place?: string | null): AppRoute {
   const r = place ? parseHash(place) : null
-  return r?.kind === 'app' ? { ...r, view: 'plan' } : areaRoute('design', 'plan')
+  if (r?.kind !== 'app') return areaRoute('design', 'plan')
+  // The 3D view's Show menu (an old Site › 3D place) has nothing to open on the plan.
+  if (r.item === 'show') delete r.item
+  return { ...r, view: 'plan' }
 }
 
 /** Going to a tab: the same canvas within an area, the tab's own canvas from another area; the level and selection stay. */
 export function tabRoute(from: Route, area: AreaId, tab: string): AppRoute {
-  ;[area, tab] = currentTab(area, tab)
   const target = areaRoute(area, tab)
+  const in3d = was3d(area, tab)
+  ;[area, tab] = currentTab(area, tab)
   if (from.kind !== 'app') return target
   const t = tabOf(areaById(area)!, tab)
-  const view = from.area === area && !t?.view ? from.view : target.view
+  const view = from.area === area && !t?.view && !in3d ? from.view : target.view
   return { ...target, view, level: from.level, sel: from.sel }
 }
 

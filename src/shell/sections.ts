@@ -19,7 +19,6 @@ export const TAB_PANELS: Record<string, ComponentType> = {
   'site/block': lazily(() => site().then(m => m.SiteBlockTab)),
   'site/features': lazily(() => import('./tabs/SiteFeaturesTab').then(m => m.SiteFeaturesTab)),
   'site/map': lazily(() => import('../map/MapTab').then(m => m.MapTab)),
-  'site/3d': lazily(() => site().then(m => m.Site3dTab)),
   'site/sun': lazily(() => import('../sun/SunTab').then(m => m.SiteSunTab)),
   'design/floors': lazily(() => design().then(m => m.FloorsTab)),
   'design/ground': lazily(() => ground().then(m => m.GroundTab)),

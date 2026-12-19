@@ -62,7 +62,7 @@ export function selectOnPlan(level: string, sel: Selection) {
 /** Show the plan or the 3D view. A tab with a canvas of its own (3D print) gives way to its area's first tab. */
 export function switchView(view: CanvasView) {
   const r = useRouter.getState().route
-  if (r.kind !== 'app') return navigate({ kind: 'app', area: view === 'plan' ? 'design' : 'site', tab: view === 'plan' ? 'plan' : '3d', view })
+  if (r.kind !== 'app') return navigate({ kind: 'app', area: view === 'plan' ? 'design' : 'site', tab: view === 'plan' ? 'plan' : 'block', view })
   const area = areaById(r.area)!
   if (tabOf(area, r.tab)?.canvas) navigate({ ...r, tab: area.defaultTab, view })
   else if (r.view !== view) navigate({ ...r, view }, { replace: true })
