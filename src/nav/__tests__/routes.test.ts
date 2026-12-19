@@ -255,7 +255,7 @@ describe('the menu', () => {
   it('has the four areas, each with its tabs in order and a More where it has rare things (R1)', () => {
     expect(AREAS.map(a => a.id)).toEqual(['site', 'design', 'review', 'share'])
     expect(AREAS.map(a => tabIds(a))).toEqual([
-      ['block', 'features', 'map', '3d', 'sun', MORE],
+      ['block', 'features', 'map', 'sun', MORE],
       // Earthworks is Ground (Place, Levelling, Retaining walls) and Driveway; the room and wall lists are in More.
       ['plan', 'floors', 'ground', 'driveway', 'roofs', 'interior', 'sections', 'options', MORE],
       // Checks and the costs, then the checks' own forms; the DA pack went to Share.
@@ -396,7 +396,7 @@ describe('reaching every tab and More item', () => {
 
   it('gives every global item something ⌘K can do: run it, open the project menu at it, show where it is, or say how', () => {
     const idle = HOMES.flatMap(h =>
-      h.items.filter(i => !(i.action && i.run) && h.id !== 'project-menu' && !i.at && !i.hint && !i.shortcut).map(i => `${h.id}/${i.id}`),
+      h.items.filter(i => !(i.action && i.run) && h.id !== 'project-menu' && !i.at && !i.in3d && !i.hint && !i.shortcut).map(i => `${h.id}/${i.id}`),
     )
     expect(idle).toEqual([])
     // an action that isn't run straight away needs a home to offer it from
@@ -439,7 +439,9 @@ describe('routes', () => {
     expect(parseHash('#/site/bogus')).toEqual({ kind: 'app', area: 'site', tab: 'block', view: 'plan' })
     expect(parseHash('#/design/plan?view=sideways')).toEqual({ kind: 'app', area: 'design', tab: 'plan', view: 'plan' })
     expect(parseHash('#/site/block')).toEqual({ kind: 'app', area: 'site', tab: 'block', view: 'plan' })
-    expect(parseHash('#/site/3d')).toEqual({ kind: 'app', area: 'site', tab: '3d', view: '3d' })
+    // Site › 3D went: an old link lands on Site in the 3D view with its Show menu open.
+    expect(parseHash('#/site/3d')).toEqual({ kind: 'app', area: 'site', tab: 'block', item: 'show', view: '3d' })
+    expect(parseHash('#/site/3d?view=plan')).toMatchObject({ area: 'site', tab: 'block', view: '3d' })
   })
 
   // LD-30: a cut-off percent-escape threw "URI malformed" and left the address and the screen out of step.
@@ -509,7 +511,7 @@ describe('routes', () => {
   it('land a first visit, or an old saved mode, somewhere sensible', () => {
     expect(defaultRoute()).toEqual({ kind: 'app', area: 'design', tab: 'plan', view: 'plan' })
     expect(defaultRoute('plan')).toEqual({ kind: 'app', area: 'design', tab: 'plan', view: 'plan' })
-    expect(defaultRoute('3d')).toEqual({ kind: 'app', area: 'site', tab: '3d', view: '3d' })
+    expect(defaultRoute('3d')).toEqual({ kind: 'app', area: 'site', tab: 'block', view: '3d' })
     expect(defaultRoute('print')).toEqual({ kind: 'app', area: 'share', tab: 'plans', view: 'plan' })
     expect(defaultRoute('something else')).toEqual(defaultRoute())
   })
@@ -519,7 +521,9 @@ describe('routes', () => {
     expect(tabRoute(in3d, 'design', 'roofs')).toEqual({ ...in3d, tab: 'roofs' })
     // Ground is worked on the plan, as Earthworks was.
     expect(tabRoute(in3d, 'design', 'ground')).toMatchObject({ tab: 'ground', view: 'plan' })
-    expect(tabRoute(in3d, 'site', '3d')).toMatchObject({ area: 'site', tab: '3d', view: '3d', level: 'L1', sel: 's1' })
+    expect(tabRoute(in3d, 'site', 'block')).toMatchObject({ area: 'site', tab: 'block', view: 'plan', level: 'L1', sel: 's1' })
+    // The old Site › 3D lands on Site in 3D.
+    expect(tabRoute(in3d, 'site', '3d')).toMatchObject({ area: 'site', tab: 'block', view: '3d', level: 'L1', sel: 's1' })
     expect(tabRoute(in3d, 'design', 'plan')).toMatchObject({ area: 'design', tab: 'plan', view: 'plan', level: 'L1', sel: 's1' })
     expect(tabRoute(PROJECTS, 'share', 'plans')).toEqual(areaRoute('share', 'plans'))
   })
@@ -531,17 +535,17 @@ describe('routes', () => {
       expect(canvasOf(tabRoute(from, 'site', areaById('site')!.defaultTab)), formatHash(from)).toBe('plan')
     }
     expect(canvasOf(areaRoute('site'))).toBe('plan')
-    // Within Site, Block and Features keep 3D or the plan as it was; the 3D and Sun tabs show 3D.
-    const site3d: AppRoute = { kind: 'app', area: 'site', tab: '3d', view: '3d' }
+    // Within Site, Block and Features keep 3D or the plan as it was; the Sun tab shows 3D, and so does the old Site › 3D.
+    const site3d: AppRoute = { kind: 'app', area: 'site', tab: 'features', view: '3d' }
     expect(tabRoute(site3d, 'site', 'block')).toMatchObject({ tab: 'block', view: '3d' })
-    expect(tabRoute({ ...site3d, tab: 'block', view: 'plan' }, 'site', '3d')).toMatchObject({ tab: '3d', view: '3d' })
+    expect(tabRoute({ ...site3d, tab: 'block', view: 'plan' }, 'site', '3d')).toMatchObject({ tab: 'block', view: '3d' })
     expect(tabRoute({ ...site3d, tab: 'block', view: 'plan' }, 'site', 'sun')).toMatchObject({ tab: 'sun', view: '3d' })
   })
 
   it("put down a selection in an area that doesn't work on it", () => {
     const wall: AppRoute = { kind: 'app', area: 'design', tab: 'ground', view: 'plan', level: 'L1', sel: 'w3' }
     // A retaining wall picked on Ground doesn't follow you to Site, where its card has no place…
-    expect(carriesSelection(wall, tabRoute(wall, 'site', '3d'), 'retaining')).toBe(false)
+    expect(carriesSelection(wall, tabRoute(wall, 'site', 'block'), 'retaining')).toBe(false)
     expect(carriesSelection(wall, tabRoute(wall, 'review', 'estimate'), 'retaining')).toBe(false)
     // …but it does around Design, Design › Plan editing everything.
     expect(carriesSelection(wall, tabRoute(wall, 'design', 'plan'), 'retaining')).toBe(true)
@@ -637,8 +641,8 @@ describe('the router', () => {
   it("lands a first visit where the old layout's saved mode was", () => {
     const b = fakeBrowser('https://example.test/app/', { 'view-v1': JSON.stringify({ mode: '3d', exaggeration: 2 }) })
     stop = startRouter()
-    expect(routeNow()).toEqual({ kind: 'app', area: 'site', tab: '3d', view: '3d' })
-    expect(b.url.hash).toBe('#/site/3d?view=3d')
+    expect(routeNow()).toEqual({ kind: 'app', area: 'site', tab: 'block', view: '3d' })
+    expect(b.url.hash).toBe('#/site/block?view=3d')
     stop()
     vi.unstubAllGlobals()
     const p = fakeBrowser('https://example.test/app/', { 'view-v1': JSON.stringify({ mode: 'print' }) })

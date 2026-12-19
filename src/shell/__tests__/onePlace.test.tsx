@@ -4,17 +4,27 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { NEED_COUNCIL } from '../../checks/settings'
 import { areaSizeText } from '../../components/planNumbers'
-import { ViewToggles } from '../../components/SiteSections'
 import { DEFAULT_VIEW } from '../../lib/storage'
+import { ShowMenu } from '../../phone/CanvasBits'
 import { typeInfo } from '../../site/model'
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
-describe('Site › 3D', () => {
-  it('keeps the block’s switches and leaves Roof and Furniture to the 3D view’s Show menu', () => {
-    const t = text(renderToStaticMarkup(<ViewToggles view={DEFAULT_VIEW} onChange={() => {}} />))
-    for (const label of ['Contours', 'Spot levels', 'Reference points', 'Show as a solid block', 'House', 'Cut and fill']) expect(t).toContain(label)
-    expect(t).not.toMatch(/\bRoof\b|Furniture/)
+describe('the 3D view’s Show menu', () => {
+  const levels = [{ id: 'L1', name: 'Ground floor' }]
+  const menu = (view = DEFAULT_VIEW) => text(renderToStaticMarkup(<ShowMenu view={view} set={() => {}} levels={levels} phone={false} startOpen />))
+  it('is the one home for every 3D switch: the house first, then the block’s (Site › 3D went)', () => {
+    const t = menu()
+    for (const label of ['House', 'Roof', 'Furniture', 'Trees', 'Contours', 'Spot levels', 'Reference points', 'Show as a solid block', 'Cut and fill']) expect(t).toContain(label)
+    expect(t.indexOf('House')).toBeLessThan(t.indexOf('Roof'))
+    expect(t).toContain('Floor framing: Design › Levels')
+  })
+  it('says on each greyed row why it is greyed, and counts a hidden house', () => {
+    const t = menu({ ...DEFAULT_VIEW, showHouse: false })
+    expect(t).toMatch(/Roof · House is off/)
+    expect(t).toMatch(/Furniture · House is off/)
+    expect(t).toContain('1 off')
+    expect(menu()).not.toContain('House is off')
   })
 })
 

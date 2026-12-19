@@ -28,7 +28,7 @@ describe('skip links', () => {
     expect(skipsFor(at('design', 'plan'), true, false).map(s => s.label)).toEqual(['Skip to the plan tools', 'Skip to the plan'])
     // Review has no tools; the 3D view is named as itself.
     expect(skipsFor(at('review', 'checks'), true, false).map(s => s.label)).toEqual(['Skip to the Checks panel', 'Skip to the plan'])
-    expect(skipsFor(at('site', '3d', '3d'), true, false).map(s => s.label)).toEqual(['Skip to the 3D panel', 'Skip to the 3D view'])
+    expect(skipsFor(at('site', 'sun', '3d'), true, false).map(s => s.label)).toEqual(['Skip to the Sun panel', 'Skip to the 3D view'])
     expect(skipsFor(at('design', 'more'), true, false)[0].label).toBe('Skip to the More panel')
   })
 

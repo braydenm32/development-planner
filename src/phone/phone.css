@@ -105,6 +105,33 @@
   white-space: nowrap;
 }
 
+/* Why a row is greyed (the house is hidden), said on the row itself. */
+.app-shell .show-pop .show-why {
+  margin-left: 4px;
+  font-size: 11.5px;
+}
+
+/* The line or two under the switches: Street view's side, and where the floor framing lives. They wrap. */
+.app-shell .show-pop .show-foot {
+  max-width: min(260px, calc(100vw - 40px));
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line, #e3e5e8);
+  white-space: normal;
+}
+
+.app-shell .show-pop .show-foot p {
+  margin: 4px 0;
+}
+
+/* Heights drawn taller than they are: says so on the 3D bar, and a click shows them true. */
+.app-shell .preset-bar .heights-chip {
+  display: inline-flex;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
 .app-shell.phone .show-pop .check {
   min-height: 44px;
   font-size: 15px;

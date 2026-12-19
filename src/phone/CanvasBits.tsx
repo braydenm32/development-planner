@@ -185,6 +185,25 @@ function QualityPick() {
   )
 }
 
+/**
+ * While heights are drawn taller than they are (Site › More's vertical exaggeration), the bar says
+ * so, and a click shows them true again. One stored value: nothing is worked out per frame.
+ */
+export function HeightsChip({ exaggeration, reset, phone }: { exaggeration: number; reset: () => void; phone: boolean }) {
+  const x = exaggeration.toFixed(1)
+  return (
+    <button
+      type="button"
+      className="preset-done heights-chip"
+      onClick={reset}
+      aria-label={`Heights are drawn ${x} times taller than they are. Show them true`}
+      title={`Heights are drawn ${x} times taller than they are (Site › More › View settings). Click to show them true.`}
+    >
+      {phone ? `×${x}` : `Heights ×${x}`}
+    </button>
+  )
+}
+
 /** Street view, From above and Rear; the camera swings to each. */
 export function PresetBar({ phone, presenting, setPresenting, show, extra }: PresetProps) {
   const active = useCamera(s => s.active)
@@ -210,6 +229,7 @@ export function PresetBar({ phone, presenting, setPresenting, show, extra }: Pre
         ))}
       </div>
       {show && <ShowMenu {...show} phone={phone} />}
+      {show && show.view.exaggeration !== 1 && <HeightsChip exaggeration={show.view.exaggeration} reset={() => show.set({ exaggeration: 1 })} phone={phone} />}
       {extra}
     </div>
   )

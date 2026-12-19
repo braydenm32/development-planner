@@ -64,7 +64,8 @@ import { useRouteSync } from './useRouteSync'
 import { switchView, type Loaded } from './useSite'
 import { forgetPose, projectKey } from '../phone/camera'
 import { useCamera } from '../phone/cameraStore'
-import { PresetBar, ViewEditSwitch } from '../phone/CanvasBits'
+import { PresetBar, SHOW_MENU, ViewEditSwitch } from '../phone/CanvasBits'
+import { StreetSideLink } from '../phone/StreetSide'
 import { usePresent } from '../present/store'
 import { FinishesButton } from '../finishes/FinishesPanel'
 import { canEdit, TouchCanvas, usePhone, usePhoneMode, useSideways } from '../phone/device'
@@ -293,7 +294,13 @@ export function AppShell({ data: app, canvas }: Props) {
     if (!a) return
     navigate(tabRoute(from ?? route, a.id, tab), item ? { focus: item } : {})
   }
-  const goToPlace = (place: Place) => {
+  const goToPlace = (place: Place, e?: Entry) => {
+    // On the 3D view, which every area has: show 3D where you are (its Show menu open for one of its switches).
+    if (e?.in3d) {
+      switchView('3d')
+      if (e.in3d === 'show') useRouter.setState({ focus: SHOW_MENU })
+      return
+    }
     if (place.kind === 'area') navigate(tabRoute(route, place.area.id, place.area.defaultTab))
     else if (place.kind === 'tab') navigate(tabRoute(route, place.area.id, place.tab.id))
     else if (place.kind === 'more') navigate(tabRoute(route, place.area.id, MORE), { focus: place.item.id })
@@ -330,7 +337,7 @@ export function AppShell({ data: app, canvas }: Props) {
         return 'done'
       }
       if (e.at) goTo(e.at, null)
-      else goToPlace(place)
+      else goToPlace(place, e)
       return 'offer'
     }
     if (place.kind === 'home' && place.home.id === 'project-menu') {
@@ -342,7 +349,7 @@ export function AppShell({ data: app, canvas }: Props) {
     const when = item.featureId ? SHOWS_WHEN[item.featureId] : undefined
     if (fold && place.kind === 'tab') navigate(tabRoute(route, place.area.id, place.tab.id), { focus: fold })
     else if (e.at) goTo(e.at, null)
-    else goToPlace(place)
+    else goToPlace(place, e)
     if (when) say(when)
     else if (e.hint) say(e.hint)
     else if (e.shortcut) say(`${e.label}: ${shortcutText(e.shortcut)}`)
@@ -750,7 +757,14 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
               phone={phone}
               presenting={presenting}
               setPresenting={setPresenting}
-              show={{ view: loaded.view, set: patch => loaded.changeView({ ...loaded.view, ...patch }), levels: sortedLevels(loaded.plan), aerial: hasAerial }}
+              show={{
+                view: loaded.view,
+                set: patch => loaded.changeView({ ...loaded.view, ...patch }),
+                levels: sortedLevels(loaded.plan),
+                aerial: hasAerial,
+                // Which side Street view looks from: it was on Site › 3D.
+                foot: <StreetSideLink survey={loaded.survey} terrain={loaded.terrain} />,
+              }}
               // Approvals and Share show the finishes but leave changing them to Design.
               extra={reads ? undefined : <FinishesButton phone={phone} />}
             />

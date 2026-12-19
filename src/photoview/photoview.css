@@ -305,54 +305,6 @@
   font-size: 13px;
 }
 
-/* Site › 3D's list of photos. */
-.pv-section {
-  margin-top: 14px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-
-.pv-section h3 {
-  margin: 0 0 4px;
-  font-size: 14px;
-}
-
-.pv-list {
-  display: grid;
-  gap: 6px;
-  margin: 8px 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pv-list li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.pv-thumb {
-  flex: none;
-  width: 56px;
-  height: 42px;
-  border-radius: 3px;
-  object-fit: cover;
-  background: var(--bg);
-}
-
-.pv-list-name {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-}
-
-.pv-list-name b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 500;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .pv-panel {
     scroll-behavior: auto;
