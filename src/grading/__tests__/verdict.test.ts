@@ -26,20 +26,20 @@ describe('the earthworks verdict', () => {
   it('says nothing needs doing when it is balanced, no wall is over 600 mm and nothing runs past the boundary', () => {
     expect(earthworksVerdict({ earth: earth({ net: 0.01 }), retaining: walls(0.45), batters: null })).toEqual({
       ok: true,
-      text: 'Looks OK: balanced, retaining walls up to 0.45 m, nothing past the boundary.',
+      text: 'Looks OK: cut and fill balance; retaining walls up to 0.45 m; nothing past the boundary.',
       issues: [],
     })
-    expect(earthworksVerdict({ earth: earth({ net: 0.01 }), retaining: null, batters: null })!.text).toBe('Looks OK: balanced, no retaining wall over 600 mm, nothing past the boundary.')
+    expect(earthworksVerdict({ earth: earth({ net: 0.01 }), retaining: null, batters: null })!.text).toBe('Looks OK: cut and fill balance; no retaining wall over 600 mm; nothing past the boundary.')
   })
 
-  it('calls a little left over about balanced, and only earth kept on purpose as meant', () => {
+  it('calls a little left over about balance, in the words every place uses,, and only earth kept on purpose as meant', () => {
     // Cut 200, fill 191 m³: within the tolerance (5% of the larger), with nothing ticked.
     const about = earthworksVerdict({ earth: earth({ cut: 200, fill: 191, net: 9, balance: 'balanced' }), retaining: null, batters: null })!
-    expect(about.text).toBe('Looks OK: about balanced, 9.0 m³ left over, no retaining wall over 600 mm, nothing past the boundary.')
-    expect(earthworksVerdict({ earth: earth({ cut: 191, fill: 200, net: -9, balance: 'balanced' }), retaining: null, batters: null })!.text).toMatch(/^Looks OK: about balanced, 9\.0 m³ short,/)
+    expect(about.text).toBe('Looks OK: cut and fill about balance: 9.0 m³ to take away; no retaining wall over 600 mm; nothing past the boundary.')
+    expect(earthworksVerdict({ earth: earth({ cut: 191, fill: 200, net: -9, balance: 'balanced' }), retaining: null, batters: null })!.text).toMatch(/^Looks OK: cut and fill about balance: 9\.0 m³ to bring in;/)
     // "I mean to take earth away" ticked: out of balance on purpose.
     const meant = earthworksVerdict({ earth: earth({ cut: 236.7, fill: 200, net: 36.7, balance: 'away' }), retaining: null, batters: null })!
-    expect(meant.text).toBe('Looks OK: 36.7 m³ to take away, as you meant, no retaining wall over 600 mm, nothing past the boundary.')
+    expect(meant.text).toBe('Looks OK: 36.7 m³ to take away, as you mean to; no retaining wall over 600 mm; nothing past the boundary.')
   })
 
   it('lists what needs attention', () => {
@@ -65,8 +65,9 @@ describe('the earthworks cost', () => {
 
 describe('under the floor level box', () => {
   it('gives the cut, fill, what is left over and the tallest wall', () => {
-    expect(floorResultLines({ earth: earth(), retaining: walls(0.98) })).toEqual(['Cut 48.8 · fill 48.4 m³ · 0.4 m³ to take away', 'Retaining walls up to 0.98 m: over 600 mm, needs an engineer'])
-    expect(floorResultLines({ earth: earth({ net: 0 }), retaining: null })).toEqual(['Cut 48.8 · fill 48.4 m³ · balanced', 'No retaining walls needed'])
+    expect(floorResultLines({ earth: earth(), retaining: walls(0.98) })).toEqual(['Cut 48.8 · fill 48.4 m³ · about balance: 0.4 m³ to take away', 'Retaining walls up to 0.98 m: over 600 mm, needs an engineer'])
+    expect(floorResultLines({ earth: earth({ net: 0 }), retaining: null })).toEqual(['Cut 48.8 · fill 48.4 m³ · in balance', 'No retaining walls needed'])
+    expect(floorResultLines({ earth: earth({ net: -53.6, outOfBalance: true, balance: 'in' as BalanceKind }), retaining: null })[0]).toBe('Cut 48.8 · fill 48.4 m³ · 53.6 m³ to bring in')
     expect(floorResultLines({ earth: null, retaining: null })).toEqual([])
   })
 })

@@ -284,7 +284,7 @@ describe('the DA pack', () => {
     const lines = controlLines(checks)
     // The group with something to fix first, then the rest, as the panel lists them.
     expect(lines.map(l => (l.kind === 'group' ? `# ${l.title}` : l.kind === 'control' ? l.r.id : `undrawn: ${l.titles.join(', ')}`))).toEqual([
-      '# Earthworks & walls',
+      '# Ground & walls',
       'da-batters',
       'da-geotech',
       '# Building size & height',

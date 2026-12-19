@@ -89,7 +89,7 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
     case 'check-everything':
       openSteps()
       return true
-    // Balance shows what it would move first (Design › Ground › Levelling); its own button moves the floor.
+    // Balance shows what it would move first (Design › Ground › Cut and fill); its own button moves the floor.
     case 'balance': {
       if (!shell.earth?.platforms.length) {
         c.toast('Draw walls on the lowest level, or a concrete slab, to see cut and fill.')
@@ -279,7 +279,7 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
       toggleStrip()
       return true
     case 'grade-brush':
-      // A drag on the plan paints; Design › Ground › Levelling opens beside it with the brush's settings.
+      // A drag on the plan paints; Design › Ground › Cut and fill opens beside it with the brush's settings.
       beginBrush()
       return true
   }

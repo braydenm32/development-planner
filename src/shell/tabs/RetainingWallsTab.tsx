@@ -14,7 +14,6 @@ import { EarthworksSummary } from '../../grading/EarthworksSummary'
 import { addSuggestion, dismissWall, slopeOpenEdge } from '../../grading/actions'
 import { AddAllWalls } from '../../grading/AddAllWalls'
 import { impliedWalls } from '../../grading/implied'
-import { ENGINEER_NOTE } from '../../grading/suggest'
 import { undismissAll } from '../../grading/walls'
 import { useSuggestions } from '../../grading/words'
 import { FragmentRow, RetainingToolOptions } from '../../components/PlanSections'
@@ -36,6 +35,10 @@ import { TYPED_DIRECTIONS, typedEnd, typedStarts, wallCounts, wallRows, type Wal
 import { newRetainingWall, placeRetainingWall, useRetaining } from '../../plan/retainingSession'
 import { pickTool, selectOnPlan, useLoaded, type Loaded } from '../useSite'
 import { Waiting } from './Waiting'
+import { useFoldFocus } from '../../nav/foldFocus'
+
+/** Where When to suggest a wall is, for a link to it (TAB_FOLDS in src/nav/menu.ts). */
+const SUGGEST_FOLD = 'when-to-suggest'
 
 export function RetainingWallsTab() {
   const d = useLoaded()
@@ -93,6 +96,8 @@ function Walls({ d }: { d: Loaded }) {
   const natural = d.earth?.prep.natural ?? null
   const m = (v: number) => `${v.toFixed(1)} m`
   const of = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+  // The room card's "When to suggest a wall" link lands here (GROUND-15): it is always open, so it only scrolls and flashes.
+  const suggestRef = useFoldFocus<HTMLElement>(SUGGEST_FOLD, () => {})
   return (
     <>
       <h3 ref={head} tabIndex={-1}>
@@ -110,9 +115,11 @@ function Walls({ d }: { d: Loaded }) {
             {drawn.length > 0 && <FragmentRow label="Drawn walls’ face, ground to ground" value={`${drawn.reduce((t, w) => t + w.faceArea, 0).toFixed(1)} m²`} strong />}
           </dl>
           <DemFlag what="these heights" />
+          {/* The banner above says it once (GROUND-6); this says which rows its ⚠ marks, without a second alarm. */}
           {tall > 0 && (
-            <p className="notice small">
-              {tall === 1 ? 'One wall in the list holds' : `${tall} walls in the list hold`} back over {ENGINEER_TEXT}
+            <p className="muted small rw-eng-key">
+              <span aria-hidden="true">⚠ </span>
+              {tall === 1 ? 'marks the one wall that holds' : `marks the ${tall} walls that hold`} back over {ENGINEER_TEXT}
               {tall > counts.drawn.tall ? ` (${[counts.drawn.tall ? `${counts.drawn.tall} drawn` : '', counts.suggested.tall ? `${counts.suggested.tall} suggested` : '', counts.implied.tall ? `${counts.implied.tall} the earthworks need` : ''].filter(Boolean).join(', ')})` : ''}:{' '}
               {tall === 1 ? 'it needs' : 'they need'} a professional engineer’s certificate.
             </p>
@@ -135,7 +142,7 @@ function Walls({ d }: { d: Loaded }) {
       )}
       <AddByTyping d={d} />
       <Draw />
-      <section className="rw-suggest-settings" aria-labelledby="rw-suggest-head">
+      <section className="rw-suggest-settings" aria-labelledby="rw-suggest-head" id={SUGGEST_FOLD} ref={suggestRef}>
         <h4 id="rw-suggest-head">When to suggest a wall</h4>
         <OfferSettings />
       </section>
@@ -225,7 +232,6 @@ function SuggestedRow({ r, d, natural }: { r: Extract<WallRow, { kind: 'suggeste
         </span>
       </div>
       <p className="muted small">{s.why}.</p>
-      {eng && <p className="small eng">{ENGINEER_NOTE}</p>}
       <div className="actions">
         <button
           type="button"

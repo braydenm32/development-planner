@@ -1,4 +1,4 @@
-// Before and after, on Design › Ground › Levelling (NU-02, NU-06, FL-04, NU-07): a levelled thing's
+// Before and after, on Design › Ground › Cut and fill (NU-02, NU-06, FL-04, NU-07): a levelled thing's
 // edge choice is set the moment it's picked from the list, and what it changed shows before and
 // after (cut and fill, the earth to take away, the walls, the tallest, the cost and the checks),
 // with a way back. "Compare the choices" sets the three side by side first, where "Use" changes

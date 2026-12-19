@@ -150,8 +150,10 @@ export const MORE = 'more'
  * `area/tab/fold` lands on the tab with that fold open and flashing (src/nav/foldFocus.ts).
  */
 export const TAB_FOLDS: Record<string, readonly string[]> = {
-  // Ground's parts (Place, Levelling, Retaining walls) are named the same way, so a link opens one.
-  'design/ground': ['place', 'levelling', 'retaining', 'brush', 'under-floor', 'how'],
+  // Ground's parts (Place, Cut and fill, Retaining walls) are named the same way, so a link opens one.
+  'design/ground': ['place', 'levelling', 'retaining', 'brush', 'how', 'when-to-suggest'],
+  // What is dug under each floor sits under its Floor type (was a fold of Design › Ground).
+  'design/floors': ['under-floor'],
   'design/interior': ['furniture', 'finishes'],
 }
 
@@ -162,7 +164,7 @@ export const TAB_FOLDS: Record<string, readonly string[]> = {
 export const TAB_PARTS: Record<string, readonly Entry[]> = {
   'design/ground': [
     { id: 'place', label: 'Place', icon: 'pin', at: 'design/ground/place', keywords: ['best spot', 'best position', 'heat map', 'setback', 'setbacks', 'boundary', 'distance', 'FFL', 'floor level', 'position', 'RL', 'over the boundary', 'outside the lot', 'rotation', 'turn the house', 'angle', 'orientation', 'centre on block', 'square to boundary', 'floor at ground level', 'align', 'drag the house', 'move house', 'pick a contour', 'split level', 'each level', 'floor at mid-ground', 'turn handle', 'rotate the house', 'how deep the floor digs', 'build up', 'balance the floor', 'place'], features: ['best-spot-search', 'best-spot-use', 'best-spot-heat-map', 'ground-floor-level', 'ground-under-house', 'boundary-distance-fields', 'boundary-over', 'placement-rotation', 'centre-on-block', 'square-to-boundary', 'floor-at-ground-level', 'tool-move', 'move-house-drag', 'move-house-takes-outdoor', 'move-clearances', 'place-levels-ground', 'place-pick-contour', 'first-floor-at-ground', 'place-floor-result', 'house-turn-handle', 'balance-cut-fill'] },
-    { id: 'levelling', label: 'Levelling', icon: 'shovel', at: 'design/ground/levelling', keywords: ['earthworks', 'cut', 'fill', 'balance', 'batter', 'volume', 'slab', 'pad', 'excavation', 'm3', 'brush', 'grade', 'grading', 'level', 'cut to', 'fill to', 'bench', 'terrace', 'suggested retaining wall', 'retain the edges', 'retain the rest', 'remove these walls', 'no batters', 'pool dig', 'pool excavation', 'levelling'], features: ['earthworks-cut-batter', 'earthworks-fill-batter', 'earthworks-volumes', 'earthworks-boundary-warning', 'dem-results-flag', 'grade-brush', 'grade-level-pick', 'grade-areas', 'grade-wall-suggestions', 'balance-keep-net', 'implied-retaining-walls', 'edge-choice', 'cut-fill-works-tint', 'cut-fill-folds', 'earthworks-things', 'earthworks-margin', 'earthworks-slab-bed', 'earthworks-subfloor-gap', 'earthworks-verdict-cost', 'earthworks-under-floor', 'earthworks-pools-tanks', 'slab-dish-warning', 'landscape-volumes'] },
+    { id: 'levelling', label: 'Cut and fill', icon: 'shovel', at: 'design/ground/levelling', keywords: ['earthworks', 'cut', 'fill', 'balance', 'batter', 'volume', 'slab', 'pad', 'excavation', 'm3', 'brush', 'grade', 'grading', 'level', 'cut to', 'fill to', 'bench', 'terrace', 'suggested retaining wall', 'retain the edges', 'retain the rest', 'remove these walls', 'no batters', 'pool dig', 'pool excavation', 'levelling', 'cut and fill', 'cut & fill'], features: ['earthworks-cut-batter', 'earthworks-fill-batter', 'earthworks-volumes', 'earthworks-boundary-warning', 'dem-results-flag', 'grade-brush', 'grade-level-pick', 'grade-areas', 'grade-wall-suggestions', 'balance-keep-net', 'implied-retaining-walls', 'edge-choice', 'cut-fill-works-tint', 'cut-fill-folds', 'earthworks-things', 'earthworks-verdict-cost', 'earthworks-pools-tanks', 'slab-dish-warning', 'landscape-volumes'] },
     { id: 'retaining', label: 'Retaining walls', icon: 'retain', at: 'design/ground/retaining', keywords: ['retaining', 'wall height', 'engineer', 'sleepers', 'block wall', 'hold back', 'uphill', 'downhill', 'levels', 'bench', 'section', 'earth side', 'earth behind', 'wall list', 'which wall', 'height tag', 'what it changes', 'retaining walls'], features: ['retaining-walls-total', 'walls-one-list', 'walls-add-by-typing', 'retaining-add-all', 'retaining-join', 'retaining-copy', 'retaining-wall-stats', 'retaining-new-wall', 'retaining-pick-side', 'retaining-side', 'retaining-height', 'retaining-exact-details', 'retaining-levels', 'retaining-bench', 'retaining-section', 'retaining-engineer-flag', 'retaining-list-named', 'retaining-height-tags', 'retaining-wall-consequence', 'retaining-offer-settings'] },
   ],
   'design/interior': [
@@ -509,8 +511,13 @@ export const AREAS: Area[] = [
           'floor RL',
           'step',
           'ceiling lines up',
+          'under the floor',
+          'depth dug under a slab',
+          'slab depth',
+          'gap under the floor',
+          'level area past slab edges',
         ],
-        features: ['level-switch', 'level-name', 'level-elevation', 'level-ceiling-height', 'add-level-above', 'add-level-below', 'add-level-beside', 'delete-level', 'floor-type-level', 'level-ceiling-lines-up', 'level-height-warnings', 'piers-cut-warning'],
+        features: ['level-switch', 'level-name', 'level-elevation', 'level-ceiling-height', 'add-level-above', 'add-level-below', 'add-level-beside', 'delete-level', 'floor-type-level', 'level-ceiling-lines-up', 'level-height-warnings', 'piers-cut-warning', 'earthworks-under-floor', 'earthworks-slab-bed', 'earthworks-subfloor-gap', 'earthworks-margin'],
       },
       {
         // Earthworks folded into Design (R1): Place, the levelling (was Earthworks' Ground tab) and the
@@ -522,7 +529,7 @@ export const AREAS: Area[] = [
         subtitle: 'Where the house sits, the cut and fill, and the walls that hold the ground.',
         shows: ['ffl', 'cut-fill', 'warnings', 'retaining'],
         keywords: ['earthworks', 'ground', 'site works', 'cut and fill', 'dig', 'excavation', 'retaining', 'where the house sits', 'best spot'],
-        features: ['best-spot-search', 'best-spot-use', 'best-spot-heat-map', 'earthworks-tool-rail', 'ground-floor-level', 'ground-under-house', 'boundary-distance-fields', 'boundary-over', 'placement-rotation', 'centre-on-block', 'square-to-boundary', 'floor-at-ground-level', 'tool-move', 'move-house-drag', 'move-clearances', 'place-levels-ground', 'place-pick-contour', 'first-floor-at-ground', 'place-floor-result', 'house-turn-handle', 'balance-cut-fill', 'earthworks-cut-batter', 'earthworks-fill-batter', 'earthworks-volumes', 'earthworks-boundary-warning', 'dem-results-flag', 'grade-brush', 'grade-level-pick', 'grade-areas', 'grade-wall-suggestions', 'balance-keep-net', 'implied-retaining-walls', 'edge-choice', 'cut-fill-works-tint', 'cut-fill-folds', 'earthworks-things', 'earthworks-margin', 'earthworks-slab-bed', 'earthworks-subfloor-gap', 'earthworks-verdict-cost', 'earthworks-under-floor', 'earthworks-pools-tanks', 'slab-dish-warning', 'landscape-volumes', 'retaining-walls-total', 'walls-one-list', 'walls-add-by-typing', 'retaining-add-all', 'retaining-join', 'retaining-copy', 'retaining-wall-stats', 'retaining-new-wall', 'retaining-pick-side', 'retaining-side', 'retaining-height', 'retaining-exact-details', 'retaining-levels', 'retaining-bench', 'retaining-section', 'retaining-engineer-flag', 'retaining-list-named', 'retaining-height-tags', 'retaining-wall-consequence', 'retaining-offer-settings', 'move-house-takes-outdoor'],
+        features: ['best-spot-search', 'best-spot-use', 'best-spot-heat-map', 'earthworks-tool-rail', 'ground-floor-level', 'ground-under-house', 'boundary-distance-fields', 'boundary-over', 'placement-rotation', 'centre-on-block', 'square-to-boundary', 'floor-at-ground-level', 'tool-move', 'move-house-drag', 'move-clearances', 'place-levels-ground', 'place-pick-contour', 'first-floor-at-ground', 'place-floor-result', 'house-turn-handle', 'balance-cut-fill', 'earthworks-cut-batter', 'earthworks-fill-batter', 'earthworks-volumes', 'earthworks-boundary-warning', 'dem-results-flag', 'grade-brush', 'grade-level-pick', 'grade-areas', 'grade-wall-suggestions', 'balance-keep-net', 'implied-retaining-walls', 'edge-choice', 'cut-fill-works-tint', 'cut-fill-folds', 'earthworks-things', 'earthworks-verdict-cost', 'earthworks-pools-tanks', 'slab-dish-warning', 'landscape-volumes', 'retaining-walls-total', 'walls-one-list', 'walls-add-by-typing', 'retaining-add-all', 'retaining-join', 'retaining-copy', 'retaining-wall-stats', 'retaining-new-wall', 'retaining-pick-side', 'retaining-side', 'retaining-height', 'retaining-exact-details', 'retaining-levels', 'retaining-bench', 'retaining-section', 'retaining-engineer-flag', 'retaining-list-named', 'retaining-height-tags', 'retaining-wall-consequence', 'retaining-offer-settings', 'move-house-takes-outdoor'],
       },
       {
         id: 'driveway',
@@ -1931,7 +1938,7 @@ export function allPlaces(): { entry: Entry; place: Place }[] {
   return out
 }
 
-/** Where a place is, in words: "Design › Ground › Levelling". */
+/** Where a place is, in words: "Design › Ground › Cut and fill". */
 export function placeName(place: Place): string {
   if (place.kind === 'area') return place.area.label
   if (place.kind === 'tab') return `${place.area.label} › ${place.tab.label}`

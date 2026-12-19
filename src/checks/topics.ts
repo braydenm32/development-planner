@@ -29,7 +29,7 @@ const TOPICS: { id: TopicId; title: string }[] = [
   { id: 'land', title: 'Zone & land' },
   { id: 'size', title: 'Building size & height' },
   { id: 'setbacks', title: 'Setbacks' },
-  { id: 'earth', title: 'Earthworks & walls' },
+  { id: 'earth', title: 'Ground & walls' },
   { id: 'trees', title: 'Trees' },
   { id: 'sun', title: 'Sun & neighbours' },
   { id: 'driveway', title: 'Driveway' },

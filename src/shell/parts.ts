@@ -1,7 +1,7 @@
-// The parts of Design's two combined tabs (R1): Ground is Place, Levelling and Retaining walls
+// The parts of Design's two combined tabs (R1): Ground is Place, Cut and fill and Retaining walls
 // (what was the Earthworks area), and Interior is Furniture and Finishes. A tab shows one part at
 // a time. A link names the part as the route's item (#/design/ground/retaining), and so does a fold
-// in it (#/design/ground/under-floor opens Levelling there); without one, the last part shown.
+// in it (#/design/ground/brush opens Cut and fill there); without one, the last part shown.
 
 import { create } from 'zustand'
 import { tabRoute, type AppRoute, type Route } from '../nav/route'
@@ -12,7 +12,7 @@ export type InteriorPart = 'furniture' | 'finishes'
 
 export const GROUND_PARTS: { id: GroundPart; label: string }[] = [
   { id: 'place', label: 'Place' },
-  { id: 'levelling', label: 'Levelling' },
+  { id: 'levelling', label: 'Cut and fill' },
   { id: 'retaining', label: 'Retaining walls' },
 ]
 
@@ -21,11 +21,14 @@ export const INTERIOR_PARTS: { id: InteriorPart; label: string }[] = [
   { id: 'finishes', label: 'Finishes' },
 ]
 
-/** Folds in Levelling's panel: a link to one shows Levelling. */
-const LEVELLING_FOLDS = ['levelling', 'brush', 'under-floor', 'how']
+/** Folds in Cut and fill's panel: a link to one shows Cut and fill. */
+const LEVELLING_FOLDS = ['levelling', 'brush', 'how']
+
+/** Places in Retaining walls' panel a link can name: When to suggest a wall, at its foot. */
+const RETAINING_FOLDS = ['retaining', 'when-to-suggest']
 
 const groundPartOf = (item?: string | null): GroundPart | null =>
-  item === 'place' || item === 'retaining' ? item : item && LEVELLING_FOLDS.includes(item) ? 'levelling' : null
+  item === 'place' ? item : item && RETAINING_FOLDS.includes(item) ? 'retaining' : item && LEVELLING_FOLDS.includes(item) ? 'levelling' : null
 
 const interiorPartOf = (item?: string | null): InteriorPart | null => (item === 'furniture' || item === 'finishes' ? item : null)
 

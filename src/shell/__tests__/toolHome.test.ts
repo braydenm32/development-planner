@@ -11,6 +11,7 @@ import { setStripOpen, useStrip } from '../../sectionStrip/store'
 import { examplePlan } from '../../example/examplePlan'
 import { earthworksTabFor, pickEarthworksTool, pickToolByKey, toolCardLabel, toolDone, toolGoes } from '../toolHome'
 import { currentToolDefaults } from '../../plan/toolDefaults'
+import { useParts } from '../parts'
 
 const at = (area: 'design', tab: string, view: 'plan' | '3d' = 'plan') => useRouter.setState({ route: { kind: 'app', area, tab, view }, focus: null })
 const route = () => useRouter.getState().route
@@ -48,6 +49,23 @@ describe('the Earthworks rail', () => {
     expect(route()).toMatchObject({ tab: 'ground', item: 'place' })
     pickEarthworksTool('retaining')
     expect(route()).toMatchObject({ tab: 'ground', item: 'retaining' })
+  })
+
+  it('says where a rail tool went, with the way back, as the brush does (GROUND-8)', () => {
+    at('design', 'ground')
+    useParts.setState({ ground: 'levelling' })
+    pickEarthworksTool('retaining')
+    const toast = useSafety.getState().toast!
+    expect(toast.text).toBe('Retaining wall: you’re now in Design › Ground › Retaining walls.')
+    expect(toast.link?.label).toBe('Back')
+    pickEarthworksTool('move')
+    expect(useSafety.getState().toast?.text).toBe('Move house: you’re now in Design › Ground › Place.')
+    pickEarthworksTool('driveway')
+    expect(useSafety.getState().toast?.text).toBe('Driveway: you’re now in Design › Driveway.')
+    // A tool whose part is already showing says nothing.
+    useSafety.setState({ toast: null })
+    pickEarthworksTool('driveway')
+    expect(useSafety.getState().toast).toBeNull()
   })
 })
 

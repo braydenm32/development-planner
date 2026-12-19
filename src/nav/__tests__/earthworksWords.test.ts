@@ -1,4 +1,4 @@
-// Earthworks folded into Design (R1): Design › Ground is Place, Levelling and Retaining walls, a part
+// Earthworks folded into Design (R1): Design › Ground is Place, Cut and fill and Retaining walls, a part
 // at a time, beside Design › Driveway; old links still land; and ⌘K finds earthworks by the words people
 // use for it (NU-16, FL-10), landing where the thing is (FL-11, FL-12).
 
@@ -9,6 +9,7 @@ import { navigate, useRouter } from '../router'
 import { areaRoute, currentTab, parseHash, tabRoute, unknownHash } from '../route'
 import { buildIndex, search } from '../search'
 import { SECTIONS } from '../../guide/sections'
+import { groundRoute, useParts } from '../../shell/parts'
 import { FEATURE_FOLDS, SHOWS_WHEN } from '../searchWords'
 import { tintIsWorks } from '../../plan/groundOverlay'
 import { findTerm, LABEL_TERMS, termById } from '../../guide/glossary'
@@ -17,11 +18,11 @@ import { sourceWords } from '../../checks/earthSources'
 const design = areaById('design')!
 
 describe('Design › Ground', () => {
-  it('is Place, Levelling and Retaining walls, with Driveway its own tab beside it', () => {
+  it('is Place, Cut and fill and Retaining walls, with Driveway its own tab beside it', () => {
     expect(areaById('earthworks' as never)).toBeUndefined()
     expect(TAB_PARTS['design/ground'].map(p => [p.id, p.label])).toEqual([
       ['place', 'Place'],
-      ['levelling', 'Levelling'],
+      ['levelling', 'Cut and fill'],
       ['retaining', 'Retaining walls'],
     ])
     const ids = design.tabs.map(t => t.id)
@@ -31,14 +32,19 @@ describe('Design › Ground', () => {
   it('put the survey coordinates in Site › More, and the ground’s and walls’ settings on their parts (NU-23, FL-21)', () => {
     expect(areaById('site')!.more.items.find(i => i.id === 'origin')?.features).toEqual(['placement-easting', 'placement-northing'])
     const part = (id: string) => TAB_PARTS['design/ground'].find(p => p.id === id)!
-    for (const f of ['earthworks-margin', 'earthworks-slab-bed', 'earthworks-subfloor-gap']) expect(part('levelling').features).toContain(f)
+    // What is dug under each floor sits under its Floor type in Design › Levels (GROUND-2).
+    const levels = design.tabs.find(t => t.id === 'floors')!
+    for (const f of ['earthworks-margin', 'earthworks-slab-bed', 'earthworks-subfloor-gap', 'earthworks-under-floor']) {
+      expect(levels.features).toContain(f)
+      expect(part('levelling').features).not.toContain(f)
+    }
     expect(part('retaining').features).toContain('retaining-offer-settings')
     // Every part's features are the tab's too, so each has its home in the menu.
     const tab = design.tabs.find(t => t.id === 'ground')!
     for (const p of TAB_PARTS['design/ground']) for (const f of p.features) expect(tab.features, f).toContain(f)
     const where = (id: string) => features.find(f => f.id === id)!.where
     expect(where('placement-easting')).toBe('Site › More › Easting and northing of plan origin')
-    expect(where('earthworks-slab-bed')).toBe('Design › Ground › Levelling (Under the floor)')
+    expect(where('earthworks-slab-bed')).toBe('Design › Levels (Under the floor, under each level’s Floor type)')
     expect(features.filter(f => /Earthworks › /.test(f.where)).map(f => f.id)).toEqual([])
   })
 
@@ -51,7 +57,7 @@ describe('Design › Ground', () => {
     expect(parseHash('#/earthworks/more?view=plan')).toMatchObject({ area: 'design', tab: 'ground' })
     // More's items go where they are now.
     expect(parseHash('#/earthworks/more/origin?view=plan')).toMatchObject({ area: 'site', tab: MORE, item: 'origin' })
-    expect(parseHash('#/earthworks/more/slab-bed?view=plan')).toMatchObject({ area: 'design', tab: 'ground', item: 'under-floor' })
+    expect(parseHash('#/earthworks/more/slab-bed?view=plan')).toMatchObject({ area: 'design', tab: 'floors', item: 'under-floor' })
     expect(parseHash('#/earthworks/more/retaining-offer?view=plan')).toMatchObject({ area: 'design', tab: 'ground', item: 'retaining' })
     for (const h of ['#/earthworks/cut-fill', '#/earthworks/retaining-walls', '#/earthworks/more', '#/earthworks/more/origin', '#/earthworks/place']) expect(unknownHash(h), h).toBe(false)
   })
@@ -71,9 +77,16 @@ describe('Design › Ground', () => {
   })
 
   it('opens a part or a fold in it from a link (FL-11)', () => {
-    expect(TAB_FOLDS['design/ground']).toContain('under-floor')
-    expect(parseHash('#/design/ground/under-floor?view=plan')).toMatchObject({ tab: 'ground', item: 'under-floor' })
+    expect(TAB_FOLDS['design/floors']).toContain('under-floor')
+    expect(parseHash('#/design/floors/under-floor?view=plan')).toMatchObject({ tab: 'floors', item: 'under-floor' })
+    // Its old address, a fold of Cut and fill, lands on it in Design › Levels.
+    expect(parseHash('#/design/ground/under-floor?view=plan')).toMatchObject({ tab: 'floors', item: 'under-floor' })
     expect(parseHash('#/design/ground/retaining?view=plan')).toMatchObject({ tab: 'ground', item: 'retaining' })
+    // When to suggest a wall, at the foot of Retaining walls, for the room card's link (GROUND-15).
+    expect(parseHash('#/design/ground/when-to-suggest?view=plan')).toMatchObject({ tab: 'ground', item: 'when-to-suggest' })
+    expect(groundRoute(areaRoute('design'), 'retaining')).toMatchObject({ item: 'retaining' })
+    useRouter.setState({ route: { kind: 'app', area: 'design', tab: 'ground', item: 'when-to-suggest', view: 'plan' }, focus: null })
+    expect(useParts.getState().ground).toBe('retaining')
     // A word that isn't one of the tab's folds is no item.
     expect(parseHash('#/design/ground/nonsense?view=plan')).not.toHaveProperty('item')
   })
@@ -95,7 +108,9 @@ describe('⌘K for earthworks', () => {
     const words = ['soil', 'spoil', 'dirt', 'slope', 'truck', 'excavate', 'excavator', 'excavation', 'digging', 'earthmoving', 'embankment', 'flatten', 'platform', 'cubic metres', 'compaction', 'bulking', 'swell', 'mound', 'angle of slope', 'pad', 'house pad', 'import fill', 'build up', 'level the block', 'cut and fill']
     for (const q of words) expect(first(q)?.key, q).toBe('tab:design/ground/levelling')
     // Where the ground's settings went, their words follow them.
-    for (const q of ['slab bed', 'waffle pod', 'subfloor', 'working space']) expect(search(index, q).some(r => r.key === 'tab:design/ground/levelling'), q).toBe(true)
+    for (const q of ['waffle pod']) expect(search(index, q).some(r => r.key === 'tab:design/ground/levelling'), q).toBe(true)
+    // The depths dug under each floor went to Design › Levels, and their words went with them.
+    for (const q of ['slab bed', 'subfloor', 'working space', 'under the floor']) expect(search(index, q).some(r => r.key === 'tab:design/floors'), q).toBe(true)
   })
 
   it('takes retaining walls and the suggester’s settings to Walls', () => {
@@ -125,7 +140,7 @@ describe('the plan’s ground tint', () => {
 
 describe('the earthworks’ words explained (NU-17, FL-17)', () => {
   it('has a plain line for every word the earthworks screens use', () => {
-    for (const id of ['house-pad', 'bench', 'return', 'implied-wall', 'level-area', 'site-scrape', 'earth-side', 'open-side', 'natural-ground', 'finished-ground', 'levelled-ground'])
+    for (const id of ['house-pad', 'bench', 'return', 'implied-wall', 'level-area', 'site-scrape', 'earth-side', 'low-side', 'natural-ground', 'finished-ground', 'levelled-ground'])
       expect(termById(id)?.says.length, id).toBeGreaterThan(40)
   })
 
@@ -134,7 +149,9 @@ describe('the earthworks’ words explained (NU-17, FL-17)', () => {
     expect(at('House pad (under the slab)')).toBe('house-pad')
     expect(at('Level area past slab edges')).toBe('level-area')
     expect(at('Ground behind the wall (earth side)')).toBe('earth-side')
-    expect(at('Ground in front (open side)')).toBe('open-side')
+    expect(at('Ground in front (low side)')).toBe('low-side')
+    // The wall's two sides are earth side and low side; “open” is kept for the open edges of level ground (GROUND-11).
+    expect(findTerm('Ground in front (open side)', LABEL_TERMS)?.term.id).not.toBe('low-side')
     expect(at('Levelled to the house pad, as a bench between them.')).toBe('house-pad')
     expect(findTerm('plus a 3.1 m return')?.term.id).toBe('return')
   })
@@ -170,7 +187,7 @@ describe('⌘K lands where the thing is (FL-11)', () => {
   it('names the tab a canvas command opens, not “On the canvas”', () => {
     const where = (q: string, key: string) => search(index, q).find(r => r.key === key)?.where
     expect(where('suggested retaining walls', 'command:suggested-walls')).toBe('Design › Ground › Retaining walls')
-    expect(where('finished contours', 'command:finished-contours')).toBe('Design › Ground › Levelling')
+    expect(where('finished contours', 'command:finished-contours')).toBe('Design › Ground › Cut and fill')
   })
 })
 
@@ -178,7 +195,9 @@ describe('the guide’s earthworks steps (FL-18)', () => {
   const steps = (id: string) => SECTIONS.find(s => s.id === id)!.steps.join(' ')
 
   it('give one home for how high the house sits', () => {
-    expect(steps('levels')).toMatch(/one place: Design › Ground › Place/)
+    expect(steps('levels')).toMatch(/Design › Ground › Place/)
+    expect(steps('levels')).toMatch(/the same number/)
+    expect(steps('levels')).not.toMatch(/one place/)
     expect(steps('levels')).not.toMatch(/each with its floor level/)
   })
 
@@ -205,7 +224,8 @@ describe('features.json on earthworks (FL-13)', () => {
 
   it('puts each setting where it is, under the names the app uses', () => {
     expect(byId('retaining-offer-settings').where).toBe('Design › Ground › Retaining walls (at the foot of the list)')
-    expect(byId('finished-contours-toggle').name).toMatch(/under Cut and fill in Earthworks/)
+    expect(byId('finished-contours-toggle').name).toMatch(/under Cut and fill on Design › Ground/)
+    expect(features.filter(f => /Earthworks (tab|tool rail)|every Earthworks tab|In Earthworks/.test(`${f.name} ${f.where}`)).map(f => f.id)).toEqual([])
     expect(byId('tool-move').name).toMatch(/Move on site in Design/)
     expect(features.filter(f => /Cut & fill|Retaining walls tab|Earthworks › Retaining walls/.test(`${f.name} ${f.where}`)).map(f => f.id)).toEqual([])
   })

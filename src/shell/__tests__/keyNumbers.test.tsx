@@ -336,7 +336,7 @@ describe('cut, fill and Out of balance', () => {
     const level = house({ placement: { ...plan.placement, ffl: Math.round((groundAtCentre + 0.3) * 100) / 100 } })
     const nb = numbersOf(level, survey, terrain, earthOf(level, survey, terrain))
     expect(nb.earth!.balance).toBe('balanced')
-    expect(words(renderToStaticMarkup(<OverviewSheet numbers={nb} stats={terrain.stats} onClose={() => {}} onBalance={() => {}} />))).toContain(`Cut and fill are in balance: ${netText(nb.earth!.net)}.`)
+    expect(words(renderToStaticMarkup(<OverviewSheet numbers={nb} stats={terrain.stats} onClose={() => {}} onBalance={() => {}} />))).toContain(`Cut and fill about balance: ${netText(nb.earth!.net)}.`)
   })
 
   it('tells a screen reader a kept net as meant, not as back in balance (shell-V-01)', () => {
@@ -362,7 +362,7 @@ describe('cut, fill and Out of balance', () => {
     const stuck: KeyNumbers = { ...n, earth: { ...n.earth!, balancedRL: null } }
     const html = strip(stuck)
     expect(html).not.toContain('undefined')
-    expect(html).toContain('title="Moving the floor can’t balance cut and fill here; see Levelling"')
+    expect(html).toContain('title="Moving the floor can’t balance cut and fill here; see Cut and fill"')
     expect(words(html)).toContain(`Out of balance · ${netText(n.earth!.net)}`)
   })
 

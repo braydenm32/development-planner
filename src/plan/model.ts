@@ -558,7 +558,7 @@ export interface Earthworks {
    */
   keepNet?: boolean
   /**
-   * How each levelled thing's edges meet the natural ground (Design › Ground › Levelling), by its platform
+   * How each levelled thing's edges meet the natural ground (Design › Ground › Cut and fill), by its platform
    * id ('pad', 'slab:<area id>', 'grade:<area id>', a driveway's area id), with '*' for any without
    * its own. Missing means 'slope': batters at the slopes above (see src/plan/edges.ts).
    */

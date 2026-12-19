@@ -198,7 +198,7 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
             onClick={onBalance}
             title={
               n.earth.balancedRL === null
-                ? 'Moving the floor can’t balance cut and fill here; see Levelling'
+                ? 'Moving the floor can’t balance cut and fill here; see Cut and fill'
                 : `Move the floor to RL ${n.earth.balancedRL.toFixed(2)}, where cut and fill are about equal, so less earth is trucked away or brought in`
             }
           >

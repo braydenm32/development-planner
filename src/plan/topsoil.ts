@@ -1,6 +1,6 @@
 // Topsoil (CE-14): before levelling, a builder strips the topsoil off the ground the works disturb,
 // since it can't go back as fill under a house. It's stockpiled and spread back on the garden, or
-// carted away. Its depth and where it goes are settings (Design › Ground › Levelling); the ground
+// carted away. Its depth and where it goes are settings (Design › Ground › Cut and fill); the ground
 // it comes off is wherever, on the block, the finished ground differs from the natural ground.
 
 import { TOUCHED, type EarthworksResult } from '../lib/earthworks'

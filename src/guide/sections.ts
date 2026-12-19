@@ -60,7 +60,7 @@ export const SECTIONS: Section[] = [
     title: 'Levels',
     picture: 'levels',
     steps: [
-      'Each storey of the house, and each step of a split level, is a level. Add them in Design › Levels, which sets the step from one level to the next. How high the whole house sits is set in one place: Design › Ground › Place.',
+      'Each storey of the house, and each step of a split level, is a level. Add them in Design › Levels, which sets the step from one level to the next. How high the whole house sits is set in Design › Ground › Place, or as the lowest level’s floor level in Design › Levels: the same number in both. Each level’s floor type, and what is dug under it, are set in Design › Levels too.',
       'A split level is two levels side by side, one a step up the slope from the other.',
       'Each level is built as a slab on the ground or a framed floor on piers. That changes what’s dug out under it.',
     ],
@@ -76,11 +76,11 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 'earthworks',
-    title: 'Earthworks and retaining walls',
+    title: 'Cut and fill and retaining walls',
     picture: 'earthworks',
     steps: [
       'Design › Ground › Place moves the house on the block and sets how high it sits: the floor level (FFL) of its lowest level. When the digging and filling are out of balance, Balance cut and fill moves the floor to even them up.',
-      'Design › Ground › Levelling shows the digging (cut) and filling the house and slabs need, and the slopes (batters) at their edges. Press B for the grading brush to level more of the yard.',
+      'Design › Ground › Cut and fill shows the digging (cut) and filling the house and slabs need, and the slopes (batters) at their edges. Press B for the grading brush to level more of the yard.',
       'Design › Ground › Retaining walls lists every retaining wall, drawn and suggested. To draw one, press T, click each corner, double-click to finish, then click the side the earth is on. It holds the ground back so the batters don’t run to the boundary.',
       'Design › Driveway: press A to draw the driveway, from the garage to the street, and see how steep it is and whether a car gets in.',
     ],

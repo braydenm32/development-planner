@@ -15,7 +15,7 @@ export interface StepName {
   /** The tab it shows on. */
   area: AreaId
   tab: string
-  /** The tab's part, for Design › Ground (Place, Levelling, Retaining walls). */
+  /** The tab's part, for Design › Ground (Place, Cut and fill, Retaining walls). */
   item?: string
   /** Other areas that show the change just as well. */
   also?: AreaId[]

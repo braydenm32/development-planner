@@ -9,12 +9,12 @@ describe('the Earthworks plan, in words', () => {
   it('gives the cut, the fill, the batters at the boundary and the retaining walls with their heights', () => {
     const said = earthSummary({ cut: 48.81, fill: 48.4, maxCut: 1.523, maxFill: 0.8, boundarySides: 1, walls: [{ height: 0.98, engineer: true }] })
     expect(said).toBe(
-      'Earthworks: cut 48.8 m³, at most 1.52 m deep; fill 48.4 m³, at most 0.80 m deep; the batters run into the boundary on 1 side; 1 retaining wall, holding back up to 0.98 m, which needs an engineer.',
+      'Ground: cut 48.8 m³, at most 1.52 m deep; fill 48.4 m³, at most 0.80 m deep; the batters run into the boundary on 1 side; 1 retaining wall, holding back up to 0.98 m, which needs an engineer.',
     )
   })
 
   it('says when there is none of something', () => {
-    expect(earthSummary({ cut: 0, fill: 3, maxCut: 0, maxFill: 0.3, boundarySides: 0, walls: [] })).toBe('Earthworks: no cut; fill 3.0 m³, at most 0.30 m deep; no retaining walls.')
+    expect(earthSummary({ cut: 0, fill: 3, maxCut: 0, maxFill: 0.3, boundarySides: 0, walls: [] })).toBe('Ground: no cut; fill 3.0 m³, at most 0.30 m deep; no retaining walls.')
     expect(earthSummary({ cut: 5, fill: 5, maxCut: 0.5, maxFill: 0.5, boundarySides: 2, walls: [{ height: 0.4, engineer: false }, { height: 0.9, engineer: true }] })).toContain(
       '2 retaining walls, holding back up to 0.90 m; 1 of them needs an engineer',
     )

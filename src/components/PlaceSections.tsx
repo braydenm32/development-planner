@@ -1,9 +1,9 @@
-// Design › Ground › Place: the house's floor level, the one place it's set (with Pick a contour, Floor at
+// Design › Ground › Place: the house's floor level, the same number Design › Levels shows (with Pick a contour, Floor at
 // mid-ground and Balance beside it, and what that floor digs and fills right under it), a line for
 // each level, the ground under the house in dig and build-up words, then where the house sits
 // (move it, turn it, centre it, square it to the block) and its distance to each boundary.
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { forTouch } from '../phone/words'
 import { cancelContourPick, startContourPick, useFlow } from '../flow/store'
 import { BalanceBlock } from '../grading/BalanceBlock'
@@ -112,7 +112,13 @@ export function FloorLevel({ d, info }: { d: Loaded; info: PlacementInfo | null 
       </div>
       <FloorResult d={d} />
       <BalanceBlock plan={plan} survey={d.survey} terrain={d.terrain} earth={d.earth} />
-      {split && <p className="muted small explain">Every level moves with it, keeping its height above this one. This is the one place the house’s floor level is set.</p>}
+      <p className="muted small place-same">
+        {split && 'Every level moves with it, keeping its height above this one. '}This is the same number as the floor level in{' '}
+        <button className="link" onClick={() => navigate(tabRoute(useRouter.getState().route, 'design', 'floors'))}>
+          Design › Levels
+        </button>
+        .
+      </p>
     </div>
   )
 }
@@ -185,12 +191,12 @@ export function GroundUnderHouse({ plan, info }: { plan: Plan; info: PlacementIn
 }
 
 /** Move it (the Move tool), turn it, centre it, square it to the block. Before there's a house, a way to start one (FL-19). */
-export function PlaceHouse({ plan, survey, info }: { plan: Plan; survey: Survey; info: PlacementInfo | null }) {
+export function PlaceHouse({ plan, survey, info, children }: { plan: Plan; survey: Survey; info: PlacementInfo | null; children?: ReactNode }) {
   const moving = usePlan(s => s.tool) === 'move'
   const none = !info
   return (
     <section className="place-house" aria-label="Where the house sits">
-      <h3>Where it sits</h3>
+      <h3 className="place-group">Where it sits</h3>
       <div className="row">
         <button className={`secondary${moving ? ' on' : ''}`} aria-pressed={moving} disabled={none && !moving} onClick={() => pickTool(moving ? 'select' : 'move')}>
           {moving ? 'Done moving' : 'Move the house'} <kbd>M</kbd>
@@ -204,6 +210,8 @@ export function PlaceHouse({ plan, survey, info }: { plan: Plan; survey: Survey;
       </div>
       {moving && <p className="muted small explain">Drag the house on the plan. Its distance to each side shows as it moves. Hold Shift to keep it straight, Esc to put it back.</p>}
       <Num label="Turned clockwise" unit="°" value={clockwiseOf(plan.placement.rotation)} onCommit={cw => turnHouse(rotationFromClockwise(cw), survey)} />
+      {/* Distance to boundary, which places the house exactly, right under Move (GROUND-9). */}
+      {children}
     </section>
   )
 }

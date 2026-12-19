@@ -256,7 +256,7 @@ describe('the menu', () => {
     expect(AREAS.map(a => a.id)).toEqual(['site', 'design', 'review', 'share'])
     expect(AREAS.map(a => tabIds(a))).toEqual([
       ['block', 'features', 'map', '3d', 'sun', MORE],
-      // Earthworks is Ground (Place, Levelling, Retaining walls) and Driveway; the room and wall lists are in More.
+      // Earthworks is Ground (Place, Cut and fill, Retaining walls) and Driveway; the room and wall lists are in More.
       ['plan', 'floors', 'ground', 'driveway', 'roofs', 'interior', 'sections', 'options', MORE],
       // Checks and the costs, then the checks' own forms; the DA pack went to Share.
       ['checks', 'estimate', 'materials', 'quotes', 'basix', 'stormwater', MORE],

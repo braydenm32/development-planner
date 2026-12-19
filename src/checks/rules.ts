@@ -1083,7 +1083,7 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
       status: steep ? 'fail' : 'pass',
       value: e ? battersText(e.cutBatter, e.fillBatter) : noCutFill(ms),
       limit: `No steeper than 1 in ${num(run)}${c.batters.prefer ? ` (1 in ${num(c.batters.prefer)} preferred)` : ''}`,
-      note: steep ? `Set the batters to 1 in ${num(run)} under Design › Ground › Levelling. The volumes grow.` : undefined,
+      note: steep ? `Set the batters to 1 in ${num(run)} under Design › Ground › Cut and fill. The volumes grow.` : undefined,
       source: cite(c, c.batters.source),
     })
   }

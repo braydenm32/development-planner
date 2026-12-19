@@ -1,4 +1,4 @@
-// Before and after on Design › Ground › Levelling (NU-02, NU-06, FL-04, NU-07): the three edge
+// Before and after on Design › Ground › Cut and fill (NU-02, NU-06, FL-04, NU-07): the three edge
 // choices for the example's house pad side by side, each from the helpers the rest of the app
 // uses, and a painted area's new level before and after, shown only for the level typed. Nothing
 // changes the open plan.
@@ -54,7 +54,7 @@ describe('the edge choices side by side', () => {
 
   it('says each row per column, and flags what is worse than now', () => {
     const rows = changeRows(cols)
-    expect(rows.map(r => r.label)).toEqual(expect.arrayContaining(['Cut · fill', 'Earth to take away', 'Retaining walls', 'Tallest wall', 'Earthworks and walls cost', 'Checks that fail']))
+    expect(rows.map(r => r.label)).toEqual(expect.arrayContaining(['Cut · fill', 'Earth to take away', 'Retaining walls', 'Tallest wall', 'Digging and walls cost', 'Checks that fail']))
     const walls = rows.find(r => r.label === 'Retaining walls')!
     expect(walls.values).toHaveLength(3)
     expect(walls.worse[0]).toBe(false)
@@ -80,7 +80,7 @@ describe('the cost row', () => {
       { key: 'now', label: 'Now', plan, facts: facts(12345.6), now: true },
       { key: 'after', label: 'After', plan, facts: facts(-5), now: false },
     ]
-    expect(changeRows(cols).find(r => r.label === 'Earthworks and walls cost')!.values).toEqual(['$12,346', '−$5'])
+    expect(changeRows(cols).find(r => r.label === 'Digging and walls cost')!.values).toEqual(['$12,346', '−$5'])
   })
 })
 

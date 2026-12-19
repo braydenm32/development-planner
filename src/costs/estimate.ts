@@ -301,11 +301,11 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     missing: e ? null : noEarth,
   })
   if (landCut >= 0.05)
-    add('land-cut', 'cut', landCut, { label: 'Dig out for paths, steps, garden beds and fence posts', from: 'The landscaping, from Design › Ground › Levelling', dp: 1, at: 'design/ground/levelling' })
+    add('land-cut', 'cut', landCut, { label: 'Dig out for paths, steps, garden beds and fence posts', from: 'The landscaping, from Design › Ground › Cut and fill', dp: 1, at: 'design/ground/levelling' })
   // What the house's fill doesn't take of what's brought in is the landscaping's.
   const landFromSite = Math.max(0, landFill - Math.max(0, imported - (e?.fill ?? 0)))
   if (landFromSite >= 0.05)
-    add('land-fill', 'fill', landFromSite, { label: 'Fill under paths and steps, placed and compacted', from: 'The landscaping, from Design › Ground › Levelling', dp: 1, at: 'design/ground/levelling' })
+    add('land-fill', 'fill', landFromSite, { label: 'Fill under paths and steps, placed and compacted', from: 'The landscaping, from Design › Ground › Cut and fill', dp: 1, at: 'design/ground/levelling' })
   if (soil && soil.volume >= 0.05)
     add('topsoil', 'topsoil', soil.area, {
       label: `Strip ${Math.round(soil.depth * 1000)} mm of topsoil, ${soil.away ? 'to cart away' : 'kept on site to spread back'}`,

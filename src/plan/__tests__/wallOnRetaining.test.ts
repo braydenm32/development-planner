@@ -14,7 +14,7 @@ import { addWall, drawWall } from '../ops'
 import { usePlan } from '../store'
 import { answerEdges, setFlowGround, useFlow, wallsPlaced, DEFAULT_SETTINGS } from '../../flow/store'
 import { earthworksPlatforms, openWallOutlines } from '../platforms'
-import { retainingProfile, seatTops } from '../retaining'
+import { offersHouseOnTop, retainingProfile, seatTops } from '../retaining'
 import { earthFrom, earthInputs } from '../useEarthworks'
 import { hasHouseOnTop, putHouseOnTop, retainingUnder, seatAlong, seatedShare, seatsOf, takeHouseOffTop, unseatedSpans, wallsOnTop } from '../wallOnRetaining'
 import { wallChange } from '../wallChange'
@@ -226,5 +226,15 @@ describe('a thin retaining wall with a house wall on top', () => {
     const q = designQuantities(twice, null, profiles)
     expect(q.retaining.block).toMatchObject({ count: 2, copies: 1 })
     expect(q.retaining.sleeper.copies).toBeUndefined()
+  })
+})
+
+describe('House wall on top, offered only where it can be (GROUND-10)', () => {
+  it('is offered for a wall beside the house, or one a house wall stands on, and not for one out in the yard', () => {
+    const house = ring('external', 0.27)
+    const yard: Wall = { id: 'yard', level: L, a: [30, 5], b: [30, 13], thickness: 0.2, kind: 'retaining', retain: { high: 'left' } }
+    const plan = planOf([...house, ...retaining(), yard])
+    expect(offersHouseOnTop(plan, plan.walls.find(w => w.id === 'retaining0')!)).toBe(true)
+    expect(offersHouseOnTop(plan, yard)).toBe(false)
   })
 })

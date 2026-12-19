@@ -526,7 +526,7 @@ describe('how costs read', () => {
     expect(qtyText({ qty: 1, unit: 'room', dp: 0 })).toBe('1 room')
     expect(qtyText({ qty: 1, unit: 'item', dp: 0 })).toBe('')
     expect(dateText('2026-11-08')).toBe('8 Nov 2026')
-    expect(atName('design/ground/levelling')).toBe('Design › Ground › Levelling')
+    expect(atName('design/ground/levelling')).toBe('Design › Ground › Cut and fill')
     expect(atName('design/floors')).toBe('Design › Levels')
   })
 
