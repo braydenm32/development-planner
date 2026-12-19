@@ -240,7 +240,7 @@ function toDesign() {
   const r = useRouter.getState().route
   if (r.kind === 'app') navigate({ ...tabRoute(r, 'design', 'plan'), view: 'plan' })
 }
-/** Review's checks are fixed on Design › Ground as often as anywhere (FL-20): its Levelling, on the plan; a selected retaining wall on Retaining walls. */
+/** Review's checks are fixed on Design › Ground as often as anywhere (FL-20): its Cut and fill, on the plan; a selected retaining wall on Retaining walls. */
 function toEarthworks() {
   const r = useRouter.getState().route
   if (r.kind !== 'app') return
@@ -1052,7 +1052,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     phone: !!touch?.phone,
     onUp: onUpChange,
   })
-  // The grading brush (Design › Ground › Levelling): painting ground to a level, and the retaining walls it suggests.
+  // The grading brush (Design › Ground › Cut and fill): painting ground to a level, and the retaining walls it suggests.
   const brush = useGradeBrush({
     plan,
     survey,

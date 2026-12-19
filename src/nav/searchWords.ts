@@ -10,7 +10,7 @@
 export const MORE_WORDS: Record<string, string[]> = {
   // Tracing over a picture or a PDF of a floor plan lives with the block's other drawings (CB-27).
   features: ['background', 'background image', 'image', 'blueprint', 'floor plan picture', 'underlay', 'trace a plan', 'tracing', 'scan', 'photo of a plan', 'import image', 'reference drawing'],
-  floors: ['level', 'second floor', 'second storey', 'two storey', 'double storey', 'ground floor', 'basement', 'cellar', 'downstairs', 'lower floor', 'undercroft', 'attic', 'loft', 'mezzanine'],
+  floors: ['level', 'second floor', 'second storey', 'two storey', 'double storey', 'ground floor', 'basement', 'cellar', 'downstairs', 'lower floor', 'undercroft', 'attic', 'loft', 'mezzanine', 'margin', 'apron', 'working space', 'level area past the slab', 'slab bed', 'slab thickness', 'depth dug under a slab', 'subfloor', 'gap under floors', 'under the floor'],
   rooms: ['bedroom', 'bathroom', 'kitchen', 'living room', 'lounge', 'rooms list', 'room names'],
   place: ['rotate', 'rotate the house', 'turn', 'spin', 'swing the house', 'move the house', 'shift the house', 'reposition', 'raise the floor', 'lower the floor', 'raise floor', 'lower floor', 'floor height', 'how high', 'how high the house sits', 'raise the house', 'lower the house', 'sit higher', 'sit lower', 'house height on the block'],
   plans: ['print the plans', 'printout', 'paper plans', 'hard copy', 'plan set'],
@@ -39,9 +39,9 @@ export const MORE_WORDS: Record<string, string[]> = {
   'plan-overlays': ['grid', 'snapping'],
   sun: ['daylight'],
   // Earthworks in everyday and trade words (NU-16, FL-10): how high the house sits, the digging and
-  // the dirt are Design › Ground's Place and Levelling (was Earthworks), what it costs is Review › Estimate.
+  // the dirt are Design › Ground's Place and Cut and fill (was Earthworks), what it costs is Review › Estimate.
   // Ground's parts are searched by their own ids (src/nav/search.ts).
-  levelling: ['soil', 'spoil', 'dirt', 'earth', 'slope', 'slopes', 'angle of slope', 'excavate', 'excavator', 'digging', 'dig out', 'earthmoving', 'earth moving', 'embankment', 'flatten', 'platform', 'cubic metres', 'cubic meters', 'cart away', 'take away', 'truck', 'trucks', 'tip', 'compaction', 'compacted fill', 'bulking', 'swell', 'mound', 'import fill', 'build up', 'level the block', 'level the site', 'levelled ground', 'house pad', 'site scrape', 'cut and fill', 'cut & fill', 'margin', 'apron', 'working space', 'level area past the slab', 'slab bed', 'slab thickness', 'depth dug under a slab', 'waffle pod', 'strip topsoil', 'subfloor', 'gap under floors', 'stumps', 'suspended slab', 'under the floor', 'pool', 'swimming pool', 'add a pool', 'water tank', 'tank', 'pool surround', 'pool paving', 'pool dig', 'tank dig', 'pools and tanks'],
+  levelling: ['soil', 'spoil', 'dirt', 'earth', 'slope', 'slopes', 'angle of slope', 'excavate', 'excavator', 'digging', 'dig out', 'earthmoving', 'earth moving', 'embankment', 'flatten', 'platform', 'cubic metres', 'cubic meters', 'cart away', 'take away', 'truck', 'trucks', 'tip', 'compaction', 'compacted fill', 'bulking', 'swell', 'mound', 'import fill', 'build up', 'level the block', 'level the site', 'levelled ground', 'house pad', 'site scrape', 'cut and fill', 'cut & fill', 'waffle pod', 'strip topsoil', 'stumps', 'suspended slab', 'pool', 'swimming pool', 'add a pool', 'water tank', 'tank', 'pool surround', 'pool paving', 'pool dig', 'tank dig', 'pools and tanks'],
   estimate: ['earthworks cost', 'cost of earthworks', 'site works', 'site costs', 'excavation cost', 'wall cost', 'retaining wall cost', 'cost of walls', 'tip fees', 'cart away cost'],
   // From Earthworks › More, which went (FL-21): its settings' words find where they are now.
   retaining: ['retaining wall offer', 'when to suggest', 'suggest', 'threshold', 'deep cut', 'high fill', 'stop asking', 'don’t ask', 'retaining walls', 'wall list'],
@@ -83,7 +83,7 @@ export const LEADS: Record<string, string> = {
   colour: 'tab:design/interior/finishes',
   color: 'tab:design/interior/finishes',
   texture: 'tab:design/interior/finishes',
-  // Earthworks (NU-16, FL-10): the floor's height is Place, the digging is Ground, its price is Costs.
+  // The ground (NU-16, FL-10): the floor's height is Place, the digging is Cut and fill, its price is Review's.
   'raise the floor': 'tab:design/ground/place',
   'lower the floor': 'tab:design/ground/place',
   'raise floor': 'tab:design/ground/place',
@@ -149,11 +149,12 @@ export const FEATURE_FOLDS: Record<string, string> = {
   'earthworks-margin': 'under-floor',
   'earthworks-slab-bed': 'under-floor',
   'earthworks-subfloor-gap': 'under-floor',
+  'earthworks-under-floor': 'under-floor',
 }
 
 /** Features that show only once something is so: chosen in ⌘K, this says what to do first (FL-11). */
 export const SHOWS_WHEN: Record<string, string> = {
-  'implied-retaining-walls': 'Implied walls show on Design › Ground › Levelling once an edge of the levelled ground is set to walls, or where two of the house’s levels step on the ground.',
+  'implied-retaining-walls': 'Implied walls show on Design › Ground › Cut and fill once an edge of the levelled ground is set to walls, or where two of the house’s levels step on the ground.',
   'grade-areas': 'Painted ground is listed under Grading brush once some is painted: press B and drag on the plan.',
   'grade-wall-suggestions': 'Suggested walls show on Design › Ground › Retaining walls once a batter needs one: too steep, too wide for the room there, or over the boundary.',
   'furniture-sits-in-ground': 'Place a swimming pool or rainwater tank from Design › Interior › Furniture and select it: In the ground or Above ground is in its settings.',

@@ -1,4 +1,4 @@
-// Design › Ground › Place: the house's floor level, the one place it's set (with Pick a contour, Floor at
+// Design › Ground › Place: the house's floor level, the same number Design › Levels shows (with Pick a contour, Floor at
 // mid-ground and Balance beside it, and what that floor digs and fills right under it), a line for
 // each level, the ground under the house in dig and build-up words, then where the house sits
 // (move it, turn it, centre it, square it to the block) and its distance to each boundary.
@@ -112,7 +112,13 @@ export function FloorLevel({ d, info }: { d: Loaded; info: PlacementInfo | null 
       </div>
       <FloorResult d={d} />
       <BalanceBlock plan={plan} survey={d.survey} terrain={d.terrain} earth={d.earth} />
-      {split && <p className="muted small explain">Every level moves with it, keeping its height above this one. This is the one place the house’s floor level is set.</p>}
+      <p className="muted small place-same">
+        {split && 'Every level moves with it, keeping its height above this one. '}This is the same number as the floor level in{' '}
+        <button className="link" onClick={() => navigate(tabRoute(useRouter.getState().route, 'design', 'floors'))}>
+          Design › Levels
+        </button>
+        .
+      </p>
     </div>
   )
 }

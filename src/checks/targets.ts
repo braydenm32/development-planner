@@ -149,7 +149,7 @@ export function targetOf(r: CheckResult, ms: Measures): CheckTarget | null {
 export interface FixLink {
   area: AreaId
   tab: string
-  /** A part of the tab (Design › Ground's Place, Levelling or Retaining walls). */
+  /** A part of the tab (Design › Ground's Place, Cut and fill or Retaining walls). */
   item?: string
   /** Where it goes, as the menu names it: "Design › Ground". */
   where: string
@@ -196,7 +196,7 @@ function placeOf(r: CheckResult): FixLink | null {
     case 'setbacks':
       return go('design', 'ground', 'Design › Ground › Place', 'place')
     case 'earth':
-      return go('design', 'ground', 'Design › Ground › Levelling', 'levelling')
+      return go('design', 'ground', 'Design › Ground › Cut and fill', 'levelling')
     case 'trees':
       return go('site', 'features', 'Site › Features')
     case 'sun':

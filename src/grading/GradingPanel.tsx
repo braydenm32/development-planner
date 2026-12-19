@@ -1,4 +1,4 @@
-// The grading brush's part of Design › Ground › Levelling: Cut, Fill or the eraser, the level and the
+// The grading brush's part of Design › Ground › Cut and fill: Cut, Fill or the eraser, the level and the
 // brush size, and the painted areas with their own cut and fill.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -39,7 +39,7 @@ const removeArea = (id: string) =>
 
 /**
  * The brush's controls: Cut, Fill or the eraser, the level, the size, and Paint or Done. In the
- * brush's card beside the rail while it's in hand (TI-22), and in Levelling's fold while it isn't.
+ * brush's card beside the rail while it's in hand (TI-22), and in Cut and fill's fold while it isn't.
  */
 export function BrushControls({ plan }: { plan: Plan }) {
   const brush = useBrush()
@@ -105,7 +105,7 @@ export function BrushControls({ plan }: { plan: Plan }) {
   )
 }
 
-/** The grading brush in Levelling's fold: its controls while it's down, and the painted areas with their own cut and fill. */
+/** The grading brush in Cut and fill's fold: its controls while it's down, and the painted areas with their own cut and fill. */
 export function BrushSection({ plan, earth }: { plan: Plan; earth: Earth | null }) {
   const brush = useBrush()
   const areas = plan.grading?.areas ?? []

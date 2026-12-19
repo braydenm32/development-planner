@@ -2,7 +2,7 @@
 // drawn on the plan with its own tool (the rail's Site group) and kept in the plan's `landscape`
 // list, in the survey's eastings and northings (as painted grading is), so a fence along the
 // boundary stays on the boundary when the house moves. Each moves its own earth (src/landscape/
-// calc.ts), which joins the Levelling totals and the estimate with lines of its own.
+// calc.ts), which joins the Cut and fill totals and the estimate with lines of its own.
 //
 // Missing in plans saved before landscaping, which load exactly as they were.
 

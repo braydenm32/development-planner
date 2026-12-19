@@ -72,7 +72,7 @@ export function BestSpot({ plan, survey, terrain, hasHouse }: { plan: Plan; surv
         </label>
       </div>
       <p className="muted small explain">
-        Tries the house all over the block, square to it, 15° either way and each quarter turn, and scores each spot on its earthworks (the floor where cut and fill balance), retaining walls, living areas to the north, the backyard
+        Tries the house all over the block, square to it, 15° either way and each quarter turn, and scores each spot on its cut and fill (at the floor where they balance), retaining walls, living areas to the north, the backyard
         left, room to the boundaries and the checks. Spots outside the lot or inside a setback don’t count.
       </p>
       {stale && !st.running && <p className="muted small">The house has changed since the last search. Find again to see its best spots.</p>}
@@ -130,7 +130,7 @@ export function BestSpot({ plan, survey, terrain, hasHouse }: { plan: Plan; surv
             </div>
           )}
           <p className="muted small explain">
-            The earthworks here are worked out on a coarser grid than Design › Ground › Levelling shows, so its numbers can differ a little. Saving leaves the design open now as it is: each saved option has the house at its spot, to open and compare in Design › Options.
+            The cut and fill here are worked out on a coarser grid than Design › Ground › Cut and fill shows, so its numbers can differ a little. Saving leaves the design open now as it is: each saved option has the house at its spot, to open and compare in Design › Options.
           </p>
         </>
       )}

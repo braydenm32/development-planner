@@ -1,4 +1,4 @@
-// A levelled thing's edge choice, picked from the list on Design › Ground › Levelling
+// A levelled thing's edge choice, picked from the list on Design › Ground › Cut and fill
 // (src/grading/ChangePreview.tsx): set at once, as one undo step, with Undo in the toast, and
 // "Back to …" to the choice it had.
 

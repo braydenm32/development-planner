@@ -44,5 +44,11 @@ export const slabBedText = (net: number, bed: number) => `${Math.abs(net).toFixe
 /** What's left over after levelling, as the Ground panel words it: "160.2 m³ to take away". */
 export const netText = (net: number) => `${Math.abs(net).toFixed(1)} m³ ${net >= 0 ? 'to take away' : 'to bring in'}`
 
-/** Earth taken away or brought in on purpose (Design › Ground › Levelling's tick), as Levelling says it: "83.9 m³ to take away, as you mean to". */
+/**
+ * Cut and fill within the balance tolerance, in the one sentence every place uses (Design › Ground ›
+ * Cut and fill, Overview, the strip): "Cut and fill about balance: 1.3 m³ to bring in."
+ */
+export const aboutBalanceText = (net: number) => (Math.abs(net) < 0.05 ? 'Cut and fill balance.' : `Cut and fill about balance: ${netText(net)}.`)
+
+/** Earth taken away or brought in on purpose (Design › Ground › Cut and fill's tick), as Cut and fill says it: "83.9 m³ to take away, as you mean to". */
 export const keptText = (net: number) => `${netText(net)}, as you mean to`

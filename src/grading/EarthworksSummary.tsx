@@ -45,7 +45,7 @@ export function EarthworksSummary({ d }: { d: Loaded }) {
   const cost = earthworksCost(est)
   if (!verdict && !cost) return null
   return (
-    <section className={`ew-summary${verdict && !verdict.ok ? ' attn' : ' ok'}`} aria-label="Earthworks in short">
+    <section className={`ew-summary${verdict && !verdict.ok ? ' attn' : ' ok'}`} aria-label="Cut and fill in short">
       {verdict && <p className="ew-verdict">{verdict.text}</p>}
       {cost && (
         <p className="ew-cost small">

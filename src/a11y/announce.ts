@@ -92,8 +92,8 @@ export function selectionName(plan: Plan, sel: Selection): string {
 export function selectionWords(plan: Plan | null, sel: Selection | null, extra: number, had: boolean): string {
   if (!sel || !plan) return had ? 'Nothing selected.' : ''
   if (extra > 0) return `${extra + 1} things selected. They move and delete together.`
-  // Painted ground has no card: its level and volumes are in Design › Ground › Levelling.
-  if (sel.type === 'grade') return `${selectionName(plan, sel)} selected. Delete takes it away; its level is in Design, Ground, Levelling.`
+  // Painted ground has no card: its level and volumes are in Design › Ground › Cut and fill.
+  if (sel.type === 'grade') return `${selectionName(plan, sel)} selected. Delete takes it away; its level is in Design, Ground, Cut and fill.`
   return `${selectionName(plan, sel)} selected. Its details are in the Selection panel.`
 }
 

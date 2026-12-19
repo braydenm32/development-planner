@@ -1,4 +1,4 @@
-// Earthworks folded into Design (R1): Design › Ground is Place, Levelling and Retaining walls, a part
+// Earthworks folded into Design (R1): Design › Ground is Place, Cut and fill and Retaining walls, a part
 // at a time, beside Design › Driveway; old links still land; and ⌘K finds earthworks by the words people
 // use for it (NU-16, FL-10), landing where the thing is (FL-11, FL-12).
 
@@ -17,11 +17,11 @@ import { sourceWords } from '../../checks/earthSources'
 const design = areaById('design')!
 
 describe('Design › Ground', () => {
-  it('is Place, Levelling and Retaining walls, with Driveway its own tab beside it', () => {
+  it('is Place, Cut and fill and Retaining walls, with Driveway its own tab beside it', () => {
     expect(areaById('earthworks' as never)).toBeUndefined()
     expect(TAB_PARTS['design/ground'].map(p => [p.id, p.label])).toEqual([
       ['place', 'Place'],
-      ['levelling', 'Levelling'],
+      ['levelling', 'Cut and fill'],
       ['retaining', 'Retaining walls'],
     ])
     const ids = design.tabs.map(t => t.id)
@@ -38,7 +38,7 @@ describe('Design › Ground', () => {
     for (const p of TAB_PARTS['design/ground']) for (const f of p.features) expect(tab.features, f).toContain(f)
     const where = (id: string) => features.find(f => f.id === id)!.where
     expect(where('placement-easting')).toBe('Site › More › Easting and northing of plan origin')
-    expect(where('earthworks-slab-bed')).toBe('Design › Ground › Levelling (Under the floor)')
+    expect(where('earthworks-slab-bed')).toBe('Design › Ground › Cut and fill (Under the floor)')
     expect(features.filter(f => /Earthworks › /.test(f.where)).map(f => f.id)).toEqual([])
   })
 
@@ -170,7 +170,7 @@ describe('⌘K lands where the thing is (FL-11)', () => {
   it('names the tab a canvas command opens, not “On the canvas”', () => {
     const where = (q: string, key: string) => search(index, q).find(r => r.key === key)?.where
     expect(where('suggested retaining walls', 'command:suggested-walls')).toBe('Design › Ground › Retaining walls')
-    expect(where('finished contours', 'command:finished-contours')).toBe('Design › Ground › Levelling')
+    expect(where('finished contours', 'command:finished-contours')).toBe('Design › Ground › Cut and fill')
   })
 })
 

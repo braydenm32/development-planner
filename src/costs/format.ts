@@ -277,7 +277,7 @@ export function atName(at: string): string {
   const a = areaById(area)
   // A More item is named for itself: "Design › Rooms & areas" for "design/more/rooms".
   const t = tab === 'more' ? a?.more.items.find(x => x.id === item) : a?.tabs.find(x => x.id === tab)
-  // A part of a combined tab is named too: "Design › Ground › Levelling".
+  // A part of a combined tab is named too: "Design › Ground › Cut and fill".
   const part = tab !== 'more' && item ? TAB_PARTS[`${area}/${tab}`]?.find(p => p.id === item) : undefined
   return a && t ? `${a.label} › ${t.label}${part ? ` › ${part.label}` : ''}` : at
 }

@@ -160,7 +160,7 @@ export function OfferCard({ o }: { o: OfferState }) {
 
 /**
  * A room just closed that stands on retaining walls on some sides: how the ground meets its other
- * sides. The answer is the house pad's edge choice (Design › Ground › Levelling), which changes it later.
+ * sides. The answer is the house pad's edge choice (Design › Ground › Cut and fill), which changes it later.
  */
 export function EdgesCard({ onDone }: { onDone?: () => void }) {
   const e = useFlow(s => s.edges)

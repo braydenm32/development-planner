@@ -35,8 +35,8 @@ describe('the earthworks verdict', () => {
   it('calls a little left over about balanced, and only earth kept on purpose as meant', () => {
     // Cut 200, fill 191 m³: within the tolerance (5% of the larger), with nothing ticked.
     const about = earthworksVerdict({ earth: earth({ cut: 200, fill: 191, net: 9, balance: 'balanced' }), retaining: null, batters: null })!
-    expect(about.text).toBe('Looks OK: about balanced, 9.0 m³ left over, no retaining wall over 600 mm, nothing past the boundary.')
-    expect(earthworksVerdict({ earth: earth({ cut: 191, fill: 200, net: -9, balance: 'balanced' }), retaining: null, batters: null })!.text).toMatch(/^Looks OK: about balanced, 9\.0 m³ short,/)
+    expect(about.text).toBe('Looks OK: about balanced, 9.0 m³ to take away, no retaining wall over 600 mm, nothing past the boundary.')
+    expect(earthworksVerdict({ earth: earth({ cut: 191, fill: 200, net: -9, balance: 'balanced' }), retaining: null, batters: null })!.text).toMatch(/^Looks OK: about balanced, 9\.0 m³ to bring in,/)
     // "I mean to take earth away" ticked: out of balance on purpose.
     const meant = earthworksVerdict({ earth: earth({ cut: 236.7, fill: 200, net: 36.7, balance: 'away' }), retaining: null, batters: null })!
     expect(meant.text).toBe('Looks OK: 36.7 m³ to take away, as you meant, no retaining wall over 600 mm, nothing past the boundary.')

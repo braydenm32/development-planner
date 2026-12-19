@@ -1,4 +1,4 @@
-// Design › Ground › Levelling while a change's earthworks are still being worked out: the numbers
+// Design › Ground › Cut and fill while a change's earthworks are still being worked out: the numbers
 // stay with the plan the earthworks on show belong to, marked as updating, and the fields show
 // the plan as it is now. The example project.
 
@@ -35,7 +35,7 @@ function panel(open: Plan, holding: Plan | null): string {
   return renderToStaticMarkup(<CutFillPanel plan={open} survey={survey} terrain={terrain} earth={earth} />)
 }
 
-describe('Levelling while new earthworks are on their way', () => {
+describe('Cut and fill while new earthworks are on their way', () => {
   afterAll(() => Object.assign(useHeld.getInitialState(), { plan: null }))
 
   it('keeps the numbers with the plan the earthworks belong to, marked as updating', () => {

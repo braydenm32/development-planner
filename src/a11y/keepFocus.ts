@@ -1,5 +1,5 @@
 // Focus stays on the control just used. A change made in a panel (Cut slope in Design › Ground ›
-// Levelling, a pad's Edges, a box committed) can redraw the panel round the control, and a control
+// Cut and fill, a pad's Edges, a box committed) can redraw the panel round the control, and a control
 // that is taken off the page and put back as a new one leaves focus on the page itself: the next
 // key typed is then a plan shortcut (L for Measure, W for Wall). Here, when that happens, focus goes
 // to the same control in its new place: the same panel, the same kind, the same name, the same one

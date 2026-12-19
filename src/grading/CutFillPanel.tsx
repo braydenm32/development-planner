@@ -1,4 +1,4 @@
-// Design › Ground › Levelling (was Cut & fill): every levelled thing with its own cut and fill and its
+// Design › Ground › Cut and fill (was Cut & fill): every levelled thing with its own cut and fill and its
 // edge choice (Slope, Walls, Walls where needed), the totals and whether they balance at the foot,
 // the cut and fill slopes right under them, then a pointer to Balance (in Place, with the floor
 // level), the boundary notice (only what the checks count), Under the floor, pools and tanks, and
@@ -19,7 +19,7 @@ import { showToast } from '../safety/store'
 import { askBalance } from './balanceAsk'
 import { BrushSection } from './GradingPanel'
 import { BoundaryNotice, GroundThings, HouseEarthNotice } from './GroundThings'
-import { UnderTheFloor } from './UnderTheFloor'
+import { UnderFloorResult } from './UnderTheFloor'
 import { PoolsAndTanks } from './PoolsAndTanks'
 import { LandscapeList } from '../landscape/LandscapePanel'
 import { BATTER_CHOICES, batterChoiceLabel, batterLabel, fillBatterChoices, fillTooSteep, useSuggestions } from './words'
@@ -77,7 +77,7 @@ export function CutFillPanel({ plan: live, survey, terrain, earth }: Props) {
           <SlopeFields plan={live} />
         </>
       )}
-      <UnderTheFloor plan={live} />
+      <UnderFloorResult plan={live} />
       <PoolsAndTanks plan={plan} earth={earth} />
       <Fold id="brush" title="Grading brush" open={brushOn || (live.grading?.areas.length ?? 0) > 0}>
         <BrushSection plan={live} earth={earth} />
@@ -171,7 +171,7 @@ function HowItWorks() {
         ground stands on a level base of its own.
       </p>
       <p className="muted small">
-        Volumes are in the ground; dug soil bulks up by about {Math.round((BULKING - 1) * 100)}% once it is loose, so the earth to take away is shown, and priced in Costs, at
+        Volumes are in the ground; dug soil bulks up by about {Math.round((BULKING - 1) * 100)}% once it is loose, so the earth to take away is shown, and priced in Review › Costs, at
         its loose volume too, in truckloads of 10 m³. The topsoil is stripped off the ground the works disturb first (100 mm unless you set it), kept on site to spread back or carted away. Retaining walls stop the batters, so the ground behind them stays as it is,
         unless a wall is given a level for that side; then it’s levelled beside the wall and battered back.
       </p>

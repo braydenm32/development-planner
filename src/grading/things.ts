@@ -1,7 +1,7 @@
 // Every levelled thing in the earthworks, with its own share of the cut and fill: the house pad
 // of each level on the ground, the dig under a floor on piers, each concrete slab, each driveway,
 // each painted area, each pool or tank and a pool's level paving, and the level ground beside
-// retaining walls. What Design › Ground › Levelling lists, each with its edge choice
+// retaining walls. What Design › Ground › Cut and fill lists, each with its edge choice
 // (src/plan/edges.ts), and what the Driveway tab says of its own cut and fill.
 //
 // Each node of the ground is counted once, for the thing that sets the finished ground there (its

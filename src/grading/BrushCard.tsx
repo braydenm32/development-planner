@@ -1,5 +1,5 @@
 // The grading brush's card beside the rail while it's in hand (TI-22), like the other tools' cards:
-// Cut, Fill or the eraser, the level, the size, and Done. Levelling's fold keeps the painted list.
+// Cut, Fill or the eraser, the level, the size, and Done. Cut and fill's fold keeps the painted list.
 
 import { usePlan } from '../plan/store'
 import { BrushControls } from './GradingPanel'

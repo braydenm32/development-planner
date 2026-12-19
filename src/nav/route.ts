@@ -89,16 +89,18 @@ const movedArea = (id?: string) => (id && Object.hasOwn(MOVED_AREAS, id) ? MOVED
 /** More items that moved, by their old `area/more/item`, to the `area/tab/item` they are at now. */
 const MOVED_ITEMS: Record<string, [AreaId, string, string?]> = {
   'earthworks/more/origin': ['site', MORE, 'origin'],
-  'earthworks/more/earthworks-margin': ['design', 'ground', 'under-floor'],
-  'earthworks/more/slab-bed': ['design', 'ground', 'under-floor'],
-  'earthworks/more/subfloor-gap': ['design', 'ground', 'under-floor'],
+  'earthworks/more/earthworks-margin': ['design', 'floors', 'under-floor'],
+  'earthworks/more/slab-bed': ['design', 'floors', 'under-floor'],
+  'earthworks/more/subfloor-gap': ['design', 'floors', 'under-floor'],
   'earthworks/more/retaining-offer': ['design', 'ground', 'retaining'],
   'costs/more/cost-rates': ['review', MORE, 'cost-rates'],
   'costs/more/cost-about': ['review', MORE, 'cost-about'],
-  // A fold of Design › Ground › Levelling, by its old address.
+  // A fold of Design › Ground › Cut and fill, by its old address.
   'earthworks/ground/brush': ['design', 'ground', 'brush'],
-  'earthworks/ground/under-floor': ['design', 'ground', 'under-floor'],
+  'earthworks/ground/under-floor': ['design', 'floors', 'under-floor'],
   'earthworks/ground/how': ['design', 'ground', 'how'],
+  // What is dug under each floor went to Design › Levels, under each level's Floor type.
+  'design/ground/under-floor': ['design', 'floors', 'under-floor'],
 }
 
 /**
@@ -164,7 +166,7 @@ export function parseHash(hash: string): Route | null {
   if (level) route.level = level
   if (sel) route.sel = sel
   if (tab === MORE && parts[2] && area.more.items.some(i => i.id === parts[2])) route.item = parts[2]
-  // A fold in a tab's panel (Design › Ground › Levelling › Under the floor) opens from a link too (FL-11).
+  // A fold in a tab's panel (Design › Ground › Cut and fill › Under the floor) opens from a link too (FL-11).
   if (tab !== MORE && parts[2] && TAB_FOLDS[`${area.id}/${tab}`]?.includes(parts[2])) route.item = parts[2]
   return route
 }

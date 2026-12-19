@@ -1,5 +1,5 @@
 // Where a plan tool lives on Design's ground tabs (FL-15, TI-19). Each tool on the ground's rail opens
-// the part whose panel goes with it, as the grading brush opens Levelling: Move house opens Place (its
+// the part whose panel goes with it, as the grading brush opens Cut and fill: Move house opens Place (its
 // distances to the boundary), Retaining wall opens Retaining walls and Driveway opens the Driveway tab.
 // The house's drawing tools aren't on that rail: their keys, pressed there, go to Design › Plan with the
 // tool in hand and say so, as B goes the other way.

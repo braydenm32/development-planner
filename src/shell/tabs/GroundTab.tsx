@@ -1,5 +1,5 @@
 // Design › Ground (R1): what was the Earthworks area, one part at a time: Place (where the house
-// sits and how high), Levelling (the cut and fill, was Earthworks' Ground tab) and Retaining walls
+// sits and how high), Cut and fill (the cut and fill, was Earthworks' Ground tab) and Retaining walls
 // (was Earthworks' Walls tab). Design › Interior is Furniture and Finishes the same way.
 
 import { navigate, useRouter } from '../../nav/router'

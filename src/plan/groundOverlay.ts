@@ -424,7 +424,7 @@ export function nearRings(s: NearShapes, dists: number[], cell = 1): Vec2[][][] 
 // Where the earth is actually moved: the finished ground against the natural ground.
 //
 // "Ground vs this floor" above is about the floor level, over the whole block, and reads as
-// cut far past the batters. On Design › Ground › Levelling the tint is instead the difference the
+// cut far past the batters. On Design › Ground › Cut and fill the tint is instead the difference the
 // works make, so it stops where the batters meet the ground.
 
 /** Ground changed by less than this (m) is left untouched in the tint, so rounding doesn't show as works. */

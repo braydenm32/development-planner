@@ -215,7 +215,7 @@ export function answerEdges(choice: EdgeChoice) {
   })
 }
 
-/** "Decide later": the usual slopes stay, and it isn't asked again this visit. Ground › Levelling changes it any time. */
+/** "Decide later": the usual slopes stay, and it isn't asked again this visit. Ground › Cut and fill changes it any time. */
 export function putOffEdges() {
   const e = get().edges
   if (!e) return

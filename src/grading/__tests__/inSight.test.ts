@@ -36,7 +36,7 @@ describe('a card with its own buttons', () => {
 })
 
 describe('where things are', () => {
-  it('puts Cut slope and Fill slope just under the edge choices, ahead of the rest of Levelling', () => {
+  it('puts Cut slope and Fill slope just under the edge choices, ahead of the rest of Cut and fill', () => {
     const src = read('grading/CutFillPanel.tsx')
     const [things, slopes, landscape, under] = order(src, ['<GroundThings', '<SlopeFields', '<LandscapeList', '<UnderTheFloor'])
     expect(things).toBeGreaterThan(0)

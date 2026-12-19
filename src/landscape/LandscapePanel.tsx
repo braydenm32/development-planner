@@ -1,6 +1,6 @@
 // Landscaping's cards: the tool card's settings for the next path, steps, bed or fence; the
 // inspector's card for the one picked (its settings, what it does on the ground and its own cut and
-// fill); and the list in Design › Ground › Levelling with each piece's volumes.
+// fill); and the list in Design › Ground › Cut and fill with each piece's volumes.
 
 import { Num, Select, TextField } from '../components/fields'
 import type { Survey } from '../lib/survey'
@@ -106,7 +106,7 @@ function VolumeLine({ v, soil }: { v: Volumes; soil?: boolean }) {
     <p className="small land-volumes" aria-label="Its own cut and fill">
       <span>Cut {m3(v.cut)} m³</span>
       {soil ? <span>Soil {m3(v.soil)} m³</span> : <span>Fill {m3(v.fill)} m³</span>}
-      <span className="muted">in Design › Ground › Levelling and Review › Estimate</span>
+      <span className="muted">in Design › Ground › Cut and fill and Review › Estimate</span>
     </p>
   )
 }
@@ -314,7 +314,7 @@ function FenceFields({ f }: { f: Extract<LandFacts, { kind: 'fence' }> }) {
 }
 
 // ---------------------------------------------------------------------------
-// Design › Ground › Levelling's list
+// Design › Ground › Cut and fill's list
 
 /** Each piece of landscaping with its own cut and fill, a button that picks it, and the landscaping's totals. */
 export function LandscapeList({ plan, survey, terrain, earth, inTotals = true }: { plan: Plan; survey: Survey; terrain: Terrain; earth: Earth | null; inTotals?: boolean }) {

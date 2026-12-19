@@ -76,11 +76,11 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 'earthworks',
-    title: 'Earthworks and retaining walls',
+    title: 'Cut and fill and retaining walls',
     picture: 'earthworks',
     steps: [
       'Design › Ground › Place moves the house on the block and sets how high it sits: the floor level (FFL) of its lowest level. When the digging and filling are out of balance, Balance cut and fill moves the floor to even them up.',
-      'Design › Ground › Levelling shows the digging (cut) and filling the house and slabs need, and the slopes (batters) at their edges. Press B for the grading brush to level more of the yard.',
+      'Design › Ground › Cut and fill shows the digging (cut) and filling the house and slabs need, and the slopes (batters) at their edges. Press B for the grading brush to level more of the yard.',
       'Design › Ground › Retaining walls lists every retaining wall, drawn and suggested. To draw one, press T, click each corner, double-click to finish, then click the side the earth is on. It holds the ground back so the batters don’t run to the boundary.',
       'Design › Driveway: press A to draw the driveway, from the garage to the street, and see how steep it is and whether a car gets in.',
     ],

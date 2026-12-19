@@ -434,7 +434,7 @@ export function Inspector({ d, readOnly = false, wide = false, elsewhere }: { d:
   const newWall = useRetaining(s => s.newWall)
   const pieces = useRetaining(s => s.run.length)
   const feature = useSelectedFeature()
-  // Painted ground has no card yet: it's picked on the plan and in Levelling's list, and Delete takes it away.
+  // Painted ground has no card yet: it's picked on the plan and in Cut and fill's list, and Delete takes it away.
   const onPlan = !!selection && selection.type !== 'grade' && !!findSelection(d.plan, selection.id)
   const shown = onPlan || (!selection && !!feature)
   useFocusBackToPlan(shown)

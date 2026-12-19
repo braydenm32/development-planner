@@ -29,14 +29,14 @@ export const useBrush = create<BrushUi>(() => ({ on: false, mode: 'cut', rl: nul
 /** The level to start from: the house pad's, to the 10 mm. */
 const startLevel = (plan: Plan | null) => (plan ? Math.round(housePadRL(plan) * 100) / 100 : null)
 
-/** Design › Ground › Levelling (was Earthworks' Ground tab, and before that Cut & fill; old routes are mapped in ../nav/route.ts). */
+/** Design › Ground › Cut and fill (was Earthworks' Ground tab, and before that Cut & fill; old routes are mapped in ../nav/route.ts). */
 export const isGroundTab = (part: string | undefined) => part === 'levelling'
 /** Design › Ground › Retaining walls (was Earthworks' Walls tab). */
 export const isWallsTab = (part: string | undefined) => part === 'retaining'
-/** Whether Design › Ground › Levelling is open. */
+/** Whether Design › Ground › Cut and fill is open. */
 export const onCutFill = (r: ReturnType<typeof useRouter.getState>['route']) => onGround(r, 'levelling')
 
-/** Pick up the brush: from the panel, the B key or search. Opens Design › Ground › Levelling on the plan, where the brush lives. */
+/** Pick up the brush: from the panel, the B key or search. Opens Design › Ground › Cut and fill on the plan, where the brush lives. */
 export function beginBrush(mode?: BrushMode) {
   const r = useRouter.getState().route
   if (!onCutFill(r) || (r.kind === 'app' && r.view !== 'plan')) navigate({ ...groundRoute(r, 'levelling'), view: 'plan' })
