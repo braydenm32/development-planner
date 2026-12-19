@@ -7,11 +7,21 @@ import { useId, useLayoutEffect, useRef } from 'react'
 import { useModal } from '../nav/useModal'
 import { openExample } from '../example/open'
 import { Icon } from '../nav/icons'
-import { startFromHouse } from '../starters/flow'
-import { StarterCards } from '../starters/StarterCards'
+import { MORE } from '../nav/menu'
+import { NEW_PROJECT, tabRoute } from '../nav/route'
+import { navigate, useRouter } from '../nav/router'
+import { projectsNow } from '../projects/session'
 import { termTitle, TERMS } from './glossary'
 import { SECTIONS, WORDS_ID, type Picture } from './sections'
 import { closeGuide, useGuide } from './store'
+
+/** To the starter houses: Design › More with a project open, else the start screen, which shows them too. */
+function seeStarters() {
+  closeGuide()
+  const open = !!projectsNow().opened?.survey
+  if (open) navigate(tabRoute(useRouter.getState().route, 'design', MORE), { focus: 'starter-houses' })
+  else navigate(NEW_PROJECT)
+}
 
 export function GuideSheet({ example }: { example: boolean }) {
   const id = useId()
@@ -75,14 +85,14 @@ export function GuideSheet({ example }: { example: boolean }) {
               <span className="cl-muted">A finished made-up house to look round and change. Your own projects aren’t touched.</span>
             </p>
           )}
-          <StarterCards
-            title="Start from a house"
-            note="A made-up starter plan put on your block (or a sketch block, before there is one), ready to move, turn and change."
-            onPick={id => {
-              closeGuide()
-              void startFromHouse(id)
-            }}
-          />
+          {/* The starter houses have their homes (the start screen, Design › More): a link there, not the cards again (SITE-7). */}
+          <p className="guide-try">
+            <button className="cl-btn" onClick={seeStarters}>
+              <Icon name="plan" size={16} />
+              See the starter houses
+            </button>
+            <span className="cl-muted">Seven made-up starter plans to put on your block (or a sketch block, before there is one), ready to move, turn and change.</span>
+          </p>
           {SECTIONS.map((s, i) => (
             <section key={s.id} id={`guide-${s.id}`} className="guide-section">
               <h3>

@@ -29,7 +29,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
   {
     id: 'outline',
     title: 'The outline',
-    says: 'Draw the outside walls: click each corner and click the first one again to close it. Or start from a ready-made house and change it.',
+    says: 'Draw the outside walls: click each corner and click the first one again to close it. Or start from a ready-made house, fit a builder’s plan to the block, or trace over a picture of a plan.',
     at: { area: 'design', tab: 'plan', view: 'plan' },
     done: plan => plan.rooms.length > 0 && houseWalls(plan.walls).length >= 3,
   },

@@ -35,6 +35,13 @@ function StepAction({ step }: { step: GuideStep }) {
         <button type="button" className="secondary" onClick={() => navigate(tabRoute(useRouter.getState().route, 'design', 'more'), { focus: 'starter-houses' })}>
           Start from a house
         </button>
+        {/* A builder's plan or a picture of one: the other ways in (SITE-7), at their homes in Design › More. */}
+        <button type="button" className="link" onClick={() => navigate(tabRoute(useRouter.getState().route, 'design', 'more'), { focus: 'fit-plan' })}>
+          Fit a builder’s plan
+        </button>
+        <button type="button" className="link" onClick={() => navigate(tabRoute(useRouter.getState().route, 'design', 'more'), { focus: 'trace-plan' })}>
+          Trace a plan picture
+        </button>
       </div>
     )
   if (step.id === 'levels' && !blankPlan(plan))
