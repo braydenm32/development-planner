@@ -79,6 +79,28 @@ const SHOWN_AS: Record<string, string> = {
   'summary-strip': 'Key numbers',
 }
 
+/**
+ * Downloads that are a command and a feature row both (SHARE-12): search shows the command once,
+ * and finds it by the feature's words too.
+ */
+const COMMAND_FEATURES: Record<string, readonly string[]> = {
+  'cmd-pdf': ['download-pdf'],
+  'cmd-da-pack': ['da-pack-pdf'],
+  'cmd-dxf': ['download-dxf'],
+  'cmd-schedule': ['download-schedule-csv'],
+  'cmd-model': ['download-3d-model-glb'],
+  'cmd-model-obj': ['download-3d-model-obj'],
+  'cmd-3mf': ['download-3mf'],
+  'cmd-stl': ['download-stls'],
+  'save-project': ['download-project-file'],
+  'export-plan': ['plan-export'],
+  'new-plan': ['plan-new'],
+}
+const SHOWN_BY_COMMAND = new Set(Object.values(COMMAND_FEATURES).flat())
+
+/** The command search shows in place of a feature's own row (SHARE-12), if there is one. */
+export const commandFor = (featureId: string): string | undefined => (SHOWN_BY_COMMAND.has(featureId) ? Object.keys(COMMAND_FEATURES).find(k => COMMAND_FEATURES[k].includes(featureId)) : undefined)
+
 /** A place as search shows it: a home by its on-screen name. */
 const shownPlace = (place: Place): string => (place.kind === 'home' ? (SHOWN_AS[place.home.id] ?? place.home.label) : placeName(place))
 
@@ -104,7 +126,7 @@ export function buildIndex(features: Feature[]): SearchItem[] {
       action: entry.action,
       run: entry.run,
       shortcut: entry.shortcut,
-      tiers: [words(entry.label), words([...(entry.keywords ?? []), ...moreWords(entry)].join(' ')), words(entry.features.map(f => names.get(f) ?? '').join(' '))],
+      tiers: [words(entry.label), words([...(entry.keywords ?? []), ...moreWords(entry)].join(' ')), words([...entry.features, ...(COMMAND_FEATURES[entry.id] ?? [])].map(f => names.get(f) ?? '').join(' '))],
     })
   }
   // The parts of Design's combined tabs (Ground's Retaining walls, Interior's Finishes…) are places too:
@@ -131,7 +153,7 @@ export function buildIndex(features: Feature[]): SearchItem[] {
     const home = homeOf(f.id)
     // Rows that only record how something is built (a debounce, a toast's timing) aren't
     // something to look for; their home still finds them by their words.
-    if (!home || specOnly(f.name)) continue
+    if (!home || specOnly(f.name) || SHOWN_BY_COMMAND.has(f.id)) continue
     const at = commandAt(home.entry, home.place) ?? (home.place.kind === 'home' && home.place.item ? `${shownPlace(home.place)} › ${home.place.item.label}` : shownPlace(home.place))
     out.push({
       key: `feature:${f.id}`,

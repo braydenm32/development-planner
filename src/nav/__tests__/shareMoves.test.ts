@@ -125,3 +125,37 @@ describe('Share › Send and comments (SHARE-10, SHARE-1)', () => {
     expect(index.find(i => i.key === 'command:save-project')!.where).toBe('Share › Send and comments')
   })
 })
+
+describe('file words and the Export tab (SHARE-2, SHARE-4, SHARE-11, SHARE-12, SHARE-14, SHARE-16)', () => {
+  it('says Download for every file out, and finds the old verbs', () => {
+    const commands = HOMES.find(h => h.id === 'commands')!.items
+    const files = commands.filter(i => i.icon === 'download')
+    expect(files.length).toBeGreaterThan(8)
+    for (const i of files) expect(i.label, i.id).toMatch(/^Download /)
+    expect(search(index, 'save the 3d model')[0].action).toBe('download-glb')
+    expect(search(index, 'export the house plan only')[0].action).toBe('export-plan')
+  })
+
+  it('shows each download once', () => {
+    for (const q of ['download', 'stl', 'save']) {
+      const labels = search(index, q).map(r => r.label)
+      for (const dup of ['Download 3MF', 'Download STLs', 'Download project file', 'Download the door and window schedule']) expect(labels, `${q}: ${dup}`).not.toContain(dup)
+    }
+  })
+
+  it('puts the schedule first and folds the format list and the desktop folders', () => {
+    const tab = readFileSync('src/export/ExportTab.tsx', 'utf8')
+    const at = (s: string) => tab.indexOf(s)
+    expect(at('<h3>Door and window schedule</h3>')).toBeLessThan(at('<h3>DXF for your surveyor or engineer</h3>'))
+    expect(at('<h3>DXF for your surveyor or engineer</h3>')).toBeLessThan(at('<h3>3D model</h3>'))
+    expect(at('<h3>3D model</h3>')).toBeLessThan(at('<h3>Pictures</h3>'))
+    expect(at('model-formats')).toBeGreaterThan(at('<summary>What’s in it</summary>'))
+    expect(tab).toContain('For a 3D printer use Share › 3D print.')
+    expect(tab).toContain('<DesktopFolders folded />')
+  })
+
+  it('names the Share tabs as they are', () => {
+    expect(features.find(f => f.id === 'mode-print-share')!.name).toBe('Share area: Plans (PDF), DA pack, Export, Send and comments, and 3D print')
+    expect(areaById('share')!.tabs.find(t => t.id === 'send')!.offlineSubtitle).toMatch(/View-only links need the online version/)
+  })
+})

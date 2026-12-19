@@ -11,7 +11,7 @@ import features from '../features.json'
 import { allPlaces, areaById, AREAS, HOMES, homeOf, MORE, TAB_FOLDS, TAB_PARTS, tabIds, type Entry } from '../menu'
 import { navigate, startRouter, useRouter } from '../router'
 import { areaRoute, canvasOf, carriesSelection, defaultRoute, everyRoute, formatHash, PAGE_IDS, pageOf, pageRoute, parseHash, PROJECTS, resumeRoute, tabRoute, unknownHash, type AppRoute, type Route } from '../route'
-import { buildIndex, featureLabel, projectItems, search, specOnly, stem, thingItems, withoutCloud, type SearchItem } from '../search'
+import { buildIndex, commandFor, featureLabel, projectItems, search, specOnly, stem, thingItems, withoutCloud, type SearchItem } from '../search'
 import { LEADS, MORE_WORDS, NOT_HERE } from '../searchWords'
 
 const places = allPlaces()
@@ -790,7 +790,9 @@ describe('⌘K search', () => {
 
   it("finds every feature by its name, among the results it shows", () => {
     // A row that only records a timing is left out; its name still finds its home.
-    const missed = features.filter(f => !search(index, f.name).some(r => (specOnly(f.name) ? r.entry.features.includes(f.id) : r.featureId === f.id))).map(f => f.id)
+    // A download that is a command too shows as the command once (SHARE-12).
+    const found = (f: (typeof features)[number], r: SearchItem) => (commandFor(f.id) ? r.key === `command:${commandFor(f.id)}` : specOnly(f.name) ? r.entry.features.includes(f.id) : r.featureId === f.id)
+    const missed = features.filter(f => !search(index, f.name).some(r => found(f, r))).map(f => f.id)
     expect(missed).toEqual([])
   })
 
@@ -829,6 +831,11 @@ describe('⌘K search', () => {
   it('leads every feature to its home', () => {
     for (const f of features) {
       if (specOnly(f.name)) continue
+      // Shown by its command, which goes to the same place (SHARE-12).
+      if (commandFor(f.id)) {
+        expect(index.some(i => i.key === `command:${commandFor(f.id)}`), f.id).toBe(true)
+        continue
+      }
       const item = index.find(i => i.featureId === f.id)!
       expect(item.entry.features, f.id).toContain(f.id)
     }
