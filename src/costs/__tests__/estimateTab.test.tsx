@@ -117,6 +117,15 @@ describe('Review › Costs', () => {
 })
 
 describe('rates within reach', () => {
+  // REVIEW-16: the margin and the contingency are typed over on the total's own rows; Rates and About the estimate are folds at the foot, folded.
+  it('has the margin and contingency to type in on their rows, and Rates and About the estimate folded at the foot', () => {
+    const html = renderToStaticMarkup(<EstimateTab />)
+    expect(html).toContain('aria-label="Builder’s margin, percent"')
+    expect(html).toContain('aria-label="Contingency, percent"')
+    expect(html).toMatch(/id="costs-cost-rates"[^>]*><button class="ce-gh" aria-expanded="false"/)
+    expect(html).toMatch(/id="costs-cost-about"[^>]*><button class="ce-gh" aria-expanded="false"/)
+  })
+
   it('has Change rates on the estimate itself, and each line’s rate opens that rate', () => {
     setCosts({ open: ['site', 'openings'] })
     const html = renderToStaticMarkup(<EstimateTab />)
