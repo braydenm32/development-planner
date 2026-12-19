@@ -148,6 +148,18 @@ body:has(.app-shell.phone) .drive-chip {
   margin-top: 4px;
 }
 
+/* One line for the driveway checks, the rows folded beneath it (GROUND-7). */
+.drive-verdict {
+  margin: 8px 0 4px;
+}
+.drive-verdict.fix {
+  font-weight: 600;
+  color: var(--bad, #b42318);
+}
+.drive-verdict.confirm {
+  font-weight: 600;
+}
+
 .drive-state {
   display: grid;
   gap: 4px;
