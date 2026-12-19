@@ -94,11 +94,11 @@ describe('the versions of the design (SHELL-7)', () => {
 describe('Design › More, sorted under small headings (SHELL-3, DRAW-3, DRAW-8, DRAW-9)', () => {
   const more = areaById('design')!.more.items
 
-  it('starts with the four ways to start a plan, then the lists, then the settings', () => {
+  it('starts with the four ways to start a plan, then the lists, then the tools', () => {
     expect(more.filter(i => i.heading).map(i => [i.heading, i.id])).toEqual([
       ['Start a plan', 'starter-houses'],
       ['Lists', 'rooms'],
-      ['Settings', 'flip-plan'],
+      ['Tools', 'flip-plan'],
     ])
     expect(more.slice(0, 4).map(i => i.label)).toEqual(['Start from a house', 'Fit a builder’s plan', 'Trace a plan picture', 'House plan file'])
     expect(more.slice(4, 6).map(i => i.label)).toEqual(['Room sizes & floor area', 'Walls, doors, windows & stairs'])

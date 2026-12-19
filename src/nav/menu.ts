@@ -746,7 +746,7 @@ export const AREAS: Area[] = [
           features: ['wall-list', 'opening-list', 'stair-list', 'add-wall-typed', 'add-opening-typed'],
         },
           {
-          heading: 'Settings',
+          heading: 'Tools',
           id: 'flip-plan',
           label: 'Flip the plan',
           icon: 'rotate',
