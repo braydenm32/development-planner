@@ -618,7 +618,7 @@ describe('checks that agree with themselves', () => {
     expect(s.note).toContain('1 in 4')
   })
 
-  it('a tree’s share of its zone is the same in Site › Features and in Checks, and so is minor or major', () => {
+  it('a tree’s share of its zone is the same in Site › Existing features and in Checks, and so is minor or major', () => {
     const slab = { id: 'slab', level: L0, name: 'Patio', kind: 'slab' as const, pts: [[10, 6], [13, 6], [13, 10], [10, 10]] as P2[] }
     const plan = house({ frontEdge: 0 }, { areas: [slab] })
     const spots: P2[] = [
@@ -678,7 +678,7 @@ describe('checks that agree with themselves', () => {
     expect(new Set(titles).size).toBe(titles.length)
     for (const t of titles) expect(t).not.toMatch(/Tree Planted tree/i)
     expect(treeTitles(trees)).toEqual(titles)
-    // Site › Features names them the same way.
+    // Site › Existing features names them the same way.
     const { survey } = run(house(), [])
     const near = (x: number, y: number, label: string): SiteFeature => ({ id: `${x}-${y}`, type: 'tree', geom: { kind: 'point', at: [x, y] }, source: 'trace', label, trunk: 0.5 })
     const ws = siteWarnings(house(), [near(9, 15, 'Planted tree'), near(3, 15, 'Planted tree'), near(15, 15, 'T7')], survey.origin, null, survey.boundary)

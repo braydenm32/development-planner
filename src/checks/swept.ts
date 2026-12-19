@@ -56,7 +56,7 @@ export function sweptChecks(s: SweptPath, suffix = '', battleAxe = false): Check
       value,
       limit: LIMIT,
       note: [
-        hit && hit.kind === 'tree' ? 'Move the drive, or mark the tree for removal (Site › Features).' : null,
+        hit && hit.kind === 'tree' ? 'Move the drive, or mark the tree for removal (Site › Existing features).' : null,
         hit?.implied
           ? 'That wall isn’t drawn, but the earthworks need it there: where the levelled ground stops in a vertical edge, someone has to build a wall. Change the levels or the edge so it isn’t needed, or move the drive.'
           : hit && hit.kind !== 'tree'

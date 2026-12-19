@@ -80,7 +80,7 @@ describe('Review › Checks', () => {
     expect(html.split('Which side is the street?').length - 1).toBeLessThanOrEqual(1)
   })
 
-  it('a removable tree’s row has the one toggle, worded as Site › Features words it', () => {
+  it('a removable tree’s row has the one toggle, worded as Site › Existing features words it', () => {
     const r = { id: 'tree:t', title: 'Tree T1', status: 'pending' as const, value: 'To remove (needs approval)', tree: 't', removable: true, source: { clause: 'x', confidence: 'read' as const, asAt: 'y' } }
     const html = renderToStaticMarkup(<CheckRow r={r} />)
     expect(html).toContain(TREE_REMOVAL_LABEL)

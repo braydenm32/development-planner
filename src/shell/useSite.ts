@@ -27,7 +27,7 @@ export function pickTool(tool: Tool) {
   showPlan()
 }
 
-/** The plan is the canvas showing now (Site › Features shows it too, with no tool rail). */
+/** The plan is the canvas showing now (Site › Existing features shows it too, with no tool rail). */
 export function planShowing(): boolean {
   const r = useRouter.getState().route
   return r.kind === 'app' && canvasOf(r) === 'plan'
@@ -59,10 +59,19 @@ export function selectOnPlan(level: string, sel: Selection) {
   showPlan()
 }
 
+/** Said on a tab with a canvas of its own (Share › 3D print), where the 2D/3D switch is greyed. */
+export const OWN_VIEW = 'The print preview has its own view'
+
+/** The tab open now has a canvas of its own (Share › 3D print's preview). */
+export function ownCanvas(): boolean {
+  const r = useRouter.getState().route
+  return r.kind === 'app' && !!tabOf(areaById(r.area)!, r.tab)?.canvas
+}
+
 /** Show the plan or the 3D view. A tab with a canvas of its own (3D print) gives way to its area's first tab. */
 export function switchView(view: CanvasView) {
   const r = useRouter.getState().route
-  if (r.kind !== 'app') return navigate({ kind: 'app', area: view === 'plan' ? 'design' : 'site', tab: view === 'plan' ? 'plan' : '3d', view })
+  if (r.kind !== 'app') return navigate({ kind: 'app', area: view === 'plan' ? 'design' : 'site', tab: view === 'plan' ? 'plan' : 'block', view })
   const area = areaById(r.area)!
   if (tabOf(area, r.tab)?.canvas) navigate({ ...r, tab: area.defaultTab, view })
   else if (r.view !== view) navigate({ ...r, view }, { replace: true })

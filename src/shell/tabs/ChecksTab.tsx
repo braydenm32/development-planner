@@ -184,11 +184,11 @@ function Checks({ d }: { d: Loaded }) {
             <li key={t}>{t}</li>
           ))}
         </ul>
-        {c.measures.trees.length === 0 && <p className="muted small explain">Trees and their protection zones join the checks once they’re added under Site › Features, with a trunk size.</p>}
-        <p className="muted small explain">Works on an easement join the checks once the easement is drawn under Site › Features.</p>
+        {c.measures.trees.length === 0 && <p className="muted small explain">Trees and their protection zones join the checks once they’re added under Site › Existing features, with a trunk size.</p>}
+        <p className="muted small explain">Works on an easement join the checks once the easement is drawn under Site › Existing features.</p>
         {unsized > 0 && (
           <p className="muted small">
-            {unsized} tree{unsized > 1 ? 's have' : ' has'} no trunk size, so no protection zone to check. Add it under Site › Features.
+            {unsized} tree{unsized > 1 ? 's have' : ' has'} no trunk size, so no protection zone to check. Add it under Site › Existing features.
           </p>
         )}
       </details>

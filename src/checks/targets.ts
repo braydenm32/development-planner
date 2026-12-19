@@ -155,7 +155,7 @@ export interface FixLink {
   where: string
   /** What the row is about, picked on the plan once there: a retaining wall, a driveway. */
   sel?: string
-  /** A site feature (a tree) to pick in Site › Features. */
+  /** A site feature (a tree) to pick in Site › Existing features. */
   feature?: string
   /** A thing to pick on the plan when it's there (a stair, a door, a wall), on its level, framed. */
   pick?: { level: string; sel: { type: 'stair' | 'opening' | 'wall'; id: string }; frame: Vec2[] }
@@ -200,7 +200,7 @@ function placeOf(r: CheckResult): FixLink | null {
     case 'earth':
       return go('design', 'ground', 'Design › Ground › Cut and fill', 'levelling')
     case 'trees':
-      return go('site', 'features', 'Site › Features')
+      return go('site', 'features', 'Site › Existing features')
     case 'sun':
       return go('site', 'sun', 'Site › Sun')
     case 'driveway':

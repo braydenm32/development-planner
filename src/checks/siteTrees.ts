@@ -1,5 +1,5 @@
-// The adapter between the site features' trees (Site › Features) and the checks: one tree
-// list in the app. The remove flag is the same one Site › Features sets ("Plan: Remove"),
+// The adapter between the site features' trees (Site › Existing features) and the checks: one tree
+// list in the app. The remove flag is the same one Site › Existing features sets ("Plan: Remove"),
 // written back through the site store so Undo there covers it.
 
 import { useMemo } from 'react'

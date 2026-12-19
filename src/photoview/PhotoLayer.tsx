@@ -22,7 +22,7 @@ import { addPhotoFile, PHOTO_ACCEPT } from './load'
 import { addedWords } from './words'
 import { clampFov, FOV_MAX, FOV_MIN, wrap180, wrap360, type PhotoView } from './model'
 import { sunTimeOf } from './facts'
-import { leavePhotoView, openPhotoView, removePhoto, updatePhoto, usePhotoView, type ShowOver } from './store'
+import { leavePhotoView, removePhoto, updatePhoto, usePhotoView, type ShowOver } from './store'
 
 /** How to look round, as written for a mouse and keys (src/phone/words.ts rewords it for a finger). */
 const PHOTO_HINT = 'Drag to turn the model onto the photo; the wheel changes the lens angle. Arrow keys move the spot, Q and E turn, R and F tilt, [ and ] lean, + and − change the lens.'
@@ -442,52 +442,3 @@ function PointPairs({ photo }: { photo: PhotoView }) {
     </div>
   )
 }
-
-/** Site › 3D: the photos, each with a thumbnail and a way to look from it, and Add a photo. */
-export function PhotoViewsSection() {
-  const photos = useSiteStore(s => s.data.photos ?? NO_PHOTOS)
-  const images = useSiteStore(s => s.images)
-  return (
-    <div className="pv-section" id="photo-views">
-      <h3>View from a photo</h3>
-      <p className="muted small explain">See the new house drawn over a photo taken on or near the block, or what a window or deck will look out on.</p>
-      {photos.length > 0 && (
-        <ul className="pv-list">
-          {photos.map(p => (
-            <li key={p.id}>
-              {images[p.id] ? <img src={images[p.id]} alt="" className="pv-thumb" /> : <span className="pv-thumb none" aria-hidden="true" />}
-              <span className="pv-list-name">
-                <b>{p.name}</b>
-                <small className="muted">{p.at ? (p.guessed ? 'Spot guessed' : 'Spot set') : 'Spot not set yet'}</small>
-              </span>
-              <button type="button" className="pv-btn" onClick={() => openPhotoView(p.id)}>
-                Look from here
-              </button>
-              <button
-                type="button"
-                className="pv-btn icon"
-                aria-label={`Remove the photo ${p.name}`}
-                title="Remove (Undo brings it back)"
-                onClick={() => {
-                  removePhoto(p.id)
-                  showToast({ text: `Photo “${p.name}” removed. Undo brings it back.` })
-                }}
-              >
-                <Icon name="x" size={16} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <AddPhoto
-        compact={photos.length > 0}
-        onAdded={() => {
-          const id = usePhotoView.getState().id
-          if (id) openPhotoView(id)
-        }}
-      />
-      {!photos.length && <Privacy />}
-    </div>
-  )
-}
-

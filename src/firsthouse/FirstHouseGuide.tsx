@@ -10,7 +10,7 @@ import { roofTheHouse } from '../plan/roofHouse'
 import { askBalance } from '../grading/balanceAsk'
 import { pickTool, selectOnPlan } from '../shell/useSite'
 import { useProjects } from '../projects/session'
-import { blankPlan, GUIDE_STEPS, stepDone, type GuideStep } from './steps'
+import { blankPlan, GUIDE_STEPS, stepDone, stepSays, type GuideStep } from './steps'
 import { StepClip } from './StepClip'
 import { closeGuide, guideKnown, loadGuide, openGuide, useFirstHouse } from './store'
 import { showStep } from './go'
@@ -34,6 +34,13 @@ function StepAction({ step }: { step: GuideStep }) {
         </button>
         <button type="button" className="secondary" onClick={() => navigate(tabRoute(useRouter.getState().route, 'design', 'more'), { focus: 'starter-houses' })}>
           Start from a house
+        </button>
+        {/* A builder's plan or a picture of one: the other ways in (SITE-7), at their homes in Design › More. */}
+        <button type="button" className="link" onClick={() => navigate(tabRoute(useRouter.getState().route, 'design', 'more'), { focus: 'fit-plan' })}>
+          Fit a builder’s plan
+        </button>
+        <button type="button" className="link" onClick={() => navigate(tabRoute(useRouter.getState().route, 'design', 'more'), { focus: 'trace-plan' })}>
+          Trace a plan picture
         </button>
       </div>
     )
@@ -65,7 +72,8 @@ export function FirstHouseGuide() {
   const open = useFirstHouse(s => s.open)
   const n = useFirstHouse(s => s.step)
   const seen = useFirstHouse(s => s.seen)
-  const project = useProjects().opened?.id ?? null
+  const opened = useProjects().opened
+  const project = opened?.id ?? null
   const plan = usePlan(s => s.plan)
   const planReady = !!plan
 
@@ -104,7 +112,7 @@ export function FirstHouseGuide() {
         ))}
       </ol>
       <h3>{step.title}</h3>
-      <p className="small">{step.says}</p>
+      <p className="small">{stepSays(step, opened?.survey?.sketch)}</p>
       <StepAction step={step} />
       <StepClip key={step.id} id={step.id} title={step.title} />
       <footer>

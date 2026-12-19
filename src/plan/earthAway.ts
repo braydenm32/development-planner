@@ -25,7 +25,7 @@ import { projectsNow } from '../projects/session'
 import { localFeatures, useSiteStore } from '../site/store'
 import { keptSunFacts, winterDay } from '../sun/facts'
 import { locationOf } from '../sun/location'
-import { mapNorthNow } from '../sun/mapNorth'
+import { mapNorthNow, northKey } from '../sun/mapNorth'
 import type { Plan } from './model'
 import { calcModeNow } from '../speed/mode'
 import { span } from '../speed/readout'
@@ -122,7 +122,7 @@ function numbersFor(plan: Plan): NumbersAsk {
     plan,
     trees: checkTreesOf(localFeatures(undefined, true), useSiteStore.getState().boundary),
     dem: !!projectsNow().opened?.survey?.dem,
-    north: mapNorthNow()?.trueNorth ?? null,
+    north: mapNorthNow(),
     date: winterDay(),
     suggester: suggesterNow(),
   }
@@ -167,7 +167,7 @@ function arrived(a: EarthAnswer) {
       const ground = a.measures.ground ? { natural, finished: shown.result.grid } : null
       seedMeasure({ plan, survey, terrain, earth: shown, trees: numbers.trees, dem: numbers.dem }, { ...a.measures, ground, trees: numbers.trees })
     }
-    if (a.sun && (mapNorthNow()?.trueNorth ?? null) === numbers.north)
+    if (a.sun && northKey(mapNorthNow()) === northKey(numbers.north))
       keptSunFacts.seed({ plan, boundary: survey.boundary, origin: survey.origin, ground: shown.result.grid, date: numbers.date }, { ...a.sun, location: locationOf(plan), date: numbers.date })
     // What the page draws from these earthworks, worked out with them (./earthSeeds.ts).
     if (a.seeds) plantSeeds(a.seeds, plan, shown)

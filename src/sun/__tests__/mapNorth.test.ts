@@ -64,6 +64,21 @@ describe('north from the map fit', () => {
     expect(locationOf(plan).trueNorth).toBeUndefined()
   })
 
+  it('takes the lot’s own place for the sun, whatever its council, with a nudge changing nothing (SITE-4)', () => {
+    const plan = { location: { lat: -33.87, lon: 151.21, place: 'Sydney' } }
+    useMap.setState({ place: place(10) })
+    const l = locationOf(plan)
+    expect(l.placeFromMap).toBe(true)
+    expect(l.place).toBeUndefined()
+    expect(l.lat).toBeCloseTo(-34.4, 3)
+    expect(l.lon).toBeCloseTo(150.87, 3)
+    // Turned a little by hand: the lot's middle is where it was, so the place is too.
+    useMap.setState({ place: { ...place(10.2), adjusted: true } })
+    expect(locationOf(plan).lat).toBe(l.lat)
+    useMap.setState({ place: null })
+    expect(locationOf(plan)).toMatchObject({ place: 'Sydney', lat: -33.87 })
+  })
+
   it('says so in one line, in Site › Sun and on the shadow diagram', () => {
     expect(mapNorthText(8.84)).toBe('True north comes from the block’s place on the map (Site › Map): it’s 8.8° clockwise of the survey’s north.')
     expect(mapNorthText(-1.16)).toMatch(/1\.2° anticlockwise/)

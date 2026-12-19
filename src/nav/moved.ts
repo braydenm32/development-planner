@@ -1,5 +1,5 @@
 // Tabs, parts and More items that moved or were renamed, for the one-time "this has moved" notice.
-// Append only.
+// Append only: `was` is the old name, `now` where it is in words, `at` the address that shows it.
 
 export const MOVED_NOTES: { was: string; now: string; at: string }[] = [
   { was: 'Design › Ground › Levelling › Under the floor', now: 'Design › Levels, under each level’s Floor type', at: 'design/floors/under-floor' },
@@ -9,4 +9,7 @@ export const MOVED_NOTES: { was: string; now: string; at: string }[] = [
   { was: 'Review › Materials', now: 'the Materials fold in Review › Costs', at: 'review/costs/materials' },
   { was: 'Review › More › Rates', now: 'the Rates fold at the foot of Review › Costs', at: 'review/costs/cost-rates' },
   { was: 'Review › More › About the estimate', now: 'the About the estimate fold at the foot of Review › Costs', at: 'review/costs/cost-about' },
+  { was: 'Site › 3D', now: 'the 3D view’s Show menu', at: 'site/block' },
+  { was: 'Site › Features', now: 'Site › Existing features', at: 'site/features' },
+  { was: 'Site › More › Top of view bearing', now: 'Site › More › Which way is up', at: 'site/more/bearing' },
 ]

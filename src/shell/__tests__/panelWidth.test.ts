@@ -25,7 +25,7 @@ describe('panel widths', () => {
     expect(rule(shell, '.inspector')).toContain(`width: ${INSPECTOR_W}px;`)
   })
 
-  it('give Site › Features, the retaining wall card and the sections’ drawings 420–480 px on a desktop', () => {
+  it('give Site › Existing features, the retaining wall card and the sections’ drawings 420–480 px on a desktop', () => {
     expect(WIDE_W).toBeGreaterThanOrEqual(420)
     expect(WIDE_W).toBeLessThanOrEqual(480)
     expect(rule(shell, '.float-col.wide')).toContain(`width: min(${WIDE_W}px`)
@@ -39,7 +39,7 @@ describe('panel widths', () => {
 })
 
 describe('long words in the panels', () => {
-  it('wrap in Site › Features instead of widening it: drawing names, warnings, every section', () => {
+  it('wrap in Site › Existing features instead of widening it: drawing names, warnings, every section', () => {
     const site = css('../../site/site.css')
     expect(rule(site, '.sf')).toContain('grid-template-columns: minmax(0, 1fr);')
     expect(rule(site, '.sf-drawing')).toContain('grid-template-columns: minmax(0, 1fr);')

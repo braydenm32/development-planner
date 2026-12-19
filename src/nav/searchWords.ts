@@ -53,6 +53,9 @@ export const MORE_WORDS: Record<string, string[]> = {
 export const LEADS: Record<string, string> = {
   // Earthworks is a Design tab now (R1): its old name leads there.
   earthworks: 'tab:design/ground',
+  // Easements are traced in Site › Existing features (a longer name than Stormwater's, which also knows the word).
+  easement: 'tab:site/features',
+  features: 'tab:site/features',
   bedroom: 'command:tool-room',
   bathroom: 'command:tool-room',
   kitchen: 'command:tool-room',

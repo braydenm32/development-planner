@@ -7,7 +7,7 @@ export const INSPECTOR_W = 300
 /** Check everything's list down the right of the canvas (src/steps; steps.css sets it from --steps-w). */
 export const STEPS_W = 340
 
-/** Site › Features, a retaining wall's card and the sections' drawings have the most to read: they get a wider panel (px). */
+/** Site › Existing features, a retaining wall's card and the sections' drawings have the most to read: they get a wider panel (px). */
 export const WIDE_W = 440
 
 /** The tabs whose panel is wide. A retaining wall's card is wide in the inspector too. */

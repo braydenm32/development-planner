@@ -3,7 +3,7 @@
 // with the tab's panel, the tools and the selection floating on it. Everything it shows
 // comes from the menu config (src/nav/menu.ts) and the section components in src/components.
 
-import { useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FoldingContext, foldKey, isUnfolded } from '../components/folding'
 import { LocalSaveChip } from '../cloud/LocalSave'
 import { saveNow } from '../cloud/saveState'
@@ -61,10 +61,12 @@ import { useKeyNumbers } from './useKeyNumbers'
 import { balanceFact, checksHeadline, costHeadline } from './headline'
 import { setQuestionFacts } from '../flow/questions'
 import { useRouteSync } from './useRouteSync'
-import { switchView, type Loaded } from './useSite'
+import { OWN_VIEW, switchView, type Loaded } from './useSite'
+import { noteViewFlip } from './viewFlip'
 import { forgetPose, projectKey } from '../phone/camera'
 import { useCamera } from '../phone/cameraStore'
-import { PresetBar, ViewEditSwitch } from '../phone/CanvasBits'
+import { PresetBar, SHOW_MENU, ViewEditSwitch } from '../phone/CanvasBits'
+import { StreetSideLink } from '../phone/StreetSide'
 import { usePresent } from '../present/store'
 import { FinishesButton } from '../finishes/FinishesPanel'
 import { canEdit, TouchCanvas, usePhone, usePhoneMode, useSideways } from '../phone/device'
@@ -220,6 +222,8 @@ export function AppShell({ data: app, canvas }: Props) {
       tabTapped(`${r.area}/${r.tab}`)
       const now = useRouter.getState().route
       if (now.kind === 'app' && now.area === r.area && now.tab === r.tab) setPanelHidden(false)
+      // A tab that opens on the other canvas says so, with the way back (SHELL-2).
+      noteViewFlip(now, r)
     }
     navigate(r)
   }
@@ -293,7 +297,13 @@ export function AppShell({ data: app, canvas }: Props) {
     if (!a) return
     navigate(tabRoute(from ?? route, a.id, tab), item ? { focus: item } : {})
   }
-  const goToPlace = (place: Place) => {
+  const goToPlace = (place: Place, e?: Entry) => {
+    // On the 3D view, which every area has: show 3D where you are (its Show menu open for one of its switches).
+    if (e?.in3d) {
+      switchView('3d')
+      if (e.in3d === 'show') useRouter.setState({ focus: SHOW_MENU })
+      return
+    }
     if (place.kind === 'area') navigate(tabRoute(route, place.area.id, place.area.defaultTab))
     else if (place.kind === 'tab') navigate(tabRoute(route, place.area.id, place.tab.id))
     else if (place.kind === 'more') navigate(tabRoute(route, place.area.id, MORE), { focus: place.item.id })
@@ -330,7 +340,7 @@ export function AppShell({ data: app, canvas }: Props) {
         return 'done'
       }
       if (e.at) goTo(e.at, null)
-      else goToPlace(place)
+      else goToPlace(place, e)
       return 'offer'
     }
     if (place.kind === 'home' && place.home.id === 'project-menu') {
@@ -342,7 +352,7 @@ export function AppShell({ data: app, canvas }: Props) {
     const when = item.featureId ? SHOWS_WHEN[item.featureId] : undefined
     if (fold && place.kind === 'tab') navigate(tabRoute(route, place.area.id, place.tab.id), { focus: fold })
     else if (e.at) goTo(e.at, null)
-    else goToPlace(place)
+    else goToPlace(place, e)
     if (when) say(when)
     else if (e.hint) say(e.hint)
     else if (e.shortcut) say(`${e.label}: ${shortcutText(e.shortcut)}`)
@@ -352,9 +362,10 @@ export function AppShell({ data: app, canvas }: Props) {
   const topRight = (
     <div className="top-actions">
       {route.kind === 'app' && (
-        <div className="view-switch desk-only" role="group" aria-label="View">
+        // Greyed on a tab with a view of its own (Share › 3D print), rather than leave it (SHELL-9).
+        <div className="view-switch desk-only" role="group" aria-label={canvasKind === 'print' ? `View: ${OWN_VIEW.toLowerCase()}` : 'View'} title={canvasKind === 'print' ? OWN_VIEW : undefined}>
           {(['plan', '3d'] as const).map(v => (
-            <button key={v} className={canvasKind === v ? 'on' : ''} aria-pressed={canvasKind === v} onClick={() => run(v === 'plan' ? 'view-plan' : 'view-3d')}>
+            <button key={v} className={canvasKind === v ? 'on' : ''} aria-pressed={canvasKind === v} disabled={canvasKind === 'print'} onClick={() => run(v === 'plan' ? 'view-plan' : 'view-3d')}>
               <Icon name={v === 'plan' ? 'plan' : 'cube'} size={15} />
               {v === 'plan' ? '2D' : '3D'}
             </button>
@@ -616,7 +627,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
     if (canvasKind !== 'plan') stopBrush()
   }, [canvasKind])
 
-  // While Site › Features is open, Site features has the plan: Undo works on its features, and
+  // While Site › Existing features is open, Site features has the plan: Undo works on its features, and
   // its notices show. Leaving the tab puts its tool down, as a tool card's Back does.
   const siteTab = tabKey === 'site/features'
   useEffect(() => {
@@ -750,7 +761,14 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
               phone={phone}
               presenting={presenting}
               setPresenting={setPresenting}
-              show={{ view: loaded.view, set: patch => loaded.changeView({ ...loaded.view, ...patch }), levels: sortedLevels(loaded.plan), aerial: hasAerial }}
+              show={{
+                view: loaded.view,
+                set: patch => loaded.changeView({ ...loaded.view, ...patch }),
+                levels: sortedLevels(loaded.plan),
+                aerial: hasAerial,
+                // Which side Street view looks from: it was on Site › 3D.
+                foot: <StreetSideLink survey={loaded.survey} terrain={loaded.terrain} />,
+              }}
               // Approvals and Share show the finishes but leave changing them to Design.
               extra={reads ? undefined : <FinishesButton phone={phone} />}
             />
@@ -1050,6 +1068,7 @@ function MorePanel() {
   // Every More starts folded: each heading opens when it's wanted.
   const startsOpen = false
   const folding = useContext(FoldingContext)
+  const warnings = useContext(ShellContext)?.survey?.warnings.length ?? 0
 
   // Scroll to the item ⌘K or a link asked for, unfold it, and flash it.
   useEffect(() => {
@@ -1068,24 +1087,31 @@ function MorePanel() {
   }, [focus])
 
   if (!area) return null
+  // Not on a touch screen: the keyboard's list. Not when the survey came in clean: an empty warnings row (SITE-5).
+  const shown = area.more.items.filter(item => !(item.action === 'keyboard-help' && isTouch()) && !(item.id === 'survey-warnings' && !warnings))
   return (
     <div ref={ref} className="more-list">
-      {area.more.items.filter(item => !(item.action === 'keyboard-help' && isTouch())).map(item => {
+      {shown.map((item, i) => {
         const Section = MORE_SECTIONS[item.id]
+        // A small heading where a group starts (Site's "Survey file", "View settings").
+        const heading = item.group && item.group !== shown[i - 1]?.group ? item.group : null
         return (
-          <div key={item.id} id={`more-${item.id}`} className="more-item">
-            <Panel
-              id={`more-${item.id}`}
-              startsOpen={startsOpen}
-              title={
-                <>
-                  {item.icon && <Icon name={item.icon} size={15} />} {item.label}
-                </>
-              }
-            >
-              {Section ? <Section /> : null}
-            </Panel>
-          </div>
+          <Fragment key={item.id}>
+            {heading && <h3 className="more-group">{heading}</h3>}
+            <div id={`more-${item.id}`} className="more-item">
+              <Panel
+                id={`more-${item.id}`}
+                startsOpen={startsOpen}
+                title={
+                  <>
+                    {item.icon && <Icon name={item.icon} size={15} />} {item.label}
+                  </>
+                }
+              >
+                {Section ? <Section /> : null}
+              </Panel>
+            </div>
+          </Fragment>
         )
       })}
     </div>

@@ -82,7 +82,8 @@ describe('changing a view', () => {
   it('adds, changes and removes as one undo step each, named for the undo button', () => {
     addPhoto(view())
     expect(st().past).toHaveLength(1)
-    expect(nameSiteStep(st().past[0], st().data)).toMatchObject({ what: 'add photo', area: 'site', tab: '3d' })
+    // Photos are on the 3D view, in every area (Site › 3D went): an undo there needn't move you.
+    expect(nameSiteStep(st().past[0], st().data)).toMatchObject({ what: 'add photo', area: 'site', tab: 'block', also: ['design', 'review', 'share'] })
     updatePhoto('ph1', { heading: 40 })
     expect(nameSiteStep(st().past[1], st().data).what).toBe('change view from a photo')
     removePhoto('ph1')

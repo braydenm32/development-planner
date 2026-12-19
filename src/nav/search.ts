@@ -56,6 +56,8 @@ function words(text: string): string[] {
  * (LF-14), and "Design › Ground › Retaining walls" more than "On the canvas" for what lives on a tab (FL-11).
  */
 function commandAt(entry: Entry, place: Place): string | null {
+  // What lives on the 3D view is in every area: it says so rather than naming a tab.
+  if (entry.in3d) return IN_3D(entry)
   if (place.kind !== 'home' || (place.home.id !== 'commands' && place.home.id !== 'canvas') || !entry.at) return null
   const [a, t, item] = entry.at.split('/')
   const area = areaById(a)
@@ -64,6 +66,9 @@ function commandAt(entry: Entry, place: Place): string | null {
   const part = item ? TAB_PARTS[`${a}/${t}`]?.find(p => p.id === item) : undefined
   return area && tab ? `${area.label} › ${tab.label}${part ? ` › ${part.label}` : ''}` : null
 }
+
+/** Where something on the 3D view lives, in words: the view itself, or its Show menu. */
+const IN_3D = (entry: Entry): string => (entry.in3d === 'show' ? 'In the 3D view › Show' : 'In the 3D view')
 
 /** An entry's extra words, by its id. */
 const moreWords = (entry: Entry): string[] => MORE_WORDS[entry.id] ?? []
@@ -116,7 +121,7 @@ export function buildIndex(features: Feature[]): SearchItem[] {
     // Rows that only record how something is built (a debounce, a toast's timing) aren't
     // something to look for; their home still finds them by their words.
     if (!home || specOnly(f.name)) continue
-    const at = home.place.kind === 'home' && home.place.item ? `${home.place.home.label} › ${home.place.item.label}` : placeName(home.place)
+    const at = home.entry.in3d ? IN_3D(home.entry) : home.place.kind === 'home' && home.place.item ? `${home.place.home.label} › ${home.place.item.label}` : placeName(home.place)
     out.push({
       key: `feature:${f.id}`,
       kind: 'feature',

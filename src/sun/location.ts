@@ -5,7 +5,7 @@
 import type { Plan } from '../plan/model'
 import { activeCouncil, checkSettingsOf } from '../checks/councils'
 import type { CouncilId } from '../checks/types'
-import { mapNorthNow, useMapNorth } from './mapNorth'
+import { mapNorthNow, northKey, useMapNorth } from './mapNorth'
 
 export interface SiteLocation {
   /** Degrees, negative south of the equator. */
@@ -21,6 +21,8 @@ export interface SiteLocation {
   trueNorth?: number
   /** True north comes from the block's place on the map (src/sun/mapNorth.ts), not the survey's grid. */
   northFromMap?: boolean
+  /** The latitude and longitude are the lot's own, from its place on the map: no town is asked for. */
+  placeFromMap?: boolean
 }
 
 /** NSW towns on Australian Eastern Standard Time (Broken Hill keeps Central time, so it isn't here). */
@@ -84,12 +86,15 @@ export function locationOf(plan: Pick<Plan, 'location' | 'checks'> | null | unde
   const north = mapNorthNow()
   if (!north) return base
   // The same object while nothing changes, so what keeps results by identity keeps them.
-  if (lastFromMap && lastFromMap.base === base && lastFromMap.north === north.trueNorth) return lastFromMap.out
-  const out = { ...base, trueNorth: north.trueNorth, northFromMap: true }
-  lastFromMap = { base, north: north.trueNorth, out }
+  const key = northKey(north)
+  if (lastFromMap && lastFromMap.base === base && lastFromMap.key === key) return lastFromMap.out
+  // Placed on the map, the sun works from the lot itself, whatever its council (SITE-4).
+  const at = north.lat !== undefined && north.lon !== undefined ? { lat: north.lat, lon: north.lon, place: undefined, placeFromMap: true } : {}
+  const out: SiteLocation = { ...base, ...at, trueNorth: north.trueNorth, northFromMap: true }
+  lastFromMap = { base, key, out }
   return out
 }
-let lastFromMap: { base: SiteLocation; north: number; out: SiteLocation } | null = null
+let lastFromMap: { base: SiteLocation; key: string | null; out: SiteLocation } | null = null
 
 /** locationOf, drawn again when the map fit's north changes. */
 export function useSiteLocation(plan: Pick<Plan, 'location' | 'checks'> | null | undefined): SiteLocation {

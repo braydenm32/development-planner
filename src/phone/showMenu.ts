@@ -6,6 +6,8 @@ import type { ViewSettings } from '../lib/storage'
 export function hiddenCount(view: ViewSettings, levels: { id: string }[], aerial = false): number {
   const hidden = new Set(view.hiddenLevels)
   return (
+    // A hidden house takes the roof, the levels and the furniture with it, so it counts first.
+    (view.showHouse ? 0 : 1) +
     (view.showRoof ? 0 : 1) +
     (view.showTrees ? 0 : 1) +
     (view.showFurniture ? 0 : 1) +

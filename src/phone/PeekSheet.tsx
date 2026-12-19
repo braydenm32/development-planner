@@ -92,7 +92,7 @@ export function PeekSheet({ numbers: n, stats, title, slim = false, onOpen, onSi
   // Building height: roofs and wall tops, the figure the checks give.
   const roof = n.height != null ? `${n.height.toFixed(2)} m` : 'No walls yet'
   const floors = floorsText(n.floors, n.ffl)
-  // Easements and tree zones first (Site › Features says which), then the balance, then batters.
+  // Easements and tree zones first (Site › Existing features says which), then the balance, then batters.
   const checkText = readOnly ? `${checks} to check: easements and tree zones` : `${checks} to check in Site features`
   const status =
     checks > 0 ? (

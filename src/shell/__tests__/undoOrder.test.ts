@@ -166,7 +166,7 @@ describe('the step’s name', () => {
     expect(placeLabel(namePlanStep(a, { ...a, walls: a.walls.slice(1) }))).toBe('Design › Plan')
     expect(placeLabel(namePlanStep(a, { ...a, placement: { ...a.placement, ffl: 1 } }))).toBe('Design › Ground › Place')
     const s: SiteData = emptySiteData()
-    expect(placeLabel(nameSiteStep(s, { ...s, hidden: ['tree'] }))).toBe('Site › Features')
+    expect(placeLabel(nameSiteStep(s, { ...s, hidden: ['tree'] }))).toBe('Site › Existing features')
     expect(placeLabel(nameCostsStep(emptyCosts(), { ...emptyCosts(), margin: 0.5 }))).toBe('Review › Costs › Estimate')
   })
 })

@@ -10,7 +10,7 @@ import type { Earth } from '../plan/useEarthworks'
 import { impliedWalls } from '../grading/implied'
 
 /**
- * Every drive's swept path, as the checks work it out (the trees from Site › Features, and the
+ * Every drive's swept path, as the checks work it out (the trees from Site › Existing features, and the
  * walls the earthworks need that aren't drawn yet, from `earth`).
  */
 export function useSweptPaths(plan: Plan, survey: Survey, earth: Earth | null = null): SweptPath[] {

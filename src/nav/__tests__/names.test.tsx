@@ -149,3 +149,14 @@ describe('plain words', () => {
     expect(stale).toEqual([])
   })
 })
+
+describe('the 3D view’s own things (Site › 3D went)', () => {
+  it('say in search that they are in the 3D view, not on a tab', () => {
+    for (const q of ['walk through', 'reset the 3d camera']) expect(search(index, q)[0], q).toMatchObject({ where: 'In the 3D view' })
+    const contours = search(index, 'show contours').find(r => r.featureId === 'show-contours-3d')
+    expect(contours?.where).toBe('In the 3D view › Show')
+    // Its old name still finds the 3D view.
+    expect(search(index, 'site 3d').slice(0, 3).some(r => r.entry.in3d)).toBe(true)
+    expect(areaById('site')!.tabs.map(t => t.id)).toEqual(['block', 'features', 'map', 'sun'])
+  })
+})
