@@ -408,6 +408,23 @@
   margin: 0;
 }
 
+/* Design › Ground › Place's two small headings, How high and Where it sits (GROUND-9). */
+.place-group {
+  margin: 14px 0 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line, #e1e4e7);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted, #5f6b76);
+}
+.place-group.top {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
 /* Earthworks › Place: a line for each level, read only (its floor, how it's built, its step, the ground under it). */
 .place-levels {
   margin: 10px 0 4px;

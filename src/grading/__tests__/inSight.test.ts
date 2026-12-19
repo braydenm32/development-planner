@@ -45,14 +45,21 @@ describe('where things are', () => {
     expect(slopes).toBeLessThan(under)
   })
 
-  it('puts Best spot on the block with moving the house, ahead of each level’s ground', () => {
+  it('puts how high first, then where it sits: moving the house, its distances to the boundary and Best spot', () => {
     const src = read('shell/tabs/EarthworksTabs.tsx')
-    const [place, best, levels] = order(src, ['<PlaceHouse', '<BestSpot', '<LevelsOnGround'])
-    expect(best).toBeGreaterThan(place)
-    expect(best).toBeLessThan(levels)
+    // How high (the floor, each level's ground), then Where it sits: Move, the boundary distances beside it, then Best spot (GROUND-9).
+    const [high, levels, where, distances, best] = order(src, ['How high<', '<LevelsOnGround', '<PlaceHouse', '<BoundaryDistances', '<BestSpot'])
+    expect(high).toBeGreaterThan(-1)
+    expect(levels).toBeGreaterThan(high)
+    expect(where).toBeGreaterThan(levels)
+    expect(distances).toBeGreaterThan(where)
+    expect(best).toBeGreaterThan(distances)
     // Its button comes before its long explanation.
     const spot = read('bestspot/BestSpotSection.tsx')
     expect(spot.indexOf('Find the best spot')).toBeLessThan(spot.indexOf('Tries the house all over the block'))
+    // And the explanation and results fold shut beneath it.
+    expect(spot.indexOf('<details')).toBeGreaterThan(spot.indexOf("'Find the best spot'"))
+    expect(spot.indexOf('<details')).toBeLessThan(spot.lastIndexOf('Tries the house all over the block'))
   })
 })
 

@@ -40,7 +40,12 @@ export function BestSpot({ plan, survey, terrain, hasHouse }: { plan: Plan; surv
   const result = freshResult(st, plan, survey)
   const stale = !!st.result && !result
   const [saving, setSaving] = useState(false)
-  const find = () => void startSearch({ plan, survey, terrain, trees, dem })
+  // How it picks and what it found fold shut beneath the button (GROUND-9); a search opens the fold to show its results.
+  const [open, setOpen] = useState(false)
+  const find = () => {
+    setOpen(true)
+    void startSearch({ plan, survey, terrain, trees, dem })
+  }
   const save = async (spots: { spot: SpotScore; index: number }[]) => {
     setSaving(true)
     try {
@@ -71,69 +76,72 @@ export function BestSpot({ plan, survey, terrain, hasHouse }: { plan: Plan; surv
           Heat map on the plan
         </label>
       </div>
-      <p className="muted small explain">
-        Tries the house all over the block, square to it, 15° either way and each quarter turn, and scores each spot on its cut and fill (at the floor where they balance), retaining walls, living areas to the north, the backyard
-        left, room to the boundaries and the checks. Spots outside the lot or inside a setback don’t count.
-      </p>
-      {stale && !st.running && <p className="muted small">The house has changed since the last search. Find again to see its best spots.</p>}
-      {result && !st.running && (
-        <>
-          <p className="muted small">
-            {result.top.length
-              ? `${result.fitted} of ${result.tried} spots and turns fit${result.stopped ? ' (it ran out of time, so these are the best of those tried)' : ''}. Scores are out of 100.`
-              : `The house doesn’t fit anywhere on the block clear of the setbacks (${result.tried} spots and turns tried).`}
-          </p>
-          <ol className="best-spot-list">
-            {result.top.map((s, i) => (
-              <li key={i} className={st.preview === i ? 'on' : undefined}>
-                <div className="best-spot-head">
-                  <b>{spotName(i)}</b>
-                  <span className="best-spot-score">{Math.round(s.total)}</span>
-                </div>
-                <p className="small">
-                  {whereWords(s, centre)}, floor at RL {s.floor.toFixed(2)}.
-                </p>
-                <dl className="best-spot-parts">
-                  {s.parts.map(p => (
-                    <div key={p.key}>
-                      <dt>
-                        {p.name} <span className="muted">{Math.round(p.score)}</span>
-                      </dt>
-                      <dd>
-                        <span className="best-spot-bar" aria-hidden="true">
-                          <i style={{ width: `${p.score}%` }} />
-                        </span>
-                        <span className="small">{p.words}</span>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                <div className="row">
-                  <button className={`secondary${st.preview === i ? ' on' : ''}`} aria-pressed={st.preview === i} onClick={() => setPreview(st.preview === i ? null : i)}>
-                    {st.preview === i ? 'Showing on the plan' : 'Show on the plan'}
-                  </button>
-                  <button className="secondary" onClick={() => moveToSpot(s, survey)}>
-                    Move the house here
-                  </button>
-                  <button className="secondary" disabled={saving} onClick={() => void save([{ spot: s, index: i }])}>
-                    Save as option
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ol>
-          {result.top.length > 1 && (
-            <div className="row">
-              <button className="primary" disabled={saving} onClick={() => void save(result.top.map((spot, index) => ({ spot, index })))}>
-                Save all {result.top.length} as options
-              </button>
-            </div>
-          )}
-          <p className="muted small explain">
-            The cut and fill here are worked out on a coarser grid than Design › Ground › Cut and fill shows, so its numbers can differ a little. Saving leaves the design open now as it is: each saved option has the house at its spot, to open and compare in Design › Options.
-          </p>
-        </>
-      )}
+      <details className="cf-fold best-spot-fold" open={open} onToggle={e => setOpen((e.target as HTMLDetailsElement).open)}>
+        <summary>{result && !st.running ? (result.top.length ? `What it found: the best ${result.top.length}` : 'What it found') : 'How it picks a spot'}</summary>
+        <p className="muted small explain">
+          Tries the house all over the block, square to it, 15° either way and each quarter turn, and scores each spot on its cut and fill (at the floor where they balance), retaining walls, living areas to the north, the backyard
+          left, room to the boundaries and the checks. Spots outside the lot or inside a setback don’t count.
+        </p>
+        {stale && !st.running && <p className="muted small">The house has changed since the last search. Find again to see its best spots.</p>}
+        {result && !st.running && (
+          <>
+            <p className="muted small">
+              {result.top.length
+                ? `${result.fitted} of ${result.tried} spots and turns fit${result.stopped ? ' (it ran out of time, so these are the best of those tried)' : ''}. Scores are out of 100.`
+                : `The house doesn’t fit anywhere on the block clear of the setbacks (${result.tried} spots and turns tried).`}
+            </p>
+            <ol className="best-spot-list">
+              {result.top.map((s, i) => (
+                <li key={i} className={st.preview === i ? 'on' : undefined}>
+                  <div className="best-spot-head">
+                    <b>{spotName(i)}</b>
+                    <span className="best-spot-score">{Math.round(s.total)}</span>
+                  </div>
+                  <p className="small">
+                    {whereWords(s, centre)}, floor at RL {s.floor.toFixed(2)}.
+                  </p>
+                  <dl className="best-spot-parts">
+                    {s.parts.map(p => (
+                      <div key={p.key}>
+                        <dt>
+                          {p.name} <span className="muted">{Math.round(p.score)}</span>
+                        </dt>
+                        <dd>
+                          <span className="best-spot-bar" aria-hidden="true">
+                            <i style={{ width: `${p.score}%` }} />
+                          </span>
+                          <span className="small">{p.words}</span>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <div className="row">
+                    <button className={`secondary${st.preview === i ? ' on' : ''}`} aria-pressed={st.preview === i} onClick={() => setPreview(st.preview === i ? null : i)}>
+                      {st.preview === i ? 'Showing on the plan' : 'Show on the plan'}
+                    </button>
+                    <button className="secondary" onClick={() => moveToSpot(s, survey)}>
+                      Move the house here
+                    </button>
+                    <button className="secondary" disabled={saving} onClick={() => void save([{ spot: s, index: i }])}>
+                      Save as option
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {result.top.length > 1 && (
+              <div className="row">
+                <button className="primary" disabled={saving} onClick={() => void save(result.top.map((spot, index) => ({ spot, index })))}>
+                  Save all {result.top.length} as options
+                </button>
+              </div>
+            )}
+            <p className="muted small explain">
+              The cut and fill here are worked out on a coarser grid than Design › Ground › Cut and fill shows, so its numbers can differ a little. Saving leaves the design open now as it is: each saved option has the house at its spot, to open and compare in Design › Options.
+            </p>
+          </>
+        )}
+      </details>
     </section>
   )
 }
