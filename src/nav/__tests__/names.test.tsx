@@ -16,6 +16,8 @@ import { namePlanStep } from '../../shell/undoSteps'
 import features from '../features.json'
 import { allPlaces, areaById, HOMES } from '../menu'
 import { buildIndex, search } from '../search'
+import { MOVED_NOTES } from '../moved'
+import { parseHash } from '../route'
 
 const index = buildIndex(features)
 const entries = allPlaces().map(p => p.entry)
@@ -69,6 +71,83 @@ describe('a level of the house', () => {
       return [...text.matchAll(/Design › Floors|\b[Ff]loor RL\b|change it in Floors/g)].map(m => `${f.path}: ${m[0]}`)
     })
     expect(stale).toEqual([])
+  })
+})
+
+describe('the versions of the design (SHELL-7)', () => {
+  it('has its tab called Versions, at the same address, still found by options', () => {
+    const tab = areaById('design')!.tabs.find(t => t.id === 'options')!
+    expect(tab.label).toBe('Versions')
+    expect(areaById('design')!.tabs.map(t => t.label)).not.toContain('Options')
+    for (const q of ['versions', 'options', 'compare']) expect(search(index, q).slice(0, 4).some(r => r.kind === 'tab' && r.label === 'Versions'), q).toBe(true)
+    expect(MOVED_NOTES).toContainEqual({ was: 'Design › Options', now: 'Design › Versions', at: 'design/options' })
+  })
+
+  it('no label, hint or message still says Design › Options', () => {
+    // The moved notes name the old place on purpose.
+    const stale = sources().filter(f => !f.path.endsWith('nav/moved.ts')).flatMap(f => [...f.text.matchAll(/Design › Options|Compare options|Copy this option/g)].map(m => `${f.path}: ${m[0]}`))
+    expect(stale).toEqual([])
+    expect(features.filter(f => /Design › Options/.test(f.where)).map(f => f.id)).toEqual([])
+  })
+})
+
+describe('Design › More, sorted under small headings (SHELL-3, DRAW-3, DRAW-8, DRAW-9)', () => {
+  const more = areaById('design')!.more.items
+
+  it('starts with the four ways to start a plan, then the lists, then the settings', () => {
+    expect(more.filter(i => i.heading).map(i => [i.heading, i.id])).toEqual([
+      ['Start a plan', 'starter-houses'],
+      ['Lists', 'rooms'],
+      ['Settings', 'flip-plan'],
+    ])
+    expect(more.slice(0, 4).map(i => i.label)).toEqual(['Start from a house', 'Fit a builder’s plan', 'Trace a plan picture', 'House plan file'])
+    expect(more.slice(4, 6).map(i => i.label)).toEqual(['Room sizes & floor area', 'Walls, doors, windows & stairs'])
+    // A heading only ever sits in More.
+    expect(entries.filter(e => e.heading).every(e => more.includes(e))).toBe(true)
+  })
+
+  it('no longer repeats the Wall and Stair cards: their words find the tools, and old links land on the plan', () => {
+    expect(more.map(i => i.id)).not.toContain('wall-preset')
+    expect(more.map(i => i.id)).not.toContain('stair-defaults')
+    for (const [q, tool] of [['wall presets', 'tool:wall'], ['brick veneer', 'tool:wall'], ['L-shaped stair', 'tool:stair'], ['landing', 'tool:stair']]) expect(search(index, q).slice(0, 4).some(r => r.action === tool), q).toBe(true)
+    expect(parseHash('#/design/more/wall-preset')).toMatchObject({ area: 'design', tab: 'plan' })
+    expect(parseHash('#/design/more/stair-defaults')).toMatchObject({ area: 'design', tab: 'plan' })
+  })
+
+  it('finds the lists by their old names too', () => {
+    for (const [q, label] of [['rooms & areas', 'Room sizes & floor area'], ['walls & doors', 'Walls, doors, windows & stairs']]) expect(search(index, q).slice(0, 3).some(r => r.label === label), q).toBe(true)
+  })
+})
+
+describe('small drawing names (DRAW-2, DRAW-10, DRAW-11, DRAW-12, DRAW-13)', () => {
+  const code = () => sources().map(f => f.text).join('\n')
+
+  it('a gap with no door is an Opening (no door) on the rail, its card and the keys; search finds every kind of door', () => {
+    expect(TOOLS.find(t => t.id === 'opening')!.label).toBe('Opening (no door)')
+    expect(code()).not.toMatch(/'Wall opening'/)
+    for (const [q, tool] of [['pocket door', 'tool:door'], ['cavity slider', 'tool:door'], ['garage door', 'tool:garage'], ['opening', 'tool:opening']]) expect(search(index, q).slice(0, 4).some(r => r.action === tool), q).toBe(true)
+  })
+
+  it('Show the framing has a home in Design › Levels, and search finds it', () => {
+    expect(features.find(f => f.id === 'floor-framing-show')?.where).toBe('Design › Levels')
+    expect(search(index, 'show the framing').slice(0, 4).some(r => r.label === 'Levels' || r.featureId === 'floor-framing-show')).toBe(true)
+  })
+
+  it('keeping the live section is said one way everywhere', () => {
+    expect(code()).not.toMatch(/Add to drawings|Add the live section’s line|Use the live section under the plan/)
+    expect(features.find(f => f.id === 'section-strip-keep')!.name).toMatch(/^Keep this section/)
+  })
+
+  it('the Room tool names rooms, and its card points to drawing one in a go', () => {
+    expect(TOOLS.find(t => t.id === 'room')!.label).toBe('Name room')
+    expect(readFileSync('src/components/PlanSections.tsx', 'utf8')).toContain('To draw a room in one go: Wall › Rectangle room (Shift+W).')
+  })
+
+  it('each roof action has one phrase: Roof the whole house, Roof one building, Draw a roof outline', () => {
+    // The search words keep the old phrases so people who type them still find the Roof tool.
+    const text = code().replace(/'roof this building', 'draw roof outline', 'roof the house'/g, '')
+    expect(text).not.toMatch(/Roof this building|Draw roof outline|Roof the house\b/)
+    for (const q of ['roof this building', 'draw roof outline', 'roof one building']) expect(search(index, q).slice(0, 4).some(r => r.action === 'tool:roof'), q).toBe(true)
   })
 })
 

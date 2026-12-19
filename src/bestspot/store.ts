@@ -155,7 +155,7 @@ export function cancelSearch() {
 export const spotName = (i: number) => `Best spot ${i + 1}`
 
 /**
- * Save spots as design options (Design › Options), each the plan with the house there, without
+ * Save spots as design versions (Design › Versions), each the plan with the house there, without
  * opening any. Undo (on the toast, or the returned function) takes them out again.
  */
 export async function saveSpots(plan: Plan, spots: { spot: SpotScore; index: number }[], site?: SiteFrame): Promise<{ ids: string[]; undo: () => Promise<void> }> {
@@ -166,8 +166,8 @@ export async function saveSpots(plan: Plan, spots: { spot: SpotScore; index: num
   const left = spots.length - ids.length
   showToast({
     text: !ids.length
-      ? 'There’s no room for another option: a project holds 8. Delete one in Design › Options first.'
-      : `Saved ${ids.length === 1 ? 'as an option' : `${ids.length} options`}${left ? ` (${left} didn’t fit: a project holds 8)` : ''}. Compare them in Design › Options.`,
+      ? 'There’s no room for another version: a project holds 8. Delete one in Design › Versions first.'
+      : `Saved ${ids.length === 1 ? 'as a version' : `${ids.length} versions`}${left ? ` (${left} didn’t fit: a project holds 8)` : ''}. Compare them in Design › Versions.`,
     undo: ids.length ? () => void undo() : undefined,
   })
   return { ids, undo }

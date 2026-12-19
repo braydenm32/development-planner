@@ -25,7 +25,7 @@ import {
   shouldAskFloorType,
 } from '../floorTypes'
 import type { Vec2 } from '../../lib/geom'
-import { ghostOpacity, groundedLevels, levelRows, setGhost, stepLevel, useGhosts } from '../levelMenu'
+import { ghostOpacity, groundedLevels, levelFloorWords, levelRows, setGhost, stepLevel, useGhosts } from '../levelMenu'
 import { FLOOR_STRUCTURE, floorRL, normalizePlan, type Plan } from '../model'
 import { addLevelAt, addLevelBelow, setLevelRL, updateLevel } from '../ops'
 import { earthworksPlatforms, padId, pierOutlines, PAD_ID } from '../platforms'
@@ -216,6 +216,18 @@ describe('adding levels and setting their RL', () => {
     const plan = setLevelRL(split(), MID, 86.3)
     expect(floorRL(plan, MID)).toBeCloseTo(86.3, 9)
     expect(plan.levels.find(l => l.id === MID)!.elevation).toBeCloseTo(4.3, 9)
+  })
+})
+
+describe('a level’s row, with rooms whose floor is their own (DRAW-10)', () => {
+  it('says the rooms that differ from the level, so the row never contradicts the plan', () => {
+    let plan = setLevelFloorType(garageFloor(), garageFloor().levels[0].id, 'slab')
+    const l = plan.levels[0].id
+    expect(levelFloorWords(plan, l, true)).toBe('slab on ground')
+    plan = { ...plan, rooms: plan.rooms.map(r => (r.id === 'r2' || r.id === 'r3' ? { ...r, foundation: 'piers' as const } : r)) }
+    expect(levelFloorWords(plan, l, true)).toBe('slab on ground, 2 rooms on piers')
+    plan = { ...plan, rooms: plan.rooms.map(r => (r.id === 'r3' ? { ...r, foundation: 'waffle' as const } : r)) }
+    expect(levelFloorWords(plan, l, true)).toBe('slab on ground, 1 room on piers, 1 room on a waffle pod slab')
   })
 })
 

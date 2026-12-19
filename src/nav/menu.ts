@@ -99,6 +99,8 @@ export interface Entry {
   shortcut?: string
   /** Where ⌘K takes you (before it offers to run the action, if there is one): `area/tab` or `area/more/item`. */
   at?: string
+  /** In an area's More: a small heading over this item and the ones after it, up to the next heading. */
+  heading?: string
   /** What ⌘K says about it when choosing it can't show it by itself: where to look, or how to use it. */
   hint?: string
   /** In an area's More: the small heading it sits under (Site's "Survey file" and "View settings"). */
@@ -526,7 +528,7 @@ export const AREAS: Area[] = [
           'gap under the floor',
           'level area past slab edges',
         ],
-        features: ['level-switch', 'level-name', 'level-elevation', 'level-ceiling-height', 'add-level-above', 'add-level-below', 'add-level-beside', 'delete-level', 'floor-type-level', 'level-ceiling-lines-up', 'level-height-warnings', 'piers-cut-warning', 'earthworks-under-floor', 'earthworks-slab-bed', 'earthworks-subfloor-gap', 'earthworks-margin'],
+        features: ['level-switch', 'level-name', 'level-elevation', 'level-ceiling-height', 'add-level-above', 'add-level-below', 'add-level-beside', 'delete-level', 'floor-type-level', 'level-ceiling-lines-up', 'level-height-warnings', 'piers-cut-warning', 'floor-framing-show', 'earthworks-under-floor', 'earthworks-slab-bed', 'earthworks-subfloor-gap', 'earthworks-margin'],
       },
       {
         // Earthworks folded into Design (R1): Place, the levelling (was Earthworks' Ground tab) and the
@@ -672,7 +674,7 @@ export const AREAS: Area[] = [
       },
       {
         id: 'options',
-        label: 'Options',
+        label: 'Versions',
         icon: 'layers',
         subtitle: 'Named versions of the design on the same survey, side by side.',
         keywords: ['option', 'options', 'version', 'variant', 'compare', 'alternative', 'scenario', 'slab vs piers', 'copy', 'duplicate design', 'try something', 'split level', 'what if', 'side by side', 'differences only', 'building height', 'storeys', 'levels'],
@@ -685,7 +687,24 @@ export const AREAS: Area[] = [
       subtitle: 'The house plan’s own file and tools you rarely need.',
       items: [
         {
-          // First, where a first-time user sees it: tracing lives with Site › Existing features › Drawings (CB-27).
+          // Made-up starter plans to put on the block (src/starters).
+          heading: 'Start a plan',
+          id: 'starter-houses',
+          label: 'Start from a house',
+          icon: 'plan',
+          keywords: ['starter', 'starter house', 'starter plan', 'template', 'templates', 'sample plan', 'floor plan ideas', 'house designs', 'ready made', 'pick a plan', 'two bedroom', 'three bedroom', 'four bedroom', 'granny flat', 'studio', 'narrow block', 'two storey', 'split level'],
+          features: ['starter-houses', 'starter-houses-replace-or-beside', 'starter-split-downslope'],
+        },
+        {
+          // A builder's plan PDF read to its outline and put on the block (src/fitplan).
+          id: 'fit-plan',
+          label: 'Fit a builder’s plan',
+          icon: 'plan',
+          keywords: ['builder', 'builders plan', 'project home', 'display home', 'house design', 'floor plan pdf', 'brochure', 'will it fit', 'fit a plan', 'fit my block', 'siting report', 'site a house', 'pdf outline', 'trace outline', 'mirror plan', 'flip plan', 'best spot'],
+          features: ['fit-builders-plan', 'fit-plan-outline', 'fit-plan-flip-turn', 'fit-plan-best-spot', 'fit-plan-siting-report'],
+        },
+        {
+          // Tracing itself lives with Site › Existing features › Drawings (CB-27); this row points there.
           id: 'trace-plan',
           label: 'Trace a plan picture',
           icon: 'layers',
@@ -700,11 +719,28 @@ export const AREAS: Area[] = [
           features: ['plan-autosave', 'plan-import', 'review-import-plan'],
         },
         {
-          id: 'wall-preset',
-          label: 'Wall presets',
+          // Was its own tab (R1): the list view of the rooms; the plan and its inspector edit them.
+          heading: 'Lists',
+          id: 'rooms',
+          label: 'Room sizes & floor area',
+          icon: 'list',
+          keywords: ['rooms & areas', 'room sizes', 'schedule', 'm2', 'square metres', 'floor area', 'size', 'outdoor', 'deck', 'patio', 'find a room', 'zoom to room'],
+          features: ['room-area-schedule', 'gross-floor-area', 'outdoor-area-sizes'],
+        },
+        {
+          id: 'walls',
+          label: 'Walls, doors, windows & stairs',
           icon: 'wall',
-          keywords: ['custom', 'brick', 'stud', 'veneer', 'masonry', 'thickness'],
-          features: ['new-wall-preset'],
+          keywords: ['walls & doors', 'wall list', 'door list', 'window list', 'stairs list', 'schedule', 'keyboard', 'without a mouse', 'no mouse', 'type a length', 'add wall', 'add door', 'add window', 'accessible', 'screen reader', 'pick a wall', 'find a door'],
+          features: ['wall-list', 'opening-list', 'stair-list', 'add-wall-typed', 'add-opening-typed'],
+        },
+          {
+          heading: 'Settings',
+          id: 'flip-plan',
+          label: 'Flip the plan',
+          icon: 'rotate',
+          keywords: ['mirror', 'flip', 'mirror image', 'reverse plan', 'handed', 'left to right', 'swap sides', 'garage on the other side', 'flip house'],
+          features: ['flip-plan'],
         },
         {
           id: 'keyboard-shortcuts',
@@ -723,52 +759,7 @@ export const AREAS: Area[] = [
           keywords: ['speed', 'slow', 'lag', 'laggy', 'performance', 'fast', 'faster', 'live', 'live numbers', 'live calculations', 'pause numbers', 'update numbers', 'numbers paused', 'calculations', 'stutter', 'jerky', 'frame rate', 'readout', 'speed report'],
           features: ['live-calculations', 'speed-readout'],
         },
-        {
-          id: 'stair-defaults',
-          label: 'L- and U-shaped stairs',
-          icon: 'stair',
-          keywords: ['landing', 'stairs', 'turn', 'quarter', 'half'],
-          features: ['new-stair-shape', 'new-stair-turn'],
-        },
-        {
-          id: 'flip-plan',
-          label: 'Flip the plan',
-          icon: 'rotate',
-          keywords: ['mirror', 'flip', 'mirror image', 'reverse plan', 'handed', 'left to right', 'swap sides', 'garage on the other side', 'flip house'],
-          features: ['flip-plan'],
-        },
-        {
-          // Made-up starter plans to put on the block (src/starters).
-          id: 'starter-houses',
-          label: 'Start from a house',
-          icon: 'plan',
-          keywords: ['starter', 'starter house', 'starter plan', 'template', 'templates', 'sample plan', 'floor plan ideas', 'house designs', 'ready made', 'pick a plan', 'two bedroom', 'three bedroom', 'four bedroom', 'granny flat', 'studio', 'narrow block', 'two storey', 'split level'],
-          features: ['starter-houses', 'starter-houses-replace-or-beside', 'starter-split-downslope'],
-        },
-        {
-          // A builder's plan PDF read to its outline and put on the block (src/fitplan).
-          id: 'fit-plan',
-          label: 'Fit a builder’s plan',
-          icon: 'plan',
-          keywords: ['builder', 'builders plan', 'project home', 'display home', 'house design', 'floor plan pdf', 'brochure', 'will it fit', 'fit a plan', 'fit my block', 'siting report', 'site a house', 'pdf outline', 'trace outline', 'mirror plan', 'flip plan', 'best spot'],
-          features: ['fit-builders-plan', 'fit-plan-outline', 'fit-plan-flip-turn', 'fit-plan-best-spot', 'fit-plan-siting-report'],
-        },
-        {
-          // Was its own tab (R1): the list view of the rooms; the plan and its inspector edit them.
-          id: 'rooms',
-          label: 'Rooms & areas',
-          icon: 'list',
-          keywords: ['schedule', 'm2', 'square metres', 'floor area', 'size', 'outdoor', 'deck', 'patio', 'find a room', 'zoom to room'],
-          features: ['room-area-schedule', 'gross-floor-area', 'outdoor-area-sizes'],
-        },
-        {
-          id: 'walls',
-          label: 'Walls & doors',
-          icon: 'wall',
-          keywords: ['wall list', 'door list', 'window list', 'stairs list', 'schedule', 'keyboard', 'without a mouse', 'no mouse', 'type a length', 'add wall', 'add door', 'add window', 'accessible', 'screen reader', 'pick a wall', 'find a door'],
-          features: ['wall-list', 'opening-list', 'stair-list', 'add-wall-typed', 'add-opening-typed'],
-        },
-      ],
+    ],
     },
   },
   {
@@ -990,7 +981,7 @@ export const AREAS: Area[] = [
 /** Feature ids for each tool on the rail, with its options for new items. */
 const TOOL_FEATURES: Partial<Record<Tool, string[]>> = {
   select: ['tool-select'],
-  wall: ['tool-wall', 'new-wall-thickness', 'new-wall-kind', 'new-tool-settings-kept'],
+  wall: ['tool-wall', 'new-wall-thickness', 'new-wall-kind', 'new-tool-settings-kept', 'new-wall-preset'],
   retaining: ['tool-retaining', 'new-retaining-type', 'tool-card-compact'],
   door: ['tool-door', 'new-opening-width', 'new-opening-height', 'new-opening-kind'],
   window: ['tool-window', 'new-window-sill'],
@@ -999,7 +990,7 @@ const TOOL_FEATURES: Partial<Record<Tool, string[]>> = {
   room: ['tool-room', 'new-room-type'],
   area: ['tool-area', 'new-area-kind'],
   roof: ['tool-roof', 'new-roof-mode'],
-  stair: ['tool-stair', 'new-stair-width'],
+  stair: ['tool-stair', 'new-stair-width', 'new-stair-shape', 'new-stair-turn'],
   furniture: ['tool-furniture', 'furniture-touch-drag'],
   measure: ['tool-measure', 'measure-keep', 'measure-chain', 'phone-view-measure'],
   note: ['tool-note', 'note-edit-delete'],
@@ -1012,24 +1003,24 @@ const TOOL_FEATURES: Partial<Record<Tool, string[]>> = {
 
 const TOOL_WORDS: Partial<Record<Tool, string[]>> = {
   select: ['pointer', 'pick', 'choose'],
-  wall: ['draw walls', 'thickness', 'external', 'internal'],
-  retaining: ['retaining wall', 'hold back', 'sleepers', 'block wall', 'earth'],
-  door: ['entry', 'swing', 'sliding door', 'bifold', 'french doors', 'double door', 'glass door', 'glazed door'],
+  wall: ['draw walls', 'thickness', 'external', 'internal', 'wall presets', 'wall preset', 'custom', 'brick', 'stud', 'veneer', 'masonry'],
+  retaining: ['retaining wall', 'hold back', 'sleepers', 'block wall', 'earth', 'yard', 'landscaping'],
+  door: ['entry', 'swing', 'sliding door', 'bifold', 'french doors', 'double door', 'glass door', 'glazed door', 'pocket door', 'pocket', 'cavity slider', 'cavity sliding door', 'stacker', 'hinged door'],
   window: ['glazing', 'sill', 'awning', 'sliding window', 'double-hung', 'fixed'],
-  opening: ['gap', 'archway', 'no door', 'carport', 'doorway'],
+  opening: ['opening', 'wall opening', 'gap', 'archway', 'no door', 'carport', 'doorway'],
   garage: ['garage door', 'roller door', 'panel lift', 'sectional door', 'tilt door', 'overhead door', 'car', 'garage'],
   room: ['name a room', 'label', 'room type', 'bedroom', 'bathroom', 'kitchen', 'laundry', 'ensuite'],
-  area: ['slab', 'driveway', 'deck', 'garden', 'patio', 'outdoor'],
-  roof: ['pitch', 'hip', 'gable', 'roof this building', 'draw roof outline', 'outline'],
-  stair: ['stairs', 'steps', 'risers'],
+  area: ['slab', 'driveway', 'deck', 'garden', 'patio', 'outdoor', 'lawn', 'yard', 'landscaping'],
+  roof: ['pitch', 'hip', 'gable', 'roof one building', 'draw a roof outline', 'roof this building', 'draw roof outline', 'roof the house', 'roof the whole house', 'outline'],
+  stair: ['stairs', 'steps', 'risers', 'L- and U-shaped stairs', 'L-shaped stair', 'U-shaped stair', 'landing', 'turn', 'quarter', 'half', 'stair shape'],
   furniture: ['bed', 'sofa', 'table'],
   measure: ['measure', 'ruler', 'distance', 'slope', 'height', 'fall', 'how far', 'length'],
   note: ['note', 'label', 'text', 'comment', 'annotate'],
   sketch: ['sketch', 'construction line', 'guide', 'guide line', 'arc', 'curve', 'circle', 'setout', 'kept measurement', 'dimension', 'clear sketch'],
-  path: ['path', 'paving', 'pavers', 'walkway', 'footpath', 'gravel', 'stepping stones', 'landscaping'],
-  steps: ['outdoor steps', 'garden steps', 'landscape steps', 'risers', 'going', 'landing'],
-  bed: ['garden bed', 'raised bed', 'planter', 'sleepers', 'soil', 'landscaping'],
-  fence: ['fence', 'boundary fence', 'colorbond', 'paling', 'pool fence', 'pool barrier', 'dividing fence'],
+  path: ['path', 'paving', 'pavers', 'walkway', 'footpath', 'gravel', 'stepping stones', 'landscaping', 'yard'],
+  steps: ['outdoor steps', 'garden steps', 'landscape steps', 'risers', 'going', 'landing', 'landscaping', 'yard'],
+  bed: ['garden bed', 'raised bed', 'planter', 'sleepers', 'soil', 'landscaping', 'yard'],
+  fence: ['fence', 'boundary fence', 'colorbond', 'paling', 'pool fence', 'pool barrier', 'dividing fence', 'landscaping', 'yard'],
 }
 
 /**

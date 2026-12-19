@@ -534,7 +534,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   const tiledWords = tiled.count ? ` and the ${tiled.count === 1 ? 'wet room' : `${tiled.count} wet rooms`} tiled on ${tiled.count === 1 ? 'its' : 'their'} own line` : ''
   add('floor-finishes', 'floor-finishes', (tiled.count ? Math.max(0, q.finishes.area - tiled.area) : q.finishes.area) + (spare?.area ?? 0), {
     label: 'Floor finishes',
-    from: q.finishes.count ? `Rooms, except a garage${tiledWords}${spare ? `, and ${spaces}` : ''}` : spare ? cap(spaces) : 'From Rooms & areas',
+    from: q.finishes.count ? `Rooms, except a garage${tiledWords}${spare ? `, and ${spaces}` : ''}` : spare ? cap(spaces) : 'From Room sizes & floor area',
     dp: 2,
     target: { kind: 'rooms', ids: tiled.count ? q.finishes.ids.filter(id => !tiled.ids.includes(id)) : q.finishes.ids },
     at: 'design/more/rooms',

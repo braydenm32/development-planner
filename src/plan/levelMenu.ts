@@ -6,7 +6,7 @@ import { create } from 'zustand'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Heightfield } from '../lib/terrain'
-import { levelFloorAnswer, levelFloorText, levelFloorType, onGroundLevels, type LevelFloor } from './floorTypes'
+import { floorTypeInfo, levelBuildsAs, levelFloorAnswer, levelFloorText, levelFloorType, onGroundLevels, roomFloorType, type LevelFloor } from './floorTypes'
 import { groundAtPlan } from './groundOverlay'
 import { floorRL, sortedLevels, type Plan } from './model'
 
@@ -34,9 +34,26 @@ export function groundedLevels(plan: Plan, survey?: Pick<Survey, 'origin' | 'bou
   return onGroundLevels(plan, survey && grid ? (p: Vec2) => groundAtPlan(p, plan.placement, survey, grid) : undefined)
 }
 
-/** A level's floor in a few words, as lists show it: "not chosen yet" for one on the ground still to be asked. */
+/**
+ * A level's floor in a few words, as lists show it: "not chosen yet" for one on the ground still to
+ * be asked, and the rooms whose own floor differs said too, so the row never contradicts the plan:
+ * "slab on ground, 2 rooms on piers".
+ */
 export function levelFloorWords(plan: Plan, levelId: string, onGround: boolean): string {
-  return onGround && levelFloorAnswer(plan, levelId) === undefined ? 'floor not chosen yet' : levelFloorText(plan, levelId)
+  if (onGround && levelFloorAnswer(plan, levelId) === undefined) return 'floor not chosen yet'
+  const own = levelBuildsAs(plan, levelId)
+  const others = new Map<LevelFloor, number>()
+  for (const r of plan.rooms) {
+    if (r.level !== levelId) continue
+    const t = roomFloorType(plan, r)
+    if (t !== own) others.set(t, (others.get(t) ?? 0) + 1)
+  }
+  const said = [...others].map(([t, n]) => {
+    const info = t === 'framed' ? undefined : floorTypeInfo(t)
+    const how = info?.note?.startsWith('on ') ? info.note : `on a ${t === 'framed' ? 'framed floor' : info!.short}`
+    return `${n} ${n === 1 ? 'room' : 'rooms'} ${how}`
+  })
+  return [levelFloorText(plan, levelId), ...said].join(', ')
 }
 
 /** Every level, highest first, as the level menu lists them. */

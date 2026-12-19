@@ -33,7 +33,7 @@ describe('the keyboard shortcuts list', () => {
 
   // AX-02, final check 7: the canvas has no keyboard drawing; its description and this list say where the keyboard's way is.
   it('says where to add walls, doors and furniture without a mouse, as the plan’s own description does', () => {
-    expect(rows.find(r => /^Without a mouse/.test(r.what))?.what).toMatch(/Design › Walls & doors.*Design › Interior › Furniture/)
+    expect(rows.find(r => /^Without a mouse/.test(r.what))?.what).toMatch(/Design › More › Walls, doors, windows & stairs.*Design › Interior › Furniture/)
     expect(planHelp(true)).toMatch(/add them by typing in Design, More, Walls and doors, and furniture in Design, Interior/)
     // A plan that only reads (Review, Share, a phone's View) adds nothing.
     expect(planHelp(false)).not.toMatch(/add them/)

@@ -1,5 +1,5 @@
 // Roofs that follow their walls. A roof whose outline is the outline of the walls it sits on
-// (as Roof this building, Roof the house and Fit to walls make it) moves with them: when a wall
+// (as Roof one building, Roof the whole house and Fit to walls make it) moves with them: when a wall
 // under it is moved, added or deleted, the roof takes the walls' new outline in the same step, so
 // one Undo puts both back. A roof whose outline has been reshaped by hand no longer matches its
 // walls and is left alone; its panel offers Fit to walls again.

@@ -123,7 +123,7 @@ export function BestSpot({ plan, survey, terrain, hasHouse }: { plan: Plan; surv
                       Move the house here
                     </button>
                     <button className="secondary" disabled={saving} onClick={() => void save([{ spot: s, index: i }])}>
-                      Save as option
+                      Save as a version
                     </button>
                   </div>
                 </li>
@@ -132,12 +132,12 @@ export function BestSpot({ plan, survey, terrain, hasHouse }: { plan: Plan; surv
             {result.top.length > 1 && (
               <div className="row">
                 <button className="primary" disabled={saving} onClick={() => void save(result.top.map((spot, index) => ({ spot, index })))}>
-                  Save all {result.top.length} as options
+                  Save all {result.top.length} as versions
                 </button>
               </div>
             )}
             <p className="muted small explain">
-              The cut and fill here are worked out on a coarser grid than Design › Ground › Cut and fill shows, so its numbers can differ a little. Saving leaves the design open now as it is: each saved option has the house at its spot, to open and compare in Design › Options.
+              The cut and fill here are worked out on a coarser grid than Design › Ground › Cut and fill shows, so its numbers can differ a little. Saving leaves the design open now as it is: each saved version has the house at its spot, to open and compare in Design › Versions.
             </p>
           </>
         )}

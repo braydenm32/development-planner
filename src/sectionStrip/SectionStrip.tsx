@@ -462,7 +462,7 @@ export function SectionStrip(props: SectionStripProps) {
         {open && kept && <span className="muted hint">Kept as {sectionName(kept)}</span>}
         {open && editable && !kept && !!drawing?.walls.length && (
           <button type="button" className="plain small" onClick={keepAsDrawing} title="Keep this line as a section drawing: it is listed in Design › Sections and prints with the PDF plans">
-            Add to drawings
+            Keep this section
           </button>
         )}
         {!alongHouse && (

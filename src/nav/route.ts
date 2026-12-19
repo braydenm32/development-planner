@@ -107,6 +107,9 @@ const MOVED_ITEMS: Record<string, [AreaId, string, string?]> = {
   'costs/more/cost-about': ['review', 'costs', 'cost-about'],
   'review/more/cost-rates': ['review', 'costs', 'cost-rates'],
   'review/more/cost-about': ['review', 'costs', 'cost-about'],
+  // They only repeated the Wall and Stair tools' cards (DRAW-3): the plan, where those tools are.
+  'design/more/wall-preset': ['design', 'plan'],
+  'design/more/stair-defaults': ['design', 'plan'],
   // A fold of Design › Ground › Cut and fill, by its old address.
   'earthworks/ground/brush': ['design', 'ground', 'brush'],
   'earthworks/ground/under-floor': ['design', 'floors', 'under-floor'],

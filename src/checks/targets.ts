@@ -189,7 +189,7 @@ function placeOf(r: CheckResult): FixLink | null {
   // Works on an easement: the easement, picked in Site › Features' list.
   if (r.id.startsWith('easement:')) return { ...go('site', 'features', 'Site › Features'), feature: r.id.slice('easement:'.length) }
   if (r.id === 'hc-height' || r.id === 'da-height') return go('design', 'roofs', 'Design › Roofs')
-  if (r.id === 'hc-landscaped' || r.id === 'da-landscaped' || r.id === 'da-coverage') return go('design', 'more', 'Design › More › Rooms & areas', 'rooms')
+  if (r.id === 'hc-landscaped' || r.id === 'da-landscaped' || r.id === 'da-coverage') return go('design', 'more', 'Design › More › Room sizes & floor area', 'rooms')
   if (r.fixAt === 'driveway') return go('design', 'driveway', 'Design › Driveway')
   if (r.walls || r.fixAt === 'walls' || r.id.endsWith('-retaining')) return go('design', 'ground', 'Design › Ground › Retaining walls', 'retaining')
   switch (topicOf(r.id)) {

@@ -1,4 +1,4 @@
-// Roof the house in one go (U16), and Roof this building: every level gets a roof over the part of
+// Roof the whole house in one go (U16), and Roof one building: every level gets a roof over the part of
 // it that has no other level built over it, at its own ceiling. A two-storey house with a smaller
 // upper floor gets the main roof over the upper floor and a lower roof over the part of the ground
 // floor that sticks out, rising to the upper floor's wall and stopping there (a hip, skillion or
@@ -26,7 +26,7 @@ const PROBE = 0.1
 /** Levels this much apart (m) are at different heights. */
 const STEP = 0.05
 
-/** One roof "Roof this building" would make: part or all of one level's outline. */
+/** One roof "Roof one building" would make: part or all of one level's outline. */
 export interface RoofPiece {
   /** The level it goes on: the lowest of those whose ceilings line up, as one roof covers them all. */
   level: string
@@ -102,7 +102,7 @@ function cutHoles(outer: Vec2[], holes: Vec2[][], inside: (p: Vec2) => boolean, 
 const piecesCache = new WeakMap<Plan, RoofPiece[]>()
 
 /**
- * Every roof Roof this building makes for the whole house: for each level (or levels whose
+ * Every roof Roof one building makes for the whole house: for each level (or levels whose
  * ceilings line up), the part of each of its buildings with rooms in it that no level above
  * covers, and how each edge of it meets what's beside it. Worked out once per plan.
  */
@@ -200,7 +200,7 @@ function lowerRoofName(plan: Plan, piece: Pick<RoofPiece, 'level' | 'pts'>): str
   return `Lower roof over ${what}`
 }
 
-/** Whether a roof is one Roof this building made (or would make: a roof following its walls), so running it again may replace it. */
+/** Whether a roof is one Roof one building made (or would make: a roof following its walls), so running it again may replace it. */
 export const madeByRoofTool = (plan: Plan, roof: Roof) => !!roof.auto || roofFollowsWalls(plan, roof)
 
 /** A roof for a piece, with the New roofs settings. */
@@ -340,7 +340,7 @@ export function roofTheHouse(plan: Plan, d: RoofDefaults, near?: { level: string
   }
 }
 
-/** A roof with its corners moved by hand: it's the person's own now, so running Roof this building again keeps it. */
+/** A roof with its corners moved by hand: it's the person's own now, so running Roof one building again keeps it. */
 export function reshapedByHand(roof: Roof, pts: Vec2[]): Roof {
   const out: Roof = { ...roof, pts }
   delete out.auto

@@ -65,7 +65,7 @@ describe('saving the best spots', () => {
     expect(((await app.actions.read(id))!.options as OptionsRecord).items).toHaveLength(4)
     // The toast offers Undo, as the returned function does.
     const toast = app.safety.useSafety.getState().toast
-    expect(toast?.text).toMatch(/Saved 3 options.*Design › Options/)
+    expect(toast?.text).toMatch(/Saved 3 versions.*Design › Versions/)
     expect(toast?.undo).toBeTypeOf('function')
     await undo()
     expect(app.rec().items.map(i => i.name)).toEqual(['Option 1'])

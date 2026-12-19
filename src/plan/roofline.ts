@@ -113,7 +113,7 @@ export function ceilingHeightToMatch(plan: Plan, levelId: string, withId: string
 
 /**
  * The walls a roof over `levelId` sits on: that level's, and every other level's whose ceiling
- * lines up with it, so Roof this building puts one roof over a split level whose ceilings meet.
+ * lines up with it, so Roof one building puts one roof over a split level whose ceilings meet.
  * Walls drawn on both levels along the line where they meet are joined by planarFaces.
  */
 export function wallsUnderRoofline(plan: Plan, levelId: string): Wall[] {

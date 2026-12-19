@@ -391,8 +391,8 @@ export async function saveFitSpots(plan: Plan, spots: FitSpot[], site: SiteFrame
   const left = spots.length - ids.length
   showToast({
     text: !ids.length
-      ? 'There’s no room for another option: a project holds 8. Delete one in Design › Options first.'
-      : `Saved ${ids.length === 1 ? 'as an option' : `${ids.length} options`}${left ? ` (${left} didn’t fit: a project holds 8)` : ''}. Compare them in Design › Options.`,
+      ? 'There’s no room for another version: a project holds 8. Delete one in Design › Versions first.'
+      : `Saved ${ids.length === 1 ? 'as a version' : `${ids.length} versions`}${left ? ` (${left} didn’t fit: a project holds 8)` : ''}. Compare them in Design › Versions.`,
     undo: ids.length ? () => void dropOptions(ids) : undefined,
   })
   return ids

@@ -1059,7 +1059,7 @@ function NumbersHost({
   )
 }
 
-/** An area's More: each rare setting under its own heading, which folds. */
+/** An area's More: each rare setting under its own heading, which folds; Design's rows sit under small headings (Start a plan, Lists, Settings). */
 function MorePanel() {
   const route = useRouter(s => s.route)
   const focus = useRouter(s => s.focus)
@@ -1097,7 +1097,7 @@ function MorePanel() {
         const heading = item.group && item.group !== shown[i - 1]?.group ? item.group : null
         return (
           <Fragment key={item.id}>
-            {heading && <h3 className="more-group">{heading}</h3>}
+            {(heading ?? item.heading) && <h3 className="more-group">{heading ?? item.heading}</h3>}
             <div id={`more-${item.id}`} className="more-item">
               <Panel
                 id={`more-${item.id}`}
