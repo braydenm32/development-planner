@@ -22,7 +22,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ['T'], what: 'Retaining wall' },
       { keys: ['D'], what: 'Door' },
       { keys: ['N'], what: 'Window' },
-      { keys: ['O'], what: 'Opening' },
+      { keys: ['O'], what: 'Opening (no door)' },
       { keys: ['G'], what: 'Garage door' },
       { keys: ['R'], what: 'Room' },
       { keys: ['A'], what: 'Outdoor area' },

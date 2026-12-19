@@ -105,7 +105,7 @@ describe('the live region', () => {
 describe('what is said', () => {
   it('names the tool picked up as its button does', () => {
     expect(toolWords('wall')).toBe('Wall tool')
-    expect(toolWords('opening')).toBe('Wall opening tool')
+    expect(toolWords('opening')).toBe('Opening (no door) tool')
     expect(toolWords('select')).toBe('Select tool')
   })
 

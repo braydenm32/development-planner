@@ -512,7 +512,7 @@ export const AREAS: Area[] = [
           'step',
           'ceiling lines up',
         ],
-        features: ['level-switch', 'level-name', 'level-elevation', 'level-ceiling-height', 'add-level-above', 'add-level-below', 'add-level-beside', 'delete-level', 'floor-type-level', 'level-ceiling-lines-up', 'level-height-warnings', 'piers-cut-warning'],
+        features: ['level-switch', 'level-name', 'level-elevation', 'level-ceiling-height', 'add-level-above', 'add-level-below', 'add-level-beside', 'delete-level', 'floor-type-level', 'level-ceiling-lines-up', 'level-height-warnings', 'piers-cut-warning', 'floor-framing-show'],
       },
       {
         // Earthworks folded into Design (R1): Place, the levelling (was Earthworks' Ground tab) and the
@@ -1019,9 +1019,9 @@ const TOOL_WORDS: Partial<Record<Tool, string[]>> = {
   select: ['pointer', 'pick', 'choose'],
   wall: ['draw walls', 'thickness', 'external', 'internal', 'wall presets', 'wall preset', 'custom', 'brick', 'stud', 'veneer', 'masonry'],
   retaining: ['retaining wall', 'hold back', 'sleepers', 'block wall', 'earth', 'yard', 'landscaping'],
-  door: ['entry', 'swing', 'sliding door', 'bifold', 'french doors', 'double door', 'glass door', 'glazed door'],
+  door: ['entry', 'swing', 'sliding door', 'bifold', 'french doors', 'double door', 'glass door', 'glazed door', 'pocket door', 'pocket', 'cavity slider', 'cavity sliding door', 'stacker', 'hinged door'],
   window: ['glazing', 'sill', 'awning', 'sliding window', 'double-hung', 'fixed'],
-  opening: ['gap', 'archway', 'no door', 'carport', 'doorway'],
+  opening: ['opening', 'wall opening', 'gap', 'archway', 'no door', 'carport', 'doorway'],
   garage: ['garage door', 'roller door', 'panel lift', 'sectional door', 'tilt door', 'overhead door', 'car', 'garage'],
   room: ['name a room', 'label', 'room type', 'bedroom', 'bathroom', 'kitchen', 'laundry', 'ensuite'],
   area: ['slab', 'driveway', 'deck', 'garden', 'patio', 'outdoor', 'lawn', 'yard', 'landscaping'],

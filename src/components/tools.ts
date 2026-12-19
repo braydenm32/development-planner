@@ -34,7 +34,7 @@ export const TOOLS: ToolDef[] = [
   { id: 'retaining', label: 'Retaining wall', key: 'T', icon: 'retain', short: 'Retaining', group: 'site', tip: 'a wall in the yard that holds back earth' },
   { id: 'door', label: 'Door', key: 'D', icon: 'door', group: 'draw', tip: 'click a wall to put a door in it' },
   { id: 'window', label: 'Window', key: 'N', icon: 'window', group: 'draw', tip: 'click a wall to put a window in it' },
-  { id: 'opening', label: 'Wall opening', key: 'O', icon: 'opening', short: 'Opening', group: 'draw', tip: 'a gap in a wall with no door, such as an archway' },
+  { id: 'opening', label: 'Opening (no door)', key: 'O', icon: 'opening', short: 'Opening', group: 'draw', tip: 'a gap in a wall with no door, such as an archway' },
   { id: 'garage', label: 'Garage door', key: 'G', icon: 'garage', short: 'Garage', group: 'draw', tip: 'click a wall to put a garage door in it' },
   { id: 'room', label: 'Room', key: 'R', icon: 'room', group: 'draw', tip: 'click inside walls to name a room and get its area' },
   { id: 'area', label: 'Outdoor area', key: 'A', icon: 'area', short: 'Outdoor', group: 'site', tip: 'a driveway, deck, slab or lawn outside the house' },
