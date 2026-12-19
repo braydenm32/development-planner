@@ -5,7 +5,7 @@
 import { ENGINEER_TEXT } from '../checks/engineer'
 import type { Estimate } from '../costs/estimate'
 import type { KeyNumbers } from '../shell/useKeyNumbers'
-import { netText } from '../shell/format'
+import { aboutWords, balanceWords, keptText, netText } from '../shell/format'
 
 export interface EarthVerdict {
   /** Nothing to do, or something to look at. */
@@ -27,8 +27,9 @@ export function earthworksVerdict(n: Pick<KeyNumbers, 'earth' | 'retaining' | 'b
   if (issues.length) return { ok: false, text: `Needs attention: ${issues.join('; ')}.`, issues }
   const walls = n.retaining && n.retaining.maxHeight > 0 ? `retaining walls up to ${n.retaining.maxHeight.toFixed(2)} m` : `no retaining wall over ${ENGINEER_TEXT}`
   // Left over within the tolerance is about balanced; only earth taken away or brought in on purpose (keepNet) is meant.
-  const balance = Math.abs(e.net) < 0.05 || e.bedOnly ? 'balanced' : e.balance === 'balanced' ? `about balanced, ${netText(e.net)}` : `${netText(e.net)}, as you meant`
-  return { ok: true, text: `Looks OK: ${balance}, ${walls}, nothing past the boundary.`, issues }
+  // Said in the words Cut and fill, Place and the Overview use (src/shell/format.ts), so one state reads one way.
+  const balance = e.bedOnly ? balanceWords(0) : e.balance === 'balanced' ? balanceWords(e.net) : keptText(e.net)
+  return { ok: true, text: `Looks OK: ${balance}; ${walls}; nothing past the boundary.`, issues }
 }
 
 /** The estimate's earthworks lines: dig, fill, earth taken away or brought in, and retaining walls. */
@@ -59,7 +60,8 @@ export function earthworksCost(est: Pick<Estimate, 'lines'>): EarthCost | null {
 export function floorResultLines(n: Pick<KeyNumbers, 'earth' | 'retaining'>): string[] {
   const e = n.earth
   if (!e) return []
-  const left = Math.abs(e.net) < 0.05 ? 'balanced' : netText(e.net)
+  // The balance in the shared words (src/shell/format.ts); out of balance it is just what's left over, with Place's link to the cut and fill.
+  const left = e.bedOnly || Math.abs(e.net) < 0.05 ? 'in balance' : e.balance === 'balanced' ? aboutWords(e.net) : e.outOfBalance ? netText(e.net) : keptText(e.net)
   const lines = [`Cut ${e.cut.toFixed(1)} · fill ${e.fill.toFixed(1)} m³ · ${left}`]
   const r = n.retaining
   if (r && r.maxHeight > 0) lines.push(`Retaining walls up to ${r.maxHeight.toFixed(2)} m${r.engineer ? `: over ${ENGINEER_TEXT}, needs an engineer` : ''}`)

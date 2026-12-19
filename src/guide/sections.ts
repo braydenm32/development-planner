@@ -60,7 +60,7 @@ export const SECTIONS: Section[] = [
     title: 'Levels',
     picture: 'levels',
     steps: [
-      'Each storey of the house, and each step of a split level, is a level. Add them in Design › Levels, which sets the step from one level to the next. How high the whole house sits is set in one place: Design › Ground › Place.',
+      'Each storey of the house, and each step of a split level, is a level. Add them in Design › Levels, which sets the step from one level to the next. How high the whole house sits is set in Design › Ground › Place, or as the lowest level’s floor level in Design › Levels: the same number in both. Each level’s floor type, and what is dug under it, are set in Design › Levels too.',
       'A split level is two levels side by side, one a step up the slope from the other.',
       'Each level is built as a slab on the ground or a framed floor on piers. That changes what’s dug out under it.',
     ],

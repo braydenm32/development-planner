@@ -48,7 +48,13 @@ export const netText = (net: number) => `${Math.abs(net).toFixed(1)} m³ ${net >
  * Cut and fill within the balance tolerance, in the one sentence every place uses (Design › Ground ›
  * Cut and fill, Overview, the strip): "Cut and fill about balance: 1.3 m³ to bring in."
  */
-export const aboutBalanceText = (net: number) => (Math.abs(net) < 0.05 ? 'Cut and fill balance.' : `Cut and fill about balance: ${netText(net)}.`)
+export const aboutBalanceText = (net: number) => `C${balanceWords(net).slice(1)}.`
+
+/** The same, inside a line: "cut and fill about balance: 1.3 m³ to bring in", or "cut and fill balance". */
+export const balanceWords = (net: number) => `cut and fill ${aboutWords(net)}`
+
+/** After the cut and fill's own figures (Place): "about balance: 1.3 m³ to bring in", or "balance". */
+export const aboutWords = (net: number) => (Math.abs(net) < 0.05 ? 'balance' : `about balance: ${netText(net)}`)
 
 /** Earth taken away or brought in on purpose (Design › Ground › Cut and fill's tick), as Cut and fill says it: "83.9 m³ to take away, as you mean to". */
 export const keptText = (net: number) => `${netText(net)}, as you mean to`
