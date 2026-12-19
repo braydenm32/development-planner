@@ -405,10 +405,21 @@
 }
 
 /* The first-house guide's way back sits at the left of the foot; Next stays at the right. */
+.steps-foot {
+  align-items: center;
+  gap: 12px;
+}
+
 .steps-foot .steps-guide {
   order: -1;
   margin-right: auto;
   font-size: 13px;
+  white-space: nowrap;
+}
+
+.steps-foot button:not(.steps-guide) {
+  flex: none;
+  white-space: nowrap;
 }
 
 /* A line worth knowing that isn't counted (the BASIX list). */
