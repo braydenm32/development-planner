@@ -117,6 +117,7 @@ import { pickToolByKey } from '../shell/toolHome'
 import { ALSO_EARTHWORKS, AREA_HINTS } from './planHints'
 import { goGround, useOnGround, useOnGroundTabs } from '../shell/parts'
 import { useSiteStore } from '../site/store'
+import { DrawingsKey } from '../site/DrawingsKey'
 import { useSectionMarks } from '../sections/SectionMarks'
 import { useSectionStrip } from '../sectionStrip/useSectionStrip'
 import { useStripSpace } from '../sectionStrip/store'
@@ -3717,6 +3718,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             {setbacksSwitch && <SetbacksKey on={setbacksSwitch.on} onChange={setbacksSwitch.onChange} />}
             {comments.key}
             {(!!plan.sketch?.length || tool === 'sketch') && <SketchKey on={sketchShown} onChange={setSketchShown} plan={plan} />}
+            {/* A plan picture under the plan: fade, hide or line it up again where it's traced over (SITE-10). */}
+            {!viewOnly && <DrawingsKey />}
             <ShadowsKey />
             {!houseless && !viewOnly && <BestSpotKey plan={plan} survey={survey} terrain={terrain} />}
             {!viewOnly && <SnapKey k={k} />}

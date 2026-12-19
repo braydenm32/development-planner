@@ -289,7 +289,8 @@ export function GroundKey({
       {floor && (
         <label className="check">
           <input type="checkbox" checked={on} onChange={e => onChange(e.target.checked)} />
-          {works ? 'Cut and fill' : 'Ground vs this floor'}
+          {/* Which ground the tint is of: the two swap by tab, so each says so (GROUND-14). */}
+          {works ? 'Cut and fill, after the works' : 'Ground vs this floor, before the works'}
         </label>
       )}
       {on && floor && works && (

@@ -1625,6 +1625,16 @@ export const HOMES: Home[] = [
         at: 'design/plan',
         hint: 'Ground vs this floor is the key at the bottom left of the plan. Tick it to tint the plan.',
       },
+      // SITE-10: the plan picture being traced over is faded, hidden or lined up again from the Key.
+      {
+        id: 'plan-picture-key',
+        label: 'Plan picture under the plan',
+        icon: 'layers',
+        keywords: ['trace', 'tracing', 'plan picture', 'drawing', 'underlay', 'fade', 'hide', 'line up', 'builder’s plan', 'overlay'],
+        features: ['plan-key-drawings'],
+        at: 'design/plan',
+        hint: 'Plan picture is in the key at the bottom left of the plan, once a drawing has been added: untick it to hide it, slide it to fade it, or Line up to line it up again.',
+      },
     ],
   },
   {
