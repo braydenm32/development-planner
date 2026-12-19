@@ -11,23 +11,13 @@ import { Num } from '../components/fields'
 import { useFoldFocus } from '../nav/foldFocus'
 import { navigate, useRouter } from '../nav/router'
 import { tabRoute } from '../nav/route'
-import { floorTypeInfo, levelBuildsAs, roomFloorType } from '../plan/floorTypes'
 import { LEVEL_AREA_PAST_SLAB } from '../plan/builderDefaults'
 import { DEFAULT_SLAB_BED, DEFAULT_WAFFLE_BED, earthworksOf, padDepthFor, type Earthworks, type Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
-import { drawnLevels, levelGroundLine, UNDER_FLOOR_FOLD } from './underFloorLines'
+import { depthsFor, drawnLevels, levelGroundLine, UNDER_FLOOR_FOLD } from './underFloorLines'
 import { mmText } from '../shell/format'
 
 const setEarthworks = (patch: Partial<Earthworks>) => usePlan.getState().commit(p => ({ ...p, earthworks: { ...earthworksOf(p), ...patch } }))
-
-/** Which depths a level uses: its own floor type's, and those of any room on it built another way. */
-export function depthsFor(plan: Plan, level: string): { slab: boolean; waffle: boolean; gap: boolean; margin: boolean } {
-  const types = new Set<string>([levelBuildsAs(plan, level), ...plan.rooms.filter(r => r.level === level).map(r => roomFloorType(plan, r))])
-  const slab = types.has('slab')
-  const waffle = types.has('waffle')
-  const gap = [...types].some(t => t === 'framed' || floorTypeInfo(t as Parameters<typeof floorTypeInfo>[0]).ground === 'natural')
-  return { slab, waffle, gap, margin: slab || waffle }
-}
 
 interface Props {
   plan: Plan

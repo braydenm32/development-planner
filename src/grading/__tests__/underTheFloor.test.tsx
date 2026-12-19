@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest'
 import { setLevelFloorType } from '../../plan/floorTypes'
 import { normalizePlan, type Plan } from '../../plan/model'
 import { garageFloor } from '../../plan/__tests__/fixtures'
-import { levelGroundLine, UNDER_FLOOR_FOLD } from '../underFloorLines'
-import { depthsFor, UnderFloorResult, UnderTheFloor, UnderTheFloorFields } from '../UnderTheFloor'
+import { depthsFor, levelGroundLine, UNDER_FLOOR_FOLD } from '../underFloorLines'
+import { UnderFloorResult, UnderTheFloor, UnderTheFloorFields } from '../UnderTheFloor'
 
 const L = 'level_ground'
 const text = (html: string) =>

@@ -1,7 +1,7 @@
-// The lines Design › Ground › Cut and fill › Under the floor (./UnderTheFloor.tsx) says about each level: what
-// its floor type does to the ground under it.
+// The lines Design › Levels › Under the floor (./UnderTheFloor.tsx) and Cut and fill say about each level:
+// what its floor type does to the ground under it, and which depths it uses.
 
-import { floorTypeInfo, FRAMED_FLOOR, isLowestLevel, levelBuildsAs, levelFloorType } from '../plan/floorTypes'
+import { floorTypeInfo, FRAMED_FLOOR, isLowestLevel, levelBuildsAs, levelFloorType, roomFloorType } from '../plan/floorTypes'
 import { earthworksOf, houseWalls, slabBedOf, sortedLevels, type Plan } from '../plan/model'
 import { mmText } from '../shell/format'
 
@@ -22,3 +22,12 @@ export function levelGroundLine(plan: Plan, levelId: string): string {
 
 /** The levels the lines are for: those with house walls drawn, lowest first. */
 export const drawnLevels = (plan: Plan) => sortedLevels(plan).filter(l => houseWalls(plan.walls).some(w => w.level === l.id) || isLowestLevel(plan, l.id))
+
+/** Which depths a level uses: its own floor type's, and those of any room on it built another way. */
+export function depthsFor(plan: Plan, level: string): { slab: boolean; waffle: boolean; gap: boolean; margin: boolean } {
+  const types = new Set<string>([levelBuildsAs(plan, level), ...plan.rooms.filter(r => r.level === level).map(r => roomFloorType(plan, r))])
+  const slab = types.has('slab')
+  const waffle = types.has('waffle')
+  const gap = [...types].some(t => t === 'framed' || floorTypeInfo(t as Parameters<typeof floorTypeInfo>[0]).ground === 'natural')
+  return { slab, waffle, gap, margin: slab || waffle }
+}
