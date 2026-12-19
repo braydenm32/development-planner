@@ -3,7 +3,7 @@
 // with the tab's panel, the tools and the selection floating on it. Everything it shows
 // comes from the menu config (src/nav/menu.ts) and the section components in src/components.
 
-import { useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FoldingContext, foldKey, isUnfolded } from '../components/folding'
 import { LocalSaveChip } from '../cloud/LocalSave'
 import { saveNow } from '../cloud/saveState'
@@ -1040,7 +1040,7 @@ function NumbersHost({
   )
 }
 
-/** An area's More: each rare setting under its own heading, which folds. */
+/** An area's More: each rare setting under its own heading, which folds; Design's rows sit under small headings (Start a plan, Lists, Settings). */
 function MorePanel() {
   const route = useRouter(s => s.route)
   const focus = useRouter(s => s.focus)
@@ -1072,19 +1072,22 @@ function MorePanel() {
       {area.more.items.filter(item => !(item.action === 'keyboard-help' && isTouch())).map(item => {
         const Section = MORE_SECTIONS[item.id]
         return (
-          <div key={item.id} id={`more-${item.id}`} className="more-item">
-            <Panel
-              id={`more-${item.id}`}
-              startsOpen={startsOpen}
-              title={
-                <>
-                  {item.icon && <Icon name={item.icon} size={15} />} {item.label}
-                </>
-              }
-            >
-              {Section ? <Section /> : null}
-            </Panel>
-          </div>
+          <Fragment key={item.id}>
+            {item.heading && <h3 className="more-heading">{item.heading}</h3>}
+            <div id={`more-${item.id}`} className="more-item">
+              <Panel
+                id={`more-${item.id}`}
+                startsOpen={startsOpen}
+                title={
+                  <>
+                    {item.icon && <Icon name={item.icon} size={15} />} {item.label}
+                  </>
+                }
+              >
+                {Section ? <Section /> : null}
+              </Panel>
+            </div>
+          </Fragment>
         )
       })}
     </div>

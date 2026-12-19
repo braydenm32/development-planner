@@ -451,13 +451,13 @@ describe('routes', () => {
 
   // LD-31: a More item opened by its id stays in the address, so a reload lands on it.
   it('keep a More item in the address', () => {
-    const r = parseHash('#/design/more/wall-preset')
-    expect(r).toEqual({ kind: 'app', area: 'design', tab: 'more', view: 'plan', item: 'wall-preset' })
-    expect(formatHash(r!)).toBe('#/design/more/wall-preset?view=plan')
+    const r = parseHash('#/design/more/plan-file')
+    expect(r).toEqual({ kind: 'app', area: 'design', tab: 'more', view: 'plan', item: 'plan-file' })
+    expect(formatHash(r!)).toBe('#/design/more/plan-file?view=plan')
     expect(parseHash(formatHash({ ...(r as AppRoute), level: 'L1', sel: 'w1' }))).toEqual({ ...r, level: 'L1', sel: 'w1' })
     // An item the area's More doesn't have drops out; so does one after a tab that isn't More.
     expect(parseHash('#/design/more/nope')).toEqual({ kind: 'app', area: 'design', tab: 'more', view: 'plan' })
-    expect(parseHash('#/design/plan/wall-preset')).toEqual({ kind: 'app', area: 'design', tab: 'plan', view: 'plan' })
+    expect(parseHash('#/design/plan/plan-file')).toEqual({ kind: 'app', area: 'design', tab: 'plan', view: 'plan' })
     // Going on to another tab leaves it behind.
     expect(tabRoute(r!, 'design', 'plan')).toEqual({ kind: 'app', area: 'design', tab: 'plan', view: 'plan' })
   })
@@ -465,7 +465,7 @@ describe('routes', () => {
   // LF-31: an address that names no page here opens somewhere sensible, and the app says so once.
   it('tell an address that names no page here from a partial or moved one', () => {
     for (const h of ['#/design/costs', '#/nope/nope', '#/accuracy/x', '#about', '#/design/%E0%A4%A', '#/projects/whatever', '#section-2']) expect(unknownHash(h), h).toBe(true)
-    for (const h of ['', '#', '#/', '#/design', '#/earthworks/cut-fill?view=3d', '#/design/checks', '#/share/print'.replace('print', 'plans'), '#/projects', '#/projects/new', '#/about', '#/design/more/wall-preset']) expect(unknownHash(h), h).toBe(false)
+    for (const h of ['', '#', '#/', '#/design', '#/earthworks/cut-fill?view=3d', '#/design/checks', '#/share/print'.replace('print', 'plans'), '#/projects', '#/projects/new', '#/about', '#/design/more/plan-file']) expect(unknownHash(h), h).toBe(false)
   })
 
   // nav-phone-01: an address naming one of JavaScript's own names threw, and the app showed its error page.
@@ -710,18 +710,18 @@ describe('the router', () => {
   it('keeps a More item that search opened in the address, and opens it again from a link', () => {
     const b = fakeBrowser('https://example.test/app/#/design/plan?view=plan')
     stop = startRouter()
-    navigate(tabRoute(routeNow(), 'design', MORE), { focus: 'wall-preset' })
-    expect(b.url.hash).toBe('#/design/more/wall-preset?view=plan')
-    expect(useRouter.getState().focus).toBe('wall-preset')
+    navigate(tabRoute(routeNow(), 'design', MORE), { focus: 'plan-file' })
+    expect(b.url.hash).toBe('#/design/more/plan-file?view=plan')
+    expect(useRouter.getState().focus).toBe('plan-file')
     // A focus that isn't one of More's items (a field on a tab) stays out of the address.
     navigate(tabRoute(routeNow(), 'design', 'floors'), { focus: 'storey-height' })
     expect(b.url.hash).toBe('#/design/floors?view=plan')
     stop()
     useRouter.setState({ route: defaultRoute(), focus: null })
-    fakeBrowser('https://example.test/app/#/design/more/wall-preset')
+    fakeBrowser('https://example.test/app/#/design/more/plan-file')
     stop = startRouter()
-    expect(routeNow()).toMatchObject({ area: 'design', tab: 'more', item: 'wall-preset' })
-    expect(useRouter.getState().focus).toBe('wall-preset')
+    expect(routeNow()).toMatchObject({ area: 'design', tab: 'more', item: 'plan-file' })
+    expect(useRouter.getState().focus).toBe('plan-file')
   })
 
   it('counts an address that names no page here, and still lands somewhere', () => {

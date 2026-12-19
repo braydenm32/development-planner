@@ -95,6 +95,9 @@ const MOVED_ITEMS: Record<string, [AreaId, string, string?]> = {
   'earthworks/more/retaining-offer': ['design', 'ground', 'retaining'],
   'costs/more/cost-rates': ['review', MORE, 'cost-rates'],
   'costs/more/cost-about': ['review', MORE, 'cost-about'],
+  // They only repeated the Wall and Stair tools' cards (DRAW-3): the plan, where those tools are.
+  'design/more/wall-preset': ['design', 'plan'],
+  'design/more/stair-defaults': ['design', 'plan'],
   // A fold of Design › Ground › Levelling, by its old address.
   'earthworks/ground/brush': ['design', 'ground', 'brush'],
   'earthworks/ground/under-floor': ['design', 'ground', 'under-floor'],

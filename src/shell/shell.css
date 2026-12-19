@@ -1807,6 +1807,20 @@ button.chip:hover .chip-label {
   border-top: 1px solid var(--line-soft);
 }
 
+/* Design's More sorts its rows under small headings: Start a plan, Lists, Settings. */
+.more-heading {
+  margin: 14px 2px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.more-heading:first-child {
+  margin-top: 0;
+}
+
 .more-item .panel h2 {
   margin: 0;
   font-size: 13px;

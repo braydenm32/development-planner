@@ -4,8 +4,6 @@ import { OrientationControl } from '../../components/OrientationControl'
 import {
   PlacementOriginFields,
   PlanFileBody,
-  StairOptions,
-  WallOptions,
 } from '../../components/PlanSections'
 import { FineTuningFields, PrintInstructions } from '../../components/ShareSections'
 import { ExaggerationSlider, SurveyLayers, SurveyWarnings } from '../../components/SiteSections'
@@ -20,7 +18,7 @@ import { PreviousSurvey } from '../../safety/PreviousSurvey'
 import { isSketch } from '../../start/sketch'
 import { useShell } from '../context'
 import { ShortcutList, SingleKeysSwitch } from '../KeyboardHelp'
-import { pickTool, useLoaded } from '../useSite'
+import { useLoaded } from '../useSite'
 import { Waiting } from './Waiting'
 
 // Site
@@ -105,23 +103,6 @@ export function TracePlanSection() {
 export function PlanFileSection() {
   const d = useLoaded()
   return d ? <PlanFileBody plan={d.plan} /> : <Waiting />
-}
-
-export function WallPresetSection() {
-  return (
-    <>
-      <WallOptions />
-      <div className="row">
-        <button className="secondary" onClick={() => pickTool('wall')}>
-          Draw walls
-        </button>
-      </div>
-    </>
-  )
-}
-
-export function StairDefaultsSection() {
-  return <StairOptions />
 }
 
 // Site › More › Easting and northing of plan origin (it was in Earthworks › More, NU-23).

@@ -17,6 +17,7 @@ import features from '../features.json'
 import { allPlaces, areaById, HOMES } from '../menu'
 import { buildIndex, search } from '../search'
 import { MOVED_NOTES } from '../moved'
+import { parseHash } from '../route'
 
 const index = buildIndex(features)
 const entries = allPlaces().map(p => p.entry)
@@ -87,6 +88,34 @@ describe('the versions of the design (SHELL-7)', () => {
     const stale = sources().filter(f => !f.path.endsWith('nav/moved.ts')).flatMap(f => [...f.text.matchAll(/Design › Options|Compare options|Copy this option/g)].map(m => `${f.path}: ${m[0]}`))
     expect(stale).toEqual([])
     expect(features.filter(f => /Design › Options/.test(f.where)).map(f => f.id)).toEqual([])
+  })
+})
+
+describe('Design › More, sorted under small headings (SHELL-3, DRAW-3, DRAW-8, DRAW-9)', () => {
+  const more = areaById('design')!.more.items
+
+  it('starts with the four ways to start a plan, then the lists, then the settings', () => {
+    expect(more.filter(i => i.heading).map(i => [i.heading, i.id])).toEqual([
+      ['Start a plan', 'starter-houses'],
+      ['Lists', 'rooms'],
+      ['Settings', 'flip-plan'],
+    ])
+    expect(more.slice(0, 4).map(i => i.label)).toEqual(['Start from a house', 'Fit a builder’s plan', 'Trace a plan picture', 'House plan file'])
+    expect(more.slice(4, 6).map(i => i.label)).toEqual(['Room sizes & floor area', 'Walls, doors, windows & stairs'])
+    // A heading only ever sits in More.
+    expect(entries.filter(e => e.heading).every(e => more.includes(e))).toBe(true)
+  })
+
+  it('no longer repeats the Wall and Stair cards: their words find the tools, and old links land on the plan', () => {
+    expect(more.map(i => i.id)).not.toContain('wall-preset')
+    expect(more.map(i => i.id)).not.toContain('stair-defaults')
+    for (const [q, tool] of [['wall presets', 'tool:wall'], ['brick veneer', 'tool:wall'], ['L-shaped stair', 'tool:stair'], ['landing', 'tool:stair']]) expect(search(index, q).slice(0, 4).some(r => r.action === tool), q).toBe(true)
+    expect(parseHash('#/design/more/wall-preset')).toMatchObject({ area: 'design', tab: 'plan' })
+    expect(parseHash('#/design/more/stair-defaults')).toMatchObject({ area: 'design', tab: 'plan' })
+  })
+
+  it('finds the lists by their old names too', () => {
+    for (const [q, label] of [['rooms & areas', 'Room sizes & floor area'], ['walls & doors', 'Walls, doors, windows & stairs']]) expect(search(index, q).slice(0, 3).some(r => r.label === label), q).toBe(true)
   })
 })
 

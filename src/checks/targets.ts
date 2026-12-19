@@ -187,7 +187,7 @@ function placeOf(r: CheckResult): FixLink | null {
   // The lot's LEP height or floor space ratio isn't known yet: the planning maps give it once the block is placed.
   if ((r.id === 'da-height' || r.id === 'da-fsr') && r.status === 'unknown') return go('site', 'map', 'Site › Map')
   if (r.id === 'hc-height' || r.id === 'da-height') return go('design', 'roofs', 'Design › Roofs')
-  if (r.id === 'hc-landscaped' || r.id === 'da-landscaped' || r.id === 'da-coverage') return go('design', 'more', 'Design › More › Rooms & areas', 'rooms')
+  if (r.id === 'hc-landscaped' || r.id === 'da-landscaped' || r.id === 'da-coverage') return go('design', 'more', 'Design › More › Room sizes & floor area', 'rooms')
   if (r.fixAt === 'driveway') return go('design', 'driveway', 'Design › Driveway')
   if (r.walls || r.fixAt === 'walls' || r.id.endsWith('-retaining')) return go('design', 'ground', 'Design › Ground › Retaining walls', 'retaining')
   switch (topicOf(r.id)) {

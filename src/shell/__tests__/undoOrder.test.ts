@@ -203,7 +203,7 @@ describe('a step taken back on another screen', () => {
       usePlan.getState().commit(p => ({ ...p, rooms: p.rooms.map((r, i) => (i === 0 ? { ...r, name: 'Made-up room' } : r)) }))
       useRouter.setState({ route: areaRoute('review', 'estimate'), focus: null })
       undoTarget('undo').undo()
-      expect(toast()?.text).toBe('Undone: rename room, in Design › Rooms & areas.')
+      expect(toast()?.text).toBe('Undone: rename room, in Design › Room sizes & floor area.')
       toast()!.link!.go()
       // The router's focus is what unfolds, scrolls to and flashes the item (AppShell's MorePanel).
       expect(useRouter.getState()).toMatchObject({ route: { area: 'design', tab: 'more', item: 'rooms' }, focus: 'rooms' })
