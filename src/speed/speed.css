@@ -36,7 +36,7 @@
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.18);
 }
 
-/* Design › More › Speed (src/speed/SpeedSection.tsx). */
+/* Help › Speed (src/speed/SpeedSection.tsx, in src/shell/SpeedSheet.tsx). */
 .speed-modes {
   margin: 0 0 8px;
   padding: 0;

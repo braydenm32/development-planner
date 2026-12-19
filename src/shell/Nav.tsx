@@ -4,6 +4,8 @@
 
 import { useEffect, type ReactNode, type RefObject } from 'react'
 import { CommentsBadge } from '../comments/OwnerComments'
+import { useNewComments } from '../comments/hooks'
+import { useRouter } from '../nav/router'
 import { Icon, Logo } from '../nav/icons'
 import { AREAS, areaById, MORE } from '../nav/menu'
 import { PROJECTS, tabRoute, type AppRoute, type Route } from '../nav/route'
@@ -12,7 +14,9 @@ import { ScrollCue } from './ScrollCue'
 import { usePhone } from '../phone/device'
 
 /** The areas, as the side rail or the phone's bottom bar. */
-export function AreaNav({ route, go, variant }: { route: Route; go: Go; variant: 'rail' | 'bottom' }) {
+/** `foot` sits at the foot of the rail (the Help button); the phone's bottom bar has no room for one. */
+export function AreaNav({ route, go, variant, foot }: { route: Route; go: Go; variant: 'rail' | 'bottom'; foot?: ReactNode }) {
+  const comments = useNewComments() > 0
   return (
     <nav className={variant === 'rail' ? 'area-rail' : 'bottom-bar'} aria-label="Areas">
       {variant === 'rail' && (
@@ -22,36 +26,49 @@ export function AreaNav({ route, go, variant }: { route: Route; go: Go; variant:
       )}
       {AREAS.map(a => {
         const on = route.kind === 'app' && route.area === a.id
+        // With new comments, Share opens at their list (SHARE-10).
+        const link = a.id === 'share' && comments ? toComments(route, go) : linkTo(tabRoute(route, a.id, a.defaultTab), go)
         return (
-          <a key={a.id} className={`area-link${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} {...linkTo(tabRoute(route, a.id, a.defaultTab), go)}>
+          <a key={a.id} className={`area-link${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} {...link}>
             <Icon name={a.icon!} size={variant === 'rail' ? 20 : 22} />
             <span>{a.label}</span>
             {a.id === 'share' && <CommentsBadge keep />}
           </a>
         )
       })}
+      {variant === 'rail' && foot}
     </nav>
   )
 }
 
-/** The room the "+3" at the end of the tabs takes (shell.css's .scroll-arrow.menu). */
-const MORE_W = 50
+/** A link to Share › Send and comments at its list of comments, which opens, scrolls into view and flashes (src/nav/foldFocus.ts). */
+function toComments(route: Route, go: Go) {
+  return linkTo({ ...tabRoute(route, 'share', 'send'), item: 'comments' }, to => {
+    go(to)
+    useRouter.setState({ focus: 'comments' })
+  })
+}
+
+/** The room the "+2 tabs" at the end of the tabs takes (shell.css's .scroll-arrow.menu). */
+const MORE_W = 76
 
 /** The current area's tabs, ending in More. Where they don't all fit, the ones that would be cut off hide behind an arrow. */
 export function TabBar({ route, go }: { route: AppRoute; go: Go }) {
-  // The tabs that don't fit, on a computer or a phone, are listed by name under the "+3" at the end:
+  // The tabs that don't fit, on a computer or a phone, are listed by name under the "+2 tabs" at the end:
   // the bar never scrolls sideways.
   const phone = usePhone()
   const area = areaById(route.area)!
   const hiddenTabs = (hidden: boolean[], close: () => void) => {
     const rows = [...area.tabs.map(t => ({ id: t.id, label: t.label as ReactNode })), ...(area.more.items.length > 0 ? [{ id: MORE, label: area.more.label as ReactNode }] : [])]
+    // On a phone the list is every tab, in the same order whichever is open (SHELL-11); on a computer, the hidden ones.
     return rows.map((t, i) => {
-      if (!hidden[i]) return null
+      if (!hidden[i] && !phone) return null
       const link = linkTo(tabRoute(route, area.id, t.id), go)
       return (
         <a
           key={t.id}
           className="cue-item"
+          aria-current={route.tab === t.id ? 'page' : undefined}
           href={link.href}
           onClick={e => {
             link.onClick(e)
@@ -70,7 +87,8 @@ export function TabBar({ route, go }: { route: AppRoute; go: Go }) {
 
 function Tabs({ route, go, bar, phone }: { route: AppRoute; go: Go; bar: RefObject<HTMLElement | null>; phone: boolean }) {
   const area = areaById(route.area)!
-  // Keep the open tab in sight, clear of the "+3": the row starts at a tab's edge, as far back as
+  const comments = useNewComments() > 0
+  // Keep the open tab in sight, clear of the "+2 tabs": the row starts at a tab's edge, as far back as
   // still shows the open tab. Again when the bar narrows (a phone's Edit brings Undo and Redo in beside it, AP-20).
   useEffect(() => {
     const el = bar.current
@@ -98,7 +116,7 @@ function Tabs({ route, go, bar, phone }: { route: AppRoute; go: Go; bar: RefObje
       {area.tabs.map(t => {
         const on = route.tab === t.id
         return (
-          <a key={t.id} className={`tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} {...linkTo(tabRoute(route, area.id, t.id), go)}>
+          <a key={t.id} className={`tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} {...(area.id === 'share' && t.id === 'send' && comments ? toComments(route, go) : linkTo(tabRoute(route, area.id, t.id), go))}>
             {t.label}
             {area.id === 'share' && t.id === 'send' && <CommentsBadge />}
           </a>

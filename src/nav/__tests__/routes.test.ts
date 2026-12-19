@@ -11,7 +11,7 @@ import features from '../features.json'
 import { allPlaces, areaById, AREAS, HOMES, homeOf, MORE, TAB_FOLDS, TAB_PARTS, tabIds, type Entry } from '../menu'
 import { navigate, startRouter, useRouter } from '../router'
 import { areaRoute, canvasOf, carriesSelection, defaultRoute, everyRoute, formatHash, PAGE_IDS, pageOf, pageRoute, parseHash, PROJECTS, resumeRoute, tabRoute, unknownHash, type AppRoute, type Route } from '../route'
-import { buildIndex, featureLabel, projectItems, search, specOnly, stem, thingItems, withoutCloud, type SearchItem } from '../search'
+import { buildIndex, commandFor, featureLabel, projectItems, search, specOnly, stem, thingItems, withoutCloud, type SearchItem } from '../search'
 import { LEADS, MORE_WORDS, NOT_HERE } from '../searchWords'
 
 const places = allPlaces()
@@ -260,11 +260,12 @@ describe('the menu', () => {
       ['plan', 'floors', 'ground', 'driveway', 'roofs', 'interior', 'sections', 'options', MORE],
       // Checks and the costs (one tab: Estimate and Quotes), then the checks' own forms; the DA pack went to Share. No More: Rates and About the estimate are folds in Costs.
       ['checks', 'costs', 'basix', 'stormwater'],
-      ['plans', 'da-pack', 'export', 'send', '3d-print', MORE],
+      // Share has no More: its two print items are folds at the foot of 3D print (SHARE-9).
+      ['plans', 'da-pack', 'export', 'send', '3d-print'],
     ])
     for (const a of AREAS) {
       expect(a.tabs.some(t => t.id === a.defaultTab), a.id).toBe(true)
-      if (a.id !== 'review') expect(a.more.items.length, a.id).toBeGreaterThan(0)
+      if (a.id !== 'review' && a.id !== 'share') expect(a.more.items.length, a.id).toBeGreaterThan(0)
     }
     expect(areaById('design')!.more.items.map(i => i.id)).toEqual(expect.arrayContaining(['rooms', 'walls']))
   })
@@ -272,24 +273,23 @@ describe('the menu', () => {
   it('starts the project menu with All projects', () => {
     const menu = HOMES.find(h => h.id === 'project-menu')!
     expect(menu.items[0]).toMatchObject({ label: 'All projects…', action: 'projects' })
+    // Grouped under small headings (SHARE-5): Projects, This project, Files, About; Privacy and Terms are the About page's links.
     expect(menu.items.map(i => i.label)).toEqual([
       'All projects…',
       'New project…',
       'Open an example',
-      'Where it’s saved',
-      'Sign in and cloud saves',
-      'Install Contour & Gable',
-      'Check for updates',
       'Project name',
       'Survey file name',
+      'Where it’s saved',
+      'Sign in and cloud saves',
       'Download a backup (project file)',
-      'Open a project file…',
-      'Export the house plan only',
-      'Start the plan again',
-      'About Contour & Gable',
+      'Open a file…',
+      'About, privacy and terms',
       'Privacy policy',
       'Terms of use',
       'How accurate is this?',
+      'Install Contour & Gable',
+      'Check for updates',
     ])
   })
 
@@ -805,7 +805,9 @@ describe('⌘K search', () => {
 
   it("finds every feature by its name, among the results it shows", () => {
     // A row that only records a timing is left out; its name still finds its home.
-    const missed = features.filter(f => !search(index, f.name).some(r => (specOnly(f.name) ? r.entry.features.includes(f.id) : r.featureId === f.id))).map(f => f.id)
+    // A download that is a command too shows as the command once (SHARE-12).
+    const found = (f: (typeof features)[number], r: SearchItem) => (commandFor(f.id) ? r.key === `command:${commandFor(f.id)}` : specOnly(f.name) ? r.entry.features.includes(f.id) : r.featureId === f.id)
+    const missed = features.filter(f => !search(index, f.name).some(r => found(f, r))).map(f => f.id)
     expect(missed).toEqual([])
   })
 
@@ -844,6 +846,11 @@ describe('⌘K search', () => {
   it('leads every feature to its home', () => {
     for (const f of features) {
       if (specOnly(f.name)) continue
+      // Shown by its command, which goes to the same place (SHARE-12).
+      if (commandFor(f.id)) {
+        expect(index.some(i => i.key === `command:${commandFor(f.id)}`), f.id).toBe(true)
+        continue
+      }
       const item = index.find(i => i.featureId === f.id)!
       expect(item.entry.features, f.id).toContain(f.id)
     }

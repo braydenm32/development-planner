@@ -64,6 +64,7 @@ export type ActionId =
   | 'section-strip'
   | 'grade-brush'
   | 'keyboard-help'
+  | 'speed'
   | 'check-everything'
   | 'open-example'
   | 'guide'
@@ -168,6 +169,10 @@ export const TAB_FOLDS: Record<string, readonly string[]> = {
   'review/costs': ['estimate', 'quotes', 'materials', 'cost-rates', 'cost-about'],
   // Not a fold of the panel: the 3D view's Show menu, which an old link to Site › 3D opens (src/phone/CanvasBits.tsx).
   'site/block': ['show'],
+  // Were Share › More's two items (SHARE-9): folds at the foot of the 3D print tab, beside the preview.
+  'share/3d-print': ['fine-tuning', 'print-instructions'],
+  // The comments list, where the new-comments badge lands (SHARE-10).
+  'share/send': ['comments'],
 }
 
 // What Review › Costs is home to, by where in the tab it is (the tab lists them all; its parts and folds each list their own).
@@ -194,6 +199,11 @@ export const TAB_PARTS: Record<string, readonly Entry[]> = {
   'review/costs': [
     { id: 'estimate', label: 'Estimate', icon: 'costs', at: 'review/costs/estimate', keywords: ['cost', 'estimate', 'budget', 'total', 'per m2', 'square metre', 'owner-builder', 'builder', 'labour', 'contingency', 'csv', 'spreadsheet', 'range', 'finish', 'guide', 'basic', 'high end', 'incomplete', 'margin', 'subtotal', 'DA fee', 'council fees', 'long service levy', 'section 7.12', 'contributions', 'preliminaries', 'all in', 'house only', 'cross-check', 'custom built', 'not in the quantities', 'floor not a budget', 'no bathroom', 'no kitchen', 'change rates', 'edit rate', 'what it’s made of', 'bill of materials', 'materials list', 'bricks', 'how many bricks'], features: COSTS_ESTIMATE },
     { id: 'quotes', label: 'Quotes', icon: 'pencil', at: 'review/costs/quotes', keywords: ['quote', 'quotes', 'tradie', 'trades', 'price', 'compare', 'tender', 'add a quote', 'group quote'], features: COSTS_QUOTES },
+  ],
+  // The folds at the foot of Share › 3D print, by the names they had under Share › More.
+  'share/3d-print': [
+    { id: 'fine-tuning', label: '3D print fine tuning', icon: 'gear', at: 'share/3d-print/fine-tuning', keywords: ['fine tuning', 'thinnest wall', 'clearance', 'gap', 'key depth', 'base', 'nozzle', 'line width', 'settings'], features: ['print-fine-tuning', 'print-min-feature', 'print-clearance', 'print-key-depth', 'print-base'] },
+    { id: 'print-instructions', label: 'How to print the parts', icon: 'print3d', at: 'share/3d-print/print-instructions', keywords: ['instructions', 'supports', 'assemble', 'slicer'], features: ['print-instructions'] },
   ],
 }
 
@@ -742,24 +752,7 @@ export const AREAS: Area[] = [
           keywords: ['mirror', 'flip', 'mirror image', 'reverse plan', 'handed', 'left to right', 'swap sides', 'garage on the other side', 'flip house'],
           features: ['flip-plan'],
         },
-        {
-          id: 'keyboard-shortcuts',
-          label: 'Keyboard shortcuts',
-          icon: 'list',
-          keywords: ['keys', 'shortcuts', 'hotkeys', 'cheat sheet', 'help', 'nudge', 'arrow keys', 'copy', 'paste', 'duplicate', 'select all', 'fit', 'single key', 'turn off shortcuts', 'speech input'],
-          features: ['keyboard-shortcuts-overlay', 'single-key-shortcuts'],
-          action: 'keyboard-help',
-          run: 'now',
-          shortcut: '?',
-        },
-        {
-          id: 'speed',
-          label: 'Speed',
-          icon: 'sliders',
-          keywords: ['speed', 'slow', 'lag', 'laggy', 'performance', 'fast', 'faster', 'live', 'live numbers', 'live calculations', 'pause numbers', 'update numbers', 'numbers paused', 'calculations', 'stutter', 'jerky', 'frame rate', 'readout', 'speed report'],
-          features: ['live-calculations', 'speed-readout'],
-        },
-    ],
+      ],
     },
   },
   {
@@ -834,7 +827,7 @@ export const AREAS: Area[] = [
         id: 'plans',
         label: 'Plans (PDF)',
         icon: 'file',
-        subtitle: 'A plan set for the builder or council. The DA pack is the next tab.',
+        subtitle: 'Plans for your builder, with the pages you pick. For council, the DA pack is the next tab.',
         keywords: [
           'pdf',
           'print',
@@ -879,7 +872,7 @@ export const AREAS: Area[] = [
         id: 'da-pack',
         label: 'DA pack',
         icon: 'file',
-        subtitle: 'A concept pack to start a development application with.',
+        subtitle: 'A pack for council, to start a development application with.',
         keywords: ['DA', 'DA pack', 'development application', 'lodgement', 'lodge', 'title block', 'revision', 'cover sheet', 'checklist', 'town planner', 'SEE', 'statement of environmental effects', 'planning controls'],
         features: ['da-pack-pdf', 'da-pack-title-block', 'da-pack-checklist', 'da-pack-revision', 'da-pack-details', 'da-pack-checks'],
       },
@@ -887,17 +880,18 @@ export const AREAS: Area[] = [
         id: 'export',
         label: 'Export',
         icon: 'download',
-        subtitle: 'A DXF for your surveyor, pictures, a door and window list, and the 3D model.',
+        subtitle: 'The door and window schedule, a DXF for your surveyor, the 3D model and pictures.',
         keywords: ['dxf', 'cad', 'autocad', 'export', 'png', 'image', 'screenshot', 'picture', 'schedule', 'doors', 'windows', 'door and window schedule', 'csv', 'spreadsheet', 'surveyor', 'engineer', '3d model', 'model export', 'obj', 'gltf', 'glb'],
         features: ['download-dxf', 'download-plan-png', 'download-3d-png', 'door-window-schedule', 'download-schedule-csv', 'download-3d-model-glb', 'download-3d-model-obj', 'model-export-ground', 'model-export-furniture'],
       },
       {
         id: 'send',
-        label: 'Send',
+        // Was "Send" (SHARE-10): the comments people send back are listed here too.
+        label: 'Send and comments',
         icon: 'send',
         subtitle: 'A view-only link, or one file with the survey and the plan.',
-        offlineSubtitle: 'One file with the survey and the plan.',
-        keywords: ['share', 'project file', 'email', 'builder', 'architect', 'link', 'view-only link', 'share link', 'read only', 'show people', 'family', 'turn off link', 'revoke', 'expire', 'expiry', 'extend link', 'how long', 'comment', 'comments', 'feedback', 'notes from', 'review', 'markup', 'resolve'],
+        offlineSubtitle: 'One file with the survey and the plan. View-only links need the online version.',
+        keywords: ['send', 'share', 'project file', 'email', 'builder', 'architect', 'link', 'view-only link', 'share link', 'read only', 'show people', 'family', 'turn off link', 'revoke', 'expire', 'expiry', 'extend link', 'how long', 'comment', 'comments', 'feedback', 'notes from', 'review', 'markup', 'resolve'],
         features: [
           'share-link-make',
           'share-link-length',
@@ -912,7 +906,6 @@ export const AREAS: Area[] = [
           'share-link-comments-list',
           'share-link-comments-badge',
           'download-project-file',
-          'open-project-file',
           'site-features-project-file',
           'cost-project-file',
         ],
@@ -948,30 +941,17 @@ export const AREAS: Area[] = [
           'print-assembled-apart',
           'print-colour-key',
           'print-readout',
+          'print-fine-tuning',
+          'print-min-feature',
+          'print-clearance',
+          'print-key-depth',
+          'print-base',
+          'print-instructions',
         ],
       },
     ],
-    more: {
-      label: 'More',
-      icon: 'sliders',
-      subtitle: 'Print settings you rarely need.',
-      items: [
-        {
-          id: 'fine-tuning',
-          label: '3D print fine tuning',
-          icon: 'gear',
-          keywords: ['thinnest wall', 'clearance', 'gap', 'key depth', 'base'],
-          features: ['print-fine-tuning', 'print-min-feature', 'print-clearance', 'print-key-depth', 'print-base'],
-        },
-        {
-          id: 'print-instructions',
-          label: 'How to print the parts',
-          icon: 'print3d',
-          keywords: ['instructions', 'supports', 'assemble', 'slicer'],
-          features: ['print-instructions'],
-        },
-      ],
-    },
+    // Share has no More (SHARE-9): its two print items are folds at the foot of the 3D print tab.
+    more: { label: 'More', icon: 'sliders', subtitle: '', items: [] },
   },
 ]
 
@@ -1093,6 +1073,7 @@ export const HOMES: Home[] = [
     icon: 'file',
     features: [],
     items: [
+      // Projects
       { id: 'all-projects', label: 'All projects…', icon: 'list', keywords: ['projects', 'open', 'switch project', 'home'], features: ['projects-home'], action: 'projects', run: 'now' },
       { id: 'new-project', label: 'New project…', icon: 'plus', keywords: ['another house', 'another block', 'start another', 'new survey', 'name a project', 'project name'], features: ['project-new', 'project-name-start'], action: 'new-project', run: 'now' },
       {
@@ -1105,6 +1086,10 @@ export const HOMES: Home[] = [
         action: 'open-example',
         run: 'now',
       },
+      // This project
+      { id: 'project-name', label: 'Project name', icon: 'pencil', keywords: ['title', 'rename'], features: ['project-name'] },
+      // The survey's file name, with Replace… beside it (the review keeps the plan).
+      { id: 'survey-file', label: 'Survey file name', icon: 'file', keywords: ['DXF', 'survey', 'replace survey', 'new survey'], features: ['survey-file-name'] },
       {
         // "Saved in this browser · 2:14 pm", while not signed in (src/cloud/LocalSave.tsx); signed in, the cloud item says it.
         id: 'save-state',
@@ -1123,6 +1108,35 @@ export const HOMES: Home[] = [
         action: 'cloud',
         run: 'now',
       },
+      // Files
+      // The one backup in the menu: the line above says where it's saved, and this keeps a copy.
+      { id: 'save-project', label: 'Download a backup (project file)', icon: 'download', keywords: ['download', 'backup', 'keep a copy', 'save project file', 'export project'], features: [], action: 'save-project', run: 'offer', at: 'share/send' },
+      {
+        // One Open (SHARE-6): a project file, a survey or a house plan; Share › Send and comments has none of its own.
+        id: 'open-file',
+        label: 'Open a file…',
+        icon: 'file',
+        keywords: ['open project file', 'open a project file', 'open', 'load', 'import', 'shared', 'json', 'from builder', 'survey', 'DXF', 'LandXML', 'xml', 'CSV', 'spot levels', 'points', 'survey file', 'DWG', 'total station', 'plan', 'import plan', 'add survey'],
+        features: ['project-file-as-new', 'open-any-file', 'review-open-project', 'plan-without-survey', 'open-project-file'],
+        action: 'open-file',
+        run: 'menu',
+      },
+      // About (the phone puts Help above it)
+      // The pages about the app (src/legal): they open on their own, with or without a project.
+      { id: 'about', label: 'About, privacy and terms', icon: 'file', keywords: ['about Contour & Gable', 'about us', 'who makes this', 'contact', 'email', 'hello', 'help', 'feedback', 'support', 'who is this for'], features: ['about-page'], action: 'about', run: 'now' },
+      // Privacy and Terms fold into the About row (SHARE-5): the About page links both.
+      { id: 'privacy', label: 'Privacy policy', icon: 'file', keywords: ['privacy', 'data', 'my data', 'cookies', 'tracking', 'analytics', 'what do you keep', 'delete my data', 'personal information', 'APP', 'privacy act'], features: ['privacy-page'], action: 'privacy', run: 'now' },
+      { id: 'terms', label: 'Terms of use', icon: 'file', keywords: ['terms', 'terms and conditions', 'conditions', 'legal', 'liability', 'acceptable use', 'storage limit', 'agreement'], features: ['terms-page'], action: 'terms', run: 'now' },
+      {
+        id: 'accuracy',
+        label: 'How accurate is this?',
+        icon: 'check',
+        keywords: ['accuracy', 'accurate', 'estimates', 'disclaimer', 'caveat', 'can I rely on this', 'limits', 'not advice', 'professional advice', 'reliable', 'trust', 'how good'],
+        features: ['accuracy-page', 'caveat-everywhere', 'shared-view-footer'],
+        action: 'accuracy',
+        run: 'now',
+        hint: 'The same short caveat, with a link here, is on the PDF plans, the costs CSV, the 3D print files, the earthworks panel, the checks and the shared view.',
+      },
       {
         // Only where the browser offers it (src/offline/InstallItem.tsx).
         id: 'install-app',
@@ -1140,37 +1154,6 @@ export const HOMES: Home[] = [
         keywords: ['update', 'updates', 'new version', 'latest version', 'upgrade', 'version', 'download', 'installer', 'desktop app', 'what version'],
         features: ['desktop-check-updates'],
         hint: 'In the desktop app, the project menu and Share › Export have Check for updates. A newer version comes with a link to its installer for your computer; your projects and settings stay as they are. The website is always the latest.',
-      },
-      { id: 'project-name', label: 'Project name', icon: 'pencil', keywords: ['title', 'rename'], features: ['project-name'] },
-      // The survey's file name, with Replace… beside it (the review keeps the plan).
-      { id: 'survey-file', label: 'Survey file name', icon: 'file', keywords: ['DXF', 'survey', 'replace survey', 'new survey'], features: ['survey-file-name'] },
-      // The one backup in the menu: the line above says where it's saved, and this keeps a copy.
-      { id: 'save-project', label: 'Download a backup (project file)', icon: 'download', keywords: ['download', 'backup', 'keep a copy', 'save project file', 'export project'], features: [], action: 'save-project', run: 'offer', at: 'share/send' },
-      {
-        id: 'open-file',
-        label: 'Open a project file…',
-        icon: 'file',
-        keywords: ['open project file', 'load', 'import', 'shared', 'json', 'from builder', 'survey', 'DXF', 'LandXML', 'xml', 'CSV', 'spot levels', 'points', 'survey file', 'DWG', 'total station', 'plan', 'import plan', 'add survey'],
-        features: ['project-file-as-new', 'open-any-file', 'review-open-project', 'plan-without-survey'],
-        action: 'open-file',
-        run: 'menu',
-      },
-      { id: 'export-plan', label: 'Export the house plan only', icon: 'download', keywords: ['export plan', 'save plan', 'plan file', 'json', 'without the survey'], features: ['plan-export'], action: 'export-plan', run: 'offer', at: 'design/more/plan-file' },
-      // Clears the plan in this project (reviewed, with Undo); New project… is the one that starts another.
-      { id: 'new-plan', label: 'Start the plan again', icon: 'rotate', keywords: ['new plan', 'start over', 'empty', 'clear the plan', 'blank'], features: ['plan-new', 'review-new-plan'], action: 'new-plan', run: 'menu' },
-      // The pages about the app (src/legal): they open on their own, with or without a project.
-      { id: 'about', label: 'About Contour & Gable', icon: 'file', keywords: ['about us', 'who makes this', 'contact', 'email', 'hello', 'help', 'feedback', 'support', 'who is this for'], features: ['about-page'], action: 'about', run: 'now' },
-      { id: 'privacy', label: 'Privacy policy', icon: 'file', keywords: ['privacy', 'data', 'my data', 'cookies', 'tracking', 'analytics', 'what do you keep', 'delete my data', 'personal information', 'APP', 'privacy act'], features: ['privacy-page'], action: 'privacy', run: 'now' },
-      { id: 'terms', label: 'Terms of use', icon: 'file', keywords: ['terms', 'terms and conditions', 'conditions', 'legal', 'liability', 'acceptable use', 'storage limit', 'agreement'], features: ['terms-page'], action: 'terms', run: 'now' },
-      {
-        id: 'accuracy',
-        label: 'How accurate is this?',
-        icon: 'check',
-        keywords: ['accuracy', 'accurate', 'estimates', 'disclaimer', 'caveat', 'can I rely on this', 'limits', 'not advice', 'professional advice', 'reliable', 'trust', 'how good'],
-        features: ['accuracy-page', 'caveat-everywhere', 'shared-view-footer'],
-        action: 'accuracy',
-        run: 'now',
-        hint: 'The same short caveat, with a link here, is on the PDF plans, the costs CSV, the 3D print files, the earthworks panel, the checks and the shared view.',
       },
     ],
   },
@@ -1311,15 +1294,10 @@ export const HOMES: Home[] = [
     label: 'Commands',
     features: [],
     items: [
-      {
-        id: 'cmd-first-house',
-        label: 'Guide me through a first house',
-        icon: 'steps',
-        keywords: ['first house', 'guided', 'walkthrough', 'tutorial', 'getting started', 'how do I start', 'step by step', 'onboarding', 'help me'],
-        features: ['first-house-guide', 'first-house-clips'],
-        action: 'first-house',
-        run: 'now',
-      },
+      // Were in the project menu (SHARE-3): ⌘K takes them to Design › More › House plan file and offers them there.
+      { id: 'export-plan', label: 'Download the house plan only', icon: 'download', keywords: ['export the house plan only', 'export', 'export plan', 'save plan', 'plan file', 'json', 'without the survey'], features: ['plan-export'], action: 'export-plan', run: 'offer', at: 'design/more/plan-file' },
+      // Clears the plan in this project (reviewed, with Undo); New project… is the one that starts another.
+      { id: 'new-plan', label: 'Start the plan again', icon: 'rotate', keywords: ['new plan', 'start over', 'empty', 'clear the plan', 'blank'], features: ['plan-new', 'review-new-plan'], action: 'new-plan', run: 'offer', at: 'design/more/plan-file' },
       { id: 'cmd-pdf', label: 'Download PDF plans', icon: 'download', keywords: ['print', 'plan set', 'drawings'], features: [], action: 'download-pdf', run: 'offer', at: 'share/plans' },
       {
         id: 'cmd-da-pack',
@@ -1334,12 +1312,12 @@ export const HOMES: Home[] = [
       },
       { id: 'cmd-dxf', label: 'Download DXF for CAD', icon: 'download', keywords: ['dxf', 'cad', 'autocad', 'export', 'surveyor', 'engineer'], features: [], action: 'download-dxf', run: 'offer', at: 'share/export' },
       { id: 'cmd-schedule', label: 'Download door and window schedule', icon: 'download', keywords: ['schedule', 'doors', 'windows', 'csv', 'export'], features: [], action: 'download-schedule', run: 'offer', at: 'share/export' },
-      { id: 'cmd-picture', label: 'Save a picture of the plan or 3D view', icon: 'download', keywords: ['png', 'image', 'screenshot', 'export'], features: [], action: 'save-picture', run: 'now' },
-      { id: 'cmd-model', label: 'Save the 3D model (.glb)', icon: 'download', keywords: ['gltf', 'glb', 'model export', '3d model', 'sketchup', 'blender', 'render', 'renderer', 'export'], features: [], action: 'download-glb', run: 'offer', at: 'share/export' },
-      { id: 'cmd-model-obj', label: 'Save the 3D model as OBJ', icon: 'download', keywords: ['obj', 'mtl', 'model export', '3d model', 'sketchup', 'blender', 'render', 'export'], features: [], action: 'download-obj', run: 'offer', at: 'share/export' },
-      { id: 'cmd-model-dae', label: 'Save the 3D model for SketchUp (.dae)', icon: 'download', keywords: ['dae', 'collada', 'sketchup', 'model export', '3d model', '3ds max', 'cinema 4d', 'export'], features: [], action: 'download-dae', run: 'offer', at: 'share/export' },
-      { id: 'cmd-model-ifc', label: 'Save the 3D model as IFC (BIM)', icon: 'download', keywords: ['ifc', 'bim', 'revit', 'archicad', 'sketchup', 'model export', '3d model', 'export'], features: [], action: 'download-ifc', run: 'offer', at: 'share/export' },
-      { id: 'cmd-model-stl', label: 'Save the whole 3D model as one STL', icon: 'download', keywords: ['stl', 'mesh', 'sketchup free', 'model export', '3d model', 'export'], features: [], action: 'download-model-stl', run: 'offer', at: 'share/export' },
+      { id: 'cmd-picture', label: 'Download a picture of the plan or 3D view', icon: 'download', keywords: ['save a picture', 'save', 'png', 'image', 'screenshot', 'export'], features: [], action: 'save-picture', run: 'now' },
+      { id: 'cmd-model', label: 'Download the 3D model (.glb)', icon: 'download', keywords: ['save the 3d model', 'save', 'gltf', 'glb', 'model export', '3d model', 'sketchup', 'blender', 'render', 'renderer', 'export'], features: [], action: 'download-glb', run: 'offer', at: 'share/export' },
+      { id: 'cmd-model-obj', label: 'Download the 3D model as OBJ', icon: 'download', keywords: ['save', 'obj', 'mtl', 'model export', '3d model', 'sketchup', 'blender', 'render', 'export'], features: [], action: 'download-obj', run: 'offer', at: 'share/export' },
+      { id: 'cmd-model-dae', label: 'Download the 3D model for SketchUp (.dae)', icon: 'download', keywords: ['save', 'dae', 'collada', 'sketchup', 'model export', '3d model', '3ds max', 'cinema 4d', 'export'], features: [], action: 'download-dae', run: 'offer', at: 'share/export' },
+      { id: 'cmd-model-ifc', label: 'Download the 3D model as IFC (BIM)', icon: 'download', keywords: ['save', 'ifc', 'bim', 'revit', 'archicad', 'sketchup', 'model export', '3d model', 'export'], features: [], action: 'download-ifc', run: 'offer', at: 'share/export' },
+      { id: 'cmd-model-stl', label: 'Download the whole 3D model as one STL', icon: 'download', keywords: ['save', 'stl', 'not for printing', 'mesh', 'sketchup free', 'model export', '3d model', 'export'], features: [], action: 'download-model-stl', run: 'offer', at: 'share/export' },
       { id: 'cmd-3mf', label: 'Download 3MF for printing', icon: 'download', keywords: ['3D print', 'model'], features: [], action: 'download-3mf', run: 'offer', at: 'share/3d-print' },
       { id: 'cmd-stl', label: 'Download STL files for printing', icon: 'download', keywords: ['stl', 'zip', 'slicer', '3D print'], features: [], action: 'download-stls', run: 'offer', at: 'share/3d-print' },
       { id: 'cmd-walk-through', label: 'Walk through the house in 3D', icon: 'walk', keywords: ['walk-through', 'walkthrough', 'eye height', 'inside', 'first person', 'virtual visit', 'stand in a room', 'tour'], features: [], action: 'walk-through', run: 'now', in3d: true },
@@ -1445,16 +1423,6 @@ export const HOMES: Home[] = [
         features: ['floor-type-ask', 'retaining-offer', 'retaining-offer-placement'],
         at: 'design/plan',
         hint: 'When a new room appears on the ground floor, a card at the foot of the plan asks how that floor is built, once (after you finish drawing the walls). On a slab that cuts deep or fills high, another card offers a retaining wall: out from the house, or the house wall itself.',
-      },
-      {
-        id: 'plan-hints',
-        label: 'Tips on the plan',
-        icon: 'plan',
-        keywords: ['hints', 'what next', 'empty plan', 'how to draw walls', 'next step', 'show tips again', 'turn tips back on'],
-        features: ['plan-hints'],
-        action: 'plan-tips',
-        run: 'now',
-        hint: 'An empty floor shows how to draw its walls; after that, the next step. × hides one tip; Hide tips hides them all.',
       },
       {
         id: 'floor-from-contour',
@@ -1599,7 +1567,7 @@ export const HOMES: Home[] = [
         keywords: ['comment', 'comments', 'feedback', 'notes from', 'pin', 'review', 'markup', 'resolve'],
         features: ['share-link-comments-plan'],
         at: 'share/send',
-        hint: 'People with a link that takes comments pin them on the plan. Tick Comments from share links in the key at the bottom left of the plan to see them; Share › Send lists them.',
+        hint: 'People with a link that takes comments pin them on the plan. Tick Comments from share links in the key at the bottom left of the plan to see them; Share › Send and comments lists them.',
       },
       {
         id: 'plan-shadows',
@@ -1745,7 +1713,8 @@ export const HOMES: Home[] = [
   },
   {
     // The getting-started guide and the words it explains (src/guide). Each word is its own
-    // command, labelled "What … means" so it never outranks the place a word names.
+    // command, labelled "What … means" so it never outranks the place a word names. The Help
+    // button at the foot of the area rail (src/shell/HelpMenu.tsx) lists the first rows.
     id: 'help',
     label: 'Help',
     features: [],
@@ -1766,6 +1735,46 @@ export const HOMES: Home[] = [
         keywords: ['help', 'jargon', 'what does it mean', 'definitions', 'terms', 'meaning', 'acronyms'],
         features: ['glossary', 'term-tips'],
         action: 'glossary',
+        run: 'now',
+      },
+      // The guided first house and the plan's tips had no button (SHELL-4): Help lists them.
+      {
+        id: 'cmd-first-house',
+        label: 'Guide me through a first house',
+        icon: 'steps',
+        keywords: ['first house', 'guided', 'walkthrough', 'tutorial', 'getting started', 'how do I start', 'step by step', 'onboarding', 'help me', 'help'],
+        features: ['first-house-guide', 'first-house-clips'],
+        action: 'first-house',
+        run: 'now',
+      },
+      {
+        id: 'plan-hints',
+        label: 'Show tips again',
+        icon: 'plan',
+        keywords: ['tips on the plan', 'tips', 'hints', 'what next', 'empty plan', 'how to draw walls', 'next step', 'show tips again', 'turn tips back on'],
+        features: ['plan-hints'],
+        action: 'plan-tips',
+        run: 'now',
+        hint: 'An empty floor shows how to draw its walls; after that, the next step. × hides one tip; Hide tips hides them all.',
+      },
+      // Both were under Design › More, though they work in every area (DRAW-7, SHELL-3): they open as sheets from Help.
+      {
+        id: 'keyboard-shortcuts',
+        label: 'Keyboard shortcuts',
+        icon: 'list',
+        keywords: ['keys', 'shortcuts', 'hotkeys', 'cheat sheet', 'help', 'nudge', 'arrow keys', 'copy', 'paste', 'duplicate', 'select all', 'fit', 'single key', 'turn off shortcuts', 'speech input', 'settings'],
+        features: ['keyboard-shortcuts-overlay', 'single-key-shortcuts'],
+        action: 'keyboard-help',
+        run: 'now',
+        shortcut: '?',
+      },
+      {
+        id: 'speed',
+        label: 'Speed',
+        icon: 'sliders',
+        keywords: ['speed', 'slow', 'lag', 'laggy', 'performance', 'fast', 'faster', 'live', 'live numbers', 'live calculations', 'pause numbers', 'update numbers', 'numbers paused', 'calculations', 'stutter', 'jerky', 'frame rate', 'readout', 'speed report', 'settings'],
+        features: ['live-calculations', 'speed-readout'],
+        action: 'speed',
         run: 'now',
       },
       ...TERMS.map(t => ({

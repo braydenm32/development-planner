@@ -36,13 +36,14 @@ function FolderRow({ label, dir, onPick }: { label: string; dir: string; onPick:
   )
 }
 
-/** Where the desktop app saves: the projects folder and the exports folder. */
-export function DesktopFolders() {
+/** Where the desktop app saves: the projects folder and the exports folder. `folded`: a fold that starts closed, at the foot of Share › Export (SHARE-14). */
+export function DesktopFolders({ folded = false }: { folded?: boolean }) {
   const s = useDesktop()
   if (!isDesktop()) return null
+  const Box = folded ? 'details' : 'section'
   return (
-    <section className="dk-panel" aria-label="Where files are saved">
-      <h3>Where files are saved</h3>
+    <Box className={`dk-panel${folded ? ' sh-whats' : ''}`} aria-label="Where files are saved">
+      {folded ? <summary>Where files are saved</summary> : <h3>Where files are saved</h3>}
       <p className="muted small explain">The desktop app saves straight into these folders, with no save box: project files in the first, everything else here (PDFs, DXFs, 3D models, prints) in the second.</p>
       <FolderRow label="Projects folder" dir={s.projectsDir ?? ''} onPick={d => setDesktop({ projectsDir: d })} />
       <FolderRow label="Exports folder" dir={s.exportsDir ?? ''} onPick={d => setDesktop({ exportsDir: d })} />
@@ -56,7 +57,7 @@ export function DesktopFolders() {
           <CheckUpdatesButton />
         </div>
       )}
-    </section>
+    </Box>
   )
 }
 

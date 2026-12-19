@@ -19,6 +19,8 @@ import { useEstimate, useWideForAside } from '../costs/useEstimate'
 import { Icon, Logo } from '../nav/icons'
 import { nameWithKey, shortcutAllowed, shortcutText } from '../nav/keys'
 import { KeyboardHelp } from './KeyboardHelp'
+import { HelpButton } from './HelpMenu'
+import { SpeedSheet } from './SpeedSheet'
 import { openKeyboardHelp } from './keyboardHelpStore'
 import { areaById, HOMES, MORE, partOfFeature, tabOf, type ActionId, type Entry, type NumberId, type Place } from '../nav/menu'
 import { canvasOf, carriesSelection, readsTheHouse, reportsOn, tabRoute, type AppRoute, type Route } from '../nav/route'
@@ -131,6 +133,7 @@ export function AppShell({ data: app, canvas }: Props) {
   useTipDismiss()
   const [palette, setPalette] = useState(false)
   const [menu, setMenu] = useState<{ open: boolean; focus: string | null }>({ open: false, focus: null })
+  const [helpOpen, setHelpOpen] = useState(false)
   const [toast, setToast] = useState<{ text: string; n: number } | null>(null)
   const [panelHidden, setPanelHidden] = useState(false)
   // A phone's live section opening, or made larger, puts the tab's sheet away to make room (src/sectionStrip/store.ts).
@@ -208,6 +211,15 @@ export function AppShell({ data: app, canvas }: Props) {
       openOverview: () => setOverview(true),
     })
   }
+
+  // An old address for Speed or Keyboard shortcuts (they were under Design › More) opens its sheet (src/nav/route.ts MOVED_TO_HELP).
+  const askedHelp = useRouter(s => s.help)
+  const openAsked = useEffectEvent((a: ActionId) => run(a))
+  useEffect(() => {
+    if (!askedHelp) return
+    useRouter.setState({ help: null })
+    openAsked(askedHelp)
+  }, [askedHelp])
 
   // A tap on a tab or an area opens its panel, even on a phone's 3D view where it starts folded (PH-25).
   const tapTo = (r: Route) => {
@@ -391,7 +403,7 @@ export function AppShell({ data: app, canvas }: Props) {
     <ShellContext.Provider value={data}>
       <div ref={shellRef} className={`app-shell${phone ? ' phone' : ''}${presenting ? ' presenting' : ''}${explainOn ? '' : ' explain-off'}`}>
         <SkipLinks />
-        <AreaNav route={route} go={tapTo} variant="rail" />
+        <AreaNav route={route} go={tapTo} variant="rail" foot={route.kind === 'app' && <HelpButton open={helpOpen} onOpenChange={setHelpOpen} run={run} />} />
         {/* All projects and the pages about the app show on their own (App.tsx), never in the frame. */}
         {route.kind === 'app' && (
           <AreaView
@@ -415,6 +427,7 @@ export function AppShell({ data: app, canvas }: Props) {
         )}
         <AreaNav route={route} go={tapTo} variant="bottom" />
         <KeyboardHelp />
+        <SpeedSheet />
         <Announcer />
         {/* Each part fetched when first opened has a boundary of its own, so one that fails takes nothing else down (./lazily.tsx). */}
         {palette && (

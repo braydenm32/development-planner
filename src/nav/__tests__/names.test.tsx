@@ -169,8 +169,11 @@ describe('the plan and the view of it', () => {
   it('the house plan’s own file is told apart from the project file that holds everything', () => {
     const menu = HOMES.find(h => h.id === 'project-menu')!.items.map(i => i.label)
     expect(menu).toContain('Download a backup (project file)')
-    expect(menu).toContain('Export the house plan only')
-    expect(menu).not.toContain('Export plan')
+    // The plan-only file lives in Design › More › House plan file (SHARE-3); ⌘K takes you there and offers it.
+    expect(menu).not.toContain('Export the house plan only')
+    expect(menu).not.toContain('Start the plan again')
+    const commands = HOMES.find(h => h.id === 'commands')!.items
+    for (const id of ['export-plan', 'new-plan']) expect(commands.find(i => i.id === id), id).toMatchObject({ run: 'offer', at: 'design/more/plan-file' })
     expect(areaById('design')!.more.items.map(i => i.label)).toContain('House plan file')
     for (const q of ['export plan', 'plan file']) expect(search(index, q).slice(0, 4).some(r => r.action === 'export-plan' || r.label === 'House plan file'), q).toBe(true)
   })

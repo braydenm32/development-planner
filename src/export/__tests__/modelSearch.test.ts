@@ -1,5 +1,5 @@
 // CB-26: search for "obj" said "Nothing matches". The words people bring for a model file find
-// Save the 3D model, which lives in Share › Export.
+// Download the 3D model, which lives in Share › Export.
 
 import { describe, expect, it } from 'vitest'
 import features from '../../nav/features.json'

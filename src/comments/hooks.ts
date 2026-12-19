@@ -5,7 +5,8 @@
 import { useEffect, useState } from 'react'
 import { useCloud } from '../cloud/state'
 import { useProjects } from '../projects/session'
-import { commentActions } from './store'
+import { newCount } from './model'
+import { commentActions, useComments } from './store'
 
 /** The time, a minute at a time. */
 export function useNow(): number {
@@ -64,4 +65,9 @@ export function useOwnerComments() {
     document.addEventListener('visibilitychange', seen)
     return () => document.removeEventListener('visibilitychange', seen)
   }, [on, projectId])
+}
+
+/** How many comments are new (0 when not the owner): the badge's number, and whether it leads to the list. */
+export function useNewComments(): number {
+  return useComments(s => (s.side === 'owner' ? newCount(s.counts) : 0))
 }

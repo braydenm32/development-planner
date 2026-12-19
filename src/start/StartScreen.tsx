@@ -205,7 +205,7 @@ export function StartScreen({ into, onCancel, cancelLabel }: Props) {
             <div className="st-art">
               <SurveyArt />
             </div>
-            <h2 id="st-import">Import a survey</h2>
+            <h2 id="st-import">Open a survey</h2>
             <p>The survey from your surveyor: a DXF (best), LandXML (.xml), or spot levels as a CSV or text file (.csv, .txt). The file stays in this browser unless you sign in to save to the cloud.</p>
             <div
               className={`st-drop${dragging ? ' dragging' : ''}`}

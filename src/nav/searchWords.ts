@@ -63,6 +63,8 @@ export const LEADS: Record<string, string> = {
   stair: 'command:tool-stair',
   staircase: 'command:tool-stair',
   steps: 'command:tool-stair',
+  // The app-wide settings live under Help (SHELL-13): Speed first, Keyboard shortcuts beside it.
+  settings: 'command:speed',
   print: 'tab:share/plans',
   printing: 'tab:share/plans',
   rotate: 'tab:design/ground/place',

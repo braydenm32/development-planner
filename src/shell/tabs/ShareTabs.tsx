@@ -1,14 +1,14 @@
-// Share › Plans (PDF), Send and 3D print, from Share's sections (src/components/ShareSections.tsx),
-// and Share › DA pack (src/da), which Plans points to.
+// Share › Plans (PDF), Send and comments, and 3D print, from Share's sections (src/components/ShareSections.tsx),
+// and Share › DA pack (src/da), which shares Plans' paper and scale.
 
+import { useState, type ReactNode } from 'react'
 import { DaPackSection } from '../../da/DaPackSection'
-import { FloorScaleSelect, PaperSelect, PdfFurnitureToggle, PdfPages, PdfPlans, PdfSketchToggle, PlansCaveat, PlansContents, PrintDownloads, PrintParts, PrintSettingsFields, SendProject } from '../../components/ShareSections'
+import { FineTuningFields, FloorScaleSelect, PaperSelect, PdfFurnitureToggle, PdfPages, PdfPlans, PdfSketchToggle, PlansCaveat, PlansContents, PrintDownloads, PrintInstructions, PrintParts, PrintSettingsFields, SendProject } from '../../components/ShareSections'
 import { pdfChoices } from '../../components/printFiles'
 import { PdfAerialToggle } from '../../components/PdfAerialToggle'
 import { useHasAerial, useSheetAerial } from '../../map/aerialGround'
 import { usePhone } from '../../phone/device'
-import { tabRoute } from '../../nav/route'
-import { navigate, useRouter } from '../../nav/router'
+import { useFoldFocus } from '../../nav/foldFocus'
 import { ShareFirst } from '../../phone/ShareFirst'
 import type { PrintSettings } from '../../print/build'
 import { ShareLinksSection } from '../../share-links/ShareLinks'
@@ -46,31 +46,10 @@ export function PlansTab() {
         <PlansContents>
           <PdfPages plan={d.plan} survey={d.survey} terrain={d.terrain} leaveOut={printPrefs.leaveOut} onLeaveOut={leaveOut => changePrintPrefs({ leaveOut })} furniture={furniture} />
         </PlansContents>
-        <DaPackPointer />
       </>
     )
   return (
-    <>
-      <PdfPlans {...pdf} furniture={furniture} onLeaveOut={leaveOut => changePrintPrefs({ leaveOut })} onPaper={paper => changePrintPrefs({ paper })} onFloorScale={floorScale => changePrintPrefs({ floorScale })} />
-      <DaPackPointer />
-    </>
-  )
-}
-
-/** The DA pack is its own Share tab; the plan set still says where, since people look for it here. */
-function DaPackPointer() {
-  const go = () => {
-    const r = useRouter.getState().route
-    navigate(tabRoute(r, 'share', 'da-pack'))
-  }
-  return (
-    <>
-      <h3>DA pack (PDF)</h3>
-      <p className="muted small explain">A concept pack to start a development application with, with title blocks and a checklist. It’s with the checks now.</p>
-      <button className="secondary" onClick={go}>
-        Open Share › DA pack
-      </button>
-    </>
+    <PdfPlans {...pdf} furniture={furniture} onLeaveOut={leaveOut => changePrintPrefs({ leaveOut })} onPaper={paper => changePrintPrefs({ paper })} onFloorScale={floorScale => changePrintPrefs({ floorScale })} />
   )
 }
 
@@ -78,8 +57,19 @@ function DaPackPointer() {
 export function DaPackTab() {
   const d = useLoaded()
   if (!d) return <Waiting />
-  const { printPrefs } = d
-  return <DaPackSection plan={d.plan} survey={d.survey} terrain={d.terrain} earth={d.earth} up={d.view.up} {...pdfChoices(printPrefs)} />
+  const { printPrefs, changePrintPrefs } = d
+  const pdf = { plan: d.plan, survey: d.survey, terrain: d.terrain, earth: d.earth, up: d.view.up, ...pdfChoices(printPrefs) }
+  // The pack is drawn on the same paper and at the same scale as the plans: shown here too, so neither is set unseen (SHARE-7).
+  const settings = (
+    <>
+      <div className="tool-options">
+        <PaperSelect paper={printPrefs.paper} onPaper={paper => changePrintPrefs({ paper })} />
+        <FloorScaleSelect {...pdf} onFloorScale={floorScale => changePrintPrefs({ floorScale })} />
+      </div>
+      <p className="muted small">The same paper and scale as Plans (PDF): change them here or there.</p>
+    </>
+  )
+  return <DaPackSection {...pdf} settings={settings} />
 }
 
 export function SendTab() {
@@ -90,7 +80,7 @@ export function SendTab() {
     <>
       <ShareLinksSection />
       {phone && <ShareFirst d={d} only="project" />}
-      <SendProject plan={d.plan} project={d.project} onOpenProject={d.openProject} download={!phone} />
+      <SendProject plan={d.plan} project={d.project} download={!phone} />
     </>
   )
 }
@@ -104,7 +94,26 @@ export function PrintTab() {
     <>
       <PrintSettingsFields settings={settings} onChange={set} />
       <PrintParts print={d.print} settings={settings} input={{ plan: d.plan, survey: d.survey, ground: d.earth?.result.grid ?? d.terrain.grid }} />
+      {/* Were Share › More's two items (SHARE-9): here the preview stays on screen while the numbers change. */}
+      <PrintFold id="fine-tuning" title="3D print fine tuning">
+        <FineTuningFields settings={settings} onChange={set} />
+      </PrintFold>
+      <PrintFold id="print-instructions" title="How to print the parts">
+        <PrintInstructions />
+      </PrintFold>
       <PrintDownloads plan={d.plan} settings={settings} print={d.print} />
     </>
+  )
+}
+
+/** A fold at the foot of the 3D print tab, closed until opened; a link or a search result that names it opens it (TAB_FOLDS in src/nav/menu.ts). */
+function PrintFold({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  const [shown, setShown] = useState(false)
+  const ref = useFoldFocus(id, () => setShown(true))
+  return (
+    <details id={id} ref={ref} className="sh-whats print-fold" open={shown} onToggle={e => setShown((e.target as HTMLDetailsElement).open)}>
+      <summary>{title}</summary>
+      {shown && children}
+    </details>
   )
 }

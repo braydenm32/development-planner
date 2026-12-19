@@ -47,16 +47,12 @@ export const MORE_SECTIONS: Record<string, ComponentType> = {
   'site-replace': lazily(() => more().then(m => m.ReplaceSurveySection)),
   'trace-plan': lazily(() => more().then(m => m.TracePlanSection)),
   'plan-file': lazily(() => more().then(m => m.PlanFileSection)),
-  'keyboard-shortcuts': lazily(() => more().then(m => m.KeyboardSection)),
-  speed: lazily(() => import('../speed/SpeedSection').then(m => m.SpeedSection)),
   'flip-plan': lazily(() => import('../components/TransformTools').then(m => m.FlipPlanSection)),
   'starter-houses': lazily(() => import('../starters/StarterCards').then(m => m.StarterHousesSection)),
   'fit-plan': lazily(() => import('../fitplan/FitPlanSection').then(m => m.FitPlanSection)),
   rooms: lazily(() => design().then(m => m.RoomsTab)),
   walls: lazily(() => design().then(m => m.WallsTab)),
   origin: lazily(() => more().then(m => m.OriginSection)),
-  'fine-tuning': lazily(() => more().then(m => m.FineTuningSection)),
-  'print-instructions': lazily(() => more().then(m => m.PrintInstructionsSection)),
 }
 
 /** Tabs whose panel already holds a tool's options, so the tool's own options card stays away. */

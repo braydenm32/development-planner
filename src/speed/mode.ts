@@ -1,4 +1,4 @@
-// When the numbers follow the drawing (Design › More › Speed). The earthworks, the checks, the
+// When the numbers follow the drawing (Help › Speed). The earthworks, the checks, the
 // key numbers and the sun are worked out again after every change; this says how soon.
 //
 //   live   at once, on every change, even in the middle of a drag or with the pointer on the move

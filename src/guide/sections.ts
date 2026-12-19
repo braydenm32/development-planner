@@ -108,7 +108,7 @@ export const SECTIONS: Section[] = [
     title: 'Share and print',
     steps: [
       'Share › Plans (PDF) downloads a plan set for a builder or the council.',
-      'Share › Send makes a view-only link, or one project file with the survey and the plan for someone to open in their own copy.',
+      'Share › Send and comments makes a view-only link, or one project file with the survey and the plan for someone to open in their own copy.',
       'Share › 3D print makes a model of the house on the block.',
       'Keep a copy any time: Download a backup (project file) in the project menu.',
     ],

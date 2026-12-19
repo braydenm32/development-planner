@@ -1,4 +1,4 @@
-// Every keyboard shortcut, in groups, for the "?" overlay and More › Keyboard shortcuts.
+// Every keyboard shortcut, in groups, for the "?" overlay (also Help › Keyboard shortcuts).
 // `mod` is ⌘ on a Mac and Ctrl elsewhere (see shortcutText in src/nav/keys.ts).
 
 /**
