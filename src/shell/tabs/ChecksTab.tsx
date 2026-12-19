@@ -131,7 +131,7 @@ function Checks({ d }: { d: Loaded }) {
     </CheckRow>
   )
   return (
-    <div className="checks">
+    <div className="checks" ref={list}>
       <DemFlag what="the checks that use ground levels (height, cut and fill, retaining walls)" />
       {/* A phone's sheet shows a few lines: the verdict leads them, and the route picker follows it (PH-33). */}
       {!phone && <RouteControl c={live} />}
@@ -149,18 +149,18 @@ function Checks({ d }: { d: Loaded }) {
         <MiniPlan ms={c.measures} />
         {pins.length > 0 && <p className="muted small checks-mini-hint">Tap a pin to see that check in the list.</p>}
       </section>
+      {/* Straight under the verdict, the rows it counts, open (the owner's one exception to folding, REVIEW-7). */}
+      {todo.length > 0 && (
+        <ul className="check-list checks-todo" aria-label="Checks that need you">
+          {todo.map(t => row(t.r, t.group))}
+        </ul>
+      )}
       {phone && <RouteControl c={live} />}
       {c.pathway === 'cdc' && (
         <p className="checks-land" role="note">
           {/* "section 10.7 planning certificate" explains itself on hover, focus or a tap. */}
           <Termed text={c.planning ? CDC_LAND_MAPPED : CDC_LAND} only={['planning-certificate']} />
         </p>
-      )}
-      <div ref={list}>
-      {todo.length > 0 && (
-        <ul className="check-list checks-todo" aria-label="Checks that need you">
-          {todo.map(t => row(t.r, t.group))}
-        </ul>
       )}
       {todo.length > 0 && <h4 className="checks-others">All other checks</h4>}
       <div className="check-groups">
@@ -176,7 +176,6 @@ function Checks({ d }: { d: Loaded }) {
           />
         ))}
         <LotFacts m={c.measures} s={s} council={c.council} pathway={c.pathway} open={opened.facts} onToggle={open => setOpened(o => ({ ...o, facts: open }))} />
-      </div>
       </div>
       <details className="checks-more">
         <summary>Not checked yet</summary>
