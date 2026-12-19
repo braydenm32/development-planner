@@ -67,15 +67,15 @@ export const TERMS: Term[] = [
   { id: 'bench', short: 'Bench', says: 'A level step of ground between two retaining walls, or between a wall and the house pad, so a slope comes down in steps instead of one tall wall.', match: /\bbench(es)?\b/i },
   { id: 'return', short: 'Return', says: 'A short length of retaining wall turned back into the slope at its end, so the earth it holds doesn’t spill round the end of the wall.', match: /\b\d+(\.\d+)? m returns?\b|\breturns of\b/i },
   { id: 'implied-wall', short: 'Implied wall', says: 'A retaining wall the cut and fill needs but nobody has drawn yet: where an edge is set to walls, or where two of the house’s pads step. It counts in the wall totals, the checks and the costs until you add it as a real wall.', match: /\bimplied (retaining )?walls?\b/i },
-  { id: 'earth-side', short: 'Earth side', says: 'The side of a retaining wall with the higher ground: the earth the wall holds back. The other, lower side is the open side.', match: /\bearth side\b/i },
-  { id: 'open-side', short: 'Open side', says: 'The lower side of a retaining wall, in front of it, away from the earth it holds back. It can be left natural, or cut or filled to a level.', match: /\bopen side\b/i },
+  { id: 'earth-side', short: 'Earth side', says: 'The side of a retaining wall with the higher ground: the earth the wall holds back. The other, lower side is the low side.', match: /\bearth side\b/i },
+  { id: 'low-side', short: 'Low side', says: 'The lower side of a retaining wall, in front of it, away from the earth it holds back. It can be left natural, or cut or filled to a level. Not the same as an open edge, the end of level ground that no wall holds.', match: /\blow side\b/i },
 ]
 
 /** Words a field label explains by itself; everyday words (cut, fill, slab) only where asked. */
 export const LABEL_TERMS = [
   'ffl', 'rl', 'ahd', 'cdc', 'da', 'lep', 'dcp', 'fsr', 'gfa', 'batter', 'setback', 'building-line', 'battle-axe', 'landscaped', 'private-open-space', 'tpz', 'easement', 'basix', 'crossing', 'layback', 'cross-fall',
   // The earthworks' own words (NU-17).
-  'natural-ground', 'finished-ground', 'house-pad', 'level-area', 'site-scrape', 'bench', 'implied-wall', 'earth-side', 'open-side',
+  'natural-ground', 'finished-ground', 'house-pad', 'level-area', 'site-scrape', 'bench', 'implied-wall', 'earth-side', 'low-side',
 ]
 
 const BY_ID = new Map(TERMS.map(t => [t.id, t]))

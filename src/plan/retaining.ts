@@ -331,6 +331,14 @@ export function besideLevel(plan: Plan, w: Pick<Wall, 'a' | 'b' | 'level' | 'ret
   return { level, near: follows || (dist.get(level) ?? Infinity) <= HOUSE_REACH, follows }
 }
 
+/**
+ * Whether a retaining wall's card offers "House wall on top": only for a wall within reach of the
+ * house, or one a house wall already stands on, not for a wall out in the yard (GROUND-10).
+ */
+export function offersHouseOnTop(plan: Plan, w: Wall): boolean {
+  return besideLevel(plan, w).near || wallsOnTop(plan, w.id).length > 0
+}
+
 /** How far into the house a wall's face has to reach before the house counts as being on that side (m). */
 const HOUSE_DEPTH = 0.5
 /** A wall further than this inside the house's outline is inside the house, not along its wall (m). */
