@@ -1,6 +1,7 @@
 // The share builder's moves from the navigation audit: Share › More's two print items are folds at
 // the foot of Share › 3D print (SHARE-9); old links still land, and the move is in MOVED_NOTES.
 
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import features from '../features.json'
 import { areaById, HOMES, TAB_FOLDS, TAB_PARTS } from '../menu'
@@ -86,5 +87,25 @@ describe('the project menu (SHARE-5, SHARE-3, SHARE-6)', () => {
   it('still finds the plan-only rows, in Design › More › House plan file', () => {
     expect(search(index, 'export the house plan only')[0]).toMatchObject({ action: 'export-plan', where: 'Design › More › House plan file' })
     expect(search(index, 'start the plan again')[0]).toMatchObject({ action: 'new-plan', where: 'Design › More › House plan file' })
+  })
+})
+
+describe('the two PDF tabs (SHARE-7, SHARE-8)', () => {
+  const share = areaById('share')!
+  const sub = (id: string) => share.tabs.find(t => t.id === id)!.subtitle
+  it('say who each is for', () => {
+    expect(sub('plans')).toMatch(/builder/)
+    expect(sub('da-pack')).toMatch(/council/)
+  })
+
+  it('show the DA pack’s paper and scale, and drop the stale lines', () => {
+    const src = (p: string) => readFileSync(p, 'utf8')
+    const tabs = src('src/shell/tabs/ShareTabs.tsx')
+    const pack = src('src/da/DaPackSection.tsx')
+    const daTab = tabs.slice(tabs.indexOf('export function DaPackTab'))
+    expect(daTab).toMatch(/<PaperSelect/)
+    expect(daTab).toMatch(/<FloorScaleSelect/)
+    for (const stale of ['It’s with the checks now', 'Open Share › DA pack', 'whatever is ticked above']) expect(tabs + pack, stale).not.toContain(stale)
+    expect(features.find(f => f.id === 'pdf-paper')!.where).toContain('Share › DA pack')
   })
 })

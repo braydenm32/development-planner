@@ -848,7 +848,7 @@ export const AREAS: Area[] = [
         id: 'plans',
         label: 'Plans (PDF)',
         icon: 'file',
-        subtitle: 'A plan set for the builder or council. The DA pack is the next tab.',
+        subtitle: 'Plans for your builder, with the pages you pick. For council, the DA pack is the next tab.',
         keywords: [
           'pdf',
           'print',
@@ -893,7 +893,7 @@ export const AREAS: Area[] = [
         id: 'da-pack',
         label: 'DA pack',
         icon: 'file',
-        subtitle: 'A concept pack to start a development application with.',
+        subtitle: 'A pack for council, to start a development application with.',
         keywords: ['DA', 'DA pack', 'development application', 'lodgement', 'lodge', 'title block', 'revision', 'cover sheet', 'checklist', 'town planner', 'SEE', 'statement of environmental effects', 'planning controls'],
         features: ['da-pack-pdf', 'da-pack-title-block', 'da-pack-checklist', 'da-pack-revision', 'da-pack-details', 'da-pack-checks'],
       },

@@ -2,7 +2,7 @@
 // download. The pack goes to this device only, since it carries the site's address: no share
 // sheet, no upload. The details are the project's own (./details.ts), never on a share link.
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { keepAndStay } from '../components/fieldKeys'
 import { SteadyNote, TextField } from '../components/fields'
 import { saveDaPack, toastDownloaded, type PdfInput } from '../components/printFiles'
@@ -39,7 +39,8 @@ function DetailField({ id, label, hint, field }: { id: string; label: string; hi
   )
 }
 
-export function DaPackSection(p: PdfInput) {
+/** `settings`: the paper and floor plan scale, the same stored choice as Share › Plans (PDF) (SHARE-7), shown above Download. */
+export function DaPackSection({ settings, ...p }: PdfInput & { settings?: ReactNode }) {
   const [error, setError] = useState<string | null>(null)
   const lot = useMap(s => s.place?.lot ?? null)
   const download = () => {
@@ -67,7 +68,6 @@ export function DaPackSection(p: PdfInput) {
   }
   return (
     <>
-      <h3>DA pack (PDF)</h3>
       <p className="sh-lede">
         <b>Not ready to lodge.</b> A concept pack to start a development application with a town planner or designer.
       </p>
@@ -75,7 +75,7 @@ export function DaPackSection(p: PdfInput) {
         <summary>What’s in it</summary>
         <p className="muted small explain">
           A cover checklist of what a DA for a new house usually needs, the plans, elevations and sections, shadow diagrams, a cut and fill plan, the
-          stormwater concept and a table of the planning controls, each sheet with a title block. Every page is in it, whatever is ticked above.
+          stormwater concept and a table of the planning controls, each sheet with a title block. Every page is in it: the pages ticked on Plans (PDF) are for the builder’s set only.
         </p>
       </details>
       {route.pick ? (
@@ -117,6 +117,7 @@ export function DaPackSection(p: PdfInput) {
       <p className="muted small">
         {lot ? 'Left blank, the address and Lot/DP come from Site › Map. ' : ''}These go on the PDF’s title blocks. They’re kept with this project and in the project file you download as a backup; share links never carry them.
       </p>
+      {settings}
       <div className="row">
         <button className="secondary" onClick={download}>
           Download DA pack
