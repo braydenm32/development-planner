@@ -1434,3 +1434,9 @@ div.ce-guide {
 .shell-main.report:has(.costs-est) {
   overflow: clip;
 }
+
+/* Finishes and Materials name each other's choice; the button to match sits on its own line (src/costs/FinishLinks.tsx). */
+.finish-link > .secondary {
+  display: block;
+  margin-top: 6px;
+}

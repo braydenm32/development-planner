@@ -37,6 +37,7 @@ import {
 import { floorRL, type Plan } from '../plan/model'
 import { wallTopRL } from '../plan/roofline'
 import { mm } from '../shell/format'
+import { PricedLine } from '../costs/FinishLinks'
 
 const commit = (fn: (p: Plan) => Plan) => usePlan.getState().commit(fn)
 
@@ -101,7 +102,8 @@ function FinishesPanel({ plan }: { plan: Plan }) {
   const f = plan.finishes
   return (
     <div className="finishes">
-      <p className="muted small explain">Finishes change only the picture: the drawings, numbers and costs stay as they are.</p>
+      <p className="muted small explain">Finishes change the picture of this design only: the drawings and numbers stay as they are.</p>
+      <PricedLine />
 
       <h3>Outside walls</h3>
       <Kinds label="Outside wall finish" value={r.walls} options={WALL_FINISHES} onPick={k => commit(p => pickWallFinish(p, k))} />

@@ -52,6 +52,7 @@ import { COSTS_PARTS, costsRoute, goCosts, useParts, type CostsPart } from '../s
 import { PartSwitch } from '../shell/PartSwitch'
 import { useFoldFocus } from '../nav/foldFocus'
 import { FLOOR_AREA_HOW } from '../plan/floorAreaWords'
+import { LookLine } from './FinishLinks'
 
 /** The route now: links from here keep its floor and selection. */
 const here = (): AppRoute => {
@@ -380,6 +381,7 @@ function MaterialsFold({ d }: { d: Loaded }) {
       </button>
       {on && (
         <div className="ce-lines">
+          <LookLine />
           <MaterialRows d={d} detail />
           <p className="muted small">Each choice shows what it adds or saves against the one picked now, with every other line as it is. How the floor is built is chosen in Design › Levels, where it also sets the earthworks.</p>
         </div>
