@@ -48,7 +48,7 @@ describe('the six steps', () => {
     expect(steps.map(s => s.title)).toEqual(['Block', 'Levels & rooms', 'Roof', 'Ground & walls', 'Checks', 'Costs & share'])
     expect(steps.map(s => s.n)).toEqual([1, 2, 3, 4, 5, 6])
     expect(steps.filter(s => s.status !== 'done').map(s => [s.id, ids(s)])).toEqual([])
-    expect(steps.map(s => s.headline)).toEqual(['810 m² · 17% slope', '1 level · 120.50 m²', '6.08 m above ground', 'Cut and fill balance', 'CDC · Nothing to fix', 'About $612k'])
+    expect(steps.map(s => s.headline)).toEqual(['810 m² · 17% slope', '1 level · 120.50 m²', '6.08 m above ground', 'Cut and fill balance', 'Fast-track (CDC)', 'About $612k'])
     expect(progressText(steps)).toBe('6 of 6 done')
     expect(steps.map(statusText)).toEqual(Array(6).fill('Done'))
   })
@@ -234,7 +234,7 @@ describe('Checks', () => {
     expect(c.items[1].go).toEqual({ to: 'check', id: 'da-coverage', fix: null })
     expect(c.items[2].detail).toBe('Add the zone.')
     expect(statusText(c)).toBe('1 to fix')
-    expect(c.headline).toBe('DA · 1 to fix · 1 to confirm')
+    expect(c.headline).toBe('Council (DA)')
   })
 
   // LF-08, REVIEW-13: a DA lodges the DA pack, so its title block's details are asked for under Costs & share (it's made in Share), on that route only.
@@ -249,6 +249,18 @@ describe('Checks', () => {
     const cdc = stepsOf(input(finished(), { da: blank }))
     expect(cdc.flatMap(s => s.items)).toEqual([])
     expect(progressText(cdc)).toBe('6 of 6 done')
+  })
+
+  // REVIEW-4: the stormwater warning is a thing to confirm under Checks; the BASIX list is said but never counted.
+  it('confirms roof water that can’t reach the street, and says the BASIX list without counting it', () => {
+    const calm = stepsOf(input(finished(), { basix: { done: 0, of: 10 } }))
+    const c = step(calm, 'checks')
+    expect(c.items).toEqual([])
+    expect(c.status).toBe('done')
+    expect(c.aside).toEqual({ text: 'BASIX list: 0 of 10 ready', go: { to: 'place', area: 'review', tab: 'basix' } })
+    const away = step(stepsOf(input(finished(), { stormwaterAway: 'The block falls away from the street.', basix: { done: 0, of: 10 } })), 'checks')
+    expect(away.items).toEqual([expect.objectContaining({ id: 'stormwater', tone: 'confirm', detail: 'The block falls away from the street.', go: { to: 'place', area: 'review', tab: 'stormwater', view: 'plan' } })])
+    expect(statusText(away)).toBe('1 to do')
   })
 
   // LF-08: one retaining wall over the engineer's limit was counted twice, by its own item and by the check's row.

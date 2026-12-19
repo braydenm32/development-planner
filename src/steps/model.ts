@@ -81,6 +81,8 @@ export interface Step {
   items: StepItem[]
   /** The checks step's worst word, for its colour. */
   word?: Word
+  /** A line that is worth knowing but not counted as a thing to do (the BASIX list), with where it goes. */
+  aside?: { text: string; go: Go }
 }
 
 export interface StepsInput {
@@ -115,6 +117,10 @@ export interface StepsInput {
   cost: CostHeadline | null
   /** Which of the DA pack's title block details there are (typed, or from the map). */
   da: { address: boolean; lot: boolean; preparedBy: boolean }
+  /** Review › Stormwater's answer, when the roof water can't reach the street by gravity: its words. */
+  stormwaterAway?: string | null
+  /** Review › BASIX's list: how many items are ticked ready, of all. */
+  basix?: { done: number; of: number } | null
   questions: Question[]
 }
 
@@ -392,7 +398,13 @@ function checksStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: bool
       const detail = [r.value, r.limit && `rule: ${r.limit}`].filter(Boolean).join(' · ') || r.note
       items.push({ id: `check:${r.id}`, text: r.title, detail, tone: CHECK_TONE[word]!, go: { to: 'check', id: r.id, fix: word === 'fix' ? fixOf(r) : null } })
     }
-  return { id: 'checks', title: STEP_TITLES.checks, headline: `${c.name} · ${c.head}`, items, started: true, word: c.word }
+  // Review › Stormwater's one real warning: the roof water can't get to the street by gravity (REVIEW-4).
+  if (i.stormwaterAway)
+    items.push({ id: 'stormwater', text: 'Roof water can’t reach the street by gravity', detail: i.stormwaterAway, tone: 'confirm', go: place('review', 'stormwater', { view: 'plan' }) })
+  // The BASIX list is a take-away checklist, not a fault in the design: said, never counted (REVIEW-4).
+  const aside = i.basix ? { text: `BASIX list: ${i.basix.done} of ${i.basix.of} ready`, go: place('review', 'basix') } : undefined
+  // The headline names the route only: the status beside it counts what the step lists (REVIEW-6).
+  return { id: 'checks', title: STEP_TITLES.checks, headline: c.name === 'DA' ? 'Council (DA)' : 'Fast-track (CDC)', items, started: true, word: c.word, aside }
 }
 
 function costsStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: boolean } {
