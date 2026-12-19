@@ -28,7 +28,7 @@ import { NEW_PROJECT, pageRoute, PROJECTS, tabRoute } from '../nav/route'
 import { navigate, useRouter } from '../nav/router'
 import { usePlan, type Tool } from '../plan/store'
 import { zoomPlan } from '../plan/viewMemory'
-import { pickFile, said } from '../safety/store'
+import { dismissToast, pickFile, said, showToast } from '../safety/store'
 import { beginSectionLine } from '../sections/SectionMarks'
 import { setStripOpen, toggleStrip } from '../sectionStrip/store'
 import { beginBrush } from '../grading/store'
@@ -38,7 +38,7 @@ import { toggleDocked, useDock } from './dock'
 import { openSteps } from '../steps/store'
 import { setWallMode } from '../plan/wallMode'
 import { undoTarget } from './undoTarget'
-import { pickTool, planShowing, showPlan, switchView } from './useSite'
+import { ownCanvas, OWN_VIEW, pickTool, planShowing, showPlan, switchView } from './useSite'
 import { walkThrough } from '../walk/start'
 import { openPhotoView } from '../photoview/store'
 
@@ -77,7 +77,15 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
       return true
     case 'view-plan':
     case 'view-3d':
-      switchView(a === 'view-plan' ? 'plan' : '3d')
+      // Share › 3D print has a view of its own: the switch stays on the tab and says so (SHELL-9).
+      if (ownCanvas()) {
+        const view = a === 'view-plan' ? 'plan' : '3d'
+        const leave = () => {
+          dismissToast(id)
+          switchView(view)
+        }
+        const id = showToast({ text: `${OWN_VIEW}.`, link: { label: view === 'plan' ? 'Leave for the plan' : 'Leave for the 3D view', go: leave } })
+      } else switchView(a === 'view-plan' ? 'plan' : '3d')
       return true
     case 'overview':
       c.openOverview()

@@ -59,6 +59,15 @@ export function selectOnPlan(level: string, sel: Selection) {
   showPlan()
 }
 
+/** Said on a tab with a canvas of its own (Share › 3D print), where the 2D/3D switch is greyed. */
+export const OWN_VIEW = 'The print preview has its own view'
+
+/** The tab open now has a canvas of its own (Share › 3D print's preview). */
+export function ownCanvas(): boolean {
+  const r = useRouter.getState().route
+  return r.kind === 'app' && !!tabOf(areaById(r.area)!, r.tab)?.canvas
+}
+
 /** Show the plan or the 3D view. A tab with a canvas of its own (3D print) gives way to its area's first tab. */
 export function switchView(view: CanvasView) {
   const r = useRouter.getState().route

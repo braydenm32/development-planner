@@ -61,7 +61,8 @@ import { useKeyNumbers } from './useKeyNumbers'
 import { balanceFact, checksHeadline, costHeadline } from './headline'
 import { setQuestionFacts } from '../flow/questions'
 import { useRouteSync } from './useRouteSync'
-import { switchView, type Loaded } from './useSite'
+import { OWN_VIEW, switchView, type Loaded } from './useSite'
+import { noteViewFlip } from './viewFlip'
 import { forgetPose, projectKey } from '../phone/camera'
 import { useCamera } from '../phone/cameraStore'
 import { PresetBar, SHOW_MENU, ViewEditSwitch } from '../phone/CanvasBits'
@@ -221,6 +222,8 @@ export function AppShell({ data: app, canvas }: Props) {
       tabTapped(`${r.area}/${r.tab}`)
       const now = useRouter.getState().route
       if (now.kind === 'app' && now.area === r.area && now.tab === r.tab) setPanelHidden(false)
+      // A tab that opens on the other canvas says so, with the way back (SHELL-2).
+      noteViewFlip(now, r)
     }
     navigate(r)
   }
@@ -359,9 +362,10 @@ export function AppShell({ data: app, canvas }: Props) {
   const topRight = (
     <div className="top-actions">
       {route.kind === 'app' && (
-        <div className="view-switch desk-only" role="group" aria-label="View">
+        // Greyed on a tab with a view of its own (Share › 3D print), rather than leave it (SHELL-9).
+        <div className="view-switch desk-only" role="group" aria-label={canvasKind === 'print' ? `View: ${OWN_VIEW.toLowerCase()}` : 'View'} title={canvasKind === 'print' ? OWN_VIEW : undefined}>
           {(['plan', '3d'] as const).map(v => (
-            <button key={v} className={canvasKind === v ? 'on' : ''} aria-pressed={canvasKind === v} onClick={() => run(v === 'plan' ? 'view-plan' : 'view-3d')}>
+            <button key={v} className={canvasKind === v ? 'on' : ''} aria-pressed={canvasKind === v} disabled={canvasKind === 'print'} onClick={() => run(v === 'plan' ? 'view-plan' : 'view-3d')}>
               <Icon name={v === 'plan' ? 'plan' : 'cube'} size={15} />
               {v === 'plan' ? '2D' : '3D'}
             </button>
