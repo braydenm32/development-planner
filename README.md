@@ -25,7 +25,7 @@ Each area has its tabs across the top and a **More** tab for its rarer settings;
 
 **Walk through** in the 3D view's bar (or on a room's card and right-click menu) puts you inside the house at eye height: drag to look round, walk with the arrow keys or W A S D (Q and E turn; on a touch screen, the arrow pad), or click the floor to walk there. Walls stop you and doorways let you through; **Go up** and **Go down** change level, and Esc puts the camera back where it was.
 
-**From a photo** in the 3D view's bar (or Site › 3D, or search for "photomontage" or "outlook") draws the new house over a photo you took on or near the block. Add the photo (or take one on a phone), press where you stood on the small plan and drag the way you faced; the camera stands there at eye height, or above a level's floor to see what a future window or deck looks out on. Line it up by dragging, with typed values and fine steps, or by clicking a point in the photo and the same point on the model. **Picture** then saves the photo with the house on it. The lens angle and the time come from the photo's details; its location is used only as a rough first guess when the block is placed on the map, and the photo is saved again without it. Photos stay with the project like drawings: in the project file only when ticked, never in a share link.
+**From a photo** in the 3D view's bar (or search for "photomontage" or "outlook") draws the new house over a photo you took on or near the block. Add the photo (or take one on a phone), press where you stood on the small plan and drag the way you faced; the camera stands there at eye height, or above a level's floor to see what a future window or deck looks out on. Line it up by dragging, with typed values and fine steps, or by clicking a point in the photo and the same point on the model. **Picture** then saves the photo with the house on it. The lens angle and the time come from the photo's details; its location is used only as a rough first guess when the block is placed on the map, and the photo is saved again without it. Photos stay with the project like drawings: in the project file only when ticked, never in a share link.
 
 ## Starting a project
 
@@ -46,7 +46,7 @@ From a DXF the importer reads:
 
 Layers are assigned a role automatically from their names and contents, and you can change any of them under **Site › More › Survey layers**. "Reference points" are shown on the model (with how far they sit above or below the surface) but don't shape the terrain, which is handy for checking your own measurements against a professional survey. Units come from the DXF header (`$INSUNITS`), defaulting to metres.
 
-A PDF survey or site plan can't be read for levels, but **Site › Features** lays it (or a picture) under the plan: line it up by two points, then trace trees, easements, fences and services over it, and the app picks out what it can find in a PDF's line work.
+A PDF survey or site plan can't be read for levels, but **Site › Existing features** lays it (or a picture) under the plan: line it up by two points, then trace trees, easements, fences and services over it, and the app picks out what it can find in a PDF's line work.
 
 ## Drawing a floor plan
 
@@ -103,7 +103,7 @@ Handed pieces (the corner sofa, the L-shaped bench and desk, the bath and the po
 
 Pieces that stand against a wall snap their back flush to the wall face when you bring them close, turn to face into the room, and slide into a corner when the side wall is close too; tables, chairs, the island and the car stay where you put them. Drag a piece to move it, drag its round handle to turn it (it snaps to square, then 5° steps), or type the angle in its card. Width, depth and height are there too; changing the depth keeps the back against its wall. Delete removes it, and undo works as usual. On a phone or tablet, press and hold a piece in the list, then drag it onto the plan; a plain tap still picks it.
 
-Furniture shows in the 3D view (turn it off under **Site › 3D**), on the PDF floor plans in thin lines (turn it off under **PDF plans**), and is left out of the 3D print unless you tick **Include furniture**.
+Furniture shows in the 3D view (turn it off under **Show** on the 3D view), on the PDF floor plans in thin lines (turn it off under **PDF plans**), and is left out of the 3D print unless you tick **Include furniture**.
 
 **Design › Finishes** (or **Finishes** on the 3D view's bar) sets how the house looks in 3D: the outside walls plain, brick, rendered or weatherboard, the roof plain, metal sheeting or tiles, each in a colour from a short palette or any colour, the inside wall colour, and timber, tiles, carpet or concrete floors by kind of room. They change only the picture, not the drawings, numbers, costs or 3D print. A **Lower part of the walls** puts a second finish round the bottom of the house (a brick base under weatherboard, say), and an outside wall's card gives that wall its own finish or two finishes with the height where they change (the elevations show that line).
 
