@@ -455,12 +455,12 @@ describe('retaining walls', () => {
 
   it('asks for an engineer over 600 mm, the figure the checks use', () => {
     expect(ENGINEER_HEIGHT).toBe(0.6)
-    expect(words(strip(withWall(1.2)))).toContain('Retained 1.20 m Engineer > 600 mm')
-    expect(words(strip(withWall(0.8)))).toContain('Retained 0.80 m Engineer > 600 mm')
-    // "Engineer > 600 mm" means over it: a wall at exactly 0.60 m isn't flagged (DB-23).
-    expect(words(strip(withWall(0.6)))).not.toContain('Engineer')
-    expect(words(strip(withWall(0.61)))).toContain('Engineer > 600 mm')
-    expect(words(strip(withWall(0.5)))).not.toContain('Engineer')
+    expect(words(strip(withWall(1.2)))).toContain('Retained 1.20 m Over 600 mm needs an engineer')
+    expect(words(strip(withWall(0.8)))).toContain('Retained 0.80 m Over 600 mm needs an engineer')
+    // "Over 600 mm" means over it: a wall at exactly 0.60 m isn't flagged (DB-23).
+    expect(words(strip(withWall(0.6)))).not.toContain('engineer')
+    expect(words(strip(withWall(0.61)))).toContain('Over 600 mm needs an engineer')
+    expect(words(strip(withWall(0.5)))).not.toContain('engineer')
   })
 })
 

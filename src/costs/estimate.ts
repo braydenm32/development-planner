@@ -72,7 +72,7 @@ export interface CostLine {
    * estimate. Its rate is then the estimate over the quantity, and its materials share theirs.
    */
   parts?: Component[]
-  /** The trade that builds it up, where one does (its prices are in More › Rates under it). */
+  /** The trade that builds it up, where one does (its prices are in Costs › Rates under it). */
   trade?: TradeId
   /** A trade would build it up, but the project changed its flat rate: that rate is used instead. */
   ownRate?: boolean

@@ -11,7 +11,7 @@ import { fixOf, type FixLink } from '../checks/targets'
 import { WORD_OF, type Word } from '../checks/topics'
 import { NEED_FRONT } from '../checks/rules'
 import type { CheckResult } from '../checks/types'
-import { ENGINEER_SOURCE, ENGINEER_TEXT, needsEngineer } from '../checks/engineer'
+import { ENGINEER_SOURCE, ENGINEER_WARNING, needsEngineer } from '../checks/engineer'
 import type { BalanceKind } from '../grading/balanceStatus'
 import type { ImpliedTotals } from '../grading/implied'
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
@@ -26,7 +26,7 @@ import { stairLandingIssues } from '../plan/stairLanding'
 import { stairMeetsNoFloor } from '../plan/stairs'
 import { storeyWarnings } from '../plan/storeys'
 import type { Selection, Tool } from '../plan/store'
-import { shortMoney } from '../costs/format'
+import { estimatePhrase } from '../costs/format'
 import { andList, keptText, m2, netText } from '../shell/format'
 import { balanceWords, type CostHeadline } from '../shell/headline'
 
@@ -81,6 +81,8 @@ export interface Step {
   items: StepItem[]
   /** The checks step's worst word, for its colour. */
   word?: Word
+  /** A line that is worth knowing but not counted as a thing to do (the BASIX list), with where it goes. */
+  aside?: { text: string; go: Go }
 }
 
 export interface StepsInput {
@@ -115,6 +117,10 @@ export interface StepsInput {
   cost: CostHeadline | null
   /** Which of the DA pack's title block details there are (typed, or from the map). */
   da: { address: boolean; lot: boolean; preparedBy: boolean }
+  /** Review › Stormwater's answer, when the roof water can't reach the street by gravity: its words. */
+  stormwaterAway?: string | null
+  /** Review › BASIX's list: how many items are ticked ready, of all. */
+  basix?: { done: number; of: number } | null
   questions: Question[]
 }
 
@@ -324,7 +330,7 @@ function groundStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: bool
     const go = place('design', 'ground', { focus: 'retaining', view: 'plan', level: r.wall.level, sel: { type: 'wall', id: r.wall.id }, frame: wallPts(r.wall) })
     if (r.height < 0.05) items.push({ id: `flat:${r.wall.id}`, text: `${name} holds back nothing yet`, detail: 'Set its height, or which side the earth is on.', tone: 'todo', go })
     else if (needsEngineer(r.height))
-      items.push({ id: `eng:${r.wall.id}`, text: `${name}, ${r.height.toFixed(2)} m, needs an engineer`, detail: `Over ${ENGINEER_TEXT}: it needs a professional engineer’s certificate (${ENGINEER_SOURCE}).`, tone: 'confirm', go })
+      items.push({ id: `eng:${r.wall.id}`, text: `${name}, ${r.height.toFixed(2)} m, needs an engineer`, detail: `${ENGINEER_WARNING}: a professional engineer’s certificate (${ENGINEER_SOURCE}).`, tone: 'confirm', go })
   }
   const started = !!e
   return { id: 'ground', title: STEP_TITLES.ground, headline: e ? (e.outOfBalance ? netText(e.net) : e.bedOnly ? `Slab bed only: ${netText(e.net)}` : e.balance === 'away' || e.balance === 'in' ? keptText(e.net) : 'Cut and fill balance') : 'Nothing to dig yet', items, started }
@@ -373,6 +379,8 @@ function roofStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: boolea
   return { id: 'roof', title: STEP_TITLES.roof, headline: plan.roofs.length && h !== null ? `${h.toFixed(2)} m above ground` : 'No roof yet', items, started: plan.roofs.length > 0 }
 }
 
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+
 const CHECK_TONE: Partial<Record<Word, ItemTone>> = { fix: 'fix', confirm: 'confirm', fact: 'fact' }
 
 function checksStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: boolean } {
@@ -392,13 +400,13 @@ function checksStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: bool
       const detail = [r.value, r.limit && `rule: ${r.limit}`].filter(Boolean).join(' · ') || r.note
       items.push({ id: `check:${r.id}`, text: r.title, detail, tone: CHECK_TONE[word]!, go: { to: 'check', id: r.id, fix: word === 'fix' ? fixOf(r) : null } })
     }
-  // The DA pack's title block: only a DA lodges one, and it's put together in Share (LF-08, HO-18).
-  if (c.name === 'DA') {
-    if (!i.da.address) items.push({ id: 'address', text: 'Add the site’s address', detail: 'For the DA pack’s title blocks. It stays on this device.', tone: 'todo', go: place('share', 'da-pack', { field: 'da-address' }) })
-    if (!i.da.lot) items.push({ id: 'lot', text: 'Add the Lot and DP', detail: 'For the DA pack’s title blocks.', tone: 'todo', go: place('share', 'da-pack', { field: 'da-lot' }) })
-    if (!i.da.preparedBy) items.push({ id: 'by', text: 'Say who prepared the plans', detail: 'Your name or business, on the DA pack.', tone: 'todo', go: place('share', 'da-pack', { field: 'da-by' }) })
-  }
-  return { id: 'checks', title: STEP_TITLES.checks, headline: `${c.name} · ${c.head}`, items, started: true, word: c.word }
+  // Review › Stormwater's one real warning: the roof water can't get to the street by gravity (REVIEW-4).
+  if (i.stormwaterAway)
+    items.push({ id: 'stormwater', text: 'Roof water can’t reach the street by gravity', detail: i.stormwaterAway, tone: 'confirm', go: place('review', 'stormwater', { view: 'plan' }) })
+  // The BASIX list is a take-away checklist, not a fault in the design: said, never counted (REVIEW-4).
+  const aside = i.basix ? { text: `BASIX list: ${i.basix.done} of ${i.basix.of} ready`, go: place('review', 'basix') } : undefined
+  // The headline names the route only: the status beside it counts what the step lists (REVIEW-6).
+  return { id: 'checks', title: STEP_TITLES.checks, headline: c.name === 'DA' ? 'Council (DA)' : 'Fast-track (CDC)', items, started: true, word: c.word, aside }
 }
 
 function costsStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: boolean } {
@@ -412,9 +420,15 @@ function costsStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: boole
       // A bathroom or a kitchen is a room given that type, not something else to draw.
       detail: c.missing.every(m => m === 'bathroom' || m === 'kitchen') ? 'Give a room that type on its card and its line fills in.' : 'Draw them and their lines fill in.',
       tone: 'todo',
-      go: place('review', 'estimate'),
+      go: place('review', 'costs', { focus: 'estimate' }),
     })
-  return { id: 'costs', title: STEP_TITLES.costs, headline: ready ? `About ${shortMoney(c!.total)}` : 'No estimate yet', items, started: ready }
+  // The DA pack's title block: only a DA lodges one, and it's put together in Share, so it's under Costs & share (LF-08, HO-18, REVIEW-13).
+  if (i.checks?.name === 'DA') {
+    if (!i.da.address) items.push({ id: 'address', text: 'Add the site’s address', detail: 'For the DA pack’s title blocks. It stays on this device.', tone: 'todo', go: place('share', 'da-pack', { field: 'da-address' }) })
+    if (!i.da.lot) items.push({ id: 'lot', text: 'Add the Lot and DP', detail: 'For the DA pack’s title blocks.', tone: 'todo', go: place('share', 'da-pack', { field: 'da-lot' }) })
+    if (!i.da.preparedBy) items.push({ id: 'by', text: 'Say who prepared the plans', detail: 'Your name or business, on the DA pack.', tone: 'todo', go: place('share', 'da-pack', { field: 'da-by' }) })
+  }
+  return { id: 'costs', title: STEP_TITLES.costs, headline: ready ? cap(estimatePhrase(c!.total, !!c!.under).text) : 'No estimate yet', items, started: ready }
 }
 
 /** The six steps, in the order of the rail and the guide (the house, its roof, then the ground), each with what's left. */

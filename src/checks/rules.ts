@@ -7,7 +7,7 @@
 import type { Vec2 } from '../lib/geom'
 import type { EarthNumbers, EarthSpot, Edge, Measures, WallNumbers } from './measure'
 import { sourceWords } from './earthSources'
-import { ENGINEER_SOURCE, ENGINEER_TEXT, needsEngineer, overFigure } from './engineer'
+import { ENGINEER_SOURCE, ENGINEER_TEXT, ENGINEER_WARNING, needsEngineer, overFigure } from './engineer'
 import { encroachment, isMajor, MINOR_ENCROACHMENT, treeTitles } from './trees'
 import { activeCouncil, COUNCIL_TABLES } from './councils'
 import {
@@ -556,7 +556,7 @@ function housingCode(ms: Measures): CheckResult[] {
     title: 'Retaining walls',
     status: tall.length ? 'warn' : 'pass',
     value: wallsValue(ms),
-    limit: `Over ${ENGINEER_TEXT} needs a professional engineer’s certificate; no taller than the cut or fill they hold`,
+    limit: `${ENGINEER_WARNING} (a professional engineer’s certificate); no taller than the cut or fill they hold`,
     note: [tall.length ? `${whole.length} wall${whole.length > 1 ? 's' : ''} over ${ENGINEER_TEXT}${impliedWords(whole)}: allowed with an engineer’s certificate. ${wallList(whole)}.` : '', asBuiltWords(ms).note, impliedNote(ms), drivesNote(ms)].filter(Boolean).join(' ') || undefined,
     source: HC('cl 3.30'),
     walls: [...tall].sort((a, b) => b.height - a.height).filter(w => !w.implied).map(w => w.id),
@@ -1351,7 +1351,7 @@ export const NOT_CHECKED: { cdc: string[] } = {
     'Privacy screens, balconies and decks',
     'Garage door width and garage setback; parking to AS/NZS 2890.1',
     'Walls within 900 mm of a side boundary',
-    'Building over a registered easement (not allowed, cl 3.2(1)(d)); landslide risk land is excluded (cl 3.2(1)(h))',
+    'Landslide risk land is excluded (cl 3.2(1)(h))',
     'A battle-axe lot’s parking must let cars leave forwards (cl 3.16(3))',
   ],
 }

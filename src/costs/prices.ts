@@ -3,7 +3,7 @@
 // or charges before the builder's margin, as at December 2026. Each trade keeps its own list in its
 // file under src/costs/buildup; this gathers them. Every price says where it comes from: a public
 // page that was opened (named in PRICE_SOURCES), or "Rough figure" said plainly, with the reasoning.
-// Any price can be changed for a project (Review › More › Rates), kept with its costs.
+// Any price can be changed for a project (Review › Costs › Rates), kept with its costs.
 
 import { TRADES } from './buildup'
 import type { CostsData } from './model'

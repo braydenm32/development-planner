@@ -11,12 +11,12 @@ import { PausedChip } from '../speed/PausedChip'
 import { useHeld } from '../plan/settled'
 import { Fragment, type ReactNode, type RefObject } from 'react'
 import { retainedText } from '../components/planNumbers'
-import { shortMoney } from '../costs/format'
+import { estimatePhrase, shortMoney } from '../costs/format'
 import { Icon } from '../nav/icons'
 import { areaById, type NumberId } from '../nav/menu'
 import { navigate } from '../nav/router'
 import { tabRoute, type AppRoute } from '../nav/route'
-import { ENGINEER_RULE, ENGINEER_TEXT } from '../checks/engineer'
+import { ENGINEER_RULE, ENGINEER_WARNING } from '../checks/engineer'
 import { TO_CHECK_ID, useSiteWarnings } from '../site/sync'
 import { andList, m2, netText, slabBedText } from './format'
 import { balanceWords, checksName, floorsText, type ChecksHeadline, type CostHeadline } from './headline'
@@ -27,7 +27,7 @@ import { checkedAgainst } from '../checks/settings'
 import type { Pathway } from '../checks/types'
 import { ScrollCue } from './ScrollCue'
 import { openPlace } from './useSite'
-import { onGroundTabs } from './parts'
+import { costsRoute, onGroundTabs } from './parts'
 import { FLOOR_AREA_HOW } from '../plan/floorAreaWords'
 
 /** Where each number lives. */
@@ -40,7 +40,7 @@ const HOME: Record<NumberId, [AppRoute['area'], string, string?]> = {
   warnings: ['design', 'ground', 'levelling'],
   checks: ['review', 'checks'],
   'site-checks': ['site', 'features'],
-  cost: ['review', 'estimate'],
+  cost: ['review', 'costs', 'estimate'],
 }
 
 interface Props {
@@ -237,7 +237,7 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
         {n.retaining.impliedTallest && <em className="chip-note"> implied</em>}
         {n.retaining.engineer && (
           <span className="badge warn" title={ENGINEER_RULE}>
-            Engineer &gt; {ENGINEER_TEXT}
+            {ENGINEER_WARNING}
           </span>
         )}
       </Chip>
@@ -349,14 +349,25 @@ function OpenOutlineChip({ route, readOnly }: { route: AppRoute; readOnly: boole
 /** What the strip waits for before it shows a figure. */
 const BASICS = new Set(['outside walls', 'rooms', 'roof'])
 
+/** "Estimate about $698k" or "Estimate $698k or more": the one phrase for it (estimatePhrase). */
+export function EstimateWords({ total, under }: { total: number; under: boolean }) {
+  const p = estimatePhrase(total, under)
+  return (
+    <>
+      <span className="chip-label">Estimate</span> {p.before && <span className="chip-note">{p.before}</span>} <b>{p.figure}</b>
+      {p.after && <span className="chip-note">{p.after}</span>}
+    </>
+  )
+}
+
 /** The estimate's total, to its tab. */
 function CostChip({ cost, route, readOnly }: { cost: CostHeadline; route: AppRoute; readOnly: boolean }) {
   if (!cost.ready) return null
-  // Under the guide for new houses, the figure is a floor: said here as on Review › Estimate (HO-08).
-  const floor = cost.under ? `. A floor, not a budget: new houses like it run ${shortMoney(cost.under.low)} to ${shortMoney(cost.under.high)} (Review › Estimate)` : ''
+  // Under the guide for new houses, the figure is a floor: said here as on Review › Costs (HO-08).
+  const floor = cost.under ? `. A floor, not a budget: new houses like it run ${shortMoney(cost.under.low)} to ${shortMoney(cost.under.high)} (Review › Costs)` : ''
   const title = `Likely ${shortMoney(cost.low)} to ${shortMoney(cost.high)}${cost.missing.length ? `. Incomplete: no ${cost.missing.join(', no ')}` : ''}${floor}`
   // Until the house has its walls, rooms and a roof, a dollar figure for a bare box misleads (U15):
-  // the strip says what it still needs; Review › Estimate keeps the working.
+  // the strip says what it still needs; Review › Costs keeps the working.
   const needs = cost.missing.filter(m => BASICS.has(m))
   const body = needs.length ? (
     <>
@@ -364,8 +375,7 @@ function CostChip({ cost, route, readOnly }: { cost: CostHeadline; route: AppRou
     </>
   ) : (
     <>
-      <span className="chip-label">Estimate</span> <b>{shortMoney(cost.total)}</b>
-      {cost.under && <span className="chip-note">or more</span>}
+      <EstimateWords total={cost.total} under={!!cost.under} />
       {cost.missing.length > 0 && <span className="badge warn">Incomplete</span>}
     </>
   )
@@ -376,14 +386,14 @@ function CostChip({ cost, route, readOnly }: { cost: CostHeadline; route: AppRou
       </span>
     )
   return (
-    <button className="chip" title={title} onClick={() => navigate(tabRoute(route, 'review', 'estimate'))}>
+    <button className="chip" title={title} onClick={() => navigate(costsRoute(route, 'estimate'))}>
       {body}
     </button>
   )
 }
 
 /** Share's strip leads with the verdict, as the plans' checks sheet does. */
-function VerdictChip({ verdict, route, readOnly }: { verdict: ChecksHeadline; route: AppRoute; readOnly: boolean }) {
+export function VerdictChip({ verdict, route, readOnly }: { verdict: ChecksHeadline; route: AppRoute; readOnly: boolean }) {
   const cls = `chip${verdict.word === 'fix' ? ' fail' : verdict.word === 'confirm' ? ' warn' : ''}`
   const body = (
     <>

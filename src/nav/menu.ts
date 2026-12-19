@@ -155,7 +155,16 @@ export const TAB_FOLDS: Record<string, readonly string[]> = {
   // What is dug under each floor sits under its Floor type (was a fold of Design › Ground).
   'design/floors': ['under-floor'],
   'design/interior': ['furniture', 'finishes'],
+  // Costs' parts (Estimate, Quotes), then the folds in Estimate: Materials, Rates and About the estimate.
+  'review/costs': ['estimate', 'quotes', 'materials', 'cost-rates', 'cost-about'],
 }
+
+// What Review › Costs is home to, by where in the tab it is (the tab lists them all; its parts and folds each list their own).
+const COSTS_ESTIMATE = ['cost-incomplete', 'cost-estimate', 'cost-line-source', 'cost-range', 'cost-finish-guide', 'cost-bridge', 'cost-who-builds', 'cost-owner-builder-split', 'cost-quote-add', 'cost-plan-highlight', 'cost-csv', 'cost-summary', 'cost-gov-fees', 'cost-masonry-walls', 'cost-rate-links', 'cost-implied-walls-said', 'cost-buildup', 'cost-own-rate']
+const COSTS_MATERIALS = ['cost-materials-fold', 'cost-materials', 'cost-floor-linked']
+const COSTS_QUOTES = ['cost-quotes-list', 'cost-quote-group']
+const COSTS_RATES = ['cost-rates', 'cost-reset-rate', 'cost-allowances', 'cost-rates-changed', 'cost-prices']
+const COSTS_ABOUT = ['cost-sources', 'cost-owner-builder-rules']
 
 /**
  * The parts of Design's combined tabs (R1), each with its own words and features, so search lands on
@@ -171,11 +180,28 @@ export const TAB_PARTS: Record<string, readonly Entry[]> = {
     { id: 'furniture', label: 'Furniture', icon: 'furniture', at: 'design/interior/furniture', keywords: ['bed', 'sofa', 'table', 'kitchen', 'catalogue', 'fitout', 'find furniture', 'search furniture', 'drag and drop', 'custom box', 'pantry', 'linen cupboard', 'water tank', 'rainwater tank', 'swimming pool', 'corner sofa', 'in-ground pool', 'above-ground pool', 'pool excavation', 'tank pad', 'bury tank', 'furniture', 'kitchen run', 'island bench', 'breakfast bar', 'vanity', 'double vanity', 'shower screen', 'freestanding bath', 'laundry tub', 'slimline tank', 'hot water', 'heat pump', 'hot water system', 'air conditioner', 'split system', 'aircon', 'outdoor unit', 'alfresco', 'pergola', 'patio roof', 'verandah'], features: ['furniture-catalog', 'place-furniture', 'drag-furniture', 'furniture-turn', 'furniture-wall-distances', 'furniture-search', 'furniture-drag-from-list', 'furniture-custom-box', 'furniture-list', 'add-furniture-room', 'furniture-outdoor-fixtures', 'furniture-sits-in-ground', 'furniture-library-kitchen', 'furniture-library-bathroom', 'furniture-library-services', 'furniture-library-outdoor'] },
     { id: 'finishes', label: 'Finishes', icon: 'swatch', at: 'design/interior/finishes', keywords: ['finish', 'finishes', 'material', 'materials', 'texture', 'colour', 'color', 'paint', 'cladding', 'brick', 'render', 'rendered', 'weatherboard', 'roof colour', 'metal roof', 'roof sheeting', 'roof tiles', 'wall colour', 'inside colour', 'floor finish', 'timber floor', 'tiles', 'carpet', 'concrete floor', 'look', 'appearance', 'lower part', 'base course', 'brick base', 'two finishes', 'per wall finish', 'finishes'], features: ['finishes-walls', 'finishes-roof', 'finishes-inside', 'finishes-floors', 'finishes-3d-button', 'finishes-lower-walls', 'finishes-own-walls'] },
   ],
+  'review/costs': [
+    { id: 'estimate', label: 'Estimate', icon: 'costs', at: 'review/costs/estimate', keywords: ['cost', 'estimate', 'budget', 'total', 'per m2', 'square metre', 'owner-builder', 'builder', 'labour', 'contingency', 'csv', 'spreadsheet', 'range', 'finish', 'guide', 'basic', 'high end', 'incomplete', 'margin', 'subtotal', 'DA fee', 'council fees', 'long service levy', 'section 7.12', 'contributions', 'preliminaries', 'all in', 'house only', 'cross-check', 'custom built', 'not in the quantities', 'floor not a budget', 'no bathroom', 'no kitchen', 'change rates', 'edit rate', 'what it’s made of', 'bill of materials', 'materials list', 'bricks', 'how many bricks'], features: COSTS_ESTIMATE },
+    { id: 'quotes', label: 'Quotes', icon: 'pencil', at: 'review/costs/quotes', keywords: ['quote', 'quotes', 'tradie', 'trades', 'price', 'compare', 'tender', 'add a quote', 'group quote'], features: COSTS_QUOTES },
+  ],
 }
 
-/** The part of a combined tab a feature is in, as a fold id the tab opens at; undefined elsewhere. */
+/**
+ * Folds in a tab's panel that ⌘K names for themselves, by `area/tab`: each is found by its own words
+ * and opens its fold (its id is in TAB_FOLDS). Their features are the tab's features, as a part's are.
+ */
+export const TAB_FOLD_ENTRIES: Record<string, readonly Entry[]> = {
+  'review/costs': [
+    { id: 'materials', label: 'Materials', icon: 'layers', at: 'review/costs/materials', keywords: ['frame', 'timber', 'steel', 'cladding', 'brick veneer', 'weatherboard', 'fibre cement', 'double brick', 'masonry', 'Colorbond', 'tile', 'terracotta', 'double glazed', 'finish', 'specification', 'materials'], features: COSTS_MATERIALS },
+    { id: 'cost-rates', label: 'Rates', icon: 'sliders', at: 'review/costs/cost-rates', keywords: ['rate', 'rates', 'price per m2', 'starting rate', 'reset', 'contingency', 'margin', 'allowance', 'fees', 'changed', 'show only changed', 'prices', 'starting price', 'brick price', 'labour price'], features: COSTS_RATES },
+    { id: 'cost-about', label: 'About the estimate', icon: 'list', at: 'review/costs/cost-about', keywords: ['sources', 'how it works', 'GST', 'owner-builder permit', 'Fair Trading', 'not included'], features: COSTS_ABOUT },
+  ],
+}
+
+/** The part of a combined tab a feature is in (or the fold, for one ⌘K names), as a fold id the tab opens at; undefined elsewhere. */
 export function partOfFeature(featureId: string): string | undefined {
-  for (const parts of Object.values(TAB_PARTS)) for (const p of parts) if (p.features.includes(featureId)) return p.id
+  // A fold is the closer place, so it is looked for first.
+  for (const group of [TAB_FOLD_ENTRIES, TAB_PARTS]) for (const parts of Object.values(group)) for (const p of parts) if (p.features.includes(featureId)) return p.id
   return undefined
 }
 
@@ -780,36 +806,19 @@ export const AREAS: Area[] = [
         icon: 'check',
         subtitle: 'The design against the planning rules, as you draw.',
         shows: ['checks'],
-        keywords: ['compliance', 'CDC', 'DA', 'Housing Code', 'LEP', 'DCP', 'setback', 'height limit', 'floor space ratio', 'landscaped', 'site coverage', 'council', 'rules', 'tree protection', 'TPZ', 'battle-axe', 'Wollongong', 'council switch', 'lga', 'local government area', 'NSW only', 'Shellharbour', 'Kiama', 'Blue Mountains', 'Central Coast', 'Lake Macquarie', 'my council', 'outside the lot', 'over the boundary', 'not drawn yet', 'zone', 'heritage', 'flood', 'bushfire', 'overshadowing', 'solar access', 'driveway crossing', 'kerb', 'scrape', 'B85', 'B99', 'to fix', 'to confirm', 'verdict', 'approval route', 'pins', 'show on plan', 'go to fix', 'remove tree', 'plan to remove', 'wall spacing', 'walls 2 m apart', 'CDC vs DA', 'minimum lot size', 'subdivision', 'dual occupancy', 'prohibited zone'],
+        keywords: ['compliance', 'CDC', 'DA', 'Housing Code', 'LEP', 'DCP', 'setback', 'height limit', 'floor space ratio', 'landscaped', 'site coverage', 'council', 'rules', 'tree protection', 'TPZ', 'battle-axe', 'Wollongong', 'council switch', 'lga', 'local government area', 'NSW only', 'Shellharbour', 'Kiama', 'Blue Mountains', 'Central Coast', 'Lake Macquarie', 'my council', 'outside the lot', 'over the boundary', 'not drawn yet', 'zone', 'heritage', 'flood', 'bushfire', 'overshadowing', 'solar access', 'driveway crossing', 'kerb', 'scrape', 'B85', 'B99', 'to fix', 'to confirm', 'verdict', 'approval route', 'pins', 'show on plan', 'go to fix', 'remove tree', 'plan to remove', 'wall spacing', 'walls 2 m apart', 'CDC vs DA', 'minimum lot size', 'subdivision', 'dual occupancy', 'prohibited zone', 'warnings', 'problems', 'what’s wrong'],
         features: ['compliance-checks', 'checks-pathway', 'council-switches', 'checks-sources', 'lot-facts', 'tree-protection-checks', 'mark-tree-removal', 'checks-not-drawn-yet', 'checks-lot-inside', 'checks-cdc-land', 'sun-checks', 'checks-plan-pins', 'checks-go-to-fix', 'check-go-to-fix-picks', 'checks-route-differences', 'checks-wall-spacing', 'checks-lep-controls'],
       },
       {
-        id: 'estimate',
-        label: 'Estimate',
+        // Estimate, Quotes, Rates and About the estimate in one tab (TAB_PARTS and TAB_FOLDS above); the Materials tab went into Estimate's Materials fold.
+        id: 'costs',
+        label: 'Costs',
         icon: 'costs',
         report: true,
-        subtitle: 'What the design would cost to build, from its own quantities.',
+        subtitle: 'What the design would cost to build, and the prices people have given you.',
         shows: ['cost'],
-        keywords: ['cost', 'estimate', 'budget', 'total', 'per m2', 'square metre', 'owner-builder', 'builder', 'labour', 'contingency', 'csv', 'spreadsheet', 'range', 'finish', 'guide', 'basic', 'high end', 'incomplete', 'margin', 'subtotal', 'DA fee', 'council fees', 'long service levy', 'section 7.12', 'contributions', 'preliminaries', 'all in', 'house only', 'cross-check', 'custom built', 'not in the quantities', 'floor not a budget', 'no bathroom', 'no kitchen', 'change rates', 'edit rate', 'what it’s made of', 'bill of materials', 'materials list', 'bricks', 'how many bricks'],
-        features: ['cost-incomplete', 'cost-estimate', 'cost-line-source', 'cost-range', 'cost-finish-guide', 'cost-bridge', 'cost-who-builds', 'cost-owner-builder-split', 'cost-quote-add', 'cost-plan-highlight', 'cost-csv', 'cost-summary', 'cost-gov-fees', 'cost-materials-fold', 'cost-masonry-walls', 'cost-rate-links', 'cost-implied-walls-said', 'cost-buildup', 'cost-own-rate'],
-      },
-      {
-        id: 'materials',
-        label: 'Materials',
-        icon: 'layers',
-        report: true,
-        subtitle: 'What it’s built from, and what each choice adds or saves.',
-        keywords: ['frame', 'timber', 'steel', 'cladding', 'brick veneer', 'weatherboard', 'fibre cement', 'double brick', 'masonry', 'Colorbond', 'tile', 'terracotta', 'double glazed', 'finish', 'specification'],
-        features: ['cost-materials', 'cost-floor-linked'],
-      },
-      {
-        id: 'quotes',
-        label: 'Quotes',
-        icon: 'pencil',
-        report: true,
-        subtitle: 'Prices people have given you; each replaces its line’s estimate.',
-        keywords: ['quote', 'tradie', 'trades', 'price', 'compare', 'tender', 'add a quote', 'group quote'],
-        features: ['cost-quotes-list', 'cost-quote-group'],
+        keywords: ['cost', 'estimate', 'budget', 'total', 'per m2', 'square metre', 'owner-builder', 'builder', 'labour', 'contingency', 'csv', 'spreadsheet', 'range', 'finish', 'guide', 'basic', 'high end', 'incomplete', 'margin', 'subtotal', 'DA fee', 'council fees', 'long service levy', 'section 7.12', 'contributions', 'preliminaries', 'all in', 'house only', 'cross-check', 'custom built', 'not in the quantities', 'floor not a budget', 'no bathroom', 'no kitchen', 'change rates', 'edit rate', 'what it’s made of', 'bill of materials', 'materials list', 'bricks', 'how many bricks', 'costs', 'how much', 'money', 'materials', 'quotes', 'quote', 'rates'],
+        features: [...COSTS_ESTIMATE, ...COSTS_MATERIALS, ...COSTS_RATES, ...COSTS_ABOUT, ...COSTS_QUOTES],
       },
       {
         id: 'basix',
@@ -831,22 +840,9 @@ export const AREAS: Area[] = [
     more: {
       label: 'More',
       icon: 'sliders',
-      subtitle: 'Rates, allowances and where the figures come from.',
+      subtitle: '',
+      // Rates and About the estimate are folds at the foot of Costs › Estimate now.
       items: [
-        {
-          id: 'cost-rates',
-          label: 'Rates',
-          icon: 'sliders',
-          keywords: ['rate', 'price per m2', 'starting rate', 'reset', 'contingency', 'margin', 'allowance', 'fees', 'changed', 'show only changed', 'prices', 'starting price', 'brick price', 'labour price'],
-          features: ['cost-rates', 'cost-reset-rate', 'cost-allowances', 'cost-rates-changed', 'cost-prices'],
-        },
-        {
-          id: 'cost-about',
-          label: 'About the estimate',
-          icon: 'list',
-          keywords: ['sources', 'how it works', 'GST', 'owner-builder permit', 'Fair Trading', 'not included'],
-          features: ['cost-sources', 'cost-owner-builder-rules'],
-        },
       ],
     },
   },
@@ -1084,7 +1080,7 @@ export const HOMES: Home[] = [
         id: 'check-everything',
         label: 'Check everything',
         icon: 'steps',
-        keywords: ['to do', 'todo', 'steps', 'step by step', 'what’s left', 'whats left', 'checklist', 'progress', 'next step', 'finished', 'done', 'missing'],
+        keywords: ['to do', 'todo', 'steps', 'step by step', 'what’s left', 'whats left', 'checklist', 'progress', 'next step', 'finished', 'done', 'missing', 'warnings', 'problems', 'what’s wrong'],
         features: ['check-everything'],
         action: 'check-everything',
         run: 'now',
@@ -1318,9 +1314,9 @@ export const HOMES: Home[] = [
       },
       {
         id: 'peek',
-        label: 'Key numbers on a phone',
+        label: 'Overview on a phone',
         icon: 'list',
-        keywords: ['showing people', 'peek', 'pull up', 'floor', 'FFL', 'roof height', 'phone', 'taller', 'ground level', 'pin', 'tap the ground', 'back button', 'android back', 'close the sheet', 'tapped', 'selection line'],
+        keywords: ['key numbers', 'showing people', 'peek', 'pull up', 'floor', 'FFL', 'roof height', 'phone', 'taller', 'ground level', 'pin', 'tap the ground', 'back button', 'android back', 'close the sheet', 'tapped', 'selection line'],
         features: ['peek-sheet', 'phone-sheet-taller', 'phone-plan-ground-pin', 'phone-empty-plan-card', 'phone-back-closes', 'phone-tab-opens-panel', 'phone-panel-key-numbers', 'phone-selection-peek'],
         hint: 'On a phone the key numbers sit in a sheet at the bottom of the plan and 3D. Pull it up, or tap it, for every number.',
       },

@@ -43,7 +43,7 @@ const SUN = ['sun-living', 'da-sun-neighbours', 'da-shadow-diagrams']
 
 /** The topic a result is listed under. Anything new lands under Building size & height until it's given one. */
 export function topicOf(id: string): TopicId {
-  if (id.startsWith('map:') || id === 'hc-lot-shape') return 'land'
+  if (id.startsWith('map:') || id.startsWith('easement:') || id === 'hc-lot-shape') return 'land'
   if (id.startsWith('tree:')) return 'trees'
   if (id.startsWith('twice:') || id.startsWith('stair-walk:')) return 'drawing'
   if (isDriveCheck(id)) return 'driveway'
@@ -93,14 +93,14 @@ export function pinNumbers(groups: Group[], placed: (r: CheckResult) => boolean)
   return out
 }
 
-/** A group's badges, worst first: "Fix 2", "Confirm 1", "1 fact", "5 OK". */
+/** A group's badges, worst first: "Fix 2", "Confirm 1", "1 fact to add", "5 OK". */
 export function groupBadges(g: Group): { word: Word; text: string }[] {
   const n = g.counts
   const out: { word: Word; text: string }[] = []
   if (g.undrawn) return [{ word: 'draw', text: 'Not drawn yet' }]
   if (n.fix) out.push({ word: 'fix', text: `Fix ${n.fix}` })
   if (n.confirm) out.push({ word: 'confirm', text: `Confirm ${n.confirm}` })
-  if (n.fact) out.push({ word: 'fact', text: `${n.fact} fact${n.fact > 1 ? 's' : ''}` })
+  if (n.fact) out.push({ word: 'fact', text: `${n.fact} fact${n.fact > 1 ? 's' : ''} to add` })
   if (n.draw) out.push({ word: 'draw', text: `${n.draw} not drawn` })
   if (n.remove) out.push({ word: 'remove', text: `${n.remove} to remove` })
   // The OKs count in the header only when there is nothing louder; otherwise the fold line under the rows says them.

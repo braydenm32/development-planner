@@ -2,7 +2,7 @@
 // words, and every feature (features.json) by its name, each leading to its home. Places and
 // actions rank first, then features (by a short label), then what a word means (C35).
 
-import { allPlaces, areaById, homeOf, placeName, TAB_PARTS, tabOf, type ActionId, type Entry, type Place } from './menu'
+import { allPlaces, areaById, homeOf, placeName, TAB_FOLD_ENTRIES, TAB_PARTS, tabOf, type ActionId, type Entry, type Place } from './menu'
 import { LEADS, MORE_WORDS, NOT_HERE } from './searchWords'
 
 export interface Feature {
@@ -92,7 +92,8 @@ export function buildIndex(features: Feature[]): SearchItem[] {
   }
   // The parts of Design's combined tabs (Ground's Retaining walls, Interior's Finishes…) are places too:
   // each lands on its tab at that part (its entry's `at`).
-  for (const [key, parts] of Object.entries(TAB_PARTS)) {
+  // So are the folds ⌘K names for themselves (Costs' Materials, Rates and About the estimate): each opens its fold.
+  for (const [key, parts] of [...Object.entries(TAB_PARTS), ...Object.entries(TAB_FOLD_ENTRIES)]) {
     const tabItem = out.find(i => i.key === `tab:${key}`)
     if (!tabItem || tabItem.place.kind !== 'tab') continue
     for (const part of parts)

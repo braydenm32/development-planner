@@ -129,9 +129,9 @@ describe('the selection and the address', () => {
   it('puts the selection down on the way to a cost tab, even from Review › Checks', async () => {
     const tab = openApp('#/review/checks?view=plan&level=level_ground&sel=garage_w')
     expect(selected()).toBe('garage_w')
-    await go('review', 'estimate')
+    await go('review', 'costs')
     expect(selected()).toBe(null)
-    expect(tab.hash()).toBe('#/review/estimate?view=plan&level=level_ground')
+    expect(tab.hash()).toBe('#/review/costs?view=plan&level=level_ground')
   })
 
   it('puts it down on the way to Share, and keeps one Design works on within Design', async () => {

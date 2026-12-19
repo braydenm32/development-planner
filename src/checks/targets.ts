@@ -186,6 +186,8 @@ export function fixOf(r: CheckResult, ms?: Pick<Measures, 'drives'>): FixLink | 
 function placeOf(r: CheckResult): FixLink | null {
   // The lot's LEP height or floor space ratio isn't known yet: the planning maps give it once the block is placed.
   if ((r.id === 'da-height' || r.id === 'da-fsr') && r.status === 'unknown') return go('site', 'map', 'Site › Map')
+  // Works on an easement: the easement, picked in Site › Features' list.
+  if (r.id.startsWith('easement:')) return { ...go('site', 'features', 'Site › Features'), feature: r.id.slice('easement:'.length) }
   if (r.id === 'hc-height' || r.id === 'da-height') return go('design', 'roofs', 'Design › Roofs')
   if (r.id === 'hc-landscaped' || r.id === 'da-landscaped' || r.id === 'da-coverage') return go('design', 'more', 'Design › More › Rooms & areas', 'rooms')
   if (r.fixAt === 'driveway') return go('design', 'driveway', 'Design › Driveway')

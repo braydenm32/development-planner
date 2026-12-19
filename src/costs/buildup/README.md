@@ -12,7 +12,7 @@ materials and labour split taken from the components. `cladding.ts` is the worke
   cheap: it runs with the estimate's quantities (quantitiesFor, memoised by plan), never mid-drag.
 - `src/costs/buildup/<trade>.ts`, registered in `index.ts` (add a new trade at the end of `TRADES`). It has:
   - `rates`: the flat rate ids whose lines it builds up (`'wall-brick'` …). Listing a rate here
-    hides its flat rate in More › Rates (unless a project changed it) and shows the prices instead.
+    hides its flat rate in Costs › Rates (unless a project changed it) and shows the prices instead.
   - `prices`: a `P` object of `StartingPrice`s, ids starting with the trade's short name
     (`clad-`), then `prices: Object.values(P)`.
   - `build(ctx, takeoff)`: the components for one line, or null to leave it flat. `ctx` has the
@@ -36,7 +36,7 @@ A price used twice in a line needs its own `id` (5th argument). End every trade'
 ## What the foundation already does
 - The estimate calls your `build` only when the line's qty > 0 and your take-off isn't null.
 - A quote replaces the line; a flat rate the project changed wins (the line says so, with Clear it).
-- Review › Estimate folds the components under the line; More › Rates lists your prices under
+- Review › Costs folds the components under the line; Costs › Rates lists your prices under
   "<label>: what it's made of"; the CSV puts a row per component under the line, money columns
   empty; per-project prices are saved in `costs.prices` and checked on load (`normalizeCosts`).
 

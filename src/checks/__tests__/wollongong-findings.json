@@ -383,7 +383,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -859,7 +859,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -1335,7 +1335,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -1812,7 +1812,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -2289,7 +2289,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -2790,7 +2790,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -3301,7 +3301,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -3807,7 +3807,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -4294,7 +4294,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -4782,7 +4782,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -5296,7 +5296,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -5790,7 +5790,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -6278,7 +6278,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -6761,7 +6761,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -7244,7 +7244,7 @@
     "title": "Retaining walls",
     "status": "warn",
     "value": "Tallest holds back 2.14 m: West boundary wall",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "note": "2 walls over 600 mm: allowed with an engineer’s certificate. West boundary wall, 2.14 m; South wall by Study, 1.49 m.",
     "source": {
      "clause": "Housing Code cl 3.30",
@@ -7809,7 +7809,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -8430,7 +8430,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -8977,7 +8977,7 @@
     "title": "Retaining walls",
     "status": "incomplete",
     "value": "Draw the outside walls as a closed outline to check this.",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -9453,7 +9453,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -9928,7 +9928,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -10399,7 +10399,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -10887,7 +10887,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -11400,7 +11400,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -11887,7 +11887,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -12388,7 +12388,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -12900,7 +12900,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -13388,7 +13388,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "None",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
@@ -13864,7 +13864,7 @@
     "title": "Retaining walls",
     "status": "pass",
     "value": "Tallest holds back 0.03 m: East wall by Entry",
-    "limit": "Over 600 mm needs a professional engineer’s certificate; no taller than the cut or fill they hold",
+    "limit": "Over 600 mm needs an engineer (a professional engineer’s certificate); no taller than the cut or fill they hold",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
