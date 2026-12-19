@@ -9,6 +9,7 @@ import { navigate, useRouter } from '../router'
 import { areaRoute, currentTab, parseHash, tabRoute, unknownHash } from '../route'
 import { buildIndex, search } from '../search'
 import { SECTIONS } from '../../guide/sections'
+import { groundRoute, useParts } from '../../shell/parts'
 import { FEATURE_FOLDS, SHOWS_WHEN } from '../searchWords'
 import { tintIsWorks } from '../../plan/groundOverlay'
 import { findTerm, LABEL_TERMS, termById } from '../../guide/glossary'
@@ -81,6 +82,11 @@ describe('Design › Ground', () => {
     // Its old address, a fold of Cut and fill, lands on it in Design › Levels.
     expect(parseHash('#/design/ground/under-floor?view=plan')).toMatchObject({ tab: 'floors', item: 'under-floor' })
     expect(parseHash('#/design/ground/retaining?view=plan')).toMatchObject({ tab: 'ground', item: 'retaining' })
+    // When to suggest a wall, at the foot of Retaining walls, for the room card's link (GROUND-15).
+    expect(parseHash('#/design/ground/when-to-suggest?view=plan')).toMatchObject({ tab: 'ground', item: 'when-to-suggest' })
+    expect(groundRoute(areaRoute('design'), 'retaining')).toMatchObject({ item: 'retaining' })
+    useRouter.setState({ route: { kind: 'app', area: 'design', tab: 'ground', item: 'when-to-suggest', view: 'plan' }, focus: null })
+    expect(useParts.getState().ground).toBe('retaining')
     // A word that isn't one of the tab's folds is no item.
     expect(parseHash('#/design/ground/nonsense?view=plan')).not.toHaveProperty('item')
   })

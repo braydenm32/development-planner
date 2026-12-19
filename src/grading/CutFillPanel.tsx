@@ -26,8 +26,6 @@ import { BATTER_CHOICES, batterChoiceLabel, batterLabel, fillBatterChoices, fill
 import { BULKING, MOWABLE_BATTER, STEEPEST_FILL_BATTER } from '../plan/builderDefaults'
 import { useBrush } from './store'
 import { goGround } from '../shell/parts'
-import { AddAllWalls } from './AddAllWalls'
-import { impliedWalls } from './implied'
 
 interface Props {
   plan: Plan
@@ -46,7 +44,6 @@ export function CutFillPanel({ plan: live, survey, terrain, earth }: Props) {
   const updating = useHeld(s => !!s.plan)
   const walls = useRetainingWalls(plan, survey, terrain, earth)
   const suggestions = useSuggestions(plan, survey, earth)
-  const implied = useMemo(() => impliedWalls(survey, earth), [survey, earth])
   const brushOn = useBrush(s => s.on)
   const has = !!earth && earth.platforms.length > 0
   return (
@@ -91,7 +88,7 @@ export function CutFillPanel({ plan: live, survey, terrain, earth }: Props) {
           </button>
         </p>
       )}
-      <AddAllWalls list={[...suggestions, ...implied.filter(w => w.edge !== 'open')]} survey={survey} />
+      {/* Add all is in Retaining walls only, with the list it adds from (GROUND-5). */}
       <Fold id="how" title="How this works">
         <HowItWorks />
       </Fold>

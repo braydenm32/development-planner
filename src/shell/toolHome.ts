@@ -1,6 +1,7 @@
 // Where a plan tool lives on Design's ground tabs (FL-15, TI-19). Each tool on the ground's rail opens
 // the part whose panel goes with it, as the grading brush opens Cut and fill: Move house opens Place (its
-// distances to the boundary), Retaining wall opens Retaining walls and Driveway opens the Driveway tab.
+// distances to the boundary), Retaining wall opens Retaining walls and Driveway opens the Driveway tab,
+// each with a line that says where it went and a way back (GROUND-8).
 // The house's drawing tools aren't on that rail: their keys, pressed there, go to Design › Plan with the
 // tool in hand and say so, as B goes the other way.
 
@@ -10,13 +11,19 @@ import { TOOLS } from '../components/tools'
 import { usePlan, type Tool } from '../plan/store'
 import { stopBrush } from '../grading/store'
 import { showToast } from '../safety/store'
-import { groundRoute, onGroundTabs, useParts, type GroundPart } from './parts'
+import { GROUND_PARTS, groundRoute, onGroundTabs, useParts, type GroundPart } from './parts'
 
 /** The plan tools on the ground's rail (its Driveway button is the Area tool, set to a driveway). */
 const EARTHWORKS_TOOLS: readonly Tool[] = ['select', 'move', 'retaining', 'area', 'measure']
 
 /** Where on the ground's tabs each rail tool opens, by the rail's button id: a part of Ground, or the Driveway tab. Select and Measure stay where they are. */
 const EARTHWORKS_TOOL_TAB: Readonly<Record<string, GroundPart | 'driveway'>> = { move: 'place', retaining: 'retaining', driveway: 'driveway', brush: 'levelling' }
+
+/** The rail buttons' names, as the rail shows them. */
+const RAIL_LABEL: Record<'select' | 'move' | 'retaining' | 'driveway' | 'measure', string> = { select: 'Select', move: 'Move house', retaining: 'Retaining wall', driveway: 'Driveway', measure: 'Measure' }
+
+/** A spot on the ground's tabs in words: "Design › Ground › Retaining walls", "Design › Driveway". */
+const spotName = (to: GroundPart | 'driveway') => (to === 'driveway' ? 'Design › Driveway' : `Design › Ground › ${GROUND_PARTS.find(p => p.id === to)?.label ?? 'Place'}`)
 
 /** Where on the ground's tabs a route is: the Driveway tab, or the part of Ground shown; null elsewhere. */
 function groundSpot(r: Route): GroundPart | 'driveway' | null {
@@ -55,8 +62,11 @@ export function pickEarthworksTool(button: 'select' | 'move' | 'retaining' | 'dr
   const r = useRouter.getState().route
   if (r.kind !== 'app') return
   const to = earthworksTabFor(button, groundSpot(r))
-  if (to) navigate({ ...(to === 'driveway' ? tabRoute(r, 'design', 'driveway') : groundRoute(r, to)), view: 'plan' })
-  else if (r.view !== 'plan') navigate({ ...r, view: 'plan' }, { replace: true })
+  if (to) {
+    navigate({ ...(to === 'driveway' ? tabRoute(r, 'design', 'driveway') : groundRoute(r, to)), view: 'plan' })
+    // The panel changed with the tool: say where it went, with the way back, as the grading brush does (GROUND-8).
+    showToast({ text: `${RAIL_LABEL[button]}: you’re now in ${spotName(to)}.`, link: { label: 'Back', go: () => navigate(r) } })
+  } else if (r.view !== 'plan') navigate({ ...r, view: 'plan' }, { replace: true })
 }
 
 /**

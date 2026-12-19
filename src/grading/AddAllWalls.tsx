@@ -1,5 +1,5 @@
 // Add all: every suggested and implied retaining wall on offer, in one go (one undo step), beside
-// each one's own Add (FL-30). On Design › Ground › Retaining walls and Cut and fill.
+// each one's own Add (FL-30). On Design › Ground › Retaining walls, with the list (GROUND-5).
 
 import type { Survey } from '../lib/survey'
 import { addAllSuggestions } from './actions'

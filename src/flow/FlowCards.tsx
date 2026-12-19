@@ -8,6 +8,8 @@ import { FLOOR_TYPES, FRAMED_FLOOR, floorTypeChoices, isLowestLevel } from '../p
 import { levelById } from '../plan/model'
 import { HOUSE_WALL_NOTE, OFFER_PLACEMENT, offeredHeight, offeredWall, type OfferPlacement } from '../plan/retainOffer'
 import { usePlan } from '../plan/store'
+import { navigate, useRouter } from '../nav/router'
+import { tabRoute } from '../nav/route'
 import { keepAndStay, settled } from '../components/fieldKeys'
 import { acceptOffer, answerEdges, answerFloorType, dismissOffer, putOffEdges, putOffFloorType, quietOffer, setOfferGap, setOfferPlacement, useFlow, type OfferState } from './store'
 import { EDGE_CHOICES, EDGE_WHY } from '../plan/edges'
@@ -154,6 +156,13 @@ export function OfferCard({ o }: { o: OfferState }) {
           Don’t ask for this room
         </button>
       </footer>
+      {/* The setting that asks this lives with the walls; one link to it from here (GROUND-15). */}
+      <p className="flow-note small">
+        <button type="button" className="link" onClick={() => navigate({ ...tabRoute(useRouter.getState().route, 'design', 'ground'), item: 'when-to-suggest' }, { focus: 'when-to-suggest' })}>
+          When to suggest a wall
+        </button>{' '}
+        changes when this is asked, for every room.
+      </p>
     </section>
   )
 }

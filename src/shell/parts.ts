@@ -24,8 +24,11 @@ export const INTERIOR_PARTS: { id: InteriorPart; label: string }[] = [
 /** Folds in Cut and fill's panel: a link to one shows Cut and fill. */
 const LEVELLING_FOLDS = ['levelling', 'brush', 'how']
 
+/** Places in Retaining walls' panel a link can name: When to suggest a wall, at its foot. */
+const RETAINING_FOLDS = ['retaining', 'when-to-suggest']
+
 const groundPartOf = (item?: string | null): GroundPart | null =>
-  item === 'place' || item === 'retaining' ? item : item && LEVELLING_FOLDS.includes(item) ? 'levelling' : null
+  item === 'place' ? item : item && RETAINING_FOLDS.includes(item) ? 'retaining' : item && LEVELLING_FOLDS.includes(item) ? 'levelling' : null
 
 const interiorPartOf = (item?: string | null): InteriorPart | null => (item === 'furniture' || item === 'finishes' ? item : null)
 
