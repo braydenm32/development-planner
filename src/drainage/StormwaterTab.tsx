@@ -10,6 +10,7 @@ import { bearingName } from '../lib/terrain'
 import { levelById } from '../plan/model'
 import { pickTool, useLoaded, type Loaded } from '../shell/useSite'
 import { Waiting } from '../shell/tabs/Waiting'
+import { activeCouncil, checkSettingsOf } from '../checks/councils'
 import { setStormwater, stormwaterOf } from './model'
 import { TankOffer } from './TankOffer'
 import {
@@ -152,6 +153,7 @@ function Stormwater({ d }: { d: Loaded }) {
       </details>
 
       <h3>On-site detention</h3>
+      <CouncilCaveat council={activeCouncil(checkSettingsOf(plan.checks))?.name ?? null} id={activeCouncil(checkSettingsOf(plan.checks))?.id ?? null} />
       {roofs.length ? (
         <OsdNote roofArea={total} />
       ) : (
@@ -245,6 +247,16 @@ function Stormwater({ d }: { d: Loaded }) {
         </ul>
       </details>
     </div>
+  )
+}
+
+/** The rules below are Wollongong's (the stormwater chapter read so far): said when the council picked in Review › Checks is another, or none. */
+function CouncilCaveat({ council, id }: { council: string | null; id: string | null }) {
+  if (id === 'wollongong') return null
+  return (
+    <p className="muted small">
+      These are Wollongong’s stormwater rules, the only ones read so far. {council ? `${council} may ask for something different` : 'Your council may ask for something different'}: check its own stormwater rules.
+    </p>
   )
 }
 

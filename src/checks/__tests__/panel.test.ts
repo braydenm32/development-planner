@@ -38,7 +38,7 @@ describe('the panel’s words and groups', () => {
     expect(groups.map(g => g.id)).toEqual(['setbacks', 'earth', 'size'])
     expect(groups[0].rows.map(r => r.id)).toEqual(['da-side', 'da-front'])
     expect(groupBadges(groups[0])).toEqual([{ word: 'fix', text: 'Fix 1' }])
-    expect(groupBadges(groups[2]).map(b => b.text)).toEqual(['1 fact', '1 OK'])
+    expect(groupBadges(groups[2]).map(b => b.text)).toEqual(['1 fact to add', '1 OK'])
     expect(foldedText([row('a', 'pass'), row('b', 'pass'), row('c', 'pending'), row('d', 'info')])).toBe('+ 2 OK · 1 to remove · 1 for info')
   })
 

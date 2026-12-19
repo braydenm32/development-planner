@@ -629,3 +629,26 @@
   fill: var(--danger, #b3261e);
   stroke: var(--danger, #b3261e);
 }
+
+/* ---- The rows that need you, straight under the verdict ---- */
+
+.app-shell .checks-todo {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+.app-shell .check-group-name {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.app-shell .checks-others {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.app-shell .checks-next {
+  margin: 0;
+}

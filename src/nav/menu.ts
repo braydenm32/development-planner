@@ -799,7 +799,7 @@ export const AREAS: Area[] = [
         icon: 'check',
         subtitle: 'The design against the planning rules, as you draw.',
         shows: ['checks'],
-        keywords: ['compliance', 'CDC', 'DA', 'Housing Code', 'LEP', 'DCP', 'setback', 'height limit', 'floor space ratio', 'landscaped', 'site coverage', 'council', 'rules', 'tree protection', 'TPZ', 'battle-axe', 'Wollongong', 'council switch', 'lga', 'local government area', 'NSW only', 'Shellharbour', 'Kiama', 'Blue Mountains', 'Central Coast', 'Lake Macquarie', 'my council', 'outside the lot', 'over the boundary', 'not drawn yet', 'zone', 'heritage', 'flood', 'bushfire', 'overshadowing', 'solar access', 'driveway crossing', 'kerb', 'scrape', 'B85', 'B99', 'to fix', 'to confirm', 'verdict', 'approval route', 'pins', 'show on plan', 'go to fix', 'remove tree', 'plan to remove', 'wall spacing', 'walls 2 m apart', 'CDC vs DA', 'minimum lot size', 'subdivision', 'dual occupancy', 'prohibited zone'],
+        keywords: ['compliance', 'CDC', 'DA', 'Housing Code', 'LEP', 'DCP', 'setback', 'height limit', 'floor space ratio', 'landscaped', 'site coverage', 'council', 'rules', 'tree protection', 'TPZ', 'battle-axe', 'Wollongong', 'council switch', 'lga', 'local government area', 'NSW only', 'Shellharbour', 'Kiama', 'Blue Mountains', 'Central Coast', 'Lake Macquarie', 'my council', 'outside the lot', 'over the boundary', 'not drawn yet', 'zone', 'heritage', 'flood', 'bushfire', 'overshadowing', 'solar access', 'driveway crossing', 'kerb', 'scrape', 'B85', 'B99', 'to fix', 'to confirm', 'verdict', 'approval route', 'pins', 'show on plan', 'go to fix', 'remove tree', 'plan to remove', 'wall spacing', 'walls 2 m apart', 'CDC vs DA', 'minimum lot size', 'subdivision', 'dual occupancy', 'prohibited zone', 'warnings', 'problems', 'what’s wrong'],
         features: ['compliance-checks', 'checks-pathway', 'council-switches', 'checks-sources', 'lot-facts', 'tree-protection-checks', 'mark-tree-removal', 'checks-not-drawn-yet', 'checks-lot-inside', 'checks-cdc-land', 'sun-checks', 'checks-plan-pins', 'checks-go-to-fix', 'check-go-to-fix-picks', 'checks-route-differences', 'checks-wall-spacing', 'checks-lep-controls'],
       },
       {
@@ -1073,7 +1073,7 @@ export const HOMES: Home[] = [
         id: 'check-everything',
         label: 'Check everything',
         icon: 'steps',
-        keywords: ['to do', 'todo', 'steps', 'step by step', 'what’s left', 'whats left', 'checklist', 'progress', 'next step', 'finished', 'done', 'missing'],
+        keywords: ['to do', 'todo', 'steps', 'step by step', 'what’s left', 'whats left', 'checklist', 'progress', 'next step', 'finished', 'done', 'missing', 'warnings', 'problems', 'what’s wrong'],
         features: ['check-everything'],
         action: 'check-everything',
         run: 'now',

@@ -237,10 +237,12 @@ describe('Checks', () => {
     expect(c.headline).toBe('DA · 1 to fix · 1 to confirm')
   })
 
-  // LF-08: a DA lodges the DA pack, so its title block's details are asked for under Checks, on that route only.
-  it('asks for the DA pack’s details on the DA route only', () => {
+  // LF-08, REVIEW-13: a DA lodges the DA pack, so its title block's details are asked for under Costs & share (it's made in Share), on that route only.
+  it('asks for the DA pack’s details on the DA route only, under Costs & share', () => {
     const blank = { address: false, lot: true, preparedBy: false }
-    const da = step(stepsOf(input(finished(), { checks: { name: 'DA', head: 'Nothing to fix', word: 'ok', results: [row('da-front', 'pass')] }, da: blank })), 'checks')
+    const steps = stepsOf(input(finished(), { checks: { name: 'DA', head: 'Nothing to fix', word: 'ok', results: [row('da-front', 'pass')] }, da: blank }))
+    expect(step(steps, 'checks').items).toEqual([])
+    const da = step(steps, 'costs')
     expect(da.items.map(i => i.text)).toEqual(['Add the site’s address', 'Say who prepared the plans'])
     expect(da.items[0].go).toEqual({ to: 'place', area: 'share', tab: 'da-pack', field: 'da-address' })
     expect(statusText(da)).toBe('2 to do')

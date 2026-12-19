@@ -181,7 +181,6 @@ export const WOLLONGONG: Council = {
     'Where the neighbours’ living room windows and open space are, for their 3 hours of winter sun (the app knows where the shadow falls)',
     'Garage doors, parking and driveway width',
     'Fences, pools and storage',
-    'Easements',
     'Bush fire prone land: check council’s map (E16, in force 19 Aug 2024); if it applies, the DA needs a bush fire assessment',
     'B1 asks battle-axe handles to be at least 6 m wide as a driveway reserve (B1 5.6, written for multi-dwelling sites)',
   ],

@@ -1,6 +1,7 @@
 // Review › Checks: the design against the Housing Code (CDC), or a council's LEP and DCP (DA),
-// live. A verdict card first ("4 to fix · 5 to confirm"), then the rows grouped by topic, each
-// group's worst first, with what was measured beside what's allowed on every row. Rows to fix or
+// live. A verdict card first ("4 to fix · 5 to confirm"), straight under it the rows that need you
+// (to fix and to confirm) as a plain list, each naming its group, then every other row grouped by
+// topic and folded, each group's worst first, with what was measured beside what's allowed on every row. Rows to fix or
 // confirm get a numbered pin on the plan, and pointing at a row draws what it measures there.
 // Every row names its clause and how sure the research is of it.
 
@@ -23,7 +24,8 @@ import { clearCheckPins, hoverCheck, pickCheck, pointedRow, setCheckPins, useChe
 import { MiniPlan } from '../../checks/MiniPlan'
 import { TreeRemoval } from '../../checks/TreeRemoval'
 import { useMap } from '../../map/store'
-import { navigate } from '../../nav/router'
+import { navigate, useRouter } from '../../nav/router'
+import { tabRoute } from '../../nav/route'
 import { usePlan } from '../../plan/store'
 import { compassOf, edgeBearings } from '../../plan/streetSide'
 import { useProjects } from '../../projects/session'
@@ -50,6 +52,12 @@ export function ChecksTab() {
   const d = useLoaded()
   return d ? <Checks d={d} /> : <Waiting />
 }
+
+/** A row that needs you: one to fix or to confirm. */
+const needsYou = (r: CheckResult) => r.status === 'fail' || r.status === 'warn'
+
+/** Whether a row's children hold a field (the street side, an LEP figure). */
+const hasAsk = (children: ReactNode) => (Array.isArray(children) ? children.some(Boolean) : !!children)
 
 /** Draw a driveway: the Area tool, kind Driveway, on the plan. */
 function drawDriveway() {
@@ -86,10 +94,14 @@ function Checks({ d }: { d: Loaded }) {
   // The controls read the plan itself, so they answer at once; the rows follow when the checks are worked out (src/plan/settled.ts).
   const s = useMemo(() => checkSettingsOf(d.plan.checks), [d.plan.checks])
   const live = useMemo(() => ({ pathway: s.pathway, council: activeCouncil(s) }), [s])
-  // The street side is asked once, in the first row that waits for it.
-  const askStreet = c.results.find(r => r.status === 'unknown' && r.note === NEED_FRONT)?.id ?? null
+  // The rows that need you, straight under the verdict in pin order, each with its group's name;
+  // every other row stays in its group below (a row shows once).
+  const todo = useMemo(() => groups.flatMap(g => g.rows.filter(needsYou).map(r => ({ r, group: g.title }))), [groups])
+  const others = useMemo(() => groupChecks(c.results.filter(r => !needsYou(r))), [c.results])
+  // The street side is asked once in each group, in the first row that waits for it.
+  const askStreet = useMemo(() => new Set(others.flatMap(g => g.rows.find(r => r.status === 'unknown' && r.note === NEED_FRONT)?.id ?? [])), [others])
 
-  // Groups with something to do start open; the rest start folded. Each remembers being opened or closed.
+  // Every group starts folded; each remembers being opened or closed. (The rows that need you are above them, unfolded.)
   const [opened, setOpened] = useState<Record<string, boolean>>({})
   const [unfolded, setUnfolded] = useState<Record<string, boolean>>({})
   const list = useRef<HTMLDivElement>(null)
@@ -97,10 +109,12 @@ function Checks({ d }: { d: Loaded }) {
   const reveal = useChecksPointing(st => st.reveal)
   useEffect(() => {
     if (!reveal) return
-    const g = groups.find(x => x.rows.some(r => r.id === reveal.id))
-    if (!g) return
-    setOpened(o => ({ ...o, [g.id]: true }))
-    setUnfolded(u => ({ ...u, [g.id]: true }))
+    // A row to fix or confirm is in the list above the groups, always open.
+    const g = others.find(x => x.rows.some(r => r.id === reveal.id))
+    if (g) {
+      setOpened(o => ({ ...o, [g.id]: true }))
+      setUnfolded(u => ({ ...u, [g.id]: true }))
+    }
     const t = setTimeout(() => list.current?.querySelector(`[data-check="${CSS.escape(reveal.id)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30)
     return () => clearTimeout(t)
     // Only a new click reveals; the groups changing under it doesn't.
@@ -109,6 +123,13 @@ function Checks({ d }: { d: Loaded }) {
 
   const verdict = verdictOf(c.results)
   const route = c.pathway === 'cdc' ? 'CDC' : 'DA'
+  const row = (r: CheckResult, group?: string) => (
+    <CheckRow key={r.id} r={r} n={numbers.get(r.id)} placed={!!targets[r.id]} differ={differs.get(r.id)} measures={c.measures} group={group} factLink>
+      {askStreet.has(r.id) && <StreetPick m={c.measures} s={s} />}
+      {r.id === 'da-fsr' && r.status === 'unknown' && <MapFact what="fsr" />}
+      {r.id === 'da-height' && r.status !== 'incomplete' && !lepValue(c.measures, 'height') && <MapFact what="height" />}
+    </CheckRow>
+  )
   return (
     <div className="checks">
       <DemFlag what="the checks that use ground levels (height, cut and fill, retaining walls)" />
@@ -135,8 +156,15 @@ function Checks({ d }: { d: Loaded }) {
           <Termed text={c.planning ? CDC_LAND_MAPPED : CDC_LAND} only={['planning-certificate']} />
         </p>
       )}
-      <div className="check-groups" ref={list}>
-        {groups.map(g => (
+      <div ref={list}>
+      {todo.length > 0 && (
+        <ul className="check-list checks-todo" aria-label="Checks that need you">
+          {todo.map(t => row(t.r, t.group))}
+        </ul>
+      )}
+      {todo.length > 0 && <h4 className="checks-others">All other checks</h4>}
+      <div className="check-groups">
+        {others.map(g => (
           <TopicGroup
             key={g.id}
             g={g}
@@ -144,16 +172,11 @@ function Checks({ d }: { d: Loaded }) {
             onToggle={() => setOpened(o => ({ ...o, [g.id]: !(o[g.id] ?? false) }))}
             unfolded={!!unfolded[g.id]}
             onUnfold={() => setUnfolded(u => ({ ...u, [g.id]: !u[g.id] }))}
-            row={r => (
-              <CheckRow key={r.id} r={r} n={numbers.get(r.id)} placed={!!targets[r.id]} differ={differs.get(r.id)} measures={c.measures}>
-                {r.id === askStreet && <StreetPick m={c.measures} s={s} />}
-                {r.id === 'da-fsr' && r.status === 'unknown' && <MapFact what="fsr" />}
-                {r.id === 'da-height' && r.status !== 'incomplete' && !lepValue(c.measures, 'height') && <MapFact what="height" />}
-              </CheckRow>
-            )}
+            row={r => row(r)}
           />
         ))}
         <LotFacts m={c.measures} s={s} council={c.council} pathway={c.pathway} open={opened.facts} onToggle={open => setOpened(o => ({ ...o, facts: open }))} />
+      </div>
       </div>
       <details className="checks-more">
         <summary>Not checked yet</summary>
@@ -163,12 +186,21 @@ function Checks({ d }: { d: Loaded }) {
           ))}
         </ul>
         {c.measures.trees.length === 0 && <p className="muted small explain">Trees and their protection zones join the checks once they’re added under Site › Features, with a trunk size.</p>}
+        <p className="muted small explain">Works on an easement join the checks once the easement is drawn under Site › Features.</p>
         {unsized > 0 && (
           <p className="muted small">
             {unsized} tree{unsized > 1 ? 's have' : ' has'} no trunk size, so no protection zone to check. Add it under Site › Features.
           </p>
         )}
       </details>
+      {/* What comes after the checks, for a DA: the concept pack for council (REVIEW-13). */}
+      {c.pathway === 'da' && (
+        <p className="checks-next">
+          <button className="link" onClick={() => navigate(tabRoute(useRouter.getState().route, 'share', 'da-pack'))}>
+            Next: the DA pack, in Share › DA pack
+          </button>
+        </p>
+      )}
       <p className="muted small explain">A guide to the rules as we read them, not legal advice. OK is not an approval.</p>
       <Caveat />
     </div>
@@ -238,7 +270,27 @@ function TopicGroup({ g, open, onToggle, unfolded, onUnfold, row }: { g: Group; 
  * and why CDC and DA differ where they do. Opened, the reasoning, the clause and where it's fixed.
  * With `n`, its pin's number; pointing at it (or tapping) draws it on the plan when it's `placed` there.
  */
-export function CheckRow({ r, n, placed = false, differ, children, measures }: { r: CheckResult; n?: number; placed?: boolean; differ?: string; children?: ReactNode; measures?: Pick<Measures, 'drives'> }) {
+export function CheckRow({
+  r,
+  n,
+  placed = false,
+  differ,
+  children,
+  measures,
+  group,
+  factLink = false,
+}: {
+  r: CheckResult
+  n?: number
+  placed?: boolean
+  differ?: string
+  children?: ReactNode
+  measures?: Pick<Measures, 'drives'>
+  /** The topic it's listed under, said on the row when it's out of its group (the list of rows that need you). */
+  group?: string
+  /** An "Add a fact" row whose fact is typed elsewhere gives the way there on the row (Review › Checks; Design › Driveway is that place). */
+  factLink?: boolean
+}) {
   const [open, setOpen] = useState(false)
   const pointed = useChecksPointing(st => pointedRow(st) === r.id)
   const word = WORD_OF[r.status]
@@ -263,7 +315,10 @@ export function CheckRow({ r, n, placed = false, differ, children, measures }: {
         ) : (
           <span className={`check-dot ${r.status}`} aria-hidden />
         )}
-        <span className="check-title">{r.title}</span>
+        <span className="check-title">
+          {r.title}
+          {group && <span className="check-group-name"> · {group}</span>}
+        </span>
         <span className={`check-badge ${word}`}>{r.confirmed ? 'Confirmed' : WORD_TEXT[word]}</span>
       </button>
       {(r.value || r.limit) && (
@@ -281,6 +336,14 @@ export function CheckRow({ r, n, placed = false, differ, children, measures }: {
       )}
       {differ && <div className="check-differ">{differ}</div>}
       {children}
+      {/* A fact typed elsewhere (the kerb level, a battle-axe drive): the way there, on the row, without opening it. */}
+      {factLink && word === 'fact' && !hasAsk(children) && r.note !== NEED_FRONT && fix && (
+        <div className="check-fact">
+          <button className="link" onClick={() => goToFix(fix)}>
+            Add it in {fix.where}
+          </button>
+        </div>
+      )}
       {r.tree && r.removable && <TreeRemoval remove={r.status === 'pending'} onChange={v => setTreeRemoval(r.tree!, v)} />}
       <ConfirmTick r={r} />
       {r.pick?.copy && <RemoveCopy id={r.pick.sel.id} />}
@@ -388,13 +451,16 @@ function RouteControl({ c }: { c: Pick<ChecksData, 'pathway' | 'council'> }) {
           </select>
         </label>
       </div>
+      {/* What else the route and the council change, so it isn't a surprise (REVIEW-8). */}
+      <p className="muted small">Also changes the council fees in Review › Costs, the checks’ name on the strip and the DA pack.</p>
       {/* Right under the switch and the list it points to, before the words about the route. */}
       {needCouncil && !c.council && (
         <p id="cr-need" className="notice small cr-need" role="status">
           {NEED_COUNCIL}
         </p>
       )}
-      <p className="muted small">{PATHWAY_MEANS[c.pathway]}</p>
+      {/* The longer explanation is behind the panel's ⓘ. */}
+      <p className="muted small explain">{PATHWAY_MEANS[c.pathway]}</p>
       <p className="muted small">
         {checkedAgainst(c.pathway, c.council)}
         {c.pathway === 'da' && coverage && coverage.have < coverage.of ? `: ${coverage.have} of its ${coverage.of} controls so far` : ''}.
@@ -464,7 +530,7 @@ function LotFacts({ m, s, council, pathway, open, onToggle }: { m: Measures; s: 
         <button className="cg-toggle" aria-expanded={shown} onClick={() => onToggle(!shown)}>
           <span className="cg-chev" aria-hidden />
           <span className="cg-title">Lot facts</span>
-          <span className="cg-badges">{missing > 0 ? <span className="check-badge fact">{missing} to add</span> : <span className="check-badge ok">Set</span>}</span>
+          <span className="cg-badges">{missing > 0 ? <span className="check-badge fact">{missing} fact{missing > 1 ? 's' : ''} to add</span> : <span className="check-badge ok">Set</span>}</span>
         </button>
       </div>
       {shown && (

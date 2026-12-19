@@ -392,12 +392,6 @@ function checksStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: bool
       const detail = [r.value, r.limit && `rule: ${r.limit}`].filter(Boolean).join(' · ') || r.note
       items.push({ id: `check:${r.id}`, text: r.title, detail, tone: CHECK_TONE[word]!, go: { to: 'check', id: r.id, fix: word === 'fix' ? fixOf(r) : null } })
     }
-  // The DA pack's title block: only a DA lodges one, and it's put together in Share (LF-08, HO-18).
-  if (c.name === 'DA') {
-    if (!i.da.address) items.push({ id: 'address', text: 'Add the site’s address', detail: 'For the DA pack’s title blocks. It stays on this device.', tone: 'todo', go: place('share', 'da-pack', { field: 'da-address' }) })
-    if (!i.da.lot) items.push({ id: 'lot', text: 'Add the Lot and DP', detail: 'For the DA pack’s title blocks.', tone: 'todo', go: place('share', 'da-pack', { field: 'da-lot' }) })
-    if (!i.da.preparedBy) items.push({ id: 'by', text: 'Say who prepared the plans', detail: 'Your name or business, on the DA pack.', tone: 'todo', go: place('share', 'da-pack', { field: 'da-by' }) })
-  }
   return { id: 'checks', title: STEP_TITLES.checks, headline: `${c.name} · ${c.head}`, items, started: true, word: c.word }
 }
 
@@ -414,6 +408,12 @@ function costsStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: boole
       tone: 'todo',
       go: place('review', 'costs', { focus: 'estimate' }),
     })
+  // The DA pack's title block: only a DA lodges one, and it's put together in Share, so it's under Costs & share (LF-08, HO-18, REVIEW-13).
+  if (i.checks?.name === 'DA') {
+    if (!i.da.address) items.push({ id: 'address', text: 'Add the site’s address', detail: 'For the DA pack’s title blocks. It stays on this device.', tone: 'todo', go: place('share', 'da-pack', { field: 'da-address' }) })
+    if (!i.da.lot) items.push({ id: 'lot', text: 'Add the Lot and DP', detail: 'For the DA pack’s title blocks.', tone: 'todo', go: place('share', 'da-pack', { field: 'da-lot' }) })
+    if (!i.da.preparedBy) items.push({ id: 'by', text: 'Say who prepared the plans', detail: 'Your name or business, on the DA pack.', tone: 'todo', go: place('share', 'da-pack', { field: 'da-by' }) })
+  }
   return { id: 'costs', title: STEP_TITLES.costs, headline: ready ? `About ${shortMoney(c!.total)}` : 'No estimate yet', items, started: ready }
 }
 

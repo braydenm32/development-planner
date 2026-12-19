@@ -11,6 +11,10 @@ import { checksOf, type Checks } from './checksOf'
 import { useCheckTrees } from './siteTrees'
 import { useMap } from '../map/store'
 import { useProjects } from '../projects/session'
+import { useSiteWarnings } from '../site/sync'
+import { withConfirmations } from './confirm'
+import { easementRows } from './easements'
+import { countChecks } from './rules'
 
 export { checksFor, checksOf, type Checks } from './checksOf'
 
@@ -31,5 +35,13 @@ export function useChecks(live: Plan, survey: Survey, terrain: Terrain, earth: E
   // Kept for the last design (./kept.ts): the strip and Review › Checks share it, and a background worker's answer is used as it is.
   const base = useMemo(() => keptMeasure({ plan, survey, terrain, earth, trees, dem: rough }), [plan, survey, terrain, earth, trees, rough])
   const measures = useMemo(() => ({ ...base, sun }), [base, sun])
-  return useMemo(() => span('Checks run', () => checksOf(measures, planning)), [measures, planning])
+  // Works on an easement drawn under Site › Features, as Site's "To check" list finds them (cached there, so free here).
+  const site = useSiteWarnings()
+  const checks = useMemo(() => span('Checks run', () => checksOf(measures, planning)), [measures, planning])
+  return useMemo(() => {
+    const rows = easementRows(site, checks.pathway)
+    if (!rows.length) return checks
+    const results = [...checks.results, ...withConfirmations(rows, checks.measures.settings)]
+    return { ...checks, results, counts: countChecks(results) }
+  }, [checks, site])
 }

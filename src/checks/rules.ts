@@ -1351,7 +1351,7 @@ export const NOT_CHECKED: { cdc: string[] } = {
     'Privacy screens, balconies and decks',
     'Garage door width and garage setback; parking to AS/NZS 2890.1',
     'Walls within 900 mm of a side boundary',
-    'Building over a registered easement (not allowed, cl 3.2(1)(d)); landslide risk land is excluded (cl 3.2(1)(h))',
+    'Landslide risk land is excluded (cl 3.2(1)(h))',
     'A battle-axe lot’s parking must let cars leave forwards (cl 3.16(3))',
   ],
 }
