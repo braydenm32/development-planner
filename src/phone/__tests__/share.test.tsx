@@ -4,6 +4,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OutFile } from '../../components/printFiles'
+import { readFileSync } from 'node:fs'
 import { canShareFiles, shareOrSave } from '../share'
 import { ShareFirst } from '../ShareFirst'
 import { PeekSheet } from '../PeekSheet'
@@ -55,6 +56,14 @@ describe('the order on a phone', () => {
     expect(html).toContain('Send project file')
     expect(html).not.toContain('PDF')
     expect(html).not.toContain('3D print')
+  })
+})
+
+describe('the view-only link on a phone (SHARE-15)', () => {
+  it('comes before the files', () => {
+    const src = readFileSync('src/phone/ShareFirst.tsx', 'utf8')
+    expect(src.indexOf('<ShareLinkRow />')).toBeGreaterThan(0)
+    expect(src.indexOf('<ShareLinkRow />')).toBeLessThan(src.indexOf('kinds.map('))
   })
 })
 

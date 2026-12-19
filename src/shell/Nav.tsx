@@ -4,6 +4,8 @@
 
 import { useEffect, type ReactNode, type RefObject } from 'react'
 import { CommentsBadge } from '../comments/OwnerComments'
+import { useNewComments } from '../comments/hooks'
+import { useRouter } from '../nav/router'
 import { Icon, Logo } from '../nav/icons'
 import { AREAS, areaById, MORE } from '../nav/menu'
 import { PROJECTS, tabRoute, type AppRoute, type Route } from '../nav/route'
@@ -14,6 +16,7 @@ import { usePhone } from '../phone/device'
 /** The areas, as the side rail or the phone's bottom bar. */
 /** `foot` sits at the foot of the rail (the Help button); the phone's bottom bar has no room for one. */
 export function AreaNav({ route, go, variant, foot }: { route: Route; go: Go; variant: 'rail' | 'bottom'; foot?: ReactNode }) {
+  const comments = useNewComments() > 0
   return (
     <nav className={variant === 'rail' ? 'area-rail' : 'bottom-bar'} aria-label="Areas">
       {variant === 'rail' && (
@@ -23,8 +26,10 @@ export function AreaNav({ route, go, variant, foot }: { route: Route; go: Go; va
       )}
       {AREAS.map(a => {
         const on = route.kind === 'app' && route.area === a.id
+        // With new comments, Share opens at their list (SHARE-10).
+        const link = a.id === 'share' && comments ? toComments(route, go) : linkTo(tabRoute(route, a.id, a.defaultTab), go)
         return (
-          <a key={a.id} className={`area-link${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} {...linkTo(tabRoute(route, a.id, a.defaultTab), go)}>
+          <a key={a.id} className={`area-link${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} {...link}>
             <Icon name={a.icon!} size={variant === 'rail' ? 20 : 22} />
             <span>{a.label}</span>
             {a.id === 'share' && <CommentsBadge keep />}
@@ -34,6 +39,14 @@ export function AreaNav({ route, go, variant, foot }: { route: Route; go: Go; va
       {variant === 'rail' && foot}
     </nav>
   )
+}
+
+/** A link to Share › Send and comments at its list of comments, which opens, scrolls into view and flashes (src/nav/foldFocus.ts). */
+function toComments(route: Route, go: Go) {
+  return linkTo({ ...tabRoute(route, 'share', 'send'), item: 'comments' }, to => {
+    go(to)
+    useRouter.setState({ focus: 'comments' })
+  })
 }
 
 /** The room the "+3" at the end of the tabs takes (shell.css's .scroll-arrow.menu). */
@@ -72,6 +85,7 @@ export function TabBar({ route, go }: { route: AppRoute; go: Go }) {
 
 function Tabs({ route, go, bar, phone }: { route: AppRoute; go: Go; bar: RefObject<HTMLElement | null>; phone: boolean }) {
   const area = areaById(route.area)!
+  const comments = useNewComments() > 0
   // Keep the open tab in sight, clear of the "+3": the row starts at a tab's edge, as far back as
   // still shows the open tab. Again when the bar narrows (a phone's Edit brings Undo and Redo in beside it, AP-20).
   useEffect(() => {
@@ -100,7 +114,7 @@ function Tabs({ route, go, bar, phone }: { route: AppRoute; go: Go; bar: RefObje
       {area.tabs.map(t => {
         const on = route.tab === t.id
         return (
-          <a key={t.id} className={`tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} {...linkTo(tabRoute(route, area.id, t.id), go)}>
+          <a key={t.id} className={`tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} {...(area.id === 'share' && t.id === 'send' && comments ? toComments(route, go) : linkTo(tabRoute(route, area.id, t.id), go))}>
             {t.label}
             {area.id === 'share' && t.id === 'send' && <CommentsBadge />}
           </a>

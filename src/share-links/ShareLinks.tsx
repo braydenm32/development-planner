@@ -1,4 +1,4 @@
-// Share › Send: "Share a view-only link" for the open project, lasting 30 days, 90 days or a
+// Share › Send and comments: "Share a view-only link" for the open project, lasting 30 days, 90 days or a
 // year, the link just made with Copy and the phone's share sheet, and the project's links with
 // when each was made, works until and was last opened, each with Add 30 days and Turn off. Only
 // where the app has its cloud (not on GitHub Pages). A link can take comments on the plan too:

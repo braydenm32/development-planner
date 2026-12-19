@@ -457,7 +457,7 @@ export function SendProject({ plan, project, download = true }: { plan: Plan; pr
   return (
     <>
       <p className="sh-lede">
-        <b>Only send it to people you’d show the survey to.</b> One file your builder or architect opens here to see exactly what you see.
+        <b>Only send it to people you’d show the survey to.</b> One file your builder or architect opens here to see exactly what you see. It’s also your backup of the whole project.
       </p>
       <details className="sh-whats">
         <summary>What’s in it</summary>

@@ -156,6 +156,8 @@ export const TAB_FOLDS: Record<string, readonly string[]> = {
   'design/interior': ['furniture', 'finishes'],
   // Were Share › More's two items (SHARE-9): folds at the foot of the 3D print tab, beside the preview.
   'share/3d-print': ['fine-tuning', 'print-instructions'],
+  // The comments list, where the new-comments badge lands (SHARE-10).
+  'share/send': ['comments'],
 }
 
 /**
@@ -907,11 +909,12 @@ export const AREAS: Area[] = [
       },
       {
         id: 'send',
-        label: 'Send',
+        // Was "Send" (SHARE-10): the comments people send back are listed here too.
+        label: 'Send and comments',
         icon: 'send',
         subtitle: 'A view-only link, or one file with the survey and the plan.',
         offlineSubtitle: 'One file with the survey and the plan.',
-        keywords: ['share', 'project file', 'email', 'builder', 'architect', 'link', 'view-only link', 'share link', 'read only', 'show people', 'family', 'turn off link', 'revoke', 'expire', 'expiry', 'extend link', 'how long', 'comment', 'comments', 'feedback', 'notes from', 'review', 'markup', 'resolve'],
+        keywords: ['send', 'share', 'project file', 'email', 'builder', 'architect', 'link', 'view-only link', 'share link', 'read only', 'show people', 'family', 'turn off link', 'revoke', 'expire', 'expiry', 'extend link', 'how long', 'comment', 'comments', 'feedback', 'notes from', 'review', 'markup', 'resolve'],
         features: [
           'share-link-make',
           'share-link-length',
@@ -1132,7 +1135,7 @@ export const HOMES: Home[] = [
       // The one backup in the menu: the line above says where it's saved, and this keeps a copy.
       { id: 'save-project', label: 'Download a backup (project file)', icon: 'download', keywords: ['download', 'backup', 'keep a copy', 'save project file', 'export project'], features: [], action: 'save-project', run: 'offer', at: 'share/send' },
       {
-        // One Open (SHARE-6): a project file, a survey or a house plan; Share › Send has none of its own.
+        // One Open (SHARE-6): a project file, a survey or a house plan; Share › Send and comments has none of its own.
         id: 'open-file',
         label: 'Open a file…',
         icon: 'file',
@@ -1551,7 +1554,7 @@ export const HOMES: Home[] = [
         keywords: ['comment', 'comments', 'feedback', 'notes from', 'pin', 'review', 'markup', 'resolve'],
         features: ['share-link-comments-plan'],
         at: 'share/send',
-        hint: 'People with a link that takes comments pin them on the plan. Tick Comments from share links in the key at the bottom left of the plan to see them; Share › Send lists them.',
+        hint: 'People with a link that takes comments pin them on the plan. Tick Comments from share links in the key at the bottom left of the plan to see them; Share › Send and comments lists them.',
       },
       {
         id: 'plan-shadows',

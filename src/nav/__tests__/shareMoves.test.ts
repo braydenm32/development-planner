@@ -109,3 +109,19 @@ describe('the two PDF tabs (SHARE-7, SHARE-8)', () => {
     expect(features.find(f => f.id === 'pdf-paper')!.where).toContain('Share › DA pack')
   })
 })
+
+describe('Share › Send and comments (SHARE-10, SHARE-1)', () => {
+  const send = areaById('share')!.tabs.find(t => t.id === 'send')!
+  it('is named for both, keeps its address and its old name', () => {
+    expect(send.label).toBe('Send and comments')
+    expect(send.keywords).toContain('send')
+    expect(TAB_FOLDS['share/send']).toEqual(['comments'])
+    expect(parseHash('#/share/send/comments')).toMatchObject({ area: 'share', tab: 'send', item: 'comments' })
+    expect(MOVED_NOTES).toContainEqual({ was: 'Share › Send', now: 'Share › Send and comments', at: 'share/send' })
+    expect(features.filter(f => /Share › Send(?! and comments)/.test(f.where)).map(f => f.id)).toEqual([])
+  })
+
+  it('names the place search takes the backup to', () => {
+    expect(index.find(i => i.key === 'command:save-project')!.where).toBe('Share › Send and comments')
+  })
+})

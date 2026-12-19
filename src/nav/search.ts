@@ -56,7 +56,8 @@ function words(text: string): string[] {
  * (LF-14), and "Design › Ground › Retaining walls" more than "On the canvas" for what lives on a tab (FL-11).
  */
 function commandAt(entry: Entry, place: Place): string | null {
-  if (place.kind !== 'home' || (place.home.id !== 'commands' && place.home.id !== 'canvas') || !entry.at) return null
+  // A row that goes to its `at` before it runs names that place, not the menu it also sits in (SHARE-1).
+  if (place.kind !== 'home' || (place.home.id !== 'commands' && place.home.id !== 'canvas' && entry.run !== 'offer') || !entry.at) return null
   const [a, t, item] = entry.at.split('/')
   const area = areaById(a)
   const tab = area && (t === 'more' ? area.more : tabOf(area, t))

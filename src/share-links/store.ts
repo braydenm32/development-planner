@@ -1,4 +1,4 @@
-// The open project's share links, for the owner: read when Share › Send shows, made on a tap
+// The open project's share links, for the owner: read when Share › Send and comments shows, made on a tap
 // (uploading the project first if it is on this device only) to last 30 days, 90 days or a year,
 // extended 30 days at a time, and turned off at once with Undo for a few seconds. Only the link
 // just made can be shown again: the cloud keeps no token.
