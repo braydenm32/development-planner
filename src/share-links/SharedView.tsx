@@ -462,7 +462,7 @@ function Numbers({
   return (
     <>
       {phone ? (
-        peek && <PeekSheet numbers={numbers} stats={terrain.stats} title="Key numbers" onOpen={() => setOverview(true)} onHeight={onPeekHeight} checks={siteChecks} verdict={verdict} readOnly />
+        peek && <PeekSheet numbers={numbers} stats={terrain.stats} title="Overview" onOpen={() => setOverview(true)} onHeight={onPeekHeight} checks={siteChecks} verdict={verdict} readOnly />
       ) : (
         <SummaryStrip readOnly route={route} numbers={numbers} checks={{ pathway: checks.pathway, council: checks.council, counts: checks.counts }} shown={shown} onBalance={() => {}} onOverview={() => setOverview(!overview)} overviewOpen={overview} />
       )}

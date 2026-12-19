@@ -804,8 +804,9 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
                     )}
                     {phone && !report && loaded && (
                       // Every number two taps from anywhere: this, or Site in the bottom bar and this (src/phone/reach.ts).
+                      // Called Overview, as on a computer (SHELL-8).
                       <button className="panel-numbers" onClick={() => setOverview(true)}>
-                        Key numbers
+                        Overview
                       </button>
                     )}
                     {!(phone && report) && (
@@ -995,7 +996,7 @@ function NumbersHost({
           <PeekSheet
             numbers={numbers}
             stats={d.terrain.stats}
-            title="Key numbers"
+            title="Overview"
             slim={peek === 'slim'}
             onOpen={() => setOverview(true)}
             onSize={onPeekSize}

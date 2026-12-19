@@ -128,7 +128,7 @@ export function PeekSheet({ numbers: n, stats, title, slim = false, onOpen, onSi
       }}
     >
       {/* A click with no pointer (Enter, Space, a switch) is the keyboard's; a tap is already the sheet's own. */}
-      <button type="button" className="sheet-grab" aria-label={`${title}. Open the overview`} onClick={e => e.detail === 0 && onOpen()} />
+      <button type="button" className="sheet-grab" aria-label={`${title}. Open it for every number`} onClick={e => e.detail === 0 && onOpen()} />
       <div className="peek-line" aria-hidden={!slim}>
         {warn && <i className="peek-dot" title={warnTitle} />}
         {earthworks && n.earth && (

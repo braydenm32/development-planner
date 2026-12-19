@@ -1307,9 +1307,9 @@ export const HOMES: Home[] = [
       },
       {
         id: 'peek',
-        label: 'Key numbers on a phone',
+        label: 'Overview on a phone',
         icon: 'list',
-        keywords: ['showing people', 'peek', 'pull up', 'floor', 'FFL', 'roof height', 'phone', 'taller', 'ground level', 'pin', 'tap the ground', 'back button', 'android back', 'close the sheet', 'tapped', 'selection line'],
+        keywords: ['key numbers', 'showing people', 'peek', 'pull up', 'floor', 'FFL', 'roof height', 'phone', 'taller', 'ground level', 'pin', 'tap the ground', 'back button', 'android back', 'close the sheet', 'tapped', 'selection line'],
         features: ['peek-sheet', 'phone-sheet-taller', 'phone-plan-ground-pin', 'phone-empty-plan-card', 'phone-back-closes', 'phone-tab-opens-panel', 'phone-panel-key-numbers', 'phone-selection-peek'],
         hint: 'On a phone the key numbers sit in a sheet at the bottom of the plan and 3D. Pull it up, or tap it, for every number.',
       },
