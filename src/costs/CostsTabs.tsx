@@ -44,7 +44,7 @@ import {
 } from './rates'
 import { useCosts, type Pointed } from './store'
 import { keepAndStay, settled } from '../components/fieldKeys'
-import { VerdictChip } from '../shell/SummaryStrip'
+import { EstimateWords, VerdictChip } from '../shell/SummaryStrip'
 import type { ChecksHeadline } from '../shell/headline'
 import { useEstimate, useFeeContext, useQuantities, useSiteWorks } from './useEstimate'
 import { useKeptScroll } from '../shell/keptScroll'
@@ -1450,7 +1450,7 @@ export function AboutCostsSection() {
 // The strip
 
 /**
- * The Costs area's line under the top bar: Estimate $X ± 20% · Cross-check · Per m² · N of M lines
+ * The Costs area's line under the top bar: Estimate about $X (or $X or more) · Cross-check · Per m² · N of M lines
  * quoted · Overview. The estimate and per m² step back to a label while the Estimate panel shows
  * them. The total is rounded here as on every strip (src/costs/format.ts has the rule); the
  * dollars are a hover away. Chips that don't fit page sideways, as the main strip's do (PH-21).
@@ -1509,7 +1509,7 @@ export function CostsStrip({
               // Already in the panel: still there to read, quieter (C33).
               <>
                 <span className="chip echo" title={`${exact}. Also ${inPanel}.`}>
-                  <span className="chip-label">Estimate</span> <b className="tnum">{e.ready ? shortMoney(e.total) : '–'}</b>
+                  {e.ready ? <EstimateWords total={e.total} under={e.against === 'under'} /> : <><span className="chip-label">Estimate</span> <b className="tnum">–</b></>}
                 </span>
                 {check && (
                   <span className="chip echo" title={checkTitle}>
@@ -1526,7 +1526,7 @@ export function CostsStrip({
               <>
                 {e.ready ? (
                   <button className="chip" onClick={to('estimate')} title={[exact, incompleteText(e.missing)].filter(Boolean).join('. ')}>
-                    <span className="chip-label">Estimate</span> <b className="tnum">{shortMoney(e.total)}</b> <span className="chip-label">± {Math.round(RANGE * 100)}%</span>
+                    <EstimateWords total={e.total} under={e.against === 'under'} />
                     {e.missing.length > 0 && <span className="badge warn">Incomplete</span>}
                   </button>
                 ) : (

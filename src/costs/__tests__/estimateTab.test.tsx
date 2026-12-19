@@ -11,7 +11,7 @@ import { readSite } from '../../safety/files'
 import { parseProjectFile } from '../../share/project'
 import type { Loaded } from '../../shell/useSite'
 import type { Estimate } from '../estimate'
-import { money, shortMoney } from '../format'
+import { estimatePhrase, money, shortMoney } from '../format'
 import { useCosts } from '../store'
 
 const opened = parseProjectFile(exampleProjectText())
@@ -160,11 +160,13 @@ describe('the Costs strip', () => {
 
   it('rounds the total as every strip and the Overview do, with the dollars on a hover (LD-27, AX-35)', () => {
     const t = text(strip())
-    expect(t).toContain(`Estimate ${shortMoney(e.total)} ± 20%`)
+    // REVIEW-10: the phrase every surface uses (the ± stays in the estimate and the hover).
+    expect(t).toContain(`Estimate ${estimatePhrase(e.total, e.against === 'under').text}`)
+    expect(t).not.toContain('± 20%')
     expect(t).not.toContain(money(e.total))
     expect(strip()).toContain(`title="${money(e.total)}, likely ${money(e.low)} to ${money(e.high)}"`)
     // On the Estimate tab, where the panel has it to the dollar, the echo is the same rounded figure.
-    expect(text(strip({ cost: 'in the panel' }))).toContain(`Estimate ${shortMoney(e.total)} Cross-check`)
+    expect(text(strip({ cost: 'in the panel' }))).toContain(`Estimate ${estimatePhrase(e.total, e.against === 'under').text} Cross-check`)
   })
 
   it('quotes the cross-check beside the estimate, so one isn’t read without the other (HO-08)', () => {

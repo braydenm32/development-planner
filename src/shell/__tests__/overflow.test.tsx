@@ -240,7 +240,8 @@ describe('the summary strip', () => {
     expect(words(under[2])).toBe('Estimate $561k or more')
     expect(under[1]).toBe('Likely $449k to $673k. A floor, not a budget: new houses like it run $1.06M to $1.47M (Review › Costs)')
     const plain = chip(cost)
-    expect(words(plain[2])).toBe('Estimate $561k')
+    // REVIEW-10: one phrase for the estimate everywhere, "about" unless it's a floor.
+    expect(words(plain[2])).toBe('Estimate about $561k')
     expect(plain[1]).toBe('Likely $449k to $673k')
   })
 })

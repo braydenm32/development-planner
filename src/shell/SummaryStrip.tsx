@@ -11,7 +11,7 @@ import { PausedChip } from '../speed/PausedChip'
 import { useHeld } from '../plan/settled'
 import { Fragment, type ReactNode, type RefObject } from 'react'
 import { retainedText } from '../components/planNumbers'
-import { shortMoney } from '../costs/format'
+import { estimatePhrase, shortMoney } from '../costs/format'
 import { Icon } from '../nav/icons'
 import { areaById, type NumberId } from '../nav/menu'
 import { navigate } from '../nav/router'
@@ -349,6 +349,17 @@ function OpenOutlineChip({ route, readOnly }: { route: AppRoute; readOnly: boole
 /** What the strip waits for before it shows a figure. */
 const BASICS = new Set(['outside walls', 'rooms', 'roof'])
 
+/** "Estimate about $698k" or "Estimate $698k or more": the one phrase for it (estimatePhrase). */
+export function EstimateWords({ total, under }: { total: number; under: boolean }) {
+  const p = estimatePhrase(total, under)
+  return (
+    <>
+      <span className="chip-label">Estimate</span> {p.before && <span className="chip-note">{p.before}</span>} <b>{p.figure}</b>
+      {p.after && <span className="chip-note">{p.after}</span>}
+    </>
+  )
+}
+
 /** The estimate's total, to its tab. */
 function CostChip({ cost, route, readOnly }: { cost: CostHeadline; route: AppRoute; readOnly: boolean }) {
   if (!cost.ready) return null
@@ -364,8 +375,7 @@ function CostChip({ cost, route, readOnly }: { cost: CostHeadline; route: AppRou
     </>
   ) : (
     <>
-      <span className="chip-label">Estimate</span> <b>{shortMoney(cost.total)}</b>
-      {cost.under && <span className="chip-note">or more</span>}
+      <EstimateWords total={cost.total} under={!!cost.under} />
       {cost.missing.length > 0 && <span className="badge warn">Incomplete</span>}
     </>
   )

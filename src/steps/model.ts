@@ -26,7 +26,7 @@ import { stairLandingIssues } from '../plan/stairLanding'
 import { stairMeetsNoFloor } from '../plan/stairs'
 import { storeyWarnings } from '../plan/storeys'
 import type { Selection, Tool } from '../plan/store'
-import { shortMoney } from '../costs/format'
+import { estimatePhrase } from '../costs/format'
 import { andList, keptText, m2, netText } from '../shell/format'
 import { balanceWords, type CostHeadline } from '../shell/headline'
 
@@ -379,6 +379,8 @@ function roofStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: boolea
   return { id: 'roof', title: STEP_TITLES.roof, headline: plan.roofs.length && h !== null ? `${h.toFixed(2)} m above ground` : 'No roof yet', items, started: plan.roofs.length > 0 }
 }
 
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+
 const CHECK_TONE: Partial<Record<Word, ItemTone>> = { fix: 'fix', confirm: 'confirm', fact: 'fact' }
 
 function checksStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: boolean } {
@@ -426,7 +428,7 @@ function costsStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: boole
     if (!i.da.lot) items.push({ id: 'lot', text: 'Add the Lot and DP', detail: 'For the DA pack’s title blocks.', tone: 'todo', go: place('share', 'da-pack', { field: 'da-lot' }) })
     if (!i.da.preparedBy) items.push({ id: 'by', text: 'Say who prepared the plans', detail: 'Your name or business, on the DA pack.', tone: 'todo', go: place('share', 'da-pack', { field: 'da-by' }) })
   }
-  return { id: 'costs', title: STEP_TITLES.costs, headline: ready ? `About ${shortMoney(c!.total)}` : 'No estimate yet', items, started: ready }
+  return { id: 'costs', title: STEP_TITLES.costs, headline: ready ? cap(estimatePhrase(c!.total, !!c!.under).text) : 'No estimate yet', items, started: ready }
 }
 
 /** The six steps, in the order of the rail and the guide (the house, its roof, then the ground), each with what's left. */

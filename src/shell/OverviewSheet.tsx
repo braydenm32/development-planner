@@ -15,7 +15,7 @@ import { ENGINEER_WARNING } from '../checks/engineer'
 import { sideLabel } from '../plan/keyNumbers'
 import { overText } from '../plan/setbacks'
 import type { SiteStats } from '../lib/terrain'
-import { shortMoney } from '../costs/format'
+import { estimatePhrase, shortMoney } from '../costs/format'
 import { keptText, m2, netText, slabBedText } from './format'
 import { balanceWords, checksName, type ChecksHeadline, type CostHeadline } from './headline'
 import type { KeyNumbers, RoofNumbers } from './useKeyNumbers'
@@ -105,7 +105,7 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
             {cost && (
               <Verdict
                 label="Estimate"
-                value={cost.ready ? shortMoney(cost.total) : 'No total yet'}
+                value={cost.ready ? estimatePhrase(cost.total, !!cost.under).text : 'No total yet'}
                 note={cost.ready ? `likely ${shortMoney(cost.low)} to ${shortMoney(cost.high)}${cost.missing.length ? ` · incomplete: no ${cost.missing.join(', no ')}` : ''}` : 'Draw the house’s outside walls to start it.'}
                 to={readOnly ? undefined : () => navigate({ kind: 'app', area: 'review', tab: 'costs', item: 'estimate', view: 'plan' })}
               />
