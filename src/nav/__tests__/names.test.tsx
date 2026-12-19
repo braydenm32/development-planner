@@ -16,6 +16,7 @@ import { namePlanStep } from '../../shell/undoSteps'
 import features from '../features.json'
 import { allPlaces, areaById, HOMES } from '../menu'
 import { buildIndex, search } from '../search'
+import { MOVED_NOTES } from '../moved'
 
 const index = buildIndex(features)
 const entries = allPlaces().map(p => p.entry)
@@ -69,6 +70,23 @@ describe('a level of the house', () => {
       return [...text.matchAll(/Design › Floors|\b[Ff]loor RL\b|change it in Floors/g)].map(m => `${f.path}: ${m[0]}`)
     })
     expect(stale).toEqual([])
+  })
+})
+
+describe('the versions of the design (SHELL-7)', () => {
+  it('has its tab called Versions, at the same address, still found by options', () => {
+    const tab = areaById('design')!.tabs.find(t => t.id === 'options')!
+    expect(tab.label).toBe('Versions')
+    expect(areaById('design')!.tabs.map(t => t.label)).not.toContain('Options')
+    for (const q of ['versions', 'options', 'compare']) expect(search(index, q).slice(0, 4).some(r => r.kind === 'tab' && r.label === 'Versions'), q).toBe(true)
+    expect(MOVED_NOTES).toContainEqual({ was: 'Design › Options', now: 'Design › Versions', at: 'design/options' })
+  })
+
+  it('no label, hint or message still says Design › Options', () => {
+    // The moved notes name the old place on purpose.
+    const stale = sources().filter(f => !f.path.endsWith('nav/moved.ts')).flatMap(f => [...f.text.matchAll(/Design › Options|Compare options|Copy this option/g)].map(m => `${f.path}: ${m[0]}`))
+    expect(stale).toEqual([])
+    expect(features.filter(f => /Design › Options/.test(f.where)).map(f => f.id)).toEqual([])
   })
 })
 

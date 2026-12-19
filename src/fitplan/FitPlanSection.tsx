@@ -140,7 +140,7 @@ function FitCard({ info, d }: { info: FitInfo; d: NonNullable<ReturnType<typeof 
                   }
                 }}
               >
-                Save {search.result.top.length === 1 ? 'it as an option' : `all ${search.result.top.length} as options`}
+                Save {search.result.top.length === 1 ? 'it as a version' : `all ${search.result.top.length} as versions`}
               </button>
             </div>
           )}

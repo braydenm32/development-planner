@@ -191,7 +191,7 @@ describe('copying, opening, renaming and deleting', () => {
     expect(toasts.useSafety.getState().toast?.id).toBe(toast)
     await toasts.undoToast(toast)
     expect(app.rec().items).toHaveLength(8)
-    expect(toasts.useSafety.getState().toast?.text).toBe('That couldn’t be undone: A project can hold 8 options. Delete one to make room.')
+    expect(toasts.useSafety.getState().toast?.text).toBe('That couldn’t be undone: A project can hold 8 versions. Delete one to make room.')
     // Saved as eight, the copy open among them.
     await app.settle()
     const saved = (await app.actions.read(id))?.options as OptionsRecord

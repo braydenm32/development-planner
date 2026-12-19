@@ -1,4 +1,4 @@
-// Design › Options: the project's named versions of the design (slab vs piers, say), to open,
+// Design › Versions (address design/options): the project's named versions of the design (slab vs piers, say), to open,
 // copy, rename and delete, and the Compare table beside them. The survey is shared; each option
 // is its own plan (src/options/model.ts).
 
@@ -48,9 +48,9 @@ function Options({ d }: { d: Loaded }) {
       kind: 'delete-option',
       title: `Delete “${item.name}”?`,
       facts: [],
-      changes: [`The option “${item.name}” and its plan${parts.length ? ` (${parts.join(', ')})` : ''}`, ...(id === rec.current ? ['The project opens another option instead'] : [])],
-      kept: ['The survey and the site features', 'Your other options', 'Undo brings it back for a few seconds'],
-      confirm: 'Delete option',
+      changes: [`The version “${item.name}” and its plan${parts.length ? ` (${parts.join(', ')})` : ''}`, ...(id === rec.current ? ['The project opens another version instead'] : [])],
+      kept: ['The survey and the site features', 'Your other versions', 'Undo brings it back for a few seconds'],
+      confirm: 'Delete version',
       replaces: true,
     })
     if (!ok) return
@@ -66,7 +66,7 @@ function Options({ d }: { d: Loaded }) {
     <div className="opt">
       <p className="muted small">
         {several
-          ? 'Each option is its own design on the same survey. Open one to work on it; Undo only ever goes back within the option you’re in.'
+          ? 'Each version is its own design on the same survey. Open one to work on it; Undo only ever goes back within the version you’re in.'
           : 'This project has one design. Make a copy to try another idea (slab or piers, say) and compare the two.'}
       </p>
       <ul className="opt-list">
@@ -84,7 +84,7 @@ function Options({ d }: { d: Loaded }) {
                 />
               ) : (
                 <>
-                  <button className="opt-open" aria-current={on ? 'true' : undefined} disabled={busy} onClick={() => void openOption(i.id).catch(fail)} title={on ? 'This is the option open now' : `Open “${i.name}”`}>
+                  <button className="opt-open" aria-current={on ? 'true' : undefined} disabled={busy} onClick={() => void openOption(i.id).catch(fail)} title={on ? 'This is the version open now' : `Open “${i.name}”`}>
                     <span className="opt-name">{i.name}</span>
                     {on && <span className="opt-tag">Open now</span>}
                   </button>
@@ -104,13 +104,13 @@ function Options({ d }: { d: Loaded }) {
       </ul>
       <div className="row opt-actions">
         <button className="secondary" disabled={busy || rec.items.length >= MAX_OPTIONS} onClick={() => void copyOption().then(id => id && setRenaming(id)).catch(fail)}>
-          <Icon name="copy" size={16} /> Copy this option
+          <Icon name="copy" size={16} /> Copy this version
         </button>
         <button className="secondary" disabled={!several} onClick={() => setComparing(true)} title={several ? undefined : 'Make a copy first, then compare the two'}>
-          <Icon name="layers" size={16} /> Compare options
+          <Icon name="layers" size={16} /> Compare versions
         </button>
       </div>
-      <p className="muted small explain">The copy opens straight away, so you can change it while the first stays as it is. The survey, site features and cost choices are shared by every option.</p>
+      <p className="muted small explain">The copy opens straight away, so you can change it while the first stays as it is. The survey, site features and cost choices are shared by every version.</p>
       {comparing && <CompareSheet d={d} onClose={() => setComparing(false)} />}
     </div>
   )
@@ -127,7 +127,7 @@ function RenameField({ initial, onDone }: { initial: string; onDone: (name: stri
   return (
     <input
       className="text opt-rename"
-      aria-label="Option name"
+      aria-label="Version name"
       autoFocus
       maxLength={MAX_NAME}
       value={v}
@@ -222,21 +222,21 @@ export function CompareSheet({ d, onClose }: { d: Loaded; onClose: () => void })
         className="overview-sheet opt-sheet"
         role="dialog"
         aria-modal="true"
-        aria-label="Compare options"
+        aria-label="Compare versions"
         tabIndex={-1}
       >
         <div className="sheet-grab" aria-hidden="true" />
         <header>
-          <h2>Compare options</h2>
-          <span className="muted">Same survey, each option’s own design</span>
+          <h2>Compare versions</h2>
+          <span className="muted">Same survey, each version’s own design</span>
           <button className="icon-button" onClick={onClose} aria-label="Close the comparison">
             <Icon name="x" size={18} />
           </button>
         </header>
         {!cols ? (
-          <p className="muted opt-wait">Working out each option…</p>
+          <p className="muted opt-wait">Working out each version…</p>
         ) : tooFew ? (
-          <p className="muted opt-wait">There’s only one option so far. Copy this one to try another.</p>
+          <p className="muted opt-wait">There’s only one version so far. Copy this one to try another.</p>
         ) : (
           <>
           <label className="check opt-diff">
@@ -297,7 +297,7 @@ export function CompareSheet({ d, onClose }: { d: Loaded; onClose: () => void })
                 {rows.length === 0 && (
                   <tr>
                     <td colSpan={cols.length + 1} className="muted">
-                      The options are the same in every row.
+                      The versions are the same in every row.
                     </td>
                   </tr>
                 )}
@@ -308,7 +308,7 @@ export function CompareSheet({ d, onClose }: { d: Loaded; onClose: () => void })
         )}
         {cols && !tooFew && (
           <p className="muted small opt-foot">
-            “Best” marks the least cut, fill, depth, wall and cost, and the fewest failed checks. Cost is only compared between options whose estimate is complete. Floor area and floor level have no best: they’re choices.
+            “Best” marks the least cut, fill, depth, wall and cost, and the fewest failed checks. Cost is only compared between versions whose estimate is complete. Floor area and floor level have no best: they’re choices.
           </p>
         )}
       </div>

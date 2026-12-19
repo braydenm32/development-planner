@@ -656,7 +656,7 @@ export const AREAS: Area[] = [
       },
       {
         id: 'options',
-        label: 'Options',
+        label: 'Versions',
         icon: 'layers',
         subtitle: 'Named versions of the design on the same survey, side by side.',
         keywords: ['option', 'options', 'version', 'variant', 'compare', 'alternative', 'scenario', 'slab vs piers', 'copy', 'duplicate design', 'try something', 'split level', 'what if', 'side by side', 'differences only', 'building height', 'storeys', 'levels'],
