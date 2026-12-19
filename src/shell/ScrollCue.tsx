@@ -3,13 +3,13 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Icon } from '../nav/icons'
-import { moreText, overflowOf, pageTo, type Span } from './overflow'
+import { countText, moreText, overflowOf, pageTo, type Span } from './overflow'
 
 /** How wide an arrow is: an item under it hides. */
 const ARROW_W = 28
-/** The "+2" at the end of a row that counts what's hidden, and the tabs' "+3" that lists them. */
-const COUNT_W = ARROW_W + 14
-const MENU_W = 50
+/** The "+4 numbers" at the end of a row that counts what's hidden, and the tabs' "+2 tabs" that lists them (shell.css). */
+const COUNT_W = 96
+const MENU_W = 76
 
 type Mode = 'arrows' | 'count' | 'menu' | 'free'
 
@@ -173,7 +173,7 @@ export function ScrollCue({ className, label, count = false, free = false, keep,
         ? hiddenCount > 0 && (
             <>
               <button className="scroll-arrow after count menu" onClick={() => setOpen(!open)} aria-expanded={listing} aria-label={moreText(hiddenCount, label)} title={moreText(hiddenCount, label)}>
-                <span>+{hiddenCount}</span>
+                <span>{countText(hiddenCount, label)}</span>
                 <Icon name="chevD" size={14} />
               </button>
               {listing && (
@@ -200,7 +200,7 @@ export function ScrollCue({ className, label, count = false, free = false, keep,
               )}
               {after > 0 && (
                 <button className={`scroll-arrow after${count ? ' count' : ''}`} onClick={e => (onMore ? onMore() : page(1, e.detail === 0))} aria-label={`Show ${moreText(after, label)}`} title={moreText(after, label)}>
-                  {count && <span>+{after}</span>}
+                  {count && <span>{countText(after, label)}</span>}
                   <Icon name={onMore ? 'chevD' : 'chevR'} size={15} />
                 </button>
               )}

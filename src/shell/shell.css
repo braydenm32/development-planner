@@ -202,13 +202,15 @@ body:has(.app-shell) {
 }
 
 .scroll-arrow.count {
-  width: 42px;
+  width: 96px;
+  white-space: nowrap;
 }
 
-/* The tabs' "+3": it lists the hidden tabs by name (src/shell/Nav.tsx). */
+/* The tabs' "+2 tabs": it lists the hidden tabs by name (src/shell/Nav.tsx); on a phone, every tab. */
 .scroll-arrow.menu {
-  width: 50px;
+  width: 76px;
   gap: 2px;
+  white-space: nowrap;
 }
 
 .scroll-arrow.menu[aria-expanded='true'] {
@@ -216,14 +218,14 @@ body:has(.app-shell) {
 }
 
 .tab-cue:not(.free) .tab-bar {
-  scroll-padding-inline: 0 50px;
+  scroll-padding-inline: 0 76px;
 }
 
 /* With tabs hidden, the row ends clear of the "+3", so the last tab never sits under it. */
 .tab-cue:not(.free):is(.more-before, .more-after) .tab-bar::after {
   content: '';
   flex: none;
-  width: 50px;
+  width: 76px;
 }
 
 .cue-menu {
@@ -257,6 +259,12 @@ body:has(.app-shell) {
 .cue-item:hover,
 .cue-item:focus-visible {
   background: var(--line-soft);
+}
+
+/* On a phone the list holds every tab, in order: the open one is marked. */
+.cue-item[aria-current='page'] {
+  font-weight: 650;
+  box-shadow: inset 3px 0 0 var(--accent, currentColor);
 }
 
 /* A phone's tabs scroll under the finger and none hides: an end with more fades out. */

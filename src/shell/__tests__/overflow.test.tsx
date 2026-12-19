@@ -5,7 +5,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { areaRoute, tabRoute } from '../../nav/route'
-import { moreText, overflowOf, pageTo, type Span } from '../overflow'
+import { countText, moreText, overflowOf, pageTo, type Span } from '../overflow'
 import { SummaryStrip } from '../SummaryStrip'
 
 vi.mock('../../site/sync', () => ({
@@ -139,6 +139,10 @@ describe('a row with more than fits', () => {
     expect(moreText(1, 'tabs')).toBe('1 more tab')
     expect(moreText(3, 'tabs')).toBe('3 more tabs')
     expect(moreText(1, 'numbers')).toBe('1 more number')
+    // The buttons themselves say what they hold, so the tabs' and the strip's are told apart (SHELL-5).
+    expect(countText(2, 'tabs')).toBe('+2 tabs')
+    expect(countText(4, 'numbers')).toBe('+4 numbers')
+    expect(countText(1, 'tabs')).toBe('+1 tab')
   })
 })
 

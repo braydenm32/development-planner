@@ -49,24 +49,26 @@ function toComments(route: Route, go: Go) {
   })
 }
 
-/** The room the "+3" at the end of the tabs takes (shell.css's .scroll-arrow.menu). */
-const MORE_W = 50
+/** The room the "+2 tabs" at the end of the tabs takes (shell.css's .scroll-arrow.menu). */
+const MORE_W = 76
 
 /** The current area's tabs, ending in More. Where they don't all fit, the ones that would be cut off hide behind an arrow. */
 export function TabBar({ route, go }: { route: AppRoute; go: Go }) {
-  // The tabs that don't fit, on a computer or a phone, are listed by name under the "+3" at the end:
+  // The tabs that don't fit, on a computer or a phone, are listed by name under the "+2 tabs" at the end:
   // the bar never scrolls sideways.
   const phone = usePhone()
   const area = areaById(route.area)!
   const hiddenTabs = (hidden: boolean[], close: () => void) => {
     const rows = [...area.tabs.map(t => ({ id: t.id, label: t.label as ReactNode })), ...(area.more.items.length > 0 ? [{ id: MORE, label: area.more.label as ReactNode }] : [])]
+    // On a phone the list is every tab, in the same order whichever is open (SHELL-11); on a computer, the hidden ones.
     return rows.map((t, i) => {
-      if (!hidden[i]) return null
+      if (!hidden[i] && !phone) return null
       const link = linkTo(tabRoute(route, area.id, t.id), go)
       return (
         <a
           key={t.id}
           className="cue-item"
+          aria-current={route.tab === t.id ? 'page' : undefined}
           href={link.href}
           onClick={e => {
             link.onClick(e)
@@ -86,7 +88,7 @@ export function TabBar({ route, go }: { route: AppRoute; go: Go }) {
 function Tabs({ route, go, bar, phone }: { route: AppRoute; go: Go; bar: RefObject<HTMLElement | null>; phone: boolean }) {
   const area = areaById(route.area)!
   const comments = useNewComments() > 0
-  // Keep the open tab in sight, clear of the "+3": the row starts at a tab's edge, as far back as
+  // Keep the open tab in sight, clear of the "+2 tabs": the row starts at a tab's edge, as far back as
   // still shows the open tab. Again when the bar narrows (a phone's Edit brings Undo and Redo in beside it, AP-20).
   useEffect(() => {
     const el = bar.current
