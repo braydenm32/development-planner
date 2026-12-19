@@ -98,7 +98,7 @@ export function CeilingLineUp({ plan, levelId }: { plan: Plan; levelId: string }
       />
       <p className="muted small">
         {here}
-        {lined ? ' Roof this building puts one roof over both. To give it a ceiling of its own, change its Ceiling height above.' : ' Line it up with another level to put one roof over both.'}
+        {lined ? ' Roof one building puts one roof over both. To give it a ceiling of its own, change its Ceiling height above.' : ' Line it up with another level to put one roof over both.'}
       </p>
     </>
   )

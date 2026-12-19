@@ -395,8 +395,8 @@ export function PdfPages(p: Pick<PdfInput, 'plan' | 'survey' | 'terrain' | 'leav
             </span>
           </label>
           {x.key === 'section' && !x.drawn && hasHouse && (
-            <button className="link small pdf-page-do" onClick={useStripSection} title="Keeps the live section shown under the plan in Design as Section A–A, so it prints">
-              Use the live section under the plan
+            <button className="link small pdf-page-do" onClick={useStripSection} title="Keeps the live section under the plan in Design as Section A–A, so it prints">
+              Keep this section
             </button>
           )}
         </Fragment>

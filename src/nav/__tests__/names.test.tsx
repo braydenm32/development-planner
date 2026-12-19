@@ -119,6 +119,38 @@ describe('Design › More, sorted under small headings (SHELL-3, DRAW-3, DRAW-8,
   })
 })
 
+describe('small drawing names (DRAW-2, DRAW-10, DRAW-11, DRAW-12, DRAW-13)', () => {
+  const code = () => sources().map(f => f.text).join('\n')
+
+  it('a gap with no door is an Opening (no door) on the rail, its card and the keys; search finds every kind of door', () => {
+    expect(TOOLS.find(t => t.id === 'opening')!.label).toBe('Opening (no door)')
+    expect(code()).not.toMatch(/'Wall opening'/)
+    for (const [q, tool] of [['pocket door', 'tool:door'], ['cavity slider', 'tool:door'], ['garage door', 'tool:garage'], ['opening', 'tool:opening']]) expect(search(index, q).slice(0, 4).some(r => r.action === tool), q).toBe(true)
+  })
+
+  it('Show the framing has a home in Design › Levels, and search finds it', () => {
+    expect(features.find(f => f.id === 'floor-framing-show')?.where).toBe('Design › Levels')
+    expect(search(index, 'show the framing').slice(0, 4).some(r => r.label === 'Levels' || r.featureId === 'floor-framing-show')).toBe(true)
+  })
+
+  it('keeping the live section is said one way everywhere', () => {
+    expect(code()).not.toMatch(/Add to drawings|Add the live section’s line|Use the live section under the plan/)
+    expect(features.find(f => f.id === 'section-strip-keep')!.name).toMatch(/^Keep this section/)
+  })
+
+  it('the Room tool names rooms, and its card points to drawing one in a go', () => {
+    expect(TOOLS.find(t => t.id === 'room')!.label).toBe('Name room')
+    expect(readFileSync('src/components/PlanSections.tsx', 'utf8')).toContain('To draw a room in one go: Wall › Rectangle room (Shift+W).')
+  })
+
+  it('each roof action has one phrase: Roof the whole house, Roof one building, Draw a roof outline', () => {
+    // The search words keep the old phrases so people who type them still find the Roof tool.
+    const text = code().replace(/'roof this building', 'draw roof outline', 'roof the house'/g, '')
+    expect(text).not.toMatch(/Roof this building|Draw roof outline|Roof the house\b/)
+    for (const q of ['roof this building', 'draw roof outline', 'roof one building']) expect(search(index, q).slice(0, 4).some(r => r.action === 'tool:roof'), q).toBe(true)
+  })
+})
+
 describe('the plan and the view of it', () => {
   it('the view switch says 2D and 3D beside the Plan tab', () => {
     expect(areaById('design')!.tabs[0].label).toBe('Plan')

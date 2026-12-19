@@ -168,7 +168,7 @@ describe('Share › Plans', () => {
     expect(planPages(before).find(x => x.key === 'section')!.drawn).toBe(false)
     const html = panel(before)
     expect(html).toContain('(no section line yet)')
-    expect(html).toContain('Use the live section under the plan')
+    expect(html).toContain('Keep this section')
     expect(html).not.toContain('Sections<span class="muted"> (not drawn yet)')
 
     const shown = shownCut(before)
@@ -180,7 +180,7 @@ describe('Share › Plans', () => {
     expect([line.a, line.b]).toEqual(shown)
     expect(Math.abs(line.a[0] - line.b[0])).toBeGreaterThan(5)
     expect(planPages(after).find(x => x.key === 'section')!.drawn).toBe(true)
-    expect(panel(after)).not.toContain('Use the live section under the plan')
+    expect(panel(after)).not.toContain('Keep this section')
     // One step of Undo takes it away again.
     usePlan.getState().undo()
     expect(usePlan.getState().plan!.sections ?? []).toHaveLength(0)

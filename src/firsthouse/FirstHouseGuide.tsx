@@ -55,7 +55,7 @@ function StepAction({ step }: { step: GuideStep }) {
           if (first) selectOnPlan(first.level, { type: 'roof', id: first.id })
         }}
       >
-        Roof the house
+        Roof the whole house
       </button>
     )
   return null

@@ -21,6 +21,12 @@ describe('the inspector’s header', () => {
     expect(inspectorHead(plan, { type: 'furniture', id: 'f1' })?.kind).toBe('Furniture')
   })
 
+  it('heads a garage door as a garage door, not a door (DRAW-2)', () => {
+    const p = garageFloor()
+    p.openings = p.openings.map(o => (o.id === 'garage_door' ? { ...o, kind: 'garage' as const } : o))
+    expect(inspectorHead(p, { type: 'opening', id: 'garage_door' })?.kind).toBe('Garage door')
+  })
+
   it('says what an area is: a pad, a driveway or an outdoor area', () => {
     const a = plan.areas[0]
     const as = (kind: 'slab' | 'driveway' | 'garden') => inspectorHead({ ...plan, areas: [{ ...a, kind, name: '' }] }, { type: 'area', id: a.id })

@@ -36,7 +36,7 @@ export const TOOLS: ToolDef[] = [
   { id: 'window', label: 'Window', key: 'N', icon: 'window', group: 'draw', tip: 'click a wall to put a window in it' },
   { id: 'opening', label: 'Opening (no door)', key: 'O', icon: 'opening', short: 'Opening', group: 'draw', tip: 'a gap in a wall with no door, such as an archway' },
   { id: 'garage', label: 'Garage door', key: 'G', icon: 'garage', short: 'Garage', group: 'draw', tip: 'click a wall to put a garage door in it' },
-  { id: 'room', label: 'Room', key: 'R', icon: 'room', group: 'draw', tip: 'click inside walls to name a room and get its area' },
+  { id: 'room', label: 'Name room', key: 'R', icon: 'room', group: 'draw', tip: 'click inside walls to name a room and get its area' },
   { id: 'area', label: 'Outdoor area', key: 'A', icon: 'area', short: 'Outdoor', group: 'site', tip: 'a driveway, deck, slab or lawn outside the house' },
   { id: 'roof', label: 'Roof', key: 'F', icon: 'roof', group: 'build', tip: 'click inside the walls to roof them, or draw its outline' },
   { id: 'stair', label: 'Stair', key: 'S', icon: 'stair', group: 'build', tip: 'steps from this level up to the next' },

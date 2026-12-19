@@ -1258,7 +1258,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   }
 
   /**
-   * Roof this building: a click inside the walls roofs every level of the building clicked, each
+   * Roof one building: a click inside the walls roofs every level of the building clicked, each
    * over the part with no other level built over it (roofTheHouse), as one undo step. The roof
    * under the click is picked; when that's on a storey built over these walls, that storey shows
    * and a toast says so with Undo. Run again, it replaces the roofs it made before.
@@ -1274,7 +1274,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     if (next === before) {
       const there = over(before)
       if (!there) {
-        notify('Click inside a building’s walls to roof it. To draw a roof of any shape, choose Draw roof outline.')
+        notify('Click inside a building’s walls to roof it. To draw a roof of any shape, choose Draw a roof outline.')
         return
       }
       if (there.level !== level) st.setActiveLevel(there.level)
@@ -2450,8 +2450,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       if (areaPts.length >= 3 && near(s.p, areaPts[0])) closeArea(areaPts)
       else setAreaPts([...areaPts, s.p])
     } else if (tool === 'roof' && roofMode === 'building') {
-      // Roof this building: a click inside the walls roofs them, and nothing else.
-      // A roof drawn by hand is picked; one Roof this building made is made again (and picked if nothing changed).
+      // Roof one building: a click inside the walls roofs them, and nothing else.
+      // A roof drawn by hand is picked; one Roof one building made is made again (and picked if nothing changed).
       const existing = roofAt(world)
       if (existing && !madeByRoofTool(plan, existing)) {
         select({ type: 'roof', id: existing.id })
@@ -2462,7 +2462,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       // ceiling, the walls of levels whose ceilings line up under one roof.
       roofThisBuilding(world)
     } else if (tool === 'roof') {
-      // Draw roof outline: every click is a corner.
+      // Draw a roof outline: every click is a corner.
       const s = snapHere(world, { anchor: areaPts.at(-1) ?? null, points: areaPts, free })
       if (areaPts.length >= 3 && near(s.p, areaPts[0])) closeRoof(areaPts)
       else setAreaPts([...areaPts, s.p])

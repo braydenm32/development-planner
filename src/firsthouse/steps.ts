@@ -41,7 +41,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
   {
     id: 'roof',
     title: 'The roof',
-    says: 'Roof the house in one click, then change its type and pitch on its card.',
+    says: 'Roof the whole house in one click, then change its type and pitch on its card.',
     at: { area: 'design', tab: 'roofs', view: 'plan' },
     done: plan => plan.roofs.length > 0,
   },

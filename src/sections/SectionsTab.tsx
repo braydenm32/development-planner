@@ -145,7 +145,7 @@ function Sections({ d }: { d: Loaded }) {
             <p className="muted small">
               The live section under Design › Plan isn’t one of these until you keep it.{' '}
               <button className="link" onClick={keepLive}>
-                Add the live section’s line
+                Keep this section
               </button>
             </p>
           )}

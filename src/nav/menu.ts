@@ -1025,7 +1025,7 @@ const TOOL_WORDS: Partial<Record<Tool, string[]>> = {
   garage: ['garage door', 'roller door', 'panel lift', 'sectional door', 'tilt door', 'overhead door', 'car', 'garage'],
   room: ['name a room', 'label', 'room type', 'bedroom', 'bathroom', 'kitchen', 'laundry', 'ensuite'],
   area: ['slab', 'driveway', 'deck', 'garden', 'patio', 'outdoor', 'lawn', 'yard', 'landscaping'],
-  roof: ['pitch', 'hip', 'gable', 'roof this building', 'draw roof outline', 'outline'],
+  roof: ['pitch', 'hip', 'gable', 'roof one building', 'draw a roof outline', 'roof this building', 'draw roof outline', 'roof the house', 'roof the whole house', 'outline'],
   stair: ['stairs', 'steps', 'risers', 'L- and U-shaped stairs', 'L-shaped stair', 'U-shaped stair', 'landing', 'turn', 'quarter', 'half', 'stair shape'],
   furniture: ['bed', 'sofa', 'table'],
   measure: ['measure', 'ruler', 'distance', 'slope', 'height', 'fall', 'how far', 'length'],

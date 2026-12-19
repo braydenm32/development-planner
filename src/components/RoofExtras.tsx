@@ -13,8 +13,8 @@ import { Num, Select } from './fields'
 /** Follows the walls, or was reshaped by hand: then a way back. */
 export function RoofWallsNote({ plan, roof, onFit }: { plan: Plan; roof: Roof; onFit: () => void }) {
   if (roofFollowsWalls(plan, roof)) return <p className="muted small explain">It follows the walls under it: move, add or delete an outside wall and the roof moves with it.</p>
-  // Made by Roof this building over the part of a level no storey covers: made again, not fitted.
-  if (roof.auto) return <p className="muted small explain">Roof this building made it over the part of the level with nothing built over it. If the walls change, click inside them again with the Roof tool to remake it.</p>
+  // Made by Roof one building over the part of a level no storey covers: made again, not fitted.
+  if (roof.auto) return <p className="muted small explain">Roof one building made it over the part of the level with nothing built over it. If the walls change, click inside them again with the Roof tool to remake it.</p>
   return (
     <>
       <p className="notice small" role="note">
