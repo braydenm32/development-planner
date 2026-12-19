@@ -273,24 +273,23 @@ describe('the menu', () => {
   it('starts the project menu with All projects', () => {
     const menu = HOMES.find(h => h.id === 'project-menu')!
     expect(menu.items[0]).toMatchObject({ label: 'All projects…', action: 'projects' })
+    // Grouped under small headings (SHARE-5): Projects, This project, Files, About; Privacy and Terms are the About page's links.
     expect(menu.items.map(i => i.label)).toEqual([
       'All projects…',
       'New project…',
       'Open an example',
-      'Where it’s saved',
-      'Sign in and cloud saves',
-      'Install Contour & Gable',
-      'Check for updates',
       'Project name',
       'Survey file name',
+      'Where it’s saved',
+      'Sign in and cloud saves',
       'Download a backup (project file)',
-      'Open a project file…',
-      'Export the house plan only',
-      'Start the plan again',
-      'About Contour & Gable',
+      'Open a file…',
+      'About, privacy and terms',
       'Privacy policy',
       'Terms of use',
       'How accurate is this?',
+      'Install Contour & Gable',
+      'Check for updates',
     ])
   })
 

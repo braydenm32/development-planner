@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import features from '../features.json'
 import { areaById, HOMES, TAB_FOLDS, TAB_PARTS } from '../menu'
 import { HELP_ROWS, helpRows } from '../../shell/helpRows'
+import { FOLDED_INTO_ABOUT, PROJECT_MENU_GROUPS } from '../../shell/projectMenuGroups'
 import { MOVED_NOTES } from '../moved'
 import { helpSheetOf, parseHash, unknownHash } from '../route'
 import { buildIndex, search } from '../search'
@@ -64,5 +65,26 @@ describe('Help (SHELL-4, DRAW-7)', () => {
     expect(search(index, 'tips')[0]).toMatchObject({ label: 'Show tips again', where: 'Help' })
     const shown = new Set(index.map(i => i.where.split(' › ')[0]))
     for (const internal of ['Commands', 'On the canvas', 'Tab panel', 'Selection inspector', 'Tool rail', 'Summary strip']) expect(shown.has(internal), internal).toBe(false)
+  })
+})
+
+describe('the project menu (SHARE-5, SHARE-3, SHARE-6)', () => {
+  const menu = HOMES.find(h => h.id === 'project-menu')!
+  it('shows every row under one heading, Privacy and Terms through About', () => {
+    expect(PROJECT_MENU_GROUPS.map(g => g.heading)).toEqual(['Projects', 'This project', 'Files', 'About'])
+    const shown = PROJECT_MENU_GROUPS.flatMap(g => g.ids)
+    expect([...shown, ...FOLDED_INTO_ABOUT].sort()).toEqual(menu.items.map(i => i.id).sort())
+    expect(new Set(shown).size).toBe(shown.length)
+  })
+
+  it('has one Open, for every kind of file, and finds the old name', () => {
+    expect(menu.items.find(i => i.id === 'open-file')!.label).toBe('Open a file…')
+    expect(search(index, 'open a project file').slice(0, 2).map(r => r.action)).toContain('open-file')
+    expect(features.find(f => f.id === 'open-project-file')!.where).toBe('Project menu › Open a file…')
+  })
+
+  it('still finds the plan-only rows, in Design › More › House plan file', () => {
+    expect(search(index, 'export the house plan only')[0]).toMatchObject({ action: 'export-plan', where: 'Design › More › House plan file' })
+    expect(search(index, 'start the plan again')[0]).toMatchObject({ action: 'new-plan', where: 'Design › More › House plan file' })
   })
 })

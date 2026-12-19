@@ -1,5 +1,5 @@
-// The project menu at the right of the top bar: the projects home, the project's name and
-// survey, and its files. Rendered from the menu config.
+// The project menu at the right of the top bar: Projects, This project (its name, survey and
+// where it's saved), Files and About, each under a small heading. Rendered from the menu config.
 
 import { Fragment, useEffect, useEffectEvent, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { CloudMenuItem } from '../cloud/CloudCard'
@@ -15,6 +15,7 @@ import { projectTitle } from '../share/project'
 import { usePhone } from '../phone/device'
 import { useShell } from './context'
 import { HelpItems } from './HelpMenu'
+import { PROJECT_MENU_GROUPS } from './projectMenuGroups'
 
 const ITEMS = HOMES.find(h => h.id === 'project-menu')!.items
 
@@ -99,19 +100,19 @@ export function ProjectMenu({ open, onOpenChange, focusItem, run }: Props) {
               <span>Check everything</span>
             </button>
           )}
-          {ITEMS.map(item => {
-            const row = itemRow(item)
-            // A phone has no area rail, so no Help button: Help's rows are a group here, above About (SHELL-4).
-            if (item.id === 'about' && phone)
-              return (
-                <Fragment key="help-group">
+          {PROJECT_MENU_GROUPS.map(g => (
+            <Fragment key={g.heading}>
+              {/* A phone has no area rail, so no Help button: Help's rows are a group here, above About (SHELL-4). */}
+              {g.heading === 'About' && phone && (
+                <>
                   <p className="menu-heading">Help</p>
                   <HelpItems run={run} onRun={() => onOpenChange(false)} />
-                  {row}
-                </Fragment>
-              )
-            return row
-          })}
+                </>
+              )}
+              <p className="menu-heading">{g.heading}</p>
+              {g.ids.map(id => itemRow(ITEMS.find(i => i.id === id)!))}
+            </Fragment>
+          ))}
         </div>
       )}
     </div>
@@ -155,7 +156,7 @@ export function ProjectMenu({ open, onOpenChange, focusItem, run }: Props) {
           }}
         />
       )
-    const danger = item.id === 'new-plan' || item.id === 'replace-survey'
+    const danger = item.id === 'replace-survey'
     return (
       <button
         key={item.id}

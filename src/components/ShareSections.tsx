@@ -2,7 +2,7 @@
 // file. Share › Plans, Send and comments, and 3D print render them (src/shell/tabs).
 
 import { SendToSlicerButton, SlicerPicker } from '../desktop/DesktopPanel'
-import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import type { SavedProject } from '../lib/storage'
 import type { Plan } from '../plan/model'
 import { fitsBed, leastWidth, thinnest, type PrintInput, type PrintSettings } from '../print/build'
@@ -453,8 +453,7 @@ export function PdfPlans(p: PdfInput & { onLeaveOut: (keys: string[]) => void; o
 
 
 /** Download a project file to send, or open one. */
-export function SendProject({ plan, project, onOpenProject, download = true }: { plan: Plan; project: SavedProject; onOpenProject: (file: File) => void; download?: boolean }) {
-  const fileInput = useRef<HTMLInputElement>(null)
+export function SendProject({ plan, project, download = true }: { plan: Plan; project: SavedProject; download?: boolean }) {
   return (
     <>
       <p className="sh-lede">
@@ -465,11 +464,11 @@ export function SendProject({ plan, project, onOpenProject, download = true }: {
         <p className="muted small explain">
           The survey, the plan, the site features and your costs, and the site address, Lot and DP and Prepared by from Share › DA pack if you
           typed them. Drawings go in only where you ticked that under Site features. Your print and view settings stay on this device. A
-          project file you open here becomes a new project; this one stays as it is under All projects.
+          project file you open becomes a new project; this one stays as it is under All projects.
         </p>
       </details>
-      <div className="row">
-        {download && (
+      {download && (
+        <div className="row">
           <button
             className="secondary"
             // Says so when the file can't be made, as the menu's Download project file does.
@@ -477,22 +476,10 @@ export function SendProject({ plan, project, onOpenProject, download = true }: {
           >
             Download project file
           </button>
-        )}
-        <button className="secondary" onClick={() => fileInput.current?.click()}>
-          Open a project file
-        </button>
-      </div>
-      <input
-        ref={fileInput}
-        type="file"
-        accept=".json,application/json"
-        hidden
-        onChange={e => {
-          const f = e.target.files?.[0]
-          e.target.value = ''
-          if (f) onOpenProject(f)
-        }}
-      />
+        </div>
+      )}
+      {/* One Open for every kind of file, in the project menu (SHARE-6). */}
+      <p className="muted small">Got a file from someone? Open it with Open a file… in the project menu.</p>
     </>
   )
 }

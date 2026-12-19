@@ -926,7 +926,6 @@ export const AREAS: Area[] = [
           'share-link-comments-list',
           'share-link-comments-badge',
           'download-project-file',
-          'open-project-file',
           'site-features-project-file',
           'cost-project-file',
         ],
@@ -1094,6 +1093,7 @@ export const HOMES: Home[] = [
     icon: 'file',
     features: [],
     items: [
+      // Projects
       { id: 'all-projects', label: 'All projects…', icon: 'list', keywords: ['projects', 'open', 'switch project', 'home'], features: ['projects-home'], action: 'projects', run: 'now' },
       { id: 'new-project', label: 'New project…', icon: 'plus', keywords: ['another house', 'another block', 'start another', 'new survey', 'name a project', 'project name'], features: ['project-new', 'project-name-start'], action: 'new-project', run: 'now' },
       {
@@ -1106,6 +1106,10 @@ export const HOMES: Home[] = [
         action: 'open-example',
         run: 'now',
       },
+      // This project
+      { id: 'project-name', label: 'Project name', icon: 'pencil', keywords: ['title', 'rename'], features: ['project-name'] },
+      // The survey's file name, with Replace… beside it (the review keeps the plan).
+      { id: 'survey-file', label: 'Survey file name', icon: 'file', keywords: ['DXF', 'survey', 'replace survey', 'new survey'], features: ['survey-file-name'] },
       {
         // "Saved in this browser · 2:14 pm", while not signed in (src/cloud/LocalSave.tsx); signed in, the cloud item says it.
         id: 'save-state',
@@ -1124,6 +1128,35 @@ export const HOMES: Home[] = [
         action: 'cloud',
         run: 'now',
       },
+      // Files
+      // The one backup in the menu: the line above says where it's saved, and this keeps a copy.
+      { id: 'save-project', label: 'Download a backup (project file)', icon: 'download', keywords: ['download', 'backup', 'keep a copy', 'save project file', 'export project'], features: [], action: 'save-project', run: 'offer', at: 'share/send' },
+      {
+        // One Open (SHARE-6): a project file, a survey or a house plan; Share › Send has none of its own.
+        id: 'open-file',
+        label: 'Open a file…',
+        icon: 'file',
+        keywords: ['open project file', 'open a project file', 'open', 'load', 'import', 'shared', 'json', 'from builder', 'survey', 'DXF', 'LandXML', 'xml', 'CSV', 'spot levels', 'points', 'survey file', 'DWG', 'total station', 'plan', 'import plan', 'add survey'],
+        features: ['project-file-as-new', 'open-any-file', 'review-open-project', 'plan-without-survey', 'open-project-file'],
+        action: 'open-file',
+        run: 'menu',
+      },
+      // About (the phone puts Help above it)
+      // The pages about the app (src/legal): they open on their own, with or without a project.
+      { id: 'about', label: 'About, privacy and terms', icon: 'file', keywords: ['about Contour & Gable', 'about us', 'who makes this', 'contact', 'email', 'hello', 'help', 'feedback', 'support', 'who is this for'], features: ['about-page'], action: 'about', run: 'now' },
+      // Privacy and Terms fold into the About row (SHARE-5): the About page links both.
+      { id: 'privacy', label: 'Privacy policy', icon: 'file', keywords: ['privacy', 'data', 'my data', 'cookies', 'tracking', 'analytics', 'what do you keep', 'delete my data', 'personal information', 'APP', 'privacy act'], features: ['privacy-page'], action: 'privacy', run: 'now' },
+      { id: 'terms', label: 'Terms of use', icon: 'file', keywords: ['terms', 'terms and conditions', 'conditions', 'legal', 'liability', 'acceptable use', 'storage limit', 'agreement'], features: ['terms-page'], action: 'terms', run: 'now' },
+      {
+        id: 'accuracy',
+        label: 'How accurate is this?',
+        icon: 'check',
+        keywords: ['accuracy', 'accurate', 'estimates', 'disclaimer', 'caveat', 'can I rely on this', 'limits', 'not advice', 'professional advice', 'reliable', 'trust', 'how good'],
+        features: ['accuracy-page', 'caveat-everywhere', 'shared-view-footer'],
+        action: 'accuracy',
+        run: 'now',
+        hint: 'The same short caveat, with a link here, is on the PDF plans, the costs CSV, the 3D print files, the earthworks panel, the checks and the shared view.',
+      },
       {
         // Only where the browser offers it (src/offline/InstallItem.tsx).
         id: 'install-app',
@@ -1141,37 +1174,6 @@ export const HOMES: Home[] = [
         keywords: ['update', 'updates', 'new version', 'latest version', 'upgrade', 'version', 'download', 'installer', 'desktop app', 'what version'],
         features: ['desktop-check-updates'],
         hint: 'In the desktop app, the project menu and Share › Export have Check for updates. A newer version comes with a link to its installer for your computer; your projects and settings stay as they are. The website is always the latest.',
-      },
-      { id: 'project-name', label: 'Project name', icon: 'pencil', keywords: ['title', 'rename'], features: ['project-name'] },
-      // The survey's file name, with Replace… beside it (the review keeps the plan).
-      { id: 'survey-file', label: 'Survey file name', icon: 'file', keywords: ['DXF', 'survey', 'replace survey', 'new survey'], features: ['survey-file-name'] },
-      // The one backup in the menu: the line above says where it's saved, and this keeps a copy.
-      { id: 'save-project', label: 'Download a backup (project file)', icon: 'download', keywords: ['download', 'backup', 'keep a copy', 'save project file', 'export project'], features: [], action: 'save-project', run: 'offer', at: 'share/send' },
-      {
-        id: 'open-file',
-        label: 'Open a project file…',
-        icon: 'file',
-        keywords: ['open project file', 'load', 'import', 'shared', 'json', 'from builder', 'survey', 'DXF', 'LandXML', 'xml', 'CSV', 'spot levels', 'points', 'survey file', 'DWG', 'total station', 'plan', 'import plan', 'add survey'],
-        features: ['project-file-as-new', 'open-any-file', 'review-open-project', 'plan-without-survey'],
-        action: 'open-file',
-        run: 'menu',
-      },
-      { id: 'export-plan', label: 'Export the house plan only', icon: 'download', keywords: ['export plan', 'save plan', 'plan file', 'json', 'without the survey'], features: ['plan-export'], action: 'export-plan', run: 'offer', at: 'design/more/plan-file' },
-      // Clears the plan in this project (reviewed, with Undo); New project… is the one that starts another.
-      { id: 'new-plan', label: 'Start the plan again', icon: 'rotate', keywords: ['new plan', 'start over', 'empty', 'clear the plan', 'blank'], features: ['plan-new', 'review-new-plan'], action: 'new-plan', run: 'menu' },
-      // The pages about the app (src/legal): they open on their own, with or without a project.
-      { id: 'about', label: 'About Contour & Gable', icon: 'file', keywords: ['about us', 'who makes this', 'contact', 'email', 'hello', 'help', 'feedback', 'support', 'who is this for'], features: ['about-page'], action: 'about', run: 'now' },
-      { id: 'privacy', label: 'Privacy policy', icon: 'file', keywords: ['privacy', 'data', 'my data', 'cookies', 'tracking', 'analytics', 'what do you keep', 'delete my data', 'personal information', 'APP', 'privacy act'], features: ['privacy-page'], action: 'privacy', run: 'now' },
-      { id: 'terms', label: 'Terms of use', icon: 'file', keywords: ['terms', 'terms and conditions', 'conditions', 'legal', 'liability', 'acceptable use', 'storage limit', 'agreement'], features: ['terms-page'], action: 'terms', run: 'now' },
-      {
-        id: 'accuracy',
-        label: 'How accurate is this?',
-        icon: 'check',
-        keywords: ['accuracy', 'accurate', 'estimates', 'disclaimer', 'caveat', 'can I rely on this', 'limits', 'not advice', 'professional advice', 'reliable', 'trust', 'how good'],
-        features: ['accuracy-page', 'caveat-everywhere', 'shared-view-footer'],
-        action: 'accuracy',
-        run: 'now',
-        hint: 'The same short caveat, with a link here, is on the PDF plans, the costs CSV, the 3D print files, the earthworks panel, the checks and the shared view.',
       },
     ],
   },
@@ -1312,6 +1314,10 @@ export const HOMES: Home[] = [
     label: 'Commands',
     features: [],
     items: [
+      // Were in the project menu (SHARE-3): ⌘K takes them to Design › More › House plan file and offers them there.
+      { id: 'export-plan', label: 'Export the house plan only', icon: 'download', keywords: ['export plan', 'save plan', 'plan file', 'json', 'without the survey'], features: ['plan-export'], action: 'export-plan', run: 'offer', at: 'design/more/plan-file' },
+      // Clears the plan in this project (reviewed, with Undo); New project… is the one that starts another.
+      { id: 'new-plan', label: 'Start the plan again', icon: 'rotate', keywords: ['new plan', 'start over', 'empty', 'clear the plan', 'blank'], features: ['plan-new', 'review-new-plan'], action: 'new-plan', run: 'offer', at: 'design/more/plan-file' },
       { id: 'cmd-pdf', label: 'Download PDF plans', icon: 'download', keywords: ['print', 'plan set', 'drawings'], features: [], action: 'download-pdf', run: 'offer', at: 'share/plans' },
       {
         id: 'cmd-da-pack',

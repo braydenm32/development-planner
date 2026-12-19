@@ -92,7 +92,7 @@ export function SendTab() {
     <>
       <ShareLinksSection />
       {phone && <ShareFirst d={d} only="project" />}
-      <SendProject plan={d.plan} project={d.project} onOpenProject={d.openProject} download={!phone} />
+      <SendProject plan={d.plan} project={d.project} download={!phone} />
     </>
   )
 }

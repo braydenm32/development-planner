@@ -60,8 +60,8 @@ function commandAt(entry: Entry, place: Place): string | null {
   const [a, t, item] = entry.at.split('/')
   const area = areaById(a)
   const tab = area && (t === 'more' ? area.more : tabOf(area, t))
-  // A part of a combined tab is named too: "Design › Ground › Retaining walls".
-  const part = item ? TAB_PARTS[`${a}/${t}`]?.find(p => p.id === item) : undefined
+  // A part of a combined tab is named too: "Design › Ground › Retaining walls", as is a More item: "Design › More › House plan file".
+  const part = item ? (t === 'more' ? area?.more.items : TAB_PARTS[`${a}/${t}`])?.find(p => p.id === item) : undefined
   return area && tab ? `${area.label} › ${tab.label}${part ? ` › ${part.label}` : ''}` : null
 }
 
@@ -131,7 +131,7 @@ export function buildIndex(features: Feature[]): SearchItem[] {
     // Rows that only record how something is built (a debounce, a toast's timing) aren't
     // something to look for; their home still finds them by their words.
     if (!home || specOnly(f.name)) continue
-    const at = home.place.kind === 'home' && home.place.item ? `${shownPlace(home.place)} › ${home.place.item.label}` : shownPlace(home.place)
+    const at = commandAt(home.entry, home.place) ?? (home.place.kind === 'home' && home.place.item ? `${shownPlace(home.place)} › ${home.place.item.label}` : shownPlace(home.place))
     out.push({
       key: `feature:${f.id}`,
       kind: 'feature',
