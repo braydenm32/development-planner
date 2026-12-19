@@ -174,8 +174,8 @@ export const TAB_PARTS: Record<string, readonly Entry[]> = {
   ],
   // The folds at the foot of Share › 3D print, by the names they had under Share › More.
   'share/3d-print': [
-    { id: 'fine-tuning', label: '3D print fine tuning', icon: 'gear', at: 'share/3d-print/fine-tuning', keywords: ['fine tuning', 'thinnest wall', 'clearance', 'gap', 'key depth', 'base', 'nozzle', 'line width', 'print settings', 'settings'], features: ['print-fine-tuning', 'print-min-feature', 'print-clearance', 'print-key-depth', 'print-base'] },
-    { id: 'print-instructions', label: 'How to print the parts', icon: 'print3d', at: 'share/3d-print/print-instructions', keywords: ['instructions', 'supports', 'assemble', 'slicer', 'help'], features: ['print-instructions'] },
+    { id: 'fine-tuning', label: '3D print fine tuning', icon: 'gear', at: 'share/3d-print/fine-tuning', keywords: ['fine tuning', 'thinnest wall', 'clearance', 'gap', 'key depth', 'base', 'nozzle', 'line width', 'print settings'], features: ['print-fine-tuning', 'print-min-feature', 'print-clearance', 'print-key-depth', 'print-base'] },
+    { id: 'print-instructions', label: 'How to print the parts', icon: 'print3d', at: 'share/3d-print/print-instructions', keywords: ['instructions', 'supports', 'assemble', 'slicer'], features: ['print-instructions'] },
   ],
 }
 

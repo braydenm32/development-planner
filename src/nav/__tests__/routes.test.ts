@@ -260,11 +260,12 @@ describe('the menu', () => {
       ['plan', 'floors', 'ground', 'driveway', 'roofs', 'interior', 'sections', 'options', MORE],
       // Checks and the costs, then the checks' own forms; the DA pack went to Share.
       ['checks', 'estimate', 'materials', 'quotes', 'basix', 'stormwater', MORE],
-      ['plans', 'da-pack', 'export', 'send', '3d-print', MORE],
+      // Share has no More: its two print items are folds at the foot of 3D print (SHARE-9).
+      ['plans', 'da-pack', 'export', 'send', '3d-print'],
     ])
     for (const a of AREAS) {
       expect(a.tabs.some(t => t.id === a.defaultTab), a.id).toBe(true)
-      expect(a.more.items.length, a.id).toBeGreaterThan(0)
+      if (a.id !== 'share') expect(a.more.items.length, a.id).toBeGreaterThan(0)
     }
     expect(areaById('design')!.more.items.map(i => i.id)).toEqual(expect.arrayContaining(['rooms', 'walls']))
   })
