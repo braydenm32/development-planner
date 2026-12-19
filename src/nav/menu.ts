@@ -101,6 +101,8 @@ export interface Entry {
   at?: string
   /** What ⌘K says about it when choosing it can't show it by itself: where to look, or how to use it. */
   hint?: string
+  /** In an area's More: the small heading it sits under (Site's "Survey file" and "View settings"). */
+  group?: string
   /**
    * It lives on the 3D view, in every area: ⌘K says "In the 3D view" and shows 3D where you are,
    * rather than taking you to a tab. `show` opens the 3D view's Show menu too.
@@ -212,7 +214,7 @@ export const AREAS: Area[] = [
       },
       {
         id: 'features',
-        label: 'Features',
+        label: 'Existing features',
         icon: 'pin',
         // Drawings are lined up and features traced on the plan.
         view: 'plan',
@@ -240,6 +242,8 @@ export const AREAS: Area[] = [
           'line up',
           'trace',
           'council',
+          // Its name before it said existing.
+          'features',
         ],
         features: [
           'site-to-check',
@@ -336,33 +340,23 @@ export const AREAS: Area[] = [
     more: {
       label: 'More',
       icon: 'sliders',
-      subtitle: 'Survey layers and other settings you rarely need.',
+      // Mostly the survey file; the two view settings after it (SITE-5).
+      subtitle: 'The survey file: its layers, any warnings, replacing it. Then two view settings.',
       items: [
         {
           id: 'survey-layers',
           label: 'Survey layers',
           icon: 'layers',
+          group: 'Survey file',
           keywords: ['DXF', 'layer', 'roles', 'contours', 'boundary', 'mapping', 'trees', 'easements', 'fences', 'check the layers', 'what was found', 'read back', 'import summary', 'spot levels'],
           features: ['survey-layer-summary', 'survey-layer-role', 'site-feature-layer-roles', 'survey-read-back', 'contours-from-levels'],
         },
-        {
-          id: 'exaggeration',
-          label: 'Vertical exaggeration',
-          icon: 'sliders',
-          keywords: ['stretch', 'height', 'scale', 'steeper'],
-          features: ['vertical-exaggeration'],
-        },
-        {
-          id: 'bearing',
-          label: 'Top of view bearing',
-          icon: 'north',
-          keywords: ['north', 'orientation', 'rotate view', 'compass', 'bearing'],
-          features: ['top-of-view-bearing'],
-        },
+        // Listed only when the import gave warnings (MorePanel).
         {
           id: 'survey-warnings',
           label: 'Survey import warnings',
           icon: 'warn',
+          group: 'Survey file',
           keywords: ['problems', 'import', 'DXF'],
           features: ['survey-warnings'],
         },
@@ -370,6 +364,7 @@ export const AREAS: Area[] = [
           id: 'site-replace',
           label: 'Replace survey',
           icon: 'file',
+          group: 'Survey file',
           keywords: ['new survey', 'DXF', 'import', 'add survey', 'survey arrived', 'put back', 'earlier survey', 'line up'],
           features: ['replace-survey', 'replace-survey-keep', 'review-replace-survey', 'add-survey-later', 'previous-survey-kept', 'replace-survey-top-undo'],
           action: 'replace-survey',
@@ -380,8 +375,26 @@ export const AREAS: Area[] = [
           id: 'origin',
           label: 'Easting and northing of plan origin',
           icon: 'target',
+          group: 'Survey file',
           keywords: ['coordinates', 'position', 'E', 'N', 'MGA', 'survey coordinates', 'plan origin'],
           features: ['placement-easting', 'placement-northing'],
+        },
+        {
+          id: 'exaggeration',
+          label: 'Vertical exaggeration',
+          icon: 'sliders',
+          group: 'View settings',
+          keywords: ['stretch', 'height', 'scale', 'steeper', 'heights'],
+          features: ['vertical-exaggeration'],
+        },
+        // Was "Top of view bearing" (SITE-6): the old words still find it.
+        {
+          id: 'bearing',
+          label: 'Which way is up',
+          icon: 'north',
+          group: 'View settings',
+          keywords: ['north', 'orientation', 'rotate view', 'compass', 'bearing', 'top of view', 'top of view bearing'],
+          features: ['top-of-view-bearing'],
         },
       ],
     },
@@ -639,7 +652,7 @@ export const AREAS: Area[] = [
       subtitle: 'The house plan’s own file and tools you rarely need.',
       items: [
         {
-          // First, where a first-time user sees it: tracing lives with Site › Features › Drawings (CB-27).
+          // First, where a first-time user sees it: tracing lives with Site › Existing features › Drawings (CB-27).
           id: 'trace-plan',
           label: 'Trace a plan picture',
           icon: 'layers',

@@ -230,7 +230,7 @@ function treeChecks(ms: Measures, pathway: Pathway, c?: Council): CheckResult[] 
       }
     }
     const minor = da ? da.rule.zone.minor : MINOR_ENCROACHMENT
-    // The same minor/major line Site › Features draws (AS 4970), so a tree is amber in both or neither.
+    // The same minor/major line Site › Existing features draws (AS 4970), so a tree is amber in both or neither.
     const zoneStatus: CheckStatus = e.share === 0 ? 'pass' : isMajor(e.share, e.inSrz, minor) ? 'fail' : 'warn'
     const zone = `${m(e.tpz)} protection zone`
     if (!da) {

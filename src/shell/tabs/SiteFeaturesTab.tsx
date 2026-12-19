@@ -1,4 +1,4 @@
-// Site › Features: easements, trees, fences and the other things already on the block, the
+// Site › Existing features: easements, trees, fences and the other things already on the block, the
 // drawings laid over the plan, and the tools to trace and line up. The panel is the old
 // layout's own; lining up and tracing happen on the plan, so its buttons bring the plan up
 // here in Site rather than going to Design.

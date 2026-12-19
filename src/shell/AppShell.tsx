@@ -3,7 +3,7 @@
 // with the tab's panel, the tools and the selection floating on it. Everything it shows
 // comes from the menu config (src/nav/menu.ts) and the section components in src/components.
 
-import { useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FoldingContext, foldKey, isUnfolded } from '../components/folding'
 import { LocalSaveChip } from '../cloud/LocalSave'
 import { saveNow } from '../cloud/saveState'
@@ -627,7 +627,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
     if (canvasKind !== 'plan') stopBrush()
   }, [canvasKind])
 
-  // While Site › Features is open, Site features has the plan: Undo works on its features, and
+  // While Site › Existing features is open, Site features has the plan: Undo works on its features, and
   // its notices show. Leaving the tab puts its tool down, as a tool card's Back does.
   const siteTab = tabKey === 'site/features'
   useEffect(() => {
@@ -1067,6 +1067,7 @@ function MorePanel() {
   // Every More starts folded: each heading opens when it's wanted.
   const startsOpen = false
   const folding = useContext(FoldingContext)
+  const warnings = useContext(ShellContext)?.survey?.warnings.length ?? 0
 
   // Scroll to the item ⌘K or a link asked for, unfold it, and flash it.
   useEffect(() => {
@@ -1085,24 +1086,31 @@ function MorePanel() {
   }, [focus])
 
   if (!area) return null
+  // Not on a touch screen: the keyboard's list. Not when the survey came in clean: an empty warnings row (SITE-5).
+  const shown = area.more.items.filter(item => !(item.action === 'keyboard-help' && isTouch()) && !(item.id === 'survey-warnings' && !warnings))
   return (
     <div ref={ref} className="more-list">
-      {area.more.items.filter(item => !(item.action === 'keyboard-help' && isTouch())).map(item => {
+      {shown.map((item, i) => {
         const Section = MORE_SECTIONS[item.id]
+        // A small heading where a group starts (Site's "Survey file", "View settings").
+        const heading = item.group && item.group !== shown[i - 1]?.group ? item.group : null
         return (
-          <div key={item.id} id={`more-${item.id}`} className="more-item">
-            <Panel
-              id={`more-${item.id}`}
-              startsOpen={startsOpen}
-              title={
-                <>
-                  {item.icon && <Icon name={item.icon} size={15} />} {item.label}
-                </>
-              }
-            >
-              {Section ? <Section /> : null}
-            </Panel>
-          </div>
+          <Fragment key={item.id}>
+            {heading && <h3 className="more-group">{heading}</h3>}
+            <div id={`more-${item.id}`} className="more-item">
+              <Panel
+                id={`more-${item.id}`}
+                startsOpen={startsOpen}
+                title={
+                  <>
+                    {item.icon && <Icon name={item.icon} size={15} />} {item.label}
+                  </>
+                }
+              >
+                {Section ? <Section /> : null}
+              </Panel>
+            </div>
+          </Fragment>
         )
       })}
     </div>

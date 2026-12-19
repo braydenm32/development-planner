@@ -293,7 +293,7 @@ describe('the menu', () => {
     ])
   })
 
-  it('gives the site features their home in Site › Features, on the plan', () => {
+  it('gives the site features their home in Site › Existing features, on the plan', () => {
     const tab = areaById('site')!.tabs.find(t => t.id === 'features')!
     expect(tab.features).toEqual(expect.arrayContaining(['site-to-check', 'site-drawing-add', 'site-drawing-line-up', 'site-trace', 'site-feature-inspector']))
     expect(tab.view).toBe('plan')

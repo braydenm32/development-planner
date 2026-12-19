@@ -162,14 +162,14 @@ export interface Bridge {
   to: number
 }
 
-/** What the estimate prices on the site from Site › Features: the trees marked for removal. */
+/** What the estimate prices on the site from Site › Existing features: the trees marked for removal. */
 export interface SiteWorks {
   trees: { count: number; ids: string[] }
 }
 
 export const NO_SITE_WORKS: SiteWorks = { trees: { count: 0, ids: [] } }
 
-/** The site works in a list of site features: the trees marked for removal (Site › Features, Plan: Remove). */
+/** The site works in a list of site features: the trees marked for removal (Site › Existing features, Plan: Remove). */
 export function siteWorksOf(features: readonly { id: string; type: string; remove?: boolean }[]): SiteWorks {
   const ids = features.filter(f => f.type === 'tree' && f.remove).map(f => f.id)
   return ids.length ? { trees: { count: ids.length, ids } } : NO_SITE_WORKS
@@ -371,11 +371,11 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       })
   }
 
-  // Trees marked for removal in Site › Features.
+  // Trees marked for removal in Site › Existing features.
   if (site.trees.count)
     add('tree-removal', 'tree-removal', site.trees.count, {
       label: site.trees.count === 1 ? 'Tree removed' : 'Trees removed',
-      from: `${plural(site.trees.count, 'tree')} marked for removal in Site › Features`,
+      from: `${plural(site.trees.count, 'tree')} marked for removal in Site › Existing features`,
       at: 'site/features',
     })
 

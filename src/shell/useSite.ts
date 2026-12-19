@@ -27,7 +27,7 @@ export function pickTool(tool: Tool) {
   showPlan()
 }
 
-/** The plan is the canvas showing now (Site › Features shows it too, with no tool rail). */
+/** The plan is the canvas showing now (Site › Existing features shows it too, with no tool rail). */
 export function planShowing(): boolean {
   const r = useRouter.getState().route
   return r.kind === 'app' && canvasOf(r) === 'plan'

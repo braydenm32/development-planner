@@ -1403,7 +1403,7 @@ button.chip:hover .chip-label {
   top: 12px;
 }
 
-/* Site › Features and a retaining wall's card have the most to read: a wider panel, so long names
+/* Site › Existing features and a retaining wall's card have the most to read: a wider panel, so long names
    and the card's choices sit on one line or wrap, never scroll sideways (AppShell keeps the plan clear of it). */
 .float-col.wide {
   width: min(440px, calc(100% - 100px));
@@ -2931,4 +2931,17 @@ button.ov-verdict:hover {
 .rail-flyout kbd {
   font-size: 11px;
   opacity: 0.75;
+}
+
+/* A small heading over a group of More's items (Site's "Survey file" and "View settings", SITE-5). */
+.more-group {
+  margin: 14px 0 4px;
+  color: var(--muted, #6b7178);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.more-group:first-child {
+  margin-top: 2px;
 }

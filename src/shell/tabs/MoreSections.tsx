@@ -88,7 +88,7 @@ export function ReplaceSurveySection() {
 
 // Design
 
-/** Design › More › Trace a plan picture: a way in to Site › Features › Drawings, where tracing lives (CB-27). */
+/** Design › More › Trace a plan picture: a way in to Site › Existing features › Drawings, where tracing lives (CB-27). */
 export function TracePlanSection() {
   return (
     <>

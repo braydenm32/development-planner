@@ -482,7 +482,7 @@ function Trace({ onShowPlan }: { onShowPlan: () => void }) {
   const set = (patch: Partial<Extract<SiteTool, { kind: 'trace' }>>) => trace && st().setTool({ ...trace, ...patch })
   return (
     <div className="sf-section sf-trace">
-      <h3>Trace</h3>
+      <h3>Trace what is already there</h3>
       <div className="sf-tools">
         {FEATURE_TYPES.map(t => (
           <button

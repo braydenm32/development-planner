@@ -37,7 +37,7 @@ const fits = (k: Kept, i: Input) => sameDesign(k, i) && k.trees === treesKey(i.t
 /** `measure` (without the sun), kept for the last design asked about. */
 export function keptMeasure(input: Input): Measures {
   if (last && fits(last, input)) return last.out
-  // Only the trees have changed (one added or moved on Site › Features): they change nothing the
+  // Only the trees have changed (one added or moved on Site › Existing features): they change nothing the
   // checks measure but the trees themselves and the paths swept past them.
   const out =
     last && sameDesign(last, input)

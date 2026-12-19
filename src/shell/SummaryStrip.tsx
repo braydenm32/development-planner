@@ -283,7 +283,7 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
         <button
           className="chip warn"
           onClick={() => navigate(tabRoute(route, 'site', 'features'), { focus: TO_CHECK_ID })}
-          title="Easements and tree protection zones the house, driveway or cut and fill reach into. Opens Site › Features."
+          title="Easements and tree protection zones the house, driveway or cut and fill reach into. Opens Site › Existing features."
         >
           <i className="dot" /> Site · {siteChecks} to check
         </button>
