@@ -1388,7 +1388,7 @@ function RateRow({
 }
 
 /** How the estimate is made, where the rates come from, and the NSW owner-builder rules. */
-export function AboutCostsSection() {
+function AboutCostsSection() {
   return (
     <div className="costs-about">
       <p className="small">

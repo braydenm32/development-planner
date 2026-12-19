@@ -33,7 +33,7 @@ import { beginSectionLine } from '../sections/SectionMarks'
 import { setStripOpen, toggleStrip } from '../sectionStrip/store'
 import { beginBrush } from '../grading/store'
 import type { ShellData } from './context'
-import { openKeyboardHelp, openSpeedSheet } from './keyboardHelpStore'
+import { openKeyboardHelp, openMovedSheet, openSpeedSheet } from './keyboardHelpStore'
 import { toggleDocked, useDock } from './dock'
 import { openSteps } from '../steps/store'
 import { setWallMode } from '../plan/wallMode'
@@ -96,6 +96,10 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
     // Help › Speed: a sheet over whatever is open (./SpeedSheet.tsx).
     case 'speed':
       openSpeedSheet()
+      return true
+    // Help › What has moved (./MovedSheet.tsx).
+    case 'moved':
+      openMovedSheet()
       return true
     // Check everything: the six steps, beside the plan (src/steps).
     case 'check-everything':

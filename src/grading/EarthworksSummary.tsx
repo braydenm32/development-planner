@@ -1,6 +1,6 @@
 // The earthworks at a glance (NU-09, NU-10, AP-06): under Place's floor level box, what that floor
 // digs and fills and the walls it needs; at the top of Ground and Walls, the verdict and a link to
-// what the digging and walls cost, whose one home is Review › Estimate (U7).
+// what the digging and walls cost, whose one home is Review › Costs (U7).
 
 import { useEstimate } from '../costs/useEstimate'
 import { navigate, useRouter } from '../nav/router'
@@ -35,7 +35,7 @@ export function FloorResult({ d }: { d: Loaded }) {
 
 /**
  * The verdict at the top of Ground and Walls, and where the earthworks' cost is. The cost's one home
- * is Review › Estimate (U7): here it's a link to it, not the figure again, so the numbers can't
+ * is Review › Costs (U7): here it's a link to it, not the figure again, so the numbers can't
  * drift apart or be read twice.
  */
 export function EarthworksSummary({ d }: { d: Loaded }) {
@@ -51,7 +51,7 @@ export function EarthworksSummary({ d }: { d: Loaded }) {
         <p className="ew-cost small">
           What the digging and walls cost is in{' '}
           <button className="link" onClick={toCosts}>
-            Review › Estimate
+            Review › Costs
           </button>
           .
         </p>

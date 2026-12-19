@@ -65,6 +65,7 @@ export type ActionId =
   | 'grade-brush'
   | 'keyboard-help'
   | 'speed'
+  | 'moved'
   | 'check-everything'
   | 'open-example'
   | 'guide'
@@ -1775,6 +1776,16 @@ export const HOMES: Home[] = [
         keywords: ['speed', 'slow', 'lag', 'laggy', 'performance', 'fast', 'faster', 'live', 'live numbers', 'live calculations', 'pause numbers', 'update numbers', 'numbers paused', 'calculations', 'stutter', 'jerky', 'frame rate', 'readout', 'speed report', 'settings'],
         features: ['live-calculations', 'speed-readout'],
         action: 'speed',
+        run: 'now',
+      },
+      {
+        // The tabs and menu items that changed place or name, each with the way there (src/nav/moved.ts).
+        id: 'whats-moved',
+        label: 'What has moved',
+        icon: 'list',
+        keywords: ['moved', 'where did it go', 'where is', 'missing', 'gone', 'changed', 'renamed', 'new layout', 'what is new', 'whats new', 'can’t find', 'cant find'],
+        features: ['whats-moved'],
+        action: 'moved',
         run: 'now',
       },
       ...TERMS.map(t => ({

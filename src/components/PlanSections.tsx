@@ -167,7 +167,7 @@ function pickRetainingTool(thickness: number) {
   usePlan.getState().setTool('retaining')
 }
 
-export function WallOptions() {
+function WallOptions() {
   const wallStyle = usePlan(s => s.wallStyle)
   const st = usePlan.getState()
   return (
@@ -381,10 +381,10 @@ export function PlanFileBody({ plan }: { plan: Plan }) {
       <p className="muted small explain">Your plan saves automatically in this browser. This file holds the house plan only, without the survey, to move the house to another project. To keep a copy of everything, use Download a backup (project file) in the project menu.</p>
       <div className="row">
         <button className="secondary" onClick={() => downloadPlan(plan)}>
-          Export
+          Download
         </button>
         <button className="secondary" onClick={() => fileInput.current?.click()}>
-          Import
+          Open
         </button>
         <button className="secondary danger" onClick={startNewPlan}>
           Start again

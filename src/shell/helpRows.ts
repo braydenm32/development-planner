@@ -21,6 +21,7 @@ export const HELP_ROWS: HelpRow[] = [
   { id: 'keyboard-shortcuts', label: 'Keyboard shortcuts', icon: 'list', action: 'keyboard-help' },
   { id: 'plan-hints', label: 'Show tips again', icon: 'plan', action: 'plan-tips' },
   { id: 'speed', label: 'Speed', icon: 'sliders', action: 'speed' },
+  { id: 'whats-moved', label: 'What has moved', icon: 'list', action: 'moved' },
 ]
 
 /** The rows for this device: a touch screen has no keys to list (PH-13). */

@@ -1,15 +1,15 @@
-// Easements in Review › Checks: the works on an easement drawn under Site › Features, as rows to
-// confirm. Site › Features' "To check" list works them out (src/site/warnings.ts); the rows here
+// Easements in Review › Checks: the works on an easement drawn under Site › Existing features, as rows to
+// confirm. Site › Existing features' "To check" list works them out (src/site/warnings.ts); the rows here
 // say the same thing in the same words, so the two lists never disagree about an easement.
 
 import type { SiteWarning } from '../site/warnings'
 import type { CheckResult, Pathway, Source } from './types'
 
 const HOUSING_CODE: Source = { clause: 'Housing Code cl 3.2(1)(d)', confidence: 'read', asAt: 'NSW legislation, as at 29 Aug 2025' }
-const ON_TITLE: Source = { clause: 'The easement’s terms on the title (ask council)', confidence: 'secondary', asAt: 'Site › Features' }
+const ON_TITLE: Source = { clause: 'The easement’s terms on the title (ask council)', confidence: 'secondary', asAt: 'Site › Existing features' }
 
 /** The id of the row for an easement feature. */
-export const easementRowId = (feature: string) => `easement:${feature}`
+const easementRowId = (feature: string) => `easement:${feature}`
 
 /** One row to confirm for each easement the works reach onto. */
 export function easementRows(warnings: SiteWarning[], pathway: Pathway): CheckResult[] {

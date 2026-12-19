@@ -3013,3 +3013,32 @@ button.ov-verdict:hover {
 .kbd-sheet.speed-sheet {
   width: min(560px, 100%);
 }
+
+/* Help › What has moved (./MovedSheet.tsx): one line per thing, with the way there. */
+.kbd-sheet.moved-sheet {
+  width: min(620px, 100%);
+}
+
+.moved-list {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moved-list li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.moved-list li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.moved-list li > a {
+  flex: none;
+}

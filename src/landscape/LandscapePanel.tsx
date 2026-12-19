@@ -106,7 +106,7 @@ function VolumeLine({ v, soil }: { v: Volumes; soil?: boolean }) {
     <p className="small land-volumes" aria-label="Its own cut and fill">
       <span>Cut {m3(v.cut)} m³</span>
       {soil ? <span>Soil {m3(v.soil)} m³</span> : <span>Fill {m3(v.fill)} m³</span>}
-      <span className="muted">in Design › Ground › Cut and fill and Review › Estimate</span>
+      <span className="muted">in Design › Ground › Cut and fill and Review › Costs</span>
     </p>
   )
 }

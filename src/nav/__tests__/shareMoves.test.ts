@@ -40,12 +40,12 @@ describe('Share › 3D print (SHARE-9)', () => {
 
 describe('Help (SHELL-4, DRAW-7)', () => {
   const help = HOMES.find(h => h.id === 'help')!
-  it('lists the six rows, each a Help entry that runs the same thing', () => {
-    expect(HELP_ROWS.map(r => r.label)).toEqual(['Getting started', 'Guide me through a first house', 'Words explained', 'Keyboard shortcuts', 'Show tips again', 'Speed'])
+  it('lists the seven rows, each a Help entry that runs the same thing', () => {
+    expect(HELP_ROWS.map(r => r.label)).toEqual(['Getting started', 'Guide me through a first house', 'Words explained', 'Keyboard shortcuts', 'Show tips again', 'Speed', 'What has moved'])
     for (const r of HELP_ROWS) expect(help.items.find(i => i.id === r.id)?.action, r.id).toBe(r.action)
     // A touch screen has no keys to list.
     expect(helpRows(true).map(r => r.id)).not.toContain('keyboard-shortcuts')
-    expect(helpRows(false)).toHaveLength(6)
+    expect(helpRows(false)).toHaveLength(7)
   })
 
   it('took Speed and Keyboard shortcuts out of Design › More, and their old links open them', () => {

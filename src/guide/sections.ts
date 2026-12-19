@@ -99,8 +99,8 @@ export const SECTIONS: Section[] = [
     id: 'costs',
     title: 'Costs',
     steps: [
-      'Review › Estimate prices the design from its own quantities: floors, walls, roof, earthworks and retaining walls.',
-      'Review › Materials changes what it’s built from. Review › Quotes puts in a price someone has given you, in place of a line’s estimate.',
+      'Review › Costs prices the design from its own quantities: floors, walls, roof, earthworks and retaining walls.',
+      'Its Materials fold changes what it’s built from. Quotes, beside Estimate, puts in a price someone has given you, in place of a line’s estimate.',
     ],
   },
   {

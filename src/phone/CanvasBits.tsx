@@ -189,7 +189,7 @@ function QualityPick() {
  * While heights are drawn taller than they are (Site › More's vertical exaggeration), the bar says
  * so, and a click shows them true again. One stored value: nothing is worked out per frame.
  */
-export function HeightsChip({ exaggeration, reset, phone }: { exaggeration: number; reset: () => void; phone: boolean }) {
+function HeightsChip({ exaggeration, reset, phone }: { exaggeration: number; reset: () => void; phone: boolean }) {
   const x = exaggeration.toFixed(1)
   return (
     <button

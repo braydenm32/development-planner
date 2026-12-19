@@ -1,7 +1,7 @@
 // What a change to the ground would do, before it's made (NU-02, NU-06), and the edge choices side by
 // side (FL-04, NU-07): cut and fill, the earth to take away, the walls (drawn and those the edges
 // make), the tallest, what the earthworks cost and the checks that fail. Every number comes from
-// the helper that shows it elsewhere (Cut and fill's totals, Retaining walls, Review › Estimate,
+// the helper that shows it elsewhere (Cut and fill's totals, Retaining walls, Review › Costs,
 // Review › Checks), worked out for the plan as it is and as the change would leave it, as Balance
 // does (./balance.ts).
 

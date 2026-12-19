@@ -49,7 +49,7 @@ export function SingleKeysSwitch() {
 }
 
 /** Every shortcut, in groups. */
-export function ShortcutList() {
+function ShortcutList() {
   return (
     <div className="kbd-groups">
       {SHORTCUTS.map(g => (

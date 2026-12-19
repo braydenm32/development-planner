@@ -21,6 +21,7 @@ import { nameWithKey, shortcutAllowed, shortcutText } from '../nav/keys'
 import { KeyboardHelp } from './KeyboardHelp'
 import { HelpButton } from './HelpMenu'
 import { SpeedSheet } from './SpeedSheet'
+import { MovedSheet, useMovedNote } from './MovedSheet'
 import { openKeyboardHelp } from './keyboardHelpStore'
 import { areaById, HOMES, MORE, partOfFeature, tabOf, type ActionId, type Entry, type NumberId, type Place } from '../nav/menu'
 import { canvasOf, carriesSelection, readsTheHouse, reportsOn, tabRoute, type AppRoute, type Route } from '../nav/route'
@@ -84,7 +85,7 @@ import { toggleTall, useSheetDrag, useSheetSize } from '../phone/sheetDrag'
 import { usePlanNotices } from '../phone/notices'
 import { fitClearOf, PANEL_SELECTOR, useSheetHeight } from '../phone/sheetHeight'
 import { forTouch, isTouch } from '../phone/words'
-import { projectsNow } from '../projects/session'
+import { projectsNow, useProjectsState } from '../projects/session'
 import { projectTitle } from '../share/project'
 import { showToast } from '../safety/store'
 import { ErrorBoundary } from './ErrorBoundary'
@@ -131,6 +132,8 @@ export function AppShell({ data: app, canvas }: Props) {
   const phone = usePhone()
   const explainOn = useExplain(s => s.on)
   useTipDismiss()
+  // Someone with a project from before the tabs were tidied is told once where things went (./MovedSheet.tsx).
+  useMovedNote(useProjectsState(st => (st.list.length ? Math.min(...st.list.map(m => m.created)) : undefined)))
   const [palette, setPalette] = useState(false)
   const [menu, setMenu] = useState<{ open: boolean; focus: string | null }>({ open: false, focus: null })
   const [helpOpen, setHelpOpen] = useState(false)
@@ -428,6 +431,7 @@ export function AppShell({ data: app, canvas }: Props) {
         <AreaNav route={route} go={tapTo} variant="bottom" />
         <KeyboardHelp />
         <SpeedSheet />
+        <MovedSheet />
         <Announcer />
         {/* Each part fetched when first opened has a boundary of its own, so one that fails takes nothing else down (./lazily.tsx). */}
         {palette && (

@@ -126,7 +126,7 @@ const MOVED_ITEMS: Record<string, [AreaId, string, string?]> = {
  * More items that are sheets under Help now (DRAW-7): Speed and Keyboard shortcuts work in every
  * area, so they left Design › More. An old address lands on Design › Plan and opens the sheet.
  */
-export const MOVED_TO_HELP: Record<string, 'speed' | 'keyboard-help'> = {
+const MOVED_TO_HELP: Record<string, 'speed' | 'keyboard-help'> = {
   'design/more/speed': 'speed',
   'design/more/keyboard-shortcuts': 'keyboard-help',
 }
@@ -257,7 +257,7 @@ export function areaRoute(id: AreaId, tab?: string): AppRoute {
  * opens Share › Plans (PDF). With nothing saved, Design › Plan.
  */
 export function defaultRoute(legacyMode?: string | null): AppRoute {
-  if (legacyMode === '3d') return areaRoute('site', '3d')
+  if (legacyMode === '3d') return { ...areaRoute('site', 'block'), view: '3d' }
   if (legacyMode === 'print') return areaRoute('share', 'plans')
   return areaRoute('design', 'plan')
 }

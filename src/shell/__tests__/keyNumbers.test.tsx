@@ -769,8 +769,8 @@ describe('the panels', () => {
     expect(list).toMatch(/0\.99 m ⚠ ?, needs an engineer/)
     expect(list).toContain('Draw a retaining wall')
     expect(list).not.toContain('How high is the earth behind it?')
-    // The earthworks' cost has one home, Review › Estimate: the tab links to it rather than say it again (U7).
-    expect(list).toContain('What the digging and walls cost is in Review › Estimate')
+    // The earthworks' cost has one home, Review › Costs: the tab links to it rather than say it again (U7).
+    expect(list).toContain('What the digging and walls cost is in Review › Costs')
     expect(list).not.toContain('Earthworks cost about')
     // One list with its counts side by side, a typed way to add a wall (AP-02), and when to suggest one at the foot.
     expect(list).toContain('1 wall drawn 14.0 m')

@@ -35,7 +35,7 @@ export function useChecks(live: Plan, survey: Survey, terrain: Terrain, earth: E
   // Kept for the last design (./kept.ts): the strip and Review › Checks share it, and a background worker's answer is used as it is.
   const base = useMemo(() => keptMeasure({ plan, survey, terrain, earth, trees, dem: rough }), [plan, survey, terrain, earth, trees, rough])
   const measures = useMemo(() => ({ ...base, sun }), [base, sun])
-  // Works on an easement drawn under Site › Features, as Site's "To check" list finds them (cached there, so free here).
+  // Works on an easement drawn under Site › Existing features, as Site's "To check" list finds them (cached there, so free here).
   const site = useSiteWarnings()
   const checks = useMemo(() => span('Checks run', () => checksOf(measures, planning)), [measures, planning])
   return useMemo(() => {

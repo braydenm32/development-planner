@@ -61,7 +61,7 @@ describe('Review › Checks', () => {
     const [top, rest] = t.split('All other checks')
     expect(top).toMatch(/Confirm/)
     expect(top).toContain('Rule:')
-    expect(top).toContain(' · Earthworks &amp; walls')
+    expect(top).toContain(' · Ground &amp; walls')
     // Every group below starts folded: the headings and their badges, not the rows.
     expect(html).not.toContain('aria-expanded="true"')
     expect(rest).not.toContain('Rule:')

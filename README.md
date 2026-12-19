@@ -174,7 +174,7 @@ The .glb and OBJ are Y up, north −Z; the .dae, .ifc and .stl are Z up, north +
 
 **Send.** **Download project file** saves the survey and the plan as one `.project.json`. Whoever you send it to opens it on the start screen (or with **Open a project file**) and sees exactly what you see. It holds the survey, so only send it to people you'd send the survey to.
 
-**View-only link.** Where the app has its cloud (not on GitHub Pages), **Share › Send** makes a link that opens the latest saved plan, 3D view and numbers on any phone or computer, with no sign-in and no way to change anything. It shows the survey too. A link works for 30 days, or 90 days or a year if you pick that; **Add 30 days** keeps one going (up to a year from today), and **Turn off** stops it at once. You can let people leave comments on the plan from a link, which come back to **Share › Send** and show as pins on your plan. Accounts sign in with a passkey and are by invite for now.
+**View-only link.** Where the app has its cloud (not on GitHub Pages), **Share › Send and comments** makes a link that opens the latest saved plan, 3D view and numbers on any phone or computer, with no sign-in and no way to change anything. It shows the survey too. A link works for 30 days, or 90 days or a year if you pick that; **Add 30 days** keeps one going (up to a year from today), and **Turn off** stops it at once. You can let people leave comments on the plan from a link, which come back to **Share › Send** and show as pins on your plan. Accounts sign in with a passkey and are by invite for now.
 
 ## How the terrain is built
 
