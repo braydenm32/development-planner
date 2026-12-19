@@ -11,7 +11,7 @@ import { Icon, type IconName } from '../nav/icons'
 import { navigate } from '../nav/router'
 import { MORE } from '../nav/menu'
 import type { AppRoute } from '../nav/route'
-import { ENGINEER_TEXT } from '../checks/engineer'
+import { ENGINEER_WARNING } from '../checks/engineer'
 import { sideLabel } from '../plan/keyNumbers'
 import { overText } from '../plan/setbacks'
 import type { SiteStats } from '../lib/terrain'
@@ -201,7 +201,7 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
                       <FragmentRow label="Holds back up to" value={`${retainedText(n.retaining.maxHeight)}${n.retaining.impliedTallest ? ' (implied)' : ''}`} strong />
                       {n.retaining.count > 0 && <FragmentRow label="Face, ground to ground" value={`${n.retaining.face.toFixed(1)} m²`} />}
                     </dl>
-                    {n.retaining.engineer && <p className="notice small">Engineer needed: a wall holds back over {ENGINEER_TEXT}.</p>}
+                    {n.retaining.engineer && <p className="notice small">{ENGINEER_WARNING}.</p>}
                   </>
                 )}
               </Group>

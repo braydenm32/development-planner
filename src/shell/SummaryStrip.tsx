@@ -16,7 +16,7 @@ import { Icon } from '../nav/icons'
 import { areaById, type NumberId } from '../nav/menu'
 import { navigate } from '../nav/router'
 import { tabRoute, type AppRoute } from '../nav/route'
-import { ENGINEER_RULE, ENGINEER_TEXT } from '../checks/engineer'
+import { ENGINEER_RULE, ENGINEER_WARNING } from '../checks/engineer'
 import { TO_CHECK_ID, useSiteWarnings } from '../site/sync'
 import { andList, m2, netText, slabBedText } from './format'
 import { balanceWords, checksName, floorsText, type ChecksHeadline, type CostHeadline } from './headline'
@@ -237,7 +237,7 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
         {n.retaining.impliedTallest && <em className="chip-note"> implied</em>}
         {n.retaining.engineer && (
           <span className="badge warn" title={ENGINEER_RULE}>
-            Engineer &gt; {ENGINEER_TEXT}
+            {ENGINEER_WARNING}
           </span>
         )}
       </Chip>

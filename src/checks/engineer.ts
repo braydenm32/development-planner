@@ -27,6 +27,13 @@ export const overFigure = (h: number, limit: number) => h > limit + AT_THE_FIGUR
  */
 export const needsEngineer = (h: number) => overFigure(h, ENGINEER_HEIGHT)
 
+/**
+ * The warning in one sentence, the same words wherever a wall over the figure is flagged: the
+ * summary strip, the Overview, Review › Checks' rule and Check everything (REVIEW-5). Other panels
+ * that warn about it should use it too.
+ */
+export const ENGINEER_WARNING = `Over ${ENGINEER_TEXT} needs an engineer`
+
 /** The one sentence on it, as the hc-retaining check says it. */
 export const ENGINEER_NOTE = `Over ${ENGINEER_TEXT}: needs a professional engineer’s certificate.`
 
