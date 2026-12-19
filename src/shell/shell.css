@@ -2932,3 +2932,61 @@ button.ov-verdict:hover {
   font-size: 11px;
   opacity: 0.75;
 }
+
+/* ---- Help: the button at the foot of the area rail, and its menu (./HelpMenu.tsx) ---- */
+
+.rail-help {
+  position: relative;
+  margin-top: auto;
+}
+
+.help-button {
+  display: grid;
+  justify-items: center;
+  row-gap: 5px;
+  width: 74px;
+  padding: 10px 2px 8px;
+  border: 0;
+  border-radius: var(--r);
+  background: none;
+  color: #454a51;
+  cursor: pointer;
+}
+
+.help-button span {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.help-button:hover,
+.help-button.on {
+  color: var(--text);
+  background: var(--line-soft);
+}
+
+.menu-pop.help-pop {
+  top: auto;
+  right: auto;
+  bottom: 0;
+  left: calc(100% + 8px);
+  width: 270px;
+}
+
+/* A group's small heading in the project menu (Projects, This project, Files, Help, About). */
+.menu-heading {
+  margin: 0;
+  padding: 8px 10px 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.menu-heading:not(:first-child) {
+  margin-top: 5px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.kbd-sheet.speed-sheet {
+  width: min(560px, 100%);
+}

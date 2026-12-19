@@ -7,10 +7,8 @@ import {
   StairOptions,
   WallOptions,
 } from '../../components/PlanSections'
-import { FineTuningFields, PrintInstructions } from '../../components/ShareSections'
 import { ExaggerationSlider, SurveyLayers, SurveyWarnings } from '../../components/SiteSections'
 import type { ViewSettings } from '../../lib/storage'
-import type { PrintSettings } from '../../print/build'
 import { useEffect } from 'react'
 import { navigate } from '../../nav/router'
 import { useProjects } from '../../projects/session'
@@ -19,7 +17,6 @@ import { DRAWINGS_ID } from '../../site/sync'
 import { PreviousSurvey } from '../../safety/PreviousSurvey'
 import { isSketch } from '../../start/sketch'
 import { useShell } from '../context'
-import { ShortcutList, SingleKeysSwitch } from '../KeyboardHelp'
 import { pickTool, useLoaded } from '../useSite'
 import { Waiting } from './Waiting'
 
@@ -129,27 +126,4 @@ export function StairDefaultsSection() {
 export function OriginSection() {
   const d = useLoaded()
   return d ? <PlacementOriginFields plan={d.plan} survey={d.survey} /> : <Waiting />
-}
-
-// Share
-
-export function FineTuningSection() {
-  const { printPrefs, changePrintPrefs } = useShell()
-  const settings = printPrefs.settings
-  return <FineTuningFields settings={settings} onChange={(patch: Partial<PrintSettings>) => changePrintPrefs({ settings: { ...settings, ...patch } })} />
-}
-
-export function PrintInstructionsSection() {
-  return <PrintInstructions />
-}
-
-/** Design › More › Keyboard shortcuts: every key, in groups (? opens the same list anywhere). */
-export function KeyboardSection() {
-  return (
-    <>
-      <p className="muted small explain">Press ? anywhere to see this list over whatever you are doing.</p>
-      <SingleKeysSwitch />
-      <ShortcutList />
-    </>
-  )
 }

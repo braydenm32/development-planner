@@ -1,5 +1,5 @@
 // Share's sections: the 3D print settings and parts, the PDF plans, and sending the project
-// file. Share › Plans, Send, 3D print and Share's More render them (src/shell/tabs).
+// file. Share › Plans, Send and comments, and 3D print render them (src/shell/tabs).
 
 import { SendToSlicerButton, SlicerPicker } from '../desktop/DesktopPanel'
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'

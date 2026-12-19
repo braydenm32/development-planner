@@ -6,7 +6,7 @@
 import { create } from 'zustand'
 import { afterBacks, forgetMarks, leaveMark, markMoved, sheetPopped, withoutMark } from './backCloses'
 import { areaById, MORE } from './menu'
-import { currentTab, defaultRoute, formatHash, parseHash, unknownHash, type Route } from './route'
+import { currentTab, defaultRoute, formatHash, helpSheetOf, parseHash, unknownHash, type Route } from './route'
 
 interface RouterState {
   route: Route
@@ -14,9 +14,11 @@ interface RouterState {
   focus: string | null
   /** Counts the addresses opened that name no page here, so the app can say so once each (LF-31). */
   lost: number
+  /** A Help sheet (Speed, Keyboard shortcuts) that an old address asked for; the shell opens it and clears this. */
+  help: 'speed' | 'keyboard-help' | null
 }
 
-export const useRouter = create<RouterState>(() => ({ route: defaultRoute(), focus: null, lost: 0 }))
+export const useRouter = create<RouterState>(() => ({ route: defaultRoute(), focus: null, lost: 0, help: null }))
 
 /** The old layout's mode, which picks where a first visit with no hash lands. */
 function legacyMode(): string | null {
@@ -72,6 +74,9 @@ function sync() {
   // An entry made by a plain link or a typed address has no mark yet: it came after one of ours.
   if (backMark() === undefined) history.replaceState(withMark(true), '')
   if (unknownHash(location.hash)) useRouter.setState(s => ({ lost: s.lost + 1 }))
+  // An old link to Design › More › Speed or Keyboard shortcuts: they are sheets under Help now.
+  const help = helpSheetOf(location.hash)
+  if (help) useRouter.setState({ help })
   const parsed = parseHash(location.hash)
   if (parsed) {
     // A link to one of More's items opens it there, as search does.

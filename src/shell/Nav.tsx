@@ -12,7 +12,8 @@ import { ScrollCue } from './ScrollCue'
 import { usePhone } from '../phone/device'
 
 /** The areas, as the side rail or the phone's bottom bar. */
-export function AreaNav({ route, go, variant }: { route: Route; go: Go; variant: 'rail' | 'bottom' }) {
+/** `foot` sits at the foot of the rail (the Help button); the phone's bottom bar has no room for one. */
+export function AreaNav({ route, go, variant, foot }: { route: Route; go: Go; variant: 'rail' | 'bottom'; foot?: ReactNode }) {
   return (
     <nav className={variant === 'rail' ? 'area-rail' : 'bottom-bar'} aria-label="Areas">
       {variant === 'rail' && (
@@ -30,6 +31,7 @@ export function AreaNav({ route, go, variant }: { route: Route; go: Go; variant:
           </a>
         )
       })}
+      {variant === 'rail' && foot}
     </nav>
   )
 }

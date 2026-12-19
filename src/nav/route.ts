@@ -74,6 +74,7 @@ export const MOVED: Record<string, [AreaId, string, string?]> = {
   'design/finishes': ['design', 'interior', 'finishes'],
   'design/rooms': ['design', 'more', 'rooms'],
   'design/walls': ['design', 'more', 'walls'],
+  'share/more': ['share', '3d-print'],
 }
 
 /** Areas that went (R1), by their old id, to where their first tab is now: for a link to the area or a tab it no longer has. */
@@ -99,6 +100,25 @@ const MOVED_ITEMS: Record<string, [AreaId, string, string?]> = {
   'earthworks/ground/brush': ['design', 'ground', 'brush'],
   'earthworks/ground/under-floor': ['design', 'ground', 'under-floor'],
   'earthworks/ground/how': ['design', 'ground', 'how'],
+  // Share › More went (SHARE-9): its two items are folds at the foot of Share › 3D print.
+  'share/more/fine-tuning': ['share', '3d-print', 'fine-tuning'],
+  'share/more/print-instructions': ['share', '3d-print', 'print-instructions'],
+}
+
+/**
+ * More items that are sheets under Help now (DRAW-7): Speed and Keyboard shortcuts work in every
+ * area, so they left Design › More. An old address lands on Design › Plan and opens the sheet.
+ */
+export const MOVED_TO_HELP: Record<string, 'speed' | 'keyboard-help'> = {
+  'design/more/speed': 'speed',
+  'design/more/keyboard-shortcuts': 'keyboard-help',
+}
+
+/** The Help sheet an old address asks for, if it is one of MOVED_TO_HELP's. */
+export function helpSheetOf(hash: string): 'speed' | 'keyboard-help' | undefined {
+  const m = /^#\/([^?]*)/.exec(hash)
+  const key = m ? m[1].split('/').filter(Boolean).slice(0, 3).join('/') : ''
+  return Object.hasOwn(MOVED_TO_HELP, key) ? MOVED_TO_HELP[key] : undefined
 }
 
 /**
@@ -144,6 +164,8 @@ export function parseHash(hash: string): Route | null {
   if (parts[0] === 'projects') return parts[1] === 'archived' ? ARCHIVED_PROJECTS : parts[1] === 'new' ? NEW_PROJECT : PROJECTS
   // Tabs that moved keep their old links working: Checks, BASIX and Stormwater went to Approvals.
   // A More item that moved goes where it is now (the plan origin to Site › More).
+  // One that is a sheet under Help now opens over Design › Plan (the router opens the sheet).
+  if (Object.hasOwn(MOVED_TO_HELP, `${parts[0]}/${parts[1]}/${parts[2]}`)) parts.splice(0, 3, 'design', 'plan')
   const movedItem = MOVED_ITEMS[`${parts[0]}/${parts[1]}/${parts[2]}`]
   if (movedItem) parts.splice(0, 3, ...(movedItem.filter(Boolean) as string[]))
   const moved = MOVED[`${parts[0]}/${parts[1]}`]
@@ -184,6 +206,7 @@ export function unknownHash(hash: string): boolean {
   if (PAGE_IDS.some(p => p === parts[0])) return parts.length !== 1
   if (parts[0] === 'projects') return parts.length > 1 && parts[1] !== 'archived' && parts[1] !== 'new'
   if (MOVED_ITEMS[`${parts[0]}/${parts[1]}/${parts[2]}`]) return false
+  if (Object.hasOwn(MOVED_TO_HELP, `${parts[0]}/${parts[1]}/${parts[2]}`)) return false
   const moved = MOVED[`${parts[0]}/${parts[1]}`]
   if (moved || movedArea(parts[0])) return false
   const area = areaById(parts[0] ?? '')

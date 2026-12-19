@@ -33,7 +33,7 @@ import { beginSectionLine } from '../sections/SectionMarks'
 import { setStripOpen, toggleStrip } from '../sectionStrip/store'
 import { beginBrush } from '../grading/store'
 import type { ShellData } from './context'
-import { openKeyboardHelp } from './keyboardHelpStore'
+import { openKeyboardHelp, openSpeedSheet } from './keyboardHelpStore'
 import { toggleDocked, useDock } from './dock'
 import { openSteps } from '../steps/store'
 import { setWallMode } from '../plan/wallMode'
@@ -84,6 +84,10 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
       return true
     case 'keyboard-help':
       openKeyboardHelp()
+      return true
+    // Help › Speed: a sheet over whatever is open (./SpeedSheet.tsx).
+    case 'speed':
+      openSpeedSheet()
       return true
     // Check everything: the six steps, beside the plan (src/steps).
     case 'check-everything':

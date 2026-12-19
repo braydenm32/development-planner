@@ -64,6 +64,7 @@ export type ActionId =
   | 'section-strip'
   | 'grade-brush'
   | 'keyboard-help'
+  | 'speed'
   | 'check-everything'
   | 'open-example'
   | 'guide'
@@ -153,6 +154,8 @@ export const TAB_FOLDS: Record<string, readonly string[]> = {
   // Ground's parts (Place, Levelling, Retaining walls) are named the same way, so a link opens one.
   'design/ground': ['place', 'levelling', 'retaining', 'brush', 'under-floor', 'how'],
   'design/interior': ['furniture', 'finishes'],
+  // Were Share › More's two items (SHARE-9): folds at the foot of the 3D print tab, beside the preview.
+  'share/3d-print': ['fine-tuning', 'print-instructions'],
 }
 
 /**
@@ -168,6 +171,11 @@ export const TAB_PARTS: Record<string, readonly Entry[]> = {
   'design/interior': [
     { id: 'furniture', label: 'Furniture', icon: 'furniture', at: 'design/interior/furniture', keywords: ['bed', 'sofa', 'table', 'kitchen', 'catalogue', 'fitout', 'find furniture', 'search furniture', 'drag and drop', 'custom box', 'pantry', 'linen cupboard', 'water tank', 'rainwater tank', 'swimming pool', 'corner sofa', 'in-ground pool', 'above-ground pool', 'pool excavation', 'tank pad', 'bury tank', 'furniture', 'kitchen run', 'island bench', 'breakfast bar', 'vanity', 'double vanity', 'shower screen', 'freestanding bath', 'laundry tub', 'slimline tank', 'hot water', 'heat pump', 'hot water system', 'air conditioner', 'split system', 'aircon', 'outdoor unit', 'alfresco', 'pergola', 'patio roof', 'verandah'], features: ['furniture-catalog', 'place-furniture', 'drag-furniture', 'furniture-turn', 'furniture-wall-distances', 'furniture-search', 'furniture-drag-from-list', 'furniture-custom-box', 'furniture-list', 'add-furniture-room', 'furniture-outdoor-fixtures', 'furniture-sits-in-ground', 'furniture-library-kitchen', 'furniture-library-bathroom', 'furniture-library-services', 'furniture-library-outdoor'] },
     { id: 'finishes', label: 'Finishes', icon: 'swatch', at: 'design/interior/finishes', keywords: ['finish', 'finishes', 'material', 'materials', 'texture', 'colour', 'color', 'paint', 'cladding', 'brick', 'render', 'rendered', 'weatherboard', 'roof colour', 'metal roof', 'roof sheeting', 'roof tiles', 'wall colour', 'inside colour', 'floor finish', 'timber floor', 'tiles', 'carpet', 'concrete floor', 'look', 'appearance', 'lower part', 'base course', 'brick base', 'two finishes', 'per wall finish', 'finishes'], features: ['finishes-walls', 'finishes-roof', 'finishes-inside', 'finishes-floors', 'finishes-3d-button', 'finishes-lower-walls', 'finishes-own-walls'] },
+  ],
+  // The folds at the foot of Share › 3D print, by the names they had under Share › More.
+  'share/3d-print': [
+    { id: 'fine-tuning', label: '3D print fine tuning', icon: 'gear', at: 'share/3d-print/fine-tuning', keywords: ['fine tuning', 'thinnest wall', 'clearance', 'gap', 'key depth', 'base', 'nozzle', 'line width', 'print settings', 'settings'], features: ['print-fine-tuning', 'print-min-feature', 'print-clearance', 'print-key-depth', 'print-base'] },
+    { id: 'print-instructions', label: 'How to print the parts', icon: 'print3d', at: 'share/3d-print/print-instructions', keywords: ['instructions', 'supports', 'assemble', 'slicer', 'help'], features: ['print-instructions'] },
   ],
 }
 
@@ -691,23 +699,6 @@ export const AREAS: Area[] = [
           features: ['new-wall-preset'],
         },
         {
-          id: 'keyboard-shortcuts',
-          label: 'Keyboard shortcuts',
-          icon: 'list',
-          keywords: ['keys', 'shortcuts', 'hotkeys', 'cheat sheet', 'help', 'nudge', 'arrow keys', 'copy', 'paste', 'duplicate', 'select all', 'fit', 'single key', 'turn off shortcuts', 'speech input'],
-          features: ['keyboard-shortcuts-overlay', 'single-key-shortcuts'],
-          action: 'keyboard-help',
-          run: 'now',
-          shortcut: '?',
-        },
-        {
-          id: 'speed',
-          label: 'Speed',
-          icon: 'sliders',
-          keywords: ['speed', 'slow', 'lag', 'laggy', 'performance', 'fast', 'faster', 'live', 'live numbers', 'live calculations', 'pause numbers', 'update numbers', 'numbers paused', 'calculations', 'stutter', 'jerky', 'frame rate', 'readout', 'speed report'],
-          features: ['live-calculations', 'speed-readout'],
-        },
-        {
           id: 'stair-defaults',
           label: 'L- and U-shaped stairs',
           icon: 'stair',
@@ -946,7 +937,7 @@ export const AREAS: Area[] = [
         icon: 'print3d',
         canvas: 'print',
         subtitle: 'A model of the house on the block.',
-        keywords: ['3mf', 'stl', 'zip', 'printer', 'model', 'scale', 'slicer', 'bed', '1:50', '1:75', '1:100', 'terrain', 'hollow', 'plastic', 'around the house', 'margin', 'tiles'],
+        keywords: ['3mf', 'stl', 'zip', 'printer', 'model', 'scale', 'slicer', 'bed', '1:50', '1:75', '1:100', 'terrain', 'hollow', 'plastic', 'around the house', 'margin', 'tiles', 'print settings'],
         features: [
           'download-stls',
           'print-terrain-crop',
@@ -971,30 +962,17 @@ export const AREAS: Area[] = [
           'print-assembled-apart',
           'print-colour-key',
           'print-readout',
+          'print-fine-tuning',
+          'print-min-feature',
+          'print-clearance',
+          'print-key-depth',
+          'print-base',
+          'print-instructions',
         ],
       },
     ],
-    more: {
-      label: 'More',
-      icon: 'sliders',
-      subtitle: 'Print settings you rarely need.',
-      items: [
-        {
-          id: 'fine-tuning',
-          label: '3D print fine tuning',
-          icon: 'gear',
-          keywords: ['thinnest wall', 'clearance', 'gap', 'key depth', 'base'],
-          features: ['print-fine-tuning', 'print-min-feature', 'print-clearance', 'print-key-depth', 'print-base'],
-        },
-        {
-          id: 'print-instructions',
-          label: 'How to print the parts',
-          icon: 'print3d',
-          keywords: ['instructions', 'supports', 'assemble', 'slicer'],
-          features: ['print-instructions'],
-        },
-      ],
-    },
+    // Share has no More (SHARE-9): its two print items are folds at the foot of the 3D print tab.
+    more: { label: 'More', icon: 'sliders', subtitle: '', items: [] },
   },
 ]
 
@@ -1722,7 +1700,8 @@ export const HOMES: Home[] = [
   },
   {
     // The getting-started guide and the words it explains (src/guide). Each word is its own
-    // command, labelled "What … means" so it never outranks the place a word names.
+    // command, labelled "What … means" so it never outranks the place a word names. The Help
+    // button at the foot of the area rail (src/shell/HelpMenu.tsx) lists the first rows.
     id: 'help',
     label: 'Help',
     features: [],
@@ -1743,6 +1722,26 @@ export const HOMES: Home[] = [
         keywords: ['help', 'jargon', 'what does it mean', 'definitions', 'terms', 'meaning', 'acronyms'],
         features: ['glossary', 'term-tips'],
         action: 'glossary',
+        run: 'now',
+      },
+      // Both were under Design › More, though they work in every area (DRAW-7, SHELL-3): they open as sheets from Help.
+      {
+        id: 'keyboard-shortcuts',
+        label: 'Keyboard shortcuts',
+        icon: 'list',
+        keywords: ['keys', 'shortcuts', 'hotkeys', 'cheat sheet', 'help', 'nudge', 'arrow keys', 'copy', 'paste', 'duplicate', 'select all', 'fit', 'single key', 'turn off shortcuts', 'speech input', 'settings'],
+        features: ['keyboard-shortcuts-overlay', 'single-key-shortcuts'],
+        action: 'keyboard-help',
+        run: 'now',
+        shortcut: '?',
+      },
+      {
+        id: 'speed',
+        label: 'Speed',
+        icon: 'sliders',
+        keywords: ['speed', 'slow', 'lag', 'laggy', 'performance', 'fast', 'faster', 'live', 'live numbers', 'live calculations', 'pause numbers', 'update numbers', 'numbers paused', 'calculations', 'stutter', 'jerky', 'frame rate', 'readout', 'speed report', 'settings'],
+        features: ['live-calculations', 'speed-readout'],
+        action: 'speed',
         run: 'now',
       },
       ...TERMS.map(t => ({
