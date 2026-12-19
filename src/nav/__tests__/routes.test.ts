@@ -258,13 +258,13 @@ describe('the menu', () => {
       ['block', 'features', 'map', '3d', 'sun', MORE],
       // Earthworks is Ground (Place, Levelling, Retaining walls) and Driveway; the room and wall lists are in More.
       ['plan', 'floors', 'ground', 'driveway', 'roofs', 'interior', 'sections', 'options', MORE],
-      // Checks and the costs, then the checks' own forms; the DA pack went to Share.
-      ['checks', 'estimate', 'materials', 'quotes', 'basix', 'stormwater', MORE],
+      // Checks and the costs (one tab: Estimate and Quotes), then the checks' own forms; the DA pack went to Share. No More: Rates and About the estimate are folds in Costs.
+      ['checks', 'costs', 'basix', 'stormwater'],
       ['plans', 'da-pack', 'export', 'send', '3d-print', MORE],
     ])
     for (const a of AREAS) {
       expect(a.tabs.some(t => t.id === a.defaultTab), a.id).toBe(true)
-      expect(a.more.items.length, a.id).toBeGreaterThan(0)
+      if (a.id !== 'review') expect(a.more.items.length, a.id).toBeGreaterThan(0)
     }
     expect(areaById('design')!.more.items.map(i => i.id)).toEqual(expect.arrayContaining(['rooms', 'walls']))
   })
@@ -329,19 +329,30 @@ describe('the menu', () => {
     expect(search(index, 'shadow').some(r => r.place.kind === 'tab' && r.place.tab.id === 'sun')).toBe(true)
   })
 
-  it('puts the costs in Review, its cost tabs reporting, with its rates in More and ⌘K words for money', () => {
+  it('puts the costs in Review as one Costs tab (Estimate and Quotes, with Materials, Rates and About the estimate as folds) and ⌘K words for money', () => {
     const costs = areaById('review')!
     expect(costs).toMatchObject({ label: 'Review', defaultTab: 'checks', view: 'plan' })
-    for (const t of ['estimate', 'materials', 'quotes']) expect(costs.tabs.find(x => x.id === t)?.report, t).toBe(true)
+    expect(costs.tabs.find(x => x.id === 'costs')?.report).toBe(true)
     expect(costs.tabs.find(t => t.id === 'checks')?.report).toBeFalsy()
-    expect(costs.more.items.map(i => i.id)).toEqual(['cost-rates', 'cost-about'])
+    expect(costs.more.items).toEqual([])
+    expect(TAB_PARTS['review/costs'].map(p => p.id)).toEqual(['estimate', 'quotes'])
+    expect(TAB_FOLDS['review/costs']).toEqual(expect.arrayContaining(['materials', 'cost-rates', 'cost-about']))
     expect(costs.keywords).toEqual(expect.arrayContaining(['cost', 'estimate', 'budget', 'price', 'quote', 'owner-builder', 'materials', 'rates']))
-    expect(costs.tabs.find(t => t.id === 'estimate')!.shows).toEqual(['cost'])
-    expect(TAB_PANELS['review/estimate'] && TAB_PANELS['review/materials'] && TAB_PANELS['review/quotes']).toBeDefined()
-    expect(MORE_SECTIONS['cost-rates'] && MORE_SECTIONS['cost-about']).toBeDefined()
-    expect(homeOf('cost-reset-rate')).toMatchObject({ entry: { id: 'cost-rates' }, place: { kind: 'more', area: { id: 'review' } } })
+    expect(costs.tabs.find(t => t.id === 'costs')!.keywords).toEqual(expect.arrayContaining(['estimate', 'materials', 'quotes', 'rates']))
+    expect(costs.tabs.find(t => t.id === 'costs')!.shows).toEqual(['cost'])
+    expect(TAB_PANELS['review/costs']).toBeDefined()
+    expect(TAB_PANELS['review/estimate'] ?? TAB_PANELS['review/materials'] ?? TAB_PANELS['review/quotes']).toBeUndefined()
+    expect(MORE_SECTIONS['cost-rates'] ?? MORE_SECTIONS['cost-about']).toBeUndefined()
+    expect(homeOf('cost-reset-rate')).toMatchObject({ entry: { id: 'costs' }, place: { kind: 'tab', area: { id: 'review' } } })
     expect(homeOf('cost-project-file')?.entry.id).toBe('send')
-    expect(homeOf('cost-csv')?.entry.id).toBe('estimate')
+    expect(homeOf('cost-csv')?.entry.id).toBe('costs')
+    // Old addresses land on the new place.
+    expect(parseHash('#/review/estimate')).toMatchObject({ area: 'review', tab: 'costs', item: 'estimate' })
+    expect(parseHash('#/review/quotes')).toMatchObject({ area: 'review', tab: 'costs', item: 'quotes' })
+    expect(parseHash('#/review/materials')).toMatchObject({ area: 'review', tab: 'costs', item: 'materials' })
+    expect(parseHash('#/review/more/cost-rates')).toMatchObject({ area: 'review', tab: 'costs', item: 'cost-rates' })
+    expect(parseHash('#/review/more/cost-about')).toMatchObject({ area: 'review', tab: 'costs', item: 'cost-about' })
+    expect(parseHash('#/costs/more/cost-about')).toMatchObject({ area: 'review', tab: 'costs', item: 'cost-about' })
     // ⌘K finds it by the words people use for money
     const index = buildIndex(features)
     for (const word of ['cost', 'estimate', 'budget', 'price', 'quote', 'owner-builder', 'materials', 'rates']) expect(search(index, word)[0]?.place, word).toMatchObject({ area: { id: 'review' } })
@@ -490,7 +501,7 @@ describe('routes', () => {
     expect(resumeRoute('#/design/checks?view=plan')).toMatchObject({ area: 'review', tab: 'checks' })
     // An area that went lands on where its first tab is now.
     expect(parseHash('#/approvals/more')).toEqual({ kind: 'app', area: 'review', tab: 'checks', view: 'plan' })
-    expect(parseHash('#/costs')).toMatchObject({ area: 'review', tab: 'estimate' })
+    expect(parseHash('#/costs')).toMatchObject({ area: 'review', tab: 'costs' })
   })
 
   it('open the Levels tab from its name, #/design/levels, as well as #/design/floors (final check 6)', () => {
