@@ -3,9 +3,10 @@
 
 import { describe, expect, it } from 'vitest'
 import features from '../features.json'
-import { areaById, TAB_FOLDS, TAB_PARTS } from '../menu'
+import { areaById, HOMES, TAB_FOLDS, TAB_PARTS } from '../menu'
+import { HELP_ROWS, helpRows } from '../../shell/helpRows'
 import { MOVED_NOTES } from '../moved'
-import { parseHash, unknownHash } from '../route'
+import { helpSheetOf, parseHash, unknownHash } from '../route'
 import { buildIndex, search } from '../search'
 
 const index = buildIndex(features)
@@ -32,5 +33,36 @@ describe('Share › 3D print (SHARE-9)', () => {
 
   it('says where they went', () => {
     expect(MOVED_NOTES.map(n => n.at)).toEqual(expect.arrayContaining(['share/3d-print/fine-tuning', 'share/3d-print/print-instructions']))
+  })
+})
+
+describe('Help (SHELL-4, DRAW-7)', () => {
+  const help = HOMES.find(h => h.id === 'help')!
+  it('lists the six rows, each a Help entry that runs the same thing', () => {
+    expect(HELP_ROWS.map(r => r.label)).toEqual(['Getting started', 'Guide me through a first house', 'Words explained', 'Keyboard shortcuts', 'Show tips again', 'Speed'])
+    for (const r of HELP_ROWS) expect(help.items.find(i => i.id === r.id)?.action, r.id).toBe(r.action)
+    // A touch screen has no keys to list.
+    expect(helpRows(true).map(r => r.id)).not.toContain('keyboard-shortcuts')
+    expect(helpRows(false)).toHaveLength(6)
+  })
+
+  it('took Speed and Keyboard shortcuts out of Design › More, and their old links open them', () => {
+    expect(areaById('design')!.more.items.map(i => i.id)).not.toEqual(expect.arrayContaining(['speed']))
+    expect(areaById('design')!.more.items.map(i => i.id)).not.toContain('keyboard-shortcuts')
+    expect(helpSheetOf('#/design/more/speed')).toBe('speed')
+    expect(helpSheetOf('#/design/more/keyboard-shortcuts?view=plan')).toBe('keyboard-help')
+    expect(parseHash('#/design/more/speed')).toMatchObject({ area: 'design', tab: 'plan' })
+    expect(unknownHash('#/design/more/keyboard-shortcuts')).toBe(false)
+    expect(features.find(f => f.id === 'live-calculations')!.where).toBe('Help › Speed')
+    expect(MOVED_NOTES.map(n => n.at)).toEqual(expect.arrayContaining(['design/more/speed', 'design/more/keyboard-shortcuts']))
+  })
+
+  it('finds help and settings there, and names places as they are on screen (SHELL-13)', () => {
+    expect(search(index, 'settings')[0].label).toBe('Speed')
+    expect(search(index, 'settings').slice(0, 3).map(r => r.label)).toContain('Keyboard shortcuts')
+    expect(search(index, 'help').slice(0, 4).every(r => r.where === 'Help' || r.where === 'Project menu')).toBe(true)
+    expect(search(index, 'tips')[0]).toMatchObject({ label: 'Show tips again', where: 'Help' })
+    const shown = new Set(index.map(i => i.where.split(' › ')[0]))
+    for (const internal of ['Commands', 'On the canvas', 'Tab panel', 'Selection inspector', 'Tool rail', 'Summary strip']) expect(shown.has(internal), internal).toBe(false)
   })
 })

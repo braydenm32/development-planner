@@ -110,7 +110,7 @@ describe('a change made with the pointer on the move', () => {
     expect(settledPlanNow()?.name).toBe('Another project')
   })
 
-  // Design › More › Speed: when the numbers follow (src/speed/mode.ts).
+  // Help › Speed: when the numbers follow (src/speed/mode.ts).
   describe('with the numbers set to follow at another time', () => {
     afterEach(() => {
       markPointer(false)

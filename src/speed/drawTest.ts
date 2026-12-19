@@ -1,4 +1,4 @@
-// The drawing test (Design › More › Speed): how long this computer's browser takes to draw one
+// The drawing test (Help › Speed): how long this computer's browser takes to draw one
 // frame of the plan when a small thing in it changes, and which part of the plan the time goes on.
 //
 // The plan is one big drawing. Changing anything in it has the browser paint that spot again, with
@@ -152,7 +152,7 @@ export async function runDrawTest(): Promise<void> {
   const over = document.querySelector<SVGSVGElement>('.plan-editor > svg.plan-over')
   const stage = svg?.parentElement
   if (!svg || !stage || !stage.clientWidth) {
-    useDrawTest.setState({ problem: 'Open the plan in 2D first (Design › Plan), then come back to More › Speed.', rows: [], facts: [] })
+    useDrawTest.setState({ problem: 'Open the plan in 2D first (Design › Plan), then open Help › Speed again.', rows: [], facts: [] })
     return
   }
   const rows: DrawRow[] = []

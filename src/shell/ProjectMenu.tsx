@@ -1,7 +1,7 @@
 // The project menu at the right of the top bar: the projects home, the project's name and
 // survey, and its files. Rendered from the menu config.
 
-import { useEffect, useEffectEvent, useRef, type KeyboardEvent } from 'react'
+import { Fragment, useEffect, useEffectEvent, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { CloudMenuItem } from '../cloud/CloudCard'
 import { LocalSaveLine } from '../cloud/LocalSave'
 import { TextField } from '../components/fields'
@@ -14,6 +14,7 @@ import { usePlan } from '../plan/store'
 import { projectTitle } from '../share/project'
 import { usePhone } from '../phone/device'
 import { useShell } from './context'
+import { HelpItems } from './HelpMenu'
 
 const ITEMS = HOMES.find(h => h.id === 'project-menu')!.items
 
@@ -99,61 +100,75 @@ export function ProjectMenu({ open, onOpenChange, focusItem, run }: Props) {
             </button>
           )}
           {ITEMS.map(item => {
-            if (item.id === 'project-name')
-              return plan ? (
-                <div key={item.id} data-item={item.id} className="menu-field">
-                  <TextField label="Project name" value={projectTitle(plan)} onCommit={name => usePlan.getState().commit(pl => ({ ...pl, name }))} />
-                </div>
-              ) : null
-            if (item.id === 'survey-file')
+            const row = itemRow(item)
+            // A phone has no area rail, so no Help button: Help's rows are a group here, above About (SHELL-4).
+            if (item.id === 'about' && phone)
               return (
-                <div key={item.id} data-item={item.id} className="menu-note menu-survey">
-                  <span className="muted">Survey</span>
-                  <span className="file-name" title={project.fileName}>
-                    {project.fileName}
-                  </span>
-                  <button
-                    className="link"
-                    onClick={() => {
-                      onOpenChange(false)
-                      run('replace-survey')
-                    }}
-                  >
-                    Replace…
-                  </button>
-                </div>
+                <Fragment key="help-group">
+                  <p className="menu-heading">Help</p>
+                  <HelpItems run={run} onRun={() => onOpenChange(false)} />
+                  {row}
+                </Fragment>
               )
-            if (item.id === 'save-state') return <LocalSaveLine key={item.id} />
-            if (item.id === 'install-app') return <InstallItem key={item.id} onRun={() => onOpenChange(false)} />
-            if (item.id === 'check-updates') return <CheckUpdatesButton key={item.id} menu onRun={() => onOpenChange(false)} />
-            if (item.id === 'cloud')
-              return (
-                <CloudMenuItem
-                  key={item.id}
-                  onRun={() => {
-                    onOpenChange(false)
-                    run('cloud')
-                  }}
-                />
-              )
-            const danger = item.id === 'new-plan' || item.id === 'replace-survey'
-            return (
-              <button
-                key={item.id}
-                data-item={item.id}
-                className={`menu-item${danger ? ' danger' : ''}`}
-                onClick={() => {
-                  onOpenChange(false)
-                  if (item.action) run(item.action)
-                }}
-              >
-                {item.icon && <Icon name={item.icon} size={16} />}
-                <span>{item.label}</span>
-              </button>
-            )
+            return row
           })}
         </div>
       )}
     </div>
   )
+
+  function itemRow(item: (typeof ITEMS)[number]): ReactNode {
+    if (item.id === 'project-name')
+      return plan ? (
+        <div key={item.id} data-item={item.id} className="menu-field">
+          <TextField label="Project name" value={projectTitle(plan)} onCommit={name => usePlan.getState().commit(pl => ({ ...pl, name }))} />
+        </div>
+      ) : null
+    if (item.id === 'survey-file')
+      return (
+        <div key={item.id} data-item={item.id} className="menu-note menu-survey">
+          <span className="muted">Survey</span>
+          <span className="file-name" title={project.fileName}>
+            {project.fileName}
+          </span>
+          <button
+            className="link"
+            onClick={() => {
+              onOpenChange(false)
+              run('replace-survey')
+            }}
+          >
+            Replace…
+          </button>
+        </div>
+      )
+    if (item.id === 'save-state') return <LocalSaveLine key={item.id} />
+    if (item.id === 'install-app') return <InstallItem key={item.id} onRun={() => onOpenChange(false)} />
+    if (item.id === 'check-updates') return <CheckUpdatesButton key={item.id} menu onRun={() => onOpenChange(false)} />
+    if (item.id === 'cloud')
+      return (
+        <CloudMenuItem
+          key={item.id}
+          onRun={() => {
+            onOpenChange(false)
+            run('cloud')
+          }}
+        />
+      )
+    const danger = item.id === 'new-plan' || item.id === 'replace-survey'
+    return (
+      <button
+        key={item.id}
+        data-item={item.id}
+        className={`menu-item${danger ? ' danger' : ''}`}
+        onClick={() => {
+          onOpenChange(false)
+          if (item.action) run(item.action)
+        }}
+      >
+        {item.icon && <Icon name={item.icon} size={16} />}
+        <span>{item.label}</span>
+      </button>
+    )
+  }
 }

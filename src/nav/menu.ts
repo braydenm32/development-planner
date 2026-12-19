@@ -174,7 +174,7 @@ export const TAB_PARTS: Record<string, readonly Entry[]> = {
   ],
   // The folds at the foot of Share › 3D print, by the names they had under Share › More.
   'share/3d-print': [
-    { id: 'fine-tuning', label: '3D print fine tuning', icon: 'gear', at: 'share/3d-print/fine-tuning', keywords: ['fine tuning', 'thinnest wall', 'clearance', 'gap', 'key depth', 'base', 'nozzle', 'line width', 'print settings'], features: ['print-fine-tuning', 'print-min-feature', 'print-clearance', 'print-key-depth', 'print-base'] },
+    { id: 'fine-tuning', label: '3D print fine tuning', icon: 'gear', at: 'share/3d-print/fine-tuning', keywords: ['fine tuning', 'thinnest wall', 'clearance', 'gap', 'key depth', 'base', 'nozzle', 'line width', 'settings'], features: ['print-fine-tuning', 'print-min-feature', 'print-clearance', 'print-key-depth', 'print-base'] },
     { id: 'print-instructions', label: 'How to print the parts', icon: 'print3d', at: 'share/3d-print/print-instructions', keywords: ['instructions', 'supports', 'assemble', 'slicer'], features: ['print-instructions'] },
   ],
 }
@@ -937,7 +937,7 @@ export const AREAS: Area[] = [
         icon: 'print3d',
         canvas: 'print',
         subtitle: 'A model of the house on the block.',
-        keywords: ['3mf', 'stl', 'zip', 'printer', 'model', 'scale', 'slicer', 'bed', '1:50', '1:75', '1:100', 'terrain', 'hollow', 'plastic', 'around the house', 'margin', 'tiles', 'print settings'],
+        keywords: ['3mf', 'stl', 'zip', 'printer', 'model', 'scale', 'slicer', 'bed', '1:50', '1:75', '1:100', 'terrain', 'hollow', 'plastic', 'around the house', 'margin', 'tiles'],
         features: [
           'download-stls',
           'print-terrain-crop',
@@ -1312,15 +1312,6 @@ export const HOMES: Home[] = [
     label: 'Commands',
     features: [],
     items: [
-      {
-        id: 'cmd-first-house',
-        label: 'Guide me through a first house',
-        icon: 'steps',
-        keywords: ['first house', 'guided', 'walkthrough', 'tutorial', 'getting started', 'how do I start', 'step by step', 'onboarding', 'help me'],
-        features: ['first-house-guide', 'first-house-clips'],
-        action: 'first-house',
-        run: 'now',
-      },
       { id: 'cmd-pdf', label: 'Download PDF plans', icon: 'download', keywords: ['print', 'plan set', 'drawings'], features: [], action: 'download-pdf', run: 'offer', at: 'share/plans' },
       {
         id: 'cmd-da-pack',
@@ -1410,16 +1401,6 @@ export const HOMES: Home[] = [
         features: ['floor-type-ask', 'retaining-offer', 'retaining-offer-placement'],
         at: 'design/plan',
         hint: 'When a new room appears on the ground floor, a card at the foot of the plan asks how that floor is built, once (after you finish drawing the walls). On a slab that cuts deep or fills high, another card offers a retaining wall: out from the house, or the house wall itself.',
-      },
-      {
-        id: 'plan-hints',
-        label: 'Tips on the plan',
-        icon: 'plan',
-        keywords: ['hints', 'what next', 'empty plan', 'how to draw walls', 'next step', 'show tips again', 'turn tips back on'],
-        features: ['plan-hints'],
-        action: 'plan-tips',
-        run: 'now',
-        hint: 'An empty floor shows how to draw its walls; after that, the next step. × hides one tip; Hide tips hides them all.',
       },
       {
         id: 'floor-from-contour',
@@ -1723,6 +1704,26 @@ export const HOMES: Home[] = [
         features: ['glossary', 'term-tips'],
         action: 'glossary',
         run: 'now',
+      },
+      // The guided first house and the plan's tips had no button (SHELL-4): Help lists them.
+      {
+        id: 'cmd-first-house',
+        label: 'Guide me through a first house',
+        icon: 'steps',
+        keywords: ['first house', 'guided', 'walkthrough', 'tutorial', 'getting started', 'how do I start', 'step by step', 'onboarding', 'help me', 'help'],
+        features: ['first-house-guide', 'first-house-clips'],
+        action: 'first-house',
+        run: 'now',
+      },
+      {
+        id: 'plan-hints',
+        label: 'Show tips again',
+        icon: 'plan',
+        keywords: ['tips on the plan', 'tips', 'hints', 'what next', 'empty plan', 'how to draw walls', 'next step', 'show tips again', 'turn tips back on'],
+        features: ['plan-hints'],
+        action: 'plan-tips',
+        run: 'now',
+        hint: 'An empty floor shows how to draw its walls; after that, the next step. × hides one tip; Hide tips hides them all.',
       },
       // Both were under Design › More, though they work in every area (DRAW-7, SHELL-3): they open as sheets from Help.
       {

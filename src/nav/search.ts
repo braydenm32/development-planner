@@ -65,6 +65,22 @@ function commandAt(entry: Entry, place: Place): string | null {
   return area && tab ? `${area.label} › ${tab.label}${part ? ` › ${part.label}` : ''}` : null
 }
 
+/**
+ * What a result says for a home, in the words on screen, not the menu file's group names (SHELL-13):
+ * a command with no place of its own runs from Search, a tool is one of the plan's tools.
+ */
+const SHOWN_AS: Record<string, string> = {
+  commands: 'Search',
+  canvas: 'On the plan or 3D view',
+  'tool-rail': 'Plan tools',
+  inspector: 'Design › Plan',
+  panel: 'The panel beside the plan',
+  'summary-strip': 'Key numbers',
+}
+
+/** A place as search shows it: a home by its on-screen name. */
+const shownPlace = (place: Place): string => (place.kind === 'home' ? (SHOWN_AS[place.home.id] ?? place.home.label) : placeName(place))
+
 /** An entry's extra words, by its id. */
 const moreWords = (entry: Entry): string[] => MORE_WORDS[entry.id] ?? []
 
@@ -81,7 +97,7 @@ export function buildIndex(features: Feature[]): SearchItem[] {
       key: `${kind}:${place.kind === 'tab' ? place.area.id + '/' : ''}${entry.id}`,
       kind,
       label: entry.label,
-      where: place.kind === 'area' ? 'Area' : (commandAt(entry, place) ?? placeName(place)),
+      where: place.kind === 'area' ? 'Area' : (commandAt(entry, place) ?? shownPlace(place)),
       entry,
       place,
       action: entry.action,
@@ -115,7 +131,7 @@ export function buildIndex(features: Feature[]): SearchItem[] {
     // Rows that only record how something is built (a debounce, a toast's timing) aren't
     // something to look for; their home still finds them by their words.
     if (!home || specOnly(f.name)) continue
-    const at = home.place.kind === 'home' && home.place.item ? `${home.place.home.label} › ${home.place.item.label}` : placeName(home.place)
+    const at = home.place.kind === 'home' && home.place.item ? `${shownPlace(home.place)} › ${home.place.item.label}` : shownPlace(home.place)
     out.push({
       key: `feature:${f.id}`,
       kind: 'feature',
