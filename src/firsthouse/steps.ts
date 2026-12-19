@@ -4,6 +4,7 @@
 
 import type { AppRoute } from '../nav/route'
 import { houseWalls, type Plan } from '../plan/model'
+import type { SketchBlock } from '../start/sketch'
 
 export type GuideStepId = 'block' | 'outline' | 'levels' | 'roof' | 'check' | 'share'
 
@@ -28,7 +29,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
   {
     id: 'outline',
     title: 'The outline',
-    says: 'Draw the outside walls: click each corner and click the first one again to close it. Or start from a ready-made house and change it.',
+    says: 'Draw the outside walls: click each corner and click the first one again to close it. Or start from a ready-made house, fit a builder’s plan to the block, or trace over a picture of a plan.',
     at: { area: 'design', tab: 'plan', view: 'plan' },
     done: plan => plan.rooms.length > 0 && houseWalls(plan.walls).length >= 3,
   },
@@ -41,7 +42,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
   {
     id: 'roof',
     title: 'The roof',
-    says: 'Roof the house in one click, then change its type and pitch on its card.',
+    says: 'Roof the whole house in one click, then change its type and pitch on its card.',
     at: { area: 'design', tab: 'roofs', view: 'plan' },
     done: plan => plan.roofs.length > 0,
   },
@@ -58,6 +59,16 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
     at: { area: 'share', tab: 'plans', view: 'plan' },
   },
 ]
+
+/**
+ * What a step says for this project. On a sketch block there is no shape or fall to look over yet,
+ * so step 1 says what is true there (SITE-11): its size, and that the real one or the survey can come later.
+ */
+export function stepSays(s: GuideStep, sketch?: SketchBlock | null): string {
+  if (s.id !== 'block' || !sketch) return s.says
+  const size = sketch.rough ? `a ${sketch.width} × ${sketch.depth} m sheet (its size isn’t set yet)` : `${sketch.width} × ${sketch.depth} m`
+  return `This is a sketch block, ${size}. Set its real size in Site › Block, or add the survey when it comes: your drawing is kept either way.`
+}
 
 /** Whether a step is done: from the plan where it can tell, else once it has been seen. */
 export const stepDone = (s: GuideStep, plan: Plan | null, seen: readonly string[]): boolean => (s.done && plan ? s.done(plan) : seen.includes(s.id))

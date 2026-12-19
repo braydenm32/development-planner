@@ -327,12 +327,12 @@ describe('the strip', () => {
     expect(html).toContain('Fold away')
   })
 
-  it('is the live section, with Add to drawings until its line is a section line (LD-25)', () => {
+  it('is the live section, with Keep this section until its line is a section line (LD-25)', () => {
     const html = render(true)
     expect(html).toContain('<h2>Live section</h2>')
-    expect(html).toContain('Add to drawings')
+    expect(html).toContain('Keep this section')
     // A viewer can't add drawings.
-    expect(render(false)).not.toContain('Add to drawings')
+    expect(render(false)).not.toContain('Keep this section')
   })
 
   it('draws the floors, the stairs and the roofs, with an eave to drag on each roof', () => {

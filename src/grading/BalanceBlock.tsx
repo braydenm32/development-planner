@@ -27,7 +27,7 @@ interface Props {
 /**
  * Balance, which asks first: what moving the floor would change (the floor, cut and fill, the
  * tallest wall, the roof, the batters and the checks), before and after, and only then moves it.
- * (A design that cuts or fills on purpose says so at the foot of Design › Ground › Levelling's totals.)
+ * (A design that cuts or fills on purpose says so at the foot of Design › Ground › Cut and fill's totals.)
  */
 export function BalanceBlock({ plan, survey, terrain, earth }: Props) {
   const open = useBalanceAsk(s => s.open)

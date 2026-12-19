@@ -25,6 +25,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The stair card's rarely used rows (its bottom and top RLs, its direction), folded. */
+.stair-more summary {
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.stair-more[open] {
+  display: grid;
+  gap: 8px;
+}
+
 .stair-rules {
   display: flex;
   flex-wrap: wrap;

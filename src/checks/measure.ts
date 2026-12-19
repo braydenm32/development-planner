@@ -536,7 +536,7 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
     implied,
     outlines: all.map(site),
     works: worksOf(plan, survey.origin),
-    // The ground Site › Features measures the zones on (src/site/sync.ts), so the shares agree.
+    // The ground Site › Existing features measures the zones on (src/site/sync.ts), so the shares agree.
     ground: earth && earth.platforms.length ? { natural: terrain.grid, finished: earth.result.grid } : null,
     trees,
     sun,

@@ -287,7 +287,7 @@ export default function App() {
   useEffect(() => setOpenSite(builtSite), [builtSite])
 
   /**
-   * Open a file from Share › Send: one Open, so a project file opens as a new project after a
+   * Open a file from Share › Send and comments: one Open, so a project file opens as a new project after a
    * light review, and a survey or plan goes the way Open takes it.
    */
   const openAnyFile = (file: File) => {

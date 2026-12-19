@@ -11,12 +11,12 @@ import { Icon, type IconName } from '../nav/icons'
 import { navigate } from '../nav/router'
 import { MORE } from '../nav/menu'
 import type { AppRoute } from '../nav/route'
-import { ENGINEER_TEXT } from '../checks/engineer'
+import { ENGINEER_WARNING } from '../checks/engineer'
 import { sideLabel } from '../plan/keyNumbers'
 import { overText } from '../plan/setbacks'
 import type { SiteStats } from '../lib/terrain'
-import { shortMoney } from '../costs/format'
-import { keptText, m2, netText, slabBedText } from './format'
+import { estimatePhrase, shortMoney } from '../costs/format'
+import { aboutBalanceText, keptText, m2, netText, slabBedText } from './format'
 import { balanceWords, checksName, type ChecksHeadline, type CostHeadline } from './headline'
 import type { KeyNumbers, RoofNumbers } from './useKeyNumbers'
 import { hoursText, overText as shadowText, type SunFacts } from '../sun/facts'
@@ -105,9 +105,9 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
             {cost && (
               <Verdict
                 label="Estimate"
-                value={cost.ready ? shortMoney(cost.total) : 'No total yet'}
+                value={cost.ready ? estimatePhrase(cost.total, !!cost.under).text : 'No total yet'}
                 note={cost.ready ? `likely ${shortMoney(cost.low)} to ${shortMoney(cost.high)}${cost.missing.length ? ` · incomplete: no ${cost.missing.join(', no ')}` : ''}` : 'Draw the house’s outside walls to start it.'}
-                to={readOnly ? undefined : () => navigate({ kind: 'app', area: 'review', tab: 'estimate', view: 'plan' })}
+                to={readOnly ? undefined : () => navigate({ kind: 'app', area: 'review', tab: 'costs', item: 'estimate', view: 'plan' })}
               />
             )}
           </div>
@@ -159,7 +159,7 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
           </div>
           <div>
             {n && (
-              <Group icon="earth" title="Earthworks" to={readOnly ? undefined : { ...at('design', 'ground')!, item: 'levelling' }}>
+              <Group icon="earth" title="Cut and fill" to={readOnly ? undefined : { ...at('design', 'ground')!, item: 'levelling' }}>
                 {n.earth ? (
                   <>
                     <dl className="stats">
@@ -183,7 +183,7 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
                     ) : (
                       // Not out of balance: about balanced, the slab's own bed, or earth taken away or brought in on purpose.
                       <p className="muted small">
-                        {n.earth.bedOnly ? `The ${slabBedText(n.earth.net, n.earth.slabBed)}.` : n.earth.balance === 'balanced' ? `Cut and fill are in balance: ${netText(n.earth.net)}.` : `${keptText(n.earth.net)}.`}
+                        {n.earth.bedOnly ? `The ${slabBedText(n.earth.net, n.earth.slabBed)}.` : n.earth.balance === 'balanced' ? aboutBalanceText(n.earth.net) : `${keptText(n.earth.net)}.`}
                       </p>
                     )}
                   </>
@@ -201,7 +201,7 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
                       <FragmentRow label="Holds back up to" value={`${retainedText(n.retaining.maxHeight)}${n.retaining.impliedTallest ? ' (implied)' : ''}`} strong />
                       {n.retaining.count > 0 && <FragmentRow label="Face, ground to ground" value={`${n.retaining.face.toFixed(1)} m²`} />}
                     </dl>
-                    {n.retaining.engineer && <p className="notice small">Engineer needed: a wall holds back over {ENGINEER_TEXT}.</p>}
+                    {n.retaining.engineer && <p className="notice small">{ENGINEER_WARNING}.</p>}
                   </>
                 )}
               </Group>

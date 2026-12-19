@@ -1,5 +1,5 @@
-// Share on a phone: the PDF plans and the project file first, each straight to the
-// phone's share sheet (or saved where it has none), and the 3D print after them.
+// Share on a phone: a view-only link first, then the PDF plans and the project file, each straight
+// to the phone's share sheet (or saved where it has none), and the 3D print after them.
 
 import { useState } from 'react'
 import { pdfChoices, plansPdfFile, projectFile } from '../components/printFiles'
@@ -42,6 +42,8 @@ export function ShareFirst({ d, only, aerial }: { d: Loaded; only?: ShareKind; a
   const kinds: ShareKind[] = only ? [only] : ['pdf', 'project']
   return (
     <div className="share-first">
+      {/* Showing people is the phone's job: the view-only link comes first (SHARE-15). */}
+      {!only && <ShareLinkRow />}
       {kinds.map((k, i) => (
         <div key={k}>
           <button className={`share-big${i === 0 ? ' first' : ''}`} onClick={() => void hand(k)}>
@@ -59,7 +61,6 @@ export function ShareFirst({ d, only, aerial }: { d: Loaded; only?: ShareKind; a
           )}
         </div>
       ))}
-      {!only && <ShareLinkRow />}
       {!only && (
         <a className="share-next" {...linkTo(tabRoute(route, 'share', '3d-print'), r => navigate(r))}>
           <Icon name="print3d" size={18} />

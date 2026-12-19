@@ -64,6 +64,8 @@ export type ActionId =
   | 'section-strip'
   | 'grade-brush'
   | 'keyboard-help'
+  | 'speed'
+  | 'moved'
   | 'check-everything'
   | 'open-example'
   | 'guide'
@@ -99,8 +101,17 @@ export interface Entry {
   shortcut?: string
   /** Where ⌘K takes you (before it offers to run the action, if there is one): `area/tab` or `area/more/item`. */
   at?: string
+  /** In an area's More: a small heading over this item and the ones after it, up to the next heading. */
+  heading?: string
   /** What ⌘K says about it when choosing it can't show it by itself: where to look, or how to use it. */
   hint?: string
+  /** In an area's More: the small heading it sits under (Site's "Survey file" and "View settings"). */
+  group?: string
+  /**
+   * It lives on the 3D view, in every area: ⌘K says "In the 3D view" and shows 3D where you are,
+   * rather than taking you to a tab. `show` opens the 3D view's Show menu too.
+   */
+  in3d?: true | 'show'
 }
 
 export interface Tab extends Entry {
@@ -150,10 +161,27 @@ export const MORE = 'more'
  * `area/tab/fold` lands on the tab with that fold open and flashing (src/nav/foldFocus.ts).
  */
 export const TAB_FOLDS: Record<string, readonly string[]> = {
-  // Ground's parts (Place, Levelling, Retaining walls) are named the same way, so a link opens one.
-  'design/ground': ['place', 'levelling', 'retaining', 'brush', 'under-floor', 'how'],
+  // Ground's parts (Place, Cut and fill, Retaining walls) are named the same way, so a link opens one.
+  'design/ground': ['place', 'levelling', 'retaining', 'brush', 'how', 'when-to-suggest'],
+  // What is dug under each floor sits under its Floor type (was a fold of Design › Ground).
+  'design/floors': ['under-floor'],
   'design/interior': ['furniture', 'finishes'],
+  // Costs' parts (Estimate, Quotes), then the folds in Estimate: Materials, Rates and About the estimate.
+  'review/costs': ['estimate', 'quotes', 'materials', 'cost-rates', 'cost-about'],
+  // Not a fold of the panel: the 3D view's Show menu, which an old link to Site › 3D opens (src/phone/CanvasBits.tsx).
+  'site/block': ['show'],
+  // Were Share › More's two items (SHARE-9): folds at the foot of the 3D print tab, beside the preview.
+  'share/3d-print': ['fine-tuning', 'print-instructions'],
+  // The comments list, where the new-comments badge lands (SHARE-10).
+  'share/send': ['comments'],
 }
+
+// What Review › Costs is home to, by where in the tab it is (the tab lists them all; its parts and folds each list their own).
+const COSTS_ESTIMATE = ['cost-incomplete', 'cost-estimate', 'cost-line-source', 'cost-range', 'cost-finish-guide', 'cost-bridge', 'cost-who-builds', 'cost-owner-builder-split', 'cost-quote-add', 'cost-plan-highlight', 'cost-csv', 'cost-summary', 'cost-gov-fees', 'cost-masonry-walls', 'cost-rate-links', 'cost-implied-walls-said', 'cost-buildup', 'cost-own-rate']
+const COSTS_MATERIALS = ['cost-materials-fold', 'cost-materials', 'cost-floor-linked']
+const COSTS_QUOTES = ['cost-quotes-list', 'cost-quote-group']
+const COSTS_RATES = ['cost-rates', 'cost-reset-rate', 'cost-allowances', 'cost-rates-changed', 'cost-prices']
+const COSTS_ABOUT = ['cost-sources', 'cost-owner-builder-rules']
 
 /**
  * The parts of Design's combined tabs (R1), each with its own words and features, so search lands on
@@ -162,18 +190,40 @@ export const TAB_FOLDS: Record<string, readonly string[]> = {
 export const TAB_PARTS: Record<string, readonly Entry[]> = {
   'design/ground': [
     { id: 'place', label: 'Place', icon: 'pin', at: 'design/ground/place', keywords: ['best spot', 'best position', 'heat map', 'setback', 'setbacks', 'boundary', 'distance', 'FFL', 'floor level', 'position', 'RL', 'over the boundary', 'outside the lot', 'rotation', 'turn the house', 'angle', 'orientation', 'centre on block', 'square to boundary', 'floor at ground level', 'align', 'drag the house', 'move house', 'pick a contour', 'split level', 'each level', 'floor at mid-ground', 'turn handle', 'rotate the house', 'how deep the floor digs', 'build up', 'balance the floor', 'place'], features: ['best-spot-search', 'best-spot-use', 'best-spot-heat-map', 'ground-floor-level', 'ground-under-house', 'boundary-distance-fields', 'boundary-over', 'placement-rotation', 'centre-on-block', 'square-to-boundary', 'floor-at-ground-level', 'tool-move', 'move-house-drag', 'move-house-takes-outdoor', 'move-clearances', 'place-levels-ground', 'place-pick-contour', 'first-floor-at-ground', 'place-floor-result', 'house-turn-handle', 'balance-cut-fill'] },
-    { id: 'levelling', label: 'Levelling', icon: 'shovel', at: 'design/ground/levelling', keywords: ['earthworks', 'cut', 'fill', 'balance', 'batter', 'volume', 'slab', 'pad', 'excavation', 'm3', 'brush', 'grade', 'grading', 'level', 'cut to', 'fill to', 'bench', 'terrace', 'suggested retaining wall', 'retain the edges', 'retain the rest', 'remove these walls', 'no batters', 'pool dig', 'pool excavation', 'levelling'], features: ['earthworks-cut-batter', 'earthworks-fill-batter', 'earthworks-volumes', 'earthworks-boundary-warning', 'dem-results-flag', 'grade-brush', 'grade-level-pick', 'grade-areas', 'grade-wall-suggestions', 'balance-keep-net', 'implied-retaining-walls', 'edge-choice', 'cut-fill-works-tint', 'cut-fill-folds', 'earthworks-things', 'earthworks-margin', 'earthworks-slab-bed', 'earthworks-subfloor-gap', 'earthworks-verdict-cost', 'earthworks-under-floor', 'earthworks-pools-tanks', 'slab-dish-warning', 'landscape-volumes'] },
+    { id: 'levelling', label: 'Cut and fill', icon: 'shovel', at: 'design/ground/levelling', keywords: ['earthworks', 'cut', 'fill', 'balance', 'batter', 'volume', 'slab', 'pad', 'excavation', 'm3', 'brush', 'grade', 'grading', 'level', 'cut to', 'fill to', 'bench', 'terrace', 'suggested retaining wall', 'retain the edges', 'retain the rest', 'remove these walls', 'no batters', 'pool dig', 'pool excavation', 'levelling', 'cut and fill', 'cut & fill'], features: ['earthworks-cut-batter', 'earthworks-fill-batter', 'earthworks-volumes', 'earthworks-boundary-warning', 'dem-results-flag', 'grade-brush', 'grade-level-pick', 'grade-areas', 'grade-wall-suggestions', 'balance-keep-net', 'implied-retaining-walls', 'edge-choice', 'cut-fill-works-tint', 'cut-fill-folds', 'earthworks-things', 'earthworks-verdict-cost', 'earthworks-pools-tanks', 'slab-dish-warning', 'landscape-volumes'] },
     { id: 'retaining', label: 'Retaining walls', icon: 'retain', at: 'design/ground/retaining', keywords: ['retaining', 'wall height', 'engineer', 'sleepers', 'block wall', 'hold back', 'uphill', 'downhill', 'levels', 'bench', 'section', 'earth side', 'earth behind', 'wall list', 'which wall', 'height tag', 'what it changes', 'retaining walls'], features: ['retaining-walls-total', 'walls-one-list', 'walls-add-by-typing', 'retaining-add-all', 'retaining-join', 'retaining-copy', 'retaining-wall-stats', 'retaining-new-wall', 'retaining-pick-side', 'retaining-side', 'retaining-height', 'retaining-exact-details', 'retaining-levels', 'retaining-bench', 'retaining-section', 'retaining-engineer-flag', 'retaining-list-named', 'retaining-height-tags', 'retaining-wall-consequence', 'retaining-offer-settings'] },
   ],
   'design/interior': [
     { id: 'furniture', label: 'Furniture', icon: 'furniture', at: 'design/interior/furniture', keywords: ['bed', 'sofa', 'table', 'kitchen', 'catalogue', 'fitout', 'find furniture', 'search furniture', 'drag and drop', 'custom box', 'pantry', 'linen cupboard', 'water tank', 'rainwater tank', 'swimming pool', 'corner sofa', 'in-ground pool', 'above-ground pool', 'pool excavation', 'tank pad', 'bury tank', 'furniture', 'kitchen run', 'island bench', 'breakfast bar', 'vanity', 'double vanity', 'shower screen', 'freestanding bath', 'laundry tub', 'slimline tank', 'hot water', 'heat pump', 'hot water system', 'air conditioner', 'split system', 'aircon', 'outdoor unit', 'alfresco', 'pergola', 'patio roof', 'verandah'], features: ['furniture-catalog', 'place-furniture', 'drag-furniture', 'furniture-turn', 'furniture-wall-distances', 'furniture-search', 'furniture-drag-from-list', 'furniture-custom-box', 'furniture-list', 'add-furniture-room', 'furniture-outdoor-fixtures', 'furniture-sits-in-ground', 'furniture-library-kitchen', 'furniture-library-bathroom', 'furniture-library-services', 'furniture-library-outdoor'] },
     { id: 'finishes', label: 'Finishes', icon: 'swatch', at: 'design/interior/finishes', keywords: ['finish', 'finishes', 'material', 'materials', 'texture', 'colour', 'color', 'paint', 'cladding', 'brick', 'render', 'rendered', 'weatherboard', 'roof colour', 'metal roof', 'roof sheeting', 'roof tiles', 'wall colour', 'inside colour', 'floor finish', 'timber floor', 'tiles', 'carpet', 'concrete floor', 'look', 'appearance', 'lower part', 'base course', 'brick base', 'two finishes', 'per wall finish', 'finishes'], features: ['finishes-walls', 'finishes-roof', 'finishes-inside', 'finishes-floors', 'finishes-3d-button', 'finishes-lower-walls', 'finishes-own-walls'] },
   ],
+  'review/costs': [
+    { id: 'estimate', label: 'Estimate', icon: 'costs', at: 'review/costs/estimate', keywords: ['cost', 'estimate', 'budget', 'total', 'per m2', 'square metre', 'owner-builder', 'builder', 'labour', 'contingency', 'csv', 'spreadsheet', 'range', 'finish', 'guide', 'basic', 'high end', 'incomplete', 'margin', 'subtotal', 'DA fee', 'council fees', 'long service levy', 'section 7.12', 'contributions', 'preliminaries', 'all in', 'house only', 'cross-check', 'custom built', 'not in the quantities', 'floor not a budget', 'no bathroom', 'no kitchen', 'change rates', 'edit rate', 'what it’s made of', 'bill of materials', 'materials list', 'bricks', 'how many bricks'], features: COSTS_ESTIMATE },
+    { id: 'quotes', label: 'Quotes', icon: 'pencil', at: 'review/costs/quotes', keywords: ['quote', 'quotes', 'tradie', 'trades', 'price', 'compare', 'tender', 'add a quote', 'group quote'], features: COSTS_QUOTES },
+  ],
+  // The folds at the foot of Share › 3D print, by the names they had under Share › More.
+  'share/3d-print': [
+    { id: 'fine-tuning', label: '3D print fine tuning', icon: 'gear', at: 'share/3d-print/fine-tuning', keywords: ['fine tuning', 'thinnest wall', 'clearance', 'gap', 'key depth', 'base', 'nozzle', 'line width', 'settings'], features: ['print-fine-tuning', 'print-min-feature', 'print-clearance', 'print-key-depth', 'print-base'] },
+    { id: 'print-instructions', label: 'How to print the parts', icon: 'print3d', at: 'share/3d-print/print-instructions', keywords: ['instructions', 'supports', 'assemble', 'slicer'], features: ['print-instructions'] },
+  ],
 }
 
-/** The part of a combined tab a feature is in, as a fold id the tab opens at; undefined elsewhere. */
+/**
+ * Folds in a tab's panel that ⌘K names for themselves, by `area/tab`: each is found by its own words
+ * and opens its fold (its id is in TAB_FOLDS). Their features are the tab's features, as a part's are.
+ */
+export const TAB_FOLD_ENTRIES: Record<string, readonly Entry[]> = {
+  'review/costs': [
+    { id: 'materials', label: 'Materials', icon: 'layers', at: 'review/costs/materials', keywords: ['frame', 'timber', 'steel', 'cladding', 'brick veneer', 'weatherboard', 'fibre cement', 'double brick', 'masonry', 'Colorbond', 'tile', 'terracotta', 'double glazed', 'finish', 'specification', 'materials'], features: COSTS_MATERIALS },
+    { id: 'cost-rates', label: 'Rates', icon: 'sliders', at: 'review/costs/cost-rates', keywords: ['rate', 'rates', 'price per m2', 'starting rate', 'reset', 'contingency', 'margin', 'allowance', 'fees', 'changed', 'show only changed', 'prices', 'starting price', 'brick price', 'labour price'], features: COSTS_RATES },
+    { id: 'cost-about', label: 'About the estimate', icon: 'list', at: 'review/costs/cost-about', keywords: ['sources', 'how it works', 'GST', 'owner-builder permit', 'Fair Trading', 'not included'], features: COSTS_ABOUT },
+  ],
+}
+
+/** The part of a combined tab a feature is in (or the fold, for one ⌘K names), as a fold id the tab opens at; undefined elsewhere. */
 export function partOfFeature(featureId: string): string | undefined {
-  for (const parts of Object.values(TAB_PARTS)) for (const p of parts) if (p.features.includes(featureId)) return p.id
+  // A fold is the closer place, so it is looked for first.
+  for (const group of [TAB_FOLD_ENTRIES, TAB_PARTS]) for (const parts of Object.values(group)) for (const p of parts) if (p.features.includes(featureId)) return p.id
   return undefined
 }
 
@@ -188,7 +238,7 @@ export const AREAS: Area[] = [
     keywords: ['block', 'survey', 'land', 'terrain', 'lot'],
     features: [],
     // Site opens on its plan: the 3D view is built only when it's asked for (the 2D/3D switch,
-    // the 3D and Sun tabs, a camera view), as it is the slowest thing the app draws.
+    // the Sun tab, a camera view), as it is the slowest thing the app draws.
     view: 'plan',
     rail: false,
     // Site opens on the block's facts (and the street side) rather than the 3D view's settings.
@@ -205,7 +255,7 @@ export const AREAS: Area[] = [
       },
       {
         id: 'features',
-        label: 'Features',
+        label: 'Existing features',
         icon: 'pin',
         // Drawings are lined up and features traced on the plan.
         view: 'plan',
@@ -233,6 +283,8 @@ export const AREAS: Area[] = [
           'line up',
           'trace',
           'council',
+          // Its name before it said existing.
+          'features',
         ],
         features: [
           'site-to-check',
@@ -295,43 +347,6 @@ export const AREAS: Area[] = [
         features: ['map-find-lot', 'map-pick-lot', 'map-fit-survey', 'map-state-ground', 'map-nudge', 'map-aerial-plan', 'map-planning-layers', 'map-checks', 'map-include-file', 'map-remove', 'map-on-canvas', 'map-trouble', 'map-move-keys'],
       },
       {
-        id: '3d',
-        label: '3D',
-        icon: 'cube',
-        view: '3d',
-        subtitle: 'What the 3D view shows.',
-        keywords: ['view', 'show', 'hide', 'contours', 'spot levels', 'model', 'camera', 'orbit', 'solid', 'present', 'full screen', 'quality'],
-        features: [
-          'show-contours-3d',
-          'show-spot-levels-3d',
-          'show-reference-points-3d',
-          'show-solid-block-3d',
-          'show-house-3d',
-          'show-roof-3d',
-          'show-furniture-3d',
-          'show-cut-fill-3d',
-          'reset-camera-3d',
-          'street-side-3d',
-          'orbit-3d',
-          'house-model-3d',
-          'furniture-3d',
-          'opening-kinds-3d',
-          'terrain-elevation-colours',
-          'survey-markers-3d',
-          'walk-through-3d',
-          'photo-view-3d',
-          'photo-view-line-up',
-          'photo-view-point-pairs',
-          'photo-view-show-over',
-          'photo-view-sun',
-          'photo-view-picture',
-          'photo-view-in-file',
-          'present-3d',
-          'look-quality-3d',
-          'look-sky-shadows-3d',
-        ],
-      },
-      {
         id: 'sun',
         label: 'Sun',
         icon: 'sun',
@@ -366,33 +381,23 @@ export const AREAS: Area[] = [
     more: {
       label: 'More',
       icon: 'sliders',
-      subtitle: 'Survey layers and other settings you rarely need.',
+      // Mostly the survey file; the two view settings after it (SITE-5).
+      subtitle: 'The survey file: its layers, any warnings, replacing it. Then two view settings.',
       items: [
         {
           id: 'survey-layers',
           label: 'Survey layers',
           icon: 'layers',
+          group: 'Survey file',
           keywords: ['DXF', 'layer', 'roles', 'contours', 'boundary', 'mapping', 'trees', 'easements', 'fences', 'check the layers', 'what was found', 'read back', 'import summary', 'spot levels'],
           features: ['survey-layer-summary', 'survey-layer-role', 'site-feature-layer-roles', 'survey-read-back', 'contours-from-levels'],
         },
-        {
-          id: 'exaggeration',
-          label: 'Vertical exaggeration',
-          icon: 'sliders',
-          keywords: ['stretch', 'height', 'scale', 'steeper'],
-          features: ['vertical-exaggeration'],
-        },
-        {
-          id: 'bearing',
-          label: 'Top of view bearing',
-          icon: 'north',
-          keywords: ['north', 'orientation', 'rotate view', 'compass', 'bearing'],
-          features: ['top-of-view-bearing'],
-        },
+        // Listed only when the import gave warnings (MorePanel).
         {
           id: 'survey-warnings',
           label: 'Survey import warnings',
           icon: 'warn',
+          group: 'Survey file',
           keywords: ['problems', 'import', 'DXF'],
           features: ['survey-warnings'],
         },
@@ -400,6 +405,7 @@ export const AREAS: Area[] = [
           id: 'site-replace',
           label: 'Replace survey',
           icon: 'file',
+          group: 'Survey file',
           keywords: ['new survey', 'DXF', 'import', 'add survey', 'survey arrived', 'put back', 'earlier survey', 'line up'],
           features: ['replace-survey', 'replace-survey-keep', 'review-replace-survey', 'add-survey-later', 'previous-survey-kept', 'replace-survey-top-undo'],
           action: 'replace-survey',
@@ -410,8 +416,26 @@ export const AREAS: Area[] = [
           id: 'origin',
           label: 'Easting and northing of plan origin',
           icon: 'target',
+          group: 'Survey file',
           keywords: ['coordinates', 'position', 'E', 'N', 'MGA', 'survey coordinates', 'plan origin'],
           features: ['placement-easting', 'placement-northing'],
+        },
+        {
+          id: 'exaggeration',
+          label: 'Vertical exaggeration',
+          icon: 'sliders',
+          group: 'View settings',
+          keywords: ['stretch', 'height', 'scale', 'steeper', 'heights'],
+          features: ['vertical-exaggeration'],
+        },
+        // Was "Top of view bearing" (SITE-6): the old words still find it.
+        {
+          id: 'bearing',
+          label: 'Which way is up',
+          icon: 'north',
+          group: 'View settings',
+          keywords: ['north', 'orientation', 'rotate view', 'compass', 'bearing', 'top of view', 'top of view bearing'],
+          features: ['top-of-view-bearing'],
         },
       ],
     },
@@ -509,8 +533,13 @@ export const AREAS: Area[] = [
           'floor RL',
           'step',
           'ceiling lines up',
+          'under the floor',
+          'depth dug under a slab',
+          'slab depth',
+          'gap under the floor',
+          'level area past slab edges',
         ],
-        features: ['level-switch', 'level-name', 'level-elevation', 'level-ceiling-height', 'add-level-above', 'add-level-below', 'add-level-beside', 'delete-level', 'floor-type-level', 'level-ceiling-lines-up', 'level-height-warnings', 'piers-cut-warning'],
+        features: ['level-switch', 'level-name', 'level-elevation', 'level-ceiling-height', 'add-level-above', 'add-level-below', 'add-level-beside', 'delete-level', 'floor-type-level', 'level-ceiling-lines-up', 'level-height-warnings', 'piers-cut-warning', 'floor-framing-show', 'earthworks-under-floor', 'earthworks-slab-bed', 'earthworks-subfloor-gap', 'earthworks-margin'],
       },
       {
         // Earthworks folded into Design (R1): Place, the levelling (was Earthworks' Ground tab) and the
@@ -522,7 +551,7 @@ export const AREAS: Area[] = [
         subtitle: 'Where the house sits, the cut and fill, and the walls that hold the ground.',
         shows: ['ffl', 'cut-fill', 'warnings', 'retaining'],
         keywords: ['earthworks', 'ground', 'site works', 'cut and fill', 'dig', 'excavation', 'retaining', 'where the house sits', 'best spot'],
-        features: ['best-spot-search', 'best-spot-use', 'best-spot-heat-map', 'earthworks-tool-rail', 'ground-floor-level', 'ground-under-house', 'boundary-distance-fields', 'boundary-over', 'placement-rotation', 'centre-on-block', 'square-to-boundary', 'floor-at-ground-level', 'tool-move', 'move-house-drag', 'move-clearances', 'place-levels-ground', 'place-pick-contour', 'first-floor-at-ground', 'place-floor-result', 'house-turn-handle', 'balance-cut-fill', 'earthworks-cut-batter', 'earthworks-fill-batter', 'earthworks-volumes', 'earthworks-boundary-warning', 'dem-results-flag', 'grade-brush', 'grade-level-pick', 'grade-areas', 'grade-wall-suggestions', 'balance-keep-net', 'implied-retaining-walls', 'edge-choice', 'cut-fill-works-tint', 'cut-fill-folds', 'earthworks-things', 'earthworks-margin', 'earthworks-slab-bed', 'earthworks-subfloor-gap', 'earthworks-verdict-cost', 'earthworks-under-floor', 'earthworks-pools-tanks', 'slab-dish-warning', 'landscape-volumes', 'retaining-walls-total', 'walls-one-list', 'walls-add-by-typing', 'retaining-add-all', 'retaining-join', 'retaining-copy', 'retaining-wall-stats', 'retaining-new-wall', 'retaining-pick-side', 'retaining-side', 'retaining-height', 'retaining-exact-details', 'retaining-levels', 'retaining-bench', 'retaining-section', 'retaining-engineer-flag', 'retaining-list-named', 'retaining-height-tags', 'retaining-wall-consequence', 'retaining-offer-settings', 'move-house-takes-outdoor'],
+        features: ['best-spot-search', 'best-spot-use', 'best-spot-heat-map', 'earthworks-tool-rail', 'ground-floor-level', 'ground-under-house', 'boundary-distance-fields', 'boundary-over', 'placement-rotation', 'centre-on-block', 'square-to-boundary', 'floor-at-ground-level', 'tool-move', 'move-house-drag', 'move-clearances', 'place-levels-ground', 'place-pick-contour', 'first-floor-at-ground', 'place-floor-result', 'house-turn-handle', 'balance-cut-fill', 'earthworks-cut-batter', 'earthworks-fill-batter', 'earthworks-volumes', 'earthworks-boundary-warning', 'dem-results-flag', 'grade-brush', 'grade-level-pick', 'grade-areas', 'grade-wall-suggestions', 'balance-keep-net', 'implied-retaining-walls', 'edge-choice', 'cut-fill-works-tint', 'cut-fill-folds', 'earthworks-things', 'earthworks-verdict-cost', 'earthworks-pools-tanks', 'slab-dish-warning', 'landscape-volumes', 'retaining-walls-total', 'walls-one-list', 'walls-add-by-typing', 'retaining-add-all', 'retaining-join', 'retaining-copy', 'retaining-wall-stats', 'retaining-new-wall', 'retaining-pick-side', 'retaining-side', 'retaining-height', 'retaining-exact-details', 'retaining-levels', 'retaining-bench', 'retaining-section', 'retaining-engineer-flag', 'retaining-list-named', 'retaining-height-tags', 'retaining-wall-consequence', 'retaining-offer-settings', 'move-house-takes-outdoor'],
       },
       {
         id: 'driveway',
@@ -656,7 +685,7 @@ export const AREAS: Area[] = [
       },
       {
         id: 'options',
-        label: 'Options',
+        label: 'Versions',
         icon: 'layers',
         subtitle: 'Named versions of the design on the same survey, side by side.',
         keywords: ['option', 'options', 'version', 'variant', 'compare', 'alternative', 'scenario', 'slab vs piers', 'copy', 'duplicate design', 'try something', 'split level', 'what if', 'side by side', 'differences only', 'building height', 'storeys', 'levels'],
@@ -669,60 +698,8 @@ export const AREAS: Area[] = [
       subtitle: 'The house plan’s own file and tools you rarely need.',
       items: [
         {
-          // First, where a first-time user sees it: tracing lives with Site › Features › Drawings (CB-27).
-          id: 'trace-plan',
-          label: 'Trace a plan picture',
-          icon: 'layers',
-          keywords: ['trace', 'trace a plan', 'tracing', 'background', 'background image', 'blueprint', 'underlay', 'floor plan picture', 'photo of a plan', 'scan', 'pdf plan', 'existing plan'],
-          features: ['design-trace-plan'],
-        },
-        {
-          id: 'plan-file',
-          label: 'House plan file',
-          icon: 'file',
-          keywords: ['export', 'import', 'import plan', 'replace plan', 'new plan', 'json', 'save', 'backup'],
-          features: ['plan-autosave', 'plan-import', 'review-import-plan'],
-        },
-        {
-          id: 'wall-preset',
-          label: 'Wall presets',
-          icon: 'wall',
-          keywords: ['custom', 'brick', 'stud', 'veneer', 'masonry', 'thickness'],
-          features: ['new-wall-preset'],
-        },
-        {
-          id: 'keyboard-shortcuts',
-          label: 'Keyboard shortcuts',
-          icon: 'list',
-          keywords: ['keys', 'shortcuts', 'hotkeys', 'cheat sheet', 'help', 'nudge', 'arrow keys', 'copy', 'paste', 'duplicate', 'select all', 'fit', 'single key', 'turn off shortcuts', 'speech input'],
-          features: ['keyboard-shortcuts-overlay', 'single-key-shortcuts'],
-          action: 'keyboard-help',
-          run: 'now',
-          shortcut: '?',
-        },
-        {
-          id: 'speed',
-          label: 'Speed',
-          icon: 'sliders',
-          keywords: ['speed', 'slow', 'lag', 'laggy', 'performance', 'fast', 'faster', 'live', 'live numbers', 'live calculations', 'pause numbers', 'update numbers', 'numbers paused', 'calculations', 'stutter', 'jerky', 'frame rate', 'readout', 'speed report'],
-          features: ['live-calculations', 'speed-readout'],
-        },
-        {
-          id: 'stair-defaults',
-          label: 'L- and U-shaped stairs',
-          icon: 'stair',
-          keywords: ['landing', 'stairs', 'turn', 'quarter', 'half'],
-          features: ['new-stair-shape', 'new-stair-turn'],
-        },
-        {
-          id: 'flip-plan',
-          label: 'Flip the plan',
-          icon: 'rotate',
-          keywords: ['mirror', 'flip', 'mirror image', 'reverse plan', 'handed', 'left to right', 'swap sides', 'garage on the other side', 'flip house'],
-          features: ['flip-plan'],
-        },
-        {
           // Made-up starter plans to put on the block (src/starters).
+          heading: 'Start a plan',
           id: 'starter-houses',
           label: 'Start from a house',
           icon: 'plan',
@@ -738,19 +715,43 @@ export const AREAS: Area[] = [
           features: ['fit-builders-plan', 'fit-plan-outline', 'fit-plan-flip-turn', 'fit-plan-best-spot', 'fit-plan-siting-report'],
         },
         {
+          // Tracing itself lives with Site › Existing features › Drawings (CB-27); this row points there.
+          id: 'trace-plan',
+          label: 'Trace a plan picture',
+          icon: 'layers',
+          keywords: ['trace', 'trace a plan', 'tracing', 'background', 'background image', 'blueprint', 'underlay', 'floor plan picture', 'photo of a plan', 'scan', 'pdf plan', 'existing plan'],
+          features: ['design-trace-plan'],
+        },
+        {
+          id: 'plan-file',
+          label: 'House plan file',
+          icon: 'file',
+          keywords: ['export', 'import', 'import plan', 'replace plan', 'new plan', 'json', 'save', 'backup'],
+          features: ['plan-autosave', 'plan-import', 'review-import-plan'],
+        },
+        {
           // Was its own tab (R1): the list view of the rooms; the plan and its inspector edit them.
+          heading: 'Lists',
           id: 'rooms',
-          label: 'Rooms & areas',
+          label: 'Room sizes & floor area',
           icon: 'list',
-          keywords: ['schedule', 'm2', 'square metres', 'floor area', 'size', 'outdoor', 'deck', 'patio', 'find a room', 'zoom to room'],
+          keywords: ['rooms & areas', 'room sizes', 'schedule', 'm2', 'square metres', 'floor area', 'size', 'outdoor', 'deck', 'patio', 'find a room', 'zoom to room'],
           features: ['room-area-schedule', 'gross-floor-area', 'outdoor-area-sizes'],
         },
         {
           id: 'walls',
-          label: 'Walls & doors',
+          label: 'Walls, doors, windows & stairs',
           icon: 'wall',
-          keywords: ['wall list', 'door list', 'window list', 'stairs list', 'schedule', 'keyboard', 'without a mouse', 'no mouse', 'type a length', 'add wall', 'add door', 'add window', 'accessible', 'screen reader', 'pick a wall', 'find a door'],
+          keywords: ['walls & doors', 'wall list', 'door list', 'window list', 'stairs list', 'schedule', 'keyboard', 'without a mouse', 'no mouse', 'type a length', 'add wall', 'add door', 'add window', 'accessible', 'screen reader', 'pick a wall', 'find a door'],
           features: ['wall-list', 'opening-list', 'stair-list', 'add-wall-typed', 'add-opening-typed'],
+        },
+          {
+          heading: 'Tools',
+          id: 'flip-plan',
+          label: 'Flip the plan',
+          icon: 'rotate',
+          keywords: ['mirror', 'flip', 'mirror image', 'reverse plan', 'handed', 'left to right', 'swap sides', 'garage on the other side', 'flip house'],
+          features: ['flip-plan'],
         },
       ],
     },
@@ -773,36 +774,19 @@ export const AREAS: Area[] = [
         icon: 'check',
         subtitle: 'The design against the planning rules, as you draw.',
         shows: ['checks'],
-        keywords: ['compliance', 'CDC', 'DA', 'Housing Code', 'LEP', 'DCP', 'setback', 'height limit', 'floor space ratio', 'landscaped', 'site coverage', 'council', 'rules', 'tree protection', 'TPZ', 'battle-axe', 'Wollongong', 'council switch', 'lga', 'local government area', 'NSW only', 'Shellharbour', 'Kiama', 'Blue Mountains', 'Central Coast', 'Lake Macquarie', 'my council', 'outside the lot', 'over the boundary', 'not drawn yet', 'zone', 'heritage', 'flood', 'bushfire', 'overshadowing', 'solar access', 'driveway crossing', 'kerb', 'scrape', 'B85', 'B99', 'to fix', 'to confirm', 'verdict', 'approval route', 'pins', 'show on plan', 'go to fix', 'remove tree', 'plan to remove', 'wall spacing', 'walls 2 m apart', 'CDC vs DA', 'minimum lot size', 'subdivision', 'dual occupancy', 'prohibited zone'],
+        keywords: ['compliance', 'CDC', 'DA', 'Housing Code', 'LEP', 'DCP', 'setback', 'height limit', 'floor space ratio', 'landscaped', 'site coverage', 'council', 'rules', 'tree protection', 'TPZ', 'battle-axe', 'Wollongong', 'council switch', 'lga', 'local government area', 'NSW only', 'Shellharbour', 'Kiama', 'Blue Mountains', 'Central Coast', 'Lake Macquarie', 'my council', 'outside the lot', 'over the boundary', 'not drawn yet', 'zone', 'heritage', 'flood', 'bushfire', 'overshadowing', 'solar access', 'driveway crossing', 'kerb', 'scrape', 'B85', 'B99', 'to fix', 'to confirm', 'verdict', 'approval route', 'pins', 'show on plan', 'go to fix', 'remove tree', 'plan to remove', 'wall spacing', 'walls 2 m apart', 'CDC vs DA', 'minimum lot size', 'subdivision', 'dual occupancy', 'prohibited zone', 'warnings', 'problems', 'what’s wrong'],
         features: ['compliance-checks', 'checks-pathway', 'council-switches', 'checks-sources', 'lot-facts', 'tree-protection-checks', 'mark-tree-removal', 'checks-not-drawn-yet', 'checks-lot-inside', 'checks-cdc-land', 'sun-checks', 'checks-plan-pins', 'checks-go-to-fix', 'check-go-to-fix-picks', 'checks-route-differences', 'checks-wall-spacing', 'checks-lep-controls'],
       },
       {
-        id: 'estimate',
-        label: 'Estimate',
+        // Estimate, Quotes, Rates and About the estimate in one tab (TAB_PARTS and TAB_FOLDS above); the Materials tab went into Estimate's Materials fold.
+        id: 'costs',
+        label: 'Costs',
         icon: 'costs',
         report: true,
-        subtitle: 'What the design would cost to build, from its own quantities.',
+        subtitle: 'What the design would cost to build, and the prices people have given you.',
         shows: ['cost'],
-        keywords: ['cost', 'estimate', 'budget', 'total', 'per m2', 'square metre', 'owner-builder', 'builder', 'labour', 'contingency', 'csv', 'spreadsheet', 'range', 'finish', 'guide', 'basic', 'high end', 'incomplete', 'margin', 'subtotal', 'DA fee', 'council fees', 'long service levy', 'section 7.12', 'contributions', 'preliminaries', 'all in', 'house only', 'cross-check', 'custom built', 'not in the quantities', 'floor not a budget', 'no bathroom', 'no kitchen', 'change rates', 'edit rate', 'what it’s made of', 'bill of materials', 'materials list', 'bricks', 'how many bricks'],
-        features: ['cost-incomplete', 'cost-estimate', 'cost-line-source', 'cost-range', 'cost-finish-guide', 'cost-bridge', 'cost-who-builds', 'cost-owner-builder-split', 'cost-quote-add', 'cost-plan-highlight', 'cost-csv', 'cost-summary', 'cost-gov-fees', 'cost-materials-fold', 'cost-masonry-walls', 'cost-rate-links', 'cost-implied-walls-said', 'cost-buildup', 'cost-own-rate'],
-      },
-      {
-        id: 'materials',
-        label: 'Materials',
-        icon: 'layers',
-        report: true,
-        subtitle: 'What it’s built from, and what each choice adds or saves.',
-        keywords: ['frame', 'timber', 'steel', 'cladding', 'brick veneer', 'weatherboard', 'fibre cement', 'double brick', 'masonry', 'Colorbond', 'tile', 'terracotta', 'double glazed', 'finish', 'specification'],
-        features: ['cost-materials', 'cost-floor-linked'],
-      },
-      {
-        id: 'quotes',
-        label: 'Quotes',
-        icon: 'pencil',
-        report: true,
-        subtitle: 'Prices people have given you; each replaces its line’s estimate.',
-        keywords: ['quote', 'tradie', 'trades', 'price', 'compare', 'tender', 'add a quote', 'group quote'],
-        features: ['cost-quotes-list', 'cost-quote-group'],
+        keywords: ['cost', 'estimate', 'budget', 'total', 'per m2', 'square metre', 'owner-builder', 'builder', 'labour', 'contingency', 'csv', 'spreadsheet', 'range', 'finish', 'guide', 'basic', 'high end', 'incomplete', 'margin', 'subtotal', 'DA fee', 'council fees', 'long service levy', 'section 7.12', 'contributions', 'preliminaries', 'all in', 'house only', 'cross-check', 'custom built', 'not in the quantities', 'floor not a budget', 'no bathroom', 'no kitchen', 'change rates', 'edit rate', 'what it’s made of', 'bill of materials', 'materials list', 'bricks', 'how many bricks', 'costs', 'how much', 'money', 'materials', 'quotes', 'quote', 'rates'],
+        features: [...COSTS_ESTIMATE, ...COSTS_MATERIALS, ...COSTS_RATES, ...COSTS_ABOUT, ...COSTS_QUOTES],
       },
       {
         id: 'basix',
@@ -824,22 +808,9 @@ export const AREAS: Area[] = [
     more: {
       label: 'More',
       icon: 'sliders',
-      subtitle: 'Rates, allowances and where the figures come from.',
+      subtitle: '',
+      // Rates and About the estimate are folds at the foot of Costs › Estimate now.
       items: [
-        {
-          id: 'cost-rates',
-          label: 'Rates',
-          icon: 'sliders',
-          keywords: ['rate', 'price per m2', 'starting rate', 'reset', 'contingency', 'margin', 'allowance', 'fees', 'changed', 'show only changed', 'prices', 'starting price', 'brick price', 'labour price'],
-          features: ['cost-rates', 'cost-reset-rate', 'cost-allowances', 'cost-rates-changed', 'cost-prices'],
-        },
-        {
-          id: 'cost-about',
-          label: 'About the estimate',
-          icon: 'list',
-          keywords: ['sources', 'how it works', 'GST', 'owner-builder permit', 'Fair Trading', 'not included'],
-          features: ['cost-sources', 'cost-owner-builder-rules'],
-        },
       ],
     },
   },
@@ -857,7 +828,7 @@ export const AREAS: Area[] = [
         id: 'plans',
         label: 'Plans (PDF)',
         icon: 'file',
-        subtitle: 'A plan set for the builder or council. The DA pack is the next tab.',
+        subtitle: 'Plans for your builder, with the pages you pick. For council, the DA pack is the next tab.',
         keywords: [
           'pdf',
           'print',
@@ -902,7 +873,7 @@ export const AREAS: Area[] = [
         id: 'da-pack',
         label: 'DA pack',
         icon: 'file',
-        subtitle: 'A concept pack to start a development application with.',
+        subtitle: 'A pack for council, to start a development application with.',
         keywords: ['DA', 'DA pack', 'development application', 'lodgement', 'lodge', 'title block', 'revision', 'cover sheet', 'checklist', 'town planner', 'SEE', 'statement of environmental effects', 'planning controls'],
         features: ['da-pack-pdf', 'da-pack-title-block', 'da-pack-checklist', 'da-pack-revision', 'da-pack-details', 'da-pack-checks'],
       },
@@ -910,17 +881,18 @@ export const AREAS: Area[] = [
         id: 'export',
         label: 'Export',
         icon: 'download',
-        subtitle: 'A DXF for your surveyor, pictures, a door and window list, and the 3D model.',
+        subtitle: 'The door and window schedule, a DXF for your surveyor, the 3D model and pictures.',
         keywords: ['dxf', 'cad', 'autocad', 'export', 'png', 'image', 'screenshot', 'picture', 'schedule', 'doors', 'windows', 'door and window schedule', 'csv', 'spreadsheet', 'surveyor', 'engineer', '3d model', 'model export', 'obj', 'gltf', 'glb'],
         features: ['download-dxf', 'download-plan-png', 'download-3d-png', 'door-window-schedule', 'download-schedule-csv', 'download-3d-model-glb', 'download-3d-model-obj', 'model-export-ground', 'model-export-furniture'],
       },
       {
         id: 'send',
-        label: 'Send',
+        // Was "Send" (SHARE-10): the comments people send back are listed here too.
+        label: 'Send and comments',
         icon: 'send',
         subtitle: 'A view-only link, or one file with the survey and the plan.',
-        offlineSubtitle: 'One file with the survey and the plan.',
-        keywords: ['share', 'project file', 'email', 'builder', 'architect', 'link', 'view-only link', 'share link', 'read only', 'show people', 'family', 'turn off link', 'revoke', 'expire', 'expiry', 'extend link', 'how long', 'comment', 'comments', 'feedback', 'notes from', 'review', 'markup', 'resolve'],
+        offlineSubtitle: 'One file with the survey and the plan. View-only links need the online version.',
+        keywords: ['send', 'share', 'project file', 'email', 'builder', 'architect', 'link', 'view-only link', 'share link', 'read only', 'show people', 'family', 'turn off link', 'revoke', 'expire', 'expiry', 'extend link', 'how long', 'comment', 'comments', 'feedback', 'notes from', 'review', 'markup', 'resolve'],
         features: [
           'share-link-make',
           'share-link-length',
@@ -935,7 +907,6 @@ export const AREAS: Area[] = [
           'share-link-comments-list',
           'share-link-comments-badge',
           'download-project-file',
-          'open-project-file',
           'site-features-project-file',
           'cost-project-file',
         ],
@@ -971,30 +942,17 @@ export const AREAS: Area[] = [
           'print-assembled-apart',
           'print-colour-key',
           'print-readout',
+          'print-fine-tuning',
+          'print-min-feature',
+          'print-clearance',
+          'print-key-depth',
+          'print-base',
+          'print-instructions',
         ],
       },
     ],
-    more: {
-      label: 'More',
-      icon: 'sliders',
-      subtitle: 'Print settings you rarely need.',
-      items: [
-        {
-          id: 'fine-tuning',
-          label: '3D print fine tuning',
-          icon: 'gear',
-          keywords: ['thinnest wall', 'clearance', 'gap', 'key depth', 'base'],
-          features: ['print-fine-tuning', 'print-min-feature', 'print-clearance', 'print-key-depth', 'print-base'],
-        },
-        {
-          id: 'print-instructions',
-          label: 'How to print the parts',
-          icon: 'print3d',
-          keywords: ['instructions', 'supports', 'assemble', 'slicer'],
-          features: ['print-instructions'],
-        },
-      ],
-    },
+    // Share has no More (SHARE-9): its two print items are folds at the foot of the 3D print tab.
+    more: { label: 'More', icon: 'sliders', subtitle: '', items: [] },
   },
 ]
 
@@ -1004,7 +962,7 @@ export const AREAS: Area[] = [
 /** Feature ids for each tool on the rail, with its options for new items. */
 const TOOL_FEATURES: Partial<Record<Tool, string[]>> = {
   select: ['tool-select'],
-  wall: ['tool-wall', 'new-wall-thickness', 'new-wall-kind', 'new-tool-settings-kept'],
+  wall: ['tool-wall', 'new-wall-thickness', 'new-wall-kind', 'new-tool-settings-kept', 'new-wall-preset'],
   retaining: ['tool-retaining', 'new-retaining-type', 'tool-card-compact'],
   door: ['tool-door', 'new-opening-width', 'new-opening-height', 'new-opening-kind'],
   window: ['tool-window', 'new-window-sill'],
@@ -1013,7 +971,7 @@ const TOOL_FEATURES: Partial<Record<Tool, string[]>> = {
   room: ['tool-room', 'new-room-type'],
   area: ['tool-area', 'new-area-kind'],
   roof: ['tool-roof', 'new-roof-mode'],
-  stair: ['tool-stair', 'new-stair-width'],
+  stair: ['tool-stair', 'new-stair-width', 'new-stair-shape', 'new-stair-turn'],
   furniture: ['tool-furniture', 'furniture-touch-drag'],
   measure: ['tool-measure', 'measure-keep', 'measure-chain', 'phone-view-measure'],
   note: ['tool-note', 'note-edit-delete'],
@@ -1026,24 +984,24 @@ const TOOL_FEATURES: Partial<Record<Tool, string[]>> = {
 
 const TOOL_WORDS: Partial<Record<Tool, string[]>> = {
   select: ['pointer', 'pick', 'choose'],
-  wall: ['draw walls', 'thickness', 'external', 'internal'],
-  retaining: ['retaining wall', 'hold back', 'sleepers', 'block wall', 'earth'],
-  door: ['entry', 'swing', 'sliding door', 'bifold', 'french doors', 'double door', 'glass door', 'glazed door'],
+  wall: ['draw walls', 'thickness', 'external', 'internal', 'wall presets', 'wall preset', 'custom', 'brick', 'stud', 'veneer', 'masonry'],
+  retaining: ['retaining wall', 'hold back', 'sleepers', 'block wall', 'earth', 'yard', 'landscaping'],
+  door: ['entry', 'swing', 'sliding door', 'bifold', 'french doors', 'double door', 'glass door', 'glazed door', 'pocket door', 'pocket', 'cavity slider', 'cavity sliding door', 'stacker', 'hinged door'],
   window: ['glazing', 'sill', 'awning', 'sliding window', 'double-hung', 'fixed'],
-  opening: ['gap', 'archway', 'no door', 'carport', 'doorway'],
+  opening: ['opening', 'wall opening', 'gap', 'archway', 'no door', 'carport', 'doorway'],
   garage: ['garage door', 'roller door', 'panel lift', 'sectional door', 'tilt door', 'overhead door', 'car', 'garage'],
   room: ['name a room', 'label', 'room type', 'bedroom', 'bathroom', 'kitchen', 'laundry', 'ensuite'],
-  area: ['slab', 'driveway', 'deck', 'garden', 'patio', 'outdoor'],
-  roof: ['pitch', 'hip', 'gable', 'roof this building', 'draw roof outline', 'outline'],
-  stair: ['stairs', 'steps', 'risers'],
+  area: ['slab', 'driveway', 'deck', 'garden', 'patio', 'outdoor', 'lawn', 'yard', 'landscaping'],
+  roof: ['pitch', 'hip', 'gable', 'roof one building', 'draw a roof outline', 'roof this building', 'draw roof outline', 'roof the house', 'roof the whole house', 'outline'],
+  stair: ['stairs', 'steps', 'risers', 'L- and U-shaped stairs', 'L-shaped stair', 'U-shaped stair', 'landing', 'turn', 'quarter', 'half', 'stair shape'],
   furniture: ['bed', 'sofa', 'table'],
   measure: ['measure', 'ruler', 'distance', 'slope', 'height', 'fall', 'how far', 'length'],
   note: ['note', 'label', 'text', 'comment', 'annotate'],
   sketch: ['sketch', 'construction line', 'guide', 'guide line', 'arc', 'curve', 'circle', 'setout', 'kept measurement', 'dimension', 'clear sketch'],
-  path: ['path', 'paving', 'pavers', 'walkway', 'footpath', 'gravel', 'stepping stones', 'landscaping'],
-  steps: ['outdoor steps', 'garden steps', 'landscape steps', 'risers', 'going', 'landing'],
-  bed: ['garden bed', 'raised bed', 'planter', 'sleepers', 'soil', 'landscaping'],
-  fence: ['fence', 'boundary fence', 'colorbond', 'paling', 'pool fence', 'pool barrier', 'dividing fence'],
+  path: ['path', 'paving', 'pavers', 'walkway', 'footpath', 'gravel', 'stepping stones', 'landscaping', 'yard'],
+  steps: ['outdoor steps', 'garden steps', 'landscape steps', 'risers', 'going', 'landing', 'landscaping', 'yard'],
+  bed: ['garden bed', 'raised bed', 'planter', 'sleepers', 'soil', 'landscaping', 'yard'],
+  fence: ['fence', 'boundary fence', 'colorbond', 'paling', 'pool fence', 'pool barrier', 'dividing fence', 'landscaping', 'yard'],
 }
 
 /**
@@ -1077,7 +1035,7 @@ export const HOMES: Home[] = [
         id: 'check-everything',
         label: 'Check everything',
         icon: 'steps',
-        keywords: ['to do', 'todo', 'steps', 'step by step', 'what’s left', 'whats left', 'checklist', 'progress', 'next step', 'finished', 'done', 'missing'],
+        keywords: ['to do', 'todo', 'steps', 'step by step', 'what’s left', 'whats left', 'checklist', 'progress', 'next step', 'finished', 'done', 'missing', 'warnings', 'problems', 'what’s wrong'],
         features: ['check-everything'],
         action: 'check-everything',
         run: 'now',
@@ -1116,6 +1074,7 @@ export const HOMES: Home[] = [
     icon: 'file',
     features: [],
     items: [
+      // Projects
       { id: 'all-projects', label: 'All projects…', icon: 'list', keywords: ['projects', 'open', 'switch project', 'home'], features: ['projects-home'], action: 'projects', run: 'now' },
       { id: 'new-project', label: 'New project…', icon: 'plus', keywords: ['another house', 'another block', 'start another', 'new survey', 'name a project', 'project name'], features: ['project-new', 'project-name-start'], action: 'new-project', run: 'now' },
       {
@@ -1128,6 +1087,10 @@ export const HOMES: Home[] = [
         action: 'open-example',
         run: 'now',
       },
+      // This project
+      { id: 'project-name', label: 'Project name', icon: 'pencil', keywords: ['title', 'rename'], features: ['project-name'] },
+      // The survey's file name, with Replace… beside it (the review keeps the plan).
+      { id: 'survey-file', label: 'Survey file name', icon: 'file', keywords: ['DXF', 'survey', 'replace survey', 'new survey'], features: ['survey-file-name'] },
       {
         // "Saved in this browser · 2:14 pm", while not signed in (src/cloud/LocalSave.tsx); signed in, the cloud item says it.
         id: 'save-state',
@@ -1146,6 +1109,35 @@ export const HOMES: Home[] = [
         action: 'cloud',
         run: 'now',
       },
+      // Files
+      // The one backup in the menu: the line above says where it's saved, and this keeps a copy.
+      { id: 'save-project', label: 'Download a backup (project file)', icon: 'download', keywords: ['download', 'backup', 'keep a copy', 'save project file', 'export project'], features: [], action: 'save-project', run: 'offer', at: 'share/send' },
+      {
+        // One Open (SHARE-6): a project file, a survey or a house plan; Share › Send and comments has none of its own.
+        id: 'open-file',
+        label: 'Open a file…',
+        icon: 'file',
+        keywords: ['open project file', 'open a project file', 'open', 'load', 'import', 'shared', 'json', 'from builder', 'survey', 'DXF', 'LandXML', 'xml', 'CSV', 'spot levels', 'points', 'survey file', 'DWG', 'total station', 'plan', 'import plan', 'add survey'],
+        features: ['project-file-as-new', 'open-any-file', 'review-open-project', 'plan-without-survey', 'open-project-file'],
+        action: 'open-file',
+        run: 'menu',
+      },
+      // About (the phone puts Help above it)
+      // The pages about the app (src/legal): they open on their own, with or without a project.
+      { id: 'about', label: 'About, privacy and terms', icon: 'file', keywords: ['about Contour & Gable', 'about us', 'who makes this', 'contact', 'email', 'hello', 'help', 'feedback', 'support', 'who is this for'], features: ['about-page'], action: 'about', run: 'now' },
+      // Privacy and Terms fold into the About row (SHARE-5): the About page links both.
+      { id: 'privacy', label: 'Privacy policy', icon: 'file', keywords: ['privacy', 'data', 'my data', 'cookies', 'tracking', 'analytics', 'what do you keep', 'delete my data', 'personal information', 'APP', 'privacy act'], features: ['privacy-page'], action: 'privacy', run: 'now' },
+      { id: 'terms', label: 'Terms of use', icon: 'file', keywords: ['terms', 'terms and conditions', 'conditions', 'legal', 'liability', 'acceptable use', 'storage limit', 'agreement'], features: ['terms-page'], action: 'terms', run: 'now' },
+      {
+        id: 'accuracy',
+        label: 'How accurate is this?',
+        icon: 'check',
+        keywords: ['accuracy', 'accurate', 'estimates', 'disclaimer', 'caveat', 'can I rely on this', 'limits', 'not advice', 'professional advice', 'reliable', 'trust', 'how good'],
+        features: ['accuracy-page', 'caveat-everywhere', 'shared-view-footer'],
+        action: 'accuracy',
+        run: 'now',
+        hint: 'The same short caveat, with a link here, is on the PDF plans, the costs CSV, the 3D print files, the earthworks panel, the checks and the shared view.',
+      },
       {
         // Only where the browser offers it (src/offline/InstallItem.tsx).
         id: 'install-app',
@@ -1163,37 +1155,6 @@ export const HOMES: Home[] = [
         keywords: ['update', 'updates', 'new version', 'latest version', 'upgrade', 'version', 'download', 'installer', 'desktop app', 'what version'],
         features: ['desktop-check-updates'],
         hint: 'In the desktop app, the project menu and Share › Export have Check for updates. A newer version comes with a link to its installer for your computer; your projects and settings stay as they are. The website is always the latest.',
-      },
-      { id: 'project-name', label: 'Project name', icon: 'pencil', keywords: ['title', 'rename'], features: ['project-name'] },
-      // The survey's file name, with Replace… beside it (the review keeps the plan).
-      { id: 'survey-file', label: 'Survey file name', icon: 'file', keywords: ['DXF', 'survey', 'replace survey', 'new survey'], features: ['survey-file-name'] },
-      // The one backup in the menu: the line above says where it's saved, and this keeps a copy.
-      { id: 'save-project', label: 'Download a backup (project file)', icon: 'download', keywords: ['download', 'backup', 'keep a copy', 'save project file', 'export project'], features: [], action: 'save-project', run: 'offer', at: 'share/send' },
-      {
-        id: 'open-file',
-        label: 'Open a project file…',
-        icon: 'file',
-        keywords: ['open project file', 'load', 'import', 'shared', 'json', 'from builder', 'survey', 'DXF', 'LandXML', 'xml', 'CSV', 'spot levels', 'points', 'survey file', 'DWG', 'total station', 'plan', 'import plan', 'add survey'],
-        features: ['project-file-as-new', 'open-any-file', 'review-open-project', 'plan-without-survey'],
-        action: 'open-file',
-        run: 'menu',
-      },
-      { id: 'export-plan', label: 'Export the house plan only', icon: 'download', keywords: ['export plan', 'save plan', 'plan file', 'json', 'without the survey'], features: ['plan-export'], action: 'export-plan', run: 'offer', at: 'design/more/plan-file' },
-      // Clears the plan in this project (reviewed, with Undo); New project… is the one that starts another.
-      { id: 'new-plan', label: 'Start the plan again', icon: 'rotate', keywords: ['new plan', 'start over', 'empty', 'clear the plan', 'blank'], features: ['plan-new', 'review-new-plan'], action: 'new-plan', run: 'menu' },
-      // The pages about the app (src/legal): they open on their own, with or without a project.
-      { id: 'about', label: 'About Contour & Gable', icon: 'file', keywords: ['about us', 'who makes this', 'contact', 'email', 'hello', 'help', 'feedback', 'support', 'who is this for'], features: ['about-page'], action: 'about', run: 'now' },
-      { id: 'privacy', label: 'Privacy policy', icon: 'file', keywords: ['privacy', 'data', 'my data', 'cookies', 'tracking', 'analytics', 'what do you keep', 'delete my data', 'personal information', 'APP', 'privacy act'], features: ['privacy-page'], action: 'privacy', run: 'now' },
-      { id: 'terms', label: 'Terms of use', icon: 'file', keywords: ['terms', 'terms and conditions', 'conditions', 'legal', 'liability', 'acceptable use', 'storage limit', 'agreement'], features: ['terms-page'], action: 'terms', run: 'now' },
-      {
-        id: 'accuracy',
-        label: 'How accurate is this?',
-        icon: 'check',
-        keywords: ['accuracy', 'accurate', 'estimates', 'disclaimer', 'caveat', 'can I rely on this', 'limits', 'not advice', 'professional advice', 'reliable', 'trust', 'how good'],
-        features: ['accuracy-page', 'caveat-everywhere', 'shared-view-footer'],
-        action: 'accuracy',
-        run: 'now',
-        hint: 'The same short caveat, with a link here, is on the PDF plans, the costs CSV, the 3D print files, the earthworks panel, the checks and the shared view.',
       },
     ],
   },
@@ -1311,9 +1272,9 @@ export const HOMES: Home[] = [
       },
       {
         id: 'peek',
-        label: 'Key numbers on a phone',
+        label: 'Overview on a phone',
         icon: 'list',
-        keywords: ['showing people', 'peek', 'pull up', 'floor', 'FFL', 'roof height', 'phone', 'taller', 'ground level', 'pin', 'tap the ground', 'back button', 'android back', 'close the sheet', 'tapped', 'selection line'],
+        keywords: ['key numbers', 'showing people', 'peek', 'pull up', 'floor', 'FFL', 'roof height', 'phone', 'taller', 'ground level', 'pin', 'tap the ground', 'back button', 'android back', 'close the sheet', 'tapped', 'selection line'],
         features: ['peek-sheet', 'phone-sheet-taller', 'phone-plan-ground-pin', 'phone-empty-plan-card', 'phone-back-closes', 'phone-tab-opens-panel', 'phone-panel-key-numbers', 'phone-selection-peek'],
         hint: 'On a phone the key numbers sit in a sheet at the bottom of the plan and 3D. Pull it up, or tap it, for every number.',
       },
@@ -1334,15 +1295,10 @@ export const HOMES: Home[] = [
     label: 'Commands',
     features: [],
     items: [
-      {
-        id: 'cmd-first-house',
-        label: 'Guide me through a first house',
-        icon: 'steps',
-        keywords: ['first house', 'guided', 'walkthrough', 'tutorial', 'getting started', 'how do I start', 'step by step', 'onboarding', 'help me'],
-        features: ['first-house-guide', 'first-house-clips'],
-        action: 'first-house',
-        run: 'now',
-      },
+      // Were in the project menu (SHARE-3): ⌘K takes them to Design › More › House plan file and offers them there.
+      { id: 'export-plan', label: 'Download the house plan only', icon: 'download', keywords: ['export the house plan only', 'export', 'export plan', 'save plan', 'plan file', 'json', 'without the survey'], features: ['plan-export'], action: 'export-plan', run: 'offer', at: 'design/more/plan-file' },
+      // Clears the plan in this project (reviewed, with Undo); New project… is the one that starts another.
+      { id: 'new-plan', label: 'Start the plan again', icon: 'rotate', keywords: ['new plan', 'start over', 'empty', 'clear the plan', 'blank'], features: ['plan-new', 'review-new-plan'], action: 'new-plan', run: 'offer', at: 'design/more/plan-file' },
       { id: 'cmd-pdf', label: 'Download PDF plans', icon: 'download', keywords: ['print', 'plan set', 'drawings'], features: [], action: 'download-pdf', run: 'offer', at: 'share/plans' },
       {
         id: 'cmd-da-pack',
@@ -1357,15 +1313,15 @@ export const HOMES: Home[] = [
       },
       { id: 'cmd-dxf', label: 'Download DXF for CAD', icon: 'download', keywords: ['dxf', 'cad', 'autocad', 'export', 'surveyor', 'engineer'], features: [], action: 'download-dxf', run: 'offer', at: 'share/export' },
       { id: 'cmd-schedule', label: 'Download door and window schedule', icon: 'download', keywords: ['schedule', 'doors', 'windows', 'csv', 'export'], features: [], action: 'download-schedule', run: 'offer', at: 'share/export' },
-      { id: 'cmd-picture', label: 'Save a picture of the plan or 3D view', icon: 'download', keywords: ['png', 'image', 'screenshot', 'export'], features: [], action: 'save-picture', run: 'now' },
-      { id: 'cmd-model', label: 'Save the 3D model (.glb)', icon: 'download', keywords: ['gltf', 'glb', 'model export', '3d model', 'sketchup', 'blender', 'render', 'renderer', 'export'], features: [], action: 'download-glb', run: 'offer', at: 'share/export' },
-      { id: 'cmd-model-obj', label: 'Save the 3D model as OBJ', icon: 'download', keywords: ['obj', 'mtl', 'model export', '3d model', 'sketchup', 'blender', 'render', 'export'], features: [], action: 'download-obj', run: 'offer', at: 'share/export' },
-      { id: 'cmd-model-dae', label: 'Save the 3D model for SketchUp (.dae)', icon: 'download', keywords: ['dae', 'collada', 'sketchup', 'model export', '3d model', '3ds max', 'cinema 4d', 'export'], features: [], action: 'download-dae', run: 'offer', at: 'share/export' },
-      { id: 'cmd-model-ifc', label: 'Save the 3D model as IFC (BIM)', icon: 'download', keywords: ['ifc', 'bim', 'revit', 'archicad', 'sketchup', 'model export', '3d model', 'export'], features: [], action: 'download-ifc', run: 'offer', at: 'share/export' },
-      { id: 'cmd-model-stl', label: 'Save the whole 3D model as one STL', icon: 'download', keywords: ['stl', 'mesh', 'sketchup free', 'model export', '3d model', 'export'], features: [], action: 'download-model-stl', run: 'offer', at: 'share/export' },
+      { id: 'cmd-picture', label: 'Download a picture of the plan or 3D view', icon: 'download', keywords: ['save a picture', 'save', 'png', 'image', 'screenshot', 'export'], features: [], action: 'save-picture', run: 'now' },
+      { id: 'cmd-model', label: 'Download the 3D model (.glb)', icon: 'download', keywords: ['save the 3d model', 'save', 'gltf', 'glb', 'model export', '3d model', 'sketchup', 'blender', 'render', 'renderer', 'export'], features: [], action: 'download-glb', run: 'offer', at: 'share/export' },
+      { id: 'cmd-model-obj', label: 'Download the 3D model as OBJ', icon: 'download', keywords: ['save', 'obj', 'mtl', 'model export', '3d model', 'sketchup', 'blender', 'render', 'export'], features: [], action: 'download-obj', run: 'offer', at: 'share/export' },
+      { id: 'cmd-model-dae', label: 'Download the 3D model for SketchUp (.dae)', icon: 'download', keywords: ['save', 'dae', 'collada', 'sketchup', 'model export', '3d model', '3ds max', 'cinema 4d', 'export'], features: [], action: 'download-dae', run: 'offer', at: 'share/export' },
+      { id: 'cmd-model-ifc', label: 'Download the 3D model as IFC (BIM)', icon: 'download', keywords: ['save', 'ifc', 'bim', 'revit', 'archicad', 'sketchup', 'model export', '3d model', 'export'], features: [], action: 'download-ifc', run: 'offer', at: 'share/export' },
+      { id: 'cmd-model-stl', label: 'Download the whole 3D model as one STL', icon: 'download', keywords: ['save', 'stl', 'not for printing', 'mesh', 'sketchup free', 'model export', '3d model', 'export'], features: [], action: 'download-model-stl', run: 'offer', at: 'share/export' },
       { id: 'cmd-3mf', label: 'Download 3MF for printing', icon: 'download', keywords: ['3D print', 'model'], features: [], action: 'download-3mf', run: 'offer', at: 'share/3d-print' },
       { id: 'cmd-stl', label: 'Download STL files for printing', icon: 'download', keywords: ['stl', 'zip', 'slicer', '3D print'], features: [], action: 'download-stls', run: 'offer', at: 'share/3d-print' },
-      { id: 'cmd-walk-through', label: 'Walk through the house in 3D', icon: 'walk', keywords: ['walk-through', 'walkthrough', 'eye height', 'inside', 'first person', 'virtual visit', 'stand in a room', 'tour'], features: [], action: 'walk-through', run: 'now', at: 'site/3d' },
+      { id: 'cmd-walk-through', label: 'Walk through the house in 3D', icon: 'walk', keywords: ['walk-through', 'walkthrough', 'eye height', 'inside', 'first person', 'virtual visit', 'stand in a room', 'tour'], features: [], action: 'walk-through', run: 'now', in3d: true },
       {
         id: 'cmd-photo-view',
         label: 'View from a photo taken on the block',
@@ -1374,9 +1330,9 @@ export const HOMES: Home[] = [
         features: [],
         action: 'photo-view',
         run: 'now',
-        at: 'site/3d',
+        in3d: true,
       },
-      { id: 'cmd-reset-camera', label: 'Reset the 3D camera', icon: 'rotate', keywords: ['view', 'orbit', 'home'], features: [], action: 'reset-camera', run: 'now', at: 'site/3d' },
+      { id: 'cmd-reset-camera', label: 'Reset the 3D camera', icon: 'rotate', keywords: ['view', 'orbit', 'home'], features: [], action: 'reset-camera', run: 'now', in3d: true },
     ],
   },
   {
@@ -1411,9 +1367,45 @@ export const HOMES: Home[] = [
         id: '3d-overlays',
         label: 'In the 3D view',
         icon: 'cube',
-        keywords: ['compass', 'legend', 'key', 'colours', 'contour labels', 'point at the ground', 'orbit'],
-        features: ['compass-3d', 'elevation-legend-3d', 'key-3d', 'contour-labels-3d', 'ground-hover-readout', 'marker-hover-readout', 'orbit-controls-hint', 'survey-problem-message', 'ground-tap-level'],
-        at: 'site/3d',
+        // 'site 3d': the Site › 3D tab went (its ticks are in the 3D view's Show menu), and its old name still finds the view.
+        keywords: ['compass', 'legend', 'key', 'colours', 'contour labels', 'point at the ground', 'orbit', 'site 3d', 'model', 'camera', 'present', 'full screen'],
+        features: [
+          'compass-3d',
+          'elevation-legend-3d',
+          'key-3d',
+          'contour-labels-3d',
+          'ground-hover-readout',
+          'marker-hover-readout',
+          'orbit-controls-hint',
+          'survey-problem-message',
+          'ground-tap-level',
+          'reset-camera-3d',
+          'orbit-3d',
+          'house-model-3d',
+          'furniture-3d',
+          'opening-kinds-3d',
+          'terrain-elevation-colours',
+          'survey-markers-3d',
+          'walk-through-3d',
+          'photo-view-3d',
+          'photo-view-line-up',
+          'photo-view-point-pairs',
+          'photo-view-show-over',
+          'photo-view-sun',
+          'photo-view-picture',
+          'photo-view-in-file',
+          'present-3d',
+          'look-sky-shadows-3d',
+        ],
+        in3d: true,
+      },
+      {
+        id: '3d-show',
+        label: 'What the 3D view shows',
+        icon: 'layers',
+        keywords: ['show', 'hide', 'view', 'house', 'roof', 'furniture', 'trees', 'contours', 'spot levels', 'reference points', 'solid', 'solid block', 'cut and fill', 'quality', 'picture quality', 'site 3d', 'show menu'],
+        features: ['show-house-3d', 'show-roof-3d', 'show-furniture-3d', 'show-cut-fill-3d', 'show-contours-3d', 'show-spot-levels-3d', 'show-reference-points-3d', 'show-solid-block-3d', 'street-side-3d', 'look-quality-3d'],
+        in3d: 'show',
       },
       {
         id: 'plan-tooltips',
@@ -1432,16 +1424,6 @@ export const HOMES: Home[] = [
         features: ['floor-type-ask', 'retaining-offer', 'retaining-offer-placement'],
         at: 'design/plan',
         hint: 'When a new room appears on the ground floor, a card at the foot of the plan asks how that floor is built, once (after you finish drawing the walls). On a slab that cuts deep or fills high, another card offers a retaining wall: out from the house, or the house wall itself.',
-      },
-      {
-        id: 'plan-hints',
-        label: 'Tips on the plan',
-        icon: 'plan',
-        keywords: ['hints', 'what next', 'empty plan', 'how to draw walls', 'next step', 'show tips again', 'turn tips back on'],
-        features: ['plan-hints'],
-        action: 'plan-tips',
-        run: 'now',
-        hint: 'An empty floor shows how to draw its walls; after that, the next step. × hides one tip; Hide tips hides them all.',
       },
       {
         id: 'floor-from-contour',
@@ -1586,7 +1568,7 @@ export const HOMES: Home[] = [
         keywords: ['comment', 'comments', 'feedback', 'notes from', 'pin', 'review', 'markup', 'resolve'],
         features: ['share-link-comments-plan'],
         at: 'share/send',
-        hint: 'People with a link that takes comments pin them on the plan. Tick Comments from share links in the key at the bottom left of the plan to see them; Share › Send lists them.',
+        hint: 'People with a link that takes comments pin them on the plan. Tick Comments from share links in the key at the bottom left of the plan to see them; Share › Send and comments lists them.',
       },
       {
         id: 'plan-shadows',
@@ -1605,6 +1587,16 @@ export const HOMES: Home[] = [
         features: ['ground-vs-floor-toggle'],
         at: 'design/plan',
         hint: 'Ground vs this floor is the key at the bottom left of the plan. Tick it to tint the plan.',
+      },
+      // SITE-10: the plan picture being traced over is faded, hidden or lined up again from the Key.
+      {
+        id: 'plan-picture-key',
+        label: 'Plan picture under the plan',
+        icon: 'layers',
+        keywords: ['trace', 'tracing', 'plan picture', 'drawing', 'underlay', 'fade', 'hide', 'line up', 'builder’s plan', 'overlay'],
+        features: ['plan-key-drawings'],
+        at: 'design/plan',
+        hint: 'Plan picture is in the key at the bottom left of the plan, once a drawing has been added: untick it to hide it, slide it to fade it, or Line up to line it up again.',
       },
     ],
   },
@@ -1722,7 +1714,8 @@ export const HOMES: Home[] = [
   },
   {
     // The getting-started guide and the words it explains (src/guide). Each word is its own
-    // command, labelled "What … means" so it never outranks the place a word names.
+    // command, labelled "What … means" so it never outranks the place a word names. The Help
+    // button at the foot of the area rail (src/shell/HelpMenu.tsx) lists the first rows.
     id: 'help',
     label: 'Help',
     features: [],
@@ -1743,6 +1736,56 @@ export const HOMES: Home[] = [
         keywords: ['help', 'jargon', 'what does it mean', 'definitions', 'terms', 'meaning', 'acronyms'],
         features: ['glossary', 'term-tips'],
         action: 'glossary',
+        run: 'now',
+      },
+      // The guided first house and the plan's tips had no button (SHELL-4): Help lists them.
+      {
+        id: 'cmd-first-house',
+        label: 'Guide me through a first house',
+        icon: 'steps',
+        keywords: ['first house', 'guided', 'walkthrough', 'tutorial', 'getting started', 'how do I start', 'step by step', 'onboarding', 'help me', 'help'],
+        features: ['first-house-guide', 'first-house-clips'],
+        action: 'first-house',
+        run: 'now',
+      },
+      {
+        id: 'plan-hints',
+        label: 'Show tips again',
+        icon: 'plan',
+        keywords: ['tips on the plan', 'tips', 'hints', 'what next', 'empty plan', 'how to draw walls', 'next step', 'show tips again', 'turn tips back on'],
+        features: ['plan-hints'],
+        action: 'plan-tips',
+        run: 'now',
+        hint: 'An empty floor shows how to draw its walls; after that, the next step. × hides one tip; Hide tips hides them all.',
+      },
+      // Both were under Design › More, though they work in every area (DRAW-7, SHELL-3): they open as sheets from Help.
+      {
+        id: 'keyboard-shortcuts',
+        label: 'Keyboard shortcuts',
+        icon: 'list',
+        keywords: ['keys', 'shortcuts', 'hotkeys', 'cheat sheet', 'help', 'nudge', 'arrow keys', 'copy', 'paste', 'duplicate', 'select all', 'fit', 'single key', 'turn off shortcuts', 'speech input', 'settings'],
+        features: ['keyboard-shortcuts-overlay', 'single-key-shortcuts'],
+        action: 'keyboard-help',
+        run: 'now',
+        shortcut: '?',
+      },
+      {
+        id: 'speed',
+        label: 'Speed',
+        icon: 'sliders',
+        keywords: ['speed', 'slow', 'lag', 'laggy', 'performance', 'fast', 'faster', 'live', 'live numbers', 'live calculations', 'pause numbers', 'update numbers', 'numbers paused', 'calculations', 'stutter', 'jerky', 'frame rate', 'readout', 'speed report', 'settings'],
+        features: ['live-calculations', 'speed-readout'],
+        action: 'speed',
+        run: 'now',
+      },
+      {
+        // The tabs and menu items that changed place or name, each with the way there (src/nav/moved.ts).
+        id: 'whats-moved',
+        label: 'What has moved',
+        icon: 'list',
+        keywords: ['moved', 'where did it go', 'where is', 'missing', 'gone', 'changed', 'renamed', 'new layout', 'what is new', 'whats new', 'can’t find', 'cant find'],
+        features: ['whats-moved'],
+        action: 'moved',
         run: 'now',
       },
       ...TERMS.map(t => ({
@@ -1788,7 +1831,7 @@ export const HOMES: Home[] = [
         label: 'Turn and zoom the 3D view with keys',
         keywords: ['orbit', 'rotate', 'turn left', 'turn right', 'tilt', 'zoom 3D', 'arrows', 'keyboard', 'without a mouse', 'no mouse', 'pinch'],
         features: ['scene-keys', 'scene-zoom-buttons', 'scene-turn-buttons'],
-        at: 'site/3d',
+        in3d: true,
         hint: 'In the 3D view the left and right arrows turn it, up and down tilt it, and + and − zoom. Zoom and Turn buttons at the bottom right do the same.',
       },
       {
@@ -1931,7 +1974,7 @@ export function allPlaces(): { entry: Entry; place: Place }[] {
   return out
 }
 
-/** Where a place is, in words: "Design › Ground › Levelling". */
+/** Where a place is, in words: "Design › Ground › Cut and fill". */
 export function placeName(place: Place): string {
   if (place.kind === 'area') return place.area.label
   if (place.kind === 'tab') return `${place.area.label} › ${place.tab.label}`

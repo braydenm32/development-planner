@@ -1,4 +1,4 @@
-// Design › More › Speed: when the numbers follow the drawing (./mode.ts), and the speed readout
+// Help › Speed: when the numbers follow the drawing (./mode.ts), and the speed readout
 // (./readout.ts), which records every moment the page stopped answering and what it was doing.
 
 import { useState } from 'react'

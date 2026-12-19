@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { TERMS } from '../../guide/glossary'
 import { Accuracy } from '../../legal/pages'
 import features from '../../nav/features.json'
-import { ENGINEER_HEIGHT, ENGINEER_NOTE, ENGINEER_RULE, ENGINEER_TEXT, needsEngineer, overFigure } from '../engineer'
+import { ENGINEER_HEIGHT, ENGINEER_NOTE, ENGINEER_RULE, ENGINEER_TEXT, needsEngineer, overFigure, ENGINEER_WARNING } from '../engineer'
 import { runChecks } from '../rules'
 import { fixOf } from '../targets'
 import { measureSample, withRetaining } from './sample'
@@ -71,7 +71,9 @@ describe('one engineer figure, said the same everywhere (LF-06, HO-24, DB-23)', 
 
   it('reads from that figure on the CDC row, the How accurate page, the glossary and the feature list', () => {
     const ms = measureSample({ checks: { frontEdge: 0 } })
-    expect(runChecks(ms, 'cdc').find(r => r.id === 'hc-retaining')!.limit).toContain(`Over ${ENGINEER_TEXT} needs a professional engineer’s certificate`)
+    // The warning's one sentence (REVIEW-5), as the strip, the Overview and Check everything say it.
+    expect(runChecks(ms, 'cdc').find(r => r.id === 'hc-retaining')!.limit).toContain(ENGINEER_WARNING)
+    expect(ENGINEER_WARNING).toBe(`Over ${ENGINEER_TEXT} needs an engineer`)
     const accuracy = renderToStaticMarkup(<Accuracy />)
     expect(accuracy).toContain(`over ${ENGINEER_TEXT}`)
     expect(accuracy).not.toContain('1.0 m as needing an engineer')

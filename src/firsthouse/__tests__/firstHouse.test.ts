@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyPlan } from '../../plan/model'
 import { garageFloor } from '../../plan/__tests__/fixtures'
 import { areaById, tabIds } from '../../nav/menu'
-import { blankPlan, CLIP_SECONDS, clipLength, GUIDE_STEPS, stepDone, stepRoute } from '../steps'
+import { blankPlan, CLIP_SECONDS, clipLength, GUIDE_STEPS, stepDone, stepRoute, stepSays } from '../steps'
 import { closeGuide, goToStep, guideKnown, loadGuide, openGuide, useFirstHouse } from '../store'
 
 const store = new Map<string, string>()
@@ -60,5 +60,17 @@ describe('the step clips (N8)', () => {
     }
     expect(clipLength(36)).toBe('0:36')
     expect(clipLength(7)).toBe('0:07')
+  })
+})
+
+describe('step 1 on a sketch block (SITE-11)', () => {
+  const block = GUIDE_STEPS[0]
+  it('says what is true there: a sketch, its size, and that the real size or the survey can come later', () => {
+    expect(stepSays(block, { width: 15, depth: 30, fall: 0, street: 'S' })).toBe('This is a sketch block, 15 × 30 m. Set its real size in Site › Block, or add the survey when it comes: your drawing is kept either way.')
+    expect(stepSays(block, { width: 20, depth: 40, fall: 0, street: 'S', rough: true })).toContain('its size isn’t set yet')
+  })
+  it('leaves a surveyed block, and the other steps, as they were', () => {
+    expect(stepSays(block, undefined)).toBe(block.says)
+    expect(stepSays(GUIDE_STEPS[1], { width: 15, depth: 30, fall: 0, street: 'S' })).toBe(GUIDE_STEPS[1].says)
   })
 })

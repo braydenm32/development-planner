@@ -1,24 +1,22 @@
-// Site › Block and Site › 3D, from the site's sections (src/components/SiteSections.tsx).
+// Site › Block, from the site's sections (src/components/SiteSections.tsx).
 
 import { useEffect } from 'react'
-import { SiteFacts, ViewToggles } from '../../components/SiteSections'
-import type { ViewSettings } from '../../lib/storage'
+import { SiteFacts } from '../../components/SiteSections'
 import { navigate, useRouter } from '../../nav/router'
 import { tabRoute } from '../../nav/route'
-import { StreetSideField, StreetSideLink } from '../../phone/StreetSide'
+import { StreetSideField } from '../../phone/StreetSide'
 import { STREET_SIDE_ID } from '../../phone/streetSideWords'
 import { useProjects } from '../../projects/session'
 import { guessCount, layersKey, useLayersSeen } from '../../site/layersSeen'
 import { SketchNotice } from '../../start/SketchNotice'
 import { DemNotice } from '../../map/DemNotes'
-import { PhotoViewsSection } from '../../photoview/PhotoLayer'
 import { useShell } from '../context'
 
 export function SiteBlockTab() {
   const { terrain, survey, siteError } = useShell()
   const focus = useRouter(s => s.focus)
 
-  // A link to the street side (from Site › 3D or the checks) scrolls to it and flashes it.
+  // A link to the street side (from the 3D view's Show menu or the checks) scrolls to it and flashes it.
   useEffect(() => {
     if (focus !== STREET_SIDE_ID) return
     const el = document.getElementById(STREET_SIDE_ID)?.parentElement?.querySelector<HTMLElement>('.street-side-pick')
@@ -69,19 +67,5 @@ function LayerGuesses() {
         Check what each was read as
       </button>
     </p>
-  )
-}
-
-export function Site3dTab() {
-  const { view, changeView, survey, terrain } = useShell()
-  const set = (patch: Partial<ViewSettings>) => changeView({ ...view, ...patch })
-  return (
-    <>
-      <ViewToggles view={view} onChange={set} />
-      {/* One home for each switch and button: the 3D view's own Show menu and Reset camera. */}
-      <p className="muted small explain">The roof, each level, trees and furniture are under Show, at the top of the 3D view. Reset camera is at its bottom right.</p>
-      {survey && terrain && <StreetSideLink survey={survey} terrain={terrain} />}
-      <PhotoViewsSection />
-    </>
   )
 }

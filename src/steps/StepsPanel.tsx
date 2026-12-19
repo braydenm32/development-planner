@@ -9,6 +9,7 @@ import type { Loaded } from '../shell/useSite'
 import { goTo } from './go'
 import { firstOpen, progressText, statusText, type Step, type StepItem } from './model'
 import { closeSteps, showStep, useStepsPanel, wentTo } from './store'
+import { startGuide } from '../firsthouse/go'
 import { useSteps } from './useSteps'
 
 const TONE_TEXT: Record<StepItem['tone'], string> = { todo: 'To do', ask: 'Question', fix: 'Fix', confirm: 'Confirm', fact: 'Add a fact' }
@@ -76,13 +77,23 @@ export function StepsPanel({ d, phone }: { d: Loaded; phone: boolean }) {
             <StepRow key={s.id} s={s} open={s.id === open} last={last} go={go} />
           ))}
         </ol>
-        {next && (
-          <footer className="steps-foot">
+        <footer className="steps-foot">
+          {next && (
             <button className="secondary" onClick={() => showStep(next.id)}>
               Next: {next.title} <Icon name="chevR" size={14} />
             </button>
-          </footer>
-        )}
+          )}
+          {/* The first-house guide's way back, once it's been closed (SITE-8). */}
+          <button
+            className="link steps-guide"
+            onClick={() => {
+              closeSteps()
+              startGuide()
+            }}
+          >
+            Guide me through a first house
+          </button>
+        </footer>
       </aside>
     </>
   )
@@ -126,6 +137,12 @@ function StepRow({ s, open, last, go }: { s: Step; open: boolean; last: string |
             </ul>
           ) : (
             <p className="muted small step-none">{s.status === 'done' ? 'Nothing left here.' : 'Nothing to do here until there’s more drawn.'}</p>
+          )}
+          {/* Worth knowing, not a thing to do: it doesn't count against Done. */}
+          {s.aside && (
+            <button className="link step-aside" onClick={() => go({ id: `aside:${s.id}`, text: s.aside!.text, tone: 'todo', go: s.aside!.go })}>
+              {s.aside.text}
+            </button>
           )}
         </div>
       )}

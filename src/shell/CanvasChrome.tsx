@@ -1,13 +1,12 @@
 // What floats on the canvas: the tool rail with the current tool's options beside it, the
 // selection inspector, and the fit and orientation controls.
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react'
-import { create } from 'zustand'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { withKey } from '../phone/words'
 import { RoofModeSwitch } from '../components/RoofModeSwitch'
 import { WallModeSwitch } from '../components/WallModeSwitch'
 import { TransformTools } from '../components/TransformTools'
-import { EARTHWORKS_RAIL, heldTool, railGroups, railMore, railName, shownTool, TOOLS, type RailGroup, type ToolDef, type ToolGroup } from '../components/tools'
+import { EARTHWORKS_RAIL, heldTool, railGroups, railMore, railName, TOOLS, type RailGroup, type ToolDef, type ToolGroup } from '../components/tools'
 import { BRUSH_KEY, beginBrush, stopBrush, useBrush } from '../grading/store'
 import { ZoomButtons } from '../components/ZoomButtons'
 import { Icon, type IconName } from '../nav/icons'
@@ -62,7 +61,7 @@ interface RailButton {
 
 /** The tool rail's own keys: arrows, Home and End move the focus along it (and never nudge the plan from here). */
 function railKeys(e: KeyboardEvent<HTMLDivElement>) {
-  const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(.rail-more):not(.rail-fly)')]
+  const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(.rail-more)')]
   const to = toolbarStep(e.key, buttons.indexOf(document.activeElement as HTMLButtonElement), buttons.length)
   if (to === null) return
   e.preventDefault()
@@ -157,27 +156,22 @@ function RailMore({ more, page }: { more: 'down' | 'up' | null; page: () => void
   )
 }
 
-/** The tool picked from each of Design's group menus, which its button goes on showing; only a pick from the menu changes it. */
-const useRailLast = create<Partial<Record<ToolGroup, Tool>>>(() => ({}))
-
 /**
- * Design's rail, grouped (U10): Select, then one button for each group (Draw, Build, Site, Notes)
- * showing its first tool (Wall, for Draw), or the one last picked from its menu: the button never
- * changes by itself. A press picks that tool; pressed again, or by its corner arrow (or the right
- * arrow key), it opens the group's flyout with the rest. Every tool keeps its own key; a tool of
- * the group picked by its key shows, lit, on a button of its own under the group's while it's in
- * hand, so it's always clear which tool is.
+ * Design's rail, grouped (U10): Select, then one button for each group, with the group's name under
+ * it (Walls, Roof, Yard, Notes). A group's button never changes: its first press opens the group's
+ * flyout (as does the right arrow key), and a tool is picked there. Every tool keeps its own key.
+ * The tool in hand, picked from the flyout or by its key, shows lit on a button of its own under
+ * its group's, so it's always clear which tool is.
  */
 function GroupedRail() {
   const tool = usePlan(s => s.tool)
-  const last = useRailLast()
   // A phone shows the sketch, but draws it only on a computer.
   const phone = !!useTouchCanvas()?.phone
   const groups = railGroups(phone)
   const [open, setOpen] = useState<{ group: ToolGroup; at: { x: number; y: number } } | null>(null)
   const { ref, more, page } = useRailMore()
-  const shown = groups.map(g => ({ g, t: shownTool(g, last[g.id]), held: heldTool(g, tool, last[g.id]) }))
-  const stop = (shown.find(x => x.t.id === tool || x.held) ?? shown[0])?.g.id
+  const shown = groups.map(g => ({ g, held: heldTool(g, tool) }))
+  const stop = (shown.find(x => x.held || (x.g.tools.length === 1 && x.g.tools[0].id === tool)) ?? shown[0])?.g.id
   const flyFrom = (group: ToolGroup, el: HTMLElement) => {
     const r = el.closest('.rail-group')!.getBoundingClientRect()
     setOpen(open?.group === group ? null : { group, at: { x: r.right + 8, y: r.top } })
@@ -186,53 +180,67 @@ function GroupedRail() {
   return (
     <>
       <div ref={ref} className={`tool-rail grouped${more ? ` more-${more}` : ''}`} role="toolbar" aria-label="Plan tools" aria-orientation="vertical" onKeyDown={railKeys}>
-        {shown.map(({ g, t, held }, i) => {
-          const on = tool === t.id
-          const many = g.tools.length > 1
-          const pick = (e: ReactMouseEvent<HTMLButtonElement>) => {
-            if (on && TOGGLES.includes(t.id)) return usePlan.getState().setTool('select')
-            if (on && many) return flyFrom(g.id, e.currentTarget)
-            setOpen(null)
-            usePlan.getState().setTool(t.id)
+        {shown.map(({ g, held }, i) => {
+          if (g.tools.length === 1) {
+            // A group of one (Select) is the tool itself.
+            const b = toolButton(g.tools[0], tool)
+            return (
+              <span key={g.id} className={`rail-group${i > 0 ? ' tool-gap' : ''}`}>
+                <button
+                  tabIndex={g.id === stop ? 0 : -1}
+                  className={b.on ? 'on' : ''}
+                  aria-pressed={b.on}
+                  onClick={() => {
+                    setOpen(null)
+                    b.pick()
+                  }}
+                  data-tip={`${b.label}: ${b.tip} (${b.key})`}
+                  aria-label={withKey(`${railName(b)} tool`, b.key)}
+                  aria-description={b.tip}
+                >
+                  <Icon name={(b.icon ?? 'select') as IconName} size={17} />
+                  <span className="tool-name">{b.short ?? b.label}</span>
+                </button>
+              </span>
+            )
           }
+          const isOpen = open?.group === g.id
           return (
             <span key={g.id} className={`rail-group${i > 0 ? ' tool-gap' : ''}`}>
               <button
                 tabIndex={g.id === stop ? 0 : -1}
-                className={on ? 'on' : ''}
-                aria-pressed={on}
-                onClick={pick}
+                className={`rail-menu${isOpen ? ' open' : ''}`}
+                onClick={e => flyFrom(g.id, e.currentTarget)}
                 onKeyDown={e => {
-                  if (many && e.key === 'ArrowRight') {
+                  if (e.key === 'ArrowRight') {
                     e.preventDefault()
                     e.stopPropagation()
-                    flyFrom(g.id, e.currentTarget)
+                    if (!isOpen) flyFrom(g.id, e.currentTarget)
                   }
                 }}
-                data-tip={`${t.label}: ${t.tip} (${t.key})${many ? ` · ${g.label}: ${g.tools.length - 1} more` : ''}`}
-                aria-label={withKey(`${railName(t)} tool`, t.key)}
-                aria-description={many ? `${g.label} tools. Press again, or the right arrow, for the others.` : t.tip}
-                aria-haspopup={many ? 'menu' : undefined}
-                aria-expanded={many ? open?.group === g.id : undefined}
+                data-tip={isOpen ? undefined : `${g.label}: ${g.holds}`}
+                aria-label={`${g.label} tools`}
+                aria-description={`${g.tools.map(t => t.label).join(', ')}.`}
+                aria-haspopup="menu"
+                aria-expanded={isOpen}
               >
-                <Icon name={(t.icon ?? 'select') as IconName} size={17} />
-                <span className="tool-name">{t.short ?? t.label}</span>
+                <Icon name={g.icon as IconName} size={17} />
+                <span className="tool-name">{g.label}</span>
+                <svg className="rail-fly" viewBox="0 0 6 6" width="6" height="6" aria-hidden="true">
+                  <path d="M6 0v6H0z" />
+                </svg>
               </button>
-              {many && (
-                <button type="button" className="rail-fly" tabIndex={-1} aria-label={`More ${g.label.toLowerCase()} tools`} onClick={e => flyFrom(g.id, e.currentTarget)}>
-                  <svg viewBox="0 0 6 6" width="6" height="6" aria-hidden="true">
-                    <path d="M6 0v6H0z" />
-                  </svg>
-                </button>
-              )}
               {held && (
-                // The group's tool in hand, picked by its key: lit under the group's button, which stays as it was. A press puts it down.
+                // The group's tool in hand: lit under the group's button, which stays as it was. A press puts it down.
                 <button
                   type="button"
                   className="on rail-held"
                   tabIndex={-1}
                   aria-pressed={true}
-                  onClick={() => usePlan.getState().setTool('select')}
+                  onClick={() => {
+                    setOpen(null)
+                    usePlan.getState().setTool('select')
+                  }}
                   data-tip={`${held.label}: in hand (${held.key}). Press to put it down.`}
                   aria-label={withKey(`${railName(held)} tool`, held.key)}
                   aria-description={held.tip}
@@ -266,14 +274,14 @@ function RailFlyout({ group, at, tool, onClose }: { group: RailGroup; at: { x: n
   }, [onClose])
   const back = () => {
     onClose()
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('.tool-rail.grouped button.on, .tool-rail.grouped button[tabindex="0"]')?.focus({ preventScroll: true }))
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.tool-rail.grouped button[tabindex="0"]')?.focus({ preventScroll: true }))
   }
   return (
     <div
       ref={ref}
       className="float-card rail-flyout"
       role="menu"
-      aria-label={`${group.label} tools`}
+      aria-label={`${group.title} tools`}
       style={{ left: at.x, top: at.y }}
       onKeyDown={e => {
         const items = [...(ref.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
@@ -289,7 +297,7 @@ function RailFlyout({ group, at, tool, onClose }: { group: RailGroup; at: { x: n
         }
       }}
     >
-      <span className="rail-flyout-head">{group.label}</span>
+      <span className="rail-flyout-head">{group.title}</span>
       {group.tools.map(t => (
         <button
           key={t.id}
@@ -298,8 +306,7 @@ function RailFlyout({ group, at, tool, onClose }: { group: RailGroup; at: { x: n
           aria-checked={tool === t.id}
           className={tool === t.id ? 'on' : ''}
           onClick={() => {
-            // Picked from the menu: the group's button shows it from now on.
-            useRailLast.setState({ [group.id]: t.id })
+            // Picked from the menu: it shows lit under the group's button, which stays as it was.
             usePlan.getState().setTool(t.id)
             back()
           }}
@@ -434,7 +441,7 @@ export function Inspector({ d, readOnly = false, wide = false, elsewhere }: { d:
   const newWall = useRetaining(s => s.newWall)
   const pieces = useRetaining(s => s.run.length)
   const feature = useSelectedFeature()
-  // Painted ground has no card yet: it's picked on the plan and in Levelling's list, and Delete takes it away.
+  // Painted ground has no card yet: it's picked on the plan and in Cut and fill's list, and Delete takes it away.
   const onPlan = !!selection && selection.type !== 'grade' && !!findSelection(d.plan, selection.id)
   const shown = onPlan || (!selection && !!feature)
   useFocusBackToPlan(shown)

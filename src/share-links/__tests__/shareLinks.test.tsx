@@ -598,7 +598,9 @@ describe('Share › Send’s link section', () => {
   it('has Send’s line promise a link only where links can be made', () => {
     const send = AREAS.find(a => a.id === 'share')!.tabs.find(t => t.id === 'send')!
     expect(send.subtitle).toMatch(/view-only link/)
-    expect(send.offlineSubtitle).not.toMatch(/link/)
+    // It says why there is no link here, as the panel does, rather than offering one (SHARE-16).
+    expect(send.offlineSubtitle).not.toMatch(/A view-only link|or one file/)
+    expect(send.offlineSubtitle).toMatch(/View-only links need the online version/)
   })
 
   it('asks to sign in when signed out', () => {

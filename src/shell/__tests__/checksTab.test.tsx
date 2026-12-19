@@ -57,9 +57,20 @@ describe('Review › Checks', () => {
     expect(t).toContain('Lot facts')
     // No old words.
     expect(t).not.toMatch(/\bFails\b|Needs a fact|Mark for removal/)
-    // Every group starts folded: the headings and their badges, not the rows.
+    // The rows that need you are listed straight under the verdict, open, each naming its group (REVIEW-7 A: the owner's one exception to folding).
+    const [top, rest] = t.split('All other checks')
+    expect(top).toMatch(/Confirm/)
+    expect(top).toContain('Rule:')
+    expect(top).toContain(' · Ground &amp; walls')
+    // Every group below starts folded: the headings and their badges, not the rows.
     expect(html).not.toContain('aria-expanded="true"')
-    expect(t).not.toContain('Rule:')
+    expect(rest).not.toContain('Rule:')
+    // What else the route changes is said under it; the longer explanation is behind the ⓘ; a DA's next step is named.
+    expect(t).toContain('Also changes the council fees in Review › Costs')
+    expect(html).toMatch(/class="muted small explain">Council application/)
+    expect(t).toContain('Next: the DA pack')
+    // Lot facts' badge reads as the groups' do.
+    expect(t).toMatch(/Lot facts \d+ facts? to add/)
   })
 
   it('asks for the street side in the row that waits for it, once', () => {
@@ -69,7 +80,7 @@ describe('Review › Checks', () => {
     expect(html.split('Which side is the street?').length - 1).toBeLessThanOrEqual(1)
   })
 
-  it('a removable tree’s row has the one toggle, worded as Site › Features words it', () => {
+  it('a removable tree’s row has the one toggle, worded as Site › Existing features words it', () => {
     const r = { id: 'tree:t', title: 'Tree T1', status: 'pending' as const, value: 'To remove (needs approval)', tree: 't', removable: true, source: { clause: 'x', confidence: 'read' as const, asAt: 'y' } }
     const html = renderToStaticMarkup(<CheckRow r={r} />)
     expect(html).toContain(TREE_REMOVAL_LABEL)

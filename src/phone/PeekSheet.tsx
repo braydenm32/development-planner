@@ -92,7 +92,7 @@ export function PeekSheet({ numbers: n, stats, title, slim = false, onOpen, onSi
   // Building height: roofs and wall tops, the figure the checks give.
   const roof = n.height != null ? `${n.height.toFixed(2)} m` : 'No walls yet'
   const floors = floorsText(n.floors, n.ffl)
-  // Easements and tree zones first (Site › Features says which), then the balance, then batters.
+  // Easements and tree zones first (Site › Existing features says which), then the balance, then batters.
   const checkText = readOnly ? `${checks} to check: easements and tree zones` : `${checks} to check in Site features`
   const status =
     checks > 0 ? (
@@ -128,7 +128,7 @@ export function PeekSheet({ numbers: n, stats, title, slim = false, onOpen, onSi
       }}
     >
       {/* A click with no pointer (Enter, Space, a switch) is the keyboard's; a tap is already the sheet's own. */}
-      <button type="button" className="sheet-grab" aria-label={`${title}. Open the overview`} onClick={e => e.detail === 0 && onOpen()} />
+      <button type="button" className="sheet-grab" aria-label={`${title}. Open it for every number`} onClick={e => e.detail === 0 && onOpen()} />
       <div className="peek-line" aria-hidden={!slim}>
         {warn && <i className="peek-dot" title={warnTitle} />}
         {earthworks && n.earth && (

@@ -108,7 +108,7 @@ describe('the siting report', () => {
   it('says so when the source wasn’t typed or the cut and fill isn’t worked out', async () => {
     const text = await pageText(sitingReportPdf(input, { ...fit, source: ' ' }, sitingFacts(input, [], null)))
     expect(text).toContain('Plan from: not said')
-    expect(text).toContain('Not worked out yet: open Design › Ground › Levelling.')
+    expect(text).toContain('Not worked out yet: open Design › Ground › Cut and fill.')
     expect(text).toContain('0 pass, 0 fail, 0 to look at')
   })
 })

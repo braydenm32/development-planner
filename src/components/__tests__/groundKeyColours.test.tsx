@@ -11,11 +11,15 @@ describe('the ground tint’s key', () => {
   const works = renderToStaticMarkup(<GroundKey on onChange={() => {}} lowest works />)
 
   it('keys Ground vs this floor in its own pair', () => {
-    expect(floor).toContain('Ground vs this floor')
+    expect(floor).toContain('Ground vs this floor, before the works')
     expect(floor).toContain(`background-color:${FLOOR_ABOVE}`)
     expect(floor).toContain(`background-color:${FLOOR_BELOW}`)
     expect(floor).not.toContain(`background-color:${rgbCss(CUT_RGB)}`)
     expect(floor).not.toContain(`background-color:${rgbCss(FILL_RGB)}`)
+  })
+
+  it('says which ground each tint is of, as they swap by tab (GROUND-14)', () => {
+    expect(works).toContain('Cut and fill, after the works')
   })
 
   it('keeps orange and blue for the cut and fill', () => {

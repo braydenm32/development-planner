@@ -23,7 +23,7 @@ import type { Terrain } from '../lib/terrain'
 import type { PlanningFacts } from '../map/planning'
 import { optionNumbers, type OptionNumbers } from '../options/numbers'
 import type { SunFacts } from '../sun/facts'
-import { setMapNorth } from '../sun/mapNorth'
+import { setMapNorth, type MapNorth } from '../sun/mapNorth'
 import type { SunDate } from '../sun/solar'
 import { EDGE_CHOICES } from './edges'
 import type { EdgeChoice, Plan } from './model'
@@ -51,7 +51,7 @@ export type AsideAsk =
       site: SiteWorks
       planning: PlanningFacts | null
       dem: boolean
-      north: number | null
+      north: MapNorth | null
       date: SunDate
     }
 
@@ -132,7 +132,7 @@ export async function answerAside(ask: AsideAsk, site: AsideSite, go: () => Prom
       for (const [i, plan] of ask.plans.entries()) {
         if (!(await go())) return undefined
         // The sun is worked out with the map's north the page has.
-        setMapNorth(ask.north === null ? null : { trueNorth: ask.north })
+        setMapNorth(ask.north)
         out.push(optionNumbers(plan, survey, terrain, ask.costs, ask.trees, i === ask.open ? site.earthOf(plan) : undefined, { planning: ask.planning, dem: ask.dem, date: ask.date, sun: i === ask.open ? ask.openSun : undefined, site: ask.site }))
       }
       return out

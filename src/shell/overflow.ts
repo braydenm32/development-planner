@@ -77,6 +77,9 @@ export function pageTo(items: Span[], scrollLeft: number, clientWidth: number, s
 }
 
 /** "1 more tab", "3 more tabs": `label` is the plural ("tabs", "numbers"). */
+/** What the end's button says: "+2 tabs", "+1 number", so the two rows' buttons are told apart (SHELL-5). */
+export const countText = (n: number, label: string) => `+${n} ${n === 1 ? label.replace(/s$/, '') : label}`
+
 export function moreText(n: number, label: string): string {
   return `${n} more ${n === 1 ? label.replace(/s$/, '') : label}`
 }

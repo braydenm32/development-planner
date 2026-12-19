@@ -13,5 +13,6 @@ import type { MapPlace } from './model'
  */
 export function northOfPlace(place: MapPlace): MapNorth {
   const [lon, lat] = middleOf(place.lot.ring)
-  return { trueNorth: Number((place.fit.rotation - mgaConvergence(lat, lon)).toFixed(2)) }
+  // The lot's middle to a thousandth of a degree (about 100 m): a nudge on the map leaves it, so nothing is worked out again for one.
+  return { trueNorth: Number((place.fit.rotation - mgaConvergence(lat, lon)).toFixed(2)), lat: Number(lat.toFixed(3)), lon: Number(lon.toFixed(3)) }
 }

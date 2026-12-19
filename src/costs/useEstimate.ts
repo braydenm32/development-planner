@@ -53,7 +53,7 @@ export function useFeeContext(d: Loaded): FeeContext {
   return useMemo(() => feeContextOf({ checks }), [checks])
 }
 
-/** What the estimate prices from Site › Features: the trees marked for removal, hidden or not. */
+/** What the estimate prices from Site › Existing features: the trees marked for removal, hidden or not. */
 export function useSiteWorks(): SiteWorks {
   const features = useSiteFeatures({ includeHidden: true })
   // Keyed by the trees' ids, so an edit to some other feature leaves the estimate as it was.

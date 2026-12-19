@@ -21,8 +21,8 @@ export interface ToolDef {
 
 /**
  * The rail's groups, top to bottom (U10): pick; draw the house (walls, rooms and the holes in its
- * walls); build on it (roof, stair, furniture); the site round it; and notes on the drawing. Design's
- * rail shows one button a group, with the rest of the group in a flyout.
+ * walls); build on it (roof, stair, furniture); the yard round it (the id stays `site`); and notes on
+ * the drawing. Design's rail shows one button a group, named for the group, with its tools in a flyout.
  */
 export const TOOL_GROUPS = ['select', 'draw', 'build', 'site', 'notes'] as const
 export type ToolGroup = (typeof TOOL_GROUPS)[number]
@@ -34,9 +34,9 @@ export const TOOLS: ToolDef[] = [
   { id: 'retaining', label: 'Retaining wall', key: 'T', icon: 'retain', short: 'Retaining', group: 'site', tip: 'a wall in the yard that holds back earth' },
   { id: 'door', label: 'Door', key: 'D', icon: 'door', group: 'draw', tip: 'click a wall to put a door in it' },
   { id: 'window', label: 'Window', key: 'N', icon: 'window', group: 'draw', tip: 'click a wall to put a window in it' },
-  { id: 'opening', label: 'Wall opening', key: 'O', icon: 'opening', short: 'Opening', group: 'draw', tip: 'a gap in a wall with no door, such as an archway' },
+  { id: 'opening', label: 'Opening (no door)', key: 'O', icon: 'opening', short: 'Opening', group: 'draw', tip: 'a gap in a wall with no door, such as an archway' },
   { id: 'garage', label: 'Garage door', key: 'G', icon: 'garage', short: 'Garage', group: 'draw', tip: 'click a wall to put a garage door in it' },
-  { id: 'room', label: 'Room', key: 'R', icon: 'room', group: 'draw', tip: 'click inside walls to name a room and get its area' },
+  { id: 'room', label: 'Name room', key: 'R', icon: 'room', group: 'draw', tip: 'click inside walls to name a room and get its area' },
   { id: 'area', label: 'Outdoor area', key: 'A', icon: 'area', short: 'Outdoor', group: 'site', tip: 'a driveway, deck, slab or lawn outside the house' },
   { id: 'roof', label: 'Roof', key: 'F', icon: 'roof', group: 'build', tip: 'click inside the walls to roof them, or draw its outline' },
   { id: 'stair', label: 'Stair', key: 'S', icon: 'stair', group: 'build', tip: 'steps from this level up to the next' },
@@ -70,33 +70,58 @@ export const DESIGN_RAIL: ToolDef[] = TOOL_GROUPS.flatMap(g => TOOLS.filter(t =>
  */
 export const EARTHWORKS_RAIL = ['select', 'move', 'retaining', 'driveway', 'brush', 'measure'] as const
 
-/** Each group's name on the rail and in its flyout. */
-const GROUP_LABELS: Record<ToolGroup, string> = { select: 'Select', draw: 'Draw', build: 'Build', site: 'Site', notes: 'Notes' }
+/**
+ * Each group's name, printed under its rail button: one plain word, the same whatever tool is in
+ * hand. The landscaping group is the Yard ("Site" is the survey's own area of the app).
+ */
+const GROUP_LABELS: Record<ToolGroup, string> = { select: 'Select', draw: 'Walls', build: 'Roof', site: 'Yard', notes: 'Notes' }
+
+/** The heading over each group's flyout, which says in full what the group holds. */
+const GROUP_TITLES: Record<ToolGroup, string> = { select: 'Select', draw: 'Walls, doors and rooms', build: 'Roof, stairs and furniture', site: 'Yard', notes: 'Notes and measuring' }
+
+/** What each group holds, for its button's tip: "Yard: retaining walls, outdoor areas, …". */
+const GROUP_HOLDS: Record<ToolGroup, string> = {
+  select: 'pick, move or change what is drawn',
+  draw: 'walls, doors, windows, openings and rooms',
+  build: 'the roof, stairs and furniture',
+  site: 'retaining walls, outdoor areas, paths, steps, garden beds and fences',
+  notes: 'measuring, notes and sketch lines',
+}
+
+/** The picture on each group's button. It never changes. */
+const GROUP_ICONS: Record<ToolGroup, string> = { select: 'select', draw: 'wall', build: 'roof', site: 'fence', notes: 'note' }
 
 export interface RailGroup {
   id: ToolGroup
+  /** The word under its rail button. */
   label: string
+  /** The heading of its flyout. */
+  title: string
+  /** What it holds, in a few words, for the button's tip. */
+  holds: string
+  icon: string
   tools: ToolDef[]
 }
 
 /** Design's rail as groups (U10): each group's tools in rail order; a phone leaves out what it can't draw. */
 export function railGroups(phone = false): RailGroup[] {
-  return TOOL_GROUPS.map(id => ({ id, label: GROUP_LABELS[id], tools: DESIGN_RAIL.filter(t => t.group === id && !(phone && t.desk)) })).filter(g => g.tools.length > 0)
+  return TOOL_GROUPS.map(id => ({
+    id,
+    label: GROUP_LABELS[id],
+    title: GROUP_TITLES[id],
+    holds: GROUP_HOLDS[id],
+    icon: GROUP_ICONS[id],
+    tools: DESIGN_RAIL.filter(t => t.group === id && !(phone && t.desk)),
+  })).filter(g => g.tools.length > 0)
 }
 
 /**
- * The tool a group's button shows: the one last picked from its menu, else its first (Wall, for
- * Draw: the tool a new house starts with). It never changes by itself: a tool picked by its key
- * shows on a button of its own while it's in hand (heldTool), so the button stays where it was.
+ * The tool in hand, when it's one of this group's: it shows, lit, on a button of its own under the
+ * group's, however it was picked (from the group's menu or by its key). The group's own button
+ * never changes: it carries the group's name and opens its menu. Select, a group of one, is its own button.
  */
-export function shownTool(g: RailGroup, last: Tool | undefined): ToolDef {
-  return g.tools.find(t => t.id === last) ?? g.tools[0]
-}
-
-/** The tool in hand when it's one of this group's but not the one its button shows: it shows on a button of its own under it. */
-export function heldTool(g: RailGroup, tool: Tool, last: Tool | undefined): ToolDef | null {
-  const shown = shownTool(g, last)
-  return shown.id === tool ? null : (g.tools.find(t => t.id === tool) ?? null)
+export function heldTool(g: RailGroup, tool: Tool): ToolDef | null {
+  return g.tools.length > 1 ? (g.tools.find(t => t.id === tool) ?? null) : null
 }
 
 /** Tools whose options show next to the rail. */

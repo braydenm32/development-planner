@@ -11,6 +11,12 @@ import { usePlan } from '../plan/store'
 import { useFirstHouse } from '../firsthouse/store'
 import { hideAllHints, hideHint, nextHint, TIPS, useHintPrefs } from './hints'
 import { openGuide } from './store'
+import { MORE } from '../nav/menu'
+import { tabRoute } from '../nav/route'
+import { navigate, useRouter } from '../nav/router'
+
+/** Design › More at one of its ways to start (a builder's plan, a plan picture to trace). */
+const toMore = (item: string) => navigate(tabRoute(useRouter.getState().route, 'design', MORE), { focus: item })
 
 // The starter houses arrive when their sheet is first opened.
 const StarterSheet = lazily(() => import('../starters/StarterCards').then(m => m.StarterSheet), null)
@@ -40,6 +46,13 @@ export function PlanHints({ plan, level, phone }: { plan: Plan; level: string; p
         )}
         <button type="button" className="plan-hint-link" onClick={() => setStarters(true)}>
           Or start from a house
+        </button>
+        {/* The other ways to start the house, at their homes in Design › More (SITE-7). */}
+        <button type="button" className="plan-hint-link" onClick={() => toMore('fit-plan')}>
+          Fit a builder’s plan
+        </button>
+        <button type="button" className="plan-hint-link" onClick={() => toMore('trace-plan')}>
+          Trace a plan picture
         </button>
         <button type="button" className="plan-hint-link" onClick={() => openGuide(tip.section)}>
           Getting started

@@ -336,7 +336,7 @@ describe('cut, fill and Out of balance', () => {
     const level = house({ placement: { ...plan.placement, ffl: Math.round((groundAtCentre + 0.3) * 100) / 100 } })
     const nb = numbersOf(level, survey, terrain, earthOf(level, survey, terrain))
     expect(nb.earth!.balance).toBe('balanced')
-    expect(words(renderToStaticMarkup(<OverviewSheet numbers={nb} stats={terrain.stats} onClose={() => {}} onBalance={() => {}} />))).toContain(`Cut and fill are in balance: ${netText(nb.earth!.net)}.`)
+    expect(words(renderToStaticMarkup(<OverviewSheet numbers={nb} stats={terrain.stats} onClose={() => {}} onBalance={() => {}} />))).toContain(`Cut and fill about balance: ${netText(nb.earth!.net)}.`)
   })
 
   it('tells a screen reader a kept net as meant, not as back in balance (shell-V-01)', () => {
@@ -362,7 +362,7 @@ describe('cut, fill and Out of balance', () => {
     const stuck: KeyNumbers = { ...n, earth: { ...n.earth!, balancedRL: null } }
     const html = strip(stuck)
     expect(html).not.toContain('undefined')
-    expect(html).toContain('title="Moving the floor can’t balance cut and fill here; see Levelling"')
+    expect(html).toContain('title="Moving the floor can’t balance cut and fill here; see Cut and fill"')
     expect(words(html)).toContain(`Out of balance · ${netText(n.earth!.net)}`)
   })
 
@@ -455,12 +455,12 @@ describe('retaining walls', () => {
 
   it('asks for an engineer over 600 mm, the figure the checks use', () => {
     expect(ENGINEER_HEIGHT).toBe(0.6)
-    expect(words(strip(withWall(1.2)))).toContain('Retained 1.20 m Engineer > 600 mm')
-    expect(words(strip(withWall(0.8)))).toContain('Retained 0.80 m Engineer > 600 mm')
-    // "Engineer > 600 mm" means over it: a wall at exactly 0.60 m isn't flagged (DB-23).
-    expect(words(strip(withWall(0.6)))).not.toContain('Engineer')
-    expect(words(strip(withWall(0.61)))).toContain('Engineer > 600 mm')
-    expect(words(strip(withWall(0.5)))).not.toContain('Engineer')
+    expect(words(strip(withWall(1.2)))).toContain('Retained 1.20 m Over 600 mm needs an engineer')
+    expect(words(strip(withWall(0.8)))).toContain('Retained 0.80 m Over 600 mm needs an engineer')
+    // "Over 600 mm" means over it: a wall at exactly 0.60 m isn't flagged (DB-23).
+    expect(words(strip(withWall(0.6)))).not.toContain('engineer')
+    expect(words(strip(withWall(0.61)))).toContain('Over 600 mm needs an engineer')
+    expect(words(strip(withWall(0.5)))).not.toContain('engineer')
   })
 })
 
@@ -769,8 +769,8 @@ describe('the panels', () => {
     expect(list).toMatch(/0\.99 m ⚠ ?, needs an engineer/)
     expect(list).toContain('Draw a retaining wall')
     expect(list).not.toContain('How high is the earth behind it?')
-    // The earthworks' cost has one home, Review › Estimate: the tab links to it rather than say it again (U7).
-    expect(list).toContain('What the digging and walls cost is in Review › Estimate')
+    // The earthworks' cost has one home, Review › Costs: the tab links to it rather than say it again (U7).
+    expect(list).toContain('What the digging and walls cost is in Review › Costs')
     expect(list).not.toContain('Earthworks cost about')
     // One list with its counts side by side, a typed way to add a wall (AP-02), and when to suggest one at the foot.
     expect(list).toContain('1 wall drawn 14.0 m')

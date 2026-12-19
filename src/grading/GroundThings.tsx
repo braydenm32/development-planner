@@ -1,4 +1,4 @@
-// Design › Ground › Levelling's table: every levelled thing with its own cut and fill and its edge choice
+// Design › Ground › Cut and fill's table: every levelled thing with its own cut and fill and its edge choice
 // (Slope, Walls, Walls where needed), the totals and whether they're in balance at the foot; and
 // the edge choice on its own, for a slab's card on the plan. The boundary notice says only what
 // the checks count, and what only a driveway or a pool reaches is said apart, plainly.
@@ -294,7 +294,7 @@ export function DriveVolumes({ plan, earth, areaId }: { plan: Plan; earth: Earth
   if (!t) return null
   return (
     <p className="small cf-drive-volumes">
-      Its own cut {m3(t.cut)} m³, fill {m3(t.fill)} m³: in the totals and Costs, not counted in the checks.
+      Its own cut {m3(t.cut)} m³, fill {m3(t.fill)} m³: in the totals and Review › Costs, not counted in the checks.
     </p>
   )
 }

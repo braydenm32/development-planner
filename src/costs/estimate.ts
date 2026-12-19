@@ -72,7 +72,7 @@ export interface CostLine {
    * estimate. Its rate is then the estimate over the quantity, and its materials share theirs.
    */
   parts?: Component[]
-  /** The trade that builds it up, where one does (its prices are in More › Rates under it). */
+  /** The trade that builds it up, where one does (its prices are in Costs › Rates under it). */
   trade?: TradeId
   /** A trade would build it up, but the project changed its flat rate: that rate is used instead. */
   ownRate?: boolean
@@ -162,14 +162,14 @@ export interface Bridge {
   to: number
 }
 
-/** What the estimate prices on the site from Site › Features: the trees marked for removal. */
+/** What the estimate prices on the site from Site › Existing features: the trees marked for removal. */
 export interface SiteWorks {
   trees: { count: number; ids: string[] }
 }
 
 export const NO_SITE_WORKS: SiteWorks = { trees: { count: 0, ids: [] } }
 
-/** The site works in a list of site features: the trees marked for removal (Site › Features, Plan: Remove). */
+/** The site works in a list of site features: the trees marked for removal (Site › Existing features, Plan: Remove). */
 export function siteWorksOf(features: readonly { id: string; type: string; remove?: boolean }[]): SiteWorks {
   const ids = features.filter(f => f.type === 'tree' && f.remove).map(f => f.id)
   return ids.length ? { trees: { count: ids.length, ids } } : NO_SITE_WORKS
@@ -301,11 +301,11 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     missing: e ? null : noEarth,
   })
   if (landCut >= 0.05)
-    add('land-cut', 'cut', landCut, { label: 'Dig out for paths, steps, garden beds and fence posts', from: 'The landscaping, from Design › Ground › Levelling', dp: 1, at: 'design/ground/levelling' })
+    add('land-cut', 'cut', landCut, { label: 'Dig out for paths, steps, garden beds and fence posts', from: 'The landscaping, from Design › Ground › Cut and fill', dp: 1, at: 'design/ground/levelling' })
   // What the house's fill doesn't take of what's brought in is the landscaping's.
   const landFromSite = Math.max(0, landFill - Math.max(0, imported - (e?.fill ?? 0)))
   if (landFromSite >= 0.05)
-    add('land-fill', 'fill', landFromSite, { label: 'Fill under paths and steps, placed and compacted', from: 'The landscaping, from Design › Ground › Levelling', dp: 1, at: 'design/ground/levelling' })
+    add('land-fill', 'fill', landFromSite, { label: 'Fill under paths and steps, placed and compacted', from: 'The landscaping, from Design › Ground › Cut and fill', dp: 1, at: 'design/ground/levelling' })
   if (soil && soil.volume >= 0.05)
     add('topsoil', 'topsoil', soil.area, {
       label: `Strip ${Math.round(soil.depth * 1000)} mm of topsoil, ${soil.away ? 'to cart away' : 'kept on site to spread back'}`,
@@ -371,11 +371,11 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       })
   }
 
-  // Trees marked for removal in Site › Features.
+  // Trees marked for removal in Site › Existing features.
   if (site.trees.count)
     add('tree-removal', 'tree-removal', site.trees.count, {
       label: site.trees.count === 1 ? 'Tree removed' : 'Trees removed',
-      from: `${plural(site.trees.count, 'tree')} marked for removal in Site › Features`,
+      from: `${plural(site.trees.count, 'tree')} marked for removal in Site › Existing features`,
       at: 'site/features',
     })
 
@@ -534,7 +534,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
   const tiledWords = tiled.count ? ` and the ${tiled.count === 1 ? 'wet room' : `${tiled.count} wet rooms`} tiled on ${tiled.count === 1 ? 'its' : 'their'} own line` : ''
   add('floor-finishes', 'floor-finishes', (tiled.count ? Math.max(0, q.finishes.area - tiled.area) : q.finishes.area) + (spare?.area ?? 0), {
     label: 'Floor finishes',
-    from: q.finishes.count ? `Rooms, except a garage${tiledWords}${spare ? `, and ${spaces}` : ''}` : spare ? cap(spaces) : 'From Rooms & areas',
+    from: q.finishes.count ? `Rooms, except a garage${tiledWords}${spare ? `, and ${spaces}` : ''}` : spare ? cap(spaces) : 'From Room sizes & floor area',
     dp: 2,
     target: { kind: 'rooms', ids: tiled.count ? q.finishes.ids.filter(id => !tiled.ids.includes(id)) : q.finishes.ids },
     at: 'design/more/rooms',

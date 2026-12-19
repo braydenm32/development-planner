@@ -78,7 +78,7 @@ export function openOption(id: string): Promise<void | undefined> {
       return { records: { [OPTIONS_KIND]: s.rec }, plan: s.plan }
     })
     set({ rec: next })
-    undoAfresh(had, `Opened “${next.items.find(i => i.id === id)?.name ?? 'the option'}”.`)
+    undoAfresh(had, `Opened “${next.items.find(i => i.id === id)?.name ?? 'the version'}”.`)
   })
 }
 
@@ -86,7 +86,7 @@ export function openOption(id: string): Promise<void | undefined> {
 export function copyOption(name?: string): Promise<string | undefined> {
   return busy(async () => {
     const rec0 = get().rec
-    if (rec0.items.length >= MAX_OPTIONS) throw new Error(`A project can hold ${MAX_OPTIONS} options. Delete one to make room.`)
+    if (rec0.items.length >= MAX_OPTIONS) throw new Error(`A project can hold ${MAX_OPTIONS} versions. Delete one to make room.`)
     const cur = rec0.items.find(i => i.id === rec0.current)
     const id = newOptionId()
     const label = freeOptionName(rec0.items, name?.trim() || `${cur?.name ?? 'Option'} copy`)
@@ -107,7 +107,7 @@ export function copyOption(name?: string): Promise<string | undefined> {
 export async function renameOption(id: string, name: string): Promise<void> {
   const rec = get().rec
   const clean = name.trim().slice(0, MAX_NAME)
-  if (!clean) throw new Error('An option needs a name.')
+  if (!clean) throw new Error('A version needs a name.')
   const items = rec.items.map(i => (i.id === id ? { ...i, name: freeOptionName(rec.items, clean, id) } : i))
   const next = { ...rec, items }
   set({ rec: next })
@@ -162,7 +162,7 @@ export async function restoreOption(r: Removed): Promise<void> {
   const rec = get().rec
   if (rec.items.some(i => i.id === r.item.id) || !r.item.plan) return
   // A copy made since can have filled the project: the toast's Undo says so (it adds the full stop).
-  if (rec.items.length >= MAX_OPTIONS) throw new Error(`A project can hold ${MAX_OPTIONS} options. Delete one to make room`)
+  if (rec.items.length >= MAX_OPTIONS) throw new Error(`A project can hold ${MAX_OPTIONS} versions. Delete one to make room`)
   const items = [...rec.items]
   items.splice(Math.min(r.index, items.length), 0, { id: r.item.id, name: freeOptionName(items, r.item.name), plan: r.item.plan })
   const next = { ...rec, items }

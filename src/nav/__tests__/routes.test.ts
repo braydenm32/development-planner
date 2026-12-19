@@ -11,7 +11,7 @@ import features from '../features.json'
 import { allPlaces, areaById, AREAS, HOMES, homeOf, MORE, TAB_FOLDS, TAB_PARTS, tabIds, type Entry } from '../menu'
 import { navigate, startRouter, useRouter } from '../router'
 import { areaRoute, canvasOf, carriesSelection, defaultRoute, everyRoute, formatHash, PAGE_IDS, pageOf, pageRoute, parseHash, PROJECTS, resumeRoute, tabRoute, unknownHash, type AppRoute, type Route } from '../route'
-import { buildIndex, featureLabel, projectItems, search, specOnly, stem, thingItems, withoutCloud, type SearchItem } from '../search'
+import { buildIndex, commandFor, featureLabel, projectItems, search, specOnly, stem, thingItems, withoutCloud, type SearchItem } from '../search'
 import { LEADS, MORE_WORDS, NOT_HERE } from '../searchWords'
 
 const places = allPlaces()
@@ -255,16 +255,17 @@ describe('the menu', () => {
   it('has the four areas, each with its tabs in order and a More where it has rare things (R1)', () => {
     expect(AREAS.map(a => a.id)).toEqual(['site', 'design', 'review', 'share'])
     expect(AREAS.map(a => tabIds(a))).toEqual([
-      ['block', 'features', 'map', '3d', 'sun', MORE],
-      // Earthworks is Ground (Place, Levelling, Retaining walls) and Driveway; the room and wall lists are in More.
+      ['block', 'features', 'map', 'sun', MORE],
+      // Earthworks is Ground (Place, Cut and fill, Retaining walls) and Driveway; the room and wall lists are in More.
       ['plan', 'floors', 'ground', 'driveway', 'roofs', 'interior', 'sections', 'options', MORE],
-      // Checks and the costs, then the checks' own forms; the DA pack went to Share.
-      ['checks', 'estimate', 'materials', 'quotes', 'basix', 'stormwater', MORE],
-      ['plans', 'da-pack', 'export', 'send', '3d-print', MORE],
+      // Checks and the costs (one tab: Estimate and Quotes), then the checks' own forms; the DA pack went to Share. No More: Rates and About the estimate are folds in Costs.
+      ['checks', 'costs', 'basix', 'stormwater'],
+      // Share has no More: its two print items are folds at the foot of 3D print (SHARE-9).
+      ['plans', 'da-pack', 'export', 'send', '3d-print'],
     ])
     for (const a of AREAS) {
       expect(a.tabs.some(t => t.id === a.defaultTab), a.id).toBe(true)
-      expect(a.more.items.length, a.id).toBeGreaterThan(0)
+      if (a.id !== 'review' && a.id !== 'share') expect(a.more.items.length, a.id).toBeGreaterThan(0)
     }
     expect(areaById('design')!.more.items.map(i => i.id)).toEqual(expect.arrayContaining(['rooms', 'walls']))
   })
@@ -272,28 +273,27 @@ describe('the menu', () => {
   it('starts the project menu with All projects', () => {
     const menu = HOMES.find(h => h.id === 'project-menu')!
     expect(menu.items[0]).toMatchObject({ label: 'All projects…', action: 'projects' })
+    // Grouped under small headings (SHARE-5): Projects, This project, Files, About; Privacy and Terms are the About page's links.
     expect(menu.items.map(i => i.label)).toEqual([
       'All projects…',
       'New project…',
       'Open an example',
-      'Where it’s saved',
-      'Sign in and cloud saves',
-      'Install Contour & Gable',
-      'Check for updates',
       'Project name',
       'Survey file name',
+      'Where it’s saved',
+      'Sign in and cloud saves',
       'Download a backup (project file)',
-      'Open a project file…',
-      'Export the house plan only',
-      'Start the plan again',
-      'About Contour & Gable',
+      'Open a file…',
+      'About, privacy and terms',
       'Privacy policy',
       'Terms of use',
       'How accurate is this?',
+      'Install Contour & Gable',
+      'Check for updates',
     ])
   })
 
-  it('gives the site features their home in Site › Features, on the plan', () => {
+  it('gives the site features their home in Site › Existing features, on the plan', () => {
     const tab = areaById('site')!.tabs.find(t => t.id === 'features')!
     expect(tab.features).toEqual(expect.arrayContaining(['site-to-check', 'site-drawing-add', 'site-drawing-line-up', 'site-trace', 'site-feature-inspector']))
     expect(tab.view).toBe('plan')
@@ -329,19 +329,30 @@ describe('the menu', () => {
     expect(search(index, 'shadow').some(r => r.place.kind === 'tab' && r.place.tab.id === 'sun')).toBe(true)
   })
 
-  it('puts the costs in Review, its cost tabs reporting, with its rates in More and ⌘K words for money', () => {
+  it('puts the costs in Review as one Costs tab (Estimate and Quotes, with Materials, Rates and About the estimate as folds) and ⌘K words for money', () => {
     const costs = areaById('review')!
     expect(costs).toMatchObject({ label: 'Review', defaultTab: 'checks', view: 'plan' })
-    for (const t of ['estimate', 'materials', 'quotes']) expect(costs.tabs.find(x => x.id === t)?.report, t).toBe(true)
+    expect(costs.tabs.find(x => x.id === 'costs')?.report).toBe(true)
     expect(costs.tabs.find(t => t.id === 'checks')?.report).toBeFalsy()
-    expect(costs.more.items.map(i => i.id)).toEqual(['cost-rates', 'cost-about'])
+    expect(costs.more.items).toEqual([])
+    expect(TAB_PARTS['review/costs'].map(p => p.id)).toEqual(['estimate', 'quotes'])
+    expect(TAB_FOLDS['review/costs']).toEqual(expect.arrayContaining(['materials', 'cost-rates', 'cost-about']))
     expect(costs.keywords).toEqual(expect.arrayContaining(['cost', 'estimate', 'budget', 'price', 'quote', 'owner-builder', 'materials', 'rates']))
-    expect(costs.tabs.find(t => t.id === 'estimate')!.shows).toEqual(['cost'])
-    expect(TAB_PANELS['review/estimate'] && TAB_PANELS['review/materials'] && TAB_PANELS['review/quotes']).toBeDefined()
-    expect(MORE_SECTIONS['cost-rates'] && MORE_SECTIONS['cost-about']).toBeDefined()
-    expect(homeOf('cost-reset-rate')).toMatchObject({ entry: { id: 'cost-rates' }, place: { kind: 'more', area: { id: 'review' } } })
+    expect(costs.tabs.find(t => t.id === 'costs')!.keywords).toEqual(expect.arrayContaining(['estimate', 'materials', 'quotes', 'rates']))
+    expect(costs.tabs.find(t => t.id === 'costs')!.shows).toEqual(['cost'])
+    expect(TAB_PANELS['review/costs']).toBeDefined()
+    expect(TAB_PANELS['review/estimate'] ?? TAB_PANELS['review/materials'] ?? TAB_PANELS['review/quotes']).toBeUndefined()
+    expect(MORE_SECTIONS['cost-rates'] ?? MORE_SECTIONS['cost-about']).toBeUndefined()
+    expect(homeOf('cost-reset-rate')).toMatchObject({ entry: { id: 'costs' }, place: { kind: 'tab', area: { id: 'review' } } })
     expect(homeOf('cost-project-file')?.entry.id).toBe('send')
-    expect(homeOf('cost-csv')?.entry.id).toBe('estimate')
+    expect(homeOf('cost-csv')?.entry.id).toBe('costs')
+    // Old addresses land on the new place.
+    expect(parseHash('#/review/estimate')).toMatchObject({ area: 'review', tab: 'costs', item: 'estimate' })
+    expect(parseHash('#/review/quotes')).toMatchObject({ area: 'review', tab: 'costs', item: 'quotes' })
+    expect(parseHash('#/review/materials')).toMatchObject({ area: 'review', tab: 'costs', item: 'materials' })
+    expect(parseHash('#/review/more/cost-rates')).toMatchObject({ area: 'review', tab: 'costs', item: 'cost-rates' })
+    expect(parseHash('#/review/more/cost-about')).toMatchObject({ area: 'review', tab: 'costs', item: 'cost-about' })
+    expect(parseHash('#/costs/more/cost-about')).toMatchObject({ area: 'review', tab: 'costs', item: 'cost-about' })
     // ⌘K finds it by the words people use for money
     const index = buildIndex(features)
     for (const word of ['cost', 'estimate', 'budget', 'price', 'quote', 'owner-builder', 'materials', 'rates']) expect(search(index, word)[0]?.place, word).toMatchObject({ area: { id: 'review' } })
@@ -396,7 +407,7 @@ describe('reaching every tab and More item', () => {
 
   it('gives every global item something ⌘K can do: run it, open the project menu at it, show where it is, or say how', () => {
     const idle = HOMES.flatMap(h =>
-      h.items.filter(i => !(i.action && i.run) && h.id !== 'project-menu' && !i.at && !i.hint && !i.shortcut).map(i => `${h.id}/${i.id}`),
+      h.items.filter(i => !(i.action && i.run) && h.id !== 'project-menu' && !i.at && !i.in3d && !i.hint && !i.shortcut).map(i => `${h.id}/${i.id}`),
     )
     expect(idle).toEqual([])
     // an action that isn't run straight away needs a home to offer it from
@@ -439,7 +450,9 @@ describe('routes', () => {
     expect(parseHash('#/site/bogus')).toEqual({ kind: 'app', area: 'site', tab: 'block', view: 'plan' })
     expect(parseHash('#/design/plan?view=sideways')).toEqual({ kind: 'app', area: 'design', tab: 'plan', view: 'plan' })
     expect(parseHash('#/site/block')).toEqual({ kind: 'app', area: 'site', tab: 'block', view: 'plan' })
-    expect(parseHash('#/site/3d')).toEqual({ kind: 'app', area: 'site', tab: '3d', view: '3d' })
+    // Site › 3D went: an old link lands on Site in the 3D view with its Show menu open.
+    expect(parseHash('#/site/3d')).toEqual({ kind: 'app', area: 'site', tab: 'block', item: 'show', view: '3d' })
+    expect(parseHash('#/site/3d?view=plan')).toMatchObject({ area: 'site', tab: 'block', view: '3d' })
   })
 
   // LD-30: a cut-off percent-escape threw "URI malformed" and left the address and the screen out of step.
@@ -451,13 +464,13 @@ describe('routes', () => {
 
   // LD-31: a More item opened by its id stays in the address, so a reload lands on it.
   it('keep a More item in the address', () => {
-    const r = parseHash('#/design/more/wall-preset')
-    expect(r).toEqual({ kind: 'app', area: 'design', tab: 'more', view: 'plan', item: 'wall-preset' })
-    expect(formatHash(r!)).toBe('#/design/more/wall-preset?view=plan')
+    const r = parseHash('#/design/more/plan-file')
+    expect(r).toEqual({ kind: 'app', area: 'design', tab: 'more', view: 'plan', item: 'plan-file' })
+    expect(formatHash(r!)).toBe('#/design/more/plan-file?view=plan')
     expect(parseHash(formatHash({ ...(r as AppRoute), level: 'L1', sel: 'w1' }))).toEqual({ ...r, level: 'L1', sel: 'w1' })
     // An item the area's More doesn't have drops out; so does one after a tab that isn't More.
     expect(parseHash('#/design/more/nope')).toEqual({ kind: 'app', area: 'design', tab: 'more', view: 'plan' })
-    expect(parseHash('#/design/plan/wall-preset')).toEqual({ kind: 'app', area: 'design', tab: 'plan', view: 'plan' })
+    expect(parseHash('#/design/plan/plan-file')).toEqual({ kind: 'app', area: 'design', tab: 'plan', view: 'plan' })
     // Going on to another tab leaves it behind.
     expect(tabRoute(r!, 'design', 'plan')).toEqual({ kind: 'app', area: 'design', tab: 'plan', view: 'plan' })
   })
@@ -465,7 +478,7 @@ describe('routes', () => {
   // LF-31: an address that names no page here opens somewhere sensible, and the app says so once.
   it('tell an address that names no page here from a partial or moved one', () => {
     for (const h of ['#/design/costs', '#/nope/nope', '#/accuracy/x', '#about', '#/design/%E0%A4%A', '#/projects/whatever', '#section-2']) expect(unknownHash(h), h).toBe(true)
-    for (const h of ['', '#', '#/', '#/design', '#/earthworks/cut-fill?view=3d', '#/design/checks', '#/share/print'.replace('print', 'plans'), '#/projects', '#/projects/new', '#/about', '#/design/more/wall-preset']) expect(unknownHash(h), h).toBe(false)
+    for (const h of ['', '#', '#/', '#/design', '#/earthworks/cut-fill?view=3d', '#/design/checks', '#/share/print'.replace('print', 'plans'), '#/projects', '#/projects/new', '#/about', '#/design/more/plan-file']) expect(unknownHash(h), h).toBe(false)
   })
 
   // nav-phone-01: an address naming one of JavaScript's own names threw, and the app showed its error page.
@@ -490,7 +503,7 @@ describe('routes', () => {
     expect(resumeRoute('#/design/checks?view=plan')).toMatchObject({ area: 'review', tab: 'checks' })
     // An area that went lands on where its first tab is now.
     expect(parseHash('#/approvals/more')).toEqual({ kind: 'app', area: 'review', tab: 'checks', view: 'plan' })
-    expect(parseHash('#/costs')).toMatchObject({ area: 'review', tab: 'estimate' })
+    expect(parseHash('#/costs')).toMatchObject({ area: 'review', tab: 'costs' })
   })
 
   it('open the Levels tab from its name, #/design/levels, as well as #/design/floors (final check 6)', () => {
@@ -509,7 +522,7 @@ describe('routes', () => {
   it('land a first visit, or an old saved mode, somewhere sensible', () => {
     expect(defaultRoute()).toEqual({ kind: 'app', area: 'design', tab: 'plan', view: 'plan' })
     expect(defaultRoute('plan')).toEqual({ kind: 'app', area: 'design', tab: 'plan', view: 'plan' })
-    expect(defaultRoute('3d')).toEqual({ kind: 'app', area: 'site', tab: '3d', view: '3d' })
+    expect(defaultRoute('3d')).toEqual({ kind: 'app', area: 'site', tab: 'block', view: '3d' })
     expect(defaultRoute('print')).toEqual({ kind: 'app', area: 'share', tab: 'plans', view: 'plan' })
     expect(defaultRoute('something else')).toEqual(defaultRoute())
   })
@@ -519,7 +532,9 @@ describe('routes', () => {
     expect(tabRoute(in3d, 'design', 'roofs')).toEqual({ ...in3d, tab: 'roofs' })
     // Ground is worked on the plan, as Earthworks was.
     expect(tabRoute(in3d, 'design', 'ground')).toMatchObject({ tab: 'ground', view: 'plan' })
-    expect(tabRoute(in3d, 'site', '3d')).toMatchObject({ area: 'site', tab: '3d', view: '3d', level: 'L1', sel: 's1' })
+    expect(tabRoute(in3d, 'site', 'block')).toMatchObject({ area: 'site', tab: 'block', view: 'plan', level: 'L1', sel: 's1' })
+    // The old Site › 3D lands on Site in 3D.
+    expect(tabRoute(in3d, 'site', '3d')).toMatchObject({ area: 'site', tab: 'block', view: '3d', level: 'L1', sel: 's1' })
     expect(tabRoute(in3d, 'design', 'plan')).toMatchObject({ area: 'design', tab: 'plan', view: 'plan', level: 'L1', sel: 's1' })
     expect(tabRoute(PROJECTS, 'share', 'plans')).toEqual(areaRoute('share', 'plans'))
   })
@@ -531,17 +546,17 @@ describe('routes', () => {
       expect(canvasOf(tabRoute(from, 'site', areaById('site')!.defaultTab)), formatHash(from)).toBe('plan')
     }
     expect(canvasOf(areaRoute('site'))).toBe('plan')
-    // Within Site, Block and Features keep 3D or the plan as it was; the 3D and Sun tabs show 3D.
-    const site3d: AppRoute = { kind: 'app', area: 'site', tab: '3d', view: '3d' }
+    // Within Site, Block and Features keep 3D or the plan as it was; the Sun tab shows 3D, and so does the old Site › 3D.
+    const site3d: AppRoute = { kind: 'app', area: 'site', tab: 'features', view: '3d' }
     expect(tabRoute(site3d, 'site', 'block')).toMatchObject({ tab: 'block', view: '3d' })
-    expect(tabRoute({ ...site3d, tab: 'block', view: 'plan' }, 'site', '3d')).toMatchObject({ tab: '3d', view: '3d' })
+    expect(tabRoute({ ...site3d, tab: 'block', view: 'plan' }, 'site', '3d')).toMatchObject({ tab: 'block', view: '3d' })
     expect(tabRoute({ ...site3d, tab: 'block', view: 'plan' }, 'site', 'sun')).toMatchObject({ tab: 'sun', view: '3d' })
   })
 
   it("put down a selection in an area that doesn't work on it", () => {
     const wall: AppRoute = { kind: 'app', area: 'design', tab: 'ground', view: 'plan', level: 'L1', sel: 'w3' }
     // A retaining wall picked on Ground doesn't follow you to Site, where its card has no place…
-    expect(carriesSelection(wall, tabRoute(wall, 'site', '3d'), 'retaining')).toBe(false)
+    expect(carriesSelection(wall, tabRoute(wall, 'site', 'block'), 'retaining')).toBe(false)
     expect(carriesSelection(wall, tabRoute(wall, 'review', 'estimate'), 'retaining')).toBe(false)
     // …but it does around Design, Design › Plan editing everything.
     expect(carriesSelection(wall, tabRoute(wall, 'design', 'plan'), 'retaining')).toBe(true)
@@ -637,8 +652,8 @@ describe('the router', () => {
   it("lands a first visit where the old layout's saved mode was", () => {
     const b = fakeBrowser('https://example.test/app/', { 'view-v1': JSON.stringify({ mode: '3d', exaggeration: 2 }) })
     stop = startRouter()
-    expect(routeNow()).toEqual({ kind: 'app', area: 'site', tab: '3d', view: '3d' })
-    expect(b.url.hash).toBe('#/site/3d?view=3d')
+    expect(routeNow()).toEqual({ kind: 'app', area: 'site', tab: 'block', view: '3d' })
+    expect(b.url.hash).toBe('#/site/block?view=3d')
     stop()
     vi.unstubAllGlobals()
     const p = fakeBrowser('https://example.test/app/', { 'view-v1': JSON.stringify({ mode: 'print' }) })
@@ -710,18 +725,18 @@ describe('the router', () => {
   it('keeps a More item that search opened in the address, and opens it again from a link', () => {
     const b = fakeBrowser('https://example.test/app/#/design/plan?view=plan')
     stop = startRouter()
-    navigate(tabRoute(routeNow(), 'design', MORE), { focus: 'wall-preset' })
-    expect(b.url.hash).toBe('#/design/more/wall-preset?view=plan')
-    expect(useRouter.getState().focus).toBe('wall-preset')
+    navigate(tabRoute(routeNow(), 'design', MORE), { focus: 'plan-file' })
+    expect(b.url.hash).toBe('#/design/more/plan-file?view=plan')
+    expect(useRouter.getState().focus).toBe('plan-file')
     // A focus that isn't one of More's items (a field on a tab) stays out of the address.
     navigate(tabRoute(routeNow(), 'design', 'floors'), { focus: 'storey-height' })
     expect(b.url.hash).toBe('#/design/floors?view=plan')
     stop()
     useRouter.setState({ route: defaultRoute(), focus: null })
-    fakeBrowser('https://example.test/app/#/design/more/wall-preset')
+    fakeBrowser('https://example.test/app/#/design/more/plan-file')
     stop = startRouter()
-    expect(routeNow()).toMatchObject({ area: 'design', tab: 'more', item: 'wall-preset' })
-    expect(useRouter.getState().focus).toBe('wall-preset')
+    expect(routeNow()).toMatchObject({ area: 'design', tab: 'more', item: 'plan-file' })
+    expect(useRouter.getState().focus).toBe('plan-file')
   })
 
   it('counts an address that names no page here, and still lands somewhere', () => {
@@ -790,7 +805,9 @@ describe('⌘K search', () => {
 
   it("finds every feature by its name, among the results it shows", () => {
     // A row that only records a timing is left out; its name still finds its home.
-    const missed = features.filter(f => !search(index, f.name).some(r => (specOnly(f.name) ? r.entry.features.includes(f.id) : r.featureId === f.id))).map(f => f.id)
+    // A download that is a command too shows as the command once (SHARE-12).
+    const found = (f: (typeof features)[number], r: SearchItem) => (commandFor(f.id) ? r.key === `command:${commandFor(f.id)}` : specOnly(f.name) ? r.entry.features.includes(f.id) : r.featureId === f.id)
+    const missed = features.filter(f => !search(index, f.name).some(r => found(f, r))).map(f => f.id)
     expect(missed).toEqual([])
   })
 
@@ -829,6 +846,11 @@ describe('⌘K search', () => {
   it('leads every feature to its home', () => {
     for (const f of features) {
       if (specOnly(f.name)) continue
+      // Shown by its command, which goes to the same place (SHARE-12).
+      if (commandFor(f.id)) {
+        expect(index.some(i => i.key === `command:${commandFor(f.id)}`), f.id).toBe(true)
+        continue
+      }
       const item = index.find(i => i.featureId === f.id)!
       expect(item.entry.features, f.id).toContain(f.id)
     }

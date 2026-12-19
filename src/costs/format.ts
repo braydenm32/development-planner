@@ -34,6 +34,17 @@ export function shortMoney(n: number): string {
   return money(n)
 }
 
+/**
+ * The estimate in a few words, the same on every surface that isn't the estimate itself (the strips,
+ * the Overview, Check everything; REVIEW-10): "$698k or more" when it sits under the cross-check for
+ * new houses (a floor, not a budget, as the estimate says), else "about $698k". The range and the
+ * ± stay in the estimate and the tooltips.
+ */
+export function estimatePhrase(total: number, under: boolean): { before: string; figure: string; after: string; text: string } {
+  const figure = shortMoney(total)
+  return under ? { before: '', figure, after: 'or more', text: `${figure} or more` } : { before: 'about', figure, after: '', text: `about ${figure}` }
+}
+
 /** "+$2,218" or "−$3,812": what a choice adds or saves. */
 export const delta = (n: number) => (Math.round(n) >= 0 ? `+${money(n)}` : money(n))
 
@@ -277,7 +288,7 @@ export function atName(at: string): string {
   const a = areaById(area)
   // A More item is named for itself: "Design › Rooms & areas" for "design/more/rooms".
   const t = tab === 'more' ? a?.more.items.find(x => x.id === item) : a?.tabs.find(x => x.id === tab)
-  // A part of a combined tab is named too: "Design › Ground › Levelling".
+  // A part of a combined tab is named too: "Design › Ground › Cut and fill".
   const part = tab !== 'more' && item ? TAB_PARTS[`${area}/${tab}`]?.find(p => p.id === item) : undefined
   return a && t ? `${a.label} › ${t.label}${part ? ` › ${part.label}` : ''}` : at
 }

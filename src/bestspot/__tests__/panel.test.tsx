@@ -42,7 +42,7 @@ describe('Best spot on screen', () => {
     // Rendered on the "server", the store's first state is what shows.
     Object.assign(useBestSpot.getInitialState(), { result, key: spotKey(plan, survey), heat: true, preview: 0, running: false })
     const panel = renderToStaticMarkup(<BestSpot plan={plan} survey={survey} terrain={terrain} hasHouse />)
-    for (const n of ['Best spot 1', 'Best spot 2', 'Best spot 3', 'Earthworks', 'Retaining walls', 'Living areas to the north', 'Backyard', 'Room to the boundaries', 'Save all 3 as options', 'Move the house here'])
+    for (const n of ['Best spot 1', 'Best spot 2', 'Best spot 3', 'Cut and fill', 'Retaining walls', 'Living areas to the north', 'Backyard', 'Room to the boundaries', 'Save all 3 as versions', 'Move the house here'])
       expect(panel).toContain(n)
     const layer = renderToStaticMarkup(
       <svg>

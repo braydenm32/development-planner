@@ -9,7 +9,13 @@ import { create } from 'zustand'
 export interface MapNorth {
   /** Bearing of true north in the survey's grid, degrees clockwise (as SiteLocation.trueNorth). */
   trueNorth: number
+  /** The lot's own place (its middle), for the sun's latitude and longitude: any council, not just a town in the list. */
+  lat?: number
+  lon?: number
 }
+
+/** One value for everything the map gives the sun, so a kept result can tell when it changed. */
+export const northKey = (n: MapNorth | null | undefined): string | null => (n ? `${n.trueNorth}|${n.lat ?? ''}|${n.lon ?? ''}` : null)
 
 export const useMapNorth = create<{ north: MapNorth | null }>(() => ({ north: null }))
 
@@ -18,7 +24,7 @@ export const mapNorthNow = () => useMapNorth.getState().north
 /** Set by the map placement (src/map/store.ts) as it changes. */
 export function setMapNorth(north: MapNorth | null) {
   const now = useMapNorth.getState().north
-  if (now?.trueNorth === north?.trueNorth) return
+  if (northKey(now) === northKey(north)) return
   useMapNorth.setState({ north })
 }
 

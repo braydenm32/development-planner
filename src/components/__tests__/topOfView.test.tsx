@@ -1,4 +1,4 @@
-// More › Top of view bearing: the list and the bearing box follow the view when it is turned
+// More › Which way is up (was Top of view bearing): the list and the bearing box follow the view when it is turned
 // somewhere else (North up, the house's turn handle, a section's line-up), and the box reads and
 // leaves its bearing as the other number boxes do (panels-09).
 
@@ -32,7 +32,7 @@ function control(up: 'house' | number) {
   }
 }
 
-describe('More › Top of view bearing', () => {
+describe('More › Which way is up', () => {
   fakePages()
 
   it('shows a bearing set elsewhere in its box, not Another bearing… with no box', () => {

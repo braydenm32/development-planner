@@ -1,7 +1,7 @@
 // Site › Sun: where the block is (for the sun), the sun study in 3D, the 21 June shadows on the
 // plan, and what they mean for the living areas and the neighbours.
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Num, Select } from '../components/fields'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
@@ -26,23 +26,42 @@ export function SiteSunTab() {
   const plan = usePlan(s => s.plan)
   const on = useSun(s => s.on)
   const planShadows = useSun(s => s.planShadows)
-  // The tab is the sun's home, so opening it lights the 3D view by the sun.
-  useEffect(() => useSun.getState().setOn(true), [])
+  // The tab is the sun's home, so opening it lights the 3D view by the sun; leaving puts the light back
+  // as it was (SHELL-6), unless its tick was changed here, which is kept. The sun's shadows are the
+  // costliest 3D light, so a visit must not leave them on in every 3D view afterwards.
+  const touched = useRef(false)
+  useEffect(() => {
+    const was = useSun.getState().on
+    touched.current = false
+    useSun.getState().setOn(true)
+    return () => {
+      if (!touched.current) useSun.getState().setOn(was)
+    }
+  }, [])
   const location = useSiteLocation(plan)
   return (
     <div className="sun-tab">
       <LocationFields location={location} council={councilHere(plan, location)} ownTurn={!!plan?.location?.trueNorth} />
       <h3>Sun study in 3D</h3>
       <label className="check">
-        <input type="checkbox" checked={on} onChange={e => useSun.getState().setOn(e.target.checked)} />
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={e => {
+            touched.current = true
+            useSun.getState().setOn(e.target.checked)
+          }}
+        />
         Light the 3D view by the sun
       </label>
+      <p className="muted small sun-same">The same switch as Sun on the 3D view&rsquo;s bar. It goes back as it was when you leave this tab, unless you change it here.</p>
       <p className="muted small explain">Pick the day and the time on the card over the 3D view, or play the day through. The house, the roof and the ground cast their shadows for that moment.</p>
       <h3>Shadows on 21 June</h3>
       <label className="check">
         <input type="checkbox" checked={planShadows} onChange={e => useSun.getState().setPlanShadows(e.target.checked)} />
         Show them on the plan at 9 am, 12 pm and 3 pm
       </label>
+      <p className="muted small sun-same">The same switch as Shadows, 21 June in the plan&rsquo;s Key.</p>
       {plan && survey && terrain ? <SunFindings plan={plan} survey={survey} terrain={terrain} earth={earth} /> : <p className="muted small">The shadows need the survey&rsquo;s ground.</p>}
       <p className="muted small explain">
         Shadows are estimates. The walls and roof cast them onto the surveyed ground (the finished ground where it&rsquo;s cut or filled; past the survey, the ground is held at its edge level). Trees, fences and the neighbours&rsquo; houses aren&rsquo;t in
@@ -68,27 +87,12 @@ function LocationFields({ location, council, ownTurn }: { location: SiteLocation
   return (
     <>
       <h3>Where the block is</h3>
-      <Select<string>
-        label="Near"
-        value={town}
-        options={[...NSW_TOWNS.map(t => ({ id: t.name, label: t.name })), { id: OTHER, label: 'Somewhere else (type it in)' }]}
-        onChange={id => {
-          const t = NSW_TOWNS.find(x => x.name === id)
-          go(t ? { lat: t.lat, lon: t.lon, place: t.name } : { lat: location.lat, lon: location.lon })
-        }}
-      />
-      {town === OTHER && (
-        <div className="sun-latlon">
-          {/* Shown and typed as degrees south, the way the line below writes it ("33.870° S"); kept as a negative latitude. */}
-          <Num label="Latitude, south" unit="°" decimals={3} min={9} max={44} tidy={tidyLatitude} range={LATITUDE_RANGE} value={-location.lat} onCommit={south => go({ lat: -south, lon: location.lon })} />
-          <Num label="Longitude, east" unit="°" decimals={3} min={112} max={154} tidy={tidyLongitude} range={LONGITUDE_RANGE} value={location.lon} onCommit={lon => go({ lat: location.lat, lon })} />
-        </div>
+      {location.placeFromMap ? (
+        // Placed on the map, the lot is the place: no town to pick (SITE-4).
+        <p className="muted small sun-place-map">The sun works from the block&rsquo;s place on the map (Site › Map), {coordsText(location)}.</p>
+      ) : (
+        <PlaceFields location={location} council={council} town={town} go={go} />
       )}
-      <p className="muted small">
-        The survey doesn&rsquo;t say where on the map it is, so the sun works from {town === OTHER ? coordsText(location) : `${location.place} (${coordsText(location)})`}. A town nearby is close enough: 10 km moves the sun by about a tenth of a
-        degree.{location === DEFAULT_LOCATION && ' Projects start in Sydney.'}
-        {council && ` ${council.endsWith('s') ? `${council}’` : `${council}’s`} rules are on in Review › Checks, so the sun works from there too.`}
-      </p>
       <p className="muted small">
         Times are Australian Eastern Standard Time (UTC+10), with no daylight saving. On 21 June that&rsquo;s the time on the clock; from October to April, clocks in NSW read an hour later.
         {!inNsw(location) && ' This place may keep another time.'}
@@ -107,6 +111,35 @@ function LocationFields({ location, council, ownTurn }: { location: SiteLocation
           </label>
         </>
       )}
+    </>
+  )
+}
+
+/** Not on the map: the town the sun works from, or a place typed in. */
+function PlaceFields({ location, council, town, go }: { location: SiteLocation; council: string | null; town: string; go: (l: SiteLocation) => void }) {
+  return (
+    <>
+      <Select<string>
+        label="Near"
+        value={town}
+        options={[...NSW_TOWNS.map(t => ({ id: t.name, label: t.name })), { id: OTHER, label: 'Somewhere else (type it in)' }]}
+        onChange={id => {
+          const t = NSW_TOWNS.find(x => x.name === id)
+          go(t ? { lat: t.lat, lon: t.lon, place: t.name } : { lat: location.lat, lon: location.lon })
+        }}
+      />
+      {town === OTHER && (
+        <div className="sun-latlon">
+          {/* Shown and typed as degrees south, the way the line below writes it ("33.870° S"); kept as a negative latitude. */}
+          <Num label="Latitude, south" unit="°" decimals={3} min={9} max={44} tidy={tidyLatitude} range={LATITUDE_RANGE} value={-location.lat} onCommit={south => go({ lat: -south, lon: location.lon })} />
+          <Num label="Longitude, east" unit="°" decimals={3} min={112} max={154} tidy={tidyLongitude} range={LONGITUDE_RANGE} value={location.lon} onCommit={lon => go({ lat: location.lat, lon })} />
+        </div>
+      )}
+      <p className="muted small">
+        The survey doesn&rsquo;t say where on the map it is, so the sun works from {town === OTHER ? coordsText(location) : `${location.place} (${coordsText(location)})`}. A town nearby is close enough: 10 km moves the sun by about a tenth of a
+        degree. Placing the block on the map in Site › Map uses its own place.{location === DEFAULT_LOCATION && ' Projects start in Sydney.'}
+        {council && ` ${council.endsWith('s') ? `${council}’` : `${council}’s`} rules are on in Review › Checks, so the sun works from there too.`}
+      </p>
     </>
   )
 }
@@ -160,11 +193,10 @@ function LivingSun({ facts }: { facts: SunFacts }) {
         </>
       ) : (
         <p className="muted small">
-          No living areas yet. Rooms called living, family, dining or lounge count, or tick Living area on a room in{' '}
-          <button className="link" onClick={() => navigate({ kind: 'app', area: 'design', tab: 'rooms', view: 'plan' })}>
-            Design › Rooms
+          No living areas yet. Rooms called living, family, dining or lounge count, or pick a room on the plan and tick Living area on its card.{' '}
+          <button className="link" onClick={() => navigate({ kind: 'app', area: 'design', tab: 'plan', view: 'plan' })}>
+            Go to the plan
           </button>
-          .
         </p>
       )}
     </>

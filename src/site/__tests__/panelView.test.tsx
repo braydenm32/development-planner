@@ -1,4 +1,4 @@
-// Site › Features on a phone in View shows what can be read, not greyed-out buttons; in Edit the
+// Site › Existing features on a phone in View shows what can be read, not greyed-out buttons; in Edit the
 // trace buttons come first, each with its plan symbol.
 
 import { renderToStaticMarkup } from 'react-dom/server'

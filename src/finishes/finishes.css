@@ -101,3 +101,9 @@
 .wall-finish-part .finish-colours {
   margin-top: 0;
 }
+
+/* Finishes and Materials name each other's choice; the button to match sits on its own line (src/costs/FinishLinks.tsx). */
+.finish-link > .secondary {
+  display: block;
+  margin-top: 6px;
+}

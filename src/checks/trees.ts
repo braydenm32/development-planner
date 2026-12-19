@@ -1,6 +1,6 @@
 // Tree protection zones (AS 4970-2009, which Wollongong DCP E17 cites) and how much of each
 // one the design takes. This is the one place that's worked out: Review › Checks reads it, and
-// so do Site › Features' "To check" warnings (src/site/warnings.ts), so the two always show the
+// so do Site › Existing features' "To check" warnings (src/site/warnings.ts), so the two always show the
 // same share. The share counts the house, hard areas, retaining walls and any change to the
 // ground together, each overlap counted once.
 
@@ -265,7 +265,7 @@ export interface Encroachment {
   side: string | null
 }
 
-/** How much of a tree's protection zone the design takes: the same numbers Site › Features shows. */
+/** How much of a tree's protection zone the design takes: the same numbers Site › Existing features shows. */
 export function encroachment(t: CheckTree, m: Measures): Encroachment {
   const z = zoneCover(t.at, t.trunk, m.works, m.ground)
   const under = m.outlines.some(r => pointInPolygon(t.at[0], t.at[1], r))

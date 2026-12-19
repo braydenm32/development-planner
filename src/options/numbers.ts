@@ -77,7 +77,7 @@ export function optionNumbers(
 ): OptionNumbers {
   const total = levelSummaries(plan).reduce((t, l) => t + l.gross.area, 0)
   const r = earth.platforms.length > 0 ? earth.result : null
-  // Deepest from the ground beside the walls too, as Levelling says it (NU-13).
+  // Deepest from the ground beside the walls too, as Cut and fill says it (NU-13).
   const deepest = r ? deepestCutFill(plan, survey, earth) : null
   const walls = retainingProfiles(plan, survey.origin, earth.result.grid ?? terrain.grid)
   // With the walls the cut and fill imply, as Costs counts them.

@@ -2,7 +2,7 @@
 // words, and every feature (features.json) by its name, each leading to its home. Places and
 // actions rank first, then features (by a short label), then what a word means (C35).
 
-import { allPlaces, areaById, homeOf, placeName, TAB_PARTS, tabOf, type ActionId, type Entry, type Place } from './menu'
+import { allPlaces, areaById, homeOf, placeName, TAB_FOLD_ENTRIES, TAB_PARTS, tabOf, type ActionId, type Entry, type Place } from './menu'
 import { LEADS, MORE_WORDS, NOT_HERE } from './searchWords'
 
 export interface Feature {
@@ -56,14 +56,57 @@ function words(text: string): string[] {
  * (LF-14), and "Design › Ground › Retaining walls" more than "On the canvas" for what lives on a tab (FL-11).
  */
 function commandAt(entry: Entry, place: Place): string | null {
-  if (place.kind !== 'home' || (place.home.id !== 'commands' && place.home.id !== 'canvas') || !entry.at) return null
+  // What lives on the 3D view is in every area: it says so rather than naming a tab.
+  if (entry.in3d) return IN_3D(entry)
+  // A row that goes to its `at` before it runs names that place, not the menu it also sits in (SHARE-1).
+  if (place.kind !== 'home' || (place.home.id !== 'commands' && place.home.id !== 'canvas' && entry.run !== 'offer') || !entry.at) return null
   const [a, t, item] = entry.at.split('/')
   const area = areaById(a)
   const tab = area && (t === 'more' ? area.more : tabOf(area, t))
-  // A part of a combined tab is named too: "Design › Ground › Retaining walls".
-  const part = item ? TAB_PARTS[`${a}/${t}`]?.find(p => p.id === item) : undefined
+  // A part of a combined tab is named too: "Design › Ground › Retaining walls", as is a More item: "Design › More › House plan file".
+  const part = item ? (t === 'more' ? area?.more.items : TAB_PARTS[`${a}/${t}`])?.find(p => p.id === item) : undefined
   return area && tab ? `${area.label} › ${tab.label}${part ? ` › ${part.label}` : ''}` : null
 }
+
+/** Where something on the 3D view lives, in words: the view itself, or its Show menu. */
+const IN_3D = (entry: Entry): string => (entry.in3d === 'show' ? 'In the 3D view › Show' : 'In the 3D view')
+/**
+ * What a result says for a home, in the words on screen, not the menu file's group names (SHELL-13):
+ * a command with no place of its own runs from Search, a tool is one of the plan's tools.
+ */
+const SHOWN_AS: Record<string, string> = {
+  commands: 'Search',
+  canvas: 'On the plan or 3D view',
+  'tool-rail': 'Plan tools',
+  inspector: 'Design › Plan',
+  panel: 'The panel beside the plan',
+  'summary-strip': 'Key numbers',
+}
+
+/**
+ * Downloads that are a command and a feature row both (SHARE-12): search shows the command once,
+ * and finds it by the feature's words too.
+ */
+const COMMAND_FEATURES: Record<string, readonly string[]> = {
+  'cmd-pdf': ['download-pdf'],
+  'cmd-da-pack': ['da-pack-pdf'],
+  'cmd-dxf': ['download-dxf'],
+  'cmd-schedule': ['download-schedule-csv'],
+  'cmd-model': ['download-3d-model-glb'],
+  'cmd-model-obj': ['download-3d-model-obj'],
+  'cmd-3mf': ['download-3mf'],
+  'cmd-stl': ['download-stls'],
+  'save-project': ['download-project-file'],
+  'export-plan': ['plan-export'],
+  'new-plan': ['plan-new'],
+}
+const SHOWN_BY_COMMAND = new Set(Object.values(COMMAND_FEATURES).flat())
+
+/** The command search shows in place of a feature's own row (SHARE-12), if there is one. */
+export const commandFor = (featureId: string): string | undefined => (SHOWN_BY_COMMAND.has(featureId) ? Object.keys(COMMAND_FEATURES).find(k => COMMAND_FEATURES[k].includes(featureId)) : undefined)
+
+/** A place as search shows it: a home by its on-screen name. */
+const shownPlace = (place: Place): string => (place.kind === 'home' ? (SHOWN_AS[place.home.id] ?? place.home.label) : placeName(place))
 
 /** An entry's extra words, by its id. */
 const moreWords = (entry: Entry): string[] => MORE_WORDS[entry.id] ?? []
@@ -81,18 +124,19 @@ export function buildIndex(features: Feature[]): SearchItem[] {
       key: `${kind}:${place.kind === 'tab' ? place.area.id + '/' : ''}${entry.id}`,
       kind,
       label: entry.label,
-      where: place.kind === 'area' ? 'Area' : (commandAt(entry, place) ?? placeName(place)),
+      where: place.kind === 'area' ? 'Area' : (commandAt(entry, place) ?? shownPlace(place)),
       entry,
       place,
       action: entry.action,
       run: entry.run,
       shortcut: entry.shortcut,
-      tiers: [words(entry.label), words([...(entry.keywords ?? []), ...moreWords(entry)].join(' ')), words(entry.features.map(f => names.get(f) ?? '').join(' '))],
+      tiers: [words(entry.label), words([...(entry.keywords ?? []), ...moreWords(entry)].join(' ')), words([...entry.features, ...(COMMAND_FEATURES[entry.id] ?? [])].map(f => names.get(f) ?? '').join(' '))],
     })
   }
   // The parts of Design's combined tabs (Ground's Retaining walls, Interior's Finishes…) are places too:
   // each lands on its tab at that part (its entry's `at`).
-  for (const [key, parts] of Object.entries(TAB_PARTS)) {
+  // So are the folds ⌘K names for themselves (Costs' Materials, Rates and About the estimate): each opens its fold.
+  for (const [key, parts] of [...Object.entries(TAB_PARTS), ...Object.entries(TAB_FOLD_ENTRIES)]) {
     const tabItem = out.find(i => i.key === `tab:${key}`)
     if (!tabItem || tabItem.place.kind !== 'tab') continue
     for (const part of parts)
@@ -114,8 +158,8 @@ export function buildIndex(features: Feature[]): SearchItem[] {
     const home = homeOf(f.id)
     // Rows that only record how something is built (a debounce, a toast's timing) aren't
     // something to look for; their home still finds them by their words.
-    if (!home || specOnly(f.name)) continue
-    const at = home.place.kind === 'home' && home.place.item ? `${home.place.home.label} › ${home.place.item.label}` : placeName(home.place)
+    if (!home || specOnly(f.name) || SHOWN_BY_COMMAND.has(f.id)) continue
+    const at = home.entry.in3d ? IN_3D(home.entry) : (commandAt(home.entry, home.place) ?? (home.place.kind === 'home' && home.place.item ? `${shownPlace(home.place)} › ${home.place.item.label}` : shownPlace(home.place)))
     out.push({
       key: `feature:${f.id}`,
       kind: 'feature',

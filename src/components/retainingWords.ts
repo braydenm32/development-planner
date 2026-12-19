@@ -2,10 +2,10 @@
 
 import { WALL_PRESETS } from '../plan/model'
 
-/** The labels the panel uses: plain words, the earth behind the wall and the open ground in front. */
+/** The labels the panel uses: plain words, one pair for the two sides, the earth side behind the wall and the low side in front (GROUND-10, GROUND-11). */
 export const SIDE_WORDS = {
   earth: 'Ground behind the wall (earth side)',
-  open: 'Ground in front (open side)',
+  open: 'Ground in front (low side)',
   top: 'Top of wall',
   question: 'How high is the earth behind it?',
   details: 'Exact levels and wall details',

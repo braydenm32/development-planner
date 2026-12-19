@@ -149,13 +149,13 @@ export function targetOf(r: CheckResult, ms: Measures): CheckTarget | null {
 export interface FixLink {
   area: AreaId
   tab: string
-  /** A part of the tab (Design › Ground's Place, Levelling or Retaining walls). */
+  /** A part of the tab (Design › Ground's Place, Cut and fill or Retaining walls). */
   item?: string
   /** Where it goes, as the menu names it: "Design › Ground". */
   where: string
   /** What the row is about, picked on the plan once there: a retaining wall, a driveway. */
   sel?: string
-  /** A site feature (a tree) to pick in Site › Features. */
+  /** A site feature (a tree) to pick in Site › Existing features. */
   feature?: string
   /** A thing to pick on the plan when it's there (a stair, a door, a wall), on its level, framed. */
   pick?: { level: string; sel: { type: 'stair' | 'opening' | 'wall'; id: string }; frame: Vec2[] }
@@ -186,8 +186,10 @@ export function fixOf(r: CheckResult, ms?: Pick<Measures, 'drives'>): FixLink | 
 function placeOf(r: CheckResult): FixLink | null {
   // The lot's LEP height or floor space ratio isn't known yet: the planning maps give it once the block is placed.
   if ((r.id === 'da-height' || r.id === 'da-fsr') && r.status === 'unknown') return go('site', 'map', 'Site › Map')
+  // Works on an easement: the easement, picked in Site › Existing features' list.
+  if (r.id.startsWith('easement:')) return { ...go('site', 'features', 'Site › Existing features'), feature: r.id.slice('easement:'.length) }
   if (r.id === 'hc-height' || r.id === 'da-height') return go('design', 'roofs', 'Design › Roofs')
-  if (r.id === 'hc-landscaped' || r.id === 'da-landscaped' || r.id === 'da-coverage') return go('design', 'more', 'Design › More › Rooms & areas', 'rooms')
+  if (r.id === 'hc-landscaped' || r.id === 'da-landscaped' || r.id === 'da-coverage') return go('design', 'more', 'Design › More › Room sizes & floor area', 'rooms')
   if (r.fixAt === 'driveway') return go('design', 'driveway', 'Design › Driveway')
   if (r.walls || r.fixAt === 'walls' || r.id.endsWith('-retaining')) return go('design', 'ground', 'Design › Ground › Retaining walls', 'retaining')
   switch (topicOf(r.id)) {
@@ -196,9 +198,9 @@ function placeOf(r: CheckResult): FixLink | null {
     case 'setbacks':
       return go('design', 'ground', 'Design › Ground › Place', 'place')
     case 'earth':
-      return go('design', 'ground', 'Design › Ground › Levelling', 'levelling')
+      return go('design', 'ground', 'Design › Ground › Cut and fill', 'levelling')
     case 'trees':
-      return go('site', 'features', 'Site › Features')
+      return go('site', 'features', 'Site › Existing features')
     case 'sun':
       return go('site', 'sun', 'Site › Sun')
     case 'driveway':

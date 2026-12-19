@@ -1,4 +1,4 @@
-// The speed readout (Design › More › Speed): a record of every moment the page stopped answering
+// The speed readout (Help › Speed): a record of every moment the page stopped answering
 // for more than 50 ms, with what was being done and what the page was working out at the time, so
 // a slow spot on someone's own computer can be named instead of guessed at. Off unless switched
 // on; while it's off, `span` and `spanDone` cost one check. Nothing leaves the device: the report

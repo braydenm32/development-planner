@@ -63,7 +63,7 @@ function RoofList({ plan }: { plan: Plan }) {
 }
 
 /**
- * Roofs on the plan, and Roof this building would now make others (a level added, walls moved, an
+ * Roofs on the plan, and Roof one building would now make others (a level added, walls moved, an
  * upper floor drawn): one button makes them again, replacing the roofs it made and keeping those drawn by hand.
  */
 function RoofAgain({ plan }: { plan: Plan }) {
@@ -84,10 +84,10 @@ function RoofAgain({ plan }: { plan: Plan }) {
             if (made) selectOnPlan(made.level, { type: 'roof', id: made.id })
           }}
         >
-          Roof the house again
+          Roof the whole house again
         </button>
       </div>
-      <p className="muted small">The roofs Roof this building made no longer match the levels and walls. This makes them again over every level, replacing the ones it made; roofs you drew are kept.</p>
+      <p className="muted small">The roofs Roof one building made no longer match the levels and walls. This makes them again over every level, replacing the ones it made; roofs you drew are kept.</p>
     </>
   )
 }
@@ -113,7 +113,7 @@ function NoRoofs({ plan }: { plan: Plan }) {
           if (first) selectOnPlan(first.level, { type: 'roof', id: first.id })
         }}
       >
-        {n > 1 ? `Roof the house (${n} roofs)` : 'Roof the house'}
+        {n > 1 ? `Roof the whole house (${n} roofs)` : 'Roof the whole house'}
       </button>
       <p className="muted small">{forTouch(`Puts a ${ROOF_NAMES[d.type].toLowerCase()} at ${d.pitch}° over the walls, as set under New roofs. Or pick the Roof tool (F) and click inside the walls to roof one part.`)}</p>
     </>

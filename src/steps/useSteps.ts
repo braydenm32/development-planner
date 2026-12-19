@@ -24,6 +24,9 @@ import { guessCount, layersKey, useLayersSeen } from '../site/layersSeen'
 import { useStreetPending } from '../start/streetQuestion'
 import { SAMPLE_FILE_NAME } from '../example/sampleSurvey'
 import { stepsOf, type Step } from './model'
+import { fallReport, streetEdgeOf, verdictText } from '../drainage/stormwater'
+import { basixOf } from '../basix/model'
+import { basixFacts, checklistRows, readyCount } from '../basix/basix'
 
 export function useSteps(d: Loaded): Step[] {
   const { plan, survey, terrain, earth } = d
@@ -54,6 +57,16 @@ export function useSteps(d: Loaded): Step[] {
     [plan, level, street, ask, dismissed, onGround, offer, edges, hints, facts],
   )
 
+  // Stormwater's answer and BASIX's count, as their tabs work them out: only while this list is open, once per design.
+  const stormwaterAway = useMemo(() => {
+    const r = fallReport(plan, survey, terrain, streetEdgeOf(plan, survey))
+    return r.verdict === 'away' ? verdictText(r) : null
+  }, [plan, survey, terrain])
+  const basix = useMemo(() => {
+    const a = basixOf(plan)
+    return readyCount(checklistRows(basixFacts(plan), a), a)
+  }, [plan])
+
   const drawn = floorDrawn(plan)
   return useMemo(() => {
     const h = checksHeadline(checks.pathway, checks.results)
@@ -82,6 +95,8 @@ export function useSteps(d: Loaded): Step[] {
       cost: costHeadline(estimate),
       da: { address: !!(details.address || place?.lot.address), lot: !!(details.lot || place?.lot.label), preparedBy: !!details.preparedBy },
       questions,
+      stormwaterAway: drawn ? stormwaterAway : null,
+      basix: drawn ? basix : null,
     })
-  }, [plan, terrain, survey, sketch, seen, d.layers, d.project, place, numbers, onGround, profiles, names, drawn, checks, estimate, details, questions])
+  }, [plan, terrain, survey, sketch, seen, d.layers, d.project, place, numbers, onGround, profiles, names, drawn, checks, estimate, details, questions, stormwaterAway, basix])
 }

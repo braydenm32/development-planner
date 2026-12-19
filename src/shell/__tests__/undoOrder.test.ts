@@ -166,8 +166,8 @@ describe('the step’s name', () => {
     expect(placeLabel(namePlanStep(a, { ...a, walls: a.walls.slice(1) }))).toBe('Design › Plan')
     expect(placeLabel(namePlanStep(a, { ...a, placement: { ...a.placement, ffl: 1 } }))).toBe('Design › Ground › Place')
     const s: SiteData = emptySiteData()
-    expect(placeLabel(nameSiteStep(s, { ...s, hidden: ['tree'] }))).toBe('Site › Features')
-    expect(placeLabel(nameCostsStep(emptyCosts(), { ...emptyCosts(), margin: 0.5 }))).toBe('Review › Estimate')
+    expect(placeLabel(nameSiteStep(s, { ...s, hidden: ['tree'] }))).toBe('Site › Existing features')
+    expect(placeLabel(nameCostsStep(emptyCosts(), { ...emptyCosts(), margin: 0.5 }))).toBe('Review › Costs › Estimate')
   })
 })
 
@@ -193,7 +193,7 @@ describe('a step taken back on another screen', () => {
     margin(0.3)
     useRouter.setState({ route: areaRoute('design', 'plan') })
     undoTarget('undo').undo()
-    expect(toast()?.text).toBe('Undone: change builder’s margin, in Review › Estimate.')
+    expect(toast()?.text).toBe('Undone: change builder’s margin, in Review › Costs › Estimate.')
   })
 
   it('shows a step in a More item with that item unfolded, as search does (shell-04)', () => {
@@ -203,7 +203,7 @@ describe('a step taken back on another screen', () => {
       usePlan.getState().commit(p => ({ ...p, rooms: p.rooms.map((r, i) => (i === 0 ? { ...r, name: 'Made-up room' } : r)) }))
       useRouter.setState({ route: areaRoute('review', 'estimate'), focus: null })
       undoTarget('undo').undo()
-      expect(toast()?.text).toBe('Undone: rename room, in Design › Rooms & areas.')
+      expect(toast()?.text).toBe('Undone: rename room, in Design › Room sizes & floor area.')
       toast()!.link!.go()
       // The router's focus is what unfolds, scrolls to and flashes the item (AppShell's MorePanel).
       expect(useRouter.getState()).toMatchObject({ route: { area: 'design', tab: 'more', item: 'rooms' }, focus: 'rooms' })

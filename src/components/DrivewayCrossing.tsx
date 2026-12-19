@@ -2,7 +2,8 @@
 // garage. The kerb's level where the drive meets the road (typed, from the survey's level at the
 // boundary, or read from the state's elevation data when the block is on the map) and the
 // footpath's width; the long section from the garage to the gutter with each grade; and the
-// crossing checks, the same rows Review › Checks lists (src/checks/crossing.ts).
+// crossing checks, the same rows Review › Checks lists (src/checks/crossing.ts), as one verdict line
+// with the rows folded beneath it.
 
 import { useEffect, useRef, useState } from 'react'
 import { checkSettingsOf, activeCouncil } from '../checks/councils'
@@ -22,6 +23,8 @@ import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { navigate } from '../nav/router'
 import { CheckRow } from '../shell/tabs/ChecksTab'
+import type { CheckResult } from '../checks/types'
+import { driveVerdict } from './driveVerdict'
 import { Num } from './fields'
 import { StreetSidePick } from './StreetSidePick'
 
@@ -133,19 +136,36 @@ export function DrivewayCrossing(props: Props & { crossing: DriveCrossing | null
         </>
       )}
       <ProfileChart d={d} rows={rows} />
-      <ul className="check-list drive-checks">
-        {rows.map(r => (
-          <CheckRow key={r.id} r={r} />
-        ))}
-      </ul>
-      <p className="muted small">
-        These are in{' '}
+      <DriveChecks rows={rows} />
+    </div>
+  )
+}
+
+/**
+ * The driveway checks as one verdict line with a link to Review › Checks, and the rows folded shut
+ * beneath it, one click away (GROUND-7): beside the levels while adjusting them, without a list
+ * that is always open.
+ */
+function DriveChecks({ rows }: { rows: CheckResult[] }) {
+  const v = driveVerdict(rows)
+  return (
+    <>
+      <p className={`small drive-verdict ${v.tone}`} role="status">
+        {v.text} Also in{' '}
         <button className="link" onClick={() => navigate({ kind: 'app', area: 'review', tab: 'checks', view: 'plan' })}>
           Review › Checks
-        </button>{' '}
-        too, with the rest of the rules.
+        </button>
+        .
       </p>
-    </div>
+      <details className="cf-fold drive-checks-fold">
+        <summary>The {rows.length} driveway checks</summary>
+        <ul className="check-list drive-checks">
+          {rows.map(r => (
+            <CheckRow key={r.id} r={r} />
+          ))}
+        </ul>
+      </details>
+    </>
   )
 }
 

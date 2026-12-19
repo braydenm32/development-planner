@@ -118,7 +118,7 @@ export function commentProblem(text: string, name: string): string | null {
 /** Who wrote it: the name they gave, or "Someone with the link". */
 export const whoWrote = (c: Pick<CommentBase, 'name'>) => c.name?.trim() || SOMEONE
 
-/** Which link a comment came by, as Share › Send names links: "the link made 3 Nov", and whether it has ended. */
+/** Which link a comment came by, as Share › Send and comments names links: "the link made 3 Nov", and whether it has ended. */
 export function linkName(link: { created: number; expires: number | null } | undefined, now: number): string {
   if (!link) return 'a share link'
   return `the link made ${onDay(link.created, now)}${link.expires !== null && link.expires <= now ? ', which has ended' : ''}`

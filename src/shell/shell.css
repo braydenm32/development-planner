@@ -202,13 +202,15 @@ body:has(.app-shell) {
 }
 
 .scroll-arrow.count {
-  width: 42px;
+  width: 96px;
+  white-space: nowrap;
 }
 
-/* The tabs' "+3": it lists the hidden tabs by name (src/shell/Nav.tsx). */
+/* The tabs' "+2 tabs": it lists the hidden tabs by name (src/shell/Nav.tsx); on a phone, every tab. */
 .scroll-arrow.menu {
-  width: 50px;
+  width: 76px;
   gap: 2px;
+  white-space: nowrap;
 }
 
 .scroll-arrow.menu[aria-expanded='true'] {
@@ -216,14 +218,14 @@ body:has(.app-shell) {
 }
 
 .tab-cue:not(.free) .tab-bar {
-  scroll-padding-inline: 0 50px;
+  scroll-padding-inline: 0 76px;
 }
 
 /* With tabs hidden, the row ends clear of the "+3", so the last tab never sits under it. */
 .tab-cue:not(.free):is(.more-before, .more-after) .tab-bar::after {
   content: '';
   flex: none;
-  width: 50px;
+  width: 76px;
 }
 
 .cue-menu {
@@ -257,6 +259,12 @@ body:has(.app-shell) {
 .cue-item:hover,
 .cue-item:focus-visible {
   background: var(--line-soft);
+}
+
+/* On a phone the list holds every tab, in order: the open one is marked. */
+.cue-item[aria-current='page'] {
+  font-weight: 650;
+  box-shadow: inset 3px 0 0 var(--accent, currentColor);
 }
 
 /* A phone's tabs scroll under the finger and none hides: an end with more fades out. */
@@ -1403,7 +1411,7 @@ button.chip:hover .chip-label {
   top: 12px;
 }
 
-/* Site › Features and a retaining wall's card have the most to read: a wider panel, so long names
+/* Site › Existing features and a retaining wall's card have the most to read: a wider panel, so long names
    and the card's choices sit on one line or wrap, never scroll sideways (AppShell keeps the plan clear of it). */
 .float-col.wide {
   width: min(440px, calc(100% - 100px));
@@ -1805,6 +1813,20 @@ button.chip:hover .chip-label {
 
 .more-item + .more-item {
   border-top: 1px solid var(--line-soft);
+}
+
+/* Design's More sorts its rows under small headings: Start a plan, Lists, Settings. */
+.more-heading {
+  margin: 14px 2px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.more-heading:first-child {
+  margin-top: 0;
 }
 
 .more-item .panel h2 {
@@ -2843,43 +2865,31 @@ button.ov-verdict:hover {
   flex: 1;
 }
 
-/* Design's rail, grouped (U10): one button a group, with a corner arrow for the group's flyout. */
+/* Design's rail, grouped (U10): one button a group, named for the group, with a corner arrow that says it opens a menu. */
 .tool-rail .rail-group {
   position: relative;
   display: block;
 }
 
-/* Written to outweigh every size the rail's tool buttons are given, phone or not, as .rail-more is. */
-:is(.app-shell, .app-shell:not(.phone)) .tool-rail:is(.full, :not(.full)) .rail-group > button.rail-fly {
+.tool-rail .rail-group > button.rail-menu {
+  position: relative;
+}
+
+.tool-rail .rail-group > button.rail-menu > svg.rail-fly {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  display: grid;
-  place-items: end;
-  width: 12px;
-  height: 12px;
-  padding: 0 2px 2px 0;
-  min-height: 0;
-  border-radius: 3px;
-  background: none;
-  color: var(--muted);
-}
-
-.tool-rail .rail-group > button.rail-fly svg {
+  right: 2px;
+  bottom: 2px;
   fill: currentColor;
+  color: var(--muted);
+  pointer-events: none;
 }
 
-:is(.app-shell, .app-shell:not(.phone)) .tool-rail .rail-group > button.on + button.rail-fly {
-  color: #ffffff;
+/* The group whose menu is open. */
+.tool-rail .rail-group > button.rail-menu.open {
+  background: var(--line-soft);
 }
 
-/* Only the arrow darkens on hover, so the tool's name beside it stays readable. */
-:is(.app-shell, .app-shell:not(.phone)) .tool-rail .rail-group > button.rail-fly:hover {
-  background: none;
-  color: var(--accent);
-}
-
-/* A tool of the group picked by its key: lit on a button of its own under the group's, only while it's in hand. */
+/* The group's tool in hand: lit on a button of its own under the group's, only while it's in hand. */
 .tool-rail .rail-group > button.rail-held {
   margin-top: 2px;
 }
@@ -2931,4 +2941,104 @@ button.ov-verdict:hover {
 .rail-flyout kbd {
   font-size: 11px;
   opacity: 0.75;
+}
+
+/* A small heading over a group of More's items (Site's "Survey file" and "View settings", SITE-5). */
+.more-group {
+  margin: 14px 0 4px;
+  color: var(--muted, #6b7178);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.more-group:first-child {
+  margin-top: 2px;
+}
+
+/* ---- Help: the button at the foot of the area rail, and its menu (./HelpMenu.tsx) ---- */
+
+.rail-help {
+  position: relative;
+  margin-top: auto;
+}
+
+.help-button {
+  display: grid;
+  justify-items: center;
+  row-gap: 5px;
+  width: 74px;
+  padding: 10px 2px 8px;
+  border: 0;
+  border-radius: var(--r);
+  background: none;
+  color: #454a51;
+  cursor: pointer;
+}
+
+.help-button span {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.help-button:hover,
+.help-button.on {
+  color: var(--text);
+  background: var(--line-soft);
+}
+
+.menu-pop.help-pop {
+  top: auto;
+  right: auto;
+  bottom: 0;
+  left: calc(100% + 8px);
+  width: 270px;
+}
+
+/* A group's small heading in the project menu (Projects, This project, Files, Help, About). */
+.menu-heading {
+  margin: 0;
+  padding: 8px 10px 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.menu-heading:not(:first-child) {
+  margin-top: 5px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.kbd-sheet.speed-sheet {
+  width: min(560px, 100%);
+}
+
+/* Help › What has moved (./MovedSheet.tsx): one line per thing, with the way there. */
+.kbd-sheet.moved-sheet {
+  width: min(620px, 100%);
+}
+
+.moved-list {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moved-list li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.moved-list li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.moved-list li > a {
+  flex: none;
 }

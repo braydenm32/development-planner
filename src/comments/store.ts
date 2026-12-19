@@ -3,7 +3,7 @@
 //   viewer  a shared view (#/view/<token>): the comments this browser may see on the link, Add a
 //           comment (tap a spot, write, Send), and the comment being written.
 //   owner   the app, signed in: the open project's comments from its links, shown on the plan
-//           (the plan key's "Comments from share links") and listed in Share › Send, each to
+//           (the plan key's "Comments from share links") and listed in Share › Send and comments, each to
 //           Resolve or Delete (with Undo), and a badge for the new ones.
 //
 // The plan draws the pins from here (src/comments/PlanComments.tsx), whichever side it is.

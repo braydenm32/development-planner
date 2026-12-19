@@ -184,7 +184,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
         // One key took you to another area: say where, with the way back.
         if (!onCutFill(from))
           showToast({
-            text: 'Grading brush: you’re now in Design › Ground › Levelling.',
+            text: 'Grading brush: you’re now in Design › Ground › Cut and fill.',
             link: {
               label: 'Back',
               go: () => {

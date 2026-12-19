@@ -15,7 +15,7 @@ export interface StepName {
   /** The tab it shows on. */
   area: AreaId
   tab: string
-  /** The tab's part, for Design › Ground (Place, Levelling, Retaining walls). */
+  /** The tab's part, for Design › Ground (Place, Cut and fill, Retaining walls). */
   item?: string
   /** Other areas that show the change just as well. */
   also?: AreaId[]
@@ -188,10 +188,10 @@ export function nameSiteStep(a: SiteData, b: SiteData): StepName {
   if (f.removed.length && !f.added.length) return { what: f.removed.length === 1 ? `delete ${noun(f.removed)}` : `delete ${f.removed.length} site features`, ...FEATURES }
   if (o.added.length) return { what: 'add drawing', ...FEATURES }
   if (o.removed.length) return { what: 'remove drawing', ...FEATURES }
-  // Views from photos live in Site › 3D (src/photoview).
+  // Views from photos live on the 3D view, which every area has (src/photoview).
   const ph = diff(a.photos, b.photos)
   if (ph.added.length || ph.removed.length || ph.changed.length)
-    return { what: ph.added.length ? 'add photo' : ph.removed.length ? 'remove photo' : 'change view from a photo', area: 'site', tab: '3d' }
+    return { what: ph.added.length ? 'add photo' : ph.removed.length ? 'remove photo' : 'change view from a photo', area: 'site', tab: 'block', also: ['design', 'review', 'share'] }
   if (f.changed.length) {
     const [x, y] = f.changed[0]
     const what = !!x.remove !== !!y.remove ? (y.remove ? `mark ${noun([y])} for removal` : `keep ${noun([y])}`) : differ(x.geom, y.geom) ? `move ${noun([y])}` : `change ${noun([y])}`
@@ -207,7 +207,8 @@ export function nameSiteStep(a: SiteData, b: SiteData): StepName {
 
 /** A costs step. */
 export function nameCostsStep(a: CostsData, b: CostsData): StepName {
-  const at = (tab: string, what: string): StepName => ({ what, area: 'review', tab })
+  // Costs is one tab; a quote's step names its part, the rest are Estimate's.
+  const at = (part: 'estimate' | 'quotes', what: string): StepName => ({ what, area: 'review', tab: 'costs', item: part })
   if (differ(a.quotes, b.quotes)) {
     const n = Object.keys(b.quotes).length - Object.keys(a.quotes).length
     return at('estimate', n > 0 ? 'add quote' : n < 0 ? 'remove quote' : 'change quote')

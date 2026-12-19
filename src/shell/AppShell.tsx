@@ -3,7 +3,7 @@
 // with the tab's panel, the tools and the selection floating on it. Everything it shows
 // comes from the menu config (src/nav/menu.ts) and the section components in src/components.
 
-import { useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FoldingContext, foldKey, isUnfolded } from '../components/folding'
 import { LocalSaveChip } from '../cloud/LocalSave'
 import { saveNow } from '../cloud/saveState'
@@ -19,6 +19,9 @@ import { useEstimate, useWideForAside } from '../costs/useEstimate'
 import { Icon, Logo } from '../nav/icons'
 import { nameWithKey, shortcutAllowed, shortcutText } from '../nav/keys'
 import { KeyboardHelp } from './KeyboardHelp'
+import { HelpButton } from './HelpMenu'
+import { SpeedSheet } from './SpeedSheet'
+import { MovedSheet, useMovedNote } from './MovedSheet'
 import { openKeyboardHelp } from './keyboardHelpStore'
 import { areaById, HOMES, MORE, partOfFeature, tabOf, type ActionId, type Entry, type NumberId, type Place } from '../nav/menu'
 import { canvasOf, carriesSelection, readsTheHouse, reportsOn, tabRoute, type AppRoute, type Route } from '../nav/route'
@@ -61,10 +64,12 @@ import { useKeyNumbers } from './useKeyNumbers'
 import { balanceFact, checksHeadline, costHeadline } from './headline'
 import { setQuestionFacts } from '../flow/questions'
 import { useRouteSync } from './useRouteSync'
-import { switchView, type Loaded } from './useSite'
+import { OWN_VIEW, switchView, type Loaded } from './useSite'
+import { noteViewFlip } from './viewFlip'
 import { forgetPose, projectKey } from '../phone/camera'
 import { useCamera } from '../phone/cameraStore'
-import { PresetBar, ViewEditSwitch } from '../phone/CanvasBits'
+import { PresetBar, SHOW_MENU, ViewEditSwitch } from '../phone/CanvasBits'
+import { StreetSideLink } from '../phone/StreetSide'
 import { usePresent } from '../present/store'
 import { FinishesButton } from '../finishes/FinishesPanel'
 import { canEdit, TouchCanvas, usePhone, usePhoneMode, useSideways } from '../phone/device'
@@ -80,7 +85,7 @@ import { toggleTall, useSheetDrag, useSheetSize } from '../phone/sheetDrag'
 import { usePlanNotices } from '../phone/notices'
 import { fitClearOf, PANEL_SELECTOR, useSheetHeight } from '../phone/sheetHeight'
 import { forTouch, isTouch } from '../phone/words'
-import { projectsNow } from '../projects/session'
+import { projectsNow, useProjectsState } from '../projects/session'
 import { projectTitle } from '../share/project'
 import { showToast } from '../safety/store'
 import { ErrorBoundary } from './ErrorBoundary'
@@ -127,8 +132,11 @@ export function AppShell({ data: app, canvas }: Props) {
   const phone = usePhone()
   const explainOn = useExplain(s => s.on)
   useTipDismiss()
+  // Someone with a project from before the tabs were tidied is told once where things went (./MovedSheet.tsx).
+  useMovedNote(useProjectsState(st => (st.list.length ? Math.min(...st.list.map(m => m.created)) : undefined)))
   const [palette, setPalette] = useState(false)
   const [menu, setMenu] = useState<{ open: boolean; focus: string | null }>({ open: false, focus: null })
+  const [helpOpen, setHelpOpen] = useState(false)
   const [toast, setToast] = useState<{ text: string; n: number } | null>(null)
   const [panelHidden, setPanelHidden] = useState(false)
   // A phone's live section opening, or made larger, puts the tab's sheet away to make room (src/sectionStrip/store.ts).
@@ -207,6 +215,15 @@ export function AppShell({ data: app, canvas }: Props) {
     })
   }
 
+  // An old address for Speed or Keyboard shortcuts (they were under Design › More) opens its sheet (src/nav/route.ts MOVED_TO_HELP).
+  const askedHelp = useRouter(s => s.help)
+  const openAsked = useEffectEvent((a: ActionId) => run(a))
+  useEffect(() => {
+    if (!askedHelp) return
+    useRouter.setState({ help: null })
+    openAsked(askedHelp)
+  }, [askedHelp])
+
   // A tap on a tab or an area opens its panel, even on a phone's 3D view where it starts folded (PH-25).
   const tapTo = (r: Route) => {
     if (r.kind === 'app') {
@@ -220,6 +237,8 @@ export function AppShell({ data: app, canvas }: Props) {
       tabTapped(`${r.area}/${r.tab}`)
       const now = useRouter.getState().route
       if (now.kind === 'app' && now.area === r.area && now.tab === r.tab) setPanelHidden(false)
+      // A tab that opens on the other canvas says so, with the way back (SHELL-2).
+      noteViewFlip(now, r)
     }
     navigate(r)
   }
@@ -293,7 +312,13 @@ export function AppShell({ data: app, canvas }: Props) {
     if (!a) return
     navigate(tabRoute(from ?? route, a.id, tab), item ? { focus: item } : {})
   }
-  const goToPlace = (place: Place) => {
+  const goToPlace = (place: Place, e?: Entry) => {
+    // On the 3D view, which every area has: show 3D where you are (its Show menu open for one of its switches).
+    if (e?.in3d) {
+      switchView('3d')
+      if (e.in3d === 'show') useRouter.setState({ focus: SHOW_MENU })
+      return
+    }
     if (place.kind === 'area') navigate(tabRoute(route, place.area.id, place.area.defaultTab))
     else if (place.kind === 'tab') navigate(tabRoute(route, place.area.id, place.tab.id))
     else if (place.kind === 'more') navigate(tabRoute(route, place.area.id, MORE), { focus: place.item.id })
@@ -330,7 +355,7 @@ export function AppShell({ data: app, canvas }: Props) {
         return 'done'
       }
       if (e.at) goTo(e.at, null)
-      else goToPlace(place)
+      else goToPlace(place, e)
       return 'offer'
     }
     if (place.kind === 'home' && place.home.id === 'project-menu') {
@@ -342,7 +367,7 @@ export function AppShell({ data: app, canvas }: Props) {
     const when = item.featureId ? SHOWS_WHEN[item.featureId] : undefined
     if (fold && place.kind === 'tab') navigate(tabRoute(route, place.area.id, place.tab.id), { focus: fold })
     else if (e.at) goTo(e.at, null)
-    else goToPlace(place)
+    else goToPlace(place, e)
     if (when) say(when)
     else if (e.hint) say(e.hint)
     else if (e.shortcut) say(`${e.label}: ${shortcutText(e.shortcut)}`)
@@ -352,9 +377,10 @@ export function AppShell({ data: app, canvas }: Props) {
   const topRight = (
     <div className="top-actions">
       {route.kind === 'app' && (
-        <div className="view-switch desk-only" role="group" aria-label="View">
+        // Greyed on a tab with a view of its own (Share › 3D print), rather than leave it (SHELL-9).
+        <div className="view-switch desk-only" role="group" aria-label={canvasKind === 'print' ? `View: ${OWN_VIEW.toLowerCase()}` : 'View'} title={canvasKind === 'print' ? OWN_VIEW : undefined}>
           {(['plan', '3d'] as const).map(v => (
-            <button key={v} className={canvasKind === v ? 'on' : ''} aria-pressed={canvasKind === v} onClick={() => run(v === 'plan' ? 'view-plan' : 'view-3d')}>
+            <button key={v} className={canvasKind === v ? 'on' : ''} aria-pressed={canvasKind === v} disabled={canvasKind === 'print'} onClick={() => run(v === 'plan' ? 'view-plan' : 'view-3d')}>
               <Icon name={v === 'plan' ? 'plan' : 'cube'} size={15} />
               {v === 'plan' ? '2D' : '3D'}
             </button>
@@ -380,7 +406,7 @@ export function AppShell({ data: app, canvas }: Props) {
     <ShellContext.Provider value={data}>
       <div ref={shellRef} className={`app-shell${phone ? ' phone' : ''}${presenting ? ' presenting' : ''}${explainOn ? '' : ' explain-off'}`}>
         <SkipLinks />
-        <AreaNav route={route} go={tapTo} variant="rail" />
+        <AreaNav route={route} go={tapTo} variant="rail" foot={route.kind === 'app' && <HelpButton open={helpOpen} onOpenChange={setHelpOpen} run={run} />} />
         {/* All projects and the pages about the app show on their own (App.tsx), never in the frame. */}
         {route.kind === 'app' && (
           <AreaView
@@ -404,6 +430,8 @@ export function AppShell({ data: app, canvas }: Props) {
         )}
         <AreaNav route={route} go={tapTo} variant="bottom" />
         <KeyboardHelp />
+        <SpeedSheet />
+        <MovedSheet />
         <Announcer />
         {/* Each part fetched when first opened has a boundary of its own, so one that fails takes nothing else down (./lazily.tsx). */}
         {palette && (
@@ -567,7 +595,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const dockRight = dockInsp ? (wideInspector ? WIDE_W : INSPECTOR_W) : 0
   const dockSteps = docked && steps ? STEPS_W : 0
   const dockRail = docked && rail ? RAIL_CLEAR.desk - 6 : 0
-  // What floats on the right of the plan for this tab (Review › Estimate's materials), on a window wide enough.
+  // What floats on the right of the plan for this tab (Review › Costs's materials), on a window wide enough.
   const Aside = TAB_ASIDES[tabKey]
   const wideWindow = useWideForAside()
   const aside = !!Aside && !phone && showPanel && wideWindow && !!loaded && canvasKind !== 'print' && !steps
@@ -616,7 +644,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
     if (canvasKind !== 'plan') stopBrush()
   }, [canvasKind])
 
-  // While Site › Features is open, Site features has the plan: Undo works on its features, and
+  // While Site › Existing features is open, Site features has the plan: Undo works on its features, and
   // its notices show. Leaving the tab puts its tool down, as a tool card's Back does.
   const siteTab = tabKey === 'site/features'
   useEffect(() => {
@@ -750,7 +778,14 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
               phone={phone}
               presenting={presenting}
               setPresenting={setPresenting}
-              show={{ view: loaded.view, set: patch => loaded.changeView({ ...loaded.view, ...patch }), levels: sortedLevels(loaded.plan), aerial: hasAerial }}
+              show={{
+                view: loaded.view,
+                set: patch => loaded.changeView({ ...loaded.view, ...patch }),
+                levels: sortedLevels(loaded.plan),
+                aerial: hasAerial,
+                // Which side Street view looks from: it was on Site › 3D.
+                foot: <StreetSideLink survey={loaded.survey} terrain={loaded.terrain} />,
+              }}
               // Approvals and Share show the finishes but leave changing them to Design.
               extra={reads ? undefined : <FinishesButton phone={phone} />}
             />
@@ -804,8 +839,9 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
                     )}
                     {phone && !report && loaded && (
                       // Every number two taps from anywhere: this, or Site in the bottom bar and this (src/phone/reach.ts).
+                      // Called Overview, as on a computer (SHELL-8).
                       <button className="panel-numbers" onClick={() => setOverview(true)}>
-                        Key numbers
+                        Overview
                       </button>
                     )}
                     {!(phone && report) && (
@@ -978,7 +1014,7 @@ function NumbersHost({
     return (
       <>
         <ErrorBoundary variant="inline">
-          <CostsStrip d={d} route={route} shown={shown} onOverview={() => setOverview(!overview)} overviewOpen={overview} />
+          <CostsStrip d={d} route={route} shown={shown} verdict={drawn ? verdict : undefined} onOverview={() => setOverview(!overview)} overviewOpen={overview} />
         </ErrorBoundary>
         {overview && (
           <ErrorBoundary variant="float">
@@ -995,7 +1031,7 @@ function NumbersHost({
           <PeekSheet
             numbers={numbers}
             stats={d.terrain.stats}
-            title="Key numbers"
+            title="Overview"
             slim={peek === 'slim'}
             onOpen={() => setOverview(true)}
             onSize={onPeekSize}
@@ -1040,7 +1076,7 @@ function NumbersHost({
   )
 }
 
-/** An area's More: each rare setting under its own heading, which folds. */
+/** An area's More: each rare setting under its own heading, which folds; Design's rows sit under small headings (Start a plan, Lists, Settings). */
 function MorePanel() {
   const route = useRouter(s => s.route)
   const focus = useRouter(s => s.focus)
@@ -1049,6 +1085,7 @@ function MorePanel() {
   // Every More starts folded: each heading opens when it's wanted.
   const startsOpen = false
   const folding = useContext(FoldingContext)
+  const warnings = useContext(ShellContext)?.survey?.warnings.length ?? 0
 
   // Scroll to the item ⌘K or a link asked for, unfold it, and flash it.
   useEffect(() => {
@@ -1067,24 +1104,31 @@ function MorePanel() {
   }, [focus])
 
   if (!area) return null
+  // Not on a touch screen: the keyboard's list. Not when the survey came in clean: an empty warnings row (SITE-5).
+  const shown = area.more.items.filter(item => !(item.action === 'keyboard-help' && isTouch()) && !(item.id === 'survey-warnings' && !warnings))
   return (
     <div ref={ref} className="more-list">
-      {area.more.items.filter(item => !(item.action === 'keyboard-help' && isTouch())).map(item => {
+      {shown.map((item, i) => {
         const Section = MORE_SECTIONS[item.id]
+        // A small heading where a group starts (Site's "Survey file", "View settings").
+        const heading = item.group && item.group !== shown[i - 1]?.group ? item.group : null
         return (
-          <div key={item.id} id={`more-${item.id}`} className="more-item">
-            <Panel
-              id={`more-${item.id}`}
-              startsOpen={startsOpen}
-              title={
-                <>
-                  {item.icon && <Icon name={item.icon} size={15} />} {item.label}
-                </>
-              }
-            >
-              {Section ? <Section /> : null}
-            </Panel>
-          </div>
+          <Fragment key={item.id}>
+            {(heading ?? item.heading) && <h3 className="more-group">{heading ?? item.heading}</h3>}
+            <div id={`more-${item.id}`} className="more-item">
+              <Panel
+                id={`more-${item.id}`}
+                startsOpen={startsOpen}
+                title={
+                  <>
+                    {item.icon && <Icon name={item.icon} size={15} />} {item.label}
+                  </>
+                }
+              >
+                {Section ? <Section /> : null}
+              </Panel>
+            </div>
+          </Fragment>
         )
       })}
     </div>

@@ -123,7 +123,7 @@ describe('carted-away topsoil on a real block', () => {
     expect(r.cut).toBeCloseTo(209.56, 1)
     expect(r.fill).toBeCloseTo(83.79, 1)
     expect(soil.volume).toBeCloseTo(40.25, 2)
-    // Levelling's Take away: 125.8 m³ in the ground, 157.2 loose, 16 truckloads (it was 166.0, 207.5 and 21).
+    // Cut and fill's Take away: 125.8 m³ in the ground, 157.2 loose, 16 truckloads (it was 166.0, 207.5 and 21).
     const o = offSite(net, soil)
     expect(o.away).toBeCloseTo(net, 6)
     expect(o.away).toBeCloseTo(125.76, 1)
@@ -144,7 +144,7 @@ describe('carted-away topsoil on a real block', () => {
   it('brings in fill for the strip as well as the fill less cut', () => {
     const { plan, earth, r, net, soil, line } = at(85)
     expect(net).toBeCloseTo(-282.19, 1)
-    // Levelling's Extra fill to bring in: 323.1 m³ (it was 282.2); the take away is the topsoil alone.
+    // Cut and fill's Extra fill to bring in: 323.1 m³ (it was 282.2); the take away is the topsoil alone.
     const o = offSite(net, soil)
     expect(o.bringIn).toBeCloseTo(soil.volume - net, 6)
     expect(o.bringIn).toBeCloseTo(323.08, 1)

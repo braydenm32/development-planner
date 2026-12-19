@@ -1,5 +1,5 @@
 /* Comments on share links (src/comments): pins on the plan, the card to read or write one, the
-   plan key's switch, the badge where the share links live, and the list in Share › Send. The
+   plan key's switch, the badge where the share links live, and the list in Share › Send and comments. The
    calm look: ink on white, hairlines, one cobalt accent for what's new. */
 
 :root {
@@ -393,7 +393,7 @@
   color: var(--cm-accent);
 }
 
-/* ---- Share › Send: each link's ticks, and the list of comments ---- */
+/* ---- Share › Send and comments: each link's ticks, and the list of comments ---- */
 
 .share-links .sl-cm {
   display: grid;

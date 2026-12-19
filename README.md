@@ -25,7 +25,7 @@ Each area has its tabs across the top and a **More** tab for its rarer settings;
 
 **Walk through** in the 3D view's bar (or on a room's card and right-click menu) puts you inside the house at eye height: drag to look round, walk with the arrow keys or W A S D (Q and E turn; on a touch screen, the arrow pad), or click the floor to walk there. Walls stop you and doorways let you through; **Go up** and **Go down** change level, and Esc puts the camera back where it was.
 
-**From a photo** in the 3D view's bar (or Site › 3D, or search for "photomontage" or "outlook") draws the new house over a photo you took on or near the block. Add the photo (or take one on a phone), press where you stood on the small plan and drag the way you faced; the camera stands there at eye height, or above a level's floor to see what a future window or deck looks out on. Line it up by dragging, with typed values and fine steps, or by clicking a point in the photo and the same point on the model. **Picture** then saves the photo with the house on it. The lens angle and the time come from the photo's details; its location is used only as a rough first guess when the block is placed on the map, and the photo is saved again without it. Photos stay with the project like drawings: in the project file only when ticked, never in a share link.
+**From a photo** in the 3D view's bar (or search for "photomontage" or "outlook") draws the new house over a photo you took on or near the block. Add the photo (or take one on a phone), press where you stood on the small plan and drag the way you faced; the camera stands there at eye height, or above a level's floor to see what a future window or deck looks out on. Line it up by dragging, with typed values and fine steps, or by clicking a point in the photo and the same point on the model. **Picture** then saves the photo with the house on it. The lens angle and the time come from the photo's details; its location is used only as a rough first guess when the block is placed on the map, and the photo is saved again without it. Photos stay with the project like drawings: in the project file only when ticked, never in a share link.
 
 ## Starting a project
 
@@ -46,7 +46,7 @@ From a DXF the importer reads:
 
 Layers are assigned a role automatically from their names and contents, and you can change any of them under **Site › More › Survey layers**. "Reference points" are shown on the model (with how far they sit above or below the surface) but don't shape the terrain, which is handy for checking your own measurements against a professional survey. Units come from the DXF header (`$INSUNITS`), defaulting to metres.
 
-A PDF survey or site plan can't be read for levels, but **Site › Features** lays it (or a picture) under the plan: line it up by two points, then trace trees, easements, fences and services over it, and the app picks out what it can find in a PDF's line work.
+A PDF survey or site plan can't be read for levels, but **Site › Existing features** lays it (or a picture) under the plan: line it up by two points, then trace trees, easements, fences and services over it, and the app picks out what it can find in a PDF's line work.
 
 ## Drawing a floor plan
 
@@ -103,7 +103,7 @@ Handed pieces (the corner sofa, the L-shaped bench and desk, the bath and the po
 
 Pieces that stand against a wall snap their back flush to the wall face when you bring them close, turn to face into the room, and slide into a corner when the side wall is close too; tables, chairs, the island and the car stay where you put them. Drag a piece to move it, drag its round handle to turn it (it snaps to square, then 5° steps), or type the angle in its card. Width, depth and height are there too; changing the depth keeps the back against its wall. Delete removes it, and undo works as usual. On a phone or tablet, press and hold a piece in the list, then drag it onto the plan; a plain tap still picks it.
 
-Furniture shows in the 3D view (turn it off under **Site › 3D**), on the PDF floor plans in thin lines (turn it off under **PDF plans**), and is left out of the 3D print unless you tick **Include furniture**.
+Furniture shows in the 3D view (turn it off under **Show** on the 3D view), on the PDF floor plans in thin lines (turn it off under **PDF plans**), and is left out of the 3D print unless you tick **Include furniture**.
 
 **Design › Finishes** (or **Finishes** on the 3D view's bar) sets how the house looks in 3D: the outside walls plain, brick, rendered or weatherboard, the roof plain, metal sheeting or tiles, each in a colour from a short palette or any colour, the inside wall colour, and timber, tiles, carpet or concrete floors by kind of room. They change only the picture, not the drawings, numbers, costs or 3D print. A **Lower part of the walls** puts a second finish round the bottom of the house (a brick base under weatherboard, say), and an outside wall's card gives that wall its own finish or two finishes with the height where they change (the elevations show that line).
 
@@ -134,7 +134,7 @@ The house slab and every concrete slab is levelled into the ground, with cut and
 
 Volumes are bank measure, so allow extra for spoil bulking when ordering trucks.
 
-**Retaining walls** are drawn with the Retaining wall tool (T) anywhere on the block, or added for you: setting a levelled thing's **Edges** to **Walls** in **Design › Ground › Levelling** puts one along each side of its level ground, and the Cut & fill tab suggests walls where a batter would need one. They aren't part of the house (no rooms, floor area or roof), but the cut and fill stops at them: batters from the house and slabs can't cross a retaining wall, so the ground behind it stays natural, and they only wrap round its ends. Each wall's height follows the finished ground either side, standing 100 mm above the higher side. Select one to see how much it holds back, the RL of its top and its face area, which is what retaining walls are usually priced on. **Earthworks › Retaining walls** totals them up. They show in 3D, on the PDF site plan with their heights, and on the printed terrain.
+**Retaining walls** are drawn with the Retaining wall tool (T) anywhere on the block, or added for you: setting a levelled thing's **Edges** to **Walls** in **Design › Ground › Cut and fill** puts one along each side of its level ground, and the Cut & fill tab suggests walls where a batter would need one. They aren't part of the house (no rooms, floor area or roof), but the cut and fill stops at them: batters from the house and slabs can't cross a retaining wall, so the ground behind it stays natural, and they only wrap round its ends. Each wall's height follows the finished ground either side, standing 100 mm above the higher side. Select one to see how much it holds back, the RL of its top and its face area, which is what retaining walls are usually priced on. **Earthworks › Retaining walls** totals them up. They show in 3D, on the PDF site plan with their heights, and on the printed terrain.
 
 ## Approvals
 
@@ -174,7 +174,7 @@ The .glb and OBJ are Y up, north −Z; the .dae, .ifc and .stl are Z up, north +
 
 **Send.** **Download project file** saves the survey and the plan as one `.project.json`. Whoever you send it to opens it on the start screen (or with **Open a project file**) and sees exactly what you see. It holds the survey, so only send it to people you'd send the survey to.
 
-**View-only link.** Where the app has its cloud (not on GitHub Pages), **Share › Send** makes a link that opens the latest saved plan, 3D view and numbers on any phone or computer, with no sign-in and no way to change anything. It shows the survey too. A link works for 30 days, or 90 days or a year if you pick that; **Add 30 days** keeps one going (up to a year from today), and **Turn off** stops it at once. You can let people leave comments on the plan from a link, which come back to **Share › Send** and show as pins on your plan. Accounts sign in with a passkey and are by invite for now.
+**View-only link.** Where the app has its cloud (not on GitHub Pages), **Share › Send and comments** makes a link that opens the latest saved plan, 3D view and numbers on any phone or computer, with no sign-in and no way to change anything. It shows the survey too. A link works for 30 days, or 90 days or a year if you pick that; **Add 30 days** keeps one going (up to a year from today), and **Turn off** stops it at once. You can let people leave comments on the plan from a link, which come back to **Share › Send** and show as pins on your plan. Accounts sign in with a passkey and are by invite for now.
 
 ## How the terrain is built
 

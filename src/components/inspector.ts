@@ -43,7 +43,7 @@ export function inspectorHead(plan: Plan, sel: Selection, extra: Selection[] = [
     }
     case 'opening': {
       const o = plan.openings.find(x => x.id === sel.id)
-      return o ? { kind: o.kind === 'window' ? 'Window' : o.kind === 'opening' ? 'Opening' : 'Door', name: openingName(o) } : null
+      return o ? { kind: o.kind === 'window' ? 'Window' : o.kind === 'opening' ? 'Opening' : o.kind === 'garage' ? 'Garage door' : 'Door', name: openingName(o) } : null
     }
     case 'room': {
       const r = plan.rooms.find(x => x.id === sel.id)
@@ -74,7 +74,7 @@ export function inspectorHead(plan: Plan, sel: Selection, extra: Selection[] = [
       const k = (plan.sketch ?? []).find(x => x.id === sel.id)
       return k ? { kind: k.kind === 'measure' ? 'Measurement' : 'Sketch', name: SKETCH_NAMES[k.kind] ?? 'Sketch line' } : null
     }
-    // Painted ground has no card: Levelling lists it.
+    // Painted ground has no card: Cut and fill lists it.
     case 'grade':
       return null
     case 'land': {

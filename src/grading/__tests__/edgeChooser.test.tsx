@@ -1,4 +1,4 @@
-// A pad's Edges on Design › Ground › Levelling: picking one from the list sets it at once, as one
+// A pad's Edges on Design › Ground › Cut and fill: picking one from the list sets it at once, as one
 // undo step with a toast to undo it, and the list only ever shows the choice that's saved. What it
 // changed is shown before and after, with a way back.
 

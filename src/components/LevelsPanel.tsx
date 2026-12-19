@@ -22,10 +22,12 @@ import { usePlan, type Selection } from '../plan/store'
 import { selectOnPlan } from '../shell/useSite'
 import { Num, TextField } from './fields'
 import { LevelFloorType } from './FloorTypeFields'
+import { UnderTheFloor } from '../grading/UnderTheFloor'
 import { CeilingLineUp } from './RoofLineFields'
 import { FragmentRow } from './PlanSections'
-import { forTouch } from '../phone/words'
 import { groundRoute } from '../shell/parts'
+import { forTouch } from '../phone/words'
+import { useProjects } from '../projects/session'
 
 /** The highest a ceiling can be typed (m). */
 const MAX_CEILING = 8
@@ -53,6 +55,7 @@ function addAndPick(add: (p: Plan) => { plan: Plan; id: string; roofsMoved?: num
 export function LevelsBody({ plan, beforePick, survey, terrain }: { plan: Plan; beforePick?: () => void; survey?: Survey | null; terrain?: Terrain | null }) {
   const level = usePlan(s => s.activeLevel)
   const picking = useFlow(s => s.picking)
+  const sketch = !!useProjects().opened?.survey?.sketch
   const st = usePlan.getState()
   const levels = sortedLevels(plan)
   const grounded = useMemo(() => groundedLevels(plan, survey, terrain?.grid), [plan, survey, terrain])
@@ -105,11 +108,11 @@ export function LevelsBody({ plan, beforePick, survey, terrain }: { plan: Plan; 
                 {i === 0 && (
                   <>
                     {' '}
-                    The house’s floor level lives in{' '}
+                    This is the same number as the floor level in{' '}
                     <button className="link" onClick={() => navigate(groundRoute(useRouter.getState().route, 'place'))}>
-                      Design › Ground
+                      Design › Ground › Place
                     </button>
-                    , with the ground under it.
+                    .
                   </>
                 )}
               </p>
@@ -130,8 +133,10 @@ export function LevelsBody({ plan, beforePick, survey, terrain }: { plan: Plan; 
               ))}
               <CeilingLineUp plan={plan} levelId={l.id} />
               <LevelFloorType key={l.id} plan={plan} level={l.id} onGround={grounded.has(l.id)} />
-              {/* A floor set from a contour is one that sits on the ground: not a storey up in the air. */}
-              {grounded.has(l.id) && (
+              {/* What is dug under this floor, beside the floor type it goes with (was a fold of Design › Ground). */}
+              <UnderTheFloor key={`under-${l.id}`} plan={plan} level={l.id} />
+              {/* Pick a contour is on the level card over the plan and in Design › Ground › Place. On a sketch block the card leaves it out (its contours are the app's own), so it waits here for who asks. */}
+              {sketch && grounded.has(l.id) && (
                 <>
                   <div className="row floor-from-contour">
                     <button

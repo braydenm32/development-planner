@@ -1,4 +1,4 @@
-// The keyboard shortcuts, as an overlay ("?" anywhere) and as a list in More › Keyboard shortcuts.
+// The keyboard shortcuts, as an overlay: "?" anywhere, or Help › Keyboard shortcuts.
 
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { onSingleKeys, setSingleKeys, shortcutText, singleKeysOn } from '../nav/keys'
@@ -41,7 +41,7 @@ export function SingleKeysSwitch() {
         <span className="muted small">
           {on
             ? 'A letter on its own picks a tool (W for Wall). Turn this off if keys get pressed by accident, or you use speech input.'
-            : `Off: letters and symbols on their own do nothing. ${shortcutText('mod')} keys, arrows, Delete and Esc still work. To turn them back on, find this list in Design › More, or search for Keyboard shortcuts.`}
+            : `Off: letters and symbols on their own do nothing. ${shortcutText('mod')} keys, arrows, Delete and Esc still work. To turn them back on, find this list under Help (the button at the foot of the area list), or press ? again.`}
         </span>
       </span>
     </label>
@@ -49,7 +49,7 @@ export function SingleKeysSwitch() {
 }
 
 /** Every shortcut, in groups. */
-export function ShortcutList() {
+function ShortcutList() {
   return (
     <div className="kbd-groups">
       {SHORTCUTS.map(g => (

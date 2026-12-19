@@ -144,7 +144,8 @@ describe('Projects addresses', () => {
     expect(resumeRoute('#/earthworks/cut-fill?view=plan&level=level_ground')).toEqual({ kind: 'app', area: 'design', tab: 'ground', item: 'levelling', view: 'plan', level: 'level_ground' })
     // Left in 3D, it opens on the same tab's plan: the 3D view is built only when asked for.
     expect(resumeRoute('#/earthworks/cut-fill?view=3d&level=level_ground')).toEqual({ kind: 'app', area: 'design', tab: 'ground', item: 'levelling', view: 'plan', level: 'level_ground' })
-    expect(resumeRoute('#/site/3d?view=3d')).toEqual({ kind: 'app', area: 'site', tab: '3d', view: 'plan' })
+    // The old Site › 3D opens on Site › Block's plan, its Show menu left for the 3D view.
+    expect(resumeRoute('#/site/3d?view=3d')).toEqual({ kind: 'app', area: 'site', tab: 'block', view: 'plan' })
     expect(resumeRoute('#/site/sun?view=3d')).toEqual({ kind: 'app', area: 'site', tab: 'sun', view: 'plan' })
     // a place the menu no longer has, or the home itself, falls back
     expect(resumeRoute('#/gone/away')).toEqual(resumeRoute(undefined))

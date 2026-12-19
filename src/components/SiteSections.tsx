@@ -1,5 +1,5 @@
 // The Site area's sections: the block's facts, the survey's warnings, the 3D view's settings
-// and the survey layers. Site › Block, Site › 3D and Site's More render them (src/shell/tabs).
+// and the survey layers. Site › Block and Site's More render them (src/shell/tabs).
 
 import { useState, type ReactNode } from 'react'
 import type { LayerInfo, LayerRole, Survey } from '../lib/survey'
@@ -68,42 +68,6 @@ export function ExaggerationSlider({ view, onChange: set }: { view: ViewSettings
       </span>
       <input type="range" min={1} max={3} step={0.1} value={view.exaggeration} onChange={e => set({ exaggeration: Number(e.target.value) })} />
     </label>
-  )
-}
-
-/**
- * What the 3D view shows of the block and the works. The roof, each level, trees and furniture
- * have one home, the Show menu on the 3D view itself (src/phone/CanvasBits.tsx), so they aren't
- * repeated here (HO-20).
- */
-export function ViewToggles({ view, onChange: set }: { view: ViewSettings; onChange: SetView }) {
-  return (
-    <>
-      <label className="check">
-        <input type="checkbox" checked={view.showContours} onChange={e => set({ showContours: e.target.checked })} />
-        Contours
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={view.showLevels} onChange={e => set({ showLevels: e.target.checked })} />
-        Spot levels
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={view.showReference} onChange={e => set({ showReference: e.target.checked })} />
-        Reference points
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={view.showSolid} onChange={e => set({ showSolid: e.target.checked })} />
-        Show as a solid block
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={view.showHouse} onChange={e => set({ showHouse: e.target.checked })} />
-        House
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={view.showEarthworks} onChange={e => set({ showEarthworks: e.target.checked })} />
-        Cut and fill (finished ground)
-      </label>
-    </>
   )
 }
 

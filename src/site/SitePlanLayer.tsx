@@ -252,7 +252,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
       st().notify(`${featureName(f)} added, but it doesn’t touch the block. ${why}`)
       return
     }
-    st().notify(`${featureName(f)} added. Its details are in Features, on the left; Esc stops tracing.`, true)
+    st().notify(`${featureName(f)} added. Its details are in Existing features, on the left; Esc stops tracing.`, true)
   }
 
   const newFeature = (geom: SiteFeature['geom'], extra: Partial<SiteFeature> = {}): SiteFeature | null => {

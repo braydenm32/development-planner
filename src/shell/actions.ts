@@ -28,17 +28,17 @@ import { NEW_PROJECT, pageRoute, PROJECTS, tabRoute } from '../nav/route'
 import { navigate, useRouter } from '../nav/router'
 import { usePlan, type Tool } from '../plan/store'
 import { zoomPlan } from '../plan/viewMemory'
-import { pickFile, said } from '../safety/store'
+import { dismissToast, pickFile, said, showToast } from '../safety/store'
 import { beginSectionLine } from '../sections/SectionMarks'
 import { setStripOpen, toggleStrip } from '../sectionStrip/store'
 import { beginBrush } from '../grading/store'
 import type { ShellData } from './context'
-import { openKeyboardHelp } from './keyboardHelpStore'
+import { openKeyboardHelp, openMovedSheet, openSpeedSheet } from './keyboardHelpStore'
 import { toggleDocked, useDock } from './dock'
 import { openSteps } from '../steps/store'
 import { setWallMode } from '../plan/wallMode'
 import { undoTarget } from './undoTarget'
-import { pickTool, planShowing, showPlan, switchView } from './useSite'
+import { ownCanvas, OWN_VIEW, pickTool, planShowing, showPlan, switchView } from './useSite'
 import { walkThrough } from '../walk/start'
 import { openPhotoView } from '../photoview/store'
 
@@ -77,7 +77,15 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
       return true
     case 'view-plan':
     case 'view-3d':
-      switchView(a === 'view-plan' ? 'plan' : '3d')
+      // Share › 3D print has a view of its own: the switch stays on the tab and says so (SHELL-9).
+      if (ownCanvas()) {
+        const view = a === 'view-plan' ? 'plan' : '3d'
+        const leave = () => {
+          dismissToast(id)
+          switchView(view)
+        }
+        const id = showToast({ text: `${OWN_VIEW}.`, link: { label: view === 'plan' ? 'Leave for the plan' : 'Leave for the 3D view', go: leave } })
+      } else switchView(a === 'view-plan' ? 'plan' : '3d')
       return true
     case 'overview':
       c.openOverview()
@@ -85,11 +93,19 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
     case 'keyboard-help':
       openKeyboardHelp()
       return true
+    // Help › Speed: a sheet over whatever is open (./SpeedSheet.tsx).
+    case 'speed':
+      openSpeedSheet()
+      return true
+    // Help › What has moved (./MovedSheet.tsx).
+    case 'moved':
+      openMovedSheet()
+      return true
     // Check everything: the six steps, beside the plan (src/steps).
     case 'check-everything':
       openSteps()
       return true
-    // Balance shows what it would move first (Design › Ground › Levelling); its own button moves the floor.
+    // Balance shows what it would move first (Design › Ground › Cut and fill); its own button moves the floor.
     case 'balance': {
       if (!shell.earth?.platforms.length) {
         c.toast('Draw walls on the lowest level, or a concrete slab, to see cut and fill.')
@@ -279,7 +295,7 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
       toggleStrip()
       return true
     case 'grade-brush':
-      // A drag on the plan paints; Design › Ground › Levelling opens beside it with the brush's settings.
+      // A drag on the plan paints; Design › Ground › Cut and fill opens beside it with the brush's settings.
       beginBrush()
       return true
   }

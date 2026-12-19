@@ -426,7 +426,7 @@ export interface Roof {
   sides?: RoofSide[]
   /** Flat roofs: the fall towards the low side (`lowEdge`), degrees. Missing: dead level, as flat roofs were drawn before. */
   fall?: number
-  /** Made by Roof this building, which replaces it when it's run again. Reshaping it by hand makes it the person's own. */
+  /** Made by Roof one building, which replaces it when it's run again. Reshaping it by hand makes it the person's own. */
   auto?: boolean
   /** What the roof covers when it isn't a whole level ("Lower roof over Garage"). Missing: named by its level (roofName). */
   name?: string
@@ -558,7 +558,7 @@ export interface Earthworks {
    */
   keepNet?: boolean
   /**
-   * How each levelled thing's edges meet the natural ground (Design › Ground › Levelling), by its platform
+   * How each levelled thing's edges meet the natural ground (Design › Ground › Cut and fill), by its platform
    * id ('pad', 'slab:<area id>', 'grade:<area id>', a driveway's area id), with '*' for any without
    * its own. Missing means 'slope': batters at the slopes above (see src/plan/edges.ts).
    */

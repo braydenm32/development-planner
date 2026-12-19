@@ -1,11 +1,12 @@
 // The owner's side of comments, in the app: reading the open project's comments while signed in
 // (and again when the page comes back), the badge for new ones where the share links live, each
-// link's setting and count in Share › Send, the ticks for the next link, and the list of
+// link's setting and count in Share › Send and comments, the ticks for the next link, and the list of
 // comments with Show on plan, Resolve and Delete. The pins and their cards are on the plan
 // (./PlanComments.tsx).
 
 import { Icon } from '../nav/icons'
 import { NeedsConnection } from '../offline/NeedsConnection'
+import { useFoldFocus } from '../nav/foldFocus'
 import { navigate, useRouter } from '../nav/router'
 import { usePlan } from '../plan/store'
 import { levelById, sortedLevels } from '../plan/model'
@@ -17,7 +18,7 @@ import { useNow, useOwnerComments } from './hooks'
 import { commentActions, useComments } from './store'
 
 /**
- * How many comments are new, as a small badge: on Share in the areas and on its Send tab, where
+ * How many comments are new, as a small badge: on Share in the areas and on its Send and comments tab, where
  * the share links live. The one on Share also keeps the comments read (it shows wherever a
  * project is open).
  */
@@ -83,7 +84,7 @@ export function NextLinkComments({ mode = 'off', disabled }: { mode?: CommentMod
   return <ModeTicks mode={mode} disabled={disabled} label="Comments on the new link" tick="New links: let people comment" onChange={m => shareLinkActions.setComments(m)} />
 }
 
-/** Share › Send: the project's comments from its links, new first, each to show on the plan, resolve or delete. */
+/** Share › Send and comments: the project's comments from its links, new first, each to show on the plan, resolve or delete. */
 export function CommentsSection({ projectId }: { projectId: string }) {
   const side = useComments(s => s.side)
   const listFor = useComments(s => s.projectId)
@@ -93,6 +94,8 @@ export function CommentsSection({ projectId }: { projectId: string }) {
   const plan = usePlan(s => s.plan)
   const route = useRouter(s => s.route)
   const now = useNow()
+  // The badge on Share and on its tab lands here (SHARE-10): the list scrolls into view and flashes.
+  const ref = useFoldFocus<HTMLElement>('comments', () => {})
   if (side !== 'owner' || listFor !== projectId || !comments?.length) return null
   const numbers = numbered(comments)
   const fresh = comments.filter(c => c.resolved === null).length
@@ -103,7 +106,7 @@ export function CommentsSection({ projectId }: { projectId: string }) {
     commentActions.show(c.id)
   }
   return (
-    <section className="share-links cm-list" aria-label="Comments from share links">
+    <section ref={ref} id="comments" className="share-links cm-list" aria-label="Comments from share links">
       <h3 className="sl-title">
         <Icon name="comment" size={16} /> Comments from share links
         {fresh > 0 && <b className="cm-new">{fresh} new</b>}

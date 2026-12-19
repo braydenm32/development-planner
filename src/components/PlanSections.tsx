@@ -2,6 +2,7 @@
 // plan file. Design, Earthworks and their More render them (src/shell/tabs), and
 // the plan's floating card shows the selection (src/shell/CanvasChrome.tsx).
 
+import { setWallMode } from '../plan/wallMode'
 import { kindPatch } from '../plan/areaLevel'
 import { AreaLevelFields } from './AreaFields'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -134,6 +135,12 @@ const STAIR_SHAPES: { id: StairShape; label: string }[] = [
   { id: 'u', label: 'U-shaped (half landing)' },
 ]
 
+/** A straight stair with a landing part way up: a choice of the stair card's Shape, stored as a straight stair with a landing length. */
+const STRAIGHT_LANDING = 'straight-landing'
+
+/** The stair card's Shape, with the landing in it: the one place a landing is chosen. */
+const STAIR_SHAPE_CHOICES: { id: string; label: string }[] = [STAIR_SHAPES[0], { id: STRAIGHT_LANDING, label: 'Straight with a landing' }, ...STAIR_SHAPES.slice(1)]
+
 // ---------------------------------------------------------------------------
 // Tools
 
@@ -160,7 +167,7 @@ function pickRetainingTool(thickness: number) {
   usePlan.getState().setTool('retaining')
 }
 
-export function WallOptions() {
+function WallOptions() {
   const wallStyle = usePlan(s => s.wallStyle)
   const st = usePlan.getState()
   return (
@@ -235,7 +242,7 @@ const AREA_NOTES: Record<AreaKind, string> = {
   slab: 'A concrete slab levels the ground under it: it adds to the cut and fill. Its top starts where its own cut and fill balance, or a step below the floor of the room it’s drawn against.',
   driveway: 'Follows the finished ground, so it leaves the ground as it is.',
   deck: 'Stands on posts, so it leaves the ground as it is. Its top starts just clear of the ground, or a step below the floor of the room it’s drawn against.',
-  garden: 'An outline on the ground for a lawn or garden bed. It leaves the ground as it is, until you pick Level this area on its card.',
+  garden: 'An outline on the ground for a lawn or planted area. For a bed with an edge and soil, use the Garden bed tool (Y). It leaves the ground as it is, until you pick Level this area on its card.',
 }
 
 function AreaOptions() {
@@ -268,6 +275,18 @@ export function RoomOptions() {
         {type
           ? 'Click a room to make it this type. The type names the room and tells the estimate, the sun and BASIX what it is.'
           : 'Click a room to name it, then pick its type on its card. Or pick the type here first, and click each room it fits.'}
+      </p>
+      <p className="muted small">
+        To draw a room in one go: Wall › Rectangle room (Shift+W).{' '}
+        <button
+          className="link"
+          onClick={() => {
+            setWallMode('rect')
+            st.setTool('wall')
+          }}
+        >
+          Draw a room
+        </button>
       </p>
     </div>
   )
@@ -362,10 +381,10 @@ export function PlanFileBody({ plan }: { plan: Plan }) {
       <p className="muted small explain">Your plan saves automatically in this browser. This file holds the house plan only, without the survey, to move the house to another project. To keep a copy of everything, use Download a backup (project file) in the project menu.</p>
       <div className="row">
         <button className="secondary" onClick={() => downloadPlan(plan)}>
-          Export
+          Download
         </button>
         <button className="secondary" onClick={() => fileInput.current?.click()}>
-          Import
+          Open
         </button>
         <button className="secondary danger" onClick={startNewPlan}>
           Start again
@@ -761,6 +780,22 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
       const keep = typeof s.toLevel === 'string' && Math.abs(floorRL(plan, s.toLevel) - t) < 0.0005
       set({ rise: t - bottom, ...(keep ? {} : { toLevel: null }) })
     }
+    // The top's RL: in the fold, unless the top is typed by hand (Custom top RL), when it's the field that matters.
+    const topField = (
+      <Num
+        label="Top"
+        unit="RL"
+        value={top}
+        check={t =>
+          t < bottom + 0.1 - 1e-9
+            ? `Must be at least 100 mm above the bottom, RL ${bottom.toFixed(2)}`
+            : t > bottom + MAX_STAIR_RISE + 1e-9
+              ? `Max ${(bottom + MAX_STAIR_RISE).toFixed(2)}: a stair climbs ${MAX_STAIR_RISE} m at most`
+              : null
+        }
+        onCommit={typedTop}
+      />
+    )
     return (
       <section className="selection">
         <div className="stair-joins">
@@ -768,6 +803,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
             Up from <b>{joins.from}</b> to <b>{joins.to}</b>
           </span>
           <strong>{joins.risers}</strong>
+          <span className="muted small">Treads {counts.treads}</span>
         </div>
         <DrawnTwiceNote plan={plan} kind="stair" id={s.id} />
         {/* Said before the NCC's ticks, so a stair nobody can walk doesn't read as all green. */}
@@ -789,7 +825,19 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
           ))}
         </ul>
         {rules.some(r => !r.ok) && <p className="notice small">{stairRuleAdvice(rules, s.risers !== undefined)}</p>}
-        <Select<StairShape> label="Shape" value={s.shape} options={STAIR_SHAPES} onChange={shape => set({ shape })} />
+        {/* Shape is the one landing choice (DRAW-15): a straight flight with a landing is a shape of its own here. */}
+        <Select
+          label="Shape"
+          value={s.shape === 'straight' && landed ? STRAIGHT_LANDING : s.shape}
+          options={STAIR_SHAPE_CHOICES}
+          onChange={id =>
+            id === STRAIGHT_LANDING
+              ? set({ shape: 'straight', landing: Math.max(MIN_LANDING, s.width) })
+              : id === 'straight'
+                ? set({ shape: 'straight', landing: 0 })
+                : set({ shape: id as StairShape })
+          }
+        />
         {s.shape !== 'straight' && (
           <Select
             label="Turns"
@@ -803,17 +851,6 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         )}
         <Num label="Width" unit="mm" value={s.width} min={0.5} max={MAX_STAIR_WIDTH} onCommit={width => set({ width })} />
         <Num label="Tread depth (going)" unit="mm" value={s.going} min={0.15} max={MAX_GOING} onCommit={going => set({ going })} />
-        {s.shape === 'straight' && (
-          <Select
-            label="Landing"
-            value={landed ? 'yes' : 'no'}
-            options={[
-              { id: 'no', label: 'None' },
-              { id: 'yes', label: 'Part way up' },
-            ]}
-            onChange={v => set({ landing: v === 'yes' ? Math.max(MIN_LANDING, s.width) : 0 })}
-          />
-        )}
         {s.shape === 'straight' && landed && (
           <Num label="Landing length" unit="mm" value={Math.max(MIN_LANDING, s.landing ?? 0)} min={MIN_LANDING} max={6} range="750 mm (the NCC's least) to 6 m" onCommit={landing => set({ landing })} />
         )}
@@ -834,32 +871,25 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
           </p>
         )}
         <Select label="Goes up to" value={joined} options={goesTo} onChange={id => (id === s.level ? undefined : set({ toLevel: id === CUSTOM_TOP ? null : id }))} />
-        <Num
-          label="Bottom"
-          unit="RL"
-          value={bottom}
-          check={b =>
-            b > top - 0.1 - 1e-9
-              ? `Must be at least 100 mm below the top, RL ${top.toFixed(2)}`
-              : b < top - MAX_STAIR_RISE - 1e-9
-                ? `Min ${(top - MAX_STAIR_RISE).toFixed(2)}: a stair climbs ${MAX_STAIR_RISE} m at most`
-                : null
-          }
-          onCommit={b => set({ base: b - floorRL(plan, s.level), rise: top - b })}
-        />
-        <Num
-          label="Top"
-          unit="RL"
-          value={top}
-          check={t =>
-            t < bottom + 0.1 - 1e-9
-              ? `Must be at least 100 mm above the bottom, RL ${bottom.toFixed(2)}`
-              : t > bottom + MAX_STAIR_RISE + 1e-9
-                ? `Max ${(bottom + MAX_STAIR_RISE).toFixed(2)}: a stair climbs ${MAX_STAIR_RISE} m at most`
-                : null
-          }
-          onCommit={typedTop}
-        />
+        {joined === CUSTOM_TOP && topField}
+        <details className="stair-more">
+          <summary>Levels and direction</summary>
+          <Num
+            label="Bottom"
+            unit="RL"
+            value={bottom}
+            check={b =>
+              b > top - 0.1 - 1e-9
+                ? `Must be at least 100 mm below the top, RL ${top.toFixed(2)}`
+                : b < top - MAX_STAIR_RISE - 1e-9
+                  ? `Min ${(top - MAX_STAIR_RISE).toFixed(2)}: a stair climbs ${MAX_STAIR_RISE} m at most`
+                  : null
+            }
+            onCommit={b => set({ base: b - floorRL(plan, s.level), rise: top - b })}
+          />
+          {joined !== CUSTOM_TOP && topField}
+          <Num label="Direction" unit="°" value={s.angle} onCommit={angle => set({ angle: ((angle % 360) + 360) % 360 })} />
+        </details>
         {stairMeetsNoFloor(plan, s) && (
           <p className="notice small">Its top (RL {top.toFixed(2)}) meets no floor. Pick the level it goes up to, or add a level above.</p>
         )}
@@ -868,9 +898,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
             {issue.text}
           </p>
         ))}
-        <Num label="Direction" unit="°" value={s.angle} onCommit={angle => set({ angle: ((angle % 360) + 360) % 360 })} />
         <dl className="stats">
-          <FragmentRow label="Treads" value={counts.treads} />
           <FragmentRow label="Length" value={`${size.along.toFixed(2)} m`} />
           {s.shape !== 'straight' && <FragmentRow label="Across" value={`${size.across.toFixed(2)} m`} />}
         </dl>

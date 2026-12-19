@@ -1,6 +1,6 @@
 // A built-up line as drawn, on the example project (a made-up house on the made-up sample block):
-// its fold in Review › Estimate, collapsed to start and opening to its components as rows of the
-// table; its prices in More › Rates in place of its flat rate; a project's own rate said with a way
+// its fold in Review › Costs, collapsed to start and opening to its components as rows of the
+// table; its prices in Costs › Rates in place of its flat rate; a project's own rate said with a way
 // to clear it; and the CSV with a row for each component that leaves the money columns adding up.
 
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -71,7 +71,7 @@ function rowsOf(csv: string): string[][] {
     })
 }
 
-describe('a built-up line in Review › Estimate', () => {
+describe('a built-up line in Review › Costs', () => {
   it('folds what it’s made of, collapsed to start', () => {
     setCosts({ data: emptyCosts(), open: ['walls'], made: [] })
     const html = renderToStaticMarkup(<EstimateTab />)
@@ -103,7 +103,7 @@ describe('a built-up line in Review › Estimate', () => {
   })
 })
 
-describe('prices in Review › More › Rates', () => {
+describe('prices in Review › Costs › Rates', () => {
   it('stand in for a built-up line’s flat rate, grouped by trade', () => {
     setCosts({ data: emptyCosts() })
     const t = text(renderToStaticMarkup(<RatesSection />))

@@ -1,7 +1,7 @@
 // What a change to the ground would do, before it's made (NU-02, NU-06), and the edge choices side by
 // side (FL-04, NU-07): cut and fill, the earth to take away, the walls (drawn and those the edges
 // make), the tallest, what the earthworks cost and the checks that fail. Every number comes from
-// the helper that shows it elsewhere (Levelling's totals, Retaining walls, Review › Estimate,
+// the helper that shows it elsewhere (Cut and fill's totals, Retaining walls, Review › Costs,
 // Review › Checks), worked out for the plan as it is and as the change would leave it, as Balance
 // does (./balance.ts).
 
@@ -171,7 +171,7 @@ export function changeRows(cols: ChangeColumn[]): ChangeRow[] {
     row('Fill to bring in', f => (f.bringIn < 0.05 ? 'none' : m3(f.bringIn)), f => f.bringIn > now.bringIn + 0.05),
     row('Retaining walls', f => (f.walls ? `${f.walls} · ${f.wallLength.toFixed(1)} m` : 'none'), f => f.wallLength > now.wallLength + 0.05),
     row('Tallest wall', f => (f.tallestWall > 0 ? `${f.tallestWall.toFixed(2)} m` : 'none'), f => f.tallestWall > now.tallestWall + 0.005),
-    row('Earthworks and walls cost', f => money(f.cost), f => f.cost > now.cost + 1),
+    row('Digging and walls cost', f => money(f.cost), f => f.cost > now.cost + 1),
   ]
   if (cols.some(c => c.facts.batters)) rows.push(row('Earth slopes (batters) cross', f => f.batters ?? 'none', f => sides(f.batters) > sides(now.batters)))
   if (cols.every(c => c.facts.fails !== null)) rows.push(row('Checks that fail', f => String(f.fails), f => (f.fails ?? 0) > (now.fails ?? 0)))

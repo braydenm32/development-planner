@@ -1,5 +1,5 @@
 // What the checks measure, kept for the last design: when only the trees change (one added or
-// moved on Site › Features), the rest is used again and the answer is the one measuring afresh
+// moved on Site › Existing features), the rest is used again and the answer is the one measuring afresh
 // gives. The example project, with made-up trees by the house.
 
 import { beforeEach, describe, expect, it } from 'vitest'

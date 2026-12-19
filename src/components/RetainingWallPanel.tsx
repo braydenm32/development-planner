@@ -10,6 +10,7 @@ import { gapShift, HOUSE_WALL_NOTE } from '../plan/retainOffer'
 import { ENGINEER_TEXT, needsEngineer } from '../checks/engineer'
 import {
   besideLevel,
+  offersHouseOnTop,
   engineerNote,
   exposedHeight,
   heightNote,
@@ -219,13 +220,13 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
   const along = [alongNote(r.high, 'behind it'), alongNote(low, 'in front of it')].filter(Boolean).join(' ')
 
   const levelsSummary = [
-    r.lowLevel === undefined ? 'Open side kept natural' : r.lowLevel === 'pad' ? `Open side cut to the ${padName}, ${rlText(pad)}` : `Open side finished at ${rlText(r.lowLevel)}`,
+    r.lowLevel === undefined ? 'Low side kept natural' : r.lowLevel === 'pad' ? `Low side cut to the ${padName}, ${rlText(pad)}` : `Low side finished at ${rlText(r.lowLevel)}`,
     r.highLevel === undefined ? 'earth side kept natural' : `earth side finished at ${rlText(levelRL(r.highLevel))}`,
   ].join(', ')
   // The height box shows the wall's real height, the one its tag, sentence and list give; the note
   // under it says what was typed and why the ground gives another height when it does (TI-06).
   const note = heightNote(w.retain, prof, plan, nat)
-  // The earth side still ends up lower than the open side: nothing has raised it yet.
+  // The earth side still ends up lower than the low side: nothing has raised it yet.
   const lean = prof.samples.reduce((t, x) => t + x[r.high] - x[low], 0) / prof.samples.length
   const wrongWay = lean < -0.02
   const filledTo = uphill && r.high !== uphill && !wrongWay && r.highLevel !== undefined ? levelRL(r.highLevel) : null
@@ -238,7 +239,7 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
       <span className="rw-bench">
         Level for
         <NumberBox
-          label={`Width of level ground beside the wall, ${s === r.high ? 'earth side' : 'open side'}`}
+          label={`Width of level ground beside the wall, ${s === r.high ? 'earth side' : 'low side'}`}
           value={Math.max(benchOf(s) ?? DEFAULT_BENCH, MIN_BENCH)}
           decimals={1}
           unit="m"
@@ -304,11 +305,12 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
             <p className="rw-note">The part of the house this wall is next to: “the pad” here means the {padName}, {rlText(pad)}.</p>
           </div>
         )}
-        {wrongWay && <p className="rw-note rw-warn-text">The earth side is still lower than the open side. Say how high the earth behind it is, and that side is filled up.</p>}
+        {wrongWay && <p className="rw-note rw-warn-text">The earth side is still lower than the low side. Say how high the earth behind it is, and that side is filled up.</p>}
         {filledTo !== null && <p className="rw-note">The downhill side is filled up to {rlText(filledTo)} behind the wall.</p>}
       </div>
 
-      {!inside && <HouseOnTop wall={w} plan={plan} />}
+      {/* Only for a wall within reach of the house, or one a house wall already stands on: not for a wall out in the yard (GROUND-10). */}
+      {!inside && offersHouseOnTop(plan, w) && <HouseOnTop wall={w} plan={plan} />}
 
       {!inside && (
         <div className="rw-group">
@@ -506,7 +508,7 @@ function Row({ n, label, hint, warn, children }: { n?: number; label: string; hi
 /**
  * The ground across the wall at its tallest point: natural (dashed where it changes), finished,
  * the cut and fill between them, the wall, and the house slab where the section passes under it.
- * The earth side is on the left, the open side on the right. With `tags`, numbers 1 to 3 match the
+ * The earth side is on the left, the low side on the right. With `tags`, numbers 1 to 3 match the
  * exact level fields.
  */
 function SectionDrawing({ section: c, highLabel, lowLabel, tags }: { section: RetainingSection; highLabel: SideText; lowLabel: SideText; tags: boolean }) {
@@ -564,7 +566,7 @@ function SectionDrawing({ section: c, highLabel, lowLabel, tags }: { section: Re
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`Section through the wall at its tallest point. Earth side, on the left: ${highLabel.head}, ${highLabel.change}. Open side, on the right: ${lowLabel.head}, ${lowLabel.change}.`}
+        aria-label={`Section through the wall at its tallest point. Earth side, on the left: ${highLabel.head}, ${highLabel.change}. Low side, on the right: ${lowLabel.head}, ${lowLabel.change}.`}
       >
         {parts.map((idx, k) => (
           <g key={k}>
@@ -588,7 +590,7 @@ function SectionDrawing({ section: c, highLabel, lowLabel, tags }: { section: Re
           Earth side
         </text>
         <text className="rw-sec-side" x={W - 6} y={16} textAnchor="end">
-          Open side
+          Low side
         </text>
         {tags && (
           <>

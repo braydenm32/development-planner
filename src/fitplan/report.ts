@@ -168,7 +168,7 @@ export function sitingReportPdf(input: PlanSetInput, fit: FitInfo, facts: Siting
   if (facts.earth) {
     para(`Cut ${facts.earth.cut.toFixed(1)} m³, fill ${facts.earth.fill.toFixed(1)} m³.`)
     para(`Deepest cut ${metres(facts.earth.maxCut)}, deepest fill ${metres(facts.earth.maxFill)}.`)
-  } else para('Not worked out yet: open Design › Ground › Levelling.')
+  } else para('Not worked out yet: open Design › Ground › Cut and fill.')
   para(`Floor level: RL ${floorRL(input.plan).toFixed(2)}.`)
 
   heading('Wall heights')

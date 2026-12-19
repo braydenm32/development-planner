@@ -218,7 +218,7 @@ describe('trees marked for removal', () => {
   it('cost $2,500 each in site works, and aren’t a line with none marked', () => {
     const q = designQuantities(oneLevel([]), null, [])
     const e = estimate(q, emptyCosts(), undefined, siteWorksOf(features))
-    expect(line(e, 'tree-removal')).toMatchObject({ group: 'site', qty: 2, rate: 2500, amount: 5000, label: 'Trees removed', from: '2 trees marked for removal in Site › Features', at: 'site/features' })
+    expect(line(e, 'tree-removal')).toMatchObject({ group: 'site', qty: 2, rate: 2500, amount: 5000, label: 'Trees removed', from: '2 trees marked for removal in Site › Existing features', at: 'site/features' })
     expect(has(estimate(q, emptyCosts()), 'tree-removal')).toBe(false)
     // One more line to quote.
     expect(e.quotable).toBe(estimate(q, emptyCosts()).quotable + 1)

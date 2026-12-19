@@ -1,4 +1,4 @@
-// Review › Estimate and the Costs strip as drawn, on the example project (a made-up house on the
+// Review › Costs and the Costs strip as drawn, on the example project (a made-up house on the
 // made-up sample block): one headline with the cross-check under it and the bridge between them
 // under the total, the estimate marked up as a table, and the strip rounded as every strip is.
 
@@ -11,7 +11,7 @@ import { readSite } from '../../safety/files'
 import { parseProjectFile } from '../../share/project'
 import type { Loaded } from '../../shell/useSite'
 import type { Estimate } from '../estimate'
-import { money, shortMoney } from '../format'
+import { estimatePhrase, money, shortMoney } from '../format'
 import { useCosts } from '../store'
 
 const opened = parseProjectFile(exampleProjectText())
@@ -48,7 +48,7 @@ const text = (html: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-describe('Review › Estimate', () => {
+describe('Review › Costs', () => {
   setCosts({ open: ['site'] })
   const html = renderToStaticMarkup(<EstimateTab />)
 
@@ -93,7 +93,7 @@ describe('Review › Estimate', () => {
     // A group's row: its name is the button that folds it, and its total sits under Amount.
     expect(html).toMatch(/<div role="row" class="ce-gh"><span role="rowheader" class="ce-gl"><button class="ce-fold" aria-expanded="true">.*?Site works<\/button><\/span><span role="cell" class="ce-fill" aria-colspan="2"><\/span><span role="cell" class="ce-amt tnum">\$[\d,]+<\/span><\/div>/)
     // A line: name, quantity, rate, amount, each a cell of its own (they used to be one button). Its
-    // rate is a button of its own that opens it in More › Rates.
+    // rate is a button of its own that opens it in Costs › Rates.
     const cut = e.lines.find(l => l.id === 'cut')!
     expect(html).toMatch(
       new RegExp(
@@ -117,6 +117,15 @@ describe('Review › Estimate', () => {
 })
 
 describe('rates within reach', () => {
+  // REVIEW-16: the margin and the contingency are typed over on the total's own rows; Rates and About the estimate are folds at the foot, folded.
+  it('has the margin and contingency to type in on their rows, and Rates and About the estimate folded at the foot', () => {
+    const html = renderToStaticMarkup(<EstimateTab />)
+    expect(html).toContain('aria-label="Builder’s margin, percent"')
+    expect(html).toContain('aria-label="Contingency, percent"')
+    expect(html).toMatch(/id="costs-cost-rates"[^>]*><button class="ce-gh" aria-expanded="false"/)
+    expect(html).toMatch(/id="costs-cost-about"[^>]*><button class="ce-gh" aria-expanded="false"/)
+  })
+
   it('has Change rates on the estimate itself, and each line’s rate opens that rate', () => {
     setCosts({ open: ['site', 'openings'] })
     const html = renderToStaticMarkup(<EstimateTab />)
@@ -130,7 +139,7 @@ describe('rates within reach', () => {
   })
 })
 
-describe('Review › Quotes', () => {
+describe('Review › Costs › Quotes', () => {
   it('can add a quote, and lists a whole group’s quote once, with its own lines’ quotes, each with Change and Remove', () => {
     const before = useCosts.getState().data
     setCosts({ data: { ...before, quotes: { 'group:openings': { amount: 30000, from: 'Window Co', date: '2026-11-28' }, cut: { amount: 9000, from: 'Digger', date: '2026-11-29' } } } })
@@ -160,11 +169,13 @@ describe('the Costs strip', () => {
 
   it('rounds the total as every strip and the Overview do, with the dollars on a hover (LD-27, AX-35)', () => {
     const t = text(strip())
-    expect(t).toContain(`Estimate ${shortMoney(e.total)} ± 20%`)
+    // REVIEW-10: the phrase every surface uses (the ± stays in the estimate and the hover).
+    expect(t).toContain(`Estimate ${estimatePhrase(e.total, e.against === 'under').text}`)
+    expect(t).not.toContain('± 20%')
     expect(t).not.toContain(money(e.total))
     expect(strip()).toContain(`title="${money(e.total)}, likely ${money(e.low)} to ${money(e.high)}"`)
     // On the Estimate tab, where the panel has it to the dollar, the echo is the same rounded figure.
-    expect(text(strip({ cost: 'in the panel' }))).toContain(`Estimate ${shortMoney(e.total)} Cross-check`)
+    expect(text(strip({ cost: 'in the panel' }))).toContain(`Estimate ${estimatePhrase(e.total, e.against === 'under').text} Cross-check`)
   })
 
   it('quotes the cross-check beside the estimate, so one isn’t read without the other (HO-08)', () => {

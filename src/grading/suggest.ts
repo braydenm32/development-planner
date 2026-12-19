@@ -598,4 +598,3 @@ function groupHits(hits: Hit[], c: { cell: number; nx: number; reach: number; th
 }
 
 /** What the engineer note says, as the hc-retaining check does: worded once, in src/checks/engineer.ts. */
-export { ENGINEER_NOTE } from '../checks/engineer'

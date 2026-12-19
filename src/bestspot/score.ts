@@ -37,7 +37,7 @@ export type SpotWeights = Record<PartKey, number>
 const DEFAULT_WEIGHTS: SpotWeights = { earth: 0.35, walls: 0.15, north: 0.15, yard: 0.15, room: 0.1, checks: 0.1 }
 
 const PART_NAMES: Record<PartKey, string> = {
-  earth: 'Earthworks',
+  earth: 'Cut and fill',
   walls: 'Retaining walls',
   north: 'Living areas to the north',
   yard: 'Backyard',

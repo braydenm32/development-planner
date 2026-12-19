@@ -66,21 +66,32 @@ export const MOVED: Record<string, [AreaId, string, string?]> = {
   'approvals/basix': ['review', 'basix'],
   'approvals/stormwater': ['review', 'stormwater'],
   'approvals/da-pack': ['share', 'da-pack'],
-  'costs/estimate': ['review', 'estimate'],
-  'costs/materials': ['review', 'materials'],
-  'costs/quotes': ['review', 'quotes'],
-  'costs/more': ['review', 'more'],
+  // One Costs tab: Estimate and Quotes are its parts, Materials a fold in Estimate (as Rates and About the estimate are, below).
+  'costs/estimate': ['review', 'costs', 'estimate'],
+  'costs/materials': ['review', 'costs', 'materials'],
+  'costs/quotes': ['review', 'costs', 'quotes'],
+  'costs/more': ['review', 'costs', 'cost-rates'],
+  'review/estimate': ['review', 'costs', 'estimate'],
+  'review/materials': ['review', 'costs', 'materials'],
+  'review/quotes': ['review', 'costs', 'quotes'],
+  'review/more': ['review', 'costs', 'cost-rates'],
   'design/furniture': ['design', 'interior', 'furniture'],
   'design/finishes': ['design', 'interior', 'finishes'],
   'design/rooms': ['design', 'more', 'rooms'],
   'design/walls': ['design', 'more', 'walls'],
+  // Site › 3D went: its ticks are in the 3D view's Show menu. An old link lands on Site in 3D with Show open (was3d).
+  'site/3d': ['site', 'block', 'show'],
+  'share/more': ['share', '3d-print'],
 }
+
+/** The 3D view's settings tab that went: what named it means "Site, in the 3D view". */
+const was3d = (area?: string, tab?: string) => area === 'site' && tab === '3d'
 
 /** Areas that went (R1), by their old id, to where their first tab is now: for a link to the area or a tab it no longer has. */
 const MOVED_AREAS: Record<string, [AreaId, string, string?]> = {
   earthworks: ['design', 'ground', 'place'],
   approvals: ['review', 'checks'],
-  costs: ['review', 'estimate'],
+  costs: ['review', 'costs', 'estimate'],
 }
 
 /** An area that went, by its own keys only: `#/constructor` or `#/toString` is not one (they would find Object's own). */
@@ -89,16 +100,42 @@ const movedArea = (id?: string) => (id && Object.hasOwn(MOVED_AREAS, id) ? MOVED
 /** More items that moved, by their old `area/more/item`, to the `area/tab/item` they are at now. */
 const MOVED_ITEMS: Record<string, [AreaId, string, string?]> = {
   'earthworks/more/origin': ['site', MORE, 'origin'],
-  'earthworks/more/earthworks-margin': ['design', 'ground', 'under-floor'],
-  'earthworks/more/slab-bed': ['design', 'ground', 'under-floor'],
-  'earthworks/more/subfloor-gap': ['design', 'ground', 'under-floor'],
+  'earthworks/more/earthworks-margin': ['design', 'floors', 'under-floor'],
+  'earthworks/more/slab-bed': ['design', 'floors', 'under-floor'],
+  'earthworks/more/subfloor-gap': ['design', 'floors', 'under-floor'],
   'earthworks/more/retaining-offer': ['design', 'ground', 'retaining'],
-  'costs/more/cost-rates': ['review', MORE, 'cost-rates'],
-  'costs/more/cost-about': ['review', MORE, 'cost-about'],
-  // A fold of Design › Ground › Levelling, by its old address.
+  'costs/more/cost-rates': ['review', 'costs', 'cost-rates'],
+  'costs/more/cost-about': ['review', 'costs', 'cost-about'],
+  'review/more/cost-rates': ['review', 'costs', 'cost-rates'],
+  'review/more/cost-about': ['review', 'costs', 'cost-about'],
+  // They only repeated the Wall and Stair tools' cards (DRAW-3): the plan, where those tools are.
+  'design/more/wall-preset': ['design', 'plan'],
+  'design/more/stair-defaults': ['design', 'plan'],
+  // A fold of Design › Ground › Cut and fill, by its old address.
   'earthworks/ground/brush': ['design', 'ground', 'brush'],
-  'earthworks/ground/under-floor': ['design', 'ground', 'under-floor'],
+  'earthworks/ground/under-floor': ['design', 'floors', 'under-floor'],
   'earthworks/ground/how': ['design', 'ground', 'how'],
+  // What is dug under each floor went to Design › Levels, under each level's Floor type.
+  'design/ground/under-floor': ['design', 'floors', 'under-floor'],
+  // Share › More went (SHARE-9): its two items are folds at the foot of Share › 3D print.
+  'share/more/fine-tuning': ['share', '3d-print', 'fine-tuning'],
+  'share/more/print-instructions': ['share', '3d-print', 'print-instructions'],
+}
+
+/**
+ * More items that are sheets under Help now (DRAW-7): Speed and Keyboard shortcuts work in every
+ * area, so they left Design › More. An old address lands on Design › Plan and opens the sheet.
+ */
+const MOVED_TO_HELP: Record<string, 'speed' | 'keyboard-help'> = {
+  'design/more/speed': 'speed',
+  'design/more/keyboard-shortcuts': 'keyboard-help',
+}
+
+/** The Help sheet an old address asks for, if it is one of MOVED_TO_HELP's. */
+export function helpSheetOf(hash: string): 'speed' | 'keyboard-help' | undefined {
+  const m = /^#\/([^?]*)/.exec(hash)
+  const key = m ? m[1].split('/').filter(Boolean).slice(0, 3).join('/') : ''
+  return Object.hasOwn(MOVED_TO_HELP, key) ? MOVED_TO_HELP[key] : undefined
 }
 
 /**
@@ -108,6 +145,12 @@ const MOVED_ITEMS: Record<string, [AreaId, string, string?]> = {
 export function currentTab(area: AreaId, tab: string): [AreaId, string] {
   const m = MOVED[`${area}/${tab}`]
   return m ? [m[0], m[1]] : [area, tab]
+}
+
+/** The part or fold a moved tab is now, when its new tab has it as one (TAB_FOLDS). */
+function movedPart(area: AreaId, tab: string): string | undefined {
+  const m = MOVED[`${area}/${tab}`]
+  return m?.[2] && TAB_FOLDS[`${m[0]}/${m[1]}`]?.includes(m[2]) ? m[2] : undefined
 }
 
 /** The page a route is on, whatever is selected or which level shows: an area's tab, or a page of its own. */
@@ -144,6 +187,9 @@ export function parseHash(hash: string): Route | null {
   if (parts[0] === 'projects') return parts[1] === 'archived' ? ARCHIVED_PROJECTS : parts[1] === 'new' ? NEW_PROJECT : PROJECTS
   // Tabs that moved keep their old links working: Checks, BASIX and Stormwater went to Approvals.
   // A More item that moved goes where it is now (the plan origin to Site › More).
+  // One that is a sheet under Help now opens over Design › Plan (the router opens the sheet).
+  if (Object.hasOwn(MOVED_TO_HELP, `${parts[0]}/${parts[1]}/${parts[2]}`)) parts.splice(0, 3, 'design', 'plan')
+  const in3d = was3d(parts[0], parts[1])
   const movedItem = MOVED_ITEMS[`${parts[0]}/${parts[1]}/${parts[2]}`]
   if (movedItem) parts.splice(0, 3, ...(movedItem.filter(Boolean) as string[]))
   const moved = MOVED[`${parts[0]}/${parts[1]}`]
@@ -157,14 +203,14 @@ export function parseHash(hash: string): Route | null {
   const tab = parts[1] && tabIds(area).includes(parts[1]) ? parts[1] : area.defaultTab
   const q = new URLSearchParams(m[2] ?? '')
   const v = q.get('view') as CanvasView | null
-  const view = v && VIEWS.includes(v) ? v : (tabOf(area, tab)?.view ?? area.view)
+  const view = in3d ? '3d' : v && VIEWS.includes(v) ? v : (tabOf(area, tab)?.view ?? area.view)
   const route: AppRoute = { kind: 'app', area: area.id, tab, view }
   const level = q.get('level')
   const sel = q.get('sel')
   if (level) route.level = level
   if (sel) route.sel = sel
   if (tab === MORE && parts[2] && area.more.items.some(i => i.id === parts[2])) route.item = parts[2]
-  // A fold in a tab's panel (Design › Ground › Levelling › Under the floor) opens from a link too (FL-11).
+  // A fold in a tab's panel (Design › Ground › Cut and fill › Under the floor) opens from a link too (FL-11).
   if (tab !== MORE && parts[2] && TAB_FOLDS[`${area.id}/${tab}`]?.includes(parts[2])) route.item = parts[2]
   return route
 }
@@ -184,6 +230,7 @@ export function unknownHash(hash: string): boolean {
   if (PAGE_IDS.some(p => p === parts[0])) return parts.length !== 1
   if (parts[0] === 'projects') return parts.length > 1 && parts[1] !== 'archived' && parts[1] !== 'new'
   if (MOVED_ITEMS[`${parts[0]}/${parts[1]}/${parts[2]}`]) return false
+  if (Object.hasOwn(MOVED_TO_HELP, `${parts[0]}/${parts[1]}/${parts[2]}`)) return false
   const moved = MOVED[`${parts[0]}/${parts[1]}`]
   if (moved || movedArea(parts[0])) return false
   const area = areaById(parts[0] ?? '')
@@ -193,19 +240,24 @@ export function unknownHash(hash: string): boolean {
 
 /** An area's own tab, on its own canvas. */
 export function areaRoute(id: AreaId, tab?: string): AppRoute {
+  // A tab that became a part or a fold of another (Review › Costs › Quotes is Costs › Quotes) lands on that part.
+  const part = tab ? movedPart(id, tab) : undefined
+  const in3d = was3d(id, tab)
   if (tab) [id, tab] = currentTab(id, tab)
   const area = areaById(id)!
   const t = tab ?? area.defaultTab
-  return { kind: 'app', area: area.id, tab: t, view: tabOf(area, t)?.view ?? area.view }
+  const route: AppRoute = { kind: 'app', area: area.id, tab: t, view: in3d ? '3d' : (tabOf(area, t)?.view ?? area.view) }
+  if (part) route.item = part
+  return route
 }
 
 /**
  * Where a first visit lands. Before routes, the old layout kept its mode in view-v1:
- * the floor plan opens Design › Plan, the 3D site opens Site › 3D, and Print and share
+ * the floor plan opens Design › Plan, the 3D site opens Site in 3D, and Print and share
  * opens Share › Plans (PDF). With nothing saved, Design › Plan.
  */
 export function defaultRoute(legacyMode?: string | null): AppRoute {
-  if (legacyMode === '3d') return areaRoute('site', '3d')
+  if (legacyMode === '3d') return { ...areaRoute('site', 'block'), view: '3d' }
   if (legacyMode === 'print') return areaRoute('share', 'plans')
   return areaRoute('design', 'plan')
 }
@@ -218,16 +270,20 @@ export function defaultRoute(legacyMode?: string | null): AppRoute {
  */
 export function resumeRoute(place?: string | null): AppRoute {
   const r = place ? parseHash(place) : null
-  return r?.kind === 'app' ? { ...r, view: 'plan' } : areaRoute('design', 'plan')
+  if (r?.kind !== 'app') return areaRoute('design', 'plan')
+  // The 3D view's Show menu (an old Site › 3D place) has nothing to open on the plan.
+  if (r.item === 'show') delete r.item
+  return { ...r, view: 'plan' }
 }
 
 /** Going to a tab: the same canvas within an area, the tab's own canvas from another area; the level and selection stay. */
 export function tabRoute(from: Route, area: AreaId, tab: string): AppRoute {
-  ;[area, tab] = currentTab(area, tab)
   const target = areaRoute(area, tab)
+  const in3d = was3d(area, tab)
+  ;[area, tab] = currentTab(area, tab)
   if (from.kind !== 'app') return target
   const t = tabOf(areaById(area)!, tab)
-  const view = from.area === area && !t?.view ? from.view : target.view
+  const view = from.area === area && !t?.view && !in3d ? from.view : target.view
   return { ...target, view, level: from.level, sel: from.sel }
 }
 
