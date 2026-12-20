@@ -38,6 +38,8 @@ interface Props {
   cost?: CostHeadline
   /** Open Check everything (src/steps) in its place; left out in a shared view. */
   onSteps?: () => void
+  /** A shared view: open its list of checks, to read (src/share-links/SharedChecks.tsx). */
+  onChecks?: () => void
 }
 
 function Group({ icon, title, to, action, children }: { icon: IconName; title: string; to?: AppRoute; action?: ReactNode; children: ReactNode }) {
@@ -59,7 +61,7 @@ function Group({ icon, title, to, action, children }: { icon: IconName; title: s
   )
 }
 
-export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly = false, verdict, cost, onSteps }: Props) {
+export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly = false, verdict, cost, onSteps, onChecks }: Props) {
   const sheet = useRef<HTMLDivElement>(null)
   // Tab stays in the sheet, Esc closes it wherever focus is, and focus goes back when it closes (src/nav/useModal.ts).
   useModal(sheet, true, onClose, { focus: 'none' })
@@ -99,7 +101,7 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
                 term={verdict.term}
                 value={verdict.head}
                 note={verdict.rest}
-                to={readOnly ? undefined : () => navigate({ kind: 'app', area: 'review', tab: 'checks', view: 'plan' })}
+                to={readOnly ? onChecks : () => navigate({ kind: 'app', area: 'review', tab: 'checks', view: 'plan' })}
               />
             )}
             {cost && (

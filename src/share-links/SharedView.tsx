@@ -58,6 +58,8 @@ import { ToastNote } from '../safety/SafetyLayer'
 import { useSafety } from '../safety/store'
 import { useWalk } from '../walk/walkStore'
 import { isSketch, sketchName } from '../start/sketch'
+import { checkedAgainst } from '../checks/settings'
+import { SharedChecks } from './SharedChecks'
 import { shareHash, type ShareAddress, type SharedCanvas } from './address'
 import { createShareApi, type ShareApi } from './api'
 import { loadShared, troubleOf, type SharedProject, type SharedTrouble } from './load'
@@ -487,14 +489,21 @@ function Numbers({
   if (canvas === 'plan' && sortedLevels(plan)[0]?.id === level) shown.ffl = 'on plan'
   if (canvas === 'plan' && selectedRoof && numbers.roof?.roof.id === selectedRoof && Math.abs(numbers.roof.height - (numbers.height ?? 0)) < 0.005) shown['roof-height'] = 'selected'
   const route: AppRoute = { kind: 'app', area: 'design', tab: 'plan', view: canvas }
+  const [list, setList] = useState(false)
+  // One sheet at a time: the list of checks takes the Overview's place.
+  const openList = () => {
+    setOverview(false)
+    setList(true)
+  }
   return (
     <>
       {phone ? (
-        peek && <PeekSheet numbers={numbers} stats={terrain.stats} title="Overview" onOpen={() => setOverview(true)} onHeight={onPeekHeight} checks={siteChecks} verdict={verdict} readOnly />
+        peek && <PeekSheet numbers={numbers} stats={terrain.stats} title="Overview" onOpen={() => setOverview(true)} onHeight={onPeekHeight} checks={siteChecks} verdict={verdict} readOnly onChecks={openList} />
       ) : (
-        <SummaryStrip readOnly route={route} numbers={numbers} checks={{ pathway: checks.pathway, council: checks.council, counts: checks.counts }} shown={shown} onBalance={() => {}} onOverview={() => setOverview(!overview)} overviewOpen={overview} />
+        <SummaryStrip readOnly route={route} numbers={numbers} checks={{ pathway: checks.pathway, council: checks.council, counts: checks.counts }} shown={shown} onBalance={() => {}} onOverview={() => setOverview(!overview)} onChecks={openList} overviewOpen={overview} />
       )}
-      {overview && <OverviewSheet readOnly numbers={numbers} stats={terrain.stats} verdict={verdict} onBalance={() => {}} onClose={() => setOverview(false)} />}
+      {overview && <OverviewSheet readOnly numbers={numbers} stats={terrain.stats} verdict={verdict} onBalance={() => {}} onClose={() => setOverview(false)} onChecks={openList} />}
+      {list && <SharedChecks results={checks.results} verdict={verdict} against={checkedAgainst(checks.pathway, checks.council)} onClose={() => setList(false)} />}
     </>
   )
 }
