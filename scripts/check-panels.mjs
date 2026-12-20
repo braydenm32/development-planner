@@ -176,6 +176,7 @@ async function fitsWithoutScrolling(page, sel, where) {
   const ok = !!m?.fits
   if (!ok) failed++
   console.log(`${ok ? 'ok  ' : 'FAIL'}  ${where} fits without scrolling: ${JSON.stringify(m)}`)
+  if (!ok && SHOTS) await page.screenshot({ path: join(SHOTS, `${where.replace(/[^a-z0-9]+/gi, '-')}.png`) })
 }
 
 const select = (page, sel) => page.evaluate(async s => (await import('/src/plan/store.ts')).usePlan.getState().select(s), sel)

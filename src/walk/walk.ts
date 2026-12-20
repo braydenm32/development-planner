@@ -356,8 +356,8 @@ export function startSpot(map: WalkMap, opts: { room?: string | null; street?: n
       if (s) return s
     }
   }
-  // The lowest level with anything to stand on: a level added but not drawn yet (a lower floor
-  // waiting for its walls) is passed over, not taken for "no house".
+  // The lowest level with anything to stand on: a level with walls but no closed floor yet (a lower floor
+  // part drawn) is passed over, not taken for "no house".
   for (let li = 0; li < map.levels.length; li++) {
     const low = map.levels[li]
     if (low.doors.length) {
