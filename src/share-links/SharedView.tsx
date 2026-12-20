@@ -37,6 +37,7 @@ import { useCamera } from '../phone/cameraStore'
 import { TouchCanvas, usePhone } from '../phone/device'
 import { useNativeFeel } from '../phone/native'
 import { PeekSheet } from '../phone/PeekSheet'
+import type { PeekSize } from '../phone/peekSize'
 import { inspectorShows, peekShows } from '../phone/reach'
 import { canShareFiles, shareOrSave } from '../phone/share'
 import { useSheetDrag } from '../phone/sheetDrag'
@@ -275,7 +276,9 @@ export function Viewer({ shared, view: canvas, setView: changeCanvas }: { shared
   const sketch = shared.survey?.sketch
   const by = (
     <span className="shared-by">
-      Shared by {shared.sharedBy} · view only{isSketch(shared.survey) && sketch ? ` · ${sketchName(sketch)}` : ''}
+      {/* A phone's bar is short: "view only" leads, so a long name is what gets cut. */}
+      {phone ? `View only · ${shared.sharedBy}` : `Shared by ${shared.sharedBy} · view only`}
+      {isSketch(shared.survey) && sketch ? ` · ${sketchName(sketch)}` : ''}
     </span>
   )
 
@@ -490,6 +493,9 @@ function Numbers({
   if (canvas === 'plan' && selectedRoof && numbers.roof?.roof.id === selectedRoof && Math.abs(numbers.roof.height - (numbers.height ?? 0)) < 0.005) shown['roof-height'] = 'selected'
   const route: AppRoute = { kind: 'app', area: 'design', tab: 'plan', view: canvas }
   const [list, setList] = useState(false)
+  // A phone starts with the numbers as one line, so the drawing has the screen (as the app does, PH-04);
+  // pulled up it's the card. Kept for this visit only: nothing is stored in a visitor's browser.
+  const [size, setSize] = useState<PeekSize>('line')
   // One sheet at a time: the list of checks takes the Overview's place.
   const openList = () => {
     setOverview(false)
@@ -498,7 +504,7 @@ function Numbers({
   return (
     <>
       {phone ? (
-        peek && <PeekSheet numbers={numbers} stats={terrain.stats} title="Overview" onOpen={() => setOverview(true)} onHeight={onPeekHeight} checks={siteChecks} verdict={verdict} readOnly onChecks={openList} />
+        peek && <PeekSheet numbers={numbers} stats={terrain.stats} title="Overview" slim={size === 'line'} onSize={setSize} onOpen={() => setOverview(true)} onHeight={onPeekHeight} checks={siteChecks} verdict={verdict} readOnly onChecks={openList} />
       ) : (
         <SummaryStrip readOnly route={route} numbers={numbers} checks={{ pathway: checks.pathway, council: checks.council, counts: checks.counts }} shown={shown} onBalance={() => {}} onOverview={() => setOverview(!overview)} onChecks={openList} overviewOpen={overview} />
       )}
