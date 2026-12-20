@@ -346,7 +346,7 @@ function levelStart(map: WalkMap, li: number): Spot | null {
 /**
  * Where the walk starts: in the room asked for; else just inside the front door (the outside door
  * that faces the street most, `street` being its bearing in degrees from north), looking in; else
- * in the largest room on the lowest level. Null when there is no house to walk in.
+ * in the largest room on the lowest level that has one. Null when there is no house to walk in.
  */
 export function startSpot(map: WalkMap, opts: { room?: string | null; street?: number } = {}): Spot | null {
   if (opts.room) {
@@ -356,20 +356,25 @@ export function startSpot(map: WalkMap, opts: { room?: string | null; street?: n
       if (s) return s
     }
   }
-  const low = map.levels[0]
-  if (!low) return null
-  if (low.doors.length) {
-    const street = opts.street
-    const out = (d: { inward: Vec2 }) => (street === undefined ? 0 : -(d.inward[0] * Math.sin((street * Math.PI) / 180) + d.inward[1] * Math.cos((street * Math.PI) / 180)))
-    const doors = [...low.doors].sort((a, b) => out(b) - out(a))
-    for (const d of doors) {
-      for (const k of [1.2, 0.9, 0.6]) {
-        const p = add(d.at, scale(d.inward, k))
-        if (!collides(low, p) && floorAt(map, 0, p) !== null) return { level: 0, at: p, heading: Math.atan2(d.inward[1], d.inward[0]) }
+  // The lowest level with anything to stand on: a level added but not drawn yet (a lower floor
+  // waiting for its walls) is passed over, not taken for "no house".
+  for (let li = 0; li < map.levels.length; li++) {
+    const low = map.levels[li]
+    if (low.doors.length) {
+      const street = opts.street
+      const out = (d: { inward: Vec2 }) => (street === undefined ? 0 : -(d.inward[0] * Math.sin((street * Math.PI) / 180) + d.inward[1] * Math.cos((street * Math.PI) / 180)))
+      const doors = [...low.doors].sort((a, b) => out(b) - out(a))
+      for (const d of doors) {
+        for (const k of [1.2, 0.9, 0.6]) {
+          const p = add(d.at, scale(d.inward, k))
+          if (!collides(low, p) && floorAt(map, li, p) !== null) return { level: li, at: p, heading: Math.atan2(d.inward[1], d.inward[0]) }
+        }
       }
     }
+    const s = levelStart(map, li)
+    if (s) return s
   }
-  return levelStart(map, 0)
+  return null
 }
 
 /** The level above (+1) or below (−1) from where you stand: the same place if it has a floor there, else that level's start. */

@@ -54,6 +54,9 @@ import { checksHeadline } from '../shell/headline'
 import { useKeyNumbers } from '../shell/useKeyNumbers'
 import { projectTitle } from '../share/project'
 import { useSiteWarnings, useSiteSource } from '../site/sync'
+import { ToastNote } from '../safety/SafetyLayer'
+import { useSafety } from '../safety/store'
+import { useWalk } from '../walk/walkStore'
 import { isSketch, sketchName } from '../start/sketch'
 import { shareHash, type ShareAddress, type SharedCanvas } from './address'
 import { createShareApi, type ShareApi } from './api'
@@ -61,6 +64,7 @@ import { loadShared, troubleOf, type SharedProject, type SharedTrouble } from '.
 import { showReadOnly, stopReadOnly } from './readOnly'
 
 // The 3D engine comes when the 3D view is first opened (as in the app: src/App.tsx).
+const SunCard = lazy(() => import('../sun/SunCard').then(m => ({ default: m.SunCard })))
 const SiteView = lazy(() => import('../components/SiteView').then(m => ({ default: m.SiteView })))
 
 const PRINT_DEFAULTS: PrintPrefs = { settings: DEFAULT_PRINT, paper: 'A3', pdfFurniture: true }
@@ -199,6 +203,12 @@ export function Viewer({ shared, view: canvas, setView: changeCanvas }: { shared
     if (v !== '3d') setPresenting(false)
     changeCanvas(v)
   }
+  // Walk through from a room's card on the plan: the walk is in 3D, and this page has its own switch.
+  const changeRef = useRef(changeCanvas)
+  useEffect(() => void (changeRef.current = changeCanvas))
+  useEffect(() => useWalk.subscribe((s, prev) => void (s.ask && s.ask !== prev.ask && changeRef.current('3d'))), [])
+  // What the borrowed parts say (a picture saved, no house to walk through yet): the app's own toast.
+  const said = useSafety(s => s.toast)
   const [cameraKey, setCameraKey] = useState(0)
   const [hover, setHover] = useState<HoverInfo | null>(null)
   const [peekH, setPeekH] = useState(0)
@@ -230,6 +240,17 @@ export function Viewer({ shared, view: canvas, setView: changeCanvas }: { shared
     } else if (a === 'reset-camera') {
       if (phone) useCamera.getState().go('house')
       else setCameraKey(k => k + 1)
+    } else if (a === 'save-picture' && plan) {
+      // A picture of whichever canvas is showing, as in the app (src/shell/actions.ts).
+      const say = (text: string) => setNote(n => ({ text, n: (n?.n ?? 0) + 1 }))
+      void import('../export/files')
+        .then(f => f.savePicture(plan, canvas === 'plan' ? 'plan' : '3d'))
+        .then(
+          err => {
+            if (err) say(err)
+          },
+          e => say((e as Error)?.message || 'The picture could not be made.'),
+        )
     }
   }
 
@@ -378,6 +399,12 @@ export function Viewer({ shared, view: canvas, setView: changeCanvas }: { shared
                 show={plan ? { view, set: patch => setViewSettings(v => ({ ...v, ...patch })), levels: sortedLevels(plan) } : undefined}
               />
             )}
+            {/* The sun study's day and time, as in the app: without it Sun only changed the light. */}
+            {canvas === '3d' && ready && plan && !presenting && (
+              <Suspense fallback={null}>
+                <SunCard plan={plan} />
+              </Suspense>
+            )}
             {inspector && plan && survey && terrain && (
               <aside className="float-card inspector read-only" aria-label="Selection">
                 <div className="sheet-grab" aria-hidden="true" />
@@ -392,6 +419,7 @@ export function Viewer({ shared, view: canvas, setView: changeCanvas }: { shared
           </TouchCanvas.Provider>
         </main>
         <SharedFooter />
+        {said && <ToastNote key={said.id} toast={said} />}
         {note && (
           <div key={note.n} className="toast" role="status">
             {note.text}

@@ -208,9 +208,10 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
       ) : n.earth.outOfBalance && !shown['cut-fill'] && readOnly ? (
         <span className="chip attn">
           <Icon name="warn" size={14} />
-          <span className="attn-text" data-term="out-of-balance">
+          {/* Reading only: it opens the Overview, where cut and fill are set out. */}
+          <button className="attn-text" onClick={onOverview} title="Open the Overview for the cut and fill numbers">
             Out of balance<span className="attn-net"> · {netText(n.earth.net)}</span>
-          </span>
+          </button>
         </span>
       ) : (
         <Chip id="cut-fill" label="Cut · fill" shown={shown['cut-fill']} route={route} readOnly={readOnly} term="cut-fill" title={n.earth.bedOnly ? `The ${slabBedText(n.earth.net, n.earth.slabBed)}.` : undefined}>

@@ -120,7 +120,8 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
             {n && (
               <Group icon="design" title="House" to={readOnly ? undefined : { ...at('design', MORE)!, item: 'rooms' }}>
                 <dl className="stats">
-                  {n.levels.map(l => (
+                  {/* Someone reading a shared project isn't told about levels with nothing on them yet. */}
+                  {n.levels.filter(l => !(readOnly && n.levels.length > 1 && l.area === 0)).map(l => (
                     <FragmentRow key={l.id} label={n.levels.length > 1 ? `Floor area, ${l.name}` : `Floor area (${FLOOR_AREA_SHORT})`} value={m2(l.area)} strong />
                   ))}
                   {n.levels.length > 1 && n.floorArea !== null && <FragmentRow label={`Floor area, all levels (${FLOOR_AREA_SHORT})`} value={m2(n.floorArea)} strong />}
