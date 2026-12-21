@@ -82,6 +82,7 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
   const picking = useRetaining(s => s.sidePick === w.id)
   const costs = useCosts(s => s.data)
   const [details, setDetails] = useState(false)
+  const [drawing, setDrawing] = useState(false)
   const st = usePlan.getState()
   const finished = earth?.result.grid ?? terrain.grid
   const prof = useMemo(() => retainingProfile(w, plan, survey.origin, finished), [w, plan, survey, finished])
@@ -347,7 +348,12 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
         </div>
       )}
 
-      <SectionDrawing section={section} highLabel={sideLabel(r.high)} lowLabel={sideLabel(low)} tags={details} />
+      {/* The drawing folds away too (the owner's choice, 22 Dec 2026), and starts closed. Opening the exact
+          levels opens it with them: their numbers are the tags on it. */}
+      <details className="rw-more rw-drawing" open={drawing || details} onToggle={e => setDrawing((e.target as HTMLDetailsElement).open)}>
+        <summary>Section through the wall</summary>
+        <SectionDrawing section={section} highLabel={sideLabel(r.high)} lowLabel={sideLabel(low)} tags={details} />
+      </details>
 
       <div className="rw-sum">
         <p className="rw-sentence">{holdsBackSentence(height, exposed)}</p>
@@ -362,20 +368,15 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
         )}
       </div>
 
-      {/* The explanations, folded away (the owner's choice, 21 Dec 2026): the card shows its answers and its drawing without scrolling. */}
-      {notes.length > 0 && (
-        <details className="rw-more rw-notes">
-          <summary>Notes</summary>
-          {notes.map(t => (
-            <p key={t} className="rw-note">
-              {t}
-            </p>
-          ))}
-        </details>
-      )}
-
       <details className="rw-more" open={details} onToggle={e => setDetails((e.target as HTMLDetailsElement).open)}>
-        <summary>{SIDE_WORDS.details}</summary>
+        <summary>{notes.length ? 'Notes, exact levels and wall details' : SIDE_WORDS.details}</summary>
+        {/* The explanations, folded away with the details (the owner's choice, 21 Dec 2026): one fold fewer, so the
+            card shows its answers without scrolling. */}
+        {notes.map(t => (
+          <p key={t} className="rw-note">
+            {t}
+          </p>
+        ))}
         <p className="rw-note">The numbers match the tags on the section. Leave a box empty to keep the natural ground.</p>
         <Row
           n={1}

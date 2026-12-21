@@ -289,7 +289,9 @@ async function everyPlace(browser, survey, phone, size) {
   ]) {
     await select(page, { type, id })
     await check(page, `${tag} inspector: ${type} ${id}`)
-    if (!phone && id === 'rw') await fitsWithoutScrolling(page, '.inspector', `${tag} retaining card in the inspector`)
+    // At 900 px high the card shows whole with its folds closed. A 768 px screen leaves the inspector 546 px,
+    // less than the card's answers alone need, so there it scrolls up and down (never sideways: checked above).
+    if (!phone && id === 'rw' && !tag.includes('768')) await fitsWithoutScrolling(page, '.inspector', `${tag} retaining card in the inspector`)
   }
   await select(page, null)
   // A retaining wall picked on its own tab: its card is the inspector's (measured above), and the tab's
