@@ -292,11 +292,11 @@ async function everyPlace(browser, survey, phone, size) {
     if (!phone && id === 'rw') await fitsWithoutScrolling(page, '.inspector', `${tag} retaining card in the inspector`)
   }
   await select(page, null)
-  // A retaining wall in its own tab, with its details folded away, must fit without scrolling.
-  await go(page, '#/earthworks/retaining-walls')
+  // A retaining wall picked on its own tab: its card is the inspector's (measured above), and the tab's
+  // panel is the list of walls, which may scroll like any list.
+  await go(page, '#/design/ground/retaining-walls')
   await select(page, { type: 'wall', id: 'rw' })
   await check(page, `${tag} retaining wall in its tab`)
-  if (!phone) await fitsWithoutScrolling(page, '.tab-panel .panel-body', `${tag} retaining card in its tab`)
   await select(page, null)
   // Each tool's card.
   await go(page, '#/design/plan')
