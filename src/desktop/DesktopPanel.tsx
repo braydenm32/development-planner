@@ -61,7 +61,7 @@ export function DesktopFolders({ folded = false }: { folded?: boolean }) {
   )
 }
 
-/** Check for updates: a note at the bottom says this is the latest, or offers the new version's installer. */
+/** Check for updates: a note at the bottom says this is the latest, or offers to install the new version in the app. */
 export function CheckUpdatesButton({ menu, onRun }: { menu?: boolean; onRun?: () => void }) {
   const [busy, setBusy] = useState(false)
   if (!isDesktop()) return null

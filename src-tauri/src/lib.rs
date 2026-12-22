@@ -556,6 +556,10 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        // Check for updates (src/desktop/updates.ts): the new version is checked against the
+        // key in tauri.conf.json before it's installed, then the app restarts.
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(Closing::default())
         .setup(|app| {
             let guard = Guard::load(app.handle());

@@ -6,6 +6,11 @@ name: Desktop app
 # - On a tag like desktop-v0.1.0, or run by hand with release set to such a tag: the same
 #   installers go onto a draft GitHub release (the tag is made when it's published), to check
 #   and publish.
+# - Check for updates: with the secret TAURI_SIGNING_PRIVATE_KEY set (Settings › Secrets and
+#   variables › Actions; its public half is tauri.conf.json › plugins.updater.pubkey), each build
+#   also signs its update (the Mac .app.tar.gz, the Windows setup, the Linux AppImage) and the
+#   release gets latest.json, which the app reads to download and install the new version itself.
+#   Without the secret the installers are built as before and the app falls back to a download link.
 
 on:
   push:
@@ -71,9 +76,19 @@ jobs:
       # (its address isn't a website's); sign-up and email codes go through the browser.
       - name: Build
         if: matrix.name != 'mac'
+        shell: bash
         env:
           VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY || '0x4AAAAAAGZXkbX7XZsGo_fa' }}
-        run: npx tauri build ${{ matrix.args }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "Signing the update for Check for updates."
+            npx tauri build ${{ matrix.args }} --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          else
+            echo "::notice::TAURI_SIGNING_PRIVATE_KEY isn't set: no signed update, so Check for updates offers a download link for this version."
+            npx tauri build ${{ matrix.args }}
+          fi
       # The Mac build, signed and notarised once the Apple secrets are in the repo (Settings ›
       # Secrets and variables › Actions; see README › Desktop app). The secrets are given to this
       # step alone (the Tauri bundler signs as it builds), never written to $GITHUB_ENV, so no
@@ -90,6 +105,8 @@ jobs:
           SECRET_APPLE_ID: ${{ secrets.APPLE_ID }}
           SECRET_APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           SECRET_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           # Which secrets this step can see (never their values).
           for n in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
@@ -115,7 +132,13 @@ jobs:
             export APPLE_SIGNING_IDENTITY=-
             echo "No Developer ID certificate in the secrets: signing ad hoc."
           fi
-          npx tauri build ${{ matrix.args }}
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "Signing the update for Check for updates."
+            npx tauri build ${{ matrix.args }} --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          else
+            echo "::notice::TAURI_SIGNING_PRIVATE_KEY isn't set: no signed update, so Check for updates offers a download link for this version."
+            npx tauri build ${{ matrix.args }}
+          fi
       - name: Check the Mac signature
         if: matrix.name == 'mac'
         shell: bash
@@ -128,7 +151,15 @@ jobs:
         shell: bash
         run: |
           mkdir -p out
-          find src-tauri/target -path '*/release/bundle/*' -type f \( -name '*.msi' -o -name '*-setup.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -exec cp {} out/ \;
+          find src-tauri/target -path '*/release/bundle/*' -type f \( -name '*.msi' -o -name '*-setup.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.sig' \) -exec cp {} out/ \;
+          # The Mac update: the app in a .tar.gz, named with its version like the other files.
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          for f in src-tauri/target/*/release/bundle/macos/*.app.tar.gz; do
+            [ -f "$f" ] || continue
+            cp "$f" "out/Contour and Gable_${version}_universal.app.tar.gz"
+            [ -f "$f.sig" ] && cp "$f.sig" "out/Contour and Gable_${version}_universal.app.tar.gz.sig"
+          done
+          rm -f "out/Contour and Gable.app.tar.gz.sig"
           ls -la out
       - uses: actions/upload-artifact@v4
         with:
@@ -147,7 +178,40 @@ jobs:
         with:
           path: out
           merge-multiple: true
-      - run: ls -la out
+      - name: Update file for Check for updates (latest.json)
+        shell: bash
+        env:
+          TAG: ${{ inputs.release || github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          cd out
+          # GitHub turns spaces in file names into dots; name them so here, so latest.json's links match.
+          shopt -s nullglob
+          for f in *' '*; do mv "$f" "${f// /.}"; done
+          # A .sig is the signature of the file of the same name without it. Only the updates' are kept.
+          mac=''; win=''; lin=''
+          for f in *.sig; do
+            case "$f" in
+              *.app.tar.gz.sig) mac=$f ;;
+              *-setup.exe.sig) win=$f ;;
+              *.AppImage.sig) lin=$f ;;
+              *) rm -f "$f" ;;
+            esac
+          done
+          if [ -z "$mac$win$lin" ]; then
+            echo "::notice::No signed updates in this build (TAURI_SIGNING_PRIVATE_KEY isn't set): no latest.json."
+            ls -la; exit 0
+          fi
+          url() { echo "https://github.com/$REPO/releases/download/$TAG/${1%.sig}"; }
+          platforms='{}'
+          add() { platforms=$(jq -c --arg k "$1" --arg s "$(cat "$2")" --arg u "$(url "$2")" '. + {($k): {signature: $s, url: $u}}' <<<"$platforms"); }
+          if [ -n "$mac" ]; then add darwin-aarch64 "$mac"; add darwin-x86_64 "$mac"; fi
+          if [ -n "$win" ]; then add windows-x86_64 "$win"; fi
+          if [ -n "$lin" ]; then add linux-x86_64 "$lin"; fi
+          jq -n --arg v "${TAG#desktop-v}" --arg d "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg n "Contour & Gable desktop ${TAG#desktop-v}" --argjson p "$platforms" \
+            '{version: $v, notes: $n, pub_date: $d, platforms: $p}' > latest.json
+          cat latest.json
+          ls -la
       - name: Draft release
         uses: softprops/action-gh-release@v2
         with:
