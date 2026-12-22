@@ -56,7 +56,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc1QjJFRkFBNDQxQkFFMDEKUldRQnJodEVxdSt5ZFZHZEt2cU1YcXRtTGNoY3VnbWVCTTNDWEFmV2hHNVYzaDRVRkdVdVJ4QlkK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDcyQzU4MjJFRDFERTM2RkYKUldUL050N1JMb0xGY2phNno0Z2RGcWhKUmdvbjM5MzAvOGFoTHlDbXVkMTFBM3lMUGRQelZ6L2QK",
       "endpoints": [
         "https://github.com/braydenm32/development-planner/releases/latest/download/latest.json"
       ],
