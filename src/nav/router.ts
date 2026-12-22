@@ -7,6 +7,7 @@ import { create } from 'zustand'
 import { afterBacks, forgetMarks, leaveMark, markMoved, sheetPopped, withoutMark } from './backCloses'
 import { areaById, MORE } from './menu'
 import { currentTab, defaultRoute, formatHash, helpSheetOf, parseHash, unknownHash, type Route } from './route'
+import { isShareHash } from '../share-links/address'
 
 interface RouterState {
   route: Route
@@ -46,6 +47,9 @@ export const hasAppHistory = (): boolean => backMark() === true
 
 /** Go somewhere. `replace` updates the current history entry instead of adding one. */
 export function navigate(route: Route, opts: { replace?: boolean; focus?: string | null } = {}) {
+  // A share link's page has no tabs: a part of the app it borrows (Walk through, a chip's link) must
+  // not write an app address over the link, or a reload would lose the shared project.
+  if (typeof location !== 'undefined' && isShareHash(location.hash)) return
   // A tab that was renamed (Earthworks › Cut & fill is Ground now) goes to its new id.
   if (route.kind === 'app') {
     const [area, tab] = currentTab(route.area, route.tab)

@@ -45,7 +45,7 @@ import { LevelBox, NumberBox } from './RetainingBoxes'
 import { benchNote, retainingTypes } from './retainingWords'
 import { holdsBackSentence, levelLabel, SIDE_WORDS, sideLabel as sideWords } from './retainingWords'
 import { WallsHere } from './WallsHere'
-import { HouseOnTop } from './HouseOnTop'
+import { HouseOnTop, houseOnTopNote } from './HouseOnTop'
 import { RetainingSetNotes } from './RetainingSetNotes'
 import { forTouch } from '../phone/words'
 import { runBend } from '../plan/wallList'
@@ -82,6 +82,7 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
   const picking = useRetaining(s => s.sidePick === w.id)
   const costs = useCosts(s => s.data)
   const [details, setDetails] = useState(false)
+  const [drawing, setDrawing] = useState(false)
   const st = usePlan.getState()
   const finished = earth?.result.grid ?? terrain.grid
   const prof = useMemo(() => retainingProfile(w, plan, survey.origin, finished), [w, plan, survey, finished])
@@ -252,6 +253,11 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
     )
   }
 
+  const notes = [
+    !inside && offersHouseOnTop(plan, w) ? houseOnTopNote(plan, w) : null,
+    !inside && houseSide && gapNow !== null ? `Gap to the house: ${gapNow < 0.05 ? HOUSE_WALL_NOTE : benchNote(gapNow, houseSide === low ? (change?.cut ?? 0) : 0)}` : null,
+    along || null,
+  ].filter((t): t is string => !!t)
   return (
     <section ref={ref} className="rw-panel" aria-label={retainingTitle(isNew, pieces)}>
       <header className="rw-head">
@@ -335,15 +341,19 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
           </Row>
           {change && <p className="rw-note rw-change">{wallChangeText(change, n => money(Math.round(n / 100) * 100))}</p>}
           {houseSide && gapNow !== null && (
-            <Row label="Gap to the house" hint={gapNow < 0.05 ? HOUSE_WALL_NOTE : benchNote(gapNow, houseSide === low ? (change?.cut ?? 0) : 0)}>
+            <Row label="Gap to the house">
             <NumberBox label="Gap between the wall and the house" value={gapNow} decimals={2} unit="m" min={0} max={8} onCommit={g => g !== undefined && setGap(g)} />
             </Row>
           )}
         </div>
       )}
 
-      <SectionDrawing section={section} highLabel={sideLabel(r.high)} lowLabel={sideLabel(low)} tags={details} />
-      {along && <p className="rw-note">{along}</p>}
+      {/* The drawing folds away too (the owner's choice, 22 Dec 2026), and starts closed. Opening the exact
+          levels opens it with them: their numbers are the tags on it. */}
+      <details className="rw-more rw-drawing" open={drawing || details} onToggle={e => setDrawing((e.target as HTMLDetailsElement).open)}>
+        <summary>Section through the wall</summary>
+        <SectionDrawing section={section} highLabel={sideLabel(r.high)} lowLabel={sideLabel(low)} tags={details} />
+      </details>
 
       <div className="rw-sum">
         <p className="rw-sentence">{holdsBackSentence(height, exposed)}</p>
@@ -359,7 +369,14 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
       </div>
 
       <details className="rw-more" open={details} onToggle={e => setDetails((e.target as HTMLDetailsElement).open)}>
-        <summary>{SIDE_WORDS.details}</summary>
+        <summary>{notes.length ? 'Notes, exact levels and wall details' : SIDE_WORDS.details}</summary>
+        {/* The explanations, folded away with the details (the owner's choice, 21 Dec 2026): one fold fewer, so the
+            card shows its answers without scrolling. */}
+        {notes.map(t => (
+          <p key={t} className="rw-note">
+            {t}
+          </p>
+        ))}
         <p className="rw-note">The numbers match the tags on the section. Leave a box empty to keep the natural ground.</p>
         <Row
           n={1}
