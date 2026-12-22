@@ -9,7 +9,7 @@
 // - The open project can be kept as a file in the projects folder as you work (ProjectCopyKeeper,
 //   src/desktop/DesktopPanel.tsx).
 // - Closing the window or quitting waits, a few seconds at most, while what was waiting to be
-//   written is written: the open project, and its file in the projects folder (beforeClosing).
+//   written is written: the open project, and its file in the projects folder (saveEverythingNow).
 
 import { setFileSaver } from '../lib/download'
 import { projectSync } from '../projects/session'
@@ -111,11 +111,11 @@ export async function sendToSlicer(file: { name: string; data: Uint8Array | stri
 }
 
 /**
- * Before the app closes: what each part of the page does as the page goes (a box being typed in
- * keeps its value, and the plan's last edit and the rest are saved without their short waits),
- * then the project's file in the projects folder, if it's due.
+ * Before the app closes (or installs an update): what each part of the page does as the page goes
+ * (a box being typed in keeps its value, and the plan's last edit and the rest are saved without
+ * their short waits), then the project's file in the projects folder, if it's due.
  */
-async function beforeClosing(): Promise<void> {
+export async function saveEverythingNow(): Promise<void> {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('pagehide'))
   await projectSync.flush().catch(() => undefined)
   await keepNow()
@@ -128,7 +128,7 @@ export function startDesktop(): void {
   setFileSaver((name, data) => void saveToFolder(name, data))
   setOwnPicker(mode => void openFromDisk(mode))
   // Closing waits for this (the app closes anyway after a few seconds).
-  void whenClosing(() => void beforeClosing().finally(() => void readyToClose().catch(() => undefined))).catch(() => undefined)
+  void whenClosing(() => void saveEverythingNow().finally(() => void readyToClose().catch(() => undefined))).catch(() => undefined)
   void desktopInfo()
     .then(info => {
       setInfo(info)

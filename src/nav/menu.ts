@@ -1148,13 +1148,13 @@ export const HOMES: Home[] = [
         hint: 'Where your browser offers it (Chrome or Edge), the project menu has Install Contour & Gable. On an iPhone or iPad, tap Share, then Add to Home Screen. Once opened, it works offline too.',
       },
       {
-        // Only in the desktop app (src/desktop/updates.ts): the newest published desktop release, and its installer for this computer.
+        // Only in the desktop app (src/desktop/updates.ts): the newest published desktop release, downloaded and installed in the app.
         id: 'check-updates',
         label: 'Check for updates',
         icon: 'download',
-        keywords: ['update', 'updates', 'new version', 'latest version', 'upgrade', 'version', 'download', 'installer', 'desktop app', 'what version'],
+        keywords: ['update', 'updates', 'new version', 'latest version', 'upgrade', 'version', 'download', 'install', 'installer', 'desktop app', 'what version'],
         features: ['desktop-check-updates'],
-        hint: 'In the desktop app, the project menu and Share › Export have Check for updates. A newer version comes with a link to its installer for your computer; your projects and settings stay as they are. The website is always the latest.',
+        hint: 'In the desktop app, the project menu and Share › Export have Check for updates. A newer version comes with Install and restart: the app downloads it, saves your work, installs it and opens again, and your projects and settings stay as they are. The website is always the latest.',
       },
     ],
   },

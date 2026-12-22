@@ -9,7 +9,10 @@ vi.mock('../bridge', () => ({
   openUrl: async (url: string) => void opened.push(url),
 }))
 
-const { checkAndTell, compareVersions, installerFor, parseVersion, readReleases, RELEASES_API } = await import('../updates')
+// The app's updater has nothing to say (a release without latest.json): the old way answers.
+vi.mock('@tauri-apps/plugin-updater', () => ({ check: async () => Promise.reject(new Error('Could not fetch a valid release JSON from the remote')) }))
+
+const { checkAndTell, compareVersions, installUpdate, installerFor, LATEST_PAGE, parseVersion, readReleases, RELEASES_API } = await import('../updates')
 const { useDesktop } = await import('../settings')
 const { useSafety } = await import('../../safety/store')
 
@@ -102,5 +105,57 @@ describe('Check for updates', () => {
     expect(useSafety.getState().toast).toMatchObject({ error: true, text: 'Couldn’t check for updates: there’s no connection.' })
     await checkAndTell(answer({ message: 'rate limit' }, 403))
     expect(useSafety.getState().toast?.text).toMatch(/GitHub is busy just now/)
+  })
+})
+
+describe('Check for updates with the app’s updater', () => {
+  const found = (log: string[], fail?: string) => ({
+    version: '0.9.0',
+    currentVersion: '0.6.0',
+    download: async (on?: (e: { event: 'Started'; data: { contentLength?: number } } | { event: 'Progress'; data: { chunkLength: number } } | { event: 'Finished' }) => void) => {
+      log.push('download')
+      on?.({ event: 'Started', data: { contentLength: 4_000_000 } })
+      for (let i = 0; i < 4; i++) on?.({ event: 'Progress', data: { chunkLength: 1_000_000 } })
+      on?.({ event: 'Finished' })
+      if (fail) throw new Error(fail)
+    },
+    install: async () => void log.push('install'),
+  })
+
+  it('says it is up to date without asking GitHub', async () => {
+    const get = answer([release('0.7.0')])
+    expect(await checkAndTell(get, async () => null)).toEqual({ kind: 'latest', version: '0.6.0' })
+    expect(get).not.toHaveBeenCalled()
+    expect(useSafety.getState().toast?.text).toBe('You have the latest version, 0.6.0.')
+  })
+
+  it('offers Install and restart for a newer version, with no download link', async () => {
+    const get = answer([])
+    expect(await checkAndTell(get, async () => found([]))).toEqual({ kind: 'install', version: '0.9.0', current: '0.6.0' })
+    expect(get).not.toHaveBeenCalled()
+    const t = useSafety.getState().toast
+    expect(t?.text).toMatch(/^Version 0\.9\.0 is ready \(you have 0\.6\.0\)\. Install it now/)
+    expect(t?.link?.label).toBe('Install and restart')
+  })
+
+  it('saves, downloads, saves again, installs and restarts, in that order', async () => {
+    const log: string[] = []
+    const ok = await installUpdate(found(log), { save: async () => void log.push('save'), relaunch: async () => void log.push('restart') })
+    expect(ok).toBe(true)
+    expect(log).toEqual(['save', 'download', 'save', 'install', 'restart'])
+    expect(useSafety.getState().toast?.text).toMatch(/^Installing version 0\.9\.0/)
+    expect(opened).toEqual([])
+  })
+
+  it('says what went wrong and offers the release page when it can’t install', async () => {
+    const log: string[] = []
+    const ok = await installUpdate(found(log, 'signature mismatch'), { save: async () => void log.push('save'), relaunch: async () => void log.push('restart') })
+    expect(ok).toBe(false)
+    expect(log).toEqual(['save', 'download'])
+    const t = useSafety.getState().toast
+    expect(t).toMatchObject({ error: true })
+    expect(t?.text).toMatch(/couldn’t be installed \(signature mismatch\)/)
+    t?.link?.go()
+    expect(opened).toEqual([LATEST_PAGE])
   })
 })

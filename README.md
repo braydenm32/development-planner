@@ -214,6 +214,8 @@ The same app in its own window for Windows, Mac and Linux (built with [Tauri](ht
 
 The first three sign the app; the last three notarise it. The Mac job's **Check the Mac signature** step shows what it was signed with and whether Gatekeeper accepts it.
 
+**Updates**: **Check for updates** downloads and installs a newer version inside the app, then restarts it (`src/desktop/updates.ts`, Tauri's updater). It reads `latest.json` on the newest published release, which the release job makes from the signed updates: the Mac `.app.tar.gz`, the Windows setup and the Linux AppImage. Each is signed with the update key, whose public half is `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`; the app installs nothing that key didn't sign. Its private half is the secret `TAURI_SIGNING_PRIVATE_KEY` (no password, so `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` stays unset). Keep a copy of it somewhere safe: without it no new version can be signed, and the apps already installed would need a manual install of one with a new key. Without the secret, builds work as before, the release has no `latest.json`, and the app falls back to a link to this computer's installer (as it does for a Linux `.deb` or `.rpm` install, which the updater can't replace).
+
 **Building it yourself**: install [Rust](https://rustup.rs) and, on Linux, the [Tauri system libraries](https://tauri.app/start/prerequisites/), then:
 
 ```sh
