@@ -57,6 +57,8 @@ interface Props {
   onBalance: () => void
   /** Open or close the Overview; left out while the project is still loading, when there is no Overview to open. */
   onOverview?: () => void
+  /** A shared view: the checks chip opens its list of checks, to read. */
+  onChecks?: () => void
   overviewOpen: boolean
   /** A shared view (src/share-links): the same numbers, as plain labels, with nothing to go to or change. */
   readOnly?: boolean
@@ -99,7 +101,7 @@ function Chip({ id, label, shown, children, title, term, route, readOnly }: { id
   )
 }
 
-export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, onBalance, onOverview, overviewOpen, readOnly = false, variant, level, emptyText = 'Key numbers show once the survey and plan load.' }: Props) {
+export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, onBalance, onOverview, onChecks, overviewOpen, readOnly = false, variant, level, emptyText = 'Key numbers show once the survey and plan load.' }: Props) {
   // New earthworks are being worked out for a change: the numbers on show are the last plan's until they arrive.
   const updating = useHeld(st => !!st.plan) && !readOnly
   // Easements and tree zones the plan reaches into: the amber ones only, as Site features counts them.
@@ -151,7 +153,7 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
   )
   const checksChip = (
     n && (
-      <Fragment key="checksChip">{checks && !share && <ChecksChip checks={checks} shown={shown.checks} route={route} readOnly={readOnly} />}</Fragment>
+      <Fragment key="checksChip">{checks && !share && <ChecksChip checks={checks} shown={shown.checks} route={route} readOnly={readOnly} onRead={onChecks} />}</Fragment>
     )
   )
   const costChip = (
@@ -208,9 +210,10 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
       ) : n.earth.outOfBalance && !shown['cut-fill'] && readOnly ? (
         <span className="chip attn">
           <Icon name="warn" size={14} />
-          <span className="attn-text" data-term="out-of-balance">
+          {/* Reading only: it opens the Overview, where cut and fill are set out. */}
+          <button className="attn-text" onClick={onOverview} title="Open the Overview for the cut and fill numbers">
             Out of balance<span className="attn-net"> · {netText(n.earth.net)}</span>
-          </span>
+          </button>
         </span>
       ) : (
         <Chip id="cut-fill" label="Cut · fill" shown={shown['cut-fill']} route={route} readOnly={readOnly} term="cut-fill" title={n.earth.bedOnly ? `The ${slabBedText(n.earth.net, n.earth.slabBed)}.` : undefined}>
@@ -415,7 +418,7 @@ export function VerdictChip({ verdict, route, readOnly }: { verdict: ChecksHeadl
 }
 
 /** The checks: a warning chip when something fails or needs checking, otherwise a quiet label (the strip is crowded on a phone). */
-function ChecksChip({ checks: { pathway, council, counts }, shown, route, readOnly = false }: { checks: { pathway: Pathway; council: Council | null; counts: CheckCounts }; shown?: string; route: AppRoute; readOnly?: boolean }) {
+function ChecksChip({ checks: { pathway, council, counts }, shown, route, readOnly = false, onRead }: { checks: { pathway: Pathway; council: Council | null; counts: CheckCounts }; shown?: string; route: AppRoute; readOnly?: boolean; onRead?: () => void }) {
   const name = checksName(pathway === 'cdc' ? 'CDC' : 'DA')
   const term = pathway === 'cdc' ? 'cdc' : 'da'
   const go = () => navigate({ kind: 'app', area: 'review', tab: 'checks', view: route.view, level: route.level, sel: route.sel })
@@ -427,6 +430,12 @@ function ChecksChip({ checks: { pathway, council, counts }, shown, route, readOn
     // A design that isn't drawn enough to check says so before anything passes.
     const text = loud ? parts : counts.incomplete ? waitingWords(counts).join(' · ') : counts.unknown ? `${counts.unknown} fact${counts.unknown > 1 ? 's' : ''} to add` : 'OK'
     const cls = shown ? 'chip echo' : 'chip ghost'
+    if (readOnly && onRead && !shown)
+      return (
+        <button className={cls} onClick={onRead} title="See each check">
+          {name} <em>{text}</em>
+        </button>
+      )
     if (readOnly || shown)
       return (
         <span className={cls} data-term={term} data-term-note={note}>
@@ -439,6 +448,12 @@ function ChecksChip({ checks: { pathway, council, counts }, shown, route, readOn
       </button>
     )
   }
+  if (readOnly && onRead)
+    return (
+      <button className={`chip ${counts.fail ? 'fail' : 'warn'}`} onClick={onRead} title="See each check">
+        <i className="dot" /> {name} · {parts}
+      </button>
+    )
   if (readOnly)
     return (
       <span className={`chip ${counts.fail ? 'fail' : 'warn'}`} data-term={term} data-term-note={against}>

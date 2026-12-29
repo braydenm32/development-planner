@@ -3042,3 +3042,88 @@ button.ov-verdict:hover {
 .moved-list li > a {
   flex: none;
 }
+
+/* The checks, for reading (a shared project: src/share-links/SharedChecks.tsx). */
+.shared-checks {
+  width: min(640px, calc(100vw - 32px));
+}
+
+.vc-body {
+  display: grid;
+  gap: 10px;
+  padding: 4px 20px 20px;
+  min-width: 0;
+}
+
+.vc-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vc-row {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.vc-row.w-fix {
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--line));
+}
+
+.vc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.vc-badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.vc-badge.w-fix {
+  color: var(--danger);
+}
+
+.vc-badge.w-confirm {
+  color: var(--warn-ink);
+}
+
+.vc-row p {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
+.vc-fig {
+  font-variant-numeric: tabular-nums;
+}
+
+.vc-src {
+  font-size: 12px;
+}
+
+.vc-group > summary {
+  padding: 8px 2px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vc-group > .vc-list {
+  padding-bottom: 6px;
+}
+
+button.peek-tile {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}

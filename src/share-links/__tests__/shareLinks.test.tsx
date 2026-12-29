@@ -331,7 +331,9 @@ describe('the numbers in a shared view', () => {
     expect(buttons(strip(false)).some(b => b.startsWith('Balance: '))).toBe(true)
     expect(words(strip(true))).toContain('Out of balance')
     expect(words(strip(true))).toContain('Floor level (FFL) RL 82.00')
-    expect(buttons(strip(true))).toEqual(['Overview'])
+    // Out of balance opens the Overview, where the cut and fill are set out; nothing balances or goes anywhere.
+    expect(buttons(strip(true)).filter(b => !b.startsWith('Out of balance'))).toEqual(['Overview'])
+    expect(strip(true)).not.toContain('class="act"')
   })
 
   it('shows every number in the Overview, with nothing to open or change', () => {

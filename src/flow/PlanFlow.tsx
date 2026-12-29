@@ -4,7 +4,7 @@
 // PlanEditor hands it the pointer,
 // clicks and keys first, and renders what it returns.
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { pointInPolygon, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
@@ -20,6 +20,7 @@ import type { SiteFeature } from '../site/model'
 import { useSiteFeatures } from '../site/store'
 import { useRouter } from '../nav/router'
 import { usePhone } from '../phone/device'
+import { LockedFor } from '../phone/lockedFor'
 import { useProjects } from '../projects/session'
 import { QuestionTray } from './QuestionTray'
 import { SiteStreetPrompt } from '../start/StreetAsk'
@@ -99,6 +100,7 @@ export function usePlanFlow(a: PlanFlowArgs) {
   const sidePick = useRetaining(s => s.sidePick)
   const features = useSiteFeatures()
   const phone = usePhone()
+  const visitor = !!useContext(LockedFor)
   const sketch = !!useProjects().opened?.survey?.sketch
   // The questions are about the house: they wait in Design, where it's drawn.
   const drawing = useRouter(s => s.route.kind === 'app' && s.route.area === 'design')
@@ -267,7 +269,8 @@ export function usePlanFlow(a: PlanFlowArgs) {
           </button>
         </div>
       )}
-      {drawing && !a.siteActive && !picking && !sideWall && <QuestionTray plan={plan} level={level} survey={survey} terrain={terrain} phone={phone} viewOnly={a.viewOnly} />}
+      {/* The to-do list is the owner's: someone reading a shared project can answer none of it. */}
+      {drawing && !a.siteActive && !picking && !sideWall && !visitor && <QuestionTray plan={plan} level={level} survey={survey} terrain={terrain} phone={phone} viewOnly={a.viewOnly} />}
       {onSite && !a.siteActive && <SiteStreetPrompt survey={survey} terrain={terrain} phone={phone} />}
     </>
   )

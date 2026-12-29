@@ -658,3 +658,38 @@
   display: inline-flex;
   width: auto;
 }
+
+/* On a desktop the card shows whole in the inspector with its folds closed: closer rows, and the
+   side's link no taller than its heading. A phone keeps its roomier rows and finger-sized link. */
+.app-shell:not(.phone) .inspector .rw-panel {
+  gap: 10px;
+}
+
+.app-shell:not(.phone) .inspector .rw-panel .rw-head {
+  padding-bottom: 8px;
+}
+
+.app-shell:not(.phone) .inspector .rw-group {
+  gap: 8px;
+}
+
+.app-shell:not(.phone) .inspector .rw-side-head .rw-link {
+  min-height: 24px;
+}
+
+.app-shell:not(.phone) .inspector .rw-more {
+  padding-top: 8px;
+}
+
+.app-shell:not(.phone) .inspector .rw-foot {
+  padding-top: 10px;
+}
+
+.rw-drawing[open] > summary {
+  margin-bottom: 2px;
+}
+
+.app-shell:not(.phone) .inspector .rw-panel + .transform-tools.selection {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}

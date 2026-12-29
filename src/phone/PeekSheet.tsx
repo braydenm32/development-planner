@@ -34,11 +34,13 @@ interface Props {
   cost?: CostHeadline
   /** A shared view: there's no Site features to send the viewer to, so the line says what they are instead. */
   readOnly?: boolean
+  /** A shared view: its checks tile opens the list of checks, to read. */
+  onChecks?: () => void
   /** In Earthworks: the cut and fill lead the line, since they're what each change there moves (AP-06). */
   earthworks?: boolean
 }
 
-export function PeekSheet({ numbers: n, stats, title, slim = false, onOpen, onSize, onHeight, checks = 0, verdict, cost, readOnly = false, earthworks = false }: Props) {
+export function PeekSheet({ numbers: n, stats, title, slim = false, onOpen, onSize, onHeight, checks = 0, verdict, cost, readOnly = false, earthworks = false, onChecks }: Props) {
   const [pull, setPull] = useState(0)
   const start = useRef<{ y: number; id: number } | null>(null)
   const moved = useRef(false)
@@ -66,6 +68,8 @@ export function PeekSheet({ numbers: n, stats, title, slim = false, onOpen, onSi
 
   const down = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
+    // A tile that is a button (a shared view's checks) takes its own tap: capturing would send the click to the card.
+    if ((e.target as Element).closest?.('button.peek-tile')) return
     start.current = { y: e.clientY, id: e.pointerId }
     moved.current = false
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -200,12 +204,21 @@ export function PeekSheet({ numbers: n, stats, title, slim = false, onOpen, onSi
       {/* The two answers people open the app for: will it get approved, and what will it cost. */}
       {(verdict || cost) && (
         <div className="peek-verdicts">
-          {verdict && (
-            <div className={`peek-tile w-${verdict.word}`}>
-              <span data-term={verdict.term}>{checksName(verdict.name)}</span>
+          {verdict && onChecks ? (
+            <button type="button" className={`peek-tile w-${verdict.word}`} onClick={onChecks}
+              aria-label={`${checksName(verdict.name)}: ${verdict.head}. Open the list`}>
+              <span>{checksName(verdict.name)}</span>
               <b>{verdict.head}</b>
-              {verdict.rest && <small>{verdict.rest}</small>}
-            </div>
+              <small>See each check</small>
+            </button>
+          ) : (
+            verdict && (
+              <div className={`peek-tile w-${verdict.word}`}>
+                <span data-term={verdict.term}>{checksName(verdict.name)}</span>
+                <b>{verdict.head}</b>
+                {verdict.rest && <small>{verdict.rest}</small>}
+              </div>
+            )
           )}
           {cost && (
             <div className="peek-tile">

@@ -34,8 +34,15 @@
   text-decoration: none;
 }
 
-.schedule tbody th {
-  white-space: nowrap;
+/* A long mark, type or room name breaks where it must, so the table never needs to scroll sideways in its panel. */
+.schedule {
+  table-layout: auto;
+}
+
+.schedule tbody th,
+.schedule td:nth-child(2),
+.schedule td:nth-child(3) {
+  overflow-wrap: anywhere;
 }
 
 .schedule td:nth-child(4),

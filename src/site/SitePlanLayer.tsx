@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { centroidOf, signedArea, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { fromSite, toSite, type Placement } from '../plan/model'
@@ -7,6 +7,7 @@ import { alignFromPairs, applyAffine, compose, impliedScale, invert, scaleOf, ty
 import { featureId, featureName, geomPoints, mapGeom, serviceInfo, typeInfo, withDefaults, type SiteFeature } from './model'
 import { addFeatures, removeFeature, updateOverlay, useSiteFeatures, useSiteStore, type Overlay, type SiteTool } from './store'
 import { useSiteWarnings } from './sync'
+import { LockedFor } from '../phone/lockedFor'
 import { DraggedCorner, FeatureSymbol, LiveDim, Tag } from './FeatureSymbol'
 import { useCornerDrag } from './cornerDrag'
 import { snapPoints } from './pdfVector'
@@ -58,6 +59,8 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   const cornerDragging = useCornerDrag(s => s.drag !== null)
   const features = useSiteFeatures()
   const warnings = useSiteWarnings()
+  // A shared project: its reader has no tabs to be sent to.
+  const visitor = !!useContext(LockedFor)
   const origin = survey.origin
   const st = useSiteStore.getState
 
@@ -654,8 +657,8 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
         </button>
       ))}
       {/* Two chips on a wide screen, one on a phone, where the plan is short. */}
-      {attn.length > 2 && <span className="site-chip more-wide">+{attn.length - 2} more to check in Site features</span>}
-      {attn.length > 1 && <span className="site-chip more-narrow">+{attn.length - 1} more to check in Site features</span>}
+      {attn.length > 2 && <span className="site-chip more-wide">+{attn.length - 2} more to check{visitor ? '' : ' in Existing features'}</span>}
+      {attn.length > 1 && <span className="site-chip more-narrow">+{attn.length - 1} more to check{visitor ? '' : ' in Existing features'}</span>}
     </div>
   ) : null
 

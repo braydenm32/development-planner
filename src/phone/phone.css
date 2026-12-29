@@ -1706,3 +1706,13 @@ body:has(.app-shell.phone) {
 .app-shell.phone .view-sheet button span {
   display: block !important;
 }
+
+/* One answer alone (a shared view has no estimate) takes the row, so its words aren't cut short. */
+.peek-verdicts > :only-child {
+  grid-column: 1 / -1;
+}
+
+button.peek-tile {
+  background: #ffffff;
+  color: inherit;
+}
