@@ -1,7 +1,7 @@
 // Remembering where the plan was left (src/plan/viewMemory.ts), and keeping the block still on the
 // screen when the house moves without a drag.
 
-import { useEffect, useLayoutEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
 import type { Vec2 } from '../lib/geom'
 import { allInView } from '../plan/holdStill'
 import { centreWithBlockStill } from '../plan/placement'
@@ -44,19 +44,20 @@ export function useKeptView(now: PlanState, { view, setView, setFitAs, heldFit, 
   }, [settled])
   // The house moved without a drag (a typed distance, Centre on block, an undo) while the view is
   // one the person set: the block stays where it is on screen and the house moves, as in a drag.
-  const sat = useRef({ at: plan.placement, view, key: viewKey, survey })
-  useLayoutEffect(() => {
-    const was = sat.current
-    sat.current = { at: plan.placement, view, key: viewKey, survey }
-    const to = plan.placement
-    if (was.view !== view || was.key !== viewKey || was.survey !== survey || !view || view.token !== fitToken) return
-    if (was.at.e === to.e && was.at.n === to.n && was.at.rotation === to.rotation) return
-    const [cx, cy] = centreWithBlockStill([view.cx, view.cy], was.at, to)
-    setView({ ...view, cx, cy })
-    settle()
-    // The rest are the same from one drawing to the next.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan.placement, view, viewKey, survey, fitToken])
+  // The view is put right while the plan is being worked out, so the move draws once, not twice.
+  const [sat, setSat] = useState({ at: plan.placement, view, key: viewKey, survey })
+  const to = plan.placement
+  if (sat.at !== to || sat.view !== view || sat.key !== viewKey || sat.survey !== survey) {
+    const same = sat.view === view && sat.key === viewKey && sat.survey === survey
+    if (!same || !view || view.token !== fitToken || (sat.at.e === to.e && sat.at.n === to.n && sat.at.rotation === to.rotation)) setSat({ at: to, view, key: viewKey, survey })
+    else {
+      const [cx, cy] = centreWithBlockStill([view.cx, view.cy], sat.at, to)
+      const kept = { ...view, cx, cy }
+      setSat({ at: to, view: kept, key: viewKey, survey })
+      setView(kept)
+      settle()
+    }
+  }
   // Leaving (Back, the 3D view) or the page going away keeps it too, so a wheel that hasn't
   // settled yet isn't lost.
   useEffect(() => {
