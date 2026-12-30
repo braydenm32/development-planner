@@ -18,7 +18,18 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
+  gap: 4px 10px;
+}
+/* Its gap is the line's own, so on a line of its own it starts where the words above do. */
+.plan-editor .level-menu-line > .flow-chip-btn {
+  margin-left: 0;
+}
+/* A long name ends in … rather than breaking the line up. */
+.level-menu-button > b {
+  max-width: min(100%, 15ch);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .level-menu-button {
