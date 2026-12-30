@@ -154,14 +154,14 @@ function snapTo(raw: Vec2, ctx: SnapContext): SnapResult {
     }
   }
 
-  // 3. Onto a wall's centreline, or a sketch line
+  // 3. Onto a wall's centreline, or a sketch line, in whole 10 mm steps from its start (draw-11)
   let wallBest: Vec2 | null = null
   let wallD = ctx.tol
   for (const [wa, wb] of lines) {
     const c = closestOnSegment(raw, wa, wb)
     if (c.dist < wallD) {
       wallD = c.dist
-      wallBest = c.point
+      wallBest = stepAlong(wa, wb, c.point)
     }
   }
   if (wallBest) return { p: wallBest, kind: 'wall', guides: [] }
@@ -169,6 +169,7 @@ function snapTo(raw: Vec2, ctx: SnapContext): SnapResult {
   // 4. In line with other points horizontally and/or vertically
   let p: Vec2 = [raw[0], raw[1]]
   const guides: [Vec2, Vec2][] = []
+  let lined: 0 | 1 = 0
   for (const axis of [0, 1] as const) {
     let bestQ: Vec2 | null = null
     let bestQD = ctx.tol
@@ -182,15 +183,31 @@ function snapTo(raw: Vec2, ctx: SnapContext): SnapResult {
     if (bestQ) {
       p = axis === 0 ? [bestQ[0], p[1]] : [p[0], bestQ[1]]
       guides.push([bestQ, p])
+      lined = axis
     }
   }
   if (guides.length) {
+    // In line one way only: the other is free, and goes in whole 10 mm steps from the point it's in line with.
+    if (guides.length === 1) {
+      const free = lined === 0 ? 1 : 0
+      const from = guides[0][0][free]
+      p[free] = from + round(raw[free] - from, 0.01)
+    }
     for (const g of guides) g[1] = p
     return { p, kind: 'align', guides }
   }
 
   // 5. A 50 mm grid
   return { p: [round(raw[0], 0.05), round(raw[1], 0.05)], kind: 'grid', guides: [] }
+}
+
+/** The point on a line nearest `p` that is a whole number of 10 mm steps from its start `a` (or its far end, when that is nearer than the last step). */
+function stepAlong(a: Vec2, b: Vec2, p: Vec2): Vec2 {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1])
+  if (len < 1e-9) return p
+  const along = Math.hypot(p[0] - a[0], p[1] - a[1])
+  const t = Math.min(round(along, 0.01), len) / len
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
 }
 
 /** How far along the ray from `a` the line crossing nearest the cursor (at `along`) is, within `tol` of it; or null. */
