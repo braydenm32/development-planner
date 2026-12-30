@@ -23,6 +23,12 @@ const CONFIDENCE_TIP = {
 
 const m2 = (n: number) => `${n.toFixed(1)} m²`
 
+/** The pool's answer, as a list like the others: a second tick box under the item's own was easy to mix up. */
+const POOL: { id: 'no' | 'yes'; label: string }[] = [
+  { id: 'no', label: 'None' },
+  { id: 'yes', label: 'Yes, a pool or spa' },
+]
+
 export function BasixTab() {
   const d = useLoaded()
   return d ? <Basix d={d} /> : <Waiting />
@@ -37,6 +43,7 @@ function Basix({ d }: { d: Loaded }) {
   // What the plan draws (Design › Interior › Furniture), offered as the answer.
   const hotWater = planHotWater(plan)
   const split = plan.furniture.some(f => f.kind === 'ac-outdoor')
+  const pool = plan.furniture.some(f => f.kind === 'pool')
   const download = () => {
     const title = projectTitle(plan)
     const date = todayText()
@@ -122,6 +129,14 @@ function Basix({ d }: { d: Loaded }) {
                 </p>
               )}
               {r.id === 'heating' && <Select label="Heating" value={a.heating ?? 'undecided'} options={HEATING} onChange={v => setBasix({ heating: v })} />}
+              {r.id === 'heating' && split && (a.heating ?? 'undecided') === 'undecided' && (
+                <p className="small">
+                  The plan draws a split system’s outdoor unit.{' '}
+                  <button className="link" onClick={() => setBasix({ heating: 'reverse-cycle' })}>
+                    Use reverse-cycle
+                  </button>
+                </p>
+              )}
               {r.id === 'cooling' && <Select label="Cooling" value={a.cooling ?? 'undecided'} options={COOLING} onChange={v => setBasix({ cooling: v })} />}
               {r.id === 'cooling' && split && (a.cooling ?? 'undecided') === 'undecided' && (
                 <p className="small">
@@ -134,10 +149,15 @@ function Basix({ d }: { d: Loaded }) {
               {r.id === 'lighting' && <Select label="Fittings" value={a.lighting ?? 'undecided'} options={LIGHTING} onChange={v => setBasix({ lighting: v })} />}
               {r.id === 'pool' && (
                 <>
-                  <label className="check">
-                    <input type="checkbox" checked={!!a.pool} onChange={e => setBasix({ pool: e.target.checked })} />
-                    A pool or spa is planned
-                  </label>
+                  <Select label="Planned" value={a.pool ? 'yes' : 'no'} options={POOL} onChange={v => setBasix({ pool: v === 'yes' })} />
+                  {pool && !a.pool && (
+                    <p className="small">
+                      The plan draws a pool.{' '}
+                      <button className="link" onClick={() => setBasix({ pool: true })}>
+                        Use it
+                      </button>
+                    </p>
+                  )}
                   {a.pool && <Num label="Its size" value={a.poolLitres ?? 0} unit="L" decimals={0} min={0} onCommit={v => setBasix({ poolLitres: Math.round(v) })} />}
                 </>
               )}
