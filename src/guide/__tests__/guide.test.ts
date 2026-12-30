@@ -5,6 +5,7 @@ import { buildIndex, search } from '../../nav/search'
 import features from '../../nav/features.json'
 import { garageFloor } from '../../plan/__tests__/fixtures'
 import { emptyPlan, type Plan } from '../../plan/model'
+import { addLevelAbove } from '../../plan/ops'
 import { findTerm, LABEL_TERMS, TERMS, termById } from '../glossary'
 import { hideAllHints, hideHint, hintPrefs, nextHint, NO_PREFS, showHintsAgain, TIPS, type HintId } from '../hints'
 import { SECTIONS } from '../sections'
@@ -57,6 +58,16 @@ describe('the tips on the plan', () => {
     expect(nextHint(upTo('walls'), L0, { hidden: ['rooms'], off: false })).toBe('openings')
     expect(nextHint(empty, L0, { hidden: ['walls'], off: false })).toBeNull()
     expect(nextHint(empty, L0, { hidden: [], off: true })).toBeNull()
+  })
+
+  it('ask for a stair once two storeys have rooms and nothing joins them, until it’s hidden (journey-21)', () => {
+    const two = addLevelAbove(upTo('roof')).plan
+    const up = two.levels.find(l => l.id !== L0)!.id
+    const both = { ...two, rooms: [...garage.rooms.filter(r => r.level === L0), { id: 'r_up', level: up, name: 'Bed 1', at: garage.rooms[0].at }] }
+    expect(nextHint(both, up, NO_PREFS)).toBe('stair')
+    expect(nextHint(both, L0, NO_PREFS)).toBe('stair')
+    expect(nextHint(both, L0, { hidden: ['stair'], off: false })).toBeNull()
+    expect(nextHint(upTo('roof'), L0, NO_PREFS)).toBeNull()
   })
 
   it('count only the floor being drawn on, and never a retaining wall as a house wall', () => {

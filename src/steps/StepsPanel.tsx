@@ -4,6 +4,7 @@
 // sheet that steps aside to show the place. It sits beside the menus; it doesn't replace them.
 
 import { useEffect, useRef } from 'react'
+import { hideHint } from '../guide/hints'
 import { Icon } from '../nav/icons'
 import type { Loaded } from '../shell/useSite'
 import { goTo } from './go'
@@ -122,7 +123,7 @@ function StepRow({ s, open, last, go }: { s: Step; open: boolean; last: string |
           {s.items.length ? (
             <ul className="step-items" aria-label={`What’s left in ${s.title}`}>
               {s.items.map(item => (
-                <li key={item.id}>
+                <li key={item.id} className={item.hide && 'hideable'}>
                   <button className={`step-item t-${item.tone}${item.id === last ? ' last' : ''}`} onClick={() => go(item)}>
                     <i className="dot" aria-hidden="true" />
                     <span className="what">
@@ -132,6 +133,11 @@ function StepRow({ s, open, last, go }: { s: Step; open: boolean; last: string |
                     <span className="sr-only">{TONE_TEXT[item.tone]}</span>
                     <Icon name="chevR" size={15} />
                   </button>
+                  {item.hide && (
+                    <button type="button" className="icon-button" aria-label={`Hide: ${item.text}`} title="Hide this suggestion" onClick={() => hideHint(item.hide!)}>
+                      <Icon name="x" size={13} />
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

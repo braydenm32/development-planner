@@ -1,5 +1,5 @@
 // The tips on the plan: what to do on an empty floor (draw its walls), then the next step, one
-// at a time: name the rooms, add doors and windows, put a roof on. Each can be hidden, and all
+// at a time: name the rooms, join two storeys with a stair, add doors and windows, put a roof on. Each can be hidden, and all
 // of them at once; that's remembered on this device. Worked out from the plan alone, so a tip
 // goes as soon as its step is done, however it was done.
 
@@ -7,9 +7,10 @@ import { useSyncExternalStore } from 'react'
 import { stillToName } from '../plan/autoRooms'
 import { planarFaces } from '../plan/geometry'
 import type { Plan } from '../plan/model'
+import { stairMissing } from '../plan/stairs'
 import type { Tool } from '../plan/store'
 
-export type HintId = 'walls' | 'rooms' | 'openings' | 'roof'
+export type HintId = 'walls' | 'rooms' | 'stair' | 'openings' | 'roof'
 
 export interface HintPrefs {
   /** Tips hidden one at a time. */
@@ -32,6 +33,7 @@ export function nextHint(plan: Plan, level: string, prefs: HintPrefs): HintId | 
   const steps: [HintId, boolean][] = [
     // Rooms make themselves when walls close (src/plan/autoRooms.ts): the step is naming one.
     ['rooms', plan.rooms.some(r => r.level === level && !stillToName(r))],
+    ['stair', !stairMissing(plan)],
     ['openings', plan.openings.some(o => ids.has(o.wall))],
     ['roof', plan.roofs.length > 0],
   ]
@@ -73,6 +75,15 @@ export const TIPS: Record<HintId, Tip> = {
     button: 'Name rooms',
     section: 'rooms',
   },
+  // The question list names the two floors (src/flow/questions.ts).
+  stair: {
+    title: 'Add a stair',
+    desk: 'Press S, then click where it starts on the lower floor.',
+    phone: 'Tap Stair, then tap where it starts on the lower floor.',
+    tool: 'stair',
+    button: 'Add a stair',
+    section: 'levels',
+  },
   openings: {
     title: 'Add doors and windows',
     desk: 'Press D for a door or N for a window, then click on a wall.',
@@ -100,7 +111,7 @@ function read(): HintPrefs {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<HintPrefs> | null
     if (!v) return NO_PREFS
-    const known: HintId[] = ['walls', 'rooms', 'openings', 'roof']
+    const known: HintId[] = ['walls', 'rooms', 'stair', 'openings', 'roof']
     return { hidden: Array.isArray(v.hidden) ? known.filter(h => v.hidden!.includes(h)) : [], off: v.off === true }
   } catch {
     return NO_PREFS
