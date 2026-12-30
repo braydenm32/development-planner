@@ -12,7 +12,7 @@ import { moveHouse } from '../../plan/moveHouse'
 import { addWall } from '../../plan/ops'
 import { workOutSunFacts } from '../../sun/facts'
 import { MAX_CELLS, Raster } from '../../sun/raster'
-import { originCheck } from '../PlanSections'
+import { originCheck } from '../originCheck'
 
 const origin: Vec2 = [5000, 8000]
 const boundary: Vec2[] = [
