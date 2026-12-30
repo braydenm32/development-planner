@@ -2756,6 +2756,21 @@ button.ov-verdict:hover {
   border-radius: 18px 18px 0 0;
 }
 
+/* Over a tab's panel it is one line (its name, Options and Done), and that line never gives way to the panel. */
+.app-shell.phone .tool-card:has(+ .tab-panel) {
+  min-height: 48px;
+}
+
+.app-shell.phone .tool-card.compact:has(> header:only-child) {
+  flex: none;
+}
+
+/* With its options open the tool has the room, and the panel under it keeps its heading in sight. */
+.app-shell.phone .tool-card:not(:has(> header:only-child)) + .tab-panel {
+  flex-shrink: 20;
+  min-height: 60px;
+}
+
 .app-shell.phone .tool-card > header {
   position: sticky;
   top: 0;
