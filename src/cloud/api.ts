@@ -44,11 +44,14 @@ export interface Account {
   user: CloudUser
   /** The address sign-in codes go to; null (or missing, from an older Worker) when there's none. */
   email?: string | null
-  passkeys: { created: number; lastUsed: number | null; synced: boolean }[]
+  /** `id` is missing from an older Worker, which can't remove one. */
+  passkeys: { id?: string; created: number; lastUsed: number | null; synced: boolean }[]
   recoveryCodeCreated: number | null
   /** What the account keeps in the cloud, and the most it may, in bytes. */
   storage: { used: number; limit: number }
   deleteAfter: number | null
+  /** Whether what changes who can get in would go ahead now; false: a passkey or an emailed code first (worker/src/fresh.ts). Missing from an older Worker, which never asks. */
+  fresh?: boolean
 }
 
 /** The server said no, in words for people (`message`) and a code for the app. */
@@ -84,6 +87,8 @@ export class OfflineError extends Error {
 }
 
 export const isOffline = (e: unknown) => e instanceof OfflineError
+/** The Worker wants a passkey or an emailed code again before this (worker/src/fresh.ts). */
+export const needsFresh = (e: unknown) => e instanceof CloudError && e.code === 'sign-in-again'
 export const isSignedOut = (e: unknown) => e instanceof CloudError && e.status === 401
 
 export interface Health {
@@ -122,14 +127,26 @@ export interface CloudApi {
   loginOptions(): Promise<{ challengeId: string; options: unknown }>
   loginVerify(challengeId: string, response: unknown): Promise<{ user: CloudUser }>
   recoverOptions(code: string): Promise<{ challengeId: string; options: unknown }>
-  recoverVerify(challengeId: string, response: unknown): Promise<{ user: CloudUser; recoveryCode: string }>
+  /** `passkey`: the id of the one just made (missing from an older Worker). */
+  recoverVerify(challengeId: string, response: unknown): Promise<{ user: CloudUser; recoveryCode: string; passkey?: string }>
   passkeyOptions(): Promise<{ challengeId: string; options: unknown }>
   passkeyVerify(challengeId: string, response: unknown): Promise<void>
+  passkeyRemove(id: string): Promise<void>
   newRecoveryCode(): Promise<string>
-  /** Signed out: email a sign-in code to the address, if an account has it (the reply can't say). */
-  emailCode(email: string): Promise<void>
-  /** Signed out: the address and its code start a session. */
-  emailSignIn(email: string, code: string): Promise<{ user: CloudUser; token?: string }>
+  /** Signed in: check it's still the owner, with a passkey (options, then its answer) or a code to the account's own email. */
+  freshOptions(): Promise<{ challengeId: string; options: unknown }>
+  freshVerify(challengeId: string, response: unknown): Promise<void>
+  freshEmail(): Promise<void>
+  freshEmailVerify(code: string): Promise<void>
+  /** Sign out every other browser and desktop app; with `keepPasskey`, remove the account's other passkeys too. How many of each went. */
+  signOutOthers(keepPasskey?: string): Promise<{ signedOut: number; passkeysRemoved: number }>
+  /**
+   * Signed out: email a sign-in code to the address, if an account has it (the reply can't say).
+   * The id to send back with the code (null from an older Worker); `before` is the last one, whose code stops working.
+   */
+  emailCode(email: string, before: string | null): Promise<string | null>
+  /** Signed out: the address, its code and the id from asking start a session. */
+  emailSignIn(email: string, code: string, ask: string | null): Promise<{ user: CloudUser; token?: string }>
   /** The desktop app: ask for a sign-in link to open in a browser (a code to show, a secret to keep). */
   linkStart(): Promise<AppLink>
   /** The desktop app: has the browser approved it yet? The session token and who, once it has; null while waiting. */
@@ -230,8 +247,14 @@ export function createCloudApi(opts: ApiOptions = {}): CloudApi {
     passkeyOptions: () => post('auth/passkey/options'),
     passkeyVerify: async (challengeId, response) => void (await post('auth/passkey/verify', { challengeId, response })),
     newRecoveryCode: async () => (await post<{ recoveryCode: string }>('auth/recovery-code')).recoveryCode,
-    emailCode: async email => void (await post('auth/email/start', { email }, await human('email-signin'))),
-    emailSignIn: (email, code) => post('auth/email/verify', { email, code }),
+    passkeyRemove: async id => void (await post('auth/passkey/remove', { id })),
+    freshOptions: () => post('auth/fresh/options'),
+    freshVerify: async (challengeId, response) => void (await post('auth/fresh/verify', { challengeId, response })),
+    freshEmail: async () => void (await post('auth/fresh/email/start')),
+    freshEmailVerify: async code => void (await post('auth/fresh/email/verify', { code })),
+    signOutOthers: keepPasskey => post('auth/logout/others', { keepPasskey }),
+    emailCode: async (email, before) => (await post<{ ask?: string }>('auth/email/start', { email, ask: before }, await human('email-signin'))).ask ?? null,
+    emailSignIn: (email, code, ask) => post('auth/email/verify', { email, code, ...(ask ? { ask } : {}) }),
     linkStart: () => post('app/link'),
     async linkClaim(code, secret) {
       const res = await call('app/link/claim', { method: 'POST', body: JSON.stringify({ code, secret }) })

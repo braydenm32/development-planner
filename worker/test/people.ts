@@ -90,6 +90,7 @@ export function rowsOf(s: TestServer, user: string) {
     ['blobs', 'user_id'],
     ['share_links', 'user_id'],
     ['email_codes', 'user_id'],
+    ['email_asks', 'user_id'],
     ['share_comments', 'user_id'],
     ['share_comments_deleted', 'user_id'],
   ] as const)
