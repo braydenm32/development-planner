@@ -2,6 +2,7 @@
 // Where a canvas's own habits differ from SVG's (where a line's corners are cut off, where the middle
 // of a word is, what a see-through group with overlapping parts looks like), SVG's are kept.
 
+import type { Vec2 } from '../lib/geom'
 import type { Ink, Inks, Kind } from './ink'
 import { hatchKind, kindOf } from './ink'
 import { joined, matrixOf, STILL, undo, whole, type Box, type Clip, type Faded, type Hatch, type Mark, type Marks, type Matrix, type Seen, type Shape, type Words } from './picture'
@@ -283,7 +284,7 @@ export function paintPicture(easel: Easel, marks: Marks, group: Kind | null = nu
     c.lineCap = plain || h.mark === 'squares' ? 'butt' : 'round'
     c.setLineDash([])
     // One way, then the other: a + is darker where its two lines cross, as SVG has it.
-    for (const lines of hatchPaths(s, h, box)) c.stroke(lines)
+    for (const lines of hatchPaths(s, h, box, ink.rule)) c.stroke(lines)
     c.restore()
   }
 
@@ -373,23 +374,71 @@ function seen(m: Matrix, v: Easel['view']): Box | null {
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
 }
 
-const bounds = new WeakMap<Shape, Box | null>()
+const corners = new WeakMap<Shape, number[][] | null>()
 
-/** The box a shape is in, in its own units; null where its path is written in ways that would have to be worked out. */
-export function boundsOf(s: Shape): Box | null {
-  const known = bounds.get(s)
+/** A path's points, x and y in turn, a list for each part of it; null where it is written in ways that would have to be worked out. */
+function cornersOf(s: Shape): number[][] | null {
+  const known = corners.get(s)
   if (known !== undefined) return known
+  // Points one after another, and nothing else: how all of the plan's own shapes with straight sides are written.
+  const parts = s.t === 'path' && !/[^MLZz\d\s.,e+-]/.test(s.d) ? s.d.split('M').map(d => d.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g)?.map(Number) ?? []) : null
+  corners.set(s, parts)
+  return parts
+}
+
+/** The box a shape is in, in its own units; null where that would have to be worked out. */
+export function boundsOf(s: Shape): Box | null {
   let box: Box | null = null
   if (s.t === 'rect') box = [s.x ?? 0, s.y ?? 0, (s.x ?? 0) + s.w, (s.y ?? 0) + s.h]
   else if (s.t === 'circle') box = [s.cx - s.r, s.cy - s.r, s.cx + s.r, s.cy + s.r]
-  // Points one after another, and nothing else: how all of the plan's own shapes with straight sides are written.
-  else if (s.t === 'path' && !/[^MLZz\d\s.,e+-]/.test(s.d)) {
-    const n = s.d.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g)?.map(Number) ?? []
-    box = [Infinity, Infinity, -Infinity, -Infinity]
-    for (let i = 0; i + 1 < n.length; i += 2) box = [Math.min(box[0], n[i]), Math.min(box[1], n[i + 1]), Math.max(box[2], n[i]), Math.max(box[3], n[i + 1])]
+  else {
+    const parts = cornersOf(s)
+    if (parts) box = [Infinity, Infinity, -Infinity, -Infinity]
+    for (const n of parts ?? []) for (let i = 0; box && i + 1 < n.length; i += 2) box = [Math.min(box[0], n[i]), Math.min(box[1], n[i + 1]), Math.max(box[2], n[i]), Math.max(box[3], n[i + 1])]
   }
-  bounds.set(s, box)
   return box
+}
+
+/**
+ * Which squares of a hatch's grid have a mark that shows in a shape: its middle is inside, or a side of
+ * the shape comes within `near` of that. Null where that would have to be worked out: then all may.
+ * (Marks across the whole box of the ground's works, cut to them, were most of what painting them took.)
+ */
+export function squaresIn(s: Shape, h: Hatch, box: Box, near: number, rule: Ink['rule']): ((i: number, j: number) => boolean) | null {
+  const parts = rule === 'evenodd' ? cornersOf(s) : null
+  const back = undo(matrixOf(h.transform))
+  if (!parts || !back) return null
+  const g = h.gap
+  const [i0, j0] = [Math.floor(box[0] / g), Math.floor(box[1] / g)]
+  const [cols, rows] = [Math.floor(box[2] / g) - i0 + 1, Math.floor(box[3] / g) - j0 + 1]
+  const shows = new Uint8Array(cols * rows)
+  /** Where the shape's sides cross the middle of each row, in squares. */
+  const cross: number[][] = Array.from({ length: rows }, () => [])
+  /** The first and last middles of squares from `a` to `b`. */
+  const span = (a: number, b: number, zero: number, n: number) => [Math.max(0, Math.ceil(a / g - 0.5) - zero), Math.min(n - 1, Math.floor(b / g - 0.5) - zero)]
+  for (const n of parts) {
+    const p: Vec2[] = []
+    for (let i = 0; i + 1 < n.length; i += 2) p.push([back[0] * n[i] + back[2] * n[i + 1] + back[4], back[1] * n[i] + back[3] * n[i + 1] + back[5]])
+    p.forEach((a, i) => {
+      const b = p[(i + 1) % p.length]
+      const [top, foot] = a[1] < b[1] ? [a, b] : [b, a]
+      const [c, d] = span(Math.min(a[0], b[0]) - near, Math.max(a[0], b[0]) + near, i0, cols)
+      const [e, f] = span(top[1] - near, foot[1] + near, j0, rows)
+      for (let y = e; y <= f; y++) {
+        for (let x = c; x <= d; x++) shows[y * cols + x] = 1
+        const at = (y + j0 + 0.5) * g
+        if (top[1] <= at && at < foot[1]) cross[y].push(top[0] + ((at - top[1]) * (foot[0] - top[0])) / (foot[1] - top[1]))
+      }
+    })
+  }
+  cross.forEach((xs, y) => {
+    xs.sort((a, b) => a - b)
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const [c, d] = span(xs[k], xs[k + 1], i0, cols)
+      for (let x = c; x <= d; x++) shows[y * cols + x] = 1
+    }
+  })
+  return (i, j) => shows[(j - j0) * cols + i - i0] === 1
 }
 
 /** As much of a view as a box in the units of `m` can lie in. */
@@ -406,7 +455,7 @@ function within(box: Box | null, m: Matrix, v: Easel['view']): Easel['view'] {
 const hatches = new WeakMap<Shape, { h: Hatch; key: string; paths: Path2D[] }>()
 
 /** A hatch's own lines over a box, counted from its zero so they stay on the same ground. Kept with the shape they fill. */
-function hatchPaths(s: Shape, h: Hatch, box: Box): Path2D[] {
+function hatchPaths(s: Shape, h: Hatch, box: Box, rule: Ink['rule']): Path2D[] {
   const key = box.join(' ')
   const kept = hatches.get(s)
   if (kept?.h === h && kept.key === key) return kept.paths
@@ -433,8 +482,10 @@ function hatchPaths(s: Shape, h: Hatch, box: Box): Path2D[] {
     const arm = h.arm ?? 0
     const upright = new Path2D()
     if (h.mark === 'plus') out.push(upright)
+    const shows = squaresIn(s, h, box, arm + h.width, rule)
     for (let i = Math.floor(l / g); i * g <= r; i++)
       for (let j = Math.floor(t / g); j * g <= b; j++) {
+        if (shows && !shows(i, j)) continue
         const [x, y] = [(i + 0.5) * g, (j + 0.5) * g]
         p.moveTo(x - arm, y)
         p.lineTo(x + arm, y)

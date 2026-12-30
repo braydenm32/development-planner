@@ -31,7 +31,7 @@ const pieces = await page.evaluate(async () => {
   const mid = v => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]
   const rows = []
   /** `work` done at the start of a frame, ten times: the usual and longest time it holds the page, and the time to the frame after the next. */
-  const time = async (name, work, n = 10) => {
+  const time = async (name, work, n = 10, rest = 40) => {
     const [held, came] = [[], []]
     await work(0)
     for (let i = 0; i < 3; i++) await frame()
@@ -42,7 +42,7 @@ const pieces = await page.evaluate(async () => {
       held.push(performance.now() - a)
       await frame()
       came.push((await frame()) - t)
-      await new Promise(r => setTimeout(r, 40))
+      await new Promise(r => setTimeout(r, rest))
     }
     rows.push([name, mid(held), Math.max(...held), mid(came), Math.max(...came)])
   }
@@ -74,6 +74,7 @@ const pieces = await page.evaluate(async () => {
     for (const l of tint.layers.values()) for (const g of l.marks) for (const m of g.marks ?? []) if (m.t === 'faded') m.slack -= 1e5
   })
   await time('both, panned 240 × 60', i => (ground.place(at(i)), ground.paint(), tint.place(at(i)), tint.paint()))
+  await time('both, panned 240 × 60, after a rest', i => (ground.place(at(i)), ground.paint(), tint.place(at(i)), tint.paint()), 6, 900)
   for (const s of [ground, tint]) s.place([0, 0])
   location.hash = '#/design/ground?view=plan'
   await new Promise(r => setTimeout(r, 3000))
@@ -88,6 +89,26 @@ const pieces = await page.evaluate(async () => {
   each(m => m?.t === 'defs' || m?.marks || m?.cls === 'works-edge')
   await time('Cut and fill: tint, its edge only', () => tint.repaint())
   for (const [l, marks] of asWas) l.marks = marks
+  // Without what may be slow in it, one thing at a time (some of it then looks wrong).
+  const without = async (name, sheet, over) => {
+    const ctx = sheet.canvas.getContext('2d')
+    Object.assign(ctx, over(ctx))
+    await time(name, () => sheet.repaint())
+    for (const k of ['clip', 'setLineDash', 'stroke', 'fill']) delete ctx[k]
+  }
+  const proto = CanvasRenderingContext2D.prototype
+  await without('Cut and fill: tint, nothing cut to a shape', tint, () => ({ clip: () => {} }))
+  await without('Cut and fill: tint, only the block’s cut', tint, () => {
+    let n = 0
+    return { clip(...a) { if (!(n++ % 3)) proto.clip.apply(this, a) } }
+  })
+  await without('Cut and fill: tint, nothing filled', tint, () => ({ fill: () => {} }))
+  await without('Cut and fill: tint, no lines', tint, () => ({ stroke: () => {} }))
+  await without('Cut and fill: ground, no dashes', ground, () => ({ setLineDash: () => {} }))
+  await without('Cut and fill: ground, nothing cut to a shape', ground, () => ({ clip: () => {} }))
+  await without('Cut and fill: ground, nothing filled', ground, () => ({ fill: () => {} }))
+  await without('Cut and fill: ground, no lines', ground, () => ({ stroke: () => {} }))
+  await time('Cut and fill: both, after a rest', () => (ground.repaint(), tint.repaint()), 6, 900)
   await time('Cut and fill: both', () => (ground.repaint(), tint.repaint()))
   const back2 = tint.canvas.style
   await time('the tint’s canvas hidden and shown', i => (back2.visibility = i % 2 ? 'hidden' : ''))

@@ -4,7 +4,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { inkFrom, inksIn, kindOf, type Ink, type Inks } from '../ink'
-import { boundsOf, paintPicture, type Easel } from '../paint'
+import { boundsOf, paintPicture, squaresIn, type Easel } from '../paint'
 import { copyOf, kept, type Group, type Look, type Mark, type Marks } from '../picture'
 import { backing, checkSheets, restyleSheets, sharpness, sheetOn } from '../sheet'
 import { isOnCanvas, setPlanCanvas } from '../switch'
@@ -163,6 +163,32 @@ describe('marks on a canvas', () => {
     expect(lines({ t: 'path', d: 'M60 1L95 1L95 3Z' })).toEqual([])
     expect(boundsOf({ t: 'path', d: 'M1e1 -2.5L-3-4L.5 7Z' })).toEqual([-3, -4, 10, 7])
     expect(boundsOf({ t: 'path', d: 'M1 1l3 3' })).toBeNull()
+  })
+
+  it('the − and + of a hatch are drawn only where they show in the shape, and none that shows is missed', () => {
+    // A star with a hole, on a hatch turned a little and moved.
+    const ring = (r: number[], from: number) => r.map((n, i) => [50 + n * Math.cos(from + (i * 2 * Math.PI) / r.length), 40 + n * Math.sin(from + (i * 2 * Math.PI) / r.length)])
+    const rings = [ring([38, 14, 30, 9, 39, 20, 33], 0.3), ring([6, 8, 5], 1)]
+    const shape = { t: 'path' as const, d: rings.map(r => `M${r.map(p => p.map(n => n.toFixed(2)).join(' ')).join('L')}Z`).join('') }
+    const hatch = { t: 'hatch' as const, id: 'h', gap: 5, transform: 'rotate(20)', mark: 'plus' as const, arm: 1, width: 0.4 }
+    const within = ([x, y]: number[]) => rings.flatMap(r => r.map((a, i) => [a, r[(i + 1) % r.length]])).filter(([a, b]) => a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])).length % 2 === 1
+    const [cos, sin] = [Math.cos(Math.PI / 9), Math.sin(Math.PI / 9)]
+    const box: [number, number, number, number] = [10, -30, 110, 70]
+    const shows = squaresIn(shape, hatch, box, 1.4, 'evenodd')!
+    let [kept, all] = [0, 0]
+    for (let i = 2; i <= 22; i++)
+      for (let j = -6; j <= 14; j++) {
+        all++
+        if (shows(i, j)) kept++
+        const mid = [(i + 0.5) * 5, (j + 0.5) * 5]
+        const seen = [-1.2, -0.6, 0, 0.6, 1.2].some(d => [[d, 0], [0, d]].some(([a, b]) => within([(mid[0] + a) * cos - (mid[1] + b) * sin, (mid[0] + a) * sin + (mid[1] + b) * cos])))
+        if (seen) expect(shows(i, j)).toBe(true)
+      }
+    expect(kept).toBeGreaterThan(40)
+    expect(kept).toBeLessThan(all / 2)
+    // Written with curves, or filled the other way: all may show.
+    expect(squaresIn({ t: 'path', d: 'M0 0A3 3 0 0 1 9 9Z' }, hatch, box, 1.4, 'evenodd')).toBeNull()
+    expect(squaresIn(shape, hatch, box, 1.4, 'nonzero')).toBeNull()
   })
 
   it('a hatch is lines across what shows, cut to the shape, half as wide as an SVG pattern’s are written', () => {
