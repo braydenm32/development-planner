@@ -186,7 +186,7 @@ export function FinishesTab() {
 
 /** On the 3D view's bar: opens Design › Interior › Finishes beside the 3D. */
 export function FinishesButton({ phone }: { phone: boolean }) {
-  const open = useRouter(s => s.route.kind === 'app' && s.route.area === 'design' && s.route.tab === 'finishes')
+  const open = useRouter(s => s.route.kind === 'app' && s.route.area === 'design' && s.route.tab === 'interior' && s.route.item === 'finishes')
   return (
     <button
       type="button"
