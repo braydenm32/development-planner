@@ -74,6 +74,8 @@ function syntheticPlan() {
       w('w', [0, 9], [0, 0]),
       w('mid', [6, 0], [6, 9], 0.09, 'internal'),
       { id: 'rw', level: L, a: [-2, 11], b: [14, 11], thickness: 0.2, kind: 'retaining', retain: { high: 'left', lowLevel: 'pad', lowBench: 1.5 } },
+      // One the house's west wall stands on, its earth side worked out: its card has a line more.
+      { id: 'rwtop', level: L, a: [0, 9], b: [0, 0], thickness: 0.2, kind: 'retaining', retain: { high: 'right', sideBy: 'house' } },
     ],
     openings: [
       { id: 'gd', wall: 's', kind: 'garage', offset: 3, width: 4.8, height: 2.1, sill: 0, flipHinge: false, flipSwing: false },
@@ -279,6 +281,7 @@ async function everyPlace(browser, survey, phone, size) {
   for (const [type, id] of [
     ['wall', 's'],
     ['wall', 'rw'],
+    ['wall', 'rwtop'],
     ['opening', 'gd'],
     ['room', 'garage'],
     ['area', 'drive'],
@@ -291,7 +294,7 @@ async function everyPlace(browser, survey, phone, size) {
     await check(page, `${tag} inspector: ${type} ${id}`)
     // At 900 px high the card shows whole with its folds closed. A 768 px screen leaves the inspector 546 px,
     // less than the card's answers alone need, so there it scrolls up and down (never sideways: checked above).
-    if (!phone && id === 'rw' && !tag.includes('768')) await fitsWithoutScrolling(page, '.inspector', `${tag} retaining card in the inspector`)
+    if (!phone && (id === 'rw' || id === 'rwtop') && !tag.includes('768')) await fitsWithoutScrolling(page, '.inspector', `${tag} retaining card in the inspector${id === 'rw' ? '' : ', house on top'}`)
   }
   await select(page, null)
   // A retaining wall picked on its own tab: its card is the inspector's (measured above), and the tab's

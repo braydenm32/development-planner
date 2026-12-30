@@ -1,6 +1,7 @@
 // The retaining wall panel's words, in one place so they can be changed together.
 
-import { WALL_PRESETS } from '../plan/model'
+import type { EarthSide } from '../plan/earthSide'
+import { WALL_PRESETS, type Retain } from '../plan/model'
 
 /** The labels the panel uses: plain words, one pair for the two sides, the earth side behind the wall and the low side in front (GROUND-10, GROUND-11). */
 export const SIDE_WORDS = {
@@ -74,3 +75,27 @@ export function sideLabel(o: SideLook): { head: string; change: string } {
 
 /** A level's name where "level" follows it: "Split level", "Ground floor", "Rumpus level". Never "Living level level". */
 export const levelLabel = (name: string) => (/(level|floor|storey)$/i.test(name.trim()) ? name.trim() : `${name.trim()} level`)
+
+/**
+ * Under the earth side of a wall the house stands on: where its side came from and how to change it.
+ * `found` is what the levels say now. Null when it's as it was drawn (nothing has worked it out).
+ */
+export function earthSideNote(r: Pick<Retain, 'high' | 'sideBy'>, found: EarthSide): string | null {
+  if (r.sideBy === 'hand') return 'You picked this side, so it stays.'
+  if (r.sideBy !== 'house') return null
+  if (found.side && found.side !== r.high) return 'The levels have changed since this side was worked out: the earth is now higher on the other side.'
+  // One line in the card, which has to fit its panel; EARTH_SIDE_NOTE says more in the Notes fold.
+  const from = found.by === 'levels' ? 'Worked out from the levels.' : found.side ? 'Worked out from the slope.' : 'The ground is level here.'
+  return `${from} Pick the other side to change it.`
+}
+
+/** How the side is worked out, for the card's Notes fold. */
+export const EARTH_SIDE_NOTE =
+  'Earth side: with the house on top, it’s worked out from the house’s floor on the inside and the ground outside, or the natural slope where they’re level. A side you pick yourself is never changed.'
+
+/** When part of the wall has its earth on the other side, high enough to need a wall of its own. `end` names that end of the wall ("north"). */
+export function otherWayNote(found: EarthSide, end: string | null): string | null {
+  const o = found.other
+  if (!o) return null
+  return `For ${o.length.toFixed(1)} m ${end ? `at the ${end} end` : 'along it'} the earth is on the other side, up to ${o.height.toFixed(2)} m high. To hold both, make that stretch a wall of its own.`
+}

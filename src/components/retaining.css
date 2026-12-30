@@ -412,6 +412,11 @@
   flex-wrap: wrap;
 }
 
+.rw-side-ways {
+  display: flex;
+  gap: 14px;
+}
+
 /* The one sentence, and the engineer flag beside it. */
 .rw-sum {
   display: flex;
@@ -682,6 +687,27 @@
 
 .app-shell:not(.phone) .inspector .rw-group {
   gap: 8px;
+}
+
+/* The panel's own gap spaces these: the inspector's margins on top of it made room the card needs. */
+.app-shell:not(.phone) .inspector .rw-side-head h3,
+.app-shell:not(.phone) .inspector .rw-set .rw-note,
+.app-shell:not(.phone) .inspector .rw-group .rw-note,
+.app-shell:not(.phone) .inspector .rw-sentence,
+.app-shell:not(.phone) .inspector .rw-head > p,
+.app-shell:not(.phone) .inspector .rw-panel .walls-here,
+.app-shell:not(.phone) .inspector .rw-panel .walls-here button {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* The wall's length and the wall on top of it share a line: the card has one line fewer to fit. */
+.app-shell:not(.phone) .inspector .rw-panel .rw-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
 }
 
 .app-shell:not(.phone) .inspector .rw-side-head .rw-link {
