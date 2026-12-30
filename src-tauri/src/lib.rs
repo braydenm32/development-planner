@@ -307,10 +307,18 @@ async fn pick_file(
 }
 
 /// Show a file in Finder, Explorer or the file manager: one in the app's folders or one picked.
+/// `folder`: it is a folder the app saves in, made now if nothing has been saved there yet.
 #[tauri::command]
-async fn reveal(guard: tauri::State<'_, Guard>, path: String) -> Result<(), String> {
-    if !guard.with(|a| a.readable(Path::new(&path))) {
+async fn reveal(guard: tauri::State<'_, Guard>, path: String, folder: Option<bool>) -> Result<(), String> {
+    let p = Path::new(&path);
+    if !guard.with(|a| a.readable(p)) {
         return Err(NOT_HERE.into());
+    }
+    if folder == Some(true) && guard.with(|a| a.in_folders(p)) {
+        fs::create_dir_all(p).map_err(|e| format!("Couldn’t make the folder {path}: {e}"))?;
+    }
+    if !p.exists() {
+        return Err("It isn’t there any more. It may have been moved, renamed or deleted.".into());
     }
     tauri_plugin_opener::reveal_item_in_dir(&path).map_err(|e| e.to_string())
 }

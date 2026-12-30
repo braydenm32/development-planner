@@ -68,7 +68,8 @@ export const pickFile = (title: string, filters: [string, string[]][], start?: s
  */
 export const adoptSettings = (folders: string[], slicer: string | null) => invoke<boolean>('adopt_settings', { folders, slicer })
 
-export const reveal = (path: string) => invoke<void>('reveal', { path })
+/** Show a file in its folder. `folder`: it is one of the folders the app saves in, made first if nothing has been saved there yet. */
+export const reveal = (path: string, folder = false) => invoke<void>('reveal', { path, folder })
 
 export const openDefault = (path: string) => invoke<void>('open_default', { path })
 
