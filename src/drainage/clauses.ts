@@ -121,7 +121,7 @@ export function stormFacts(i: StormInput): StormFacts {
 }
 
 /** The council picked for this plan, when its stormwater rules are in the app; else null. */
-export function stormCouncil(plan: Pick<Plan, 'checks'>): Council | null {
+function stormCouncil(plan: Pick<Plan, 'checks'>): Council | null {
   const c = activeCouncil(checkSettingsOf(plan.checks))
   return c?.stormwater ? c : null
 }

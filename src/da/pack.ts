@@ -212,7 +212,7 @@ const STORM_COLS: Col[] = [
 const STORM_INK: Record<ClauseStatus, RGB> = { do: BLUE, fact: BLUE, confirm: AMBER, draw: AMBER, unchecked: GREY, na: GREY }
 
 /** A stormwater clause as a line of its sheet. */
-export function stormCells(c: StormClause): Cell[] {
+function stormCells(c: StormClause): Cell[] {
   const from = c.sources.map(s => `${s.clause} (${s.version})`).join('; ')
   return [{ text: c.title }, { text: c.asks }, { text: c.here }, { text: CLAUSE_WORD[c.status], color: STORM_INK[c.status] }, { text: [c.todo, `${from}.`].filter(Boolean).join(' '), color: GREY }]
 }

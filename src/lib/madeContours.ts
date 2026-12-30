@@ -16,7 +16,7 @@ import { SPOT_REACH, type Heightfield } from './terrain'
 export const MADE_LAYER = 'Contours from the spot levels'
 
 /** The most grid points the lines are traced over: a bigger grid is read at wider steps, so a very large block is as quick. */
-export const MAX_TRACE_NODES = 60_000
+const MAX_TRACE_NODES = 60_000
 /** The most levels drawn: past this the step between them widens (one mistyped RL would otherwise ask for thousands). */
 const MAX_LEVELS = 50
 /** Ground that rises and falls less than this (m) is level as far as spot levels can tell: no contours. */

@@ -198,7 +198,7 @@ function slanted(n: Element): Pt[] | undefined {
 }
 
 /** About how wide one character of a room's name is on the plan (12 px, semibold), in px. */
-export const NAME_CHAR_PX = 7
+const NAME_CHAR_PX = 7
 /** How far apart the lines of a name are, in px. */
 export const NAME_LINE_PX = 14
 
