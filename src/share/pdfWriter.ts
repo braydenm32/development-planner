@@ -16,33 +16,76 @@ const HELV_BOLD = [
   611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556,
   778, 556, 556, 500, 389, 280, 389, 584,
 ]
-// A few characters outside ASCII that plans use, as WinAnsi codes and widths.
-const EXTRA: Record<string, { code: number; w: number; wb: number }> = {
-  '²': { code: 0xb2, w: 333, wb: 333 },
-  '³': { code: 0xb3, w: 333, wb: 333 },
-  '°': { code: 0xb0, w: 400, wb: 400 },
-  '×': { code: 0xd7, w: 584, wb: 584 },
-  'Ø': { code: 0xd8, w: 778, wb: 778 },
-  '–': { code: 0x96, w: 556, wb: 556 },
-  '—': { code: 0x97, w: 1000, wb: 1000 },
-  '’': { code: 0x92, w: 222, wb: 278 },
-  '·': { code: 0xb7, w: 278, wb: 278 },
-  '›': { code: 0x9b, w: 333, wb: 333 },
-  '‘': { code: 0x91, w: 222, wb: 278 },
-  '©': { code: 0xa9, w: 737, wb: 737 },
+// The same for the rest of the fonts' WinAnsi set, codes 128 to 255: accents, curly quotes, fractions
+// and signs. Codes 160 to 255 are the character's own number; these are the ones at 128 to 159.
+const WIN_128 = '€\0‚ƒ„…†‡ˆ‰Š‹Œ\0Ž\0\0‘’“”•–—˜™š›œ\0žŸ'
+const HELV_128 = [
+  556, 350, 222, 556, 333, 1000, 556, 556, 333, 1000, 667, 333, 1000, 350, 611, 350, 350, 222, 222, 333, 333, 350, 556, 1000, 333, 1000, 500, 333,
+  944, 350, 500, 667, 278, 333, 556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 556, 537, 278, 333,
+  333, 365, 556, 834, 834, 834, 611, 667, 667, 667, 667, 667, 667, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778,
+  778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278, 278, 278, 278, 556, 556, 556,
+  556, 556, 556, 556, 584, 611, 556, 556, 556, 556, 500, 556, 500,
+]
+const HELV_BOLD_128 = [
+  556, 350, 278, 556, 500, 1000, 556, 556, 333, 1000, 667, 333, 1000, 350, 611, 350, 350, 278, 278, 500, 500, 350, 556, 1000, 333, 1000, 556, 333,
+  944, 350, 500, 667, 278, 333, 556, 556, 556, 556, 280, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 611, 556, 278, 333,
+  333, 365, 556, 834, 834, 834, 611, 722, 722, 722, 722, 722, 722, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778,
+  778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 556, 556, 556, 556, 556, 278, 278, 278, 278, 611, 611, 611,
+  611, 611, 611, 611, 584, 611, 611, 611, 611, 611, 556, 611, 556,
+]
+
+// Characters the fonts don't have, as the nearest they do.
+const NEAREST: Record<string, string> = {
+  '−': '-', '‐': '-', '‑': '-', '‒': '–', '―': '—',
+  '≤': '<=', '≥': '>=', '≈': '~', '→': '->', '←': '<-',
+  '′': "'", '″': '"', 'ʼ': '’', '‛': '‘', '‟': '“', '⁄': '/', '∕': '/',
+  'Ł': 'L', 'ł': 'l', 'Đ': 'D', 'đ': 'd', 'ı': 'i', 'Ħ': 'H', 'ħ': 'h', 'ẞ': 'SS',
+  '⌀': 'Ø', '∅': 'Ø', '●': '•', '▪': '•', '■': '•', '◦': '•', '∙': '·', '⋅': '·',
+}
+
+/** A character's WinAnsi code, or 0 when the fonts don't have it. */
+function winCode(ch: string): number {
+  const c = ch.codePointAt(0)!
+  if ((c >= 32 && c <= 126) || (c >= 160 && c <= 255)) return c
+  const i = c > 255 ? WIN_128.indexOf(ch) : -1
+  return i < 0 ? 0 : 128 + i
+}
+
+/**
+ * Text as the page's fonts can write it, in WinAnsi codes. A character they don't have is written
+ * as its nearest (⅓ as 1/3, ő as o); one with no Latin near it (a Greek or Chinese letter, an
+ * emoji) can't be written and stays a "?".
+ */
+function winAnsi(s: string): number[] {
+  const out: number[] = []
+  const put = (t: string): boolean => {
+    const codes = [...t].map(winCode)
+    if (codes.some(c => !c)) return false
+    out.push(...codes)
+    return true
+  }
+  for (const ch of s.normalize('NFC')) {
+    if (put(ch)) continue
+    // Marks on their own, joiners and emoji variants show nothing by themselves.
+    if (/[\p{Mn}\p{Cf}]/u.test(ch)) continue
+    if (/\s/.test(ch)) out.push(32)
+    else if (NEAREST[ch]) put(NEAREST[ch])
+    else {
+      // The letter without its marks, a ligature as its letters, a fraction as its figures (2⅓ as 2 1/3).
+      const near = ch.normalize('NFKD').replace(/\p{Mn}/gu, '').replace(/⁄/g, '/')
+      const last = out[out.length - 1]
+      if (!put(near.includes('/') && last >= 48 && last <= 57 ? ` ${near}` : near)) out.push(63)
+    }
+  }
+  return out
 }
 
 export type Font = 'regular' | 'bold'
 
 export function textWidth(s: string, size: number, font: Font = 'regular'): number {
-  const table = font === 'bold' ? HELV_BOLD : HELV
+  const [low, high] = font === 'bold' ? [HELV_BOLD, HELV_BOLD_128] : [HELV, HELV_128]
   let w = 0
-  for (const ch of s) {
-    const c = ch.charCodeAt(0)
-    if (c >= 32 && c <= 126) w += table[c - 32]
-    else if (EXTRA[ch]) w += font === 'bold' ? EXTRA[ch].wb : EXTRA[ch].w
-    else w += 556
-  }
+  for (const c of winAnsi(s)) w += c < 128 ? low[c - 32] : high[c - 128]
   return (w / 1000) * size
 }
 
@@ -69,14 +112,20 @@ const n = (v: number) => {
 
 function encodeText(s: string): string {
   let out = ''
-  for (const ch of s) {
-    const c = ch.charCodeAt(0)
+  for (const c of winAnsi(s)) {
+    const ch = String.fromCharCode(c)
     if (ch === '(' || ch === ')' || ch === '\\') out += `\\${ch}`
-    else if (c >= 32 && c <= 126) out += ch
-    else if (EXTRA[ch]) out += `\\${EXTRA[ch].code.toString(8).padStart(3, '0')}`
-    else out += '?'
+    else out += c < 128 ? ch : `\\${c.toString(8)}`
   }
   return out
+}
+
+/** The document's title, for the viewer's window: any character at all, in UTF-16 when it isn't plain ASCII. */
+function encodeTitle(s: string): string {
+  if (/^[\x20-\x7e]*$/.test(s)) return `(${encodeText(s)})`
+  let hex = 'FEFF'
+  for (let i = 0; i < s.length; i++) hex += s.charCodeAt(i).toString(16).padStart(4, '0')
+  return `<${hex.toUpperCase()}>`
 }
 
 export type RGB = [number, number, number]
@@ -109,6 +158,8 @@ export interface TextOptions {
   color?: RGB
   /** Vertical placement of `y`: the baseline, or the middle of capital letters. */
   baseline?: 'alphabetic' | 'middle'
+  /** A patch of this colour under the words, so lines they cross don't strike them through. */
+  back?: RGB
 }
 
 export class PdfPage {
@@ -228,6 +279,11 @@ export class PdfPage {
     const sn = Math.sin(a)
     const tx = x + dx * c - dy * sn
     const ty = y + dx * sn + dy * c
+    if (o.back && w > 0) {
+      const at = (u: number, v: number): [number, number] => [tx + u * c - v * sn, ty + u * sn + v * c]
+      const [m, low, high] = [size * 0.15, -size * 0.24, size * 0.84]
+      this.save().fill(o.back).shape([[at(-m, low), at(w + m, low), at(w + m, high), at(-m, high)]], 'fill').restore()
+    }
     this.ops.push(
       'q',
       'BT',
@@ -289,7 +345,7 @@ export class PdfDocument {
     // not tagged: drawings are pictures, and the text sheets have no structure tree yet.
     objects[catalog - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R /Lang (en-AU) /ViewerPreferences << /DisplayDocTitle true >> >>`
     objects[pagesId - 1] = `<< /Type /Pages /Kids [${kids.map(k => `${k} 0 R`).join(' ')}] /Count ${kids.length} >>`
-    const info = add(`<< /Title (${encodeText(this.title)}) /Producer (Contour and Gable) >>`)
+    const info = add(`<< /Title ${encodeTitle(this.title)} /Producer (Contour and Gable) >>`)
 
     const enc = new TextEncoder()
     let body = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n'
