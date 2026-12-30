@@ -1,16 +1,16 @@
 // The review sheet, the layer review, the Undo toast and the one file picker, mounted once by the
 // app in both layouts (and over the start screen and the Projects home).
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { enterSubmits } from '../nav/enterSubmits'
 import { useModal } from '../nav/useModal'
-import { useRouter } from '../nav/router'
 import type { ProjectThumbnail } from '../projects/types'
 import { importPlanFrom, openFile } from './flows'
 import { LayersSheet } from './LayersSheet'
 import { OtherTabSheet } from '../projects/OtherTab'
-import { chooseInReview, dismissToast, pickedFor, registerPicked, registerPicker, toastSpot, undoToast, useSafety, type PickMode, type Toast } from './store'
+import { chooseInReview, dismissToast, pickedFor, registerPicked, registerPicker, undoToast, useSafety, type PickMode, type Toast } from './store'
 import { sayFileError } from './surveyor'
+import { useToastSpot } from './useToastSpot'
 
 /** A north-up drawing of the block with the house on it. */
 function BlockThumb({ t, label }: { t: ProjectThumbnail | null | undefined; label?: string }) {
@@ -120,38 +120,6 @@ function ReviewSheet() {
       </div>
     </div>
   )
-}
-
-/**
- * Where a message goes on a computer's layout, as its style: over the plan beside the open panel
- * (./store.ts toastSpot), and above the hint at its foot (--toast-foot, read by safety.css and shell.css).
- */
-export function useToastSpot(): CSSProperties | undefined {
-  const [spot, setSpot] = useState<{ left: number; maxWidth: number; foot: number } | null>(null)
-  // Again when the place changes: a panel opens or closes with it.
-  const route = useRouter(s => s.route)
-  useLayoutEffect(() => {
-    const place = () => {
-      const main = document.querySelector<HTMLElement>('.app-shell:not(.phone) .shell-main')
-      if (!main) return setSpot(null)
-      const css = getComputedStyle(main)
-      const px = (name: string) => parseFloat(css.getPropertyValue(name)) || 0
-      const at = toastSpot(main.getBoundingClientRect(), px('--free-left'), px('--free-right'))
-      const hint = main.querySelector('.readout')?.getBoundingClientRect()
-      setSpot(at && { ...at, foot: hint?.height ? Math.round(window.innerHeight - hint.top) + 8 : 0 })
-    }
-    place()
-    // And once the new place has drawn, its canvas a moment after.
-    const frame = requestAnimationFrame(place)
-    const later = setTimeout(place, 600)
-    window.addEventListener('resize', place)
-    return () => {
-      cancelAnimationFrame(frame)
-      clearTimeout(later)
-      window.removeEventListener('resize', place)
-    }
-  }, [route])
-  return useMemo(() => (spot ? ({ left: spot.left, maxWidth: spot.maxWidth, '--toast-foot': `${spot.foot}px` } as CSSProperties) : undefined), [spot])
 }
 
 function UndoToast() {
