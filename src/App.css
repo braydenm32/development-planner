@@ -801,11 +801,6 @@ button kbd {
   margin-top: 10px;
 }
 
-/* Beside the main button or a box, level with it: only a row of its own keeps the space above. */
-:is(.row, .fh-nav):has(> :is(button:not(.secondary, .link), input)) > button.secondary {
-  margin-top: 0;
-}
-
 button.secondary:disabled {
   opacity: 0.45;
   cursor: default;

@@ -113,14 +113,6 @@
   margin-top: 8px;
 }
 
-/* "Add dining table for 6, with chairs to Kitchen and dining": as many lines as the names take. */
-.app-shell .add-by-typing .row button.secondary {
-  height: auto;
-  min-height: 34px;
-  padding-block: 6px;
-  white-space: normal;
-}
-
 /* The 3D view's bar has Zoom and Turn as well: in a narrower window its other buttons are their
    icons alone (each still named, and titled on hover), so the level read-out beside it keeps its room. */
 @media (max-width: 1180px) {

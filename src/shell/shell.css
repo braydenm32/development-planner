@@ -1715,11 +1715,6 @@ button.chip:hover .chip-label {
   background: var(--overlay);
 }
 
-/* The phone's View button and its sheet: one thing to tap outside of, laid out as if it weren't there. */
-.canvas-controls > .view-menu {
-  display: contents;
-}
-
 .canvas-controls button {
   display: inline-flex;
   align-items: center;
