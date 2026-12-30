@@ -3,7 +3,7 @@
 // faced; drag the spot to move it; press anywhere else to face that way. From the keyboard, the
 // arrows move the spot (up is north) and Q and E turn. Each drag or key press is one undo step.
 
-import { useMemo, useRef, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { centroidOf, type Vec2 } from '../lib/geom'
 import { sortedLevels, toSite, type Plan } from '../plan/model'
 import { wrap360, type PhotoView } from './model'
@@ -17,6 +17,8 @@ interface Props {
   plan: Plan | null
   /** Setting the spot for the first time: bigger, and a press always puts the spot there. */
   placing: boolean
+  /** Placing: a press (or a key) has begun, or ended; the plan stays until it ends, so the drag can give the direction. */
+  onHold?: (on: boolean) => void
   width: number
   height: number
 }
@@ -24,7 +26,7 @@ interface Props {
 const PAD = 14
 const SPOT_HIT = 16
 
-export function InsetPlan({ photo, boundary, origin, plan, placing, width, height }: Props) {
+export function InsetPlan({ photo, boundary, origin, plan, placing, onHold, width, height }: Props) {
   const svg = useRef<SVGSVGElement>(null)
   const drag = useRef<{ mode: 'spot' | 'face' | 'place'; x: number; y: number; moved: boolean } | null>(null)
   const spot: Vec2 | null = photo.at ? [photo.at[0] - origin[0], photo.at[1] - origin[1]] : null
@@ -35,9 +37,10 @@ export function InsetPlan({ photo, boundary, origin, plan, placing, width, heigh
     return plan.walls.filter(w => w.kind !== 'internal' && w.level === ground).map(w => [toSite(w.a, plan.placement, origin), toSite(w.b, plan.placement, origin)] as [Vec2, Vec2])
   }, [plan, origin])
 
-  // Fit the block (and the spot, once set) with a margin; north up.
+  // Fit the block (and the spot, once placed) with a margin; north up.
+  const fitted = placing ? null : spot
   const map = useMemo(() => {
-    const pts = [...boundary, ...(spot ? [spot] : [])]
+    const pts = [...boundary, ...(fitted ? [fitted] : [])]
     const xs = pts.map(p => p[0])
     const ys = pts.map(p => p[1])
     const x0 = Math.min(...xs)
@@ -54,7 +57,7 @@ export function InsetPlan({ photo, boundary, origin, plan, placing, width, heigh
     }
     // The spot is left out of the key on purpose while it moves: the plan doesn't rescale under the finger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [boundary, width, height, !!spot])
+  }, [boundary, width, height, !!fitted])
 
   const local = (e: PointerEvent): Vec2 => {
     const r = svg.current!.getBoundingClientRect()
@@ -71,6 +74,7 @@ export function InsetPlan({ photo, boundary, origin, plan, placing, width, heigh
     if (near) drag.current = { mode: 'spot', x: e.clientX, y: e.clientY, moved: false }
     else if (placing || !spot) {
       drag.current = { mode: 'place', x: e.clientX, y: e.clientY, moved: false }
+      onHold?.(true)
       dragPhoto(photo.id, { at: grid(p), guessed: false })
     } else {
       drag.current = { mode: 'face', x: e.clientX, y: e.clientY, moved: false }
@@ -87,10 +91,17 @@ export function InsetPlan({ photo, boundary, origin, plan, placing, width, heigh
     // Placing: the press put the spot down, and the drag from it is the way faced.
     else if (photo.at) dragPhoto(photo.id, { heading: bearingTo([photo.at[0] - origin[0], photo.at[1] - origin[1]], p) })
   }
+  // Let go a moment later, so a finger's lift is still this plan's (onTouchEnd) and not a tap on what replaces it.
+  const letGo = () => {
+    endDrag()
+    if (onHold) setTimeout(() => onHold(false), 0)
+  }
   const onUp = () => {
     drag.current = null
-    endDrag()
+    letGo()
   }
+  // Going while pressed (Esc, Undo): what was dragged is still its own undo step.
+  useEffect(() => endDrag, [])
 
   const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
@@ -103,6 +114,7 @@ export function InsetPlan({ photo, boundary, origin, plan, placing, width, heigh
     } else if (k === 'q' || k === 'e') patch = { heading: wrap360(photo.heading + (k === 'q' ? -STEP_DEG : STEP_DEG)) }
     if (!patch) return
     e.preventDefault()
+    onHold?.(true)
     dragPhoto(photo.id, patch)
   }
 
@@ -141,9 +153,10 @@ export function InsetPlan({ photo, boundary, origin, plan, placing, width, heigh
       onPointerUp={onUp}
       onPointerCancel={onUp}
       onLostPointerCapture={onUp}
+      onTouchEnd={e => placing && e.preventDefault()}
       onKeyDown={onKey}
-      onKeyUp={endDrag}
-      onBlur={endDrag}
+      onKeyUp={letGo}
+      onBlur={letGo}
     >
       <rect x={0} y={0} width={width} height={height} className="pv-inset-bg" />
       <polygon points={ring} className="pv-inset-block" />
