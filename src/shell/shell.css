@@ -2432,7 +2432,7 @@ button.ov-verdict:hover {
   color: var(--muted);
 }
 
-/* Six areas across a 390 px phone: Earthworks and Approvals fit at 12 px. */
+/* The area names, at 12 px. */
 .app-shell.phone .bottom-bar .area-link span {
   font-size: 12px;
   letter-spacing: -0.01em;
