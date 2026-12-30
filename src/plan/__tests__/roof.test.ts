@@ -127,6 +127,22 @@ describe('roofs', () => {
     expect(g.area).toBeCloseTo(11 * 5 * Math.SQRT2, 6)
   })
 
+  describe('gable ends on a house with wings (roofs-interior-13)', () => {
+    const height = (pts: Vec2[]) => roofGeometry(roof(pts, 'gable')).height
+    /** The middle of each gable end, to say which they are. */
+    const at = (pts: Vec2[]) => defaultGables(pts).flatMap((g, i) => (g ? [pts[i].map((v, k) => (v + pts[(i + 1) % pts.length][k]) / 2)] : []))
+    const shapes: Record<string, { pts: Vec2[]; ends: number[][] }> = {
+      L: { pts: [[0, 0], [12, 0], [12, 6], [6, 6], [6, 12], [0, 12]], ends: [[12, 3], [3, 12]] },
+      T: { pts: [[0, 0], [16, 0], [16, 6], [11, 6], [11, 14], [5, 14], [5, 6], [0, 6]], ends: [[16, 3], [8, 14], [0, 3]] },
+      plus: { pts: [[5, 0], [11, 0], [11, 5], [16, 5], [16, 11], [11, 11], [11, 16], [5, 16], [5, 11], [0, 11], [0, 5], [5, 5]], ends: [[8, 0], [16, 8], [8, 16], [0, 8]] },
+    }
+    it.each(Object.keys(shapes))('puts one on the end of each wing of an %s, no higher than its hip roof', name => {
+      const { pts, ends } = shapes[name]
+      expect(at(pts)).toEqual(ends)
+      expect(height(pts)).toBeCloseTo(roofGeometry(roof(pts, 'hip')).height, 6)
+    })
+  })
+
   it('puts gable ends on the short ends of each wing', () => {
     expect(defaultGables(rect)).toEqual([false, true, false, true])
     // L: the ends of both wings
