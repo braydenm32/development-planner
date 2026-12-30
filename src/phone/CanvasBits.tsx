@@ -205,6 +205,17 @@ function HeightsChip({ exaggeration, reset, phone }: { exaggeration: number; res
 }
 
 /** Street view, From above and Rear; the camera swings to each. */
+/** A preset's name, whose second half goes where the bar is short of room (shell.css). */
+function PresetName({ label, long }: { label: string; long: string }) {
+  if (!long.startsWith(label) || long === label) return long
+  return (
+    <span>
+      {label}
+      <span className="preset-more">{long.slice(label.length)}</span>
+    </span>
+  )
+}
+
 export function PresetBar({ phone, presenting, setPresenting, show, extra }: PresetProps) {
   const active = useCamera(s => s.active)
   const go = useCamera(s => s.go)
@@ -224,7 +235,7 @@ export function PresetBar({ phone, presenting, setPresenting, show, extra }: Pre
         {PRESETS.map(p => (
           <button key={p.id} className={active === p.id ? 'on' : ''} aria-pressed={active === p.id} onClick={() => go(p.id)} title={p.long}>
             {!phone && p.id === 'street' && <Icon name="eye" size={15} />}
-            {phone ? p.label : p.long}
+            {phone ? p.label : <PresetName {...p} />}
           </button>
         ))}
       </div>

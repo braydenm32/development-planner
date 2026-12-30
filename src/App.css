@@ -285,6 +285,8 @@ button.secondary:hover {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  /* The drawing is bigger than its window: clipped, nothing can scroll it out of place. */
+  overflow: clip;
   /* The plan's paper: what shows past the drawing while it's moved as a picture (src/plan/glide.ts). */
   background: #fbfbf9;
 }

@@ -100,6 +100,7 @@ import { SetbackGuide } from './SetbackGuide'
 import { dormerAtClick, dormerFit, dormerMisfitText, dormerSides, placeDormer, useDormerPlace } from '../plan/dormers'
 import { ShadowPlanLayer, ShadowsKey } from '../sun/ShadowPlan'
 import { useSpotDrawn } from '../bestspot/drawn'
+import { useHintHeight } from '../shell/hintHeight'
 import { lazily } from '../shell/lazily'
 import { useTouchCanvas } from '../phone/device'
 import { forTouch } from '../phone/words'
@@ -3795,8 +3796,9 @@ function SnapMarker({ p, kind, faint = false }: { p: Vec2; kind: string; faint?:
 function ScaleBar({ k }: { k: number }) {
   const steps = [0.5, 1, 2, 5, 10, 20, 50]
   const m = steps.find(s => s * k >= 60) ?? 50
+  const ref = useHintHeight<HTMLDivElement>()
   return (
-    <div className="scalebar">
+    <div ref={ref} className="scalebar">
       <div style={{ width: m * k }} />
       <span>{m} m</span>
       <span className="scalebar-units">· lengths in mm</span>
