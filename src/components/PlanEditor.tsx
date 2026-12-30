@@ -469,6 +469,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const draftKey = `${tool === 'wall' ? `wall:${wallMode}:${wallFace}` : tool}|${level}`
   const [draftState, setDraft] = useState<Draft>(emptyDraft(draftKey))
   const draft = draftState.key === draftKey ? draftState : emptyDraft(draftKey)
+  // Leaving the tool or the level drops what was being drawn for good: coming back to the tool
+  // starts afresh, never from a corner left behind (journey-02).
+  if (draftState.key !== draftKey) setDraft(draft)
   const { chain, areaPts, typed, stairStart } = draft
   const updateDraft = (fn: (d: Draft) => Partial<Draft>) =>
     setDraft(prev => {
@@ -1116,7 +1119,59 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   }
   // Switching tool or level drops the run, and leaving the plan ends it: ask then.
   useEffect(() => askAfterChain, [draftKey])
+  /** The walls of a run drawn by a face so far, so each corner can meet the next wall. */
+  const faceRun = useRef<FaceRun>({ ids: [] })
+  /**
+   * The run of walls being drawn, wall by wall: the plan before and after each, and the run's
+   * corners once it was in (`at`: how many of them stand now). Undo and Redo part way through a
+   * run take the run's corners with its walls, so the next wall starts from a corner that is
+   * still there (draw-04).
+   */
+  const runSteps = useRef<{ at: number; steps: { before: Plan; after: Plan; chain: Vec2[]; face: FaceRun }[] }>({ at: 0, steps: [] })
+  const forgetRun = () => {
+    runSteps.current = { at: 0, steps: [] }
+  }
+  useEffect(() => forgetRun, [draftKey])
+  /** A corner of the run went down, from the plan as it was `before`: with its wall, or (one already there) without. */
+  const noteRunStep = (before: Plan, corners: Vec2[]) => {
+    const r = runSteps.current
+    const after = usePlan.getState().plan!
+    if (after === before) {
+      // No wall was added: the corner goes with the wall before it.
+      if (r.at > 0) r.steps[r.at - 1].chain = corners
+      return
+    }
+    r.steps = [...r.steps.slice(0, r.at), { before, after, chain: corners, face: faceRun.current }]
+    r.at = r.steps.length
+  }
+  /** The plan changed under a run: when Undo or Redo took it to before or after one of the run's walls, the run's corners follow. */
+  const followRun = useEffectEvent((now: Plan) => {
+    const r = runSteps.current
+    if (!r.at && !r.steps.length) return
+    if (r.at > 0 && now === r.steps[0].before) {
+      // Every wall of the run is undone: the run is over, with nothing to ask about.
+      forgetRun()
+      chainStart.current = null
+      faceRun.current = { ids: [] }
+      updateDraft(() => ({ chain: [], typed: '' }))
+      return
+    }
+    const i = r.steps.findIndex(s => s.after === now)
+    if (i < 0 || i + 1 === r.at) return
+    r.at = i + 1
+    faceRun.current = r.steps[i].face
+    const corners = r.steps[i].chain
+    updateDraft(() => ({ chain: corners, typed: '' }))
+  })
+  useEffect(
+    () =>
+      usePlan.subscribe((s, prev) => {
+        if (s.plan && s.plan !== prev.plan) followRun(s.plan)
+      }),
+    [],
+  )
   const finishChain = () => {
+    forgetRun()
     updateDraft(() => ({ chain: [], typed: '' }))
     askAfterChain()
   }
@@ -1132,8 +1187,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     return typedLengthEnd(a, toward, Math.hypot(p[0] - a[0], p[1] - a[1]), cursor?.kind === 'free')
   }
 
-  /** The walls of a run drawn by a face so far, so each corner can meet the next wall. */
-  const faceRun = useRef<FaceRun>({ ids: [] })
   /** Which side a wall drawn by a face goes from the face points so far: the run's turn, else the marker. */
   const faceSide = (pts: Vec2[]): Side => {
     // The house frame's side that looks right on screen (the plan is drawn with its y axis flipped).
@@ -1147,6 +1200,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const placeWallPoint = (p: Vec2) => {
     if (chain.length === 0) {
       faceRun.current = { ids: [] }
+      forgetRun()
       setChain([p])
       return
     }
@@ -1183,7 +1237,11 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     // Walls that close round a space make a room: its floor type, or a retaining wall, is asked
     // about when the run ends (finishChain).
     if (closes) finishChain()
-    else updateDraft(() => ({ chain: [...chain, end], typed: '' }))
+    else {
+      const corners = [...chain, end]
+      noteRunStep(now, corners)
+      updateDraft(() => ({ chain: corners, typed: '' }))
+    }
   }
 
   /**
@@ -1195,17 +1253,21 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     // While the wall just drawn asks for its earth side by a click, that click answers it and starts nothing.
     if (waitingForSide()) return
     if (chain.length === 0) {
+      forgetRun()
       setChain([p])
       return
     }
     const a = chain[chain.length - 1]
     if (Math.hypot(p[0] - a[0], p[1] - a[1]) < 0.05) return
+    const before = usePlan.getState().plan!
     const w = newRetainingWall(plan, level, a, p, retainingThickness, survey.origin, terrain.grid)
     if (chain.length < 2 || !extendRun(w, survey.origin, terrain.grid)) placeRetainingWall(w)
     // An end that stopped just short of another wall's end was joined to it: the run carries on from the corner.
     const made = usePlan.getState().plan?.walls.find(x => x.id === w.id)
     const at = made && Math.hypot(made.b[0] - p[0], made.b[1] - p[1]) < 0.6 ? made.b : p
-    updateDraft(() => ({ chain: [...chain, at], typed: '' }))
+    const corners = [...chain, at]
+    noteRunStep(before, corners)
+    updateDraft(() => ({ chain: corners, typed: '' }))
     notify(null)
   }
 

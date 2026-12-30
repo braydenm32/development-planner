@@ -86,6 +86,9 @@ export function useSketchLayer(a: SketchArgs) {
   const key = `${tool}|${level}|${mode}`
   const [draftState, setDraft] = useState<Draft>({ key, pts: [], id: null, typed: '' })
   const draft = draftState.key === key ? draftState : { key, pts: [], id: null, typed: '' }
+  // Leaving the tool, the level or the kind of line drops what was being drawn for good: coming
+  // back starts afresh, never from a point left behind (journey-02).
+  if (draftState.key !== key) setDraft(draft)
   const growing = draft.id ? items.find(s => s.id === draft.id) : undefined
   // The points of what's being drawn: the item in the plan (so Undo shortens it), or the clicks so far.
   const drawn: Vec2[] = growing ? growing.pts : draft.id ? [] : draft.pts

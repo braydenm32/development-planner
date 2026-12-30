@@ -80,6 +80,8 @@ export function useLandscapeLayer(a: LandArgs) {
   const key = `${tool}`
   const [draftState, setDraft] = useState<{ key: string; pts: Vec2[]; typed: string }>({ key, pts: [], typed: '' })
   const draft = draftState.key === key ? draftState : { key, pts: [], typed: '' }
+  // Leaving the tool drops what was being drawn for good: coming back starts afresh (journey-02).
+  if (draftState.key !== key) setDraft(draft)
   const dragRef = useRef<Drag | null>(null)
 
   const finish = () => setDraft({ key, pts: [], typed: '' })
