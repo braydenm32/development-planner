@@ -48,15 +48,18 @@ function buildFrame(ctx: BuildContext, t: FrameTakeoff): Component[] | null {
   const steel = ctx.rate === 'frame-steel'
   if (!steel && ctx.rate !== 'frame-timber') return null
   // Double brick picked in Materials: every outside wall is two skins of brick, with no frame, and
-  // the cladding carries its lintels.
+  // the cladding carries its lintels. The wall between split levels isn't an outside one, so nothing
+  // prices it as brick: it stays framed.
   const brick = ctx.choices.walls === 'double-brick'
+  const between = t.walls.between ?? 0
   const outside = brick ? 0 : t.walls.outside
-  const walls = outside + t.walls.inside
-  const { bands, beams } = brick ? { bands: [0, 0, 0], beams: { count: 0, length: 0 } } : t.lintels
+  const inside = brick ? t.walls.inside + between : t.walls.inside
+  const walls = outside + inside
+  const { bands, beams } = brick ? (t.lintels.between ?? { bands: [0, 0, 0], beams: { count: 0, length: 0 } }) : t.lintels
   const roof = t.roof.plan
   const band = (x: number) => `${x.toFixed(1)} m`
   const parts = [
-    part(ctx, steel ? P.steelWallFrames : P.wallFrames, walls, `${steel ? 'Steel' : 'Pine'} wall frames, supplied: ${m2(outside)} outside, ${m2(t.walls.inside)} inside`),
+    part(ctx, steel ? P.steelWallFrames : P.wallFrames, walls, `${steel ? 'Steel' : 'Pine'} wall frames, supplied: ${m2(outside)} outside, ${m2(inside)} inside${brick && between > 0 ? ' and between the levels' : ''}`),
     part(ctx, P.standing, walls),
     part(ctx, P.bracing, withWaste(walls, WASTE.bracing), `${P.bracing.label}${w(WASTE.bracing)}`),
     part(ctx, P.bracingFixing, walls),

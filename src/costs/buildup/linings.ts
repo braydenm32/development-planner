@@ -60,7 +60,9 @@ const m2 = (x: number) => `${Math.round(x)} m²`
 /** The board, after the masonry walls' inside face (rendered by the cladding trade) is taken off. */
 export function boardAreas(ctx: Pick<BuildContext, 'choices'>, t: LiningsTakeoff) {
   const masonry = masonryInsideFace(t.cladding, ctx.choices)
-  const outsideNet = t.cladding?.all.net ?? 0
+  // The wall between split levels is drawn as an outside one but isn't priced as brick, so it's lined.
+  const between = ctx.choices.walls === 'double-brick' ? (t.between ?? 0) : 0
+  const outsideNet = (t.cladding?.all.net ?? 0) + between
   const share = outsideNet > 0 ? Math.min(1, masonry / outsideNet) : 0
   const dry = t.dry.outside * (1 - share) + t.dry.inside + t.dry.ceiling
   const wet = t.wet.outside * (1 - share) + t.wet.inside + t.wet.ceiling
