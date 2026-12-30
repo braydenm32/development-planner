@@ -296,6 +296,7 @@ export function elevationDrawing(side: Side, input: DrawingInput): ElevationDraw
   }
   // Retaining walls (CE-03): each one's face as its panel works it out, from the lower ground to its
   // top, and the ground it holds back along it, so the drawing reads as Retaining walls does.
+  const stands = new Map<ElevationShape, { u: number; depth: number }>()
   for (const w of plan.walls.filter(isRetaining)) {
     const prof = retainingProfile(w, plan, survey.origin, finished)
     if (prof.samples.length < 2) continue
@@ -308,7 +309,10 @@ export function elevationDrawing(side: Side, input: DrawingInput): ElevationDraw
     const top = prof.samples.map((x, i): Pt => [us[i], topAt(w, x)])
     const held = prof.samples.map((x, i): Pt => [us[i], Math.max(x.left, x.right)])
     const flat = prof.samples.slice(1).map((x, i) => upright(at(prof.samples[i].s), at(x.s), [low[i], low[i + 1], top[i + 1], top[i]]))
-    put({ kind: 'retaining', depth: D(at(prof.length / 2)), pts: [...low, ...[...top].reverse()], held }, flat)
+    const mid = at(prof.length / 2)
+    const shape: ElevationShape = { kind: 'retaining', depth: D(mid), pts: [...low, ...[...top].reverse()], held }
+    put(shape, flat)
+    stands.set(shape, { u: U(mid), depth: D(mid) - w.thickness / 2 })
   }
   // Far to near: by how far away each is on average, then by which is nearer where two overlap.
   const byDepth = [...shapes].sort((p, q) => q.depth - p.depth)
@@ -326,23 +330,26 @@ export function elevationDrawing(side: Side, input: DrawingInput): ElevationDraw
   // The ground along the house's face nearest us, carried on straight past its ends.
   const base = outlinesBy.find(o => o.length) ?? []
   const us = stations(u0 - GROUND_PAST, u1 + GROUND_PAST, 0.25)
-  const front = us.map(u => {
-    let best = Infinity
-    for (const ring of base)
-      for (let i = 0; i < ring.length; i++) {
-        const p = ring[i]
-        const q = ring[(i + 1) % ring.length]
-        const up = U(p)
-        const uq = U(q)
-        if (Math.abs(uq - up) < 1e-9 || u < Math.min(up, uq) - 1e-9 || u > Math.max(up, uq) + 1e-9) continue
-        const t = (u - up) / (uq - up)
-        best = Math.min(best, D(p) + (D(q) - D(p)) * t)
-      }
-    return best
-  })
-  const firstHit = front.findIndex(d => d < Infinity)
-  const lastHit = front.length - 1 - [...front].reverse().findIndex(d => d < Infinity)
-  const depths = front.map((d, i) => (d < Infinity ? d : firstHit < 0 ? 0 : i < firstHit ? front[firstHit] : front[lastHit]))
+  const faceDepths = (rings: Vec2[][]) => {
+    const front = us.map(u => {
+      let best = Infinity
+      for (const ring of rings)
+        for (let i = 0; i < ring.length; i++) {
+          const p = ring[i]
+          const q = ring[(i + 1) % ring.length]
+          const up = U(p)
+          const uq = U(q)
+          if (Math.abs(uq - up) < 1e-9 || u < Math.min(up, uq) - 1e-9 || u > Math.max(up, uq) + 1e-9) continue
+          const t = (u - up) / (uq - up)
+          best = Math.min(best, D(p) + (D(q) - D(p)) * t)
+        }
+      return best
+    })
+    const firstHit = front.findIndex(d => d < Infinity)
+    const lastHit = front.length - 1 - [...front].reverse().findIndex(d => d < Infinity)
+    return front.map((d, i) => (d < Infinity ? d : firstHit < 0 ? 0 : i < firstHit ? front[firstHit] : front[lastHit]))
+  }
+  const depths = faceDepths(base)
   const nat: Pt[][] = []
   const fin: Pt[][] = []
   let run: [Pt[], Pt[]] | null = null
@@ -370,9 +377,16 @@ export function elevationDrawing(side: Side, input: DrawingInput): ElevationDraw
   const marks: LevelMark[] = levels.flatMap((l, i) =>
     outlinesBy[i].length ? [{ rl: floorRL(plan, l.id), text: 'FFL', name: l.name, at: Math.min(...outlinesBy[i].flat().map(U)) }] : [],
   )
-  // Retaining walls past the ground drawn each side of the house are left off the drawing.
+  // A retaining wall behind the house's face nearest us, on any level, is left off: it would hang above
+  // the ground drawn, or show under the house. So are those past the ground drawn each side.
+  const faces = stands.size ? faceDepths(outlinesBy.flat()) : []
+  const behind = (r: ElevationShape) => {
+    const at = stands.get(r)!
+    const i = us.reduce((n, u, k) => (Math.abs(u - at.u) < Math.abs(us[n] - at.u) ? k : n), 0)
+    return any && at.depth > faces[i] + 0.05
+  }
   const inRange = (r: { pts: Pt[] }) => r.pts.some(p => p[0] >= u0 - GROUND_PAST && p[0] <= u1 + GROUND_PAST)
-  const shown = shapes.filter(s => s.kind !== 'retaining' || inRange(s)).map(s => (s.kind === 'retaining' ? clipRetaining(s, u0 - GROUND_PAST, u1 + GROUND_PAST) : s))
+  const shown = shapes.filter(s => s.kind !== 'retaining' || (inRange(s) && !behind(s))).map(s => (s.kind === 'retaining' ? clipRetaining(s, u0 - GROUND_PAST, u1 + GROUND_PAST) : s))
   shapes.length = 0
   shapes.push(...shown)
   const roofPts = shapes.flatMap(s => (s.kind === 'roof' ? s.tris.flat() : []))
