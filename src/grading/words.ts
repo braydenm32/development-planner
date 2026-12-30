@@ -49,6 +49,14 @@ export function useSuggestions(plan: Plan, survey: Survey, earth: Earth | null):
   return withAddHeights(all, earth).filter(s => s.rule !== 'implied')
 }
 
+/** The number each suggested or needed wall has on the plan's tags, by its key: the list shows the same one. */
+export function useSuggestionNumbers(plan: Plan, survey: Survey, earth: Earth | null): Map<string, number> {
+  const trees = useCheckTrees()
+  const settings = useSuggester()
+  const all = planWallSuggestions(plan, survey, earth, trees, settings)
+  return useMemo(() => new Map(all.map((s, i) => [s.key, i + 1])), [all])
+}
+
 /** How many walls Retaining walls suggests, without measuring what Add would make of each. */
 export function useSuggestedCount(plan: Plan, survey: Survey, earth: Earth | null): number {
   const trees = useCheckTrees()
