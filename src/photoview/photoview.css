@@ -73,7 +73,9 @@
   right: 62px;
   width: auto;
   max-width: none;
-  max-height: 44%;
+  /* What it stands clear of at the foot (PhotoLayer.tsx), never pushing its own top out of sight. */
+  bottom: var(--pv-foot, 64px);
+  max-height: min(44%, calc(100% - var(--pv-foot, 64px) - 8px));
   border-radius: 10px 10px 6px 6px;
 }
 

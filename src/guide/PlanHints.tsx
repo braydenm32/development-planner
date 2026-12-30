@@ -30,6 +30,9 @@ export function PlanHints({ plan, level, phone }: { plan: Plan; level: string; p
   // The first-house guide says the same thing in its own card; two cards would overlap.
   const guiding = useFirstHouse(s => s.open)
   if (id !== 'walls' || guiding) return null
+  // A phone's plan has no room for both the tip and the tool it talks about: with a tool in hand the tip
+  // would cover the ground to draw on and the tool's own card. It's back when the tool is put down.
+  if (phone && tool !== 'select') return null
   const tip = TIPS[id]
   const using = tool === tip.tool
   return (

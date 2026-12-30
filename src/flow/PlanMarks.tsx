@@ -2,6 +2,7 @@
 // wall's earth side.
 
 import type { Vec2 } from '../lib/geom'
+import { forTouch } from '../phone/words'
 import { wallDir, type Wall } from '../plan/model'
 
 /** A dark label beside the pointer, like the plan's own drawing tags. */
@@ -42,7 +43,7 @@ export function EarthSide({ wall: w, side, S, k, at, size }: { wall: Wall; side:
     <g className="flow-earth">
       <path className="flow-earth-band" d={`M${band.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L')}Z`} />
       <path className="flow-earth-arrow" d={`M${tail[0].toFixed(1)} ${tail[1].toFixed(1)}L${head[0].toFixed(1)} ${head[1].toFixed(1)}M${wing(6)}L${head[0].toFixed(1)} ${head[1].toFixed(1)}L${wing(-6)}`} />
-      <Tag x={at[0]} y={at[1]} size={size} lines={['Earth this side', 'Click to choose it']} />
+      <Tag x={at[0]} y={at[1]} size={size} lines={['Earth this side', forTouch('Click to choose it')]} />
     </g>
   )
 }

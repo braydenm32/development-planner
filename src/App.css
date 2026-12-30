@@ -803,8 +803,14 @@ button kbd {
   gap: 6px;
 }
 
+/* The space above a row of buttons is the row's, so a black one and a white one sit level in it. */
 .row button.secondary {
-  margin-top: 10px;
+  margin-top: 0;
+}
+
+.row:where(:has(> button.secondary)) {
+  padding-top: 10px;
+  row-gap: 16px;
 }
 
 button.secondary:disabled {

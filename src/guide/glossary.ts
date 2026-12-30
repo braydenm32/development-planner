@@ -82,8 +82,11 @@ const BY_ID = new Map(TERMS.map(t => [t.id, t]))
 
 export const termById = (id: string): Term | undefined => BY_ID.get(id)
 
+/** Its long name inside a line: "finished floor level", and a proper name as it is written. */
+const inLine = (long: string): string => (/^Australian\b/.test(long) ? long : long.toLowerCase())
+
 /** "FFL: finished floor level" or "Batter". */
-export const termTitle = (t: Term): string => (t.long ? `${t.short}: ${t.long.toLowerCase()}` : t.short)
+export const termTitle = (t: Term): string => (t.long ? `${t.short}: ${inLine(t.long)}` : t.short)
 
 /**
  * The first term a label mentions, and where: "Floor level (FFL)" finds FFL. Earlier in the

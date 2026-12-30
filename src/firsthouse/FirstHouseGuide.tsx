@@ -10,7 +10,9 @@ import { roofTheHouse } from '../plan/roofHouse'
 import { askBalance } from '../grading/balanceAsk'
 import { pickTool, selectOnPlan } from '../shell/useSite'
 import { useProjects } from '../projects/session'
-import { blankPlan, GUIDE_STEPS, stepDone, stepSays, type GuideStep } from './steps'
+import { blankPlan, GUIDE_STEPS, onPhone, stepDone, stepSays, type GuideStep } from './steps'
+import { usePhone } from '../phone/device'
+import { forTouch } from '../phone/words'
 import { StepClip } from './StepClip'
 import { closeGuide, guideKnown, loadGuide, openGuide, useFirstHouse } from './store'
 import { showStep } from './go'
@@ -76,6 +78,7 @@ export function FirstHouseGuide() {
   const project = opened?.id ?? null
   const plan = usePlan(s => s.plan)
   const planReady = !!plan
+  const phone = usePhone()
 
   // Each project keeps its own place; a new, empty one offers the guide once.
   useEffect(() => {
@@ -86,6 +89,7 @@ export function FirstHouseGuide() {
 
   if (!open || !plan) return null
   const step = GUIDE_STEPS[n]
+  const said = stepSays(step, opened?.survey?.sketch)
   const last = n === GUIDE_STEPS.length - 1
   return (
     <section className="float-card first-house" aria-label="Your first house, step by step">
@@ -112,7 +116,7 @@ export function FirstHouseGuide() {
         ))}
       </ol>
       <h3>{step.title}</h3>
-      <p className="small">{stepSays(step, opened?.survey?.sketch)}</p>
+      <p className="small">{forTouch(phone ? onPhone(said) : said)}</p>
       <StepAction step={step} />
       <StepClip key={step.id} id={step.id} title={step.title} />
       <footer>

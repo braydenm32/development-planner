@@ -23,9 +23,10 @@ const SLACK = 1.5
  * Which items show whole in the row's window. Where more is hidden at an end, its arrow
  * (`arrow` px wide, or one width for each end) takes that much of the window, so an item under
  * it hides too. Two never hide: the item at `keep` (the open tab: the bar always says where you
- * are), and one wider than the window that starts in it, which no scrolling could show whole.
+ * are), and one wider than the window that starts in it, which no scrolling could show whole
+ * (unless `listed`: the tabs' "+2 tabs" names every one hidden, so none need show cut).
  */
-export function overflowOf(items: Span[], scrollLeft: number, clientWidth: number, scrollWidth: number, arrow: number | { before: number; after: number }, keep = -1): Overflow {
+export function overflowOf(items: Span[], scrollLeft: number, clientWidth: number, scrollWidth: number, arrow: number | { before: number; after: number }, keep = -1, listed = false): Overflow {
   const arrows = typeof arrow === 'number' ? { before: arrow, after: arrow } : arrow
   const moreBefore = scrollLeft > 1
   const moreAfter = scrollLeft + clientWidth < scrollWidth - SLACK
@@ -36,7 +37,7 @@ export function overflowOf(items: Span[], scrollLeft: number, clientWidth: numbe
   let after = 0
   const cut = items.map((s, i) => {
     if (i === keep) return false
-    const tooWide = s.right - s.left > to - from
+    const tooWide = !listed && s.right - s.left > to - from
     const out = tooWide ? s.left < from - SLACK || s.left >= to : s.left < from - SLACK || s.right > to + SLACK
     if (out) {
       if ((s.left + s.right) / 2 < mid) before++
@@ -45,6 +46,17 @@ export function overflowOf(items: Span[], scrollLeft: number, clientWidth: numbe
     return out
   })
   return { cut, before, after }
+}
+
+/**
+ * Where the tabs start so the open one (`on`) shows in the `room` before "+2 tabs": at the first tab that
+ * leaves it whole, and never past the open tab itself. One wider than the room starts the row, its name
+ * ending in "…" (shell.css).
+ */
+export function startAt(items: Span[], on: number, room: number): number {
+  const end = items[on].right
+  if (end <= room) return 0
+  return (items.find((s, i) => i === on || end - s.left <= room) ?? items[on]).left
 }
 
 /**

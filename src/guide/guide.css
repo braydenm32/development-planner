@@ -448,6 +448,12 @@
   top: 112px;
 }
 
+/* It stops above the Key, and scrolls inside where the plan is short. */
+.app-shell.phone .plan-editor .plan-hint:not(.phone-empty) {
+  max-height: max(120px, calc(100% - 112px - var(--sheet-lift, 0px) - var(--section-strip-h, 0px) - 72px));
+  overflow-y: auto;
+}
+
 .app-shell.phone .plan-editor :is(.plan-hint-go, .plan-hint-link) {
   min-height: 40px;
 }

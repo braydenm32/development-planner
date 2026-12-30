@@ -21,6 +21,7 @@ import { useSiteFeatures } from '../site/store'
 import { useRouter } from '../nav/router'
 import { usePhone } from '../phone/device'
 import { LockedFor } from '../phone/lockedFor'
+import { forTouch } from '../phone/words'
 import { useProjects } from '../projects/session'
 import { QuestionTray } from './QuestionTray'
 import { SiteStreetPrompt } from '../start/StreetAsk'
@@ -105,7 +106,8 @@ export function usePlanFlow(a: PlanFlowArgs) {
   // The questions are about the house: they wait in Design, where it's drawn.
   const drawing = useRouter(s => s.route.kind === 'app' && s.route.area === 'design')
   // The street side is about the block: the Site area's plan asks it too, the first time it's opened.
-  const onSite = useRouter(s => s.route.kind === 'app' && s.route.area === 'site')
+  // The street question is answered on the plan: the Map covers it, and the Sun tab's card has its place.
+  const onSite = useRouter(s => s.route.kind === 'app' && s.route.area === 'site' && s.route.tab !== 'map' && s.route.tab !== 'sun')
   const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null)
   const [hover, setHover] = useState<{ world: Vec2; sx: number; sy: number } | null>(null)
   const timer = useRef(0)
@@ -224,7 +226,7 @@ export function usePlanFlow(a: PlanFlowArgs) {
     liveOver = (
       <g className="flow-pick">
         {c && <path className="flow-pick-line" d={path(c.pts.map(p => fromSite(p, plan.placement, survey.origin)))} />}
-        <Tag x={hover.sx} y={hover.sy} size={size} lines={c ? [`RL ${c.z.toFixed(2)}`, `Click to put ${name} here`, ...(plan.levels.length > 1 ? [floorMoveWords(plan, picking.level)] : [])] : ['Point at a contour line']} />
+        <Tag x={hover.sx} y={hover.sy} size={size} lines={c ? [`RL ${c.z.toFixed(2)}`, forTouch(`Click to put ${name} here`), ...(plan.levels.length > 1 ? [floorMoveWords(plan, picking.level)] : [])] : ['Point at a contour line']} />
       </g>
     )
   } else if (sideWall && hover) {

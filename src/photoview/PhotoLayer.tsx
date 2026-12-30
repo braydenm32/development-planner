@@ -2,7 +2,7 @@
 // see-through there), a shade over what lies outside the photo, the lining-up helper's marks, and
 // the panel: add a photo, say where it was taken, line it up, and choose what shows over it.
 
-import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { announce } from '../a11y/announce'
 import { CanvasFrame } from '../components/canvasFrame'
 import { Num, Select, TextField } from '../components/fields'
@@ -67,7 +67,12 @@ function Layer({ survey, plan, exag }: { survey: Survey; plan: Plan | null; exag
       setNarrow(isNarrow)
       const pr = p.getBoundingClientRect()
       usePhotoView.getState().set({
-        panel: isNarrow ? { l: 0, r: 0, t: 0, b: Math.max(0, box.bottom - pr.top) } : { l: 0, r: Math.max(0, box.right - pr.left) - (insets?.r ?? 0), t: 0, b: 0 },
+        panel: isNarrow
+          ? // A phone turned sideways has the panel down its left (src/phone/phone.css), upright along its foot.
+            pr.width < box.width * 0.6
+            ? { l: Math.max(0, pr.right - box.left), r: 0, t: 0, b: 0 }
+            : { l: 0, r: 0, t: 0, b: Math.max(0, box.bottom - pr.top) }
+          : { l: 0, r: Math.max(0, box.right - pr.left) - (insets?.r ?? 0), t: 0, b: 0 },
       })
     }
     measure()
@@ -108,7 +113,7 @@ function Layer({ survey, plan, exag }: { survey: Survey; plan: Plan | null; exag
         className="pv-panel"
         aria-label="View from a photo"
         // On a phone, above the sheet and the 2D|3D pill at the foot.
-        style={narrow ? { bottom: (insets?.b ?? 0) + 56 } : { right: 14 + (insets?.r ?? 0) }}
+        style={narrow ? ({ '--pv-foot': `${(insets?.b ?? 0) + 56}px` } as CSSProperties) : { right: 14 + (insets?.r ?? 0) }}
       >
         <Panel photo={photo} photos={photos} image={image} survey={survey} plan={plan} narrow={narrow} exag={exag} />
       </section>

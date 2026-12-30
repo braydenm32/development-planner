@@ -10,6 +10,7 @@ import { Icon, Logo } from '../nav/icons'
 import { AREAS, areaById, MORE } from '../nav/menu'
 import { PROJECTS, tabRoute, type AppRoute, type Route } from '../nav/route'
 import { linkTo, type Go } from './links'
+import { startAt } from './overflow'
 import { ScrollCue } from './ScrollCue'
 import { usePhone } from '../phone/device'
 
@@ -95,10 +96,9 @@ function Tabs({ route, go, bar, phone }: { route: AppRoute; go: Go; bar: RefObje
     const on = el?.querySelector<HTMLElement>('.tab.on')
     if (!el || !on) return
     const fit = () => {
-      const room = el.clientWidth - MORE_W
-      const end = on.offsetLeft + on.offsetWidth
-      const first = el.scrollWidth <= el.clientWidth + 1 || end <= room ? null : ([...el.children] as HTMLElement[]).find(k => end - k.offsetLeft <= room)
-      el.scrollTo({ left: first ? first.offsetLeft : 0 })
+      const kids = [...el.children] as HTMLElement[]
+      const items = kids.map(k => ({ left: k.offsetLeft, right: k.offsetLeft + k.offsetWidth }))
+      el.scrollTo({ left: el.scrollWidth <= el.clientWidth + 1 ? 0 : startAt(items, kids.indexOf(on), el.clientWidth - MORE_W) })
     }
     fit()
     if (!phone || typeof ResizeObserver === 'undefined') return
@@ -117,7 +117,7 @@ function Tabs({ route, go, bar, phone }: { route: AppRoute; go: Go; bar: RefObje
         const on = route.tab === t.id
         return (
           <a key={t.id} className={`tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} {...(area.id === 'share' && t.id === 'send' && comments ? toComments(route, go) : linkTo(tabRoute(route, area.id, t.id), go))}>
-            {t.label}
+            <span className="tab-name">{t.label}</span>
             {area.id === 'share' && t.id === 'send' && <CommentsBadge />}
           </a>
         )
