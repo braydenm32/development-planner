@@ -3,7 +3,7 @@
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { panBy, zoomAbout } from '../phone/gestures'
-import { coolGlide, GLIDE_LONGEST_REST_MS, GLIDE_WARM_MS, glideRest, glideSpent, glideTransform, glideWait, placeGlide, warmGlide } from '../plan/glide'
+import { coolGlide, GLIDE_APART_MS, GLIDE_WARM_MS, glideRest, glideSpent, glideTransform, glideWait, placeGlide, warmGlide } from '../plan/glide'
 import { wheelZoom } from '../plan/viewMemory'
 import type { View } from './types'
 import { wheelPan } from '../pointer/wheel'
@@ -42,7 +42,7 @@ export function useGlide({ svgRef, canvasRect, v, vRef, rho, rhoRef, size, setVi
   const wheel = useRef<{ x: number; y: number } | null>(null)
   /** When it last moved, and how far apart its moves come (ms): kept past a landing, which may only have come too soon. */
   const pace = useRef({ at: -Infinity, gap: 0 })
-  /** Drawings made part way through a move, its picture having run out: since when one is being drawn (0: none is), what the last took and when it showed. */
+  /** The plan drawn afresh for a pan or zoom: since when it is being drawn (0: it isn't), what the last time took and when it showed. */
   const redraw = useRef({ from: 0, cost: 0, shown: -Infinity })
 
   /** When the view last changed without a picture. */
@@ -68,6 +68,7 @@ export function useGlide({ svgRef, canvasRect, v, vRef, rho, rhoRef, size, setVi
     cancelAnimationFrame(glideFrame.current)
     const to = glide.current
     if (to) {
+      redraw.current.from = performance.now()
       landing.current = to
       setView(to)
     } else showGlide()
@@ -78,7 +79,7 @@ export function useGlide({ svgRef, canvasRect, v, vRef, rho, rhoRef, size, setVi
   /** Land once the wheel has been still a while: counted from the frame that shows its last move, and only when no more of it is waiting to be heard. */
   const landAtRest = () => {
     glideFrame.current = requestAnimationFrame(() => {
-      glideTimer.current = setTimeout(() => (glideFrame.current = requestAnimationFrame(() => landRef.current())), glideRest(pace.current.gap))
+      glideTimer.current = setTimeout(() => (glideFrame.current = requestAnimationFrame(() => landRef.current())), glideRest(pace.current.gap, redraw.current.cost))
     })
   }
   /** The picture has run out part way: draw the plan where it is now, unless that has just been done, and carry on from there. */
@@ -191,9 +192,12 @@ export function useGlide({ svgRef, canvasRect, v, vRef, rho, rhoRef, size, setVi
     /** A move of the wheel or trackpad: the view it goes to, from the one now. */
     const turn = (e: { clientX: number; clientY: number }, to: (now: View) => View) => {
       const at = performance.now()
-      const apart = at - pace.current.at
-      // Moves further apart than this are one at a time, each with its own drawing.
-      pace.current = { at, gap: apart < GLIDE_LONGEST_REST_MS ? Math.max(apart, pace.current.gap / 2) : 0 }
+      const was = pace.current.at
+      // Moves that waited for the plan to be drawn came no further apart than the hand made them.
+      const r = redraw.current
+      const [from, shown] = r.from ? [r.from, at] : [r.shown - r.cost, r.shown]
+      const apart = at - was - Math.max(0, shown - Math.max(from, was))
+      pace.current = { at, gap: apart < GLIDE_APART_MS ? Math.max(apart, pace.current.gap / 2) : 0 }
       wheel.current = { x: e.clientX, y: e.clientY }
       glideToRef.current(to(glide.current ?? vRef.current))
     }

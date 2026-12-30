@@ -101,6 +101,18 @@ describe('the plan moved by a wheel or trackpad', () => {
     expect(seen.drawings).toBe(2)
   })
 
+  it('isn’t drawn for each move on a computer that takes most of a second to draw it', async () => {
+    drawing = 900
+    const { seen, wait, send } = await open()
+    for (let i = 0; i < 20; i++) {
+      send('wheel', { deltaX: 6, deltaY: 3 })
+      wait(200)
+    }
+    expect(seen.drawings).toBe(1)
+    wait(2000)
+    expect(seen.drawings).toBe(2)
+  })
+
   it('spends no more than a quarter of a long pan drawing, once its picture runs out', async () => {
     drawing = 100
     const { svg, seen, wait, send } = await open()
