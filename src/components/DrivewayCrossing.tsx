@@ -308,6 +308,14 @@ function ProfileChart({ d, rows }: { d: DriveCrossing; rows: { id: string; statu
   const anchorAt = (x: number) => (x < PAD.l + 30 ? 'start' : x > W - PAD.r - 30 ? 'end' : 'middle')
   // Where the scrape is, kept inside the box (it can be out on the road past the gutter).
   const sx = scrape ? Math.min(Math.max(X(scrape.x), PAD.l + 4), W - PAD.r - 4) : 0
+  const sy = scrape ? Z(levelAtPts(pts, Math.min(scrape.x, x1))) : 0
+  // A grade right by the scrape's ring moves along past it.
+  const pastRing = (at: ReturnType<typeof labelAt>, label: string) => {
+    const wide = label.length * CHAR_W
+    const left = at.textAnchor === 'start' ? at.x : at.textAnchor === 'end' ? at.x - wide : at.x - wide / 2
+    if (!scrape || Math.abs(sy - (at.y - 4)) > 11 || left > sx + 8 || left + wide < sx - 8) return at
+    return at.x < sx ? { ...at, x: sx - 8, textAnchor: 'end' as const } : { ...at, x: sx + 8, textAnchor: 'start' as const }
+  }
   return (
     <figure className="drive-profile">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Long section of the drive: ${segs.map(s => `${gradeText(Math.abs(s.grade))} over ${(s.x1 - s.x0).toFixed(1)} m`).join(', ')}`}>
@@ -331,14 +339,14 @@ function ProfileChart({ d, rows }: { d: DriveCrossing; rows: { id: string; statu
           const label = tone(s) === 'council' ? null : gradeLabel(Math.abs(s.grade), X(s.x1) - X(s.x0))
           if (!label) return null
           return (
-            <text key={`t${i}`} {...labelAt([X(s.x0), Z(s.z0)], [X(s.x1), Z(s.z1)], label)} className={`grade ${tone(s)}`}>
+            <text key={`t${i}`} {...pastRing(labelAt([X(s.x0), Z(s.z0)], [X(s.x1), Z(s.z1)], label), label)} className={`grade ${tone(s)}`}>
               {label}
             </text>
           )
         })}
         {scrape && (
           <g className="scrape">
-            <circle cx={sx} cy={Z(levelAtPts(pts, Math.min(scrape.x, x1)))} r={4.5} />
+            <circle cx={sx} cy={sy} r={4.5} />
             <text x={sx} y={PAD.t - 10} textAnchor={sx > W * 0.66 ? 'end' : sx < W * 0.34 ? 'start' : 'middle'}>
               Scrapes {Math.round(-scrape.clearance * 1000)} mm
             </text>
