@@ -1,7 +1,7 @@
 // The marks over the plan: handles on what is picked, setbacks, retaining walls' heights, and what each
 // tool, check and overlay puts on top.
 
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { ChecksPlanLayer } from '../checks/ChecksPlanLayer'
 import { DrawingFlags } from '../components/DrawingFlags'
 import { DrivewayArrows } from '../components/DrivewayArrows'
@@ -47,7 +47,8 @@ function PickedPiece({ env }: { env: PlanEnv }) {
   )
 }
 
-export function MarkLayers({ env }: { env: PlanEnv }) {
+/** `carried`: how far the house is dragged from where the tools drew their marks on it (Carried.tsx); what they put on the block stays. */
+export function MarkLayers({ env, carried }: { env: PlanEnv; carried?: string }) {
   const { earth, group, level, movingEnd, newRetaining, onRetainingTab, plan, selection, survey, terrain, tool, viewOnly, wallChanged } = env.now
   const { roofs, selWall, setbacks, walls } = env.scene
   const { S, k, size } = env.screen
@@ -56,6 +57,8 @@ export function MarkLayers({ env }: { env: PlanEnv }) {
 
   // The roof a dormer is being placed on, by a click on one of its sides.
   const dormerPlacing = useDormerPlace(s => s.roof)
+
+  const onHouse = (marks: ReactNode) => (carried ? <g transform={carried}>{marks}</g> : marks)
 
   return (
     <>
@@ -129,12 +132,12 @@ export function MarkLayers({ env }: { env: PlanEnv }) {
       {selWall && movingEnd?.wall === selWall.id && <circle className="moving-end" cx={S(selWall[movingEnd.end])[0]} cy={S(selWall[movingEnd.end])[1]} r={12} />}
       {site.over}
       {flow.over}
-      {sections.over}
-      {strip.over}
+      {onHouse(sections.over)}
+      {onHouse(strip.over)}
       {brush.over}
-      {mn.over}
-      {tm.over}
-      {sk.over}
+      {onHouse(mn.over)}
+      {onHouse(tm.over)}
+      {onHouse(sk.over)}
       {ld.over}
       <DrawingFlags plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} />
       <ChecksPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />

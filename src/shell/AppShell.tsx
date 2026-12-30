@@ -31,12 +31,12 @@ import { navigate, useRouter } from '../nav/router'
 import { focusSoon } from '../nav/useModal'
 import { thingItems, type SearchItem } from '../nav/search'
 import { FEATURE_FOLDS, SHOWS_WHEN } from '../nav/searchWords'
-import { isRetaining, sortedLevels } from '../plan/model'
+import { isRetaining, sortedLevels, type Plan } from '../plan/model'
 import { useSettledPlan } from '../plan/settled'
 import { updateIfAsked } from '../speed/ask'
 import { spanDone, spanStart } from '../speed/readout'
 import { PausedChip } from '../speed/PausedChip'
-import { usePlan } from '../plan/store'
+import { useLivePlan, usePlan } from '../plan/store'
 import { useSiteStore } from '../site/store'
 import { keepLiveSetbacks } from '../checks/liveSetbacks'
 import { setbackNeeds } from '../checks/rules'
@@ -959,16 +959,20 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
               <Aside />
             </ErrorBoundary>
           )}
-          {inspector && loaded && selPeek && <SelectionPeek plan={loaded.plan} canDelete={!((phone && !editing) || reads)} onOpen={() => setFullFor(selection!.id)} />}
+          {inspector && loaded && selPeek && <Live>{plan => <SelectionPeek plan={plan ?? loaded.plan} canDelete={!((phone && !editing) || reads)} onOpen={() => setFullFor(selection!.id)} />}</Live>}
           {inspector && loaded && !selPeek && (
             <ErrorBoundary variant="float">
-              <Inspector
-                d={loaded}
-                readOnly={(phone && !editing) || reads}
-                wide={wideInspector}
-                // A phone in View says how to Edit first; in Edit, and on a computer, where the thing is changed.
-                elsewhere={reads && editing ? changedIn(selRetaining) : undefined}
-              />
+              <Live>
+                {plan => (
+                  <Inspector
+                    d={plan ? { ...loaded, plan } : loaded}
+                    readOnly={(phone && !editing) || reads}
+                    wide={wideInspector}
+                    // A phone in View says how to Edit first; in Edit, and on a computer, where the thing is changed.
+                    elsewhere={reads && editing ? changedIn(selRetaining) : undefined}
+                  />
+                )}
+              </Live>
             </ErrorBoundary>
           )}
           {steps && loaded && (
@@ -981,6 +985,11 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
       </main>
     </>
   )
+}
+
+/** A card of what is picked: it follows a drag as it goes, and the app round it doesn't. */
+function Live({ children }: { children: (plan: Plan | null) => ReactNode }) {
+  return children(useLivePlan())
 }
 
 /** Where a thing read in Review or Share is changed, and the way there with it still selected. */

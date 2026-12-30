@@ -63,10 +63,12 @@ function GroundUnder({ env }: { env: PlanEnv }) {
 
 export function PlanStatus({ env }: { env: PlanEnv }) {
   const {
-    area, areaDefault, groundTabs, guarded, houseLocked, notice, onPlaceTab, readsHouse, roofMode, sketchMode, surveyed, tabOpen, tool, touch,
+    area, areaDefault, groundTabs, guarded, houseLocked, onPlaceTab, readsHouse, roofMode, sketchMode, surveyed, tabOpen, tool, touch,
     viewOnly, wallMode,
   } = env.now
   const { brush, flow, ld, rectRoom, sections, site, sk } = env.tools
+  // Said as the house turns, at every move: only this line hears it.
+  const notice = usePlan(s => s.notice)
   return (
     <div className="readout plan-status">
       <GroundUnder env={env} />

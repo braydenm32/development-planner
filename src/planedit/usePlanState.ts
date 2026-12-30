@@ -1,7 +1,7 @@
 // What the plan editor goes by before anything is drawn: the plan and what is picked in it, the tool
 // and its settings, and where in the app the plan is, which says what may be done to it here.
 
-import { useContext, useEffect } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { CanvasFrame } from '../components/canvasFrame'
 import { useQuestionContext } from '../flow/questions'
 import type { Survey } from '../lib/survey'
@@ -52,6 +52,12 @@ export interface PlanEditorProps {
 
 export type PlanState = ReturnType<typeof usePlanState>
 
+/** The earthworks to draw: the newest, but while something is dragged the ones the plan was drawn with, so its drawing is left alone. */
+const heldWhileCarried = (kept: { earth: Earth | null }, earth: Earth | null) => {
+  if (!usePlan.getState().moving) kept.earth = earth
+  return kept.earth
+}
+
 export function usePlanState(props: PlanEditorProps) {
   const { survey, earth = null, viewKey = null, showSetbacks = false, earthworks = false, shared = false, surveyed = true } = props
   const plan = usePlan(s => s.plan)!
@@ -69,7 +75,8 @@ export function usePlanState(props: PlanEditorProps) {
   const stairDefaults = usePlan(s => s.stairDefaults)
   const areaDefault = usePlan(s => s.areaDefault)
   const furnitureDefaults = usePlan(s => s.furnitureDefaults)
-  const notice = usePlan(s => s.notice)
+  const [kept] = useState({ earth })
+  const groundDrawn = heldWhileCarried(kept, earth)
   const fitToken = usePlan(s => s.fitToken)
   const fitTarget = usePlan(s => s.fitTarget)
   const frame = useContext(CanvasFrame)
@@ -131,6 +138,7 @@ export function usePlanState(props: PlanEditorProps) {
     survey,
     terrain: props.terrain,
     earth,
+    groundDrawn,
     up: props.up,
     onUpChange: props.onUpChange,
     showGround: props.showGround,
@@ -153,7 +161,6 @@ export function usePlanState(props: PlanEditorProps) {
     stairDefaults,
     areaDefault,
     furnitureDefaults,
-    notice,
     fitToken,
     fitTarget,
     frame,

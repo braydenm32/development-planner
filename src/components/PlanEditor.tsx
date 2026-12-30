@@ -36,6 +36,7 @@ import { usePlanTools } from '../planedit/usePlanTools'
 import { useStackNote } from '../planedit/useStackNote'
 import { useViewport } from '../planedit/useViewport'
 import { useWallRun } from '../planedit/useWallRun'
+import { StillDrawing } from '../plan/settled'
 import { spanDone, spanStart } from '../speed/readout'
 
 export function PlanEditor(props: PlanEditorProps) {
@@ -54,6 +55,8 @@ export function PlanEditor(props: PlanEditorProps) {
   const run = useWallRun(now, draft)
   const tools = usePlanTools({ now, hand, scene, screen, handles, symbols, aim, run })
   const env: PlanEnv = { now, hand, draft, scene, screen, handles, symbols, aim, run, tools }
+  // The big drawing goes by the earthworks it was last drawn with while something is dragged (usePlanState.ts).
+  const drawnEnv: PlanEnv = now.earth === now.groundDrawn ? env : { ...env, now: { ...now, earth: now.groundDrawn } }
   const placing = planPlacing(env)
   const noteStack = useStackNote(now.selection)
   const drags = planDrags(env, placing)
@@ -110,11 +113,16 @@ export function PlanEditor(props: PlanEditorProps) {
             <line x1="0" y1="0" x2="0" y2="5" stroke="#8a7a62" strokeWidth="1.6" />
           </pattern>
         </defs>
-        <BlockLayers env={env} />
-        <HouseLayers env={env} />
-        <WordLayers env={env} />
-        <MarkLayers env={env} />
-        {habits.over}
+        {/* While something in the plan is dragged this drawing is left as it is: what moves is hidden here, once, and drawn on the sheet over it (Carried.tsx). */}
+        <StillDrawing.Provider value={true}>
+          <BlockLayers env={drawnEnv} />
+          <g data-lift="house">
+            <HouseLayers env={env} />
+            <WordLayers env={env} />
+            <MarkLayers env={drawnEnv} />
+            {habits.over}
+          </g>
+        </StillDrawing.Provider>
       </svg>
       {/*
         What follows the pointer (the wall being drawn, its length tag, guides, snap marks, the

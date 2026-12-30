@@ -143,7 +143,7 @@ function written(n: Element, root: Element): string {
  * times a second with every label where it was. While `busy` (a drag in progress, when every move
  * shifts a label) the pass waits for the drawing to stay as it is for a beat.
  */
-export function useLabelDeclutter(svg: RefObject<SVGSVGElement | null>, far: boolean, busy = false) {
+export function useLabelDeclutter(svg: RefObject<SVGElement | null>, far: boolean, busy = false) {
   const last = useRef('')
   // A font that comes in after the plan was drawn changes the labels' sizes; nothing else would sort them out again.
   useEffect(() => {
@@ -192,10 +192,10 @@ export function useLabelDeclutter(svg: RefObject<SVGSVGElement | null>, far: boo
 }
 
 /** Each plan's pass over its labels, as it was last drawn. */
-const passes = new WeakMap<SVGSVGElement, () => void>()
+const passes = new WeakMap<SVGElement, () => void>()
 
 /** Sort the labels out again after a piece of the plan has drawn itself, without the rest (src/planedit/MarkLayers.tsx). */
-export function sortLabels(svg: SVGSVGElement | null) {
+export function sortLabels(svg: SVGElement | null) {
   if (svg) passes.get(svg)?.()
 }
 

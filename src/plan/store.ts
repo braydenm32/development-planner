@@ -84,6 +84,12 @@ interface PlanStore {
   past: Plan[]
   future: Plan[]
   gestureStart: Plan | null
+  /**
+   * The plan as a drag on it has it so far, from the drag's first move until it is let go. `plan` stays as it
+   * was all that time, so nothing that draws the plan draws it again on each move; what follows the drag asks
+   * for this (useLivePlan).
+   */
+  moving: Plan | null
   activeLevel: string
   tool: Tool
   /** The first item picked. With `extra`, it's a group; every panel that wants one item reads this. */
@@ -119,7 +125,11 @@ interface PlanStore {
   /** Start a drag: changes until endGesture() become one undoable step. */
   beginGesture: () => void
   preview: (fn: (p: Plan) => Plan) => void
+  /** The same for a drag on the plan's drawing, whose changes are in `moving` until endGesture() puts them in the plan, once. */
+  carry: (fn: (p: Plan) => Plan) => void
   endGesture: () => void
+  /** Give a drag up: the plan is as it was when it began. */
+  dropGesture: () => void
   undo: () => void
   redo: () => void
   setTool: (t: Tool) => void
@@ -238,11 +248,15 @@ function onLevel(next: Plan, before: Plan | null, st: { activeLevel: string }): 
   return activeLevel === st.activeLevel ? {} : { activeLevel, selection: null, extra: [] }
 }
 
+/** The plan as the person sees it now: with a drag under way, as far as it has got. */
+const nowIn = (s: Pick<PlanStore, 'plan' | 'moving'>) => s.moving ?? s.plan
+
 export const usePlan = create<PlanStore>((setState, getState) => ({
   plan: null,
   past: [],
   future: [],
   gestureStart: null,
+  moving: null,
   activeLevel: 'level_ground',
   tool: 'select',
   selection: null,
@@ -268,6 +282,7 @@ export const usePlan = create<PlanStore>((setState, getState) => ({
       plan,
       past: [],
       future: [],
+      moving: null,
       selection: null,
       extra: [],
       // The lowest floor, the one on the ground, whatever order the file lists the levels in.
@@ -275,15 +290,16 @@ export const usePlan = create<PlanStore>((setState, getState) => ({
     }),
 
   commit: fn => {
-    const { plan, past } = getState()
+    const { past } = getState()
+    const plan = nowIn(getState())
     if (!plan) return
     const next = tidy(settleWalls(plan, fn(plan)), plan)
     if (next === plan) return
-    setState({ plan: next, past: [...past, plan].slice(-HISTORY), future: [], ...onLevel(next, plan, getState()) })
+    setState({ plan: next, moving: null, past: [...past, plan].slice(-HISTORY), future: [], ...onLevel(next, plan, getState()) })
     reportFixes()
   },
 
-  beginGesture: () => setState({ gestureStart: getState().plan }),
+  beginGesture: () => setState({ plan: nowIn(getState()), gestureStart: nowIn(getState()), moving: null }),
 
   preview: fn => {
     const { plan, gestureStart } = getState()
@@ -291,31 +307,47 @@ export const usePlan = create<PlanStore>((setState, getState) => ({
     setState({ plan: tidy(fn(plan), plan, gestureStart ?? plan) })
   },
 
+  carry: fn => {
+    const { gestureStart } = getState()
+    const now = nowIn(getState())
+    if (!now) return
+    const next = tidy(fn(now), now, gestureStart ?? now)
+    if (next !== now) setState({ moving: next })
+  },
+
+  dropGesture: () => {
+    const { plan, gestureStart } = getState()
+    setState({ plan: gestureStart ?? plan, gestureStart: null, moving: null })
+  },
+
   endGesture: () => {
-    const { plan, gestureStart, past } = getState()
+    const { gestureStart, past } = getState()
+    const plan = nowIn(getState())
     // A drag that ends where it began (or never moved anything) is no step.
     if (gestureStart && plan && !samePlan(gestureStart, plan)) {
       // A drag that closed walls round a space made a room of it, once it's let go; one that put a house wall on a retaining wall set its earth side.
-      setState({ plan: settleWalls(gestureStart, plan), past: [...past, gestureStart].slice(-HISTORY), future: [], gestureStart: null })
+      setState({ plan: settleWalls(gestureStart, plan), past: [...past, gestureStart].slice(-HISTORY), future: [], gestureStart: null, moving: null })
       reportFixes()
-    } else setState({ gestureStart: null, ...(gestureStart && plan ? { plan: gestureStart } : {}) })
+    } else setState({ gestureStart: null, moving: null, ...(gestureStart && plan ? { plan: gestureStart } : {}) })
   },
 
   undo: () => {
-    const { plan, past, future } = getState()
+    const { past, future } = getState()
+    const plan = nowIn(getState())
     if (!plan || past.length === 0) return
     const prev = past[past.length - 1]
     // The step can take away the level being drawn on (undoing "Add level above"): go to the nearest one left.
     const activeLevel = levelStillThere(prev, plan, getState().activeLevel)
     // The hint bar's line was about the step just undone ("it's a room now"): it goes with it.
-    setState({ plan: prev, past: past.slice(0, -1), future: [plan, ...future], activeLevel, notice: null, ...keepSelection(prev, { ...getState(), activeLevel }) })
+    setState({ plan: prev, moving: null, past: past.slice(0, -1), future: [plan, ...future], activeLevel, notice: null, ...keepSelection(prev, { ...getState(), activeLevel }) })
   },
 
   redo: () => {
-    const { plan, past, future } = getState()
+    const { past, future } = getState()
+    const plan = nowIn(getState())
     if (!plan || future.length === 0) return
     const activeLevel = levelStillThere(future[0], plan, getState().activeLevel)
-    setState({ plan: future[0], past: [...past, plan], future: future.slice(1), activeLevel, notice: null, ...keepSelection(future[0], { ...getState(), activeLevel }) })
+    setState({ plan: future[0], moving: null, past: [...past, plan], future: future.slice(1), activeLevel, notice: null, ...keepSelection(future[0], { ...getState(), activeLevel }) })
   },
 
   setTool: tool => {
@@ -332,7 +364,8 @@ export const usePlan = create<PlanStore>((setState, getState) => ({
     setState({ selection: next[0] ?? null, extra: next.slice(1) })
   },
   nudge: (key, fn) => {
-    const { plan, past } = getState()
+    const { past } = getState()
+    const plan = nowIn(getState())
     if (!plan) return
     const next = tidy(settleWalls(plan, fn(plan)), plan)
     if (next === plan) return
@@ -340,10 +373,10 @@ export const usePlan = create<PlanStore>((setState, getState) => ({
     const run = nudgeRun
     if (run && run.key === key && run.result === plan && past[past.length - 1] === run.base && now - run.at < NUDGE_RUN_MS) {
       // Still the same run of presses: it stays the one step already on the history.
-      setState({ plan: next, future: [] })
+      setState({ plan: next, moving: null, future: [] })
       nudgeRun = { ...run, result: next, at: now }
     } else {
-      setState({ plan: next, past: [...past, plan].slice(-HISTORY), future: [] })
+      setState({ plan: next, moving: null, past: [...past, plan].slice(-HISTORY), future: [] })
       nudgeRun = { key, base: plan, result: next, at: now }
     }
     reportFixes()
@@ -370,6 +403,12 @@ export const usePlan = create<PlanStore>((setState, getState) => ({
 }))
 
 // Saving lives in src/projects: each project's plan autosaves to that project (session.ts).
+
+/** The plan as a drag under way has it so far, and the plan the rest of the time: for what follows a drag as it goes. */
+export const useLivePlan = (): Plan | null => usePlan(nowIn)
+
+/** The same, outside React. */
+export const livePlanNow = (): Plan | null => nowIn(usePlan.getState())
 
 export function parsePlanFile(text: string): Plan {
   const p = JSON.parse(text) as Plan

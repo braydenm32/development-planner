@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../lib/geom'
 import { garageFloor } from '../../plan/__tests__/fixtures'
 import { snap, type SnapResult } from '../../plan/snap'
-import { usePlan } from '../../plan/store'
+import { livePlanNow, usePlan } from '../../plan/store'
 import { sketchGuides } from '../geometry'
 import { addSketch, newSketch, sketchOf } from '../ops'
 import { useSketchLayer, type SnapAt } from '../useSketchLayer'
@@ -18,8 +18,8 @@ const K = 30
 const S = (p: Vec2): Vec2 => [400 + p[0] * K, 400 - p[1] * K]
 
 /**
- * The layer as PlanEditor sets it up with Select out: snapping to the whole sketch as last drawn
- * (PlanEditor draws again on every move), 10 px about.
+ * The layer as PlanEditor sets it up with Select out: snapping to the whole sketch as it was when the drag began
+ * (PlanEditor isn't drawn again until it's let go), 10 px about.
  */
 function layer() {
   const plan = usePlan.getState().plan!
@@ -43,7 +43,7 @@ function withItem(kind: 'line' | 'measure', pts: Vec2[]) {
   return item
 }
 
-const at = (id: string, i: number) => sketchOf(usePlan.getState().plan!).find(s => s.id === id)!.pts[i]
+const at = (id: string, i: number) => sketchOf(livePlanNow()!).find(s => s.id === id)!.pts[i]
 
 beforeEach(() => usePlan.getState().load(null))
 

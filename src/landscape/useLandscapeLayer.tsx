@@ -9,7 +9,7 @@ import { closestOnSegment, pathLength, pointInPolygon, type Vec2 } from '../lib/
 import type { Survey } from '../lib/survey'
 import { fromSite, toSite, type Plan } from '../plan/model'
 import type { SnapResult } from '../plan/snap'
-import { usePlan, type Tool } from '../plan/store'
+import { livePlanNow, usePlan, type Tool } from '../plan/store'
 import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
 import { gradeWords, landFacts, LANDING, stepsOutline, type Ground, type LandFacts } from './calc'
 import { addLand, isLandTool, landId, landOf, moveLand, type LandPiece, type LandTool } from './model'
@@ -63,6 +63,15 @@ function landTag(f: LandFacts): string {
 
 type Drag = { id: string; index: number } | { id: string; from: LandPiece; start: Vec2 }
 
+/** The same answer for the same thing asked about, worked out the first time. */
+function keptFor<T extends object, R>(work: (of: T) => R): (of: T) => R {
+  const kept = new WeakMap<T, R>()
+  return of => {
+    if (!kept.has(of)) kept.set(of, work(of))
+    return kept.get(of)!
+  }
+}
+
 export function useLandscapeLayer(a: LandArgs) {
   const { plan, survey, ground, tool, S, k, snapAt, cursor, viewOnly, tag } = a
   const pl = plan.placement
@@ -74,7 +83,12 @@ export function useLandscapeLayer(a: LandArgs) {
     return [s[0] + o[0], s[1] + o[1]]
   }
   const pieces = landOf(plan)
-  const facts = useMemo(() => pieces.map(p => landFacts(p, ground, survey.boundary.map(b => [b[0] + o[0], b[1] + o[1]] as Vec2))), [pieces, ground, survey.boundary, o])
+  /** What a piece says of itself on the ground: worked out once for each, and again only for one that changes. */
+  const factOf = useMemo(() => {
+    const boundary = survey.boundary.map(b => [b[0] + o[0], b[1] + o[1]] as Vec2)
+    return keptFor((p: LandPiece): LandFacts => landFacts(p, ground, boundary))
+  }, [ground, survey.boundary, o])
+  const facts = useMemo(() => pieces.map(factOf), [pieces, factOf])
   const selection = usePlan(s => s.selection)
   const extra = usePlan(s => s.extra)
   const defaults = useLandDefaults()
@@ -227,9 +241,9 @@ export function useLandscapeLayer(a: LandArgs) {
     const d = dragRef.current
     if (!d) return null
     const st = usePlan.getState()
-    const set = (fn: (p: LandPiece) => LandPiece) => st.preview(pl => ({ ...pl, landscape: landOf(pl).map(x => (x.id === d.id ? fn(x) : x)) }))
+    const set = (fn: (p: LandPiece) => LandPiece) => st.carry(pl => ({ ...pl, landscape: landOf(pl).map(x => (x.id === d.id ? fn(x) : x)) }))
     if ('index' in d) {
-      const piece = pieces.find(x => x.id === d.id)
+      const piece = landOf(livePlanNow() ?? plan).find(x => x.id === d.id)
       if (!piece) return null
       const s = snapAt(world, { points: piece.pts.filter((_, i) => i !== d.index).map(toPlan), free })
       const at = toAbs(s.p)
@@ -313,7 +327,7 @@ export function useLandscapeLayer(a: LandArgs) {
     )
   }
 
-  const labels = facts.map(f => {
+  const label = (f: LandFacts) => {
     const pts = f.piece.pts.map(toPlan)
     const mid = f.kind === 'bed' ? centre(pts) : midway(pts)
     const [x, y] = S(mid)
@@ -322,9 +336,7 @@ export function useLandscapeLayer(a: LandArgs) {
         {landTag(f)}
       </text>
     )
-  })
-
-  const under: ReactNode = facts.length ? <g className="land-layer">{facts.filter(f => f.kind === 'bed' || f.kind === 'path').map(mark)}</g> : null
+  }
 
   const preview = (at: SnapResult | null) => {
     if (!active) return null
@@ -363,13 +375,22 @@ export function useLandscapeLayer(a: LandArgs) {
     )
   }
 
-  const over: ReactNode = (
-    <g className="land-over">
-      {facts.filter(f => f.kind === 'steps' || f.kind === 'fence').map(mark)}
-      {k > 6 && labels}
-      {single && handlesShow && single.pts.map((p, i) => <circle key={i} className="handle land-handle" cx={S(toPlan(p))[0]} cy={S(toPlan(p))[1]} r={5} />)}
-    </g>
-  )
+  /** These pieces as they are drawn, under the walls and over them: the plan's own, or as a drag has them so far. */
+  const draw = (pieces: LandPiece[]): { under: ReactNode; over: ReactNode } => {
+    const facts = pieces.map(factOf)
+    const picked = handlesShow ? pieces.find(p => p.id === single?.id) : undefined
+    return {
+      under: facts.length ? <g className="land-layer">{facts.filter(f => f.kind === 'bed' || f.kind === 'path').map(mark)}</g> : null,
+      over: (
+        <g className="land-over">
+          {facts.filter(f => f.kind === 'steps' || f.kind === 'fence').map(mark)}
+          {k > 6 && facts.map(label)}
+          {picked?.pts.map((p, i) => <circle key={i} className="handle land-handle" cx={S(toPlan(p))[0]} cy={S(toPlan(p))[1]} r={5} />)}
+        </g>
+      ),
+    }
+  }
+  const { under, over } = draw(pieces)
   // What's being drawn follows the pointer: it goes on the plan's top sheet, not in the plan.
   const live: ReactNode = (
     <Following value={cursor}>
@@ -392,6 +413,7 @@ export function useLandscapeLayer(a: LandArgs) {
     onHandle: (sx: number, sy: number) => handleAt(sx, sy) >= 0,
     drag,
     release,
+    draw,
     under,
     over,
     live,

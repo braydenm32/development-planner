@@ -25,7 +25,7 @@ export type Placing = ReturnType<typeof planPlacing>
 
 export function planPlacing(env: PlanEnv) {
   const {
-    areaDefault, byFace, furnitureDefaults, group, level, notice, openingDefaults, plan, retainingThickness, roofMode, selection, stairDefaults, survey, terrain, tool, touch,
+    areaDefault, byFace, furnitureDefaults, group, level, openingDefaults, plan, retainingThickness, roofMode, selection, stairDefaults, survey, terrain, tool, touch,
     viewOnly, wallStyle,
   } = env.now
   const { floorNext, shift } = env.hand
@@ -142,7 +142,7 @@ export function planPlacing(env: PlanEnv) {
   /** A click on the plan at a point (or the press and the release of a drag that draws), with snapping held off or not. */
   const clickAt = (world: Vec2, free: boolean, shiftKey: boolean) => {
     shift.current = shiftKey
-    if (isDragHint(notice)) notify(null)
+    if (isDragHint(usePlan.getState().notice)) notify(null)
     if (flow.click(world)) return
     if (sections.click(world, free, shiftKey)) return
     if (brush.click(world)) return

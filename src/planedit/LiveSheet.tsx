@@ -9,15 +9,17 @@ import { CostsPlanLayer } from '../costs/PlanHighlight'
 import { pathLength, type Vec2 } from '../lib/geom'
 import { furnitureName, normDeg } from '../plan/furniture'
 import { cornerOffsets } from '../plan/groundOverlay'
-import { areaKind, areaTopRL, type Opening, type Stair, type Wall } from '../plan/model'
+import { areaKind, areaTopRL, type Opening, type Plan, type Stair, type Wall } from '../plan/model'
 import { MIN_OPENING, wallClear } from '../plan/openingFit'
 import { newStair } from '../plan/ops'
 import { stairLayout } from '../plan/stairs'
-import { isOpeningTool } from '../plan/store'
+import { isOpeningTool, usePlan } from '../plan/store'
 import { faceWord, FLIP_KEY } from '../plan/wallFace'
+import { Carried } from './Carried'
 import { SnapMarker } from './SnapMarker'
 import { near } from './corners'
 import type { PlanEnv } from './env'
+import { useCarriedEnv } from './useCarriedEnv'
 import { openingGapDims } from '../pointer/openingGaps'
 import { typedLabel } from '../pointer/typedEntry'
 import { mm } from '../shell/format'
@@ -26,6 +28,26 @@ import { useStreetAsk } from '../start/streetQuestion'
 import { useWallFocus } from '../plan/wallFocus'
 
 export function LiveSheet({ env }: { env: PlanEnv }) {
+  const moving = usePlan(s => s.moving)
+  return (
+    <svg className={`plan-over tool-${env.now.tool}`} aria-hidden="true" focusable="false">
+      {moving ? <Dragging env={env} moving={moving} /> : <Following env={env} />}
+    </svg>
+  )
+}
+
+/** While something in the plan is dragged: what moves, and the marks that follow it. */
+function Dragging({ env, moving }: { env: PlanEnv; moving: Plan }) {
+  const live = useCarriedEnv(env, moving)
+  return (
+    <>
+      <Carried env={env} live={live} />
+      <Following env={live} />
+    </>
+  )
+}
+
+function Following({ env }: { env: PlanEnv }) {
   const {
     askingStreet, byFace, draftKey, earth, frame, group, level, openingDefaults, plan, retainingThickness, selection, stairDefaults, streetPicked, survey, terrain, tool,
     touch, viewOnly, wallFace, wallStyle,
@@ -192,7 +214,7 @@ export function LiveSheet({ env }: { env: PlanEnv }) {
   })()
 
   return (
-    <svg className={`plan-over tool-${tool}`} aria-hidden="true" focusable="false">
+    <>
       {/* What a row of Costs or Checks under the pointer measures, the check's own pin lit (lag-11) */}
       <CostsPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
       <ChecksPointedLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
@@ -258,6 +280,6 @@ export function LiveSheet({ env }: { env: PlanEnv }) {
         </>
       )}
       {habits.live}
-    </svg>
+    </>
   )
 }

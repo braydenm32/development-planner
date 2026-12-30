@@ -12,11 +12,11 @@ import { closestOnSegment } from '../plan/geometry'
 import { wallLength } from '../plan/model'
 import { moveHouse } from '../plan/moveHouse'
 import { moveJoint, moveWall, updateFurniture, updateOpening, updateStair } from '../plan/ops'
-import { centreWithBlockStill, draggedPlacement, snapToBoundary, snapTurn } from '../plan/placement'
+import { draggedPlacement, snapToBoundary, snapTurn } from '../plan/placement'
 import { keepAskedHeights } from '../plan/retainingSession'
 import { reshapedByHand } from '../plan/roofHouse'
 import { snap } from '../plan/snap'
-import { isOpeningTool, usePlan } from '../plan/store'
+import { isOpeningTool, livePlanNow, usePlan } from '../plan/store'
 import type { Drags } from './drags'
 import type { PlanEnv } from './env'
 import { fingerPress } from '../pointer/fingerPress'
@@ -27,15 +27,15 @@ import { hoverStreetEdge } from '../start/streetQuestion'
 const MOVE_SNAP_PX = 8
 
 export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
-  const { askingStreet, draftKey, earth, frame, plan, survey, terrain, tool, touch, viewOnly } = env.now
+  const { askingStreet, draftKey, earth, frame, level, survey, terrain, tool, touch, viewOnly } = env.now
   const { afterPinch, box, cursor, downAt, drag, dragKind, fingerHold, fingers, houseKept, hoverOpening, pinch, pointer, shift } = env.hand
   const { areaPts, chain, stairStart } = env.draft
-  const { guides, panBounds, walls } = env.scene
-  const { W, canvasRect, glide, glideTo, landGlide, local, rc, rho, rs, setView, size, v } = env.screen
+  const { guides, panBounds } = env.scene
+  const { W, canvasRect, glide, glideTo, landGlide, local, rc, rho, rs, size, v } = env.screen
   const { furnTol, nearestWall, snapHere, tol } = env.aim
   const { brush, flow, ld, mn, sections, site, sk } = env.tools
   const { streetEdgeAt } = env.tools.picking
-  const { preview, notify } = usePlan.getState()
+  const { carry, notify } = usePlan.getState()
 
   const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
     if (touch && e.pointerType === 'touch' && fingers.current.has(e.pointerId)) {
@@ -115,18 +115,21 @@ export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
       if (Math.hypot(sx - d.fromPx[0], sy - d.fromPx[1]) > 4) box.set({ a: d.fromPx, b: [sx, sy] })
       return
     }
+    // The plan as the drag has it so far: the plan editor isn't drawn again until it's let go, so what it has is the plan before.
+    const plan = livePlanNow() ?? env.now.plan
+    const walls = plan.walls.filter(w => w.level === level)
     if (d?.type === 'group') {
       // Snapping off here too: free, or in 10 mm steps.
       const raw: Vec2 = [world[0] - d.startWorld[0], world[1] - d.startWorld[1]]
       const delta: Vec2 = free ? raw : [Math.round(raw[0] * 100) / 100, Math.round(raw[1] * 100) / 100]
-      preview(() => keepAskedHeights(d.start, translateSelection(d.start, d.sels, delta), survey.origin, earth?.result.grid ?? terrain.grid))
+      carry(() => keepAskedHeights(d.start, translateSelection(d.start, d.sels, delta), survey.origin, earth?.result.grid ?? terrain.grid))
       return
     }
     if (d?.type === 'joint') {
       const s = snap(world, { walls: walls.filter(w => !d.exclude.has(w.id)), anchor: d.anchor, tol, free, guides, ortho: e.shiftKey })
       cursor.set(s)
       const start = usePlan.getState().gestureStart!
-      preview(() => keepAskedHeights(start, moveJoint(start, d.level, d.from, s.p), survey.origin, earth?.result.grid ?? terrain.grid))
+      carry(() => keepAskedHeights(start, moveJoint(start, d.level, d.from, s.p), survey.origin, earth?.result.grid ?? terrain.grid))
       return
     }
     if (d?.type === 'wall') {
@@ -143,18 +146,18 @@ export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
         delta = [n[0] * along, n[1] * along]
       }
       // A retaining wall asked a height keeps holding it where it goes (TI-05).
-      preview(() => keepAskedHeights(d.start, moveWall(d.start, d.id, delta, d.start), survey.origin, earth?.result.grid ?? terrain.grid))
+      carry(() => keepAskedHeights(d.start, moveWall(d.start, d.id, delta, d.start), survey.origin, earth?.result.grid ?? terrain.grid))
       return
     }
     if (d?.type === 'opening') {
       const w = d.wall
       const c = closestOnSegment(world, w.a, w.b)
       const offset = Math.round(c.t * wallLength(w) * 100) / 100
-      preview(p => updateOpening(p, d.id, { offset }))
+      carry(p => updateOpening(p, d.id, { offset }))
       return
     }
     if (d?.type === 'room') {
-      preview(p => ({ ...p, rooms: p.rooms.map(r => (r.id === d.id ? { ...r, at: [world[0] + d.offset[0], world[1] + d.offset[1]] } : r)) }))
+      carry(p => ({ ...p, rooms: p.rooms.map(r => (r.id === d.id ? { ...r, at: [world[0] + d.offset[0], world[1] + d.offset[1]] } : r)) }))
       return
     }
     if (d?.type === 'areaVertex') {
@@ -162,7 +165,7 @@ export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
       const others = area ? area.pts.filter((_, i) => i !== d.index) : []
       const s = snap(world, { walls, points: others, tol, free, guides })
       cursor.set(s)
-      preview(p => ({
+      carry(p => ({
         ...p,
         areas: p.areas.map(a => (a.id === d.id ? { ...a, pts: a.pts.map((q, i) => (i === d.index ? s.p : q)) } : a)),
       }))
@@ -173,7 +176,7 @@ export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
       const others = r ? r.pts.filter((_, i) => i !== d.index) : []
       const s = snap(world, { walls, points: others, tol, free, guides })
       cursor.set(s)
-      preview(p => ({
+      carry(p => ({
         ...p,
         roofs: p.roofs.map(x => (x.id === d.id ? reshapedByHand(x, x.pts.map((q, i) => (i === d.index ? s.p : q))) : x)),
       }))
@@ -182,13 +185,13 @@ export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
     if (d?.type === 'stair') {
       const at: Vec2 = [world[0] + d.offset[0], world[1] + d.offset[1]]
       const snapped: Vec2 = free ? at : [Math.round(at[0] * 100) / 100, Math.round(at[1] * 100) / 100]
-      preview(p => updateStair(p, d.id, { at: snapped }))
+      carry(p => updateStair(p, d.id, { at: snapped }))
       return
     }
     if (d?.type === 'furniture') {
       const fit = fitFurniture(d.item, [world[0] + d.offset[0], world[1] + d.offset[1]], walls, { tol: furnTol, free })
       cursor.set(fit.touch ? { p: fit.touch, kind: 'wall', guides: [] } : null)
-      preview(p => updateFurniture(p, d.item.id, { at: fit.at, rotation: fit.rotation }))
+      carry(p => updateFurniture(p, d.item.id, { at: fit.at, rotation: fit.rotation }))
       return
     }
     if (d?.type === 'furnitureTurn') {
@@ -197,7 +200,7 @@ export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
       // The handle sits in front of the piece, so point its front at the pointer.
       const rotation = snapRotation((Math.atan2(world[0] - f.at[0], -(world[1] - f.at[1])) * 180) / Math.PI, free)
       cursor.set({ p: world, kind: 'free', guides: [] })
-      preview(p => updateFurniture(p, d.id, { rotation }))
+      carry(p => updateFurniture(p, d.id, { rotation }))
       return
     }
     if (d?.type === 'houseTurn') {
@@ -205,30 +208,28 @@ export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
       const turned = ((Math.atan2(sy - d.at[1], sx - d.at[0]) - d.a0) * 180) / Math.PI
       const snapped = snapTurn(d.startPlacement.rotation - turned, d.sides, snapFree(e))
       const to = rotateHouse(d.plan, snapped.rotation)
-      const [cx, cy] = centreWithBlockStill([d.start.cx, d.start.cy], d.startPlacement, to)
       // What belongs with the house turns with it; the driveway keeps its street end (src/plan/moveHouse.ts).
       const m = moveHouse(d.plan, to, survey)
       houseKept.current = m.kept
-      preview(() => m.plan)
-      setView({ ...d.start, cx, cy })
+      // Where the pointer is on the block, not the spot of the house it took hold of (PlanStatus.tsx).
+      cursor.set(null)
+      carry(() => m.plan)
       notify(`Turned ${clockwiseOf(snapped.rotation)}° clockwise${snapped.squared ? ', square to a side of the block' : ''}. ${FREE_KEY} for any angle, Esc to put it back.`)
       return
     }
     if (d?.type === 'move') {
       const pl = d.startPlacement
-      // The house follows the pointer and the block stays where it is on screen. The view moves as
-      // the house does, so the pointer's travel is measured in the view the drag began in.
+      // The house follows the pointer and the block stays where it is on screen (onScreen.ts).
       let by: Vec2 = [world[0] - v.cx + d.start.cx - d.startWorld[0], world[1] - v.cy + d.start.cy - d.startWorld[1]]
       // Shift keeps the move straight, along one of the house's own sides (TI-13).
       if (e.shiftKey) by = Math.abs(by[0]) >= Math.abs(by[1]) ? [by[0], 0] : [0, by[1]]
       // A side of the house that comes within a few pixels of the boundary sits on it; Alt/Option turns that off.
       // (Not while Shift holds it straight: sitting it on a side could take it off its line.)
       const to = snapFree(e) || e.shiftKey ? draggedPlacement(pl, by) : snapToBoundary(d.rings, draggedPlacement(pl, by), survey, MOVE_SNAP_PX / v.k)
-      const [cx, cy] = centreWithBlockStill([d.start.cx, d.start.cy], pl, to)
       const m = moveHouse(d.plan, to, survey)
       houseKept.current = m.kept
-      preview(() => m.plan)
-      setView({ ...d.start, cx, cy })
+      cursor.set(null)
+      carry(() => m.plan)
       return
     }
 

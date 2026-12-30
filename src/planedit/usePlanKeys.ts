@@ -21,7 +21,7 @@ import { pickToolByKey } from '../shell/toolHome'
 import { undoTarget } from '../shell/undoTarget'
 
 export function usePlanKeys(env: PlanEnv, { placeWallPoint, placeRetainingPoint, closeArea, closeRoof }: Placing, { escapeDrag, endDrawing }: Drags) {
-  const { byFace, notice, roofMode, tool, touch, viewOnly } = env.now
+  const { byFace, roofMode, tool, touch, viewOnly } = env.now
   const { cursor } = env.hand
   const { areaPts, chain, setAreaPts, setTyped, stairStart, typed, updateDraft } = env.draft
   const { panBounds } = env.scene
@@ -180,7 +180,7 @@ export function usePlanKeys(env: PlanEnv, { placeWallPoint, placeRetainingPoint,
       else if (areaPts.length) setAreaPts([])
       else if (stairStart) {
         updateDraft(() => ({ stairStart: null }))
-        if (notice === STAIR_NEXT) notify(null)
+        if (usePlan.getState().notice === STAIR_NEXT) notify(null)
       }
       // With nothing under way, Esc goes back to Select from any tool; from Select it clears the selection.
       else if (tool !== 'select') st.setTool('select')

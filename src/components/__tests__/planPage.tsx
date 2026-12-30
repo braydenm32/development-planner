@@ -31,7 +31,10 @@ export function canvasPage() {
     hasPointerCapture: () => false,
     closest: () => null,
     querySelector: () => null,
-    querySelectorAll: () => [],
+    // Only what a drag hides in the plan is ever looked for here (src/planedit/Carried.tsx).
+    querySelectorAll(this: FakeNode, q: string) {
+      return q.startsWith('[data-lift]') ? this.all().filter(n => 'data-lift' in n.attributes && (!q.includes('[visibility]') || 'visibility' in n.attributes)) : []
+    },
     getAttribute(this: FakeNode, k: string) {
       return this.attributes[k] ?? null
     },

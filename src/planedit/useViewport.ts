@@ -10,6 +10,7 @@ import type { Plan } from '../plan/model'
 import { houseBounds } from '../plan/ops'
 import { FOCUS_WAIT_MS, usePlanFocus } from '../plan/planFocus'
 import { isPlace, loadPlanView, usePlanZoom } from '../plan/viewMemory'
+import { onScreen } from './onScreen'
 import type { View } from './types'
 import { useGlide } from './useGlide'
 import type { Hand } from './useHand'
@@ -185,26 +186,12 @@ export function useViewport(now: PlanState, hand: Hand, scene: PlanScene) {
   }
   useEffect(() => () => cancelAnimationFrame(zoomFrame.current), [])
 
-  const S = (p: Vec2): Vec2 => {
-    const x = p[0] - v.cx
-    const y = p[1] - v.cy
-    return [(x * rc - y * rs) * v.k + size.w / 2, -(x * rs + y * rc) * v.k + size.h / 2]
-  }
-  const W = (sx: number, sy: number): Vec2 => {
-    const qx = (sx - size.w / 2) / v.k
-    const qy = -(sy - size.h / 2) / v.k
-    return [qx * rc + qy * rs + v.cx, -qx * rs + qy * rc + v.cy]
-  }
-  const path = (pts: Vec2[], close = true) =>
-    pts.length ? `M${pts.map(p => S(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : ''
+  const { S, W, path, k, viewSig } = onScreen(v, rho, size)
   /** Where a pointer is on the plan, in pixels from its top left. */
   const local = (e: ReactPointerEvent<SVGSVGElement>): Pt => {
     const rect = canvasRect()
     return [e.clientX - rect.left, e.clientY - rect.top]
   }
-  const k = v.k
-  /** The view as one word: what is worked out for the screen is worked out again only when it changes. */
-  const viewSig = `${v.cx} ${v.cy} ${v.k} ${rho} ${size.w} ${size.h}`
   return {
     svgRef,
     canvasRect,

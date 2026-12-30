@@ -6,12 +6,13 @@
 // beat behind. A click that places a wall while the pointer is on its way to the next corner is
 // the same: the numbers catch up when the pointer rests (src/pointer/still.ts).
 
+import { createContext, useContext } from 'react'
 import { create } from 'zustand'
 import type { Vec2 } from '../lib/geom'
 import type { Plan } from './model'
 import { pointerMoving, whenStill } from '../pointer/still'
 import { calcModeNow, useCalcMode } from '../speed/mode'
-import { usePlan } from './store'
+import { livePlanNow, usePlan } from './store'
 
 /** How long the pointer rests mid-drag before the numbers catch up (ms). */
 export const SETTLE_MS = 140
@@ -26,7 +27,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let callOff: (() => void) | undefined
 const catchUp = () => {
   callOff = undefined
-  useRested.setState({ plan: usePlan.getState().plan, behind: false })
+  useRested.setState({ plan: livePlanNow(), behind: false })
 }
 function clear() {
   if (timer !== undefined) {
@@ -39,7 +40,8 @@ function clear() {
 usePlan.subscribe(s => {
   clear()
   const rested = useRested.getState()
-  if (s.plan === rested.plan) {
+  const now = s.moving ?? s.plan
+  if (now === rested.plan) {
     if (rested.behind) useRested.setState({ behind: false })
     return
   }
@@ -54,11 +56,11 @@ usePlan.subscribe(s => {
     // Mid-drag the numbers follow each metre the drag carries things, not every step of it: the
     // walls follow the pointer at once, and the earthworks and checks catch up a metre at a time
     // (Live), or when the pointer rests a metre or more on (When I pause). All at the drop.
-    if (!rested.plan || !s.plan || movedFar(rested.plan, s.plan))
+    if (!rested.plan || !now || movedFar(rested.plan, now))
       timer = setTimeout(
         () => {
           timer = undefined
-          useRested.setState({ plan: usePlan.getState().plan, behind: false })
+          useRested.setState({ plan: livePlanNow(), behind: false })
         },
         mode === 'live' ? 0 : SETTLE_MS,
       )
@@ -98,7 +100,7 @@ function movedFar(from: Plan, to: Plan): boolean {
 
 /** Bring the numbers up to the plan as it is now: Update, when they are set to wait until asked, and whatever needs them current. */
 export function catchUpNow(): void {
-  if (usePlan.getState().plan === useRested.getState().plan && !useRested.getState().behind) return
+  if (livePlanNow() === useRested.getState().plan && !useRested.getState().behind) return
   clear()
   catchUp()
 }
@@ -120,10 +122,10 @@ export const useHeld = create<{ plan: Plan | null }>(() => ({ plan: null }))
  * together.
  */
 export function settledPlanNow(): Plan | null {
-  const s = usePlan.getState()
+  const now = livePlanNow()
   const held = useHeld.getState().plan
-  if (held && s.plan) return held
-  return (s.gestureStart !== null || useRested.getState().behind) && s.plan ? (useRested.getState().plan ?? s.plan) : s.plan
+  if (held && now) return held
+  return (usePlan.getState().gestureStart !== null || useRested.getState().behind) && now ? (useRested.getState().plan ?? now) : now
 }
 
 /**
@@ -144,12 +146,18 @@ export function useHeldPlan(live: Plan): Plan {
  * drawn (a shared view's, another option's, one already settled) comes back as it is.
  */
 export function useSettledPlan<P extends Plan | null>(live: P): P {
-  const now = usePlan(s => s.plan)
+  const now = usePlan(s => live === s.plan || live === s.moving)
   const dragging = usePlan(s => s.gestureStart !== null)
+  const carried = usePlan(s => s.moving !== null)
   const rested = useRested(s => s.plan)
   const behind = useRested(s => s.behind)
   const held = useHeld(s => s.plan)
-  if (live !== now) return live
+  const still = useContext(StillDrawing)
+  // The plan's own drawing stays as it was while something in it is dragged (src/planedit/Carried.tsx).
+  if (!now || (still && carried)) return live
   if (live && held) return held as P
   return (dragging || behind) && live && rested ? (rested as P) : live
 }
+
+/** Round the plan's own drawing: what is in it waits for a drag to be let go, as the drawing does. */
+export const StillDrawing = createContext(false)

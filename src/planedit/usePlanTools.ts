@@ -23,7 +23,7 @@ import { useSketchLayer } from '../sketch/useSketchLayer'
 export type PlanTools = ReturnType<typeof usePlanTools>
 
 export function usePlanTools({ now, hand, scene, screen, handles, symbols, aim, run }: Omit<PlanEnv, 'draft' | 'tools'>) {
-  const { earth, fitToken, frame, guarded, level, onUpChange, plan, stripShows, survey, terrain, tool, touch, viewKey, viewOnly } = now
+  const { earth, fitToken, frame, groundDrawn, guarded, level, onUpChange, plan, stripShows, survey, terrain, tool, touch, viewKey, viewOnly } = now
   const { cursor, dragKind } = hand
   const { calmPlan, contours, guides, planContourLines, sketchShown, walls } = scene
   const { S, W, canvasRect, k, path, setAround, setView, showing, size, svgRef, v } = screen
@@ -33,7 +33,7 @@ export function usePlanTools({ now, hand, scene, screen, handles, symbols, aim, 
   // The sketch layer: drawing it with the Sketch tool, its lines under the walls, kept measurements over them.
   const sk = useSketchLayer({ plan, level, tool, shown: sketchShown, S, k, snapAt: snapHere, cursor, viewOnly, tag, dim: dimLabel })
   // Landscaping (src/landscape): paths and beds under the walls, steps and fences over them, on the finished ground.
-  const landGround = useMemo(() => groundOf(earth?.result.grid ?? terrain.grid, survey.origin), [earth, terrain, survey.origin])
+  const landGround = useMemo(() => groundOf(groundDrawn?.result.grid ?? terrain.grid, survey.origin), [groundDrawn, terrain, survey.origin])
   const ld = useLandscapeLayer({ plan, survey, ground: landGround, tool, S, k, snapAt: snapHere, cursor, viewOnly, tag })
   const picking = planPicking({ now, scene, screen, handles }, sk, ld)
   // Site features: drawings under the plan, features on it, and their tools, which take over clicks and keys while picked.

@@ -18,7 +18,7 @@ export function planDrags(env: PlanEnv, { placeWallPoint, placeRetainingPoint, c
   const { tool } = env.now
   const { box, cursor, downAt, drag, escaped, fingerHold, setDragKind, shift } = env.hand
   const { chain, stairStart, typed, updateDraft } = env.draft
-  const { S, landGlide, setView } = env.screen
+  const { S, landGlide } = env.screen
   const { snapHere, typedEnd } = env.aim
   const { finishChain } = env.run
   const { brush, ld, mn, sections, sk } = env.tools
@@ -40,8 +40,7 @@ export function planDrags(env: PlanEnv, { placeWallPoint, placeRetainingPoint, c
     if (d?.type === 'land') ld.release()
     if (d?.type === 'brush') brush.cancel()
     else if (d && d.type !== 'pan') {
-      const start = usePlan.getState().gestureStart
-      if (start) usePlan.setState({ plan: start, gestureStart: null })
+      if (usePlan.getState().gestureStart) usePlan.getState().dropGesture()
       cursor.set(null)
     }
   }
@@ -53,7 +52,6 @@ export function planDrags(env: PlanEnv, { placeWallPoint, placeRetainingPoint, c
   const escapeDrag = (): boolean => {
     const d = drag.current
     if (!d || !ESC_CANCELS.has(d.type)) return false
-    if (d.type === 'move' || d.type === 'houseTurn') setView(d.start)
     if (d.type === 'box') box.set(null)
     cancelDrag()
     escaped.current = true

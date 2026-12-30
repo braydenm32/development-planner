@@ -8,7 +8,7 @@ import { setDrawStep } from '../pointer/drawStep'
 import { startSectionLine, useSections } from '../sections/store'
 
 export function useDrawStep(env: PlanEnv) {
-  const { notice, tool, touch, viewOnly } = env.now
+  const { tool, touch, viewOnly } = env.now
   const { areaPts, chain, setAreaPts, setChain, stairStart, updateDraft } = env.draft
   const { looseCorner } = env.run
   const { ld, mn, rectRoom, sections, site, sk } = env.tools
@@ -18,7 +18,7 @@ export function useDrawStep(env: PlanEnv) {
   const takeBack = useRef<(() => void) | null>(null)
   const dropStairStart = () => {
     updateDraft(() => ({ stairStart: null }))
-    if (notice === STAIR_NEXT) notify(null)
+    if (usePlan.getState().notice === STAIR_NEXT) notify(null)
   }
   useLayoutEffect(() => {
     const sectionFrom = sections.active && useSections.getState().drawing?.a
