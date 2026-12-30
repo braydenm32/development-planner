@@ -103,6 +103,13 @@ describe('pulling a tab panel up', () => {
     expect(release(-200, 300, 400, true, false)).toBe('grow')
   })
 
+  it('closes a tab’s panel with its Hide button, not the explanations’ one before it (phone-02)', () => {
+    const close = SHEETS.find(s => s.sheet === '.tab-panel')!.close
+    expect(close).toBe('.tab-panel > header .panel-hide')
+    const shell = readFileSync(new URL('../../shell/AppShell.tsx', import.meta.url), 'utf8')
+    expect(shell).toMatch(/className="icon-button panel-hide"\s+onClick=\{\(\) => \{\s+setPanelHidden\(true\)/)
+  })
+
   it('comes back down to its usual height before a drag down closes it', () => {
     expect(release(150, 600, 400, true, true)).toBe('shrink')
     expect(release(150, 600, 400, true, false)).toBe('close')
