@@ -70,7 +70,7 @@ async function mount() {
   page.render(ui)
   await act(async () => {})
   const svg = page.box.all().find(n => n.nodeName === 'svg' && /\bplan-svg\b/.test(n.attributes.class ?? ''))!
-  type Handlers = Record<'onPointerDown' | 'onPointerMove' | 'onPointerUp', (e: object) => void>
+  type Handlers = Record<'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerLeave', (e: object) => void>
   const on = (): Handlers => {
     const key = Object.keys(svg).find(k => k.startsWith('__reactProps$'))!
     return (svg as unknown as Record<string, Handlers>)[key]
@@ -100,7 +100,10 @@ async function mount() {
   }
   /** The corners of the run being drawn, as the line through them on the top sheet (none until there are two). */
   const run = () => page.box.all().filter(n => n.nodeName === 'path' && n.attributes.class === 'chain').length
-  return { page, click, run }
+  /** The pointer leaves the plan, as onto the tool card. */
+  const leave = () => act(() => on().onPointerLeave({}))
+  const point = (x: number, y: number) => act(() => on().onPointerMove({ ...pointer(x, y), buttons: 0 }))
+  return { page, click, run, leave, point }
 }
 
 const walls = () => usePlan.getState().plan!.walls
@@ -343,4 +346,43 @@ describe('the first corner put down (journey-27)', () => {
     click(...B)
     expect(dots()).toBe(0)
   })
+})
+
+describe('a typed length with the pointer off the plan (draw-16)', () => {
+  fakePages()
+  beforeAll(() => loadParts())
+  afterEach(() => vi.useRealTimers())
+  let heard: ((e: object) => void)[] = []
+  beforeEach(() => {
+    canvasPage()
+    heard = []
+    vi.stubGlobal('addEventListener', (type: string, f: (e: object) => void) => type === 'keydown' && heard.push(f))
+    usePlan.getState().load(house())
+    usePlan.getState().select(null)
+  })
+  const press = (key: string) => act(() => heard.forEach(f => f({ key, code: '', target: null, preventDefault() {}, stopPropagation() {} })))
+
+  for (const [which, says] of [
+    ['wall', 'Point the way the wall goes, then press Enter.'],
+    ['area', 'Point the way the side goes, then press Enter.'],
+  ] as const) {
+    it(`says to point first with the ${which} tool, and keeps the number`, async () => {
+      const { click, leave, point } = await mount()
+      const had = walls().length
+      tool(which)
+      click(...A)
+      leave()
+      for (const k of ['4', '0', '0', '0', 'Enter']) press(k)
+      expect(usePlan.getState().notice).toBe(says)
+      expect(walls().length).toBe(had)
+      point(...B)
+      press('Enter')
+      expect(usePlan.getState().notice).toBeNull()
+      if (which === 'wall') {
+        const w = walls().at(-1)!
+        expect(walls().length).toBe(had + 1)
+        expect(Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1])).toBeCloseTo(4, 6)
+      }
+    })
+  }
 })

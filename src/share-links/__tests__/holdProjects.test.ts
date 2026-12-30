@@ -56,7 +56,7 @@ describe('a share link’s page and this browser’s own projects', () => {
     // What useProjects() does when the shared view's plan and numbers mount.
     await ensureProjects()
     const theirs: Plan = { ...garageFloor(), name: 'Hill house', walls: garageFloor().walls.slice(0, 2) }
-    const shared: SharedProject = { sharedBy: 'Sam', revision: 2, meta: { ...meta, id: 'someone-elses', name: 'Hill house' }, survey: null, plan: theirs, prefs: {}, site: null }
+    const shared: SharedProject = { sharedBy: 'Sam', revision: 2, meta: { name: 'Hill house' }, survey: null, plan: theirs, prefs: {}, site: null }
     showReadOnly(shared)
     usePlan.getState().commit(p => ({ ...p, walls: [] }))
     // Past the session's autosave and the undo history's settle time.

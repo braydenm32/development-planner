@@ -75,7 +75,7 @@ import { PresetBar, SHOW_MENU, ViewEditSwitch } from '../phone/CanvasBits'
 import { StreetSideLink } from '../phone/StreetSide'
 import { usePresent } from '../present/store'
 import { FinishesButton } from '../finishes/FinishesPanel'
-import { canEdit, TouchCanvas, usePhone, usePhoneMode, useSideways } from '../phone/device'
+import { canEdit, TouchCanvas, usePhone, usePhoneMode, useSideways, useSmallScreen } from '../phone/device'
 import { useStripRoom } from '../sectionStrip/store'
 import { usePeekSize, type PeekSize } from '../phone/peekSize'
 import { useNativeFeel } from '../phone/native'
@@ -559,6 +559,9 @@ interface AreaViewProps {
 function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKey, presenting, setPresenting, topRight, overview, setOverview, panelHidden, setPanelHidden, run, go }: AreaViewProps) {
   const explainOn = useExplain(s => s.on)
   const toggleExplain = useExplain(s => s.toggle)
+  // A phone leaves out the line under a panel's title until the ⓘ is tapped: it took more room than what's in the panel.
+  const small = useSmallScreen() && phone
+  const lineOn = useExplain(s => s.line)
   // The Show menu has an Aerial photo switch once the block is on the map (src/map/aerialGround.ts).
   const hasAerial = useHasAerial()
   const area = areaById(route.area)!
@@ -581,6 +584,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const noCloud = useCloud(s => s.phase === 'unavailable')
   // On a touch screen the line says Tap for Click (src/phone/words.ts).
   const subtitle = forTouch((route.tab === MORE ? area.more.subtitle : noCloud && tab.offlineSubtitle ? tab.offlineSubtitle : tab.subtitle) ?? '')
+  const explaining = explainOn && (!small || lineOn)
   const hasPanel = !tab.noPanel && !!Body
   const parts = useParts()
   // A retaining wall's card is the one inspector on the right, as everything picked is (R3, TI-14), with the
@@ -854,7 +858,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
           <div className={`float-col${wide ? ' wide' : ''}${report ? ' report' : ''}${tall ? ' tall' : ''}${dockCol ? ' docked-col' : ''}`}>
             {/* The tab's panel is the subject: a tool's card above it stays one line, its options a tap away, rather than push the panel down. */}
             {loaded && !presenting && <FirstHouseGuide />}
-            {toolCard && <ToolCard compact={showPanel || guiding} />}
+            {toolCard && <ToolCard compact={showPanel || guiding} phone={phone} />}
             {/* The grading brush's card, while it's in hand (src/grading/BrushCard.tsx). */}
             {rail && <BrushCard />}
             {hasPanel &&
@@ -870,14 +874,17 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
                   <header>
                     <div>
                       <h2>{tab.label}</h2>
-                      {subtitle && <p className="muted">{subtitle}</p>}
+                      {subtitle && !small && <p className="muted">{subtitle}</p>}
                     </div>
                     <button
-                      className={`icon-button panel-explain${explainOn ? ' on' : ''}`}
-                      onClick={toggleExplain}
-                      aria-pressed={explainOn}
+                      className={`icon-button panel-explain${explaining ? ' on' : ''}`}
+                      onClick={() => {
+                        toggleExplain(small)
+                        if (small) document.querySelector('.tab-panel > .panel-body')?.scrollTo({ top: 0 })
+                      }}
+                      aria-pressed={explaining}
                       aria-label="Explanations in the panels"
-                      title={explainOn ? 'Hide the explanations' : 'Show what this panel is for and how it works'}
+                      title={explaining ? 'Hide the explanations' : 'Show what this panel is for and how it works'}
                     >
                       <Icon name="info" size={16} />
                     </button>
@@ -915,6 +922,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
                     )}
                   </header>
                   <div className="panel-body" ref={panelBody}>
+                    {small && explaining && subtitle && <p className="muted small panel-line">{subtitle}</p>}
                     <ErrorBoundary variant="inline">
                       {locked ? (
                         <ViewLock reading={panelReads(tabKey)}>

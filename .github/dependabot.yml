@@ -1,0 +1,8 @@
+# The workflows' actions are pinned to a commit, so a moved tag can't change what they run. Once a
+# week Dependabot opens a pull request for each one with a newer version, to read and merge.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

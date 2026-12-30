@@ -116,6 +116,7 @@ export const WOLLONGONG: Council = {
     },
     source: { in: 'b1', clause: 'B1 4.2.2(1)', sure: 'read' },
   },
+  second: { min: 3, garage: 5.5, source: { in: 'b1', clause: 'B1 4.2.2(2)', sure: 'read' } },
   sideRear: { min: 0.9, tall: { over: 7, min: 3 }, source: { in: 'b1', clause: 'B1 4.3.2(1), (2)', sure: 'read' } },
   coverage: {
     bands: [
@@ -237,7 +238,8 @@ export const WOLLONGONG: Council = {
     'Zone and the LEP map values (height, floor space ratio, overlays)',
     'Private open space (24 m², 4 m wide, 1 in 50)',
     'Where the neighbours’ living room windows and open space are, for their 3 hours of winter sun (the app knows where the shadow falls)',
-    'The second street of a corner lot: 3 m, or 5.5 m to a garage (B1 4.2.2). It is checked as a side boundary here',
+    'The second street of a corner lot (3 m, B1 4.2.2), until it’s picked under Lot facts: it’s checked as a side boundary',
+    'A garage’s own setback to a second street: 5.5 m (B1 4.2.2)',
     'Garage doors, parking and driveway width',
     'Fences, pools and storage',
     'Bush fire prone land: check council’s map (E16, in force 19 Aug 2024); if it applies, the DA needs a bush fire assessment',

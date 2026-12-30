@@ -11,6 +11,7 @@ import {
   featureName,
   mapGeom,
   PAVING,
+  canBecome,
   retype,
   SERVICES,
   serviceInfo,
@@ -689,7 +690,8 @@ export function SiteFeatureBody({ f }: { f: SiteFeature }) {
       <Select
         label="Type"
         value={f.type}
-        options={FEATURE_TYPES.map(t => ({ id: t.type, label: t.label }))}
+        // Only what its shape can become: a tree is one point, so it can't be a fence or paving.
+        options={FEATURE_TYPES.filter(t => canBecome(f, t.type)).map(t => ({ id: t.type, label: t.label }))}
         onChange={type => {
           const r = retype(f, type)
           if (r) set({ ...r, id: f.id })

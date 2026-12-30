@@ -73,7 +73,7 @@ describe('the sun in the panels', () => {
     expect(html).toMatch(/<input type="checkbox" checked=""/)
     // The tick says what it is for (HO-41), then the hours.
     const WHY = 'Living area: check its winter sun Site › Sun works out the midwinter sun on each living area. The tick follows the room’s type until you change it.'
-    expect(words(html)).toBe(`${WHY} Winter sun on its windows: 6 h between 9 am and 3 pm on 21 June (north 6 h).`)
+    expect(words(html)).toBe(`${WHY} Winter sun on its windows and glass doors: 6 h between 9 am and 3 pm on 21 June (north 6 h).`)
     const bed = { ...plan.rooms[0], name: 'Bed 1' }
     const off = renderToStaticMarkup(<RoomSun plan={{ ...plan, rooms: [bed] }} room={bed} survey={survey} terrain={terrain} earth={null} />)
     expect(off).not.toContain('checked')

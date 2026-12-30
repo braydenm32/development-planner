@@ -138,7 +138,7 @@ describe('the token with each step', () => {
     verify.action = 'signup'
     expect((await api.signupOptions('Ana')).challengeId).toBeTruthy()
     verify.action = 'email-signin'
-    await api.emailCode('ana@example.com')
+    await api.emailCode('ana@example.com', null)
     expect(asked).toEqual([`signup ${SITE_KEY_PASSES}`, `email-signin ${SITE_KEY_PASSES}`])
     expect(sent).toEqual([null, DUMMY_TOKEN, DUMMY_TOKEN])
     expect(verify.asked.map(a => a.response)).toEqual([DUMMY_TOKEN, DUMMY_TOKEN])
@@ -152,7 +152,7 @@ describe('the token with each step', () => {
     const api = createCloudApi({ fetch, siteKey: SITE_KEY_PASSES, humanToken: token })
     expect((await api.health())?.human).toBe(false)
     await api.signupOptions('Ana')
-    await api.emailCode('ana@example.com')
+    await api.emailCode('ana@example.com', null)
     expect(asked).toEqual([])
   })
 
@@ -165,7 +165,7 @@ describe('the token with each step', () => {
       const { asked, fetch, token } = setUp()
       const api = createCloudApi({ fetch, siteKey, humanToken: token, base: '/api/' })
       expect((await api.health())?.human).toBe(true)
-      const refused = await api.emailCode('ana@example.com').catch(e => e)
+      const refused = await api.emailCode('ana@example.com', null).catch(e => e)
       expect(refused).toBeInstanceOf(CloudError)
       expect((refused as CloudError).code).toBe('human-check')
       expect(asked).toEqual([])
@@ -176,7 +176,7 @@ describe('the token with each step', () => {
     const { fetch, sent } = setUp()
     const api = createCloudApi({ fetch, siteKey: SITE_KEY_PASSES, humanToken: async () => Promise.reject(new HumanCheckError()) })
     await api.health()
-    await expect(api.emailCode('ana@example.com')).rejects.toThrow(/couldn’t check that you’re a person/)
+    await expect(api.emailCode('ana@example.com', null)).rejects.toThrow(/couldn’t check that you’re a person/)
     expect(sent).toHaveLength(1)
   })
 })

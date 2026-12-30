@@ -1,6 +1,6 @@
 // The account itself: what the account sheet shows, and deleting it.
 //
-//   delete   signed in → the account goes in 30 days. Every browser is signed out, its share
+//   delete   signed in, lately (./fresh.ts) → the account goes in 30 days. Every browser is signed out, its share
 //            links stop opening and nothing more is saved to the cloud. Signing in again in
 //            those 30 days (passkey, recovery code or email code) still works, to keep it.
 //   keep     signed in, within the 30 days → as it was: saving and its links work again.
@@ -11,6 +11,7 @@
 // Nothing of another account is touched: every statement names the account it works on.
 
 import type { Env } from './env'
+import { isFresh, requireFresh } from './fresh'
 import { HttpError, json } from './http'
 import { kvKey, lastPart, quota, storageUsed } from './projects'
 import { clearedCookie, requireUser, type User } from './session'
@@ -39,17 +40,19 @@ export function canSave(user: User): User {
 
 export async function account(env: Env, req: Request, now: number): Promise<Response> {
   const user = await requireUser(env, req, now)
-  const keys = await env.DB.prepare('SELECT created, last_used, backed_up FROM credentials WHERE user_id = ? ORDER BY created').bind(user.id).all<{ created: number; last_used: number | null; backed_up: number }>()
+  const keys = await env.DB.prepare('SELECT id, created, last_used, backed_up FROM credentials WHERE user_id = ? ORDER BY created').bind(user.id).all<{ id: string; created: number; last_used: number | null; backed_up: number }>()
   const code = await env.DB.prepare('SELECT created FROM recovery_codes WHERE user_id = ?').bind(user.id).first<{ created: number }>()
   const row = await env.DB.prepare('SELECT email FROM users WHERE id = ?').bind(user.id).first<{ email: string | null }>()
   return json({
     user,
     /** The address sign-in codes go to (./emailAuth.ts), or null. */
     email: row?.email ?? null,
-    passkeys: keys.results.map(k => ({ created: k.created, lastUsed: k.last_used, synced: !!k.backed_up })),
+    passkeys: keys.results.map(k => ({ id: k.id, created: k.created, lastUsed: k.last_used, synced: !!k.backed_up })),
     recoveryCodeCreated: code?.created ?? null,
     storage: { used: await storageUsed(env, user.id), limit: quota(env) },
     deleteAfter: user.deleteAfter,
+    /** Whether the steps that change who can get in would go ahead now, or first ask for a passkey or a code (./fresh.ts). */
+    fresh: await isFresh(env, req, now),
   })
 }
 
@@ -58,7 +61,7 @@ export async function account(env: Env, req: Request, now: number): Promise<Resp
  * Asking again while it waits keeps the first date.
  */
 export async function deleteAccount(env: Env, req: Request, now: number): Promise<Response> {
-  const user = await requireUser(env, req, now)
+  const user = await requireFresh(env, req, now)
   const deleteAfter = user.deleteAfter ?? now + DELETE_DAYS * DAY
   await env.DB.batch([
     env.DB.prepare('UPDATE users SET delete_after = ? WHERE id = ? AND delete_after IS NULL').bind(deleteAfter, user.id),
@@ -113,7 +116,8 @@ export async function purgeAccounts(env: Env, now: number): Promise<string[]> {
       env.DB.prepare('DELETE FROM recovery_codes WHERE user_id = ?').bind(id),
       env.DB.prepare('DELETE FROM challenges WHERE user_id = ?').bind(id),
       env.DB.prepare('DELETE FROM email_codes WHERE user_id = ?').bind(id),
-      env.DB.prepare('DELETE FROM rate_limits WHERE key IN (?, ?)').bind(`share-make:${id}`, `email-add:${id}`),
+      env.DB.prepare('DELETE FROM email_asks WHERE user_id = ?').bind(id),
+      env.DB.prepare('DELETE FROM rate_limits WHERE key IN (?, ?, ?)').bind(`share-make:${id}`, `email-add:${id}`, `email-confirm:${id}`),
       env.DB.prepare('DELETE FROM users WHERE id = ? AND delete_after IS NOT NULL AND delete_after <= ?').bind(id, now),
     ])
     done.push(id)

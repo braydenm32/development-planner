@@ -10,6 +10,7 @@ import type { Vec2 } from '../lib/geom'
 import { catalogItem } from '../plan/furnitureCatalog'
 import { closestOnSegment } from '../plan/geometry'
 import type { OpeningStyle } from '../plan/openingStyles'
+import { roofTheHouse } from '../plan/roofHouse'
 import { ROOM_TYPES, type RoomTypeId } from '../plan/roomTypes'
 import type { Furniture, Level, Opening, OpeningKind, Plan, Roof, Room, Stair, Wall } from '../plan/model'
 
@@ -82,6 +83,8 @@ export interface StairSpec {
 export interface StarterSpec {
   id: string
   name: string
+  /** What it is inside a sentence, where its name wouldn't read: "split-level house". */
+  noun: string
   /** One line on who it suits. */
   blurb: string
   levels: LevelSpec[]
@@ -180,7 +183,7 @@ export function buildStarter(spec: StarterSpec): Plan {
     }
   })
 
-  return {
+  const plan: Plan = {
     version: 1,
     levels,
     walls,
@@ -194,4 +197,7 @@ export function buildStarter(spec: StarterSpec): Plan {
     placement: { e: 0, n: 0, rotation: 0, ffl: 0 },
     floorsByLevel: true,
   }
+  // A lower roof stops at the wall of a level built beside it, as Roof the whole house makes it: no overhang through that wall.
+  const made = roofTheHouse(plan, { type: 'hip', pitch: 22.5, overhang: 0.45 }).roofs
+  return { ...plan, roofs: roofs.map(r => made.find(m => m.id === r.id) ?? r) }
 }

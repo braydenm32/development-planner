@@ -282,6 +282,10 @@
   color: var(--cl-warn-text);
 }
 
+.cl-section + .cl-problem {
+  margin-top: 12px;
+}
+
 /* ---- Fields ---- */
 
 .cl-field {
@@ -372,6 +376,20 @@
   margin: 0;
   accent-color: var(--cl-ink);
   flex: none;
+}
+
+/* A tick with a note under it: the box stays by the first line. */
+.cl-check.top {
+  align-items: flex-start;
+  padding-top: 8px;
+}
+
+.cl-check small {
+  display: block;
+  margin-top: 2px;
+  color: var(--cl-muted);
+  font-size: 12px;
+  font-weight: 400;
 }
 
 /* ---- The recovery code ---- */
@@ -543,6 +561,46 @@
 }
 
 .cl-inline > span {
+  flex-basis: 100%;
+}
+
+/* The passkeys, one to a row; asking about one takes the row's full width under it. */
+.cl-keys {
+  margin: 4px 0 10px;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--cl-line);
+  border-radius: var(--cl-r-lg);
+}
+
+.cl-keys li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+}
+
+.cl-keys li + li {
+  border-top: 1px solid var(--cl-line-soft);
+}
+
+.cl-key-text {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+
+.cl-key-text b {
+  font-weight: 500;
+}
+
+.cl-key-text span {
+  color: var(--cl-muted);
+  font-size: 12px;
+}
+
+.cl-keys .cl-inline {
   flex-basis: 100%;
 }
 
@@ -822,6 +880,8 @@
   }
 
   .cl-field small,
+  .cl-check small,
+  .cl-key-text span,
   .cl-pick-text span,
   .cl-agree {
     font-size: 14px;

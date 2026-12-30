@@ -5,7 +5,7 @@
 // is legal advice.
 
 import type { Vec2 } from '../lib/geom'
-import type { EarthNumbers, EarthSpot, Edge, Measures, WallNumbers } from './measure'
+import type { EarthNumbers, EarthSpot, Edge, EdgeRole, Measures, WallNumbers } from './measure'
 import { sourceWords } from './earthSources'
 import { ENGINEER_SOURCE, ENGINEER_TEXT, ENGINEER_WARNING, needsEngineer, overFigure } from './engineer'
 import { encroachment, isMajor, MINOR_ENCROACHMENT, treeTitles } from './trees'
@@ -20,6 +20,7 @@ import {
   type FrontRule,
   type LandscapedRule,
   type RuleSource,
+  type SecondStreetRule,
   type SetbackRule,
 } from './councils/types'
 import { lepValue, lepSource, noMapWords } from './lep'
@@ -102,6 +103,13 @@ export function hcRoadSetback(area: number): number {
   return 10
 }
 
+/** Housing Code cl 3.10: setback from the secondary road of a corner lot of this area. */
+export function hcSecondSetback(area: number): number {
+  if (area <= 600) return 2
+  if (area <= 1500) return 3
+  return 5
+}
+
 /** The band of a council's table an area falls in. */
 export function bandOf<T>(bands: AreaBand<T>[], area: number): T {
   const b = bands.find(b => (b.below !== undefined ? area < b.below : b.upTo !== undefined ? area <= b.upTo : true))
@@ -144,6 +152,7 @@ export function minWidth(ring: Vec2[]): number {
 const front = (ms: Measures) => ms.edges.find(e => e.role === 'front')
 const rear = (ms: Measures) => ms.edges.find(e => e.role === 'rear')
 const sides = (ms: Measures) => ms.edges.filter(e => e.role === 'side')
+const second = (ms: Measures) => ms.edges.find(e => e.role === 'second')
 const minClear = (es: Edge[], upper = false) => {
   const ds = es.map(e => (upper ? e.upperClearance : e.clearance)).filter((d): d is number => d !== null)
   return ds.length ? Math.min(...ds) : null
@@ -170,7 +179,7 @@ const atMost = (value: number, max: number): CheckStatus => (value <= max + 1e-6
 function lotWidths(ms: Measures): { width: number; label: string }[] {
   const f = front(ms)
   if (!f) return []
-  const sideLen = Math.max(0, ...sides(ms).map(e => e.length))
+  const sideLen = Math.max(0, ...ms.edges.filter(e => e.role === 'side' || e.role === 'second').map(e => e.length))
   const along = { width: f.length, label: `${m(f.length)} along the front` }
   const across = { width: sideLen, label: `${m(sideLen)} along the sides` }
   const w = ms.settings.lotWidth
@@ -315,7 +324,7 @@ function neighbourSun(ms: Measures, c: Council): CheckResult[] {
   return out
 }
 
-/** The winter sun on the living areas' windows, for information on either pathway. */
+/** The winter sun on the living areas' windows and glass doors, for information on either pathway. */
 function livingSun(ms: Measures, pathway: Pathway, c?: Council): CheckResult[] {
   const rooms = ms.sun?.rooms ?? []
   if (!rooms.length) return []
@@ -325,9 +334,9 @@ function livingSun(ms: Measures, pathway: Pathway, c?: Council): CheckResult[] {
       id: 'sun-living',
       title: 'Winter sun to your living areas',
       status: 'info',
-      value: `${roomsText(rooms)} of sun on the windows between ${DAY}`,
+      value: `${roomsText(rooms)} of sun on the windows and glass doors between ${DAY}`,
       note:
-        'For your information: the hours when at least one window has sun on half its glass or more. It counts windows (not glass doors), the house itself and the ground, not trees, fences or the neighbours’ houses. ' +
+        'For your information: the hours when at least one window or glass door has sun on half its glass or more. It counts the house itself and the ground, not trees, fences or the neighbours’ houses. ' +
         (pathway === 'cdc'
           ? 'The Housing Code has no sun standard for your own house.'
           : c?.sun
@@ -345,6 +354,10 @@ function livingSun(ms: Measures, pathway: Pathway, c?: Council): CheckResult[] {
 const gfaText = (ms: Measures) =>
   `${floorM2(ms.gfa)} inside the outside walls${ms.garageSpace > 0 ? `, one garage space of ${floorM2(ms.garageSpace)} left out` : ''} (${floorM2(ms.grossArea)} to the outside of the walls)`
 const GFA_NOTE = `Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to ${GFA_CAR_SPACE} m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here.`
+
+/** What the landscaped area takes off the block (src/plan/hardGround.ts), said the same on both routes. */
+const GARDEN_NOTE =
+  'Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.'
 
 // ---------------------------------------------------------------------------
 // Housing Code (CDC)
@@ -445,13 +458,16 @@ function housingCode(ms: Measures): CheckResult[] {
     })
   }
 
+  const corner = second(ms)
+  if (corner) out.push(secondCheck(corner, 'hc-second', { min: hcSecondSetback(area) }, `${num(hcSecondSetback(area))} m on ${lotM2(area)}`, HC_TABLE('cl 3.10')))
+
   // Side setbacks, by lot width. With the width reading unknown, both readings are shown.
   const widths = lotWidths(ms)
   const sideEdges = sides(ms)
   const sideMin = minClear(sideEdges)
   if (!f) {
     out.push({ id: 'hc-side', title: 'Side setbacks', status: 'unknown', note: NEED_FRONT, source: HC_TABLE('cl 3.10(4)') })
-  } else {
+  } else if (sideEdges.length || !corner) {
     const needs = widths.map(w => ({ ...w, need: hcSideSetback(w.width, H) }))
     const hi = Math.max(...needs.map(n => n.need))
     const lo = Math.min(...needs.map(n => n.need))
@@ -502,7 +518,7 @@ function housingCode(ms: Measures): CheckResult[] {
     status: atLeast(land, landNeed),
     value: `About ${m2(land)} (${pct(land / area)})`,
     limit: `${m2(landNeed)} (${pct(hcLandscapedShare(area))}), half behind the building line`,
-    note: 'Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.',
+    note: `${GARDEN_NOTE} For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.`,
     source: HC_TABLE('cl 3.13'),
   })
 
@@ -540,12 +556,13 @@ function housingCode(ms: Measures): CheckResult[] {
     limit: 'The foot and the top of each earth slope (batter) stay more than 1 m from the side and rear boundaries',
     note: [
       e?.closestAt && e.closestWorks !== null && e.closestWorks <= 1 ? spotWords(e.closestAt) : '',
+      worksFixedByWall(e) ? 'What would fix it: Design › Ground › Retaining walls works out the wall that clears it or, where none does, how far to move the house.' : '',
       e && e.nearBoundary.length > 1 ? `Within 1 m of a boundary: ${e.nearBoundary.map(x => `${x.source.name} (${m(x.d)} from ${edgeWords(ms, x.edge)})`).join('; ')}.` : '',
       e && !e.sideRearOnly ? (s.battleAxe ? 'On a battle-axe lot every boundary is measured.' : 'Measured to every boundary, the front included, until you pick the street side under Lot facts.') : '',
       drivesNote(ms),
     ].filter(Boolean).join(' ') || undefined,
     source: HC('cl 3.30'),
-    ...fixAtSpot(e?.closestWorks !== null && (e?.closestWorks ?? Infinity) <= 1 ? e?.closestAt : null),
+    ...(worksFixedByWall(e) ? { fixAt: 'walls' as const } : fixAtSpot(e?.closestWorks !== null && (e?.closestWorks ?? Infinity) <= 1 ? e?.closestAt : null)),
   })
   // Drawn walls, and the walls the earthworks imply (vertical edges, the step between two pads): the
   // strip, the engineer note and Costs count those, so this row does too, and says they're implied.
@@ -589,6 +606,12 @@ function spotWords(spot: EarthSpot): string {
 function fixAtSpot(spot: EarthSpot | null | undefined): Pick<CheckResult, 'fixAt'> {
   const k = spot?.source?.kind
   return k === 'driveway' ? { fixAt: 'driveway' } : k === 'bench' ? { fixAt: 'walls' } : {}
+}
+
+/** Whether the works too near a boundary are ones a suggested wall could hold: not a driveway's, a pool's or a retaining wall's own level ground. */
+function worksFixedByWall(e: EarthNumbers | null): boolean {
+  const k = e?.closestAt?.source?.kind
+  return !!e && e.closestWorks !== null && e.closestWorks <= 1 && k !== 'driveway' && k !== 'piece' && k !== 'bench'
 }
 
 /** Whether the fill outside the house comes down with the floor: not a driveway's, a pool's or a retaining wall's level ground. */
@@ -654,7 +677,7 @@ function wallsValue(ms: Measures): string {
   const n = ms.implied.length
   // Which wall it is, by the name Design › Ground › Retaining walls gives it.
   const name = top.name ? `: ${top.name}` : ''
-  return `Tallest holds back ${m(top.height)}${top.implied ? ` (implied)${name}` : `${name}${n ? `; ${n} more implied` : ''}`}${asBuiltWords(ms).value}`
+  return `Tallest holds back ${m(top.height)}${top.implied ? ` (needed, not drawn yet)${name}` : `${name}${n ? `; ${n} more needed, not drawn yet` : ''}`}${asBuiltWords(ms).value}`
 }
 
 /** The works the checks leave out, in words: "the drive's", "a pool's or tank's". */
@@ -698,7 +721,7 @@ function wholeWalls(walls: WallNumbers[]): WallNumbers[] {
 /** Walls by name, tallest first, with what each holds back: "West wall by Living, 1.48 m; North yard wall, 0.90 m (implied)". */
 function wallList(walls: WallNumbers[], most = 4): string {
   const sorted = [...walls].sort((a, b) => b.height - a.height)
-  const one = (w: WallNumbers) => `${w.name ?? 'A retaining wall'}, ${m(w.height)}${w.implied ? ' (implied, not drawn yet)' : ''}`
+  const one = (w: WallNumbers) => `${w.name ?? 'A retaining wall'}, ${m(w.height)}${w.implied ? ' (needed, not drawn yet)' : ''}`
   return `${sorted.slice(0, most).map(one).join('; ')}${sorted.length > most ? `; and ${sorted.length - most} more` : ''}`
 }
 
@@ -706,7 +729,7 @@ function wallList(walls: WallNumbers[], most = 4): string {
 function impliedWords(walls: WallNumbers[]): string {
   const n = walls.filter(w => w.implied).length
   if (!n) return ''
-  return n === walls.length ? (n === 1 ? ' (implied)' : ' (all implied)') : ` (${n} implied)`
+  return n === walls.length ? (n === 1 ? ' (needed, not drawn yet)' : ' (all needed, not drawn yet)') : ` (${n} needed, not drawn yet)`
 }
 
 /** Said on the earthworks and wall rows when a driveway with levels, or a pool or tank in or on the ground, is in the cut and fill: these rows leave it out. */
@@ -724,7 +747,7 @@ const noCutFill = (ms: Measures): string =>
 
 /** What an implied wall is, once, where a row counts any. */
 const impliedNote = (ms: Measures): string =>
-  ms.implied.length ? 'Implied walls aren’t drawn yet: the vertical edges of the cut and fill, or the step between two floor levels on the ground, that someone has to build. Design › Ground › Retaining walls lists them.' : ''
+  ms.implied.length ? 'Needed walls aren’t drawn yet: the vertical edges of the cut and fill, or the step between two floor levels on the ground, that someone has to build. Design › Ground › Retaining walls lists them.' : ''
 
 /**
  * Which walls are one wall: those that touch, end to end or in a corner, and so on along the chain.
@@ -845,6 +868,23 @@ function setbackCheck(ms: Measures, c: Council, r: SetbackRule, id: string, titl
     limit: setbackLimit(r),
     note: [need > r.min ? tallNote(r) : '', r.note ?? ''].filter(Boolean).join(' ') || undefined,
     source: cite(c, r.source),
+  }
+}
+
+/** The setback from the second street of a corner lot, once it's picked under Lot facts. */
+function secondCheck(e: Edge, id: string, r: Omit<SecondStreetRule, 'source'>, limit: string, source: Source): CheckResult {
+  const between = r.orMore !== undefined && e.clearance !== null && e.clearance + 1e-6 >= r.min && e.clearance + 1e-6 < r.orMore
+  return {
+    id,
+    title: 'Second street setback',
+    status: e.clearance === null ? 'pass' : between ? 'warn' : atLeast(e.clearance, r.min),
+    value: e.clearance === null ? 'No house yet' : toEdge(e.clearance, e),
+    limit,
+    note: [
+      r.orMore !== undefined ? `The DCP asks ${num(r.min)} m of some second streets and ${num(r.orMore)} m of others, and which is which isn’t in the app: ask council.` : '',
+      `The garage’s own setback to this street${r.garage !== undefined ? ` (${num(r.garage)} m)` : ''} isn’t checked.`,
+    ].filter(Boolean).join(' '),
+    source,
   }
 }
 
@@ -1025,9 +1065,12 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
   const f = front(ms)
   if (c.front) out.push(frontCheck(ms, c, c.front, f))
 
+  const corner = second(ms)
+  if (corner) out.push(secondCheck(corner, 'da-second', c.second, `${num(c.second.min)} m${c.second.orMore !== undefined ? `, or ${num(c.second.orMore)} m,` : ''} to a second street`, cite(c, c.second.source)))
+
   if (c.sideRear) {
     const sr = c.sideRear
-    const others = ms.edges.filter(e => e.role !== 'front')
+    const others = ms.edges.filter(e => e.role !== 'front' && e.role !== 'second')
     const need = setbackNeed(sr, H)
     const tall = need > sr.min
     const closestSide = closest(others)
@@ -1042,7 +1085,7 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
       source: cite(c, sr.source),
     })
   }
-  if (c.side) out.push(setbackCheck(ms, c, c.side, 'da-side', 'Side setbacks', sides(ms)))
+  if (c.side && (sides(ms).length || !corner)) out.push(setbackCheck(ms, c, c.side, 'da-side', 'Side setbacks', sides(ms)))
   if (c.rear) {
     const r = rear(ms)
     out.push(setbackCheck(ms, c, c.rear, 'da-rear', 'Rear setback', r ? [r] : []))
@@ -1075,7 +1118,7 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
       status: land + 1e-6 >= landNeed ? (landTitle === null || landTitle + 1e-6 >= landNeedTitle! ? 'pass' : 'warn') : 'fail',
       value: `About ${m2(land)}`,
       limit: `${m2(landNeed)} on ${lotM2(lot)}${title ? `, ${m2(landNeedTitle!)} on the title` : ''}${behind}`,
-      note: 'Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.',
+      note: GARDEN_NOTE,
       source: cite(c, ls.source),
     })
   }
@@ -1204,6 +1247,7 @@ const NEEDS: Record<string, Part[]> = {
   'hc-height': ['outline', 'roof'],
   'hc-storeys': ['outline'],
   'hc-front': ['outline'],
+  'hc-second': ['outline'],
   'hc-side': ['outline', 'roof'],
   'hc-rear': ['outline', 'roof'],
   'hc-landscaped': ['outline'],
@@ -1216,6 +1260,7 @@ const NEEDS: Record<string, Part[]> = {
   'da-storeys': ['outline'],
   'da-fsr': ['outline'],
   'da-front': ['outline'],
+  'da-second': ['outline'],
   'da-side-rear': ['outline', 'roof'],
   // A council's side or rear rule can grow with the house's height, which the roof sets.
   'da-side': ['outline', 'roof'],
@@ -1359,7 +1404,8 @@ export const NOT_CHECKED: { cdc: string[] } = {
     'Privacy screens, balconies and decks',
     'Garage door width and garage setback; parking to AS/NZS 2890.1',
     'Walls within 900 mm of a side boundary',
-    'The second street of a corner lot: 2 to 5 m by lot size (cl 3.10). It is checked as a side boundary here',
+    'The second street of a corner lot (2 to 5 m by lot size, cl 3.10), until it’s picked under Lot facts: it’s checked as a side boundary',
+    'A garage’s own setback to a second street',
     'The smallest lot: 200 m², and 6 m wide at the front of the house',
     'Landslide risk land is excluded (cl 3.2(1)(h))',
     'A battle-axe lot’s parking must let cars leave forwards (cl 3.16(3))',
@@ -1396,7 +1442,7 @@ export function notChecked(pathway: Pathway, council: Council | null): string[] 
 export interface EdgeNeed {
   /** The side, by its index in the boundary. */
   index: number
-  role: 'front' | 'side' | 'rear'
+  role: EdgeRole
   /** How far in from this side the house has to stay (m). */
   need: number
 }
@@ -1417,7 +1463,8 @@ export function setbackNeeds(ms: Measures, pathway: Pathway, council: Council | 
     const side = widths.length ? Math.min(...widths.map(w => hcSideSetback(w.width, H))) : hcSideSetback(0, H)
     const [rearLow, rearHigh] = hcRearSetback(area)
     for (const e of ms.edges) {
-      if (!f) out.push({ index: e.index, role: 'side', need: side })
+      if (e.role === 'second') out.push({ index: e.index, role: 'second', need: hcSecondSetback(area) })
+      else if (!f) out.push({ index: e.index, role: 'side', need: side })
       else if (e.role === 'front') out.push({ index: e.index, role: 'front', need: ms.settings.battleAxe ? 3 : hcRoadSetback(area) })
       else if (e.role === 'rear') out.push({ index: e.index, role: 'rear', need: ms.storeys <= 1 && H > 4.5 ? rearHigh : rearLow })
       else out.push({ index: e.index, role: 'side', need: side })
@@ -1431,6 +1478,10 @@ export function setbackNeeds(ms: Measures, pathway: Pathway, council: Council | 
       if (!fr) continue
       const ba = fr.battleAxe
       out.push({ index: e.index, role: 'front', need: ms.settings.battleAxe && 'min' in ba ? ba.min : bandOf(fr.bands, ms.lotArea).min })
+      continue
+    }
+    if (e.role === 'second') {
+      out.push({ index: e.index, role: 'second', need: council.second.min })
       continue
     }
     const role = !f ? 'side' : e.role === 'rear' ? 'rear' : 'side'

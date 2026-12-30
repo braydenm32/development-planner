@@ -255,7 +255,7 @@ export function usePlanFlow(a: PlanFlowArgs) {
       {picking && (
         <div className="flow-bar" role="status">
           <span>
-            Pick a contour for <b>{levelById(plan, picking.level)?.name}</b>: {fine() ? 'click' : 'tap'} a contour line to put its floor at that RL.
+            Pick a height line (contour) for <b>{levelById(plan, picking.level)?.name}</b>: {fine() ? 'click' : 'tap'} one to put its floor at that RL.
             {plan.levels.length > 1 && ` ${floorMoveWords(plan, picking.level)}`}
           </span>
           <button type="button" onClick={cancelContourPick}>
@@ -280,7 +280,7 @@ export function usePlanFlow(a: PlanFlowArgs) {
   // A sketch block's contours are the app's own, from a rough fall: Pick a contour waits in Design › Levels for who asks.
   const chipAction = sketch ? undefined : (
     <button type="button" className="flow-chip-btn" onClick={() => startContourPick(level)} title={`Click a contour to put this floor at its level. ${floorMoveWords(plan, level)}`}>
-      Pick a contour
+      Pick a height line (contour)
     </button>
   )
 

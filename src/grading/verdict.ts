@@ -23,7 +23,7 @@ export function earthworksVerdict(n: Pick<KeyNumbers, 'earth' | 'retaining' | 'b
   const issues: string[] = []
   if (e.outOfBalance) issues.push(`out of balance, ${netText(e.net)}`)
   if (n.retaining?.engineer) issues.push(`a retaining wall over ${ENGINEER_TEXT} needs an engineer`)
-  if (n.batters) issues.push(`earth slopes (batters) cross ${n.batters}`)
+  if (n.batters) issues.push(`earth slopes (batters) reach ${n.batters}`)
   if (issues.length) return { ok: false, text: `Needs attention: ${issues.join('; ')}.`, issues }
   const walls = n.retaining && n.retaining.maxHeight > 0 ? `retaining walls up to ${n.retaining.maxHeight.toFixed(2)} m` : `no retaining wall over ${ENGINEER_TEXT}`
   // Left over within the tolerance is about balanced; only earth taken away or brought in on purpose (keepNet) is meant.

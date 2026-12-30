@@ -61,7 +61,7 @@ describe('the pages', () => {
 
   it('date the three that are documents', () => {
     for (const page of ['privacy', 'terms'] as const) expect(textOf(html(page))).toContain(`Last updated ${LAST_UPDATED}`)
-    expect(LAST_UPDATED).toBe('9 November 2026')
+    expect(LAST_UPDATED).toBe('30 December 2026')
     // How accurate is this? changes with what the checks cover, so it has its own date.
     expect(textOf(html('accuracy'))).toContain(`Last updated ${ACCURACY_UPDATED}`)
   })
@@ -106,7 +106,25 @@ describe('the pages', () => {
 
   it('keep the terms to a planning aid, estimates, a storage limit and NSW law', () => {
     const t = textOf(html('terms'))
-    for (const s of ['not professional advice', 'surveyor, engineer, certifier, architect or building designer', '50 MB', 'Australian Consumer Law', 'New South Wales', 'suspend', 'by invite']) expect(t, s).toContain(s)
+    for (const s of ['not professional advice', 'surveyor, engineer, certifier, architect or building designer', '50 MB', 'Australian Consumer Law', 'New South Wales', 'suspend', 'without an account']) expect(t, s).toContain(s)
+  })
+
+  it('say in the approved words what signing up, the desktop app, the cookie, a link and a lost passkey mean', () => {
+    const p = textOf(html('privacy'))
+    for (const s of [
+      'When you sign up or ask for an email code, Cloudflare Turnstile checks that you’re a person. It sees your IP address and browser details.',
+      'The desktop app asks GitHub whether there’s a newer version.',
+      'The desktop app keeps your work in the app, on your computer.',
+      'one session cookie, which keeps you signed in until 30 days after your last visit',
+      'A view-only link shows the project’s name and its survey, with the survey’s coordinates. It never includes the lot you picked on the map.',
+    ])
+      expect(p, s).toContain(s)
+    expect(p).not.toContain('never in a view-only link')
+    expect(textOf(html('terms'))).toContain('If you lose your passkeys, your recovery code or an emailed code gets you back in. Without either, we can’t recover your account.')
+  })
+
+  it('stay true before and after accounts open to everyone', () => {
+    for (const page of ['about', 'terms'] as const) expect(textOf(html(page)), page).not.toMatch(/invite/i)
   })
 
   it('cover each result on How accurate is this?', () => {
@@ -118,7 +136,7 @@ describe('the pages', () => {
     const a = textOf(html('accuracy'))
     for (const s of ['NSW 5 m elevation model', '±0.9 m', 'don’t use them for design', 'registered surveyor']) expect(a, s).toContain(s)
     const p = textOf(html('privacy'))
-    for (const s of ['NSW Spatial Services elevation service', 'longitude and latitude', 'Nothing is sent until you ask', 'never in a view-only link']) expect(p, s).toContain(s)
+    for (const s of ['NSW Spatial Services elevation service', 'longitude and latitude', 'Nothing is sent until you ask', 'It never includes the lot you picked on the map.']) expect(p, s).toContain(s)
   })
 
   it('name no person', () => {

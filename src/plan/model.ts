@@ -617,6 +617,9 @@ export const WALL_KINDS: { id: WallKind; label: string }[] = [
   { id: 'retaining', label: 'Retaining' },
 ]
 
+/** What a house wall can be changed to: a retaining wall is drawn with its own tool, and picking it here opened up the house (draw-24). */
+export const HOUSE_WALL_KINDS = WALL_KINDS.filter(k => k.id !== 'retaining')
+
 export const isRetaining = (w: Pick<Wall, 'kind'>) => w.kind === 'retaining'
 
 /**

@@ -46,7 +46,7 @@ export const FLOOR_TYPES = [
     note: 'on piers',
     ground: 'natural',
     common: true,
-    earthworks: 'The ground stays natural under the floor, cut back only where it’s too close to the framing.',
+    earthworks: 'Posts (piers) hold up the floor’s timbers (bearers and joists). The ground stays natural under the floor, cut back only where it’s too close to the framing.',
   },
   {
     id: 'waffle',

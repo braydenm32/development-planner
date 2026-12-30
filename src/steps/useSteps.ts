@@ -95,8 +95,9 @@ export function useSteps(d: Loaded): Step[] {
       cost: costHeadline(estimate),
       da: { address: !!(details.address || place?.lot.address), lot: !!(details.lot || place?.lot.label), preparedBy: !!details.preparedBy },
       questions,
+      stairHidden: hints.off || hints.hidden.includes('stair'),
       stormwaterAway: drawn ? stormwaterAway : null,
       basix: drawn ? basix : null,
     })
-  }, [plan, terrain, survey, sketch, seen, d.layers, d.project, place, numbers, onGround, profiles, names, drawn, checks, estimate, details, questions, stormwaterAway, basix])
+  }, [plan, terrain, survey, sketch, seen, d.layers, d.project, place, numbers, onGround, profiles, names, drawn, checks, estimate, details, questions, hints, stormwaterAway, basix])
 }

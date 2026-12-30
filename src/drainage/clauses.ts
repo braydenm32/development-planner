@@ -9,12 +9,13 @@
 
 import { activeCouncil, checkSettingsOf, type Council } from '../checks/councils'
 import type { RuleSource } from '../checks/councils/types'
-import { unionArea, type Vec2 } from '../lib/geom'
+import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
 import type { PlanningFacts } from '../map/planning'
 import { driveDesign, driveEndPoints, driveGround, type DriveGround } from '../plan/driveway'
-import { areaKind, type Plan } from '../plan/model'
+import { coveredArea } from '../plan/hardGround'
+import { areaKind, fromSite, type Plan } from '../plan/model'
 import { roofGeometry } from '../plan/roof'
 import type { SiteFeature } from '../site/model'
 import type { SiteWarning } from '../site/warnings'
@@ -64,7 +65,7 @@ export interface DriveFall {
 export interface StormFacts {
   plan: Plan
   report: FallReport
-  /** Roofs, driveways and paving drawn, seen from above with overlaps counted once (m²). */
+  /** Roofs, driveways, paving, pools and the like drawn, seen from above with overlaps counted once (m²). */
   hard: number
   drives: DriveFall[]
   /** The block's average slope (%). */
@@ -74,15 +75,18 @@ export interface StormFacts {
   warnings: SiteWarning[]
 }
 
-/** The hard surface drawn: roofs with their eaves, driveways and slabs, overlaps counted once (m²). */
-export function hardSurface(plan: Plan): number {
+/**
+ * The hard surface drawn: roofs with their eaves, driveways and slabs, and the pools, alfresco roofs,
+ * tanks, hard paths and steps on the block (src/plan/hardGround.ts), overlaps counted once (m²).
+ */
+export function hardSurface(plan: Plan, survey: Pick<Survey, 'boundary' | 'origin'>): number {
   const rings: Vec2[][] = []
   for (const r of plan.roofs) {
     const g = roofGeometry(r)
     if (!g.error && g.outline.length >= 3) rings.push(g.outline)
   }
   for (const a of plan.areas) if (['driveway', 'slab'].includes(areaKind(a)) && a.pts.length >= 3) rings.push(a.pts)
-  return rings.length ? unionArea(rings) : 0
+  return coveredArea(plan, rings, survey.boundary.map(p => fromSite(p, plan.placement, survey.origin)))
 }
 
 /** Each driveway's level at the garage and at the street: its own levels, else the ground it follows. */
@@ -111,7 +115,7 @@ export function stormFacts(i: StormInput): StormFacts {
   return {
     plan: i.plan,
     report: fallReport(i.plan, i.survey, i.terrain, streetEdgeOf(i.plan, i.survey)),
-    hard: hardSurface(i.plan),
+    hard: hardSurface(i.plan, i.survey),
     drives: driveFalls(i.plan, i.survey, driveGround(i.earth, i.terrain.grid)),
     slope: i.terrain.stats.meanSlopePct,
     planning: i.planning,
@@ -152,7 +156,7 @@ export function stormClauses(f: StormFacts): StormClause[] {
   const zones = planning && !planning.failed.includes('zone') ? planning.zones.map(z => z.code) : []
   const zoneOut = zones.length > 0 && zones.every(z => s.detention.zones.includes(z))
   const over = f.hard >= s.detention.under
-  const cover = `The roofs, driveway and paving drawn cover about ${whole(f.hard)} m² (overlaps counted once)`
+  const cover = `The roofs and hard surfaces drawn (driveway, paving, hard paths and steps, any pool or tank) cover about ${whole(f.hard)} m² (overlaps counted once)`
   const likely = over && !zoneOut
   // Without a roof the total is short by most of the house, so a small one says nothing yet.
   const short = !over && !roofCatchments(f.plan).length

@@ -2,6 +2,7 @@
 // website none of this runs: isDesktop() is false and nothing here is called.
 
 import { invoke } from '@tauri-apps/api/core'
+import { plainLetters } from '../lib/fileNames'
 
 /** This page is the desktop app (Tauri puts its internals on the window before the page runs). */
 export const isDesktop = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
@@ -37,12 +38,27 @@ export const desktopInfo = () => invoke<DesktopInfo>('desktop_info')
  * costs no copying into JSON. `owner`: the file is that project's kept copy, and is refused with
  * KEPT_FOR_ANOTHER when the file there is another project's.
  */
-export function writeFile(dir: string, name: string, data: Uint8Array | string, owner?: string): Promise<string> {
+export async function writeFile(dir: string, name: string, data: Uint8Array | string, owner?: string): Promise<string> {
   const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data
-  const headers: Record<string, string> = { 'x-dir': encodeURIComponent(dir), 'x-name': encodeURIComponent(name) }
-  if (owner) headers['x-owner'] = encodeURIComponent(owner)
-  return invoke<string>('write_file', bytes, { headers })
+  const write = (as: string) => {
+    const headers: Record<string, string> = { 'x-dir': encodeURIComponent(dir), 'x-name': encodeURIComponent(as) }
+    if (owner) headers['x-owner'] = encodeURIComponent(owner)
+    return invoke<string>('write_file', bytes, { headers })
+  }
+  try {
+    return await write(name)
+  } catch (err) {
+    // A disk that can't hold an accented letter (an old memory stick, say) takes the plain one.
+    const plain = plainLetters(name)
+    if (plain === name || says(err) === KEPT_FOR_ANOTHER) throw err
+    return await write(plain).catch((again: unknown) => {
+      // Refused for another reason: what stopped the first is what to say.
+      throw says(again) === KEPT_FOR_ANOTHER ? again : err
+    })
+  }
 }
+
+const says = (err: unknown) => String((err as Error)?.message ?? err)
 
 /** write_file's refusal when the file is another project's kept copy (src-tauri/src/lib.rs has the same words). */
 export const KEPT_FOR_ANOTHER = 'That file is the copy of another project.'
@@ -55,11 +71,12 @@ export const readFile = async (path: string): Promise<Uint8Array> => new Uint8Ar
 
 export const listFiles = (dir: string, ending: string) => invoke<FolderFile[]>('list_files', { dir, ending })
 
-export const pickFolder = (title: string, start?: string) => invoke<string | null>('pick_folder', { title, start: start ?? null })
+// What each picker says and offers is the app's own to decide (src-tauri/src/pick.rs has the same names).
 
-/** `kind: 'app'`: the file is a slicer to send prints to, which the app then keeps as allowed. */
-export const pickFile = (title: string, filters: [string, string[]][], start?: string, kind?: 'app') =>
-  invoke<string | null>('pick_file', { title, filters, start: start ?? null, kind: kind ?? null })
+export const pickFolder = (what: 'projects' | 'exports', start?: string) => invoke<string | null>('pick_folder', { what, start: start ?? null })
+
+/** A file to read, or `'slicer'`: a program to send prints to, which the app then keeps as allowed. */
+export const pickFile = (what: 'any' | 'survey' | 'plan' | 'slicer', start?: string) => invoke<string | null>('pick_file', { what, start: start ?? null })
 
 /**
  * The first run of a version whose commands keep their own list of folders and apps

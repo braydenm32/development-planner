@@ -8,13 +8,13 @@ import { navigate } from '../nav/router'
 import { ensureProjects, projectSync } from '../projects/session'
 import type { ProjectMeta } from '../projects/types'
 import { showToast } from '../safety/store'
-import { CloudError, createCloudApi, isOffline, type CloudApi, type CloudUser, type LinkCheck, type Signup } from './api'
+import { CloudError, createCloudApi, isOffline, needsFresh, type CloudApi, type CloudUser, type LinkCheck, type Signup } from './api'
 import { createCloudProjectStore } from './cloudStore'
 import { isDesktop, openUrl } from '../desktop/bridge'
 import { setAppToken } from './endpoint'
 import { makePasskey, passkeyTrouble, passkeysWork, getPasskey } from './passkeys'
 import { createSync, type Sync, type SyncNotice, type SyncState } from './sync'
-import { longDate, noticeText } from './words'
+import { longDate, noticeText, signedOutOthers } from './words'
 
 export type CloudPhase = 'checking' | 'unavailable' | 'signed-out' | 'signed-in'
 export type CloudSheet =
@@ -38,6 +38,11 @@ export type CloudSheet =
   | 'app-link'
   /** The website, signed in: let the desktop app showing this code in? */
   | 'app-approve'
+  /** Signed in a while ago: a passkey or an emailed code again, before what changes who can get in. */
+  | 'confirm'
+
+/** What waits for that check, for the sheet to name. */
+export type Guarded = 'code' | 'passkey-add' | 'passkey-remove' | 'email' | 'email-remove' | 'delete' | 'recovered'
 
 /** What asked for the sign-in sheet: it leads with that, rather than the cloud in general. */
 export type SignInReason = 'share' | 'app'
@@ -59,8 +64,10 @@ export interface CloudState {
   sheet: CloudSheet | null
   /** Why the sign-in sheet opened, when something asked for it (Share's "Sign in to share a link"). */
   reason: SignInReason | null
-  /** A recovery code to keep, shown once. */
-  code: { value: string; first: boolean } | null
+  /** A recovery code to keep, shown once. `recovered`: the passkey just made with the old code, when that's how it came (the question about other devices keeps it). */
+  code: { value: string; first: boolean; recovered?: string } | null
+  /** The check that it's still the owner: what it's for, how it can be done, and what happens next. */
+  confirm: { why: Guarded; passkey: boolean; email: string | null; then: () => unknown } | null
   /** The desktop app: the sign-in link it is waiting on, with the code to check in the browser. */
   appLink: { code: string; url: string } | null
   /**
@@ -91,6 +98,7 @@ export const useCloud = create<CloudState>(() => ({
   sheet: null,
   reason: null,
   code: null,
+  confirm: null,
   appLink: null,
   approve: null,
   busy: false,
@@ -266,7 +274,9 @@ async function signedIn(user: CloudUser, opts: { offerUpload?: boolean } = {}) {
   if (user.deleteAfter) {
     sync?.stop()
     sync = null
-    return void set({ sheet: 'deleting' })
+    // A new recovery code first: it's shown only once (closing it leads here).
+    if (get().sheet !== 'code') set({ sheet: 'deleting' })
+    return
   }
   // Opened from the desktop app's link: that first, before the cloud's projects download here
   // (which can take minutes in a new browser, and the app's link runs out in ten).
@@ -301,13 +311,51 @@ async function step<T>(fn: () => Promise<T>, trouble: (e: unknown) => string | n
   }
 }
 
+/**
+ * Run a step the Worker does only soon after signing in. When it's been too long, ask for a
+ * passkey or an emailed code, then carry on with `then`. Null when it didn't happen (yet).
+ */
+async function guarded<T>(why: Guarded, fn: () => Promise<T>, then: () => unknown, trouble?: (e: unknown) => string | null): Promise<T | null> {
+  let stale = false
+  const done = await step(async () => {
+    try {
+      return await fn()
+    } catch (e) {
+      if (!needsFresh(e)) throw e
+      stale = true
+      return null
+    }
+  }, trouble)
+  if (stale) await askAgain(why, then)
+  return done
+}
+
+/** Open the check that it's still the owner, unless they signed in lately enough (`onlyIfNeeded`). */
+async function askAgain(why: Guarded, then: () => unknown, onlyIfNeeded = false) {
+  const a = await step(() => api.account(), emailTrouble)
+  if (!a) return
+  if (onlyIfNeeded && a.fresh !== false) return void then()
+  set({ sheet: 'confirm', problem: null, confirm: { why, passkey: a.passkeys.length > 0 && passkeysWork(), email: get().email ? (a.email ?? null) : null, then } })
+}
+
+/** It's the owner: on with what waited, and back to the account unless that led somewhere else. */
+async function carryOn() {
+  const next = get().confirm?.then
+  await next?.()
+  if (get().sheet === 'confirm') set({ sheet: 'account' })
+  set({ confirm: null })
+}
+
+/** The id this browser was given with its last emailed sign-in code, to send back with the code. */
+let askId: string | null = null
+
 /** Forget the account on this device (its projects stay). */
 function signedOutHere() {
   sync?.stop()
   sync = null
   setHint(null)
   setAppToken(null)
-  set({ phase: 'signed-out', user: null, sync: IDLE, sheet: null, appLink: null, waiting: [], kept: [], inCloud: [], notices: [] })
+  set({ phase: 'signed-out', user: null, sync: IDLE, sheet: null, appLink: null, confirm: null, waiting: [], kept: [], inCloud: [], notices: [] })
   // Whether another account can be made here (it can by invite; not where the first one closed it).
   void api.health().then(
     h => h && set({ signup: h.signup }),
@@ -330,7 +378,9 @@ export const cloudActions = {
   },
   close() {
     const { sheet, code, email } = get()
-    set({ sheet: null, problem: null, reason: null, ...(sheet === 'code' ? { code: null } : {}), ...(sheet === 'app-link' ? { appLink: null } : {}), ...(sheet === 'app-approve' ? { approve: null } : {}) })
+    // Recovered into an account that's being deleted: the code is kept, now keep the account or not.
+    if (sheet === 'code' && get().user?.deleteAfter) return void set({ sheet: 'deleting', code: null, problem: null })
+    set({ sheet: null, problem: null, reason: null, ...(sheet === 'code' ? { code: null } : {}), ...(sheet === 'app-link' ? { appLink: null } : {}), ...(sheet === 'app-approve' ? { approve: null } : {}), ...(sheet === 'confirm' ? { confirm: null, code: null } : {}) })
     // Signed in from the desktop app's link, other sheets done: let it in.
     if (sheet !== 'app-approve' && sheet !== 'sign-in' && get().approve && get().phase === 'signed-in' && !get().user?.deleteAfter) return void set({ sheet: 'app-approve' })
     // A new account, its code kept: once, ask for an email to get back in with (where it works).
@@ -430,18 +480,85 @@ export const cloudActions = {
       return api.recoverVerify(o.challengeId, await makePasskey(o.options))
     })
     if (!done) return
-    set({ sheet: 'code', code: { value: done.recoveryCode, first: false } })
+    set({ sheet: 'code', code: { value: done.recoveryCode, first: false, recovered: done.passkey } })
     await signedIn(done.user, { offerUpload: false })
+  },
+
+  /**
+   * The new code after a recovery is kept, and the one question answered: `tidy` signs out every
+   * other device and removes the passkeys from before. The sheet stays if that couldn't be done.
+   */
+  async recovered(tidy: boolean) {
+    const keep = get().code?.recovered
+    if (!tidy || !keep) return cloudActions.close()
+    const run = async () => {
+      const done = await guarded('recovered', () => api.signOutOthers(keep), run, emailTrouble)
+      if (!done) return
+      showToast({ text: signedOutOthers(done.signedOut, done.passkeysRemoved) })
+      set({ sheet: 'code' })
+      cloudActions.close()
+    }
+    await run()
+  },
+
+  /** Sign out every other browser and desktop app; this one stays. */
+  async signOutOthers() {
+    const done = await step(() => api.signOutOthers(), emailTrouble)
+    if (done) showToast({ text: signedOutOthers(done.signedOut) })
+  },
+
+  /** Open the sheet for a guarded step, once it's certain it's the owner (so nothing is typed and then refused). */
+  async openGuarded(sheet: 'email-add' | 'delete') {
+    await askAgain(sheet === 'delete' ? 'delete' : 'email', () => set({ sheet, problem: null }), true)
+  },
+
+  /** Show it's still the owner: with a passkey… */
+  async checkPasskey() {
+    const done = await step(async () => {
+      const o = await api.freshOptions()
+      await api.freshVerify(o.challengeId, await getPasskey(o.options))
+      return true
+    })
+    if (done) await carryOn()
+  },
+
+  /** Leave it: back to the account, with nothing changed. */
+  cancelCheck() {
+    set({ sheet: get().user?.deleteAfter ? 'deleting' : 'account', confirm: null, code: null, problem: null })
+  },
+
+  /** …or a code to the account's own email. True once it's sent. */
+  async checkEmail(): Promise<boolean> {
+    return !!(await step(async () => (await api.freshEmail(), true), emailTrouble))
+  },
+
+  async checkCode(code: string): Promise<boolean> {
+    const done = await step(async () => (await api.freshEmailVerify(code), true), emailTrouble)
+    if (done) await carryOn()
+    return !!done
   },
 
   /** True once the passkey is added. */
   async addPasskey(): Promise<boolean> {
-    const done = await step(async () => {
-      const o = await api.passkeyOptions()
-      await api.passkeyVerify(o.challengeId, await makePasskey(o.options))
-      return true
-    })
+    const done = await guarded(
+      'passkey-add',
+      async () => {
+        const o = await api.passkeyOptions()
+        await api.passkeyVerify(o.challengeId, await makePasskey(o.options))
+        return true
+      },
+      // Browsers make a passkey only from a click, and the check used that one up: the offer has a button of its own.
+      () => set({ sheet: 'passkey-offer' }),
+      passkeyTrouble,
+    )
     if (done) showToast({ text: 'Passkey added. You can sign in with it on this device now.' })
+    return !!done
+  },
+
+  /** True once the passkey is gone. */
+  async removePasskey(id: string): Promise<boolean> {
+    const done = await guarded('passkey-remove', async () => (await api.passkeyRemove(id), true), () => cloudActions.removePasskey(id), emailTrouble)
+    if (done) showToast({ text: 'Passkey removed. It can’t sign in any more.' })
     return !!done
   },
 
@@ -450,13 +567,14 @@ export const cloudActions = {
 
   /** Ask for a sign-in code. True once asked: the reply can't say whether an account has the address. */
   async emailCode(email: string): Promise<boolean> {
-    return !!(await step(async () => (await api.emailCode(email.trim()), true), emailTrouble))
+    return !!(await step(async () => ((askId = await api.emailCode(email.trim(), askId)), true), emailTrouble))
   },
 
   /** Sign in with the address and its code; then offer a passkey on this device. */
   async emailSignIn(email: string, code: string): Promise<boolean> {
-    const done = await step(() => api.emailSignIn(email.trim(), code), emailTrouble)
+    const done = await step(() => api.emailSignIn(email.trim(), code, askId), emailTrouble)
     if (!done) return false
+    askId = null
     // The desktop app is handed its session token (the website's is a cookie).
     if (isDesktop() && done.token) setAppToken(done.token)
     // Signed in without a passkey here: offer one, so next time is Face ID, not an email.
@@ -468,7 +586,8 @@ export const cloudActions = {
 
   /** Email a code to an address being added. The address as kept (trimmed, lower case), or null. */
   async addEmail(email: string): Promise<string | null> {
-    return step(() => api.emailAdd(email.trim()), emailTrouble)
+    const sheet = get().sheet
+    return guarded('email', () => api.emailAdd(email.trim()), () => set({ sheet }), emailTrouble)
   },
 
   /** The code for that address: it's the account's now. Back to the account, or on from the nudge. */
@@ -482,13 +601,13 @@ export const cloudActions = {
   },
 
   async removeEmail(): Promise<boolean> {
-    const done = await step(async () => (await api.emailRemove(), true), emailTrouble)
+    const done = await guarded('email-remove', async () => (await api.emailRemove(), true), () => cloudActions.removeEmail(), emailTrouble)
     if (done) showToast({ text: 'Email removed. Sign in with your passkey, or your recovery code.' })
     return !!done
   },
 
   async newRecoveryCode() {
-    const value = await step(() => api.newRecoveryCode())
+    const value = await guarded('code', () => api.newRecoveryCode(), () => cloudActions.newRecoveryCode(), emailTrouble)
     if (value) set({ sheet: 'code', code: { value, first: false } })
   },
 
@@ -508,7 +627,7 @@ export const cloudActions = {
 
   /** Ask for the account to be deleted, 30 days from now: signed out everywhere, this device too. */
   async deleteAccount() {
-    const deleteAfter = await step(() => api.deleteAccount())
+    const deleteAfter = await guarded('delete', () => api.deleteAccount(), () => cloudActions.deleteAccount(), emailTrouble)
     if (deleteAfter === null) return
     signedOutHere()
     showToast({ text: `Your account will be deleted on ${longDate(deleteAfter)}. Sign in before then to keep it. Your projects are still on this device.`, ms: 15000 })

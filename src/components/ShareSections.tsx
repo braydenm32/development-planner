@@ -218,7 +218,7 @@ export function PrintDownloads(p: DownloadProps) {
       <SendToSlicerButton {...p} />
       <Download3mfButton {...p} />
       <DownloadStlsButton {...p} />
-      <p className="muted">3MF opens in most slicers with every part named and set out side by side; the STLs come as a ZIP, one file per part.</p>
+      <p className="muted">A 3MF file opens in most slicers (the program that readies a model for a 3D printer) with every part named and set out side by side. The STLs, an older kind of file, come as a ZIP, one file per part.</p>
     </div>
   )
 }
@@ -243,7 +243,7 @@ export function PrintInstructions() {
   return (
     <>
       <p className="muted small explain">
-        3MF opens in most slicers (Bambu Studio, PrusaSlicer, Cura) with every part named, coloured and set out side by side: use your
+        A slicer is the program that readies a model for a 3D printer. The 3MF file opens in most of them (Bambu Studio, PrusaSlicer, Cura) with every part named, coloured and set out side by side: use your
         slicer’s Arrange to fit them to your bed. The STL download is a ZIP with one file per part, and a note of the scale.
       </p>
       <p className="muted small explain">

@@ -1,5 +1,5 @@
 // Before `wrangler deploy` in the Cloudflare workflow: find the Cloudflare account, find or make
-// the D1 database and the KV namespace, check the account has a workers.dev address, and write
+// the D1 database and the KV namespace, check the account has a workers.dev name, and write
 // wrangler.deploy.toml (gitignored) with their ids. Safe to run again: it only makes what's missing.
 //
 // Reads CLOUDFLARE_API_TOKEN, and CLOUDFLARE_ACCOUNT_ID when it is set.
@@ -117,23 +117,20 @@ async function main() {
     console.log(`Found the KV namespace “${KV_TITLE}”.`)
   }
 
-  // The workers.dev address the app will have.
+  // The account's workers.dev name. The app isn't served there (workers_dev = false in wrangler.toml),
+  // but Cloudflare wants the account to have one before it takes a Worker's hourly trigger.
   let subdomain
   try {
     subdomain = (await cf(`${acct}/workers/subdomain`)).result?.subdomain
   } catch (e) {
-    if (e.status === 401 || e.status === 403) throw new Stop(`The Cloudflare token isn’t allowed to read the workers.dev address. ${TOKEN_HELP}`)
+    if (e.status === 401 || e.status === 403) throw new Stop(`The Cloudflare token isn’t allowed to read the account’s workers.dev name. ${TOKEN_HELP}`)
   }
   if (!subdomain)
-    throw new Stop('Your Cloudflare account has no workers.dev address yet. Open the Cloudflare dashboard, go to Workers & Pages once (it asks you to choose a name), then run this workflow again.')
-  // The repository is public, and so is this log: keep the address out of it (wrangler prints it
-  // too), so nobody reading the log can find the app and make the first account before its owner.
+    throw new Stop('Your Cloudflare account has no workers.dev name yet. Open the Cloudflare dashboard, go to Workers & Pages once (it asks you to choose a name), then run this workflow again.')
+  // The repository is public, and so is this log: keep the account's name out of it.
   console.log(`::add-mask::${subdomain}`)
 
-  const name = /^name\s*=\s*"([^"]+)"/m.exec(toml)?.[1] ?? 'block-and-house-planner'
   writeFileSync('wrangler.deploy.toml', deployConfig(toml, { accountId, databaseId, kvId }))
-  const url = `https://${name}.${subdomain}.workers.dev`
-  console.log(`The app will be at ${url}`)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

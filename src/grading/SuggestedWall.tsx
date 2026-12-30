@@ -10,14 +10,14 @@ import { tagSize } from './tags'
 export function Suggested({ n, s, at, readOnly, onAdd, onDismiss, onSlope }: { n: number; s: WallSuggestion; at: Vec2; readOnly: boolean; onAdd: () => void; onDismiss: () => void; onSlope?: () => void }) {
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()
   const implied = s.rule === 'implied'
-  // An open edge of a retaining wall's level ground: Add walls it, Slope batters it back to the ground.
+  // An open edge of a retaining wall's level ground: Add walls it, Slope trims it back to the ground.
   const open = s.edge === 'open' && !!onSlope
   const { label, w } = tagSize(s.height, !readOnly, implied, open)
   // What Add makes, said before it's pressed (TI-16): its length, turning corners as it does, and the height it'll hold back.
   const makes = `${pathLength(s.path).toFixed(1)} m${s.path.length > 2 ? ' round the corner' : ''}, holding back ${(s.adds ?? s.height).toFixed(2)} m`
   return (
-    <g className={`grade-suggest ${s.kind}${implied ? ' implied' : ''}${open ? ' open' : ''}`} aria-label={`${open ? 'Open edge' : implied ? 'Implied retaining wall' : 'Suggested retaining wall'} ${n}: ${s.why}`}>
-      <title>{`${s.why}. Add makes a wall ${makes}.${open ? ' Slope batters it back to the natural ground instead.' : ''}`}</title>
+    <g className={`grade-suggest ${s.kind}${implied ? ' implied' : ''}${open ? ' open' : ''}`} aria-label={`${open ? 'Open edge' : implied ? 'Needed retaining wall' : 'Suggested retaining wall'} ${n}: ${s.why}`}>
+      <title>{`${s.why}. Add makes a wall ${makes}.${open ? ' Slope trims it back to the natural ground instead.' : ''}`}</title>
       <g transform={`translate(${at[0].toFixed(1)} ${at[1].toFixed(1)})`}>
         <rect className="grade-suggest-tag" x={-w / 2} y={-10} width={w} height={20} rx={3} />
         <rect className="grade-suggest-n" x={-w / 2 + 3} y={-7} width={14} height={14} rx={2} />
@@ -29,7 +29,7 @@ export function Suggested({ n, s, at, readOnly, onAdd, onDismiss, onSlope }: { n
         </text>
         {!readOnly && (
           <>
-            <g className="grade-suggest-btn add" role="button" aria-label={implied ? `Add implied wall ${n} as a retaining wall, ${makes}` : `Add suggested wall ${n}, ${makes}`} transform={`translate(${w / 2 + 4} -12)`} onPointerDown={stop} onPointerUp={stop} onClick={onAdd}>
+            <g className="grade-suggest-btn add" role="button" aria-label={implied ? `Add needed wall ${n} as a retaining wall, ${makes}` : `Add suggested wall ${n}, ${makes}`} transform={`translate(${w / 2 + 4} -12)`} onPointerDown={stop} onPointerUp={stop} onClick={onAdd}>
               {/* 24 px high, and Dismiss 24 px square: the least a pointer target should be (WCAG 2.5.8). An unseen
                   band round each takes a finger's tap 44 px tall, the two meeting in the gap between them (AP-15). */}
               <rect width={34} height={24} rx={3} />

@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { CSRF_HEADER } from '../src/api'
 import { PART_MAX, partsFor } from '../src/projects'
 import { LINKS_MAX, MISS_LIMIT, OPENED_EVERY, SHARE_HEADER, SHARE_LIMIT, SHARE_WINDOW, UNDO_MS } from '../src/shares'
+import { fileNameBlanker } from '../src/surveyName'
 import { softPasskey } from './authenticator'
 import { ORIGIN, post, testServer, type TestServer } from './fakes'
 
@@ -275,8 +276,8 @@ describe('opening a share link (no sign-in)', () => {
     const body = await res.json()
     expect(body.sharedBy).toBe('Alex')
     expect(body.project.revision).toBe(1)
-    expect(body.project.meta).toMatchObject({ name: 'House', surveyFileName: 'block.dxf' })
-    expect(body.project.records).toEqual({ survey: records.survey, plan: records.plan, prefs: records.prefs, site: records.site })
+    expect(body.project.meta).toEqual({ name: 'House' })
+    expect(body.project.records).toEqual({ survey: { ...records.survey, unnamed: true }, plan: records.plan, prefs: records.prefs, site: records.site })
     // Nothing about the account but the name it shares under.
     expect(JSON.stringify(body)).not.toContain(s.user.id)
     expect(Object.keys(body).sort()).toEqual(['project', 'sharedBy'])
@@ -289,6 +290,44 @@ describe('opening a share link (no sign-in)', () => {
     expect(plan.headers.get('cache-control')).toBe('no-store')
     // Not the undo history, a replaced survey, the site drawings, or the costs (rates and quotes are private).
     for (const kind of ['history', 'previous-survey', 'site-files', 'costs'] as const) expect((await v.blob(token, records[kind].hash)).status, kind).toBe(404)
+  })
+
+  it('never sends the survey file’s name, which can be the street address, for links made before this too', async () => {
+    const s = await owner()
+    const name = '12 "Example" St \\ Lot 3 – café.dxf'
+    const dxf = 'SECTION\n"fileName":"in the text"\n'.repeat(3)
+    // As the app encodes it (src/cloud/codec.ts), small enough for D1 and large enough for KV.
+    for (const [id, dxfText] of [['p_small', dxf], ['p_large', dxf.repeat(20_000)]]) {
+      const text = JSON.stringify({ bhp: 1, v: { fileName: name, dxfText, roles: {} } })
+      const survey = await upload(s.fetch, text)
+      expect((await s.fetch(`/api/projects/${id}/commit`, post({ base: 0, meta: meta('House', { surveyFileName: name, thumbnail: { viewBox: '0 0 1 1', block: 'M0 0', house: '' } }), records: { survey } }))).status).toBe(200)
+      const { token } = await link(s.fetch, id)
+      const v = viewer(s)
+      const opened = await (await v.open(token)).text()
+      expect(opened).not.toMatch(/Example|surveyFileName|thumbnail|numbers|created/)
+      const res = await v.blob(token, survey.hash)
+      expect(res.headers.get('x-robots-tag')).toContain('noindex')
+      const got = await res.text()
+      expect(new TextEncoder().encode(got)).toHaveLength(survey.size)
+      expect(JSON.parse(got)).toEqual({ bhp: 1, v: { fileName: '', dxfText, roles: {} } })
+      // The owner's own copy is as it was.
+      expect(await (await s.fetch(`/api/blobs/${survey.hash}/0`)).text()).toBe(text)
+    }
+    expect(s.env.BLOBS.map.size).toBe(1)
+  })
+
+  it('takes the name out wherever the pieces of the record fall', () => {
+    const text = '{"bhp":1,"v":{"a":"\\"fileName\\":\\"kept\\"","fileName":"é \\"x\\\\","z":"fileName"}}'
+    const want = JSON.parse(text)
+    for (const name of [want.v.fileName, '', 'plain.dxf']) {
+      const bytes = new TextEncoder().encode(JSON.stringify({ ...want, v: { ...want.v, fileName: name } }))
+      for (let size = 1; size <= bytes.length; size++) {
+        const blank = fileNameBlanker()
+        const out = bytes.slice()
+        for (let i = 0; i < out.length; i += size) blank(out.subarray(i, i + size))
+        expect(JSON.parse(new TextDecoder().decode(out)), `${name} in ${size}s`).toEqual({ ...want, v: { ...want.v, fileName: '' } })
+      }
+    }
   })
 
   it('follows the project as it changes: the newest revision, never a frozen copy', async () => {

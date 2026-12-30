@@ -30,7 +30,8 @@ const ref = (e: Encoded): RecordRef => ({ hash: e.hash, size: e.bytes.byteLength
 export const metaOf = (r: RemoteProject): ProjectMeta => ({ ...r.meta, id: r.id, revision: r.revision })
 
 /**
- * Download records part by part, each checked against its hash and size, and decode them. A
+ * Download records part by part, each checked against its hash and size (its size alone when the
+ * cloud took the survey file's name out on the way, for a share link), and decode them. A
  * shared project (src/share-links) reads its records this way too, through its own `getPart`.
  */
 export async function readRecords(refs: Record<string, RecordRef>, getPart: (hash: string, part: number) => Promise<Uint8Array>): Promise<ProjectRecords> {
@@ -44,7 +45,7 @@ export async function readRecords(refs: Record<string, RecordRef>, getPart: (has
       bytes.set(c, at)
       at += c.byteLength
     }
-    if (bytes.byteLength !== r.size || (await sha256Hex(bytes)) !== r.hash) throw new Error(`The cloud copy of this project’s ${kind} didn’t arrive whole. Try again.`)
+    if (bytes.byteLength !== r.size || (!r.unnamed && (await sha256Hex(bytes)) !== r.hash)) throw new Error(`The cloud copy of this project’s ${kind} didn’t arrive whole. Try again.`)
     out[kind] = decodeRecord(new TextDecoder().decode(bytes))
   }
   return out

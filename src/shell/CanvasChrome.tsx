@@ -14,6 +14,7 @@ import type { ActionId, CanvasView } from '../nav/menu'
 import { isOpeningTool, usePlan, type Selection, type Tool } from '../plan/store'
 import { ViewLock } from '../phone/ViewLock'
 import { useTouchCanvas } from '../phone/device'
+import { useDrawnOnPlan } from '../phone/planTap'
 import { useDismiss } from '../phone/useDismiss'
 import { useBackCloses } from '../nav/backCloses'
 import { useSun } from '../sun/store'
@@ -369,13 +370,22 @@ const KIND_WORDS: Partial<Record<Selection['type'], string>> = { roof: 'roof', s
  * `compact`: above a tab's panel, the card is one line with its options folded, so it
  * doesn't push the panel down the screen. While one of the things it draws is selected (the
  * roof just drawn, say), the inspector shows that one's settings, so the card folds its own away
- * rather than show the same fields side by side.
+ * rather than show the same fields side by side. On a phone (`phone`) it folds to that one line at the
+ * first tap on the plan, which leaves twice the plan to draw on; Options opens it again.
  */
-export function ToolCard({ compact = false }: { compact?: boolean }) {
+export function ToolCard({ compact: above = false, phone = false }: { compact?: boolean; phone?: boolean }) {
   const tool = usePlan(s => s.tool)
   const selected = usePlan(s => s.selection?.type ?? null)
   const [open, setOpen] = useState(false)
   const [nextOpen, setNextOpen] = useState(false)
+  // The tool that has been used since it was picked up: another one's card starts open again.
+  const [used, setUsed] = useState<Tool | null>(null)
+  if (used && used !== tool) setUsed(null)
+  useDrawnOnPlan(phone, () => {
+    setUsed(usePlan.getState().tool)
+    setOpen(false)
+  })
+  const compact = above || (phone && used === tool)
   const def = TOOLS.find(t => t.id === tool)
   const areaKind = usePlan(s => s.areaDefault)
   const ground = useOnGroundTabs()

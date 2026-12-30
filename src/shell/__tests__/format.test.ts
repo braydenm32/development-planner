@@ -29,11 +29,15 @@ describe('one format per quantity', () => {
 
   it('grades read 1 in N (P%), on the block as on the driveway', () => {
     expect(gradeText(0.03)).toBe('1 in 33.3 (3%)')
+    // Flatter than 1 in 100 in words, not "1 in 108.1" (ground-31).
+    expect(gradeText(1 / 108.1)).toBe('almost level (0.9%)')
+    expect(gradeText(0.0002)).toBe('level (0%)')
+    expect(slopeText(0.8)).toBe('Almost level (0.8%)')
     expect(slopeText(17)).toBe(gradeText(0.17))
   })
 
-  it('an implied wall’s tag gives the height it holds to 10 mm, as its row and the strip do', () => {
-    expect(tagSize(1.42, false, true).label).toBe('Implied 1.42 m wall')
+  it('a needed wall’s tag gives the height it holds to 10 mm, as its row and the strip do', () => {
+    expect(tagSize(1.42, false, true).label).toBe('Needed 1.42 m wall')
     // A suggestion gives the same 10 mm figure its wall's panel will (CE-17): no rounding up to another.
     expect(tagSize(1.42, true).label).toBe('1.42 m wall?')
   })

@@ -14,6 +14,7 @@ const PAIRS: [string, string[]][] = [
   ['hc-height', ['da-height']],
   ['hc-storeys', ['da-storeys']],
   ['hc-front', ['da-front']],
+  ['hc-second', ['da-second']],
   ['hc-side', ['da-side', 'da-side-rear']],
   ['hc-rear', ['da-rear', 'da-side-rear']],
   ['hc-landscaped', ['da-landscaped']],

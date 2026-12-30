@@ -13,7 +13,7 @@ import { BENCH_PREFIX, isPadId, isPiersId, padSteps } from '../plan/platforms'
 import type { Earth } from '../plan/useEarthworks'
 import { GRADE_CELL } from './model'
 import { needsEngineer } from '../checks/engineer'
-import { lineDir, MIN_WALL_LENGTH, segmentsOf, stepWhy, suggestWalls, type WallSuggestion } from './suggest'
+import { lineDir, longestRun, MIN_WALL_LENGTH, segmentsOf, stepWhy, suggestWalls, type WallSuggestion } from './suggest'
 
 /** Thickness of a suggested wall of unknown height: concrete block, as the retaining wall offer uses (m). */
 export const SUGGESTED_THICKNESS = BLOCK_WALL_THICKNESS
@@ -128,7 +128,7 @@ function openEdges(survey: Pick<Survey, 'boundary'>, earth: Earth): WallSuggesti
 }
 
 // ---------------------------------------------------------------------------
-// Where a wall can't be: across a driveway, inside the house, or along a wall already drawn.
+// Where a wall can't be: across a driveway (or in front of a garage door still waiting for one), inside the house, or along a wall already drawn.
 
 /** Where the suggested and implied walls can't stand, from the earthworks (survey frame). */
 export interface KeepOut {
@@ -136,6 +136,8 @@ export interface KeepOut {
   house: Vec2[][]
   /** The driveways with levels, and each one's level where the grid has it. */
   drives: { ring: Vec2[]; level: (p: Vec2) => number | null }[]
+  /** The ground in front of garage doors with no driveway yet, kept clear as a driveway would be. */
+  fronts?: Vec2[][]
   /** The retaining walls already drawn. */
   drawn: [Vec2, Vec2][]
 }
@@ -180,6 +182,7 @@ export function keepOutOf(earth: Earth): KeepOut {
     // The house's pads: a floor on piers stands over open ground, where a wall can be.
     house: earth.platforms.filter(p => isPadId(p.id)).flatMap(p => p.include),
     drives,
+    fronts: earth.fronts,
     // Walls where needed's own lines are strips too; they aren't drawn walls.
     drawn: earth.strips.filter(s => !s.shell && !edge.has(lineKey(s.a, s.b))).map(s => [s.a, s.b] as [Vec2, Vec2]),
   }
@@ -202,6 +205,7 @@ function blocked(k: KeepOut, p: Vec2, out: Vec2, level: number, dir: number): bo
       if (l !== null && Math.abs(l - level) < DRIVE_MEETS) return true
     }
   }
+  if (k.fronts?.some(r => pointInPolygon(p[0], p[1], r))) return true
   // Inside the house, clear of its outside walls.
   for (const r of k.house) if (pointInPolygon(p[0], p[1], r) && r.every((a, i) => segmentDistance(p, a, r[(i + 1) % r.length]) > IN_HOUSE)) return true
   // Along a wall already drawn.
@@ -221,7 +225,7 @@ function blocked(k: KeepOut, p: Vec2, out: Vec2, level: number, dir: number): bo
  * back as they were.
  */
 export function clipSuggestions(list: WallSuggestion[], k: KeepOut): WallSuggestion[] {
-  if (!k.drives.length && !k.house.length && !k.drawn.length) return list
+  if (!k.drives.length && !k.fronts?.length && !k.house.length && !k.drawn.length) return list
   const out: WallSuggestion[] = []
   for (const s of list) {
     if (s.step) {
@@ -269,8 +273,7 @@ export function clipSuggestions(list: WallSuggestion[], k: KeepOut): WallSuggest
       const path = raw.map(r3).filter((v, i, all) => i === 0 || Math.hypot(v[0] - all[i - 1][0], v[1] - all[i - 1][1]) > 1e-3)
       const L = pathLength(path)
       if (path.length < 2 || L < MIN_WALL_LENGTH) continue
-      let main: [Vec2, Vec2] = [path[0], path[1]]
-      for (const [a, b] of segmentsOf(path)) if (Math.hypot(b[0] - a[0], b[1] - a[1]) > Math.hypot(main[1][0] - main[0][0], main[1][1] - main[0][1])) main = [a, b]
+      const main = longestRun(path)
       k2++
       out.push({ ...s, key: k2 === 1 ? s.key : `${s.key}~${k2}`, path, a: main[0], b: main[1], face: total > 0 ? (s.face * L) / total : s.face })
     }

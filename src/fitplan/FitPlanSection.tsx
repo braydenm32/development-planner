@@ -17,6 +17,7 @@ import { hasHouse } from '../starters/place'
 import { clockwiseOf } from '../components/placeActions'
 import { sitingFacts, sitingReportPdf, type FitInfo } from './report'
 import { fitSpotName } from './spots'
+import { HereRow } from '../bestspot/HereRow'
 import { cancelFitSearch, fitBlockKey, fittedFor, flipFitted, freshFitSearch, moveToFitSpot, openFitSheet, saveFitSpots, searchFitted, turnFitted, useFit } from './store'
 import { FitPlanSheet } from './FitPlanSheet'
 
@@ -113,13 +114,14 @@ function FitCard({ info, d }: { info: FitInfo; d: NonNullable<ReturnType<typeof 
               ? `${spots.fitted} of ${spots.tried} spots and turns fit${spots.stopped ? ' (it ran out of time, so these are the best of those tried)' : ''}. Scores are out of 100.`
               : 'The house doesn’t fit anywhere on the block clear of the setbacks, either way round.'}
           </p>
+          {spots.here && <HereRow here={spots.here} spots={spots.top.map((s, i) => ({ ...s, name: fitSpotName(i, s) }))} now={d.plan.placement} />}
           <ol className="fp-spots">
             {spots.top.map((s, i) => (
               <li key={i}>
                 <b>{fitSpotName(i, s)}</b> <span className="muted">score {Math.round(s.spot.total)}</span>
                 <span className="small">
                   {' '}
-                  turned {clockwiseOf(s.spot.rotation)}° clockwise, floor at RL {s.spot.floor.toFixed(2)}, cut {Math.round(s.spot.cut)} m³ and fill {Math.round(s.spot.fill)} m³.
+                  turned {clockwiseOf(s.spot.rotation)}° clockwise, floor at RL {s.spot.floor.toFixed(2)}, cut {Math.round(s.spot.cut)} m³ and fill {Math.round(s.spot.fill)} m³, {s.spot.fails ? `${s.spot.fails} check${s.spot.fails === 1 ? '' : 's'} to fix` : 'no checks to fix'}.
                 </span>{' '}
                 <button className="link" onClick={() => moveToFitSpot(s, d.survey)}>
                   Move the house here

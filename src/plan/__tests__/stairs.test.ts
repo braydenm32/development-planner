@@ -11,6 +11,7 @@ import {
   stairContains,
   stairLayout,
   stairMeetsNoFloor,
+  stairMissing,
   stairRules,
   stairTopLevel,
 } from '../stairs'
@@ -92,6 +93,32 @@ describe('stairs', () => {
     const withStair = addStair(plan, s)
     expect(deleteLevel(withStair, id).stairs).toHaveLength(0)
     expect(deleteSelection(withStair, { type: 'stair', id: s.id }).stairs).toHaveLength(0)
+  })
+})
+
+describe('two storeys with rooms and no stair between them (journey-21)', () => {
+  const names = (p: Plan) => {
+    const m = stairMissing(p)
+    return m && [m.from.name, m.to.name]
+  }
+
+  it('names the storey nothing reaches and the floor under it', () => {
+    const p = splitLevels()
+    expect(names(p)).toEqual(['Middle level', 'Top level'])
+    expect(names({ ...p, stairs: [] })).toEqual(['Lower level', 'Middle level'])
+  })
+
+  it('is content once each level can be reached, by a stair from any level below', () => {
+    const p = splitLevels()
+    expect(names({ ...p, stairs: [...p.stairs, stair({ id: 's2', level: 'level_low', rise: 3, toLevel: 'level_top' })] })).toBeNull()
+    // Up from the lower floor, drawn on the upper one.
+    expect(names({ ...p, stairs: [...p.stairs, stair({ id: 's2', level: 'level_top', base: -1.8, rise: 1.8 })] })).toBeNull()
+  })
+
+  it('says nothing of a level with no rooms, or a floor one step down', () => {
+    const p = splitLevels()
+    expect(names({ ...p, rooms: p.rooms.filter(r => r.level !== 'level_top') })).toBeNull()
+    expect(names({ ...p, stairs: [], rooms: p.rooms.filter(r => r.level !== 'level_top'), levels: p.levels.map(l => (l.id === 'level_mid' ? { ...l, elevation: 0.17 } : l)) })).toBeNull()
   })
 })
 

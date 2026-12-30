@@ -27,6 +27,23 @@ describe('the deploy’s preparation', () => {
     expect(out).not.toMatch(/0{32}|00000000-0000/)
   })
 
+  it('is served only at its own address, never workers.dev, and leaves the domain attached in Cloudflare alone', () => {
+    const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
+    const out = deployConfig(read('wrangler.toml'), { accountId: 'a', databaseId: 'd', kvId: 'k' })
+    expect(out).toMatch(/^workers_dev = false$/m)
+    expect(out).toMatch(/^preview_urls = false$/m)
+    // A list of routes here would replace the domains attached in the dashboard.
+    expect(out).not.toMatch(/^\s*(routes?\s*=|\[\[routes\]\])/m)
+    // Nothing the app or its deploy uses is at a workers.dev address.
+    for (const file of ['src/cloud/endpoint.ts', 'src-tauri/tauri.conf.json', 'public/_headers', 'worker/src/session.ts', 'worker/src/api.ts']) expect(read(file), file).not.toContain('workers.dev')
+  })
+
+  it('tells browsers to use https, for a day at first, for this address only', () => {
+    const headers = readFileSync(new URL('../../public/_headers', import.meta.url), 'utf8')
+    expect(headers).toMatch(/^\/\*\n(?: {2}.*\n)* {2}Strict-Transport-Security: max-age=86400\n/m)
+    expect(headers.split('\n').filter(l => !l.startsWith('#')).join('\n')).not.toMatch(/preload|includeSubDomains/)
+  })
+
   it('passes the invite codes and the Resend key to the Worker as secrets, without echoing either', () => {
     const yml = readFileSync(new URL('../../.github/workflows/cloudflare.yml', import.meta.url), 'utf8')
     const step = yml.slice(yml.indexOf('- name: Deploy the Worker'), yml.indexOf('- name: Say where it is'))

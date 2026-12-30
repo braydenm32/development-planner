@@ -114,7 +114,7 @@ export async function linkClaim(env: Env, req: Request, now: number): Promise<Re
   if (!user) throw GONE()
   // The session is made only while the link is still there, and the link goes in the same batch,
   // so a second claim can't get a second session.
-  const { token, stmt } = await sessionInsert(env, user.id, now, { sql: 'EXISTS (SELECT 1 FROM app_links WHERE code = ? AND user_id = ?)', args: [row.code, user.id] })
+  const { token, stmt } = await sessionInsert(env, user.id, now, { sql: 'EXISTS (SELECT 1 FROM app_links WHERE code = ? AND user_id = ?)', args: [row.code, user.id] }, null)
   const results = await env.DB.batch([stmt, env.DB.prepare('DELETE FROM app_links WHERE code = ?').bind(row.code)])
   if (!results[0].meta.changes) throw GONE()
   return json({ token, user: { id: user.id, name: user.name, deleteAfter: user.delete_after } })

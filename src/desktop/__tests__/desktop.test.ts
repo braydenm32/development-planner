@@ -78,7 +78,8 @@ describe('the desktop app', () => {
     await tick()
     await tick()
     const pick = calls.find(c => c.cmd === 'pick')!
-    expect(pick.args[2]).toBe('C:\\Docs\\Contour and Gable\\Projects')
+    // What it says and offers is the app's own to decide: the page only names what it wants.
+    expect(pick.args).toEqual(['any', 'C:\\Docs\\Contour and Gable\\Projects'])
     expect(got).toEqual([{ name: 'My house.project.json', mode: 'any' }])
   })
 

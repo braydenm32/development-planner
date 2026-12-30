@@ -36,10 +36,16 @@ export interface PrintSettings {
   hollow: boolean
 }
 
+/**
+ * The nozzle everything started at before new projects started at the usual 0.4 mm. A project, or a
+ * browser's print choices, saved with no nozzle of its own was made with this one, and keeps it.
+ */
+export const OLD_LINE = 0.2
+
 export const DEFAULT_PRINT: PrintSettings = {
   scale: 100,
   minFeature: 1.2,
-  line: 0.2,
+  line: 0.4,
   clearance: 0.2,
   key: 1.2,
   base: 3,
@@ -54,7 +60,7 @@ export const DEFAULT_PRINT: PrintSettings = {
 }
 
 /** The least width that prints as a solid wall: two lines of plastic side by side (mm). */
-export const leastWidth = (s: Pick<PrintSettings, 'line'>): number => 2 * (s.line > 0 ? s.line : DEFAULT_PRINT.line)
+export const leastWidth = (s: Pick<PrintSettings, 'line'>): number => 2 * (s.line > 0 ? s.line : OLD_LINE)
 
 /** The thinnest wall or post as printed (mm): what was asked for, and never less than two lines. */
 export const thinnest = (s: Pick<PrintSettings, 'line' | 'minFeature'>): number => Math.max(s.minFeature, leastWidth(s))

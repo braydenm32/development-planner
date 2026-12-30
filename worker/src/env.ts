@@ -46,9 +46,10 @@ export interface Env {
    * Who may create an account:
    *   first   (default) only while there is no account yet, so the first person in owns it
    *   invite  anyone with INVITE_CODE
-   *   open    anyone (not for a public deployment)
+   *   open    anyone (what wrangler.toml says)
    *   closed  nobody
-   * Setting INVITE_CODE makes it `invite` unless it is `closed`.
+   * Setting INVITE_CODE makes it `invite` unless it is `closed`, so with `open` deleting that
+   * secret is what opens accounts to everyone.
    */
   SIGNUP?: string
   /**

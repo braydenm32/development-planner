@@ -43,7 +43,7 @@ export function About() {
         </p>
       </S>
       <S id="maker" title="Who makes it">
-        <p>A small independent maker, working alone and in the open. We’re not part of a builder, a council or a software company, and we don’t sell your data or show ads. It’s open to a few people by invite while we get it right.</p>
+        <p>A small independent maker, working alone and in the open. We’re not part of a builder, a council or a software company, and we don’t sell your data or show ads.</p>
       </S>
       <S id="contact" title="Contact">
         <p>
@@ -65,6 +65,7 @@ export function Privacy() {
         <p>
           Your projects, surveys and plans are kept in your browser, in its own storage (IndexedDB). They don’t leave your device, and we never see them. If you clear this site’s data, or use a private window, they can be lost, so download a project file now and then. You can use the planner this way for as long as you like.
         </p>
+        <p>The desktop app keeps your work in the app, on your computer. The desktop app asks GitHub whether there’s a newer version.</p>
       </S>
       <S id="cloud" title="If you sign in">
         <p>
@@ -82,15 +83,16 @@ export function Privacy() {
           <li>comments left on your links that take them (see below);</li>
           <li>short-lived counters to slow down guessing and abuse, which can include your IP address or a fingerprint (hash) of an email address, and are cleared after a day or so.</li>
         </ul>
+        <p>When you sign up or ask for an email code, Cloudflare Turnstile checks that you’re a person. It sees your IP address and browser details.</p>
         <p>Like any web host, Cloudflare handles your IP address and the usual request details to deliver the page. We don’t use them to identify you.</p>
       </S>
       <S id="maps" title="The NSW map and ground levels">
         <p>
-          If you look up your block on the map (Site › Map, or start from an address), what you type and the lot’s position go to NSW Government map services to find the lot and read its planning maps. If you use the state’s ground levels, points over the lot (as longitude and latitude) go to the NSW Spatial Services elevation service to read its levels. Nothing is sent until you ask, and nothing else about you goes with it. The lot’s position stays with the project and is never in a view-only link.
+          If you look up your block on the map (Site › Map, or start from an address), what you type and the lot’s position go to NSW Government map services to find the lot and read its planning maps. If you use the state’s ground levels, points over the lot (as longitude and latitude) go to the NSW Spatial Services elevation service to read its levels. Nothing is sent until you ask, and nothing else about you goes with it. A view-only link shows the project’s name and its survey, with the survey’s coordinates. It never includes the lot you picked on the map.
         </p>
       </S>
       <S id="cookies" title="Cookies, analytics and ads">
-        <p>There are no analytics, no ads and no tracking cookies. When you’re signed in there is one session cookie, which keeps you signed in for up to 30 days and does nothing else. The app also keeps a few settings (like your last view) in your browser.</p>
+        <p>There are no analytics, no ads and no tracking cookies. When you’re signed in there is one session cookie, which keeps you signed in until 30 days after your last visit and does nothing else. The app also keeps a few settings (like your last view) in your browser.</p>
       </S>
       <S id="links" title="View-only links">
         <p>
@@ -147,11 +149,11 @@ export function Terms() {
           Before you rely on anything it shows, build from it, spend money on it, lodge an application, or give it to a builder, you are responsible for checking it with your council, a certifier, an engineer, your surveyor and your builder. Don’t build from these plans. Check dimensions, levels and quantities on site.
         </p>
       </S>
-      <S id="access" title="Invite only, for now">
-        <p>Accounts are open by invite while we’re small. You can use the planner on your own device without an account. We may change who can sign up, and what the service includes, at any time.</p>
+      <S id="access" title="Who can use it">
+        <p>You can use the planner on your own device without an account. We may change who can sign up, and what the service includes, at any time.</p>
       </S>
       <S id="account" title="Your account">
-        <p>Keep your passkey and your recovery code safe: the recovery code is the only way back in if you lose your passkeys, and we can’t recover a project from an account you can’t open. Give us a true name for your account and don’t share it. You’re responsible for what’s done in it.</p>
+        <p>Keep your passkey and your recovery code safe. If you lose your passkeys, your recovery code or an emailed code gets you back in. Without either, we can’t recover your account. Give us a true name for your account and don’t share it. You’re responsible for what’s done in it.</p>
       </S>
       <S id="yours" title="Your work">
         <p>Your surveys, plans and projects stay yours. You give us permission only to store and show them to you, and to anyone you give a view-only link to, so the service works. Make sure you’re allowed to use what you upload (for example, a survey you’ve been given to use).</p>

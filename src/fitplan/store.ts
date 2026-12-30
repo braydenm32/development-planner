@@ -5,6 +5,8 @@
 // (./fitInfo.ts) so the report can say where the plan came from later.
 
 import { create } from 'zustand'
+import { spotAway } from '../bestspot/away'
+import { planningNow } from '../bestspot/store'
 import type { Vec2 } from '../lib/geom'
 import { signedArea } from '../lib/geom'
 import type { Survey } from '../lib/survey'
@@ -21,6 +23,7 @@ import { planLine } from '../safety/review'
 import { askReview, showToast } from '../safety/store'
 import { projectThumbnail } from '../projects/summary'
 import { goGround } from '../shell/parts'
+import { houseOverBoundary, OVER_BOUNDARY, throughNote } from '../starters/after'
 import { hasHouse, placeStarter, type StarterMode } from '../starters/place'
 import { keepFitInfo, readFitInfos } from './fitInfo'
 import { fitHouse, flipHouse, outlineInMetres, turnHouseQuarter } from './house'
@@ -299,7 +302,8 @@ export async function placeOutline(): Promise<boolean> {
     if (!mode) set({ open: true })
   }
   if (!mode || usePlan.getState().plan !== before) return false
-  const placed = placeStarter(before, house, currentSite(), mode)
+  const site = currentSite()
+  const placed = placeStarter(before, house, site, mode)
   st.commit(() => placed.plan)
   const after = usePlan.getState().plan
   if (after === before) return false
@@ -315,9 +319,11 @@ export async function placeOutline(): Promise<boolean> {
     st.selectMany(placed.added)
   } else st.setTool('move')
   usePlan.getState().requestFit(mode === 'beside' ? 'house' : 'block')
+  const through = mode === 'replace' ? throughNote(before, after!) : null
+  const says = through?.text ?? (mode === 'beside' && houseOverBoundary(before, after!, site) ? OVER_BOUNDARY : '')
   showToast({
-    text: `Put ${info.name || 'the builder’s plan'} on your block, ${info.area.toFixed(0)} m². Flip it, turn it or find its best spot from Design › More › Fit a builder’s plan.`,
-    link: { label: 'Set its floor level', go: () => goGround('place') },
+    text: `Put ${info.name || 'the builder’s plan'} on your block, ${info.area.toFixed(0)} m². Flip it, turn it or find its best spot from Design › More › Fit a builder’s plan.${says ? ` ${says}` : ''}`,
+    link: through?.link ?? { label: 'Set its floor level', go: () => goGround('place') },
     undo: () => {
       if (usePlan.getState().plan === after) usePlan.getState().undo()
     },
@@ -354,6 +360,8 @@ const sameWalls = (a: Plan | null | undefined, b: Plan) =>
     return w.level === o.level && [w.a[0] - o.a[0], w.a[1] - o.a[1], w.b[0] - o.b[0], w.b[1] - o.b[1]].every(d => Math.abs(d) < 0.0025)
   })
 
+const turned = (s: FitSpot): FitSpot => ({ ...s, flipped: !s.flipped })
+
 /** The block a search is for: its survey's origin and boundary (a replaced survey is another block). */
 export const fitBlockKey = (survey: Pick<Survey, 'origin' | 'boundary'>) => JSON.stringify([survey.origin, survey.boundary])
 
@@ -367,7 +375,7 @@ export function freshFitSearch(search: FitSearchState, project: string | null, p
   if (!search.result || search.project !== project || search.block !== fitBlockKey(survey)) return null
   if (sameWalls(search.plan, plan)) return search.result
   if (!search.plan || !sameWalls(flipHouse(search.plan), plan)) return null
-  return { ...search.result, top: search.result.top.map(s => ({ ...s, flipped: !s.flipped })) }
+  return { ...search.result, top: search.result.top.map(turned), here: search.result.here && turned(search.result.here) }
 }
 
 let run = 0
@@ -378,7 +386,7 @@ export async function searchFitted(input: FitSearchInput) {
   const about = { plan: input.plan, project: projectsNow().currentId, block: fitBlockKey(input.survey) }
   set({ search: { ...about, running: true, progress: 0, result: null } })
   try {
-    const result = await findFitSpots(input, { onProgress: p => me === run && set({ search: { ...get().search, progress: p } }), cancelled: () => me !== run })
+    const result = await findFitSpots({ ...input, planning: planningNow() }, { away: spotAway, onProgress: p => me === run && set({ search: { ...get().search, progress: p } }), cancelled: () => me !== run })
     if (me !== run) return
     set({ search: { ...about, running: false, progress: 1, result } })
     if (!result) showToast({ text: 'There’s no house outline to search with.', error: true })

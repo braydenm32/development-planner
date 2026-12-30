@@ -75,4 +75,18 @@ describe('the best spots after the house moves', () => {
     const roomAdded = addRoom(plan, L, [2, 2], 'Store')
     for (const p of [lawnMoved, patioLower, slabAdded, roomAdded]) expect(freshResult(was, p, site)).toBeNull()
   })
+
+  it('stay after one move and then another, the driveway following each time', () => {
+    const one = moveHouse(plan, { e: 1006.37, n: 2013.12, rotation: 7.3, ffl: 85.05 }, site).plan
+    const two = moveHouse(one, { e: 1004.1, n: 2011.4, rotation: -4, ffl: 84.2 }, site).plan
+    expect(freshResult(searched(plan), two, site)).toBe(result)
+  })
+
+  it('go when the driveway changes: its cut and fill and its checks are in each spot’s figures', () => {
+    const was = searched(plan)
+    const wider = { ...plan, areas: plan.areas.map(a => (a.id === 'drive' ? { ...a, pts: rect(1.5, -10, 6, 0) } : a)) }
+    const levelled = { ...plan, areas: plan.areas.map(a => (a.id === 'drive' ? { ...a, drive: { street: { rl: 83.2, from: 'typed' as const } } } : a)) }
+    const none = { ...plan, areas: plan.areas.filter(a => a.id !== 'drive') }
+    for (const p of [wider, levelled, none]) expect(freshResult(was, p, site)).toBeNull()
+  })
 })

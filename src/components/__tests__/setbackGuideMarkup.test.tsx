@@ -10,7 +10,9 @@ import { house, loadBlock } from '../../phone/__tests__/block'
 import { SetbackGuide } from '../SetbackGuide'
 
 const { survey } = loadBlock()
-const needs = (['front', 'side', 'rear', 'side'] as const).map((role, index) => ({ index, role, need: role === 'front' ? 4.5 : 0.9 }) as EdgeNeed)
+const sides = (roles: readonly EdgeNeed['role'][]) => roles.map((role, index) => ({ index, role, need: role === 'front' ? 4.5 : role === 'second' ? 3 : 0.9 }) as EdgeNeed)
+const onOneStreet = sides(['front', 'side', 'rear', 'side'])
+let needs = onOneStreet
 // Drawn once as text, a store gives what it began with: the setbacks are handed over here instead.
 vi.mock('../../checks/liveSetbacks', () => ({ useLiveSetbacks: (pick: (s: { needs: EdgeNeed[] }) => unknown) => pick({ needs }) }))
 
@@ -80,6 +82,42 @@ describe('the setback guide as SVG', () => {
       </path>
       <text class="setback-guide-tag setback" x="183.85" y="294.5" text-anchor="end">In the 900 mm side setback</text>
       <text class="setback-guide-tag over" x="415.07253403235194" y="-347.3873298382403" text-anchor="middle">Over the boundary</text>
+      </g>"
+    `)
+  })
+
+  it('and a second street, by its own setback and name', () => {
+    needs = sides(['front', 'second', 'rear', 'side'])
+    const out = markup([{ a: [18, -2], b: [18, 3], half: 0.12 }])
+    needs = onOneStreet
+    expect(out.match(/<g class="setback-guide-line">/g)).toHaveLength(4)
+    expect(out).toContain('>3 m second street</text>')
+    expect(out).toContain('>In the 3 m second street setback</text>')
+    expect(out).toMatchInlineSnapshot(`
+      "<g class="setbacks setback-guide" aria-label="Setbacks">
+      <g class="setback-guide-line">
+      <path d="M218.2 510.5L740.3 510.5">
+      </path>
+      <text x="479.2499999999998" y="510.5" dy="-4" transform="rotate(0.0 479.2499999999998 510.5)" text-anchor="middle">4.5 m front</text>
+      </g>
+      <g class="setback-guide-line">
+      <path d="M740.3 510.5L740.3 -181.5">
+      </path>
+      <text x="740.25" y="164.5000000000009" dy="-4" transform="rotate(-90.0 740.25 164.5000000000009)" text-anchor="middle">3 m second street</text>
+      </g>
+      <g class="setback-guide-line">
+      <path d="M740.3 -181.5L218.2 -181.5">
+      </path>
+      <text x="479.2499999999998" y="-181.49999999999818" dy="-4" transform="rotate(0.0 479.2499999999998 -181.49999999999818)" text-anchor="middle">900 mm rear</text>
+      </g>
+      <g class="setback-guide-line">
+      <path d="M218.2 -181.5L218.2 510.5">
+      </path>
+      <text x="218.24999999999955" y="164.5000000000009" dy="-4" transform="rotate(90.0 218.24999999999955 164.5000000000009)" text-anchor="middle">900 mm side</text>
+      </g>
+      <path class="setback-guide-wall setback" d="M760.3 340.5L760.3 240.5">
+      </path>
+      <text class="setback-guide-tag setback" x="786.65" y="294.5" text-anchor="start">In the 3 m second street setback</text>
       </g>"
     `)
   })

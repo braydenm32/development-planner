@@ -11,7 +11,7 @@ import { fallText, roofGeometry } from '../../plan/roof'
 import { roofTheHouse } from '../../plan/roofHouse'
 import { coveredRoofWords, roofCoveredBy, roofName } from '../../plan/roofline'
 import { usePlan } from '../../plan/store'
-import { pickTool, planShowing, selectOnPlan, showPlan, useLoaded } from '../useSite'
+import { pickTool, planShowing, selectOnPlan, selectRoofMade, showPlan, useLoaded } from '../useSite'
 import { Waiting } from './Waiting'
 import { forTouch } from '../../phone/words'
 
@@ -81,7 +81,7 @@ function RoofAgain({ plan }: { plan: Plan }) {
           onClick={() => {
             usePlan.getState().commit(() => again)
             const made = again.roofs.find(r => !plan.roofs.some(b => b.id === r.id)) ?? again.roofs[0]
-            if (made) selectOnPlan(made.level, { type: 'roof', id: made.id })
+            if (made) selectRoofMade(made)
           }}
         >
           Roof the whole house again
@@ -110,7 +110,7 @@ function NoRoofs({ plan }: { plan: Plan }) {
           // Made from the plan as it is now, so a count a beat behind never puts older walls back.
           usePlan.getState().commit(now => roofTheHouse(now, d))
           const first = usePlan.getState().plan?.roofs[0]
-          if (first) selectOnPlan(first.level, { type: 'roof', id: first.id })
+          if (first) selectRoofMade(first)
         }}
       >
         {n > 1 ? `Roof the whole house (${n} roofs)` : 'Roof the whole house'}

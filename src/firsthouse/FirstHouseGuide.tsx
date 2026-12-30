@@ -8,14 +8,14 @@ import { tabRoute } from '../nav/route'
 import { usePlan } from '../plan/store'
 import { roofTheHouse } from '../plan/roofHouse'
 import { askBalance } from '../grading/balanceAsk'
-import { pickTool, selectOnPlan } from '../shell/useSite'
+import { pickTool, selectRoofMade } from '../shell/useSite'
 import { useProjects } from '../projects/session'
-import { blankPlan, GUIDE_STEPS, onPhone, stepDone, stepSays, type GuideStep } from './steps'
+import { blankPlan, GUIDE_NEXT, GUIDE_STEPS, onPhone, stepDone, stepSays, type GuideStep } from './steps'
 import { usePhone } from '../phone/device'
 import { forTouch } from '../phone/words'
 import { StepClip } from './StepClip'
 import { closeGuide, guideKnown, loadGuide, openGuide, useFirstHouse } from './store'
-import { showStep } from './go'
+import { showNext, showStep } from './go'
 
 /** The one thing each step offers to do for you, where there is one. */
 function StepAction({ step }: { step: GuideStep }) {
@@ -61,7 +61,7 @@ function StepAction({ step }: { step: GuideStep }) {
           const st = usePlan.getState()
           st.commit(p => roofTheHouse(p, st.roofDefaults))
           const first = usePlan.getState().plan?.roofs[0]
-          if (first) selectOnPlan(first.level, { type: 'roof', id: first.id })
+          if (first) selectRoofMade(first)
         }}
       >
         Roof the whole house
@@ -126,6 +126,16 @@ export function FirstHouseGuide() {
       <p className="small">{forTouch(phone ? onPhone(said) : said)}</p>
       <StepAction step={step} />
       <StepClip key={step.id} id={step.id} title={step.title} />
+      {last && (
+        <nav className="fh-next" aria-label="What comes next">
+          <span className="small">What comes next:</span>
+          {GUIDE_NEXT.map(x => (
+            <button key={x.label} type="button" className="link" onClick={() => showNext(x)}>
+              {x.label}
+            </button>
+          ))}
+        </nav>
+      )}
       <footer>
         <button type="button" className="link" onClick={() => closeGuide(true)}>
           Skip the guide

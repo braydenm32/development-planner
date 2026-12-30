@@ -212,11 +212,16 @@ export function toStl(part: PrintPart): Uint8Array {
   return new Uint8Array(buf)
 }
 
+/**
+ * A project's or part's name as a file name: small letters, digits and dashes. Accented letters stay,
+ * each as one character ("Müller’s house" is "müllers-house"), or go plain when there is no such character.
+ */
 export const fileSafe = (s: string) =>
   s
     .toLowerCase()
-    .replace(/['’]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
+    .normalize('NFC')
+    .replace(/['’]|\p{M}/gu, '')
+    .replace(/[^\p{Script=Latin}0-9]+/gu, '-')
     .replace(/^-|-$/g, '') || 'part'
 
 /**

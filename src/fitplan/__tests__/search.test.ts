@@ -16,7 +16,7 @@ import { fitHouse, flipHouse } from '../house'
 import type { FitSearch, FitSpot } from '../spots'
 import { freshFitSearch, searchFitted, useFit } from '../store'
 
-const found: FitSearch = { top: [], tried: 10, fitted: 4, stopped: false }
+const found: FitSearch = { top: [], here: null, tried: 10, fitted: 4, stopped: false }
 vi.mock('../spots', async importOriginal => ({
   ...(await importOriginal<typeof import('../spots')>()),
   findFitSpots: async () => found,

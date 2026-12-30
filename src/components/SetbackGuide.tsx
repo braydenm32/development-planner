@@ -8,7 +8,7 @@ import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { useLiveSetbacks } from '../checks/liveSetbacks'
 import { fromSite, houseWalls, toSite, type Plan } from '../plan/model'
-import { needText, setbackLines, wallSetbackHit, type SetbackHit } from '../plan/setbackGuide'
+import { needText, ROLE_WORD, setbackLines, wallSetbackHit, type SetbackHit } from '../plan/setbackGuide'
 import type { Mark, Marks } from '../plancanvas/picture'
 import { PlanLayer } from '../plancanvas/PlanLayer'
 
@@ -72,7 +72,7 @@ export function SetbackGuide({ plan, level, survey, drawing, S }: Props) {
         cls: 'setback-guide-line',
         marks: [
           { t: 'path', d: line(a, b) },
-          { t: 'text', x: mx, y: my, dy: -4, transform: `rotate(${ang.toFixed(1)} ${mx} ${my})`, anchor: 'middle', text: `${needText(l.need)} ${l.role}` },
+          { t: 'text', x: mx, y: my, dy: -4, transform: `rotate(${ang.toFixed(1)} ${mx} ${my})`, anchor: 'middle', text: `${needText(l.need)} ${ROLE_WORD[l.role]}` },
         ],
       }
     }),

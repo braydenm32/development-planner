@@ -94,19 +94,19 @@ describe('what they say about the design', () => {
 
   it('counts roofs, driveways and paving once where they overlap', () => {
     const roof = totalCatchment(roofCatchments(roofed))
-    expect(hardSurface(roofed)).toBeCloseTo(roof, 3)
+    expect(hardSurface(roofed, survey)).toBeCloseTo(roof, 3)
     // A slab under the roof adds nothing; one well clear of it adds its area.
-    expect(hardSurface({ ...roofed, areas: [box('under', 6, 6, 2, 2, 'slab')] })).toBeCloseTo(roof, 3)
-    expect(hardSurface({ ...roofed, areas: [box('drive', 40, 0, 3, 6, 'driveway')] })).toBeCloseTo(roof + 18, 3)
-    expect(hardSurface({ ...roofed, areas: [box('lawn', 40, 0, 3, 6, 'garden')] })).toBeCloseTo(roof, 3)
+    expect(hardSurface({ ...roofed, areas: [box('under', 6, 6, 2, 2, 'slab')] }, survey)).toBeCloseTo(roof, 3)
+    expect(hardSurface({ ...roofed, areas: [box('drive', 40, 0, 3, 6, 'driveway')] }, survey)).toBeCloseTo(roof + 18, 3)
+    expect(hardSurface({ ...roofed, areas: [box('lawn', 40, 0, 3, 6, 'garden')] }, survey)).toBeCloseTo(roof, 3)
     // Two roofs one over the other are seen once from above.
     const twice = addRoof(roofed, 'level_ground', levelOutlines(bare.walls)[0], { type: 'hip', pitch: 22.5, overhang: 0.45 })
-    expect(hardSurface(twice)).toBeCloseTo(roof, 3)
+    expect(hardSurface(twice, survey)).toBeCloseTo(roof, 3)
   })
 
   it('asks for detention from 100 m² of hard surface, and only to confirm under it', () => {
     const small = addRoof({ ...bare, areas: [] }, 'level_ground', [[0, 0], [9, 0], [9, 10], [0, 10]], { type: 'flat', pitch: 2, overhang: 0 })
-    expect(hardSurface(small)).toBeCloseTo(90, 3)
+    expect(hardSurface(small, survey)).toBeCloseTo(90, 3)
     const paved = (a: number) => withCouncil({ ...small, areas: [box('p', 40, 0, a - 90, 1, 'slab')] }, 'wollongong', LOW)
     expect(by(clauses(paved(100.01)), 'detention')).toMatchObject({ status: 'do' })
     const under = by(clauses(paved(99.5)), 'detention')!

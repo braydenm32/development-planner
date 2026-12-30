@@ -151,7 +151,8 @@ const areas: Area[] = [
   // Left alone, it meets the garage at the slab and the ground at its street end, and the cut and
   // fill grades it between them.
   { id: 'a_drive', level: LIVING, name: 'Driveway', kind: 'driveway', top: 0, pts: [[10.2, -5.35], [15.5, -5.2], [15.5, -EXT / 2], [10.2, -EXT / 2]] },
-  { id: 'a_deck', level: LIVING, name: 'Deck', kind: 'deck', top: 0, pts: [[9, Y_BACK + EXT / 2], [15, Y_BACK + EXT / 2], [15, 16], [9, 16]] },
+  // It starts far enough east that the ground filled beside the bedroom level stays below its top.
+  { id: 'a_deck', level: LIVING, name: 'Deck', kind: 'deck', top: 0, pts: [[9.5, Y_BACK + EXT / 2], [15, Y_BACK + EXT / 2], [15, 16], [9.5, 16]] },
   { id: 'a_lawn', level: LIVING, name: 'Back lawn', kind: 'garden', top: 0, pts: [[-1, 15], [8.6, 15], [8.6, 21], [-1, 21]] },
 ]
 
@@ -164,9 +165,11 @@ const rect = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [
 ]
 
 const roofs: Roof[] = [
-  // Hip roofs on each level, to the outside of the walls.
-  { id: 'roof_living', level: LIVING, pts: rect(X_SPLIT - EXT / 2, Y_FRONT - EXT / 2, X_EAST + EXT / 2, Y_BACK + EXT / 2), type: 'hip', pitch: 22.5, overhang: 0.45, gables: [false, false, false, false], lowEdge: 0 },
-  { id: 'roof_bedrooms', level: BEDROOMS, pts: rect(X_WEST - EXT / 2, Y_BEDS - EXT / 2, X_SPLIT + EXT / 2, Y_BACK + EXT / 2), type: 'hip', pitch: 22.5, overhang: 0.45, gables: [false, false, false, false], lowEdge: 0 },
+  // Hip roofs on each level, to the outside of the walls. The living level's stops at the bedroom
+  // level's wall (no overhang on its west side), as Roof the whole house makes it: an eave there
+  // ran through that wall and across the bedroom window.
+  { id: 'roof_living', level: LIVING, pts: rect(X_SPLIT - EXT / 2, Y_FRONT - EXT / 2, X_EAST + EXT / 2, Y_BACK + EXT / 2), type: 'hip', pitch: 22.5, overhang: 0.45, gables: [false, false, false, false], lowEdge: 0, plateLift: 0, sides: ['eaves', 'eaves', 'eaves', 'gutter'] },
+  { id: 'roof_bedrooms', level: BEDROOMS, pts: rect(X_WEST - EXT / 2, Y_BEDS - EXT / 2, X_SPLIT + EXT / 2, Y_BACK + EXT / 2), type: 'hip', pitch: 22.5, overhang: 0.45, gables: [false, false, false, false], lowEdge: 0, plateLift: 0 },
 ]
 
 const stairs: Stair[] = [

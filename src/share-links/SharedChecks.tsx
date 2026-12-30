@@ -10,6 +10,9 @@ import { Icon } from '../nav/icons'
 import { useModal } from '../nav/useModal'
 import { checksName, type ChecksHeadline } from '../shell/headline'
 
+/** The map's facts stay with the owner, so the owner's list can hold failures this one doesn't: a reader is told. */
+export const NOT_SHOWN = 'Not shown here: what the planning maps say about the land (zone, height limit, bushfire, flood, heritage, landslide).'
+
 const needsWork = (r: CheckResult) => r.status === 'fail' || r.status === 'warn'
 
 /** A row's badge, in a reader's words: "Fix" and "Confirm" are the owner's jobs. */
@@ -60,6 +63,7 @@ export function SharedChecks({ results, verdict, against, onClose }: { results: 
           </button>
         </header>
         <div className="vc-body">
+          <p className="small">{NOT_SHOWN}</p>
           <p className="muted small">{against}. These are the planner’s own checks on a concept design, for reading: a council or certifier decides.</p>
           {first.length > 0 && (
             <ul className="vc-list" aria-label="To fix and to confirm">

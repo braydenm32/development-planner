@@ -303,6 +303,9 @@ const ROOF_HINTS: Record<RoofMode, string> = {
   outline: 'Click the corners of the roof outline (type a length in mm and press Enter for an exact side). Click the first corner or press Enter to close it.',
 }
 
+/** Said when Enter is pressed on a typed length with no direction to draw it in (draw-16). */
+const pointFirst = (what: 'wall' | 'side') => `Point the way the ${what} goes, then press Enter.`
+
 /** Arrow keys as a step on the screen: x to the right, y down. */
 const ARROW_KEYS: Record<string, Vec2> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 
@@ -2807,7 +2810,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       if (typed && e.key.length === 1) return
       if (e.key === 'Enter' && typed) {
         const end = typedEnd(drawnFrom, cursor?.p ?? drawnFrom)
-        if (!end) return
+        // Off the plan (or still on the last corner) the pointer gives no direction: the number is kept, and what it waits for is said.
+        if (!end) return typedEnd(drawnFrom, [drawnFrom[0] + 1, drawnFrom[1]]) ? st.notify(pointFirst(chain.length ? 'wall' : 'side')) : undefined
+        st.notify(null)
         if (tool === 'wall') placeWallPoint(end)
         else if (tool === 'retaining') placeRetainingPoint(end)
         else setAreaPts([...areaPts, end])

@@ -8,7 +8,8 @@
 // - Files read straight from disk, however big (read_file), and the projects folder listed
 //   (list_files).
 // - A print sent straight to the slicer (find_slicers, open_with).
-// - Folder and app pickers, and "Show in folder".
+// - Folder and app pickers, their titles and kinds of file decided here (./pick.rs), and "Show in
+//   folder".
 // - Closing the window or quitting waits (a few seconds at most) while the page writes what it
 //   was waiting to write, the project's file in the projects folder too (./closing.rs). Not when
 //   a Mac ends the app itself: Quit from the Dock, logging out, shutting down.
@@ -23,6 +24,7 @@
 mod allow;
 mod closing;
 mod kept;
+mod pick;
 
 use allow::Allowed;
 use closing::{Closing, Hold};
@@ -261,9 +263,13 @@ async fn list_files(guard: tauri::State<'_, Guard>, dir: String, ending: String)
     Ok(out)
 }
 
-/// Pick a folder, starting in `start`.
+/// A picker asked for that the app doesn't have (./pick.rs).
+const NO_PICKER: &str = "The app has no picker for that.";
+
+/// Pick the "projects" or "exports" folder, starting in `start`.
 #[tauri::command]
-async fn pick_folder(app: tauri::AppHandle, guard: tauri::State<'_, Guard>, start: Option<String>, title: String) -> Result<Option<String>, String> {
+async fn pick_folder(app: tauri::AppHandle, guard: tauri::State<'_, Guard>, what: String, start: Option<String>) -> Result<Option<String>, String> {
+    let title = pick::folder_title(&what).ok_or(NO_PICKER)?;
     let mut d = app.dialog().file().set_title(title);
     if let Some(s) = start.filter(|s| Path::new(s).exists()) {
         d = d.set_directory(s);
@@ -276,28 +282,21 @@ async fn pick_folder(app: tauri::AppHandle, guard: tauri::State<'_, Guard>, star
     Ok(picked.map(|p| p.display().to_string()))
 }
 
-/// Pick a file to open, starting in `start`, of the kinds named (["Surveys", ["dxf", "xml"]], …).
-/// `app`: it is a slicer to send prints to (kept between runs); otherwise a file to read, this run.
+/// Pick a file, starting in `start`: "any", "survey" or "plan" is a file to read, this run; "slicer"
+/// is a program to send prints to (kept between runs).
 #[tauri::command]
-async fn pick_file(
-    app: tauri::AppHandle,
-    guard: tauri::State<'_, Guard>,
-    start: Option<String>,
-    title: String,
-    filters: Vec<(String, Vec<String>)>,
-    kind: Option<String>,
-) -> Result<Option<String>, String> {
-    let mut d = app.dialog().file().set_title(title);
-    for (name, exts) in &filters {
-        let e: Vec<&str> = exts.iter().map(|s| s.as_str()).collect();
-        d = d.add_filter(name, &e);
+async fn pick_file(app: tauri::AppHandle, guard: tauri::State<'_, Guard>, what: String, start: Option<String>) -> Result<Option<String>, String> {
+    let picker = pick::file_picker(&what).ok_or(NO_PICKER)?;
+    let mut d = app.dialog().file().set_title(picker.title);
+    for (name, endings) in picker.kinds {
+        d = d.add_filter(*name, endings);
     }
-    if let Some(s) = start.filter(|s| Path::new(s).exists()) {
+    if let Some(s) = picker.start.map(String::from).or(start).filter(|s| Path::new(s).exists()) {
         d = d.set_directory(s);
     }
     let picked = d.blocking_pick_file().and_then(|p| p.into_path().ok());
     if let Some(p) = &picked {
-        if kind.as_deref() == Some("app") {
+        if picker.app {
             guard.with(|a| a.apps.insert(p.display().to_string()));
             guard.save();
         } else {
@@ -515,7 +514,8 @@ async fn open_with(guard: tauri::State<'_, Guard>, app: String, file: String) ->
 
 /// The first run of a version that keeps its own list: take on the folders and slicer an older
 /// version kept in the page's settings, so they go on working. Once only; after that, only the
-/// pickers add to the list.
+/// pickers add to the list. Versions before the list are still installed and update straight to
+/// this one, so it stays until none is left.
 #[tauri::command]
 async fn adopt_settings(guard: tauri::State<'_, Guard>, folders: Vec<String>, slicer: Option<String>) -> Result<bool, String> {
     if !*guard.fresh.lock().unwrap_or_else(|e| e.into_inner()) {

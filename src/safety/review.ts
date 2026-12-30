@@ -1,6 +1,7 @@
 // What each review sheet says: what comes in, what changes and what's kept, in plain words,
 // with every number from the helpers the panels use (CALM 8).
 
+import { CUT_SHORT } from '../lib/dxf'
 import type { SavedProject } from '../lib/storage'
 import { floorRL, sortedLevels, type Plan } from '../plan/model'
 import { projectThumbnail, totalFloorArea } from '../projects/summary'
@@ -175,7 +176,8 @@ export function surveyReview(i: SurveyReviewInput): Review {
         ],
     changes,
     kept,
-    warning: !sketchBefore && drawn && fit.fit === 'outside' ? offBlockWarning(fit) : null,
+    warning:
+      [to.survey.warnings.includes(CUT_SHORT) ? CUT_SHORT : null, !sketchBefore && drawn && fit.fit === 'outside' ? offBlockWarning(fit) : null].filter(Boolean).join(' ') || null,
     choices: only ? [] : choices,
     choice: only?.id,
     thumb: only ? only.thumb : choices.length ? undefined : thumbOf(to, i.moved ?? plan),

@@ -84,6 +84,18 @@ describe('Block', () => {
 })
 
 describe('Levels & rooms', () => {
+  it('suggests a stair to a storey nothing reaches, until it’s drawn or the tip is hidden (journey-21)', () => {
+    const plan = splitLevels()
+    const levels = step(stepsOf(input(plan)), 'levels')
+    expect(levels.items.find(i => i.id === 'stair-missing')).toMatchObject({
+      text: 'Add a stair to Top level',
+      detail: 'No stair joins it to Middle level yet.',
+      hide: 'stair',
+      go: { area: 'design', tab: 'plan', view: 'plan', level: 'level_mid', tool: 'stair' },
+    })
+    expect(ids(step(stepsOf(input(plan, { stairHidden: true })), 'levels'))).not.toContain('stair-missing')
+  })
+
   it('asks how each floor on the ground is built, through the question list when it has the question', () => {
     const plan = splitLevels()
     const own = step(stepsOf(input(plan, { onGround: ['level_low', 'level_mid'] })), 'levels')
@@ -120,8 +132,8 @@ describe('Levels & rooms', () => {
     expect(items.find(i => i.id === 'close:level_top')).toMatchObject({ text: 'Close the outside walls on Top level', go: { level: 'level_top' } })
     const bare = { ...plan, walls: plan.walls.filter(w => w.level !== 'level_top'), rooms: plan.rooms.filter(r => r.level !== 'level_top') }
     expect(step(stepsOf(input(bare)), 'levels').items.find(i => i.id === 'walls:level_top')).toMatchObject({ text: 'Draw the walls on Top level', go: { tool: 'wall' } })
-    // The made-up stair climbs to the wall between the wings, which has no opening: where it lands is listed too.
-    expect(ids(step(stepsOf(input(plan)), 'levels'))).toEqual(['openings:level_low', 'openings:level_mid', 'openings:level_top', 'stair-wall-top:stair_up'])
+    // The made-up stair climbs to the wall between the wings, which has no opening: where it lands is listed too. Nothing climbs to the top level (journey-21).
+    expect(ids(step(stepsOf(input(plan)), 'levels'))).toEqual(['openings:level_low', 'openings:level_mid', 'openings:level_top', 'stair-missing', 'stair-wall-top:stair_up'])
   })
 
   it('lists storey heights that clash and a roof left under a storey', () => {

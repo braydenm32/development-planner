@@ -44,7 +44,7 @@ async function saveToFolder(name: string, data: Uint8Array | string, opts: { qui
   const dir = folderFor(name)
   try {
     const path = await writeFile(dir, name, data)
-    if (!opts.quiet) showToast({ text: `Saved ${name} in ${folderLabel(dir)}.`, link: { label: 'Show in folder', go: () => void show(path) } })
+    if (!opts.quiet) showToast({ text: `Saved ${baseName(path)} in ${folderLabel(dir)}.`, link: { label: 'Show in folder', go: () => void show(path) } })
     return path
   } catch (err) {
     showToast({ text: `${name} couldn’t be saved: ${(err as Error)?.message ?? err}`, error: true })
@@ -52,20 +52,9 @@ async function saveToFolder(name: string, data: Uint8Array | string, opts: { qui
   }
 }
 
-/** What the computer's picker offers, by what it's open for. */
-const FILTERS: Record<PickMode, [string, string[]][]> = {
-  any: [
-    ['Projects, surveys and plans', ['json', 'dxf', 'xml', 'csv', 'txt']],
-    ['Project files', ['json']],
-    ['Surveys', ['dxf', 'xml', 'csv', 'txt']],
-  ],
-  survey: [['Surveys', ['dxf', 'xml', 'csv', 'txt']]],
-  plan: [['Plans', ['json']]],
-}
-
 /** Pick a file with the computer's own picker and open it as the hidden input would. */
 async function openFromDisk(mode: PickMode): Promise<void> {
-  const path = await pickFile(mode === 'plan' ? 'Import a plan' : mode === 'survey' ? 'Choose the survey' : 'Open a project, survey or plan', FILTERS[mode], projectsDir())
+  const path = await pickFile(mode, projectsDir())
   if (!path) return
   await openPath(path, mode)
 }
@@ -82,7 +71,7 @@ async function openPath(path: string, mode: PickMode = 'any'): Promise<void> {
 
 /** Pick a file with the computer's own picker and read it, or null if none was picked. */
 export async function pickFromDisk(mode: PickMode = 'any'): Promise<File | null> {
-  const path = await pickFile('Open a project, survey or plan', FILTERS[mode], projectsDir())
+  const path = await pickFile(mode, projectsDir())
   if (!path) return null
   try {
     return new File([(await readFile(path)) as Uint8Array<ArrayBuffer>], baseName(path))

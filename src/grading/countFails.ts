@@ -13,11 +13,17 @@ import { useProjects } from '../projects/session'
 import { useSunFacts } from '../sun/useSun'
 import type { FailsContext } from './balance'
 
-/** What the checks count with besides the plan, as Design › Checks has it now. */
-export function useFailsContext(plan: Plan, survey: Survey, terrain: Terrain, earth: Earth | null): FailsContext {
+/** The trees, the planning maps' facts and where the ground is from: what the checks count with besides the plan and its sun. */
+export function useFailsBasis(): Omit<FailsContext, 'sun'> {
   const trees = useCheckTrees()
   const planning = useMap(s => s.place?.planning ?? null)
   const dem = !!useProjects().opened?.survey?.dem
+  return useMemo(() => ({ trees, dem, planning }), [trees, dem, planning])
+}
+
+/** What the checks count with besides the plan, as Design › Checks has it now. */
+export function useFailsContext(plan: Plan, survey: Survey, terrain: Terrain, earth: Earth | null): FailsContext {
+  const basis = useFailsBasis()
   const sun = useSunFacts(plan, survey, terrain, earth)
-  return useMemo(() => ({ trees, sun, dem, planning }), [trees, sun, dem, planning])
+  return useMemo(() => ({ ...basis, sun }), [basis, sun])
 }

@@ -40,11 +40,11 @@ function insideRoom(foot: Poly, inner: Poly): boolean {
   return !inner.some(p => pointInPolygon(p[0], p[1], shrunk))
 }
 
-/** The floor kept clear in front of and behind each door, gap and garage door on the level: a square the door's width deep. */
-function doorways(plan: Plan, level: string): Poly[] {
+/** The floor kept clear in front of and behind each door, gap and garage door on the level: a square the door's width deep. A car stands behind its garage door. */
+function doorways(plan: Plan, level: string, kind: string): Poly[] {
   const out: Poly[] = []
   for (const o of plan.openings) {
-    if (o.kind === 'window') continue
+    if (o.kind === 'window' || (o.kind === 'garage' && kind === 'car')) continue
     const w = plan.walls.find(x => x.id === o.wall && x.level === level)
     if (!w) continue
     const c = pointOnWall(w, o.offset)
@@ -121,7 +121,7 @@ export function spotInRoom(plan: Plan, room: Room, f: Furniture): { at: Vec2; ro
   if (!shape) return null
   const inner = shape.inner
   const others = plan.furniture.filter(x => x.level === room.level && x.id !== f.id).map(furnitureCorners)
-  const doors = doorways(plan, room.level)
+  const doors = doorways(plan, room.level, f.kind)
   const clear = (at: Vec2, rotation: number) => {
     const foot = furnitureCorners({ ...f, at, rotation })
     return insideRoom(foot, inner) && !others.some(o => overlaps(foot, o)) && !doors.some(d => overlaps(foot, d))
@@ -163,10 +163,10 @@ export function spotInRoom(plan: Plan, room: Room, f: Furniture): { at: Vec2; ro
   return null
 }
 
-/** A new piece of this kind in the room, placed as spotInRoom finds; null for an unknown kind. */
-export function pieceInRoom(plan: Plan, room: Room, kind: string, rotation: number, fallback: Vec2): Furniture | null {
+/** A new piece of this kind in the room, placed as spotInRoom finds, and whether it found one (else it's at `fallback`); null for an unknown kind. */
+export function pieceInRoom(plan: Plan, room: Room, kind: string, rotation: number, fallback: Vec2): { piece: Furniture; fits: boolean } | null {
   const f = newFurniture(kind, room.level, fallback, rotation)
   if (!f) return null
   const spot = spotInRoom(plan, room, f)
-  return spot ? { ...f, ...spot } : f
+  return { piece: spot ? { ...f, ...spot } : f, fits: !!spot }
 }

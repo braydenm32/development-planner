@@ -53,7 +53,7 @@ describe('saving the best spots', () => {
     const spots = [spot(1010, 1012, 0, 83), spot(1014, 1010, 90, 83.5), spot(1008, 1020, -15, 84)]
     const { ids, undo } = await app.best.saveSpots(open, spots.map((s, index) => ({ spot: s, index })))
     expect(ids).toHaveLength(3)
-    expect(app.rec().items.map(i => i.name)).toEqual(['Option 1', 'Best spot 1', 'Best spot 2', 'Best spot 3'])
+    expect(app.rec().items.map(i => i.name)).toEqual(['Version 1', 'Best spot 1', 'Best spot 2', 'Best spot 3'])
     // The design open now hasn't moved, and nothing is on its undo.
     expect(app.st().plan).toBe(open)
     expect(app.rec().current).toBe(app.rec().items[0].id)
@@ -68,7 +68,7 @@ describe('saving the best spots', () => {
     expect(toast?.text).toMatch(/Saved 3 versions.*Design › Versions/)
     expect(toast?.undo).toBeTypeOf('function')
     await undo()
-    expect(app.rec().items.map(i => i.name)).toEqual(['Option 1'])
+    expect(app.rec().items.map(i => i.name)).toEqual(['Version 1'])
     await app.settle()
     expect(((await app.actions.read(id))!.options as OptionsRecord).items).toHaveLength(1)
   })

@@ -9,7 +9,7 @@ import { navigate } from '../../nav/router'
 import type { AppRoute } from '../../nav/route'
 import { SummaryStrip } from '../../shell/SummaryStrip'
 import type { ChecksHeadline } from '../../shell/headline'
-import { SharedChecks } from '../SharedChecks'
+import { NOT_SHOWN, SharedChecks } from '../SharedChecks'
 
 const src = { clause: 'Housing Code cl 3.9', confidence: 'read' as const, asAt: '2026' }
 const results: CheckResult[] = [
@@ -26,6 +26,12 @@ describe('the checks, for someone reading a shared project', () => {
     expect(html).toContain('9.10 m above existing ground')
     expect(html).toContain('8.5 m')
     expect(html).toContain('Housing Code cl 3.9')
+  })
+
+  it('says first what the planning maps would add, which a link doesn’t carry', () => {
+    expect(NOT_SHOWN).toBe('Not shown here: what the planning maps say about the land (zone, height limit, bushfire, flood, heritage, landslide).')
+    expect(html.indexOf(NOT_SHOWN)).toBeGreaterThan(0)
+    expect(html.indexOf(NOT_SHOWN)).toBeLessThan(html.indexOf('Building height'))
   })
 
   it('says a failing row in a reader’s words, not as a job to do', () => {

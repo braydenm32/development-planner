@@ -72,6 +72,19 @@ describe('per-project view and print settings', () => {
     expect(printFor({ print: { apart: 'yes' as unknown as boolean } }, dev).apart).toBe(false)
   })
 
+  it('a project saved with no nozzle keeps the one it had, whatever this device or a new project starts at', () => {
+    const dev = { settings: DEFAULT_PRINT, paper: 'A3' as const, pdfFurniture: true }
+    expect(DEFAULT_PRINT.line).toBe(0.4)
+    expect(printFor({}, dev).settings.line).toBe(0.2)
+    expect(printFor({ view: { mode: 'plan' } }, dev).settings.line).toBe(0.2)
+    expect(printFor({ print: { paper: 'A4' } }, dev).settings.line).toBe(0.2)
+    const { line: _, ...noLine } = DEFAULT_PRINT
+    expect(printFor({ print: { settings: noLine } }, dev).settings.line).toBe(0.2)
+    // One it saved is its own, and so is the one this device had stored before.
+    expect(printFor({ print: { settings: { line: 0.6 } } }, dev).settings.line).toBe(0.6)
+    expect(printFor({}, { ...dev, oldLine: 0.3 }).settings.line).toBe(0.3)
+  })
+
   it('the printer bed is 225 × 225 mm unless one was typed: a project that kept the old 220 × 220 default gets the new one', () => {
     const dev = { settings: DEFAULT_PRINT, paper: 'A3' as const, pdfFurniture: true }
     expect([DEFAULT_PRINT.bedX, DEFAULT_PRINT.bedY]).toEqual([225, 225])

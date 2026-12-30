@@ -234,10 +234,10 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
         route={route}
         readOnly={readOnly}
         term="retaining-wall"
-        title={`The most earth a retaining wall holds back. Holds back up to ${retainedText(n.retaining.maxHeight)}${n.retaining.impliedTallest ? '. An implied wall: a vertical edge of the cut and fill, not drawn yet.' : ''}`}
+        title={`The most earth a retaining wall holds back. Holds back up to ${retainedText(n.retaining.maxHeight)}${n.retaining.impliedTallest ? '. A needed wall: a vertical edge of the cut and fill, not drawn yet.' : ''}`}
       >
         <b>{n.retaining.maxHeight.toFixed(2)} m</b>
-        {n.retaining.impliedTallest && <em className="chip-note"> implied</em>}
+        {n.retaining.impliedTallest && <em className="chip-note"> needed</em>}
         {n.retaining.engineer && (
           <span className="badge warn" title={ENGINEER_RULE}>
             {ENGINEER_WARNING}
@@ -252,11 +252,11 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
       <Fragment key="battersChip">{n.batters &&
       (calm && !shown.warnings ? (
         <span className="chip warn" data-term="batter" data-term-note={`The earthworks run past ${n.batters}: the slopes of earth at the edges of the cut and fill.`}>
-          <i className="dot" /> Earth slopes (batters) cross {n.batters}
+          <i className="dot" /> Earth slopes (batters) reach {n.batters}
         </span>
       ) : shown.warnings ? (
         <span className="chip echo warn" data-term="batter" data-term-note={`The earthworks run past ${n.batters}: the slopes of earth at the edges of the cut and fill. Also ${shown.warnings}.`}>
-          <i className="dot" /> Earth slopes (batters) cross {n.batters}
+          <i className="dot" /> Earth slopes (batters) reach {n.batters}
         </span>
       ) : (
         <button
@@ -265,7 +265,7 @@ export function SummaryStrip({ route, numbers: n, checks, verdict, cost, shown, 
           data-term="batter"
           data-term-note={`The earthworks run past ${n.batters}: the slopes of earth at the edges of the cut and fill. Hold them back with a retaining wall, or move the house.`}
         >
-          <i className="dot" /> Earth slopes (batters) cross {n.batters}
+          <i className="dot" /> Earth slopes (batters) reach {n.batters}
         </button>
       ))}</Fragment>
     )

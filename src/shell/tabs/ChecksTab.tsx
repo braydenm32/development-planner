@@ -26,6 +26,7 @@ import { TreeRemoval } from '../../checks/TreeRemoval'
 import { useMap } from '../../map/store'
 import { navigate, useRouter } from '../../nav/router'
 import { tabRoute } from '../../nav/route'
+import { useHeld } from '../../plan/settled'
 import { usePlan } from '../../plan/store'
 import { compassOf, edgeBearings } from '../../plan/streetSide'
 import { useProjects } from '../../projects/session'
@@ -72,6 +73,8 @@ function Checks({ d }: { d: Loaded }) {
   const phone = usePhone()
   const c = useChecks(d.plan, d.survey, d.terrain, d.earth)
   const unsized = useUnsizedTrees()
+  // The rows and the verdict stay with the last design until a change's earthworks arrive, as the strip's numbers do.
+  const updating = useHeld(st => !!st.plan)
   const groups = useMemo(() => groupChecks(c.results), [c.results])
   const targets = useMemo(() => {
     const out: Record<string, CheckTarget> = {}
@@ -138,7 +141,7 @@ function Checks({ d }: { d: Loaded }) {
       <DemFlag what="the checks that use ground levels (height, cut and fill, retaining walls)" />
       {/* A phone's sheet shows a few lines: the verdict leads them, and the route picker follows it (PH-33). */}
       {!phone && <RouteControl c={live} />}
-      <section className="checks-verdict" aria-live="polite" aria-label="What the checks say">
+      <section className={`checks-verdict${updating ? ' updating' : ''}`} aria-live="polite" aria-busy={updating || undefined} aria-label="What the checks say">
         <h3>
           <span className="cv-route">{route}:</span>{' '}
           {verdict.head.map((h, i) => (
@@ -560,11 +563,22 @@ function LotFacts({ m, s, council, pathway, open, onToggle }: { m: Measures; s: 
             </button>
             , which Street view in 3D looks from.
           </p>
+          {!s.battleAxe && (
+            <>
+              <Select
+                label="Second street"
+                value={m.edges.find(e => e.role === 'second')?.index ?? -1}
+                options={[{ id: -1, label: 'None' }, ...m.edges.filter(e => e.role === 'side' || e.role === 'second').map(e => ({ id: e.index, label: `${e.label} · ${e.length.toFixed(2)} m` }))]}
+                onChange={v => setCheckSettings({ secondEdge: v < 0 ? undefined : v })}
+              />
+              <p className="muted small">Only on a corner block: the other side with a street. If it isn’t listed, change Rear first.</p>
+            </>
+          )}
           <Select
             label="Rear"
             value={m.edges.find(e => e.role === 'rear')?.index ?? -1}
             options={edgeOptions}
-            onChange={v => setCheckSettings({ rearEdge: v < 0 ? undefined : v })}
+            onChange={v => setCheckSettings({ rearEdge: v < 0 ? undefined : v, ...(v >= 0 && v === s.secondEdge ? { secondEdge: undefined } : {}) })}
           />
           <Num label="Lot width at the building line" value={s.lotWidth ?? 0} unit="m" decimals={2} min={0} unset="Not set" onCommit={v => setCheckSettings({ lotWidth: v > 0 ? v : undefined })} />
           <SteadyNote which={s.lotWidth === undefined ? 0 : 1} notes={['Not set: side setbacks show the result for both ways of reading it.', 'Side setbacks are read at this width.']} />

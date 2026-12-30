@@ -2,20 +2,21 @@
 // (Share › Print), the project files in the projects folder (All projects), and the copy of the
 // open project it keeps in that folder as you work. Each renders nothing on the website.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { DownloadProps } from '../components/printFiles'
 import { Select } from '../components/fields'
 import { findSlicers, isDesktop, listFiles, pickFile, pickFolder, type FolderFile, type Slicer } from './bridge'
 import { openPathAsNew, sendToSlicer, show } from './files'
-import { keepCopyOf } from './keeper'
-import { projectsDir, setDesktop, useDesktop } from './settings'
+import { chooseProjectsFolder, keepCopyOf, setKeepCopy } from './keeper'
+import { useProjectsState } from '../projects/session'
+import { exportsDir, keptFor, projectsDir, setDesktop, useDesktop } from './settings'
 import { checkAndTell } from './updates'
 import { Icon } from '../nav/icons'
 
 // What writes the files is fetched when one is first written (the app's frame doesn't carry it).
 const printFiles = () => import('../components/printFiles')
 
-function FolderRow({ label, dir, onPick }: { label: string; dir: string; onPick: (d: string) => void }) {
+function FolderRow({ label, dir, onPick }: { label: string; dir: string; onPick: () => void }) {
   return (
     <div className="dk-folder">
       <div className="dk-folder-text">
@@ -26,7 +27,7 @@ function FolderRow({ label, dir, onPick }: { label: string; dir: string; onPick:
         </code>
       </div>
       <div className="row">
-        <button className="secondary" onClick={() => void pickFolder(`Choose the ${label.toLowerCase()}`, dir).then(d => d && onPick(d))}>
+        <button className="secondary" onClick={onPick}>
           Change…
         </button>
         <button className="secondary" disabled={!dir} onClick={() => void show(dir, true)}>
@@ -46,10 +47,10 @@ export function DesktopFolders({ folded = false }: { folded?: boolean }) {
     <Box className={`dk-panel${folded ? ' sh-whats' : ''}`} aria-label="Where files are saved">
       {folded ? <summary>Where files are saved</summary> : <h3>Where files are saved</h3>}
       <p className="muted small explain">The desktop app saves straight into these folders, with no save box: project files in the first, everything else here (PDFs, DXFs, 3D models, prints) in the second.</p>
-      <FolderRow label="Projects folder" dir={s.projectsDir ?? ''} onPick={d => setDesktop({ projectsDir: d })} />
-      <FolderRow label="Exports folder" dir={s.exportsDir ?? ''} onPick={d => setDesktop({ exportsDir: d })} />
+      <FolderRow label="Projects folder" dir={s.projectsDir ?? ''} onPick={() => void chooseProjectsFolder()} />
+      <FolderRow label="Exports folder" dir={s.exportsDir ?? ''} onPick={() => void pickFolder('exports', exportsDir()).then(d => d && setDesktop({ exportsDir: d }))} />
       <label className="check">
-        <input type="checkbox" checked={s.keepCopy} onChange={e => setDesktop({ keepCopy: e.target.checked })} />
+        <input type="checkbox" checked={s.keepCopy} onChange={e => void setKeepCopy(e.target.checked)} />
         Keep each project’s file in the projects folder up to date as I work
       </label>
       {s.info && (
@@ -85,12 +86,6 @@ export function CheckUpdatesButton({ menu, onRun }: { menu?: boolean; onRun?: ()
   )
 }
 
-const APP_FILTER: Record<string, [string, string[]][]> = {
-  macos: [['Apps', ['app']]],
-  windows: [['Programs', ['exe']]],
-  linux: [['Programs', ['*']]],
-}
-
 /** Pick the slicer prints go to: one found on this computer, the computer's own app for 3MF, or any other app. */
 export function SlicerPicker() {
   const s = useDesktop()
@@ -104,7 +99,7 @@ export function SlicerPicker() {
   const options: Slicer[] = [...(found ?? [])]
   if (chosen && chosen !== 'default' && !options.some(o => o.path === chosen.path)) options.push(chosen)
   const other = async () => {
-    const path = await pickFile('Choose your slicer', APP_FILTER[s.info?.os ?? 'windows'] ?? [], s.info?.os === 'macos' ? '/Applications' : undefined, 'app')
+    const path = await pickFile('slicer')
     if (!path) return
     const name = (path.split(/[\\/]/).pop() ?? path).replace(/\.(app|exe|AppImage)$/i, '')
     setDesktop({ slicer: { name, path } })
@@ -152,10 +147,18 @@ export function SendToSlicerButton(p: DownloadProps) {
 
 const ago = (ms: number) => new Date(ms).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
-/** The project files in the projects folder, newest first, each one opened with a click (All projects). */
+/**
+ * The project files in the projects folder, newest first, each one opened as a new project with a
+ * click (All projects). The files the app itself keeps for projects still in the app are left out:
+ * those projects are on the cards above, and opening one's file would make a second copy of it.
+ */
 export function FolderProjects() {
   const dir = useDesktop(s => s.projectsDir)
   const [files, setFiles] = useState<FolderFile[] | null>(null)
+  const keptFiles = useDesktop(s => s.keptFiles)
+  const projects = useProjectsState(s => s.list)
+  const ready = useProjectsState(s => s.ready)
+  const kept = useMemo(() => keptFor(keptFiles, projects.map(p => p.id)), [keptFiles, projects])
   useEffect(() => {
     if (!isDesktop() || !dir) return
     let live = true
@@ -168,20 +171,24 @@ export function FolderProjects() {
       window.removeEventListener('focus', load)
     }
   }, [dir])
-  if (!isDesktop() || !files?.length) return null
+  // Until both are read, a project's own file would flash up in the list.
+  if (!isDesktop() || !files || !ready) return null
+  const others = files.filter(f => !kept.has(f.name.toLowerCase()))
   return (
     <section className="dk-folder-projects" aria-label="In your projects folder">
       <h2 className="dk-h">In your projects folder</h2>
-      <ul>
-        {files.map(f => (
-          <li key={f.path}>
-            <button className="ph-link" onClick={() => void openPathAsNew(f.path)}>
-              {f.name.replace(/\.project\.json$/i, '')}
-            </button>
-            <span className="muted small"> · saved {ago(f.modified)}</span>
-          </li>
-        ))}
-      </ul>
+      {others.length > 0 && (
+        <ul>
+          {others.map(f => (
+            <li key={f.path}>
+              <button className="ph-link" onClick={() => void openPathAsNew(f.path)}>
+                {f.name.replace(/\.project\.json$/i, '')}
+              </button>
+              <span className="muted small"> · saved {ago(f.modified)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <button className="ph-link small" onClick={() => void show(projectsDir(), true)}>
         Show the folder
       </button>

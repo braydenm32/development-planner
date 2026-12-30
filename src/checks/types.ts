@@ -106,6 +106,8 @@ export interface CheckSettings {
   titleArea?: number
   /** Boundary edge (by index) that faces the lot in front, or the street on an ordinary lot. */
   frontEdge?: number
+  /** Boundary edge (by index) along the second street of a corner lot. Missing: the block has one street, or it hasn't been picked. */
+  secondEdge?: number
   /** Boundary edge (by index) at the rear. Defaults to the one opposite the front. */
   rearEdge?: number
   /** Lot width at the building line (m), as council reads it. Unset shows both edge lengths' results. */

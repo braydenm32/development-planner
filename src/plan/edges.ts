@@ -37,7 +37,7 @@ export const EDGE_LABELS: Record<EdgeChoice, string> = {
 export const EDGE_WHY: Record<EdgeChoice, string> = {
   slope: 'Earth slopes (batters) back to the natural ground at the slopes below.',
   walls: 'A retaining wall all round, at the edge of its level ground; the ground outside stays natural.',
-  auto: 'Slopes, and a retaining wall only where a slope would cross the boundary, come within 1 m of a side or rear one, run into the house, or be too tall or too wide.',
+  auto: 'Slopes, and a retaining wall only where a slope would reach the boundary, come within 1 m of a side or rear one, run into the house, or be too tall or too wide.',
   'cut-walls': 'Walls where it’s cut into the ground, slopes where it’s filled.',
   'fill-walls': 'Walls where it’s filled, slopes where it’s cut into the ground.',
 }

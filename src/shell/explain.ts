@@ -37,11 +37,23 @@ function startSession(): boolean {
   return explainShows(next)
 }
 
-export const useExplain = create<{ on: boolean; toggle: () => void }>((set, get) => ({
+interface ExplainState {
+  on: boolean
+  /**
+   * A phone's panels leave out the line under their title, to give what's in them the room; the ⓘ
+   * shows it. Off as each visit starts, even while the other explanations show by themselves.
+   */
+  line: boolean
+  /** The ⓘ: everything on or off. `phone`: the line has to be brought out too before it counts as on. */
+  toggle: (phone?: boolean) => void
+}
+
+export const useExplain = create<ExplainState>((set, get) => ({
   on: typeof window === 'undefined' ? true : startSession(),
-  toggle: () => {
-    const on = !get().on
+  line: false,
+  toggle: phone => {
+    const on = phone ? !(get().on && get().line) : !get().on
     write({ ...read(), choice: on ? 'on' : 'off' })
-    set({ on })
+    set({ on, line: on && !!phone })
   },
 }))

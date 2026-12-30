@@ -35,6 +35,12 @@ export function noticeText(n: SyncNotice): string {
   return `“${n.name}” was deleted on another device.`
 }
 
+/** What signing out everywhere else did: "Signed out 2 other devices and removed 1 old passkey." */
+export function signedOutOthers(devices: number, passkeys = 0): string {
+  const out = devices ? `Signed out ${devices} other device${devices === 1 ? '' : 's'}` : 'No other device was signed in'
+  return passkeys ? `${out}${devices ? ' and' : '. We'} removed ${passkeys} old passkey${passkeys === 1 ? '' : 's'}.` : `${out}. This one stays signed in.`
+}
+
 /** "3 projects" / "1 project". */
 export const projects = (n: number) => `${n} project${n === 1 ? '' : 's'}`
 
