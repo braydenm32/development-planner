@@ -1576,6 +1576,11 @@ body:has(.app-shell.phone .overview-sheet):has(.app-shell.phone) .sf-toast {
     min-height: 44px;
   }
 
+  /* A picked thing's Close is finger-sized on a tablet's wide layout too: Delete keeps clear of it. */
+  .app-shell:not(.phone) .float-card > header.inspector-head {
+    padding-right: 58px;
+  }
+
   /* The lists of tools and of hidden tabs, and two boxes that were still a mouse's size. */
   .app-shell:is(.phone, :not(.phone)) .rail-flyout button {
     min-height: 44px;
