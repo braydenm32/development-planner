@@ -163,7 +163,7 @@ export const FEATURE_FOLDS: Record<string, string> = {
 /** Features that show only once something is so: chosen in ⌘K, this says what to do first (FL-11). */
 export const SHOWS_WHEN: Record<string, string> = {
   'survey-warnings': 'Survey import warnings show on Site › More only when reading the survey gave some.',
-  'implied-retaining-walls': 'Implied walls show on Design › Ground › Cut and fill once an edge of the levelled ground is set to walls, or where two of the house’s levels step on the ground.',
+  'implied-retaining-walls': 'Needed walls show on Design › Ground › Cut and fill once an edge of the levelled ground is set to walls, or where two of the house’s levels step on the ground.',
   'grade-areas': 'Painted ground is listed under Grading brush once some is painted: press B and drag on the plan.',
   'grade-wall-suggestions': 'Suggested walls show on Design › Ground › Retaining walls once a batter needs one: too steep, too wide for the room there, or over the boundary.',
   'furniture-sits-in-ground': 'Place a swimming pool or rainwater tank from Design › Interior › Furniture and select it: In the ground or Above ground is in its settings.',

@@ -126,7 +126,7 @@ describe('what is said', () => {
 
   it('says the results that changed after an edit, with what the checks were', () => {
     const after: ResultFacts = { checks: 'CDC checks: 6 to fix', balance: 'Out of balance, 160.7 m³ to bring in', batters: 'the east boundary', site: 0 }
-    expect(resultsWords(CALM, after)).toBe('CDC checks: 6 to fix. It was Nothing to fix. Out of balance, 160.7 m³ to bring in. Earth slopes (batters) cross the east boundary.')
+    expect(resultsWords(CALM, after)).toBe('CDC checks: 6 to fix. It was Nothing to fix. Out of balance, 160.7 m³ to bring in. Earth slopes (batters) reach the east boundary.')
     expect(resultsWords(after, after)).toBe('')
   })
 

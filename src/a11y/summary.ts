@@ -51,7 +51,7 @@ export interface EarthWords {
 export function earthSummary(e: EarthWords): string {
   const vol = (what: string, v: number, deep: number) => (v < 0.05 ? `no ${what}` : `${what} ${v.toFixed(1)} m³, at most ${deep.toFixed(2)} m deep`)
   const parts = [vol('cut', e.cut, e.maxCut), vol('fill', e.fill, e.maxFill)]
-  if (e.boundarySides > 0) parts.push(`the batters run into the boundary on ${count(e.boundarySides, 'side')}`)
+  if (e.boundarySides > 0) parts.push(`the batters reach the boundary on ${count(e.boundarySides, 'side')}`)
   if (e.walls.length) {
     const top = Math.max(...e.walls.map(w => w.height))
     const tall = e.walls.filter(w => w.engineer).length

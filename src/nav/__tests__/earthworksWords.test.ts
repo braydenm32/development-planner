@@ -162,7 +162,7 @@ describe('the earthworks’ words explained (NU-17, FL-17)', () => {
 
   it('finds each by its name in ⌘K', () => {
     const index = buildIndex(features)
-    for (const q of ['implied wall', 'bench', 'house pad', 'site scrape', 'earth side']) expect(search(index, q).some(r => r.kind === 'term'), q).toBe(true)
+    for (const q of ['needed wall', 'bench', 'house pad', 'site scrape', 'earth side']) expect(search(index, q).some(r => r.kind === 'term'), q).toBe(true)
   })
 })
 

@@ -25,11 +25,11 @@ describe('implied walls in the checks (LF-05)', () => {
     // Named as Design › Ground › Retaining walls will name it once added, so it can be found there.
     const top = ms.implied.find(w => w.height === tallest)!
     expect(top.name).toBeTruthy()
-    expect(row.value).toBe(`Tallest holds back ${tallest.toFixed(2)} m (implied): ${top.name}`)
-    expect(row.note).toContain(`${top.name}, ${tallest.toFixed(2)} m (implied, not drawn yet)`)
+    expect(row.value).toBe(`Tallest holds back ${tallest.toFixed(2)} m (needed, not drawn yet): ${top.name}`)
+    expect(row.note).toContain(`${top.name}, ${tallest.toFixed(2)} m (needed, not drawn yet)`)
     expect(row.note).toContain(`over ${ENGINEER_TEXT}`)
-    expect(row.note).toContain('implied')
-    expect(row.note).toContain('Implied walls aren’t drawn yet')
+    expect(row.note).toContain('needed')
+    expect(row.note).toContain('Needed walls aren’t drawn yet')
     // Nothing to point at on the plan (no drawn wall), and it's fixed where the walls are listed.
     expect(row.walls).toEqual([])
     expect(fixOf(row)!.where).toBe('Design › Ground › Retaining walls')
@@ -38,7 +38,7 @@ describe('implied walls in the checks (LF-05)', () => {
   it('and on a DA, against the council’s heights', () => {
     const ms = measureSample({ checks: { frontEdge: 0 }, earth: vertical })
     const row = runChecks(ms, 'da', 'wollongong').find(r => r.id === 'da-retaining')!
-    expect(row.value).toContain('(implied)')
+    expect(row.value).toContain('(needed, not drawn yet)')
     expect(['fail', 'pass']).toContain(row.status)
     if (Math.max(...ms.implied.map(w => w.height)) > 1) expect(row.status).toBe('fail')
   })

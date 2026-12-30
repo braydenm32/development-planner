@@ -109,11 +109,11 @@ export function PeekSheet({ numbers: n, stats, title, slim = false, onOpen, onSi
       </span>
     ) : n.batters ? (
       <span className="chip warn">
-        <i className="dot" /> Earth slopes (batters) cross {n.batters}
+        <i className="dot" /> Earth slopes (batters) reach {n.batters}
       </span>
     ) : null
   const warn = !!status
-  const warnTitle = checks > 0 ? checkText : n.earth?.outOfBalance ? `Out of balance · ${netText(n.earth.net)}` : `Earth slopes (batters) cross ${n.batters}`
+  const warnTitle = checks > 0 ? checkText : n.earth?.outOfBalance ? `Out of balance · ${netText(n.earth.net)}` : `Earth slopes (batters) reach ${n.batters}`
   return (
     <div
       ref={ref}

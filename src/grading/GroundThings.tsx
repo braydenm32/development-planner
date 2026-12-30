@@ -261,7 +261,7 @@ export function BoundaryNotice({ plan, survey, earth }: { plan: Plan; survey: Su
       {crossed && (
         <div className="notice small">
           <p>
-            Earth slopes (batters) cross {crossed}.{' '}
+            Earth slopes (batters) reach {crossed}.{' '}
             {held && 'Set the edges of what reaches it (below) to Walls where needed, in the list above, or move the house under Design › Ground › Place.'}
             {walls && ' A retaining wall’s level ground reaches it: move that wall, or change its level, under Design › Ground › Retaining walls.'}
           </p>

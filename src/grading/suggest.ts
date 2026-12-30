@@ -79,9 +79,9 @@ export const whyAtHeight = (s: Pick<WallSuggestion, 'why' | 'height'>, height: n
 export const SUGGEST_RULES: SuggestRule[] = [
   {
     id: 'boundary',
-    title: 'Crosses the boundary',
+    title: 'Reaches the boundary',
     rule: 'The batter would run over the boundary onto the neighbour’s land or the street.',
-    why: f => `${Kind(f.kind)} batter crosses the ${f.edge ?? ''} boundary: a ${wallText(f.wall)} wall here keeps it inside`.replace('  ', ' '),
+    why: f => `${Kind(f.kind)} batter reaches the ${f.edge ?? ''} boundary: a ${wallText(f.wall)} wall here keeps it inside`.replace('  ', ' '),
   },
   {
     id: 'clearance',

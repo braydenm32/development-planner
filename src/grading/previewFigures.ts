@@ -174,7 +174,7 @@ export function changeRows(cols: ChangeColumn[]): ChangeRow[] {
     row('Tallest wall', f => (f.tallestWall > 0 ? `${f.tallestWall.toFixed(2)} m` : 'none'), f => f.tallestWall > now.tallestWall + 0.005),
     row('Digging and walls cost', f => money(f.cost), f => f.cost > now.cost + 1),
   ]
-  if (cols.some(c => c.facts.batters)) rows.push(row('Earth slopes (batters) cross', f => f.batters ?? 'none', f => sides(f.batters) > sides(now.batters)))
+  if (cols.some(c => c.facts.batters)) rows.push(row('Earth slopes (batters) reach', f => f.batters ?? 'none', f => sides(f.batters) > sides(now.batters)))
   if (cols.every(c => c.facts.fails !== null)) rows.push(row('Checks that fail', f => String(f.fails), f => (f.fails ?? 0) > (now.fails ?? 0)))
   return rows
 }
