@@ -6,7 +6,7 @@
 import { act } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakePage, fakePages, type FakeNode } from '../../__tests__/fakePage'
-import { house, loadBlock } from '../../phone/__tests__/block'
+import { earthOf, house, loadBlock } from '../../phone/__tests__/block'
 import type { Plan } from '../../plan/model'
 import { usePlan } from '../../plan/store'
 import { painted } from '../../plancanvas/sheet'
@@ -14,9 +14,12 @@ import { setPlanCanvas } from '../../plancanvas/switch'
 import { Contours } from '../../planedit/BlockLayers'
 import type { PlanEnv } from '../../planedit/env'
 import { useSnapping } from '../../pointer/snapping'
+import { useRouter } from '../../nav/router'
+import { useParts } from '../../shell/parts'
 import { loadParts } from '../../shell/lazily'
 import { emptySiteData } from '../../site/store'
 import { useSiteStore } from '../../site/store'
+import { useSun } from '../../sun/store'
 import { canvasPage, editor, mount, pointer, sheets } from './planPage'
 
 sheets.on = true
@@ -27,7 +30,7 @@ await import('./planDrags.test')
 await import('./planPress.test')
 await import('./oneUpdate.test')
 
-const { survey } = loadBlock()
+const { survey, terrain } = loadBlock()
 const L0 = 'level_ground'
 /** The test house with something in every layer under its walls. */
 const full = (): Plan => {
@@ -44,6 +47,7 @@ const full = (): Plan => {
   } as unknown as Plan
 }
 const st = () => usePlan.getState()
+const route = useRouter.getState().route
 
 describe('the plan with the ground on a canvas', () => {
   fakePages()
@@ -58,6 +62,8 @@ describe('the plan with the ground on a canvas', () => {
     act(() => {
       setPlanCanvas(true)
       useSnapping.getState().setGrid(false)
+      useSun.getState().setPlanShadows(false)
+      useRouter.setState({ route })
       useSiteStore.setState({ tool: null, data: emptySiteData(), images: {} })
     })
     vi.useRealTimers()
@@ -85,22 +91,40 @@ describe('the plan with the ground on a canvas', () => {
     ['the ground’s tint', 'ground-hatch', false],
     ['where the ground meets the floor', 'ground-meets', false],
   ]
-  const ready = async () => {
+  /** And on Design › Ground › Cut and fill, with ground painted there, something already on the block, and the shadows and the grid on. */
+  const GROUND: typeof LAYERS = [
+    ['the cut and fill', 'works-edge', false],
+    ['its small marks', 'works-marks', false],
+    ['ground painted with the brush', 'grade-fill', false],
+    ['shadows', 'plan-shadow t1', false],
+    ['paving that is there', 'fill', false],
+    ['the edge of it', 'edge', true],
+    ['the grid', 'plan-grid', false],
+  ]
+  const ready = async (ground = false) => {
     const [e, n] = survey.origin
     useSiteStore.setState({
-      data: { ...emptySiteData(), overlays: [{ id: 'o1', name: 'Drawing', kind: 'image', page: 1, width: 200, height: 150, pxPerUnit: 1, scale: null, transform: [0.05, 0, 0, 0.05, e, n], aligned: true, opacity: 0.6, visible: true, locked: true, include: false, vector: false, added: [] }] },
+      data: { ...emptySiteData(), features: [{ id: 'f1', type: 'paving', geom: { kind: 'area', pts: [[e + 2, n + 2], [e + 6, n + 2], [e + 6, n + 8], [e + 2, n + 8]] }, source: 'trace' }], overlays: [{ id: 'o1', name: 'Drawing', kind: 'image', page: 1, width: 200, height: 150, pxPerUnit: 1, scale: null, transform: [0.05, 0, 0, 0.05, e, n], aligned: true, opacity: 0.6, visible: true, locked: true, include: false, vector: false, added: [] }] },
       images: { o1: 'data:,survey' },
       origin: survey.origin,
     })
     useSnapping.getState().setGrid(true)
-    const p = await mount(null, editor(null, true))
+    const p = await mount(null, editor(ground ? earthOf(st().plan!, survey, terrain) : null, true))
     act(() => st().requestFit('block'))
     await settled()
     return p
   }
 
-  it.each(LAYERS)('%s is on the canvas as its SVG has it', async (_, cls, copied) => {
-    const { page, svg } = await ready()
+  it.each([...LAYERS.map(l => [...l, false] as const), ...GROUND.map(l => [...l, true] as const)])('%s is on the canvas as its SVG has it', async (_, cls, copied, ground) => {
+    if (ground) {
+      act(() => {
+        useRouter.setState({ route: { kind: 'app', project: 'p', area: 'design', tab: 'ground', view: 'plan' } as unknown as typeof route })
+        useParts.setState({ ground: 'levelling' })
+        useSun.getState().setPlanShadows(true)
+        st().commit(p => ({ ...p, grading: { cell: 0.5, areas: [{ id: 'g', mode: 'cut', rl: 28, rows: [[20, 30, 36], [21, 30, 36]] }] } }) as unknown as Plan)
+      })
+    }
+    const { page, svg } = await ready(ground)
     const found = () => svg.all().filter(n => n.attributes.class === cls && !/room-label/.test(n.parentNode?.attributes.class ?? ''))
     const says = (n: FakeNode) => n.attributes.d ?? n.attributes.href ?? n.textContent
     const copies = found()
@@ -112,7 +136,8 @@ describe('the plan with the ground on a canvas', () => {
     const drawn = found()
     expect(drawn.length).toBeGreaterThan(0)
     expect(drawn.some(unseen)).toBe(false)
-    for (const n of drawn) expect(shown).toContain(says(n))
+    // (The grid is only a pattern: it has no path of its own to look for.)
+    if (cls !== 'plan-grid') for (const n of drawn) expect(shown).toContain(says(n))
     if (copied) expect(copies.map(says)).toEqual(drawn.map(says))
   })
 
@@ -143,15 +168,23 @@ describe('the plan with the ground on a canvas', () => {
     expect(painted.ground).toBe(was)
   })
 
-  it('keeps a copy of each contour’s number, for the pointer and for finding room for it', () => {
-    const env = { scene: { planContourLines: null, underlay: { minor: [], major: [], labels: [{ p: [4, 5], text: '26.5' }] } }, screen: { S: (p: number[]) => p, path: () => '', viewSig: '' } } as unknown as PlanEnv
+  it.each(['the block’s own', 'the finished ground’s'])('keeps only a copy of each number of %s contours, for the pointer and for finding room for it', whose => {
+    const none = { minor: [], major: [[[0, 0], [9, 9]]] }
+    const labels = [{ p: [4, 5], text: '26.5', finished: true }]
+    const finished = whose !== 'the block’s own'
+    const env = {
+      scene: { planContourLines: finished ? { natural: none, existing: none, finished: none, labels } : null, underlay: { ...none, labels } },
+      screen: { S: (p: number[]) => p, path: () => 'M0 0L9 9', viewSig: '' },
+    } as unknown as PlanEnv
     const page = fakePage()
     page.render(<Contours env={env} />)
-    const [label, ...rest] = page.box.all().filter(n => n.attributes.class)
+    const [label, ...rest] = page.box.all().filter(n => /contour/.test(n.attributes.class ?? ''))
     expect(rest).toEqual([])
-    expect(label.attributes).toMatchObject({ class: 'contour-label', x: '4', y: '5' })
+    expect(label.attributes).toMatchObject({ class: `contour-label${finished ? ' fc-label' : ''}`, x: '4', y: '5' })
     expect(label.textContent).toBe('26.5')
     expect(unseen(label)).toBe(true)
+    act(() => setPlanCanvas(false))
+    expect(page.box.all().filter(n => /fc-finished major|contour-major/.test(n.attributes.class ?? '')).length).toBe(finished ? 3 : 1)
   })
 
   it('is painted once for an area picked, and once for an edit that changes what is on it', async () => {
