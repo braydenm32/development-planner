@@ -88,7 +88,7 @@ export function ExportTab() {
                     {floors && <span className="muted"> · {r.floor}</span>}
                   </td>
                   <td>
-                    {mm(r.width)} × {mm(r.height)}
+                    {mm(r.width)}{'\u00a0'}× {mm(r.height)}
                   </td>
                   <td>{mm(r.sill)}</td>
                 </tr>

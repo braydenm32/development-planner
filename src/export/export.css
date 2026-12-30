@@ -46,13 +46,18 @@
 }
 
 .schedule td:nth-child(3) {
+  min-width: 72px;
   overflow-wrap: anywhere;
 }
 
+/* In a computer's narrower panel a size wraps after its ×, so a room's name needn't break. */
 .schedule td:nth-child(4),
 .schedule td:nth-child(5) {
-  white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.app-shell.phone .schedule td:nth-child(4) {
+  white-space: nowrap;
 }
 
 .model-formats {
