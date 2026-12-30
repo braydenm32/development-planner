@@ -16,6 +16,7 @@ import { exampleProjectText } from '../../example/exampleProject'
 import { measureAdd } from '../../grading/addMeasure'
 import { balancePreview, failsCounter, type FailsContext } from '../../grading/balance'
 import { boundaryTried } from '../../grading/boundaryTry'
+import { tryFloors } from '../../grading/floorSearch'
 import { boundaryCrossings } from '../../grading/counted'
 import { compareEdges, previewChange } from '../../grading/previewFigures'
 import { levelledThings } from '../../grading/things'
@@ -107,6 +108,14 @@ describe('trials and previews on the earthworks worker', () => {
     const list = planWallSuggestions(plan, survey, earth, trees, suggester)
     const a = { plan, list, trees, suggester }
     expect(await ask({ kind: 'boundary', ask: a })).toEqual(boundaryTried(a, survey, terrain.grid, earth))
+  })
+
+  it('tries the floor levels, as the page would', async () => {
+    const a = { plan, fails: { trees, dem: false, planning: null }, date: winterDay() }
+    const tries = tryFloors(a, survey, terrain, earth)
+    let r = tries.next()
+    while (!r.done) r = tries.next()
+    expect(await ask({ kind: 'floor', ask: a, north: null })).toEqual(r.value)
   })
 
   it('puts the edge choices side by side, the same as the page', async () => {

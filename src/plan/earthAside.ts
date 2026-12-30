@@ -2,7 +2,8 @@
 // fill: the trials and previews that work the ground out again for a plan that isn't the one
 // open. The height a suggested wall will have once added (src/grading/addHeights.ts), the edge
 // choices side by side and a painted area's new level (src/grading/ChangePreview.tsx), Balance's
-// before and after (src/grading/BalanceBlock.tsx) and each option's numbers for Compare
+// before and after (src/grading/BalanceBlock.tsx), a floor that passes the checks
+// (src/grading/floorSearch.ts) and each option's numbers for Compare
 // (src/options/OptionsTab.tsx), and Best spot's finalists (src/bestspot/finalists.ts). The worker runs the page's own helpers on the same plans, ground
 // and settings, so each answer is the one the page would have worked out; where there is no
 // worker, the page works it out itself as it always did (src/plan/earthAway.ts, workAside).
@@ -19,6 +20,7 @@ import { measureAddOn, worth, type AddedWall } from '../grading/addMeasure'
 import { balancedFloorRL } from './keyNumbers'
 import { balanceFacts, balancedPlan, failsCounter, type BalanceFacts, type FailsContext } from '../grading/balance'
 import { tryBoundary, type BoundaryAsk, type BoundaryTry } from '../grading/boundaryTry'
+import { tryFloors, type FloorAsk, type FloorFound } from '../grading/floorSearch'
 import { changeFacts, edgeColumn, type ChangeColumn, type ChangeFacts } from '../grading/previewFigures'
 import type { WallSuggestion } from '../grading/suggest'
 import type { Survey } from '../lib/survey'
@@ -43,6 +45,8 @@ export type AsideAsk =
   | { kind: 'change'; plan: Plan; next: Plan; costs: CostsData; fails: FailsContext }
   /** What Balance would do. */
   | { kind: 'balance'; plan: Plan; fails: FailsContext }
+  /** The house's floor tried at about 40 levels, for one that passes the checks. */
+  | { kind: 'floor'; ask: FloorAsk; north: MapNorth | null }
   /** One of Best spot's finalists, or where the house is now, on the whole plan. */
   | { kind: 'spot'; ask: SpotAsk }
   /** Each option's numbers for Compare; `open` is the one open now (its earthworks are the plan's own), or -1. */
@@ -72,6 +76,7 @@ export interface AsideAnswers {
   change: [ChangeFacts, ChangeFacts]
   /** 'none' when moving the floor can't balance cut and fill. */
   balance: { to: number; before: BalanceFacts; after: BalanceFacts } | 'none'
+  floor: FloorFound
   spot: SpotScore
   options: OptionNumbers[]
 }
@@ -103,12 +108,17 @@ export async function answerAside(ask: AsideAsk, site: AsideSite, go: () => Prom
       }
       return out
     }
-    case 'boundary': {
-      const tries = tryBoundary(ask.ask, survey, terrain.grid, site.earthOf(ask.ask.plan))
+    case 'boundary':
+    case 'floor': {
+      if (!(await go())) return undefined
+      const earth = site.earthOf(ask.ask.plan)
+      const tries: Generator<void, BoundaryTry | FloorFound, void> = ask.kind === 'floor' ? tryFloors(ask.ask, survey, terrain, earth) : tryBoundary(ask.ask, survey, terrain.grid, earth)
       for (;;) {
-        if (!(await go())) return undefined
+        // The sun is worked out with the map's north the page has.
+        if (ask.kind === 'floor') setMapNorth(ask.north)
         const r = tries.next()
         if (r.done) return r.value
+        if (!(await go())) return undefined
       }
     }
     case 'edges': {

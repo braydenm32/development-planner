@@ -7,6 +7,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { forTouch } from '../phone/words'
 import { cancelContourPick, startContourPick, useFlow } from '../flow/store'
 import { BalanceBlock } from '../grading/BalanceBlock'
+import { FloorFind } from '../grading/FloorFind'
 import { FloorResult } from '../grading/EarthworksSummary'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
@@ -111,6 +112,7 @@ export function FloorLevel({ d, info }: { d: Loaded; info: PlacementInfo | null 
         )}
       </div>
       <FloorResult d={d} />
+      <FloorFind plan={plan} survey={d.survey} terrain={d.terrain} earth={d.earth} />
       <BalanceBlock plan={plan} survey={d.survey} terrain={d.terrain} earth={d.earth} />
       <p className="muted small place-same">
         {split && 'Every level moves with it, keeping its height above this one. '}This is the same number as the floor level in{' '}
