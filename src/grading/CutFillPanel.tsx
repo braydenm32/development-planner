@@ -77,7 +77,7 @@ export function CutFillPanel({ plan: live, survey, terrain, earth }: Props) {
       <UnderFloorResult plan={live} />
       <PoolsAndTanks plan={plan} earth={earth} />
       <Fold id="brush" title="Grading brush" open={brushOn || (live.grading?.areas.length ?? 0) > 0}>
-        <BrushSection plan={live} earth={earth} />
+        <BrushSection plan={live} survey={survey} earth={earth} />
       </Fold>
       {(suggestions.length > 0 || walls.length > 0) && (
         <p className="muted small">

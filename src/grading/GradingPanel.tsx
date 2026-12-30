@@ -4,8 +4,9 @@
 import { useMemo, useState } from 'react'
 import { Num, Select } from '../components/fields'
 import { AREA_KINDS, areaKind, type Plan } from '../plan/model'
+import type { Survey } from '../lib/survey'
 import { showToast } from '../safety/store'
-import { levelByTyping, type TypedShape } from './typedLevel'
+import { levelByTyping, onBlock, type TypedShape } from './typedLevel'
 import { housePadRL } from '../plan/platforms'
 import { removePainted } from '../plan/ops'
 import { usePlan } from '../plan/store'
@@ -89,7 +90,7 @@ export function BrushControls({ plan }: { plan: Plan }) {
 }
 
 /** The grading brush in Cut and fill's fold: its controls while it's down, and the painted areas with their own cut and fill. */
-export function BrushSection({ plan, earth }: { plan: Plan; earth: Earth | null }) {
+export function BrushSection({ plan, survey, earth }: { plan: Plan; survey: Survey; earth: Earth | null }) {
   const brush = useBrush()
   const areas = plan.grading?.areas ?? []
   const own = useOwnVolumes(earth, areas)
@@ -100,7 +101,7 @@ export function BrushSection({ plan, earth }: { plan: Plan; earth: Earth | null 
       ) : (
         <BrushControls plan={plan} />
       )}
-      <LevelByTyping plan={plan} />
+      <LevelByTyping plan={plan} survey={survey} />
 
       {areas.length > 0 && (
         <>
@@ -156,7 +157,7 @@ type TypedWhat = 'rect' | string
  * Level an area by typing (AP-02): the brush's work from the keyboard. Pick an outdoor area or give
  * a rectangle (its middle from the house's middle, and its size), then Cut or Fill and a level.
  */
-function LevelByTyping({ plan }: { plan: Plan }) {
+function LevelByTyping({ plan, survey }: { plan: Plan; survey: Survey }) {
   const brush = useBrush()
   const [what, setWhat] = useState<TypedWhat>(() => plan.areas[0]?.id ?? 'rect')
   const [mode, setMode] = useState<GradeMode>('cut')
@@ -167,7 +168,7 @@ function LevelByTyping({ plan }: { plan: Plan }) {
   const go = () => {
     const before = usePlan.getState().plan
     if (!before) return
-    const next = levelByTyping(before, shape, mode, rl)
+    const next = onBlock(before, shape, survey) ? levelByTyping(before, shape, mode, rl) : before
     if (next === before) {
       showToast({ text: 'That covers no ground on the block: nothing was levelled.' })
       return
