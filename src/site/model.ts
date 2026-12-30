@@ -145,6 +145,9 @@ export function retype(f: SiteFeature, type: FeatureType): SiteFeature | null {
   return withDefaults({ id: f.id, type, geom, label: f.label, source: f.source, layer: f.layer, purpose: f.purpose, service: f.service, levels: f.levels })
 }
 
+/** Whether a feature's shape can be drawn as another type (its own always can). */
+export const canBecome = (f: SiteFeature, type: FeatureType): boolean => type === f.type || retype(f, type) !== null
+
 /** Fill in the sizes a feature of its type needs. */
 export function withDefaults(f: SiteFeature): SiteFeature {
   switch (f.type) {
