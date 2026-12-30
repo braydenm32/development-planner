@@ -1,6 +1,7 @@
 // Docked panels (DB-21): the choice and the dragged width are kept per device, older or broken
 // values read as floating, and the width stays within its limits.
 
+import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The tests run without a browser: a small stand-in for localStorage, in place before the modules load.
@@ -59,5 +60,14 @@ describe('docked panels', () => {
     expect(said[0]).toMatch(/docked beside the plan/)
     runAction('dock-panels', ctx)
     expect(useDock.getState().docked).toBe(false)
+  })
+})
+
+describe('the 3D view beside docked panels', () => {
+  // Its box is one further in than the plan's (SiteView's wrapper is display: contents): left to the
+  // grid, it went to the first column, the tool rail's, 0 px wide, and the view was blank.
+  it('is placed in the canvas column by name', () => {
+    const css = readFileSync(new URL('../shell.css', import.meta.url), 'utf8')
+    expect(css).toMatch(/\.shell-main\.docked > \* > \.scene-keys \{\s*grid-column: canvas;/)
   })
 })

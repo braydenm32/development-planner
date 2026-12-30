@@ -568,6 +568,11 @@ body:has(.app-shell.phone .float-col .float-card, .app-shell.phone .inspector) .
     min-width: 44px;
   }
 
+  /* Clear of its close button, a thumb wide here. */
+  .sf-toast {
+    padding-right: 54px;
+  }
+
   .sf-layer-list select {
     min-height: 44px;
     font-size: 16px;
@@ -665,7 +670,7 @@ body:has(.app-shell.phone .float-col .float-card, .app-shell.phone .inspector) .
 
   .sf-toast:has(.sf-link) > span {
     flex: 1 1 100%;
-    padding: 0 8px 0 0;
+    padding: 0 48px 0 0;
   }
 }
 

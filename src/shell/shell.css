@@ -1209,6 +1209,16 @@ button.chip:hover .chip-label {
   right: var(--gap);
 }
 
+/* Measure's bar: in the middle of the plan's free part, under the level's box rather than over it
+   (which is a line, or three where it wraps: see .level-menu above). */
+.app-shell:not(.phone) .shell-main.canvas-plan .measure-card {
+  top: calc(76px + clamp(0px, (400px - var(--row-room)) * 999, 40px));
+  left: calc(var(--free-left, 14px) + var(--row-room) / 2);
+  width: max-content;
+  /* The compass is beside it there. */
+  max-width: min(780px, calc(var(--row-room) - 8px - clamp(0px, (400px - var(--row-room)) * 999, 116px)));
+}
+
 /* The 3D view's first build: the plan stays in sight (but out of reach) with a small note, and
    the page keeps answering meanwhile (src/App.tsx). */
 .building-3d {
@@ -1259,6 +1269,19 @@ button.chip:hover .chip-label {
 
 .app-shell:not(.phone) .canvas-3d .legend-key li {
   white-space: normal;
+}
+
+/* A short window: the key scrolls in the room above the Sun card, rather than going on under it. */
+@media (max-height: 640px) {
+  .app-shell:not(.phone) .canvas-3d:has(.sun-card) .legend {
+    max-height: calc(100% - 82px - min(var(--bar-lines), 20px) - (78px + var(--line-lift)) - var(--sun-clear, 0px));
+  }
+
+  .app-shell:not(.phone) .canvas-3d:has(.sun-card) .legend-key {
+    min-height: 0;
+    overflow-y: auto;
+    pointer-events: auto;
+  }
 }
 
 /* ---- Tool rail and floating cards ---- */
@@ -1600,7 +1623,10 @@ button.chip:hover .chip-label {
   grid-template-rows: minmax(0, 1fr);
 }
 
-.app-shell:not(.phone) .shell-main.docked > * {
+/* The 3D view is one box further in (SiteView's own, which is display: contents while it shows): placed
+   by the grid itself it went to the tool rail's column, 0 px wide, and the 3D view was blank. */
+.app-shell:not(.phone) .shell-main.docked > *,
+.app-shell:not(.phone) .shell-main.docked > * > .scene-keys {
   grid-column: canvas;
   grid-row: 1;
 }
