@@ -125,9 +125,10 @@ export function useGlide({ svgRef, canvasRect, v, vRef, rho, rhoRef, size, setVi
     const r = redraw.current
     if (r.from && !same(was.v, v)) {
       const from = r.from
-      // Shown once the browser has painted it: from the start of its frame, as soon as it is free again.
+      // Shown once the browser is ready for the frame after its own. (WebKit paints in another process: the
+      // page is free again long before the drawing is there, but gets no next frame until it is.)
       requestAnimationFrame(() =>
-        setTimeout(() => {
+        requestAnimationFrame(() => {
           r.shown = performance.now()
           r.cost = r.shown - from
           r.from = 0

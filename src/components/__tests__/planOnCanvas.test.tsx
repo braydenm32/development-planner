@@ -28,6 +28,7 @@ setPlanCanvas(true)
 await import('./planMoves.test')
 await import('./planDrags.test')
 await import('./planPress.test')
+await import('./planGlide.test')
 await import('./oneUpdate.test')
 
 const { survey, terrain } = loadBlock()
