@@ -16,6 +16,8 @@ export function SketchChip() {
   const ref = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState<ReturnType<typeof chipFit> | null>(null)
   const on = !!sketch
+  // A tab with no floor's chip (Site) after one with it changes nothing the observers below see.
+  const route = useRouter(s => s.route)
   useLayoutEffect(() => {
     const el = ref.current
     const main = el?.closest<HTMLElement>('.shell-main')
@@ -43,7 +45,7 @@ export function SketchChip() {
       ro?.disconnect()
       mo?.disconnect()
     }
-  }, [on])
+  }, [on, route])
   if (!sketch) return null
   return (
     <div ref={ref} className={`sketch-chip${fit ? ` fit-${fit}` : ''}`} role="status" aria-hidden={fit === 'off' || undefined}>

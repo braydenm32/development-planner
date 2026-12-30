@@ -702,9 +702,11 @@
 .app-shell:not(.phone) .shell-main.report.canvas-plan .sketch-chip {
   top: auto;
   right: auto;
-  bottom: var(--gap);
+  /* With no room for it beside the view bar it has a line of its own over it and the scale bar. */
+  --over: clamp(0px, (var(--view-bar-w, 470px) + 250px - var(--foot-room)) * 999, 78px);
+  bottom: calc(var(--gap) + var(--over));
   left: var(--free-left, 14px);
-  max-width: calc(100% - var(--free-left, 14px) - var(--controls-w, 470px) - 2 * var(--gap) - 12px);
+  max-width: calc(100% - var(--free-left, 14px) - 2 * var(--gap) - 12px - max(0px, var(--view-bar-w, 470px) - var(--over) * 99));
 }
 
 /* The empty floor's tip steps down a line when the notice has dropped under the floor's chip. */
