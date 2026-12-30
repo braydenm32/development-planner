@@ -40,7 +40,7 @@ function pathRings(pts: Vec2[], width: number): Vec2[][] {
 }
 
 /** The outlines of everything on the list above, in the plan's own frame. */
-export function builtRings(plan: Plan): Vec2[][] {
+function builtRings(plan: Plan): Vec2[][] {
   // Yard pieces are kept in the survey's eastings and northings.
   const own = (p: Vec2) => fromSite(p, plan.placement, [0, 0])
   return [
