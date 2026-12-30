@@ -160,6 +160,7 @@ function Privacy() {
   )
 }
 
+/** The button that adds a photo; `compact` beside one already open, where it adds another and doesn't change this one. */
 function AddPhoto({ onAdded, compact }: { onAdded?: (note: string) => void; compact?: boolean }) {
   const file = useRef<HTMLInputElement>(null)
   const camera = useRef<HTMLInputElement>(null)
@@ -199,7 +200,7 @@ function AddPhoto({ onAdded, compact }: { onAdded?: (note: string) => void; comp
     <div className="pv-add">
       <div className="pv-row">
         <button type="button" className={`pv-btn${compact ? '' : ' primary'}`} disabled={busy} onClick={() => file.current?.click()}>
-          {busy ? 'Adding the photo…' : 'Choose a photo…'}
+          {busy ? 'Adding the photo…' : compact ? 'Add another photo…' : 'Choose a photo…'}
         </button>
         {touch && (
           <button type="button" className="pv-btn" disabled={busy} onClick={() => camera.current?.click()}>
