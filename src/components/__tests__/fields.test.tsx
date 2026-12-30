@@ -71,3 +71,21 @@ describe('Enter in a number box, then another box', () => {
     expect(input.select).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('Esc in a name box', () => {
+  fakePages()
+
+  it('leaves the box after Enter has kept the name, so the next tool’s key can’t type over it (draw-05)', () => {
+    const page = fakePage()
+    const kept: string[] = []
+    page.render(<TextField label="Name" value="Lounge" onCommit={v => kept.push(v)} />)
+    const input = page.box.all().find(n => n.nodeName === 'INPUT')! as FakeNode & { blur: () => void; closest: () => null }
+    type On = { onKeyDown: (e: object) => void }
+    const on = () => (input as unknown as Record<string, On>)[Object.keys(input).find(k => k.startsWith('__reactProps$'))!]
+    input.blur = vi.fn()
+    input.closest = () => null
+    act(() => on().onKeyDown({ key: 'Escape', target: input }))
+    expect(input.blur).toHaveBeenCalledTimes(1)
+    expect(kept).toEqual([])
+  })
+})
