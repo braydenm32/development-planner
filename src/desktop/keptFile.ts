@@ -36,8 +36,8 @@ export function keptNames(name: string, id: string): string[] {
   return [...Array.from({ length: 9 }, (_, i) => `${base}${i ? `-${i + 1}` : ''}${ENDING}`), `${stem(name)}-${fileSafe(id)}${ENDING}`]
 }
 
-/** The name an older version kept a project's file under: the project's name alone. */
-export const olderName = (name: string): string => `${stem(name)}${ENDING}`
+/** The name an older version kept a project's file under: the project's name alone, with a dash for each accented letter. */
+export const olderName = (name: string): string => `${(name.trim() || 'House plan').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'part'}${ENDING}`
 
 export interface FileFacts {
   /** The project it says it's the copy of (older files don't say). */
@@ -90,7 +90,8 @@ export function keptFileText(meta: Pick<ProjectMeta, 'id' | 'name'>, records: Pr
  */
 async function chooseName(dir: string, meta: ProjectMeta): Promise<string> {
   const listed = await listFiles(dir, ENDING).catch(() => [])
-  const at = (name: string) => listed.find(f => f.name.toLowerCase() === name)
+  // NFC: an older Mac disk lists an accented letter as the letter and its mark.
+  const at = (name: string) => listed.find(f => f.name.toLowerCase().normalize('NFC') === name)
   const facts = async (path: string) => fileFacts(await readFile(path).catch(() => new Uint8Array()))
   const older = at(olderName(meta.name))
   const adopt = !!older && isOlderCopyOf(await facts(older.path), meta)

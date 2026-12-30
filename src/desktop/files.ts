@@ -44,7 +44,7 @@ async function saveToFolder(name: string, data: Uint8Array | string, opts: { qui
   const dir = folderFor(name)
   try {
     const path = await writeFile(dir, name, data)
-    if (!opts.quiet) showToast({ text: `Saved ${name} in ${folderLabel(dir)}.`, link: { label: 'Show in folder', go: () => void show(path) } })
+    if (!opts.quiet) showToast({ text: `Saved ${baseName(path)} in ${folderLabel(dir)}.`, link: { label: 'Show in folder', go: () => void show(path) } })
     return path
   } catch (err) {
     showToast({ text: `${name} couldn’t be saved: ${(err as Error)?.message ?? err}`, error: true })
