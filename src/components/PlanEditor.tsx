@@ -1,16 +1,117 @@
-import { useSettledPlan } from '../plan/settled'
-import { spanDone, spanStart } from '../speed/readout'
 import { useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
+import { PlanWords } from '../a11y/PlanWords'
+import { KEY_PAN, PLAN_CANVAS } from '../a11y/planCanvas'
+import type { EarthWords } from '../a11y/summary'
+import { useSpotDrawn } from '../bestspot/drawn'
+import { ChecksPlanLayer, ChecksPointedLayer } from '../checks/ChecksPlanLayer'
+import { needsEngineer } from '../checks/engineer'
+import { useCommentsPlan } from '../comments/PlanComments'
+import { DrawingFlags } from './DrawingFlags'
+import { DrivewayArrows } from './DrivewayArrows'
+import { ContoursKey, FinishedContourLayer } from './FinishedContours'
+import { FoldingHint } from './FoldingHint'
+import { CornerOffsets, GroundKey, GroundOverlay, GroundReadout, WorksTint } from './GroundOverlay'
+import { LevelMenu } from './LevelMenu'
+import { useRectRoom } from './RectRoom'
+import { RetainingHover, RetainingMarks } from './RetainingMarks'
+import { SetbackGuide } from './SetbackGuide'
+import { SetbackLines, SetbacksKey } from './SetbackLines'
+import { StreetMark } from './StreetMark'
+import { SweptPathLayer } from './SweptPathLayer'
+import { ZoomButtons } from './ZoomButtons'
+import { CanvasFrame } from './canvasFrame'
+import { NAME_LINE_PX, PHONE_LABELS_K, placeName, useLabelDeclutter, wrapWords } from './declutter'
+import { sayKept } from './houseMove'
+import { askName, askNameIfUnnamed } from './nameFocus'
+import { clockwiseOf, floorToFirstWalls } from './placeActions'
+import { ALSO_EARTHWORKS, areaHint } from './planHints'
+import { houseOutline, rotateHouse } from './planNumbers'
+import { useRestedWhile } from './restedWhile'
+import { placeStairLabels, type LabelBox } from './stairLabels'
+import { CostsPlanLayer } from '../costs/PlanHighlight'
+import { costsUndoKey } from '../costs/store'
+import { DrainageLayer } from '../drainage/DrainageLayer'
+import { usePlanFlow } from '../flow/PlanFlow'
+import { useQuestionContext } from '../flow/questions'
+import { roomMade, wallsPlaced } from '../flow/store'
+import { useGradeBrush } from '../grading/GradeBrush'
+import { PlanHints } from '../guide/PlanHints'
+import { groundOf } from '../landscape/calc'
+import { useLandscapeLayer } from '../landscape/useLandscapeLayer'
 import { pathLength, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
-import { planTurn, upBearing } from '../lib/orientation'
 import { labelsContour, madeContoursText } from '../lib/madeContours'
+import { planTurn, upBearing } from '../lib/orientation'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
-import { buildingOutline, closestOnSegment, faceAround, planarFaces, roomShape, wallPolygons, type Face } from '../plan/geometry'
-import { cornerOffsets, floorVsGround, groundAtPlan, groundOverlay, isNear, NEAR_FADE, NEAR_HOUSE, nearRings, nearShapes, tintIsWorks, worksOverlay, type NearShapes } from '../plan/groundOverlay'
-import { fitFurniture, furnitureContains, furnitureName, furnitureSymbol, furnitureToPlan, isHanded, mirrorFurniture, newFurniture, normDeg, snapRotation, wallClearances } from '../plan/furniture'
+import { useMeasureNotes } from '../measure/useMeasure'
+import { editsPlan, endTyping, modKey, shortcutAllowed, singleKeysOn } from '../nav/keys'
+import { readsTheHouse, tabRoute } from '../nav/route'
+import { navigate, useRouter } from '../nav/router'
+import { EmptyPlanCard } from '../phone/EmptyPlanCard'
+import { KeyChip, PhoneLevelChip } from '../phone/PlanChips'
+import { useTouchCanvas } from '../phone/device'
+import {
+  boundsOf,
+  clampToBounds,
+  clearOfSheet,
+  DOUBLE_TAP_ZOOM,
+  isDoubleTap,
+  panBy,
+  PHONE_FIT,
+  pinchView,
+  TAP_SLOP,
+  TOUCH_PICK_PX,
+  zoomAbout,
+  zoomStep,
+  type Pt,
+  type Tap,
+} from '../phone/gestures'
+import { HOLD_MS } from '../phone/holdDrag'
+import { selectionScreenY } from '../phone/selectionPeek'
+import { useTapMeasure } from '../phone/tapMeasure'
+import { forTouch } from '../phone/words'
 import { newAreaFields } from '../plan/areaLevel'
+import { nextRoomName, roomsMadeNote, stillToName } from '../plan/autoRooms'
+import { dormerAtClick, dormerFit, dormerMisfitText, dormerSides, placeDormer, useDormerPlace } from '../plan/dormers'
+import { copySelected, cutSelected, deleteSelected, duplicateSelected, nudgeSelected, pasteCopied, selectAllOnLevel, undoToastFor } from '../plan/editActions'
+import { itemsWhere, selectedList, translateSelection } from '../plan/editing'
+import { contourText, finishedContours, finishedShown, planContours, readFinishedPref, saveFinishedPref } from '../plan/finishedContours'
+import { floorStack, menuPick, nextOnFloor } from '../plan/floorPick'
+import { onNaturalGround, roomFloorNote } from '../plan/floorTypes'
+import { levelFraming, memberFootprint, pierFootprint, subfloorFraming } from '../plan/framing'
+import {
+  fitFurniture,
+  furnitureContains,
+  furnitureName,
+  furnitureSymbol,
+  furnitureToPlan,
+  isHanded,
+  mirrorFurniture,
+  newFurniture,
+  normDeg,
+  snapRotation,
+  wallClearances,
+} from '../plan/furniture'
+import { garageDoorSymbol } from '../plan/garageDoor'
+import { buildingOutline, closestOnSegment, faceAround, planarFaces, roomShape, wallPolygons, type Face } from '../plan/geometry'
+import { coolGlide, GLIDE_REST_MS, GLIDE_WARM_MS, glideSpent, glideTransform, placeGlide, warmGlide } from '../plan/glide'
+import {
+  cornerOffsets,
+  floorVsGround,
+  groundAtPlan,
+  groundOverlay,
+  isNear,
+  NEAR_FADE,
+  NEAR_HOUSE,
+  nearRings,
+  nearShapes,
+  tintIsWorks,
+  worksOverlay,
+  type NearShapes,
+} from '../plan/groundOverlay'
+import { allInView, keepOnPage, type CanvasBox } from '../plan/holdStill'
+import { ghostOpacity, groundedLevels, levelRows, stepLevel, useGhosts } from '../plan/levelMenu'
 import {
   areaKind,
   areaTopRL,
@@ -24,15 +125,20 @@ import {
   wallDir,
   wallLength,
   type Area,
-  type SketchItem,
   type Furniture,
   type Opening,
   type Plan,
   type Roof,
   type Room,
+  type SketchItem,
   type Stair,
   type Wall,
 } from '../plan/model'
+import { moveHouse, type HouseMove } from '../plan/moveHouse'
+import { useMovingEnd } from '../plan/movingEnd'
+import { MIN_OPENING, wallClear } from '../plan/openingFit'
+import { doorSwingAt } from '../plan/openingHit'
+import { styleSymbol } from '../plan/openingStyles'
 import {
   addArea,
   addFurniture,
@@ -41,200 +147,84 @@ import {
   addRoom,
   addStair,
   drawWall,
+  houseBounds,
   moveJoint,
   moveWall,
-  wallAlreadyThere,
-  wallStyleAt,
   newStair,
-  houseBounds,
   planBounds,
   updateFurniture,
   updateOpening,
   updateRoof,
   updateStair,
+  wallAlreadyThere,
+  wallStyleAt,
 } from '../plan/ops'
-import { setbackDims } from '../plan/setbacks'
-import { useSitePlan } from '../site/SitePlanLayer'
+import { boundaryClearances, centreWithBlockStill, draggedPlacement, ringsCentre, snapToBoundary, snapTurn, TURN_STEP } from '../plan/placement'
+import { FOCUS_WAIT_MS, usePlanFocus } from '../plan/planFocus'
+import { retainingProfiles } from '../plan/retaining'
+import { extendRun, keepAskedHeights, newRetainingWall, placeRetainingWall, useRetaining, waitingForSide } from '../plan/retainingSession'
+import { revealShift, selectionPoints } from '../plan/reveal'
 import { hasLowSide, hasRoofMarkers, roofGeometry, roofSide, toggleGable } from '../plan/roof'
-import { moveRoofUp, roofCoveredBy, roofEavesRL, roofName, roofsOverLevel } from '../plan/roofline'
 import { madeByRoofTool, reshapedByHand, roofTheHouse } from '../plan/roofHouse'
 import { roofAtPoint } from '../plan/roofPick'
-import { showToast } from '../safety/store'
+import { moveRoofUp, roofCoveredBy, roofEavesRL, roofName, roofsOverLevel } from '../plan/roofline'
 import { setRoomType, suggestedRoomName } from '../plan/roomTypes'
-import { extendRun, keepAskedHeights, newRetainingWall, placeRetainingWall, useRetaining, waitingForSide } from '../plan/retainingSession'
+import { setbackDims } from '../plan/setbacks'
+import { useSettledPlan } from '../plan/settled'
 import { snap, typedLengthEnd, type Guides, type SnapResult } from '../plan/snap'
 import { stairArrivesAt, stairContains, stairLayout, stairMeetsNoFloor, stairPlanTag } from '../plan/stairs'
-import { levelFraming, memberFootprint, pierFootprint, subfloorFraming } from '../plan/framing'
-import { deleteSelected, copySelected, cutSelected, duplicateSelected, nudgeSelected, pasteCopied, selectAllOnLevel, undoToastFor } from '../plan/editActions'
-import { itemsWhere, selectedList, translateSelection } from '../plan/editing'
-import { editsPlan, endTyping, modKey, shortcutAllowed, singleKeysOn } from '../nav/keys'
-import { styleSymbol } from '../plan/openingStyles'
-import { isOpeningTool, usePlan, type RoofMode, type Selection, type Tool } from '../plan/store'
-import { CanvasFrame } from './canvasFrame'
-import { revealShift, selectionPoints } from '../plan/reveal'
-import { allInView, keepOnPage, type CanvasBox } from '../plan/holdStill'
-import { coolGlide, GLIDE_REST_MS, GLIDE_WARM_MS, glideSpent, glideTransform, placeGlide, warmGlide } from '../plan/glide'
-import type { Earth } from '../plan/useEarthworks'
-import { contourText, finishedContours, finishedShown, planContours, readFinishedPref, saveFinishedPref } from '../plan/finishedContours'
-import { ContoursKey, FinishedContourLayer } from './FinishedContours'
-import { CornerOffsets, GroundKey, GroundOverlay, GroundReadout, WorksTint } from './GroundOverlay'
-import { LevelMenu } from './LevelMenu'
-import { askName, askNameIfUnnamed } from './nameFocus'
-import { nextRoomName, roomsMadeNote, stillToName } from '../plan/autoRooms'
-import { floorStack, menuPick, nextOnFloor } from '../plan/floorPick'
-import { useWallMode } from '../plan/wallMode'
-import { bodySide, faceRunStep, faceWord, flipWallSide, FLIP_KEY, startSide, useWallFace, type FaceRun, type Side } from '../plan/wallFace'
-import { useRectRoom } from './RectRoom'
-import { ghostOpacity, groundedLevels, levelRows, stepLevel, useGhosts } from '../plan/levelMenu'
-import { FOCUS_WAIT_MS, usePlanFocus } from '../plan/planFocus'
-import { RetainingHover, RetainingMarks } from './RetainingMarks'
-import { clockwiseOf, floorToFirstWalls } from './placeActions'
-import { sayKept } from './houseMove'
-import { moveHouse, type HouseMove } from '../plan/moveHouse'
-import { houseOutline, rotateHouse } from './planNumbers'
-import { useWallFocus } from '../plan/wallFocus'
-import { useMovingEnd } from '../plan/movingEnd'
-import { nextInStack, pickFromStack, stackNotice, wallStackAt } from '../plan/wallStack'
-import { garageDoorSymbol } from '../plan/garageDoor'
-import { SetbackLines, SetbacksKey } from './SetbackLines'
-import { SetbackGuide } from './SetbackGuide'
-import { dormerAtClick, dormerFit, dormerMisfitText, dormerSides, placeDormer, useDormerPlace } from '../plan/dormers'
-import { ShadowPlanLayer, ShadowsKey } from '../sun/ShadowPlan'
-import { useSpotDrawn } from '../bestspot/drawn'
-import { useHintHeight } from '../shell/hintHeight'
-import { lazily } from '../shell/lazily'
-import { useTouchCanvas } from '../phone/device'
-import { forTouch } from '../phone/words'
-import { FoldingHint } from './FoldingHint'
-import { fingerPress, type SelectPress } from '../pointer/fingerPress'
-import { HOLD_MS } from '../phone/holdDrag'
-import { boundsOf, clampToBounds, clearOfSheet, DOUBLE_TAP_ZOOM, isDoubleTap, panBy, PHONE_FIT, pinchView, TAP_SLOP, TOUCH_PICK_PX, zoomAbout, zoomStep, type Pt, type Tap } from '../phone/gestures'
-import { isPlace, loadPlanView, savePlanView, usePlanZoom, wheelZoom, zoomPlan } from '../plan/viewMemory'
-import { boundaryClearances, centreWithBlockStill, draggedPlacement, ringsCentre, snapToBoundary, snapTurn, TURN_STEP } from '../plan/placement'
-import { ZoomButtons } from './ZoomButtons'
-import { KeyChip, PhoneLevelChip } from '../phone/PlanChips'
-import { usePlanFlow } from '../flow/PlanFlow'
-import { undoTarget } from '../shell/undoTarget'
-import { pickToolByKey } from '../shell/toolHome'
-import { ALSO_EARTHWORKS, areaHint } from './planHints'
-import { goGround, useOnGround, useOnGroundTabs } from '../shell/parts'
-import { useSiteStore } from '../site/store'
-import { DrawingsKey } from '../site/DrawingsKey'
-import { useSectionMarks } from '../sections/SectionMarks'
-import { useSectionStrip } from '../sectionStrip/useSectionStrip'
-import { useStripSpace } from '../sectionStrip/store'
-import { useGradeBrush } from '../grading/GradeBrush'
-import { useMeasureNotes } from '../measure/useMeasure'
-import { useTapMeasure } from '../phone/tapMeasure'
-import { selectionScreenY } from '../phone/selectionPeek'
-import { useSketchGuides, useSketchLayer } from '../sketch/useSketchLayer'
-import { useLandscapeLayer } from '../landscape/useLandscapeLayer'
-import { groundOf } from '../landscape/calc'
-import { useSketch } from '../sketch/store'
-import { SketchKey } from '../sketch/SketchPanel'
-import { roomMade, wallsPlaced } from '../flow/store'
-import { useQuestionContext } from '../flow/questions'
-import { PlanHints } from '../guide/PlanHints'
-import { EmptyPlanCard } from '../phone/EmptyPlanCard'
-import { NAME_LINE_PX, PHONE_LABELS_K, placeName, useLabelDeclutter, wrapWords } from './declutter'
-import { placeStairLabels, type LabelBox } from './stairLabels'
-import { navigate, useRouter } from '../nav/router'
-import { readsTheHouse, tabRoute } from '../nav/route'
-import { chooseStreetEdge, edgeNear, hoverStreetEdge, useStreetAsk, useStreetAskOpen } from '../start/streetQuestion'
-import { onNaturalGround, roomFloorNote } from '../plan/floorTypes'
-import { CostsPlanLayer } from '../costs/PlanHighlight'
-import { ChecksPlanLayer, ChecksPointedLayer } from '../checks/ChecksPlanLayer'
-import { DrawingFlags } from './DrawingFlags'
+import { isOpeningTool, usePlan, type Selection, type Tool } from '../plan/store'
+import { frontEdgeOf } from '../plan/streetSide'
 import { sayIfPlacedTwice } from '../plan/twiceActions'
-import { useCommentsPlan } from '../comments/PlanComments'
-import { DrainageLayer } from '../drainage/DrainageLayer'
-import { DrivewayArrows } from './DrivewayArrows'
-import { SweptPathLayer } from './SweptPathLayer'
-import { costsUndoKey } from '../costs/store'
-import { KEY_PAN, PLAN_CANVAS } from '../a11y/planCanvas'
-import { PlanWords } from '../a11y/PlanWords'
-import type { EarthWords } from '../a11y/summary'
-import { retainingProfiles } from '../plan/retaining'
-import { needsEngineer } from '../checks/engineer'
-import { usePlanPointer } from '../pointer/usePlanPointer'
-import { openPlanMenu } from '../pointer/planMenuStore'
+import type { Earth } from '../plan/useEarthworks'
+import { isPlace, loadPlanView, savePlanView, usePlanZoom, wheelZoom, zoomPlan } from '../plan/viewMemory'
+import { bodySide, faceRunStep, faceWord, FLIP_KEY, flipWallSide, startSide, useWallFace, type FaceRun, type Side } from '../plan/wallFace'
+import { useWallFocus } from '../plan/wallFocus'
+import { useWallMode } from '../plan/wallMode'
+import { nextInStack, pickFromStack, stackNotice, wallStackAt } from '../plan/wallStack'
+import { PlanCanvas } from '../plancanvas/PlanLayer'
+import { ScaleBar } from '../planedit/ScaleBar'
+import { SnapMarker } from '../planedit/SnapMarker'
+import { near, SAME_CORNER, withoutRepeats } from '../planedit/corners'
+import { ARROW_KEYS, DRIVEWAY_HINT, EARTH_SELECT_HINT, GUARDED_HINT, HINTS, PLACE_SELECT_HINT, pointFirst, ROOF_HINTS, STAIR_NEXT, VIEW_HINT } from '../planedit/hints'
+import { AREA_NAME_CHARS, cornerAverage, nameSpans } from '../planedit/names'
+import { emptyDraft, type Draft, type Drag, type View } from '../planedit/types'
 import { SnapKey } from '../pointer/PlanGrid'
+import { continuesRun, dragDraws, DRAW_SLOP, PAN_WHILE_DRAWING, pastSlop } from '../pointer/dragDraw'
+import { dragHint, isDragHint } from '../pointer/dragHint'
+import { setDrawStep } from '../pointer/drawStep'
+import { faceGuides } from '../pointer/faceSnap'
+import { fingerPress, type SelectPress } from '../pointer/fingerPress'
+import { openingGapDims } from '../pointer/openingGaps'
+import { openPlanMenu } from '../pointer/planMenuStore'
 import { FREE_KEY, snapFree } from '../pointer/snapping'
 import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
+import { usePlanPointer } from '../pointer/usePlanPointer'
 import { wheelPan } from '../pointer/wheel'
-import { dragHint, isDragHint } from '../pointer/dragHint'
-import { MIN_OPENING, wallClear } from '../plan/openingFit'
-import { doorSwingAt } from '../plan/openingHit'
-import { setDrawStep } from '../pointer/drawStep'
-import { continuesRun, DRAW_SLOP, dragDraws, PAN_WHILE_DRAWING, pastSlop } from '../pointer/dragDraw'
+import { showToast } from '../safety/store'
+import { useStripSpace } from '../sectionStrip/store'
+import { useSectionStrip } from '../sectionStrip/useSectionStrip'
+import { useSectionMarks } from '../sections/SectionMarks'
 import { startSectionLine, useSections } from '../sections/store'
-import { faceGuides } from '../pointer/faceSnap'
-import { openingGapDims } from '../pointer/openingGaps'
-import { useRestedWhile } from './restedWhile'
-import { frontEdgeOf } from '../plan/streetSide'
-import { StreetMark } from './StreetMark'
 import { mm } from '../shell/format'
-import { PlanCanvas } from '../plancanvas/PlanLayer'
+import { lazily } from '../shell/lazily'
+import { goGround, useOnGround, useOnGroundTabs } from '../shell/parts'
+import { pickToolByKey } from '../shell/toolHome'
+import { undoTarget } from '../shell/undoTarget'
+import { DrawingsKey } from '../site/DrawingsKey'
+import { useSitePlan } from '../site/SitePlanLayer'
+import { useSiteStore } from '../site/store'
+import { SketchKey } from '../sketch/SketchPanel'
+import { useSketch } from '../sketch/store'
+import { useSketchGuides, useSketchLayer } from '../sketch/useSketchLayer'
+import { spanDone, spanStart } from '../speed/readout'
+import { chooseStreetEdge, edgeNear, hoverStreetEdge, useStreetAsk, useStreetAskOpen } from '../start/streetQuestion'
+import { ShadowPlanLayer, ShadowsKey } from '../sun/ShadowPlan'
 
 // Best spot on the block (src/bestspot) brings its search with it: fetched when the Key is first
 // opened or a search has a result to draw (src/shell/lazily.tsx).
 const BestSpotLayer = lazily(() => import('../bestspot/BestSpotPlan').then(m => m.BestSpotLayer), null)
 const BestSpotKey = lazily(() => import('../bestspot/BestSpotPlan').then(m => m.BestSpotKey), null)
-
-interface View {
-  cx: number
-  cy: number
-  /** pixels per metre */
-  k: number
-  /** The fit request this view belongs to; a newer request re-fits. */
-  token?: number
-}
-
-interface Draft {
-  key: string
-  chain: Vec2[]
-  /** Corners of an area or roof outline being drawn. */
-  areaPts: Vec2[]
-  typed: string
-  /** Bottom of a stair being placed. */
-  stairStart: Vec2 | null
-}
-
-const emptyDraft = (key: string): Draft => ({ key, chain: [], areaPts: [], typed: '', stairStart: null })
-
-type Drag =
-  | { type: 'pan'; sx: number; sy: number; start: View }
-  | { type: 'joint'; level: string; from: Vec2; anchor: Vec2 | null; exclude: Set<string> }
-  /** `cycle`: the walls under the press, when the wall was already selected, so a click without a drag steps to the next. */
-  | { type: 'wall'; id: string; start: Plan; startWorld: Vec2; dir: Vec2; cycle?: Wall[] }
-  | { type: 'opening'; id: string; wall: Wall }
-  | { type: 'room'; id: string; offset: Vec2 }
-  | { type: 'areaVertex'; id: string; index: number }
-  /** `rings`: the house's outline in its own frame, for the snap to the boundary; it doesn't change as the house moves. */
-  | { type: 'move'; startWorld: Vec2; startPlacement: Plan['placement']; start: View; rings: Vec2[][]; plan: Plan }
-  | { type: 'roofVertex'; id: string; index: number }
-  /** The house turned by its handle (TI-12), about its middle at `at` on the screen, from a pointer at `a0` (radians); `sides`: the block's sides' directions, to square to. */
-  | { type: 'houseTurn'; startPlacement: Plan['placement']; start: View; plan: Plan; at: Pt; a0: number; sides: number[] }
-  | { type: 'stair'; id: string; offset: Vec2 }
-  | { type: 'furniture'; item: Furniture; offset: Vec2 }
-  | { type: 'furnitureTurn'; id: string }
-  /** Several items moving together; a click that doesn't move picks just `solo`. */
-  | { type: 'group'; start: Plan; startWorld: Vec2; sels: Selection[]; solo: Selection }
-  /** A box on empty ground, from a corner, to pick what's inside (Shift or Ctrl/⌘ and drag). */
-  | { type: 'box'; from: Vec2; fromPx: Pt; add: boolean }
-  | { type: 'brush' }
-  /** A rectangle room being dragged out, corner to corner (src/components/RectRoom.tsx keeps the corners). */
-  | { type: 'rect' }
-  /** A sketch line or kept measurement, or one of its points (src/sketch/useSketchLayer.tsx keeps which). */
-  | { type: 'sketch' }
-  /** A path, steps, bed or fence, or one of its points (src/landscape/useLandscapeLayer.tsx keeps which). */
-  | { type: 'land' }
-  /**
-   * A press with a tool that draws point to point (src/pointer/dragDraw.ts): a click until it moves
-   * past `slop`, then a drag that draws from `world` to the release. `pending`: the run under way
-   * was ended, and the press point goes down on the next move; `placedFirst`: it went down.
-   */
-  | { type: 'draw'; sx: number; sy: number; world: Vec2; slop: number; started: boolean; pending: boolean; placedFirst: boolean }
 
 /** How far off the step you start on a stair's UP or DN sits (m). */
 const STAIR_MARK_OFF = 0.22
@@ -257,57 +247,6 @@ function toEarthworks() {
   const wall = r.sel && usePlan.getState().plan?.walls.some(w => w.id === r.sel && isRetaining(w))
   goGround(wall ? 'retaining' : 'levelling')
 }
-/** The Area tool as Design › Driveway's (FL-15). */
-const DRIVEWAY_HINT = 'Click the corners of the driveway, from the garage to the street. Type a length in mm and press Enter for an exact side. Click the first point or press Enter to close it.'
-const GUARDED_HINT = 'Drag to pan, scroll to zoom. Click something to select it; once selected, it can be dragged.'
-/** Said after the stair tool's first click. */
-const STAIR_NEXT = 'Now click which way it goes up.'
-/** Select in Earthworks: the house's shape stays as Design drew it (TI-04). */
-const PLACE_SELECT_HINT = 'Drag the house to move it, whole (Shift keeps it straight, Esc puts it back). Drag empty ground to pan. The house’s shape is changed in Design › Plan.'
-const EARTH_SELECT_HINT = 'Click to select. Retaining walls, slabs and pools can be dragged here; the house’s shape is changed in Design › Plan. Drag empty ground to pan.'
-
-/** Where nothing can be drawn (the phone's View, a shared project): how to look. */
-const VIEW_HINT = {
-  desk: 'Click a room, wall or roof to read its numbers. Drag to pan, scroll to zoom.',
-  phone: 'Tap a room, wall or roof to read its numbers. One finger pans, two zoom.',
-}
-
-const HINTS: Record<Tool, string> = {
-  select: 'Click to select: a room by its floor, and again for its slab or roof. Where walls sit on one another, click again for the next. Drag a wall to move it, or its end handles to reshape. Delete removes; right-click for more. Drag empty space to pan.',
-  wall: `Click to start a wall, click again for each corner. Type a length in mm and press Enter (3000<45 sets the angle too). Double-click or Esc to finish. Walls that close round a space make a room. Hold Shift to keep it square, ${FREE_KEY} to turn off snapping. For a whole room in one go, Shift+W. Or press and drag to draw a wall from end to end.`,
-  retaining: "Click the retaining wall's start, then each corner (or type a length in mm and press Enter). Double-click or Esc to finish. Its panel asks once which side it holds back and how high.",
-  door: 'Click on a wall to add a door.',
-  window: 'Click on a wall to add a window.',
-  opening: 'Click on a wall to add an opening with no door, such as an archway.',
-  garage: 'Click on a wall to add a garage door.',
-  room: 'Click inside a room to name it. A space the walls close round with no room yet gets one.',
-  area: 'Click the corners of a slab, driveway, deck or garden. Type a length in mm and press Enter for an exact side. Click the first point or press Enter to close it.',
-  roof: 'Click inside the walls to roof that building. Select a roof to set its type, pitch and gable ends.',
-  stair: `Click where the stair starts, then click the direction it goes up. Hold ${FREE_KEY} for any angle.`,
-  furniture:
-    `Pick a piece from the list and click to place it, or drag it from the list. Its back snaps flush to a nearby wall. Q turns it 90° (Shift+Q the other way), or drag its round handle. Hold ${FREE_KEY} to turn off snapping.`,
-  measure: `Click a point, then another to read the distance and height; keep clicking for a chain. It snaps to wall faces and corners. Double-click or Enter finishes. Shift keeps it square, ${FREE_KEY} turns off snapping. Esc ends the tool.`,
-  sketch: 'Click to sketch. Sketch lines change nothing; everything snaps to them.',
-  // The landscaping tools say their own (src/landscape/useLandscapeLayer.tsx).
-  path: 'Click the start of the path, then each bend.',
-  steps: 'Click one end of the steps, then the other.',
-  bed: 'Click each corner of the garden bed.',
-  fence: 'Click the start of the fence, then each corner.',
-  note: 'Click the plan to add a note; click a note to change or delete it. Esc finishes.',
-  move: `Drag to move the house on the block. Shift keeps it straight, ${FREE_KEY} stops it snapping to the boundary, Esc puts it back. Type exact distances to the boundary, rotation and floor level in Design › Ground › Place.`,
-}
-
-/** What the Roof tool does in each of its two ways. */
-const ROOF_HINTS: Record<RoofMode, string> = {
-  building: HINTS.roof,
-  outline: 'Click the corners of the roof outline (type a length in mm and press Enter for an exact side). Click the first corner or press Enter to close it.',
-}
-
-/** Said when Enter is pressed on a typed length with no direction to draw it in (draw-16). */
-const pointFirst = (what: 'wall' | 'side') => `Point the way the ${what} goes, then press Enter.`
-
-/** Arrow keys as a step on the screen: x to the right, y down. */
-const ARROW_KEYS: Record<string, Vec2> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 
 interface PlanEditorProps {
   survey: Survey
@@ -4024,56 +3963,3 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   )
 }
 
-/** A click this close to the corner just put down (m) is the second click of a double-click, not a new corner. */
-const SAME_CORNER = 0.005
-
-/** An outline without corners put down twice in the same place, the last and the first included (draw-09). */
-const withoutRepeats = (pts: Vec2[]) => pts.filter((p, i) => !near(p, pts[(i + pts.length - 1) % pts.length]))
-
-const near = (a: Vec2, b: Vec2) => Math.abs(a[0] - b[0]) < 1e-3 && Math.abs(a[1] - b[1]) < 1e-3
-
-/** An outdoor area's name, and a selected room's, goes on another line past this many letters. */
-const AREA_NAME_CHARS = 24
-
-/** A name in its lines, one under the other. */
-const nameSpans = (lines: string[], x: number) =>
-  lines.length === 1
-    ? lines[0]
-    : lines.map((l, i) => (
-        <tspan key={i} x={x} dy={i ? NAME_LINE_PX : 0}>
-          {i < lines.length - 1 ? `${l} ` : l}
-        </tspan>
-      ))
-
-/** The average of the corners (not the area's centre, as lib/geom's centroidOf is). */
-function cornerAverage(pts: Vec2[]): Vec2 {
-  let x = 0
-  let y = 0
-  for (const p of pts) {
-    x += p[0]
-    y += p[1]
-  }
-  return [x / pts.length, y / pts.length]
-}
-
-/** Where the pointer snapped: a square on a corner, a diamond on a wall, dashed for another level's faint wall. */
-function SnapMarker({ p, kind, faint = false }: { p: Vec2; kind: string; faint?: boolean }) {
-  const [x, y] = p
-  const cls = faint ? 'snap faint' : 'snap'
-  if (kind === 'end') return <rect className={cls} x={x - 5} y={y - 5} width={10} height={10} />
-  if (kind === 'wall') return <path className={cls} d={`M${x} ${y - 6}L${x + 6} ${y}L${x} ${y + 6}L${x - 6} ${y}Z`} />
-  return <path className="snap cross" d={`M${x - 5} ${y}H${x + 5}M${x} ${y - 5}V${y + 5}`} />
-}
-
-function ScaleBar({ k }: { k: number }) {
-  const steps = [0.5, 1, 2, 5, 10, 20, 50]
-  const m = steps.find(s => s * k >= 60) ?? 50
-  const ref = useHintHeight<HTMLDivElement>()
-  return (
-    <div ref={ref} className="scalebar">
-      <div style={{ width: m * k }} />
-      <span>{m} m</span>
-      <span className="scalebar-units">· lengths in mm</span>
-    </div>
-  )
-}
