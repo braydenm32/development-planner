@@ -249,3 +249,13 @@
   display: grid;
   gap: 8px;
 }
+
+/* Design › Levels: a gap between the level picked in the list and its own fields. */
+.levels + .tool-options {
+  margin-top: 8px;
+}
+
+/* Add level and Cancel in line. */
+.add-level-at .row button.secondary {
+  margin-top: 0;
+}

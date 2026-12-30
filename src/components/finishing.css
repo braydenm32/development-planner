@@ -41,8 +41,13 @@ body:has(.app-shell.phone) .segmented.mode-switch button {
 
 .drive-levels {
   display: grid;
+  /* No wider than the panel, however long a level's name in one of its lists (overlap-28). */
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   margin: 6px 0 8px;
+}
+.drive-levels .num + .num {
+  margin-top: 6px;
 }
 
 .drive-levels h4,
