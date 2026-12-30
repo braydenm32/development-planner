@@ -3,11 +3,13 @@
 .walk-panel {
   position: absolute;
   z-index: 5;
-  /* Under the camera buttons along the top. */
-  top: calc(var(--gap, 14px) + 50px);
+  /* Under the camera buttons along the top, on two lines or one. With under 505 px across there is no
+     room beside the colour key (some 175 px tall), so it goes under that, at the width there is. */
+  --under-key: clamp(0px, (505px - var(--row-room, 999px)) * 999, 175px);
+  top: calc(var(--gap, 14px) + 50px + var(--bar-lines, 0px) + var(--under-key));
   left: calc(var(--free-left, 0px) + var(--gap, 14px));
   /* Narrower where the view is short of room, so it doesn't run over the colour key at the right (about 290 px). */
-  max-width: min(360px, max(190px, calc(100% - var(--free-left, 0px) - 2 * var(--gap, 14px) - 290px)));
+  max-width: min(360px, max(190px, calc(100% - var(--free-left, 0px) - 2 * var(--gap, 14px) - 290px + min(290px, var(--under-key) * 2))));
   padding: 10px 12px;
   border: 1px solid var(--overlay-line, #dcdfe3);
   border-radius: 6px;
