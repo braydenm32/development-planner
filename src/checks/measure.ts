@@ -11,7 +11,8 @@ import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { buildingOutline, planarFaces } from '../plan/geometry'
 import { buildingHeight, floorAreasOf, levelSummaries, roomsTotal, sideLabel } from '../plan/keyNumbers'
-import { areaKind, earthworksOf, houseWalls, isRetaining, sortedLevels, toSite, wallLength, type Plan, type Wall } from '../plan/model'
+import { areaKind, earthworksOf, fromSite, houseWalls, isRetaining, sortedLevels, toSite, wallLength, type Plan, type Wall } from '../plan/model'
+import { coveredArea } from '../plan/hardGround'
 import { driveLines, type DriveLine } from '../plan/crossing'
 import { sweptPaths, type SweptImplied, type SweptPath } from '../plan/swept'
 import { driveGround } from '../plan/driveway'
@@ -153,7 +154,7 @@ export interface Measures {
   garageSpace: number
   /** Area the house covers in plan (m²). */
   footprint: number
-  /** Area under the house, slabs, driveways and decks together (m²). */
+  /** Area the house, slabs, driveways and decks cover together with the pools, tanks, hard paths and the like on the block (m², see src/plan/hardGround.ts). */
   hardArea: number
   /** Highest point of the house above the natural ground under it (m). */
   height: number
@@ -525,7 +526,7 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
     gfa: floors.gfa,
     garageSpace: floors.carSpace,
     footprint: all.length ? unionArea(all) : 0,
-    hardArea: all.length || hardPolys.length ? unionArea([...all, ...hardPolys]) : 0,
+    hardArea: coveredArea(plan, [...all, ...hardPolys], b.map(p => fromSite(p, pl, survey.origin))),
     height: houseHeight(plan, survey, terrain),
     storeys: all.length ? stack.storeys : 0,
     levels: outlinesBy.filter(o => o.length > 0).length,

@@ -346,6 +346,10 @@ const gfaText = (ms: Measures) =>
   `${floorM2(ms.gfa)} inside the outside walls${ms.garageSpace > 0 ? `, one garage space of ${floorM2(ms.garageSpace)} left out` : ''} (${floorM2(ms.grossArea)} to the outside of the walls)`
 const GFA_NOTE = `Gross floor area is measured to the inside of the outside walls, the walls between rooms included. One garage or carport space up to ${GFA_CAR_SPACE} m² doesn’t count: give that room the type Garage or carport. Stairs and voids over a floor below don’t count either, and aren’t taken off here.`
 
+/** What the landscaped area takes off the block (src/plan/hardGround.ts), said the same on both routes. */
+const GARDEN_NOTE =
+  'Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.'
+
 // ---------------------------------------------------------------------------
 // Housing Code (CDC)
 
@@ -502,7 +506,7 @@ function housingCode(ms: Measures): CheckResult[] {
     status: atLeast(land, landNeed),
     value: `About ${m2(land)} (${pct(land / area)})`,
     limit: `${m2(landNeed)} (${pct(hcLandscapedShare(area))}), half behind the building line`,
-    note: 'Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.',
+    note: `${GARDEN_NOTE} For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.`,
     source: HC_TABLE('cl 3.13'),
   })
 
@@ -1075,7 +1079,7 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
       status: land + 1e-6 >= landNeed ? (landTitle === null || landTitle + 1e-6 >= landNeedTitle! ? 'pass' : 'warn') : 'fail',
       value: `About ${m2(land)}`,
       limit: `${m2(landNeed)} on ${lotM2(lot)}${title ? `, ${m2(landNeedTitle!)} on the title` : ''}${behind}`,
-      note: 'Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.',
+      note: GARDEN_NOTE,
       source: cite(c, ls.source),
     })
   }
