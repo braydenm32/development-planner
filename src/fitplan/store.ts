@@ -345,8 +345,14 @@ export function turnFitted(site: SiteFrame) {
   undoToastFor('Turned the house a quarter turn clockwise.')
 }
 
-/** The house's walls as searched, to tell whether a search's spots are still for it. */
-const wallsKey = (p: Plan | null | undefined) => (p ? JSON.stringify(p.walls.map(w => [w.a, w.b, w.level])) : '')
+/** Whether two plans hold the same walls, give or take the 2 mm two flips can round to: a search's spots are for the house as searched. */
+const sameWalls = (a: Plan | null | undefined, b: Plan) =>
+  !!a &&
+  a.walls.length === b.walls.length &&
+  a.walls.every((w, i) => {
+    const o = b.walls[i]
+    return w.level === o.level && [w.a[0] - o.a[0], w.a[1] - o.a[1], w.b[0] - o.b[0], w.b[1] - o.b[1]].every(d => Math.abs(d) < 0.0025)
+  })
 
 /** The block a search is for: its survey's origin and boundary (a replaced survey is another block). */
 export const fitBlockKey = (survey: Pick<Survey, 'origin' | 'boundary'>) => JSON.stringify([survey.origin, survey.boundary])
@@ -354,10 +360,14 @@ export const fitBlockKey = (survey: Pick<Survey, 'origin' | 'boundary'>) => JSON
 /**
  * The last search's spots, when they're for this project, its block as it is and the house's
  * walls as they are (moving or turning the house keeps them: that's what they're about); else null.
+ * On the house flipped since, as moving to a flipped spot leaves it, they're the same spots with
+ * the other ones flipped.
  */
 export function freshFitSearch(search: FitSearchState, project: string | null, plan: Plan, survey: Pick<Survey, 'origin' | 'boundary'>): FitSearch | null {
   if (!search.result || search.project !== project || search.block !== fitBlockKey(survey)) return null
-  return wallsKey(search.plan) === wallsKey(plan) ? search.result : null
+  if (sameWalls(search.plan, plan)) return search.result
+  if (!search.plan || !sameWalls(flipHouse(search.plan), plan)) return null
+  return { ...search.result, top: search.result.top.map(s => ({ ...s, flipped: !s.flipped })) }
 }
 
 let run = 0

@@ -103,6 +103,7 @@ import { forTouch } from '../phone/words'
 import { WalkFromHere } from '../walk/WalkPanel'
 import { WallFinishField } from '../finishes/WallFinishField'
 import { mm } from '../shell/format'
+import { savedPlace } from '../cloud/saveState'
 
 const ROOF_TYPES: { id: RoofType; label: string }[] = [
   { id: 'hip', label: 'Hip' },
@@ -379,7 +380,7 @@ export function PlanFileBody({ plan }: { plan: Plan }) {
   const fileInput = useRef<HTMLInputElement>(null)
   return (
     <>
-      <p className="muted small explain">Your plan saves automatically in this browser. This file holds the house plan only, without the survey, to move the house to another project. To keep a copy of everything, use Download a backup (project file) in the project menu.</p>
+      <p className="muted small explain">Your plan saves automatically in {savedPlace()}. This file holds the house plan only, without the survey, to move the house to another project. To keep a copy of everything, use Download a backup (project file) in the project menu.</p>
       <div className="row">
         <button className="secondary" onClick={() => downloadPlan(plan)}>
           Download

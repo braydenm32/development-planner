@@ -32,7 +32,7 @@ jobs:
       - run: npx playwright install webkit
       - name: Measure
         run: |
-          npx vite --port 5400 --strictPort &
+          npx vite --host 127.0.0.1 --port 5400 --strictPort &
           sleep 5
           node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit
       - name: The same on main, to compare
@@ -42,6 +42,6 @@ jobs:
           git worktree add ../main-copy FETCH_HEAD
           ln -s "$PWD/node_modules" ../main-copy/node_modules
           cd ../main-copy
-          npx vite --port 5401 --strictPort &
+          npx vite --host 127.0.0.1 --port 5401 --strictPort &
           sleep 5
           node "$GITHUB_WORKSPACE/scripts/plan-speed.mjs" http://127.0.0.1:5401/ webkit

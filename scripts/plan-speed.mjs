@@ -3,7 +3,7 @@
 // (Help › Speed, src/speed/drawTest.ts) run on the example, in the browser named. Meant for WebKit on a
 // Mac, the engine Safari and the Mac app draw with, which is far slower at some things than Chrome.
 //
-//   npx vite --port 5400 --strictPort &
+//   npx vite --host 127.0.0.1 --port 5400 --strictPort &
 //   PLAYWRIGHT=/path/to/playwright/index.mjs node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit [limit ms]
 //
 // Needs a dev server (it reaches into the app's own modules). With a limit, exits 1 when a dot moving

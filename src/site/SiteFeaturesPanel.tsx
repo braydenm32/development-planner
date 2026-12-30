@@ -26,6 +26,7 @@ import { storeExtraDxf, storeOverlayFiles, updateFeature, updateOverlay, useSite
 import { DRAWINGS_ID, TO_CHECK_ID, useSiteWarnings } from './sync'
 import { srzRadius, tpzRadius } from './warnings'
 import { TreeRemoval } from '../checks/TreeRemoval'
+import { savedPlace } from '../cloud/saveState'
 
 /**
  * The Site features panel: the drawings laid over the plan and what was found on them,
@@ -202,7 +203,7 @@ function Drawings({ survey, onShowPlan }: { survey: Survey; onShowPlan: () => vo
       {!overlays.length && (
         <p className="muted small explain">
           Lay a detail survey, site plan or a picture of a floor plan over the plan (PDF, PNG or JPG), line it up by two points, then add
-          the trees, easements and fences it shows, or draw the walls over it in Design. It stays in this browser.
+          the trees, easements and fences it shows, or draw the walls over it in Design. It stays in {savedPlace()}.
         </p>
       )}
       <div className="sf-drawings" style={{ display: 'grid', gap: 8 }}>
@@ -264,7 +265,7 @@ function DrawingCard({ o, survey, onShowPlan }: { o: Overlay; survey: Survey; on
           {aligning ? 'Lining up…' : o.aligned ? `Lined up${scale ? ` · 1:${scale.toFixed(0)}` : ''}` : 'Placed roughly'}
         </span>
       </div>
-      {!image && <p className="muted small explain">The picture isn't in this browser. Its line-up is kept; add the drawing again to see it.</p>}
+      {!image && <p className="muted small explain">The picture isn't in {savedPlace()}. Its line-up is kept; add the drawing again to see it.</p>}
       <label className="sf-opacity">
         <span>Fade</span>
         <input
@@ -830,7 +831,7 @@ function ExtraDxf() {
               Remove
             </button>
           </div>
-          {!text && <p className="muted small">The file isn't in this browser any more. Add it again.</p>}
+          {!text && <p className="muted small">The file isn't in {savedPlace()} any more. Add it again.</p>}
           <ul className="layers">
             {layers.map(l => (
               <li key={l.name}>

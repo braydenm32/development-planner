@@ -23,6 +23,7 @@ import { addedWords } from './words'
 import { clampFov, FOV_MAX, FOV_MIN, wrap180, wrap360, type PhotoView } from './model'
 import { sunTimeOf } from './facts'
 import { leavePhotoView, removePhoto, updatePhoto, usePhotoView, type ShowOver } from './store'
+import { savedPlace } from '../cloud/saveState'
 
 /** How to look round, as written for a mouse and keys (src/phone/words.ts rewords it for a finger). */
 const PHOTO_HINT = 'Drag to turn the model onto the photo; the wheel changes the lens angle. Arrow keys move the spot, Q and E turn, R and F tilt, [ and ] lean, + and − change the lens.'
@@ -390,7 +391,7 @@ function PhotoControls({ photo, image, survey, plan, narrow, exag, note, setNote
 }
 
 function MissingPicture() {
-  return <p className="pv-warn">The photo itself isn’t in this browser (the project came without it). Where it was taken is kept; add the photo again to see it.</p>
+  return <p className="pv-warn">The photo itself isn’t in {savedPlace()} (the project came without it). Where it was taken is kept; add the photo again to see it.</p>
 }
 
 function setSun(photo: PhotoView) {

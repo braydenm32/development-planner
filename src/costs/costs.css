@@ -347,6 +347,18 @@ div.ce-guide {
   }
 }
 
+/* The same with the first-house guide open above it, which leaves the lines no height at any window's size. */
+.app-shell:not(.phone) .with-guide .panel-body:has(> .costs-est) {
+  display: block;
+  overflow-y: auto;
+}
+
+.app-shell:not(.phone) .with-guide .costs-est,
+.app-shell:not(.phone) .with-guide .ce-list {
+  display: block;
+  overflow: visible;
+}
+
 /* The material choices, folded into the estimate above the groups. */
 /* It wraps rather than cut the list short: the whole of it shows on a phone too. */
 .ce-picked {

@@ -28,6 +28,7 @@ import { StateGround } from './StateGround'
 import { PLANNING_CREDIT, type Lot } from './services'
 import { adjustPlace, placeOnLot, refreshPlanning, removePlace, setMapOptions, useMap, type SurveyOutline } from './store'
 import { fitWords, planningRows, pointWord, titleCase } from './words'
+import { savedPlace } from '../cloud/saveState'
 
 /** Wollongong, where the app starts looking. */
 const START: MapViewState = { center: [150.8931, -34.4248], zoom: 15 }
@@ -228,7 +229,7 @@ function Placed({ place, outline, view, onView, onMove, fromLot }: { place: MapP
         <input type="checkbox" checked={place.include} onChange={e => setMapOptions({ include: e.target.checked })} />
         Put the lot in project files I save
       </label>
-      <p className="muted small explain">The lot stays with this project in this browser (and your cloud saves). Share links never show it, and project files only when this is ticked.</p>
+      <p className="muted small explain">The lot stays with this project in {savedPlace()} (and your cloud saves). Share links never show it, and project files only when this is ticked.</p>
       <div className="row">
         <button className="secondary" onClick={removePlace}>
           Take it off the map

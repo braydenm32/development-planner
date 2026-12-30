@@ -807,7 +807,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
       <main
         ref={setMainEl}
         // Docked, nothing floats over the canvas, so the classes that make room for what does are left off.
-        className={`shell-main viewport canvas-${canvasKind}${docked ? ` docked${dockInsp ? ' dock-insp' : inspector ? ' has-inspector' : ''}` : `${rail ? ' has-rail' : ''}${showPanel || anyCard || guiding ? ' has-col' : ''}${inspector ? (selPeek ? ' has-sel-peek' : ' has-inspector') : ''}${steps ? ' has-steps' : ''}`}${hasPanel && !showPanel && !anyCard ? ' has-pill' : ''}${peek ? (slim ? ' has-peek slim' : ' has-peek') : ''}${report ? ' report' : ''}`}
+        className={`shell-main viewport canvas-${canvasKind}${docked ? ` docked${dockInsp ? ' dock-insp' : inspector ? ' has-inspector' : ''}` : `${rail ? ' has-rail' : ''}${showPanel || anyCard || guiding ? ' has-col' : ''}${inspector ? (selPeek ? ' has-sel-peek' : ' has-inspector') : ''}${steps ? ' has-steps' : ''}`}${hasPanel && !showPanel && !anyCard ? ' has-pill' : ''}${peek ? (slim ? ' has-peek slim' : ' has-peek') : ''}${report ? ' report' : ''}${guideOpen ? ' with-guide' : ''}`}
         style={{
           ['--free-left' as string]: `${insets.l}px`,
           ...(phone ? {} : { ['--free-right' as string]: `${insets.r}px` }),

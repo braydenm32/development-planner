@@ -26,6 +26,7 @@ import { isDesktop } from '../desktop/bridge'
 import { FolderProjects } from '../desktop/DesktopPanel'
 import { pickFromDisk } from '../desktop/files'
 import { FLOOR_AREA_HOW } from '../plan/floorAreaWords'
+import { savedPlace } from '../cloud/saveState'
 
 interface Props {
   /** Show archived projects instead of active ones (`#/projects/archived`). */
@@ -412,7 +413,7 @@ export function ProjectsHome(props: Props) {
                 <path className="ph-house" d="M46 30h30v22H46z" />
               </svg>
               <h2>{tucked.length ? 'No active projects' : 'Start your first project'}</h2>
-              <p>Bring in your block’s survey (DXF), or sketch the block until it comes, and draw the house on it. Everything saves in this browser as you go.</p>
+              <p>Bring in your block’s survey (DXF), or sketch the block until it comes, and draw the house on it. Everything saves in {savedPlace()} as you go.</p>
               <button className="ph-btn primary big" onClick={onNew}>
                 <Icon name="plus" size={16} />
                 New project
@@ -663,7 +664,7 @@ function DeleteReview(p: { meta: ProjectMeta; lines: string[]; onDownload: () =>
       <div ref={box} className="ph-dialog" role="dialog" aria-modal="true" aria-labelledby="ph-review-title">
         <h2 id="ph-review-title">Delete “{p.meta.name}” for good?</h2>
         <p>
-          {inCloud ? 'This removes it from this browser and from the cloud, so from your other devices too.' : 'This removes it from this browser.'} Undo brings it back for a few
+          {inCloud ? `This removes it from ${savedPlace()} and from the cloud, so from your other devices too.` : `This removes it from ${savedPlace()}.`} Undo brings it back for a few
           seconds after; then it’s gone. You’ll lose:
         </p>
         <ul>
