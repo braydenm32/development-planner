@@ -162,12 +162,53 @@ export interface TextOptions {
   back?: RGB
 }
 
+/** A box on the paper (mm): [x0, y0, x1, y1]. */
+export type Box = [number, number, number, number]
+
+export interface TextPlace {
+  font?: Font
+  align?: 'left' | 'center' | 'right'
+  baseline?: 'alphabetic' | 'middle'
+  /** Degrees anticlockwise. */
+  angle?: number
+}
+
+/**
+ * The boxes a line of text takes as PdfPage.text places it: one when it runs level or straight up,
+ * a run of small ones along it when it is turned, so a sloping label isn't taken for the whole box around it.
+ */
+export function textBoxes(x: number, y: number, s: string, size: number, o: TextPlace = {}): Box[] {
+  const w = textWidth(s, size, o.font)
+  const dx = o.align === 'center' ? -w / 2 : o.align === 'right' ? -w : 0
+  const dy = o.baseline === 'middle' ? -size * 0.35 : 0
+  const a = ((o.angle ?? 0) * Math.PI) / 180
+  const c = Math.cos(a)
+  const sn = Math.sin(a)
+  const n = Math.min(Math.abs(c), Math.abs(sn)) < 0.02 ? 1 : Math.max(1, Math.ceil(w / size))
+  return Array.from({ length: n }, (_, i): Box => {
+    const xs: number[] = []
+    const ys: number[] = []
+    for (const [u, v] of [
+      [dx + (w * i) / n, dy - size * 0.2],
+      [dx + (w * (i + 1)) / n, dy - size * 0.2],
+      [dx + (w * (i + 1)) / n, dy + size * 0.75],
+      [dx + (w * i) / n, dy + size * 0.75],
+    ]) {
+      xs.push(x + u * c - v * sn)
+      ys.push(y + u * sn + v * c)
+    }
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+  })
+}
+
 export class PdfPage {
   readonly width: number
   readonly height: number
   private ops: string[] = []
   /** The images this page draws, by their resource name. */
   readonly images = new Map<string, PdfImage>()
+  /** The box of each line of text on it (mm), so a label can keep clear of the ones before it (./labels.ts). */
+  readonly words: Box[] = []
 
   constructor(width: number, height: number) {
     this.width = width
@@ -284,6 +325,7 @@ export class PdfPage {
       const [m, low, high] = [size * 0.15, -size * 0.24, size * 0.84]
       this.save().fill(o.back).shape([[at(-m, low), at(w + m, low), at(w + m, high), at(-m, high)]], 'fill').restore()
     }
+    if (w > 0) this.words.push(...textBoxes(x, y, s, size, o))
     this.ops.push(
       'q',
       'BT',
