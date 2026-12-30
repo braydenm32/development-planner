@@ -4,7 +4,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { inkFrom, inksIn, kindOf, type Ink, type Inks } from '../ink'
-import { boundsOf, paintPicture, squaresIn, type Easel } from '../paint'
+import { boundsOf, paintPicture, runsIn, type Easel } from '../paint'
 import { copyOf, kept, type Group, type Look, type Mark, type Marks } from '../picture'
 import { backing, checkSheets, restyleSheets, sharpness, sheetOn } from '../sheet'
 import { isOnCanvas, setPlanCanvas } from '../switch'
@@ -153,42 +153,45 @@ describe('marks on a canvas', () => {
     expect(out).toEqual(['fill A black nonzero @1,0,0,1,0,0 cut1 a1', 'fill B black nonzero @1,0,0,1,0,0 cut2 a1', 'fill C black nonzero @1,0,0,1,0,0 a1'])
   })
 
-  it('a hatch goes no further than the shape it fills, where that is told from how it is written', () => {
+  it('a hatch goes no further than the shape it fills, and isn’t cut to it, where that is told from how it is written', () => {
     const d: Marks = [{ t: 'defs', items: [{ t: 'hatch', id: 'h', gap: 2, ink: 'brown', width: 1 }] }]
-    const lines = (m: Mark) => draw([...d, { ...m, cls: 'h' } as Mark], { h: { fill: 'url(#h)' } }).map(l => l.split('M').length - 1)
-    // The sheet is 20 by 10: a line every 2 across all of it, and only where the shape is.
-    expect(lines({ t: 'path', d: 'A' })).toEqual([11])
-    expect(lines({ t: 'path', d: 'M6,1L9.5 1L9.5-3Z' })).toEqual([4])
-    expect(lines({ t: 'rect', x: 6, y: 1, w: 3.5, h: 2 })).toEqual([4])
+    const lines = (m: Mark) => draw([...d, { ...m, cls: 'h' } as Mark], { h: { fill: 'url(#h)' } }).map(l => l.replace(' brown 0.5 @1,0,0,1,0,0', ''))
+    // The sheet is 20 by 10: a line every 2 across all of it, or only where the shape is.
+    expect(lines({ t: 'path', d: 'A' }).map(l => [l.split('M').length - 1, l.slice(-8)])).toEqual([[11, ' cut1 a1']])
+    expect(lines({ t: 'path', d: 'M6,1L10 1L10 5Z' })).toEqual(['stroke M6.25 1L6.25 1.25M8.25 1L8.25 3.25 a1'])
+    expect(lines({ t: 'rect', x: 6, y: 1, w: 3.5, h: 2 })).toEqual(['stroke M6.25 1L6.25 3M8.25 1L8.25 3 a1'])
     expect(lines({ t: 'path', d: 'M60 1L95 1L95 3Z' })).toEqual([])
     expect(boundsOf({ t: 'path', d: 'M1e1 -2.5L-3-4L.5 7Z' })).toEqual([-3, -4, 10, 7])
     expect(boundsOf({ t: 'path', d: 'M1 1l3 3' })).toBeNull()
   })
 
-  it('the − and + of a hatch are drawn only where they show in the shape, and none that shows is missed', () => {
-    // A star with a hole, on a hatch turned a little and moved.
-    const ring = (r: number[], from: number) => r.map((n, i) => [50 + n * Math.cos(from + (i * 2 * Math.PI) / r.length), 40 + n * Math.sin(from + (i * 2 * Math.PI) / r.length)])
-    const rings = [ring([38, 14, 30, 9, 39, 20, 33], 0.3), ring([6, 8, 5], 1)]
-    const shape = { t: 'path' as const, d: rings.map(r => `M${r.map(p => p.map(n => n.toFixed(2)).join(' ')).join('L')}Z`).join('') }
-    const hatch = { t: 'hatch' as const, id: 'h', gap: 5, transform: 'rotate(20)', mark: 'plus' as const, arm: 1, width: 0.4 }
-    const within = ([x, y]: number[]) => rings.flatMap(r => r.map((a, i) => [a, r[(i + 1) % r.length]])).filter(([a, b]) => a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])).length % 2 === 1
-    const [cos, sin] = [Math.cos(Math.PI / 9), Math.sin(Math.PI / 9)]
-    const box: [number, number, number, number] = [10, -30, 110, 70]
-    const shows = squaresIn(shape, hatch, box, 1.4, 'evenodd')!
-    let [kept, all] = [0, 0]
-    for (let i = 2; i <= 22; i++)
-      for (let j = -6; j <= 14; j++) {
-        all++
-        if (shows(i, j)) kept++
-        const mid = [(i + 0.5) * 5, (j + 0.5) * 5]
-        const seen = [-1.2, -0.6, 0, 0.6, 1.2].some(d => [[d, 0], [0, d]].some(([a, b]) => within([(mid[0] + a) * cos - (mid[1] + b) * sin, (mid[0] + a) * sin + (mid[1] + b) * cos])))
-        if (seen) expect(shows(i, j)).toBe(true)
-      }
-    expect(kept).toBeGreaterThan(40)
-    expect(kept).toBeLessThan(all / 2)
-    // Written with curves, or filled the other way: all may show.
-    expect(squaresIn({ t: 'path', d: 'M0 0A3 3 0 0 1 9 9Z' }, hatch, box, 1.4, 'evenodd')).toBeNull()
-    expect(squaresIn(shape, hatch, box, 1.4, 'nonzero')).toBeNull()
+  it('lines end where a shape does, whatever its corners and holes', () => {
+    const ring = (r: number[], from: number) => r.map((n, i): [number, number] => [50 + n * Math.cos(from + (i * 2 * Math.PI) / r.length), 40 + n * Math.sin(from + (i * 2 * Math.PI) / r.length)])
+    // A star, a hole in it, and a piece with a corner and a side just on the lines.
+    const rings = [ring([38, 14, 30, 9, 39, 20, 33], 0.3), ring([6, 8, 5], 1).reverse(), [[90, 10], [95, 10], [95, 20], [92, 30]] as [number, number][]]
+    const winding = ([x, y]: number[]) =>
+      rings.flatMap(r => r.map((a, i) => [a, r[(i + 1) % r.length]])).map(([a, b]) => (a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1]) ? (a[1] < b[1] ? 1 : -1) : 0)) as number[]
+    for (const rule of ['evenodd', 'nonzero'] as const)
+      for (const way of [0, 1] as const)
+        runsIn(rings, rule, way, 0, 2.5, 45).forEach((run, k) => {
+          expect(run.length % 2).toBe(0)
+          for (let at = 0.13; at < 110; at += 1.7) {
+            const w = winding(way ? [at, k * 2.5 + 1e-7] : [k * 2.5 + 1e-7, at])
+            const inside = rule === 'evenodd' ? w.filter(Boolean).length % 2 === 1 : w.reduce((a, b) => a + b, 0) !== 0
+            expect(run.some((a, i) => i % 2 === 0 && a <= at && at <= run[i + 1])).toBe(inside)
+          }
+        })
+  })
+
+  it('a group is cut to a shape only where that takes something off it', () => {
+    const cut = (block: string, d: string) => draw([{ t: 'defs', items: [{ t: 'clip', id: 'c', d: block }] }, { t: 'group', clip: 'c', marks: [{ t: 'path', d }] }])[0].includes('cut1')
+    expect(cut('M0 0L20 0L20 20L0 20Z', 'M4 4L9 4L9 9Z')).toBe(false)
+    expect(cut('M0 20L20 20L20 0L0 0L0 20Z', 'M4 4L9 4L9 9Z')).toBe(false)
+    // Over its edge, right by it, in one with a corner turned in, or not told.
+    expect(cut('M0 0L20 0L20 20L0 20Z', 'M4 4L29 4L9 9Z')).toBe(true)
+    expect(cut('M0 0L20 0L20 20L0 20Z', 'M4 1L9 4L9 9Z')).toBe(true)
+    expect(cut('M0 0L20 0L10 10L20 20L0 20Z', 'M4 4L9 4L9 9Z')).toBe(true)
+    expect(cut('B', 'M4 4L9 4L9 9Z')).toBe(true)
   })
 
   it('a hatch is lines across what shows, cut to the shape, half as wide as an SVG pattern’s are written', () => {
@@ -199,7 +202,7 @@ describe('marks on a canvas', () => {
     expect(draw([{ t: 'path', cls: 'h', d: 'A' }], { h: { fill: 'url(#gone)' } })).toEqual([])
     // A + is two lines, each laid on by itself.
     const plus = draw([{ t: 'defs', items: [{ ...hatch, id: 'p', ground: undefined, gap: 20, mark: 'plus', arm: 3, opacity: 0.5 }] }, { t: 'path', cls: 'p', d: 'A' }], { p: { fill: 'url(#p)' } })
-    expect(plus).toEqual(['stroke M7 10L13 10M27 10L33 10 brown 2 @1,0,0,1,0,0 cut1 a0.5', 'stroke M10 7L10 13M30 7L30 13 brown 2 @1,0,0,1,0,0 cut1 a0.5'])
+    expect(plus).toEqual(['stroke M7 10L13 10 brown 2 @1,0,0,1,0,0 cut1 a0.5', 'stroke M10 7L10 10M30 7L30 10 brown 2 @1,0,0,1,0,0 cut1 a0.5'])
   })
 
   it('a line that keeps its width is drawn on the screen, not in its group’s units', () => {
@@ -259,7 +262,7 @@ describe('what the stylesheets say of a mark', () => {
   it('a grid’s lines have their colour from the stylesheets too', () => {
     const squares = { t: 'hatch' as const, id: 'g', gap: 10, mark: 'squares' as const, cls: 'fine', width: 1 }
     const out = draw([{ t: 'group', cls: 'plan-grid', marks: [{ t: 'defs', items: [squares] }, { t: 'rect', w: 20, h: 10, paint: { fill: 'url(#g)' } }] }], { fine: { stroke: 'grey' }, '': { fill: 'url(#g)' } })
-    expect(out).toEqual(['stroke M0 0L0 10M10 0L10 10M20 0L20 10M0 0L20 0M0 10L20 10 grey 1 @1,0,0,1,0,0 cut1 a1'])
+    expect(out).toEqual(['stroke M0 0L0 10M10 0L10 10M0 0L20 0 grey 1 @1,0,0,1,0,0 a1'])
   })
 })
 
@@ -390,11 +393,11 @@ describe('a sheet', () => {
     tint.lifted = true
     checkSheets()
     expect(await painted()).toEqual([])
-    expect(canvas.style.visibility).toBe('hidden')
+    expect(canvas.style.opacity).toBe('0')
     tint.lifted = false
     checkSheets()
     expect(await painted()).toEqual([])
-    expect(canvas.style.visibility).toBe('')
+    expect(canvas.style.opacity).toBe('')
     end()
   })
 

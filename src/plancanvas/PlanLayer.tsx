@@ -4,6 +4,7 @@
 
 import { useContext, useLayoutEffect, useRef } from 'react'
 import { sortLabels } from '../components/declutter'
+import { joinGlide } from '../plan/glide'
 import { anyFelt, kept, type Marks } from './picture'
 import { PictureSvg, Unseen } from './PictureSvg'
 import { sheetOn, type SheetName } from './sheet'
@@ -63,7 +64,9 @@ export function PlanCanvas({ sheet, along = STILL }: { sheet: SheetName; along?:
   useLayoutEffect(() => {
     const canvas = ref.current
     const stage = stageOf(canvas)
-    if (canvas && stage) return sheetOn(stage, sheet).mount(canvas)
+    if (!canvas || !stage) return
+    joinGlide(stage as HTMLElement)
+    return sheetOn(stage, sheet).mount(canvas)
   }, [on, sheet])
   const [x, y] = along
   useLayoutEffect(() => {

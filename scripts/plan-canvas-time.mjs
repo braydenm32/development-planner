@@ -2,7 +2,7 @@
 // Where the time goes when the plan's ground is on canvases (src/plancanvas), in the browser named: meant
 // for WebKit on a Mac. First each piece of the painting by itself, drawn again frame after frame: how long
 // the page is held up by it, and how long the frame that shows it takes to come. Then the actions that
-// were slow, with the ground as SVG and on canvases, and with some of the canvases' work left out.
+// were slow, with the ground as SVG and on canvases.
 //
 //   NODE_ENV=production npx vite --mode production --host 127.0.0.1 --port 5400 --strictPort &
 //   node scripts/plan-canvas-time.mjs http://127.0.0.1:5400/ webkit
@@ -53,6 +53,7 @@ const pieces = await page.evaluate(async () => {
   }
   const cls = l => l.marks.find(Boolean)?.lift ?? l.marks.find(Boolean)?.cls ?? ''
   await time('nothing', () => {})
+  await time('nothing, after a rest', () => {}, 6, 900)
   await time('ground, whole', () => ground.repaint())
   let back = only(ground, l => cls(l) === 'contours')
   await time('ground, contours only', () => ground.repaint())
@@ -96,12 +97,7 @@ const pieces = await page.evaluate(async () => {
     await time(name, () => sheet.repaint())
     for (const k of ['clip', 'setLineDash', 'stroke', 'fill']) delete ctx[k]
   }
-  const proto = CanvasRenderingContext2D.prototype
   await without('Cut and fill: tint, nothing cut to a shape', tint, () => ({ clip: () => {} }))
-  await without('Cut and fill: tint, only the block’s cut', tint, () => {
-    let n = 0
-    return { clip(...a) { if (!(n++ % 3)) proto.clip.apply(this, a) } }
-  })
   await without('Cut and fill: tint, nothing filled', tint, () => ({ fill: () => {} }))
   await without('Cut and fill: tint, no lines', tint, () => ({ stroke: () => {} }))
   await without('Cut and fill: ground, no dashes', ground, () => ({ setLineDash: () => {} }))
@@ -111,6 +107,8 @@ const pieces = await page.evaluate(async () => {
   await time('Cut and fill: both, after a rest', () => (ground.repaint(), tint.repaint()), 6, 900)
   await time('Cut and fill: both', () => (ground.repaint(), tint.repaint()))
   const back2 = tint.canvas.style
+  await time('the tint’s canvas seen through and shown', i => (back2.opacity = i % 2 ? '0' : ''))
+  back2.opacity = ''
   await time('the tint’s canvas hidden and shown', i => (back2.visibility = i % 2 ? 'hidden' : ''))
   back2.visibility = ''
   await time('the canvases moved 9 px', i => {
@@ -144,11 +142,8 @@ await page.evaluate(async () => {
     const { paint } = s
     s.paint = function () {
       const t = performance.now()
-      const kept = s === sheets[0] && way === 'still' && s.leftOut().layers.size
+      const kept = way === 'still' && s === sheets[0] && s.leftOut().layers.size
       if (!kept) paint.call(s)
-      const { style } = s.canvas ?? {}
-      if (style) style.opacity = ''
-      if (way === 'faint' && style?.visibility === 'hidden') [style.visibility, style.opacity] = ['', '0']
       painting += performance.now() - t
     }
   }
@@ -217,8 +212,9 @@ const act = async (name, steps, rest = 700) => {
   ;((seen[name] ??= {})[way] ??= []).push(await page.evaluate(() => window.now.done()))
 }
 const times = (n, f) => Array.from({ length: n }, (_, i) => () => f(i))
-// `faint`: the tint put out of sight in a drag by being see-through; `still`: the ground not painted again without what is lifted off it.
-const turns = async (work, ways = ['svg', 'canvas', 'faint', 'still']) => {
+// `still`: the ground not painted again without what a drag lifts off it.
+const turns = async work => {
+  const ways = ['svg', 'canvas', 'still']
   for (let n = 0; n < TURNS; n++)
     for (let i = 0; i < ways.length; i++) {
       way = ways[(n + i) % ways.length]
@@ -236,7 +232,7 @@ await turns(async () => {
   await mouse.move(mx, my)
   await act('long pan with the wheel', times(24, i => mouse.wheel(i < 12 ? 90 : -90, 0)))
   await store("p => p.getState().requestFit('house')")
-}, ['svg', 'canvas'])
+})
 let at = null
 for (let x = mx; x < box.x + box.width - 40 && !at; x += 3) {
   await mouse.click(x, my)

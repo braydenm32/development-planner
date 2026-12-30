@@ -10,7 +10,7 @@
 // It paints at the end of the change that caused it, before the browser draws the page, so it never
 // shows a different moment from the SVG drawings it lies between.
 
-import { glideMargin } from '../plan/glide'
+import { GLIDE_MARGIN, glideMargin } from '../plan/glide'
 import { PLAN_HATCHES } from './hatches'
 import { inksIn, type Inks } from './ink'
 import { paintPicture, type Easel } from './paint'
@@ -237,8 +237,9 @@ class Sheet {
       this.forget()
       return
     }
-    // All of it lifted by a drag: put out of sight as it is, to be shown again when that ends.
-    canvas.style.visibility = layers.length ? '' : 'hidden'
+    // All of it lifted by a drag: put out of sight as it is, to be shown again when that ends. (Seen
+    // through, not hidden: that takes a layer off the page and puts it back, a frame's work on a Mac.)
+    canvas.style.opacity = layers.length ? '' : '0'
     if (!layers.length) return
     const [pw, ph] = backing(w, h, window.devicePixelRatio || 1, mostPixels())
     const margin = glideMargin(canvas)
@@ -258,6 +259,8 @@ class Sheet {
     this.done = now
     const base: Matrix = [pw / w, 0, 0, ph / h, now.zero[0], now.zero[1]]
     const view = { x: -at[0], y: -at[1], w, h }
+    // As big as the sheet is with its margin, whether it has it now or not.
+    const most = (w - 2 * margin.x) * (h - 2 * margin.y) * (1 + 2 * GLIDE_MARGIN) ** 2
     const shown = new Set<string>()
     const photo = (href: string) => {
       shown.add(href)
@@ -267,7 +270,7 @@ class Sheet {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, pw, ph)
     layers.forEach((layer, i) =>
-      paintPicture({ ctx, base, view, clean: !i, inks: layer.inks, photo, aside: (n, like) => this.aside(n, like.width, like.height), keep: this.keep, hatches: PLAN_HATCHES.items, without: left.marks }, layer.marks),
+      paintPicture({ ctx, base, view, clean: !i, inks: layer.inks, photo, aside: (n, like) => this.aside(n, like.width, like.height), keep: this.keep, most, hatches: PLAN_HATCHES.items, without: left.marks }, layer.marks),
     )
     for (const href of this.photos.keys()) if (!shown.has(href)) this.photos.delete(href)
     if (this.keep.kept && !all.some(l => anyFaded(l.marks))) this.forget()

@@ -134,6 +134,11 @@ export function warmGlide(stage: HTMLElement): void {
   }
 }
 
+/** A drawing new to the stage (a canvas, when the plan goes back onto them after a print or a picture) has the margin the others have: put on as a pan began, it had to be painted then. */
+export function joinGlide(stage: HTMLElement): void {
+  if (stage.querySelector('.plan-svg[data-glide]')) warmGlide(stage)
+}
+
 /** Take the margin off: the drawing is the canvas's size again. For views that change frame by frame without a picture (moving the house, a zoom button), which would paint the margin every frame. */
 export function coolGlide(stage: HTMLElement): void {
   for (const el of stage.querySelectorAll<SVGSVGElement>(DRAWN)) {

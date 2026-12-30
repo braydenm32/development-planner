@@ -5,7 +5,7 @@
 import type { Vec2 } from '../lib/geom'
 import type { Ink, Inks, Kind } from './ink'
 import { hatchKind, kindOf } from './ink'
-import { joined, matrixOf, STILL, undo, whole, type Box, type Clip, type Faded, type Hatch, type Mark, type Marks, type Matrix, type Seen, type Shape, type Words } from './picture'
+import { joined, matrixOf, STILL, undo, whole, type Box, type Clip, type Faded, type Group, type Hatch, type Mark, type Marks, type Matrix, type Seen, type Shape, type Words } from './picture'
 
 export interface Easel {
   ctx: CanvasRenderingContext2D
@@ -22,6 +22,8 @@ export interface Easel {
   clean?: boolean
   /** What faded marks are drawn whole on, and what was drawn there last. `fresh`: a clear canvas, never the one kept. */
   keep: { kept?: Kept; fresh: (w: number, h: number) => CanvasRenderingContext2D }
+  /** The most of them that is drawn there, in square screen pixels: the size of the sheet if not said. */
+  most?: number
   /** Hatches a stylesheet names that the layer doesn't have itself. */
   hatches?: readonly Hatch[]
   /** Marks left out: labels hidden for want of room. */
@@ -163,7 +165,7 @@ export function paintPicture(easel: Easel, marks: Marks, group: Kind | null = nu
     const c = at.ctx
     if (m.t === 'group') {
       const clip = m.clip ? defs.get(m.clip) : undefined
-      if (clip?.t !== 'clip') return list(m.marks, { ...at, group: kind })
+      if (clip?.t !== 'clip' || cutsNothing(clip, m, 2 / Math.hypot(at.m[0], at.m[1]))) return list(m.marks, { ...at, group: kind })
       c.save()
       place(c, at.m)
       c.clip(pathOf(clip), clip.rule ?? 'nonzero')
@@ -263,7 +265,10 @@ export function paintPicture(easel: Easel, marks: Marks, group: Kind | null = nu
     if (!ink.strokeFirst) stroke()
   }
 
-  /** Fill a shape with a hatch: its lines as far as the shape goes and shows, cut to it. */
+  /**
+   * Fill a shape with a hatch: its lines, as far as the shape goes and shows. Each is ended where the
+   * shape does: a canvas cut to a shape has all of itself masked by WebKit on a Mac, every time.
+   */
   const hatched = (s: Shape, p: Path2D, ink: Ink, h: Hatch, at: At) => {
     const c = at.ctx
     const m = joined(at.m, matrixOf(h.transform))
@@ -275,7 +280,8 @@ export function paintPicture(easel: Easel, marks: Marks, group: Kind | null = nu
       c.fillStyle = h.ground
       c.fill(p, ink.rule)
     }
-    c.clip(p, ink.rule)
+    const { paths: lines, ended } = hatchPaths(s, h, box, ink.rule)
+    if (!ended) c.clip(p, ink.rule)
     place(c, m)
     c.globalAlpha *= h.opacity ?? 1
     c.strokeStyle = inkOf.get(h) ?? h.ink ?? 'transparent'
@@ -284,7 +290,7 @@ export function paintPicture(easel: Easel, marks: Marks, group: Kind | null = nu
     c.lineCap = plain || h.mark === 'squares' ? 'butt' : 'round'
     c.setLineDash([])
     // One way, then the other: a + is darker where its two lines cross, as SVG has it.
-    for (const lines of hatchPaths(s, h, box, ink.rule)) c.stroke(lines)
+    for (const l of lines) c.stroke(l)
     c.restore()
   }
 
@@ -315,7 +321,7 @@ function keptFor(easel: Easel, m: Faded, looks: string, draw: (ctx: CanvasRender
   const { base, view, keep } = easel
   const [sx, , , sy, ox, oy] = base
   const [l, t, r, b] = [m.reach[0] - m.slack, m.reach[1] - m.slack, m.reach[2] + m.slack, m.reach[3] + m.slack]
-  if ((r - l) * (b - t) > view.w * view.h) return null
+  if ((r - l) * (b - t) > (easel.most ?? view.w * view.h)) return null
   const zero: [number, number] = [sx * m.matrix[4] + ox, sy * m.matrix[5] + oy]
   /** In whole pixels of the canvas, outwards. */
   const [x, y, x2, y2] = [Math.floor(sx * l + ox), Math.floor(sy * t + oy), Math.ceil(sx * r + ox), Math.ceil(sy * b + oy)]
@@ -374,14 +380,23 @@ function seen(m: Matrix, v: Easel['view']): Box | null {
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
 }
 
-const corners = new WeakMap<Shape, number[][] | null>()
+const corners = new WeakMap<Shape | Clip, Vec2[][] | null>()
 
-/** A path's points, x and y in turn, a list for each part of it; null where it is written in ways that would have to be worked out. */
-function cornersOf(s: Shape): number[][] | null {
+/** A path's points, a list for each part of it; null where it is written in ways that would have to be worked out. */
+function cornersOf(s: Shape | Clip): Vec2[][] | null {
   const known = corners.get(s)
   if (known !== undefined) return known
+  let parts: Vec2[][] | null = null
   // Points one after another, and nothing else: how all of the plan's own shapes with straight sides are written.
-  const parts = s.t === 'path' && !/[^MLZz\d\s.,e+-]/.test(s.d) ? s.d.split('M').map(d => d.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g)?.map(Number) ?? []) : null
+  if ((s.t === 'path' || s.t === 'clip') && !/[^MLZz\d\s.,e+-]/.test(s.d)) {
+    parts = s.d.split('M').map(part => {
+      const n = part.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g) ?? []
+      return Array.from({ length: n.length >> 1 }, (_, i): Vec2 => [Number(n[2 * i]), Number(n[2 * i + 1])])
+    })
+  } else if (s.t === 'rect' && !s.rx) {
+    const [x, y] = [s.x ?? 0, s.y ?? 0]
+    parts = [[[x, y], [x + s.w, y], [x + s.w, y + s.h], [x, y + s.h]]]
+  }
   corners.set(s, parts)
   return parts
 }
@@ -394,51 +409,57 @@ export function boundsOf(s: Shape): Box | null {
   else {
     const parts = cornersOf(s)
     if (parts) box = [Infinity, Infinity, -Infinity, -Infinity]
-    for (const n of parts ?? []) for (let i = 0; box && i + 1 < n.length; i += 2) box = [Math.min(box[0], n[i]), Math.min(box[1], n[i + 1]), Math.max(box[2], n[i]), Math.max(box[3], n[i + 1])]
+    for (const [x, y] of parts?.flat() ?? []) box = box && [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)]
   }
   return box
 }
 
+/** Whether all a group draws is well inside what it is cut to, by `pad` at the least: so it needn't be cut. Told for one straight-sided shape with no corner turned in. */
+function cutsNothing(clip: Clip, group: Group, pad: number): boolean {
+  const known = uncut.get(group)
+  if (known?.clip === clip && known.pad === pad) return known.whole
+  const rings = cornersOf(clip)?.filter(r => r.length > 2) ?? []
+  const ring = rings[0] ?? []
+  /** Its sides, each as how far a point is to the left of it. */
+  const sides = ring.flatMap(([x, y], i) => {
+    const [dx, dy] = [ring[(i + 1) % ring.length][0] - x, ring[(i + 1) % ring.length][1] - y]
+    const l = Math.hypot(dx, dy)
+    return l > 1e-9 ? [([px, py]: Vec2) => (dx * (py - y) - dy * (px - x)) / l] : []
+  })
+  const way = Math.sign(ring.reduce((n, [x, y], i) => n + x * ring[(i + 1) % ring.length][1] - y * ring[(i + 1) % ring.length][0], 0))
+  const inside = (by: number) => (p: Vec2) => sides.every(off => way * off(p) >= by)
+  const whole = rings.length === 1 && way !== 0 && ring.every(inside(-1e-6)) && group.marks.every(m => !m || m.t === 'defs' || (m.t === 'path' && !m.transform && !!cornersOf(m)?.flat().every(inside(pad))))
+  uncut.set(group, { clip, pad, whole })
+  return whole
+}
+const uncut = new WeakMap<Group, { clip: Clip; pad: number; whole: boolean }>()
+
 /**
- * Which squares of a hatch's grid have a mark that shows in a shape: its middle is inside, or a side of
- * the shape comes within `near` of that. Null where that would have to be worked out: then all may.
- * (Marks across the whole box of the ground's works, cut to them, were most of what painting them took.)
+ * Where straight lines are inside a shape: from where to where along each, in turn. `way`: 0 for lines
+ * down the page at x = `from`, `from + gap` and on, 1 for lines across it at such a y. `parts`: the
+ * shape's corners.
  */
-export function squaresIn(s: Shape, h: Hatch, box: Box, near: number, rule: Ink['rule']): ((i: number, j: number) => boolean) | null {
-  const parts = rule === 'evenodd' ? cornersOf(s) : null
-  const back = undo(matrixOf(h.transform))
-  if (!parts || !back) return null
-  const g = h.gap
-  const [i0, j0] = [Math.floor(box[0] / g), Math.floor(box[1] / g)]
-  const [cols, rows] = [Math.floor(box[2] / g) - i0 + 1, Math.floor(box[3] / g) - j0 + 1]
-  const shows = new Uint8Array(cols * rows)
-  /** Where the shape's sides cross the middle of each row, in squares. */
-  const cross: number[][] = Array.from({ length: rows }, () => [])
-  /** The first and last middles of squares from `a` to `b`. */
-  const span = (a: number, b: number, zero: number, n: number) => [Math.max(0, Math.ceil(a / g - 0.5) - zero), Math.min(n - 1, Math.floor(b / g - 0.5) - zero)]
-  for (const n of parts) {
-    const p: Vec2[] = []
-    for (let i = 0; i + 1 < n.length; i += 2) p.push([back[0] * n[i] + back[2] * n[i + 1] + back[4], back[1] * n[i] + back[3] * n[i + 1] + back[5]])
+export function runsIn(parts: readonly Vec2[][], rule: Ink['rule'], way: 0 | 1, from: number, gap: number, n: number): number[][] {
+  const cross: [at: number, turn: number][][] = Array.from({ length: Math.max(0, n) }, () => [])
+  for (const p of parts)
     p.forEach((a, i) => {
       const b = p[(i + 1) % p.length]
-      const [top, foot] = a[1] < b[1] ? [a, b] : [b, a]
-      const [c, d] = span(Math.min(a[0], b[0]) - near, Math.max(a[0], b[0]) + near, i0, cols)
-      const [e, f] = span(top[1] - near, foot[1] + near, j0, rows)
-      for (let y = e; y <= f; y++) {
-        for (let x = c; x <= d; x++) shows[y * cols + x] = 1
-        const at = (y + j0 + 0.5) * g
-        if (top[1] <= at && at < foot[1]) cross[y].push(top[0] + ((at - top[1]) * (foot[0] - top[0])) / (foot[1] - top[1]))
-      }
+      const [low, high, turn] = a[way] < b[way] ? [a, b, 1] : [b, a, -1]
+      // (A corner on a line is of the side that goes on from it, so it is counted once.)
+      for (let k = Math.max(0, Math.ceil((low[way] - from) / gap)); k < n && from + k * gap < high[way]; k++)
+        cross[k].push([low[1 - way] + ((from + k * gap - low[way]) * (high[1 - way] - low[1 - way])) / (high[way] - low[way]), turn])
     })
-  }
-  cross.forEach((xs, y) => {
-    xs.sort((a, b) => a - b)
-    for (let k = 0; k + 1 < xs.length; k += 2) {
-      const [c, d] = span(xs[k], xs[k + 1], i0, cols)
-      for (let x = c; x <= d; x++) shows[y * cols + x] = 1
-    }
+  return cross.map(at => {
+    at.sort((a, b) => a[0] - b[0])
+    const runs: number[] = []
+    let wound = 0
+    at.forEach(([x, turn], i) => {
+      const was = rule === 'evenodd' ? i % 2 : wound
+      wound += turn
+      if (!was !== !(rule === 'evenodd' ? (i + 1) % 2 : wound)) runs.push(x)
+    })
+    return runs
   })
-  return (i, j) => shows[(j - j0) * cols + i - i0] === 1
 }
 
 /** As much of a view as a box in the units of `m` can lie in. */
@@ -452,47 +473,61 @@ function within(box: Box | null, m: Matrix, v: Easel['view']): Easel['view'] {
   return { x, y, w: Math.min(v.x + v.w, Math.max(...xs) + 1) - x, h: Math.min(v.y + v.h, Math.max(...ys) + 1) - y }
 }
 
-const hatches = new WeakMap<Shape, { h: Hatch; key: string; paths: Path2D[] }>()
+interface Lines {
+  paths: Path2D[]
+  /** They end where the shape does: nothing is to be cut off them. */
+  ended: boolean
+}
+const hatches = new WeakMap<Shape, Lines & { h: Hatch; key: string }>()
 
 /** A hatch's own lines over a box, counted from its zero so they stay on the same ground. Kept with the shape they fill. */
-function hatchPaths(s: Shape, h: Hatch, box: Box, rule: Ink['rule']): Path2D[] {
+function hatchPaths(s: Shape, h: Hatch, box: Box, rule: Ink['rule']): Lines {
   const key = box.join(' ')
   const kept = hatches.get(s)
-  if (kept?.h === h && kept.key === key) return kept.paths
-  const [l, t, r, b] = box
+  if (kept?.h === h && kept.key === key) return kept
   const g = h.gap
-  const p = new Path2D()
-  const out = [p]
-  if (!h.mark || h.mark === 'lines') {
-    // A pattern's line lies on the edge of its square, which cuts half of it off.
-    for (let i = Math.floor(l / g); i * g <= r; i++) {
-      p.moveTo(i * g + h.width / 4, t)
-      p.lineTo(i * g + h.width / 4, b)
+  const back = undo(matrixOf(h.transform))
+  /** The shape's corners in the hatch's own units. */
+  const parts = (back && cornersOf(s)?.map(p => p.map(([x, y]): Vec2 => [back[0] * x + back[2] * y + back[4], back[1] * x + back[3] * y + back[5]]))) ?? null
+  /**
+   * Lines all one way, a square of the hatch apart and `off` from its edge: all along each, or only `arm`
+   * either side of the middle of each square.
+   */
+  const draw = (p: Path2D, way: 0 | 1, off: number, arm?: number) => {
+    const first = Math.floor(box[way] / g)
+    const n = Math.floor(box[way + 2] / g) - first + 1
+    const [start, end] = [box[1 - way], box[3 - way]]
+    const runs = parts && runsIn(parts, rule, way, first * g + off, g, n)
+    const put = (at: number, a: number, b: number) => {
+      if (a >= b) return
+      p.moveTo(way ? a : at, way ? at : a)
+      p.lineTo(way ? b : at, way ? at : b)
     }
-  } else if (h.mark === 'squares') {
-    for (let i = Math.floor(l / g); i * g <= r; i++) {
-      p.moveTo(i * g, t)
-      p.lineTo(i * g, b)
-    }
-    for (let j = Math.floor(t / g); j * g <= b; j++) {
-      p.moveTo(l, j * g)
-      p.lineTo(r, j * g)
-    }
-  } else {
-    const arm = h.arm ?? 0
-    const upright = new Path2D()
-    if (h.mark === 'plus') out.push(upright)
-    const shows = squaresIn(s, h, box, arm + h.width, rule)
-    for (let i = Math.floor(l / g); i * g <= r; i++)
-      for (let j = Math.floor(t / g); j * g <= b; j++) {
-        if (shows && !shows(i, j)) continue
-        const [x, y] = [(i + 0.5) * g, (j + 0.5) * g]
-        p.moveTo(x - arm, y)
-        p.lineTo(x + arm, y)
-        upright.moveTo(x, y - arm)
-        upright.lineTo(x, y + arm)
+    for (let k = 0; k < n; k++) {
+      const at = (first + k) * g + off
+      const run = runs ? runs[k] : [start, end]
+      for (let i = 0; i + 1 < run.length; i += 2) {
+        const [a, b] = [Math.max(start, run[i]), Math.min(end, run[i + 1])]
+        if (arm === undefined) put(at, a, b)
+        else for (let j = Math.floor((a - arm) / g - 0.5); (j + 0.5) * g - arm < b; j++) put(at, Math.max(a, (j + 0.5) * g - arm), Math.min(b, (j + 0.5) * g + arm))
       }
+    }
   }
-  hatches.set(s, { h, key, paths: out })
-  return out
+  const p = new Path2D()
+  const paths = [p]
+  // A pattern's line lies on the edge of its square, which cuts half of it off.
+  if (!h.mark || h.mark === 'lines') draw(p, 0, h.width / 4)
+  else if (h.mark === 'squares') {
+    draw(p, 0, 0)
+    draw(p, 1, 0)
+  } else {
+    draw(p, 1, g / 2, h.arm ?? 0)
+    if (h.mark === 'plus') {
+      paths.push(new Path2D())
+      draw(paths[1], 0, g / 2, h.arm ?? 0)
+    }
+  }
+  const lines = { h, key, paths, ended: !!parts }
+  hatches.set(s, lines)
+  return lines
 }
