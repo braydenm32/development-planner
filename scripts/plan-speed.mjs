@@ -35,6 +35,22 @@ const playwright = await import(process.env.PLAYWRIGHT ?? 'playwright')
 const browser = await (playwright[engine] ?? playwright.default[engine]).launch()
 const page = await browser.newPage({ viewport: { width: 1728, height: 1000 }, deviceScaleFactor: 2 })
 if (canvas) await page.addInitScript(way => localStorage.setItem('plan-canvas', way), canvas)
+// What the page hears while something is dragged: a browser that takes a press for the start of its own
+// drag (of selected words, a picture) says so, and then stops telling of the pointer.
+await page.addInitScript(() => {
+  const forget = () => (window.planHeard = {})
+  forget()
+  addEventListener('pointerdown', e => {
+    forget()
+    window.planHeard.words = String(getSelection() ?? '').length
+    window.planHeard.pressed = `${e.target.nodeName}.${e.target.getAttribute?.('class') ?? ''}`
+  }, true)
+  for (const t of ['pointermove', 'pointercancel', 'selectstart', 'dragstart', 'dragend', 'pointerup'])
+    addEventListener(t, e => {
+      window.planHeard[t] = (window.planHeard[t] ?? 0) + 1
+      if (t === 'dragstart') window.planHeard.picked = `${e.target.nodeName} ${e.target.className?.baseVal ?? e.target.className ?? (e.target.data ?? '').slice(0, 20)}, ${[...(e.dataTransfer?.types ?? [])].join(' ')}`
+    }, true)
+})
 await page.goto(base)
 await page.getByText('Open an example').first().click()
 await page.waitForTimeout(3000)
@@ -287,7 +303,7 @@ if (only !== '--layers') {
     await watched('… let go', [() => mouse.up()])
     const steps = (await page.evaluate("import('/src/plan/store.ts').then(m => m.usePlan.getState().past.length)")) - was
     if (steps !== 1) {
-      console.log(`  (${what}: ${steps} steps on the history)`)
+      console.log(`  (${what}: ${steps} steps on the history; heard ${await page.evaluate(() => JSON.stringify(window.planHeard))})`)
       stuck.push(what)
     }
     await watched('Undo it', [() => keyboard.press('ControlOrMeta+z')])

@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: plan-speed-${{ github.ref }}
+  group: plan-speed-${{ github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -27,7 +27,7 @@ jobs:
       matrix:
         os: [macos-latest, macos-15-intel]
         # Before (5b3035e) and after, while the drags and the trackpad are being put right.
-        leg: [drags, compare]
+        leg: [cause, compare]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
@@ -46,29 +46,24 @@ jobs:
           git fetch --depth 1 origin 5b3035e6a3c8ef168fa1d652eb1b676ce0b1e483
           git worktree add ../before FETCH_HEAD
           ln -s "$PWD/node_modules" ../before/node_modules
-      - name: Drags
-        if: matrix.leg == 'drags'
+      - name: Why the drags stopped
+        if: matrix.leg == 'cause'
         run: |
           here=$PWD
-          vite() { cd "$1"; shift; node node_modules/vite/bin/vite.js "$@" --host 127.0.0.1 --port 5400 --strictPort & pid=$!; cd "$here"; sleep 8; }
-          drags() { node scripts/plan-drags.mjs http://127.0.0.1:5400/ webkit --shots shots "$@" || true; }
-          vite ../before --mode production; drags --name "Before, dev server" --svg; kill $pid; sleep 2
-          (cd ../before && node node_modules/vite/bin/vite.js build > /dev/null)
-          vite ../before preview; drags --name "Before, built" --svg; kill $pid; sleep 2
-          vite . --mode production; drags --name "After, dev server" --svg; kill $pid; sleep 2
-          node node_modules/vite/bin/vite.js build > /dev/null
-          vite . preview; drags --name "After, built" --svg; drags --name "After, built, on a canvas" --canvas; kill $pid
-      - name: Where an edit's time goes
-        if: matrix.leg == 'drags'
-        run: |
-          node node_modules/vite/bin/vite.js --mode production --host 127.0.0.1 --port 5401 --strictPort & sleep 8
-          for way in off on; do node scripts/edit-time.mjs http://127.0.0.1:5401/ webkit $way || true; done
-          node scripts/tint-time.mjs http://127.0.0.1:5401/ webkit || true
+          mkdir -p shots
+          vite() { cd "$1"; node node_modules/vite/bin/vite.js --mode production --host 127.0.0.1 --port 5400 --strictPort & pid=$!; cd "$here"; sleep 8; }
+          # As the build writes it.
+          sed -i '' 's/^  user-select: none;/  -webkit-user-select: none; user-select: none;/' ../before/src/App.css
+          vite ../before; echo "== Before"; node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --moves --canvas --json shots/before.json || true; kill $pid; sleep 2
+          mkdir -p ../before/src/pointer; cp src/pointer/pageDrag.ts ../before/src/pointer/
+          echo "import './pointer/pageDrag'" >> ../before/src/main.tsx
+          vite ../before; echo "== Before, with only pageDrag.ts put in"; node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --moves --canvas --json shots/before-with.json || true
       - name: The canvas off and on
         if: matrix.leg == 'compare'
         run: |
           mkdir -p shots
           node node_modules/vite/bin/vite.js --mode production --host 127.0.0.1 --port 5400 --strictPort & sleep 8
+          node scripts/tint-time.mjs http://127.0.0.1:5400/ webkit || true
           node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --layers --svg
           node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --layers --canvas
           node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --compare --json shots/compare.json
