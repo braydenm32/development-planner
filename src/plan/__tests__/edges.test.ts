@@ -8,7 +8,10 @@ import { readSite } from '../../safety/files'
 import { sketchSurvey } from '../../start/sketch'
 import { starterById } from '../../starters/houses'
 import { placeStarter } from '../../starters/place'
-import { applyEdges, edgeOf, withEdge } from '../edges'
+import { applyEdges, edgeOf, keepEdges, withEdge } from '../edges'
+import { addLevelBelow, setLevelRL } from '../ops'
+import { padId } from '../platforms'
+import { usePlan } from '../store'
 import { addEdgeWalls, houseEdgeWalls } from './edgeWallsFixture'
 import { earthAgainstHouse } from '../../grading/things'
 import { migrateVerticalSlopes, emptyPlan, earthworksOf, floorRL, normalizePlan, toSite, type Plan } from '../model'
@@ -124,5 +127,44 @@ describe('older plans', () => {
       expect(normalizePlan(now)).toEqual(now)
     }
     expect(migrateVerticalSlopes(earthworksOf(plan))).toEqual(earthworksOf(plan))
+  })
+})
+
+describe('an edge choice belongs to its level', () => {
+  it('stays with the pad when a level is added below, and nothing in the cut and fill changes', () => {
+    const { plan, site } = studio()
+    const walled = withEdge(plan, 'pad', 'walls')
+    const ground = walled.levels[0].id
+    const was = earthOf(walled, site)
+    usePlan.getState().load({ ...walled, earthworks: { ...earthworksOf(walled), edgesAsked: ['pad'] } })
+    usePlan.getState().commit(p => addLevelBelow(p).plan)
+    const after = usePlan.getState().plan!
+    const low = after.levels.find(l => l.id !== ground)!.id
+    expect(padId(after, ground)).toBe(`pad:${ground}`)
+    expect(edgeOf(after, padId(after, ground))).toBe('walls')
+    expect(edgeOf(after, padId(after, low))).toBe('slope')
+    expect(earthworksOf(after).edgesAsked).toEqual([`pad:${ground}`])
+    const now = earthOf(after, site)
+    expect(now.result.cut).toBeCloseTo(was.result.cut, 6)
+    expect(now.result.fill).toBeCloseTo(was.result.fill, 6)
+    expect(impliedWalls(site.survey, now).map(w => w.height)).toEqual(impliedWalls(site.survey, was).map(w => w.height))
+    // Undo puts it all back, and deleting the new level gives the pad its plain name again.
+    const back = keepEdges(after, { ...after, levels: after.levels.filter(l => l.id !== low) })
+    expect(back.earthworks?.edges).toEqual({ pad: 'walls' })
+    expect(back.earthworks?.edgesAsked).toEqual(['pad'])
+  })
+
+  it('moves both pads’ choices when a floor’s RL changes which is lowest, and leaves a change of its own alone', () => {
+    const { plan } = studio()
+    const two = addLevelBelow(plan)
+    const upper = plan.levels[0].id
+    const set = withEdge(withEdge(two.plan, 'pad', 'walls'), `pad:${upper}`, 'auto')
+    const moved = keepEdges(set, setLevelRL(set, two.id, floorRL(set, upper) + 3))
+    expect(moved.earthworks?.edges).toEqual({ pad: 'auto', [`pad:${two.id}`]: 'walls' })
+    const own = { ...setLevelRL(set, two.id, floorRL(set, upper) + 3), earthworks: { ...earthworksOf(set), edges: { pad: 'walls' as const } } }
+    expect(keepEdges(set, own)).toBe(own)
+    // A new house in place of the old one keeps the choice for its pad, as it did.
+    const other = { ...set, levels: [{ ...set.levels[0], id: 'level_new' }] }
+    expect(keepEdges(set, other)).toBe(other)
   })
 })
