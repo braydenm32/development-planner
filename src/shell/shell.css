@@ -2338,6 +2338,13 @@ button.ov-verdict:hover {
   }
 }
 
+/* Its list of every tab scrolls where the screen is short (a phone on its side). */
+.app-shell.phone .cue-menu {
+  max-height: calc(100dvh - var(--top-h) - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .app-shell.phone .tab-name {
   overflow: hidden;
   text-overflow: ellipsis;
