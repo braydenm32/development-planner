@@ -46,6 +46,7 @@ import { useSiteWarnings } from '../site/sync'
 import { runAction } from './actions'
 import { CanvasControls, Inspector, ToolCard, ToolRail } from './CanvasChrome'
 import { FirstHouseGuide } from '../firsthouse/FirstHouseGuide'
+import { useFirstHouse } from '../firsthouse/store'
 import { hasToolCard } from './toolCard'
 import { BrushCard } from '../grading/BrushCard'
 import { useTipDismiss } from './tips'
@@ -605,15 +606,17 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const Aside = TAB_ASIDES[tabKey]
   const wideWindow = useWideForAside()
   const aside = !!Aside && !phone && showPanel && wideWindow && !!loaded && canvasKind !== 'print' && !steps
+  // The first-house guide's card is one of a phone's sheets: opening and closing it moves what sits above.
+  const guiding = useFirstHouse(s => s.open) && phone && !!loaded && !presenting
   // A phone's open sheet covers the foot of the canvas: measured, so what's drawn can keep clear of it.
   const [mainEl, setMainEl] = useState<HTMLElement | null>(null)
-  const sheetH = useSheetHeight(mainEl, phone && !sideways && !report, `${tabKey}|${showPanel}|${!!toolCard}|${inspector}|${selPeek}|${tall}|${selection?.type}`).sheet
+  const sheetH = useSheetHeight(mainEl, phone && !sideways && !report, `${tabKey}|${showPanel}|${!!toolCard}|${inspector}|${selPeek}|${tall}|${selection?.type}|${guiding}`).sheet
   const panel = useSheetHeight(mainEl, phone && !sideways && !report && showPanel, `${tabKey}|${tall}`, PANEL_SELECTOR)
   const panelClear = fitClearOf(panel.sheet, panel.canvas)
   useBackCloses(phone && !report && showPanel && tall, () => useSheetSize.setState({ tall: false }))
   const insets: Insets = useMemo(() => {
     // Turned sideways, a phone's panel and selection dock at the right (phone.css): the plan fits beside them.
-    const side = phone && sideways && !report && (showPanel || toolCard || inspector) ? Math.min(360, (typeof window === 'undefined' ? 800 : window.innerWidth) * 0.46) : 0
+    const side = phone && sideways && !report && (showPanel || toolCard || inspector || guiding) ? Math.min(360, (typeof window === 'undefined' ? 800 : window.innerWidth) * 0.46) : 0
     // Presenting, nothing but the camera spots covers the view.
     if (presenting) return { l: 0, r: 0, t: phone ? 62 : 64, b: 16 }
     if (phone) return { l: rail ? RAIL_CLEAR.phone - 4 : 0, r: (presenting ? 0 : 60) + side, t: 62, b: Math.max((peek ? (peekH || (slim ? 52 : 190)) + 12 : 16) + sunClear, canvasKind === 'print' ? sheetH + 8 : panelClear) }
@@ -621,7 +624,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
     const col = showPanel || toolCard ? (report ? COSTS_W : wide ? WIDE_W : PANEL_W) + 14 : 0
     const right = inspector ? (wideInspector ? WIDE_W : INSPECTOR_W) + 30 : aside ? COSTS_ASIDE_W + 30 : 16
     return { l: (rail ? RAIL_CLEAR.desk : 14) + col, r: right + (steps ? STEPS_W + 14 : 0), t: 56, b: Math.max(56, sunClear) }
-  }, [phone, presenting, rail, showPanel, toolCard, inspector, wide, wideInspector, peek, slim, peekH, report, aside, sunClear, steps, sideways, sheetH, panelClear, canvasKind, docked, dockInsp])
+  }, [phone, presenting, rail, showPanel, toolCard, inspector, guiding, wide, wideInspector, peek, slim, peekH, report, aside, sunClear, steps, sideways, sheetH, panelClear, canvasKind, docked, dockInsp])
   const touch = useMemo(() => ({ phone, viewOnly: (phone && !editing) || report || reads, projectKey }), [phone, editing, projectKey, report, reads])
   // One value while what's in it stays the same: a new object on each redraw of the frame (the search,
   // a toast) would draw the whole plan again, which reads it.
@@ -758,7 +761,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
       <main
         ref={setMainEl}
         // Docked, nothing floats over the canvas, so the classes that make room for what does are left off.
-        className={`shell-main viewport canvas-${canvasKind}${docked ? ` docked${dockInsp ? ' dock-insp' : inspector ? ' has-inspector' : ''}` : `${rail ? ' has-rail' : ''}${showPanel || toolCard ? ' has-col' : ''}${inspector ? (selPeek ? ' has-sel-peek' : ' has-inspector') : ''}${steps ? ' has-steps' : ''}`}${hasPanel && !showPanel && !toolCard ? ' has-pill' : ''}${peek ? (slim ? ' has-peek slim' : ' has-peek') : ''}${report ? ' report' : ''}`}
+        className={`shell-main viewport canvas-${canvasKind}${docked ? ` docked${dockInsp ? ' dock-insp' : inspector ? ' has-inspector' : ''}` : `${rail ? ' has-rail' : ''}${showPanel || toolCard || guiding ? ' has-col' : ''}${inspector ? (selPeek ? ' has-sel-peek' : ' has-inspector') : ''}${steps ? ' has-steps' : ''}`}${hasPanel && !showPanel && !toolCard ? ' has-pill' : ''}${peek ? (slim ? ' has-peek slim' : ' has-peek') : ''}${report ? ' report' : ''}`}
         style={{
           ['--free-left' as string]: `${insets.l}px`,
           ...(phone ? {} : { ['--free-right' as string]: `${insets.r}px` }),
@@ -805,7 +808,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
           <div className={`float-col${wide ? ' wide' : ''}${report ? ' report' : ''}${tall ? ' tall' : ''}${dockCol ? ' docked-col' : ''}`}>
             {/* The tab's panel is the subject: a tool's card above it stays one line, its options a tap away, rather than push the panel down. */}
             {loaded && !presenting && <FirstHouseGuide />}
-            {toolCard && <ToolCard compact={showPanel} />}
+            {toolCard && <ToolCard compact={showPanel || guiding} />}
             {/* The grading brush's card, while it's in hand (src/grading/BrushCard.tsx). */}
             {rail && <BrushCard />}
             {hasPanel &&
