@@ -5,6 +5,8 @@
 // to work it out (as it always did).
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { onPlan, spotAsk } from '../../bestspot/finalists'
+import { presentSpot, scoreSpot, spotSetup, type SpotScore } from '../../bestspot/score'
 import { measure } from '../../checks/measure'
 import { forgetCovers, zoneCover } from '../../checks/trees'
 import type { CheckTree } from '../../checks/types'
@@ -118,6 +120,15 @@ describe('trials and previews on the earthworks worker', () => {
     const here = balancePreview(plan, survey, terrain, earth, failsCounter(fails, survey, terrain))
     expect(here).not.toBeNull()
     expect(got).toEqual({ to: here!.to, before: here!.before, after: here!.after })
+  })
+
+  it('works out where the house is and a best spot on the whole plan, the same as the page', async () => {
+    const setup = spotSetup({ plan, survey, natural: terrain.grid, terrain, trees })!
+    const there = scoreSpot(setup, [13.7, 15.2], 0) as SpotScore
+    for (const [spot, here] of [[presentSpot(setup), true], [there, false]] as const) {
+      const ask1 = spotAsk(setup, spot, here)!
+      expect(await ask({ kind: 'spot', ask: ask1 })).toEqual(onPlan(ask1, survey, terrain))
+    }
   })
 
   it('works out each option for Compare, the same as the page', async () => {

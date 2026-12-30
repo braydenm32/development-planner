@@ -20,7 +20,7 @@ vi.mock('../search', async importOriginal => ({
   ...(await importOriginal<typeof import('../search')>()),
   findBestSpots: async (setup: SpotSetup): Promise<SearchResult> => {
     seen.push(setup)
-    return { top: [], heat: { step: 1, cells: [], min: 0, max: 0 }, tried: 0, fitted: 0, turns: 0, stopped: false }
+    return { top: [], here: null, heat: { step: 1, cells: [], min: 0, max: 0 }, tried: 0, fitted: 0, turns: 0, stopped: false }
   },
 }))
 

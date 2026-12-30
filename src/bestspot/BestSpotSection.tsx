@@ -12,6 +12,7 @@ import { useMapNorth } from '../sun/mapNorth'
 import { clockwiseOf } from '../components/placeActions'
 import { cancelSearch, freshResult, moveToSpot, saveSpots, setHeat, setPreview, spotName, startSearch, useBestSpot } from './store'
 import type { SpotScore } from './score'
+import { HereRow } from './HereRow'
 
 /** Where a spot is, against the middle of the block, in words. */
 function whereWords(spot: SpotScore, centre: [number, number]): string {
@@ -90,6 +91,7 @@ export function BestSpot({ plan, survey, terrain, hasHouse }: { plan: Plan; surv
                 ? `${result.fitted} of ${result.tried} spots and turns fit${result.stopped ? ' (it ran out of time, so these are the best of those tried)' : ''}. Scores are out of 100.`
                 : `The house doesn’t fit anywhere on the block clear of the setbacks (${result.tried} spots and turns tried).`}
             </p>
+            {result.here && <HereRow here={{ spot: result.here }} spots={result.top.map((spot, i) => ({ spot, name: spotName(i) }))} now={plan.placement} />}
             <ol className="best-spot-list">
               {result.top.map((s, i) => (
                 <li key={i} className={st.preview === i ? 'on' : undefined}>
@@ -137,7 +139,7 @@ export function BestSpot({ plan, survey, terrain, hasHouse }: { plan: Plan; surv
               </div>
             )}
             <p className="muted small explain">
-              The cut and fill here are worked out on a coarser grid than Design › Ground › Cut and fill shows, so its numbers can differ a little. Saving leaves the design open now as it is: each saved version has the house at its spot, to open and compare in Design › Versions.
+              The cut and fill and the checks are for your whole plan with the house there, its driveway and drawn retaining walls included. The heat map is quicker and counts the house only. Saving leaves the design open now as it is: each saved version has the house at its spot, to open and compare in Design › Versions.
             </p>
           </>
         )}

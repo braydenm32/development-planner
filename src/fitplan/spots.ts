@@ -8,9 +8,11 @@ import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { spotPlan, spotSetup, type SpotScore } from '../bestspot/score'
 import { distinct, findBestSpots, type SearchOptions } from '../bestspot/search'
+import type { PlanningFacts } from '../map/planning'
 import type { Plan } from '../plan/model'
 import { moveHouse, type HouseMove, type SiteFrame } from '../plan/moveHouse'
 import { locationOf } from '../sun/location'
+import { mapNorthNow } from '../sun/mapNorth'
 import { flipHouse } from './house'
 
 export interface FitSpot {
@@ -21,6 +23,8 @@ export interface FitSpot {
 
 export interface FitSearch {
   top: FitSpot[]
+  /** Where the house is now, scored the same way. */
+  here: FitSpot | null
   tried: number
   fitted: number
   stopped: boolean
@@ -32,6 +36,7 @@ export interface FitSearchInput {
   terrain: Terrain
   trees?: CheckTree[]
   dem?: boolean
+  planning?: PlanningFacts | null
 }
 
 /** The best `n` of both, best first, none the same spot (and the same way round) as one before it. */
@@ -45,7 +50,7 @@ export function bestOfBoth(spots: FitSpot[], n: number): FitSpot[] {
 }
 
 /** Search the block for the house as drawn and mirrored. Resolves null when cancelled or there's no house. */
-export async function findFitSpots({ plan, survey, terrain, trees = [], dem = false }: FitSearchInput, o: SearchOptions = {}): Promise<FitSearch | null> {
+export async function findFitSpots({ plan, survey, terrain, trees = [], dem = false, planning = null }: FitSearchInput, o: SearchOptions = {}): Promise<FitSearch | null> {
   const flipped = flipHouse(plan)
   const ways = [
     { plan, flipped: false },
@@ -55,19 +60,21 @@ export async function findFitSpots({ plan, survey, terrain, trees = [], dem = fa
   let tried = 0
   let fitted = 0
   let stopped = false
+  let here: FitSpot | null = null
   // True north as the sun takes it: from the map fit while the block is placed.
   const north = locationOf(plan).trueNorth ?? 0
   for (const [i, w] of ways.entries()) {
-    const setup = spotSetup({ plan: w.plan, survey, natural: terrain.grid, terrain, trees, dem, north })
+    const setup = spotSetup({ plan: w.plan, survey, natural: terrain.grid, terrain, trees, dem, north, planning, mapNorth: mapNorthNow() })
     if (!setup) return null
-    const r = await findBestSpots(setup, { ...o, onProgress: p => o.onProgress?.((i + p) / ways.length), timeLimit: o.timeLimit ?? 8000 })
+    const r = await findBestSpots(setup, { ...o, skipHere: w.flipped, onProgress: p => o.onProgress?.((i + p) / ways.length), timeLimit: o.timeLimit ?? 8000 })
     if (!r) return null
     all.push(...r.top.map(spot => ({ spot, flipped: w.flipped })))
+    if (r.here) here = { spot: r.here, flipped: w.flipped }
     tried += r.tried
     fitted += r.fitted
     stopped = stopped || r.stopped
   }
-  return { top: bestOfBoth(all, 3), tried, fitted, stopped }
+  return { top: bestOfBoth(all, 3), here, tried, fitted, stopped }
 }
 
 /**

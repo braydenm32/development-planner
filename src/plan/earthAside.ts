@@ -3,13 +3,15 @@
 // open. The height a suggested wall will have once added (src/grading/addHeights.ts), the edge
 // choices side by side and a painted area's new level (src/grading/ChangePreview.tsx), Balance's
 // before and after (src/grading/BalanceBlock.tsx) and each option's numbers for Compare
-// (src/options/OptionsTab.tsx). The worker runs the page's own helpers on the same plans, ground
+// (src/options/OptionsTab.tsx), and Best spot's finalists (src/bestspot/finalists.ts). The worker runs the page's own helpers on the same plans, ground
 // and settings, so each answer is the one the page would have worked out; where there is no
 // worker, the page works it out itself as it always did (src/plan/earthAway.ts, workAside).
 //
 // Plans don't come back: a column or a preview says which plan it is for, and the page makes that
 // plan itself from the one it asked about.
 
+import { onPlan, type SpotAsk } from '../bestspot/finalists'
+import type { SpotScore } from '../bestspot/score'
 import type { CheckTree } from '../checks/types'
 import type { CostsData } from '../costs/model'
 import type { SiteWorks } from '../costs/estimate'
@@ -38,6 +40,8 @@ export type AsideAsk =
   | { kind: 'change'; plan: Plan; next: Plan; costs: CostsData; fails: FailsContext }
   /** What Balance would do. */
   | { kind: 'balance'; plan: Plan; fails: FailsContext }
+  /** One of Best spot's finalists, or where the house is now, on the whole plan. */
+  | { kind: 'spot'; ask: SpotAsk }
   /** Each option's numbers for Compare; `open` is the one open now (its earthworks are the plan's own), or -1. */
   | {
       kind: 'options'
@@ -64,6 +68,7 @@ export interface AsideAnswers {
   change: [ChangeFacts, ChangeFacts]
   /** 'none' when moving the floor can't balance cut and fill. */
   balance: { to: number; before: BalanceFacts; after: BalanceFacts } | 'none'
+  spot: SpotScore
   options: OptionNumbers[]
 }
 
@@ -126,6 +131,12 @@ export async function answerAside(ask: AsideAsk, site: AsideSite, go: () => Prom
       const moved = balancedPlan(ask.plan, to)
       const after = balanceFacts(moved, survey, terrain, earthFrom(terrain.grid, survey.boundary, earthInputs(moved, survey)), fails)
       return { to, before, after }
+    }
+    case 'spot': {
+      if (!(await go())) return undefined
+      // The sun is worked out with the map's north the page has.
+      setMapNorth(ask.ask.mapNorth)
+      return onPlan(ask.ask, survey, terrain, site.earthOf)
     }
     case 'options': {
       const out: OptionNumbers[] = []
