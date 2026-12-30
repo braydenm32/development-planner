@@ -15,7 +15,8 @@ import { useLayoutEffect, useRef, type RefObject } from 'react'
 
 /** The labels, highest priority first, by the selector that finds them. */
 export const LABEL_PRIORITY = [
-  '.room-label .room-name',
+  // With the stormwater concept's words, while Review › Stormwater is open: they are what that panel shows.
+  '.room-label .room-name, .drainage-label.level, .drainage-fall text',
   '.room-label .room-area',
   '.area-label',
   'text.stair-label',
