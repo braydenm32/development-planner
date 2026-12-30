@@ -98,8 +98,11 @@ export interface Survey {
   levels: SurveyPoint[]
   reference: SurveyPoint[]
   warnings: string[]
-  /** The file had no contours, so they were drawn from its spot levels (src/lib/madeContours.ts). */
-  madeContours?: boolean
+  /**
+   * The file had no contours, so they were worked out from its spot levels (src/lib/madeContours.ts):
+   * the step (m) between them, and between the labelled ones. Missing when the contours are the file's own.
+   */
+  madeContours?: { minor: number; major: number }
 }
 
 function isClosedRing(pts: Vec3[], closedFlag: boolean): boolean {
