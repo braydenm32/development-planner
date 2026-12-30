@@ -8,6 +8,8 @@ import { analyzeLayers, buildSurvey, guessRoles } from '../../lib/survey'
 import { ensureProjects, projectsNow } from '../../projects/session'
 import { readFile, readSite } from '../files'
 import { openFile } from '../flows'
+import { readBackLine } from '../readBack'
+import { surveyReview } from '../review'
 import { useSafety, type UnitsAsk } from '../store'
 import { unitsDoubt } from '../units'
 import { UnitsSheet } from '../UnitsSheet'
@@ -91,6 +93,17 @@ describe('a survey file that stops part way (site-18)', () => {
     // A blank line after the marker is still a whole file.
     expect(survey(`${planeSurvey()}\n\n`).warnings).not.toContain(CUT_SHORT)
     expect(() => parseDxf('0\nSECTION\n2\nHEADER\n9')).toThrow(/^This file stops part way/)
+  })
+
+  it('is said in the line after it opens, and before it replaces a survey', () => {
+    const savedAs = (dxfText: string) => ({ fileName: 'a.dxf', dxfText, roles: guessRoles(analyzeLayers(parseDxf(dxfText))) })
+    const whole = savedAs(planeSurvey())
+    const cut = savedAs(planeSurvey().replace(/\n0\nEOF$/, ''))
+    expect(readBackLine(readSite(cut))).toMatch(/^Survey loaded, but the file stops part way · /)
+    expect(readBackLine(readSite(whole))).not.toContain('stops part way')
+    const review = (next: typeof whole) => surveyReview({ old: whole, next, plan: null, from: readSite(whole), to: readSite(next), kept: null, moved: null })
+    expect(review(cut).warning).toBe(CUT_SHORT)
+    expect(review(whole).warning).toBeNull()
   })
 })
 
