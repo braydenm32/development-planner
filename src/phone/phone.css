@@ -1475,9 +1475,25 @@ body:has(.app-shell.phone) {
   max-height: min(80vh, calc(100% - var(--keyboard-inset, 0px) - 8px));
 }
 
-/* Checks leads with its verdict on a phone: the line under the title would push it off the sheet (PH-33). */
+/* Checks leads with its verdict on a tablet too: the line under the title would push it off the sheet
+   (PH-33). A phone leaves the line out of every panel's heading (AppShell's `small`). */
 .app-shell.phone .tab-panel[aria-label='Checks'] > header p {
   display: none;
+}
+
+/* The heading's buttons sit together at the right, on one line, whatever the title's length. */
+.app-shell.phone .tab-panel > header {
+  align-items: center;
+  gap: 4px;
+}
+
+.app-shell.phone .tab-panel > header > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-shell.phone .panel-line {
+  margin: 0 0 12px;
 }
 
 /* With a sheet open (a tool's card, a tab's panel, the selection) the tool rail stops above it
