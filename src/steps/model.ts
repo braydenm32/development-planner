@@ -17,13 +17,14 @@ import type { ImpliedTotals } from '../grading/implied'
 import { pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import type { AreaId, CanvasView } from '../nav/menu'
 import type { Question } from '../flow/questions'
+import type { HintId } from '../guide/hints'
 import { planarFaces } from '../plan/geometry'
 import { floorRL, houseWalls, levelById, sortedLevels, type Plan, type Wall } from '../plan/model'
 import { levelFloorAnswer } from '../plan/floorTypes'
 import { growRing, levelOutlines } from '../plan/roof'
 import { ceilingRL, coveredRoofs, levelsSharingCeiling, roofEavesRL, roofLineKey } from '../plan/roofline'
 import { stairLandingIssues } from '../plan/stairLanding'
-import { stairMeetsNoFloor } from '../plan/stairs'
+import { stairMeetsNoFloor, stairMissing } from '../plan/stairs'
 import { storeyWarnings } from '../plan/storeys'
 import type { Selection, Tool } from '../plan/store'
 import { estimatePhrase } from '../costs/format'
@@ -65,6 +66,8 @@ export interface StepItem {
   detail?: string
   tone: ItemTone
   go: Go
+  /** Only a suggestion: the tip its Hide button puts away, on the plan as well. */
+  hide?: HintId
 }
 
 export type StepStatus = 'done' | 'todo' | 'empty'
@@ -122,6 +125,8 @@ export interface StepsInput {
   /** Review › BASIX's list: how many items are ticked ready, of all. */
   basix?: { done: number; of: number } | null
   questions: Question[]
+  /** The tip to add a stair has been hidden. */
+  stairHidden?: boolean
 }
 
 const STEP_TITLES: Record<StepId, string> = {
@@ -276,6 +281,17 @@ function levelsStep(i: StepsInput): Omit<Step, 'n' | 'status'> & { started: bool
       if (w.id.startsWith('floor-in:') || w.id.startsWith('thin-under:')) continue
       items.push({ id: `storey:${l.id}:${w.id}`, text: `Check ${l.name}’s heights`, detail: w.text, tone: 'todo', go: place('design', 'floors', { view: 'plan', level: l.id }) })
     }
+  // Two storeys and no way between them: a suggestion, since one may be reached from outside (a granny flat).
+  const missing = i.stairHidden ? null : stairMissing(plan)
+  if (missing)
+    items.push({
+      id: 'stair-missing',
+      text: `Add a stair to ${missing.to.name}`,
+      detail: `No stair joins it to ${missing.from.name} yet.`,
+      tone: 'todo',
+      go: place('design', 'plan', { view: 'plan', level: missing.from.id, tool: 'stair' }),
+      hide: 'stair',
+    })
   for (const s of plan.stairs) {
     if (!stairMeetsNoFloor(plan, s)) continue
     const l = levelById(plan, s.level)

@@ -8,7 +8,7 @@ import { tabRoute } from '../nav/route'
 import { usePlan } from '../plan/store'
 import { roofTheHouse } from '../plan/roofHouse'
 import { askBalance } from '../grading/balanceAsk'
-import { pickTool, selectOnPlan } from '../shell/useSite'
+import { pickTool, selectRoofMade } from '../shell/useSite'
 import { useProjects } from '../projects/session'
 import { blankPlan, GUIDE_NEXT, GUIDE_STEPS, onPhone, stepDone, stepSays, type GuideStep } from './steps'
 import { usePhone } from '../phone/device'
@@ -61,7 +61,7 @@ function StepAction({ step }: { step: GuideStep }) {
           const st = usePlan.getState()
           st.commit(p => roofTheHouse(p, st.roofDefaults))
           const first = usePlan.getState().plan?.roofs[0]
-          if (first) selectOnPlan(first.level, { type: 'roof', id: first.id })
+          if (first) selectRoofMade(first)
         }}
       >
         Roof the whole house

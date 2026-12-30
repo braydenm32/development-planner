@@ -5,7 +5,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { FurnitureOnPlan, WallsDoorsBody } from '../../a11y/PlanLists'
+import { fakePage, fakePages } from '../../__tests__/fakePage'
 import { doorWindowSchedule } from '../../export/schedule'
+import { usePlan } from '../store'
 import { DOOR_DEFAULT, wallLength } from '../model'
 import { addFurniture } from '../ops'
 import { newFurniture } from '../furniture'
@@ -77,6 +79,35 @@ describe('the lists', () => {
     expect(html).toMatch(/<button type="button" class="secondary">Add queen bed to Garage<\/button>/)
     expect(html).toContain('<h3>Furniture on this level (0)</h3>')
     expect(html).toContain('No furniture on this level yet.')
+  })
+})
+
+describe('pieces that go in the yard (roofs-interior-24)', () => {
+  fakePages()
+  const withKind = (kind: string) => {
+    const st = usePlan.getState()
+    st.setFurnitureDefaults({ ...st.furnitureDefaults, kind })
+    const page = fakePage()
+    page.render(<FurnitureOnPlan plan={garageFloor()} />)
+    return page
+  }
+  const lists = (page: ReturnType<typeof fakePage>) => page.box.all().filter(n => n.nodeName === 'SELECT').length
+  it.each(['pool', 'tank', 'tank-slimline', 'pergola', 'alfresco'])('offers no room for a %s, and says to click in the yard', kind => {
+    const page = withKind(kind)
+    expect(page.box.textContent).toContain('Click where it goes in the yard.')
+    expect(lists(page)).toBe(0)
+  })
+  it.each(['car', 'bbq', 'desk'])('still offers rooms for a %s', kind => {
+    expect(lists(withKind(kind))).toBe(1)
+  })
+  it('says when a piece has no clear space in the room', () => {
+    const plan = garageFloor()
+    // A 7 m pool stands in for anything too big.
+    expect(addFurnitureIn(plan, 'r4', 'pool')).toMatchObject({ tight: true })
+    expect(addFurnitureIn(plan, 'r4', 'bed-single')).not.toHaveProperty('tight')
+    // A car stands behind its garage door: that isn't in the way.
+    const garage = { ...plan, openings: plan.openings.map(o => (o.id === 'garage_door' ? { ...o, kind: 'garage' as const } : o)) }
+    expect(addFurnitureIn(garage, 'r1', 'car')).not.toHaveProperty('tight')
   })
 })
 

@@ -1,12 +1,14 @@
 // What the plan's edit keys do (arrows, Delete, Ctrl/Cmd+A, C, X, V and D) and the level delete,
 // with the toast that says what happened. The keys call these; so can anything else.
 
-import { askReview, dismissToast, showToast } from '../safety/store'
+import { askReview, dismissToast, showToast, useSafety } from '../safety/store'
+import { landById, landName } from '../landscape/model'
 import type { Vec2 } from '../lib/geom'
 import { allOnLevel, clipCount, copySelection, deleteSelections, pasteClip, selectedList, selectionName, translateSelection, type Clip } from './editing'
 import { deleteLevel } from './ops'
-import { areaGoesWith, floorRL, type Plan } from './model'
-import { usePlan } from './store'
+import { areaGoesWith, floorRL, isRetaining, type Plan } from './model'
+import { notesOf } from './notes'
+import { usePlan, type Selection } from './store'
 import { levelLeftAbove } from './storeys'
 import { useSketch } from '../sketch/store'
 import { rlText } from '../shell/format'
@@ -38,11 +40,36 @@ export function undoToastFor(text: string, restore?: () => void) {
   })
 }
 
+/** Say it, unless it is what's showing already: a held key would otherwise start the same message over and over. */
+const sayOnce = (text: string) => {
+  if (useSafety.getState().toast?.text !== text) showToast({ text })
+}
+
+/**
+ * Paths, outdoor steps, garden beds and fences are moved by dragging, and can't be copied. True when
+ * they are all that is picked, once that's been said: an arrow key or Ctrl+C would do nothing (draw-25).
+ */
+function onlyDragged(plan: Plan, sels: Selection[]): boolean {
+  if (!sels.length || sels.some(s => s.type !== 'land')) return false
+  const piece = sels.length === 1 ? landById(plan, sels[0].id) : undefined
+  const [name, it, They] = !piece ? ['these one at a time', 'them', 'They'] : piece.kind === 'steps' ? [piece.name?.trim() || 'the outdoor steps', 'them', 'They'] : [piece.name?.trim() || `the ${landName(piece).toLowerCase()}`, 'it', 'It']
+  sayOnce(`Drag ${name} to move ${it}. ${They} can’t be copied yet.`)
+  return true
+}
+
+/** The same for notes, which are never picked: said to someone copying with the Note tool out and a note on this floor. */
+function onlyNotes(st: ReturnType<typeof usePlan.getState>): boolean {
+  if (st.tool !== 'note' || !st.plan || st.selection || !notesOf(st.plan).some(n => n.level === st.activeLevel)) return false
+  sayOnce('A note can’t be moved or copied yet. Click it to change its words.')
+  return true
+}
+
 /** Move the selection by `dir` (a unit step in the plan's frame), 10 mm or 100 mm. One undo step for a run of presses. */
 export function nudgeSelected(dir: Vec2, big: boolean): boolean {
   const st = usePlan.getState()
   const sels = selectedList(st)
   if (!st.plan || !sels.length) return false
+  if (onlyDragged(st.plan, sels)) return true
   const d = big ? NUDGE_BIG : NUDGE
   const delta: Vec2 = [dir[0] * d, dir[1] * d]
   st.nudge(sels.map(s => s.id).join(','), p => translateSelection(p, sels, delta))
@@ -80,7 +107,9 @@ export function forgetCopied() {
 export function copySelected(): boolean {
   const st = usePlan.getState()
   const sels = selectedList(st)
+  if (onlyNotes(st)) return true
   if (!st.plan || !sels.length) return false
+  if (onlyDragged(st.plan, sels)) return true
   const clip = copySelection(st.plan, sels)
   if (!clip) return false
   clipboard = clip
@@ -98,7 +127,9 @@ export function copySelected(): boolean {
 export function cutSelected(): boolean {
   const st = usePlan.getState()
   const sels = selectedList(st)
+  if (onlyNotes(st)) return true
   if (!st.plan || !sels.length) return false
+  if (onlyDragged(st.plan, sels)) return true
   const clip = copySelection(st.plan, sels)
   if (!clip) return false
   clipboard = clip
@@ -114,6 +145,27 @@ export function cutSelected(): boolean {
 /** Why a door or window copied on its own couldn't be pasted. */
 const NO_ROOM = 'There’s no room in that wall for another one that size. Make a gap, or pick another wall and paste.'
 const NO_WALL = 'Pick the wall to put it in, then paste.'
+
+/**
+ * A floor copied to another level leaves what is on the ground where it is: the outdoor areas and
+ * retaining walls picked along with its house walls would land exactly on themselves, and be paid
+ * for twice (draw-03). Only the ones still in the plan: cut, or copied into another project, they
+ * have to be pasted. Copied without house walls, a deck is meant for the other level.
+ */
+function leaveOnGround(plan: Plan, clip: Clip): { clip: Clip; left: string } {
+  if (!clip.walls.some(w => !isRetaining(w))) return { clip, left: '' }
+  const areas = new Set(plan.areas.map(a => a.id))
+  const walls = new Set(plan.walls.filter(isRetaining).map(w => w.id))
+  const kept: Clip = { ...clip, areas: clip.areas.filter(a => !areas.has(a.id)), walls: clip.walls.filter(w => !walls.has(w.id)) }
+  const left = [
+    ...countOf(clip.areas.length - kept.areas.length, 'an outdoor area', 'outdoor areas'),
+    ...countOf(clip.walls.length - kept.walls.length, 'a retaining wall', 'retaining walls'),
+  ]
+  return { clip: kept, left: left.length ? `. Left ${left.join(' and ')} on the ground` : '' }
+}
+
+/** "an outdoor area", "3 outdoor areas", or nothing for none. */
+const countOf = (n: number, one: string, many: string) => (n ? [n === 1 ? one : `${n} ${many}`] : [])
 
 /**
  * Put a clip on the level being shown, as one undo step, select what was added and say so (`did`:
@@ -150,7 +202,8 @@ export function pasteCopied(inPlace = false): boolean {
   const elsewhere = copiedOn !== null && copiedOn !== st.activeLevel
   if (inPlace || elsewhere) {
     const level = st.plan?.levels.find(l => l.id === st.activeLevel)
-    put(clipboard, [0, 0], elsewhere && level ? `pasted in place on ${level.name}` : 'pasted in place')
+    const r = elsewhere && st.plan ? leaveOnGround(st.plan, clipboard) : { clip: clipboard, left: '' }
+    put(r.clip, [0, 0], `${elsewhere && level ? `pasted in place on ${level.name}` : 'pasted in place'}${r.left}`)
     return true
   }
   if (put(clipboard, [PASTE_OFFSET * (pastes + 1), PASTE_OFFSET * (pastes + 1)], 'pasted')) pastes += 1
@@ -161,7 +214,9 @@ export function pasteCopied(inPlace = false): boolean {
 export function duplicateSelected(): boolean {
   const st = usePlan.getState()
   const sels = selectedList(st)
+  if (onlyNotes(st)) return true
   if (!st.plan || !sels.length) return false
+  if (onlyDragged(st.plan, sels)) return true
   const clip = copySelection(st.plan, sels)
   if (!clip) return false
   put(clip, [PASTE_OFFSET, PASTE_OFFSET], 'duplicated')

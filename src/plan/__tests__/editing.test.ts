@@ -85,6 +85,29 @@ describe('snapping', () => {
     expect(typedLengthEnd([0, 0], [1, 0], 0, false)).toBeNull()
   })
 
+  it('goes along a wall in whole 10 mm steps from its start (draw-11)', () => {
+    const wall = [{ id: 'w', level: 'l', a: [-3, 1.5] as [number, number], b: [4, 1.5] as [number, number], thickness: 0.27, kind: 'external' as const }]
+    const r = snap([-0.99957, 1.53], { walls: wall, tol: 0.1 })
+    expect(r.kind).toBe('wall')
+    expect(r.p[0]).toBeCloseTo(-1, 9)
+    expect(r.p[1]).toBe(1.5)
+    // On a wall at an angle the point stays on the wall, a whole number of steps along it.
+    const slanted = [{ ...wall[0], a: [0, 0] as [number, number], b: [3, 4] as [number, number] }]
+    const q = snap([1.2345, 1.65], { walls: slanted, tol: 0.1 }).p
+    const along = Math.hypot(...q) * 100
+    expect(along).toBeCloseTo(Math.round(along), 6)
+    expect(q[0] * 4 - q[1] * 3).toBeCloseTo(0, 9)
+  })
+
+  it('in line with a corner, goes in whole 10 mm steps from it (draw-11)', () => {
+    const wall = [{ id: 'w', level: 'l', a: [0, 0] as [number, number], b: [0, 6] as [number, number], thickness: 0.27, kind: 'external' as const }]
+    const r = snap([-1.00443, 0.02], { walls: wall, tol: 0.1 })
+    expect(r.kind).toBe('align')
+    expect(r.p[0]).toBeCloseTo(-1, 9)
+    expect(r.p[1]).toBe(0)
+    expect(r.guides[0][1]).toEqual(r.p)
+  })
+
   it('falls back to a 50 mm grid', () => {
     const r = snap([20.123, 30.987], { walls, tol: 0.1 })
     expect(r).toMatchObject({ kind: 'grid' })

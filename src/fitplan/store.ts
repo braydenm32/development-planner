@@ -21,6 +21,7 @@ import { planLine } from '../safety/review'
 import { askReview, showToast } from '../safety/store'
 import { projectThumbnail } from '../projects/summary'
 import { goGround } from '../shell/parts'
+import { houseOverBoundary, OVER_BOUNDARY, throughNote } from '../starters/after'
 import { hasHouse, placeStarter, type StarterMode } from '../starters/place'
 import { keepFitInfo, readFitInfos } from './fitInfo'
 import { fitHouse, flipHouse, outlineInMetres, turnHouseQuarter } from './house'
@@ -299,7 +300,8 @@ export async function placeOutline(): Promise<boolean> {
     if (!mode) set({ open: true })
   }
   if (!mode || usePlan.getState().plan !== before) return false
-  const placed = placeStarter(before, house, currentSite(), mode)
+  const site = currentSite()
+  const placed = placeStarter(before, house, site, mode)
   st.commit(() => placed.plan)
   const after = usePlan.getState().plan
   if (after === before) return false
@@ -315,9 +317,11 @@ export async function placeOutline(): Promise<boolean> {
     st.selectMany(placed.added)
   } else st.setTool('move')
   usePlan.getState().requestFit(mode === 'beside' ? 'house' : 'block')
+  const through = mode === 'replace' ? throughNote(before, after!) : null
+  const says = through?.text ?? (mode === 'beside' && houseOverBoundary(before, after!, site) ? OVER_BOUNDARY : '')
   showToast({
-    text: `Put ${info.name || 'the builder’s plan'} on your block, ${info.area.toFixed(0)} m². Flip it, turn it or find its best spot from Design › More › Fit a builder’s plan.`,
-    link: { label: 'Set its floor level', go: () => goGround('place') },
+    text: `Put ${info.name || 'the builder’s plan'} on your block, ${info.area.toFixed(0)} m². Flip it, turn it or find its best spot from Design › More › Fit a builder’s plan.${says ? ` ${says}` : ''}`,
+    link: through?.link ?? { label: 'Set its floor level', go: () => goGround('place') },
     undo: () => {
       if (usePlan.getState().plan === after) usePlan.getState().undo()
     },

@@ -10,6 +10,7 @@ import { Num, Select } from '../components/fields'
 import { catalogItem } from '../plan/furniture'
 import { OPENING_NAMES, sortedLevels, wallLength, type OpeningKind, type Plan, type Room } from '../plan/model'
 import { roomFor } from '../plan/furnitureSpot'
+import { goesInYard } from '../plan/library'
 import { addFurnitureIn, addOpeningAt, addWallFrom, furnitureRows, headingAngle, openingRows, openingRun, stairRows, wallEndOf, wallRows, type Added, type Heading, type PlanRow } from '../plan/planLists'
 import { focusPlan } from '../plan/planFocus'
 import { OPENING_TOOLS, usePlan, type Selection } from '../plan/store'
@@ -325,17 +326,22 @@ export function FurnitureOnPlan({ plan }: { plan: Plan }) {
   const rooms = ordered.flatMap(l => plan.rooms.filter(r => r.level === l.id).map(r => ({ room: r, level: l })))
   const group = catalogItem(kind)?.group ?? ''
   const picked = useRoomPicks(s => s[group])
-  const [problem, setProblem] = useState<string | null>(null)
+  // Said of the plan as it was then: moving the piece, or undoing it, takes the words away.
+  const [problem, setProblem] = useState<{ text: string; of: Plan | null } | null>(null)
   // The one picked for this kind of piece, else the one that suits it (a bed goes to a bedroom with no bed yet).
   const suggested = useMemo(() => roomFor(plan, kind, level), [plan, kind, level])
   const into = rooms.find(r => r.room.id === picked)?.room ?? suggested
   const piece = catalogItem(kind)?.name ?? 'Furniture'
   const where = (r: Room) => (levels.length > 1 ? `${r.name} (${levels.find(l => l.id === r.level)?.name ?? ''})` : r.name)
   const onWall = !!catalogItem(kind)?.wall
+  const yard = goesInYard(kind)
   return (
     <>
-      <h3>Put it in a room</h3>
-      {into ? (
+      <h3>{yard ? 'Put it in the yard' : 'Put it in a room'}</h3>
+      {yard ? (
+        // A pool, a tank or a pergola goes outside: no room to pick (roofs-interior-24).
+        <p className="muted small">{forTouch('Click where it goes in the yard.')}</p>
+      ) : into ? (
         <div className="tool-options add-by-typing">
           <Select
             label="Room"
@@ -350,21 +356,26 @@ export function FurnitureOnPlan({ plan }: { plan: Plan }) {
               className="secondary"
               onClick={() => {
                 if (into.level !== level) usePlan.getState().setActiveLevel(into.level)
-                setProblem(
-                  commitAdded(
-                    p => addFurnitureIn(p, into.id, kind, rotation),
-                    'furniture',
-                    () => `${piece} added to ${where(into)}${onWall ? ', against a wall' : ''}. It is picked: its size and turn are in the Selection panel, and the arrow keys move it when the plan is in focus.`,
-                  ),
+                let tight = false
+                const why = commitAdded(
+                  p => {
+                    const r = addFurnitureIn(p, into.id, kind, rotation)
+                    tight = r.id !== null && !!r.tight
+                    return r
+                  },
+                  'furniture',
+                  () => `${piece} added to ${where(into)}${tight ? ', in the middle: it doesn’t fit clear of what is there' : onWall ? ', against a wall' : ''}. It is picked: its size and turn are in the Selection panel, and the arrow keys move it when the plan is in focus.`,
                 )
+                const text = why ?? (tight ? `It doesn’t fit clear of the walls, doors and furniture in ${into.name}, so it’s in the middle. Move it, or pick another room.` : null)
+                setProblem(text ? { text, of: usePlan.getState().plan } : null)
               }}
             >
               Add {inSentence(piece)} to {into.name}
             </button>
           </div>
-          {problem && (
+          {problem?.of === plan && (
             <p className="notice small" role="alert">
-              {problem}
+              {problem.text}
             </p>
           )}
           <p className="muted small explain">

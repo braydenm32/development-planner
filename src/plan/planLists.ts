@@ -169,7 +169,8 @@ export function wallEndOf(w: Pick<Wall, 'a' | 'b'>, end: 'a' | 'b'): { at: Vec2;
   return end === 'b' ? { at: w.b, running: d } : { at: w.a, running: [-d[0], -d[1]] }
 }
 
-export type Added = { plan: Plan; id: string } | { plan: Plan; id: null; why: string }
+/** What an add made; `tight`: a piece of furniture with no clear space for it in its room, put in the middle all the same. */
+export type Added = { plan: Plan; id: string; tight?: boolean } | { plan: Plan; id: null; why: string }
 
 /**
  * Add a wall from a point, by its length and angle, as the Wall tool would have drawn it: inside
@@ -206,7 +207,7 @@ export function addFurnitureIn(plan: Plan, roomId: string, kind: string, rotatio
   const inside = face && !pointInPolygon(at[0], at[1], face.pts) ? room.at : at
   // Against a wall if it stands against one, clear of doors and the furniture there (./furnitureSpot.ts);
   // where nothing clear is found, the middle, to the nearest 10 mm as a piece dropped with the pointer is.
-  const f = pieceInRoom(plan, room, kind, rotation, [Math.round(inside[0] * 100) / 100, Math.round(inside[1] * 100) / 100])
-  if (!f) return { plan, id: null, why: 'Pick a piece of furniture first.' }
-  return { plan: addFurniture(plan, f), id: f.id }
+  const put = pieceInRoom(plan, room, kind, rotation, [Math.round(inside[0] * 100) / 100, Math.round(inside[1] * 100) / 100])
+  if (!put) return { plan, id: null, why: 'Pick a piece of furniture first.' }
+  return { plan: addFurniture(plan, put.piece), id: put.piece.id, ...(put.fits ? {} : { tight: true }) }
 }
