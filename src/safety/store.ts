@@ -179,7 +179,7 @@ export function leftProject() {
 }
 
 /** A note that has been up this long was about where you were, not about going somewhere else (ms). */
-export const NOTE_LEFT_BEHIND_MS = 1_000
+const NOTE_LEFT_BEHIND_MS = 1_000
 
 /** Off to another tab: a plain note goes rather than cover what opens next. One that offers Undo or a link, and an error, stays its time. */
 function leftTab() {

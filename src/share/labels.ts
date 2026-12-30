@@ -13,7 +13,7 @@ export type Pt = [number, number]
 export const overlaps = (a: Box, b: Box) => a[0] < b[2] + 0.5 && a[2] + 0.5 > b[0] && a[1] < b[3] + 0.5 && a[3] + 0.5 > b[1]
 
 /** Is each of these boxes clear of every one already taken? */
-export const clearOf = (taken: readonly Box[], ...boxes: Box[]) => boxes.every(b => !taken.some(t => overlaps(t, b)))
+const clearOf = (taken: readonly Box[], ...boxes: Box[]) => boxes.every(b => !taken.some(t => overlaps(t, b)))
 
 /** Does the line from a to b, drawn `half` thick each side, run through the box? */
 export function lineThroughBox(a: Pt, b: Pt, half: number, box: Box): boolean {
@@ -198,7 +198,7 @@ export class LabelSheet {
 }
 
 /** A name on two lines, broken at the space nearest its middle; null for one word. */
-export function onTwoLines(s: string): [string, string] | null {
+function onTwoLines(s: string): [string, string] | null {
   const words = s.split(/\s+/).filter(Boolean)
   if (words.length < 2) return null
   let best: [string, string] | null = null
