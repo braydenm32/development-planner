@@ -9,6 +9,7 @@ import { StarterSheet } from '../../starters/StarterCards'
 import { navigate, useRouter } from '../../nav/router'
 import { tabRoute } from '../../nav/route'
 import { DriveFromSlab } from '../../components/DriveFromSlab'
+import { useSweptPaths } from '../../components/useSweptPaths'
 import { DrivewayCrossing } from '../../components/DrivewayCrossing'
 import { useDriveCrossing } from '../../components/useDriveCrossing'
 import { DrivewayLevels } from '../../components/DrivewayLevels'
@@ -89,6 +90,8 @@ function CutFill({ d }: { d: Loaded }) {
 /** One driveway's panels: its crossing is worked out once, here, so the headline and the checks under it give one answer. */
 function DriveCard({ d, area: a, on }: { d: Loaded; area: Area; on: boolean }) {
   const crossing = useDriveCrossing({ plan: d.plan, area: a, survey: d.survey, terrain: d.terrain, earth: d.earth })
+  // The car driven along it, once too: its section and the one line for the driveway checks both say how it goes.
+  const swept = useSweptPaths(d.plan, d.survey, d.earth).find(p => p.site.id === a.id) ?? null
   return (
     <div className={`drive${on ? ' on' : ''}`}>
       <h3>
@@ -98,8 +101,8 @@ function DriveCard({ d, area: a, on }: { d: Loaded; area: Area; on: boolean }) {
       </h3>
       <DrivewayLevels plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} crossing={crossing} />
       <DriveVolumes plan={d.plan} earth={d.earth} areaId={a.id} />
-      <DrivewayCrossing plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} crossing={crossing} />
-      <DrivewaySwept plan={d.plan} area={a} survey={d.survey} earth={d.earth} />
+      <DrivewayCrossing plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} crossing={crossing} swept={swept} />
+      <DrivewaySwept plan={d.plan} area={a} swept={swept} />
       <DrivewayGrade plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} crossing={crossing} />
     </div>
   )

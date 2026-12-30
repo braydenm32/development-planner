@@ -372,7 +372,8 @@ export function driveHeadline(d: DriveCrossing, average: number): DriveHeadline 
     }
   }
   if (tilted) return { chip: 'Worth checking: tilts over 1 in 16 across', bad: true, lead: 'Grade', grade: gradeText(average), where: '' }
-  return { chip: 'OK to drive', bad: false, lead: 'Grade', grade: gradeText(average), where: '' }
+  // The grade alone: whether a car gets in is the checks' answer, below it.
+  return { chip: 'Grade OK', bad: false, lead: 'Grade', grade: gradeText(average), where: '' }
 }
 
 /**
