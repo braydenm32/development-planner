@@ -108,6 +108,21 @@ export function planDxf({ plan, survey, finished, ground, pads, title, date }: P
   for (const c of survey.contours) dxf.polyline(LAYERS.existing, c.pts.map(p => world([p[0], p[1]])), { z: c.z })
   for (const c of finished ?? []) dxf.polyline(LAYERS.finished, c.pts.map(world), { z: c.z })
 
+  // Labels stay off each other: one that would print over another goes a line below it, and the same
+  // words again beside themselves (two pads side by side at one level) are written once.
+  const written: { at: Vec2; w: number; h: number; text: string }[] = []
+  const label = (layer: string, at: Vec2, text: string, height: number) => {
+    // CAD's plain letters run a little under their height wide.
+    const w = text.length * height * 0.9
+    const near = (p: Vec2, t: (typeof written)[number]) => p[0] < t.at[0] + t.w && p[0] + w > t.at[0] && p[1] < t.at[1] + t.h * 1.3 && p[1] + height * 1.3 > t.at[1]
+    if (written.some(t => t.text === text && near(at, t))) return
+    let p = at
+    for (let hit = written.find(t => near(p, t)); hit; hit = written.find(t => near(p, t))) p = [p[0], hit.at[1] - height * 1.5]
+    if (p !== at && written.some(t => t.text === text && Math.abs(t.at[0] - p[0]) < w && Math.abs(t.at[1] - p[1]) < 4 * height)) return
+    written.push({ at: p, w, h: height, text })
+    dxf.text(layer, p, text, height)
+  }
+
   const wallById = new Map(plan.walls.map(w => [w.id, w]))
   levels.forEach((level, i) => {
     const walls = houseWalls(plan.walls.filter(w => w.level === level.id))
@@ -120,7 +135,7 @@ export function planDxf({ plan, survey, finished, ground, pads, title, date }: P
     const inside = outline ? centroidOf(outline) : ends.length ? ([ends.reduce((t, p) => t + p[0], 0) / ends.length, ends.reduce((t, p) => t + p[1], 0) / ends.length] as Vec2) : null
     if (inside) {
       const c = fromHouse(inside)
-      dxf.text(LAYERS.levels, [c[0], c[1] - i * 0.6], `${level.name}: FFL RL ${floorRL(plan, level.id).toFixed(2)}`, 0.35)
+      label(LAYERS.levels, [c[0], c[1] - i * 0.6], `${level.name}: FFL RL ${floorRL(plan, level.id).toFixed(2)}`, 0.35)
     }
     for (const s of plan.stairs.filter(x => x.level === level.id)) {
       const lay = stairLayout(s)
@@ -147,7 +162,7 @@ export function planDxf({ plan, survey, finished, ground, pads, title, date }: P
     // The edge of the roof with its overhang, then the ridges, hips and valleys.
     dxf.polyline(LAYERS.roof, g.outline.map(fromHouse), { closed: true })
     for (const [a, b] of g.lines) dxf.polyline(LAYERS.roof, [fromHouse(a), fromHouse(b)])
-    dxf.text(LAYERS.roof, fromHouse(centroidOf(g.outline)), `${roof.type} roof, ${roof.pitch} deg, eaves RL ${roofEavesRL(plan, roof).toFixed(2)}`, 0.3)
+    label(LAYERS.roof, fromHouse(centroidOf(g.outline)), `${roof.type} roof, ${roof.pitch} deg, eaves RL ${roofEavesRL(plan, roof).toFixed(2)}`, 0.3)
   }
   // Retaining walls are site works, so one layer whatever floor they were drawn on.
   const retaining = plan.walls.filter(isRetaining)
@@ -156,12 +171,12 @@ export function planDxf({ plan, survey, finished, ground, pads, title, date }: P
     for (const p of retainingProfiles(plan, survey.origin, ground)) {
       const [lo, hi] = p.top
       const mid = fromHouse(pointOnWall(p.wall, p.length / 2))
-      dxf.text(LAYERS.retaining, mid, hi - lo < 0.005 ? `RW top RL ${hi.toFixed(2)}` : `RW top RL ${lo.toFixed(2)} to ${hi.toFixed(2)}`, 0.3)
+      label(LAYERS.retaining, mid, hi - lo < 0.005 ? `RW top RL ${hi.toFixed(2)}` : `RW top RL ${lo.toFixed(2)} to ${hi.toFixed(2)}`, 0.3)
     }
   // Pad levels: the level ground the earthworks make (ramps and painted grading have no one level).
   for (const pad of pads ?? []) {
     if (pad.ramp || pad.cells || !pad.include[0] || pad.include[0].length < 3) continue
-    dxf.text(LAYERS.levels, world(centroidOf(pad.include[0])), `Pad RL ${pad.level.toFixed(2)}`, 0.3)
+    label(LAYERS.levels, world(centroidOf(pad.include[0])), `Pad RL ${pad.level.toFixed(2)}`, 0.3)
   }
   for (const s of sectionsOf(plan)) {
     dxf.polyline(LAYERS.sections, [fromHouse(s.a), fromHouse(s.b)])

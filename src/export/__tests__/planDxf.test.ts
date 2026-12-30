@@ -93,6 +93,16 @@ describe('plan DXF', () => {
     expect(levelText).toContain('Split level: FFL RL 46.70')
   })
 
+  it('keeps labels off each other, and writes the same pad level once where two pads meet', () => {
+    const square = (e: number, n: number): [number, number][] => [[e, n], [e + 1, n], [e + 1, n + 1], [e, n + 1]]
+    const pad = (e: number, n: number, level: number) => ({ include: [square(e, n)], exclude: [], level, fill: true })
+    const out = planDxf({ plan: base, survey, pads: [pad(10, 10, 45.1), pad(10.5, 10, 45.1), pad(10, 10, 46.2), pad(40, 10, 45.1)], title: 'Sample house' })
+    const pads = onLayer(out, LAYERS.levels).flatMap(e => (e.kind === 'text' && e.text.startsWith('Pad') ? [e] : []))
+    // The far pad at the same level still has its own.
+    expect(pads.map(p => p.text)).toEqual(['Pad RL 45.10', 'Pad RL 46.20', 'Pad RL 45.10'])
+    expect(pads[0].p[1] - pads[1].p[1]).toBeGreaterThan(0.3)
+  })
+
   it('carries the doors and windows, stairs, roofs, section lines and retaining wall top RLs', () => {
     let plan = base
     plan = { ...plan, walls: [...plan.walls, { id: 'rw', level: 'level_ground', a: [0, 20], b: [6, 20], thickness: 0.2, kind: 'retaining', retain: { high: 'left', top: 46.2 } }] }
