@@ -311,7 +311,23 @@ const srgb = (c: THREE.Color) => {
   return `${t.r.toFixed(4)} ${t.g.toFixed(4)} ${t.b.toFixed(4)}`
 }
 
-/** A texture's picture as PNG bytes, where it is one the browser can draw (a canvas or a bitmap). */
+/**
+ * The pixels of a texture held as raw RGBA (the finishes' patterns are), top row first as a picture
+ * has them: such a texture keeps its bottom row first. Null for one held as a picture already.
+ */
+export function rawPixels(tex: THREE.Texture): { data: Uint8ClampedArray<ArrayBuffer>; width: number; height: number } | null {
+  if (!(tex as THREE.DataTexture).isDataTexture) return null
+  const { data, width, height } = tex.image as { data?: ArrayLike<number>; width: number; height: number }
+  if (!data || data.length !== width * height * 4) return null
+  const from = Uint8ClampedArray.from(data)
+  if (tex.flipY) return { data: from, width, height }
+  const out = new Uint8ClampedArray(from.length)
+  const row = width * 4
+  for (let y = 0; y < height; y++) out.set(from.subarray(y * row, (y + 1) * row), (height - 1 - y) * row)
+  return { data: out, width, height }
+}
+
+/** A texture's picture as PNG bytes, where the browser can draw it. */
 async function texturePng(tex: THREE.Texture): Promise<Uint8Array | null> {
   const img = tex.image as CanvasImageSource & { width?: number; height?: number }
   if (!img || typeof document === 'undefined' || !img.width || !img.height) return null
@@ -319,7 +335,9 @@ async function texturePng(tex: THREE.Texture): Promise<Uint8Array | null> {
     const c = document.createElement('canvas')
     c.width = img.width
     c.height = img.height
-    c.getContext('2d')!.drawImage(img, 0, 0)
+    const raw = rawPixels(tex)
+    if (raw) c.getContext('2d')!.putImageData(new ImageData(raw.data, raw.width, raw.height), 0, 0)
+    else c.getContext('2d')!.drawImage(img, 0, 0)
     const blob = await new Promise<Blob | null>(r => c.toBlob(r, 'image/png'))
     return blob ? new Uint8Array(await blob.arrayBuffer()) : null
   } catch {
@@ -368,7 +386,9 @@ export async function modelObj(i: ModelInput, base: string): Promise<ObjFiles> {
               seen.set(mat.map, file)
             }
           }
-          if (file) mtl.push(`map_Kd ${file}`)
+          // How often it repeats, so a brick stays a brick's size.
+          const { x, y } = mat.map.repeat
+          if (file) mtl.push(`map_Kd -s ${x.toFixed(5)} ${y.toFixed(5)} 1 ${file}`)
         }
         mtl.push('')
       }
