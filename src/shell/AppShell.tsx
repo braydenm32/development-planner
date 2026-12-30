@@ -648,7 +648,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const wideWindow = useWideForAside()
   const aside = !!Aside && !phone && showPanel && wideWindow && !!loaded && canvasKind !== 'print' && !steps
   // The first-house guide's card is one of a phone's sheets: opening and closing it moves what sits above.
-  const guiding = useFirstHouse(s => s.open) && phone && !!loaded && !presenting
+  const guideOpen = useFirstHouse(s => s.open) && !!loaded && !presenting
+  const guiding = guideOpen && phone
   // A phone's open sheet covers the foot of the canvas: measured, so what's drawn can keep clear of it.
   const [mainEl, setMainEl] = useState<HTMLElement | null>(null)
   const sheetH = useSheetHeight(mainEl, phone && !sideways && !report, `${tabKey}|${showPanel}|${anyCard}|${inspector}|${selPeek}|${tall}|${selection?.type}|${guiding}`).sheet
@@ -661,11 +662,13 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
     // Presenting, nothing but the camera spots covers the view.
     if (presenting) return { l: 0, r: 0, t: phone ? 62 : 64, b: 16 }
     if (phone) return { l: rail ? RAIL_CLEAR.phone - 4 : 0, r: PHONE_BUTTONS_W + side, t: 62, b: Math.max((peek ? (peekH || (slim ? 52 : 190)) + 12 : 16) + sunClear, canvasKind === 'print' ? sheetH + 8 : panelClear) }
-    if (docked) return { l: 14, r: inspector && !dockInsp ? (wideInspector ? WIDE_W : INSPECTOR_W) + 30 : 16, t: 56, b: Math.max(56, sunClear) }
-    const col = showPanel || toolCard ? (report ? COSTS_W : wide ? WIDE_W : PANEL_W) + 14 : 0
+    // The guide's or the brush's card stands in the panel's column with no panel there too, and over the canvas when docked.
+    const colW = (report ? COSTS_W : wide ? WIDE_W : PANEL_W) + 14
+    if (docked) return { l: 14 + (!dockCol && (guideOpen || anyCard) ? colW : 0), r: inspector && !dockInsp ? (wideInspector ? WIDE_W : INSPECTOR_W) + 30 : 16, t: 56, b: Math.max(56, sunClear) }
+    const col = showPanel || anyCard || guideOpen ? colW : 0
     const right = inspector ? (wideInspector ? WIDE_W : INSPECTOR_W) + 30 : aside ? COSTS_ASIDE_W + 30 : 16
     return { l: (rail ? RAIL_CLEAR.desk : 14) + col, r: right + (steps ? STEPS_W + 14 : 0), t: 56, b: Math.max(56, sunClear) }
-  }, [phone, presenting, rail, showPanel, anyCard, inspector, guiding, wide, wideInspector, peek, slim, peekH, report, aside, sunClear, steps, sideways, sheetH, panelClear, canvasKind, docked, dockInsp])
+  }, [phone, presenting, rail, showPanel, anyCard, inspector, guiding, guideOpen, dockCol, wide, wideInspector, peek, slim, peekH, report, aside, sunClear, steps, sideways, sheetH, panelClear, canvasKind, docked, dockInsp])
   const touch = useMemo(() => ({ phone, viewOnly: (phone && !editing) || report || reads, projectKey }), [phone, editing, projectKey, report, reads])
   // One value while what's in it stays the same: a new object on each redraw of the frame (the search,
   // a toast) would draw the whole plan again, which reads it.
