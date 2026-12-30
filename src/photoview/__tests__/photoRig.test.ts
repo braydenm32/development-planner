@@ -127,4 +127,18 @@ describe('the photo view’s guide lines and pick dots', () => {
     root.unmount()
     await tick()
   })
+
+  it('leaves the sky to the view’s look, which clears it and puts it back (3d-07)', async () => {
+    const { root, scene } = await mount()
+    advance(0)
+    const sky = new THREE.Texture()
+    // As SceneLook does when the photo view ends, a frame before the camera is handed back.
+    usePhotoView.getState().set({ active: false })
+    scene.background = sky
+    await tick()
+    advance(16)
+    expect(scene.background).toBe(sky)
+    root.unmount()
+    await tick()
+  })
 })
