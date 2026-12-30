@@ -41,6 +41,9 @@ import { drawnTwice } from '../../plan/drawnTwice'
 import { removeTheCopy } from '../../plan/twiceActions'
 import { goToFix } from '../../steps/go'
 
+/** A row's title as it reads inside a sentence: "Driveway grade" to "driveway grade", but "B85 car can drive in" as it is. */
+const midSentence = (t: string) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t)
+
 const CONFIDENCE_TEXT = { read: 'Read', secondary: 'Summary', unverified: 'Unverified' }
 const CONFIDENCE_TIP = {
   read: 'Read from the official text',
@@ -245,7 +248,7 @@ function TopicGroup({ g, open, onToggle, unfolded, onUnfold, row }: { g: Group; 
         <>
           {g.undrawn ? (
             <p className="muted small cg-note">
-              {g.rows.length} checks of the drive and its street crossing wait for one: {g.rows.map(r => r.title.charAt(0).toLowerCase() + r.title.slice(1)).join(', ')}.
+              {g.rows.length} checks of the drive and its street crossing wait for one: {g.rows.map(r => midSentence(r.title)).join(', ')}.
             </p>
           ) : (
             <ul className="check-list">
