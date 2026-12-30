@@ -8,3 +8,9 @@
   pointer-events: none;
   will-change: transform;
 }
+
+/* The ground's sheet is under the plan's drawing, whose paper would hide it: the paper under them both shows (.plan-editor's, the same colour). */
+.plan-canvas.ground ~ .plan-svg {
+  position: relative;
+  background: transparent;
+}

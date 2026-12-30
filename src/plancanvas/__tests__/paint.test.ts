@@ -5,8 +5,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { inkFrom, inksIn, kindOf, type Ink, type Inks } from '../ink'
 import { paintPicture } from '../paint'
-import type { Marks } from '../picture'
-import { sharpness, sheetOn } from '../sheet'
+import { copyOf, kept, type Group, type Look, type Mark, type Marks } from '../picture'
+import { backing, checkSheets, restyleSheets, sharpness, sheetOn } from '../sheet'
 
 /** A path that remembers how it was made. */
 class Path {
@@ -60,7 +60,7 @@ function paper(log: string[], name = '') {
 
 const ink = (over: Partial<Ink> = {}): Ink => ({ ...inkFrom(p => ({ fill: 'black', stroke: 'none' })[p] ?? ''), ...over })
 /** Inks by class, as the stylesheets would give them. */
-const styled = (by: Record<string, Partial<Ink>>): Inks => ({ meet() {}, forget() {}, of: k => ink(by[k.look.cls ?? '']) })
+const styled = (by: Record<string, Partial<Ink>>): Inks => ({ meet() {}, again: () => false, of: k => ink(by[k.look.cls ?? '']) })
 
 function draw(marks: Marks, by: Record<string, Partial<Ink>> = {}, base: [number, number, number, number, number, number] = [1, 0, 0, 1, 0, 0]) {
   const log: string[] = []
@@ -158,49 +158,175 @@ describe('what the stylesheets say of a mark', () => {
     shell = 'app-shell phone'
     inks.meet(marks)
     expect(made).toBe(6)
-    inks.forget()
-    inks.meet(marks)
+    // Asked again without that, it says whether anything came out different.
+    expect(inks.again(marks)).toBe(false)
     expect(made).toBe(9)
+    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: (p: string) => (p === 'fill' ? 'red' : '') }))
+    expect(inks.again(marks)).toBe(true)
+    expect(inks.of(kindOf({ t: 'path', cls: 'a', d: 'E' }, null)).fill).toBe('red')
+  })
+
+  it('a grid’s lines have their colour from the stylesheets too', () => {
+    const squares = { t: 'hatch' as const, id: 'g', gap: 10, mark: 'squares' as const, cls: 'fine', width: 1 }
+    const out = draw([{ t: 'group', cls: 'plan-grid', marks: [{ t: 'defs', items: [squares] }, { t: 'rect', w: 20, h: 10, paint: { fill: 'url(#g)' } }] }], { fine: { stroke: 'grey' }, '': { fill: 'url(#g)' } })
+    expect(out).toEqual(['stroke M0 0L0 10M10 0L10 10M20 0L20 10M0 0L20 0M0 10L20 10 grey 1 @1,0,0,1,0,0 cut1 a1'])
   })
 })
 
-describe('a sheet', () => {
-  it('is as sharp as the screen until the canvas would be too big for an older iPad to show', () => {
-    expect(sharpness(1440, 900, 2)).toBe(2)
-    const s = sharpness(3840, 2160, 2)
-    expect(s).toBeLessThan(2)
-    expect(3840 * s * 2160 * s).toBeLessThanOrEqual(4096 * 4096 + 1)
-  })
+/** An element of the drawing: its place in it by `n`, the labels under it with no room, and whether a drag has hidden it. */
+class Spot {
+  parentElement = null
+  crowded: object[] = []
+  lifted = false
+  n: number
+  ownerDocument = { createElementNS: () => new Spot(0) }
+  constructor(n: number) {
+    this.n = n
+  }
+  setAttribute() {}
+  appendChild() {}
+  remove() {}
+  closest(q: string) {
+    return q.includes('data-lift') ? (this.lifted ? this : null) : this
+  }
+  querySelectorAll() {
+    return this.crowded
+  }
+  compareDocumentPosition(o: Spot) {
+    return o.n > this.n ? 4 : 2
+  }
+}
 
-  it('paints its layers in order, once for what changes together, before the page is drawn, and holds no memory with nothing on it', async () => {
-    const heard = { addEventListener() {}, removeEventListener() {} }
-    const log: string[] = []
+describe('a sheet', () => {
+  const heard = { addEventListener() {}, removeEventListener() {} }
+  let log: string[]
+  let fill: string
+  let size: { width: string; height: string }
+  let over: (e: object) => void
+  const spot = (n: number) => new Spot(n) as unknown as Element & Spot
+  beforeEach(() => {
+    log = []
+    fill = 'black'
+    size = { width: '150px', height: '75px' }
     vi.stubGlobal('window', { ...heard, devicePixelRatio: 2 })
-    vi.stubGlobal('document', { documentElement: {}, body: {}, fonts: heard })
+    vi.stubGlobal('document', { fonts: heard })
+    vi.stubGlobal('Node', { DOCUMENT_POSITION_FOLLOWING: 4 })
+    vi.stubGlobal('Element', Spot)
+    vi.stubGlobal('cancelAnimationFrame', () => {})
     vi.stubGlobal('matchMedia', () => heard)
     vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} })
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
-    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: (p: string) => (p === 'fill' ? 'black' : '') }))
-    const element = (): Record<string, unknown> => ({ setAttribute() {}, appendChild() {}, remove() {} })
-    const host = { ...element(), ownerDocument: { createElementNS: element }, parentElement: null } as unknown as Element
-    // At rest a drawing has a margin all round, and its zero is that far in.
-    const canvas = { clientWidth: 150, clientHeight: 75, width: 300, height: 150, dataset: { glide: '100x50' }, getContext: () => ctx } as unknown as HTMLCanvasElement
+    vi.stubGlobal('getComputedStyle', () => ({ ...size, getPropertyValue: (p: string) => (p === 'fill' ? fill : '') }))
+  })
+  /** A sheet with its canvas on the page. At rest a drawing has a margin all round, and its zero is that far in. */
+  const onPage = () => {
     const ctx = paper(log)
+    const canvas = { width: 300, height: 150, dataset: { glide: '100x50' }, getContext: () => ctx, parentElement: { parentElement: null, querySelector: () => null, removeEventListener() {}, addEventListener: (_: string, fn: (e: object) => void) => (over = fn), getAttribute: () => null } } as unknown as HTMLCanvasElement
     const stage = {} as Element
-    const sheet = sheetOn(stage, 'live')
-    expect(sheetOn(stage, 'live')).toBe(sheet)
-    const end = sheet.mount(canvas)
-    const [over, under] = [{}, {}]
-    sheet.put(over, host, 20, [{ t: 'path', d: 'OVER' }])
-    sheet.put(under, host, 10, [{ t: 'path', d: 'UNDER' }])
+    const sheet = sheetOn(stage, 'ground')
+    expect(sheetOn(stage, 'ground')).toBe(sheet)
+    expect(sheetOn(stage, 'live')).not.toBe(sheet)
+    return { sheet, canvas, end: sheet.mount(canvas) }
+  }
+  const path = (d: string): Marks => [{ t: 'path', d }]
+  /** What was painted since last asked, in short. */
+  const painted = async () => {
+    await Promise.resolve()
+    return log.splice(0).map(l => l.split(' ').slice(0, 2).join(' '))
+  }
+
+  it('is as sharp as the screen until the canvas would be bigger than its browser shows', () => {
+    expect(sharpness(1440, 900, 2, 4096 * 4096)).toBe(2)
+    expect(backing(1440, 900, 2, 4096 * 4096)).toEqual([2880, 1800])
+    // A phone or tablet: never past 16,777,216 pixels, whatever its size and sharpness come to.
+    for (const [w, h, dpr] of [[3840, 2160, 2], [2049, 1537, 3], [1367, 4099.5, 2.625], [9000, 100, 3]]) {
+      const [pw, ph] = backing(w, h, dpr, 4096 * 4096)
+      expect(pw * ph).toBeLessThanOrEqual(16_777_216)
+      expect(pw * ph).toBeGreaterThan(Math.min(16_700_000, w * h * dpr * dpr * 0.99))
+    }
+  })
+
+  it('paints its layers as they stand in the drawing, once for what changes together, before the page is drawn, and holds no memory with nothing on it', async () => {
+    const { sheet, canvas, end } = onPage()
+    const [top, under] = [{}, {}]
+    sheet.put(top, spot(2), path('OVER'))
+    sheet.put(under, spot(1), path('UNDER'))
     expect(log).toEqual([])
     await Promise.resolve()
     expect(log).toEqual(['clear', 'fill UNDER black nonzero @2,0,0,2,50,26 a1', 'fill OVER black nonzero @2,0,0,2,50,26 a1'])
     expect([canvas.width, canvas.height]).toEqual([300, 150])
-    sheet.take(over)
+    sheet.take(top)
     sheet.take(under)
     await Promise.resolve()
     expect([canvas.width, canvas.height]).toEqual([1, 1])
     end()
+    expect([canvas.width, canvas.height]).toEqual([0, 0])
+  })
+
+  it('leaves out what a drag has lifted, and paints again only when that changes', async () => {
+    const { sheet, end } = onPage()
+    const wall = spot(2)
+    sheet.put({}, spot(1), path('GROUND'))
+    sheet.put({}, wall, path('AREA'))
+    expect(await painted()).toEqual(['clear', 'fill GROUND', 'fill AREA'])
+    checkSheets()
+    expect(await painted()).toEqual([])
+    wall.lifted = true
+    checkSheets()
+    expect(await painted()).toEqual(['clear', 'fill GROUND'])
+    checkSheets()
+    expect(await painted()).toEqual([])
+    wall.lifted = false
+    checkSheets()
+    expect(await painted()).toEqual(['clear', 'fill GROUND', 'fill AREA'])
+    end()
+  })
+
+  it('hides a label with no room, and shows it while the pointer is over the copy of it in the drawing', async () => {
+    const { sheet, end } = onPage()
+    const host = spot(1)
+    const marks: Marks = [{ t: 'text', x: 1, y: 2, text: '26.5' }, { t: 'text', x: 3, y: 4, text: '27.0' }]
+    const copy = spot(3)
+    copyOf.set(copy, marks[0] as Mark)
+    host.crowded = [copy]
+    sheet.put({}, host, marks)
+    expect(await painted()).toEqual(['clear', 'words "27.0"'])
+    over({ type: 'pointerover', target: copy })
+    expect(await painted()).toEqual(['clear', 'words "26.5"', 'words "27.0"'])
+    over({ type: 'pointerout', target: copy })
+    expect(await painted()).toEqual(['clear', 'words "27.0"'])
+    end()
+  })
+
+  it('paints again for a stylesheet’s change only if something on it looks different', async () => {
+    const { sheet, end } = onPage()
+    sheet.put({}, spot(1), path('A'))
+    await painted()
+    restyleSheets()
+    await Promise.resolve()
+    expect(await painted()).toEqual([])
+    fill = 'red'
+    restyleSheets()
+    await Promise.resolve()
+    expect(await painted()).toEqual(['clear', 'fill A'])
+    end()
+  })
+})
+
+describe('marks that say the same', () => {
+  const inside = (marks: Marks) => (marks[1] as Group).marks
+  it('are the same marks, so nothing is painted for them; and a change keeps the ones beside it', () => {
+    const [press, later] = [() => {}, () => {}]
+    const was: Marks = [{ t: 'path', cls: 'a', d: 'A' }, { t: 'group', marks: [{ t: 'path', d: 'B', press }, false, { t: 'text', x: 1, y: 2, text: ['C', 'D'] }] }]
+    const again = structuredClone([was[0]]).concat([{ t: 'group', marks: [{ t: 'path', d: 'B', press: later }, false, { t: 'text', x: 1, y: 2, text: ['C', 'D'] }] }])
+    expect(kept(was, again)).toBe(was)
+    // Its handler is today's all the same.
+    expect((inside(was)[0] as Look).press).toBe(later)
+    const moved = kept(was, [{ t: 'path', cls: 'a', d: 'A' }, { t: 'group', marks: [{ t: 'path', d: 'B2', press }, false, { t: 'text', x: 1, y: 2, text: ['C', 'D'] }] }] as Marks)
+    expect(moved).not.toBe(was)
+    expect(moved[0]).toBe(was[0])
+    expect(inside(moved)[2]).toBe(inside(was)[2])
+    expect(kept(was, was.slice(0, 1))).toHaveLength(1)
+    expect(kept(was, [...was, null])).toHaveLength(3)
   })
 })

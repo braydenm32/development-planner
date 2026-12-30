@@ -4,10 +4,12 @@
 // their stylesheet classes, so the SVG comes out as it always was, and the canvas reads the same
 // stylesheets for its colours, lines and type (ink.ts).
 //
-// A mark is only something to see. What a press picks is worked out from the plan (PlanEditor), not
-// from what is drawn, so marks have no handlers.
+// A mark is something to see. What a press picks is nearly always worked out from the plan
+// (planedit/picking.ts), not from what is drawn. The few that a pointer, a mouse's tip or the labels'
+// sorting out must find where they are drawn say so (`felt`): on a canvas each leaves an unseen copy
+// of itself in the drawing, which answers in its place (Unseen, in PictureSvg.tsx).
 
-import type { CSSProperties } from 'react'
+import type { CSSProperties, PointerEvent } from 'react'
 
 /** Settings written on a mark itself (SVG's presentation attributes): a stylesheet rule wins over them. */
 export interface Paint {
@@ -20,6 +22,7 @@ export interface Paint {
   strokeLinecap?: 'butt' | 'round' | 'square'
   strokeDasharray?: string
   opacity?: number
+  visibility?: 'hidden'
 }
 
 export interface Look {
@@ -36,13 +39,21 @@ export interface Look {
   title?: string
   /** SVG's aria-label. (The plan is one named picture to a screen reader, which doesn't look inside it: src/a11y/planCanvas.ts.) */
   label?: string
+  /** Not for a screen reader (aria-hidden). */
+  unread?: boolean
+  /** What a drag of it is known by: hidden here and drawn on the top sheet while it moves (planedit/Carried.tsx). */
+  lift?: string
+  /** Found on the page by the pointer or the labels' sorting out, or in the way of one that is: drawn on a canvas, an unseen copy stays where it stood. */
+  felt?: boolean
+  /** Its own answer to a press, which then goes no further. */
+  press?: (e: PointerEvent) => void
 }
 
 export type Shape =
   | (Look & { t: 'path'; d: string })
   | (Look & { t: 'line'; x1: number; y1: number; x2: number; y2: number })
   | (Look & { t: 'circle'; cx: number; cy: number; r: number })
-  | (Look & { t: 'rect'; x: number; y: number; w: number; h: number; rx?: number })
+  | (Look & { t: 'rect'; x?: number; y?: number; w: number; h: number; rx?: number })
 
 export type Words = Look & {
   t: 'text'
@@ -57,7 +68,7 @@ export type Words = Look & {
   leading?: number
 }
 
-export type Photo = Look & { t: 'picture'; href: string; w: number; h: number }
+export type Photo = Look & { t: 'picture'; href: string; x?: number; y?: number; w: number; h: number }
 
 export type Group = Look & {
   t: 'group'
@@ -76,7 +87,7 @@ export interface Clip {
 
 /**
  * What a shape filled with `url(#id)`, by its class or its own paint, is filled with: lines `gap` apart
- * down the pattern, or a − or + in the middle of each square of it, over `ground` if there is one.
+ * down the pattern, a − or + in the middle of each square of it, or squares, over `ground` if there is one.
  */
 export interface Hatch {
   t: 'hatch'
@@ -85,8 +96,10 @@ export interface Hatch {
   /** How the pattern is turned. */
   transform?: string
   ground?: string
-  mark?: 'lines' | 'minus' | 'plus'
-  ink: string
+  mark?: 'lines' | 'minus' | 'plus' | 'squares'
+  /** Its colour; squares take theirs from the stylesheets, by `cls`. */
+  ink?: string
+  cls?: string
   /** How wide its lines are drawn. Of a hatch of lines half shows, as an SVG pattern cuts it off at its square's edge. */
   width: number
   opacity?: number
@@ -97,6 +110,8 @@ export interface Hatch {
 /** Clips and hatches, which draw nothing themselves. */
 export interface Defs {
   t: 'defs'
+  /** Written straight in the group, with no <defs> round them. */
+  bare?: boolean
   items: (Clip | Hatch)[]
 }
 
@@ -151,3 +166,35 @@ function one(name: string, n: number[]): Matrix {
   }
   throw new Error(`Not a transform the plan uses: ${name}`)
 }
+
+/**
+ * `now`, made of the pieces of `was` wherever they say the same: `was` itself when nothing would be
+ * drawn differently. So a canvas is painted again only for a change that shows, and what was worked
+ * out for a mark (its path) lasts as long as the mark says the same. A handler is handed on, not compared.
+ */
+export function kept<T>(was: T, now: T): T {
+  if (Object.is(was, now)) return was
+  if (!was || !now || typeof was !== 'object' || typeof now !== 'object' || Array.isArray(was) !== Array.isArray(now)) return now
+  if (Array.isArray(now)) {
+    const out = now.map((x, i) => kept((was as unknown[])[i], x))
+    return (was as unknown[]).length === out.length && out.every((x, i) => x === (was as unknown[])[i]) ? was : (out as T)
+  }
+  const [a, b] = [was as Record<string, unknown>, now as Record<string, unknown>]
+  const names = Object.keys(b)
+  let same = Object.keys(a).length === names.length
+  const out: Record<string, unknown> = {}
+  for (const k of names) {
+    out[k] = typeof a[k] === 'function' && typeof b[k] === 'function' ? b[k] : kept(a[k], b[k])
+    if (out[k] !== a[k] && typeof out[k] !== 'function') same = false
+    else if (typeof out[k] !== typeof a[k]) same = false
+  }
+  if (!same) return out as T
+  for (const k of names) if (typeof b[k] === 'function') a[k] = b[k]
+  return was
+}
+
+/** Whether any of the marks must be found on the page. */
+export const anyFelt = (marks: Marks): boolean => marks.some(m => m && m.t !== 'defs' && (m.felt || (m.t === 'group' && anyFelt(m.marks))))
+
+/** What each unseen copy in the drawing (PictureSvg.tsx) is a copy of. */
+export const copyOf = new WeakMap<Element, Mark>()

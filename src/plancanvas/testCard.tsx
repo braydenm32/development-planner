@@ -76,7 +76,7 @@ export function showCard(into: Element): (fault: string | null) => void {
         <>
           <PlanCanvas sheet="live" />
           <svg className="plan-over tool-select">
-            <PlanLayer sheet="live" order={1} marks={fault ? FAULTS[fault](cardMarks()) : cardMarks()} />
+            <PlanLayer sheet="live" marks={fault ? FAULTS[fault](cardMarks()) : cardMarks()} />
           </svg>
         </>,
       ),

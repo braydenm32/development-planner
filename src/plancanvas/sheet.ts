@@ -1,29 +1,48 @@
-// A canvas sheet of the plan: the layers on it, painted in order, whole, whenever one of them, the
-// sheet's size or the stylesheets change. It is moved as a picture during a pan or zoom, with the
-// drawings beside it (src/plan/glide.ts), and so has the same margin round it as they have.
+// A canvas sheet of the plan: the layers on it, painted in the order they stand in the drawing, whole,
+// whenever something on it looks different: a mark, a label hidden or shown again, what a drag has
+// lifted off it, the sheet's size or the stylesheets. Never for what is drawn over it. It is moved as a
+// picture during a pan or zoom, with the drawings beside it (src/plan/glide.ts), and so has the same
+// margin round it as they have, and is painted afresh, sharp, when they are drawn at the new view.
 //
 // It paints at the end of the change that caused it, before the browser draws the page, so it never
 // shows a different moment from the SVG drawings it lies between.
 
 import { glideMargin } from '../plan/glide'
+import { PLAN_HATCHES } from './hatches'
 import { inksIn, type Inks } from './ink'
 import { paintPicture } from './paint'
-import type { Marks, Matrix } from './picture'
+import { copyOf, type Mark, type Marks, type Matrix } from './picture'
 
-/** Which sheet: `live` is what follows the pointer, just under the plan's top sheet. */
-export type SheetName = 'live'
+/** Which sheet: `ground` lies under the plan's drawing, from the block up to the grid; `live` is what follows the pointer, just under the plan's top sheet. */
+export type SheetName = 'ground' | 'live'
 
-/** As many pixels as one canvas is made: older iPads and iPhones show nothing at all for more than 4096 × 4096. */
-const MOST_PIXELS = 4096 * 4096
+/** As many pixels as one canvas is made on a phone or tablet: WebKit there shows nothing at all for more than this, 4096 × 4096. */
+const TOUCH_PIXELS = 4096 * 4096
+/** And on a computer, where a canvas can be far bigger: a 6K screen at its full sharpness, with the margin for panning. */
+const DESK_PIXELS = 8192 * 8192
+
+/** (An iPad calls itself a Mac, but a Mac has no touch.) */
+const mostPixels = () => (navigator.maxTouchPoints > 1 ? TOUCH_PIXELS : DESK_PIXELS)
 
 /** Canvas pixels to a screen pixel's worth of page: the screen's own, less where the canvas would come out too big. */
-export const sharpness = (w: number, h: number, dpr: number, most = MOST_PIXELS): number => Math.min(dpr, Math.sqrt(most / Math.max(1, w * h)))
+export const sharpness = (w: number, h: number, dpr: number, most: number): number => Math.min(dpr, Math.sqrt(most / Math.max(1, w * h)))
+
+/** A canvas's size for a sheet so big on the page: never more than `most` pixels, rounding included. */
+export function backing(w: number, h: number, dpr: number, most: number): [number, number] {
+  const s = sharpness(w, h, dpr, most)
+  const fit = s < dpr ? Math.floor : Math.round
+  return [Math.max(1, fit(w * s)), Math.max(1, fit(h * s))]
+}
 
 interface Layer {
-  order: number
+  /** Its place in the drawing, which says what it lies over, and is where its styles are read. */
+  host: Element
   marks: Marks
   inks: Inks
 }
+
+/** The labels' own class for one with no room (components/declutter.ts). */
+const CROWDED = '.crowded'
 
 class Sheet {
   private layers = new Map<object, Layer>()
@@ -31,11 +50,16 @@ class Sheet {
   private asides: HTMLCanvasElement[] = []
   private photos = new Map<string, HTMLImageElement>()
   private queued = false
+  private photoFrame = 0
+  /** The hidden label the pointer is over, which shows meanwhile (App.css, .crowded:hover). */
+  private pointed: Element | null = null
+  /** What was left out when it was last painted. */
+  private left = { layers: new Set<Layer>(), marks: new Set<Mark>() }
 
-  /** Put a layer on the sheet, or its new marks. `host`: where in the drawing its SVG would be, which is where its styles are read. */
-  put(layer: object, host: Element, order: number, marks: Marks) {
+  /** Put a layer on the sheet, or its new marks. `host`: where it stands in the drawing. */
+  put(layer: object, host: Element, marks: Marks) {
     const was = this.layers.get(layer)
-    this.layers.set(layer, { order, marks, inks: was?.inks ?? inksIn(host) })
+    this.layers.set(layer, { host, marks, inks: was?.host === host ? was.inks : inksIn(host) })
     this.soon()
   }
 
@@ -43,22 +67,36 @@ class Sheet {
     if (this.layers.delete(layer)) this.soon()
   }
 
+  /** Paint again if what is left out of it (labels with no room, what a drag has lifted) isn't what it was. */
+  check() {
+    if (!this.canvas) return
+    const now = this.leftOut()
+    const same = <T>(a: Set<T>, b: Set<T>) => a.size === b.size && [...a].every(x => b.has(x))
+    if (!same(now.layers, this.left.layers) || !same(now.marks, this.left.marks)) this.soon()
+  }
+
+  /** The stylesheets may say something else now: paint again if anything on the sheet looks different for it. */
+  restyled = () => {
+    if (!this.canvas) return
+    // Every layer is asked, not only as far as the first that changed: each keeps its own answers.
+    if ([...this.layers.values()].filter(l => l.inks.again(l.marks)).length) this.soon()
+  }
+
   /** The canvas it is painted on, for as long as it's on the page. Returns what ends that. */
   mount(canvas: HTMLCanvasElement): () => void {
     this.canvas = canvas
+    mounted.add(this)
     const paint = () => this.paint()
-    const restyled = () => {
-      for (const l of this.layers.values()) l.inks.forget()
-      this.soon()
-    }
     // Told of a new size before the page is drawn at it.
     const sized = new ResizeObserver(paint)
     sized.observe(canvas)
-    const themed = new MutationObserver(restyled)
-    for (const el of [document.documentElement, document.body]) themed.observe(el, { attributes: true, attributeFilter: ['class', 'data-theme'] })
+    // A theme, a tool, a phone's View or Edit: classes on the drawing or on anything round it.
+    const themed = new MutationObserver(this.restyled)
+    const stage = canvas.parentElement
+    for (const el of [stage?.querySelector(':scope > .plan-svg'), ...around(canvas)]) if (el) themed.observe(el, { attributes: true, attributeFilter: ['class', 'data-theme'] })
     const asked = ['(prefers-color-scheme: dark)', '(prefers-contrast: more)', '(forced-colors: active)', 'print'].map(q => matchMedia(q))
-    for (const q of asked) q.addEventListener('change', restyled)
-    window.addEventListener('resize', restyled)
+    for (const q of asked) q.addEventListener('change', this.restyled)
+    window.addEventListener('resize', this.restyled)
     document.fonts?.addEventListener?.('loadingdone', paint)
     // Dragged to a sharper or a coarser screen: asked afresh each time, as the question names the sharpness.
     let screen: MediaQueryList | null = null
@@ -69,16 +107,29 @@ class Sheet {
       screen.addEventListener('change', moved)
     }
     moved()
+    const over = (e: Event) => {
+      const el = e.type === 'pointerover' && e.target instanceof Element && copyOf.has(e.target) ? e.target : null
+      if (el === this.pointed) return
+      this.pointed = el
+      this.check()
+    }
+    stage?.addEventListener('pointerover', over)
+    stage?.addEventListener('pointerout', over)
     this.soon()
     return () => {
+      mounted.delete(this)
       sized.disconnect()
       themed.disconnect()
-      for (const q of asked) q.removeEventListener('change', restyled)
-      window.removeEventListener('resize', restyled)
+      for (const q of asked) q.removeEventListener('change', this.restyled)
+      window.removeEventListener('resize', this.restyled)
       document.fonts?.removeEventListener?.('loadingdone', paint)
       screen?.removeEventListener('change', moved)
+      stage?.removeEventListener('pointerover', over)
+      stage?.removeEventListener('pointerout', over)
+      cancelAnimationFrame(this.photoFrame)
+      // WebKit holds on to a canvas's memory for a while after it has gone, unless it is made small.
+      canvas.width = canvas.height = 0
       if (this.canvas === canvas) this.canvas = null
-      this.asides = []
       this.photos.clear()
     }
   }
@@ -93,19 +144,33 @@ class Sheet {
     })
   }
 
+  private leftOut() {
+    const layers = new Set<Layer>()
+    const marks = new Set<Mark>()
+    for (const l of this.layers.values()) {
+      if (l.host.closest('[data-lift][visibility="hidden"]')) layers.add(l)
+      for (const el of l.host.querySelectorAll(CROWDED)) {
+        const m = copyOf.get(el)
+        if (m && !(el === this.pointed && el.closest('.plan-svg.tool-select'))) marks.add(m)
+      }
+    }
+    return { layers, marks }
+  }
+
   private paint() {
     const canvas = this.canvas
     if (!canvas) return
-    const layers = [...this.layers.values()].filter(l => l.marks.length).sort((a, b) => a.order - b.order)
-    const [w, h] = [canvas.clientWidth, canvas.clientHeight]
+    this.left = this.leftOut()
+    const layers = [...this.layers.values()].filter(l => l.marks.length && !this.left.layers.has(l)).sort((a, b) => (a.host.compareDocumentPosition(b.host) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+    // Its size on the page, to the part of a pixel, however it is being moved.
+    const box = getComputedStyle(canvas)
+    const [w, h] = [Number.parseFloat(box.width) || 0, Number.parseFloat(box.height) || 0]
     // Nothing on it: no memory held for it either.
     if (!layers.length || !w || !h) {
       if (canvas.width > 1) canvas.width = canvas.height = 1
-      this.asides = []
       return
     }
-    const s = sharpness(w, h, window.devicePixelRatio || 1)
-    const [pw, ph] = [Math.round(w * s), Math.round(h * s)]
+    const [pw, ph] = backing(w, h, window.devicePixelRatio || 1, mostPixels())
     if (canvas.width !== pw || canvas.height !== ph) {
       canvas.width = pw
       canvas.height = ph
@@ -117,7 +182,15 @@ class Sheet {
     const margin = glideMargin(canvas)
     const base: Matrix = [pw / w, 0, 0, ph / h, (margin.x * pw) / w, (margin.y * ph) / h]
     const view = { x: -margin.x, y: -margin.y, w, h }
-    for (const l of layers) paintPicture({ ctx, base, view, inks: l.inks, photo: this.photo, aside: n => this.aside(n, pw, ph) }, l.marks)
+    const shown = new Set<string>()
+    const photo = (href: string) => {
+      shown.add(href)
+      return this.photo(href)
+    }
+    for (const l of layers) paintPicture({ ctx, base, view, inks: l.inks, photo, aside: n => this.aside(n, pw, ph), hatches: PLAN_HATCHES.items, without: this.left.marks }, l.marks)
+    for (const href of this.photos.keys()) if (!shown.has(href)) this.photos.delete(href)
+    // As big as the sheet each, and wanted only while it is painted.
+    for (const c of this.asides) c.width = c.height = 1
   }
 
   private aside(n: number, w: number, h: number): CanvasRenderingContext2D {
@@ -132,11 +205,15 @@ class Sheet {
     return ctx
   }
 
-  private photo = (href: string): HTMLImageElement | null => {
+  private photo(href: string): HTMLImageElement | null {
     let img = this.photos.get(href)
     if (!img) {
       img = new Image()
-      img.onload = () => this.soon()
+      // The tiles of an aerial photo come in a few at a time: painted once for all there are by the next frame.
+      img.onload = () => {
+        cancelAnimationFrame(this.photoFrame)
+        this.photoFrame = requestAnimationFrame(() => this.paint())
+      }
       img.src = href
       this.photos.set(href, img)
     }
@@ -144,7 +221,16 @@ class Sheet {
   }
 }
 
+/** An element's parents, nearest first. */
+function around(el: Element): Element[] {
+  const out: Element[] = []
+  for (let p = el.parentElement; p; p = p.parentElement) out.push(p)
+  return out
+}
+
 const sheets = new WeakMap<Element, Map<SheetName, Sheet>>()
+/** Those with a canvas on the page. */
+const mounted = new Set<Sheet>()
 
 /** A plan's sheet, by the element its drawings fill. */
 export function sheetOn(stage: Element, name: SheetName): Sheet {
@@ -153,4 +239,14 @@ export function sheetOn(stage: Element, name: SheetName): Sheet {
   let sheet = on.get(name)
   if (!sheet) on.set(name, (sheet = new Sheet()))
   return sheet
+}
+
+/** Something was hidden in the plan's drawing, or shown again, on the page only: a label with no room, a part a drag has lifted. */
+export function checkSheets(): void {
+  for (const s of mounted) s.check()
+}
+
+/** What a stylesheet goes by changed somewhere no sheet looks: a rule that asks what else is on the plan (`:has`). Read once the page has it. */
+export function restyleSheets(): void {
+  if (mounted.size) queueMicrotask(() => mounted.forEach(s => s.restyled()))
 }

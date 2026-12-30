@@ -3,6 +3,7 @@
 // the caveat on a strip along the bottom, so it carries it when it is pasted into an email.
 
 import { canvasOf } from '../plan/glide'
+import { drawnAsSvg } from '../plancanvas/switch'
 import { EXPORT_CAVEAT } from './exportCaveat'
 
 /** Longest side of a picture, in pixels. */
@@ -125,7 +126,8 @@ export async function planPicture(svg: SVGSVGElement): Promise<Uint8Array> {
   const box = canvasOf(svg)
   const w = box.clientWidth || 800
   const h = box.clientHeight || 600
-  const copy = inlineStyles(svg)
+  // The plan's own paper colour (App.css .plan-svg), which the copy doesn't carry.
+  const [copy, paper] = drawnAsSvg(() => [inlineStyles(svg), getComputedStyle(svg).backgroundColor || '#ffffff'] as const)
   for (const k of ['position', 'left', 'top', 'width', 'height', 'transform'] as const) copy.style[k] = ''
   copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
   copy.setAttribute('width', String(w * SHARP))
@@ -134,8 +136,7 @@ export async function planPicture(svg: SVGSVGElement): Promise<Uint8Array> {
   const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml;charset=utf-8' }))
   try {
     const img = await loadImage(url)
-    // The plan's own paper colour (App.css .plan-svg), which the copy doesn't carry.
-    return await withCaveat(img, w * SHARP, h * SHARP, getComputedStyle(svg).backgroundColor || '#ffffff')
+    return await withCaveat(img, w * SHARP, h * SHARP, paper)
   } finally {
     URL.revokeObjectURL(url)
   }

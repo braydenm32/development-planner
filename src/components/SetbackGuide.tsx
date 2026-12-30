@@ -79,5 +79,5 @@ export function SetbackGuide({ plan, level, survey, drawing, S }: Props) {
     ...hits.map((h): Mark => ({ t: 'path', key: h.id, cls: `setback-guide-wall ${h.hit.kind}`, d: line(S(h.a), S(h.b)) })),
     ...labelled.map(h => tag(h.a, h.b, h.half, h.hit, `tag-${h.id}`)),
   ]
-  return <PlanLayer sheet="live" order={40} marks={[{ t: 'group', cls: 'setbacks setback-guide', label: 'Setbacks', marks }]} />
+  return <PlanLayer sheet="live" marks={[{ t: 'group', cls: 'setbacks setback-guide', label: 'Setbacks', marks }]} />
 }

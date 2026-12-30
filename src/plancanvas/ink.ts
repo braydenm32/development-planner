@@ -6,7 +6,7 @@
 // Asking costs the browser a pass over the styles, so each kind of mark is asked about once and
 // remembered, and all the new ones of a picture are asked about together.
 
-import type { Look, Mark, Marks } from './picture'
+import type { Hatch, Look, Mark, Marks } from './picture'
 
 /** How a mark is drawn, as the stylesheets have it. */
 export interface Ink {
@@ -47,6 +47,7 @@ const ATTR: Record<string, string> = {
   strokeLinecap: 'stroke-linecap',
   strokeDasharray: 'stroke-dasharray',
   opacity: 'opacity',
+  visibility: 'visibility',
 }
 const dashed = (name: string) => (name.startsWith('--') ? name : name.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`))
 /** A number in an inline style is px, but for the ones that are bare numbers. */
@@ -114,6 +115,9 @@ export const kindOf = (m: Exclude<Mark, { t: 'defs' }>, group: Kind | null): Kin
   look: m.t === 'text' ? { ...m, paint: { ...m.paint, ...({ anchor: m.anchor, baseline: m.baseline } as object) } } : m,
 })
 
+/** The lines of a hatch whose colour is in the stylesheets, as SVG has them: a path of that class, where the hatch is named. */
+export const hatchKind = (h: Hatch, group: Kind | null): Kind => kindOf({ t: 'path', cls: h.cls, d: '' }, group)
+
 /** Past this many kinds remembered (a width in metres is a new kind at every zoom), they are forgotten and asked again. */
 const MOST = 3000
 
@@ -121,13 +125,13 @@ export interface Inks {
   /** Ask about every kind of mark in a picture not met before. */
   meet: (marks: Marks) => void
   of: (kind: Kind) => Ink
-  /** The stylesheets come to something else now (a theme, a window size). */
-  forget: () => void
+  /** The stylesheets may come to something else now (a theme, a window size, a tool's class): read them again for a picture, and say whether anything in it looks different. */
+  again: (marks: Marks) => boolean
 }
 
 /** Reads inks for a layer whose SVG goes in `host`. */
 export function inksIn(host: Element): Inks {
-  const known = new Map<string, Ink>()
+  let known = new Map<string, Ink>()
   let place = ''
   /** The classes and theme above the layer: a tool picked or a panel's state can change what its rules come to. */
   const placeNow = () => {
@@ -140,7 +144,7 @@ export function inksIn(host: Element): Inks {
     const ns = 'http://www.w3.org/2000/svg'
     // (Elements in something that isn't displayed still have their styles worked out.)
     const box = doc.createElementNS(ns, 'g')
-    box.setAttribute('style', 'display: none')
+    box.setAttribute('style', 'display: none; visibility: visible')
     const made = new Map<string, Element>()
     const make = (k: Kind): Element => {
       let el = made.get(k.key)
@@ -163,24 +167,37 @@ export function inksIn(host: Element): Inks {
     }
     box.remove()
   }
+  const note = (k: Kind, out: Map<string, Kind>) => {
+    if (!known.has(k.key)) out.set(k.key, k)
+  }
   const gather = (marks: Marks, group: Kind | null, out: Map<string, Kind>) => {
     for (const m of marks) {
-      if (!m || m.t === 'defs') continue
+      if (!m) continue
+      if (m.t === 'defs') {
+        for (const h of m.items) if (h.t === 'hatch' && h.cls) note(hatchKind(h, group), out)
+        continue
+      }
       const k = kindOf(m, group)
-      if (!known.has(k.key)) out.set(k.key, k)
+      note(k, out)
       if (m.t === 'group') gather(m.marks, k, out)
     }
     return out
   }
+  const meet = (marks: Marks) => {
+    const now = placeNow()
+    if (now !== place || known.size > MOST) known.clear()
+    place = now
+    const fresh = gather(marks, null, new Map())
+    if (fresh.size) ask(fresh)
+  }
   return {
-    meet(marks) {
-      const now = placeNow()
-      if (now !== place || known.size > MOST) known.clear()
-      place = now
-      const fresh = gather(marks, null, new Map())
-      if (fresh.size) ask(fresh)
-    },
+    meet,
     of: k => known.get(k.key)!,
-    forget: () => known.clear(),
+    again(marks) {
+      const was = known
+      known = new Map()
+      meet(marks)
+      return [...known].some(([key, ink]) => JSON.stringify(ink) !== JSON.stringify(was.get(key)))
+    },
   }
 }

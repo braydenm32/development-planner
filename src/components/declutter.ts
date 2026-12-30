@@ -17,6 +17,7 @@
 // It works on what was drawn, by class, so the plan's own drawing code stays as it is.
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { checkSheets } from '../plancanvas/sheet'
 
 /** The labels, highest priority first, by the selector that finds them. */
 export const LABEL_PRIORITY = [
@@ -183,6 +184,8 @@ export function useLabelDeclutter(svg: RefObject<SVGElement | null>, far: boolea
       })
       const hide = crowded(labels)
       nodes.forEach((n, i) => n.classList.toggle('crowded', hide.has(i)))
+      // Labels drawn on a canvas are found and measured by the unseen copies they leave here (src/plancanvas).
+      checkSheets()
     }
     passes.set(el, pass)
     if (!busy) return pass()

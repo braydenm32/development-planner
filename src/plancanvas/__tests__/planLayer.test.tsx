@@ -22,7 +22,7 @@ async function drawnWith(kept: Record<string, string>, broken = false) {
   return renderToStaticMarkup(
     <div>
       <svg>
-        <PlanLayer sheet="live" order={1} marks={[{ t: 'path', cls: 'a', d: 'M0 0' }]} />
+        <PlanLayer sheet="live" marks={[{ t: 'path', cls: 'a', d: 'M0 0' }]} />
       </svg>
       <PlanCanvas sheet="live" />
     </div>,

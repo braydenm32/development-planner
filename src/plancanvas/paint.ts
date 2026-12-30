@@ -3,7 +3,7 @@
 // of a word is, what a see-through group with overlapping parts looks like), SVG's are kept.
 
 import type { Ink, Inks, Kind } from './ink'
-import { kindOf } from './ink'
+import { hatchKind, kindOf } from './ink'
 import { joined, matrixOf, STILL, undo, type Clip, type Hatch, type Mark, type Marks, type Matrix, type Shape, type Words } from './picture'
 
 export interface Easel {
@@ -17,6 +17,10 @@ export interface Easel {
   photo: (href: string) => CanvasImageSource | null
   /** A clear canvas of the same size, for what is drawn aside and laid on once. `n`: how many are in use already. */
   aside: (n: number) => CanvasRenderingContext2D
+  /** Hatches a stylesheet names that the layer doesn't have itself. */
+  hatches?: readonly Hatch[]
+  /** Marks left out: labels hidden for want of room. */
+  without?: ReadonlySet<Mark>
 }
 
 interface At {
@@ -44,8 +48,8 @@ function pathOf(s: Shape | Clip): Path2D {
     } else if (s.t === 'circle') {
       p.arc(s.cx, s.cy, Math.max(0, s.r), 0, 2 * Math.PI)
       p.closePath()
-    } else if (s.rx) p.roundRect(s.x, s.y, s.w, s.h, Math.min(s.rx, s.w / 2, s.h / 2))
-    else p.rect(s.x, s.y, s.w, s.h)
+    } else if (s.rx) p.roundRect(s.x ?? 0, s.y ?? 0, s.w, s.h, Math.min(s.rx, s.w / 2, s.h / 2))
+    else p.rect(s.x ?? 0, s.y ?? 0, s.w, s.h)
   }
   paths.set(s, p)
   return p
@@ -54,16 +58,22 @@ function pathOf(s: Shape | Clip): Path2D {
 /** Draw a layer. */
 export function paintPicture(easel: Easel, marks: Marks): void {
   easel.inks.meet(marks)
-  const defs = new Map<string, Clip | Hatch>()
-  const find = (list: Marks) => {
+  const { ctx, base, inks } = easel
+  const defs = new Map<string, Clip | Hatch>(easel.hatches?.map(h => [h.id, h]))
+  /** The colours of hatches that take theirs from the stylesheets. */
+  const inkOf = new Map<Hatch, string | null>()
+  const find = (list: Marks, group: Kind | null) => {
     for (const m of list) {
       if (!m) continue
-      if (m.t === 'defs') for (const d of m.items) defs.set(d.id, d)
-      else if (m.t === 'group') find(m.marks)
+      if (m.t === 'group') find(m.marks, kindOf(m, group))
+      if (m.t !== 'defs') continue
+      for (const d of m.items) {
+        defs.set(d.id, d)
+        if (d.t === 'hatch' && d.cls) inkOf.set(d, inks.of(hatchKind(d, group)).stroke)
+      }
     }
   }
-  find(marks)
-  const { ctx, base, inks } = easel
+  find(marks, null)
 
   /** Put the canvas in a mark's own units. */
   const place = (c: CanvasRenderingContext2D, m: Matrix) => c.setTransform(...(joined(base, m) as [number, number, number, number, number, number]))
@@ -73,6 +83,7 @@ export function paintPicture(easel: Easel, marks: Marks): void {
   }
 
   const one = (m: Exclude<Mark, { t: 'defs' }>, was: At) => {
+    if (easel.without?.has(m)) return
     const kind = kindOf(m, was.group)
     const ink = inks.of(kind)
     if (ink.hidden || ink.opacity <= 0) return
@@ -110,7 +121,7 @@ export function paintPicture(easel: Easel, marks: Marks): void {
       c.globalAlpha = at.alpha
       c.imageSmoothingEnabled = true
       c.imageSmoothingQuality = 'high'
-      c.drawImage(img, 0, 0, m.w, m.h)
+      c.drawImage(img, m.x ?? 0, m.y ?? 0, m.w, m.h)
       return
     }
     if (m.t === 'text') return words(m, at, ink)
@@ -210,10 +221,10 @@ export function paintPicture(easel: Easel, marks: Marks): void {
     c.clip(p, ink.rule)
     place(c, m)
     c.globalAlpha *= h.opacity ?? 1
-    c.strokeStyle = h.ink
+    c.strokeStyle = inkOf.get(h) ?? h.ink ?? 'transparent'
     const plain = !h.mark || h.mark === 'lines'
     c.lineWidth = plain ? h.width / 2 : h.width
-    c.lineCap = plain ? 'butt' : 'round'
+    c.lineCap = plain || h.mark === 'squares' ? 'butt' : 'round'
     c.setLineDash([])
     // One way, then the other: a + is darker where its two lines cross, as SVG has it.
     for (const lines of hatchPaths(h, box, m)) c.stroke(lines)
@@ -268,6 +279,15 @@ function hatchPaths(h: Hatch, box: [number, number, number, number], m: Matrix):
     for (let i = Math.floor(l / g); i * g <= r; i++) {
       p.moveTo(i * g + h.width / 4, t)
       p.lineTo(i * g + h.width / 4, b)
+    }
+  } else if (h.mark === 'squares') {
+    for (let i = Math.floor(l / g); i * g <= r; i++) {
+      p.moveTo(i * g, t)
+      p.lineTo(i * g, b)
+    }
+    for (let j = Math.floor(t / g); j * g <= b; j++) {
+      p.moveTo(l, j * g)
+      p.lineTo(r, j * g)
     }
   } else {
     const arm = h.arm ?? 0
