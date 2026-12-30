@@ -10,7 +10,9 @@
 //           waits on a timer); the times are not.
 //
 //   npx vite --host 127.0.0.1 --port 5400 --strictPort &
-//   PLAYWRIGHT=/path/to/playwright/index.mjs node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit [limit ms] [--moves | --layers] [--json file]
+//   PLAYWRIGHT=/path/to/playwright/index.mjs node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit [limit ms] [--moves | --layers] [--canvas] [--json file]
+//
+// --canvas  with the plan from the block up to the grid on a canvas under the plan drawing (src/plancanvas), which is off by default
 //
 // Needs a dev server (it reaches into the app's own modules). With a limit, exits 1 when a dot moving
 // in the plan drawing takes longer than that.
@@ -20,16 +22,19 @@ import { writeFileSync } from 'node:fs'
 const flags = process.argv.slice(2)
 const jsonAt = flags.indexOf('--json')
 const jsonFile = jsonAt < 0 ? null : flags.splice(jsonAt, 2)[1]
+const canvas = flags.includes('--canvas')
 const only = ['--moves', '--layers'].find(f => flags.includes(f))
 const [base = 'http://127.0.0.1:5173/', engine = 'webkit', limit] = flags.filter(f => !f.startsWith('--'))
 const playwright = await import(process.env.PLAYWRIGHT ?? 'playwright')
 const browser = await (playwright[engine] ?? playwright.default[engine]).launch()
 const page = await browser.newPage({ viewport: { width: 1728, height: 1000 }, deviceScaleFactor: 2 })
+if (canvas) await page.addInitScript(() => localStorage.setItem('plan-canvas', 'on'))
 await page.goto(base)
 await page.getByText('Open an example').first().click()
 await page.waitForTimeout(3000)
+console.log(`The ground is ${canvas ? 'on a canvas' : 'in the plan drawing'}.`)
 
-const out = { engine, layers: {}, moves: [] }
+const out = { engine, canvas, layers: {}, moves: [] }
 let slow = false
 for (const [name, hash] of only === '--moves' ? [] : [
   ['Design › Plan', '#/design/plan?view=plan'],

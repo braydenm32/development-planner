@@ -6,6 +6,8 @@ on:
     paths:
       - src/components/**
       - src/planview/**
+      - src/planedit/**
+      - src/plancanvas/**
       - scripts/plan-speed.mjs
       - .github/workflows/plan-speed.yml
   workflow_dispatch:
@@ -25,7 +27,7 @@ jobs:
       matrix:
         os: [macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -50,3 +52,7 @@ jobs:
           npx vite --host 127.0.0.1 --port 5401 --strictPort &
           sleep 5
           node "$GITHUB_WORKSPACE/scripts/plan-speed.mjs" http://127.0.0.1:5401/ webkit --layers
+      - name: This branch again, with the ground on a canvas
+        run: |
+          curl -s http://127.0.0.1:5400/ > /dev/null || { npx vite --host 127.0.0.1 --port 5400 --strictPort & sleep 5; }
+          node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --canvas

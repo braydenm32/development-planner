@@ -10,6 +10,7 @@
 // the layers are hidden on the page only and put back, and the report holds times and sizes, no names.
 
 import { create } from 'zustand'
+import { paintSheets } from '../plancanvas/sheet'
 import { coolGlide, warmGlide } from '../plan/glide'
 
 export interface DrawRow {
@@ -128,7 +129,7 @@ export const hideLayer = (root: Element, layer: DrawLayer): Hidden => together([
 export const hideLayers = (root: Element, layers: DrawLayer[] = DRAW_LAYERS): Hidden => together(layers.map(l => hideLayer(root, l)))
 
 /** What the plan drawing holds: sizes and counts, no names. */
-function factsOf(svg: SVGSVGElement, over: SVGSVGElement | null): string[] {
+function factsOf(svg: SVGSVGElement, over: SVGSVGElement | null, sheet: HTMLCanvasElement | null): string[] {
   const box = svg.getBoundingClientRect()
   const dpr = window.devicePixelRatio || 1
   const images = [...svg.querySelectorAll('image')]
@@ -139,6 +140,7 @@ function factsOf(svg: SVGSVGElement, over: SVGSVGElement | null): string[] {
     `Plan drawing: ${Math.round(box.width)} × ${Math.round(box.height)} px at ${dpr}x (${big(Math.round(box.width * dpr * box.height * dpr))} screen pixels), pan margin ${svg.dataset.glide ? 'on' : 'off'}`,
     `In it: ${big(svg.querySelectorAll('*').length)} pieces, ${images.length} pictures, ${big(svg.querySelectorAll('path').length)} lines and shapes (${big(pathChars)} characters), ${big(svg.querySelectorAll('text').length)} labels`,
     ...(over ? [`Top sheet: ${big(over.querySelectorAll('*').length)} pieces`] : []),
+    ...(sheet ? [`Under it, one canvas of ${big(sheet.width)} × ${big(sheet.height)}: the block, contours, ground tint and grid`] : []),
   ]
 }
 
@@ -151,6 +153,8 @@ export async function runDrawTest(): Promise<void> {
   const svg = document.querySelector<SVGSVGElement>('.plan-editor > svg.plan-svg')
   const over = document.querySelector<SVGSVGElement>('.plan-editor > svg.plan-over')
   const stage = svg?.parentElement
+  // The layers from the block up to the grid, where the plan has them on a canvas (src/plancanvas).
+  const ground = stage?.querySelector<HTMLCanvasElement>(':scope > canvas.plan-canvas.ground') ?? null
   if (!svg || !stage || !stage.clientWidth) {
     useDrawTest.setState({ problem: 'Open the plan in 2D first (Design › Plan), then open Help › Speed again.', rows: [], facts: [] })
     return
@@ -158,7 +162,7 @@ export async function runDrawTest(): Promise<void> {
   const rows: DrawRow[] = []
   const undo: (() => void)[] = []
   const say = (step: string) => useDrawTest.setState({ step, rows: [...rows] })
-  useDrawTest.setState({ running: true, problem: null, rows: [], facts: factsOf(svg, over), step: 'Starting' })
+  useDrawTest.setState({ running: true, problem: null, rows: [], facts: factsOf(svg, over, ground), step: 'Starting' })
   const hadMargin = !!svg.dataset.glide
   const w = stage.clientWidth
   const h = stage.clientHeight
@@ -198,7 +202,13 @@ export async function runDrawTest(): Promise<void> {
         hidden.back()
       }
     }
-    const all = hideLayers(svg)
+    if (ground) {
+      const hidden = hide(stage, ':scope > canvas.plan-canvas.ground')
+      undo.push(hidden.back)
+      await time('  … with the canvas under it hidden', dot.move)
+      hidden.back()
+    }
+    const all = together([hideLayers(svg), ...(ground ? [hide(stage, ':scope > canvas.plan-canvas.ground')] : [])])
     undo.push(all.back)
     await time('  … with all of those hidden', dot.move)
     all.back()
@@ -210,6 +220,8 @@ export async function runDrawTest(): Promise<void> {
     await time(`  … ${hadMargin ? 'without' : 'with'} the pan margin`, dot.move)
     if (hadMargin) warmGlide(stage)
     else coolGlide(stage)
+
+    if (ground) await time('The canvas under the plan drawing painted again', paintSheets)
 
     // Everything on the plan painted again: what a click that changes the plan costs.
     const sheet = document.createElementNS(SVG_NS, 'rect')

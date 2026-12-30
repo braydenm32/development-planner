@@ -165,7 +165,7 @@ class Sheet {
     return { layers, marks }
   }
 
-  private paint() {
+  paint() {
     const canvas = this.canvas
     if (!canvas) return
     this.left = this.leftOut()
@@ -258,4 +258,9 @@ export function checkSheets(): void {
 /** What a stylesheet goes by changed somewhere no sheet looks: a rule that asks what else is on the plan (`:has`). Read once the page has it. */
 export function restyleSheets(): void {
   if (mounted.size) queueMicrotask(() => mounted.forEach(s => s.restyled()))
+}
+
+/** Paint every sheet on the page now, though nothing on it has changed: how long that takes is a row of the drawing test (src/speed/drawTest.ts). */
+export function paintSheets(): void {
+  for (const s of mounted) s.paint()
 }
