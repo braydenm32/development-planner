@@ -2790,7 +2790,7 @@ button.ov-verdict:hover {
 /* With its options open the tool has the room, and the panel under it keeps its heading in sight. */
 .app-shell.phone .tool-card:not(:has(> header:only-child)) + .tab-panel {
   flex-shrink: 20;
-  min-height: 60px;
+  min-height: 80px;
 }
 
 .app-shell.phone .tool-card > header {
