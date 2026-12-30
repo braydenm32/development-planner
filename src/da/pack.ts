@@ -10,6 +10,7 @@
 
 import type { CheckResult, CheckStatus } from '../checks/types'
 import type { Council } from '../checks/councils'
+import { CLAUSE_WORD, clauseCounts, type ClauseStatus, type StormClause } from '../drainage/clauses'
 import { countChecks, countsWords } from '../checks/rules'
 import { groupChecks } from '../checks/topics'
 import { CONFIRMED_PRINT } from '../checks/confirm'
@@ -40,6 +41,8 @@ export interface DaPackInput extends PlanSetInput {
   rules?: 'da' | 'cdc'
   /** What the checks don't cover. */
   notChecked: string[]
+  /** The council's stormwater clauses for this design (src/drainage/clauses.ts): a sheet after the stormwater concept. None, or none given: no sheet. */
+  stormwaterRules?: StormClause[]
 }
 
 export type PageKind = DaSheet | 'cover'
@@ -199,6 +202,21 @@ const CHECK_COLS: Col[] = [
   { title: 'Notes and source', w: 0.32 },
 ]
 
+const STORM_COLS: Col[] = [
+  { title: 'Rule', w: 0.13, font: 'bold' },
+  { title: 'What council asks', w: 0.31 },
+  { title: 'This design', w: 0.21 },
+  { title: 'Status', w: 0.09, font: 'bold' },
+  { title: 'What to do, and source', w: 0.26 },
+]
+const STORM_INK: Record<ClauseStatus, RGB> = { do: BLUE, fact: BLUE, confirm: AMBER, draw: AMBER, unchecked: GREY, na: GREY }
+
+/** A stormwater clause as a line of its sheet. */
+export function stormCells(c: StormClause): Cell[] {
+  const from = c.sources.map(s => `${s.clause} (${s.version})`).join('; ')
+  return [{ text: c.title }, { text: c.asks }, { text: c.here }, { text: CLAUSE_WORD[c.status], color: STORM_INK[c.status] }, { text: [c.todo, `${from}.`].filter(Boolean).join(' '), color: GREY }]
+}
+
 function coverCells(r: ChecklistRow): Cell[] {
   return [{ text: `${r.title}${r.unverified ? ' *' : ''}` }, { text: STATUS_WORDS[r.status], color: ROW_INK[r.status], font: 'bold' }, { text: r.sheets ?? '' }, { text: r.detail, color: r.status === 'in-pack' ? GREY : INK }]
 }
@@ -259,6 +277,27 @@ function layout(input: DaPackInput) {
   const foot = checksFoot(input, area.w)
   const checkPages = listed.length ? paginate(checkHeights, area.h - CHECKS_HEAD - 2, area.h - 12, { heads: listed.map(l => l.kind === 'group'), foot }) : []
   const controls = controlsName(input)
+
+  // The council's stormwater clauses, straight after the stormwater concept.
+  const clauses = input.stormwaterRules ?? []
+  const stormRows = clauses.map(stormCells)
+  const stormPages = clauses.length
+    ? paginate(
+        stormRows.map(r => rowHeight(r, STORM_COLS, area.w)),
+        area.h - STORM_HEAD - 2,
+        area.h - 12,
+        { foot: stormFoot(clauses, area.w) },
+      )
+    : []
+  const stormName = `Stormwater rules: ${input.council?.name ?? 'council'}`
+  stormPages.forEach((idx, i) =>
+    drawings.push({
+      kind: 'stormwater',
+      name: i ? `${stormName} (continued)` : stormName,
+      north: false,
+      draw: pg => (stormSheet(pg, frame, input, clauses, stormRows, idx, i, i === stormPages.length - 1), null),
+    }),
+  )
 
   const driveway = input.plan.areas.some(a => areaKind(a) === 'driveway')
   // The cover's rows need the sheet numbers, which need the cover's page count: start at one page and settle.
@@ -487,6 +526,36 @@ function coverSheet(pg: PdfPage, f: SheetFrame, input: DaPackInput, rows: Checkl
     item.draw(pg, at.x, ry)
     ry -= item.h
   }
+}
+
+// ---------------------------------------------------------------------------
+// The council's stormwater clauses
+
+const STORM_HEAD = 24
+
+/** Under the clauses: what the sheet is not, and where each document is. */
+function stormNotes(clauses: StormClause[], width: number): string[] {
+  const links = [...new Set(clauses.flatMap(c => c.sources.map(s => s.url)))]
+  return [
+    'None of these is marked as met: each depends on something the concept drawing doesn’t hold. Council and your engineer have the final word.',
+    ...links,
+  ].flatMap(t => wrapAny(t, width, NOTE_SIZE))
+}
+
+const stormFoot = (clauses: StormClause[], width: number) => Math.ceil(4 + NOTE_GAP + NOTE_LINE * stormNotes(clauses, width).length)
+
+function stormSheet(pg: PdfPage, f: SheetFrame, input: DaPackInput, clauses: StormClause[], cells: Cell[][], idx: number[], page: number, last: boolean) {
+  const { area } = f
+  const x = area.x
+  let y = area.y + area.h - 2
+  if (page === 0) {
+    pg.text(x, y - 7, 'Stormwater rules', { size: 6, font: 'bold' })
+    pg.text(x, y - 13, `What ${input.council?.lga ?? 'council'} asks of a new house’s stormwater, and what this concept says about each.`, { size: 2.8 })
+    pg.text(x, y - 18.5, clauseCounts(clauses), { size: 2.8, font: 'bold' })
+    y -= STORM_HEAD
+  } else y -= 4
+  const end = drawTable(pg, x, y, area.w, STORM_COLS, idx.map(i => cells[i]))
+  if (last) stormNotes(clauses, area.w).forEach((l, i) => pg.text(x, end - NOTE_GAP - i * NOTE_LINE, l, { size: NOTE_SIZE, color: GREY }))
 }
 
 // ---------------------------------------------------------------------------

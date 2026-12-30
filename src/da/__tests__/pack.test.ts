@@ -388,6 +388,25 @@ describe('the DA pack', () => {
     expect(pdf).toContain('/MediaBox [0 0 841.89 595.28]')
   })
 
+  it('prints the stormwater rules after the concept when Wollongong is picked, and for no other council', () => {
+    const made = (id: 'wollongong' | 'kiama' | null, paper: 'A3' | 'A4') => {
+      const plan: Plan = { ...garageFloor(), placement, checks: { pathway: 'da', battleAxe: false, councils: id ? { [id]: true } : {} } }
+      return daPackFile({ plan, survey, terrain, earth: null, up: 'house', paper, pdfFurniture: true }).data as Uint8Array
+    }
+    for (const paper of ['A3', 'A4'] as const) {
+      const pdf = text(made('wollongong', paper))
+      expect(pdf).toContain('(Stormwater rules) Tj')
+      expect(pdf).toContain('(What the DA has to show) Tj')
+      // Every line, the addresses at the foot of the last sheet too, stays above the title block.
+      const sheets = pdf.split('endstream').filter(s => /\(WHAT COUNCIL ASKS\) Tj/.test(s))
+      const foot = sheetFrame(paper, stripFor(paper)).area.y
+      expect(sheets.length).toBeGreaterThan(0)
+      expect(sheets[sheets.length - 1]).toContain('(https://wollongong.nsw.gov.au/')
+      for (const s of sheets) for (const m of s.matchAll(/([\d.-]+) ([\d.-]+) Tm\s+\((?:https?:|Wollongong DCP E1|None of these)[^)]*\) Tj/g)) expect((+m[2] * 25.4) / 72).toBeGreaterThan(foot)
+      for (const id of ['kiama', null] as const) expect(text(made(id, paper))).not.toMatch(/Stormwater rules|DCP E14/)
+    }
+  })
+
   it('puts the site details typed above Download on every title block, and only there', () => {
     const plan: Plan = { ...garageFloor(), placement }
     setDaDetail('address', '1 Example Street Sampleton 2000')

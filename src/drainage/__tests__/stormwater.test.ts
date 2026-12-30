@@ -15,10 +15,7 @@ import {
   boundaryLowPoint,
   downpipeSpots,
   fallReport,
-  KERB_MAX_FLOW,
   litresFromRain,
-  OSD_EXEMPT_BELOW,
-  osdCall,
   rainHeldByTank,
   roofCatchments,
   SOURCES,
@@ -94,7 +91,7 @@ describe('the tank', () => {
   })
 
   it('names a source for every rule it leans on, and suggests no tank size', () => {
-    expect(SOURCES.length).toBeGreaterThanOrEqual(3)
+    expect(SOURCES.length).toBeGreaterThanOrEqual(2)
     for (const s of SOURCES) {
       expect(['read', 'secondary', 'unverified']).toContain(s.confidence)
       expect(s.asAt.length).toBeGreaterThan(0)
@@ -182,21 +179,8 @@ describe('the fall of the sample block', () => {
   })
 })
 
-describe('Wollongong DCP E14 rules', () => {
-  it('carry the clause they come from', () => {
-    expect(OSD_EXEMPT_BELOW).toEqual({ value: 100, clause: 'Wollongong DCP E14 10.1.2(a)(i)' })
-    expect(KERB_MAX_FLOW).toEqual({ value: 55, clause: 'Wollongong DCP E14 9.3.4(a)' })
-    for (const s of SOURCES.filter(s => s.instrument.includes('Chapter E1'))) {
-      expect(s.confidence).toBe('read')
-      expect(s.clause).toBeTruthy()
-      expect(s.url).toMatch(/^https:\/\/wollongong\.nsw\.gov\.au\//)
-    }
-  })
-
-  it('call on-site detention likely from 100 m² of added hard surface', () => {
-    expect(osdCall(99.4).likely).toBe(false)
-    expect(osdCall(100).likely).toBe(true)
-    expect(osdCall(125).text).toContain('125 m²')
-    expect(osdCall(125).clause).toContain('10.1.2(a)(i)')
+describe('the sources anyone in NSW sees', () => {
+  it('name no council', () => {
+    expect(JSON.stringify(SOURCES)).not.toMatch(/Wollongong|DCP/)
   })
 })

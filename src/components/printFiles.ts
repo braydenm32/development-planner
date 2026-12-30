@@ -27,6 +27,7 @@ import { daOf } from '../da/model'
 import { daForProject, packDetails, useDaDetails } from '../da/details'
 import { projectsNow } from '../projects/session'
 import { daPackPdf } from '../da/pack'
+import { stormClauses, stormFacts } from '../drainage/clauses'
 import { stormwaterSheet } from '../drainage/stormwater'
 import { localFeatures, siteForProject } from '../site/store'
 import { siteWarningsNow } from '../site/sync'
@@ -182,6 +183,9 @@ export function daPackFile(p: PdfInput): OutFile {
     checks,
     rules,
     notChecked: notChecked(rules, council),
+    stormwaterRules: base.stormwater
+      ? stormClauses(stormFacts({ plan: p.plan, survey: p.survey, terrain: p.terrain, earth: p.earth, planning, features: localFeatures(undefined, true), warnings: siteWarningsNow() }))
+      : [],
   })
   return { name: `${fileSafe(base.title)}-DA-pack.pdf`, data: pdf, type: 'application/pdf' }
 }

@@ -801,8 +801,8 @@ export const AREAS: Area[] = [
         label: 'Stormwater',
         icon: 'drop',
         subtitle: 'Roof water: the tank, then the street or the low corner.',
-        keywords: ['stormwater', 'drainage', 'downpipe', 'tank', 'rainwater', 'OSD', 'detention', 'runoff', 'catchment', 'roof area', 'gravity', 'easement', 'pump', 'low point', 'kerb', 'concept'],
-        features: ['stormwater-catchment', 'stormwater-tank', 'stormwater-fall', 'stormwater-plan-path', 'stormwater-sources', 'tank-volume-offer'],
+        keywords: ['stormwater', 'drainage', 'downpipe', 'tank', 'rainwater', 'OSD', 'detention', 'runoff', 'catchment', 'roof area', 'gravity', 'easement', 'pump', 'low point', 'kerb', 'concept', 'council stormwater rules', 'pipe size', 'absorption trench', 'DCP'],
+        features: ['stormwater-catchment', 'stormwater-tank', 'stormwater-fall', 'stormwater-plan-path', 'stormwater-sources', 'stormwater-council-rules', 'tank-volume-offer'],
       },
     ],
     more: {
@@ -875,7 +875,7 @@ export const AREAS: Area[] = [
         icon: 'file',
         subtitle: 'A pack for council, to start a development application with.',
         keywords: ['DA', 'DA pack', 'development application', 'lodgement', 'lodge', 'title block', 'revision', 'cover sheet', 'checklist', 'town planner', 'SEE', 'statement of environmental effects', 'planning controls'],
-        features: ['da-pack-pdf', 'da-pack-title-block', 'da-pack-checklist', 'da-pack-revision', 'da-pack-details', 'da-pack-checks'],
+        features: ['da-pack-pdf', 'da-pack-title-block', 'da-pack-checklist', 'da-pack-revision', 'da-pack-details', 'da-pack-checks', 'da-pack-stormwater-rules'],
       },
       {
         id: 'export',
