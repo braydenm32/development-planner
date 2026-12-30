@@ -29,6 +29,7 @@ import { setBrushLevel, setBrushMode, beginBrush } from './store'
 import { landTotals, useLandFacts } from '../landscape/facts'
 
 const m3 = (v: number) => (v < 0.05 ? '–' : v.toFixed(1))
+const volume = (v: number) => (v < 0.05 ? 'none' : `${v.toFixed(1)} m³`)
 const commit = (f: (p: Plan) => Plan) => usePlan.getState().commit(f)
 const setEarthworks = (patch: Partial<Earthworks>) => commit(p => ({ ...p, earthworks: { ...earthworksOf(p), ...patch } }))
 
@@ -79,7 +80,8 @@ function ThingRow({ plan, live, survey, terrain, earth, t }: { plan: Plan; live:
         ) : (
           <strong>{t.name}</strong>
         )}
-        {t.rl !== null && <span className="muted"> · {levelWords(t.rl, sketch)}</span>}
+        {/* A painted area's name gives its level already, except against the street on a sketch block. */}
+        {t.rl !== null && (!painted || sketch) && <span className="muted"> · {levelWords(t.rl, sketch)}</span>}
       </div>
       <div className="cf-thing-vol">
         <span>Cut {m3(t.cut)}</span>
@@ -298,7 +300,7 @@ export function DriveVolumes({ plan, earth, areaId }: { plan: Plan; earth: Earth
   if (!t) return null
   return (
     <p className="small cf-drive-volumes">
-      Its own cut {m3(t.cut)} m³, fill {m3(t.fill)} m³: in the totals and Review › Costs, not counted in the checks.
+      Its own cut {volume(t.cut)}, fill {volume(t.fill)}: in the totals and Review › Costs, not counted in the checks.
     </p>
   )
 }
