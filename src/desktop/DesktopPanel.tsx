@@ -5,8 +5,8 @@
 import { useEffect, useState } from 'react'
 import type { DownloadProps } from '../components/printFiles'
 import { Select } from '../components/fields'
-import { findSlicers, isDesktop, listFiles, pickFile, pickFolder, reveal, type FolderFile, type Slicer } from './bridge'
-import { openPathAsNew, sendToSlicer } from './files'
+import { findSlicers, isDesktop, listFiles, pickFile, pickFolder, type FolderFile, type Slicer } from './bridge'
+import { openPathAsNew, sendToSlicer, show } from './files'
 import { keepCopyOf } from './keeper'
 import { projectsDir, setDesktop, useDesktop } from './settings'
 import { checkAndTell } from './updates'
@@ -21,14 +21,15 @@ function FolderRow({ label, dir, onPick }: { label: string; dir: string; onPick:
       <div className="dk-folder-text">
         <span className="dk-label">{label}</span>
         <code className="dk-path" title={dir}>
-          {dir || '…'}
+          {/* The box runs right to left to cut a long path at its start; the path itself doesn't. */}
+          <bdi dir="ltr">{dir || '…'}</bdi>
         </code>
       </div>
       <div className="row">
         <button className="secondary" onClick={() => void pickFolder(`Choose the ${label.toLowerCase()}`, dir).then(d => d && onPick(d))}>
           Change…
         </button>
-        <button className="secondary" disabled={!dir} onClick={() => void reveal(dir)}>
+        <button className="secondary" disabled={!dir} onClick={() => void show(dir, true)}>
           Show
         </button>
       </div>
@@ -181,7 +182,7 @@ export function FolderProjects() {
           </li>
         ))}
       </ul>
-      <button className="ph-link small" onClick={() => void reveal(projectsDir())}>
+      <button className="ph-link small" onClick={() => void show(projectsDir(), true)}>
         Show the folder
       </button>
     </section>

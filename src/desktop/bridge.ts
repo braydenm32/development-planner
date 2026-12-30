@@ -68,7 +68,8 @@ export const pickFile = (title: string, filters: [string, string[]][], start?: s
  */
 export const adoptSettings = (folders: string[], slicer: string | null) => invoke<boolean>('adopt_settings', { folders, slicer })
 
-export const reveal = (path: string) => invoke<void>('reveal', { path })
+/** Show a file in its folder. `folder`: it is one of the folders the app saves in, made first if nothing has been saved there yet. */
+export const reveal = (path: string, folder = false) => invoke<void>('reveal', { path, folder })
 
 export const openDefault = (path: string) => invoke<void>('open_default', { path })
 
@@ -78,6 +79,12 @@ export const openUrl = (url: string) => invoke<void>('open_url', { url })
 export const findSlicers = () => invoke<Slicer[]>('find_slicers')
 
 export const openWith = (app: string, file: string) => invoke<void>('open_with', { app, file })
+
+/** How this copy was installed ("nsis", "msi", "appimage", "deb", "rpm", "app"), or null when it doesn't say (a build that wasn't packaged). */
+export async function installedAs(): Promise<string | null> {
+  const { getBundleType } = await import('@tauri-apps/api/app')
+  return (await getBundleType()) ?? null
+}
 
 /**
  * Closing the window or quitting: the app asks the page first (src-tauri/src/closing.rs) and

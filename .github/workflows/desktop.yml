@@ -58,6 +58,19 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # The app compares its own version with the release's: a tag that says another version would
+      # be offered as an update again after every install.
+      - name: Check the tag against the app's version
+        if: startsWith(github.ref, 'refs/tags/desktop-v') || startsWith(inputs.release, 'desktop-v')
+        shell: bash
+        env:
+          TAG: ${{ inputs.release || github.ref_name }}
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "$TAG" != "desktop-v$version" ]; then
+            echo "::error::The tag is $TAG, but src-tauri/tauri.conf.json says $version. Use desktop-v$version, or change the version there first."
+            exit 1
+          fi
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.name == 'mac' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
@@ -206,8 +219,11 @@ jobs:
           platforms='{}'
           add() { platforms=$(jq -c --arg k "$1" --arg s "$(cat "$2")" --arg u "$(url "$2")" '. + {($k): {signature: $s, url: $u}}' <<<"$platforms"); }
           if [ -n "$mac" ]; then add darwin-aarch64 "$mac"; add darwin-x86_64 "$mac"; fi
-          if [ -n "$win" ]; then add windows-x86_64 "$win"; fi
-          if [ -n "$lin" ]; then add linux-x86_64 "$lin"; fi
+          # Named by how the app was installed: the setup for copies the setup put in, the AppImage
+          # for AppImages. A plain windows-x86_64 or linux-x86_64 would be offered to .msi, .deb and
+          # .rpm copies too, which can't install these; with none, the app gives them a download link.
+          if [ -n "$win" ]; then add windows-x86_64-nsis "$win"; fi
+          if [ -n "$lin" ]; then add linux-x86_64-appimage "$lin"; fi
           jq -n --arg v "${TAG#desktop-v}" --arg d "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg n "Contour & Gable desktop ${TAG#desktop-v}" --argjson p "$platforms" \
             '{version: $v, notes: $n, pub_date: $d, platforms: $p}' > latest.json
           cat latest.json

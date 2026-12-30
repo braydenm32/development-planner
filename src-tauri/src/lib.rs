@@ -10,7 +10,8 @@
 // - A print sent straight to the slicer (find_slicers, open_with).
 // - Folder and app pickers, and "Show in folder".
 // - Closing the window or quitting waits (a few seconds at most) while the page writes what it
-//   was waiting to write, the project's file in the projects folder too (./closing.rs).
+//   was waiting to write, the project's file in the projects folder too (./closing.rs). Not when
+//   a Mac ends the app itself: Quit from the Dock, logging out, shutting down.
 //
 // Which paths and programs those commands take is decided here, not by the page (./allow.rs):
 // the app's own folders, and what the person picked in the computer's own pickers. The window's
@@ -307,10 +308,18 @@ async fn pick_file(
 }
 
 /// Show a file in Finder, Explorer or the file manager: one in the app's folders or one picked.
+/// `folder`: it is a folder the app saves in, made now if nothing has been saved there yet.
 #[tauri::command]
-async fn reveal(guard: tauri::State<'_, Guard>, path: String) -> Result<(), String> {
-    if !guard.with(|a| a.readable(Path::new(&path))) {
+async fn reveal(guard: tauri::State<'_, Guard>, path: String, folder: Option<bool>) -> Result<(), String> {
+    let p = Path::new(&path);
+    if !guard.with(|a| a.readable(p)) {
         return Err(NOT_HERE.into());
+    }
+    if folder == Some(true) && guard.with(|a| a.in_folders(p)) {
+        fs::create_dir_all(p).map_err(|e| format!("Couldn’t make the folder {path}: {e}"))?;
+    }
+    if !p.exists() {
+        return Err("It isn’t there any more. It may have been moved, renamed or deleted.".into());
     }
     tauri_plugin_opener::reveal_item_in_dir(&path).map_err(|e| e.to_string())
 }
@@ -461,6 +470,9 @@ fn scan_slicers() -> Vec<Slicer> {
     found
 }
 
+/// The slicer chosen was there once, and isn't now.
+const SLICER_GONE: &str = "It isn’t on this computer any more. Choose another from the Slicer list.";
+
 /// Open `file` in the app at `app` (a slicer): a macOS .app, a program, or "flatpak:<id>".
 #[tauri::command]
 async fn open_with(guard: tauri::State<'_, Guard>, app: String, file: String) -> Result<(), String> {
@@ -472,17 +484,27 @@ async fn open_with(guard: tauri::State<'_, Guard>, app: String, file: String) ->
         let found = scan_slicers();
         guard.with(|a| a.found.extend(found.into_iter().map(|s| s.path)));
         if !guard.with(|a| a.app_ok(&app)) {
-            return Err("That isn’t a slicer the app found or you picked. Choose it again in the desktop settings.".into());
+            return Err("That isn’t a slicer the app found or you picked. Choose it again from the Slicer list.".into());
         }
     }
     let mut cmd = if let Some(id) = app.strip_prefix("flatpak:") {
+        // `flatpak run` lasts as long as the slicer does, so whether it's still there is asked first.
+        if !Command::new("flatpak").args(["info", id]).output().is_ok_and(|o| o.status.success()) {
+            return Err(SLICER_GONE.into());
+        }
         let mut c = Command::new("flatpak");
         c.args(["run", "--file-forwarding", id, "@@", &file, "@@"]);
         c
     } else if cfg!(target_os = "macos") && app.to_lowercase().ends_with(".app") {
-        let mut c = Command::new("open");
-        c.arg("-a").arg(&app).arg(&file);
-        c
+        if !Path::new(&app).exists() {
+            return Err(SLICER_GONE.into());
+        }
+        // `open` ends once the slicer has started, or says why it couldn't.
+        let out = Command::new("open").arg("-a").arg(&app).arg(&file).output().map_err(|e| format!("Couldn’t open {app}: {e}"))?;
+        if !out.status.success() {
+            return Err(format!("Couldn’t open {app}: {}", String::from_utf8_lossy(&out.stderr).trim()));
+        }
+        return Ok(());
     } else {
         let mut c = Command::new(&app);
         c.arg(&file);
@@ -551,9 +573,38 @@ fn ready_to_close(app: tauri::AppHandle) {
     close_now(&app);
 }
 
+/// The Mac menu's Quit, by the name its event goes by.
+#[cfg(target_os = "macos")]
+const QUIT: &str = "quit-when-saved";
+
+/// The usual Mac menu with a Quit (Cmd+Q) of the app's own. The usual one tells macOS to end the
+/// app there and then, and Tauri hears of it too late to hold; this one asks hold_close first.
+#[cfg(target_os = "macos")]
+fn mac_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem};
+    let menu = Menu::default(app)?;
+    // The first menu is the app's own, and Quit is the last thing in it.
+    if let Some(first) = menu.items()?.first().and_then(|m| m.as_submenu()) {
+        let n = first.items()?.len();
+        if n > 0 {
+            first.remove_at(n - 1)?;
+        }
+        let name = format!("Quit {}", app.package_info().name);
+        first.append(&MenuItem::with_id(app, QUIT, name, true, Some("Cmd+Q"))?)?;
+    }
+    Ok(menu)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(mac_menu).on_menu_event(|app, event| {
+        if event.id() == QUIT && !hold_close(app) {
+            app.exit(0);
+        }
+    });
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         // Check for updates (src/desktop/updates.ts): the new version is checked against the
@@ -592,8 +643,10 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while running Contour and Gable")
-        // Quitting (Cmd+Q, say) waits for the page too, while its window is there to ask. The
-        // app's own exit, once the page is done, has a code and goes ahead.
+        // Anything else that ends the app through Tauri waits for the page too, while its window
+        // is there to ask. The app's own exit, once the page is done, has a code and goes ahead.
+        // On a Mac, Quit in the menu (Cmd+Q) is mac_menu's; Quit from the Dock, and logging out or
+        // shutting down, end the app without asking, and Tauri has no way yet to hold those.
         .run(|app, event| {
             if let tauri::RunEvent::ExitRequested { code: None, api, .. } = &event {
                 if app.get_webview_window("main").is_some() && hold_close(app) {

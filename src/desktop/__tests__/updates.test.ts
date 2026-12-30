@@ -4,8 +4,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const opened: string[] = []
+let kind: string | null = null
 vi.mock('../bridge', () => ({
   isDesktop: () => true,
+  installedAs: async () => kind,
   openUrl: async (url: string) => void opened.push(url),
 }))
 
@@ -17,7 +19,7 @@ const { useDesktop } = await import('../settings')
 const { useSafety } = await import('../../safety/store')
 
 const assets = (v: string) =>
-  [`Contour.and.Gable_${v}_universal.dmg`, `Contour.and.Gable_${v}_x64-setup.exe`, `Contour.and.Gable_${v}_x64_en-US.msi`, `Contour.and.Gable_${v}_amd64.AppImage`, `Contour.and.Gable_${v}_amd64.deb`].map(name => ({
+  [`Contour.and.Gable_${v}_universal.dmg`, `Contour.and.Gable_${v}_x64-setup.exe`, `Contour.and.Gable_${v}_x64_en-US.msi`, `Contour.and.Gable_${v}_amd64.AppImage`, `Contour.and.Gable_${v}_amd64.deb`, `Contour.and.Gable-${v}-1.x86_64.rpm`].map(name => ({
     name,
     browser_download_url: `https://github.com/example/releases/download/desktop-v${v}/${name}`,
   }))
@@ -34,6 +36,7 @@ const answer = (body: unknown, status = 200) => vi.fn(async () => new Response(J
 
 beforeEach(() => {
   opened.length = 0
+  kind = null
   useSafety.setState({ toast: null })
   useDesktop.setState({ info: { version: '0.6.0', os: 'macos', projectsDir: '/P', exportsDir: '/E' } })
 })
@@ -105,6 +108,29 @@ describe('Check for updates', () => {
     expect(useSafety.getState().toast).toMatchObject({ error: true, text: 'Couldn’t check for updates: there’s no connection.' })
     await checkAndTell(answer({ message: 'rate limit' }, 403))
     expect(useSafety.getState().toast?.text).toMatch(/GitHub is busy just now/)
+  })
+})
+
+describe('Check for updates in a copy the updater can’t replace', () => {
+  it.each([
+    ['deb', 'linux', /\.deb$/],
+    ['rpm', 'linux', /\.rpm$/],
+    ['msi', 'windows', /\.msi$/],
+  ])('links the .%s it was installed from, without asking the updater', async (k, os, file) => {
+    kind = k
+    useDesktop.setState({ info: { version: '0.6.0', os, projectsDir: '/P', exportsDir: '/E' } })
+    const ask = vi.fn(async () => null)
+    expect(await checkAndTell(answer([release('0.7.0')]), ask)).toMatchObject({ kind: 'newer', version: '0.7.0' })
+    expect(ask).not.toHaveBeenCalled()
+    useSafety.getState().toast?.link?.go()
+    expect(opened).toHaveLength(1)
+    expect(opened[0]).toMatch(file)
+  })
+  it.each(['nsis', 'appimage', 'app'])('asks the updater in the others (%s)', async k => {
+    kind = k
+    const ask = vi.fn(async () => null)
+    await checkAndTell(answer([]), ask)
+    expect(ask).toHaveBeenCalledOnce()
   })
 })
 

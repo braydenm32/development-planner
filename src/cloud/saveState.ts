@@ -1,9 +1,13 @@
 // What to say about where the work is saved while not signed in (src/cloud/LocalSave.tsx shows it),
 // and the ⌘S / Ctrl+S save. Kept apart from the components so they can be tested on their own.
 
+import { isDesktop } from '../desktop/bridge'
 import type { IconName } from '../nav/icons'
 import { projectActions, projectsNow } from '../projects/session'
 import { cloudActions, useCloud, type CloudPhase } from './state'
+
+/** What the work is saved in, for a sentence: the desktop app has no browser to speak of. */
+export const savedPlace = (): string => (isDesktop() ? 'this app' : 'this browser')
 
 // Made once: making a formatter is slow, and this is asked at every change to the plan.
 const timeOfDay = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
@@ -21,7 +25,7 @@ export function savedTime(t: number, now = Date.now()): string {
 }
 
 export interface LocalSaveLook {
-  /** On the chip: "Saved in this browser", "Not saved yet". */
+  /** On the chip: "Saved in this browser" ("Saved in this app" on the desktop), "Not saved yet". */
   label: string
   /** When, after the label: "2:14 pm". */
   at: string | null
@@ -51,7 +55,9 @@ export function localSaveLook(f: LocalSaveFacts, now = Date.now()): LocalSaveLoo
     return {
       label: 'Not saving',
       at: null,
-      detail: 'This browser isn’t letting the planner save, so this project lasts only until the tab closes. Download a project file to keep it.',
+      detail: isDesktop()
+        ? 'This computer isn’t letting the app save, so this project lasts only until the app closes. Download a project file to keep it.'
+        : 'This browser isn’t letting the planner save, so this project lasts only until the tab closes. Download a project file to keep it.',
       icon: 'warn',
       tone: 'warn',
       signIn: false,
@@ -67,11 +73,11 @@ export function localSaveLook(f: LocalSaveFacts, now = Date.now()): LocalSaveLoo
       signIn: false,
     }
   const where = signIn ? 'Sign in to save it to the cloud too, or download a backup project file.' : 'Download a backup project file to keep a copy somewhere else.'
-  const clear = f.persisted ? '' : ' A browser can clear what sites keep when it runs short of space.'
+  const clear = f.persisted || isDesktop() ? '' : ' A browser can clear what sites keep when it runs short of space.'
   return {
-    label: 'Saved in this browser',
+    label: `Saved in ${savedPlace()}`,
     at: savedTime(f.saved, now),
-    detail: `Saved in this browser at ${savedTime(f.saved, now)}. It’s only on this device.${clear} ${where}`,
+    detail: `Saved in ${savedPlace()} at ${savedTime(f.saved, now)}. It’s only on this device.${clear} ${where}`,
     icon: 'check',
     tone: 'quiet',
     signIn,
@@ -82,10 +88,10 @@ export function localSaveLook(f: LocalSaveFacts, now = Date.now()): LocalSaveLoo
 export async function saveNow(): Promise<string> {
   await projectActions.flush()
   const p = projectsNow()
-  if (p.memoryOnly) return 'This browser isn’t saving. Download a project file to keep your work.'
+  if (p.memoryOnly) return `${isDesktop() ? 'The app' : 'This browser'} isn’t saving. Download a project file to keep your work.`
   if (p.saveError) return `Not saved yet (${p.saveError.replace(/\.$/, '')}). It’s kept and will be tried again.`
   const c = useCloud.getState()
   if (c.phase === 'signed-in' && p.currentId && c.inCloud.includes(p.currentId))
-    return (await cloudActions.flush()) ? 'Saved to the cloud.' : 'Saved in this browser. It goes to the cloud when it can.'
-  return 'Saved in this browser.'
+    return (await cloudActions.flush()) ? 'Saved to the cloud.' : `Saved in ${savedPlace()}. It goes to the cloud when it can.`
+  return `Saved in ${savedPlace()}.`
 }
