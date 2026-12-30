@@ -66,6 +66,9 @@ async function loadPdf(file: File, pageNo: number): Promise<LoadedDrawing> {
     const canvas = document.createElement('canvas')
     canvas.width = Math.round(viewport.width)
     canvas.height = Math.round(viewport.height)
+    // Asked for first, with its transparency: pdf.js would make it without, and a page with no
+    // background of its own (most drawings from CAD) would come out black.
+    canvas.getContext('2d', { willReadFrequently: true })
     await page.render({ canvas, viewport, background: 'rgba(0,0,0,0)' }).promise
     const image = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The drawing could not be drawn.'))), 'image/png'))
 
