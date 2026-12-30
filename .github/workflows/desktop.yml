@@ -53,8 +53,8 @@ jobs:
             args: ''
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -71,10 +71,12 @@ jobs:
             echo "::error::The tag is $TAG, but src-tauri/tauri.conf.json says $version. Use desktop-v$version, or change the version there first."
             exit 1
           fi
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
+          # The action's own @stable branch can't be pinned (its commits don't last), so the toolchain is named here.
+          toolchain: stable
           targets: ${{ matrix.name == 'mac' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
-      - uses: swatinem/rust-cache@v2
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
       - name: Linux libraries
@@ -85,22 +87,28 @@ jobs:
       - run: npm ci
       - name: Desktop tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
+      # The web part, built here with no secrets in reach of the npm packages that build it; the
+      # steps below, which have them, are told not to build it again (WEB_BUILT).
       # The same site key as the website's build. The desktop window itself never runs the widget
       # (its address isn't a website's); sign-up and email codes go through the browser.
+      - name: Build the web part
+        run: npm run build
+        env:
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY || '0x4AAAAAAGZXkbX7XZsGo_fa' }}
       - name: Build
         if: matrix.name != 'mac'
         shell: bash
         env:
-          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY || '0x4AAAAAAGZXkbX7XZsGo_fa' }}
+          WEB_BUILT: '{"build":{"beforeBuildCommand":""}}'
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
             echo "Signing the update for Check for updates."
-            npx tauri build ${{ matrix.args }} --config '{"bundle":{"createUpdaterArtifacts":true}}'
+            npx tauri build ${{ matrix.args }} --config "$WEB_BUILT" --config '{"bundle":{"createUpdaterArtifacts":true}}'
           else
             echo "::notice::TAURI_SIGNING_PRIVATE_KEY isn't set: no signed update, so Check for updates offers a download link for this version."
-            npx tauri build ${{ matrix.args }}
+            npx tauri build ${{ matrix.args }} --config "$WEB_BUILT"
           fi
       # The Mac build, signed and notarised once the Apple secrets are in the repo (Settings ›
       # Secrets and variables › Actions; see README › Desktop app). The secrets are given to this
@@ -111,7 +119,7 @@ jobs:
         if: matrix.name == 'mac'
         shell: bash
         env:
-          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY || '0x4AAAAAAGZXkbX7XZsGo_fa' }}
+          WEB_BUILT: '{"build":{"beforeBuildCommand":""}}'
           SECRET_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           SECRET_APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           SECRET_APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
@@ -147,10 +155,10 @@ jobs:
           fi
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
             echo "Signing the update for Check for updates."
-            npx tauri build ${{ matrix.args }} --config '{"bundle":{"createUpdaterArtifacts":true}}'
+            npx tauri build ${{ matrix.args }} --config "$WEB_BUILT" --config '{"bundle":{"createUpdaterArtifacts":true}}'
           else
             echo "::notice::TAURI_SIGNING_PRIVATE_KEY isn't set: no signed update, so Check for updates offers a download link for this version."
-            npx tauri build ${{ matrix.args }}
+            npx tauri build ${{ matrix.args }} --config "$WEB_BUILT"
           fi
       - name: Check the Mac signature
         if: matrix.name == 'mac'
@@ -174,7 +182,7 @@ jobs:
           done
           rm -f "out/Contour and Gable.app.tar.gz.sig"
           ls -la out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: contour-and-gable-${{ matrix.name }}
           path: out/*
@@ -187,7 +195,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: out
           merge-multiple: true
@@ -229,10 +237,11 @@ jobs:
           cat latest.json
           ls -la
       - name: Draft release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           draft: true
           tag_name: ${{ inputs.release || github.ref_name }}
           target_commitish: ${{ github.sha }}
           name: Contour & Gable desktop ${{ inputs.release || github.ref_name }}
+          body: The Mac app needs macOS 13.3 or later.
           files: out/*
