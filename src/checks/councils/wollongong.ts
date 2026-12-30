@@ -179,6 +179,7 @@ export const WOLLONGONG: Council = {
     'Zone and the LEP map values (height, floor space ratio, overlays)',
     'Private open space (24 m², 4 m wide, 1 in 50)',
     'Where the neighbours’ living room windows and open space are, for their 3 hours of winter sun (the app knows where the shadow falls)',
+    'The second street of a corner lot: 3 m, or 5.5 m to a garage (B1 4.2.2). It is checked as a side boundary here',
     'Garage doors, parking and driveway width',
     'Fences, pools and storage',
     'Bush fire prone land: check council’s map (E16, in force 19 Aug 2024); if it applies, the DA needs a bush fire assessment',

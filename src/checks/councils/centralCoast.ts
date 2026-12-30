@@ -84,6 +84,7 @@ export const CENTRAL_COAST: Council = {
   notChecked: [
     'Zone and the LEP map values (height, floor space ratio, overlays)',
     'Embankments: no steeper than the BCA allows for the soil, at most 3 m from the house, and their toe at least 1 m from side and rear boundaries (2.1.6.2)',
+    'The second street of a corner lot: 2 m (2.1.3.1). It is checked as a side boundary here',
     'Private open space: 24 m² (16 m² on lots under 10 m wide), at least 3 m wide, half of it with 3 hours of sun on 21 June',
     'Garage doors: 6 m wide on lots 12 m wide or less, else the greater of 6 m or 60% of the building’s width; driveways 4 m at the crossover',
     'Landslip: chapter 3.7 asks for a geotechnical report by the lot’s hazard category, from council’s records',
