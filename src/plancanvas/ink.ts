@@ -4,7 +4,7 @@
 // on the drawing, a rule for a narrow window. So there is no second list of colours to keep in step.
 //
 // Asking costs the browser a pass over the styles, so each kind of mark is asked about once and
-// remembered, and all the new ones of a picture are asked about together.
+// remembered, for every layer in the same place, and all the new ones of a picture are asked about together.
 
 import { whole, type Hatch, type Look, type Marks, type Seen } from './picture'
 
@@ -132,15 +132,34 @@ export interface Inks {
   again: (marks: Marks) => boolean
 }
 
-/** Reads inks for a layer whose SVG goes in `host`. */
-export function inksIn(host: Element): Inks {
+/** What has been asked so far on a sheet, by where the layer that asked stands (`placeOf`): a layer put in the same place is the same to look at. */
+export type Asked = Map<string, Map<string, Ink>>
+
+/**
+ * The classes above a layer: a tool picked or a panel's state can change what its rules come to. What a
+ * drag carries on the top sheet (planedit/Carried.tsx) has the looks it had in the plan's drawing, and
+ * counts as there: so it needn't be asked about just as the drag starts.
+ */
+function placeOf(host: Element): string {
+  let s = ''
+  for (let el = host.parentElement; el; el = el.parentElement) {
+    let cls = el.getAttribute('class') ?? ''
+    if (cls.startsWith('carried')) continue
+    if (cls.startsWith('plan-over')) cls = el.parentElement?.querySelector(':scope > .plan-svg')?.getAttribute('class') ?? cls
+    if (cls) s += `${cls}|`
+  }
+  return s
+}
+
+/** Reads inks for a layer whose SVG goes in `host`. `sheets`: what its sheet has asked, which the sheet clears before it has its layers ask `again`. */
+export function inksIn(host: Element, sheets?: Asked): Inks {
+  const asked: Asked = sheets ?? new Map()
   let known = new Map<string, Ink>()
   let place = ''
-  /** The classes and theme above the layer: a tool picked or a panel's state can change what its rules come to. */
-  const placeNow = () => {
-    let s = ''
-    for (let el: Element | null = host.parentElement; el; el = el.parentElement) s += `${el.getAttribute('class') ?? ''}|`
-    return s
+  const here = () => {
+    let of = asked.get(place)
+    if (!of || of.size > MOST) asked.set(place, (of = new Map()))
+    return of
   }
   const ask = (kinds: Map<string, Kind>) => {
     const doc = host.ownerDocument
@@ -166,12 +185,17 @@ export function inksIn(host: Element): Inks {
     for (const [key, el] of made) {
       if (known.has(key)) continue
       const cs = getComputedStyle(el)
-      known.set(key, inkFrom(p => cs.getPropertyValue(p)))
+      const ink = inkFrom(p => cs.getPropertyValue(p))
+      known.set(key, ink)
+      here().set(key, ink)
     }
     box.remove()
   }
   const note = (k: Kind, out: Map<string, Kind>) => {
-    if (!known.has(k.key)) out.set(k.key, k)
+    if (known.has(k.key)) return
+    const ink = here().get(k.key)
+    if (ink) known.set(k.key, ink)
+    else out.set(k.key, k)
   }
   const gather = (marks: Marks, group: Kind | null, out: Map<string, Kind>) => {
     for (const m of marks) {
@@ -191,7 +215,7 @@ export function inksIn(host: Element): Inks {
     return out
   }
   const meet = (marks: Marks) => {
-    const now = placeNow()
+    const now = placeOf(host)
     if (now !== place || known.size > MOST) known.clear()
     place = now
     const fresh = gather(marks, null, new Map())
@@ -202,6 +226,7 @@ export function inksIn(host: Element): Inks {
     of: k => known.get(k.key)!,
     again(marks) {
       const was = known
+      if (!sheets) asked.clear()
       known = new Map()
       meet(marks)
       return [...known].some(([key, ink]) => JSON.stringify(ink) !== JSON.stringify(was.get(key)))

@@ -12,7 +12,7 @@
 
 import { GLIDE_MARGIN, glideMargin } from '../plan/glide'
 import { PLAN_HATCHES } from './hatches'
-import { inksIn, type Inks } from './ink'
+import { inksIn, type Asked, type Inks } from './ink'
 import { paintPicture, type Easel } from './paint'
 import { copyOf, STILL, type Mark, type Marks, type Matrix } from './picture'
 import { withoutCanvas } from './switch'
@@ -83,6 +83,8 @@ class Sheet {
     this.name = name
   }
   private layers = new Map<object, Layer>()
+  /** How marks look, asked of the stylesheets: for a layer put here later too. */
+  private asked: Asked = new Map()
   private canvas: HTMLCanvasElement | null = null
   private asides: HTMLCanvasElement[] = []
   /** The ground's tint before it fades (Faded, picture.ts): as big as the sheet at the most. */
@@ -112,7 +114,7 @@ class Sheet {
   /** Put a layer on the sheet, or its new marks. `host`: where it stands in the drawing. */
   put(layer: object, host: Element, marks: Marks, moved = STILL) {
     const was = this.layers.get(layer)
-    this.layers.set(layer, { host, marks, moved, inks: was?.host === host ? was.inks : inksIn(host) })
+    this.layers.set(layer, { host, marks, moved, inks: was?.host === host ? was.inks : inksIn(host, this.asked) })
     this.again()
   }
 
@@ -141,6 +143,7 @@ class Sheet {
 
   /** The stylesheets may say something else now: paint again if anything on the sheet looks different for it. */
   restyled = () => {
+    this.asked.clear()
     if (!this.canvas) return
     // Every layer is asked, not only as far as the first that changed: each keeps its own answers.
     if ([...this.layers.values()].filter(l => l.inks.again(l.marks)).length) this.again()
@@ -150,6 +153,8 @@ class Sheet {
   mount(canvas: HTMLCanvasElement): () => void {
     this.canvas = canvas
     this.done = null
+    // Nobody was listening for a change of theme meanwhile.
+    this.asked.clear()
     mounted.add(this)
     const paint = () => this.paint()
     // Told of a new size before the page is drawn at it.

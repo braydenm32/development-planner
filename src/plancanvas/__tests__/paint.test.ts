@@ -3,7 +3,7 @@
 // scripts/plan-canvas.mjs; here are the rules it follows.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { inkFrom, inksIn, kindOf, type Ink, type Inks } from '../ink'
+import { inkFrom, inksIn, kindOf, type Asked, type Ink, type Inks } from '../ink'
 import { boundsOf, paintPicture, runsIn, type Easel } from '../paint'
 import { copyOf, kept, type Group, type Look, type Mark, type Marks } from '../picture'
 import { backing, checkSheets, restyleSheets, sharpness, sheetOn } from '../sheet'
@@ -257,6 +257,41 @@ describe('what the stylesheets say of a mark', () => {
     vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: (p: string) => (p === 'fill' ? 'red' : '') }))
     expect(inks.again(marks)).toBe(true)
     expect(inks.of(kindOf({ t: 'path', cls: 'a', d: 'E' }, null)).fill).toBe('red')
+  })
+
+  it('is not asked again for a layer put where another was, nor for what a drag carries over the drawing', () => {
+    let made = 0
+    let shell = 'app-shell'
+    const element = (): Record<string, unknown> => ({ setAttribute() {}, appendChild() {}, remove() {} })
+    vi.stubGlobal('getComputedStyle', () => (made++, { getPropertyValue: () => '' }))
+    const under = (parentElement: object | null, cls: () => string, more: object = {}) => ({ getAttribute: cls, parentElement, ...more })
+    const app = under(null, () => shell, { querySelector: () => plan })
+    const plan = under(app, () => 'plan-svg tool-select labels-far')
+    const top = under(under(app, () => 'plan-over tool-select'), () => 'carried')
+    const layer = (parentElement: object) => ({ ...element(), ownerDocument: { createElementNS: element }, parentElement }) as unknown as Element
+    const asked: Asked = new Map()
+    const marks: Marks = [{ t: 'path', cls: 'a', d: 'A' }]
+    const inks = inksIn(layer(plan), asked)
+    inks.meet(marks)
+    expect(made).toBe(1)
+    inksIn(layer(plan), asked).meet(marks)
+    // Moved by a group of its own, too.
+    const carried = inksIn(layer(under(top, () => '')), asked)
+    carried.meet(marks)
+    expect(made).toBe(1)
+    expect(carried.of(kindOf({ t: 'path', cls: 'a', d: 'E' }, null))).toBe(inks.of(kindOf({ t: 'path', cls: 'a', d: 'E' }, null)))
+    // Somewhere else, or once something above it is different, it is.
+    inksIn(layer(under(plan, () => 'room-label')), asked).meet(marks)
+    expect(made).toBe(2)
+    shell = 'app-shell phone'
+    inks.meet(marks)
+    expect(made).toBe(3)
+    // And when the sheet has forgotten.
+    asked.clear()
+    expect(inks.again(marks)).toBe(false)
+    expect(made).toBe(4)
+    carried.again(marks)
+    expect(made).toBe(4)
   })
 
   it('a grid’s lines have their colour from the stylesheets too', () => {
