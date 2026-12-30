@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { convexHull, pointInPolygon, type Vec2 } from '../geom'
-import { contoursFromGrid, MADE_LAYER, madeContoursText, madeInterval, withMadeContours } from '../madeContours'
+import { contoursFromGrid, labelsContour, MADE_LAYER, madeContoursText, madeInterval, withMadeContours } from '../madeContours'
 import { readLandXml } from '../landxml'
 import { readPointsCsv } from '../pointsCsv'
 import { foundText } from '../../safety/readBack'
@@ -235,7 +235,7 @@ describe('made contours are quick', () => {
   it('takes under 50 ms for an ordinary block, and stays capped on a very large one', () => {
     const block = pointsOnly(24, 36, 3, hilly, { scatter: 1 })
     expect(timed(block, buildTerrain(block).grid)).toBeLessThan(50)
-    // A million grid points: traced over a tenth of them.
+    // A million grid points: traced over a small part of them.
     const big = pointsOnly(1000, 1000, 25, (x, y) => 30 + x * 0.05 + 10 * Math.sin(y / 90))
     const { grid } = buildTerrain(big, { cellSize: 1 })
     expect(grid.nx * grid.ny).toBeGreaterThan(1_000_000)
@@ -246,6 +246,13 @@ describe('made contours are quick', () => {
 
 describe('what is said of made contours', () => {
   const made = readSite(readPointsCsv('sample-block.csv', sample('csv'))).survey
+  it('writes no number on a loop smaller than the number', () => {
+    const loop = (r: number) => ({ layer: MADE_LAYER, z: 63, major: true, pts: [0, 1, 2, 3, 4].map((k): [number, number, number] => [r * Math.cos((k * Math.PI) / 2), r * Math.sin((k * Math.PI) / 2), 63]) })
+    expect(labelsContour(made, loop(0.3))).toBe(false)
+    expect(labelsContour(made, loop(3))).toBe(true)
+    // The file's own contours are labelled as they always were.
+    expect(labelsContour({ ...made, madeContours: undefined }, loop(0.3))).toBe(true)
+  })
   it('names the step, and that they were not surveyed', () => {
     expect(madeContoursText(made)).toBe('Contours every 500 mm, worked out from the spot levels, not surveyed')
   })

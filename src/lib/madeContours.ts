@@ -16,7 +16,7 @@ import { SPOT_REACH, type Heightfield } from './terrain'
 export const MADE_LAYER = 'Contours from the spot levels'
 
 /** The most grid points the lines are traced over: a bigger grid is read at wider steps, so a very large block is as quick. */
-export const MAX_TRACE_NODES = 100_000
+export const MAX_TRACE_NODES = 60_000
 /** The most levels drawn: past this the step between them widens (one mistyped RL would otherwise ask for thousands). */
 const MAX_LEVELS = 50
 /** Ground that rises and falls less than this (m) is level as far as spot levels can tell: no contours. */
@@ -38,7 +38,7 @@ export function madeInterval(range: number): { minor: number; major: number } {
   return { minor, major: minor * 5 }
 }
 
-const length = (pts: Vec2[]) => pts.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0)
+const length = (pts: readonly (readonly [number, number, ...number[]])[]) => pts.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0)
 
 /** The ground's heights as the lines are traced over them: every grid point, or evenly spaced ones on a very large grid. */
 interface Traced {
@@ -231,6 +231,12 @@ export function withMadeContours(survey: Survey, grid: Heightfield): Survey {
   const { contours, minor, major } = contoursFromGrid(grid, survey)
   return contours.length ? { ...survey, contours, madeContours: { minor, major } } : survey
 }
+
+/** The shortest made contour (m) that carries its level: round a single high or low point the number would be bigger than the line. */
+const LABEL_LENGTH = 4
+
+/** Does this contour carry its level? The major ones do, but for the smallest loops round one point where they were worked out here. */
+export const labelsContour = (survey: Survey, c: Contour): boolean => c.major && (!survey.madeContours || length(c.pts) >= LABEL_LENGTH)
 
 /** What the plan's key says of made contours: "Contours every 500 mm, worked out from the spot levels, not surveyed". */
 export function madeContoursText(survey: Survey): string {

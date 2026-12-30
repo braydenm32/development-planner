@@ -4,7 +4,7 @@ import { useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, us
 import { flushSync } from 'react-dom'
 import { pathLength, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { planTurn, upBearing } from '../lib/orientation'
-import { madeContoursText } from '../lib/madeContours'
+import { labelsContour, madeContoursText } from '../lib/madeContours'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { buildingOutline, closestOnSegment, faceAround, planarFaces, roomShape, wallPolygons, type Face } from '../plan/geometry'
@@ -616,14 +616,14 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const major: [Vec2, Vec2][] = []
     const labels: { p: Vec2; text: string }[] = []
     for (const c of survey.contours) {
-      let labelled = false
+      let labelled = !labelsContour(survey, c)
       for (let i = 0; i + 1 < c.pts.length; i++) {
         const a = c.pts[i]
         const b = c.pts[i + 1]
         if (!pointInPolygon((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, survey.boundary)) continue
         const seg: [Vec2, Vec2] = [tf([a[0], a[1]]), tf([b[0], b[1]])]
         ;(c.major ? major : minor).push(seg)
-        if (c.major && !labelled && i > c.pts.length / 3) {
+        if (!labelled && i > c.pts.length / 3) {
           labels.push({ p: seg[0], text: contourText(c.z) })
           labelled = true
         }

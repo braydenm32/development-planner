@@ -4,6 +4,7 @@ import { CAVEAT_LINE } from '../legal/caveat'
 import { DRIVE_RUN, driveVerdict, gradeText } from '../lib/drape'
 import { centroidOf, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { planTurn } from '../lib/orientation'
+import { labelsContour } from '../lib/madeContours'
 import type { Survey } from '../lib/survey'
 import { furnitureCorners, furnitureSymbol } from '../plan/furniture'
 import { levelSummaries } from '../plan/keyNumbers'
@@ -733,7 +734,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
       if (p) write(r.z, p, [r.pts], { font: 'bold', color: INK })
     }
     for (const c of survey.contours) {
-      const runs = c.major ? onBlock(c.pts) : []
+      const runs = labelsContour(survey, c) ? onBlock(c.pts) : []
       if (!runs.length) continue
       const longest = runs.reduce((a, b) => (b.length > a.length ? b : a))
       const mid = longest[Math.floor(longest.length / 2)]
