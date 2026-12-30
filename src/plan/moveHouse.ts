@@ -8,7 +8,7 @@
 // short or running through the house it stays as it was, and the move says so. One change, so one
 // undo step.
 
-import { pathLength, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
+import { bounds, pathLength, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { landOf, type LandPiece } from '../landscape/model'
 import { driveEndPoints } from './driveway'
 import { buildingOutline, closestOnSegment, planarFaces } from './geometry'
@@ -128,11 +128,14 @@ const DEEP = 0.3
 /** How much of an outline (survey frame) is well inside the house's outlines (m²), past its walls, on a 0.25 m grid. */
 function intoHouse(poly: Vec2[], house: Vec2[][]): number {
   const h = 0.25
-  const xs = poly.map(p => p[0])
-  const ys = poly.map(p => p[1])
+  const p = bounds(poly)
+  const b = bounds(house.flat())
+  // Only the squares over the house can count: a drive stretched to a house sent kilometres off (a
+  // coordinate typed wrong) covers millions of others.
+  const first = (lo: number, from: number) => Math.max(0, Math.floor((from - lo) / h - 0.5))
   let n = 0
-  for (let x = Math.min(...xs) + h / 2; x < Math.max(...xs); x += h)
-    for (let y = Math.min(...ys) + h / 2; y < Math.max(...ys); y += h) {
+  for (let i = first(p.minX, b.minX), x; (x = p.minX + (i + 0.5) * h) < p.maxX && x <= b.maxX; i++)
+    for (let j = first(p.minY, b.minY), y; (y = p.minY + (j + 0.5) * h) < p.maxY && y <= b.maxY; j++) {
       if (!pointInPolygon(x, y, poly)) continue
       const r = house.find(q => pointInPolygon(x, y, q))
       if (r && r.every((a, i) => closestOnSegment([x, y], a, r[(i + 1) % r.length]).dist > DEEP)) n++

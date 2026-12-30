@@ -1125,12 +1125,23 @@ export function DrivewayGrade({ plan, area: a, survey, terrain, earth, crossing 
 
 
 
+/** How far from the block (m) the house can be typed: far past any real move, and short of a coordinate typed wrong. */
+const FAR_FROM_BLOCK = 1000
+
+/** Why a typed easting or northing can't be used: it would put the house nowhere near the block. */
+export function originCheck(survey: Survey, axis: 0 | 1): (v: number) => string | null {
+  const at = survey.boundary.map(p => p[axis] + survey.origin[axis])
+  const lo = Math.min(...at)
+  const hi = Math.max(...at)
+  return v => (v < lo - FAR_FROM_BLOCK || v > hi + FAR_FROM_BLOCK ? `Over 1 km from the block, which is between ${lo.toFixed(2)} and ${hi.toFixed(2)}` : null)
+}
+
 export function PlacementOriginFields({ plan, survey }: { plan: Plan; survey: Survey }) {
   const pl = plan.placement
   return (
     <>
-      <Num label="Easting of plan origin" unit="m" value={pl.e} onCommit={e => moveHouseTo(p => ({ ...p.placement, e }), survey)} />
-      <Num label="Northing of plan origin" unit="m" value={pl.n} onCommit={n => moveHouseTo(p => ({ ...p.placement, n }), survey)} />
+      <Num label="Easting of plan origin" unit="m" value={pl.e} check={originCheck(survey, 0)} onCommit={e => moveHouseTo(p => ({ ...p.placement, e }), survey)} />
+      <Num label="Northing of plan origin" unit="m" value={pl.n} check={originCheck(survey, 1)} onCommit={n => moveHouseTo(p => ({ ...p.placement, n }), survey)} />
     </>
   )
 }
@@ -1154,6 +1165,7 @@ export function BoundaryDistances({ plan, survey, info }: { plan: Plan; survey: 
             unit="mm"
             value={Math.round(signedClearance(s) * 1000) / 1000}
             min={0}
+            check={d => (d > FAR_FROM_BLOCK ? 'Over 1 km from the boundary' : null)}
             onCommit={d => moveHouseTo(p => placeAtClearance(gross, p.placement, survey, i, d), survey)}
           />
           {s.over > 0 && <p className="over-note small">{overText(s.over)} the boundary: part of the house is outside the lot.</p>}
