@@ -71,11 +71,12 @@ describe('gliding the plan', () => {
     }
     const svg = el()
     const over = el()
+    const sheet = el({ tagName: 'CANVAS' })
     const pin = el({ offsetLeft: 100, offsetTop: 50 })
     const stage = {
       clientWidth: size.w,
       clientHeight: size.h,
-      querySelectorAll: (q: string) => (q.includes('.plan-svg') ? [svg, over] : [pin]),
+      querySelectorAll: (q: string) => (q.includes('.plan-svg') ? [sheet, svg, over] : [pin]),
     } as unknown as HTMLElement
     // Back where it was drawn before it has ever moved: nothing touched.
     placeGlide(stage, null)
@@ -89,9 +90,15 @@ describe('gliding the plan', () => {
       expect(e.style.width).toBe('1800px')
       expect(e.style.transformOrigin).toBe('300px 200px')
       expect(e.style.transform ?? '').toBe('')
+      expect(e.style.willChange).toBe('transform')
     }
+    // So does a canvas, but it isn't told that it will move: Safari's engine then holds up the first step of the move.
+    expect(sheet.style.width).toBe('1800px')
+    expect(sheet.style.transformOrigin).toBe('300px 200px')
+    expect(sheet.getAttribute('viewBox')).toBeNull()
+    expect(sheet.style.willChange ?? '').toBe('')
     placeGlide(stage, { s: 1.5, tx: 30, ty: -20 })
-    for (const e of [svg, over]) expect(e.style.transform).toBe('translate(30px, -20px) scale(1.5)')
+    for (const e of [sheet, svg, over]) expect(e.style.transform).toBe('translate(30px, -20px) scale(1.5)')
     // The pin keeps its size and goes where its point goes: (100, 50) to (180, 55).
     expect(pin.style.translate).toBe('80px 5px')
     // Drawn afresh: back in place, margin kept for the next move.

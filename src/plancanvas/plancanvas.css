@@ -1,4 +1,7 @@
-/* The plan's canvas sheets (src/plancanvas), between its two drawings. They take no clicks. */
+/* The plan's canvas sheets (src/plancanvas), between its two drawings. They take no clicks.
+   No `will-change: transform` on them, unlike the drawings: they are pictures already, so the browser
+   has nothing to get ready, and with it Safari's engine held the first step of every pan and zoom up
+   on a Mac, by a tenth of a second or two on Apple silicon and by up to a second or more on Intel. */
 .plan-canvas {
   position: absolute;
   inset: 0;
@@ -6,7 +9,6 @@
   height: 100%;
   display: block;
   pointer-events: none;
-  will-change: transform;
 }
 
 /* The ground's sheet is under the plan's drawing, whose paper would hide it: the paper under them both shows (.plan-editor's, the same colour). */

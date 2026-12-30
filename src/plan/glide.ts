@@ -122,15 +122,17 @@ export function warmGlide(stage: HTMLElement): void {
   for (const el of stage.querySelectorAll<SVGSVGElement>(DRAWN)) {
     if (el.dataset.glide === key) continue
     el.dataset.glide = key
-    // (A canvas works its margin out as it paints.)
-    if (el.tagName !== 'CANVAS') el.setAttribute('viewBox', `${-mx} ${-my} ${w + 2 * mx} ${h + 2 * my}`)
+    // (A canvas works its margin out as it paints, and isn't told that it will move: src/plancanvas/plancanvas.css.)
+    if (el.tagName !== 'CANVAS') {
+      el.setAttribute('viewBox', `${-mx} ${-my} ${w + 2 * mx} ${h + 2 * my}`)
+      el.style.willChange = 'transform'
+    }
     el.style.position = 'absolute'
     el.style.left = `${-mx}px`
     el.style.top = `${-my}px`
     el.style.width = `${w + 2 * mx}px`
     el.style.height = `${h + 2 * my}px`
     el.style.transformOrigin = `${mx}px ${my}px`
-    el.style.willChange = 'transform'
   }
 }
 
