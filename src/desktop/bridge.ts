@@ -55,11 +55,12 @@ export const readFile = async (path: string): Promise<Uint8Array> => new Uint8Ar
 
 export const listFiles = (dir: string, ending: string) => invoke<FolderFile[]>('list_files', { dir, ending })
 
-export const pickFolder = (title: string, start?: string) => invoke<string | null>('pick_folder', { title, start: start ?? null })
+// What each picker says and offers is the app's own to decide (src-tauri/src/pick.rs has the same names).
 
-/** `kind: 'app'`: the file is a slicer to send prints to, which the app then keeps as allowed. */
-export const pickFile = (title: string, filters: [string, string[]][], start?: string, kind?: 'app') =>
-  invoke<string | null>('pick_file', { title, filters, start: start ?? null, kind: kind ?? null })
+export const pickFolder = (what: 'projects' | 'exports', start?: string) => invoke<string | null>('pick_folder', { what, start: start ?? null })
+
+/** A file to read, or `'slicer'`: a program to send prints to, which the app then keeps as allowed. */
+export const pickFile = (what: 'any' | 'survey' | 'plan' | 'slicer', start?: string) => invoke<string | null>('pick_file', { what, start: start ?? null })
 
 /**
  * The first run of a version whose commands keep their own list of folders and apps

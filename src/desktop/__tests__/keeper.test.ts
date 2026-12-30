@@ -9,17 +9,25 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const written: string[] = []
+/** The projects folder at each write. */
+const into: string[] = []
 /** What happened, in order, as the app closes. */
 const log: string[] = []
 /** What the app calls on closing or quitting (src-tauri/src/lib.rs), once startDesktop has listened. */
 let closing: (() => void) | null = null
 vi.mock('../keptFile', () => ({
   writeKept: async (id: string) => {
+    // As the real one: nothing while keeping files is off.
+    if (!useDesktop.getState().keepCopy) return
     written.push(id)
+    into.push(useDesktop.getState().projectsDir ?? '')
     log.push(`write ${id}`)
   },
 }))
+/** The folder the person picks next, or null for Cancel. */
+let picked: string | null = null
 vi.mock('../bridge', () => ({
+  pickFolder: async () => picked,
   isDesktop: () => true,
   desktopInfo: async () => ({ version: '0.1.0', os: 'macos', projectsDir: '/P', exportsDir: '/E' }),
   adoptSettings: async () => true,
@@ -27,7 +35,8 @@ vi.mock('../bridge', () => ({
   readyToClose: async () => void log.push('ready'),
 }))
 
-const { changesFile, keepCopyOf, KEEP_AFTER_MS } = await import('../keeper')
+const { changesFile, chooseProjectsFolder, keepCopyOf, KEEP_AFTER_MS, setKeepCopy } = await import('../keeper')
+const { setDesktop, useDesktop } = await import('../settings')
 const { startDesktop } = await import('../files')
 const { ensureProjects, projectActions, projectsNow, projectSync } = await import('../../projects/session')
 const { normalizePlan } = await import('../../plan/model')
@@ -62,7 +71,9 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   await ensureProjects()
   written.length = 0
+  into.length = 0
   log.length = 0
+  setDesktop({ projectsDir: '/P', keepCopy: true })
 })
 
 afterEach(async () => {
@@ -190,6 +201,49 @@ describe('a write still due', () => {
     keepCopyOf(a)()
     await settle()
     expect(written).toEqual([])
+  })
+})
+
+describe('asking for the file to be kept', () => {
+  it('ticking the setting writes the open project’s file straight away; opening a project and unticking don’t', async () => {
+    const a = await newProject('My house')
+    stop = keepCopyOf(a)
+    await after(KEEP_AFTER_MS)
+    await setKeepCopy(false)
+    await after(KEEP_AFTER_MS)
+    expect(written).toEqual([])
+    await setKeepCopy(true)
+    expect(written).toEqual([a])
+    // Once.
+    await after(KEEP_AFTER_MS)
+    expect(written).toEqual([a])
+  })
+
+  it('takes in an edit still in its short wait, and doesn’t write it again after', async () => {
+    const a = await newProject('My house')
+    stop = keepCopyOf(a)
+    movePlan()
+    await setKeepCopy(true)
+    expect(projectSync.pending(a)).toBe(false)
+    await after(KEEP_AFTER_MS)
+    expect(written).toEqual([a])
+  })
+
+  it('choosing another folder writes it there; Cancel, or keeping files off, writes nothing', async () => {
+    const a = await newProject('My house')
+    picked = null
+    await chooseProjectsFolder()
+    expect(written).toEqual([])
+    expect(useDesktop.getState().projectsDir).toBe('/P')
+    picked = '/Elsewhere'
+    await chooseProjectsFolder()
+    expect(written).toEqual([a])
+    expect(into).toEqual(['/Elsewhere'])
+    await setKeepCopy(false)
+    picked = '/P'
+    await chooseProjectsFolder()
+    expect(useDesktop.getState().projectsDir).toBe('/P')
+    expect(written).toEqual([a])
   })
 })
 

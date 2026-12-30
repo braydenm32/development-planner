@@ -8,7 +8,7 @@
 //   found on this computer.
 //
 // Opening a file in another app (the slicer, or the computer's own app for it) is only for the
-// kinds of file the app makes, in its folders. Saving never writes a program or a script.
+// kinds of file the app makes, in its folders. Saving writes only the kinds of file the app makes.
 //
 // No Tauri in here, so the rules are tested on their own (`rustc --test src/allow.rs`).
 
@@ -21,13 +21,10 @@ const OPEN_KINDS: &[&str] = &["3mf", "stl", "obj", "pdf", "dxf", "ifc", "png", "
 /// What a slicer is sent: prints only.
 const PRINT_KINDS: &[&str] = &["3mf", "stl", "obj"];
 
-/// What saving never writes: programs, scripts and shortcuts that a double-click would run.
-const NEVER_WRITE: &[&str] = &[
-    "exe", "com", "bat", "cmd", "msi", "ps1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "scr", "lnk", "url", "reg", "hta", "cpl", "jar", "sh", "bash", "zsh",
-    "command", "tool", "app", "pkg", "dmg", "desktop", "appimage", "run", "py", "pl", "rb", "scpt", "workflow", "terminal",
-    "pif", "msc", "scf", "application", "appref-ms", "jnlp", "pyw", "wsc", "sct", "chm", "inf", "msp", "settingcontent-ms", "library-ms", "diagcab",
-    "mpkg", "fileloc", "inetloc",
-];
+/// What saving writes: the kinds of file the app makes, and nothing else (so never a program, a
+/// script or a shortcut that a double-click would run). A new kind of download goes here too:
+/// src/desktop/__tests__/saveKinds.test.ts checks the app's own against this list.
+const SAVE_KINDS: &[&str] = &["json", "pdf", "csv", "txt", "dxf", "png", "3mf", "stl", "zip", "glb", "dae", "ifc"];
 
 /// A path made comparable: absolute, with `.` and `..` worked out. None if it isn't absolute or climbs above its root.
 pub fn normal(p: &Path) -> Option<PathBuf> {
@@ -104,10 +101,9 @@ fn kind(p: &Path) -> String {
     p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
-/// Whether a file of this name may be saved: not a program, script or shortcut.
+/// Whether a file of this name may be saved: one of the kinds the app makes.
 pub fn name_ok(name: &str) -> bool {
-    let k = kind(Path::new(name));
-    !NEVER_WRITE.contains(&k.as_str())
+    SAVE_KINDS.contains(&kind(Path::new(name)).as_str())
 }
 
 #[derive(Default, Debug)]
@@ -314,11 +310,19 @@ mod tests {
     }
 
     #[test]
-    fn never_saves_a_program() {
+    fn saves_only_the_kinds_of_file_the_app_makes() {
         let root = abs("/nowhere/Contour and Gable");
         let a = Allowed::with_roots(vec![root.clone()]);
-        assert!(a.writable(&root.join("Exports"), "plans.pdf"));
-        assert!(a.writable(&root.join("Projects"), "My house.project.json"));
+        for good in [
+            "plans.pdf", "My house.project.json", "house-1-100.3mf", "house-stl.zip", "house-3d-model.stl", "house-3d-model.glb", "house-3d-model.dae", "house-3d-model.IFC",
+            "house-design.dxf", "house-doors-windows.csv", "house-plan.png", "contour-and-gable-recovery-code.txt",
+        ] {
+            assert!(a.writable(&root.join("Exports"), good), "{good}");
+        }
+        // Programs of a kind nobody thought to list, pages and documents that can carry a script, and names with no kind.
+        for bad in ["x.ps1xml", "x.gadget", "x.docm", "x.html", "x.svg", "x.webloc", "x.action", "x", ".pdf", "plans.pdf.vbs"] {
+            assert!(!a.writable(&root.join("Exports"), bad), "{bad}");
+        }
         for bad in [
             "x.exe", "x.CMD", "x.sh", "x.command", "x.desktop", "x.ps1", "x.lnk", "x.pif", "x.msc", "x.scf", "x.application", "x.appref-ms", "x.jnlp", "x.pyw",
             "x.wsc", "x.sct", "x.chm", "x.inf", "x.msp", "x.settingcontent-ms", "x.library-ms", "x.diagcab", "x.mpkg", "x.fileloc", "x.inetloc",

@@ -4,9 +4,13 @@
 // to the plan, the survey, the site features, the costs, the options, the map place or the DA
 // details all count, and a save of only settings the file doesn't carry doesn't. A write still
 // due goes at once when the keeper stops (All projects, another project opened) and when the app
-// closes (./files.ts), instead of being dropped.
+// closes (./files.ts), instead of being dropped. Ticking the setting and choosing another projects
+// folder write the open project's file there and then (setKeepCopy, chooseProjectsFolder); opening a
+// project doesn't, so a look at the example leaves no file behind.
 
 import { projectSync, type StoreWrite } from '../projects/session'
+import { pickFolder } from './bridge'
+import { projectsDir, setDesktop } from './settings'
 
 // What writes the file is fetched when one is first written (the app's frame doesn't carry it).
 const keptFile = () => import('./keptFile')
@@ -35,6 +39,33 @@ export function keepNow(): Promise<void> {
   for (const id of due) writing = writing.then(() => keptFile().then(m => m.writeKept(id))).catch(() => undefined)
   due.clear()
   return writing
+}
+
+/** Write project `id`'s file now, changed or not, because the person asked for files to be kept. */
+async function writeAsked(id: string): Promise<void> {
+  // A plan edit still in its short wait is in it.
+  await projectSync.flush().catch(() => undefined)
+  due.delete(id)
+  writing = writing.then(() => keptFile().then(m => m.writeKept(id, true))).catch(() => undefined)
+  return writing
+}
+
+/** Turn keeping each project's file on or off. On, the open project's is written straight away. */
+export async function setKeepCopy(on: boolean): Promise<void> {
+  setDesktop({ keepCopy: on })
+  const id = projectSync.openId()
+  if (on && id) await writeAsked(id)
+}
+
+/**
+ * Pick another projects folder; the open project's file is written into it straight away. `id`:
+ * another project whose file is wanted there too (one that couldn't be written to the old folder).
+ */
+export async function chooseProjectsFolder(id?: string): Promise<void> {
+  const dir = await pickFolder('projects', projectsDir())
+  if (!dir) return
+  setDesktop({ projectsDir: dir })
+  for (const p of new Set([id, projectSync.openId()])) if (p) await writeAsked(p)
 }
 
 /**

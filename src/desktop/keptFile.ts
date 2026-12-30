@@ -17,11 +17,12 @@ import type { Plan } from '../plan/model'
 import { fileSafe } from '../print/export'
 import { projectsNow, readProject } from '../projects/session'
 import type { ProjectMeta, ProjectRecords } from '../projects/types'
-import { showToast } from '../safety/store'
+import { dismissToast, showToast } from '../safety/store'
 import { projectFileText } from '../share/project'
 import { projectSiteFromRecords } from '../site/store'
 import { KEPT_FOR_ANOTHER, listFiles, readFile, renameFile, writeFile } from './bridge'
-import { keptName, projectsDir, setKeptName, useDesktop } from './settings'
+import { chooseProjectsFolder } from './keeper'
+import { folderLabel, keptName, projectsDir, setKeptName, useDesktop } from './settings'
 
 const ENDING = '.project.json'
 
@@ -116,11 +117,28 @@ async function chooseName(dir: string, meta: ProjectMeta): Promise<string> {
 
 const why = (err: unknown) => String((err as Error)?.message ?? err)
 
+/** The computer's own reason a file couldn't be written, without the path in front of it or the error's number. */
+const reason = (err: unknown) => why(err).replace(/^Couldn’t .*?: (?=[^:]*$)/s, '').replace(/ \(os error \d+\)/, '').replace(/\.$/, '')
+
+/** The note that a file couldn't be written, until one is: it is said once, not after every edit. */
+let told: number | null = null
+
+/** Say the file couldn't be written, unless it has been said since the last one that was (`asked`: the person just asked for it, so say it again). */
+function tell(id: string, dir: string, err: unknown, asked: boolean): void {
+  if (told !== null && !asked) return
+  told = showToast({
+    text: `Your work is saved in the app, but its file couldn’t be written to ${folderLabel(dir)}. (${reason(err)})`,
+    link: { label: 'Choose another folder', go: () => void chooseProjectsFolder(id) },
+    error: true,
+  })
+}
+
 /**
  * Write project `id`'s file into the projects folder from its saved records, under the name
- * chosen for it, while keeping copies is on. A toast says so only when it can't be written.
+ * chosen for it, while keeping copies is on. A toast says so only when it can't be written, once
+ * until a write works again. `asked`: the setting was just ticked or the folder just chosen.
  */
-export async function writeKept(id: string): Promise<void> {
+export async function writeKept(id: string, asked = false): Promise<void> {
   const dir = projectsDir()
   const meta = projectsNow().list.find(m => m.id === id)
   if (!dir || !meta || !useDesktop.getState().keepCopy) return
@@ -130,6 +148,9 @@ export async function writeKept(id: string): Promise<void> {
     const name = keptName(id) ?? (await chooseName(dir, meta))
     try {
       await writeFile(dir, name, text, id)
+      // Written again: what the note says is no longer so.
+      if (told !== null) dismissToast(told)
+      told = null
       return
     } catch (err) {
       // Another project's file has that name now: choose another.
@@ -137,7 +158,7 @@ export async function writeKept(id: string): Promise<void> {
         setKeptName(id, '')
         continue
       }
-      showToast({ text: `${name} couldn’t be saved: ${why(err)}`, error: true })
+      tell(id, dir, err, asked)
       return
     }
   }
