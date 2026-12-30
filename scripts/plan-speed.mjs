@@ -3,8 +3,8 @@
 // WebKit on a Mac, the engine Safari and the Mac app draw with, which is far slower at some things than Chrome.
 //
 //   layers  one frame of the plan, layer by layer: the app's own drawing test (Help › Speed, src/speed/drawTest.ts)
-//   moves   a pan, moving the pointer, drawing, dragging, an edit, undo and redo, made with a real pointer
-//           and keys one step at a time: how often the plan was worked out, how much of the plan drawing
+//   moves   a pan, moving the pointer with every tool, drawing with each, dragging, an edit, undo and
+//           redo, made with a real pointer and keys one step at a time: how often the plan was worked out, how much of the plan drawing
 //           and the top sheet changed, and how long each step took to show (src/speed/planWork.ts). The
 //           counts are the same from run to run and computer to computer (a drag's within a few, for what
 //           waits on a timer); the times are not.
@@ -96,11 +96,89 @@ if (only !== '--layers') {
   await watched('Pan with the wheel (20 notches of a trackpad)', times(20, () => mouse.wheel(6, 3)), () => mouse.move(mx, my))
   await store('p => p.getState().requestFit("house")')
 
-  await watched('Pointer over the plan, Select', times(30, sweep))
-  await watched('Pointer over the plan, Wall tool', times(30, sweep), () => tool('wall'))
-  await watched('A wall being drawn (30 moves)', times(30, sweep), () => mouse.click(mx - 160, my))
+  /** Something of the app's called by its module, in the page. */
+  const call = (file, fn) => page.evaluate(`import('/src/${file}').then(m => { (${fn})(m) })`)
+  /** The pointer moved over the plan with a tool, and again with `clicks` points of a drawing put down first; then everything as it was. */
+  const hovered = async (name, pick, { drawn, clicks = 1, only = false } = {}) => {
+    await pick()
+    if (!only) await watched(`Pointer over the plan, ${name}`, times(30, sweep))
+    if (drawn) {
+      for (let i = 0; i < clicks; i++) await mouse.click(mx - 160 + i * 40, my - i * 60)
+      await watched(`${drawn} (30 moves)`, times(30, sweep))
+      await keyboard.press('Escape')
+    }
+    await tool('select')
+    await page.waitForTimeout(200)
+  }
+  await hovered('Select', () => tool('select'))
+  await hovered('Wall tool', () => tool('wall'), { drawn: 'A wall being drawn' })
+  await call('plan/wallFace.ts', "m => m.setWallFace('outside')")
+  await hovered('Wall tool by its outside face', () => tool('wall'), { drawn: 'A wall being drawn by its outside face', only: true })
+  await call('plan/wallFace.ts', "m => m.setWallFace('centre')")
+  await call('plan/wallMode.ts', "m => m.setWallMode('rect')")
+  await hovered('Rectangle room', () => tool('wall'), { drawn: 'A rectangle room being drawn' })
+  await call('plan/wallMode.ts', "m => m.setWallMode('line')")
+  await hovered('Retaining wall tool', () => tool('retaining'), { drawn: 'A retaining wall being drawn' })
+  for (const t of ['door', 'window', 'opening', 'garage', 'room', 'note', 'move']) await hovered(`${t[0].toUpperCase()}${t.slice(1)} tool`, () => tool(t))
+  await hovered('Area tool', () => tool('area'), { drawn: 'An area being drawn', clicks: 2 })
+  await hovered('Roof tool', () => tool('roof'))
+  await store("p => p.setState({ roofMode: 'outline' })")
+  await hovered('Roof tool, by its outline', () => tool('roof'), { drawn: 'A roof outline being drawn', clicks: 2 })
+  await store("p => p.setState({ roofMode: 'building' })")
+  await hovered('Stair tool', () => tool('stair'), { drawn: 'A stair being placed' })
+  await hovered('Furniture tool', () => tool('furniture'))
+  await hovered('Measure tool', () => tool('measure'), { drawn: 'A measurement being made' })
+  for (const mode of ['line', 'arc', 'circle', 'curve']) {
+    await call('sketch/store.ts', `m => m.useSketch.setState({ mode: '${mode}' })`)
+    await hovered('Sketch tool', () => tool('sketch'), { drawn: `A sketch ${mode} being drawn`, only: mode !== 'line' })
+  }
+  await call('sketch/store.ts', "m => m.useSketch.setState({ mode: 'line' })")
+  for (const [t, what] of [['path', 'A path'], ['steps', 'Steps'], ['bed', 'A garden bed'], ['fence', 'A fence']]) await hovered(`${t[0].toUpperCase()}${t.slice(1)} tool`, () => tool(t), { drawn: `${what} being drawn` })
+  await hovered('picking a height line for a floor', () => call('flow/store.ts', 'm => m.startContourPick()'))
   await keyboard.press('Escape')
-  await tool('select')
+
+  await call('plan/retainingSession.ts', "async m => m.startSidePick((await import('/src/plan/store.ts')).usePlan.getState().plan.walls[0].id)")
+  await hovered('picking the side the earth is on', () => {})
+  await keyboard.press('Escape')
+  // A piece picked with the Furniture tool out: its gaps to the walls give way to the next piece's.
+  await hovered('Furniture tool, a piece picked', async () => {
+    await tool('furniture')
+    await store("p => p.getState().select({ type: 'furniture', id: p.getState().plan.furniture.find(f => f.level === p.getState().activeLevel).id })")
+  })
+  await store('p => p.getState().select(null)')
+
+  await go('#/design/sections?view=plan')
+  await hovered('Section line', () => call('sections/store.ts', 'm => m.startSectionLine()'), { drawn: 'A section line being drawn' })
+  await keyboard.press('Escape')
+  await go('#/design/ground/levelling?view=plan')
+  await hovered('Grading brush', () => call('grading/store.ts', "m => { m.beginBrush('cut'); m.setBrushLevel(80) }"))
+  await hovered('Grading brush picking a level', () => call('grading/store.ts', 'm => m.startLevelPick()'))
+  await call('grading/store.ts', 'm => m.stopBrush()')
+  await go('#/site/features?view=plan')
+  const trace = (type, geom) => call('site/store.ts', `m => m.useSiteStore.getState().setTool({ kind: 'trace', type: '${type}', geom: '${geom}' })`)
+  await hovered('Existing feature traced', () => trace('fence', 'line'), { drawn: 'A fence that is there being traced' })
+  await call('site/store.ts', 'm => m.useSiteStore.getState().setTool(null)')
+  // A drawing laid under the plan, being lined up: its first point waits for the place on the survey it goes to.
+  const lineUp = pairs =>
+    call(
+      'site/store.ts',
+      `m => {
+        const s = m.useSiteStore.getState()
+        const id = 'speed-drawing'
+        const [e, n] = s.origin
+        const start = [0.1, 0, 0, 0.1, e, n]
+        const drawing = { id, name: 'Drawing', kind: 'image', page: 1, width: 200, height: 150, pxPerUnit: 1, scale: null, transform: start, aligned: false, opacity: 0.6, visible: true, locked: false, include: false, vector: false, added: [] }
+        const src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150"><path d="M5 5H195V145H5Z" fill="none" stroke="red"/></svg>')
+        m.useSiteStore.setState({ data: { ...s.data, overlays: [drawing] }, images: { [id]: src } })
+        s.setTool({ kind: 'align', overlay: id, pairs: ${pairs}, start, keepScale: false })
+      }`,
+    )
+  await hovered('a drawing to line up', () => lineUp('[]'))
+  await watched('A drawing being lined up (30 moves)', times(30, sweep), () => lineUp('[{ from: [100, 75] }]'))
+  await call('site/store.ts', 'm => { m.useSiteStore.getState().setTool(null); m.useSiteStore.setState({ data: { ...m.useSiteStore.getState().data, overlays: [] } }) }')
+  await go('#/review/checks?view=plan')
+  await hovered('Select on Review', () => tool('select'))
+  await go('#/design/plan?view=plan')
   await store('p => p.getState().requestFit("house")')
   await page.waitForTimeout(800)
 
