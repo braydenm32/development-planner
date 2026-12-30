@@ -151,6 +151,9 @@ async function checkForUpdates(current: string, os: string, kind: string | null,
   return readReleases((await res.json()) as Release[], current, os, kind)
 }
 
+/** What a Mac needs to run the app (src-tauri/tauri.conf.json › minimumSystemVersion): its window is drawn by the engine that comes with macOS. */
+const MAC_NEEDS = ' It needs macOS 13.3 or later.'
+
 const OS_NAME: Record<string, string> = { macos: 'Mac', windows: 'Windows', linux: 'Linux' }
 
 /**
@@ -191,7 +194,7 @@ export async function checkAndTell(get: typeof fetch = fetch, ask: () => Promise
     else {
       const go = r.download ?? r.page
       showToast({
-        text: `Version ${r.version} is ready (you have ${r.current}). Download it and open the installer: your projects and settings stay as they are.`,
+        text: `Version ${r.version} is ready (you have ${r.current}). Download it and open the installer: your projects and settings stay as they are.${info.os === 'macos' ? MAC_NEEDS : ''}`,
         link: { label: r.download ? `Download for ${OS_NAME[info.os] ?? 'this computer'}` : 'See the download page', go: () => void openUrl(go) },
         ms: 30_000,
       })

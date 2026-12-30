@@ -92,6 +92,7 @@ describe('Check for updates', () => {
     await checkAndTell(answer([release('0.7.0'), release('0.6.0')]))
     const t = useSafety.getState().toast
     expect(t?.text).toMatch(/^Version 0\.7\.0 is ready \(you have 0\.6\.0\)/)
+    expect(t?.text).toMatch(/ It needs macOS 13\.3 or later\.$/)
     expect(t?.link?.label).toBe('Download for Mac')
     t?.link?.go()
     expect(opened).toEqual(['https://github.com/example/releases/download/desktop-v0.7.0/Contour.and.Gable_0.7.0_universal.dmg'])
