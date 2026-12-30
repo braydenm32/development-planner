@@ -923,7 +923,8 @@ body:has(.app-shell.phone) {
   padding: 0 14px;
 }
 
-.app-shell.phone .view-lock input,
+/* A tick box keeps its box: without it, ticked and unticked look the same. */
+.app-shell.phone .view-lock input:not([type='checkbox'], [type='radio']),
 .app-shell.phone .view-lock select,
 .app-shell.phone .view-lock textarea {
   border-color: transparent;
