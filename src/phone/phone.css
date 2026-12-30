@@ -1610,9 +1610,9 @@ body:has(.app-shell.phone .overview-sheet):has(.app-shell.phone) .sf-toast {
   }
 
   /* Small things that keep their look, with an unseen margin that takes the tap: the first-house
-     guide's step marks, "+2 numbers", a tool card's Done, switches in a panel, a link in a line. */
+     guide's step marks, "+2 numbers" (already placed at the row's end, so not made relative here), a
+     tool card's Done, switches in a panel, a link in a line. */
   .app-shell:is(.phone, :not(.phone)) .fh-dot,
-  .app-shell:is(.phone, :not(.phone)) .chips-cue .scroll-arrow,
   .app-shell:is(.phone, :not(.phone)) .tool-card > header button.plain,
   .app-shell:is(.phone, :not(.phone)) .panel-body .segmented button,
   .app-shell:is(.phone, :not(.phone)) .panel-body :is(p, li) > a {
