@@ -1344,6 +1344,45 @@ body:has(.app-shell.phone) {
   height: calc(100% - var(--keyboard-inset, 0px));
 }
 
+/* What's left above it is short: while the keyboard is up the open sheet takes the canvas's height,
+   and the bottom bar and the key numbers wait, so the field being typed in is in sight, whole. */
+:root[data-keyboard] .app-shell.phone {
+  --bottom-h: 0px;
+}
+
+:root[data-keyboard] .app-shell.phone :is(.bottom-bar, .peek-sheet, .canvas-controls) {
+  display: none;
+}
+
+/* Its buttons go to the end of what scrolls: held at the foot, they would cover the field. */
+:root[data-keyboard] .app-shell.phone .print-foot {
+  position: static;
+}
+
+:root[data-keyboard] .app-shell.phone :is(.float-col:not(.report), .inspector) {
+  max-height: calc(100% - 8px);
+}
+
+/* Turned sideways there is room for the panel's name and one row under it. */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root[data-keyboard] .app-shell.phone .tab-panel > header p {
+    display: none;
+  }
+
+  :root[data-keyboard] .app-shell.phone .tab-panel > header {
+    padding-block: 2px;
+  }
+
+  :root[data-keyboard] .app-shell.phone :is(.float-col:not(.report), .inspector) {
+    max-height: none;
+  }
+}
+
+.app-shell.phone .menu-pop {
+  bottom: var(--keyboard-inset, 0px);
+  max-height: min(80vh, calc(100% - var(--keyboard-inset, 0px) - 8px));
+}
+
 /* Checks leads with its verdict on a phone: the line under the title would push it off the sheet (PH-33). */
 .app-shell.phone .tab-panel[aria-label='Checks'] > header p {
   display: none;

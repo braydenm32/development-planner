@@ -17,6 +17,14 @@ export function keyboardInset(layoutHeight: number, visualHeight: number): numbe
   return covered >= 80 ? covered : 0
 }
 
+/** Bring the field being typed in to the middle of the panel it's in (only that scrolls), or just into sight elsewhere. */
+function showField(field: HTMLElement) {
+  const box = field.closest<HTMLElement>('.panel-body, .menu-pop')
+  if (!box) return field.scrollIntoView({ block: 'nearest' })
+  const at = field.getBoundingClientRect()
+  box.scrollTop += at.top - box.getBoundingClientRect().top - (box.clientHeight - at.height) / 2
+}
+
 export function useNativeFeel(on: boolean) {
   // The shell stops above the keyboard (--keyboard-inset, phone.css), and the field being typed in stays in sight.
   useEffect(() => {
@@ -29,17 +37,19 @@ export function useNativeFeel(on: boolean) {
       if (inset === last) return
       last = inset
       root.style.setProperty('--keyboard-inset', `${inset}px`)
+      root.toggleAttribute('data-keyboard', inset > 0)
       if (!inset) return
       // The browser may have slid the page up to show the field; the shorter shell has it in view already.
       window.scrollTo(0, 0)
       const field = document.activeElement
-      if (field instanceof HTMLElement && field.matches('input, select, textarea')) requestAnimationFrame(() => field.scrollIntoView({ block: 'nearest' }))
+      if (field instanceof HTMLElement && field.matches('input, select, textarea')) requestAnimationFrame(() => showField(field))
     }
     vv.addEventListener('resize', fit)
     fit()
     return () => {
       vv.removeEventListener('resize', fit)
       root.style.removeProperty('--keyboard-inset')
+      root.removeAttribute('data-keyboard')
     }
   }, [on])
   useEffect(() => {
