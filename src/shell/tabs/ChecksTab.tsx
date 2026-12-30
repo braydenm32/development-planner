@@ -26,6 +26,7 @@ import { TreeRemoval } from '../../checks/TreeRemoval'
 import { useMap } from '../../map/store'
 import { navigate, useRouter } from '../../nav/router'
 import { tabRoute } from '../../nav/route'
+import { useHeld } from '../../plan/settled'
 import { usePlan } from '../../plan/store'
 import { compassOf, edgeBearings } from '../../plan/streetSide'
 import { useProjects } from '../../projects/session'
@@ -72,6 +73,8 @@ function Checks({ d }: { d: Loaded }) {
   const phone = usePhone()
   const c = useChecks(d.plan, d.survey, d.terrain, d.earth)
   const unsized = useUnsizedTrees()
+  // The rows and the verdict stay with the last design until a change's earthworks arrive, as the strip's numbers do.
+  const updating = useHeld(st => !!st.plan)
   const groups = useMemo(() => groupChecks(c.results), [c.results])
   const targets = useMemo(() => {
     const out: Record<string, CheckTarget> = {}
@@ -138,7 +141,7 @@ function Checks({ d }: { d: Loaded }) {
       <DemFlag what="the checks that use ground levels (height, cut and fill, retaining walls)" />
       {/* A phone's sheet shows a few lines: the verdict leads them, and the route picker follows it (PH-33). */}
       {!phone && <RouteControl c={live} />}
-      <section className="checks-verdict" aria-live="polite" aria-label="What the checks say">
+      <section className={`checks-verdict${updating ? ' updating' : ''}`} aria-live="polite" aria-busy={updating || undefined} aria-label="What the checks say">
         <h3>
           <span className="cv-route">{route}:</span>{' '}
           {verdict.head.map((h, i) => (
