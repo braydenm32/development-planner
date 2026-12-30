@@ -15,8 +15,8 @@
 // --canvas  with the plan from the block up to the grid on a canvas under the plan drawing (src/plancanvas)
 // --svg     with all of it in the plan drawing; without either, as the app has it
 //
-// --compare  only the pans, drags, edits and undos, seven times each with the canvas off and on, turn about in
-//            the one page, so a busy moment falls on both; the middle one of each seven is what counts
+// --compare  only the pans, drags, edits and undos, seven times each (TURNS=3: three) with the canvas off and on, turn about in
+//            the one page, so a busy moment falls on both; the middle one of each is what counts
 //
 // Needs a dev server (it reaches into the app's own modules), and one with React as the app is built with
 // it: NODE_ENV=production npx vite --mode production …. A plain dev server's React checks itself as it
@@ -123,7 +123,7 @@ if (only !== '--layers') {
   const sweep = i => mouse.move(mx - 120 + i * 8, my + (i % 5) * 6)
 
   const TURNS = Number(process.env.TURNS ?? 7)
-  /** An action done once; or to compare, seven times each with the canvas off and on. */
+  /** An action done once; or to compare, a few times each with the canvas off and on. */
   const each = async work => {
     if (!compare) return work()
     for (let n = 0; n < TURNS; n++)
@@ -344,7 +344,7 @@ if (only !== '--layers') {
   }, '.plan-svg .land-path.selected', { fit: 'block' })
   await dragged('The house’s turn handle', () => tool('move'), '.plan-svg .house-turn circle', { hash: '#/design/ground?view=plan', by: i => [(i + 1) * 6, (i + 1) * 2] })
   if (compare) {
-    console.log('\nCanvas off and on: the middle of seven (the least to the most), in ms')
+    console.log(`\nCanvas off and on: the middle of ${TURNS} (the least to the most), in ms`)
     const mid = list => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]
     for (const name of new Set(out.moves.map(m => `${m.of}\n${m.label}`))) {
       const cells = ['off', 'on'].flatMap(w => {
