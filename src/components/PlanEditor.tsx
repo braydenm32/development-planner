@@ -55,20 +55,7 @@ import { itemsWhere, selectedList, translateSelection } from '../plan/editing'
 import { floorStack, menuPick, nextOnFloor } from '../plan/floorPick'
 import { onNaturalGround, roomFloorNote } from '../plan/floorTypes'
 import { memberFootprint, pierFootprint } from '../plan/framing'
-import {
-  fitFurniture,
-  furnitureContains,
-  furnitureName,
-  furnitureSymbol,
-  furnitureToPlan,
-  isHanded,
-  mirrorFurniture,
-  newFurniture,
-  normDeg,
-  snapRotation,
-  wallClearances,
-} from '../plan/furniture'
-import { garageDoorSymbol } from '../plan/garageDoor'
+import { fitFurniture, furnitureContains, furnitureName, furnitureToPlan, isHanded, mirrorFurniture, newFurniture, normDeg, snapRotation } from '../plan/furniture'
 import { buildingOutline, closestOnSegment, planarFaces, roomShape } from '../plan/geometry'
 import { cornerOffsets, floorVsGround, groundAtPlan, isNear, NEAR_FADE, NEAR_HOUSE, nearRings, nearShapes, type NearShapes } from '../plan/groundOverlay'
 import { stepLevel } from '../plan/levelMenu'
@@ -95,7 +82,6 @@ import {
 import { moveHouse } from '../plan/moveHouse'
 import { MIN_OPENING, wallClear } from '../plan/openingFit'
 import { doorSwingAt } from '../plan/openingHit'
-import { styleSymbol } from '../plan/openingStyles'
 import {
   addArea,
   addFurniture,
@@ -114,7 +100,7 @@ import {
   wallAlreadyThere,
   wallStyleAt,
 } from '../plan/ops'
-import { boundaryClearances, centreWithBlockStill, draggedPlacement, ringsCentre, snapToBoundary, snapTurn, TURN_STEP } from '../plan/placement'
+import { boundaryClearances, centreWithBlockStill, draggedPlacement, snapToBoundary, snapTurn, TURN_STEP } from '../plan/placement'
 import { extendRun, keepAskedHeights, newRetainingWall, placeRetainingWall, waitingForSide } from '../plan/retainingSession'
 import { hasLowSide, hasRoofMarkers, roofSide, toggleGable } from '../plan/roof'
 import { madeByRoofTool, reshapedByHand, roofTheHouse } from '../plan/roofHouse'
@@ -132,8 +118,10 @@ import { PlanCanvas } from '../plancanvas/PlanLayer'
 import { ScaleBar } from '../planedit/ScaleBar'
 import { SnapMarker } from '../planedit/SnapMarker'
 import { near, SAME_CORNER, withoutRepeats } from '../planedit/corners'
+import { planHandles } from '../planedit/handles'
 import { ARROW_KEYS, DRIVEWAY_HINT, EARTH_SELECT_HINT, GUARDED_HINT, HINTS, PLACE_SELECT_HINT, pointFirst, ROOF_HINTS, STAIR_NEXT, VIEW_HINT } from '../planedit/hints'
 import { AREA_NAME_CHARS, cornerAverage, nameSpans } from '../planedit/names'
+import { planSymbols, STAIR_MARK_OFF } from '../planedit/symbols'
 import type { Drag } from '../planedit/types'
 import { useDraft } from '../planedit/useDraft'
 import { useHand } from '../planedit/useHand'
@@ -172,9 +160,6 @@ import { ShadowPlanLayer, ShadowsKey } from '../sun/ShadowPlan'
 const BestSpotLayer = lazily(() => import('../bestspot/BestSpotPlan').then(m => m.BestSpotLayer), null)
 const BestSpotKey = lazily(() => import('../bestspot/BestSpotPlan').then(m => m.BestSpotKey), null)
 
-/** How far off the step you start on a stair's UP or DN sits (m). */
-const STAIR_MARK_OFF = 0.22
-
 /** How near a side of the boundary the moved house snaps onto it (px). */
 const MOVE_SNAP_PX = 8
 
@@ -204,6 +189,8 @@ export function PlanEditor(props: PlanEditorProps) {
   const draft = useDraft(now.draftKey)
   const scene = usePlanScene(now, hand.dragKind)
   const screen = useViewport(now, hand, scene)
+  const handles = planHandles(scene, screen)
+  const symbols = planSymbols(now, scene, screen)
   const {
     area, areaDefault, askingStreet, byFace, draftKey, earth, faceFlipped, fitToken, frame, furnitureDefaults, groundTabs, group, guarded, houseLocked, inDesign, isSel, level,
     movingEnd, newRetaining, noFloor, notice, onPlaceTab, onRetainingTab, openingDefaults, plan, readsHouse, retainingThickness, roofDefaults, roofMode, selection, sketchMode,
@@ -224,6 +211,8 @@ export function PlanEditor(props: PlanEditorProps) {
     S, W, canvasRect, fitView, glide, glideTo, k, landGlide, local, path, rc, rho, rs, setAround, setView, settle, showing, size, stopZoom, svgRef, v, view, viewNow, viewSig,
     zoomInAt,
   } = screen
+  const { houseTurnHandle, roofMarkers, turnHandle } = handles
+  const { dimLabel, furnitureShape, gapMarks, liveDim, openingSymbol, outlineDims, stairSymbol, streetLine, tag } = symbols
   const { commit, preview, beginGesture, endGesture, select, toggleSelect, notify } = usePlan.getState()
 
   // Review and Share on a computer say the house is changed in Design, with the way there.
@@ -357,8 +346,6 @@ export function PlanEditor(props: PlanEditorProps) {
   const tol = 10 / v.k
   // Furniture snaps to a wall when its edge comes within a few pixels, but never from far off.
   const furnTol = Math.min(14 / v.k, 0.25)
-  /** The round handle in front of a selected piece of furniture that turns it. */
-  const turnHandle = (f: Furniture) => furnitureToPlan(f, [0, -f.depth / 2 - 22 / v.k])
 
   // The piece the Furniture tool would place, following the pointer (not over the selected piece, which drags instead).
   const ghost = (() => {
@@ -655,16 +642,6 @@ export function PlanEditor(props: PlanEditorProps) {
     const a = (Math.atan2(dy, dx) * 180) / Math.PI
     return free ? Math.round(a) : ((Math.round(a / 90) * 90) % 360 + 360) % 360
   }
-
-  /** Where each roof edge's marker sits: the middle of the edge, out in the overhang. */
-  const roofMarkers = (r: Roof): Vec2[] =>
-    r.pts.map((p, i) => {
-      const q = r.pts[(i + 1) % r.pts.length]
-      const d: Vec2 = [q[0] - p[0], q[1] - p[1]]
-      const l = Math.hypot(d[0], d[1]) || 1
-      const out = Math.max(r.overhang / 2, 14 / v.k)
-      return [(p[0] + q[0]) / 2 + (d[1] / l) * out, (p[1] + q[1]) / 2 - (d[0] / l) * out] as Vec2
-    })
 
   const nearestWall = (p: Vec2): { wall: Wall; offset: number } | null => {
     let best: { wall: Wall; offset: number } | null = null
@@ -1282,16 +1259,6 @@ export function PlanEditor(props: PlanEditorProps) {
 
   /** The roof under a point on this level: the top one whose outline holds it, or whose edge it's on. */
   const roofAt = (world: Vec2): Roof | undefined => roofAtPoint(roofs, world, 6 / v.k)
-
-  /** The house's turn handle and middle on the screen, while the Move tool is out. */
-  const houseTurnHandle = (): { at: Pt; handle: Pt } | null => {
-    if (!moveRings?.length) return null
-    const mid = ringsCentre(moveRings)
-    if (!mid) return null
-    const at = S(mid)
-    const top = Math.min(...moveRings.flat().map(p => S(p)[1]))
-    return { at, handle: [at[0], top - 28] }
-  }
 
   /** A press on the house's turn handle starts turning it, the block staying still on the screen. */
   const grabHouseTurn = (sx: number, sy: number): boolean => {
@@ -2118,70 +2085,6 @@ export function PlanEditor(props: PlanEditorProps) {
     [roomShapes, viewSig],
   )
 
-  const dimLabel = (a: Vec2, b: Vec2, offset: number, text: string, key: string, cls = 'dim', minPx = 36) => {
-    const d: Vec2 = [b[0] - a[0], b[1] - a[1]]
-    const len = Math.hypot(d[0], d[1])
-    if (len * k < minPx) return null
-    const n: Vec2 = [-d[1] / len, d[0] / len]
-    const m: Vec2 = [(a[0] + b[0]) / 2 + n[0] * offset, (a[1] + b[1]) / 2 + n[1] * offset]
-    const [x, y] = S(m)
-    const sa = S(a)
-    const sb = S(b)
-    let ang = (Math.atan2(sb[1] - sa[1], sb[0] - sa[0]) * 180) / Math.PI
-    if (ang > 90) ang -= 180
-    if (ang < -90) ang += 180
-    return (
-      <text key={key} className={cls} x={x} y={y} transform={`rotate(${ang} ${x} ${y})`} textAnchor="middle" dominantBaseline="middle">
-        {text}
-      </text>
-    )
-  }
-
-  /** A length written along a line, on a halo so it reads over anything. */
-  const liveDim = (a: Vec2, b: Vec2, offset: number, key: string) => dimLabel(a, b, offset, mm(Math.hypot(b[0] - a[0], b[1] - a[1])), key, 'live-dim', 26)
-
-  /**
-   * Side lengths of a closed outline, written just outside it; further out where one of `clear`
-   * (a selected roof's end markers, `r` px round) sits there, so the length is never under it (overlap-12).
-   */
-  const outlineDims = (pts: Vec2[], key: string, clear: { at: Vec2; r: number }[] = []) => {
-    const side = signedArea(pts) >= 0 ? -1 : 1
-    return pts.map((p, i) => {
-      const q = pts[(i + 1) % pts.length]
-      const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
-      const along: Vec2 = [(q[0] - p[0]) / len, (q[1] - p[1]) / len]
-      const outward: Vec2 = [-along[1] * side, along[0] * side]
-      let out = 11 / k
-      for (const c of clear) {
-        const d: Vec2 = [c.at[0] - (p[0] + q[0]) / 2, c.at[1] - (p[1] + q[1]) / 2]
-        const off = d[0] * outward[0] + d[1] * outward[1]
-        // The length is some 40 px long and 12 high: a marker within its reach sends it past the marker.
-        if (Math.abs(d[0] * along[0] + d[1] * along[1]) * k < c.r + 24 && Math.abs(off) * k < c.r + 26) out = Math.max(out, off + (c.r + 9) / k)
-      }
-      return liveDim(p, q, side * out, `${key}-${i}`)
-    })
-  }
-
-  /** A dark label beside the pointer, one line per entry. */
-  const tag = (at: Vec2, lines: string[]) => {
-    const [x, y] = S(at)
-    const w = Math.max(...lines.map(l => l.length)) * 6.3 + 12
-    const h = 6 + lines.length * 14
-    // Beside the pointer, flipped to the other side near the edge of the view.
-    const tx = x + 14 + w > size.w ? x - 14 - w + 4 : x + 14
-    const ty = y - 14 - 14 < 0 ? y + 28 : y - 14
-    return (
-      <g className="tag" transform={`translate(${tx} ${ty})`}>
-        <rect x={-4} y={-14} width={w} height={h} rx={4} />
-        {lines.map((l, i) => (
-          <text key={i} x={2} y={i * 14}>
-            {l}
-          </text>
-        ))}
-      </g>
-    )
-  }
-
   /** Length and bearing of the side being drawn, the typed length, and the running total. */
   const drawingTag = (a: Vec2, b: Vec2, before: Vec2[]) => {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1])
@@ -2233,86 +2136,6 @@ export function PlanEditor(props: PlanEditorProps) {
       <g>
         {openingSymbol({ id: 'hover', wall: w.id, kind, offset, ...openingDefaults[kind], width, flipHinge: false, flipSwing: false }, w, true)}
         {openingGapDims(walls, w, { offset, width }, liveDim, 'hover')}
-      </g>
-    )
-  }
-
-  const openingSymbol = (o: Opening, w: Wall, ghost = false) => {
-    const d = wallDir(w)
-    const n: Vec2 = [-d[1], d[0]]
-    const c = pointOnWall(w, o.offset)
-    const hw = o.width / 2
-    const ht = w.thickness / 2 + 0.005
-    const p0: Vec2 = [c[0] - d[0] * hw, c[1] - d[1] * hw]
-    const p1: Vec2 = [c[0] + d[0] * hw, c[1] + d[1] * hw]
-    const at = (p: Vec2, s: number): Vec2 => [p[0] + n[0] * s, p[1] + n[1] * s]
-    const gap = [at(p0, -ht), at(p1, -ht), at(p1, ht), at(p0, ht)]
-    const selected = isSel('opening', o.id)
-    const cls = `opening${selected ? ' selected' : ''}${ghost ? ' ghost' : ''}`
-    const parts = [<path key="gap" className="opening-gap" d={path(gap)} />]
-    // A sliding, double or bifold door, or a window of a named kind, has its own symbol (src/plan/openingStyles.ts).
-    const styled = styleSymbol(o, p0, p1, n, ht)
-    if (styled) {
-      parts.push(
-        <path key="kind" className={`${cls} kind-${o.kind}`} d={styled.lines.map(l => path(l, false)).join('')} />,
-        <path key="kind-light" className={`${cls} swing`} d={styled.light.map(l => path(l, false)).join('')} />,
-      )
-    } else if (o.kind === 'window') {
-      parts.push(
-        <path key="glass" className={cls} d={`${path([at(p0, -ht / 3), at(p1, -ht / 3)], false)}${path([at(p0, ht / 3), at(p1, ht / 3)], false)}`} />,
-        <path key="jambs" className={cls} d={`${path([at(p0, -ht), at(p0, ht)], false)}${path([at(p1, -ht), at(p1, ht)], false)}`} />,
-      )
-    } else if (o.kind === 'door') {
-      const hinge = o.flipHinge ? p1 : p0
-      const other = o.flipHinge ? p0 : p1
-      const side = o.flipSwing ? -1 : 1
-      const hingeFace = at(hinge, side * ht)
-      const leafEnd: Vec2 = [hingeFace[0] + n[0] * side * o.width, hingeFace[1] + n[1] * side * o.width]
-      const closed = at(other, side * ht)
-      const arc: Vec2[] = []
-      const a0 = Math.atan2(leafEnd[1] - hingeFace[1], leafEnd[0] - hingeFace[0])
-      let a1 = Math.atan2(closed[1] - hingeFace[1], closed[0] - hingeFace[0])
-      while (a1 - a0 > Math.PI) a1 -= 2 * Math.PI
-      while (a0 - a1 > Math.PI) a1 += 2 * Math.PI
-      for (let i = 0; i <= 16; i++) {
-        const t = a0 + ((a1 - a0) * i) / 16
-        arc.push([hingeFace[0] + Math.cos(t) * o.width, hingeFace[1] + Math.sin(t) * o.width])
-      }
-      parts.push(
-        <path key="leaf" className={cls} d={path([hingeFace, leafEnd], false)} />,
-        <path key="arc" className={`${cls} swing`} d={path(arc, false)} />,
-      )
-    } else if (o.kind === 'garage') {
-      const g = garageDoorSymbol(p0, p1, n, ht)
-      parts.push(
-        <path key="jambs" className={cls} d={g.jambs.map(l => path(l, false)).join('')} />,
-        <path key="panel" className={`${cls} garage-panel`} d={path(g.panel, false)} />,
-      )
-    } else {
-      parts.push(<path key="head" className={`${cls} head`} d={`${path([at(p0, -ht), at(p1, -ht)], false)}${path([at(p0, ht), at(p1, ht)], false)}`} />)
-    }
-    return <g key={o.id}>{parts}</g>
-  }
-
-  /** A piece of furniture as an architectural symbol: white parts with thin outlines, and its note (REF, DW). */
-  const furnitureShape = (f: Furniture, cls = '') => {
-    const { parts, code } = furnitureSymbol(f)
-    const [x, y] = S(f.at)
-    const o = S(furnitureToPlan(f, [1, 0]))
-    let ang = (Math.atan2(o[1] - y, o[0] - x) * 180) / Math.PI
-    if (ang > 90) ang -= 180
-    if (ang < -90) ang += 180
-    return (
-      <g key={f.id} className={`furniture${cls}`}>
-        <path className="furniture-fill" d={parts.filter(p => p.closed).map(p => path(p.pts)).join('')} />
-        <path className="furniture-lines" d={parts.filter(p => !p.closed && !p.dashed).map(p => path(p.pts, false)).join('')} />
-        {/* What's overhead (wall cupboards, a roof over), dashed as a plan shows it. */}
-        {parts.some(p => p.dashed) && <path className="furniture-lines over" d={parts.filter(p => p.dashed).map(p => path(p.pts, false)).join('')} />}
-        {code && Math.min(f.width, f.depth) * k > 24 && (
-          <text className="furniture-code" x={x} y={y} transform={`rotate(${ang} ${x} ${y})`} textAnchor="middle" dominantBaseline="middle">
-            {code}
-          </text>
-        )}
       </g>
     )
   }
@@ -2376,23 +2199,6 @@ export function PlanEditor(props: PlanEditorProps) {
     setDrawStep(back ? { label, back: () => takeBack.current?.() } : null)
   })
   useEffect(() => () => setDrawStep(null), [])
-
-  // How far the piece being placed, or the selected piece, is from the walls around it.
-  const measured = ghost?.item ?? selFurniture
-  const furnitureGaps = measured ? wallClearances(measured, wallOutlines).filter(c => c.dist > 0.005) : []
-
-  // A side of the block, lit while the street question is up: the one picked, or the one under the pointer.
-  const streetLine = (i: number, picked: boolean) => {
-    const a = S(underlay.boundary[i])
-    const b = S(underlay.boundary[(i + 1) % underlay.boundary.length])
-    return <line className={`street-edge${picked ? ' picked' : ''}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />
-  }
-  const gapMarks = furnitureGaps.map(c => (
-    <g key={`gap-${c.side}`} className="clearance">
-      <path d={path([c.from, c.to], false)} />
-      {dimLabel(c.from, c.to, 0, mm(c.dist), `gap-label-${c.side}`, 'clearance-label', 18)}
-    </g>
-  ))
 
   // The roof a dormer is being placed on, by a click on one of its sides.
   const dormerPlacing = useDormerPlace(s => s.roof)
@@ -2460,45 +2266,6 @@ export function PlanEditor(props: PlanEditorProps) {
       if (usePlan.getState().notice === nextTap) notify(null)
     }
   }, [nextTap, notify])
-
-  /**
-   * A stair on the plan. On its own level it reads UP from its bottom step; on the floor it
-   * arrives at (`arriving`) it's the hole it comes up into, reading DN from its top; `ghost` is
-   * the level below's stair, faint, for lining up.
-   */
-  const stairSymbol = (st: Stair, ghost = false, isPreview = false, arriving = false) => {
-    const L = stairLayout(st)
-    const sel = !arriving && isSel('stair', st.id)
-    const cls = `stair${sel ? ' selected' : ''}${ghost ? ' ghost' : ''}${isPreview ? ' preview' : ''}${arriving ? ' arriving' : ''}`
-    // The arrow points the way you walk: up to the top, or down from it to the bottom step.
-    const walk = arriving ? [...L.walk].reverse() : L.walk
-    const end = walk[walk.length - 1]
-    const before = walk[walk.length - 2]
-    const ux = (end[0] - before[0]) / (Math.hypot(end[0] - before[0], end[1] - before[1]) || 1)
-    const uy = (end[1] - before[1]) / (Math.hypot(end[0] - before[0], end[1] - before[1]) || 1)
-    const h = Math.min(0.3, st.width * 0.3)
-    const a1: Vec2 = [end[0] - ux * h - uy * h * 0.6, end[1] - uy * h + ux * h * 0.6]
-    const a2: Vec2 = [end[0] - ux * h + uy * h * 0.6, end[1] - uy * h - ux * h * 0.6]
-    // The stair being placed reads UP just off its bottom step; one on the plan has its words
-    // drawn over the walls (stairWords, below).
-    const start = walk[0]
-    const sx = walk[1][0] - start[0]
-    const sy = walk[1][1] - start[1]
-    const sl = Math.hypot(sx, sy) || 1
-    const [lx, ly] = S([start[0] - (sx / sl) * STAIR_MARK_OFF, start[1] - (sy / sl) * STAIR_MARK_OFF])
-    return (
-      <g key={`${st.id}${ghost ? '-ghost' : ''}${arriving ? '-arriving' : ''}`} className={cls}>
-        <path className="stair-body" d={path(L.outline)} />
-        {!ghost && <path className="stair-treads" d={L.treadLines.map(l => path(l, false)).join('')} />}
-        {!ghost && <path className="stair-walk" d={path(walk, false) + path([a1, end, a2], false)} />}
-        {isPreview && st.width * k > 14 && (
-          <text className="stair-label" x={lx} y={ly} textAnchor="middle" dominantBaseline="middle">
-            UP
-          </text>
-        )}
-      </g>
-    )
-  }
 
   /**
    * A stair's words: UP or DN whenever the stair is wide enough on screen to read it and, with
@@ -2967,7 +2734,7 @@ export function PlanEditor(props: PlanEditorProps) {
         {setbacks.length > 0 && <SetbackLines dims={setbacks} toScreen={p => S(fromSite(p, plan.placement, survey.origin))} />}
 
         {/* Distances from furniture to the walls, and the handle that turns it */}
-        {!ghost && gapMarks}
+        {!ghost && gapMarks(selFurniture)}
         {selFurniture && !ghost && !viewOnly && (tool === 'select' || tool === 'furniture') && (
           <g className="turn-handle">
             <path d={path([furnitureToPlan(selFurniture, [0, -selFurniture.depth / 2]), turnHandle(selFurniture)], false)} />
@@ -3047,7 +2814,7 @@ export function PlanEditor(props: PlanEditorProps) {
         {previewWall}
         {/* The piece the Furniture tool would place, and how far it is from the walls round it */}
         {ghost && furnitureShape({ ...ghost.item, id: 'ghost' }, ' ghost')}
-        {ghost && gapMarks}
+        {ghost && gapMarks(ghost.item)}
         {/* The door or window a click would add */}
         {hoverOpening && isOpeningTool(tool) && openingHover(hoverOpening.wall, hoverOpening.offset, tool)}
         {/* The side of the block under the pointer, while the street question is up */}
