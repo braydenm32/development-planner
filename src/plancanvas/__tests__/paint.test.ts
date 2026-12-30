@@ -7,6 +7,7 @@ import { inkFrom, inksIn, kindOf, type Ink, type Inks } from '../ink'
 import { paintPicture } from '../paint'
 import { copyOf, kept, type Group, type Look, type Mark, type Marks } from '../picture'
 import { backing, checkSheets, restyleSheets, sharpness, sheetOn } from '../sheet'
+import { isOnCanvas, setPlanCanvas } from '../switch'
 
 /** A path that remembers how it was made. */
 class Path {
@@ -263,6 +264,16 @@ describe('a sheet', () => {
     expect([canvas.width, canvas.height]).toEqual([1, 1])
     end()
     expect([canvas.width, canvas.height]).toEqual([0, 0])
+  })
+
+  it('gives the plan back to SVG where the browser has no canvas to give', async () => {
+    const { sheet, canvas, end } = onPage()
+    setPlanCanvas(true)
+    ;(canvas as { getContext: unknown }).getContext = () => null
+    sheet.put({}, spot(1), path('A'))
+    await Promise.resolve()
+    expect(isOnCanvas()).toBe(false)
+    end()
   })
 
   it('leaves out what a drag has lifted, and paints again only when that changes', async () => {

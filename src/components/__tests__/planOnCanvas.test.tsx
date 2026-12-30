@@ -1,0 +1,170 @@
+// The plan editor with the ground on a canvas (src/plancanvas, off by default): everything its own tests
+// hold is held here too; each layer from the block up to the grid is on the canvas, as its SVG says it, with
+// an unseen copy left where the pointer or the labels need one; and the canvas is painted for what is on it,
+// never for what is drawn over it. Made-up block and house only.
+
+import { act } from 'react'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakePage, fakePages, type FakeNode } from '../../__tests__/fakePage'
+import { house, loadBlock } from '../../phone/__tests__/block'
+import type { Plan } from '../../plan/model'
+import { usePlan } from '../../plan/store'
+import { painted } from '../../plancanvas/sheet'
+import { setPlanCanvas } from '../../plancanvas/switch'
+import { Contours } from '../../planedit/BlockLayers'
+import type { PlanEnv } from '../../planedit/env'
+import { useSnapping } from '../../pointer/snapping'
+import { loadParts } from '../../shell/lazily'
+import { emptySiteData } from '../../site/store'
+import { useSiteStore } from '../../site/store'
+import { canvasPage, editor, mount, pointer, sheets } from './planPage'
+
+sheets.on = true
+setPlanCanvas(true)
+
+await import('./planMoves.test')
+await import('./planDrags.test')
+await import('./planPress.test')
+await import('./oneUpdate.test')
+
+const { survey } = loadBlock()
+const L0 = 'level_ground'
+/** The test house with something in every layer under its walls. */
+const full = (): Plan => {
+  const h = house()
+  return {
+    ...h,
+    levels: [
+      { ...h.levels[0], floorType: 'piers', framing: { show: true } },
+      { id: 'up', name: 'First floor', elevation: 3, height: 2.7 },
+    ],
+    walls: [...h.walls, { ...h.walls[0], id: 'us', level: 'up' }, { ...h.walls[4], id: 'urw', level: 'up', a: [-3, 10], b: [12, 10] }],
+    areas: [{ id: 'patio', name: 'Patio', level: L0, kind: 'slab', pts: [[10.5, 3], [13, 3], [13, 6], [10.5, 6]] }],
+    checks: { ...h.checks, frontEdge: 0 },
+  } as unknown as Plan
+}
+const st = () => usePlan.getState()
+
+describe('the plan with the ground on a canvas', () => {
+  fakePages()
+  beforeAll(() => loadParts())
+  beforeEach(() => {
+    canvasPage()
+    st().load(full())
+    st().select(null)
+    st().setTool('select')
+  })
+  afterEach(() => {
+    act(() => {
+      setPlanCanvas(true)
+      useSnapping.getState().setGrid(false)
+      useSiteStore.setState({ tool: null, data: emptySiteData(), images: {} })
+    })
+    vi.useRealTimers()
+  })
+  /** What the canvas under the plan has on it. */
+  const onIt = (box: FakeNode) => (box.all().find(n => /plan-canvas ground/.test(n.attributes.class ?? '')) as (FakeNode & { shown?: string[] }) | undefined)?.shown ?? []
+  const unseen = (n: FakeNode | null): boolean => !!n && ((n.style as { visibility?: string }).visibility === 'hidden' || unseen(n.parentNode))
+  const settled = () => act(async () => {})
+
+  // Each layer by a class in it, and whether a copy of it stays in the drawing for the pointer or the labels.
+  const LAYERS: [string, string, boolean][] = [
+    ['the block', 'site-fill', false],
+    ['a survey picture', 'site-overlay', false],
+    ['the boundary', 'site-boundary', false],
+    ['the street’s side', 'street-mark', false],
+    ['small contours', 'contour-minor', false],
+    ['bold contours', 'contour-major', false],
+    ['a retaining wall on another level', 'wall retaining other-level', true],
+    ['an outdoor area', 'area kind-slab', true],
+    ['its name', 'room-name', true],
+    ['its size', 'room-area', true],
+    ['a room’s floor', 'room-fill piers', true],
+    ['another level’s walls', 'wall ghost', false],
+    ['the framing', 'sub-joist', false],
+    ['the ground’s tint', 'ground-hatch', false],
+    ['where the ground meets the floor', 'ground-meets', false],
+  ]
+  const ready = async () => {
+    const [e, n] = survey.origin
+    useSiteStore.setState({
+      data: { ...emptySiteData(), overlays: [{ id: 'o1', name: 'Drawing', kind: 'image', page: 1, width: 200, height: 150, pxPerUnit: 1, scale: null, transform: [0.05, 0, 0, 0.05, e, n], aligned: true, opacity: 0.6, visible: true, locked: true, include: false, vector: false, added: [] }] },
+      images: { o1: 'data:,survey' },
+      origin: survey.origin,
+    })
+    useSnapping.getState().setGrid(true)
+    const p = await mount(null, editor(null, true))
+    act(() => st().requestFit('block'))
+    await settled()
+    return p
+  }
+
+  it.each(LAYERS)('%s is on the canvas as its SVG has it', async (_, cls, copied) => {
+    const { page, svg } = await ready()
+    const found = () => svg.all().filter(n => n.attributes.class === cls && !/room-label/.test(n.parentNode?.attributes.class ?? ''))
+    const says = (n: FakeNode) => n.attributes.d ?? n.attributes.href ?? n.textContent
+    const copies = found()
+    expect(copies.every(unseen)).toBe(true)
+    expect(copies.length > 0).toBe(copied)
+    const shown = onIt(page.box)
+    act(() => setPlanCanvas(false))
+    expect(onIt(page.box)).toEqual([])
+    const drawn = found()
+    expect(drawn.length).toBeGreaterThan(0)
+    expect(drawn.some(unseen)).toBe(false)
+    for (const n of drawn) expect(shown).toContain(says(n))
+    if (copied) expect(copies.map(says)).toEqual(drawn.map(says))
+  })
+
+  it('isn’t painted again for a tool, the pointer, something being drawn or a wall picked', async () => {
+    const { on } = await ready()
+    let was = painted.ground
+    expect(was).toBeGreaterThan(0)
+    const hover = async () => {
+      for (let i = 0; i < 10; i++) act(() => on().onPointerMove({ ...pointer(210 + i * 9, 160 + i * 5), buttons: 0 }))
+      await settled()
+    }
+    act(() => st().setTool('wall'))
+    await hover()
+    expect(painted.ground).toBe(was)
+    // The tint reaches out round a corner put down, which shows; then the wall follows the pointer over it.
+    act(() => on().onPointerDown(pointer(200, 150)))
+    act(() => on().onPointerUp(pointer(200, 150)))
+    await settled()
+    expect(painted.ground).toBeLessThanOrEqual(was + 1)
+    was = painted.ground
+    await hover()
+    expect(painted.ground).toBe(was)
+    act(() => st().setTool('select'))
+    await settled()
+    was = painted.ground
+    act(() => st().select({ type: 'wall', id: 's' }))
+    await hover()
+    expect(painted.ground).toBe(was)
+  })
+
+  it('keeps a copy of each contour’s number, for the pointer and for finding room for it', () => {
+    const env = { scene: { planContourLines: null, underlay: { minor: [], major: [], labels: [{ p: [4, 5], text: '26.5' }] } }, screen: { S: (p: number[]) => p, path: () => '', viewSig: '' } } as unknown as PlanEnv
+    const page = fakePage()
+    page.render(<Contours env={env} />)
+    const [label, ...rest] = page.box.all().filter(n => n.attributes.class)
+    expect(rest).toEqual([])
+    expect(label.attributes).toMatchObject({ class: 'contour-label', x: '4', y: '5' })
+    expect(label.textContent).toBe('26.5')
+    expect(unseen(label)).toBe(true)
+  })
+
+  it('is painted once for an area picked, and once for an edit that changes what is on it', async () => {
+    const { svg } = await ready()
+    let was = painted.ground
+    act(() => st().select({ type: 'area', id: 'patio' }))
+    await settled()
+    expect(painted.ground).toBe(was + 1)
+    // Its corners can be taken hold of.
+    expect(svg.all().filter(n => n.attributes.class === 'handle' && unseen(n))).toHaveLength(4)
+    was = painted.ground
+    act(() => st().commit(p => ({ ...p, areas: p.areas.map(a => ({ ...a, name: 'Terrace' })) })))
+    await settled()
+    expect(painted.ground).toBe(was + 1)
+  })
+})

@@ -29,6 +29,7 @@ function OnSheet({ sheet, marks: now }: LayerProps) {
   const stood = useRef<SVGGElement>(null)
   // The marks as they were, while they say the same: then the sheet isn't painted again.
   const was = useRef<Marks>(now)
+  // eslint-disable-next-line react-hooks/refs -- what it holds only ever stands for what is being drawn now
   const marks = (was.current = kept(was.current, now))
   useLayoutEffect(() => {
     const host = stood.current

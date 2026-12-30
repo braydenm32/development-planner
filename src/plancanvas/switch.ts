@@ -30,6 +30,12 @@ export function setPlanCanvas(on: boolean): void {
   useSwitch.setState({ on })
 }
 
+/** The browser gave no canvas to draw on (a phone short of memory): the plan is all SVG again until the app is next opened. */
+export const withoutCanvas = (): void => useSwitch.setState({ on: false })
+
+/** Whether the plan is on canvases just now. */
+export const isOnCanvas = (): boolean => useSwitch.getState().on && !useSwitch.getState().aside
+
 /** Round part of the plan that is drawn as SVG whatever the switch says: what is dragged, which the top sheet carries. */
 export const AsSvg = createContext(false)
 

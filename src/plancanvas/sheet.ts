@@ -12,6 +12,7 @@ import { PLAN_HATCHES } from './hatches'
 import { inksIn, type Inks } from './ink'
 import { paintPicture } from './paint'
 import { copyOf, type Mark, type Marks, type Matrix } from './picture'
+import { withoutCanvas } from './switch'
 
 /** Which sheet: `ground` lies under the plan's drawing, from the block up to the grid; `live` is what follows the pointer, just under the plan's top sheet. */
 export type SheetName = 'ground' | 'live'
@@ -184,7 +185,7 @@ class Sheet {
       canvas.height = ph
     }
     const ctx = canvas.getContext('2d')
-    if (!ctx) return
+    if (!ctx) return withoutCanvas()
     painted[this.name]++
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, pw, ph)

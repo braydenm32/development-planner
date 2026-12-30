@@ -14,6 +14,56 @@ const { survey, terrain } = loadBlock()
 /** The page's listeners on each element, as the plan adds them (the wheel's). */
 export const heard = new WeakMap<object, Map<string, (e: unknown) => void>>()
 
+/** What the canvas sheets of the plan need of a page besides (src/plancanvas), for a test file that turns their switch on: canvases that take whatever is drawn on them. */
+function sheetPage() {
+  const under = (n: FakeNode | null, is: (n: FakeNode) => boolean): FakeNode | null => (!n || is(n) ? n : under(n.parentNode, is))
+  const classed = (name: string) => (n: FakeNode) => (n.attributes.class ?? '').split(' ').includes(name)
+  const does: Record<string, (...a: never[]) => unknown> = {
+    measureText: () => ({ actualBoundingBoxAscent: 100, fontBoundingBoxAscent: 12, fontBoundingBoxDescent: 4 }),
+  }
+  /** One canvas: what is on it is told by the canvas element, `shown`. */
+  const drawingOn = (shown: string[]) => {
+    const note = (what?: string) => void (what !== undefined && shown.push(what))
+    const own: typeof does = {
+      ...does,
+      clearRect: () => void shown.splice(0),
+      fill: (p: { d?: string }) => note(p.d),
+      stroke: (p: { d?: string }) => note(p.d),
+      fillText: (words: string) => note(words),
+      drawImage: (img: { src?: string }) => note(img.src),
+    }
+    return new Proxy({} as Record<string, unknown>, { get: (t, k: string) => t[k] ?? own[k] ?? (() => {}) })
+  }
+  Object.assign(FakeNode.prototype, {
+    closest(this: FakeNode, q: string) {
+      if (q === '.plan-editor') return under(this, classed('plan-editor'))
+      return q === '[data-lift][visibility="hidden"]' ? under(this, n => 'data-lift' in n.attributes && n.attributes.visibility === 'hidden') : null
+    },
+    querySelector(this: FakeNode, q: string) {
+      return q === ':scope > .plan-svg' ? (this.childNodes.find(classed('plan-svg')) ?? null) : null
+    },
+    compareDocumentPosition(this: FakeNode, o: FakeNode) {
+      let root: FakeNode = o
+      while (root.parentNode) root = root.parentNode
+      const all = root.all()
+      return all.indexOf(this) < all.indexOf(o) ? 4 : 2
+    },
+    remove(this: FakeNode) {
+      this.parentNode?.removeChild(this)
+    },
+    getContext(this: FakeNode & { shown?: string[]; drawing?: object }) {
+      return (this.drawing ??= drawingOn((this.shown = [])))
+    },
+  })
+  // Every picture is in as soon as it is asked for.
+  vi.stubGlobal('Image', class { complete = true; naturalWidth = 1 })
+  vi.stubGlobal('Node', class { static DOCUMENT_POSITION_FOLLOWING = 4 })
+  vi.stubGlobal('Path2D', class { d?: string; constructor(d?: string) { this.d = d } addPath(p: { d?: string }) { this.d = p.d } moveTo() {} lineTo() {} arc() {} rect() {} roundRect() {} closePath() {} })
+  vi.stubGlobal('getComputedStyle', () => ({ width: '800px', height: '600px', getPropertyValue: (p: string) => ({ fill: 'black', stroke: 'black' })[p] ?? '' }))
+}
+/** Set by a test file that wants them on every page. */
+export const sheets = { on: false }
+
 /** What the plan reads of its canvas and the page, besides what the fake page keeps: an 800 × 600 canvas. */
 export function canvasPage() {
   Object.defineProperty(FakeNode.prototype, 'parentElement', {
@@ -70,11 +120,12 @@ export function canvasPage() {
   vi.stubGlobal('addEventListener', () => {})
   vi.stubGlobal('removeEventListener', () => {})
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  if (sheets.on) sheetPage()
 }
 
 /** The plan editor as the app sets it up on the test block, with the earthworks it is handed. */
-export const editor = (earth: Earth | null = null) => (
-  <PlanEditor survey={survey} terrain={terrain} up="house" onUpChange={() => {}} showGround={false} onShowGroundChange={() => {}} earth={earth} />
+export const editor = (earth: Earth | null = null, showGround = false) => (
+  <PlanEditor survey={survey} terrain={terrain} up="house" onUpChange={() => {}} showGround={showGround} onShowGroundChange={() => {}} earth={earth} />
 )
 
 /** The plan editor on the test house, and its canvas (`svg.plan-svg`). `ui`: something round it, in place of the editor alone. */

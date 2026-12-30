@@ -7,6 +7,7 @@ import { beginBrush, setBrushLevel, stopBrush } from '../../grading/store'
 import { fakePages, type FakeNode } from '../../__tests__/fakePage'
 import { house, loadBlock } from '../../phone/__tests__/block'
 import { useRouter } from '../../nav/router'
+import { drawnAsSvg } from '../../plancanvas/switch'
 import { usePlan, type Tool } from '../../plan/store'
 import { setWallMode } from '../../plan/wallMode'
 import { startSectionLine, stopSectionLine } from '../../sections/store'
@@ -145,9 +146,13 @@ describe('lining a drawing up', () => {
   })
   /** Where the picture shows: on the top sheet while it follows the pointer, hidden in the plan meanwhile. */
   const picture = (page: Awaited<ReturnType<typeof plan>>['page']) => {
-    const shown = page.box.all().filter(x => x.nodeName === 'image' && x.attributes.visibility !== 'hidden')
+    let shown: string[] = []
+    // (All of it as SVG for a look, where the plan is on canvases: planOnCanvas.test.tsx.)
+    act(() => {
+      shown = drawnAsSvg(() => page.box.all().filter(x => x.nodeName === 'image' && x.attributes.visibility !== 'hidden').map(x => x.attributes.transform))
+    })
     expect(shown.length).toBe(1)
-    return shown[0].attributes.transform
+    return shown[0]
   }
 
   it('moves its picture with the pointer, and neither the plan nor the site data until a click', async () => {
