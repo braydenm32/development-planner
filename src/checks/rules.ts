@@ -529,7 +529,8 @@ function housingCode(ms: Measures): CheckResult[] {
       'No limit under the house itself (any level’s floor). Fill over 150 mm can cover at most half the landscaped area (not checked yet).',
     ].filter(Boolean).join(' '),
     source: HC('cl 3.30'),
-    ...fixAtSpot(e && e.fillOutside > 1 + 1e-6 ? e.fillOutsideAt : null),
+    // Where its words say to go: the floor level is under Place.
+    ...(!e || e.fillOutside <= 1 + 1e-6 ? {} : floorFixesFill(e) ? { fixAt: 'place' as const } : fixAtSpot(e.fillOutsideAt)),
   })
   out.push({
     id: 'hc-works-boundary',
@@ -590,6 +591,12 @@ function fixAtSpot(spot: EarthSpot | null | undefined): Pick<CheckResult, 'fixAt
   return k === 'driveway' ? { fixAt: 'driveway' } : k === 'bench' ? { fixAt: 'walls' } : {}
 }
 
+/** Whether the fill outside the house comes down with the floor: not a driveway's, a pool's or a retaining wall's level ground. */
+function floorFixesFill(e: EarthNumbers): boolean {
+  const k = e.fillOutsideAt?.source?.kind
+  return k !== 'driveway' && k !== 'piece' && k !== 'bench'
+}
+
 /**
  * What would bring the fill outside the house under 1 m, for the thing that makes it: a retaining
  * wall holds fill up but is fill all the same, so the fixes that work are less of it there.
@@ -597,9 +604,10 @@ function fixAtSpot(spot: EarthSpot | null | undefined): Pick<CheckResult, 'fixAt
 function fillFixWords(e: EarthNumbers): string {
   const over = Math.ceil((e.fillOutside - 1) * 100) / 100
   const k = e.fillOutsideAt?.source?.kind
-  if (k === 'driveway' || k === 'piece') return ''
-  if (k === 'bench') return `What would fix it: lower that retaining wall’s level ground by ${m(over)} or more, under Design › Ground › Retaining walls.`
-  return `What would fix it: lower the floor by about ${m(over)} (Design › Ground › Place), put that part of the house on piers, or move the house uphill. A retaining wall there doesn’t: the ground it holds up is still fill.`
+  if (floorFixesFill(e))
+    return `What would fix it: lower the floor by about ${m(over)} (Design › Ground › Place), put that part of the house on piers, or move the house uphill. A retaining wall there doesn’t: the ground it holds up is still fill.`
+  if (k !== 'bench') return ''
+  return `What would fix it: lower that retaining wall’s level ground by ${m(over)} or more, under Design › Ground › Retaining walls.`
 }
 
 /** The cut that breaks its band's limit (or comes nearest to it), in words. */
