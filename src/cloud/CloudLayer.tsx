@@ -150,7 +150,7 @@ function AppLinkSheet() {
   const link = useCloud(s => s.appLink)
   const [copied, setCopied] = useState(false)
   return (
-    <Sheet title={link ? 'Finish signing in in your browser' : 'Sign in to your cloud projects'}>
+    <Sheet title={link ? 'Finish signing in with your browser' : 'Sign in to your cloud projects'}>
       {link ? (
         <>
           <p>Your browser has opened {SITE}. Sign in there if it asks, type this code, and choose Let the app in.</p>

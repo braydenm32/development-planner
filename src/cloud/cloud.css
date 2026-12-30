@@ -223,6 +223,11 @@
   margin-top: 16px;
 }
 
+/* A note under the buttons: the text above has its own space below, the buttons don't. */
+.cl-actions + p.cl-muted {
+  margin-top: 10px;
+}
+
 .cl-actions.split {
   justify-content: space-between;
 }
