@@ -170,6 +170,9 @@ function floorWords(plan: Plan, t: AreaTouch): string {
   return /\bfloor$/i.test(name) ? `the ${name}` : `the ${name} floor`
 }
 
+/** The same in a card's narrow list, where the level after it must stay in sight: "A step below Living" (draw-19). */
+const floorShort = (plan: Plan, t: AreaTouch): string => t.room?.name.trim() || floorWords(plan, t)
+
 /** The fields a new area starts with, past its id, name, outline and kind. */
 export interface NewAreaFields {
   level: string
@@ -234,8 +237,8 @@ export function topChoices(plan: Plan, a: Area, origin: Vec2, natural: Ground | 
     const touch = touchedLevel(plan, a.pts, a.level, natural ? { at, onGround: kind !== 'deck' } : undefined)
     if (touch) {
       const floor = floorRL(plan, touch.level)
-      out.push({ id: 'step', label: `A step below ${floorWords(plan, touch)} (RL ${(floor - AREA_STEP).toFixed(2)})`, rl: floor - AREA_STEP, patch: stepPatch(plan, a, touch.level) })
-      out.push({ id: 'floor', label: `Level with ${floorWords(plan, touch)} (RL ${floor.toFixed(2)})`, rl: floor, patch: stepPatch(plan, a, touch.level, 0) })
+      out.push({ id: 'step', label: `A step below ${floorShort(plan, touch)} (RL ${(floor - AREA_STEP).toFixed(2)})`, rl: floor - AREA_STEP, patch: stepPatch(plan, a, touch.level) })
+      out.push({ id: 'floor', label: `Level with ${floorShort(plan, touch)} (RL ${floor.toFixed(2)})`, rl: floor, patch: stepPatch(plan, a, touch.level, 0) })
     }
   }
   const g = natural ? groundUnderArea(a.pts, plan.placement, origin, natural) : null
