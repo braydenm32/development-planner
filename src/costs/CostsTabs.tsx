@@ -1141,22 +1141,23 @@ export function RatesSection() {
   // A rate asked for from the estimate: its group unfolds, and its box is brought into view, ready to
   // type in. A trade's prices: their group unfolds and comes into view.
   const rateAt = useCosts(s => s.rateAt)
+  // The one asked for last time round: it goes back to none below, so asking for the same rate again finds it again.
   const [asked, setAsked] = useState<string | null>(null)
-  if (rateAt && rateAt !== asked) {
-    const g = rateAt.startsWith('trade:') ? rateAt : STARTING_RATES.find(r => r.id === rateAt)!.group
+  if (rateAt !== asked) {
     setAsked(rateAt)
-    setOnlyChanged(false)
-    setOpen(o => (o.includes(g) ? o : [...o, g]))
+    if (rateAt) {
+      const g = rateAt.startsWith('trade:') ? rateAt : STARTING_RATES.find(r => r.id === rateAt)!.group
+      setOnlyChanged(false)
+      setOpen(o => (o.includes(g) ? o : [...o, g]))
+    }
   }
   useEffect(() => {
-    if (rateAt) useCosts.setState({ rateAt: null })
-  }, [rateAt])
-  useEffect(() => {
-    if (!asked) return
-    const row = document.getElementById(asked.startsWith('trade:') ? groupId(asked) : rateRowId(asked as RateId))
+    if (!rateAt) return
+    const row = document.getElementById(rateAt.startsWith('trade:') ? groupId(rateAt) : rateRowId(rateAt as RateId))
     reveal(row)
     row?.querySelector('input')?.focus({ preventScroll: true })
-  }, [asked])
+    useCosts.setState({ rateAt: null })
+  }, [rateAt])
   const changedRate = (id: RateId, start: number) => Math.abs(rateFor(data, id) - start) > 1e-9
   const changedPrice = (p: StartingPrice) => Math.abs(priceFor(data, p.id) - p.price) > 1e-9
   const extras = [

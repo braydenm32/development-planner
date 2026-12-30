@@ -285,6 +285,8 @@ button.secondary:hover {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  /* The drawing is bigger than its window: clipped, nothing can scroll it out of place. */
+  overflow: clip;
   /* The plan's paper: what shows past the drawing while it's moved as a picture (src/plan/glide.ts). */
   background: #fbfbf9;
 }
@@ -782,6 +784,11 @@ kbd {
   border: 1px solid var(--line);
   border-radius: 4px;
   padding: 2px 4px;
+}
+
+/* On a button (a tool's menu, a black one) the key letter is as dark, or as light, as its name. */
+button kbd {
+  color: inherit;
 }
 
 .row {

@@ -67,7 +67,7 @@ export function ReplaceSurveySection() {
           <>Now ground levels from the state’s elevation model, about ±{project.dem.accuracy} m. When the survey comes, add it here: it replaces the levels, and your plan is kept.</>
         ) : (
           <>
-            Now <b>{project.fileName}</b>. Choose another DXF and a review shows how the block and house will line up before anything changes. Undo puts it back.
+            Now <b>{project.fileName}</b>. Choose another survey (DXF, LandXML or CSV) and a review shows how the block and house will line up before anything changes. Undo puts it back.
           </>
         )}
       </p>

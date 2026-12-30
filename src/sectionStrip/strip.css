@@ -357,7 +357,8 @@
 }
 
 .app-shell:not(.phone) .shell-main .scalebar {
-  bottom: calc(62px + var(--section-strip-h, 0px) + var(--foot-lift, 0px));
+  /* Over the hint where that has a line of its own, however many lines it runs to (--hint-h). */
+  bottom: calc(62px + var(--section-strip-h, 0px) + clamp(0px, var(--foot-lift, 0px) * 999, var(--hint-h, 62px) + 6px));
 }
 
 .app-shell:not(.phone) .plan-editor .flow-card {
@@ -369,7 +370,7 @@ body:has(.toast, .sf-toast) .app-shell:not(.phone) .plan-editor .flow-card {
 }
 
 .app-shell:not(.phone) .toast {
-  bottom: calc(84px + var(--section-strip-h, 0px));
+  bottom: max(84px + var(--section-strip-h, 0px), var(--toast-foot, 0px));
 }
 
 /* A phone's open sheet (a tab's panel, the selection) covers the foot of the plan: the strip, and
@@ -415,10 +416,6 @@ body .app-shell.phone .toast {
 
 /* The notes from opening and saving files (src/safety) sit above it too; the body carries its height. */
 body:has(.app-shell:not(.phone) .sstrip) .sf-toast {
-  bottom: calc(84px + var(--section-strip-h, 0px));
-}
-
-body:has(.app-shell:not(.phone) .toast):has(.sstrip) .sf-toast {
-  bottom: calc(136px + var(--section-strip-h, 0px));
+  bottom: calc(max(84px + var(--section-strip-h, 0px), var(--toast-foot, 0px)) + var(--toast-h, 0px));
 }
 

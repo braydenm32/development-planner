@@ -585,6 +585,9 @@ body:has(.app-shell) {
   z-index: 40;
   display: grid;
   width: 290px;
+  /* A short window: the menu scrolls inside rather than run off the foot of it. */
+  max-height: calc(100dvh - 60px);
+  overflow-y: auto;
   padding: 6px;
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
@@ -901,6 +904,9 @@ button.chip:hover .chip-label {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  /* Clipped, not hidden: a hidden box can still be scrolled by a script, and showing a fold in the
+     panel (scrollIntoView, src/nav/foldFocus.ts) scrolled the whole canvas up out of its window. */
+  overflow: clip;
   background: #fcfcfd;
 }
 
@@ -925,7 +931,8 @@ button.chip:hover .chip-label {
 .app-shell .canvas-plan .readout {
   left: calc(var(--free-left, 16px) + 94px);
   flex-wrap: wrap;
-  max-width: calc(100% - var(--free-left, 16px) - 94px - var(--controls-w, 470px) - var(--gap) - 12px);
+  /* The scale bar over the view bar is a little wider than it. */
+  max-width: calc(100% - var(--free-left, 16px) - 94px - var(--controls-w, 470px) - var(--gap) - 26px);
 }
 
 .app-shell .readout > span {
@@ -938,10 +945,6 @@ button.chip:hover .chip-label {
 .app-shell .canvas-plan .readout > .muted,
 .app-shell .canvas-plan .readout > .notice,
 .app-shell .canvas-plan .readout > .ground-readout {
-  display: -webkit-box;
-  /* Two lines as written; the third is for wider letter and word spacing set by the reader (WCAG 1.4.12), which used to cut the hint short. */
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
   white-space: normal;
 }
 
@@ -988,13 +991,129 @@ button.chip:hover .chip-label {
   overflow: hidden;
 }
 
+/* Where even the icons are wider than the free part (Costs open on a small window), they sit closer
+   together rather than run under the panel. */
+.app-shell:not(.phone) .canvas-controls {
+  max-width: calc(100% - var(--free-left, 14px) - var(--gap));
+}
+
+.app-shell:not(.phone) :is(.canvas-controls button, .canvas-controls > .zoom-buttons) {
+  flex-shrink: 1;
+  justify-content: center;
+  min-width: 0;
+}
+
 /* With no room beside the view bar at all, the plan's hint moves up to its own line, the width of
    the plan's free part: its sentence is never cut off under the buttons (HO-14, DB-26). There the
    width it keeps clear of is nothing, so --controls-w, which its max-width subtracts, cancels out. */
 .app-shell:not(.phone) .shell-main.canvas-plan .readout {
-  --controls-w: calc(var(--view-bar-w, 470px) - min(var(--foot-lift) * 99, var(--view-bar-w, 470px) + 104px));
+  --controls-w: calc(var(--view-bar-w, 470px) - min(var(--foot-lift) * 99, var(--view-bar-w, 470px) + 118px));
   left: calc(var(--free-left, 16px) + 94px - min(var(--foot-lift) * 2, 94px));
   bottom: calc(var(--gap) + var(--section-strip-h, 0px) + min(var(--foot-lift), 44px));
+}
+
+/* The 3D view's foot line wraps to two lines beside the view bar rather than being cut short. With
+   under 360 px beside the bar (it holds more buttons than the plan's) it moves up to its own line, as
+   the plan's hint does, and the sun study's card moves up over it. */
+.app-shell:not(.phone) .shell-main.canvas-3d {
+  --line-lift: clamp(0px, (386px - var(--foot-room) + var(--view-bar-w, 390px)) * 999, 44px);
+}
+
+.app-shell:not(.phone) .shell-main.canvas-3d .readout {
+  --controls-w: calc(var(--view-bar-w, 390px) - min(var(--line-lift) * 99, var(--view-bar-w, 390px) + 10px));
+  bottom: calc(var(--gap) + var(--line-lift));
+}
+
+.app-shell:not(.phone) .shell-main.canvas-3d .sun-card {
+  bottom: calc(78px + var(--line-lift));
+}
+
+.app-shell:not(.phone) :is(.canvas-3d, .canvas-print) .readout > .muted {
+  white-space: normal;
+}
+
+/* The 3D print preview has no view bar: its line keeps clear of the colour key instead, whole (the
+   scale and the part count first), and goes above the key where there's no room beside it. */
+.app-shell:not(.phone) .shell-main.canvas-print {
+  --controls-w: 200px;
+  --line-lift: clamp(0px, (560px - var(--foot-room)) * 999, 44px);
+}
+
+.app-shell:not(.phone) .shell-main.canvas-print .readout {
+  --controls-w: calc(200px - min(var(--line-lift) * 99, 210px));
+  bottom: calc(var(--gap) + var(--line-lift));
+}
+
+.app-shell .canvas-print .readout > span:not(.muted) {
+  flex: none;
+}
+
+/* The 3D view's bar sits in the middle of the free part, between the open panel and the compass.
+   Short of room its names shorten, then it goes to a second line; what hangs under it moves down. */
+.app-shell:not(.phone) .preset-bar:not(.presenting) {
+  left: var(--free-left, 14px);
+  width: calc(var(--bar-room) - 60px);
+  flex-wrap: wrap;
+  justify-content: center;
+  transform: none;
+  pointer-events: none;
+  container-type: inline-size;
+}
+
+.app-shell:not(.phone) .preset-bar:not(.presenting) > * {
+  pointer-events: auto;
+}
+
+@container (max-width: 700px) {
+  .app-shell:not(.phone) .preset-group .preset-more {
+    display: none;
+  }
+}
+
+@container (max-width: 630px) {
+  .app-shell:not(.phone) .preset-bar .present-button span,
+  .app-shell:not(.phone) .preset-group button svg {
+    display: none;
+  }
+}
+
+@container (max-width: 380px) {
+  .app-shell:not(.phone) .preset-bar:not(.presenting) .preset-group {
+    flex: 1 1 150px;
+    min-width: 0;
+    max-width: 330px;
+  }
+
+  .app-shell:not(.phone) .preset-bar:not(.presenting) .present-button {
+    padding: 0 8px;
+  }
+
+  .app-shell:not(.phone) .preset-bar:not(.presenting) .preset-group button {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-width: 0;
+    padding: 0 4px;
+    font-size: 12px;
+    line-height: 1.1;
+    white-space: normal;
+  }
+}
+
+.app-shell:not(.phone) .shell-main.canvas-3d {
+  --bar-room: var(--row-room);
+  /* The bar's second line. */
+  --bar-lines: clamp(0px, (620px - var(--bar-room)) * 999, 42px);
+}
+
+/* Review's cost tabs keep room at the right for a note that, in 3D, hangs under the bar instead. */
+.app-shell:not(.phone) .shell-main.canvas-3d.report {
+  --bar-room: calc(var(--row-room) + var(--free-right, 16px) - 16px);
+  --bar-lines: clamp(0px, (500px - var(--bar-room)) * 999, 42px);
+}
+
+.app-shell:not(.phone) .canvas-3d .costs-legend {
+  top: calc(var(--gap) + 42px + var(--bar-lines));
+  max-width: min(480px, calc(var(--bar-room) - 4px - clamp(0px, (var(--bar-room) - 500px) * 999, 290px)));
 }
 
 
@@ -1019,6 +1138,25 @@ button.chip:hover .chip-label {
   bottom: 62px;
 }
 
+/* Beside the selection's card, not behind it, and over the hint, which is then under it. */
+.app-shell:not(.phone) .shell-main.has-inspector .scalebar {
+  right: var(--free-right, 16px);
+  bottom: calc(var(--section-strip-h, 0px) + max(62px, var(--gap) + min(var(--foot-lift), 44px) + var(--hint-h, 0px) + 6px));
+}
+
+.app-shell:not(.phone) .shell-main.has-inspector .readout {
+  max-width: min(100% - var(--free-left, 16px) - 94px - var(--controls-w, 470px) - var(--gap) - 26px, 100% - var(--free-left, 16px) - 94px + min(var(--foot-lift) * 2, 94px) - var(--free-right, 16px));
+  /* A tool's card and the selection's both open on a small window: the hint scrolls in the sliver between them. */
+  max-height: calc(64px + clamp(0px, (var(--row-room) - 260px) * 999, 400px));
+  overflow-y: auto;
+}
+
+.app-shell:not(.phone) .shell-main.has-inspector .scalebar {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: max(90px, var(--row-room));
+}
+
 .app-shell .canvas-print .readout {
   left: var(--free-left, 16px);
 }
@@ -1039,9 +1177,12 @@ button.chip:hover .chip-label {
   max-width: min(420px, calc(var(--row-room) - 8px - clamp(0px, (var(--row-room) - 400px) * 999, 52px)));
 }
 
-/* Narrow, its button's words wrap whole (Drawing on / Living level · FFL…) and the ghosts' note goes. */
+/* Narrow, its button's words wrap whole (Drawing on / Living level · FFL…) and the ghosts' note goes.
+   In the sliver between two open cards it keeps to the level's name (the RL is in its list). */
 .app-shell:not(.phone) .shell-main.canvas-plan .level-menu-button {
   flex-wrap: wrap;
+  max-height: calc(46px + clamp(0px, (var(--row-room) - 260px) * 999, 120px));
+  overflow: hidden;
 }
 
 .app-shell:not(.phone) .shell-main.canvas-plan .level-chip.level-menu > .muted {
@@ -1066,6 +1207,16 @@ button.chip:hover .chip-label {
 .app-shell .canvas-3d .compass {
   top: var(--gap);
   right: var(--gap);
+}
+
+/* Measure's bar: in the middle of the plan's free part, under the level's box rather than over it
+   (which is a line, or three where it wraps: see .level-menu above). */
+.app-shell:not(.phone) .shell-main.canvas-plan .measure-card {
+  top: calc(76px + clamp(0px, (400px - var(--row-room)) * 999, 40px));
+  left: calc(var(--free-left, 14px) + var(--row-room) / 2);
+  width: max-content;
+  /* The compass is beside it there. */
+  max-width: min(780px, calc(var(--row-room) - 8px - clamp(0px, (400px - var(--row-room)) * 999, 116px)));
 }
 
 /* The 3D view's first build: the plan stays in sight (but out of reach) with a small note, and
@@ -1093,9 +1244,44 @@ button.chip:hover .chip-label {
   box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
 }
 
+/* Only the drawing stays: the plan's own cards sat under the 3D view's buttons. */
+.app-shell .canvas-3d:has(.building-3d) .plan-editor > :not(svg) {
+  visibility: hidden;
+}
+
 .app-shell .canvas-3d .legend {
   top: 82px;
   right: 20px;
+}
+
+.app-shell:not(.phone) .canvas-3d .legend {
+  top: calc(82px + min(var(--bar-lines), 20px));
+}
+
+/* The Costs note takes the width where there's no room for both side by side. */
+.app-shell:not(.phone) .canvas-3d:has(.costs-legend) .legend {
+  top: calc(82px + var(--bar-lines) * 2.4);
+}
+
+.app-shell:not(.phone) .canvas-3d .legend-key {
+  max-width: calc(var(--bar-room) - 12px);
+}
+
+.app-shell:not(.phone) .canvas-3d .legend-key li {
+  white-space: normal;
+}
+
+/* A short window: the key scrolls in the room above the Sun card, rather than going on under it. */
+@media (max-height: 640px) {
+  .app-shell:not(.phone) .canvas-3d:has(.sun-card) .legend {
+    max-height: calc(100% - 82px - min(var(--bar-lines), 20px) - (78px + var(--line-lift)) - var(--sun-clear, 0px));
+  }
+
+  .app-shell:not(.phone) .canvas-3d:has(.sun-card) .legend-key {
+    min-height: 0;
+    overflow-y: auto;
+    pointer-events: auto;
+  }
 }
 
 /* ---- Tool rail and floating cards ---- */
@@ -1437,7 +1623,10 @@ button.chip:hover .chip-label {
   grid-template-rows: minmax(0, 1fr);
 }
 
-.app-shell:not(.phone) .shell-main.docked > * {
+/* The 3D view is one box further in (SiteView's own, which is display: contents while it shows): placed
+   by the grid itself it went to the tool rail's column, 0 px wide, and the 3D view was blank. */
+.app-shell:not(.phone) .shell-main.docked > *,
+.app-shell:not(.phone) .shell-main.docked > * > .scene-keys {
   grid-column: canvas;
   grid-row: 1;
 }
@@ -1689,7 +1878,7 @@ button.chip:hover .chip-label {
   cursor: pointer;
 }
 
-.app-shell button.link {
+.app-shell :is(button, a).link {
   color: var(--accent);
   text-underline-offset: 3px;
 }
@@ -2260,6 +2449,7 @@ button.ov-verdict:hover {
   display: flex;
   align-items: center;
   gap: 8px;
+  width: max-content;
   max-width: min(560px, calc(100vw - 32px));
   padding: 8px 8px 8px 14px;
   transform: translateX(-50%);

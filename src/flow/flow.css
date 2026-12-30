@@ -569,7 +569,7 @@ body:has(.app-shell:not(.phone) .shell-main .plan-editor .q-tray) .sf-toast {
 }
 
 body:has(.app-shell:not(.phone) .shell-main .plan-editor .q-tray):has(.app-shell .toast) .sf-toast {
-  top: 218px;
+  top: calc(166px + var(--toast-h, 52px));
   bottom: auto;
 }
 

@@ -4,13 +4,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { enterSubmits } from '../nav/enterSubmits'
 import { useModal } from '../nav/useModal'
-import { useRouter } from '../nav/router'
 import type { ProjectThumbnail } from '../projects/types'
 import { importPlanFrom, openFile } from './flows'
 import { LayersSheet } from './LayersSheet'
 import { OtherTabSheet } from '../projects/OtherTab'
-import { chooseInReview, dismissToast, pickedFor, registerPicked, registerPicker, toastSpot, undoToast, useSafety, type PickMode, type Toast } from './store'
+import { chooseInReview, dismissToast, pickedFor, registerPicked, registerPicker, undoToast, useSafety, type PickMode, type Toast } from './store'
 import { sayFileError } from './surveyor'
+import { useToastSpot } from './useToastSpot'
 
 /** A north-up drawing of the block with the house on it. */
 function BlockThumb({ t, label }: { t: ProjectThumbnail | null | undefined; label?: string }) {
@@ -122,31 +122,6 @@ function ReviewSheet() {
   )
 }
 
-/** Over the plan beside the open panel, on a computer's layout (./store.ts toastSpot). */
-function useToastSpot() {
-  const [spot, setSpot] = useState<{ left: number; maxWidth: number } | null>(null)
-  // Again when the place changes: a panel opens or closes with it.
-  const route = useRouter(s => s.route)
-  useLayoutEffect(() => {
-    const place = () => {
-      const main = document.querySelector<HTMLElement>('.app-shell:not(.phone) .shell-main')
-      if (!main) return setSpot(null)
-      const css = getComputedStyle(main)
-      const px = (name: string) => parseFloat(css.getPropertyValue(name)) || 0
-      setSpot(toastSpot(main.getBoundingClientRect(), px('--free-left'), px('--free-right')))
-    }
-    place()
-    // And once the new place has drawn.
-    const frame = requestAnimationFrame(place)
-    window.addEventListener('resize', place)
-    return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener('resize', place)
-    }
-  }, [route])
-  return spot
-}
-
 function UndoToast() {
   const toast = useSafety(s => s.toast)
   // Keyed, so each toast starts with its own full time.
@@ -166,7 +141,7 @@ export function ToastNote({ toast }: { toast: Toast }) {
   return (
     <div
       className={`sf-toast${toast.error ? ' sf-error' : ''}`}
-      style={spot ? { left: spot.left, maxWidth: spot.maxWidth } : undefined}
+      style={spot}
       role={toast.error ? 'alert' : 'status'}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}

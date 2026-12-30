@@ -88,6 +88,7 @@ import { forTouch, isTouch } from '../phone/words'
 import { projectsNow, useProjectsState } from '../projects/session'
 import { projectTitle } from '../share/project'
 import { showToast } from '../safety/store'
+import { useToastSpot } from '../safety/useToastSpot'
 import { ErrorBoundary } from './ErrorBoundary'
 import { Announcer } from '../a11y/Announcer'
 import { useAnnounceResults } from '../a11y/announceResults'
@@ -117,6 +118,9 @@ const SAFE = (a: ActionId) =>
   a.startsWith('term:') ||
   ['guide', 'glossary', 'plan-tips', 'check-everything', 'view-plan', 'view-3d', 'overview', 'fit-house', 'fit-block', 'zoom-in', 'zoom-out', 'projects', 'new-project', 'about', 'privacy', 'terms', 'accuracy', 'cloud', 'reset-camera', 'camera-street', 'camera-above', 'camera-rear', 'pick-contour', 'keyboard-help', 'rect-room'].includes(a)
 
+/** The tab a route is on. */
+const placeOf = (r: Route) => (r.kind === 'app' ? `${r.area}/${r.tab}` : r.kind)
+
 /** The 3D presets' actions, by the preset they show. */
 const PRESET_OF = { 'camera-street': 'street', 'camera-above': 'above', 'camera-rear': 'rear' } as const
 
@@ -135,7 +139,7 @@ export function AppShell({ data: app, canvas }: Props) {
   // Someone with a project from before the tabs were tidied is told once where things went (./MovedSheet.tsx).
   useMovedNote(useProjectsState(st => (st.list.length ? Math.min(...st.list.map(m => m.created)) : undefined)))
   const [palette, setPalette] = useState(false)
-  const [menu, setMenu] = useState<{ open: boolean; focus: string | null }>({ open: false, focus: null })
+  const [menu, setMenu] = useState<{ open: boolean; focus: string | null; hint?: string }>({ open: false, focus: null })
   const [helpOpen, setHelpOpen] = useState(false)
   const [toast, setToast] = useState<{ text: string; n: number } | null>(null)
   const [panelHidden, setPanelHidden] = useState(false)
@@ -177,6 +181,15 @@ export function AppShell({ data: app, canvas }: Props) {
     const t = setTimeout(() => setToast(null), 5000)
     return () => clearTimeout(t)
   }, [toast])
+  // On another tab it's about something no longer in view, and in the way of what is. One said by
+  // going there (a search result's hint) comes in the same moment, so it stays.
+  const saidAt = useRef('')
+  useEffect(() => {
+    saidAt.current = placeOf(useRouter.getState().route)
+  }, [toast])
+  useEffect(() => {
+    if (saidAt.current && saidAt.current !== placeOf(route)) setToast(null)
+  }, [route])
 
   // The 3D camera is remembered per project: by its id in Projects, or by its survey before that.
   // A new survey object comes with every project opened, so the id is current when it changes.
@@ -325,7 +338,7 @@ export function AppShell({ data: app, canvas }: Props) {
   }
   const openMenuAt = (e: Entry, place: Place) => {
     const id = place.kind === 'home' && place.home.id === 'project-menu' ? e.id : (PROJECT_ITEMS.find(i => i.action && i.action === e.action)?.id ?? null)
-    setMenu({ open: true, focus: id })
+    setMenu({ open: true, focus: id, hint: e.hint })
   }
   const choose = (item: SearchItem, direct: boolean): Choice => {
     const e = item.entry
@@ -351,7 +364,11 @@ export function AppShell({ data: app, canvas }: Props) {
       if (mode === 'now' || direct) {
         run(e.action)
         // Things on the Projects home's cards: the action goes there, the hint says where on the card.
-        if (e.hint) say(e.hint)
+        // This frame goes as that page opens, and its own message with it, so the app's says it.
+        if (e.hint) {
+          if (useRouter.getState().route.kind === 'app') say(e.hint)
+          else showToast({ text: e.hint })
+        }
         return 'done'
       }
       if (e.at) goTo(e.at, null)
@@ -364,7 +381,7 @@ export function AppShell({ data: app, canvas }: Props) {
     }
     // A feature in a closed fold opens it; one that shows only once something is so says what first (FL-11).
     const fold = item.featureId ? (FEATURE_FOLDS[item.featureId] ?? partOfFeature(item.featureId)) : undefined
-    const when = item.featureId ? SHOWS_WHEN[item.featureId] : undefined
+    const when = SHOWS_WHEN[item.featureId ?? e.id]
     if (fold && place.kind === 'tab') navigate(tabRoute(route, place.area.id, place.tab.id), { focus: fold })
     else if (e.at) goTo(e.at, null)
     else goToPlace(place, e)
@@ -398,7 +415,11 @@ export function AppShell({ data: app, canvas }: Props) {
       <OfflineChip />
       <SyncChip />
       {route.kind === 'app' && <LocalSaveChip onDownload={() => run('save-project')} />}
-      <ProjectMenu open={menu.open} focusItem={menu.focus} onOpenChange={open => setMenu({ open, focus: null })} run={run} />
+      <ProjectMenu open={menu.open} focusItem={menu.focus} onOpenChange={open => setMenu({ open, focus: null })} onMissing={() => {
+        // Not offered here: say where it is instead of opening the menu on something else.
+        setMenu({ open: false, focus: null })
+        if (menu.hint) say(menu.hint)
+      }} run={run} />
     </div>
   )
 
@@ -439,16 +460,28 @@ export function AppShell({ data: app, canvas }: Props) {
             <CommandPalette things={things} choose={choose} run={item => item.entry.action && run(item.entry.action)} onClose={closePalette} />
           </ErrorBoundary>
         )}
-        {toast && (
-          <div key={toast.n} className="toast" role="status">
-            {toast.text}
-            <button className="icon-button" onClick={() => setToast(null)} aria-label="Dismiss">
-              <Icon name="x" size={14} />
-            </button>
-          </div>
-        )}
+        {toast && <ShellNote key={toast.n} text={toast.text} onClose={() => setToast(null)} />}
       </div>
     </ShellContext.Provider>
+  )
+}
+
+/** The frame's own message. The other one, with Undo (src/safety), keeps clear of it by its height (--toast-h). */
+function ShellNote({ text, onClose }: { text: string; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const spot = useToastSpot()
+  useLayoutEffect(() => {
+    const body = document.body
+    body.style.setProperty('--toast-h', `${Math.ceil(ref.current?.offsetHeight ?? 44) + 8}px`)
+    return () => void body.style.removeProperty('--toast-h')
+  }, [text, spot])
+  return (
+    <div ref={ref} className="toast" role="status" style={spot}>
+      {text}
+      <button className="icon-button" onClick={onClose} aria-label="Dismiss">
+        <Icon name="x" size={14} />
+      </button>
+    </div>
   )
 }
 
@@ -558,6 +591,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   // Upright, a phone shows what was tapped as one line first, the plan still in view; a tap on it
   // opens the full card (src/phone/SelectionPeek.tsx). So does asking for a room's name.
   const [fullFor, setFullFor] = useState<string | null>(null)
+  // Put down, it's asked for no longer: picked again, it starts as one line.
+  if (fullFor && selection?.id !== fullFor) setFullFor(null)
   const naming = useNameAsk(s => s.id)
   const selPeek = inspector && phone && !sideways && !!selection && fullFor !== selection.id && naming !== selection.id
   // Back closes what is open over a phone's plan, one at a time (PH-20).
@@ -575,7 +610,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const [peekH, setPeekH] = useState(0)
   // The sun study's card at the foot of the 3D view: the picture moves up clear of it.
   const [sunH, setSunH] = useState(0)
-  const sunClear = canvasKind === '3d' && sunH > 0 ? sunH + 70 : 0
+  const sunClear = canvasKind === '3d' && sunH > 0 ? sunH + (phone ? 70 : 88) : 0
   // Every Earthworks tab is as wide as its widest (Walls), so the plan doesn't jump sideways from tab to tab (TI-14).
   const wide = panelIsWide(tabKey)
   // On a phone, a tab's panel pulled up to full height stays so from tab to tab (src/phone/sheetDrag.ts).

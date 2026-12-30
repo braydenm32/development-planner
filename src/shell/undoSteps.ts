@@ -63,6 +63,19 @@ const touched = (d: Diff<unknown>) => d.added.length + d.removed.length + d.chan
 const differ = (a: unknown, b: unknown) => a !== b && JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)
 const count = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`)
 
+/** Walls drawn together count as one where they meet end to end: a wall and its pieces round a corner, as the message that added it says. */
+function runs(ws: { level: string; a: [number, number]; b: [number, number] }[]): number {
+  const left = [...ws]
+  const meets = (x: (typeof ws)[number], y: (typeof ws)[number]) => x.level === y.level && [x.a, x.b].some(p => [y.a, y.b].some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.01))
+  let n = 0
+  while (left.length) {
+    n++
+    const run = [left.pop()!]
+    for (const w of run) for (let i = left.length - 1; i >= 0; i--) if (meets(w, left[i])) run.push(...left.splice(i, 1))
+  }
+  return n
+}
+
 const OPENING: Record<string, [string, string]> = { door: ['door', 'doors'], window: ['window', 'windows'], opening: ['opening', 'openings'], garage: ['garage door', 'garage doors'] }
 
 /** Leaves a wall's finish out when comparing the rest of it. */
@@ -88,6 +101,7 @@ export function namePlanStep(a: Plan, b: Plan): StepName {
   const retaining = (w: { kind: string }) => w.kind === 'retaining'
   const wallNoun = (ws: { kind: string }[]): [string, string] => (ws.length && ws.every(retaining) ? ['retaining wall', 'retaining walls'] : ['wall', 'walls'])
   const wallPlace = (ws: { kind: string }[]) => (ws.length && ws.every(retaining) ? ({ area: 'design', tab: 'ground', item: 'retaining' } as Place) : DESIGN)
+  const areaNoun = (as: { kind?: string }[]): [string, string] => (as.length && as.every(x => x.kind === 'driveway') ? ['driveway', 'driveways'] : ['outdoor area', 'outdoor areas'])
   const openingNoun = (os: { kind: string }[]): [string, string] => (os.every(o => o.kind === os[0]?.kind) ? (OPENING[os[0]?.kind] ?? OPENING.opening) : ['opening', 'openings'])
 
   // What each kind of thing is called, most telling first: a room drawn as a box adds walls too,
@@ -97,7 +111,7 @@ export function namePlanStep(a: Plan, b: Plan): StepName {
     { d: roofs, noun: ['roof', 'roofs'], place: DESIGN },
     { d: stairs, noun: ['stairs', 'stairs'], place: DESIGN },
     { d: rooms, noun: ['room', 'rooms'], place: DESIGN },
-    { d: areas, noun: ['outdoor area', 'outdoor areas'], place: DESIGN },
+    { d: areas, noun: areaNoun([...areas.added, ...areas.removed]), place: DESIGN },
     { d: furniture, noun: ['furniture', 'pieces of furniture'], place: DESIGN },
     { d: notes, noun: ['note', 'notes'], place: DESIGN },
     { d: openings, noun: openingNoun([...openings.added, ...openings.removed, ...openings.changed.map(c => c[1])] as { kind: string }[]), place: DESIGN },
@@ -115,7 +129,8 @@ export function namePlanStep(a: Plan, b: Plan): StepName {
   if (added.length && !removed.length) {
     const t = added[0]
     const verb = t.d === walls || t.d === sketch || t.d === sections ? 'draw' : 'add'
-    return { what: `${verb} ${count(t.d.added.length, t.noun[0], t.noun[1])}`, ...t.place }
+    const n = t.d === walls && walls.added.every(retaining) ? runs(walls.added) : t.d.added.length
+    return { what: `${verb} ${count(n, t.noun[0], t.noun[1])}`, ...t.place }
   }
   if (removed.length && !added.length) {
     // Doors and windows go with the wall they were in.
@@ -166,6 +181,7 @@ export function namePlanStep(a: Plan, b: Plan): StepName {
   if (differ(p, q)) return { what: p.rotation !== q.rotation && p.e === q.e && p.n === q.n ? 'turn the house' : 'move the house', ...PLACE }
   if (differ(a.grading, b.grading)) return { what: 'shape the ground', area: 'design', tab: 'ground', item: 'levelling' }
   if (differ(a.earthworks, b.earthworks)) return { what: 'change earthworks setting', area: 'design', tab: 'ground', item: 'levelling' }
+  if (differ(a.checks, b.checks) && !differ({ ...a.checks, frontEdge: 0, rearEdge: 0 }, { ...b.checks, frontEdge: 0, rearEdge: 0 })) return { what: 'change the street side', area: 'review', tab: 'checks' }
   if (differ(a.checks, b.checks)) return { what: 'change planning check setting', area: 'review', tab: 'checks' }
   if (differ(a.stormwater, b.stormwater)) return { what: 'change stormwater setting', area: 'review', tab: 'stormwater' }
   if (differ(a.basix, b.basix)) return { what: 'change BASIX answer', area: 'review', tab: 'basix' }
