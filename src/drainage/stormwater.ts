@@ -3,13 +3,14 @@
 // street by gravity, or the low corner). A concept for a DA's stormwater sketch, not a design:
 // a hydraulic engineer sizes the pipes, pits and any on-site detention.
 
-import { centroidOf, signedArea, type Vec2 } from '../lib/geom'
+import { centroidOf, signedArea, unionArea, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Heightfield, type Terrain } from '../lib/terrain'
 import { frontEdgeOf } from '../plan/streetSide'
 import { buildingOutline, planarFaces } from '../plan/geometry'
 import { sortedLevels, toSite, type Plan, type RoofType } from '../plan/model'
 import { roofGeometry } from '../plan/roof'
+import { roofEavesRL } from '../plan/roofline'
 import { activeCouncil, checkSettingsOf } from '../checks/councils'
 import { stormwaterOf } from './model'
 
@@ -59,17 +60,36 @@ export interface RoofCatchment {
   id: string
   level: string
   type: RoofType
-  /** Plan area of the roof including its eaves (m²): what the rain falls on, as seen from above. */
+  /** Plan area of the roof including its eaves (m²), as seen from above: what the rain falls on. */
   planArea: number
+  /** What of it is under a higher roof and so left out of planArea (m²): that rain lands on the other roof. Missing: none. */
+  under?: number
 }
 
-/** Each roof that builds, with the plan area it catches rain on. */
+/**
+ * Each roof that builds, with the plan area it catches rain on. Where roofs overlap the rain lands on
+ * the higher one (by its eaves; the first drawn where they're level), so it comes off the lower one's
+ * figure and the roofs add up to what is seen from above.
+ */
 export function roofCatchments(plan: Plan): RoofCatchment[] {
-  return plan.roofs.flatMap(r => {
+  const roofs = plan.roofs.flatMap(r => {
     const g = roofGeometry(r)
     if (g.error || g.outline.length < 3) return []
-    return [{ id: r.id, level: r.level, type: r.type, planArea: Math.abs(signedArea(g.outline)) }]
+    return [{ r, outline: g.outline, eaves: roofEavesRL(plan, r) }]
   })
+  const caught = new Map<string, Pick<RoofCatchment, 'planArea' | 'under'>>()
+  const above: Vec2[][] = []
+  let covered = 0
+  for (const x of [...roofs].sort((a, b) => b.eaves - a.eaves)) {
+    const own = Math.abs(signedArea(x.outline))
+    above.push(x.outline)
+    const all = above.length > 1 ? unionArea(above) : own
+    const under = own - (all - covered)
+    covered = all
+    // Under 0.05 m² shows as nothing, and roofs that only touch can differ by a rounding.
+    caught.set(x.r.id, under < 0.05 ? { planArea: own } : { planArea: Math.max(0, own - under), under })
+  }
+  return roofs.map(({ r }) => ({ id: r.id, level: r.level, type: r.type, ...caught.get(r.id)! }))
 }
 
 export const totalCatchment = (roofs: RoofCatchment[]) => roofs.reduce((t, r) => t + r.planArea, 0)
@@ -244,7 +264,7 @@ export function fallReport(plan: Plan, survey: Survey, terrain: Terrain, street:
     // No street side known: the water can only be shown heading for the low point.
     const n = low ? nearest(corners, edges[low.edge]) : null
     const house = n ? at(n.from) : null
-    return { ...base, house, street: null, verdict: 'no-street', fall: house && low ? house.rl - low.rl : null, run: n ? n.dist : null, path: house && low ? [house.p, low.p] : [] }
+    return { ...base, house, street: null, verdict: 'no-street', fall: house && low ? house.rl - low.rl : null, run: house && low ? Math.hypot(low.p[0] - house.p[0], low.p[1] - house.p[1]) : null, path: house && low ? [house.p, low.p] : [] }
   }
   const s = edges[street.edge]
   const toStreet = nearest(corners, s)!
@@ -274,12 +294,21 @@ export function noPumpClause(plan: Pick<Plan, 'checks'>): string | null {
 }
 
 /**
+ * The street boundary is lower, but so little over that distance that a pipe may not run: under 1 in
+ * 100, which three NSW councils ask of a small private pipe (docs/research/councils/wollongong.md,
+ * "Minimum pipe grade"). None speaks for all of NSW, so the words change and the figure isn't given.
+ */
+const onlyJust = (r: FallReport) => r.verdict === 'street' && r.fall! < r.run! / 100 - 1e-9
+
+/**
  * The verdict in a sentence, the way the panel and the PDF say it. `noPump` is the clause that rules
  * a pump out (noPumpClause), so a pump isn't offered where the picked council doesn't allow one.
  */
 export function verdictText(r: FallReport, noPump: string | null = null): string {
   switch (r.verdict) {
     case 'street':
+      if (onlyJust(r))
+        return `Only just falls to the street: the ${r.street!.name} boundary (RL ${r.street!.rl.toFixed(2)}) is ${r.fall!.toFixed(2)} m below the house’s discharge point (RL ${r.house!.rl.toFixed(2)}). The pipe may not have enough fall: have the gutter level checked.`
       return `To the street by gravity: the ${r.street!.name} boundary (RL ${r.street!.rl.toFixed(2)}) is ${r.fall!.toFixed(2)} m below the house’s discharge point (RL ${r.house!.rl.toFixed(2)}).`
     case 'away':
       return `The block falls away from the street: the ${r.street!.name} boundary (RL ${r.street!.rl.toFixed(2)}) is no lower than the house’s discharge point (RL ${r.house!.rl.toFixed(2)}). ${noPump ? `Water would need an easement through a downhill neighbour; a pump isn’t allowed for roof water (${noPump}). Ask a hydraulic engineer.` : 'Water would need an easement through a downhill neighbour or a pump; ask a hydraulic engineer.'}`
@@ -318,9 +347,9 @@ export function stormwaterSheet(plan: Plan, survey: Survey, terrain: Terrain): S
   const sw = stormwaterOf(plan)
   const noPump = noPumpClause(plan)
   const rows: [string, string][] = []
-  if (roofs.length) rows.push(['Roof catchment (plan area)', `${totalCatchment(roofs).toFixed(1)} m²`])
+  if (roofs.length) rows.push(['Roof catchment (plan area)', `${totalCatchment(roofs).toFixed(1)} m²${roofs.some(r => r.under) ? ', overlaps counted once' : ''}`])
   if (sw.tankLitres > 0) rows.push(['Rainwater tank (planned)', `${sw.tankLitres.toLocaleString()} L from ${totalCatchment(tankRoofs(plan, roofs)).toFixed(1)} m² of roof`])
-  if (report.verdict === 'street') rows.push(['Stormwater concept', `to the street by gravity, ${report.fall!.toFixed(2)} m fall over ${report.run!.toFixed(1)} m`])
+  if (report.verdict === 'street') rows.push(['Stormwater concept', `${onlyJust(report) ? 'only just falls to the street' : 'to the street by gravity'}, ${report.fall!.toFixed(2)} m fall over ${report.run!.toFixed(1)} m`])
   else if (report.verdict === 'away') rows.push(['Stormwater concept', `falls away from the street: ${noPump ? 'easement' : 'easement or pump'}, see engineer`])
   else if (report.verdict === 'no-street' && report.low) rows.push(['Stormwater concept', `to the low point of the block (${report.low.name})`])
   return {

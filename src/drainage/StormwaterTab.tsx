@@ -90,6 +90,14 @@ function Stormwater({ d }: { d: Loaded }) {
               </li>
             ))}
           </ul>
+          {roofs.map(
+            r =>
+              r.under && (
+                <p key={r.id} className="muted small">
+                  {ROOF_NAMES[r.type]} · {levelById(plan, r.level)?.name}: another {fmt(r.under)} m² is under a higher roof, so its rain isn’t counted twice.
+                </p>
+              ),
+          )}
           <dl className="stats">
             <dt className="strong">Roof area, seen from above</dt>
             <dd className="strong">{fmt(total)} m²</dd>
