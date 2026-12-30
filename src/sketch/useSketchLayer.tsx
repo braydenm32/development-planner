@@ -69,6 +69,8 @@ interface Draft {
   pts: Vec2[]
   /** The line or curve being drawn, once it has two points: it's in the plan, and grows with each click. */
   id: string | null
+  /** The first point of that line, to go on from when Undo takes its first piece away. */
+  first?: Vec2
   typed: string
 }
 
@@ -91,7 +93,9 @@ export function useSketchLayer(a: SketchArgs) {
   if (draftState.key !== key) setDraft(draft)
   const growing = draft.id ? items.find(s => s.id === draft.id) : undefined
   // The points of what's being drawn: the item in the plan (so Undo shortens it), or the clicks so far.
-  const drawn: Vec2[] = growing ? growing.pts : draft.id ? [] : draft.pts
+  // Undo took the whole item (Redo would bring it back): its first point is still down, as in every drawing tool (journey-03).
+  const undone = !growing && !!draft.id && !!draft.first && !!usePlan.getState().future[0]?.sketch?.some(s => s.id === draft.id)
+  const drawn: Vec2[] = growing ? growing.pts : undone ? [draft.first!] : draft.id ? [] : draft.pts
   const dragRef = useRef<SketchDrag | null>(null)
 
   // Picking the Sketch tool (or Measure, which keeps what it measures) shows the layer, so what's drawn is seen.
@@ -115,7 +119,7 @@ export function useSketchLayer(a: SketchArgs) {
     if (!growing) {
       const item = newSketch(level, mode === 'curve' ? 'curve' : 'line', [drawn[0], at], colour)
       st.commit(pl => addSketch(pl, item))
-      update({ pts: [], id: item.id, typed: '' })
+      update({ pts: [], id: item.id, first: drawn[0], typed: '' })
     } else {
       st.commit(pl => ({ ...pl, sketch: sketchOf(pl).map(s => (s.id === growing.id ? { ...s, pts: [...s.pts, at] } : s)) }))
       update({ typed: '' })
@@ -356,7 +360,7 @@ export function useSketchLayer(a: SketchArgs) {
     return (
       <g className="sketch-draft" style={paintStyle(colour)}>
         <path className="sketch-line drawing" d={path(run)} />
-        {draft.pts.length > 0 && !growing && <circle className="sketch-start" cx={S(last)[0]} cy={S(last)[1]} r={3} />}
+        {!growing && <circle className="sketch-start" cx={S(last)[0]} cy={S(last)[1]} r={3} />}
         {tag(to, [draft.typed ? typedLabel(draft.typed) : `${mm(len)} mm  ${angle.toFixed(0)}°`])}
       </g>
     )
@@ -399,6 +403,9 @@ export function useSketchLayer(a: SketchArgs) {
     live,
     hint,
     drawing: drawn.length > 0 || draft.pts.length > 0,
+    /** A point is down that the plan doesn't have yet, and taking it off, as Undo does before the plan's own steps. */
+    loose: !growing && (drawn.length > 0 || draft.pts.length > 0),
+    back: () => (undone ? finish() : update({ pts: draft.pts.slice(0, -1), typed: '' })),
     /** The point a drag would draw on from (a line's last point, a circle's centre), and ending what's under way: src/pointer/dragDraw.ts. */
     last: mode === 'circle' ? (draft.pts[0] ?? null) : (drawn[drawn.length - 1] ?? null),
     end: finish,

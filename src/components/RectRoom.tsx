@@ -204,5 +204,9 @@ export function useRectRoom({ level, tool, S, snapAt, cursor, viewOnly, phone, p
   // With a finger there's no pointer to follow: the corner tapped shows until the second tap.
   const corner = active && from && !far ? <circle className="chain" cx={S(from)[0]} cy={S(from)[1]} r={5} /> : null
 
-  return { active, down, up, click, key: onKey, over: over ?? typing ?? corner, hint: active ? (phone ? (from ? HINT.phoneNext : HINT.phoneStart) : from ? HINT.next : typed ? HINT.typedFirst : HINT.start) : null }
+  /** The first corner, while it waits for the opposite one: Undo takes it off. */
+  const drawing = active && !!from && !pressed
+  const back = () => set({ from: null, typed: '' })
+
+  return { active, down, up, click, drawing, back, key: onKey, over: over ?? typing ?? corner, hint: active ? (phone ? (from ? HINT.phoneNext : HINT.phoneStart) : from ? HINT.next : typed ? HINT.typedFirst : HINT.start) : null }
 }

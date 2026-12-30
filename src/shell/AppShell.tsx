@@ -42,6 +42,7 @@ import { keepLiveSetbacks } from '../checks/liveSetbacks'
 import { setbackNeeds } from '../checks/rules'
 import { undoTarget } from './undoTarget'
 import { useFileStep } from '../safety/fileUndo'
+import { useDrawStep } from '../pointer/drawStep'
 import { useSections } from '../sections/store'
 import { useSiteWarnings } from '../site/sync'
 import { runAction } from './actions'
@@ -513,6 +514,7 @@ function UndoRedo() {
   useCosts(s => s.past)
   useCosts(s => s.future)
   useFileStep(s => s.step)
+  useDrawStep(s => s.step)
   const undo = undoTarget('undo')
   const redo = undoTarget('redo')
   // The buttons name the step they would take: "Undo: move wall".

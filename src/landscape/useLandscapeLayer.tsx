@@ -378,6 +378,8 @@ export function useLandscapeLayer(a: LandArgs) {
     live,
     hint: active ? HINTS[tool as LandTool] : null,
     drawing: draft.pts.length > 0,
+    /** Take the last point off, as Undo does part way through. */
+    back: () => setDraft({ key, pts: draft.pts.slice(0, -1), typed: '' }),
     facts,
     /** Steps need room for a landing this long (m), for the card. */
     landing: LANDING,

@@ -4,7 +4,8 @@
 // ends Redo everywhere. The order is kept here by watching the three histories, so a step made
 // or undone from anywhere (a tree marked for removal from Review › Checks, say) is in it.
 // A file change just made (Replace survey, opening the example: src/safety/fileUndo.ts) comes
-// before them all, until anything else changes.
+// before them all, until anything else changes; and while something is being drawn, its last
+// corner comes before even that (src/pointer/drawStep.ts).
 //
 // Each step has a name ("move wall", ./undoSteps.ts) for the buttons' tips, and when the step
 // taken back is on another screen a toast says what it was and where, with the way there.
@@ -15,6 +16,7 @@ import { MORE } from '../nav/menu'
 import { tabRoute } from '../nav/route'
 import { navigate, useRouter } from '../nav/router'
 import { usePlan } from '../plan/store'
+import { useDrawStep } from '../pointer/drawStep'
 import { useSiteStore } from '../site/store'
 import { fileStepNow, forgetFileStep, undoFileStep } from '../safety/fileUndo'
 import { showToast } from '../safety/store'
@@ -26,8 +28,8 @@ import '../plan/undoLevel'
 export type UndoKind = 'plan' | 'site' | 'costs'
 
 export interface UndoTarget {
-  /** Whose step it is; `file` for a file change (it has no Redo). Null when there is nothing to take back. */
-  kind: UndoKind | 'file' | null
+  /** Whose step it is; `file` for a file change and `corner` for the drawing under way (they have no Redo). Null when there is nothing to take back. */
+  kind: UndoKind | 'file' | 'corner' | null
   /** The step's name: "move wall", "Replace survey". Null when there is none. */
   label: string | null
   past: unknown[]
@@ -187,6 +189,14 @@ const sayFailed = (e: unknown) => void showToast({ text: `That couldn’t be und
 
 /** What Undo (or Redo) works on now: the latest step anywhere in the project. */
 export function undoTarget(which: 'undo' | 'redo' = 'undo'): UndoTarget {
+  const corner = which === 'undo' ? useDrawStep.getState().step : null
+  if (corner) {
+    const undo = () => {
+      corner.back()
+      announce(`Undone: ${corner.label}.`)
+    }
+    return { kind: 'corner', label: corner.label, past: [corner], future: [], undo, redo: () => {} }
+  }
   const file = which === 'undo' ? fileStepNow() : null
   // "Replace survey" reads "Undo: replace survey", like the other steps.
   if (file) return { kind: 'file', label: file.label.charAt(0).toLowerCase() + file.label.slice(1), past: [file], future: [], undo: () => void undoFileStep().catch(sayFailed), redo: () => {} }

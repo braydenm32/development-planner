@@ -330,6 +330,8 @@ export function useMeasureNotes(a: MeasureArgs) {
     drawing: tool === 'measure' && placed.length > 0 && !done,
     /** The measurement's last point, while one is under way (a drag from it carries on: src/pointer/dragDraw.ts). */
     last: tool === 'measure' && !done ? (placed.at(-1) ?? null) : null,
+    /** Take the last point off, as Undo does part way through. */
+    back: () => setPts({ key, pts: placed.slice(0, -1) }),
     /** Drop a measurement's first point, keeping nothing (a drag that turned into a pinch). */
     drop: () => {
       if (ptsRef.current.pts.length < 2) setPts({ key: '', pts: [] })

@@ -163,6 +163,7 @@ import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
 import { wheelPan } from '../pointer/wheel'
 import { dragHint, isDragHint } from '../pointer/dragHint'
 import { doorSwingAt } from '../plan/openingHit'
+import { setDrawStep } from '../pointer/drawStep'
 import { continuesRun, DRAW_SLOP, dragDraws, PAN_WHILE_DRAWING, pastSlop } from '../pointer/dragDraw'
 import { startSectionLine, useSections } from '../sections/store'
 import { faceGuides } from '../pointer/faceSnap'
@@ -484,7 +485,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       const cur = prev.key === draftKey ? prev : emptyDraft(draftKey)
       return { ...cur, ...fn(cur) }
     })
-  const setChain = (c: Vec2[]) => updateDraft(() => ({ chain: c }))
+  const setChain = (c: Vec2[]) => updateDraft(() => ({ chain: c, typed: '' }))
   const setAreaPts = (a: Vec2[]) => updateDraft(() => ({ areaPts: a, typed: '' }))
   const setTyped = (fn: (t: string) => string) => updateDraft(d => ({ typed: fn(d.typed) }))
   const [hover, setHoverOpening] = useState<{ key: string; wall: Wall; offset: number } | null>(null)
@@ -1143,11 +1144,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const noteRunStep = (before: Plan, corners: Vec2[]) => {
     const r = runSteps.current
     const after = usePlan.getState().plan!
-    if (after === before) {
-      // No wall was added: the corner goes with the wall before it.
-      if (r.at > 0) r.steps[r.at - 1].chain = corners
-      return
-    }
+    // No wall was added: Undo takes this corner off on its own (looseCorner, below).
+    if (after === before) return
     r.steps = [...r.steps.slice(0, r.at), { before, after, chain: corners, face: faceRun.current }]
     r.at = r.steps.length
   }
@@ -1156,16 +1154,18 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const r = runSteps.current
     if (!r.at && !r.steps.length) return
     if (r.at > 0 && now === r.steps[0].before) {
-      // Every wall of the run is undone: the run is over, with nothing to ask about.
-      forgetRun()
+      // Every wall of the run is undone: only its first corner is left, and nothing to ask about.
+      r.at = 0
       chainStart.current = null
       faceRun.current = { ids: [] }
-      updateDraft(() => ({ chain: [], typed: '' }))
+      const first = r.steps[0].chain.slice(0, 1)
+      updateDraft(() => ({ chain: first, typed: '' }))
       return
     }
     const i = r.steps.findIndex(s => s.after === now)
     if (i < 0 || i + 1 === r.at) return
     r.at = i + 1
+    chainStart.current ??= { plan: r.steps[0].before, level }
     faceRun.current = r.steps[i].face
     const corners = r.steps[i].chain
     updateDraft(() => ({ chain: corners, typed: '' }))
@@ -1177,6 +1177,11 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       }),
     [],
   )
+  /** Whether the run's last corner is down with no wall of its own in the plan: its first corner, or one put on a wall already there. */
+  const looseCorner = () => {
+    const r = runSteps.current
+    return chain.length > (r.at > 0 ? r.steps[r.at - 1].chain.length : 0)
+  }
   const finishChain = () => {
     forgetRun()
     updateDraft(() => ({ chain: [], typed: '' }))
@@ -3129,6 +3134,41 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       askAfterChain()
     },
   })
+
+  // While something is being drawn, Undo takes its last corner off before anything finished
+  // (journey-03). A wall of the run is a step of the plan's own, and takes its corner with it (above).
+  const takeBack = useRef<(() => void) | null>(null)
+  const dropStairStart = () => {
+    updateDraft(() => ({ stairStart: null }))
+    if (notice === STAIR_NEXT) notify(null)
+  }
+  useLayoutEffect(() => {
+    const sectionFrom = sections.active && useSections.getState().drawing?.a
+    const [label, back]: [string, (() => void) | null] = viewOnly
+      ? ['', null]
+      : site.drawing
+        ? ['last point', site.back]
+        : sectionFrom
+          ? ['last point', startSectionLine]
+          : mn.drawing
+            ? ['last point', mn.back]
+            : sk.loose
+              ? ['last point', sk.back]
+              : ld.drawing
+                ? ['last point', ld.back]
+                : rectRoom.drawing
+                  ? ['first corner', rectRoom.back]
+                  : stairStart
+                    ? ['start of the stair', dropStairStart]
+                    : areaPts.length
+                      ? ['last corner', () => setAreaPts(areaPts.slice(0, -1))]
+                      : looseCorner()
+                        ? ['last corner', () => setChain(chain.slice(0, -1))]
+                        : ['', null]
+    takeBack.current = back
+    setDrawStep(back ? { label, back: () => takeBack.current?.() } : null)
+  })
+  useEffect(() => () => setDrawStep(null), [])
 
   // How far the piece being placed, or the selected piece, is from the walls around it.
   const measured = ghost?.item ?? selFurniture
