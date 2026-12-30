@@ -31,7 +31,7 @@ import { streetBearingOf } from '../plan/streetSide'
 import type { Vec2 } from '../lib/geom'
 import { WalkRig } from '../walk/WalkRig'
 import { WalkPanel } from '../walk/WalkPanel'
-import { useWalk } from '../walk/walkStore'
+import { useWalk, walkingView } from '../walk/walkStore'
 import { PhotoLayer } from '../photoview/PhotoLayer'
 import { PhotoRig } from '../photoview/PhotoRig'
 import { usePhotoView } from '../photoview/store'
@@ -269,7 +269,7 @@ const TONE_EXPOSURE = 1.1
 /** How many contour RLs are labelled in 3D at most: enough to read the fall, few enough to stay light. */
 const MAX_CONTOUR_LABELS = 10
 
-export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground, cutFill, suggested, onPin, groundShade: shadeOn, aerial, stage = STAGES }: Props & { refZ: number; onPin?: (p: Pin) => void; groundShade?: boolean; stage?: number }) {
+export function Site({ survey, terrain, solid, view: asked, onHover, refZ, plan, ground, cutFill, suggested, onPin, groundShade: shadeOn, aerial, stage = STAGES }: Props & { refZ: number; onPin?: (p: Pin) => void; groundShade?: boolean; stage?: number }) {
   // Built first: the ground. Then the house; then the contours, the features and the markers.
   const withHouse = stage >= 1
   const withRest = stage >= 2
@@ -279,12 +279,15 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
   if (plan !== drawn && !same) setDrawn(plan)
   const housePlan = same ? drawn : plan
   const { grid, stats } = terrain
-  const exag = view.exaggeration
+  const exag = asked.exaggeration
   // Survey markers, contour numbers and suggested walls are for working on the block, and would
   // stand in the rooms: not while walking through,
   // and not while presenting, which shows the house and not the survey.
   const presenting = usePresent(s => s.on)
-  const walking = useWalk(s => s.active) || presenting
+  const inWalk = useWalk(s => s.active)
+  const walking = inWalk || presenting
+  // Walking through a house the Show menu has off, or a level of it, would be round nothing (3d-19).
+  const view = walkingView(asked, inWalk)
   // The levels the Show menu leaves on (null: all of them), kept stable so the house isn't rebuilt each frame.
   const hidden = view.hiddenLevels.join(',')
   const levels = housePlan?.levels

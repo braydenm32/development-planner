@@ -3,6 +3,7 @@
 // the render loop (./WalkRig.tsx); what's held down goes in `held`, never through React.
 
 import { create } from 'zustand'
+import type { ViewSettings } from '../lib/storage'
 import { takeKeys } from '../nav/keys'
 
 /** The walking speed a walk starts at, as an index into SPEEDS (./walk.ts): 1.4 m/s, a steady walk. */
@@ -58,8 +59,42 @@ useWalk.subscribe((s, prev) => s.active !== prev.active && takeKeys(s.active))
 /** What's held down right now, from the keys and the on-screen pad; read each frame. */
 export const held = new Set<WalkMove>()
 
-/** One press of a pad button from the keyboard (Enter or Space): a single stride or turn, taken by the next frame. */
+/** One quick tap of a pad button, or a press of it from the keyboard (Enter or Space): a single stride or turn, taken by the next frame. */
 export const taps: WalkMove[] = []
+
+/** Held this long (ms), a pad button is held down and keeps going; let go sooner, it was a tap. */
+const HOLD_MS = 220
+
+/**
+ * A finger on a pad button: a quick tap is one set stride or turn, the same as from the keyboard
+ * (journey-29: it used to move only while held, so a tap did next to nothing); held, it keeps
+ * going until let go. `up` and `cancel` can both be called for one press; only the first counts.
+ */
+export function padPress(move: WalkMove) {
+  let wait: ReturnType<typeof setTimeout> | null = null
+  const end = (tap: boolean) => {
+    if (wait !== null) {
+      clearTimeout(wait)
+      wait = null
+      if (tap) taps.push(move)
+    }
+    held.delete(move)
+  }
+  return {
+    down: () => {
+      if (wait !== null) clearTimeout(wait)
+      wait = setTimeout(() => {
+        wait = null
+        held.add(move)
+      }, HOLD_MS)
+    },
+    up: () => end(true),
+    cancel: () => end(false),
+  }
+}
+
+/** The 3D view's settings while walking: the house and all its levels show, whatever the Show menu leaves off. The settings themselves aren't touched, so its choices are back on leaving (3d-19). */
+export const walkingView = (view: ViewSettings, walking: boolean): ViewSettings => (walking && (!view.showHouse || view.hiddenLevels.length) ? { ...view, showHouse: true, hiddenLevels: [] } : view)
 
 const KEYS: Record<string, WalkMove> = {
   ArrowUp: 'forward',
