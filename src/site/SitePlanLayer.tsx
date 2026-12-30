@@ -66,7 +66,7 @@ function measureBar(bar: HTMLDivElement | null) {
 }
 
 /** The strongest a drawing shows while it is lined up over the block's own lines. */
-const THROUGH = 0.7
+const THROUGH = 0.5
 
 export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse }: SitePlanArgs) {
   const tool = useSiteStore(s => s.tool)
