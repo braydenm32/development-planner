@@ -5,7 +5,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { areaRoute, tabRoute } from '../../nav/route'
-import { countText, moreText, overflowOf, pageTo, type Span } from '../overflow'
+import { countText, moreText, overflowOf, pageTo, startAt, type Span } from '../overflow'
 import { SummaryStrip } from '../SummaryStrip'
 
 vi.mock('../../site/sync', () => ({
@@ -109,6 +109,22 @@ describe('a row with more than fits', () => {
     const seen = design.map(() => false)
     for (let x = 0; x <= designW - 154; x++) overflowOf(design, x, 154, designW, 20).cut.forEach((c, i) => (seen[i] ||= !c))
     expect(seen).toEqual(design.map(() => true))
+  })
+
+  it('hides one wider than the window where the "+2 tabs" lists every one hidden, rather than showing a sliver', () => {
+    const sl = design[2].left - 20
+    expect(overflowOf(design, sl, 154, designW, 20, -1, true).cut[2]).toBe(true)
+    expect(overflowOf(design, sl, 154, designW, 20, 2, true).cut[2]).toBe(false)
+  })
+
+  // phone-08: a 360 px phone in Edit leaves the open tab about 50 px; the bar went on to the next tab and showed its name.
+  it('starts the tabs at the open one or before it, never past it, however little room there is', () => {
+    for (const room of [30, 48, 78, 120, 200, 2000])
+      design.forEach((s, on) => {
+        const at = startAt(design, on, room)
+        expect(at).toBeLessThanOrEqual(s.left)
+        if (s.right - s.left <= room) expect(s.right - at).toBeLessThanOrEqual(room)
+      })
   })
 
   it('never hides the open tab, and a last tab a rounded pixel over still fits (PH-02)', () => {

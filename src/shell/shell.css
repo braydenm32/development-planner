@@ -2325,8 +2325,24 @@ button.ov-verdict:hover {
   font-size: 14px;
 }
 
-/* The tabs scroll under the finger and every name shows whole, however long ("Retaining walls");
-   the open tab is scrolled to the middle of the bar (Nav.tsx), with a fade at an end that has more. */
+/* The open tab is always the one in sight (Nav.tsx), the rest under "+3 tabs": where the bar is narrower than
+   its name (Edit brings Undo and Redo in beside it), the name ends in "…". */
+.app-shell.phone .tab-cue:is(.more-before, .more-after) .tab.on {
+  max-width: calc(100% - 76px);
+}
+
+/* The narrowest phones: the name before the space round it. */
+@media (max-width: 379px) {
+  .app-shell.phone .tab-cue:is(.more-before, .more-after) .tab.on {
+    padding: 0 5px;
+  }
+}
+
+.app-shell.phone .tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .app-shell.phone .top-actions {
   gap: 0;
