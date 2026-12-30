@@ -172,7 +172,7 @@ The .glb and OBJ are Y up, north −Z; the .dae, .ifc and .stl are Z up, north +
 
 **Send.** **Download project file** saves the survey and the plan as one `.project.json`. Whoever you send it to opens it on the start screen (or with **Open a project file**) and sees exactly what you see. It holds the survey, so only send it to people you'd send the survey to.
 
-**View-only link.** Where the app has its cloud (not on GitHub Pages), **Share › Send and comments** makes a link that opens the latest saved plan, 3D view and numbers on any phone or computer, with no sign-in and no way to change anything. It shows the survey too. A link works for 30 days, or 90 days or a year if you pick that; **Add 30 days** keeps one going (up to a year from today), and **Turn off** stops it at once. You can let people leave comments on the plan from a link, which come back to **Share › Send** and show as pins on your plan. Accounts sign in with a passkey and are by invite for now.
+**View-only link.** Where the app has its cloud (not on GitHub Pages), **Share › Send and comments** makes a link that opens the latest saved plan, 3D view and numbers on any phone or computer, with no sign-in and no way to change anything. It shows the survey too. A link works for 30 days, or 90 days or a year if you pick that; **Add 30 days** keeps one going (up to a year from today), and **Turn off** stops it at once. You can let people leave comments on the plan from a link, which come back to **Share › Send** and show as pins on your plan. A link sends the project's name and the survey, coordinates included, but not the survey file's name. Accounts sign in with a passkey.
 
 ## How the terrain is built
 
@@ -229,11 +229,20 @@ Cloudflare Turnstile checks that a person, not a script, is creating an account,
 
 The widget is made, for `contourandgable.com`, and its site key (`0x4AAAAAAGZXkbX7XZsGo_fa`) is built in: it's public, it goes into the app (as `VITE_TURNSTILE_SITE_KEY`) and is passed to the Worker. A repository variable `TURNSTILE_SITE_KEY` (**Settings › Secrets and variables › Actions › Variables**) overrides it, for a new widget. The check stays off, and everything works as before, until the Worker also has the secret key:
 
-1. In the Cloudflare dashboard, **Turnstile**, open the widget and copy its **secret key**. Check its hostnames include `contourandgable.com` (and the `*.workers.dev` address if people use that one).
+1. In the Cloudflare dashboard, **Turnstile**, open the widget and copy its **secret key**. Check its hostnames include `contourandgable.com`.
 2. Give it to the Worker in the dashboard under **Workers & Pages › block-and-house-planner › Settings › Variables and secrets › Add › Secret**, named `TURNSTILE_SECRET` (or `wrangler secret put TURNSTILE_SECRET --name block-and-house-planner`, which reads it from the keyboard). Never put it in the repository.
 3. Run the **Deploy to Cloudflare** workflow (or push to main). `/api/health` then says `"human": true`. Until both are in, the Worker's log says once that the check is off, and which key is missing.
 
 Once on, a step with a missing, bad or reused token is refused, and so is every step while Cloudflare's check can't be reached. The tests use Cloudflare's documented test keys (site key `1x00000000000000000000AA`, secret `1x0000000000000000000000000000000AA`) with siteverify stubbed; to try the whole thing, use the real keys on the real address.
+
+## Opening accounts to everyone
+
+`SIGNUP` in `wrangler.toml` is `open`, but while the Worker has an `INVITE_CODE` secret it still asks for an invite (`signupState` in `worker/src/auth.ts`). To open the doors, in this order:
+
+1. Delete the repository secret `SIGNUP_INVITE_CODE` (**Settings › Secrets and variables › Actions**), if it's there. Each deploy hands it to the Worker again, so leaving it would close the doors at the next one.
+2. Delete `INVITE_CODE` in Cloudflare (**Workers & Pages › block-and-house-planner › Settings › Variables and secrets**). It takes effect at once: `/api/health` then says `"signup":"open"`, and the sign-up form no longer asks for a code.
+
+To close them again, set `INVITE_CODE` in the same place (or `SIGNUP = "closed"`). Accounts already made keep working either way.
 
 ## Development
 

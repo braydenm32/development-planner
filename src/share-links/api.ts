@@ -27,10 +27,13 @@ export type LinkDays = (typeof LINK_DAYS)[number]
 export const EXTEND_DAYS = 30
 export const MAX_DAYS = 365
 
+/** What a link says of the project besides its records: only its name. */
+export type SharedMeta = Pick<ProjectMeta, 'name'>
+
 /** A shared project as the cloud has it now. */
 export interface SharedIndex {
   sharedBy: string
-  project: { revision: number; meta: ProjectMeta; records: Record<string, RecordRef> }
+  project: { revision: number; meta: SharedMeta; records: Record<string, RecordRef> }
 }
 
 export interface ShareApi {

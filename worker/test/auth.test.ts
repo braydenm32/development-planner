@@ -238,6 +238,7 @@ describe('signing in', () => {
     expect((await s.fetch('/api/projects')).headers.getSetCookie()).toEqual([])
     // A reply that ends the session still only clears the cookie, even as it moves the session on first.
     s.clock.now += 2 * 86400_000
+    s.env.DB.sqlite.prepare('UPDATE sessions SET verified = ?').run(s.clock.now)
     const gone = await s.fetch('/api/account/delete', post({}))
     expect(gone.headers.getSetCookie()).toEqual(['__Host-bhp_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0'])
     expect(await me(s.fetch)).toBeNull()

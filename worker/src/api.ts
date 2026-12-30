@@ -6,9 +6,9 @@
 
 import { account, canSave, deleteAccount, keepAccount } from './account'
 import { COMMENTER_HEADER, addComment, deleteComment, listComments, resolveComment, restoreComment, setLinkComments, sharedComments } from './comments'
-import { loginOptions, loginVerify, logout, newCode, passkeyOptions, passkeyVerify, recoverOptions, recoverVerify, signupOptions, signupState, signupVerify } from './auth'
+import { freshOptions, freshVerify, loginOptions, loginVerify, logout, newCode, passkeyOptions, passkeyRemove, passkeyVerify, recoverOptions, recoverVerify, signOutOthers, signupOptions, signupState, signupVerify } from './auth'
 import { emailOn } from './email'
-import { emailAddConfirm, emailAddStart, emailRemove, emailSigninStart, emailSigninVerify } from './emailAuth'
+import { emailAddConfirm, emailAddStart, emailRemove, emailSigninStart, emailSigninVerify, freshEmailStart, freshEmailVerify } from './emailAuth'
 import type { Env, WaitUntil } from './env'
 import { errorResponse, HttpError, json } from './http'
 import { commitProject, deleteProject, getBlob, getProject, listProjects, missingBlobs, putBlob } from './projects'
@@ -58,7 +58,13 @@ const ROUTES: [method: string, path: RegExp, handler: Handler][] = [
   ['POST', /^\/api\/auth\/recover\/verify$/, recoverVerify],
   ['POST', /^\/api\/auth\/passkey\/options$/, passkeyOptions],
   ['POST', /^\/api\/auth\/passkey\/verify$/, passkeyVerify],
+  ['POST', /^\/api\/auth\/passkey\/remove$/, passkeyRemove],
   ['POST', /^\/api\/auth\/recovery-code$/, newCode],
+  // Signed in for a while: checking it's still the owner before what changes who can get in (./fresh.ts).
+  ['POST', /^\/api\/auth\/fresh\/options$/, freshOptions],
+  ['POST', /^\/api\/auth\/fresh\/verify$/, freshVerify],
+  ['POST', /^\/api\/auth\/fresh\/email\/start$/, freshEmailStart],
+  ['POST', /^\/api\/auth\/fresh\/email\/verify$/, freshEmailVerify],
   ['POST', /^\/api\/auth\/email\/start$/, (env, req, now, _params, ctx) => emailSigninStart(env, req, now, ctx)],
   ['POST', /^\/api\/auth\/email\/verify$/, emailSigninVerify],
   // Signing the desktop app in (./appLink.ts).
@@ -67,12 +73,13 @@ const ROUTES: [method: string, path: RegExp, handler: Handler][] = [
   ['GET', /^\/api\/app\/link\/([^/]+)$/, (env, req, now, [code]) => linkCheck(env, req, now, code)],
   ['POST', /^\/api\/app\/link\/([^/]+)\/approve$/, (env, req, now, [code]) => linkApprove(env, req, now, code)],
   ['POST', /^\/api\/auth\/logout$/, (env, req) => logout(env, req)],
+  ['POST', /^\/api\/auth\/logout\/others$/, signOutOthers],
   ['GET', /^\/api\/account$/, account],
   ['POST', /^\/api\/account\/delete$/, deleteAccount],
   ['POST', /^\/api\/account\/keep$/, keepAccount],
   ['POST', /^\/api\/account\/email\/start$/, emailAddStart],
-  ['POST', /^\/api\/account\/email\/confirm$/, emailAddConfirm],
-  ['POST', /^\/api\/account\/email\/remove$/, emailRemove],
+  ['POST', /^\/api\/account\/email\/confirm$/, (env, req, now, _params, ctx) => emailAddConfirm(env, req, now, ctx)],
+  ['POST', /^\/api\/account\/email\/remove$/, (env, req, now, _params, ctx) => emailRemove(env, req, now, ctx)],
   ['GET', /^\/api\/projects$/, withUser((env, _req, user) => listProjects(env, user))],
   ['GET', /^\/api\/projects\/([^/]+)$/, withUser((env, _req, user, _now, [id]) => getProject(env, user, id))],
   ['POST', /^\/api\/projects\/([^/]+)\/commit$/, toSave((env, req, user, now, [id]) => commitProject(env, req, user, id, now))],

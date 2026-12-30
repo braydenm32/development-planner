@@ -1,6 +1,7 @@
 // The cloud's sheets, over every screen: sign in (with a passkey, or a code by email), create an
-// account, use the recovery code, keep a new code, the first upload's review, the account and its
-// email for sign-in, and deleting it. Mounted only by ./CloudGate.tsx, which has already asked
+// account, use the recovery code, keep a new code, the first upload's review, the account with its
+// passkeys, email and other devices, checking it's still the owner before those change, and
+// deleting it. Mounted only by ./CloudGate.tsx, which has already asked
 // whether there is a cloud here and who is signed in.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -12,11 +13,11 @@ import { edited } from '../projects/format'
 import type { ProjectMeta } from '../projects/types'
 import type { Account } from './api'
 import { codeDigits, couldBeEmail } from './emailCode'
-import { isDesktop } from '../desktop/bridge'
+import { isDesktop, openUrl } from '../desktop/bridge'
 import { CLOUD_ORIGIN } from './endpoint'
 import { passkeysWork } from './passkeys'
 import { setHumanHost } from './turnstile'
-import { cloudActions, useCloud, type SignInReason } from './state'
+import { cloudActions, useCloud, type Guarded, type SignInReason } from './state'
 import { chipLook, longDate, megabytes, projects } from './words'
 
 /** Where to ask for an invite code. */
@@ -38,6 +39,7 @@ export function CloudLayer() {
   if (sheet === 'email-add') return <EmailAddSheet nudge={false} />
   if (sheet === 'email-nudge') return <EmailAddSheet nudge />
   if (sheet === 'passkey-offer') return <PasskeyOfferSheet />
+  if (sheet === 'confirm') return <ConfirmSheet />
   return null
 }
 
@@ -79,8 +81,13 @@ function Sheet({ title, children, closable = true, wide }: { title: string; chil
 
 function Problem() {
   const problem = useCloud(s => s.problem)
+  const ref = useRef<HTMLParagraphElement>(null)
+  // The account sheet is longer than a screen: what went wrong comes into view.
+  useEffect(() => {
+    if (problem) ref.current?.scrollIntoView({ block: 'nearest' })
+  }, [problem])
   return problem ? (
-    <p className="cl-problem" role="alert">
+    <p ref={ref} className="cl-problem" role="alert">
       {problem}
     </p>
   ) : null
@@ -476,7 +483,7 @@ function EmailField({ value, onChange }: { value: string; onChange: (v: string) 
 }
 
 /** The code: six digits, typed, pasted in any shape or filled in from the email by the phone. Sends itself once whole. */
-function CodeStep({ lede, label, onCode, onResend, onOther }: { lede: ReactNode; label: string; onCode: (code: string) => Promise<boolean>; onResend: () => Promise<boolean>; onOther: () => void }) {
+function CodeStep({ lede, label, onCode, onResend, onOther, other = 'Use another email' }: { lede: ReactNode; label: string; onCode: (code: string) => Promise<boolean>; onResend: () => Promise<boolean>; onOther: () => void; other?: string }) {
   const busy = useCloud(s => s.busy)
   const [code, setCode] = useState('')
   const [resent, setResent] = useState(false)
@@ -533,7 +540,7 @@ function CodeStep({ lede, label, onCode, onResend, onOther }: { lede: ReactNode;
         </span>
         <span>
           <button type="button" className="cl-link" onClick={onOther} disabled={busy}>
-            Use another email
+            {other}
           </button>
         </span>
       </p>
@@ -614,7 +621,7 @@ function EmailAddSheet({ nudge }: { nudge: boolean }) {
           <p>{nudge ? 'Add an email so you can get back in if you lose this device.' : 'If you lose your passkeys, we can email you a code to sign in.'} We’ll send it a code first, to check it’s yours.</p>
           <EmailField value={address} onChange={setAddress} />
           <p className="cl-agree">
-            Used only to send you sign-in codes, through Resend.{' '}
+            Used only to send you codes, and to tell you if it’s changed or removed, through Resend.{' '}
             <a href="#/privacy" target="_blank" rel="noopener">
               Privacy policy
             </a>
@@ -671,12 +678,96 @@ function PasskeyOfferSheet() {
 }
 
 // ---------------------------------------------------------------------------
-// The recovery code, shown once.
+// Signed in a while ago: is it still the owner? Asked before what changes who can get in; the
+// Worker insists on it (worker/src/fresh.ts), so this only asks first.
+
+const WAITING: Record<Guarded, string> = {
+  code: 'to make a new recovery code',
+  'passkey-add': 'to add a passkey',
+  'passkey-remove': 'to remove a passkey',
+  email: 'to set the email for sign-in',
+  'email-remove': 'to remove your email',
+  delete: 'to delete your account',
+  recovered: 'to sign out your other devices and remove your old passkeys',
+}
+
+function ConfirmSheet() {
+  const confirm = useCloud(s => s.confirm)
+  const busy = useCloud(s => s.busy)
+  const [sent, setSent] = useState(false)
+  if (!confirm) return null
+  const { why, passkey, email } = confirm
+  const send = async () => {
+    if (await cloudActions.checkEmail()) setSent(true)
+  }
+  const cancel = (
+    <button className="cl-btn" onClick={cloudActions.cancelCheck} disabled={busy}>
+      Cancel
+    </button>
+  )
+  if (sent)
+    return (
+      <Sheet title="Check it’s you">
+        <CodeStep
+          lede={
+            <>
+              We’ve emailed a code to <b className="cl-email">{email}</b>. It works for 10 minutes.
+            </>
+          }
+          label="Continue"
+          onCode={cloudActions.checkCode}
+          onResend={cloudActions.checkEmail}
+          onOther={passkey ? () => setSent(false) : cloudActions.cancelCheck}
+          other={passkey ? 'Use your passkey instead' : 'Cancel'}
+        />
+      </Sheet>
+    )
+  return (
+    <Sheet title="Check it’s you">
+      <p>
+        It’s been more than 10 minutes since you signed in. {passkey ? 'Use your passkey' : email ? 'Get a code by email' : 'Sign in again'} {WAITING[why]}.
+      </p>
+      {!passkey && !email && <p className="cl-muted">There’s no passkey or email to check with here. Sign out, then sign in with a passkey or your recovery code.</p>}
+      <Problem />
+      <div className="cl-actions split">
+        {cancel}
+        {passkey ? (
+          <button className="cl-btn primary" data-autofocus onClick={() => void cloudActions.checkPasskey()} disabled={busy}>
+            <Icon name="key" size={17} />
+            {busy ? 'Waiting for your passkey…' : 'Use your passkey'}
+          </button>
+        ) : email ? (
+          <button className="cl-btn primary" data-autofocus onClick={() => void send()} disabled={busy}>
+            <Icon name="mail" size={17} />
+            {busy ? 'Sending…' : 'Email me a code'}
+          </button>
+        ) : (
+          <button className="cl-btn primary" data-autofocus onClick={() => void cloudActions.signOut()} disabled={busy}>
+            Sign out
+          </button>
+        )}
+      </div>
+      {passkey && email && (
+        <p className="cl-instead">
+          <button className="cl-link" onClick={() => void send()} disabled={busy}>
+            <Icon name="mail" size={16} />
+            Email me a code instead
+          </button>
+        </p>
+      )}
+    </Sheet>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// The recovery code, shown once; after recovering with the old one, with one question.
 
 function CodeSheet() {
   const code = useCloud(s => s.code)
   const user = useCloud(s => s.user)
+  const busy = useCloud(s => s.busy)
   const [saved, setSaved] = useState(false)
+  const [tidy, setTidy] = useState(true)
   const [copied, setCopied] = useState(false)
   if (!code) return null
   const copy = async () => {
@@ -733,9 +824,19 @@ function CodeSheet() {
         <input type="checkbox" checked={saved} onChange={e => setSaved(e.target.checked)} />
         <span>I’ve saved my recovery code</span>
       </label>
+      {code.recovered && (
+        <label className="cl-check top">
+          <input type="checkbox" checked={tidy} onChange={e => setTidy(e.target.checked)} disabled={busy} />
+          <span>
+            Also sign out your other devices and remove your old passkeys?
+            <small>Leave it ticked if you lost a device. The passkey you just made stays.</small>
+          </span>
+        </label>
+      )}
+      <Problem />
       <div className="cl-actions">
-        <button className="cl-btn primary big" disabled={!saved} onClick={cloudActions.close}>
-          Done
+        <button className="cl-btn primary big" disabled={!saved || busy} onClick={() => void cloudActions.recovered(tidy)}>
+          {busy ? 'Signing them out…' : 'Done'}
         </button>
       </div>
     </Sheet>
@@ -796,7 +897,57 @@ function UploadSheet() {
 }
 
 // ---------------------------------------------------------------------------
-// The account: how saving is going, space used, passkeys, the recovery code, sign out, delete.
+// The account: how saving is going, space used, passkeys, the recovery code, sign out here and
+// everywhere else, delete. The desktop app shows it all, and sends its owner to the website for
+// what changes who can get in (the Worker takes those only from a browser).
+
+type Passkey = Account['passkeys'][number]
+
+/** The account's passkeys, oldest first, each with Remove (in a browser), asked about once more in its own row. */
+function Passkeys({ keys, onRemoved }: { keys: Passkey[]; onRemoved: (id: string) => void }) {
+  const busy = useCloud(s => s.busy)
+  const [asking, setAsking] = useState<string | null>(null)
+  return (
+    <ul className="cl-keys">
+      {keys.map((k, i) => {
+        const id = isDesktop() ? undefined : k.id
+        return (
+          <li key={k.id ?? i}>
+            <span className="cl-key-text">
+              <b>Made {edited(k.created)}</b>
+              <span>
+                {k.lastUsed ? `Last used ${edited(k.lastUsed)}` : 'Not used since'} · {k.synced ? 'shared between your devices' : 'on one device'}
+              </span>
+            </span>
+            {id && asking !== id && (
+              <button className="cl-btn" onClick={() => setAsking(id)} disabled={busy} aria-label={`Remove the passkey made ${edited(k.created)}`}>
+                Remove
+              </button>
+            )}
+            {id && asking === id && (
+              <div className="cl-inline" role="group" aria-label="Remove this passkey?">
+                <span>Remove this passkey? It won’t sign in any more. Devices already signed in stay signed in.</span>
+                <button className="cl-btn" onClick={() => setAsking(null)} disabled={busy}>
+                  Keep it
+                </button>
+                <button
+                  className="cl-btn danger"
+                  onClick={async () => {
+                    if (await cloudActions.removePasskey(id)) onRemoved(id)
+                    setAsking(null)
+                  }}
+                  disabled={busy}
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
 
 function AccountSheet() {
   const user = useCloud(s => s.user)
@@ -819,7 +970,7 @@ function AccountSheet() {
   const anyInCloud = useCloud(s => s.inCloud.length > 0)
   if (!user) return null
   const look = chipLook(sync, anyInCloud)
-  const keys = account?.passkeys ?? []
+  const web = !isDesktop()
   return (
     <Sheet title="Cloud saves">
       <div className="cl-who">
@@ -863,14 +1014,12 @@ function AccountSheet() {
 
       <section className="cl-section">
         <h3>Passkeys</h3>
-        <p className="cl-muted">
-          {account
-            ? `${keys.length} passkey${keys.length === 1 ? '' : 's'}${keys.some(k => k.synced) ? ', shared across your devices by your phone or computer' : ''}. Last used ${lastUsed(keys)}.`
-            : 'Your passkeys sign you in on each device.'}
-        </p>
-        {isDesktop() ? (
-          <p className="cl-muted">Passkeys are added on {SITE}; this app signs in through your browser.</p>
+        {account?.passkeys.length ? (
+          <Passkeys keys={account.passkeys} onRemoved={id => setAccount({ ...account, passkeys: account.passkeys.filter(k => k.id !== id) })} />
         ) : (
+          <p className="cl-muted">{account ? 'No passkeys. Add one, so signing in doesn’t need an email or your recovery code.' : 'Your passkeys sign you in on each device.'}</p>
+        )}
+        {web && (
           <button className="cl-btn" onClick={() => void cloudActions.addPasskey()} disabled={busy}>
             <Icon name="key" size={16} />
             Add a passkey on this device
@@ -889,7 +1038,7 @@ function AccountSheet() {
                 <br />
                 {emailOn ? 'If you lose your passkeys, we can email you a code to sign in.' : 'Email codes can’t be sent here for now.'}
               </p>
-              {removing ? (
+              {!web ? null : removing ? (
                 <div className="cl-inline" role="group" aria-label="Remove this email?">
                   <span>Remove this email? You’ll sign in with a passkey or your recovery code.</span>
                   <button className="cl-btn" onClick={() => setRemoving(false)} disabled={busy}>
@@ -909,7 +1058,7 @@ function AccountSheet() {
               ) : (
                 <div className="cl-inline">
                   {emailOn && (
-                    <button className="cl-btn" onClick={() => cloudActions.open('email-add')} disabled={busy}>
+                    <button className="cl-btn" onClick={() => void cloudActions.openGuarded('email-add')} disabled={busy}>
                       Change…
                     </button>
                   )}
@@ -921,11 +1070,13 @@ function AccountSheet() {
             </>
           ) : (
             <>
-              <p className="cl-muted">Add an email so you can get back in if you lose this device. It’s used only to send you sign-in codes.</p>
-              <button className="cl-btn" onClick={() => cloudActions.open('email-add')} disabled={busy}>
-                <Icon name="mail" size={16} />
-                Add an email…
-              </button>
+              <p className="cl-muted">Add an email so you can get back in if you lose this device. It’s used only to send you codes, and to tell you if it’s changed or removed.</p>
+              {web && (
+                <button className="cl-btn" onClick={() => void cloudActions.openGuarded('email-add')} disabled={busy}>
+                  <Icon name="mail" size={16} />
+                  Add an email…
+                </button>
+              )}
             </>
           )}
         </section>
@@ -937,8 +1088,28 @@ function AccountSheet() {
           {account?.recoveryCodeCreated ? `Made ${edited(account.recoveryCodeCreated)}. ` : ''}
           Lost it? Make a new one; the old one stops working.
         </p>
-        <button className="cl-btn" onClick={() => void cloudActions.newRecoveryCode()} disabled={busy}>
-          Make a new recovery code
+        {web && (
+          <button className="cl-btn" onClick={() => void cloudActions.newRecoveryCode()} disabled={busy}>
+            Make a new recovery code
+          </button>
+        )}
+      </section>
+
+      {!web && (
+        <section className="cl-section">
+          <h3>Changing these</h3>
+          <p className="cl-muted">To keep your account safe, your passkeys, email and recovery code are changed on the website, and so is deleting your account. Sign in there, then open Cloud saves.</p>
+          <button className="cl-btn" onClick={() => void openUrl(CLOUD_ORIGIN).catch(() => undefined)}>
+            Open {SITE}
+          </button>
+        </section>
+      )}
+
+      <section className="cl-section">
+        <h3>Other devices</h3>
+        <p className="cl-muted">Signs out every other browser and desktop app. Projects already saved on them stay there. Lost one? Remove its passkey too.</p>
+        <button className="cl-btn" onClick={() => void cloudActions.signOutOthers()} disabled={busy}>
+          Sign out everywhere else
         </button>
       </section>
 
@@ -950,13 +1121,15 @@ function AccountSheet() {
         </button>
       </div>
 
-      <section className="cl-section">
-        <h3>Delete account</h3>
-        <p className="cl-muted">Deletes your account and everything saved in the cloud for it, 30 days after you ask.</p>
-        <button className="cl-btn danger" onClick={() => cloudActions.open('delete')} disabled={busy}>
-          Delete my account…
-        </button>
-      </section>
+      {web && (
+        <section className="cl-section">
+          <h3>Delete account</h3>
+          <p className="cl-muted">Deletes your account and everything saved in the cloud for it, 30 days after you ask.</p>
+          <button className="cl-btn danger" onClick={() => void cloudActions.openGuarded('delete')} disabled={busy}>
+            Delete my account…
+          </button>
+        </section>
+      )}
     </Sheet>
   )
 }
@@ -1012,9 +1185,4 @@ function DeletingSheet() {
       </div>
     </Sheet>
   )
-}
-
-function lastUsed(keys: Account['passkeys']): string {
-  const t = Math.max(0, ...keys.map(k => k.lastUsed ?? k.created))
-  return t ? edited(t) : 'never'
 }

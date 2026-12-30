@@ -4,6 +4,9 @@
 //   sign in      a passkey this site knows (discoverable, so no name to type) → session
 //   recover      the recovery code → a new passkey on this device → session and a new code
 //   add passkey  signed in → another passkey (a second device)
+//   check again  signed in → one of the account's own passkeys → the steps that change who can get
+//                in go ahead for ten minutes (./fresh.ts)
+//   sign out     this browser; or everywhere else, with the old passkeys too after a recovery
 //   email code   the backup: a 6-digit code to an address added from the account (./emailAuth.ts)
 //
 // Challenges are single use and last five minutes. Every endpoint here is rate limited.
@@ -16,10 +19,12 @@ import {
   type AuthenticationResponseJSON,
   type RegistrationResponseJSON,
 } from '@simplewebauthn/server'
+import { emailOn } from './email'
 import type { Env } from './env'
+import { browserOnly, markFresh, requireFresh } from './fresh'
 import { b64url, fromB64url, HttpError, json, randomBytes, randomId, readJson, sameSecret, sha256Hex } from './http'
 import { checkHuman } from './turnstile'
-import { clearedCookie, clientIp, endSession, LIVE_ACCOUNT, rateLimit, requireUser, sessionCookie, sessionInsert, type User } from './session'
+import { clearedCookie, clientIp, endSession, LIVE_ACCOUNT, rateLimit, requireUser, sessionCookie, sessionHash, sessionInsert, type User } from './session'
 
 const RP_NAME = 'Contour & Gable'
 const CHALLENGE_MS = 5 * 60 * 1000
@@ -272,11 +277,17 @@ export async function loginOptions(env: Env, req: Request, now: number): Promise
   return json({ challengeId, options })
 }
 
-export async function loginVerify(env: Env, req: Request, now: number): Promise<Response> {
-  await limitAuth(env, req, now)
-  const body = await readJson<{ challengeId?: unknown; response?: AuthenticationResponseJSON }>(req)
-  const ch = await takeChallenge(env, body.challengeId, 'login', now)
-  const response = body.response
+interface KnownPasskey {
+  id: string
+  user_id: string
+  name: string
+  delete_after: number | null
+  /** The count the passkey gave this time, to keep. */
+  newCounter: number
+}
+
+/** Whose passkey answered `challenge`: one this site knows, its signature checked. */
+async function checkAssertion(env: Env, req: Request, response: AuthenticationResponseJSON | undefined, challenge: string, now: number): Promise<KnownPasskey> {
   if (!response || typeof response.id !== 'string' || response.id.length > 1024) throw notVerified()
   const cred = await env.DB.prepare(
     'SELECT c.id AS id, c.user_id AS user_id, c.public_key AS public_key, c.counter AS counter, c.transports AS transports, u.name AS name, u.delete_after AS delete_after FROM credentials c JOIN users u ON u.id = c.user_id WHERE c.id = ?',
@@ -292,7 +303,7 @@ export async function loginVerify(env: Env, req: Request, now: number): Promise<
   try {
     result = await verifyAuthenticationResponse({
       response,
-      expectedChallenge: ch.challenge,
+      expectedChallenge: challenge,
       expectedOrigin: origin,
       expectedRPID: rpID,
       credential: { id: cred.id, publicKey: fromB64url(cred.public_key), counter: cred.counter, transports: cred.transports ? JSON.parse(cred.transports) : undefined },
@@ -302,12 +313,48 @@ export async function loginVerify(env: Env, req: Request, now: number): Promise<
     throw notVerified(e)
   }
   if (!result.verified) throw notVerified()
+  return { id: cred.id, user_id: cred.user_id, name: cred.name, delete_after: cred.delete_after, newCounter: result.authenticationInfo.newCounter }
+}
+
+const passkeyUsed = (env: Env, cred: KnownPasskey, now: number) => env.DB.prepare('UPDATE credentials SET counter = ?, last_used = ? WHERE id = ?').bind(cred.newCounter, now, cred.id)
+
+export async function loginVerify(env: Env, req: Request, now: number): Promise<Response> {
+  await limitAuth(env, req, now)
+  const body = await readJson<{ challengeId?: unknown; response?: AuthenticationResponseJSON }>(req)
+  const ch = await takeChallenge(env, body.challengeId, 'login', now)
+  const cred = await checkAssertion(env, req, body.response, ch.challenge, now)
   const session = await sessionInsert(env, cred.user_id, now)
-  await env.DB.batch([
-    env.DB.prepare('UPDATE credentials SET counter = ?, last_used = ? WHERE id = ?').bind(result.authenticationInfo.newCounter, now, cred.id),
-    session.stmt,
-  ])
+  await env.DB.batch([passkeyUsed(env, cred, now), session.stmt])
   return signedIn({ id: cred.user_id, name: cred.name, deleteAfter: cred.delete_after }, session.token)
+}
+
+// ---------------------------------------------------------------------------
+// Signed in already: check again that it's the owner, with one of the account's own passkeys (./fresh.ts).
+
+export async function freshOptions(env: Env, req: Request, now: number): Promise<Response> {
+  await limitAuth(env, req, now)
+  const user = await requireUser(env, req, now)
+  browserOnly(req)
+  const keys = await userCredentials(env, user.id)
+  if (!keys.length) throw new HttpError(400, 'no-passkeys', 'This account has no passkeys. Use a code by email, or sign out and use your recovery code.')
+  const options = await generateAuthenticationOptions({ rpID: relyingParty(env, req).rpID, userVerification: 'required', allowCredentials: keys as { id: string }[] })
+  const challengeId = await saveChallenge(env, 'fresh', options.challenge, now, user.id)
+  return json({ challengeId, options })
+}
+
+export async function freshVerify(env: Env, req: Request, now: number): Promise<Response> {
+  await limitAuth(env, req, now)
+  const user = await requireUser(env, req, now)
+  browserOnly(req)
+  const body = await readJson<{ challengeId?: unknown; response?: AuthenticationResponseJSON }>(req)
+  const ch = await takeChallenge(env, body.challengeId, 'fresh', now)
+  if (ch.user_id !== user.id) throw notVerified()
+  const cred = await checkAssertion(env, req, body.response, ch.challenge, now)
+  // Someone else's passkey is a good one, but says nothing about whose account this is.
+  if (cred.user_id !== user.id) throw new HttpError(400, 'passkey', 'That passkey is for another account. Use one of this account’s.')
+  await passkeyUsed(env, cred, now).run()
+  await markFresh(env, req, now)
+  return json({ ok: true })
 }
 
 // ---------------------------------------------------------------------------
@@ -352,15 +399,16 @@ export async function recoverVerify(env: Env, req: Request, now: number): Promis
   if (!results[0].meta.changes) throw new HttpError(400, 'recovery-code', 'That recovery code has already been used.')
   const user = await env.DB.prepare(`SELECT u.id AS id, u.name AS name, u.delete_after AS deleteAfter FROM users u WHERE u.id = ? AND ${LIVE_ACCOUNT}`).bind(userId, now).first<User>()
   if (!user) throw accountGone()
-  return signedIn(user, session.token, { recoveryCode: code })
+  // `passkey`: the one just made, for the question that comes next (keep it, remove the old ones: signOutOthers).
+  return signedIn(user, session.token, { recoveryCode: code, passkey: reg.credential.id })
 }
 
 // ---------------------------------------------------------------------------
-// Signed in: add a passkey, make a new recovery code, sign out (the account itself: ./account.ts).
+// Signed in: add or remove a passkey, make a new recovery code, sign out (the account itself: ./account.ts).
 
 export async function passkeyOptions(env: Env, req: Request, now: number): Promise<Response> {
   await limitAuth(env, req, now)
-  const user = await requireUser(env, req, now)
+  const user = await requireFresh(env, req, now)
   const options = await registrationOptions(env, req, user, await userCredentials(env, user.id))
   const challengeId = await saveChallenge(env, 'add', options.challenge, now, user.id)
   return json({ challengeId, options })
@@ -368,7 +416,8 @@ export async function passkeyOptions(env: Env, req: Request, now: number): Promi
 
 export async function passkeyVerify(env: Env, req: Request, now: number): Promise<Response> {
   await limitAuth(env, req, now)
-  const user = await requireUser(env, req, now)
+  // Checked when it was asked for: a slow passkey prompt isn't refused at the end.
+  const user = await requireFresh(env, req, now, CHALLENGE_MS)
   const body = await readJson<{ challengeId?: unknown; response?: unknown }>(req)
   const ch = await takeChallenge(env, body.challengeId, 'add', now)
   if (ch.user_id !== user.id) throw notVerified()
@@ -377,9 +426,35 @@ export async function passkeyVerify(env: Env, req: Request, now: number): Promis
   return json({ ok: true })
 }
 
+/**
+ * Remove one of the account's passkeys. Not the last, unless there's another way back in: a
+ * recovery code, or an email (where codes can be sent). Checked as it's deleted, so two removals
+ * at the same moment can't take the last two.
+ */
+export async function passkeyRemove(env: Env, req: Request, now: number): Promise<Response> {
+  await limitAuth(env, req, now)
+  const user = await requireFresh(env, req, now)
+  const { id } = await readJson<{ id?: unknown }>(req)
+  if (typeof id !== 'string' || !id || id.length > 1024) throw new HttpError(400, 'bad-request', 'The request was not readable.')
+  const res = await env.DB.prepare(
+    `DELETE FROM credentials WHERE id = ? AND user_id = ? AND (
+      EXISTS (SELECT 1 FROM credentials o WHERE o.user_id = ? AND o.id <> ?)
+      OR EXISTS (SELECT 1 FROM recovery_codes WHERE user_id = ?)
+      OR (? = 1 AND EXISTS (SELECT 1 FROM users WHERE id = ? AND email IS NOT NULL)))`,
+  )
+    .bind(id, user.id, user.id, id, user.id, emailOn(env) ? 1 : 0, user.id)
+    .run()
+  if (!res.meta.changes) {
+    const there = await env.DB.prepare('SELECT 1 AS x FROM credentials WHERE id = ? AND user_id = ?').bind(id, user.id).first()
+    if (!there) throw new HttpError(404, 'not-found', 'That passkey isn’t one of this account’s now.')
+    throw new HttpError(400, 'last-passkey', 'This is your only way in, so it can’t be removed. Make a recovery code or add an email first.')
+  }
+  return json({ ok: true })
+}
+
 export async function newCode(env: Env, req: Request, now: number): Promise<Response> {
   await limitAuth(env, req, now)
-  const user = await requireUser(env, req, now)
+  const user = await requireFresh(env, req, now)
   const code = newRecoveryCode()
   await env.DB.prepare('INSERT INTO recovery_codes (user_id, hash, created) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET hash = excluded.hash, created = excluded.created')
     .bind(user.id, await codeHash(code), now)
@@ -390,4 +465,25 @@ export async function newCode(env: Env, req: Request, now: number): Promise<Resp
 export async function logout(env: Env, req: Request): Promise<Response> {
   await endSession(env, req)
   return json({ ok: true }, 200, { 'set-cookie': clearedCookie() })
+}
+
+/**
+ * Sign out every other browser and desktop app, and any desktop app let in but not signed in yet;
+ * this one stays. With `keepPasskey` (the one just made with the recovery code), the account's
+ * other passkeys go too, which needs a fresh sign-in as removing one does.
+ */
+export async function signOutOthers(env: Env, req: Request, now: number): Promise<Response> {
+  await limitAuth(env, req, now)
+  const { keepPasskey } = await readJson<{ keepPasskey?: unknown }>(req)
+  const user = keepPasskey === undefined ? await requireUser(env, req, now) : await requireFresh(env, req, now)
+  if (keepPasskey !== undefined) {
+    const mine = typeof keepPasskey === 'string' && (await env.DB.prepare('SELECT 1 AS x FROM credentials WHERE id = ? AND user_id = ?').bind(keepPasskey, user.id).first())
+    if (!mine) throw new HttpError(400, 'bad-request', 'The passkey to keep isn’t one of this account’s.')
+  }
+  const [, ended, removed] = await env.DB.batch([
+    env.DB.prepare('DELETE FROM app_links WHERE user_id = ?').bind(user.id),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?').bind(user.id, await sessionHash(req)),
+    ...(keepPasskey !== undefined ? [env.DB.prepare('DELETE FROM credentials WHERE user_id = ? AND id <> ? AND EXISTS (SELECT 1 FROM credentials k WHERE k.id = ? AND k.user_id = ?)').bind(user.id, keepPasskey, keepPasskey, user.id)] : []),
+  ])
+  return json({ ok: true, signedOut: ended.meta.changes, passkeysRemoved: removed?.meta.changes ?? 0 })
 }

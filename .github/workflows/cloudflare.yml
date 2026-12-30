@@ -5,7 +5,9 @@ name: Deploy to Cloudflare
 #
 # Runs on pushes to main and by hand, never on pull requests, and only in this repository.
 # Needs the CLOUDFLARE_API_TOKEN secret; CLOUDFLARE_ACCOUNT_ID is optional when the token can
-# see only one account. SIGNUP_INVITE_CODE (optional) lets anyone with that code make an account.
+# see only one account. SIGNUP_INVITE_CODE (optional): only people with that code can make an account;
+# each deploy gives it to the Worker again, so to open accounts to everyone delete it here first, then
+# delete INVITE_CODE in Cloudflare (README › Opening accounts to everyone).
 # RESEND_API_KEY (optional) turns on emailed sign-in codes, the backup to passkeys.
 # The Turnstile site key (public; built in below, a TURNSTILE_SITE_KEY repo variable overrides it) goes
 # into the app and the Worker; with the Worker's TURNSTILE_SECRET (set in Cloudflare, see README ›
@@ -82,14 +84,13 @@ jobs:
           worker/node_modules/.bin/wrangler "${args[@]}"
           rm -f "$RUNNER_TEMP/secrets.json"
 
-      # The address isn't written here: this log is public, and the first person to open the app
-      # can make its one account. It's in the Cloudflare dashboard.
+      # On the address attached to the Worker in Cloudflare (it has no workers.dev one: wrangler.toml).
       - name: Say where it is
         run: |
           {
             echo "### Contour & Gable is live"
             echo
-            echo "Its address is in Cloudflare: **Workers & Pages › block-and-house-planner**, the *.workers.dev link. It is kept out of this public log."
+            echo "Its address is in Cloudflare: **Workers & Pages › block-and-house-planner › Settings › Domains & Routes**."
             echo
             echo "First time there: choose **Sign in to save to the cloud**, then **Create an account**. Your device makes a passkey; keep the recovery code it shows you."
           } >> "$GITHUB_STEP_SUMMARY"

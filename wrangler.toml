@@ -6,7 +6,12 @@
 name = "block-and-house-planner"
 main = "worker/src/index.ts"
 compatibility_date = "2026-10-01"
-workers_dev = true
+# Only at contourandgable.com: a passkey belongs to the address it was made at, so a second address
+# makes accounts that can't sign in at the first. The domain is attached to this Worker in Cloudflare
+# (Workers & Pages > block-and-house-planner > Settings > Domains & Routes), not listed here: a deploy
+# leaves the domains it isn't told about alone, and one it is told about replaces the whole list
+# (a www address too) and needs more of the deploy token.
+workers_dev = false
 preview_urls = false
 
 [assets]
@@ -16,9 +21,11 @@ binding = "ASSETS"
 run_worker_first = ["/api/*"]
 
 [vars]
-# Who may create an account: "first" lets only the first person in (then it closes),
-# "invite" needs INVITE_CODE (a secret: one code, or a list, see worker/src/env.ts), "open" lets anyone in, "closed" nobody.
-SIGNUP = "first"
+# Who may create an account: "open" lets anyone in, "invite" needs INVITE_CODE (a secret: one code,
+# or a list, see worker/src/env.ts), "first" lets only the first person in (then it closes), "closed" nobody.
+# While the INVITE_CODE secret is there, "open" still asks for an invite: deleting it opens the
+# doors (README › Opening accounts to everyone).
+SIGNUP = "open"
 # The most one person may keep in the cloud, in MB: 20 people fill the free plan's 1 GB of KV.
 QUOTA_MB = "50"
 
