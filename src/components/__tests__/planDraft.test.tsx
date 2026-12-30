@@ -289,3 +289,58 @@ describe('Undo while an outline or a first corner is down (journey-03)', () => {
     expect(undoTarget('undo').kind).not.toBe('corner')
   })
 })
+
+describe('a double-click that finishes what is drawn (draw-09, draw-15)', () => {
+  fakePages()
+  beforeAll(() => loadParts())
+  afterEach(() => vi.useRealTimers())
+  beforeEach(() => {
+    canvasPage()
+    usePlan.getState().load(house())
+    usePlan.getState().select(null)
+  })
+
+  it('says nothing about a wall being there already', async () => {
+    const { click } = await mount()
+    const had = walls().length
+    tool('wall')
+    click(...A)
+    click(...B)
+    click(...C)
+    click(...C)
+    expect(walls().length).toBe(had + 2)
+    expect(usePlan.getState().notice).toBeNull()
+  })
+
+  it('never puts an outline’s last corner down twice', async () => {
+    const { click } = await mount()
+    const had = usePlan.getState().plan!.areas.length
+    tool('area')
+    for (const p of [A, B, C, D, D, A]) click(...p)
+    const areas = usePlan.getState().plan!.areas
+    expect(areas.length).toBe(had + 1)
+    expect(areas.at(-1)!.pts.length).toBe(4)
+  })
+})
+
+describe('the first corner put down (journey-27)', () => {
+  fakePages()
+  beforeAll(() => loadParts())
+  afterEach(() => vi.useRealTimers())
+  beforeEach(() => {
+    canvasPage()
+    usePlan.getState().load(house())
+    usePlan.getState().select(null)
+  })
+
+  it('has a dot on it until the line leaves it', async () => {
+    const { page, click } = await mount()
+    const dots = () => page.box.all().filter(n => n.nodeName === 'circle' && n.attributes.class === 'stair-start').length
+    tool('wall')
+    expect(dots()).toBe(0)
+    click(...A)
+    expect(dots()).toBe(1)
+    click(...B)
+    expect(dots()).toBe(0)
+  })
+})

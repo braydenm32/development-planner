@@ -325,7 +325,17 @@ export function useLandscapeLayer(a: LandArgs) {
   const under: ReactNode = facts.length ? <g className="land-layer">{facts.filter(f => f.kind === 'bed' || f.kind === 'path').map(mark)}</g> : null
 
   const preview = (() => {
-    if (!active || !cursor) return null
+    if (!active) return null
+    // A finger has no pointer for the line to follow: the points tapped show on their own (journey-27).
+    if (!cursor)
+      return draft.pts.length ? (
+        <g className="land-draft">
+          {draft.pts.length > 1 && <path className="land-draft-line" d={path(draft.pts)} />}
+          {draft.pts.map((p, i) => (
+            <circle key={i} className="land-start" cx={S(p)[0]} cy={S(p)[1]} r={i === 0 ? 4 : 2.5} />
+          ))}
+        </g>
+      ) : null
     const last = draft.pts[draft.pts.length - 1]
     const c = cursor.p
     if (!last) return <circle className="land-start" cx={S(c)[0]} cy={S(c)[1]} r={3} />
@@ -378,6 +388,8 @@ export function useLandscapeLayer(a: LandArgs) {
     live,
     hint: active ? HINTS[tool as LandTool] : null,
     drawing: draft.pts.length > 0,
+    /** How many points are down. */
+    points: draft.pts.length,
     /** Take the last point off, as Undo does part way through. */
     back: () => setDraft({ key, pts: draft.pts.slice(0, -1), typed: '' }),
     facts,
