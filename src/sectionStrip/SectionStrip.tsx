@@ -7,7 +7,7 @@
 // The drawing is the same one Design › Sections makes (sections/section.ts, painted by
 // sections/paint.ts); this file lays it out on the strip and handles the drags.
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
@@ -263,17 +263,20 @@ export function SectionStrip(props: SectionStripProps) {
     e.currentTarget.releasePointerCapture?.(e.pointerId)
   }
 
-  // Esc puts a drag back where it started.
+  // Esc puts a drag back where it started. One listener for the length of the drag, which reads
+  // the drag as it is now (lag-12: it was taken off and put back after every pointer move).
+  const putBack = useEffectEvent(() => finish(true))
+  const isDragging = dragging !== null
   useEffect(() => {
-    if (!dragging) return
+    if (!isDragging) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.stopPropagation()
-      finish(true)
+      putBack()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  })
+  }, [isDragging])
 
   // A level button's keys, said to a screen reader, and the floor it moved to (AP-13).
   const keysId = useId()
