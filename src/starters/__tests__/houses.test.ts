@@ -183,7 +183,7 @@ describe('the starters', () => {
   })
 
   it('refuse a door that isn’t on a wall', () => {
-    const bad: StarterSpec = { id: 'bad', name: 'Bad', blurb: '', levels: [{ name: 'G', floor: 'slab', outline: rect(4, 4), inside: [], rooms: [], openings: [door(2, 2)] }] }
+    const bad: StarterSpec = { id: 'bad', name: 'Bad', noun: 'bad house', blurb: '', levels: [{ name: 'G', floor: 'slab', outline: rect(4, 4), inside: [], rooms: [], openings: [door(2, 2)] }] }
     expect(() => buildStarter(bad)).toThrow(/no wall/)
   })
 })

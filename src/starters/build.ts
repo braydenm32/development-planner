@@ -83,6 +83,8 @@ export interface StairSpec {
 export interface StarterSpec {
   id: string
   name: string
+  /** What it is inside a sentence, where its name wouldn't read: "split-level house". */
+  noun: string
   /** One line on who it suits. */
   blurb: string
   levels: LevelSpec[]

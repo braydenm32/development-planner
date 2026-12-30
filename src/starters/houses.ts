@@ -14,6 +14,7 @@ import type { Plan } from '../plan/model'
 const compact: StarterSpec = {
   id: 'compact-2',
   name: 'Compact two-bedroom',
+  noun: 'compact two-bedroom house',
   blurb: 'A small single storey: two bedrooms off a short hall, open living at the back.',
   levels: [
     {
@@ -59,6 +60,7 @@ const compact: StarterSpec = {
 const family3: StarterSpec = {
   id: 'family-3',
   name: 'Three-bedroom family home',
+  noun: 'three-bedroom family home',
   blurb: 'Single storey with a single garage, a main bedroom with ensuite at the front and living across the back.',
   levels: [
     {
@@ -119,6 +121,7 @@ const family3: StarterSpec = {
 const family4: StarterSpec = {
   id: 'family-4',
   name: 'Four-bedroom with double garage',
+  noun: 'four-bedroom house with a double garage',
   blurb: 'Single storey: the main suite at the front, three bedrooms down one side and open living at the back.',
   levels: [
     {
@@ -186,6 +189,7 @@ const UPSTAIRS = 3
 const twoStorey: StarterSpec = {
   id: 'two-storey-4',
   name: 'Four-bedroom two-storey',
+  noun: 'four-bedroom two-storey house',
   blurb: 'Living, study and a double garage downstairs; four bedrooms and a rumpus room upstairs.',
   levels: [
     {
@@ -284,6 +288,7 @@ const twoStorey: StarterSpec = {
 const narrow: StarterSpec = {
   id: 'narrow-3',
   name: 'Narrow-block home',
+  noun: 'narrow-block home',
   blurb: 'About 7.5 m wide for a block of 10 m or so: a single garage, three bedrooms down a long hall, living at the back.',
   levels: [
     {
@@ -349,6 +354,7 @@ const SPLIT_GOING = 0.27
 const split: StarterSpec = {
   id: 'split-3',
   name: 'Split-level for a sloping block',
+  noun: 'split-level house',
   blurb: 'Garage and living in front, three bedrooms a half flight up at the back, or down if your block falls away from the street.',
   levels: [
     {
@@ -441,6 +447,7 @@ const DOWN_HALL = 2.7
 const splitDown: StarterSpec = {
   id: 'split-3-down',
   name: 'Split-level for a sloping block',
+  noun: 'split-level house',
   blurb: split.blurb,
   levels: [
     {
@@ -484,6 +491,7 @@ const splitDown: StarterSpec = {
 const studio: StarterSpec = {
   id: 'studio-1',
   name: 'Studio or granny flat',
+  noun: 'studio or granny flat',
   blurb: 'One bedroom in under 60 m², the most a secondary dwelling can usually be in NSW.',
   levels: [
     {
@@ -514,6 +522,8 @@ export const DOWNSLOPE_SPECS: Record<string, StarterSpec> = { [split.id]: splitD
 export interface Starter {
   id: string
   name: string
+  /** What it is inside a sentence: \"Put this split-level house on your block?\". */
+  noun: string
   blurb: string
   /** The house as an ordinary plan, at the origin (see buildStarter). */
   plan: Plan
@@ -527,7 +537,7 @@ let built: Starter[] | null = null
 export function starters(): Starter[] {
   built ??= STARTER_SPECS.map(s => {
     const down = DOWNSLOPE_SPECS[s.id]
-    return { id: s.id, name: s.name, blurb: s.blurb, plan: buildStarter(s), ...(down ? { downslope: buildStarter(down) } : {}) }
+    return { id: s.id, name: s.name, noun: s.noun, blurb: s.blurb, plan: buildStarter(s), ...(down ? { downslope: buildStarter(down) } : {}) }
   })
   return built
 }
