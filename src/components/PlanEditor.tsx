@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { PlanWords } from '../a11y/PlanWords'
 import { KEY_PAN, PLAN_CANVAS } from '../a11y/planCanvas'
@@ -36,16 +36,15 @@ import { groundOf } from '../landscape/calc'
 import { useLandscapeLayer } from '../landscape/useLandscapeLayer'
 import { pathLength, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { madeContoursText } from '../lib/madeContours'
-import { planTurn, upBearing } from '../lib/orientation'
+import { upBearing } from '../lib/orientation'
 import { useMeasureNotes } from '../measure/useMeasure'
 import { editsPlan, endTyping, modKey, shortcutAllowed, singleKeysOn } from '../nav/keys'
 import { tabRoute } from '../nav/route'
 import { navigate, useRouter } from '../nav/router'
 import { EmptyPlanCard } from '../phone/EmptyPlanCard'
 import { KeyChip, PhoneLevelChip } from '../phone/PlanChips'
-import { clampToBounds, clearOfSheet, DOUBLE_TAP_ZOOM, isDoubleTap, panBy, PHONE_FIT, pinchView, TAP_SLOP, TOUCH_PICK_PX, zoomAbout, zoomStep, type Pt } from '../phone/gestures'
+import { clampToBounds, isDoubleTap, panBy, pinchView, TAP_SLOP, TOUCH_PICK_PX, type Pt } from '../phone/gestures'
 import { HOLD_MS } from '../phone/holdDrag'
-import { selectionScreenY } from '../phone/selectionPeek'
 import { useTapMeasure } from '../phone/tapMeasure'
 import { forTouch } from '../phone/words'
 import { newAreaFields } from '../plan/areaLevel'
@@ -71,9 +70,7 @@ import {
 } from '../plan/furniture'
 import { garageDoorSymbol } from '../plan/garageDoor'
 import { buildingOutline, closestOnSegment, planarFaces, roomShape } from '../plan/geometry'
-import { coolGlide, GLIDE_REST_MS, GLIDE_WARM_MS, glideSpent, glideTransform, placeGlide, warmGlide } from '../plan/glide'
 import { cornerOffsets, floorVsGround, groundAtPlan, isNear, NEAR_FADE, NEAR_HOUSE, nearRings, nearShapes, type NearShapes } from '../plan/groundOverlay'
-import { allInView, keepOnPage, type CanvasBox } from '../plan/holdStill'
 import { stepLevel } from '../plan/levelMenu'
 import {
   areaKind,
@@ -107,7 +104,6 @@ import {
   addRoom,
   addStair,
   drawWall,
-  houseBounds,
   moveJoint,
   moveWall,
   newStair,
@@ -119,9 +115,7 @@ import {
   wallStyleAt,
 } from '../plan/ops'
 import { boundaryClearances, centreWithBlockStill, draggedPlacement, ringsCentre, snapToBoundary, snapTurn, TURN_STEP } from '../plan/placement'
-import { FOCUS_WAIT_MS, usePlanFocus } from '../plan/planFocus'
 import { extendRun, keepAskedHeights, newRetainingWall, placeRetainingWall, waitingForSide } from '../plan/retainingSession'
-import { revealShift, selectionPoints } from '../plan/reveal'
 import { hasLowSide, hasRoofMarkers, roofSide, toggleGable } from '../plan/roof'
 import { madeByRoofTool, reshapedByHand, roofTheHouse } from '../plan/roofHouse'
 import { roofAtPoint } from '../plan/roofPick'
@@ -131,7 +125,7 @@ import { snap, typedLengthEnd, type Guides } from '../plan/snap'
 import { stairContains, stairLayout, stairMeetsNoFloor, stairPlanTag } from '../plan/stairs'
 import { isOpeningTool, usePlan, type Selection, type Tool } from '../plan/store'
 import { sayIfPlacedTwice } from '../plan/twiceActions'
-import { isPlace, loadPlanView, savePlanView, usePlanZoom, wheelZoom, zoomPlan } from '../plan/viewMemory'
+import { zoomPlan } from '../plan/viewMemory'
 import { bodySide, faceRunStep, faceWord, FLIP_KEY, flipWallSide, startSide, type FaceRun, type Side } from '../plan/wallFace'
 import { nextInStack, pickFromStack, stackNotice, wallStackAt } from '../plan/wallStack'
 import { PlanCanvas } from '../plancanvas/PlanLayer'
@@ -140,11 +134,12 @@ import { SnapMarker } from '../planedit/SnapMarker'
 import { near, SAME_CORNER, withoutRepeats } from '../planedit/corners'
 import { ARROW_KEYS, DRIVEWAY_HINT, EARTH_SELECT_HINT, GUARDED_HINT, HINTS, PLACE_SELECT_HINT, pointFirst, ROOF_HINTS, STAIR_NEXT, VIEW_HINT } from '../planedit/hints'
 import { AREA_NAME_CHARS, cornerAverage, nameSpans } from '../planedit/names'
-import type { Drag, View } from '../planedit/types'
+import type { Drag } from '../planedit/types'
 import { useDraft } from '../planedit/useDraft'
 import { useHand } from '../planedit/useHand'
 import { usePlanScene } from '../planedit/usePlanScene'
 import { usePlanState, type PlanEditorProps } from '../planedit/usePlanState'
+import { useViewport } from '../planedit/useViewport'
 import { SnapKey } from '../pointer/PlanGrid'
 import { continuesRun, dragDraws, DRAW_SLOP, PAN_WHILE_DRAWING, pastSlop } from '../pointer/dragDraw'
 import { dragHint, isDragHint } from '../pointer/dragHint'
@@ -155,7 +150,6 @@ import { openPlanMenu } from '../pointer/planMenuStore'
 import { FREE_KEY, snapFree } from '../pointer/snapping'
 import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
 import { usePlanPointer } from '../pointer/usePlanPointer'
-import { wheelPan } from '../pointer/wheel'
 import { showToast } from '../safety/store'
 import { useSectionStrip } from '../sectionStrip/useSectionStrip'
 import { useSectionMarks } from '../sections/SectionMarks'
@@ -200,9 +194,6 @@ function toEarthworks() {
   goGround(wall ? 'retaining' : 'levelling')
 }
 
-/** How long after the last wheel notch the view counts as settled, and is remembered (ms). */
-const WHEEL_SETTLE_MS = 250
-
 export function PlanEditor(props: PlanEditorProps) {
   const { survey, terrain, onUpChange, showGround, onShowGroundChange, setbacksSwitch } = props
   // Timed for the speed readout while it's on (src/speed/readout.ts).
@@ -212,11 +203,12 @@ export function PlanEditor(props: PlanEditorProps) {
   const hand = useHand(now.draftKey)
   const draft = useDraft(now.draftKey)
   const scene = usePlanScene(now, hand.dragKind)
+  const screen = useViewport(now, hand, scene)
   const {
-    area, areaDefault, askingStreet, byFace, draftKey, earth, faceFlipped, fitTarget, fitToken, frame, furnitureDefaults, groundTabs, group, guarded, houseLocked, inDesign,
-    insets, isSel, level, movingEnd, newRetaining, noFloor, notice, onPlaceTab, onRetainingTab, openingDefaults, plan, readsHouse, retainingThickness, roofDefaults, roofMode,
-    selection, sketchMode, stairDefaults, streetEdge, streetHover, streetPicked, stripShows, surveyed, tabOpen, tool, touch, up, viewKey, viewOnly, wallChanged, wallFace,
-    wallHover, wallMode, wallStyle, wallZoom, worksTab,
+    area, areaDefault, askingStreet, byFace, draftKey, earth, faceFlipped, fitToken, frame, furnitureDefaults, groundTabs, group, guarded, houseLocked, inDesign, isSel, level,
+    movingEnd, newRetaining, noFloor, notice, onPlaceTab, onRetainingTab, openingDefaults, plan, readsHouse, retainingThickness, roofDefaults, roofMode, selection, sketchMode,
+    stairDefaults, streetEdge, streetHover, streetPicked, stripShows, surveyed, tabOpen, tool, touch, up, viewKey, viewOnly, wallChanged, wallFace, wallHover, wallMode,
+    wallStyle, worksTab,
   } = now
   const {
     afterPinch, box, cursor, downAt, drag, dragKind, escaped, fingerHold, fingers, floorNext, groundPin, houseKept, hoverOpening, lastDown, lastFloorPress, lastTap, pinch,
@@ -228,7 +220,12 @@ export function PlanEditor(props: PlanEditorProps) {
     grounded, guides, houseless, isLowest, levelMenu, levelRL, moveRings, panBounds, planContourLines, polys, roofShapes, roofs, roomShapes, selFurniture, selWall,
     setSketchShown, setbacks, siteLayer, sketchShown, snapWalls, spotDrawn, stairs, subfloor, underlay, wallOutlines, walls, works,
   } = scene
+  const {
+    S, W, canvasRect, fitView, glide, glideTo, k, landGlide, local, path, rc, rho, rs, setAround, setView, settle, showing, size, stopZoom, svgRef, v, view, viewNow, viewSig,
+    zoomInAt,
+  } = screen
   const { commit, preview, beginGesture, endGesture, select, toggleSelect, notify } = usePlan.getState()
+
   // Review and Share on a computer say the house is changed in Design, with the way there.
   const readHint =
     area !== null && readsHouse && !touch?.phone ? (
@@ -248,374 +245,7 @@ export function PlanEditor(props: PlanEditorProps) {
       </>
     ) : null
   // One thing at a time: the next-step tip waits while the street question is up.
-  const zoomFrame = useRef(0)
 
-  const svgRef = useRef<SVGSVGElement>(null)
-  /** The canvas's box on the page. Not the drawing's own: a pan or zoom in flight moves that (src/plan/glide.ts). */
-  const canvasRect = () => svgRef.current!.parentElement!.getBoundingClientRect()
-  const [size, setSize] = useState({ w: 800, h: 600 })
-  // Where the plan was left on this floor of this project, or a fit asked for there; nothing, and it fits as before.
-  // Something a list asked to see, just before the plan opened (src/plan/planFocus.ts), wins over where it was left.
-  const [focusOnOpen] = useState(() => {
-    const f = usePlanFocus.getState()
-    return f.n && Date.now() - f.at <= FOCUS_WAIT_MS ? f.pts : null
-  })
-  const [view, setView] = useState<View | null>(() => {
-    const r = viewKey && !focusOnOpen ? loadPlanView(viewKey) : null
-    return isPlace(r) ? { ...r, token: fitToken } : null
-  })
-  /** The view a pan or zoom has reached while the plan is still drawn at the one before (src/plan/glide.ts). */
-  const glide = useRef<View | null>(null)
-  const glideTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const warmTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  /** The view a pan or zoom last asked to be drawn at. */
-  const landing = useRef<View | null>(null)
-  const [fitAs, setFitAs] = useState<{ target: 'house' | 'block'; token: number } | null>(() => {
-    const r = viewKey && !focusOnOpen ? loadPlanView(viewKey) : null
-    return r && !isPlace(r) ? { target: r.fit, token: fitToken } : null
-  })
-  /** The view a fit came to, held as it was drawn: it isn't one the person moved to, so it isn't remembered as a place. */
-  const heldFit = useRef<View | null>(null)
-  /** Points to keep fitted (a drawing being lined up) in place of the plan, until the user moves the view. */
-  const [around, setAround] = useState<{ pts: Vec2[]; token: number } | null>(() => (focusOnOpen ? { pts: focusOnOpen, token: fitToken } : null))
-  /** When a list last asked for something to be framed. */
-  const focusedAt = useRef(0)
-  useEffect(() => {
-    if (!wallZoom) return
-    // A wall already in sight is pointed at where it is: the plan doesn't move (src/plan/holdStill.ts).
-    if (showing(wallZoom.pts)) return
-    setAround({ pts: wallZoom.pts, token: fitToken })
-    setView(null)
-    // Once for each wall asked for.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wallZoom?.token])
-  // In-progress drawing belongs to one tool on one level; switching either drops it.
-  // (The Wall tool's two ways of drawing count as two tools here.)
-
-  // The canvas changing size or place (a panel beside it opening or closing, the window resized)
-  // leaves every point of the plan under the same pixel of the page (src/plan/holdStill.ts).
-  // Until it has been measured once, the plan fits; from then on a fit is held as it was drawn.
-  const [sized, setSized] = useState(false)
-  const canvasBox = useRef<CanvasBox | null>(null)
-  useLayoutEffect(() => {
-    const stage = svgRef.current?.parentElement
-    if (!stage) return
-    const ro = new ResizeObserver(() => {
-      const r = canvasRect()
-      // The canvas, not the drawing: a pan or zoom in flight makes the drawing bigger than it.
-      const to: CanvasBox = { l: r.left, t: r.top, w: stage.clientWidth, h: stage.clientHeight }
-      const from = canvasBox.current
-      canvasBox.current = to
-      setSize({ w: to.w, h: to.h })
-      setSized(true)
-      if (!from || !to.w || !to.h || !from.w || !from.h) return
-      setView(prev => {
-        if (!prev || prev.token !== live.current.fitToken) return prev
-        const next = keepOnPage(prev, rhoRef.current, from, to)
-        if (prev === heldFit.current) heldFit.current = next
-        return next
-      })
-    })
-    ro.observe(stage)
-    return () => ro.disconnect()
-  }, [])
-
-  // The page is turned by `rho` (anticlockwise) from the house's own frame.
-  const rho = planTurn(up, plan.placement.rotation)
-  const rc = Math.cos(rho)
-  const rs = Math.sin(rho)
-  const rhoRef = useRef(rho)
-  useEffect(() => {
-    rhoRef.current = rho
-  })
-
-  /** Frame the house (or the block, when there is no house yet), the whole block, or some points (a drawing being lined up). */
-  const fitView = (target: 'house' | 'block' | Vec2[] = 'house', of: Plan = plan, under = 0): View => {
-    const b = target === 'house' ? houseBounds(of) : null
-    const pts: Vec2[] = Array.isArray(target) && target.length
-      ? target
-      : b
-      ? [
-          [b.minX, b.minY],
-          [b.maxX, b.minY],
-          [b.maxX, b.maxY],
-          [b.minX, b.maxY],
-        ]
-      : underlay.boundary
-    // Fit in the turned frame, then bring the centre back to the house frame.
-    const xs = pts.map(p => p[0] * rc - p[1] * rs)
-    const ys = pts.map(p => p[0] * rs + p[1] * rc)
-    const minX = Math.min(...xs)
-    const maxX = Math.max(...xs)
-    const minY = Math.min(...ys)
-    const maxY = Math.max(...ys)
-    // Keep clear of anything floating over the canvas's edges.
-    // (`under`: more room to leave at the foot, for the section strip about to open.)
-    const edge = insets ?? { l: 0, r: 0, t: 0, b: 0 }
-    const ins = { ...edge, b: edge.b + under }
-    const w = frame ? Math.max(size.w - ins.l - ins.r, 100) : size.w
-    const h = frame ? Math.max(size.h - ins.t - ins.b, 100) : size.h
-    // A phone's insets already keep the house clear of its buttons, so it takes more of what's left (PH-16).
-    const k = Math.min(Math.max(Math.min(w / Math.max(maxX - minX, 1), h / Math.max(maxY - minY, 1)) * (touch?.phone ? PHONE_FIT : 0.75), 5), 400)
-    const mx = (minX + maxX) / 2 - (ins.l - ins.r) / 2 / k
-    const my = (minY + maxY) / 2 + (ins.t - ins.b) / 2 / k
-    return { cx: mx * rc + my * rs, cy: -mx * rs + my * rc, k, token: fitToken }
-  }
-
-  // A fit asked for (or the plan opening) frames the drawing; once drawn at the canvas's measured
-  // size it is held, so nothing the person didn't ask for moves the plan: a card, panel or toast
-  // opening, the live section, the first walls closing, a delete, undo or redo.
-  const fitting = !view || view.token !== fitToken
-  const v: View = fitting ? fitView(around?.token === fitToken ? around.pts : fitAs?.token === fitToken ? fitAs.target : fitTarget) : view
-  const vRef = useRef(v)
-  // Kept as the plan is drawn, as the glide's refs are (below): a wheel step taken before the
-  // passive effects run must start from the view just drawn, not the one before it.
-  useLayoutEffect(() => {
-    vRef.current = v
-  })
-
-  // ---- Panning and zooming without redrawing (src/plan/glide.ts) ----
-  // While the plan is panned or zoomed, the plan as drawn is moved and scaled as a picture, which
-  // costs the same however much is on it; it is drawn afresh at the new view when the move stops
-  // (or has gone far enough to run out of picture).
-  const drawnAt = useRef({ v, rho, size })
-  /** The view now: where a pan or zoom has got to, else the one drawn. */
-  const viewNow = (): View => glide.current ?? vRef.current
-  const showGlide = () => {
-    const stage = svgRef.current?.parentElement
-    if (!stage) return
-    const to = glide.current
-    const d = drawnAt.current
-    placeGlide(stage, to && to.token === d.v.token ? glideTransform(d.v, to, d.rho, d.size) : null)
-  }
-  /** Draw the plan at the view a pan or zoom has reached. */
-  const landGlide = () => {
-    clearTimeout(glideTimer.current)
-    const to = glide.current
-    if (to) {
-      landing.current = to
-      setView(to)
-    } else showGlide()
-  }
-  /** Pan or zoom to a view: the drawn plan moves there at once, and is redrawn `rest` ms after the last move (never, until asked, without it). */
-  const glideTo = (to: View, rest?: number) => {
-    const d = drawnAt.current
-    clearTimeout(glideTimer.current)
-    if (to.token !== d.v.token) {
-      glide.current = null
-        setView(to)
-      return
-    }
-    glide.current = to
-    if (glideSpent(glideTransform(d.v, to, d.rho, d.size), d.size)) {
-      // Too far, or too much bigger or smaller, for the picture: draw it now and carry on from there.
-      landing.current = to
-      setView(to)
-      return
-    }
-    showGlide()
-    if (rest !== undefined) glideTimer.current = setTimeout(landGlide, rest)
-  }
-  /** For the handlers set up once (the wheel). */
-  const glideToRef = useRef(glideTo)
-  useLayoutEffect(() => {
-    const same = (a: View | null, b: View) => !!a && a.cx === b.cx && a.cy === b.cy && a.k === b.k && a.token === b.token
-    const was = drawnAt.current
-    drawnAt.current = { v, rho, size }
-    glideToRef.current = glideTo
-    const stage = svgRef.current?.parentElement
-    const g = glide.current
-    const ours = same(g, v) || same(landing.current, v)
-    if (g && same(g, v)) glide.current = null
-    else if (g && !same(was.v, v) && !ours) {
-      // The view was set some other way (a fit, a key, a button) part way through: that stands.
-      glide.current = null
-      clearTimeout(glideTimer.current)
-    }
-    if (stage && (was.size.w !== size.w || was.size.h !== size.h || was.rho !== rho || (!same(was.v, v) && !ours))) {
-      // A view that changed without a picture (the house moved, a zoom button, a fit, the canvas
-      // resized) may change again next frame: without its margin the drawing paints faster. It
-      // gets it back once the view has stayed put.
-      coolGlide(stage)
-      clearTimeout(warmTimer.current)
-      warmTimer.current = setTimeout(warmSoon, GLIDE_WARM_MS)
-    }
-    showGlide()
-  })
-  /** Put the margin on once nothing is being dragged; while something is, look again shortly. */
-  const warmSoon = () => {
-    const stage = svgRef.current?.parentElement
-    if (!stage) return
-    if (drag.current || pinch.current) warmTimer.current = setTimeout(warmSoon, GLIDE_WARM_MS)
-    else warmGlide(stage)
-  }
-  useEffect(() => {
-    warmTimer.current = setTimeout(warmSoon, GLIDE_WARM_MS)
-    return () => clearTimeout(warmTimer.current)
-    // Once, as the plan opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  useEffect(() => () => clearTimeout(glideTimer.current), [])
-  useLayoutEffect(() => {
-    if (!fitting || !sized) return
-    heldFit.current = v
-    setView(v)
-  }, [fitting, sized, v])
-
-  // ---- Remembering the view (src/plan/viewMemory.ts) ----
-  // What the handlers outside React need: where to remember, and the view and screen now.
-  const live = useRef({ key: viewKey, view, fitToken, size, insets })
-  useLayoutEffect(() => {
-    live.current = { key: viewKey, view, fitToken, size, insets }
-  })
-  /** Whether these points (house frame) are in sight already, clear of what floats over the plan. */
-  const showing = (pts: Vec2[]) => !fittingNow() && allInView(vRef.current, rhoRef.current, live.current.size, live.current.insets, pts)
-  const fittingNow = () => !live.current.view || live.current.view.token !== live.current.fitToken
-  // The selection's card opens over the right of the plan. Something picked from elsewhere (a list,
-  // a key, search) that lies under it slides out by just enough to see it (src/plan/reveal.ts).
-  // Something picked on the plan itself was where the person pointed: the plan holds still, so
-  // the next click lands where they mean it to.
-  const coveredRight = insets?.r ?? 0
-  const selId = selection?.id
-  // The card's width settling just after the pick counts with it; widening later doesn't move the plan.
-  const pickedAt = useRef({ id: selId, at: -Infinity })
-  if (pickedAt.current.id !== selId) pickedAt.current = { id: selId, at: performance.now() }
-  useEffect(() => {
-    if (!frame || !selId) return
-    const now = performance.now()
-    if (drag.current || now - pressedAt.current < 1500 || now - pickedAt.current.at > 1000) return
-    const slide = () => {
-      const st = usePlan.getState()
-      const cur = vRef.current
-      const { size: sz, insets: ins } = live.current
-      if (!st.plan || !st.selection || !ins) return
-      const xs = selectionPoints(st.plan, st.selection).map(p => ((p[0] - cur.cx) * rc - (p[1] - cur.cy) * rs) * cur.k + sz.w / 2)
-      const d = revealShift(xs, sz.w, ins) / cur.k
-      if (d > 0) setView({ ...cur, cx: cur.cx + d * rc, cy: cur.cy - d * rs, token: live.current.fitToken })
-    }
-    slide()
-    // Only as the selection or the card's width changes: panning afterwards is the person's own.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selId, coveredRight])
-
-  /** Remember the view, when it's one the person moved to (not a fit, which remembers itself). */
-  const saveView = () => {
-    const m = live.current
-    if (m.key && m.view && m.view.token === m.fitToken && m.view !== heldFit.current) savePlanView(m.key, { cx: m.view.cx, cy: m.view.cy, k: m.view.k })
-  }
-  // A gesture or the wheel has ended: remember the view once it has drawn, so it's the latest.
-  const [settled, setSettled] = useState(0)
-  const settle = () => setSettled(n => n + 1)
-  useEffect(() => {
-    if (settled) saveView()
-  }, [settled])
-  // The house moved without a drag (a typed distance, Centre on block, an undo) while the view is
-  // one the person set: the block stays where it is on screen and the house moves, as in a drag.
-  const sat = useRef({ at: plan.placement, view, key: viewKey, survey })
-  useLayoutEffect(() => {
-    const was = sat.current
-    sat.current = { at: plan.placement, view, key: viewKey, survey }
-    const to = plan.placement
-    if (was.view !== view || was.key !== viewKey || was.survey !== survey || !view || view.token !== fitToken) return
-    if (was.at.e === to.e && was.at.n === to.n && was.at.rotation === to.rotation) return
-    const [cx, cy] = centreWithBlockStill([view.cx, view.cy], was.at, to)
-    setView({ ...view, cx, cy })
-    settle()
-  }, [plan.placement, view, viewKey, survey, fitToken])
-  // Leaving (Back, the 3D view) or the page going away keeps it too, so a wheel that hasn't
-  // settled yet isn't lost.
-  useEffect(() => {
-    const onHide = () => {
-      if (document.visibilityState === 'hidden') saveView()
-    }
-    window.addEventListener('pagehide', saveView)
-    document.addEventListener('visibilitychange', onHide)
-    return () => {
-      window.removeEventListener('pagehide', saveView)
-      document.removeEventListener('visibilitychange', onHide)
-      saveView()
-    }
-  }, [])
-  // Another project: back to where it was left there; a project not opened before fits, as it
-  // always has. Another floor keeps the view as it is: one view serves the whole drawing.
-  const shownFor = useRef(viewKey)
-  useLayoutEffect(() => {
-    if (shownFor.current === viewKey) return
-    shownFor.current = viewKey
-    // Just framed for a list's row: that's what to see now.
-    if (!viewKey || Date.now() - focusedAt.current < 1000) return
-    const r = loadPlanView(viewKey)
-    if (isPlace(r)) {
-      setView({ ...r, token: fitToken })
-      setFitAs(null)
-    } else {
-      setView(null)
-      setFitAs(r ? { target: r.fit, token: fitToken } : null)
-    }
-  }, [viewKey, fitToken])
-  // A phone's sheet opens over the lower half of the plan, often on top of what was just tapped:
-  // the plan slides up (at the same zoom) so the thing shows in the part left clear (PH-12).
-  const sheet = touch?.phone ? (frame?.sheet ?? 0) : 0
-  const lastSheet = useRef({ sheet, sel: selection?.id })
-  useEffect(() => {
-    const was = lastSheet.current
-    lastSheet.current = { sheet, sel: selection?.id }
-    const d = lastDown.current
-    const tapped = !!d && performance.now() - d.t <= 1500
-    // The one-line peek opening into the full card: the selection itself is what must show (src/phone/SelectionPeek.tsx).
-    const opened = !tapped && !!selection && was.sel === selection.id && sheet > was.sheet
-    const y = tapped ? d!.y : opened ? selectionScreenY(plan, selection!, vRef.current, rhoRef.current, size) : null
-    if (!sheet || !selection || y === null) return
-    lastDown.current = null
-    const now = vRef.current
-    const to = clearOfSheet(y, size.h, frame?.insets.t ?? 0, sheet)
-    if (!to) return
-    // Slide the page by `to` pixels: what was at the tap ends up in the middle of the clear part.
-    const qy = to / now.k
-    setView({ ...now, cx: now.cx - qy * Math.sin(rhoRef.current), cy: now.cy - qy * Math.cos(rhoRef.current), token: fitToken })
-    // Once for each tap that a sheet then covers.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sheet, selection])
-
-  // A list's row asks for something to be framed (src/plan/planFocus.ts), often on another level:
-  // the level's own view (above) gives way to it.
-  useEffect(
-    () =>
-      usePlanFocus.subscribe(f => {
-        focusedAt.current = Date.now()
-        // Already in sight (on whichever level): the plan stays where it is.
-        if (showing(f.of)) return
-        setView(null)
-        setFitAs(null)
-        setAround({ pts: f.pts, token: live.current.fitToken })
-      }),
-    [],
-  )
-
-  // The + and − buttons, their keys and ⌘K: zoom about the middle of the part of the plan nothing covers.
-  useEffect(() => {
-    let seen = usePlanZoom.getState().n
-    return usePlanZoom.subscribe(z => {
-      if (z.n === seen) return
-      seen = z.n
-      const { size: sz, insets } = live.current
-      const ins = insets ?? { l: 0, r: 0, t: 0, b: 0 }
-      const mid: Pt = [(ins.l + sz.w - ins.r) / 2, (ins.t + sz.h - ins.b) / 2]
-      cancelAnimationFrame(zoomFrame.current)
-      setView(zoomAbout(vRef.current, rhoRef.current, sz, mid, z.factor))
-      settle()
-    })
-  }, [])
-  const S = (p: Vec2): Vec2 => {
-    const x = p[0] - v.cx
-    const y = p[1] - v.cy
-    return [(x * rc - y * rs) * v.k + size.w / 2, -(x * rs + y * rc) * v.k + size.h / 2]
-  }
-  const W = (sx: number, sy: number): Vec2 => {
-    const qx = (sx - size.w / 2) / v.k
-    const qy = -(sy - size.h / 2) / v.k
-    return [qx * rc + qy * rs + v.cx, -qx * rs + qy * rc + v.cy]
-  }
   // Site features: drawings under the plan, features on it, and their tools, which take over clicks and keys while picked.
   const site = useSitePlan({
     survey,
@@ -724,8 +354,6 @@ export function PlanEditor(props: PlanEditorProps) {
     cursor,
     snaps: dragKind ? ['joint', 'areaVertex', 'roofVertex', 'furniture', 'sketch'].includes(dragKind) : ['wall', 'retaining', 'area', 'roof', 'stair', 'furniture', 'sketch', 'path', 'steps', 'bed', 'fence'].includes(tool),
   })
-  const path = (pts: Vec2[], close = true) =>
-    pts.length ? `M${pts.map(p => S(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : ''
   const tol = 10 / v.k
   // Furniture snaps to a wall when its edge comes within a few pixels, but never from far off.
   const furnTol = Math.min(14 / v.k, 0.25)
@@ -1063,12 +691,6 @@ export function PlanEditor(props: PlanEditorProps) {
     return null
   }
 
-  /** Where a pointer is on the plan, in pixels from its top left. */
-  const local = (e: ReactPointerEvent<SVGSVGElement>): Pt => {
-    const rect = canvasRect()
-    return [e.clientX - rect.left, e.clientY - rect.top]
-  }
-
   /** Drop what a finger started (a drag, or a drag's changes) when a second finger turns it into a pinch. */
   const cancelDrag = () => {
     landGlide()
@@ -1105,24 +727,6 @@ export function PlanEditor(props: PlanEditorProps) {
     notify('Put back where it was.')
     return true
   }
-
-  const stopZoom = () => cancelAnimationFrame(zoomFrame.current)
-
-  /** A double tap: zoom in about the finger, quickly and smoothly. */
-  const zoomInAt = (s: Pt) => {
-    stopZoom()
-    const start = v
-    let t0 = -1
-    const step = (now: number) => {
-      if (t0 < 0) t0 = now
-      const t = Math.min((now - t0) / 220, 1)
-      setView(clampToBounds(zoomStep(start, rho, size, s, DOUBLE_TAP_ZOOM, t), panBounds))
-      if (t < 1) zoomFrame.current = requestAnimationFrame(step)
-      else settle()
-    }
-    zoomFrame.current = requestAnimationFrame(step)
-  }
-  useEffect(() => () => cancelAnimationFrame(zoomFrame.current), [])
 
   /** A tap that didn't move: true when it was the second of a double tap, and zoomed. */
   const doubleTapped = (e: ReactPointerEvent<SVGSVGElement>, s: Pt): boolean => {
@@ -2259,39 +1863,6 @@ export function PlanEditor(props: PlanEditorProps) {
     if (tool === 'roof') closeRoof(areaPts)
   }
 
-  // Wheel zoom about the cursor (non-passive so the page doesn't scroll), at most one 12% step
-  // an event however far the wheel says it turned; remembered once the wheel stops.
-  useEffect(() => {
-    const el = svgRef.current
-    if (!el) return
-    let timer: ReturnType<typeof setTimeout> | undefined
-    let pannedAt = -Infinity
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault()
-      // Two fingers on a trackpad move the plan; a wheel, or a pinch, zooms (src/pointer/wheel.ts).
-      const by = wheelPan(e, e.timeStamp - pannedAt)
-      if (by) {
-        pannedAt = e.timeStamp
-        glideToRef.current(panBy(glide.current ?? vRef.current, rhoRef.current, by), GLIDE_REST_MS)
-        clearTimeout(timer)
-        timer = setTimeout(settle, WHEEL_SETTLE_MS)
-        return
-      }
-      const factor = wheelZoom(e.deltaY, e.deltaMode, el.parentElement!.clientHeight)
-      if (factor === 1) return
-      const rect = canvasRect()
-      // The point under the cursor stays still.
-      glideToRef.current(zoomAbout(glide.current ?? vRef.current, rhoRef.current, { w: rect.width, h: rect.height }, [e.clientX - rect.left, e.clientY - rect.top], factor), GLIDE_REST_MS)
-      clearTimeout(timer)
-      timer = setTimeout(settle, WHEEL_SETTLE_MS)
-    }
-    el.addEventListener('wheel', onWheel, { passive: false })
-    return () => {
-      el.removeEventListener('wheel', onWheel)
-      clearTimeout(timer)
-    }
-  }, [])
-
   // Keyboard: shortcuts, typed lengths, undo/redo, delete. One listener for the life of the plan, which
   // reads what's on screen now: added afresh after every drawing of the plan, a key pressed while the
   // pointer was moving could land in the gap between the old one coming off and the new one going on.
@@ -2531,9 +2102,6 @@ export function PlanEditor(props: PlanEditorProps) {
   }, [])
 
   // ---- rendering ----
-  const k = v.k
-  /** The view as one word: what is worked out for the screen is worked out again only when it changes. */
-  const viewSig = `${v.cx} ${v.cy} ${v.k} ${rho} ${size.w} ${size.h}`
   // Labels that would pile up hide the lower of each pair; a phone zoomed out drops the small numbers (C20).
   useLabelDeclutter(svgRef, !!touch?.phone && k < PHONE_LABELS_K, gesturing)
   // Worked out when the rooms or the view change, not on every pointer move (as lag-06).
