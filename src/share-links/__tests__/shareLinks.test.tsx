@@ -111,7 +111,7 @@ describe('opening a shared project with only its token', () => {
     const shared = await loadShared(viewer(), token)
     expect(shared.sharedBy).toBe('Sam')
     expect(shared.meta.name).toBe('Hill house')
-    expect(shared.survey).toEqual(survey)
+    expect(shared.survey).toEqual({ ...survey, fileName: '' })
     expect(shared.plan).toEqual(placed())
     expect(shared.prefs).toEqual({ view: { planGround: true } })
     expect(shared.site?.data.features).toEqual([])
@@ -612,6 +612,7 @@ describe('Share › Send’s link section', () => {
   it('offers to save a project on this device only to the cloud first, and says who can see it', () => {
     const html = body('signed-in', false)
     expect(words(html)).toContain(WHO_SEES)
+    expect(WHO_SEES).toMatch(/^People with the link see the project’s name and the survey, with its coordinates\. /)
     expect(words(html)).toContain('This project is on this device only.')
     expect(buttons(html)).toEqual([...LENGTHS, 'Save to the cloud and share a link'])
     expect(buttons(body('signed-in', true))).toEqual([...LENGTHS, 'Share a view-only link'])

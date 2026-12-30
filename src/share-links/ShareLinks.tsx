@@ -20,8 +20,8 @@ import { EXTEND_DAYS, LINK_DAYS, MAX_DAYS, type ShareLink } from './api'
 import { lengthName, worksUntil } from './length'
 import { shareLinkActions, useShareLinks, type ShareLinksState } from './store'
 
-/** The one line that says what a link gives away. */
-export const WHO_SEES = 'Anyone with the link can see this project, including the block’s survey. They can’t change anything.'
+/** What a link gives away: the name is often the street address, and the survey says where the block is. */
+export const WHO_SEES = 'People with the link see the project’s name and the survey, with its coordinates. They can’t change anything.'
 
 /** Where the app has no cloud, why there's no link to make. */
 export const NO_CLOUD_LINKS = 'View-only links need the online version of Contour & Gable. The project file below works anywhere.'

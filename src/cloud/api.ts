@@ -27,6 +27,8 @@ export interface RecordRef {
   hash: string
   size: number
   parts: number
+  /** On a share link's survey: it comes without its file's name, so it's the stated size but not the bytes the hash is of (worker/src/surveyName.ts). */
+  unnamed?: boolean
 }
 
 /** A project as the server has it (a tombstone when deleted). `revision` is the server's. */
