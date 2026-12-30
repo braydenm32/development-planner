@@ -23,6 +23,16 @@ describe('nothing on a phone is out of reach', () => {
     expect(rule(guide, '.app-shell.phone .shell-main.has-peek .float-col:has(> .first-house)')).toMatch(/bottom: var\(--peek-h\)/)
   })
 
+  it('gives the guide’s last step room for all its links over a tab’s panel, on a short phone too', () => {
+    const share = Number(/max-height: (\d+)%/.exec(rule(guide, '.app-shell.phone .float-col > .first-house:has(.fh-next):has(+ .tab-panel)'))![1])
+    // The step is 277 px tall; the two share 74% of the 544 px between the bars of a 664 px phone (Safari with its own bars up).
+    expect((share / 100) * 0.74 * 544).toBeGreaterThanOrEqual(277)
+  })
+
+  it('puts the empty plan’s tip away under an open sheet, whose name it covered', () => {
+    expect(rule(phone, '.app-shell.phone .shell-main:is(.has-col, .has-inspector) .plan-hint.phone-empty')).toMatch(/visibility: hidden/)
+  })
+
   it('scrolls a tool’s card taller than its column (overlap-02)', () => {
     expect(rule(shell, '.app-shell.phone .tool-card')).toMatch(/overflow-y: auto/)
   })

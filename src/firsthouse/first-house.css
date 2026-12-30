@@ -194,9 +194,9 @@
   max-height: 55%;
 }
 
-/* The last step's links all show on the narrowest phone too. */
+/* The last step's links all show on the narrowest phone too, and on a short one (Safari with its bars: 664 px). */
 .app-shell.phone .float-col > .first-house:has(.fh-next):has(+ .tab-panel) {
-  max-height: 64%;
+  max-height: 73%;
 }
 
 .app-shell.phone .float-col > .first-house + .tab-panel {

@@ -1751,6 +1751,14 @@ body:has(.app-shell.phone .overview-sheet):has(.app-shell.phone) .sf-toast {
   }
 }
 
+/* The tip on an empty plan waits under an open sheet the same way: it is as tall as the strip of plan
+   left above it, and it hung over the panel's name. */
+@media (max-width: 500px) {
+  .app-shell.phone .shell-main:is(.has-col, .has-inspector) .plan-hint.phone-empty {
+    visibility: hidden;
+  }
+}
+
 /* While the questions are open, the drawing tip steps aside: the block stays in sight for the answer. */
 .app-shell.phone .plan-editor:has(.q-tray) .plan-hint {
   display: none;
