@@ -17,7 +17,6 @@ import { SweptPathLayer } from './SweptPathLayer'
 import { ZoomButtons } from './ZoomButtons'
 import { NAME_LINE_PX, PHONE_LABELS_K, placeName, useLabelDeclutter, wrapWords } from './declutter'
 import { sayKept } from './houseMove'
-import { askName, askNameIfUnnamed } from './nameFocus'
 import { clockwiseOf } from './placeActions'
 import { ALSO_EARTHWORKS, areaHint } from './planHints'
 import { houseOutline, rotateHouse } from './planNumbers'
@@ -26,7 +25,6 @@ import { placeStairLabels, type LabelBox } from './stairLabels'
 import { CostsPlanLayer } from '../costs/PlanHighlight'
 import { costsUndoKey } from '../costs/store'
 import { DrainageLayer } from '../drainage/DrainageLayer'
-import { roomMade } from '../flow/store'
 import { PlanHints } from '../guide/PlanHints'
 import { pathLength, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { madeContoursText } from '../lib/madeContours'
@@ -39,61 +37,40 @@ import { KeyChip, PhoneLevelChip } from '../phone/PlanChips'
 import { clampToBounds, isDoubleTap, panBy, pinchView, TAP_SLOP, type Pt } from '../phone/gestures'
 import { HOLD_MS } from '../phone/holdDrag'
 import { forTouch } from '../phone/words'
-import { newAreaFields } from '../plan/areaLevel'
-import { nextRoomName, roomsMadeNote, stillToName } from '../plan/autoRooms'
 import { dormerAtClick, dormerFit, dormerMisfitText, dormerSides, placeDormer, useDormerPlace } from '../plan/dormers'
-import { copySelected, cutSelected, deleteSelected, duplicateSelected, nudgeSelected, pasteCopied, selectAllOnLevel, undoToastFor } from '../plan/editActions'
+import { copySelected, cutSelected, deleteSelected, duplicateSelected, nudgeSelected, pasteCopied, selectAllOnLevel } from '../plan/editActions'
 import { itemsWhere, selectedList, translateSelection } from '../plan/editing'
 import { floorStack, menuPick, nextOnFloor } from '../plan/floorPick'
 import { onNaturalGround, roomFloorNote } from '../plan/floorTypes'
 import { memberFootprint, pierFootprint } from '../plan/framing'
-import { fitFurniture, furnitureContains, furnitureName, furnitureToPlan, isHanded, mirrorFurniture, newFurniture, normDeg, snapRotation } from '../plan/furniture'
-import { buildingOutline, closestOnSegment, planarFaces, roomShape } from '../plan/geometry'
+import { fitFurniture, furnitureContains, furnitureName, furnitureToPlan, isHanded, mirrorFurniture, normDeg, snapRotation } from '../plan/furniture'
+import { buildingOutline, closestOnSegment, planarFaces } from '../plan/geometry'
 import { cornerOffsets, floorVsGround, groundAtPlan, isNear, NEAR_FADE, NEAR_HOUSE, nearRings, nearShapes, type NearShapes } from '../plan/groundOverlay'
 import { stepLevel } from '../plan/levelMenu'
-import { areaKind, areaTopRL, fromSite, isRetaining, levelById, pointOnWall, wallDir, wallLength, type Opening, type Plan, type Roof, type Stair, type Wall } from '../plan/model'
+import { areaKind, areaTopRL, fromSite, isRetaining, pointOnWall, wallDir, wallLength, type Opening, type Roof, type Stair, type Wall } from '../plan/model'
 import { moveHouse } from '../plan/moveHouse'
 import { MIN_OPENING, wallClear } from '../plan/openingFit'
-import {
-  addArea,
-  addFurniture,
-  addOpening,
-  addRoof,
-  addRoom,
-  addStair,
-  drawWall,
-  moveJoint,
-  moveWall,
-  newStair,
-  updateFurniture,
-  updateOpening,
-  updateRoof,
-  updateStair,
-  wallAlreadyThere,
-  wallStyleAt,
-} from '../plan/ops'
+import { moveJoint, moveWall, newStair, updateFurniture, updateOpening, updateRoof, updateStair } from '../plan/ops'
 import { boundaryClearances, centreWithBlockStill, draggedPlacement, snapToBoundary, snapTurn, TURN_STEP } from '../plan/placement'
-import { extendRun, keepAskedHeights, newRetainingWall, placeRetainingWall, waitingForSide } from '../plan/retainingSession'
+import { keepAskedHeights } from '../plan/retainingSession'
 import { hasLowSide, hasRoofMarkers, roofSide, toggleGable } from '../plan/roof'
-import { madeByRoofTool, reshapedByHand, roofTheHouse } from '../plan/roofHouse'
-import { roofAtPoint } from '../plan/roofPick'
-import { moveRoofUp, roofCoveredBy, roofEavesRL, roofName, roofsOverLevel } from '../plan/roofline'
-import { setRoomType, suggestedRoomName } from '../plan/roomTypes'
+import { reshapedByHand } from '../plan/roofHouse'
 import { snap } from '../plan/snap'
 import { stairLayout, stairMeetsNoFloor, stairPlanTag } from '../plan/stairs'
 import { isOpeningTool, usePlan, type Selection, type Tool } from '../plan/store'
-import { sayIfPlacedTwice } from '../plan/twiceActions'
 import { zoomPlan } from '../plan/viewMemory'
-import { faceRunStep, faceWord, FLIP_KEY, flipWallSide } from '../plan/wallFace'
+import { faceWord, FLIP_KEY, flipWallSide } from '../plan/wallFace'
 import { nextInStack, stackNotice } from '../plan/wallStack'
 import { PlanCanvas } from '../plancanvas/PlanLayer'
 import { ScaleBar } from '../planedit/ScaleBar'
 import { SnapMarker } from '../planedit/SnapMarker'
 import { planAim } from '../planedit/aim'
-import { near, SAME_CORNER, withoutRepeats } from '../planedit/corners'
+import { near } from '../planedit/corners'
+import type { PlanEnv } from '../planedit/env'
 import { planHandles } from '../planedit/handles'
 import { ARROW_KEYS, DRIVEWAY_HINT, EARTH_SELECT_HINT, GUARDED_HINT, HINTS, PLACE_SELECT_HINT, pointFirst, ROOF_HINTS, STAIR_NEXT, VIEW_HINT } from '../planedit/hints'
 import { AREA_NAME_CHARS, cornerAverage, nameSpans } from '../planedit/names'
+import { planPlacing } from '../planedit/placing'
 import { planSymbols, STAIR_MARK_OFF } from '../planedit/symbols'
 import type { Drag } from '../planedit/types'
 import { useDraft } from '../planedit/useDraft'
@@ -105,7 +82,7 @@ import { useViewport } from '../planedit/useViewport'
 import { useWallRun } from '../planedit/useWallRun'
 import { SnapKey } from '../pointer/PlanGrid'
 import { continuesRun, dragDraws, DRAW_SLOP, PAN_WHILE_DRAWING, pastSlop } from '../pointer/dragDraw'
-import { dragHint, isDragHint } from '../pointer/dragHint'
+import { dragHint } from '../pointer/dragHint'
 import { setDrawStep } from '../pointer/drawStep'
 import { fingerPress, type SelectPress } from '../pointer/fingerPress'
 import { openingGapDims } from '../pointer/openingGaps'
@@ -164,10 +141,12 @@ export function PlanEditor(props: PlanEditorProps) {
   const aim = planAim(now, hand, draft, scene, screen)
   const run = useWallRun(now, draft)
   const tools = usePlanTools({ now, hand, scene, screen, handles, symbols, aim, run })
+  const env: PlanEnv = { now, hand, draft, scene, screen, handles, symbols, aim, run, tools }
+  const placing = planPlacing(env)
   const {
-    area, areaDefault, askingStreet, byFace, draftKey, earth, fitToken, frame, furnitureDefaults, groundTabs, group, guarded, houseLocked, inDesign, isSel, level, movingEnd,
-    newRetaining, noFloor, notice, onPlaceTab, onRetainingTab, openingDefaults, plan, readsHouse, retainingThickness, roofDefaults, roofMode, selection, sketchMode,
-    stairDefaults, streetEdge, streetHover, streetPicked, surveyed, tabOpen, tool, touch, up, viewOnly, wallChanged, wallFace, wallHover, wallMode, wallStyle, worksTab,
+    area, areaDefault, askingStreet, byFace, draftKey, earth, fitToken, frame, groundTabs, group, guarded, houseLocked, inDesign, isSel, level, movingEnd, newRetaining,
+    noFloor, notice, onPlaceTab, onRetainingTab, openingDefaults, plan, readsHouse, retainingThickness, roofMode, selection, sketchMode, stairDefaults, streetEdge,
+    streetHover, streetPicked, surveyed, tabOpen, tool, touch, up, viewOnly, wallChanged, wallFace, wallHover, wallMode, wallStyle, worksTab,
   } = now
   const {
     afterPinch, box, cursor, downAt, drag, dragKind, escaped, fingerHold, fingers, floorNext, groundPin, houseKept, hoverOpening, lastDown, lastFloorPress, lastTap, pinch,
@@ -185,9 +164,10 @@ export function PlanEditor(props: PlanEditorProps) {
   const { houseTurnHandle, roofMarkers, turnHandle } = handles
   const { dimLabel, furnitureShape, gapMarks, liveDim, openingSymbol, outlineDims, stairSymbol, streetLine, tag } = symbols
   const { faceSide, furnTol, ghost, nearestWall, snapHere, stairAngle, tol, typedEnd } = aim
-  const { chainStart, faceRun, finishChain, forgetRun, looseCorner, noteRunStep } = run
+  const { finishChain, looseCorner } = run
   const { brush, comments, flow, habits, ld, mn, rectRoom, sections, site, sk, strip, tm } = tools
-  const { grabsSelection, pickAt, pickOtherLevelSite, roofAt, streetEdgeAt } = tools.picking
+  const { grabsSelection, pickAt, pickOtherLevelSite, streetEdgeAt } = tools.picking
+  const { clickAt, closeArea, closeRoof, onDoubleClick, placeRetainingPoint, placeWallPoint } = placing
   const { commit, preview, beginGesture, endGesture, select, toggleSelect, notify } = usePlan.getState()
 
   // Review and Share on a computer say the house is changed in Design, with the way there.
@@ -209,188 +189,6 @@ export function PlanEditor(props: PlanEditorProps) {
       </>
     ) : null
   // One thing at a time: the next-step tip waits while the street question is up.
-
-  const placeWallPoint = (p: Vec2) => {
-    if (chain.length === 0) {
-      faceRun.current = { ids: [] }
-      forgetRun()
-      setChain([p])
-      return
-    }
-    const last = chain[chain.length - 1]
-    // The second click of the double-click that finishes a run lands on the corner just put down: nothing to draw, nothing to say (draw-15).
-    if (Math.hypot(p[0] - last[0], p[1] - last[1]) < SAME_CORNER) return
-    const first = chain[0]
-    const closes = chain.length > 1 && Math.hypot(p[0] - first[0], p[1] - first[1]) < 0.002
-    let end: Vec2 = closes ? first : p
-    chainStart.current ??= { plan: usePlan.getState().plan!, level }
-    const now = usePlan.getState().plan!
-    // Drawn by a face: the run's walls so far take the new corner, and the new wall goes in, as one step.
-    const pts = [...chain, end]
-    const step = byFace ? faceRunStep(now, level, faceRun.current, pts, closes, faceSide(pts), wallStyle) : null
-    if (step ? !step.added : wallAlreadyThere(now, level, last, end, wallStyle.kind)) {
-      // Nothing is added, and the run carries on from here.
-      notify('There’s already a wall there, so no new one was drawn.')
-    } else {
-      // A wall wholly inside the house is an inside wall, whatever outside type the tool is set to.
-      const style = step ? step.style : wallStyleAt(now, level, last, end, wallStyle)
-      if (step) {
-        commit(() => step.plan)
-        faceRun.current = step.run
-      } else {
-        const to = end
-        commit(pl => drawWall(pl, level, last, to, style))
-        // An end that stopped just short of a wall was joined to it: the run carries on from where the wall now ends.
-        const made = usePlan.getState().plan!.walls.at(-1)
-        if (!closes && made && !now.walls.some(w => w.id === made.id) && Math.hypot(made.b[0] - to[0], made.b[1] - to[1]) < 0.5) end = made.b
-      }
-      // A wall that closed round a space made its room in the same step (src/plan/autoRooms.ts): say so.
-      const room = roomsMadeNote(now, usePlan.getState().plan!)
-      notify(style === wallStyle ? room : `Inside the house, so it’s an internal wall (${Math.round(style.thickness * 1000)} mm). Its Kind can be changed.${room ? ` ${room}` : ''}`)
-      sayIfPlacedTwice(now)
-    }
-    // Walls that close round a space make a room: its floor type, or a retaining wall, is asked
-    // about when the run ends (finishChain).
-    if (closes) finishChain()
-    else {
-      const corners = [...chain, end]
-      noteRunStep(now, corners)
-      updateDraft(() => ({ chain: corners, typed: '' }))
-    }
-  }
-
-  /**
-   * The Retaining wall tool, as the Wall tool does: click its start, then each corner; double-click
-   * or Esc ends the run. The first piece opens its panel, which asks once (which side, how high) for
-   * the whole run; each piece after it carries on from the last, holding back the same side.
-   */
-  const placeRetainingPoint = (p: Vec2) => {
-    // While the wall just drawn asks for its earth side by a click, that click answers it and starts nothing.
-    if (waitingForSide()) return
-    if (chain.length === 0) {
-      forgetRun()
-      setChain([p])
-      return
-    }
-    const a = chain[chain.length - 1]
-    if (Math.hypot(p[0] - a[0], p[1] - a[1]) < 0.05) return
-    const before = usePlan.getState().plan!
-    const w = newRetainingWall(plan, level, a, p, retainingThickness, survey.origin, terrain.grid)
-    if (chain.length < 2 || !extendRun(w, survey.origin, terrain.grid)) placeRetainingWall(w)
-    // An end that stopped just short of another wall's end was joined to it: the run carries on from the corner.
-    const made = usePlan.getState().plan?.walls.find(x => x.id === w.id)
-    const at = made && Math.hypot(made.b[0] - p[0], made.b[1] - p[1]) < 0.6 ? made.b : p
-    const corners = [...chain, at]
-    noteRunStep(before, corners)
-    updateDraft(() => ({ chain: corners, typed: '' }))
-    notify(null)
-  }
-
-  /** The second click of the double-click that closes an outline, on the corner its first click put down. */
-  const onLastCorner = (p: Vec2) => {
-    const last = areaPts.at(-1)
-    return !!last && Math.hypot(p[0] - last[0], p[1] - last[1]) < SAME_CORNER
-  }
-
-  const AREA_NAMES = { slab: 'Concrete slab', driveway: 'Driveway', deck: 'Deck', garden: 'Garden' } as const
-  /**
-   * An area from its corners: it goes with the site, or the level whose walls it touches, and its
-   * top starts from the natural ground under it, or a step below the floor it touches (src/plan/areaLevel.ts).
-   */
-  const closeArea = (drawn: Vec2[]) => {
-    const pts = withoutRepeats(drawn)
-    if (pts.length >= 3) {
-      const ccw = signedArea(pts) < 0 ? [...pts].reverse() : pts
-      const kind = areaDefault
-      const place = newAreaFields(plan, kind, ccw, level, survey.origin, terrain.grid)
-      commit(pl => addArea(pl, level, ccw, AREA_NAMES[kind], kind, place))
-      const created = usePlan.getState().plan!.areas.at(-1)
-      if (created) select({ type: 'area', id: created.id })
-      if (place.said) notify(place.said)
-    }
-    setAreaPts([])
-  }
-
-  const closeRoof = (pts: Vec2[]) => {
-    if (pts.length >= 3) {
-      const before = usePlan.getState().plan!.roofs.length
-      commit(pl => addRoof(pl, level, pts, roofDefaults))
-      const after = usePlan.getState().plan!.roofs
-      if (after.length > before) {
-        const made = after.at(-1)!
-        select({ type: 'roof', id: made.id })
-        // An outline drawn wholly under the storey above: say so where it's made, with the way out.
-        const over = roofCoveredBy(usePlan.getState().plan!, made)
-        if (over)
-          showToast({
-            text: `${over.name} is built over all of this roof, so it would be inside that level.`,
-            link: {
-              label: `Move it up to ${over.name}`,
-              go: () => {
-                const st = usePlan.getState()
-                // Already moved or deleted since (from its card, say): nothing to do.
-                const still = st.plan?.roofs.find(r => r.id === made.id)
-                if (!still || !roofCoveredBy(st.plan!, still)) return
-                st.commit(pl => moveRoofUp(pl, made.id))
-                st.setActiveLevel(over.id)
-                st.select({ type: 'roof', id: made.id })
-              },
-            },
-          })
-      }
-    }
-    setAreaPts([])
-  }
-
-  /**
-   * Roof one building: a click inside the walls roofs every level of the building clicked, each
-   * over the part with no other level built over it (roofTheHouse), as one undo step. The roof
-   * under the click is picked; when that's on a storey built over these walls, that storey shows
-   * and a toast says so with Undo. Run again, it replaces the roofs it made before.
-   */
-  const roofThisBuilding = (at: Vec2) => {
-    const st = usePlan.getState()
-    const before = st.plan!
-    const next = roofTheHouse(before, roofDefaults, { level, at })
-    // The roof over the click: on this level, else the highest one over it.
-    const over = (p: Plan) =>
-      roofAtPoint(roofsOverLevel(p, level), at, 0) ??
-      [...p.roofs].filter(r => r.pts.length >= 3 && pointInPolygon(at[0], at[1], r.pts)).sort((x, y) => roofEavesRL(p, y) - roofEavesRL(p, x))[0]
-    if (next === before) {
-      const there = over(before)
-      if (!there) {
-        notify('Click inside a building’s walls to roof it. To draw a roof of any shape, choose Draw a roof outline.')
-        return
-      }
-      if (there.level !== level) st.setActiveLevel(there.level)
-      st.select({ type: 'roof', id: there.id })
-      notify(`This building is roofed already, so ${roofName(before, there)} is selected. Change it in its settings.`)
-      return
-    }
-    commit(() => next)
-    const made = next.roofs.filter(r => !before.roofs.some(b => b.id === r.id))
-    const replaced = before.roofs.some(b => !next.roofs.some(r => r.id === b.id))
-    const names = made.map(r => roofName(next, r))
-    const said = `${names.length > 1 ? `Roofed: ${names.join('; ')}.` : ''}${replaced ? ' The roofs it made here before are replaced; roofs you drew are kept.' : ''}`.trim()
-    // The roof under the click on this level, else one just made on it (a lower roof beside the
-    // storey above), else the one over the click on the storey above.
-    const here = roofsOverLevel(next, level)
-    const under = over(next)
-    const there = under && here.some(r => r.id === under.id) ? under : (made.find(r => here.some(h => h.id === r.id)) ?? under)
-    if (!there) {
-      notify(said || null)
-      return
-    }
-    st.select({ type: 'roof', id: there.id })
-    if (here.some(r => r.id === there.id)) {
-      notify(said || null)
-      return
-    }
-    const name = levelById(next, there.level)?.name ?? 'The level above'
-    st.setActiveLevel(there.level)
-    notify(said || null)
-    undoToastFor(`${name} is built over these walls, so the roof is on ${name}, which is showing now.`, () => usePlan.getState().setActiveLevel(level))
-  }
 
   /** Drop what a finger started (a drag, or a drag's changes) when a second finger turns it into a pinch. */
   const cancelDrag = () => {
@@ -1316,136 +1114,6 @@ export function PlanEditor(props: PlanEditorProps) {
     }
     if (e.button !== 0 || moved > 4 || (d && d.type !== 'pan')) return
     clickAt(shaky ? shaky.world : W(sx, sy), snapFree(e), e.shiftKey)
-  }
-
-  /** A click on the plan at a point (or the press and the release of a drag that draws), with snapping held off or not. */
-  const clickAt = (world: Vec2, free: boolean, shiftKey: boolean) => {
-    shift.current = shiftKey
-    if (isDragHint(notice)) notify(null)
-    if (flow.click(world)) return
-    if (sections.click(world, free, shiftKey)) return
-    if (brush.click(world)) return
-    if (site.active) {
-      site.click(world, free)
-      return
-    }
-    site.deselect()
-    if (mn.click(world, free)) return
-    if (sk.click(world, free)) return
-    if (ld.click(world, free)) return
-    if (rectRoom.click(world, free)) return
-    if (tool === 'select' && floorNext.current) {
-      // A click on the floor of what's already picked: the next thing under it (the room, a slab, the roof).
-      select(floorNext.current)
-      return
-    }
-    if (tool === 'wall') {
-      const s = snapHere(world, { anchor: chain.at(-1) ?? null, points: chain.slice(0, 1), free })
-      placeWallPoint(s.p)
-    } else if (tool === 'retaining') {
-      const s = snapHere(world, { anchor: chain.at(-1) ?? null, points: chain.slice(0, 1), free })
-      placeRetainingPoint(s.p)
-    } else if (tool === 'area') {
-      const s = snapHere(world, { anchor: areaPts.at(-1) ?? null, points: areaPts, free })
-      if (areaPts.length >= 3 && near(s.p, areaPts[0])) closeArea(areaPts)
-      else if (!onLastCorner(s.p)) setAreaPts([...areaPts, s.p])
-    } else if (tool === 'roof' && roofMode === 'building') {
-      // Roof one building: a click inside the walls roofs them, and nothing else.
-      // A roof drawn by hand is picked; one Roof one building made is made again (and picked if nothing changed).
-      const existing = roofAt(world)
-      if (existing && !madeByRoofTool(plan, existing)) {
-        select({ type: 'roof', id: existing.id })
-        notify('This part already has a roof, so it is selected. Change it in its settings.')
-        return
-      }
-      // Every level of the building: each roofed where no other level is built over it, at its own
-      // ceiling, the walls of levels whose ceilings line up under one roof.
-      roofThisBuilding(world)
-    } else if (tool === 'roof') {
-      // Draw a roof outline: every click is a corner.
-      const s = snapHere(world, { anchor: areaPts.at(-1) ?? null, points: areaPts, free })
-      if (areaPts.length >= 3 && near(s.p, areaPts[0])) closeRoof(areaPts)
-      else if (!onLastCorner(s.p)) setAreaPts([...areaPts, s.p])
-    } else if (tool === 'stair') {
-      const s = snapHere(world, { free })
-      if (!stairStart) {
-        updateDraft(() => ({ stairStart: s.p }))
-        // The start shows at once, and what to do next (the preview follows the pointer once it moves).
-        notify(STAIR_NEXT)
-        return
-      }
-      const angle = stairAngle(stairStart, world, free)
-      if (angle === null) return
-      const st = newStair(plan, level, stairStart, angle, stairDefaults)
-      const before = usePlan.getState().plan!
-      commit(p => addStair(p, st))
-      select({ type: 'stair', id: st.id })
-      updateDraft(() => ({ stairStart: null }))
-      notify(null)
-      // Placed on top of another: said, not refused (src/plan/drawnTwice.ts).
-      sayIfPlacedTwice(before)
-    } else if (isOpeningTool(tool)) {
-      const h = nearestWall(world)
-      if (!h) {
-        notify('Click on a wall to place it.')
-        return
-      }
-      const before = usePlan.getState().plan!
-      commit(p => addOpening(p, h.wall, tool, h.offset, openingDefaults[tool]))
-      const created = usePlan.getState().plan!.openings.at(-1)
-      if (created && created.wall === h.wall.id) select({ type: 'opening', id: created.id })
-      notify(null)
-      sayIfPlacedTwice(before)
-    } else if (tool === 'furniture') {
-      const f = newFurniture(furnitureDefaults.kind, level, world, furnitureDefaults.rotation)
-      if (!f) return
-      const fit = fitFurniture(f, world, walls, { tol: furnTol, free })
-      const placed = { ...f, at: fit.at, rotation: fit.rotation }
-      commit(p => addFurniture(p, placed))
-      select({ type: 'furniture', id: placed.id })
-      notify(null)
-    } else if (tool === 'room') {
-      const probe = { id: 'probe', level, name: '', at: world }
-      const shape = roomShape(probe, faces)
-      if (!shape) {
-        notify("That spot isn't enclosed by walls yet. Close the walls around it first, or use Area for outdoor spaces.")
-        return
-      }
-      const existing = plan.rooms.find(r => r.level === level && pointInPolygon(r.at[0], r.at[1], shape.centre))
-      // The type picked on the Room tool's card names the room; with none it's "Room 3" until one is picked.
-      const type = usePlan.getState().roomTypeDefault
-      if (existing) {
-        // Rooms make themselves when walls close (src/plan/autoRooms.ts), so the Room tool mostly names
-        // them: one nobody has named yet takes the card's type, and what is typed next is its name.
-        if (type && stillToName(existing)) commit(p => setRoomType(p, existing.id, type))
-        select({ type: 'room', id: existing.id })
-        // Only a room still to be named takes the cursor; a named one keeps the keyboard for shortcuts.
-        askNameIfUnnamed(usePlan.getState().plan!.rooms.find(r => r.id === existing.id), !!touch?.phone)
-        notify(null)
-        return
-      }
-      commit(p => (type ? addRoom(p, level, world, suggestedRoomName(p, type), type) : addRoom(p, level, world, nextRoomName(p))))
-      const created = usePlan.getState().plan!.rooms.at(-1)
-      if (created) select({ type: 'room', id: created.id })
-      // What is typed next names one still called "Room 3"; one the card's type named keeps the keyboard.
-      askNameIfUnnamed(created, !!touch?.phone)
-      notify(null)
-      // A new room asks its level's floor type once, or offers a retaining wall where it cuts or fills.
-      if (created) roomMade(created.id)
-    }
-  }
-
-  const onDoubleClick = () => {
-    if (site.active) {
-      site.dblclick()
-      return
-    }
-    if (mn.dblclick() || sk.dblclick() || ld.dblclick()) return
-    // A double-click on a room goes to its name.
-    if (tool === 'select' && selection?.type === 'room' && !group && !viewOnly) askName(selection.id)
-    if (tool === 'wall' || tool === 'retaining') finishChain()
-    if (tool === 'area') closeArea(areaPts)
-    if (tool === 'roof') closeRoof(areaPts)
   }
 
   // Keyboard: shortcuts, typed lengths, undo/redo, delete. One listener for the life of the plan, which
