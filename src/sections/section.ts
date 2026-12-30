@@ -150,8 +150,13 @@ export function roofProfile(mesh: RoofMesh, a: Vec2, b: Vec2): Pt[][] {
     }
   }
   ts.sort((p, q) => p - q)
-  /** The upward-facing triangle over a point and the roof's height there (its plane, carried on past its edges). */
+  /**
+   * The highest upward-facing triangle over a point (a dormer stands on the main roof, which runs on
+   * under it) and the roof's height there (its plane, carried on past its edges).
+   */
   const under = (x: number, y: number) => {
+    let best: ((qx: number, qy: number) => number) | null = null
+    let height = -Infinity
     for (const [i0, i1, i2] of tops) {
       const ax = P[3 * i0]
       const ay = P[3 * i0 + 1]
@@ -168,14 +173,17 @@ export function roofProfile(mesh: RoofMesh, a: Vec2, b: Vec2): Pt[][] {
         const z0 = P[3 * i0 + 2]
         const dzb = P[3 * i1 + 2] - z0
         const dzc = P[3 * i2 + 2] - z0
-        return (qx: number, qy: number) => {
+        const h = z0 + v * dzb + w * dzc
+        if (h <= height) continue
+        height = h
+        best = (qx: number, qy: number) => {
           const rx = qx - ax
           const ry = qy - ay
           return z0 + ((rx * cy - ry * cx) / den) * dzb + ((bx * ry - by * rx) / den) * dzc
         }
       }
     }
-    return null
+    return best
   }
   const runs: Pt[][] = []
   let run: Pt[] | null = null
@@ -195,6 +203,8 @@ export function roofProfile(mesh: RoofMesh, a: Vec2, b: Vec2): Pt[][] {
       run = [[t0 * len, z0]]
       runs.push(run)
     }
+    // A step straight up or down, as at a dormer's front wall.
+    else if (Math.abs(z0 - run[run.length - 1][1]) > 1e-6) run.push([t0 * len, z0])
     run.push([t1 * len, z1])
   }
   return runs
