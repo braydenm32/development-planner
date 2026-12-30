@@ -26,13 +26,14 @@ const overlaps = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 &
  * The middle of each tag's label, in screen pixels: along its line from the middle out towards the
  * ends, on the batter side first and then the other, the first spot that's free; where none is,
  * the spot that overlaps the others least. `avoid`: what covers the plan there (the view buttons,
- * the tool rail), which a tag keeps out from under too.
+ * the tool rail), which a tag keeps out from under too. `words`: the plan's own names (rooms, painted
+ * ground) and the wall picked, which it keeps off where there's a free spot.
  */
-export function placeTags(lines: { A: Vec2; B: Vec2; height: number; implied?: boolean }[], buttons: boolean, view?: Box, avoid: Box[] = []): Vec2[] {
+export function placeTags(lines: { A: Vec2; B: Vec2; height: number; implied?: boolean; open?: boolean }[], buttons: boolean, view?: Box, avoid: Box[] = [], words: Box[] = []): Vec2[] {
   const placed: Box[] = []
   const area = (a: Box, b: Box) => (overlaps(a, b) ? (Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * (Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0)) : 0)
-  return lines.map(({ A, B, height, implied }) => {
-    const { w, total } = tagSize(height, buttons, implied)
+  return lines.map(({ A, B, height, implied, open }) => {
+    const { w, total } = tagSize(height, buttons, implied, open)
     const dx = B[0] - A[0]
     const dy = B[1] - A[1]
     const l = Math.hypot(dx, dy) || 1
@@ -55,7 +56,7 @@ export function placeTags(lines: { A: Vec2; B: Vec2; height: number; implied?: b
     // What a spot overlaps: the tags so far, and (weighed heavier, as a tap there hits the button instead) what covers the plan.
     const cost = (c: Vec2) => {
       const b = box(c)
-      return placed.reduce((sum, p) => sum + area(p, b), 0) + avoid.reduce((sum, p) => sum + 4 * area(p, b), 0)
+      return placed.reduce((sum, p) => sum + area(p, b), 0) + avoid.reduce((sum, p) => sum + 4 * area(p, b), 0) + words.reduce((sum, p) => sum + area(p, b) / 2, 0)
     }
     // A spot under the view buttons (AP-10) can also slide out to their left, or down below them.
     const spots = (c: Vec2): Vec2[] => {
@@ -68,27 +69,26 @@ export function placeTags(lines: { A: Vec2; B: Vec2; height: number; implied?: b
       return out
     }
     // The first spot clear of every tag so far; failing that, the one that overlaps least.
-    let best: Vec2 | null = null
+    let best = null as Vec2 | null
     let least = Infinity
-    for (const t of [0.5, 0.35, 0.65, 0.2, 0.8, 0.05, 0.95]) {
-      // -1 is the batter's side, outside the levelled ground (n points into it): the tag sits by its
-      // dashed line out there, not over the house's room names; the house side only when that's full.
-      for (const side of [-1, 1]) {
-        for (const off of [16, 40, 64]) {
-          for (const c of spots(inView([A[0] + dx * t + n[0] * off * side, A[1] + dy * t + n[1] * off * side]))) {
-            const hit = cost(c)
-            if (hit < least) {
-              least = hit
-              best = c
+    // -1 is the batter's side, outside the levelled ground (n points into it): the tag sits by its
+    // dashed line out there, not over the house's room names; the house side only when that's full.
+    // Further out from the line only when nowhere close is clear.
+    const look = (offs: number[]) => {
+      for (const t of [0.5, 0.35, 0.65, 0.2, 0.8, 0.05, 0.95])
+        for (const side of [-1, 1])
+          for (const off of offs)
+            for (const c of spots(inView([A[0] + dx * t + n[0] * off * side, A[1] + dy * t + n[1] * off * side]))) {
+              const hit = cost(c)
+              if (hit < least) {
+                least = hit
+                best = c
+              }
+              if (!hit) return
             }
-            if (!hit) break
-          }
-          if (!least) break
-        }
-        if (!least) break
-      }
-      if (!least) break
     }
+    look([16, 40, 64])
+    if (least > 0) look([88, 112])
     const at = best ?? inView([(A[0] + B[0]) / 2 - n[0] * 16, (A[1] + B[1]) / 2 - n[1] * 16])
     placed.push(box(at))
     return at
