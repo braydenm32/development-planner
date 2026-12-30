@@ -1133,7 +1133,7 @@ export function originCheck(survey: Survey, axis: 0 | 1): (v: number) => string 
   const at = survey.boundary.map(p => p[axis] + survey.origin[axis])
   const lo = Math.min(...at)
   const hi = Math.max(...at)
-  return v => (v < lo - FAR_FROM_BLOCK || v > hi + FAR_FROM_BLOCK ? `Over 1 km from the block, which is between ${lo.toFixed(2)} and ${hi.toFixed(2)}` : null)
+  return v => (v < lo - FAR_FROM_BLOCK || v > hi + FAR_FROM_BLOCK ? `The block is at ${Math.round(lo)} to ${Math.round(hi)}` : null)
 }
 
 export function PlacementOriginFields({ plan, survey }: { plan: Plan; survey: Survey }) {
