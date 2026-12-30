@@ -73,6 +73,8 @@ body.dragging-furniture * {
 
 .transform-tools .row {
   flex-wrap: wrap;
+  row-gap: 6px;
+  padding-top: 0;
 }
 
 .transform-tools .align-row button {
