@@ -47,7 +47,7 @@ function cardMarks(): Marks {
     at(160, 330, { t: 'text', cls: 'stair-label', x: 60, y: 30, anchor: 'middle', baseline: 'middle', text: 'UP' }, { t: 'line', x1: 20, y1: 30, x2: 45, y2: 30, paint: { stroke: '#b3261e' } }, { t: 'circle', cls: 'handle', cx: 90, cy: 30, r: 11 }, { t: 'text', cls: 'stair-label', x: 90, y: 30, anchor: 'middle', baseline: 'central', text: 'G' }),
     at(300, 330, { t: 'path', cls: 'wall', d: 'M0 40L120 20V34L0 54Z' }, { t: 'text', cls: 'live-dim', x: 60, y: 38, anchor: 'middle', baseline: 'middle', transform: 'rotate(-9.5 60 38)', text: '4,520' }),
     { t: 'group', cls: 'setbacks', transform: 'translate(440 330)', marks: [{ t: 'group', cls: 'setback over', marks: [{ t: 'path', cls: 'setback-line', d: 'M0 40H120' }, { t: 'text', cls: 'setback-label', x: 60, y: 40, dy: -5, anchor: 'middle', text: '−1.20 m over' }] }] },
-    at(580, 330, { t: 'text', x: 10, y: 20, dy: '0.35em', paint: { fill: '#23395b', opacity: 0.6 }, text: 'Faded' }, { t: 'text', cls: 'ground-meets-label', x: 60, y: 60, anchor: 'middle', transform: 'rotate(24 60 60)', text: 'Ground meets floor' }),
+    at(580, 330, { t: 'text', x: 10, y: 20, dy: '0.35em', paint: { fill: '#23395b', opacity: 0.6 }, text: 'Faded' }, { t: 'text', cls: 'street-label', x: 60, y: 20, text: 'Capitals', style: { textTransform: 'uppercase' } }, { t: 'text', cls: 'ground-meets-label', x: 60, y: 60, anchor: 'middle', transform: 'rotate(24 60 60)', text: 'Ground meets floor' }),
   ]
 }
 

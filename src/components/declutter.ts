@@ -158,7 +158,7 @@ export function useLabelDeclutter(svg: RefObject<SVGElement | null>, far: boolea
     const el = svg.current
     if (!el) return
     el.classList.toggle('labels-far', far)
-    const pass = () => {
+    const pass = (afresh = false) => {
       const nodes: Element[] = []
       const priorities: number[] = []
       el.querySelectorAll(LABELS_OVER.join(',')).forEach(n => {
@@ -173,7 +173,7 @@ export function useLabelDeclutter(svg: RefObject<SVGElement | null>, far: boolea
       })
       // The plan's own classes and the fonts being in decide sizes too.
       const now = `${el.getAttribute('class') ?? ''}|${typeof document !== 'undefined' && document.fonts ? document.fonts.status : ''}|${nodes.map(n => written(n, el)).join('\n')}`
-      if (now === last.current) return
+      if (now === last.current && !afresh) return
       last.current = now
       const labels = nodes.map((n, i) => {
         // Already hidden for the zoom (display: none) measures as nothing.
@@ -189,17 +189,17 @@ export function useLabelDeclutter(svg: RefObject<SVGElement | null>, far: boolea
     }
     passes.set(el, pass)
     if (!busy) return pass()
-    const t = setTimeout(pass, BUSY_REST_MS)
+    const t = setTimeout(() => pass(), BUSY_REST_MS)
     return () => clearTimeout(t)
   })
 }
 
 /** Each plan's pass over its labels, as it was last drawn. */
-const passes = new WeakMap<SVGElement, () => void>()
+const passes = new WeakMap<SVGElement, (afresh?: boolean) => void>()
 
-/** Sort the labels out again after a piece of the plan has drawn itself, without the rest (src/planedit/MarkLayers.tsx). */
-export function sortLabels(svg: SVGElement | null) {
-  if (svg) passes.get(svg)?.()
+/** Sort the labels out again after a piece of the plan has drawn itself, without the rest (src/planedit/MarkLayers.tsx). `afresh` where labels may have been put in again just as they were first drawn, which looks like nothing new. */
+export function sortLabels(svg: SVGElement | null, afresh = false) {
+  if (svg) passes.get(svg)?.(afresh)
 }
 
 /** How long the plan stays as drawn, mid-drag, before its labels are sorted out again. */

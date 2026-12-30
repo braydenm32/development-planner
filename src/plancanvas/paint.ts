@@ -192,7 +192,7 @@ export function paintPicture(easel: Easel, marks: Marks): void {
       drop = (t.fontBoundingBoxAscent - t.fontBoundingBoxDescent) / 2
     }
     const dy = typeof m.dy === 'string' ? Number.parseFloat(m.dy) * (m.dy.endsWith('em') ? ink.fontSize : 1) : (m.dy ?? 0)
-    const lines = asWritten(typeof m.text === 'string' ? [m.text] : m.text)
+    const lines = asWritten(typeof m.text === 'string' ? [m.text] : m.text).map(LETTERS[ink.letters] ?? same)
     const put = (how: 'fillText' | 'strokeText') => lines.forEach((s, i) => c[how](s, m.x, m.y + dy + drop + i * (m.leading ?? 0)))
     const fill = () => {
       if (!ink.fill) return
@@ -243,6 +243,10 @@ const asWritten = (lines: string[]): string[] => lines.map((s, i) => {
   const one = s.replace(/\s+/g, ' ')
   return i === 0 && i === lines.length - 1 ? one.trim() : i === 0 ? one.trimStart() : i === lines.length - 1 ? one.trimEnd() : one
 })
+
+/** What the stylesheets may have done with the letters (text-transform). */
+const LETTERS: Record<string, (s: string) => string> = { uppercase: s => s.toUpperCase(), lowercase: s => s.toLowerCase() }
+const same = (s: string) => s
 
 /** Fill and line: how many of them a mark has. */
 const paints = (ink: Ink) => Number(!!ink.fill) + Number(!!ink.stroke && ink.width > 0)

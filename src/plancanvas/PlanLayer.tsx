@@ -64,7 +64,7 @@ export function PlanCanvas({ sheet }: { sheet: SheetName }) {
   const stage = useRef<Element | null>(null)
   useLayoutEffect(() => {
     stage.current = stageOf(ref.current) ?? stage.current
-    if (sheet === 'ground') sortLabels(stage.current?.querySelector<SVGSVGElement>(':scope > .plan-svg') ?? null)
+    if (sheet === 'ground') sortLabels(stage.current?.querySelector<SVGSVGElement>(':scope > .plan-svg') ?? null, true)
   }, [on, sheet])
   return on ? <canvas ref={ref} className={`plan-canvas ${sheet}`} aria-hidden="true" /> : null
 }

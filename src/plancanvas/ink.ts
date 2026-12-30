@@ -31,6 +31,8 @@ export interface Ink {
   font: string
   fontSize: number
   spacing: string
+  /** Set in capitals, or in small letters, whatever was written (text-transform). */
+  letters: string
   anchor: string
   baseline: string
 }
@@ -82,6 +84,7 @@ export function inkFrom(get: (property: string) => string): Ink {
     font: `${get('font-style') || 'normal'} ${get('font-weight') || '400'} ${size}px ${get('font-family') || 'sans-serif'}`,
     fontSize: size,
     spacing: get('letter-spacing') === 'normal' ? '0px' : get('letter-spacing') || '0px',
+    letters: get('text-transform') || 'none',
     anchor: get('text-anchor') || 'start',
     baseline: get('dominant-baseline') || 'auto',
   }

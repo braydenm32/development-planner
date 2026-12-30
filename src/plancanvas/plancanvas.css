@@ -14,3 +14,9 @@
   position: relative;
   background: transparent;
 }
+
+/* What a drag has lifted out of the drawing isn't there for the pointer either: an unseen copy of it takes the pointer until it is hidden like the rest. */
+.plan-canvas.ground ~ .plan-svg [data-lift][visibility='hidden'],
+.plan-canvas.ground ~ .plan-svg [data-lift][visibility='hidden'] * {
+  pointer-events: none !important;
+}

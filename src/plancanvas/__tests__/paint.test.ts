@@ -127,6 +127,8 @@ describe('marks on a canvas', () => {
     expect(down('central')).toBe('words "A" 0 14 center')
     expect(down('auto', '0.5em')).toBe('words "A" 0 16 center')
     expect(draw([{ t: 'text', x: 0, y: 10, text: ['Kitchen and ', 'dining '], leading: 14 }]).map(l => l.split(' @')[0])).toEqual(['words "Kitchen and " 0 10 left', 'words "dining" 0 24 left'])
+    // In capitals where the stylesheets say so, as the street's name is.
+    expect(draw([{ t: 'text', cls: 'street', x: 0, y: 10, text: 'Street' }], { street: { letters: 'uppercase' } })[0]).toContain('words "STREET"')
   })
 
   it('a picture that isn’t in yet is left out until it is', () => {
