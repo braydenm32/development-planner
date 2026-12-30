@@ -20,7 +20,7 @@ import { useShell } from '../shell/context'
 import { gridToMga } from './fit'
 import { fromMga, middleOf } from './geo'
 import { MapPicker, type MapViewState } from './MapPicker'
-import type { MapPlace } from './model'
+import { placeIsStale, type MapPlace } from './model'
 import type { PlanningFacts } from './planning'
 import { isSketch } from '../start/sketch'
 import { LotSearch } from './LotSearch'
@@ -143,8 +143,7 @@ function Placed({ place, outline, view, onView, onMove, fromLot }: { place: MapP
   const [step, setStep] = useState(0.25)
   const surveyLonLat = useMemo(() => outline.boundary.map(p => fromMga(gridToMga(place.fit, p), place.zone)), [outline, place.fit, place.zone])
   const fit = fitWords(place)
-  // A survey replaced since it was placed has a new grid, so the old fit no longer lines up.
-  const stale = Math.hypot(place.fit.from[0] - outline.origin[0], place.fit.from[1] - outline.origin[1]) > 0.001 && !place.onGrid
+  const stale = placeIsStale(place, outline)
   const handle = place.areaRatio < 0.92 && !fit.loose
   const turn = (deg: number) => adjustPlace(outline, { turn: deg })
   const shift = (e: number, n: number) => adjustPlace(outline, { shift: [e * step, n * step] })
