@@ -9,6 +9,7 @@ import type { Plan } from '../plan/model'
 import { inNsw, locationText, useSiteLocation } from './location'
 import { clockText, sunAt, sunDay } from './solar'
 import { DAY_END, DAY_START, PLAY_MS, QUICK_DAYS, studyDate, useSun } from './store'
+import { useSunVisit } from './visit'
 import { bearingName } from '../lib/terrain'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -17,6 +18,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
 export function SunCard({ plan, onHeight }: { plan: Plan; onHeight?: (h: number) => void }) {
   const s = useSun()
   usePlayer()
+  useSunVisit()
   const card = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     const el = card.current
