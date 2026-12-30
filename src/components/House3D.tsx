@@ -37,6 +37,7 @@ import { useHouseMaterials, useWallMaterials } from '../finishes/materials'
 import { insideTest, metreUVs } from '../finishes/surfaces'
 import { finishPieces, OutsideWalls } from '../finishes/wallFaces'
 import { band, houseUpper } from '../finishes/model'
+import { GROUND_ORDER, MARKS_GROUND } from '../look/groundMark'
 import { useSkyReflection } from '../look/reflection'
 
 interface Props {
@@ -347,13 +348,13 @@ export function House3D({ plan, origin, refZ, showLevels, showRoof, showFurnitur
         </mesh>
       )}
       {geoms.driveway && (
-        <mesh name="driveway" geometry={geoms.driveway} receiveShadow>
-          <meshStandardMaterial color="#b3b1ab" roughness={0.95} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
+        <mesh name="driveway" geometry={geoms.driveway} renderOrder={GROUND_ORDER} receiveShadow>
+          <meshStandardMaterial color="#b3b1ab" roughness={0.95} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} {...MARKS_GROUND} />
         </mesh>
       )}
       {geoms.garden && (
-        <mesh name="garden" geometry={geoms.garden} receiveShadow>
-          <meshStandardMaterial color="#7fa36a" roughness={1} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
+        <mesh name="garden" geometry={geoms.garden} renderOrder={GROUND_ORDER} receiveShadow>
+          <meshStandardMaterial color="#7fa36a" roughness={1} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} {...MARKS_GROUND} />
         </mesh>
       )}
       {geoms.timber && (

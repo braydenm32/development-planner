@@ -41,6 +41,7 @@ import { warmUp } from '../look/warmUp'
 import { drawsTheSame } from '../look/drawnPlan'
 import { SceneLook } from '../look/SceneLook'
 import { footprintSegments, groundShade } from '../look/groundShade'
+import { GROUND_ORDER, MARKS_GROUND } from '../look/groundMark'
 import { PresentRig } from '../present/PresentRig'
 import { usePresent } from '../present/store'
 import type { ShownPhoto } from '../map/groundPhoto'
@@ -155,7 +156,8 @@ const Scene = memo(function Scene(props: Props) {
       // Soft-edged shadows (each light's shadow radius), and a filmic curve so bright walls and sky
       // roll off gently instead of clipping to white.
       shadows="percentage"
-      gl={{ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: TONE_EXPOSURE }}
+      // The stencil is for what shows through the ground only (src/look/groundMark.ts).
+      gl={{ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: TONE_EXPOSURE, stencil: true }}
       dpr={look.dpr}
       // Nothing drawn while out of sight, from the first moment (src/look/RestWhenIdle.tsx then takes over).
       frameloop={hidden ? 'never' : 'always'}
@@ -278,7 +280,8 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
   const housePlan = same ? drawn : plan
   const { grid, stats } = terrain
   const exag = view.exaggeration
-  // Survey markers and contour numbers poke up through the floors: not while walking through,
+  // Survey markers, contour numbers and suggested walls are for working on the block, and would
+  // stand in the rooms: not while walking through,
   // and not while presenting, which shows the house and not the survey.
   const presenting = usePresent(s => s.on)
   const walking = useWalk(s => s.active) || presenting
@@ -453,6 +456,7 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
         <mesh
           name="ground surface"
           geometry={surface}
+          renderOrder={GROUND_ORDER}
           receiveShadow
           castShadow
           onPointerMove={hoverSurface}
@@ -460,14 +464,14 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
           onClick={onPin ? pinSurface : undefined}
         >
           {photo ? (
-            <meshStandardMaterial key="photo" map={photo} vertexColors roughness={0.95} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
+            <meshStandardMaterial key="photo" map={photo} vertexColors roughness={0.95} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} {...MARKS_GROUND} />
           ) : (
-            <meshStandardMaterial key="ramp" vertexColors roughness={0.95} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
+            <meshStandardMaterial key="ramp" vertexColors roughness={0.95} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} {...MARKS_GROUND} />
           )}
         </mesh>
         {view.showSolid && (
-          <mesh name="block sides" geometry={sides} receiveShadow>
-            <meshStandardMaterial color="#b49a7c" roughness={1} />
+          <mesh name="block sides" geometry={sides} renderOrder={GROUND_ORDER} receiveShadow>
+            <meshStandardMaterial color="#b49a7c" roughness={1} {...MARKS_GROUND} />
           </mesh>
         )}
         {view.showContours && !presenting && contourLines && (
@@ -481,7 +485,7 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
           </>
         )}
         <BoundaryLine survey={survey} ground={ground} refZ={refZ} />
-        {withRest && cutFill && suggested && !presenting && <SuggestedGhosts suggestions={suggested} refZ={refZ} />}
+        {withRest && cutFill && suggested && !walking && <SuggestedGhosts suggestions={suggested} refZ={refZ} />}
         {withRest && <SiteFeatures3D boundary={survey.boundary} ground={ground} refZ={refZ} trees={view.showTrees} />}
         {withHouse && housePlan && view.showHouse && (
           <House3D plan={housePlan} origin={survey.origin} refZ={refZ} showLevels={levelsShown} showRoof={view.showRoof} showFurniture={view.showFurniture} ground={ground} natural={grid} />
