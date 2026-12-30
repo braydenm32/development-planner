@@ -1146,6 +1146,14 @@ body:has(.app-shell.phone) {
   }
 }
 
+/* A sketch block's line and a picked thing's card leave the strip of plan between them one row, on all
+   but the tallest phones: the buttons have it, and the Key, which sat half under them, waits for the card to close. */
+@media (orientation: portrait) and (max-width: 500px) and (max-height: 790px) {
+  .app-shell.phone .shell-main.canvas-plan.has-inspector:has(> .sketch-chip) .key-chip:not(.open) {
+    visibility: hidden;
+  }
+}
+
 /* On its side, the Key goes beside the floor's chip, which it slid under (phone-38). */
 @media (orientation: landscape) and (max-height: 500px) {
   .app-shell.phone .shell-main.canvas-plan:has(.sstrip-body) .level-chip.phone-level {

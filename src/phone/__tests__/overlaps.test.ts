@@ -29,6 +29,10 @@ describe('nothing on a phone is out of reach', () => {
     expect((share / 100) * 0.74 * 544).toBeGreaterThanOrEqual(277)
   })
 
+  it('puts the Key away between a sketch block’s line and a picked thing’s card, where only the buttons fit', () => {
+    expect(rule(phone, '.app-shell.phone .shell-main.canvas-plan.has-inspector:has(> .sketch-chip) .key-chip:not(.open)')).toMatch(/visibility: hidden/)
+  })
+
   it('puts the empty plan’s tip away under an open sheet, whose name it covered', () => {
     expect(rule(phone, '.app-shell.phone .shell-main:is(.has-col, .has-inspector) .plan-hint.phone-empty')).toMatch(/visibility: hidden/)
   })
