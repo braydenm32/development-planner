@@ -10,7 +10,7 @@
 import { glideMargin } from '../plan/glide'
 import { PLAN_HATCHES } from './hatches'
 import { inksIn, type Inks } from './ink'
-import { paintPicture } from './paint'
+import { paintPicture, type Easel } from './paint'
 import { copyOf, type Mark, type Marks, type Matrix } from './picture'
 import { withoutCanvas } from './switch'
 
@@ -53,6 +53,16 @@ class Sheet {
   private layers = new Map<object, Layer>()
   private canvas: HTMLCanvasElement | null = null
   private asides: HTMLCanvasElement[] = []
+  /** The ground's tint before it fades (Faded, picture.ts): as big as the sheet at the most. */
+  private keep: Easel['keep'] = {
+    fresh: (w, h) => {
+      const c = (this.whole ??= document.createElement('canvas'))
+      c.width = w
+      c.height = h
+      return c.getContext('2d')!
+    },
+  }
+  private whole: HTMLCanvasElement | null = null
   private photos = new Map<string, HTMLImageElement>()
   private queued = false
   private photoFrame = 0
@@ -140,6 +150,7 @@ class Sheet {
       canvas.width = canvas.height = 0
       if (this.canvas === canvas) this.canvas = null
       this.photos.clear()
+      this.forget()
     }
   }
 
@@ -177,6 +188,7 @@ class Sheet {
     // Nothing on it: no memory held for it either.
     if (!layers.length || !w || !h) {
       if (canvas.width > 1) canvas.width = canvas.height = 1
+      this.forget()
       return
     }
     const [pw, ph] = backing(w, h, window.devicePixelRatio || 1, mostPixels())
@@ -197,10 +209,19 @@ class Sheet {
       shown.add(href)
       return this.photo(href)
     }
-    for (const l of layers) paintPicture({ ctx, base, view, inks: l.inks, photo, aside: n => this.aside(n, pw, ph), hatches: PLAN_HATCHES.items, without: this.left.marks }, l.marks)
+    this.keep.used = false
+    for (const l of layers) paintPicture({ ctx, base, view, inks: l.inks, photo, aside: (n, like) => this.aside(n, like.width, like.height), keep: this.keep, hatches: PLAN_HATCHES.items, without: this.left.marks }, l.marks)
     for (const href of this.photos.keys()) if (!shown.has(href)) this.photos.delete(href)
+    if (!this.keep.used) this.forget()
     // As big as the sheet each, and wanted only while it is painted.
     for (const c of this.asides) c.width = c.height = 1
+  }
+
+  /** Hold no memory for a tint that isn't there. */
+  private forget() {
+    this.keep.kept = undefined
+    if (this.whole) this.whole.width = this.whole.height = 1
+    this.whole = null
   }
 
   private aside(n: number, w: number, h: number): CanvasRenderingContext2D {

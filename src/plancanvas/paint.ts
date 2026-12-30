@@ -4,7 +4,7 @@
 
 import type { Ink, Inks, Kind } from './ink'
 import { hatchKind, kindOf } from './ink'
-import { banded, joined, matrixOf, STILL, undo, type Clip, type Faded, type Hatch, type Mark, type Marks, type Matrix, type Seen, type Shape, type Words } from './picture'
+import { joined, matrixOf, STILL, undo, whole, type Box, type Clip, type Faded, type Hatch, type Mark, type Marks, type Matrix, type Seen, type Shape, type Words } from './picture'
 
 export interface Easel {
   ctx: CanvasRenderingContext2D
@@ -15,8 +15,10 @@ export interface Easel {
   inks: Inks
   /** A picture by its address, once it's in; null until then. */
   photo: (href: string) => CanvasImageSource | null
-  /** A clear canvas of the same size, for what is drawn aside and laid on once. `n`: how many are in use already. */
-  aside: (n: number) => CanvasRenderingContext2D
+  /** A clear canvas the size of `like`, for what is drawn aside and laid on once. `n`: how many are in use already. */
+  aside: (n: number, like: { width: number; height: number }) => CanvasRenderingContext2D
+  /** What faded marks are drawn whole on, and what was drawn there last. */
+  keep: { kept?: Kept; used?: boolean; fresh: (w: number, h: number) => CanvasRenderingContext2D }
   /** Hatches a stylesheet names that the layer doesn't have itself. */
   hatches?: readonly Hatch[]
   /** Marks left out: labels hidden for want of room. */
@@ -55,9 +57,9 @@ function pathOf(s: Shape | Clip): Path2D {
   return p
 }
 
-/** Draw a layer. */
-export function paintPicture(easel: Easel, marks: Marks): void {
-  easel.inks.meet(marks)
+/** Draw a layer. `group`: what its marks are in, where that is more than the layer (its looks are met already). */
+export function paintPicture(easel: Easel, marks: Marks, group: Kind | null = null): void {
+  if (!group) easel.inks.meet(marks)
   const { ctx, base, inks } = easel
   const defs = new Map<string, Clip | Hatch>(easel.hatches?.map(h => [h.id, h]))
   /** The colours of hatches that take theirs from the stylesheets. */
@@ -66,7 +68,7 @@ export function paintPicture(easel: Easel, marks: Marks): void {
     for (const m of list) {
       if (!m) continue
       if (m.t === 'group') find(m.marks, kindOf(m, group))
-      if (m.t === 'faded') find([...m.tint, ...m.lines], group)
+      if (m.t === 'faded') find(m.marks, group)
       if (m.t !== 'defs') continue
       for (const d of m.items) {
         defs.set(d.id, d)
@@ -74,7 +76,7 @@ export function paintPicture(easel: Easel, marks: Marks): void {
       }
     }
   }
-  find(marks, null)
+  find(marks, group)
 
   /** Put the canvas in a mark's own units. */
   const place = (c: CanvasRenderingContext2D, m: Matrix) => c.setTransform(...(joined(base, m) as [number, number, number, number, number, number]))
@@ -87,23 +89,21 @@ export function paintPicture(easel: Easel, marks: Marks): void {
     }
   }
 
-  /** The tint whole, aside, then thinned in each band and laid on: next to nothing beside drawing it once for each. */
+  /** What is in each band, laid on from where all of it is drawn whole. (Faded marks are the sheet's own: in no group that moves or turns them.) */
   const faded = (m: Faded, at: At) => {
-    const c = easel.aside(at.asides)
-    c.save()
-    place(c, at.m)
-    c.clip(pathOf(m.within), m.within.rule)
-    list([{ t: 'group', transform: m.transform, clip: m.clip, marks: m.tint }], { ...at, ctx: c, alpha: 1, asides: at.asides + 1 })
-    place(c, at.m)
-    c.globalCompositeOperation = 'destination-out'
-    c.fillStyle = '#000'
+    const all = whole(m)
+    const looks = JSON.stringify(inksOf([all], at.group, inks))
+    const k = keptFor(easel, m, looks, (ctx, base, view) => paintPicture({ ...easel, ctx, base, view }, [...clips(marks), all], at.group))
+    if (!k) return
     for (const b of m.bands) {
-      c.globalAlpha = 1 - (b.laid ?? b.weight)
-      if (b.weight < 1) c.fill(pathOf(b), b.rule)
+      at.ctx.save()
+      place(at.ctx, STILL)
+      at.ctx.clip(pathOf(b), b.rule)
+      at.ctx.setTransform(1, 0, 0, 1, 0, 0)
+      at.ctx.globalAlpha = at.alpha * (b.laid ?? b.weight)
+      at.ctx.drawImage(k.ctx.canvas, ...k.at)
+      at.ctx.restore()
     }
-    c.restore()
-    layOn(at, c, at.alpha)
-    list(linesOf(m), at)
   }
 
   /** Lay what was drawn aside on the sheet. */
@@ -125,7 +125,7 @@ export function paintPicture(easel: Easel, marks: Marks): void {
     const aside = ink.opacity < 1 && (m.t === 'group' ? !lone(m.marks) : m.t !== 'picture' && paints(ink) > 1)
     if (ink.opacity < 1 && !aside) at = { ...at, alpha: at.alpha * ink.opacity }
     if (aside) {
-      const c = easel.aside(at.asides)
+      const c = easel.aside(at.asides, at.ctx.canvas)
       draw(m, { ...at, ctx: c, alpha: 1, asides: at.asides + 1 }, kind, ink)
       layOn(at, c, at.alpha * ink.opacity)
     } else draw(m, at, kind, ink)
@@ -261,19 +261,62 @@ export function paintPicture(easel: Easel, marks: Marks): void {
   }
 
   ctx.save()
-  list(marks, { ctx, m: STILL, group: null, alpha: 1, asides: 0 })
+  list(marks, { ctx, m: STILL, group, alpha: 1, asides: 0 })
   ctx.restore()
 }
 
 const BIG = 200
 
-/** The lines of a faded mark as groups, kept while it is, so their paths are too. */
-const banding = new WeakMap<Faded, Marks>()
-function linesOf(f: Faded): Marks {
-  let l = banding.get(f)
-  if (!l) banding.set(f, (l = banded(f, f.lines)))
-  return l
+/** Faded marks drawn whole, kept from one painting of a sheet to the next. */
+export interface Kept {
+  ctx: CanvasRenderingContext2D
+  /** What was drawn, to tell whether it still is what's wanted. */
+  from: readonly unknown[]
+  looks: string
+  scale: [number, number]
+  /** Where its corner goes on the sheet, and where the marks' zero was then (canvas px). */
+  at: [number, number]
+  zero: [number, number]
 }
+
+/** The faded marks drawn whole, wherever they are now: as they were kept if they are the same and enough of them was drawn. */
+function keptFor(easel: Easel, m: Faded, looks: string, draw: (ctx: CanvasRenderingContext2D, base: Matrix, view: Easel['view']) => void): Kept | null {
+  const { base, view, keep } = easel
+  const [sx, , , sy, ox, oy] = base
+  const zero: [number, number] = [sx * m.matrix[4] + ox, sy * m.matrix[5] + oy]
+  const [l, t, r, b] = m.reach
+  const shows: Box = [Math.max(l, view.x), Math.max(t, view.y), Math.min(r, view.x + view.w), Math.min(b, view.y + view.h)]
+  if (shows[0] >= shows[2] || shows[1] >= shows[3]) return null
+  keep.used = true
+  /** In whole pixels of the canvas, outwards. */
+  const pixels = ([l, t, r, b]: Box): Box => [Math.floor(sx * l + ox), Math.floor(sy * t + oy), Math.ceil(sx * r + ox), Math.ceil(sy * b + oy)]
+  const want = pixels(shows)
+  const was = keep.kept
+  if (was && was.looks === looks && was.scale[0] === sx && was.scale[1] === sy && was.from.length === m.from.length && was.from.every((x, i) => x === m.from[i])) {
+    // Moved by whole pixels, so it stays as sharp as it was drawn.
+    const at: [number, number] = [was.at[0] + Math.round(zero[0] - was.zero[0]), was.at[1] + Math.round(zero[1] - was.zero[1])]
+    const { width, height } = was.ctx.canvas
+    if (at[0] <= want[0] && at[1] <= want[1] && at[0] + width >= want[2] && at[1] + height >= want[3]) return { ...was, at }
+  }
+  // All of it if that is no more than a sheet's worth, so a pan finds the rest already there; else what shows.
+  const box = (r - l) * (b - t) <= view.w * view.h ? pixels(m.reach) : want
+  const ctx = keep.fresh(box[2] - box[0], box[3] - box[1])
+  const now: Kept = { ctx, from: m.from, looks, scale: [sx, sy], at: [box[0], box[1]], zero }
+  draw(ctx, [sx, 0, 0, sy, ox - box[0], oy - box[1]], { x: (box[0] - ox) / sx, y: (box[1] - oy) / sy, w: (box[2] - box[0]) / sx, h: (box[3] - box[1]) / sy })
+  keep.kept = now
+  return now
+}
+
+/** How each of the marks looks, those in groups too. */
+const inksOf = (marks: Marks, group: Kind | null, inks: Inks): Ink[] =>
+  marks.flatMap(m => {
+    if (!m || m.t === 'defs' || m.t === 'faded') return []
+    const kind = kindOf(m, group)
+    return [inks.of(kind), ...(m.t === 'group' ? inksOf(m.marks, kind, inks) : [])]
+  })
+
+/** The shapes and hatches a picture names, without anything drawn. */
+const clips = (marks: Marks): Mark[] => marks.flatMap(m => (!m ? [] : m.t === 'defs' ? [m] : m.t === 'group' ? clips(m.marks) : []))
 
 /** Words as SVG sets them: a run of spaces is one, and none at either end. */
 const asWritten = (lines: string[]): string[] => lines.map((s, i) => {

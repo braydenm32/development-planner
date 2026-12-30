@@ -6,7 +6,7 @@
 // Asking costs the browser a pass over the styles, so each kind of mark is asked about once and
 // remembered, and all the new ones of a picture are asked about together.
 
-import { banded, type Hatch, type Look, type Marks, type Seen } from './picture'
+import { whole, type Hatch, type Look, type Marks, type Seen } from './picture'
 
 /** How a mark is drawn, as the stylesheets have it. */
 export interface Ink {
@@ -181,8 +181,7 @@ export function inksIn(host: Element): Inks {
         continue
       }
       if (m.t === 'faded') {
-        // (Each band's own lines, and the tint as it is before it is thinned.)
-        gather([...banded(m), { t: 'group', marks: m.tint }], group, out)
+        gather([whole(m)], group, out)
         continue
       }
       const k = kindOf(m, group)

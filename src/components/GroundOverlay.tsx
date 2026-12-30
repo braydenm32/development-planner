@@ -8,7 +8,7 @@ import { GLIDE_MARGIN } from '../plan/glide'
 import { planarFaces, roomShape } from '../plan/geometry'
 import { floorVsGround, formatOffset, groundRange, groundUnder, NEAR_FADE, type GroundOverlay as Overlay, type WorksOverlay as Works } from '../plan/groundOverlay'
 import { floorRL, type Plan, type Room } from '../plan/model'
-import type { Clip, Hatch, Mark } from '../plancanvas/picture'
+import { whole, type Box, type Clip, type Faded, type Hatch, type Mark, type Matrix } from '../plancanvas/picture'
 import { PlanLayer } from '../plancanvas/PlanLayer'
 
 const FILL = rgbCss(FILL_RGB)
@@ -45,11 +45,22 @@ function stackedShare(weight: number, layers: number, subtle: boolean): number {
 const HATCH_GAP = 12
 const HATCH_LINE = 0.6
 
-/** The drawing's box in the tint's own units, with room for the margin it is panned by (src/plan/glide.ts). */
-function viewIn([a, b, c, d]: number[], at: Vec2, size: { w: number; h: number }): Vec2[] {
+/** The drawing's box (screen px), with room for the margin it is panned by (src/plan/glide.ts). */
+const viewBox = (size: { w: number; h: number }): Box => [-size.w * HATCH_MARGIN, -size.h * HATCH_MARGIN, size.w * (1 + HATCH_MARGIN), size.h * (1 + HATCH_MARGIN)]
+
+/** As far as the tint can be seen, a pan or two on as well: the box of its outermost ring, and not much more than the drawing's own size beyond that. */
+function reachOf(ring: string, size: { w: number; h: number }): Box {
+  const n = ring.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [0, 0]
+  const [xs, ys] = [n.filter((_, i) => i % 2 === 0), n.filter((_, i) => i % 2 === 1)]
+  const least = (v: number[]) => v.reduce((a, b) => Math.min(a, b))
+  const most = (v: number[]) => v.reduce((a, b) => Math.max(a, b))
+  return [Math.max(least(xs), -size.w), Math.max(least(ys), -size.h), Math.min(most(xs), 2 * size.w), Math.min(most(ys), 2 * size.h)]
+}
+
+/** A box of the screen in the tint's own units, by its corners. */
+function boxIn([a, b, c, d]: number[], at: Vec2, [l, t, r, u]: Box): Vec2[] {
   const det = a * d - b * c || 1
-  const [mx, my] = [size.w * HATCH_MARGIN, size.h * HATCH_MARGIN]
-  return ([[-mx, -my], [size.w + mx, -my], [size.w + mx, size.h + my], [-mx, size.h + my]] as Vec2[]).map(([x, y]) => {
+  return ([[l, t], [r, t], [r, u], [l, u]] as Vec2[]).map(([x, y]) => {
     const [p, q] = [x - at[0], y - at[1]]
     return [(d * p - c * q) / det, (a * q - b * p) / det]
   })
@@ -104,7 +115,7 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
   const at = toScreen([o.x0, o.y0])
   const ex = toScreen([o.x0 + o.cell, o.y0])
   const ey = toScreen([o.x0, o.y0 + o.cell])
-  const matrix = [ex[0] - at[0], ex[1] - at[1], ey[0] - at[0], ey[1] - at[1], at[0], at[1]].map(n => n.toFixed(4)).join(' ')
+  const matrix: Matrix = [ex[0] - at[0], ex[1] - at[1], ey[0] - at[0], ey[1] - at[1], at[0], at[1]]
   const label = meetsLabel(o.meets, toScreen, size, avoid, within)
   // Hatched as well as shaded, so this tint (the floor against the ground, over the whole block)
   // never reads as the cut and fill itself, which Design › Ground › Cut and fill shows solid.
@@ -112,7 +123,8 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
   // The two lean opposite ways, so above and below are told apart without their colours (greyscale, a print, forced colours).
   // Plain lines cut to shape, not an SVG pattern: Safari's engine, which the Mac app runs on, takes
   // about 125 ms to fill the tint with patterns every time anything at all in the plan changes.
-  const view = viewIn([ex[0] - at[0], ex[1] - at[1], ey[0] - at[0], ey[1] - at[1]], at, size)
+  const reach = near ? reachOf(near[near.length - 1], size) : viewBox(size)
+  const view = boxIn(matrix.slice(0, 4), at, reach)
   const hatches = [
     { side: 'above', where: o.above[0], ink: FLOOR_ABOVE, lines: o.above[0] && hatchLines(view, HATCH_GAP / unit, 45, HATCH_LINE / unit) },
     { side: 'below', where: o.below[0], ink: FLOOR_BELOW, lines: o.below[0] && hatchLines(view, HATCH_GAP / unit, -45, HATCH_LINE / unit) },
@@ -125,8 +137,7 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
     const { weight } = NEAR_FADE[i]
     return { t: 'clip', id: `ground-near-${i}${ids}`, d: (i ? near[i - 1] : '') + d, rule: 'evenodd', weight, laid: stackedShare(weight, layers, subtle) }
   })
-  const drawnIn = { transform: `matrix(${matrix})`, clip: `ground-clip${ids}` }
-  const tint: Mark[] = [
+  const marks: Mark[] = [
     ...o.above.flatMap((d, k): Mark[] => (d ? [{ t: 'path', d, paint: { fill: FLOOR_ABOVE, fillOpacity: layerOpacity(k, subtle), fillRule: 'evenodd' } }] : [])),
     ...o.below.flatMap((d, k): Mark[] => (d ? [{ t: 'path', d, paint: { fill: FLOOR_BELOW, fillOpacity: layerOpacity(k, subtle), fillRule: 'evenodd' } }] : [])),
     ...hatches.map(
@@ -136,11 +147,10 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
         marks: [{ t: 'path', cls: 'ground-hatch', d: h.lines, paint: { fill: 'none', stroke: h.ink, strokeWidth: HATCH_LINE / unit, strokeOpacity: subtle ? 0.18 : 0.32 } }],
       }),
     ),
-  ]
-  const lines: Mark[] = [
     { t: 'path', cls: 'ground-meets-halo', d: o.meetsPath, paint: { strokeOpacity: 1 } },
     { t: 'path', cls: 'ground-meets', d: o.meetsPath, paint: { strokeOpacity: 1 } },
   ]
+  const tint: Faded = { t: 'faded', bands: [], matrix, clip: `ground-clip${ids}`, marks, from: [o, subtle, ...matrix.slice(0, 4).map(n => n.toFixed(6))], reach }
   return (
     <PlanLayer
       sheet="ground"
@@ -157,7 +167,7 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
                 ...(bands ?? []),
               ],
             },
-            near && bands ? { t: 'faded', bands, within: { t: 'clip', id: '', d: near[near.length - 1], rule: 'evenodd' }, ...drawnIn, tint, lines } : { t: 'group', marks: [{ t: 'group', ...drawnIn, marks: [...tint, ...lines] }] },
+            bands ? { ...tint, bands } : { t: 'group', marks: [whole(tint)] },
             label && { t: 'text', felt: true, cls: 'ground-meets-label', x: label.x, y: label.y, transform: `rotate(${label.angle} ${label.x} ${label.y})`, anchor: 'middle', text: `Ground meets floor (RL ${o.rl.toFixed(2)})` },
           ],
         },

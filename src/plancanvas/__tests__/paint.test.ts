@@ -4,7 +4,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { inkFrom, inksIn, kindOf, type Ink, type Inks } from '../ink'
-import { paintPicture } from '../paint'
+import { paintPicture, type Easel } from '../paint'
 import { copyOf, kept, type Group, type Look, type Mark, type Marks } from '../picture'
 import { backing, checkSheets, restyleSheets, sharpness, sheetOn } from '../sheet'
 import { isOnCanvas, setPlanCanvas } from '../switch'
@@ -34,12 +34,12 @@ class Path {
 }
 
 /** A canvas's context that writes down each thing drawn: what, how it is painted, and where its zero is. */
-function paper(log: string[], name = '') {
+function paper(log: string[], name = '', size: object = {}) {
   let state = { globalAlpha: 1, fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: '', clips: 0, m: [1, 0, 0, 1, 0, 0] as number[] }
   const saved: (typeof state)[] = []
   const at = () => `@${state.m.map(n => +n.toFixed(3)).join(',')}${state.clips ? ` cut${state.clips}` : ''} a${+state.globalAlpha.toFixed(3)}`
   const ctx = {
-    canvas: { name },
+    canvas: { name, ...size },
     save: () => saved.push({ ...state }),
     restore: () => (state = saved.pop()!),
     setTransform: (...m: number[]) => (state.m = m),
@@ -63,11 +63,17 @@ const ink = (over: Partial<Ink> = {}): Ink => ({ ...inkFrom(p => ({ fill: 'black
 /** Inks by class, as the stylesheets would give them. */
 const styled = (by: Record<string, Partial<Ink>>): Inks => ({ meet() {}, again: () => false, of: k => ink(by[k.look.cls ?? '']) })
 
-function draw(marks: Marks, by: Record<string, Partial<Ink>> = {}, base: [number, number, number, number, number, number] = [1, 0, 0, 1, 0, 0]) {
+/** Where faded marks are kept whole, from one drawing to the next. */
+const keeping = (): Easel['keep'] & { log: string[] } => {
   const log: string[] = []
+  return { log, fresh: (width, height) => paper(log, 'whole ', { width, height }) }
+}
+
+function draw(marks: Marks, by: Record<string, Partial<Ink>> = {}, base: [number, number, number, number, number, number] = [1, 0, 0, 1, 0, 0], keep = keeping()) {
+  const log: string[] = (keep.log.length = 0, keep.log)
   const photos: Record<string, unknown> = { 'in.png': { name: 'in' } }
-  paintPicture({ ctx: paper(log), base, view: { x: 0, y: 0, w: 20, h: 10 }, inks: styled(by), photo: h => (photos[h] as CanvasImageSource) ?? null, aside: n => paper(log, `aside${n} `) }, marks)
-  return log
+  paintPicture({ ctx: paper(log), base, view: { x: 0, y: 0, w: 20, h: 10 }, inks: styled(by), photo: h => (photos[h] as CanvasImageSource) ?? null, aside: n => paper(log, `aside${n} `), keep }, marks)
+  return [...log]
 }
 
 beforeEach(() => void vi.stubGlobal('Path2D', Path))
@@ -86,21 +92,35 @@ describe('marks on a canvas', () => {
     expect(draw([{ t: 'path', cls: 'no', d: 'M0 0' }, { t: 'group', cls: 'no', marks: [{ t: 'path', d: 'M0 0' }] }, { t: 'line', x1: 0, y1: 0, x2: 1, y2: 1 }], { no: { hidden: true } })).toEqual([])
   })
 
-  it('faded in bands: a tint is drawn whole aside and thinned in each band, its lines drawn band by band', () => {
+  it('faded in bands: drawn whole on a canvas of their own, and laid on band by band; drawn there again only when they change or run out', () => {
     const band = (id: string, d: string, weight: number) => ({ t: 'clip' as const, id, d, rule: 'evenodd' as const, weight })
-    const bands = [band('near', 'N', 1), band('far', 'F', 0.25)]
-    const faded: Marks = [
-      { t: 'defs', items: [...bands, { t: 'clip', id: 'all', d: 'A' }] },
-      { t: 'faded', bands, within: { t: 'clip', id: '', d: 'W' }, transform: 'translate(3 4)', clip: 'all', tint: [{ t: 'path', d: 'T', }], lines: [{ t: 'path', d: 'L', cls: 'l', paint: { strokeOpacity: 1 } }] },
-    ]
-    const at = '@1,0,0,1'
-    expect(draw(faded, { l: { fill: null, stroke: 'blue' } }).map(l => l.replace('  ', ' '))).toEqual([
-      `aside0 fill T black nonzero ${at},3,4 cut2 a1`,
-      `aside0 fill F #000 evenodd ${at},0,0 cut1 a0.75`,
-      `picture aside0 0 0 ${at},0,0 a1`,
-      `stroke L blue 1 ${at},3,4 cut2 a1`,
-      `stroke L blue 1 ${at},3,4 cut2 a1`,
-    ])
+    const from = [{}, 1]
+    /** `x`: how far along the marks' zero is; the bands reach from 2 to 12 each way. */
+    const faded = (x: number, more: object = {}): Marks => {
+      const bands = [band('near', 'N', 1), { ...band('far', 'F', 0.25), laid: 0.3 }]
+      return [
+        { t: 'defs', items: [...bands, { t: 'clip', id: 'all', d: 'A' }] },
+        { t: 'faded', bands, matrix: [1, 0, 0, 1, x, 0], clip: 'all', marks: [{ t: 'path', d: 'T' }, { t: 'path', d: 'L' }], from, reach: [2, 2, 12, 12], ...more },
+      ]
+    }
+    const keep = keeping()
+    const at = '@1,0,0,1,0,0 cut1'
+    const laid = (x: number) => [`picture whole  ${x} 2 ${at} a1`, `picture whole  ${x} 2 ${at} a0.3`]
+    // Twice as sharp, and all of the reach though the sheet shows less: 20 pixels from 4.
+    expect(draw(faded(3), {}, [2, 0, 0, 2, 0, 0], keep)).toEqual(['whole fill T black nonzero @2,0,0,2,2,-4 cut1 a1', 'whole fill L black nonzero @2,0,0,2,2,-4 cut1 a1', `picture whole  4 4 ${at} a1`, `picture whole  4 4 ${at} a0.3`])
+    keep.kept = undefined
+    draw(faded(3), {}, undefined, keep)
+    // Other bands, and the marks moved along: nothing drawn again.
+    expect(draw(faded(3), {}, undefined, keep)).toEqual(laid(2))
+    expect(draw(faded(1, { reach: [0, 2, 10, 12] }), {}, undefined, keep)).toEqual(laid(0))
+    // Further than was drawn, made from something else, or looking different: drawn again.
+    for (const [marks, by] of [[faded(3, { reach: [2, 2, 14, 12] })], [faded(3, { from: [{}, 1] })], [faded(3), { '': { fill: 'red' } }]] as [Marks, Record<string, Partial<Ink>>?][]) {
+      const kept = keeping()
+      draw(faded(3), {}, undefined, kept)
+      expect(draw(marks, by, undefined, kept)).toHaveLength(4)
+    }
+    // Nowhere on the sheet: nothing at all.
+    expect(draw(faded(3, { reach: [30, 2, 40, 12] }), {}, undefined, keep)).toEqual([])
   })
 
   it('see-through: one paint is thinned as it is drawn, parts over one another are drawn aside and laid on once', () => {

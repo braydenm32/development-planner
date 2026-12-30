@@ -77,27 +77,31 @@ export type Group = Look & {
   marks: Marks
 }
 
+/** A box: left, top, right, bottom. */
+export type Box = [number, number, number, number]
+
 /**
  * Marks that fade out in bands round something: all of them in each band, that much fainter. As SVG
- * they are drawn once for every band and cut to it. On a canvas a `tint` is drawn whole and then
- * thinned band by band (paint.ts), as cutting a large one five times over is most of what a sheet takes.
+ * they are drawn once for every band and cut to it. On a canvas they are drawn once, whole, on a
+ * canvas of their own, and what is in each band is laid on from there (paint.ts): cutting a large
+ * tint five times over is most of what a sheet takes. That canvas is kept while what is on it stays
+ * the same, so an edit that only moves the bands draws none of them again, nor does a pan.
  */
 export interface Faded {
   t: 'faded'
   /**
    * One outside another and nowhere over one another, each also a clip of a `defs` mark by its id.
-   * `laid`: how much of a tint drawn whole is left there, where that isn't the weight (its shapes lie over one another).
+   * `laid`: how much of the marks drawn whole to lay there, where that isn't the weight (they lie over one another).
    */
   bands: (Clip & { weight: number; laid?: number })[]
-  /** All the bands together. */
-  within: Clip
   /** What all of it is drawn in: its units, and what it is cut to. */
-  transform: string
+  matrix: Matrix
   clip: string
-  /** Large faint shapes and thin lines, hardly over one another. */
-  tint: Marks
-  /** Lines that lie over one another, drawn band by band on a canvas too. */
-  lines: Marks
+  marks: Marks
+  /** What the marks were made from: while each of these is the same, so are they, wherever their zero goes. */
+  from: readonly unknown[]
+  /** Where the bands are (screen px), as far as the marks go. */
+  reach: Box
 }
 
 /** A shape things are cut to, by name. */
@@ -219,8 +223,10 @@ export function kept<T>(was: T, now: T): T {
 }
 
 /** Faded marks as groups, one for each band. */
-export const banded = (f: Faded, marks: Marks = [...f.tint, ...f.lines]): Group[] =>
-  f.bands.map(b => ({ t: 'group', clip: b.id, marks: [{ t: 'group', transform: f.transform, clip: f.clip, marks: fainter(marks, b.weight) }] }))
+export const banded = (f: Faded): Group[] => f.bands.map(b => ({ t: 'group', clip: b.id, marks: [{ ...whole(f), marks: fainter(f.marks, b.weight) }] }))
+
+/** Faded marks as they are before they fade. */
+export const whole = (f: Faded): Group => ({ t: 'group', transform: `matrix(${f.matrix.map(n => n.toFixed(4)).join(' ')})`, clip: f.clip, marks: f.marks })
 
 function fainter(marks: Marks, weight: number): Marks {
   return marks.map(m => {

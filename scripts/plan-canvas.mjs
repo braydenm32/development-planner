@@ -70,8 +70,7 @@ const compare = (page, a, b) =>
           const i = (y * w + x) * 4
           if (off(A.data, i, paper, 0) > 8 || off(B.data, i, paper, 0) > 8) drawn++
           const plain = off(A.data, i, B.data, i)
-          // (Either way of drawing rounds a colour to whole steps for each faint tint laid over another: up to three from the true one, each.)
-          const n = plain <= 48 ? (plain > 6 && plainPatch(A.data, x, y) && plainPatch(B.data, x, y) ? 255 : 0) : Math.max(nearest(A.data, B.data, x, y), nearest(B.data, A.data, x, y))
+          const n = plain <= 48 ? (plain > 5 && plainPatch(A.data, x, y) && plainPatch(B.data, x, y) ? 255 : 0) : Math.max(nearest(A.data, B.data, x, y), nearest(B.data, A.data, x, y))
           if (n > 48) far++
           out.data.set(n > 48 ? [220, 0, 0, 255] : [255 - plain, 255 - plain, 255 - plain, 255], i)
         }
