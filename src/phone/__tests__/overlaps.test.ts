@@ -37,6 +37,11 @@ describe('nothing on a phone is out of reach', () => {
     expect(rule(phone, '.app-shell.phone .shell-main:is(.has-col, .has-inspector) .plan-hint.phone-empty')).toMatch(/visibility: hidden/)
   })
 
+  it('leaves a tool’s open options room under the guide', () => {
+    // The guide's share is a percentage, which holds only in a sheet with a height of its own.
+    expect(rule(guide, '.app-shell.phone .float-col:not(.tall):has(> .first-house + .tool-card > :not(header))')).toMatch(/\bheight: \d+%/)
+  })
+
   it('scrolls a tool’s card taller than its column (overlap-02)', () => {
     expect(rule(shell, '.app-shell.phone .tool-card')).toMatch(/overflow-y: auto/)
   })

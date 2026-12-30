@@ -171,6 +171,12 @@
   height: 74%;
 }
 
+/* A tool's options open: the sheet has a height of its own, or the guide's share below is a share of nothing
+   and the guide takes the lot, leaving the options no room. */
+.app-shell.phone .float-col:not(.tall):has(> .first-house + .tool-card > :not(header)) {
+  height: 74%;
+}
+
 /* A tool in hand, its options folded: the plan keeps its room to draw on, and the words scroll. */
 .app-shell.phone .float-col:not(.tall):has(> .first-house + .tool-card > header:only-child) {
   max-height: 48%;
@@ -199,7 +205,7 @@
   max-height: 73%;
 }
 
-.app-shell.phone .float-col > .first-house + .tab-panel {
+.app-shell.phone .float-col > .first-house + :is(.tab-panel, .tool-card:has(> :not(header))) {
   flex: 1 1 0;
 }
 
