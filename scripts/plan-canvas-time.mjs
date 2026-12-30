@@ -4,6 +4,8 @@
 // the page is held up by it, and how long the frame that shows it takes to come. Then the actions that
 // were slow, with the ground as SVG and on canvases.
 //
+// Run by hand, for whoever next makes the canvases quicker: the Mac job (plan-speed.yml) only compares.
+//
 //   NODE_ENV=production npx vite --mode production --host 127.0.0.1 --port 5400 --strictPort &
 //   node scripts/plan-canvas-time.mjs http://127.0.0.1:5400/ webkit
 

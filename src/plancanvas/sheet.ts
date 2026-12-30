@@ -238,7 +238,7 @@ class Sheet {
       return
     }
     // All of it lifted by a drag: put out of sight as it is, to be shown again when that ends. (Seen
-    // through, not hidden: that takes a layer off the page and puts it back, a frame's work on a Mac.)
+    // through, not hidden, so the page keeps its layer: a little quicker in Safari's engine on a Mac.)
     canvas.style.opacity = layers.length ? '' : '0'
     if (!layers.length) return
     const [pw, ph] = backing(w, h, window.devicePixelRatio || 1, mostPixels())
