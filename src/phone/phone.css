@@ -1208,8 +1208,6 @@ body:has(.app-shell.phone) {
    stay at the top, and the Key chip steps aside with the ground key. */
 .app-shell.phone .plan-editor .site-toolbar {
   top: 64px;
-  /* --controls-w: the view buttons' own width, one column or more (src/shell/CanvasChrome.tsx). */
-  right: calc(var(--controls-w, 44px) + 2 * var(--gap));
 }
 
 .app-shell .plan-editor:has(.site-toolbar) .key-chip {
@@ -1354,7 +1352,7 @@ body:has(.app-shell.phone) {
     height: 34px;
   }
 
-  .app-shell:not(.phone) .cue-item,
+  .app-shell:is(.phone, :not(.phone)) .cue-item,
   .app-shell:not(.phone) .menu-item {
     min-height: 44px;
   }
@@ -1578,6 +1576,43 @@ body:has(.app-shell.phone .overview-sheet):has(.app-shell.phone) .sf-toast {
     min-height: 44px;
   }
 
+  /* The lists of tools and of hidden tabs, and two boxes that were still a mouse's size. */
+  .app-shell:is(.phone, :not(.phone)) .rail-flyout button {
+    min-height: 44px;
+  }
+
+  .app-shell:is(.phone, :not(.phone)) :is(.ce-pct input, .street-side-pick) {
+    min-height: 40px;
+  }
+
+  /* Small things that keep their look, with an unseen margin that takes the tap: the first-house
+     guide's step marks, "+2 numbers", a tool card's Done, switches in a panel, a link in a line. */
+  .app-shell:is(.phone, :not(.phone)) .fh-dot,
+  .app-shell:is(.phone, :not(.phone)) .chips-cue .scroll-arrow,
+  .app-shell:is(.phone, :not(.phone)) .tool-card > header button.plain,
+  .app-shell:is(.phone, :not(.phone)) .panel-body .segmented button,
+  .app-shell:is(.phone, :not(.phone)) .panel-body :is(p, li) > a {
+    position: relative;
+  }
+
+  .app-shell:is(.phone, :not(.phone)) .fh-dot::after,
+  .app-shell:is(.phone, :not(.phone)) .chips-cue .scroll-arrow::after,
+  .app-shell:is(.phone, :not(.phone)) .tool-card > header button.plain::after,
+  .app-shell:is(.phone, :not(.phone)) .panel-body .segmented button::after,
+  .app-shell:is(.phone, :not(.phone)) .panel-body :is(p, li) > a::after {
+    content: '';
+    position: absolute;
+    inset: -10px 0;
+  }
+
+  .app-shell:is(.phone, :not(.phone)) .fh-dot::after {
+    inset: -19px -2px;
+  }
+
+  .app-shell:is(.phone, :not(.phone)) .panel-body .segmented button::after {
+    inset: -6px 0;
+  }
+
   /* The sheet's handle is a slim bar to look at: an unseen band round it takes the tap. */
   .app-shell.phone .float-card > button.sheet-grab {
     position: relative;
@@ -1591,7 +1626,7 @@ body:has(.app-shell.phone .overview-sheet):has(.app-shell.phone) .sf-toast {
 
   /* Nothing meant to be read is under 12 px (PH-27): the page can't be pinched larger. */
 
-  .app-shell:is(.phone, :not(.phone)) :is(.site-label, .stair-label, .stair-dest, .setback-label, .drainage-label, .grade-suggest-text, .sstrip-boundary text, .sstrip-cut .tag, .sstrip.phone .sstrip-band, .needle span, .map-credit, .parts .part-each, .check-pin, .drive-profile text, .grade-suggest-n-text, .ck-pin text, .ground-meets-label, .furniture-code, .drive-arrows text, .rw-htag text, .drainage-fall text) {
+  .app-shell:is(.phone, :not(.phone)) :is(.site-label, .stair-label, .stair-dest, .setback-label, .drainage-label, .grade-suggest-text, .sstrip-boundary text, .sstrip-cut .tag, .sstrip.phone .sstrip-band, .needle span, .map-credit, .parts .part-each, .check-pin, .drive-profile text, .grade-suggest-n-text, .ck-pin text, .ground-meets-label, .furniture-code, .drive-arrows text, .rw-htag text, .drainage-fall text, .svc-code, .land-tag, .roof-marker text) {
     font-size: 12px;
   }
 
@@ -1961,12 +1996,6 @@ body:has(.app-shell.phone .overview-sheet):has(.app-shell.phone) .sf-toast {
   /* Its Close by its title, where the View buttons in the corner don't cover it. */
   .app-shell.phone .shell-main:has(.pv-panel) .float-card.sun-card > header .icon-button {
     margin: -4px auto -4px 4px;
-  }
-
-  /* What to press while tracing, in the left of the screen: the panel's pill stands in the middle. */
-  .app-shell.phone .plan-editor .site-toolbar {
-    right: auto;
-    max-width: calc(50% - 96px);
   }
 
   /* The map runs under the panel: its buttons and its hint keep to the part in sight. */
