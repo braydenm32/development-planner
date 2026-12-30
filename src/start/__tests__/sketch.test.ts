@@ -5,7 +5,7 @@ import { parseDxf } from '../../lib/dxf'
 import { isLevel, slopeText } from '../../components/siteWords'
 import { streetSideLabel, streetUnsetNote } from '../../phone/streetSideWords'
 import { guessCount, madeBlock } from '../../site/layersSeen'
-import { chipFit, aboveStreet, describeSketch, fallChoiceOf, fallNumbers, FLAT, ROUGH_SIZE, sketchDxf, readSketchSize, sketchGround, sketchName, sketchProblems, sketchSurvey, SKETCH_DATUM, starterBlock, type SketchBlock } from '../sketch'
+import { chipFit, aboveStreet, describeSketch, fallChoiceOf, fallNumbers, FLAT, noSize, ROUGH_SIZE, sketchDxf, readSketchSize, sketchGround, sketchName, sketchProblems, sketchSurvey, SKETCH_DATUM, starterBlock, type SketchBlock } from '../sketch'
 
 const block = (b: Partial<SketchBlock> = {}): SketchBlock => ({ width: 15, depth: 30, fall: 0, street: 'S', ...b })
 
@@ -113,8 +113,15 @@ describe('a sketch block has no survey leftovers (HO-17, CB-31, LD-16, DB-33, HO
     expect(madeBlock(s)).toBe(true)
     expect(guessCount(layers, s)).toBe(0)
     // A real survey with the same layers still asks.
-    expect(guessCount(layers, { roles: s.roles })).toBe(3)
+    expect(guessCount(layers, { fileName: 'site.dxf', roles: s.roles })).toBe(3)
     expect(madeBlock({})).toBe(false)
+  })
+
+  it('takes a length typed with its m, and knows when no size was typed at all', () => {
+    expect(readSketchSize('18m', '32.5 m', '1 M', 'S')).toEqual({ width: 18, depth: 32.5, fall: 1, street: 'S' })
+    expect(sketchProblems('18mm', '30', '').width).toMatch(/between 5 and 500/)
+    expect(noSize('', '  ')).toBe(true)
+    expect(noSize('18', '')).toBe(false)
   })
 
   it('says the size it was drawn at when none was given', () => {

@@ -55,7 +55,8 @@ const SKETCH_LAYERS: Record<string, LayerRole> = {
   SKETCH_CONTOURS: 'contour',
 }
 
-const typed = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', '.')))
+/** A typed length in metres, with or without the m ("18", "18 m", "1,5"); null when the box is empty. */
+const typed = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', '.').replace(/(\d)\s*m\s*$/i, '$1')))
 
 /** The start screen's number boxes, in the order they are read: `cross` is the side-to-side fall. */
 export const SKETCH_FIELDS = ['width', 'depth', 'fall', 'cross'] as const
@@ -81,6 +82,9 @@ export function sketchProblems(width: string, depth: string, fall: string, cross
   if (!Number.isFinite(c) || Math.abs(c) > LIMITS.fall) out.cross = `The fall from side to side needs to be within ${LIMITS.fall} m.`
   return out
 }
+
+/** Neither a width nor a depth is typed: a new sketch can start on the rough sheet, but Change size needs them. */
+export const noSize = (width: string, depth: string): boolean => typed(width) === null && typed(depth) === null
 
 /** Check typed numbers; `null` for a blank width and depth (no size given). Throws a plain message: the first box's. */
 export function readSketchSize(width: string, depth: string, fall: string, street: StreetSide, cross = ''): SketchBlock {
