@@ -104,6 +104,30 @@ export function wrapText(s: string, width: number, size: number, font: Font = 'r
   return lines
 }
 
+/**
+ * Words set to fit a space: in at most `max` lines no wider than `width`, a size or two smaller
+ * where that is what it takes, and ending in "…" where even that won't hold them.
+ */
+export function fitText(s: string, width: number, size: number, font: Font = 'regular', max = 1): { size: number; lines: string[] } {
+  const wide = (l: string, at: number) => textWidth(l, at, font) > width + 1e-6
+  for (const k of [1, 0.9, 0.8, 0.72]) {
+    const lines = wrapText(s, width, size * k, font)
+    if (lines.length <= max && !lines.some(l => wide(l, size * k))) return { size: size * k, lines }
+  }
+  const small = size * 0.72
+  const lines = wrapText(s, width, small, font)
+  const cut = lines.length > max
+  return {
+    size: small,
+    lines: lines.slice(0, max).map((l, i) => {
+      if (!wide(l, small) && !(cut && i === max - 1)) return l
+      let t = l
+      while (t && wide(`${t}…`, small)) t = t.slice(0, -1).trimEnd()
+      return `${t.replace(/[\s,]+$/, '')}…`
+    }),
+  }
+}
+
 const PT = 72 / 25.4
 const n = (v: number) => {
   const s = v.toFixed(2)

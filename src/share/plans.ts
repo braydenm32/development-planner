@@ -46,7 +46,7 @@ import type { StormwaterSheet } from '../drainage/stormwater'
 import type { ShadowDiagram } from '../sun/facts'
 import { drawShadowKey, drawShadowLabels, drawShadows } from '../sun/sheet'
 import { alongRun, LabelSheet, lineThroughBox, nameLayouts, overlaps, OVER_WORDS, type LabelLine, type Pt } from './labels'
-import { PdfDocument, PdfPage, textBoxes, textWidth, wrapText, type Box, type PdfImage, type RGB } from './pdfWriter'
+import { fitText, PdfDocument, PdfPage, textBoxes, textWidth, wrapText, type Box, type PdfImage, type RGB } from './pdfWriter'
 import { sectionsOf } from '../sections/lines'
 import { drawingSheets, drawSectionMarks } from '../sections/sheets'
 import { roofCoveredBy, roofEavesRL } from '../plan/roofline'
@@ -371,8 +371,12 @@ export function planSetPdf(input: PlanSetInput): Uint8Array {
     pg.lineWidth(0.5).stroke(INK).rect(margin, margin, W - 2 * margin, H - 2 * margin, 'stroke')
     pg.lineWidth(0.35).line([x0, y0 + strip], [x0 + w, y0 + strip])
     const t = small ? 0.85 : 1
-    pg.text(x0 + 5, y0 + strip - 9 * t, input.title, { size: 5 * t, font: 'bold' })
-    pg.text(x0 + 5, y0 + strip - 16 * t, name, { size: 4 * t })
+    // A long name is set smaller, or cut with "…", before it reaches the scale bar in the middle.
+    const room = w / 2 - 35
+    const title = fitText(input.title, room, 5 * t, 'bold')
+    const sheet = fitText(name, room, 4 * t)
+    pg.text(x0 + 5, y0 + strip - 9 * t, title.lines[0] ?? '', { size: title.size, font: 'bold' })
+    pg.text(x0 + 5, y0 + strip - 16 * t, sheet.lines[0] ?? '', { size: sheet.size })
     pg.text(x0 + 5, y0 + 4, 'Concept plan only. Check all dimensions and levels on site before building.', { size: 2.2 * t, color: GREY })
     // The one caveat every result carries out of the app, in the margin under the frame.
     pg.text(x0, y0 - 4.5, CAVEAT_LINE, { size: 2.2 * t, color: GREY })
