@@ -702,11 +702,12 @@
   top: 60px;
 }
 
-/* On a phone: under the floor chip, clear of the tool rail (in Edit) and the canvas buttons down the right. */
+/* On a phone: a line of its own under the floor chip and View / Edit, clear of the tool rail (in Edit). The canvas
+   buttons start below it: they go into two or three columns when a sheet leaves them little height. */
 .app-shell.phone .sketch-chip {
   top: 64px;
   left: calc(var(--free-left, 0px) + 12px);
-  right: 64px;
+  right: 12px;
   max-width: none;
   justify-content: space-between;
   transform: none;
@@ -715,6 +716,10 @@
 
 .app-shell.phone .sketch-chip button {
   min-height: 36px;
+}
+
+.app-shell.phone .shell-main:has(> .sketch-chip) {
+  --notice-h: 52px;
 }
 
 .sketch-notice {

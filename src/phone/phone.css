@@ -568,16 +568,16 @@ body:has(.app-shell.phone) {
    into a second column beside the first when it runs short, so none sits under the key numbers
    or under a card (PH-06). The column only takes taps on its buttons. */
 .app-shell.phone .canvas-controls {
-  top: calc(var(--gap) + 58px);
+  top: calc(var(--gap) + 58px + var(--notice-h, 0px));
   display: grid;
   grid-auto-flow: column;
   grid-template-rows: repeat(auto-fill, 44px);
   grid-auto-columns: 44px;
   align-content: start;
   direction: rtl;
-  /* Above whatever sits at the foot: the key numbers line, or an open panel's sheet (up to half the canvas), so the
+  /* Above whatever sits at the foot: the key numbers line, or an open sheet (as high as --sheet-lift lifts the section's bar), so the
      buttons wrap into another column rather than run under it. */
-  height: calc(100% - 58px - max(52px + var(--peek-h, 0px), min(var(--sheet-h, 0px), 50%)) - 3 * var(--gap) - var(--section-strip-h, 0px) - var(--sun-clear, 0px));
+  height: calc(100% - 58px - var(--notice-h, 0px) - max(52px + var(--peek-h, 0px), min(var(--sheet-h, 0px), 60%)) - 3 * var(--gap) - var(--section-strip-h, 0px) - var(--sun-clear, 0px));
   min-height: 44px;
   pointer-events: none;
 }
@@ -1014,7 +1014,7 @@ body:has(.app-shell.phone) {
   }
 
   /* What sits at the plan's right edge moves in beside the sheet. */
-  .app-shell.phone .shell-main:is(.has-col, .has-inspector):not(.report) :is(.view-edit, .canvas-controls, .plan-compass, .compass) {
+  .app-shell.phone .shell-main:is(.has-col, .has-inspector):not(.report) :is(.view-edit, .canvas-controls, .plan-compass, .compass, .sketch-chip) {
     right: calc(var(--gap) + var(--side));
   }
 
@@ -1154,6 +1154,21 @@ body:has(.app-shell.phone) {
 
   .app-shell.phone .canvas-plan:not(.has-col, .has-inspector) .canvas-controls {
     right: calc(var(--gap) + 168px);
+  }
+
+  /* An empty plan's tip has the width to itself: its buttons sit beside its words, clear of the key numbers. */
+  .app-shell.phone .shell-main:not(.has-col, .has-inspector) .plan-hint.phone-empty {
+    right: var(--gap);
+  }
+
+  .app-shell.phone .shell-main:not(.has-col, .has-inspector) .plan-hint.phone-empty .plan-hint-actions {
+    flex-wrap: nowrap;
+  }
+
+  /* A sketch block's line takes a row of its own, so the buttons beside a sheet keep to one. */
+  .app-shell.phone .shell-main.canvas-plan:is(.has-col, .has-inspector):not(.report):has(> .sketch-chip) .canvas-controls {
+    grid-template-rows: 36px;
+    max-width: none;
   }
 
   .app-shell.phone .preset-bar {
@@ -1508,6 +1523,11 @@ body .app-shell.phone:has(.overview-sheet) .toast {
   right: 66px;
   width: auto;
   font-size: 14px;
+}
+
+/* The tip's words over its buttons where the buttons' columns leave it narrow. */
+.app-shell.phone .plan-hint.phone-empty .plan-hint-actions {
+  flex-wrap: wrap;
 }
 
 .app-shell.phone .plan-hint.phone-empty :is(.plan-hint-go, .plan-hint-link) {
