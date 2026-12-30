@@ -37,7 +37,7 @@ describe('the walls suggested for a boundary', () => {
       expect(row(added(plan, found)).status, `${x} m in, as found`).toBe('fail')
       expect(row(added(plan, shown)).status, `${x} m in, as suggested`).toBe('pass')
       expect(pathLength(boundary(shown).path) - pathLength(boundary(found).path)).toBeCloseTo(2 * by, 1)
-      expect(boundary(shown).why).toBe(`Cut batter reaches the west boundary: a ${boundary(shown).height.toFixed(2)} m wall here, run ${by} m past each end, keeps it inside`)
+      expect(boundary(shown).why).toBe(`Cut slope (batter) reaches the west boundary: a ${boundary(shown).height.toFixed(2)} m wall here, run ${by} m past each end, keeps it inside`)
     }
   })
 
@@ -52,7 +52,7 @@ describe('the walls suggested for a boundary', () => {
   it('say so when no length does, and how far to move the house, which then works', () => {
     const plan = boxHouse(1.6, 10)
     const { shown } = offered(plan)
-    expect(boundary(shown).why).toMatch(/^Cut batter reaches the west boundary: a \d\.\d\d m wall here isn’t enough: the earthworks still reach it\. Move the house about 0\.5 m east under Design › Ground › Place/)
+    expect(boundary(shown).why).toMatch(/^Cut slope \(batter\) reaches the west boundary: a \d\.\d\d m wall here isn’t enough: the earthworks still reach it\. Move the house about 0\.5 m east under Design › Ground › Place/)
     // The wall offered is the one as found, so the figure is the one the check then gives.
     expect(boundary(shown).path).toEqual(boundary(offered(plan).found).path)
     expect(row(added(plan, shown)).value).toContain('Closest 0.00 m')

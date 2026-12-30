@@ -12,7 +12,7 @@ export interface DriveVerdict {
 }
 
 /** The swept path rows by what they're about: their titles start with the car's own name. */
-const named = (r: CheckResult) => (r.id.startsWith('drive-swept') ? 'swept path' : r.id.startsWith('drive-leave') ? 'leaving forwards' : r.title.toLowerCase())
+const named = (r: CheckResult) => (r.id.startsWith('drive-swept') ? 'the car’s path in' : r.id.startsWith('drive-leave') ? 'leaving forwards' : r.title.toLowerCase())
 const names = (rows: CheckResult[]) => rows.map(named).join(', ')
 
 /**

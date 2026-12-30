@@ -98,11 +98,11 @@ export function FloorLevel({ d, info }: { d: Loaded; info: PlacementInfo | null 
       <div className="row">
         {picking ? (
           <button className="secondary on" aria-pressed onClick={cancelContourPick}>
-            Picking a contour… (Esc stops)
+            Picking a height line… (Esc stops)
           </button>
         ) : (
           <button className="secondary" onClick={() => startContourPick(lowest?.id)} title={forTouch('Click a contour on the plan to put this floor at its level')}>
-            Pick a contour
+            Pick a height line (contour)
           </button>
         )}
         {info && mid !== null && (
@@ -119,7 +119,7 @@ export function FloorLevel({ d, info }: { d: Loaded; info: PlacementInfo | null 
         <button className="link" onClick={() => navigate(tabRoute(useRouter.getState().route, 'design', 'floors'))}>
           Design › Levels
         </button>
-        .
+        .{!sketch && ' RL (reduced level) is a height in metres on the survey’s own scale.'}
       </p>
     </div>
   )

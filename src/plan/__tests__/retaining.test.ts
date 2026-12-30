@@ -766,7 +766,7 @@ describe("a section's side labels", () => {
 // NU-25: a wall that adds digging says why (the bench levelled between it and the house), and what digs least.
 describe('the gap to the house', () => {
   it('says the bench is why the cut goes up, only when it does', () => {
-    expect(benchNote(1.81, 8.5)).toBe('Levelled to the house pad, as a bench between them. Levelling those 1.8 m is why the wall adds 8.5 m³ of cut: a gap of 0, the wall against the house, digs least.')
-    expect(benchNote(1.81, 0.2)).toBe('Levelled to the house pad, as a bench between them.')
+    expect(benchNote(1.81, 8.5)).toBe('Levelled to the house pad, as a flat strip (a bench) between them. Levelling those 1.8 m is why the wall adds 8.5 m³ of cut: a gap of 0, the wall against the house, digs least.')
+    expect(benchNote(1.81, 0.2)).toBe('Levelled to the house pad, as a flat strip (a bench) between them.')
   })
 })

@@ -165,7 +165,7 @@ function FloorFramingFields({ plan, level }: { plan: Plan; level: string }) {
   )
   // A framed floor with no piers under it: its joists alone, on the walls below.
   const joistsOnly = framedLevel && !fr.piers.length
-  const what = joistsOnly ? 'joists' : 'piers, bearers and joists'
+  const what = joistsOnly ? 'floor timbers (joists)' : 'posts and timbers (piers, bearers and joists)'
   return (
     <div className="floor-framing">
       {fr.open && (
@@ -191,7 +191,7 @@ function FloorFramingFields({ plan, level }: { plan: Plan; level: string }) {
       {tall && <p className="small floor-type-warn">{tall}</p>}
       <label className="check">
         <input type="checkbox" checked={f.show} onChange={e => set({ show: e.target.checked })} />
-        Show the framing ({what})
+        Show the framing: {what}
       </label>
       <p className="muted small">
         {f.show

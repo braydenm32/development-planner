@@ -165,7 +165,7 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
       // Batters round the wall's ends, or the house's, can still reach it.
       const down = Math.max(...prof.samples.map((x, i) => nat.samples[i][s] - x[s]))
       const up = Math.max(...prof.samples.map((x, i) => x[s] - nat.samples[i][s]))
-      if (down > 0.03 || up > 0.03) return "Natural, with batters round the wall's ends"
+      if (down > 0.03 || up > 0.03) return "Natural, with earth slopes (batters) round the wall's ends"
       return 'Natural ground'
     }
     const level = levelRL(lv)
@@ -224,8 +224,8 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
   const alongNote = (s: Side, words: string) => {
     const here = sideChangeAt(prof, nat, s, section.at)
     const all = sideChange(prof, nat, s)
-    if (all.cut > here.cut + 0.05) return `Along the wall the ground ${words} is cut up to ${metres(all.cut)}, where the batters wrap round its ends.`
-    if (all.fill > here.fill + 0.05) return `Along the wall the ground ${words} is filled up to ${metres(all.fill)}, where the batters wrap round its ends.`
+    if (all.cut > here.cut + 0.05) return `Along the wall the ground ${words} is cut up to ${metres(all.cut)}, where the earth slopes (batters) wrap round its ends.`
+    if (all.fill > here.fill + 0.05) return `Along the wall the ground ${words} is filled up to ${metres(all.fill)}, where the earth slopes (batters) wrap round its ends.`
     return ''
   }
   const along = [alongNote(r.high, 'behind it'), alongNote(low, 'in front of it')].filter(Boolean).join(' ')

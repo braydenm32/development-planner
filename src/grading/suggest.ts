@@ -8,7 +8,7 @@
 //    (cl 3.30, as hc-works-boundary measures it);
 //  - runs into the house or other levelled ground beyond its foot (a step it can't make in the
 //    room there), or a tree's protection zone;
-//  - ends up taller than a batter alone should be, or so wide it covers more ground than a wall
+//  - ends up taller than a slope alone should be, or so wide it covers more ground than a wall
 //    would (the rule: wider than WIDE_BATTER).
 // Neighbouring edge nodes with the same finding are joined into one straight wall along the edge.
 
@@ -84,32 +84,32 @@ export const SUGGEST_RULES: SuggestRule[] = [
   {
     id: 'boundary',
     title: 'Reaches the boundary',
-    rule: 'The batter would run over the boundary onto the neighbour’s land or the street.',
-    why: f => `${Kind(f.kind)} batter reaches the ${f.edge ?? ''} boundary: a ${wallText(f.wall)} wall here holds it back`.replace('  ', ' '),
+    rule: 'The earth slope (batter) would run over the boundary onto the neighbour’s land or the street.',
+    why: f => `${Kind(f.kind)} slope (batter) reaches the ${f.edge ?? ''} boundary: a ${wallText(f.wall)} wall here holds it back`.replace('  ', ' '),
   },
   {
     id: 'clearance',
     title: 'Too close to the boundary',
-    rule: `The batter would come within ${WORKS_CLEARANCE} m of a side or rear boundary (Housing Code cl 3.30).`,
-    why: f => `${Kind(f.kind)} batter comes within ${WORKS_CLEARANCE} m of the ${f.edge ?? ''} boundary: a ${wallText(f.wall)} wall here holds it back`.replace('  ', ' '),
+    rule: `The earth slope (batter) would come within ${WORKS_CLEARANCE} m of a side or rear boundary (Housing Code cl 3.30).`,
+    why: f => `${Kind(f.kind)} slope (batter) comes within ${WORKS_CLEARANCE} m of the ${f.edge ?? ''} boundary: a ${wallText(f.wall)} wall here holds it back`.replace('  ', ' '),
   },
   {
     id: 'room',
-    title: 'No room for the batter',
-    rule: 'The batter would run into the house, other levelled ground at a different level, or a tree’s protection zone.',
-    why: f => `No room for the ${f.kind} batter before it meets ${f.what ?? 'other works'}: a ${wallText(f.wall)} wall here holds it`,
+    title: 'No room for the earth slope (batter)',
+    rule: 'The earth slope (batter) would run into the house, other levelled ground at a different level, or a tree’s protection zone.',
+    why: f => `No room for the ${f.kind} slope (batter) before it meets ${f.what ?? 'other works'}: a ${wallText(f.wall)} wall here holds it`,
   },
   {
     id: 'tall',
     title: 'Earth slope (batter) too tall',
-    rule: `The batter would be more than ${TALL_BATTER} m high (or the height set under Suggest retaining walls): taller than a batter alone should be.`,
-    why: f => `${Kind(f.kind)} batter would be ${mText(f.height ?? 0)} high, more than the ${f.tall ?? TALL_BATTER} m a batter alone should be: a ${wallText(f.wall)} wall holds it`,
+    rule: `The earth slope (batter) would be more than ${TALL_BATTER} m high (or the height set under Suggest retaining walls): taller than a slope alone should be.`,
+    why: f => `${Kind(f.kind)} slope (batter) would be ${mText(f.height ?? 0)} high, more than the ${f.tall ?? TALL_BATTER} m a slope alone should be: a ${wallText(f.wall)} wall holds it`,
   },
   {
     id: 'wide',
     title: 'Earth slope (batter) covers too much ground',
-    rule: `The batter would be more than ${WIDE_BATTER} m wide: more ground than a wall and its footing take, about six times over.`,
-    why: f => `${Kind(f.kind)} batter would be ${mText(f.width ?? 0)} wide, more ground than a wall takes: a ${wallText(f.wall)} wall gives that strip back as level ground`,
+    rule: `The earth slope (batter) would be more than ${WIDE_BATTER} m wide: more ground than a wall and its footing take, about six times over.`,
+    why: f => `${Kind(f.kind)} slope (batter) would be ${mText(f.width ?? 0)} wide, more ground than a wall takes: a ${wallText(f.wall)} wall gives that strip back as level ground`,
   },
 ]
 

@@ -140,7 +140,7 @@ function Walls({ d }: { d: Loaded }) {
           </p>
         </>
       ) : (
-        <p className="muted">No retaining walls yet. Draw one where the batters run too far: it’s kept as soon as it’s drawn, and its panel asks which side it holds back and how high. It carries on round corners.</p>
+        <p className="muted">No retaining walls yet. Draw one where the earth slopes (batters) run too far: it’s kept as soon as it’s drawn, and its panel asks which side it holds back and how high. It carries on round corners.</p>
       )}
       {dismissed > 0 && (
         <button className="link" onClick={() => usePlan.getState().commit(undismissAll)}>

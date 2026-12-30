@@ -152,7 +152,7 @@ describe('the earthworks’ words explained (NU-17, FL-17)', () => {
     expect(at('Ground in front (low side)')).toBe('low-side')
     // The wall's two sides are earth side and low side; “open” is kept for the open edges of level ground (GROUND-11).
     expect(findTerm('Ground in front (open side)', LABEL_TERMS)?.term.id).not.toBe('low-side')
-    expect(at('Levelled to the house pad, as a bench between them.')).toBe('house-pad')
+    expect(at('Levelled to the house pad, as a flat strip (a bench) between them.')).toBe('house-pad')
     expect(findTerm('plus a 3.1 m return')?.term.id).toBe('return')
   })
 

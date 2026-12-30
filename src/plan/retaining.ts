@@ -540,7 +540,7 @@ export function heightNote(r: Retain | undefined, prof: RetainingProfile, plan: 
       ? ': the house pad meets the wall there'
       : off.length
         ? houseGap(prof.wall, plan, r.high) !== null
-          ? ': the house pad and its batters set the ground behind it'
+          ? ': the house pad and its earth slopes set the ground behind it'
           : ': other levelled ground meets the wall there'
         : highestOn(prof, low) - lowestOn(prof, low) > 0.03
           ? ': the ground in front rises and falls along it'

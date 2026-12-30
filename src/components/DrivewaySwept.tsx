@@ -22,7 +22,7 @@ export function DrivewaySwept({ plan, area, swept: s }: { plan: Plan; area: Area
   const car = area.crossing?.car ?? 'B85'
   return (
     <div className="drive-levels drive-swept">
-      <h4>Swept path</h4>
+      <h4>The car’s path (swept path)</h4>
       <div className="segmented" role="group" aria-label="Which car to drive in">
         {(Object.keys(DESIGN_CARS) as CarId[]).map(id => (
           <button key={id} className={car === id ? 'on' : ''} aria-pressed={car === id} onClick={() => setCar(area, id)}>
