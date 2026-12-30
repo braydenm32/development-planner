@@ -84,6 +84,7 @@ import { useNameAsk } from '../components/nameFocus'
 import { ViewLock } from '../phone/ViewLock'
 import { toggleTall, useSheetDrag, useSheetSize } from '../phone/sheetDrag'
 import { usePlanNotices } from '../phone/notices'
+import { PHONE_BUTTONS_W } from '../phone/frame'
 import { fitClearOf, PANEL_SELECTOR, useSheetHeight } from '../phone/sheetHeight'
 import { forTouch, isTouch } from '../phone/words'
 import { projectsNow, useProjectsState } from '../projects/session'
@@ -613,7 +614,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
     const side = phone && sideways && !report && (showPanel || toolCard || inspector || guiding) ? Math.min(360, (typeof window === 'undefined' ? 800 : window.innerWidth) * 0.46) : 0
     // Presenting, nothing but the camera spots covers the view.
     if (presenting) return { l: 0, r: 0, t: phone ? 62 : 64, b: 16 }
-    if (phone) return { l: rail ? RAIL_CLEAR.phone - 4 : 0, r: (presenting ? 0 : 60) + side, t: 62, b: Math.max((peek ? (peekH || (slim ? 52 : 190)) + 12 : 16) + sunClear, canvasKind === 'print' ? sheetH + 8 : panelClear) }
+    if (phone) return { l: rail ? RAIL_CLEAR.phone - 4 : 0, r: PHONE_BUTTONS_W + side, t: 62, b: Math.max((peek ? (peekH || (slim ? 52 : 190)) + 12 : 16) + sunClear, canvasKind === 'print' ? sheetH + 8 : panelClear) }
     if (docked) return { l: 14, r: inspector && !dockInsp ? (wideInspector ? WIDE_W : INSPECTOR_W) + 30 : 16, t: 56, b: Math.max(56, sunClear) }
     const col = showPanel || toolCard ? (report ? COSTS_W : wide ? WIDE_W : PANEL_W) + 14 : 0
     const right = inspector ? (wideInspector ? WIDE_W : INSPECTOR_W) + 30 : aside ? COSTS_ASIDE_W + 30 : 16

@@ -53,6 +53,12 @@ describe('the open part of the 3D canvas', () => {
     expect(a.aspect).toBeCloseTo(390 / (664 - 62 - 202), 12)
   })
 
+  it('on a phone turned sideways, leaves out the panel docked at the right (phone-16)', () => {
+    const a = openArea(750, 248, { l: 0, r: 60 + 345, t: 62, b: 16 }, true)
+    expect(a.dx).toBe(345 / 2)
+    expect(a.aspect).toBeCloseTo((750 - 345) / (248 - 62 - 16), 12)
+  })
+
   it('never shrinks to nothing behind a big panel', () => {
     const a = openArea(500, 300, { l: 480, r: 16, t: 56, b: 56 }, false)
     expect(a.aspect).toBeGreaterThan(0)

@@ -1795,6 +1795,96 @@ body:has(.app-shell.phone .overview-sheet):has(.app-shell.phone) .sf-toast {
   display: block !important;
 }
 
+/* On its side the screen is short and wide: the buttons go in two rows under the bar they open from. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .app-shell.phone .canvas-controls .view-sheet {
+    top: calc(var(--top-h) + 2 * var(--gap) + 44px);
+    right: calc(var(--gap) + var(--side, 0px));
+    bottom: auto;
+    left: calc(var(--gap) + env(safe-area-inset-left, 0px));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    max-height: calc(100dvh - var(--top-h) - 3 * var(--gap) - 44px);
+    overflow-y: auto;
+  }
+}
+
+/* What floats over the 3D view and the map beside a panel docked at the side, and where there's little height. */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* The camera views stop at the panel, so Show and Finishes stay in reach. */
+  .app-shell.phone .shell-main.canvas-3d:is(.has-col, .has-inspector):not(.report) .preset-bar {
+    max-width: calc(100% - var(--side) - 2 * var(--gap));
+  }
+
+  .app-shell.phone .shell-main.canvas-3d:is(.has-col, .has-inspector):not(.report) .preset-group button {
+    padding: 0 6px;
+  }
+
+  /* Walking: the arrows at the right by the compass, the panel at the left of them. */
+  .app-shell.phone .walk-pad {
+    right: calc(2 * var(--gap) + 44px + var(--side, 0px));
+    left: auto;
+    transform: none;
+  }
+
+  .app-shell.phone .walk-panel {
+    top: calc(var(--gap) + 48px);
+    right: auto;
+    padding: 6px 10px 8px;
+    max-width: min(360px, calc(100% - var(--side, 0px) - 156px - 44px - 4 * var(--gap)));
+  }
+
+  /* The sun study in two rows rather than four, so its title isn't pushed up under the bar. */
+  .app-shell.phone .float-card.sun-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 14px;
+    bottom: calc(var(--peek-h, 0px) + var(--gap));
+  }
+
+  .app-shell.phone .shell-main:is(.has-col, .has-inspector) .float-card.sun-card {
+    display: none;
+  }
+
+  /* A photo: its panel down the left at the full height, the picture beside it. */
+  .app-shell.phone .pv-layer.narrow .pv-panel {
+    top: var(--gap);
+    right: auto;
+    bottom: calc(var(--peek-h, 0px) + var(--gap));
+    width: min(340px, 46%);
+    max-height: none;
+  }
+
+  .app-shell.phone .shell-main:not(.has-col, .has-inspector):has(.pv-panel) .float-card.sun-card {
+    display: block;
+    left: calc(min(340px, 46%) + 2 * var(--gap));
+  }
+
+  /* Its Close by its title, where the View buttons in the corner don't cover it. */
+  .app-shell.phone .shell-main:has(.pv-panel) .float-card.sun-card > header .icon-button {
+    margin: -4px auto -4px 4px;
+  }
+
+  /* What to press while tracing, in the left of the screen: the panel's pill stands in the middle. */
+  .app-shell.phone .plan-editor .site-toolbar {
+    right: auto;
+    max-width: calc(50% - 96px);
+  }
+
+  /* The map runs under the panel: its buttons and its hint keep to the part in sight. */
+  .app-shell.phone .shell-main:is(.has-col, .has-inspector) :is(.map-zoom, .map-pan) {
+    right: calc(8px + var(--side));
+  }
+
+  .app-shell.phone .shell-main:is(.has-col, .has-inspector) .map-credit {
+    right: var(--side);
+  }
+
+  .app-shell.phone .shell-main:is(.has-col, .has-inspector) .map-hint {
+    left: calc((100% - var(--side)) / 2);
+  }
+}
+
 /* One answer alone (a shared view has no estimate) takes the row, so its words aren't cut short. */
 .peek-verdicts > :only-child {
   grid-column: 1 / -1;
