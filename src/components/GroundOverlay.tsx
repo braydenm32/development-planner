@@ -48,6 +48,9 @@ const HATCH_LINE = 0.6
 /** The drawing's box (screen px), with room for the margin it is panned by (src/plan/glide.ts). */
 const viewBox = (size: { w: number; h: number }): Box => [-size.w * HATCH_MARGIN, -size.h * HATCH_MARGIN, size.w * (1 + HATCH_MARGIN), size.h * (1 + HATCH_MARGIN)]
 
+/** How much further than it shows the tint is drawn each way (screen px): a wall moved out takes its edge with it. */
+const SLACK = 120
+
 /** As far as the tint can be seen, a pan or two on as well: the box of its outermost ring, and not much more than the drawing's own size beyond that. */
 function reachOf(ring: string, size: { w: number; h: number }): Box {
   const n = ring.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [0, 0]
@@ -124,7 +127,7 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
   // Plain lines cut to shape, not an SVG pattern: Safari's engine, which the Mac app runs on, takes
   // about 125 ms to fill the tint with patterns every time anything at all in the plan changes.
   const reach = near ? reachOf(near[near.length - 1], size) : viewBox(size)
-  const view = boxIn(matrix.slice(0, 4), at, reach)
+  const view = boxIn(matrix.slice(0, 4), at, [reach[0] - SLACK, reach[1] - SLACK, reach[2] + SLACK, reach[3] + SLACK])
   const hatches = [
     { side: 'above', where: o.above[0], ink: FLOOR_ABOVE, lines: o.above[0] && hatchLines(view, HATCH_GAP / unit, 45, HATCH_LINE / unit) },
     { side: 'below', where: o.below[0], ink: FLOOR_BELOW, lines: o.below[0] && hatchLines(view, HATCH_GAP / unit, -45, HATCH_LINE / unit) },
@@ -150,7 +153,7 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
     { t: 'path', cls: 'ground-meets-halo', d: o.meetsPath, paint: { strokeOpacity: 1 } },
     { t: 'path', cls: 'ground-meets', d: o.meetsPath, paint: { strokeOpacity: 1 } },
   ]
-  const tint: Faded = { t: 'faded', bands: [], matrix, clip: `ground-clip${ids}`, marks, from: [o, subtle, ...matrix.slice(0, 4).map(n => n.toFixed(6))], reach }
+  const tint: Faded = { t: 'faded', bands: [], matrix, clip: `ground-clip${ids}`, marks, from: [o, subtle, ...matrix.slice(0, 4).map(n => n.toFixed(6))], reach, slack: SLACK }
   return (
     <PlanLayer
       sheet="ground"

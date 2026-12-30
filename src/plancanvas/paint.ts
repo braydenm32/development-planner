@@ -299,7 +299,8 @@ function keptFor(easel: Easel, m: Faded, looks: string, draw: (ctx: CanvasRender
     if (at[0] <= want[0] && at[1] <= want[1] && at[0] + width >= want[2] && at[1] + height >= want[3]) return { ...was, at }
   }
   // All of it if that is no more than a sheet's worth, so a pan finds the rest already there; else what shows.
-  const box = (r - l) * (b - t) <= view.w * view.h ? pixels(m.reach) : want
+  const all: Box = [l - m.slack, t - m.slack, r + m.slack, b + m.slack]
+  const box = (all[2] - all[0]) * (all[3] - all[1]) <= view.w * view.h ? pixels(all) : want
   const ctx = keep.fresh(box[2] - box[0], box[3] - box[1])
   const now: Kept = { ctx, from: m.from, looks, scale: [sx, sy], at: [box[0], box[1]], zero }
   draw(ctx, [sx, 0, 0, sy, ox - box[0], oy - box[1]], { x: (box[0] - ox) / sx, y: (box[1] - oy) / sy, w: (box[2] - box[0]) / sx, h: (box[3] - box[1]) / sy })

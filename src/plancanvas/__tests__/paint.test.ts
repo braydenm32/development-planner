@@ -100,7 +100,7 @@ describe('marks on a canvas', () => {
       const bands = [band('near', 'N', 1), { ...band('far', 'F', 0.25), laid: 0.3 }]
       return [
         { t: 'defs', items: [...bands, { t: 'clip', id: 'all', d: 'A' }] },
-        { t: 'faded', bands, matrix: [1, 0, 0, 1, x, 0], clip: 'all', marks: [{ t: 'path', d: 'T' }, { t: 'path', d: 'L' }], from, reach: [2, 2, 12, 12], ...more },
+        { t: 'faded', bands, matrix: [1, 0, 0, 1, x, 0], clip: 'all', marks: [{ t: 'path', d: 'T' }, { t: 'path', d: 'L' }], from, reach: [2, 2, 12, 12], slack: 0, ...more },
       ]
     }
     const keep = keeping()
@@ -119,6 +119,10 @@ describe('marks on a canvas', () => {
       draw(faded(3), {}, undefined, kept)
       expect(draw(marks, by, undefined, kept)).toHaveLength(4)
     }
+    // With a little to spare, bands that move out by less than that are laid from what is there.
+    const spare = keeping()
+    draw(faded(3, { slack: 1 }), {}, undefined, spare)
+    expect(draw(faded(3, { slack: 1, reach: [1, 2, 13, 12] }), {}, undefined, spare)).toHaveLength(2)
     // Nowhere on the sheet: nothing at all.
     expect(draw(faded(3, { reach: [30, 2, 40, 12] }), {}, undefined, keep)).toEqual([])
   })

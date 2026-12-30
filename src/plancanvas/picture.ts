@@ -100,8 +100,9 @@ export interface Faded {
   marks: Marks
   /** What the marks were made from: while each of these is the same, so are they, wherever their zero goes. */
   from: readonly unknown[]
-  /** Where the bands are (screen px), as far as the marks go. */
+  /** Where the bands are (screen px). The marks go this much further each way, for bands that move out a little. */
   reach: Box
+  slack: number
 }
 
 /** A shape things are cut to, by name. */
