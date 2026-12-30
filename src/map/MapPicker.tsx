@@ -9,13 +9,10 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { pointInPolygon } from '../lib/geom'
 import { tileLonLat, tileXY, type LonLat } from './geo'
-import { crossWords, lotAt, lotsViewKey, mapKey, mapWheel, newWheelMemo, PAN_STEP } from './keys'
+import { crossWords, lotAt, lotsViewKey, mapKey, mapWheel, MAX_ZOOM, MIN_ZOOM, newWheelMemo, PAN_STEP, pinchView, TILE } from './keys'
 import { imageryTile, IMAGERY_CREDIT, lotsInBox, type Lot } from './services'
 import { pointWord } from './words'
 
-const TILE = 256
-const MIN_ZOOM = 15
-const MAX_ZOOM = 20
 /** Lots are fetched from this zoom in; further out there are too many to draw. */
 const LOTS_FROM = 17
 
@@ -175,26 +172,69 @@ export function MapPicker({ view, onView, lots, selected, onPick, outline, heigh
     return () => el.removeEventListener('wheel', heard)
   }, [])
 
+  // Each finger (or the mouse) down on the map, where it is on it. One drags; two pinch: the spot
+  // that was between them stays between them, and the zoom steps as they spread or close.
+  const fingers = useRef(new Map<number, [number, number]>())
+  const pinch = useRef<{ zoom: number; apart: number; spot: LonLat } | null>(null)
+  const onMap = (e: ReactPointerEvent): [number, number] => {
+    const r = box.current!.getBoundingClientRect()
+    return [e.clientX - r.left, e.clientY - r.top]
+  }
+  const between = () => {
+    const [a, b] = [...fingers.current.values()]
+    return { apart: Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1])), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as [number, number] }
+  }
   const down = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
     setKeys(false)
     ;(e.target as Element).setPointerCapture?.(e.pointerId)
-    setDrag({ x: e.clientX, y: e.clientY, moved: false })
+    // A mouse or a first finger starts afresh, whatever became of the last one's end.
+    if (e.isPrimary) fingers.current.clear()
+    fingers.current.set(e.pointerId, onMap(e))
+    if (fingers.current.size === 2) {
+      const { apart, mid } = between()
+      pinch.current = { zoom: z, apart, spot: toLonLat(mid[0], mid[1]) }
+      // Two fingers are never a tap on a lot, whichever lifts first.
+      setDrag({ x: e.clientX, y: e.clientY, moved: true })
+    } else if (fingers.current.size === 1) {
+      pinch.current = null
+      setDrag({ x: e.clientX, y: e.clientY, moved: false })
+    }
   }
   const move = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!drag) return
+    if (!drag || !fingers.current.has(e.pointerId)) return
+    fingers.current.set(e.pointerId, onMap(e))
+    const p = pinch.current
+    if (p) {
+      if (fingers.current.size !== 2) return
+      const { apart, mid } = between()
+      return onView(pinchView(p, { apart, mid, zoom: z, width, height }))
+    }
     const dx = e.clientX - drag.x
     const dy = e.clientY - drag.y
     if (!drag.moved && Math.hypot(dx, dy) < 4) return
     onView({ center: tileLonLat((cx - dx) / TILE, (cy - dy) / TILE, z), zoom: z })
     setDrag({ x: e.clientX, y: e.clientY, moved: true })
   }
+  /** A finger off the map: with one of two still down, that one drags on from where it is. */
+  const lift = (e: ReactPointerEvent<HTMLDivElement>): boolean => {
+    fingers.current.delete(e.pointerId)
+    if (!pinch.current) return false
+    if (fingers.current.size === 1 && box.current) {
+      pinch.current = null
+      const [x, y] = [...fingers.current.values()][0]
+      const r = box.current.getBoundingClientRect()
+      setDrag({ x: x + r.left, y: y + r.top, moved: true })
+    }
+    return fingers.current.size > 0
+  }
   const up = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag
+    if (lift(e)) return
     setDrag(null)
     if (!d || d.moved || !box.current) return
-    const r = box.current.getBoundingClientRect()
-    const at = toLonLat(e.clientX - r.left, e.clientY - r.top)
+    const [x, y] = onMap(e)
+    const at = toLonLat(x, y)
     const hit = shown.find(l => pointInPolygon(at[0], at[1], l.ring))
     if (hit) onPick(hit)
   }
@@ -211,7 +251,7 @@ export function MapPicker({ view, onView, lots, selected, onPick, outline, heigh
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
-        onPointerCancel={() => setDrag(null)}
+        onPointerCancel={e => lift(e) || setDrag(null)}
         onKeyDown={onKey}
         onBlur={() => setKeys(false)}
         tabIndex={0}

@@ -4,8 +4,12 @@
 
 import { pointInPolygon } from '../lib/geom'
 import { wheelPan, type WheelLike } from '../pointer/wheel'
-import type { LonLat } from './geo'
+import { tileLonLat, tileXY, type LonLat } from './geo'
 import type { Lot } from './services'
+
+export const TILE = 256
+export const MIN_ZOOM = 15
+export const MAX_ZOOM = 20
 
 /** Pixels the map moves for one arrow key or one press of a move button; Shift moves it further. */
 export const PAN_STEP = 80
@@ -95,4 +99,25 @@ export function mapWheel(e: WheelLike & { timeStamp: number }, memo: WheelMemo, 
   const zoom = memo.zoom < 0 ? 1 : -1
   memo.zoom = 0
   return { zoom }
+}
+
+/** Two fingers put down on the map: how far apart (px), at which zoom, and the spot between them. */
+export interface Pinch {
+  zoom: number
+  apart: number
+  spot: LonLat
+}
+
+/** How far towards the next zoom level (1 is a whole one) a pinch goes before the map steps to it: over a half, so it doesn't flicker between two. */
+const PINCH_STEP = 0.6
+
+/**
+ * Where a pinch has the map now: the spot that was between the fingers still between them, and one
+ * zoom level in or out each time they are twice as far apart or half (the photo comes in whole levels).
+ */
+export function pinchView(from: Pinch, now: { apart: number; mid: [number, number]; zoom: number; width: number; height: number }): { center: LonLat; zoom: number } {
+  const want = from.zoom + Math.log2(now.apart / from.apart)
+  const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.abs(want - now.zoom) >= PINCH_STEP ? Math.round(want) : now.zoom))
+  const [x, y] = tileXY(from.spot, zoom)
+  return { center: tileLonLat(x + (now.width / 2 - now.mid[0]) / TILE, y + (now.height / 2 - now.mid[1]) / TILE, zoom), zoom }
 }
