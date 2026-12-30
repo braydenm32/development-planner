@@ -302,7 +302,7 @@ export function useSketchLayer(a: SketchArgs) {
       <g key={m.id} className={`kept-measure${sel ? ' selected' : ''}`}>
         <path className="kept-measure-line" d={path(m.pts)} />
         <path className="kept-measure-ticks" d={ticks.join('')} />
-        {m.pts.slice(1).map((p, i) => dim(m.pts[i], p, 10 / k, mm(dist(m.pts[i], p)), `${m.id}-${i}`, 'dim kept-measure-label', 30))}
+        {m.pts.slice(1).map((p, i) => dim(m.pts[i], p, 10 / k, mm(dist(m.pts[i], p)), `${m.id}-${i}`, 'kept-measure-label', 30))}
         {m.pts.length > 2 && (
           <text className="kept-measure-total" x={end[0] + 8} y={end[1] - 8}>
             Total {mm(total)}
