@@ -49,6 +49,13 @@ export function useSuggestions(plan: Plan, survey: Survey, earth: Earth | null):
   return withAddHeights(all, earth).filter(s => s.rule !== 'implied')
 }
 
+/** How many walls Retaining walls suggests, without measuring what Add would make of each. */
+export function useSuggestedCount(plan: Plan, survey: Survey, earth: Earth | null): number {
+  const trees = useCheckTrees()
+  const settings = useSuggester()
+  return planWallSuggestions(plan, survey, earth, trees, settings).filter(s => s.rule !== 'implied').length
+}
+
 /** The one suggester's setting, as this browser keeps it (src/flow/store.ts). */
 export function useSuggester(): SuggesterSettings {
   const offers = useFlow(s => s.settings.offers)

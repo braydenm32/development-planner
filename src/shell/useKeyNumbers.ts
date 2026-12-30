@@ -8,6 +8,7 @@ import type { Terrain } from '../lib/terrain'
 import { balancingShift } from '../lib/earthworks'
 import { needsEngineer } from '../checks/engineer'
 import { boundaryCrossings } from '../grading/counted'
+import { deepestCutFill } from '../grading/deepest'
 import { balanceStatus, type BalanceKind } from '../grading/balanceStatus'
 import { balancedRL as balanceTo, buildingHeight, crossedBoundaries, levelSummaries, roomsTotal, roofAboveGround, type PlacementInfo } from '../plan/keyNumbers'
 import { housePadRL } from '../plan/platforms'
@@ -97,6 +98,8 @@ export function useKeyNumbers(live: Plan, survey: Survey, terrain: Terrain, eart
   const ffl = floorRL(plan)
   // Balance searches for the level where cut and fill are equal; only redo it when the earthworks change.
   const shift = useMemo(() => (earth && earth.platforms.length > 0 ? balancingShift(earth.prep) : null), [earth])
+  // As Cut and fill and Versions give it: never shallower than the wall that holds it.
+  const deepest = useMemo(() => (earth && earth.platforms.length > 0 ? deepestCutFill(plan, survey, earth) : null), [plan, survey, earth])
   const balancedRL = balanceTo(ffl, shift)
   const roofs = useMemo(() => {
     const out: RoofNumbers[] = []
@@ -138,8 +141,8 @@ export function useKeyNumbers(live: Plan, survey: Survey, terrain: Terrain, eart
             fill: r.fill,
             net: r.cut - r.fill,
             pad: housePadRL(plan),
-            deepestCut: r.maxCut,
-            deepestFill: r.maxFill,
+            deepestCut: deepest?.cut ?? r.maxCut,
+            deepestFill: deepest?.fill ?? r.maxFill,
             balancedRL,
             // A design that cuts or fills on purpose said so: the chip stays quiet. So does the slab's own bed.
             outOfBalance: !!status?.out,
@@ -170,5 +173,5 @@ export function useKeyNumbers(live: Plan, survey: Survey, terrain: Terrain, eart
       placement,
       sun,
     }
-  }, [plan, summary, earth, ffl, floors, balancedRL, walls, implied, roofs, height, survey, placement, sun])
+  }, [plan, summary, earth, deepest, ffl, floors, balancedRL, walls, implied, roofs, height, survey, placement, sun])
 }

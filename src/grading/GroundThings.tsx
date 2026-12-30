@@ -196,7 +196,11 @@ export function GroundThings({ plan, live = plan, survey, terrain, earth, updati
           {deepest.cut.toFixed(2)} · {deepest.fill.toFixed(2)} m
         </dd>
       </dl>
-      <p className={`small cf-status${status.out ? ' warn-text' : ' muted'}`}>{balanceWords(status)}</p>
+      <p className={`small cf-status${status.out ? ' warn-text' : ' muted'}`}>
+        {/* The balance is the house's earthworks alone; the lines above have the landscaping's earth in them too. */}
+        {land.cut + land.fill >= 0.05 && 'The house alone, without paths, steps and beds. '}
+        {balanceWords(status)}
+      </p>
       {(status.kind === 'away' || status.kind === 'in') && (
         <label className="check cf-keep">
           <input type="checkbox" checked={!!ew.keepNet} onChange={e => setEarthworks({ keepNet: e.target.checked || undefined })} />

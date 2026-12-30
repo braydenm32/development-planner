@@ -40,7 +40,7 @@ function Place({ d }: { d: Loaded }) {
       <FloorLevel d={d} info={info} />
       <DemFlag what="these levels" />
       <LevelsOnGround plan={d.plan} survey={d.survey} terrain={d.terrain} />
-      {info && <GroundUnderHouse plan={d.plan} info={info} />}
+      {info && <GroundUnderHouse plan={d.plan} survey={d.survey} terrain={d.terrain} info={info} />}
       {/* Moving it, then the distances that place it exactly, beside Move; Best spot last, its explanation and results folded. */}
       <PlaceHouse plan={d.plan} survey={d.survey} info={info}>
         {info && <BoundaryDistances plan={d.plan} survey={d.survey} info={info} />}

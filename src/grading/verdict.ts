@@ -56,8 +56,11 @@ export function earthworksCost(est: Pick<Estimate, 'lines'>): EarthCost | null {
   return { total, dig, fill, away, walls }
 }
 
-/** The two lines under the floor level box (NU-09, AP-06): what this floor digs and fills, and the walls it needs. */
-export function floorResultLines(n: Pick<KeyNumbers, 'earth' | 'retaining'>): string[] {
+/**
+ * The two lines under the floor level box (NU-09, AP-06): what this floor digs and fills, and the walls it needs.
+ * `suggested`: how many walls Retaining walls suggests, so none is said to be needed only when none is.
+ */
+export function floorResultLines(n: Pick<KeyNumbers, 'earth' | 'retaining'>, suggested = 0): string[] {
   const e = n.earth
   if (!e) return []
   // The balance in the shared words (src/shell/format.ts); out of balance it is just what's left over, with Place's link to the cut and fill.
@@ -65,6 +68,6 @@ export function floorResultLines(n: Pick<KeyNumbers, 'earth' | 'retaining'>): st
   const lines = [`Cut ${e.cut.toFixed(1)} · fill ${e.fill.toFixed(1)} m³ · ${left}`]
   const r = n.retaining
   if (r && r.maxHeight > 0) lines.push(`Retaining walls up to ${r.maxHeight.toFixed(2)} m${r.engineer ? `: over ${ENGINEER_TEXT}, needs an engineer` : ''}`)
-  else lines.push('No retaining walls needed')
+  else lines.push(suggested > 0 ? `No retaining walls drawn, ${suggested} suggested` : 'No retaining walls needed')
   return lines
 }
