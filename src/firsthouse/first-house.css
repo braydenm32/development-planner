@@ -66,6 +66,10 @@
   gap: 6px;
   margin-left: auto;
 }
+/* Back stands level with Next: the space a plain button keeps above itself is for one on its own row. */
+.first-house .fh-nav > button.secondary {
+  margin-top: 0;
+}
 .first-house .fh-watch {
   justify-self: start;
   display: inline-flex;
