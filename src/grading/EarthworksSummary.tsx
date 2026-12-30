@@ -8,6 +8,7 @@ import { tabRoute } from '../nav/route'
 import { useKeyNumbers } from '../shell/useKeyNumbers'
 import type { Loaded } from '../shell/useSite'
 import { earthworksCost, earthworksVerdict, floorResultLines } from './verdict'
+import { useSuggestedCount } from './words'
 import { goGround } from '../shell/parts'
 
 const toCosts = () => navigate(tabRoute(useRouter.getState().route, 'review', 'estimate'))
@@ -16,7 +17,8 @@ const toCutFill = () => goGround('levelling')
 /** Under the floor level box: cut, fill, what's left over, and the tallest wall, as the floor moves. */
 export function FloorResult({ d }: { d: Loaded }) {
   const n = useKeyNumbers(d.plan, d.survey, d.terrain, d.earth)
-  const lines = floorResultLines(n)
+  const suggested = useSuggestedCount(d.plan, d.survey, d.earth)
+  const lines = floorResultLines(n, suggested)
   if (!lines.length) return null
   const verdict = earthworksVerdict(n)
   return (

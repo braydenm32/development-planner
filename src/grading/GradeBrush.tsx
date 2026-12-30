@@ -12,7 +12,7 @@ import type { Terrain } from '../lib/terrain'
 import { navigate, useRouter } from '../nav/router'
 import { nearestContour, type ContourLine } from '../plan/contourPick'
 import type { ContourRun } from '../plan/finishedContours'
-import { fromSite, toSite, type Plan } from '../plan/model'
+import { fromSite, isRetaining, toSite, type Plan } from '../plan/model'
 import { usePlan, type Tool } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { showToast } from '../safety/store'
@@ -21,7 +21,7 @@ import { onGroundTabs, useParts, type GroundPart } from '../shell/parts'
 import { BRUSH_KEY, beginBrush, isGroundTab, isWallsTab, onCutFill, setBrushLevel, stepBrushRadius, stopBrush, stopLevelPick, useBrush } from './store'
 import { addSuggestion, dismissWall, slopeOpenEdge } from './actions'
 import { Suggested } from './SuggestedWall'
-import { placeTags } from './tags'
+import { placeTags, type Box } from './tags'
 import { useCovers } from '../phone/covers'
 import { planWallSuggestions } from './walls'
 import { scheduleAddHeights, useAddHeights, withAddHeights } from './addHeights'
@@ -74,6 +74,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
   const covers = useCovers(a.svg ?? NO_SVG, !!tab)
   const selection = usePlan(s => s.selection)
   const extra = usePlan(s => s.extra)
+  const level = usePlan(s => s.activeLevel)
   const picked = new Set([selection, ...extra].filter(x => x?.type === 'grade').map(x => x!.id))
   const active = brush.on && isGroundTab(tab ?? undefined) && !viewOnly
   const painting = active && !brush.picking && (brush.mode === 'erase' || brush.rl !== null)
@@ -223,9 +224,27 @@ export function useGradeBrush(a: GradeBrushArgs) {
   const g = plan.grading
   const path = (pts: Vec2[], close = true) => (pts.length ? `M${pts.map(p => SA(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
   const found = isGroundTab(tab ?? undefined) || isWallsTab(tab ?? undefined) ? planWallSuggestions(plan, survey, earth ?? null, trees, suggester) : []
-  // Each tag says the height Add will give its wall, once measured (TI-16).
+  // Each suggestion's tag says the height Add will give its wall, once measured (TI-16); a wall the design already has says the one the list and the strip count.
   if (found.length) scheduleAddHeights(plan, found, survey, earth ?? null)
   const suggestions = withAddHeights(found, earth ?? null)
+  /** Roughly where the plan's own names are (px): the rooms' of the level on show, the outdoor areas' and the painted ground's, and the retaining wall picked. */
+  const wordsOnPlan = (): Box[] => {
+    const round = ([x, y]: Vec2, w: number, h: number): Box => ({ x0: x - w / 2, y0: y - h / 2, x1: x + w / 2, y1: y + h / 2 })
+    const out = plan.rooms.filter(r => r.level === level).map(r => round(S(r.at), Math.max(54, r.name.length * 6.5), 34))
+    for (const ar of plan.areas) if (ar.pts.length) out.push(round(S([0, 1].map(i => ar.pts.reduce((t, p) => t + p[i], 0) / ar.pts.length) as Vec2), Math.max(54, ar.name.length * 6.5), 34))
+    for (const ar of plan.grading?.areas ?? []) {
+      const at = areaLabelAt(ar, plan.grading?.cell ?? 0.5)
+      if (at) out.push(round(SA(at), areaName(ar).length * 6.2, 16))
+    }
+    const w = selection?.type === 'wall' ? plan.walls.find(x => x.id === selection.id && isRetaining(x)) : undefined
+    if (w) {
+      // In pieces along it, so a wall at an angle isn't one big box.
+      const [A, B] = [S(w.a), S(w.b)]
+      const n = Math.max(1, Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 16))
+      for (let i = 0; i <= n; i++) out.push(round([A[0] + ((B[0] - A[0]) * i) / n, A[1] + ((B[1] - A[1]) * i) / n], 18, 18))
+    }
+    return out
+  }
   let under: ReactNode = null
   let over: ReactNode = null
   let live: ReactNode = null
@@ -260,14 +279,16 @@ export function useGradeBrush(a: GradeBrushArgs) {
         {!strokePts &&
           (() => {
             const scr = (p: Vec2) => S(fromSite(p, plan.placement, o))
-            const ends = suggestions.map(s => ({ A: scr(s.a), B: scr(s.b), height: s.height, implied: s.rule === 'implied' }))
+            const ends = suggestions.map(s => ({ A: scr(s.a), B: scr(s.b), height: s.height, implied: s.rule === 'implied', open: s.edge === 'open' }))
             const ins = frame?.insets
             const view = a.size && ins ? { x0: ins.l, y0: ins.t, x1: a.size.w - ins.r, y1: a.size.h - ins.b } : undefined
-            const at = placeTags(ends, !viewOnly, view, covers)
+            // With the brush in hand the tags only say what they are: a stroke past one never presses its Add.
+            const quiet = viewOnly || active
+            const at = placeTags(ends, !quiet, view, covers, wordsOnPlan())
             return [
               ...suggestions.map((s, n) => <path key={`l${n}`} className={`grade-suggest-line${s.rule === 'implied' ? ' implied' : ''}`} d={`M${s.path.map(p => scr(p).map(v => v.toFixed(1)).join(' ')).join('L')}`} />),
               ...suggestions.map((s, n) => (
-                <Suggested key={s.key} n={n + 1} s={s} at={at[n]} readOnly={viewOnly} onAdd={() => addSuggestion(s, survey, terrain.grid)} onDismiss={() => dismissWall(s, o)} onSlope={() => slopeOpenEdge(s)} />
+                <Suggested key={s.key} n={n + 1} s={s} at={at[n]} readOnly={quiet} onAdd={() => addSuggestion(s, survey, terrain.grid)} onDismiss={() => dismissWall(s, o)} onSlope={() => slopeOpenEdge(s)} />
               )),
             ]
           })()}

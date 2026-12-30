@@ -22,5 +22,11 @@ export const panelIsWide = (tabKey: string) => WIDE_TABS.has(tabKey)
 /** Review's cost tabs are wider still: an estimate line has its quantity, rate and amount side by side (px). */
 export const COSTS_W = 560
 
+/**
+ * A window this narrow (px) has no room for a wide panel and a retaining wall's card side by side:
+ * with the nav and the tool rail the two would cover each other and all of the plan (ground-08).
+ */
+export const WIDE_PAIR_MIN = 1100
+
 /** The materials card beside the plan on Review › Costs (px). */
 export const COSTS_ASIDE_W = 360

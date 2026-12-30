@@ -10,7 +10,7 @@ import { usePlan } from '../../plan/store'
 import { findSelection } from '../../shell/selection'
 import { selectionPeek } from '../../phone/selectionPeek'
 import { areaM2, paintedAt, paintPlan, strokeCells } from '../model'
-import { cellsInRing, levelByTyping, shapeRing } from '../typedLevel'
+import { cellsInRing, levelByTyping, onBlock, shapeRing } from '../typedLevel'
 
 const base = (): Plan => emptyPlan({ e: 1000, n: 2000, rotation: 0, ffl: 80 })
 const painted = (): Plan => paintPlan(base(), { mode: 'cut', rl: 79.5, cells: strokeCells([[1010, 2010]], 1) })
@@ -55,6 +55,14 @@ describe('levelling an area by typing', () => {
     const p = levelByTyping(withArea, { kind: 'area', id: 'a1' }, 'cut', 79)
     expect(areaM2(p.grading!.areas[0], p.grading!.cell)).toBeCloseTo(9, 6)
     expect(levelByTyping(withArea, { kind: 'area', id: 'gone' }, 'cut', 79)).toBe(withArea)
+  })
+
+  it('knows a shape off the block, where nothing is levelled', () => {
+    const block = { origin: [900, 1900] as [number, number], boundary: [[80, 80], [120, 80], [120, 120], [80, 120]] as [number, number][] }
+    const at = (east: number) => onBlock(base(), { kind: 'rect', east, north: 0, width: 4, depth: 4 }, block)
+    expect(at(0)).toBe(true)
+    expect(at(21)).toBe(true)
+    expect(at(60)).toBe(false)
   })
 
   it('takes the squares whose middles are inside', () => {

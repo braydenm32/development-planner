@@ -624,6 +624,15 @@
 .rw-list .rw-suggested p {
   margin: 0;
 }
+/* The height and its ⚠ stay on one line, whatever the name beside them does. */
+.rw-suggested-body > span:last-child,
+.rw-list button > span:last-child:not(:only-child) {
+  flex: none;
+}
+/* Add all, a gap above the list it adds from. */
+.row + .rw-list {
+  margin-top: 8px;
+}
 .rw-suggested-body {
   display: flex;
   justify-content: space-between;
@@ -656,7 +665,9 @@
 }
 .rw-list .rw-suggested .actions button {
   display: inline-flex;
+  align-items: center;
   width: auto;
+  margin-top: 0;
 }
 
 /* On a desktop the card shows whole in the inspector with its folds closed: closer rows, and the

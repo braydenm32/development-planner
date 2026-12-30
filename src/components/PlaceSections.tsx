@@ -163,11 +163,14 @@ export function LevelsOnGround({ plan, survey, terrain }: { plan: Plan; survey: 
 }
 
 /** The ground under the house, and how much the floor digs into it and stands above it. */
-export function GroundUnderHouse({ plan, info }: { plan: Plan; info: PlacementInfo }) {
+export function GroundUnderHouse({ plan, survey, terrain, info }: { plan: Plan; survey: Survey; terrain: Terrain; info: PlacementInfo }) {
   const ffl = floorRL(plan)
   const sketch = useSketchBlock()
-  const w = digWords(ffl, info)
   const split = plan.levels.length > 1
+  // On a split level the lowest floor digs only into the ground under it, the range Each level gives for it: the
+  // higher ground is under a level with its own higher floor.
+  const under = useMemo(() => (split ? levelGrounds(plan, survey.origin, terrain.grid)[0]?.ground : null), [split, plan, survey, terrain])
+  const w = digWords(ffl, under ? { minRL: under.min, maxRL: under.max } : info)
   return (
     <>
       <dl className="stats">

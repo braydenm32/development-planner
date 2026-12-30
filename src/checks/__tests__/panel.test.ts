@@ -105,6 +105,10 @@ describe('where a row is on the plan', () => {
     const t = targetOf(tall, ms)!
     expect(t.plan).toEqual({ kind: 'retaining', ids: ['rw_west', 'rw_south'] })
     expect(t.lines).toHaveLength(2)
+    // The pin is on the first wall the row names (the tallest), whichever was drawn first.
+    const turned = targetOf({ ...tall, walls: ['rw_south', 'rw_west'] }, ms)!
+    expect(turned.at).not.toEqual(t.at)
+    expect(turned.plan).toEqual({ kind: 'retaining', ids: ['rw_south', 'rw_west'] })
   })
 
   it('every row to fix says where it’s fixed', () => {

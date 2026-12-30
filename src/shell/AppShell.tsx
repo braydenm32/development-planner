@@ -13,7 +13,8 @@ import { useCloud } from '../cloud/state'
 import { Panel } from '../components/Panel'
 import { CanvasFrame, type Insets } from '../components/canvasFrame'
 import { useFlow } from '../flow/store'
-import { COSTS_ASIDE_W, COSTS_W, INSPECTOR_W, PANEL_W, panelIsWide, STEPS_W, WIDE_W } from './panelWidth'
+import { COSTS_ASIDE_W, COSTS_W, INSPECTOR_W, PANEL_W, panelIsWide, STEPS_W, WIDE_PAIR_MIN, WIDE_W } from './panelWidth'
+import { useMedia, watchMedia } from '../phone/media'
 import { useCosts } from '../costs/store'
 import { useEstimate, useWideForAside } from '../costs/useEstimate'
 import { Icon, Logo } from '../nav/icons'
@@ -57,7 +58,7 @@ import { ProjectMenu } from './ProjectMenu'
 import { lazily } from './lazily'
 import { MORE_SECTIONS, TAB_ASIDES, TAB_PANELS, tabTool } from './sections'
 import { groundRoute, onGround, onGroundTabs, useParts } from './parts'
-import { BRUSH_KEY, beginBrush, stopBrush } from '../grading/store'
+import { BRUSH_KEY, beginBrush, stopBrush, useBrush } from '../grading/store'
 import { useChecks } from '../checks/useChecks'
 import { SummaryStrip } from './SummaryStrip'
 import { floorDrawn, outlineClosed, stripWaitText } from './drawn'
@@ -108,6 +109,9 @@ const OverviewSheet = lazily(() => import('./OverviewSheet').then(m => m.Overvie
 const StepsPanel = lazily(() => import('../steps/StepsPanel').then(m => m.StepsPanel), null)
 const CostsStrip = lazily(() => import('../costs/CostsTabs').then(m => m.CostsStrip), null)
 const SunCard = lazily(() => import('../sun/SunCard').then(m => m.SunCard), null)
+
+/** A window with no room for a wide panel beside a retaining wall's card. */
+const NARROW = watchMedia(`(max-width: ${WIDE_PAIR_MIN}px)`)
 
 /** The plan's tool rail and a little room beside it, from the canvas's left edge (px): shell.css's rail at its --gap. */
 const RAIL_CLEAR = { desk: 80, phone: 76 }
@@ -576,7 +580,6 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   // On a touch screen the line says Tap for Click (src/phone/words.ts).
   const subtitle = forTouch((route.tab === MORE ? area.more.subtitle : noCloud && tab.offlineSubtitle ? tab.offlineSubtitle : tab.subtitle) ?? '')
   const hasPanel = !tab.noPanel && !!Body
-  const showPanel = hasPanel && !panelHidden
   const parts = useParts()
   // A retaining wall's card is the one inspector on the right, as everything picked is (R3, TI-14), with the
   // tab's panel left as its list; it's the wider card. A tree or another site feature picked opens it too.
@@ -584,10 +587,18 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const siteSel = useSiteStore(s => s.selected)
   const toolCard = rail && hasToolCard(tool) && tabTool(tabKey, parts) !== tool
   const inspector = !report && inspectorShows(canvasKind, !!loaded, !!selection || !!siteSel, false)
+  // On a small laptop a wide panel gives way to the wall's card while it's open, and comes back as it closes.
+  const narrow = useMedia(NARROW)
+  const beside = useDocked(phone)
+  const giveWay = !phone && narrow && !beside && inspector && selRetaining && panelIsWide(tabKey)
+  const showPanel = hasPanel && !panelHidden && !giveWay
+  // The grading brush's card stands where a tool's does, so the peek and the panel's pill make way for it too.
+  const brushing = useBrush(s => s.on)
+  const anyCard = !!toolCard || (brushing && rail)
   // A phone's numbers sit at the bottom of the canvas when nothing else is there: one line while
   // editing or turned sideways, and otherwise the line or the card as it was last pulled (PH-04).
   // Showing people full screen shows the house alone: no cost on screen while presenting.
-  const peek = peekShows({ phone, loaded: !!loaded, canvas: canvasKind, inspector, panel: showPanel, toolCard: !!toolCard, overview }) && !presenting
+  const peek = peekShows({ phone, loaded: !!loaded, canvas: canvasKind, inspector, panel: showPanel, toolCard: anyCard, overview }) && !presenting
   const peekSize = usePeekSize(s => s.size)
   const sideways = useSideways()
   // Upright, a phone shows what was tapped as one line first, the plan still in view; a tap on it
@@ -640,13 +651,13 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const guiding = useFirstHouse(s => s.open) && phone && !!loaded && !presenting
   // A phone's open sheet covers the foot of the canvas: measured, so what's drawn can keep clear of it.
   const [mainEl, setMainEl] = useState<HTMLElement | null>(null)
-  const sheetH = useSheetHeight(mainEl, phone && !sideways && !report, `${tabKey}|${showPanel}|${!!toolCard}|${inspector}|${selPeek}|${tall}|${selection?.type}|${guiding}`).sheet
+  const sheetH = useSheetHeight(mainEl, phone && !sideways && !report, `${tabKey}|${showPanel}|${anyCard}|${inspector}|${selPeek}|${tall}|${selection?.type}|${guiding}`).sheet
   const panel = useSheetHeight(mainEl, phone && !sideways && !report && showPanel, `${tabKey}|${tall}`, PANEL_SELECTOR)
   const panelClear = fitClearOf(panel.sheet, panel.canvas)
   useBackCloses(phone && !report && showPanel && tall, () => useSheetSize.setState({ tall: false }))
   const insets: Insets = useMemo(() => {
     // Turned sideways, a phone's panel and selection dock at the right (phone.css): the plan fits beside them.
-    const side = phone && sideways && !report && (showPanel || toolCard || inspector || guiding) ? Math.min(360, (typeof window === 'undefined' ? 800 : window.innerWidth) * 0.46) : 0
+    const side = phone && sideways && !report && (showPanel || anyCard || inspector || guiding) ? Math.min(360, (typeof window === 'undefined' ? 800 : window.innerWidth) * 0.46) : 0
     // Presenting, nothing but the camera spots covers the view.
     if (presenting) return { l: 0, r: 0, t: phone ? 62 : 64, b: 16 }
     if (phone) return { l: rail ? RAIL_CLEAR.phone - 4 : 0, r: PHONE_BUTTONS_W + side, t: 62, b: Math.max((peek ? (peekH || (slim ? 52 : 190)) + 12 : 16) + sunClear, canvasKind === 'print' ? sheetH + 8 : panelClear) }
@@ -654,7 +665,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
     const col = showPanel || toolCard ? (report ? COSTS_W : wide ? WIDE_W : PANEL_W) + 14 : 0
     const right = inspector ? (wideInspector ? WIDE_W : INSPECTOR_W) + 30 : aside ? COSTS_ASIDE_W + 30 : 16
     return { l: (rail ? RAIL_CLEAR.desk : 14) + col, r: right + (steps ? STEPS_W + 14 : 0), t: 56, b: Math.max(56, sunClear) }
-  }, [phone, presenting, rail, showPanel, toolCard, inspector, guiding, wide, wideInspector, peek, slim, peekH, report, aside, sunClear, steps, sideways, sheetH, panelClear, canvasKind, docked, dockInsp])
+  }, [phone, presenting, rail, showPanel, anyCard, inspector, guiding, wide, wideInspector, peek, slim, peekH, report, aside, sunClear, steps, sideways, sheetH, panelClear, canvasKind, docked, dockInsp])
   const touch = useMemo(() => ({ phone, viewOnly: (phone && !editing) || report || reads, projectKey }), [phone, editing, projectKey, report, reads])
   // One value while what's in it stays the same: a new object on each redraw of the frame (the search,
   // a toast) would draw the whole plan again, which reads it.
@@ -791,7 +802,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
       <main
         ref={setMainEl}
         // Docked, nothing floats over the canvas, so the classes that make room for what does are left off.
-        className={`shell-main viewport canvas-${canvasKind}${docked ? ` docked${dockInsp ? ' dock-insp' : inspector ? ' has-inspector' : ''}` : `${rail ? ' has-rail' : ''}${showPanel || toolCard || guiding ? ' has-col' : ''}${inspector ? (selPeek ? ' has-sel-peek' : ' has-inspector') : ''}${steps ? ' has-steps' : ''}`}${hasPanel && !showPanel && !toolCard ? ' has-pill' : ''}${peek ? (slim ? ' has-peek slim' : ' has-peek') : ''}${report ? ' report' : ''}`}
+        className={`shell-main viewport canvas-${canvasKind}${docked ? ` docked${dockInsp ? ' dock-insp' : inspector ? ' has-inspector' : ''}` : `${rail ? ' has-rail' : ''}${showPanel || anyCard || guiding ? ' has-col' : ''}${inspector ? (selPeek ? ' has-sel-peek' : ' has-inspector') : ''}${steps ? ' has-steps' : ''}`}${hasPanel && !showPanel && !anyCard ? ' has-pill' : ''}${peek ? (slim ? ' has-peek slim' : ' has-peek') : ''}${report ? ' report' : ''}`}
         style={{
           ['--free-left' as string]: `${insets.l}px`,
           ...(phone ? {} : { ['--free-right' as string]: `${insets.r}px` }),
@@ -914,6 +925,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
                 <button
                   className="float-card panel-pill"
                   onClick={() => {
+                    // The panel gave way to the wall's card: putting the wall down brings it back.
+                    if (giveWay) usePlan.getState().select(null)
                     setPanelHidden(false)
                     focusSoon('.tab-panel .panel-hide')
                   }}

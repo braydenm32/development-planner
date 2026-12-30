@@ -3,6 +3,7 @@ import { dismissToast, showToast } from '../safety/store'
 import { findSelection } from '../shell/selection'
 import { roomsForNewSpaces } from './autoRooms'
 import { followWalls } from './roofFollow'
+import { keepEdges } from './edges'
 import { keepFloorTypes } from './floorTypes'
 import { followLevels, linkStairs } from './stairs'
 import { NEW_WINDOW_STYLE, type OpeningStyle } from './openingStyles'
@@ -165,7 +166,8 @@ let lastFixes: OpeningFix[] = []
 
 /**
  * After every change: openings stay in their walls, stairs keep to the levels they join, and a
- * floor that was the lowest keeps the floor type it was built with when levels change order.
+ * floor that was the lowest keeps the floor type it was built with, and each pad the edges chosen
+ * for it, when levels change order.
  * A change that leaves the plan as it was gives back the plan itself, so it adds no undo step.
  * Only openings the change touched are fitted to their walls (`since`: the plan the change
  * started from, which for a drag is the plan when it began), so the rest stay as they were saved.
@@ -174,7 +176,7 @@ function tidy(p: Plan, before: Plan, since: Plan = before): Plan {
   const fitted = fitOpenings(adoptOrphans(p), since)
   lastFixes = fitted.fixes
   // Roofs that fit their walls follow them (src/plan/roofFollow.ts), in the same step.
-  const next = followWalls(keepFloorTypes(before, followLevels(linkStairs(fitted.plan))), before)
+  const next = followWalls(keepEdges(before, keepFloorTypes(before, followLevels(linkStairs(fitted.plan)))), before)
   return samePlan(next, before) ? before : next
 }
 

@@ -14,8 +14,8 @@
 
 import type { Platform } from '../lib/earthworks'
 import { isPieceId } from './groundPieces'
-import { earthworksOf, type EdgeChoice, type Plan } from './model'
-import { BENCH_PREFIX, isPiersId } from './platforms'
+import { earthworksOf, sortedLevels, type EdgeChoice, type Plan } from './model'
+import { BENCH_PREFIX, isPiersId, PAD_ID, padId } from './platforms'
 
 /** The choices offered, as the Ground table lists them. */
 export const EDGE_CHOICES: { id: EdgeChoice; label: string }[] = [
@@ -60,6 +60,39 @@ export function withEdge(plan: Plan, id: string, choice: EdgeChoice): Plan {
   if (choice === (edges['*'] ?? 'slope') && id !== '*') delete edges[id]
   const { edges: _, ...rest } = ew
   return { ...plan, earthworks: Object.keys(edges).length ? { ...rest, edges } : rest }
+}
+
+/**
+ * Level order changed (a level added below, a floor's RL changed, the lowest level deleted): the
+ * lowest level's pad is the one called plain 'pad', so the choice made for a pad moves with its
+ * level to the pad's new name, rather than going to whichever level is lowest now. As
+ * keepFloorTypes does for the floor types.
+ */
+export function keepEdges(before: Plan | null | undefined, after: Plan): Plan {
+  const ew = after.earthworks
+  if (!before || !ew || before.levels === after.levels) return after
+  // A change that sets the choices itself (or puts another plan in) has them right already.
+  if (ew.edges !== before.earthworks?.edges || ew.edgesAsked !== before.earthworks?.edgesAsked) return after
+  const was = sortedLevels(before)[0]
+  const now = sortedLevels(after)[0]
+  if (!was || !now || was.id === now.id) return after
+  const wasStays = after.levels.some(l => l.id === was.id)
+  // Neither level in both plans: a new house on the old one's earthworks keeps its choice.
+  if (!wasStays && !before.levels.some(l => l.id === now.id)) return after
+  /** A pad's name now, or null for one whose level is gone. */
+  const renamed = (id: string) => (id === PAD_ID ? (wasStays ? padId(after, was.id) : null) : id === padId(before, now.id) ? PAD_ID : id)
+  const next = { ...ew }
+  if (ew.edges) {
+    const edges: Record<string, EdgeChoice> = {}
+    for (const [id, choice] of Object.entries(ew.edges)) {
+      const to = renamed(id)
+      if (to) edges[to] = choice
+    }
+    if (Object.keys(edges).length) next.edges = edges
+    else delete next.edges
+  }
+  if (ew.edgesAsked) next.edgesAsked = ew.edgesAsked.map(renamed).filter(id => id !== null)
+  return { ...after, earthworks: next }
 }
 
 /** A platform's vertical edges for its choice (lib/earthworks Platform.walled). */

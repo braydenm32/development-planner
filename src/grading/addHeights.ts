@@ -10,7 +10,8 @@ import type { Plan } from '../plan/model'
 import { workAside } from '../plan/earthAway'
 import type { Earth } from '../plan/useEarthworks'
 import { measureAdd, worth, type AddedWall } from './addMeasure'
-import type { WallSuggestion } from './suggest'
+import { needsEngineer } from '../checks/engineer'
+import { whyAtHeight, type WallSuggestion } from './suggest'
 
 export { measureAdd, type AddedWall } from './addMeasure'
 
@@ -20,13 +21,20 @@ const measured = new WeakMap<Earth, Map<string, AddedWall | null>>()
 /** Bumped as heights come in, so what shows them draws again. */
 export const useAddHeights = create<{ n: number }>(() => ({ n: 0 }))
 
-/** The suggestions with the heights Add will give them, where measured; the rest as they are. */
+/**
+ * The suggestions with the heights Add will give them, where measured; the rest as they are. The
+ * line that says why gives the same height. A wall the design already has (implied, a step or an
+ * open edge) keeps its own height, the one the list, the strip, Costs and the checks count: what Add
+ * would leave it holding is kept beside it (`adds`).
+ */
 export function withAddHeights(list: WallSuggestion[], earth: Earth | null): WallSuggestion[] {
   const m = earth ? measured.get(earth) : undefined
   if (!m?.size) return list
   return list.map(s => {
     const a = m.get(s.key)
-    return a ? { ...s, height: a.height } : s
+    if (!a) return s
+    if (s.rule === 'implied') return { ...s, adds: a.height }
+    return { ...s, height: a.height, adds: a.height, why: whyAtHeight(s, a.height), engineer: needsEngineer(a.height) }
   })
 }
 

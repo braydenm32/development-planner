@@ -10,6 +10,8 @@ import { checkSettingsOf, activeCouncil } from '../checks/councils'
 import { MAX_STREET_PAST } from '../plan/driveway'
 import { driveChecks, fallText, kerbText, type DriveCrossing } from '../checks/crossing'
 import { gradeText } from '../lib/drape'
+import { sweptChecks } from '../checks/swept'
+import type { SweptPath } from '../plan/swept'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
@@ -65,8 +67,8 @@ function StreetPast({ area, line }: { area: Area; line: DriveCrossing['line'] })
   )
 }
 
-export function DrivewayCrossing(props: Props & { crossing: DriveCrossing | null }) {
-  const { plan, area, survey, terrain, crossing: d } = props
+export function DrivewayCrossing(props: Props & { crossing: DriveCrossing | null; swept: SweptPath | null }) {
+  const { plan, area, survey, terrain, crossing: d, swept } = props
   // Say why rather than leave the panel silent: the checks skip it too.
   if (!d)
     return (
@@ -136,7 +138,7 @@ export function DrivewayCrossing(props: Props & { crossing: DriveCrossing | null
         </>
       )}
       <ProfileChart d={d} rows={rows} />
-      <DriveChecks rows={rows} />
+      <DriveChecks rows={rows} swept={swept ? sweptChecks(swept, '', checkSettingsOf(plan.checks).battleAxe) : []} />
     </div>
   )
 }
@@ -146,8 +148,8 @@ export function DrivewayCrossing(props: Props & { crossing: DriveCrossing | null
  * beneath it, one click away (GROUND-7): beside the levels while adjusting them, without a list
  * that is always open.
  */
-function DriveChecks({ rows }: { rows: CheckResult[] }) {
-  const v = driveVerdict(rows)
+function DriveChecks({ rows, swept }: { rows: CheckResult[]; swept: CheckResult[] }) {
+  const v = driveVerdict(rows, swept)
   return (
     <>
       <p className={`small drive-verdict ${v.tone}`} role="status">
@@ -246,6 +248,25 @@ function gradeLabel(g: number, room: number): string | null {
   return room >= 84 ? `1 in ${(1 / g).toFixed(1)} (${pct})` : pct
 }
 
+/** Roughly how wide a character of a grade is on the chart (px). */
+const CHAR_W = 6
+
+/**
+ * Where a grade's label goes: over the middle of its line, lifted by as much as the line rises across
+ * half the label, so the line never runs through the words. On a steep line, where that would lift it
+ * well away, it sits beside the line instead, on the open side above it.
+ */
+function labelAt(a: Vec2, b: Vec2, label: string): { x: number; y: number; textAnchor: 'start' | 'middle' | 'end' } {
+  const x = (a[0] + b[0]) / 2
+  const y = (a[1] + b[1]) / 2
+  const half = (label.length * CHAR_W) / 2
+  const slope = (b[1] - a[1]) / Math.max(b[0] - a[0], 1e-6)
+  const lift = Math.abs(slope) * half
+  if (lift <= 16) return { x, y: y - 6 - lift, textAnchor: 'middle' }
+  // Down to the right (y grows down the page) leaves the open side to the right.
+  return slope > 0 ? { x: x + 11, y: y - 3, textAnchor: 'start' } : { x: x - 11, y: y - 3, textAnchor: 'end' }
+}
+
 /**
  * The long section from the garage to the gutter, not to scale: heights stretched to fill the box
  * and the footpath drawn wider than its share, so the crossing reads. Each grade is labelled and the
@@ -310,7 +331,7 @@ function ProfileChart({ d, rows }: { d: DriveCrossing; rows: { id: string; statu
           const label = tone(s) === 'council' ? null : gradeLabel(Math.abs(s.grade), X(s.x1) - X(s.x0))
           if (!label) return null
           return (
-            <text key={`t${i}`} x={(X(s.x0) + X(s.x1)) / 2} y={(Z(s.z0) + Z(s.z1)) / 2 - 7} textAnchor="middle" className={`grade ${tone(s)}`}>
+            <text key={`t${i}`} {...labelAt([X(s.x0), Z(s.z0)], [X(s.x1), Z(s.z1)], label)} className={`grade ${tone(s)}`}>
               {label}
             </text>
           )
