@@ -9,7 +9,7 @@ import { parseDxf } from '../../lib/dxf'
 import { analyzeLayers, buildSurvey, guessRoles } from '../../lib/survey'
 import { buildTerrain } from '../../lib/terrain'
 import { garageFloor } from '../../plan/__tests__/fixtures'
-import { normalizePlan } from '../../plan/model'
+import { normalizePlan, type SectionLine } from '../../plan/model'
 import { SectionsTab } from '../SectionsTab'
 
 const doc = parseDxf(readFileSync(new URL('../../../samples/sample-block.dxf', import.meta.url), 'utf8'))
@@ -17,12 +17,22 @@ const survey = buildSurvey(doc, guessRoles(analyzeLayers(doc)))
 const terrain = buildTerrain(survey)
 const plan = normalizePlan({ ...garageFloor(), name: 'Sample house' })
 
-vi.mock('../../shell/useSite', () => ({ useLoaded: () => ({ plan, survey, terrain, earth: null }) }))
+let sections: SectionLine[] = []
+vi.mock('../../shell/useSite', () => ({ useLoaded: () => ({ plan: { ...plan, sections }, survey, terrain, earth: null }) }))
+const read = () => renderToStaticMarkup(<SectionsTab />).replace(/<[^>]+>/g, '')
 
 describe('Design › Sections', () => {
   it('says the drawings print at 1:100 where they fit on the PDF’s paper, without naming one', () => {
-    const text = renderToStaticMarkup(<SectionsTab />).replace(/<[^>]+>/g, '')
+    const text = read()
     expect(text).toContain('Sections and elevations print as extra sheets in the PDF plans, at 1:100 where they fit on the paper chosen there, otherwise at a smaller scale.')
     expect(text).not.toMatch(/A3|A4/)
+  })
+
+  it('says so when a section line misses the block and the house, instead of an empty drawing', () => {
+    sections = [{ id: 'far', label: 'A', a: [500, 0], b: [510, 0] }]
+    expect(read()).toContain('This line doesn’t cross the block or the house. Delete it, or draw another.')
+    sections = [{ id: 'near', label: 'A', a: [-4, 4], b: [14, 4] }]
+    expect(read()).not.toContain('doesn’t cross')
+    sections = []
   })
 })

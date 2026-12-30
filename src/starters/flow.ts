@@ -29,7 +29,8 @@ async function askMode(s: Starter): Promise<StarterMode | null> {
   const site = currentSite()
   const house = starterHouseFor(s, plan, site)
   const thumb = (mode: StarterMode) => (site ? projectThumbnail({ boundary: site.survey.boundary, origin: site.survey.origin }, placeStarter(plan, house, site, mode).plan) : null)
-  const f = starterFacts(s.plan)
+  // The version that goes in: a split level has one that steps down to the back.
+  const f = starterFacts(house)
   const choice = await askReview({
     kind: 'starter',
     title: `Put the ${s.name.toLowerCase()} on your block?`,

@@ -2,6 +2,7 @@
 // once before trying. The files are in public/clips, recorded from the app itself.
 
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Icon } from '../nav/icons'
 import { CLIP_SECONDS, clipLength, type GuideStepId } from './steps'
 
@@ -25,7 +26,8 @@ export function StepClip({ id, title }: { id: GuideStepId; title: string }) {
       <button type="button" className="link fh-watch" onClick={() => setOpen(true)}>
         <Icon name="play" size={12} /> Watch how ({clipLength(CLIP_SECONDS[id])})
       </button>
-      {open && (
+      {/* At the top of the page: the guide's own column sits under the summary bar and the phone's sheets. */}
+      {open && createPortal(
         <div className="fh-clip" role="dialog" aria-modal="true" aria-label={`${title}: how it's done`} ref={ref} onClick={e => e.target === e.currentTarget && setOpen(false)}>
           <figure>
             <figcaption>
@@ -38,7 +40,8 @@ export function StepClip({ id, title }: { id: GuideStepId; title: string }) {
               <track kind="captions" src={`${base}.vtt`} srcLang="en" label="English" default />
             </video>
           </figure>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   )

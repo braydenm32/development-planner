@@ -51,7 +51,7 @@ function RoofList({ plan }: { plan: Plan }) {
                 {roofName(plan, r)} <span className="muted">· {ROOF_NAMES[r.type]}</span>
                 {over && <span className="notice"> · under {over.name}: not counted</span>}
               </span>
-              <span className="muted">{g.error ? 'won’t build' : r.type === 'flat' ? `${r.fall ? `fall ${fallText(r.fall)} · ` : ''}${g.area.toFixed(1)} m²` : `${r.pitch.toFixed(1)}° · ${g.area.toFixed(1)} m²`}</span>
+              <span className="muted">{g.error ? 'won’t build' : r.type === 'flat' ? `${r.fall ? `fall ${fallText(r.fall)} · ` : ''}${g.area.toFixed(1)}\u00a0m²` : `${r.pitch.toFixed(1)}° · ${g.area.toFixed(1)}\u00a0m²`}</span>
             </button>
           </li>
         )

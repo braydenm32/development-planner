@@ -223,3 +223,8 @@
     padding-right: 16px;
   }
 }
+
+/* The usual gap under the words above it. */
+.fp-start {
+  margin-top: 10px;
+}

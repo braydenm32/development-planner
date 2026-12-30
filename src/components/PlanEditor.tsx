@@ -3639,6 +3639,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {site.live}
         {flow.live}
         {sections.live}
+        {strip.live}
         {brush.live}
         {mn.live}
         {sk.live}

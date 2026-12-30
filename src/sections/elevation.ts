@@ -26,9 +26,12 @@ import { insideEdgeMid, roofEavesRL, wallTopAt, wallTopRL } from '../plan/roofli
 import { openingStyle, type OpeningStyle } from '../plan/openingStyles'
 import { wallBands } from '../finishes/model'
 import { retainingProfile, topAt } from '../plan/retaining'
+import { farToNear, type Piece } from './nearness'
 
 export type Side = 'north' | 'east' | 'south' | 'west'
 export const SIDES: Side[] = ['north', 'east', 'south', 'west']
+/** "North elevation". */
+export const elevationName = (side: Side) => `${side[0].toUpperCase()}${side.slice(1)} elevation`
 
 /** Something on an elevation, drawn far to near so the nearer hides what is behind it. */
 export type ElevationShape =
@@ -181,6 +184,17 @@ export function elevationDrawing(side: Side, input: DrawingInput): ElevationDraw
   const outlinesBy = levels.map(l => levelOutlines(houseWalls(plan.walls.filter(w => w.level === l.id))))
 
   const shapes: ElevationShape[] = []
+  /** Each shape's flat pieces, for which goes over which (./nearness). */
+  const pieces = new Map<ElevationShape, Piece[]>()
+  const put = (shape: ElevationShape, flat: Piece[]) => {
+    shapes.push(shape)
+    pieces.set(shape, flat)
+  }
+  /** An upright piece over the plan's line from `p` to `q`, which runs across the drawing. */
+  const upright = (p: Vec2, q: Vec2, pts: Pt[]): Piece => {
+    const a = (D(q) - D(p)) / (U(q) - U(p))
+    return { pts, a, b: 0, c: D(p) - a * U(p) }
+  }
   const piers: Box[] = []
   levels.forEach((level, li) => {
     const rl = floorRL(plan, level.id)
@@ -237,18 +251,13 @@ export function elevationDrawing(side: Side, input: DrawingInput): ElevationDraw
           const s1 = Math.min(ub, ends[1])
           if (s1 - s0 > 1e-3) splits.push([[s0, rl + b.at], [s1, rl + b.at]])
         }
-        shapes.push({
-          kind: 'wall',
-          depth: (D(p) + D(q)) / 2,
-          pts: [
-            [U(p), z0],
-            [U(q), z0],
-            [U(q), top],
-            [U(p), top],
-          ],
-          openings,
-          ...(splits.length ? { splits } : {}),
-        })
+        const pts: Pt[] = [
+          [U(p), z0],
+          [U(q), z0],
+          [U(q), top],
+          [U(p), top],
+        ]
+        put({ kind: 'wall', depth: (D(p) + D(q)) / 2, pts, openings, ...(splits.length ? { splits } : {}) }, [upright(p, q, pts)])
         // Piers under the face where the floor stands clear of the finished ground, and no lower floor is under it.
         for (const t of postStations(0, len)) {
           const at: Vec2 = [p[0] + e[0] * t, p[1] + e[1] * t]
@@ -272,7 +281,17 @@ export function elevationDrawing(side: Side, input: DrawingInput): ElevationDraw
     for (const f of roofFaces(g.mesh)) {
       if (f.normal[0] * out[0] + f.normal[1] * out[1] < 1e-6) continue
       const depth = f.tris.reduce((t, tri) => t + tri.reduce((u, k) => u + D([P[3 * k], P[3 * k + 1]]), 0) / 3, 0) / f.tris.length
-      shapes.push({ kind: 'roof', depth, tris: f.tris.map(tri => tri.map(at)), edges: f.edges.map(([p, q]) => [at(p), at(q)]) })
+      const tris = f.tris.map(tri => tri.map(at))
+      // The face's plane, as how far away it is at each point of the drawing.
+      const k = f.tris[0][0]
+      const toward = f.normal[0] * look[0] + f.normal[1] * look[1]
+      const a = -(f.normal[0] * right[0] + f.normal[1] * right[1]) / toward
+      const b = -f.normal[2] / toward
+      const c = D([P[3 * k], P[3 * k + 1]]) - a * at(k)[0] - b * at(k)[1]
+      put(
+        { kind: 'roof', depth, tris, edges: f.edges.map(([p, q]) => [at(p), at(q)]) },
+        tris.map(pts => ({ pts, a, b, c })),
+      )
     }
   }
   // Retaining walls (CE-03): each one's face as its panel works it out, from the lower ground to its
@@ -288,10 +307,12 @@ export function elevationDrawing(side: Side, input: DrawingInput): ElevationDraw
     const low = prof.samples.map((x, i): Pt => [us[i], Math.min(x.left, x.right)])
     const top = prof.samples.map((x, i): Pt => [us[i], topAt(w, x)])
     const held = prof.samples.map((x, i): Pt => [us[i], Math.max(x.left, x.right)])
-    shapes.push({ kind: 'retaining', depth: D(at(prof.length / 2)), pts: [...low, ...top.reverse()], held })
+    const flat = prof.samples.slice(1).map((x, i) => upright(at(prof.samples[i].s), at(x.s), [low[i], low[i + 1], top[i + 1], top[i]]))
+    put({ kind: 'retaining', depth: D(at(prof.length / 2)), pts: [...low, ...[...top].reverse()], held }, flat)
   }
-  // Far to near.
-  shapes.sort((p, q) => q.depth - p.depth)
+  // Far to near: by how far away each is on average, then by which is nearer where two overlap.
+  const byDepth = [...shapes].sort((p, q) => q.depth - p.depth)
+  shapes.splice(0, shapes.length, ...farToNear(byDepth, s => pieces.get(s)!))
 
   // The extent of the house across the drawing.
   const across = [
@@ -372,7 +393,7 @@ export function elevationDrawing(side: Side, input: DrawingInput): ElevationDraw
     kind: 'elevation',
     id: side,
     side,
-    title: `${side[0].toUpperCase()}${side.slice(1)} elevation`,
+    title: elevationName(side),
     s0: u0 - GROUND_PAST,
     s1: u1 + GROUND_PAST,
     shapes,

@@ -9,8 +9,11 @@ export function Select<T extends string | number>({
   value,
   options,
   onChange,
+  said,
 }: {
   label: string
+  /** Its name for a screen reader, where another list beside it has the same label. */
+  said?: string
   value: T
   /** `group`: options in a row with the same group go under it as a heading (each level's rooms, say). */
   options: { id: T; label: string; group?: string }[]
@@ -33,6 +36,7 @@ export function Select<T extends string | number>({
         <Termed text={label} />
       </span>
       <select
+        aria-label={said}
         value={String(value)}
         onChange={e => {
           const o = options.find(x => String(x.id) === e.target.value)

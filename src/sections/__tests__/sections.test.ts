@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { houseHeight } from '../../checks/measure'
 import { parseDxf } from '../../lib/dxf'
-import type { Vec2 } from '../../lib/geom'
+import { pointInPolygon, type Vec2 } from '../../lib/geom'
 import { analyzeLayers, buildSurvey, guessRoles } from '../../lib/survey'
 import { buildTerrain } from '../../lib/terrain'
 import { garageFloor } from '../../plan/__tests__/fixtures'
@@ -18,6 +18,7 @@ import { planSetPdf } from '../../share/plans'
 import { spansInside, type Pt } from '../common'
 import { elevationDrawing, elevationSides, highestPoint, SIDES } from '../elevation'
 import { addSection, flipSection, nextLabel, removeSection, sectionAlong, sectionsOf, snapEnd, squareEnd } from '../lines'
+import { farToNear, type Piece } from '../nearness'
 import { paintDrawing, spread, type Painter } from '../paint'
 import { roofCutShape, roofProfile, sectionDrawing } from '../section'
 import { textWidth, type PdfPage } from '../../share/pdfWriter'
@@ -211,6 +212,21 @@ describe('a section through a roof', () => {
     expect(Math.max(...r.map(p => p[1]))).toBeCloseTo(g.height, 6)
   })
 
+  it('goes over a dormer the line passes through, straight up its front wall', () => {
+    const steep: Roof = { ...plan.roofs[0], pitch: 35, plateLift: 0 }
+    const bare = roofProfile(roofGeometry(steep).mesh, [5, -3], [5, 11])[0]
+    const withOne = roofGeometry({ ...steep, dormers: [{ id: 'd', edge: 0, at: 0.5, width: 1.8, type: 'gable', pitch: 35 }] })
+    expect(withOne.issues).toBeUndefined()
+    const r = roofProfile(withOne.mesh, [5, -3], [5, 11])[0]
+    const highest = (run: Pt[], s0: number, s1: number) => Math.max(...run.filter(p => p[0] > s0 && p[0] < s1).map(p => p[1]))
+    expect(r.length).toBeGreaterThan(bare.length)
+    expect(r.some((p, i) => i > 0 && Math.abs(p[0] - r[i - 1][0]) < 1e-6 && Math.abs(p[1] - r[i - 1][1]) > 0.3)).toBe(true)
+    // The main roof's ridge is where it was.
+    expect(highest(r, 0, 20)).toBeCloseTo(highest(bare, 0, 20), 6)
+    // Away from the dormer the cut is as it was.
+    expect(roofProfile(withOne.mesh, [1.5, -3], [1.5, 11])[0].map(p => p[1])).toHaveLength(roofProfile(roofGeometry(steep).mesh, [1.5, -3], [1.5, 11])[0].length)
+  })
+
   it('draws the cut roof from the top of the walls', () => {
     const d = sectionDrawing({ id: 'r', label: 'A', a: [5, -3], b: [5, 11] }, { plan, survey, terrain })
     expect(d.roofs).toHaveLength(1)
@@ -330,6 +346,40 @@ describe('elevations', () => {
   })
 })
 
+/** The shape on top at a point of an elevation. */
+function onTop(d: ReturnType<typeof elevationDrawing>, s: number, z: number): 'wall' | 'roof' | 'retaining' | null {
+  const inside = (pts: Pt[]) => pointInPolygon(s, z, pts)
+  return [...d.shapes].reverse().find(x => (x.kind === 'roof' ? x.tris.some(inside) : inside(x.pts)))?.kind ?? null
+}
+
+describe('what an elevation paints over what', () => {
+  it('hangs the eaves in front of the wall under them: no wall shows over the roof above the gutter', () => {
+    const plan = box()
+    for (const type of ['hip', 'gable', 'dutch'] as const) {
+      const roof: Roof = { ...plan.roofs[0], type, pitch: 35, overhang: 0.9, gables: [false, true, false, true], plateLift: 0 }
+      for (const side of SIDES) {
+        const d = elevationDrawing(side, { plan: { ...plan, roofs: [roof] }, survey, terrain })
+        const wall = d.shapes.find(x => x.kind === 'wall')!
+        const top = Math.max(...wall.pts.map(p => p[1]))
+        const mid = (wall.pts[0][0] + wall.pts[1][0]) / 2
+        // The eaves drop 0.63 m below the top of the walls; the wall's own face starts under them.
+        for (const down of [0.05, 0.2, 0.4]) expect(onTop(d, mid, top - down), `${type}, ${side}, ${down} m down`).toBe('roof')
+        expect(onTop(d, mid, top - 0.9), `${type}, ${side}`).toBe('wall')
+      }
+    }
+  })
+
+  it('goes by what is nearer where two overlap, and by the order given where nothing decides', () => {
+    const square = (s: number, w: number, a: number, c: number): Piece => ({ pts: [[s, 0], [s + w, 0], [s + w, 1], [s, 1]], a, b: 0, c })
+    // The long one is further away on average, but nearer where the short one is.
+    const long = { id: 'long', p: square(0, 10, 1, 0) }
+    const short = { id: 'short', p: square(0, 1, 0, 2) }
+    const aside = { id: 'aside', p: square(20, 1, 0, 9) }
+    expect(farToNear([aside, long, short], x => [x.p]).map(x => x.id)).toEqual(['aside', 'short', 'long'])
+    expect(farToNear([short, aside], x => [x.p]).map(x => x.id)).toEqual(['short', 'aside'])
+  })
+})
+
 /** A painter that only records the labels it is asked to write, with their boxes. */
 function recorder(): Painter & { texts: { s: string; x0: number; x1: number; y0: number; y1: number }[] } {
   const texts: { s: string; x0: number; x1: number; y0: number; y1: number }[] = []
@@ -382,6 +432,22 @@ describe('labels', () => {
             expect(overlap, `${d.title} at ${k} px/m: "${a.s}" and "${b.s}"`).toBe(false)
           }
       }
+    }
+  })
+})
+
+describe('the highest point’s label', () => {
+  it('breaks a dashed level line it sits on', () => {
+    const d = elevationDrawing('south', { plan: box(), survey, terrain })
+    // The roof's line at the height of the label over the highest point.
+    for (const k of [8, 14, 30]) {
+      const rec = recorder()
+      const lines: Pt[][] = []
+      const p: Painter = { ...rec, line: (pts, style) => void (style === 'level' && lines.push(pts)) }
+      paintDrawing(p, { ...d, levels: [{ rl: d.height!.top + 9 / k, text: 'Roof', at: d.s1 }] }, 0, 0, k)
+      const t = rec.texts.find(x => x.s.includes('above natural ground'))!
+      expect(lines.length).toBeGreaterThan(0)
+      for (const [a, b] of lines) expect(a[1] < t.y0 || a[1] > t.y1 + 1 || b[0] <= t.x0 || a[0] >= t.x1, `at ${k} px/m`).toBe(true)
     }
   })
 })

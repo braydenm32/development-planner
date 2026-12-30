@@ -7,7 +7,7 @@
 // The drawing is the same one Design › Sections makes (sections/section.ts, painted by
 // sections/paint.ts); this file lays it out on the strip and handles the drags.
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
@@ -259,16 +259,17 @@ export function SectionStrip(props: SectionStripProps) {
   }
 
   // Esc puts a drag back where it started.
+  const undoDrag = useEffectEvent(() => finish(true))
   useEffect(() => {
     if (!dragging) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.stopPropagation()
-      finish(true)
+      undoDrag()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  })
+  }, [dragging])
 
   // A level button's keys, said to a screen reader, and the floor it moved to (AP-13).
   const keysId = useId()
@@ -335,8 +336,7 @@ export function SectionStrip(props: SectionStripProps) {
                   key={r.id}
                   className={`sstrip-eaves${dragging?.kind === 'eaves' && dragging.id === r.id ? ' on' : ''}`}
                   onPointerDown={e => start(e, { kind: 'eaves', id: r.id, y: e.clientY, rl: r.eaves, start: st().plan!, moved: false, top: zTop })}
-                  onPointerMove={onMove}
-                  onPointerUp={onUp}
+                  // Its moves and its end reach the drawing round it, which handles them.
                 >
                   <title>{`${r.name}: eaves RL ${rlText(r.eaves)}. Drag to raise or lower it; it snaps to another level's ceiling or roofline.`}</title>
                   <line className="hit" x1={x0} x2={x1} y1={y} y2={y} />
@@ -378,6 +378,7 @@ export function SectionStrip(props: SectionStripProps) {
                 onPointerDown={e => (editable ? start(e, { kind: 'level', id: l.id, y: e.clientY, rl, start: st().plan!, moved: false, top: zTop }) : e.stopPropagation())}
                 onPointerMove={onMove}
                 onPointerUp={onUp}
+                onPointerCancel={() => finish(true)}
                 onClick={e => {
                   // A drag or a press handled by the pointer already; keys (Enter, Space) land here.
                   if (e.detail === 0 || !editable) st().setActiveLevel(l.id)
@@ -427,6 +428,7 @@ export function SectionStrip(props: SectionStripProps) {
           onPointerDown={e => start(e, { kind: 'size', y: e.clientY, h: height })}
           onPointerMove={onMove}
           onPointerUp={onUp}
+          onPointerCancel={() => finish(false)}
           onKeyDown={e => {
             if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
               e.preventDefault()

@@ -310,6 +310,9 @@ export function WallsDoorsBody({ plan }: { plan: Plan }) {
  */
 const useRoomPicks = create<Partial<Record<string, string>>>(() => ({}))
 
+/** A piece's name inside a sentence: "queen bed", but "TV unit" and "BBQ", and "(5000 L)" as it's written. */
+const inSentence = (name: string) => (/^[A-Z][a-z]/.test(name) ? name[0].toLowerCase() + name.slice(1) : name)
+
 /** Under Design › Interior › Furniture's catalogue: put the piece in a room without clicking, and the furniture already on this level. */
 export function FurnitureOnPlan({ plan }: { plan: Plan }) {
   const level = usePlan(s => s.activeLevel)
@@ -336,6 +339,7 @@ export function FurnitureOnPlan({ plan }: { plan: Plan }) {
         <div className="tool-options add-by-typing">
           <Select
             label="Room"
+            said="Room to put it in"
             value={into.id}
             options={rooms.map(r => ({ id: r.room.id, label: r.room.name, group: levels.length > 1 ? r.level.name : undefined }))}
             onChange={id => useRoomPicks.setState({ [group]: id })}
@@ -355,7 +359,7 @@ export function FurnitureOnPlan({ plan }: { plan: Plan }) {
                 )
               }}
             >
-              Add {piece.toLowerCase()} to {into.name}
+              Add {inSentence(piece)} to {into.name}
             </button>
           </div>
           {problem && (

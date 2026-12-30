@@ -32,7 +32,7 @@ export function FitPlanSection() {
         Drop in a project home’s or a published floor plan PDF. The app reads its scale and the house’s outline (or you trace it), puts it on your block, then you can flip it, turn it, find its best spot and
         print a one-page siting report.
       </p>
-      <div className="row">
+      <div className="row fp-start">
         <button className={info ? 'secondary' : 'primary'} onClick={openFitSheet}>
           {info ? 'Fit another plan…' : 'Choose a builder’s plan PDF…'}
         </button>
