@@ -3425,8 +3425,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             <line x1="0" y1="0" x2="0" y2="5" stroke="#8a7a62" strokeWidth="1.6" />
           </pattern>
         </defs>
+        {/* Site: the block's fill goes under a drawing or the aerial photo laid on it, so they show inside the block, where they are traced (site-05) */}
+        <path className="site-fill" d={path(underlay.boundary)} />
         {site.backdrop}
-        {/* Site */}
         <path className="site-boundary" d={path(underlay.boundary)} />
         {/* The street side, once it's set: "Street" outside the side that faces it. */}
         {!askingStreet && streetEdge !== undefined && <StreetMark pts={underlay.boundary.map(S)} edge={streetEdge} />}

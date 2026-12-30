@@ -321,8 +321,13 @@ button.secondary:hover {
   cursor: grab;
 }
 
-.site-boundary {
+/* The block: its fill under any drawing or aerial photo laid on it, its outline over them (PlanEditor). */
+.site-fill {
   fill: #f1f5ec;
+}
+
+.site-boundary {
+  fill: none;
   stroke: #3c4a3a;
   stroke-width: 1.5;
 }
