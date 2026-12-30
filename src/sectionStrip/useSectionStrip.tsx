@@ -44,6 +44,10 @@ export interface SectionStripArgs {
   onUp: (up: number) => void
 }
 
+/** The room "Live section" takes off the left end of its line, and what the buttons over the plan leave clear above its top end (px). */
+const TAG_W = 88
+const TAG_TOP = 90
+
 export function useSectionStrip(a: SectionStripArgs): { over: ReactNode; live: ReactNode; html: ReactNode } {
   const { shows, plan, survey, S, toHouse, k, projectKey, editable, handles, phone } = a
   const key = projectKey ?? 'this-view'
@@ -109,10 +113,13 @@ export function useSectionStrip(a: SectionStripArgs): { over: ReactNode; live: R
     const mid: Vec2 = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2]
     // The label sits by whichever end is on the left of the screen, or the top one of a cut running up it.
     const lead = Math.abs(pa[0] - pb[0]) > 1 ? (pa[0] < pb[0] ? pa : pb) : pa[1] < pb[1] ? pa : pb
+    // Off that end, away from the house the line runs over, where there is room (journey-24); else just over the line.
+    const level = Math.abs(pa[0] - pb[0]) > Math.abs(pa[1] - pb[1])
+    const spot = level && lead[0] - TAG_W > a.left ? { x: lead[0] - 10, y: lead[1] + 4, textAnchor: 'end' as const } : !level && lead[1] > TAG_TOP ? { x: lead[0], y: lead[1] - 11, textAnchor: 'middle' as const } : { x: lead[0] + 8, y: lead[1] - 8 }
     return (
       <g className={`sstrip-cut${open ? '' : ' folded'}${held ? ' lifted' : ''}`}>
         <line className="line" x1={pa[0]} y1={pa[1]} x2={pb[0]} y2={pb[1]} />
-        <text className="tag" x={lead[0] + 8} y={lead[1] - 8}>
+        <text className="tag" {...spot}>
           Live section
         </text>
         {grab &&
