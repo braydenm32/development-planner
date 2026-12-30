@@ -144,13 +144,15 @@ function PiersCut({ plan, level, rings }: { plan: Plan; level: string; rings: Ve
  * A floor's framing: whether its piers, bearers and joists show (in 3D, on the plan and as a print
  * part of their own), which way the bearers run, and, folded away, their sizes and spacings. On a
  * floor on piers it's all of it; on a framed floor, its joists over the walls below, and where part
- * of it has no floor under it, how that part is held up: on piers, or cantilevered.
+ * of it has no floor under it, how that part is held up: on piers, or cantilevered. Nothing on a suspended slab.
  */
 function FloorFramingFields({ plan, level }: { plan: Plan; level: string }) {
   const shell = useContext(ShellContext)
-  const framedLevel = levelBuildsAs(plan, level) === 'framed'
+  const builds = levelBuildsAs(plan, level)
+  const framedLevel = builds === 'framed'
   const fr = subfloorFraming(plan, level)
-  if (!(framedLevel ? fr.joists.length : pierOutlines(plan, level).length)) return null
+  // A suspended slab is concrete: no bearers or joists to show.
+  if (builds === 'suspended' || !(framedLevel ? fr.joists.length : pierOutlines(plan, level).length)) return null
   const f = levelFraming(plan, level)
   const own = levelById(plan, level)?.framing ?? {}
   const set = (patch: Partial<FloorFraming>) => usePlan.getState().commit(p => updateLevel(p, level, { framing: { ...own, ...patch } }))

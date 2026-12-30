@@ -171,7 +171,8 @@ export function House3D({ plan, origin, refZ, showLevels, showRoof, showFurnitur
       // A floor on piers with its framing shown: the flooring alone, on joists, on bearers, on piers.
       // A framed floor always has its layout worked out: the parts of it with no floor under them may stand on piers.
       const builds = levelBuildsAs(plan, level.id)
-      const layout = levelFraming(plan, level.id).show || builds === 'framed' ? subfloorFraming(plan, level.id) : null
+      // A suspended slab has no timber, whatever was ticked when it was a floor on piers: it stands on plain posts.
+      const layout = (levelFraming(plan, level.id).show && builds !== 'suspended') || builds === 'framed' ? subfloorFraming(plan, level.id) : null
       const framing = levelFraming(plan, level.id).show ? layout : null
       const framed = !!framing && (builds === 'framed' ? framing.joists.length > 0 : framing.piers.length > 0 && builds === 'piers')
       if (framing) {
