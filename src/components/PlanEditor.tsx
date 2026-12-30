@@ -140,7 +140,7 @@ import { readsTheHouse, tabRoute } from '../nav/route'
 import { chooseStreetEdge, edgeNear, hoverStreetEdge, useStreetAsk, useStreetAskOpen } from '../start/streetQuestion'
 import { onNaturalGround, roomFloorNote } from '../plan/floorTypes'
 import { CostsPlanLayer } from '../costs/PlanHighlight'
-import { ChecksPlanLayer } from '../checks/ChecksPlanLayer'
+import { ChecksOverLayer, ChecksPlanLayer } from '../checks/ChecksPlanLayer'
 import { DrawingFlags } from './DrawingFlags'
 import { sayIfPlacedTwice } from '../plan/twiceActions'
 import { useCommentsPlan } from '../comments/PlanComments'
@@ -3603,7 +3603,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {tm.over}
         {sk.over}
         {ld.over}
-        <CostsPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
         <DrawingFlags plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} />
         <ChecksPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
         <DrainageLayer plan={plan} survey={survey} terrain={terrain} S={S} k={k} width={size.w} />
@@ -3618,6 +3617,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         this layer and not the whole plan under it. It takes no clicks: they go to the plan.
       */}
       <svg className={`plan-over tool-${tool}`} aria-hidden="true" focusable="false">
+        {/* What a row of Costs or Checks under the pointer measures */}
+        <CostsPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
+        <ChecksOverLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
         {/* While walls are drawn or dragged: each side's setback, and the walls that cross one (U4) */}
         {guideOn && <SetbackGuide plan={plan} level={level} survey={survey} drawing={guideDrawing} S={S} />}
         {ghost && cursor && tag(cursor.p, [`${furnitureName(ghost.item)}  ${mm(ghost.item.width)} × ${mm(ghost.item.depth)}`])}

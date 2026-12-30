@@ -28,11 +28,23 @@ interface Props {
 const NEAR = 18
 const STEP = 24
 
+/** The pins, in the plan's own drawing: they take the clicks, and nothing about them changes as the pointer goes down the rows. */
 export function ChecksPlanLayer(props: Props) {
   const pins = useChecksPointing(s => s.pins)
   const targets = useChecksPointing(s => s.targets)
+  return <ChecksMarks {...props} pins={pins} targets={targets} shown={null} />
+}
+
+/**
+ * The pointed row's marks, on the sheet over the plan (svg.plan-over, which takes no clicks), so
+ * going down the rows redraws that and not the big drawing under it. The pins are drawn again over
+ * them, the row's own ringed.
+ */
+export function ChecksOverLayer(props: Props) {
+  const pins = useChecksPointing(s => s.pins)
+  const targets = useChecksPointing(s => s.targets)
   const shown = useChecksPointing(pointedRow)
-  return <ChecksMarks {...props} pins={pins} targets={targets} shown={shown} />
+  return shown && targets[shown] ? <ChecksMarks {...props} pins={pins} targets={targets} shown={shown} /> : null
 }
 
 /** The pins and the pointed row's marks, from what the panel gave (src/checks/pointStore.ts). */
