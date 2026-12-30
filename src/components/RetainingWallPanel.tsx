@@ -16,6 +16,7 @@ import {
   engineerNote,
   exposedHeight,
   heightNote,
+  heldByPad,
   highestOn,
   houseGap,
   insideHouse,
@@ -236,6 +237,9 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
   // The height box shows the wall's real height, the one its tag, sentence and list give; the note
   // under it says what was typed and why the ground gives another height when it does (TI-06).
   const note = heightNote(w.retain, prof, plan, nat)
+  const padHeight = heldByPad(w.retain, prof, plan, nat)
+  // A new run's answer goes to every piece of it.
+  const askHeight = (h: number) => (isNew && pieces > 1 ? answerRunHeight(w.id, h, survey.origin, finished) : set(levelsForHeight(r, plan, prof, h)))
   // The earth side still ends up lower than the low side: nothing has raised it yet.
   const lean = prof.samples.reduce((t, x) => t + x[r.high] - x[low], 0) / prof.samples.length
   // A side worked out from the levels isn't asked to be filled: where it reads level, a pad beyond it was cut to the same level.
@@ -345,7 +349,7 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
 
       {!inside && (
         <div className="rw-group">
-          <Row label={SIDE_WORDS.question} hint={note ?? undefined} warn={!!note}>
+          <Row label={SIDE_WORDS.question} hint={note ? <NoteWithHeight note={note} use={padHeight} onUse={askHeight} /> : undefined} warn={!!note}>
             <NumberBox
               label={SIDE_WORDS.question}
               value={height}
@@ -355,9 +359,7 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
               max={10}
               onCommit={h => {
                 if (h === undefined) return
-                // A new run's answer goes to every piece of it.
-                if (isNew && pieces > 1) answerRunHeight(w.id, h, survey.origin, finished)
-                else set(levelsForHeight(r, plan, prof, h))
+                askHeight(h)
               }}
               // While the box has focus, the ground the wall changes is lit on the plan.
               onFocus={() => change && showChanged({ cells: change.cells, cell: change.cell })}
@@ -549,6 +551,19 @@ function fitHeads(a: string, b: string): [string, string] {
     return `${t.slice(0, n - 1 - end.length).trimEnd()}…${end}`
   }
   return [cut(a, Math.max(half, HEAD_CHARS - b.length)), cut(b, Math.max(half, HEAD_CHARS - a.length))]
+}
+
+/** Why the wall isn't the height asked for and, where the house pad is why, the height it comes to as a button. */
+function NoteWithHeight({ note, use, onUse }: { note: string; use: number | null; onUse: (h: number) => void }) {
+  if (use === null) return note
+  return (
+    <>
+      {note}{' '}
+      <button type="button" className="rw-link" onClick={() => onUse(use)}>
+        Use {use.toFixed(2)} m
+      </button>
+    </>
+  )
 }
 
 function Row({ n, label, hint, warn, children }: { n?: number; label: string; hint?: ReactNode; warn?: boolean; children: ReactNode }) {

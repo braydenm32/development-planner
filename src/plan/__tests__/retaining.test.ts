@@ -13,6 +13,7 @@ import {
   ENGINEER_HEIGHT,
   exposedHeight,
   heightNote,
+  heldByPad,
   highestOn,
   houseCaps,
   houseGap,
@@ -460,6 +461,11 @@ describe('the height question', () => {
     expect(heightNote(w.retain, capped, plan)).toBe('You asked for 2.50 m. Most the ground allows here is 1.70 m: the house pad meets the wall there.')
     expect(heightNote({ ...w.retain!, askedHeight: 1.7 }, capped, plan)).toBeNull()
     expect(heightNote({ high: 'left' }, capped, plan)).toBeNull()
+    // The height it comes to is offered, as the pad is why (ground-12); not where other ground is.
+    expect(heldByPad(w.retain, capped, plan)).toBe(1.7)
+    const other = { ...capped, samples: capped.samples.map(x => ({ ...x, left: x.left - 0.4 })) }
+    expect(heldByPad(w.retain, { ...other, maxHeight: 1.3 }, plan)).toBeNull()
+    expect(heldByPad({ ...w.retain!, askedHeight: 1.7 }, capped, plan)).toBeNull()
   })
 
   it('a wall along the downhill house wall holds up the house pad, not nothing', () => {
