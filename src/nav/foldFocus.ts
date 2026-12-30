@@ -25,6 +25,9 @@ export function useFoldFocus<T extends HTMLElement = HTMLDetailsElement>(id: str
     setTimeout(() => {
       const el = ref.current
       if (!el) return
+      // Asked for one box in the fold (a rate, from the estimate): it is in view and ready to type in, so the fold leaves it there.
+      const at = document.activeElement
+      if (at instanceof HTMLInputElement && el.contains(at)) return
       el.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
       el.classList.remove('flash')
       void el.offsetWidth

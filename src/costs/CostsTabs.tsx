@@ -1163,6 +1163,8 @@ export function RatesSection() {
     const row = document.getElementById(asked.startsWith('trade:') ? groupId(asked) : rateRowId(asked as RateId))
     reveal(row)
     row?.querySelector('input')?.focus({ preventScroll: true })
+    // So asking for the same one again finds it again.
+    setAsked(null)
   }, [asked])
   const changedRate = (id: RateId, start: number) => Math.abs(rateFor(data, id) - start) > 1e-9
   const changedPrice = (p: StartingPrice) => Math.abs(priceFor(data, p.id) - p.price) > 1e-9
