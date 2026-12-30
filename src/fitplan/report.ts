@@ -45,7 +45,9 @@ export function sitingFacts(input: PlanSetInput, checks: CheckResult[], earth: {
   const walls = wallHeights(plan, survey.origin, input)
   const drive = driveRows(input)
   const by = (s: string) => checks.filter(c => c.status === s)
-  const line = (c: CheckResult) => `${c.title}${c.value ? `: ${c.value}` : ''}${c.limit ? ` (allowed ${c.limit})` : ''}`
+  // Some limits are a figure ("0.9 m"), others the rule in words.
+  const limit = (l: string) => (/^\d/.test(l) ? `allowed ${l}` : `rule: ${/^[A-Z][a-z ]/.test(l) ? l[0].toLowerCase() + l.slice(1) : l}`)
+  const line = (c: CheckResult) => `${c.title}${c.value ? `: ${c.value}` : ''}${c.limit ? ` (${limit(c.limit)})` : ''}`
   return {
     setbacks,
     earth,
@@ -161,7 +163,7 @@ export function sitingReportPdf(input: PlanSetInput, fit: FitInfo, facts: Siting
   para('Only the outline is fitted here: one room inside it, no doors, windows or roof. Check it against the plan.', { color: GREY })
 
   heading('Setbacks')
-  if (facts.setbacks.length) for (const s of facts.setbacks) para(`${s.side} boundary: ${s.metres < 0 ? `over it by ${metres(-s.metres)}` : metres(s.metres)}`, s.metres < 0 ? { color: RED } : {})
+  if (facts.setbacks.length) for (const s of facts.setbacks) para(`${s.side[0].toUpperCase()}${s.side.slice(1)} boundary: ${s.metres < 0 ? `over it by ${metres(-s.metres)}` : metres(s.metres)}`, s.metres < 0 ? { color: RED } : {})
   else para('No house outline to measure from.')
 
   heading('Cut and fill')
