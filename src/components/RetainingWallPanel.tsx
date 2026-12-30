@@ -511,6 +511,21 @@ const NO_RUN: string[] = []
 /** A side's two-line label under the section. */
 type SideText = { head: string; change: string }
 
+/** Characters of those labels that fit across the section, with a gap between the two. */
+const HEAD_CHARS = 60
+
+function fitHeads(a: string, b: string): [string, string] {
+  if (a.length + b.length <= HEAD_CHARS) return [a, b]
+  const half = HEAD_CHARS / 2
+  // The level at its end stays: only the name before it is cut.
+  const cut = (t: string, n: number) => {
+    if (t.length <= n) return t
+    const end = /, RL [\d.]+$/.exec(t)?.[0] ?? ''
+    return `${t.slice(0, n - 1 - end.length).trimEnd()}…${end}`
+  }
+  return [cut(a, Math.max(half, HEAD_CHARS - b.length)), cut(b, Math.max(half, HEAD_CHARS - a.length))]
+}
+
 function Row({ n, label, hint, warn, children }: { n?: number; label: string; hint?: ReactNode; warn?: boolean; children: ReactNode }) {
   return (
     <div className={`rw-row${n ? '' : ' rw-row-plain'}`}>
@@ -531,6 +546,8 @@ function Row({ n, label, hint, warn, children }: { n?: number; label: string; hi
 function SectionDrawing({ section: c, highLabel, lowLabel, tags }: { section: RetainingSection; highLabel: SideText; lowLabel: SideText; tags: boolean }) {
   const W = 400
   const H = 188
+  // The two sides' lines share the width: a long level name on one is cut with … before it runs into the other.
+  const heads = fitHeads(highLabel.head, lowLabel.head)
   const base = H - 34
   const top = 26
   const reach = c.xs[c.xs.length - 1]
@@ -601,7 +618,7 @@ function SectionDrawing({ section: c, highLabel, lowLabel, tags }: { section: Re
             const x1 = X(Math.max(a, -reach))
             return <rect key={i} className="rw-sec-slab" x={Math.min(x0, x1)} y={Y(c.floor)} width={Math.abs(x1 - x0)} height={Math.max(Y(c.pad) - Y(c.floor), 3)} />
           })}
-        <rect className="rw-sec-wall" x={(wx0 + wx1) / 2 - ww / 2} y={wTop} width={ww} height={H - wTop} />
+        <rect className="rw-sec-wall" x={(wx0 + wx1) / 2 - ww / 2} y={wTop} width={ww} height={base - wTop} />
         <path className="rw-sec-push" d={`M${(wx0 - 40).toFixed(1)} ${ay.toFixed(1)}H${(wx0 - 8).toFixed(1)}m-6 -5l6 5l-6 5`} />
         <text className="rw-sec-side" x={6} y={16}>
           Earth side
@@ -617,13 +634,13 @@ function SectionDrawing({ section: c, highLabel, lowLabel, tags }: { section: Re
           </>
         )}
         <text className="rw-sec-label" x={6} y={H - 20}>
-          {highLabel.head}
+          {heads[0]}
         </text>
         <text className="rw-sec-label" x={6} y={H - 6}>
           {highLabel.change}
         </text>
         <text className="rw-sec-label" x={W - 6} y={H - 20} textAnchor="end">
-          {lowLabel.head}
+          {heads[1]}
         </text>
         <text className="rw-sec-label" x={W - 6} y={H - 6} textAnchor="end">
           {lowLabel.change}

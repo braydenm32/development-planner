@@ -547,6 +547,11 @@
     font-size: 15px;
   }
 
+  /* "follows ground" shows whole. */
+  .rw-field input::placeholder {
+    font-size: 12px;
+  }
+
   .rw-bench .rw-field {
     min-height: 40px;
     width: 84px;
