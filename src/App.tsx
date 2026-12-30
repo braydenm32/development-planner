@@ -240,15 +240,14 @@ export default function App() {
   if (keptWalls.from !== suggestedNow) keepWalls({ from: suggestedNow, walls: JSON.stringify(keptWalls.walls) === JSON.stringify(suggestedNow) ? keptWalls.walls : suggestedNow })
   const suggested = keptWalls.from === suggestedNow ? keptWalls.walls : suggestedNow
 
-  // The print parts, made only while Share › 3D print or Share's More (with its STL download) is open.
+  // The print parts, made only while Share › 3D print is open.
   const allSiteFeatures = useSiteFeatures()
   const siteFeatures = printPrefs.settings.siteFeatures ? allSiteFeatures : undefined
   const printInput = useMemo<PrintInput | null>(
     () => (plan && site?.survey && site.terrain ? { plan, survey: site.survey, ground: earth?.result.grid ?? site.terrain.grid, features: siteFeatures } : null),
     [plan, site, earth, siteFeatures],
   )
-  const sharingMore = route.kind === 'app' && route.area === 'share' && route.tab === 'more'
-  const print = usePrintModel(printInput, printPrefs.settings, mode === 'print' || sharingMore)
+  const print = usePrintModel(printInput, printPrefs.settings, mode === 'print')
   const changePrintPrefs = (patch: Partial<PrintPrefs>) => {
     const next = { ...printPrefs, ...patch }
     setPrintPrefs(next)
