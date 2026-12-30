@@ -8,6 +8,7 @@ import { featureId, featureName, geomPoints, mapGeom, serviceInfo, typeInfo, wit
 import { addFeatures, removeFeature, updateOverlay, useSiteFeatures, useSiteStore, type Overlay, type SiteTool } from './store'
 import { useSiteWarnings } from './sync'
 import { LockedFor } from '../phone/lockedFor'
+import { forTouch } from '../phone/words'
 import { DraggedCorner, FeatureSymbol, LiveDim, Tag } from './FeatureSymbol'
 import { useCornerDrag } from './cornerDrag'
 import { snapPoints } from './pdfVector'
@@ -44,6 +45,18 @@ let endCornerDrag: ((keep: boolean) => void) | null = null
 
 /** Where a drawing's picture pixel lands in drawing units (y up). */
 const pictureToDrawing = (o: Overlay): Affine => [1 / o.pxPerUnit, 0, 0, -1 / o.pxPerUnit, 0, o.height]
+
+/** How tall the bar for tracing and lining up is, kept on the canvas: on a phone the plan's buttons start below it (site.css). */
+function measureBar(bar: HTMLDivElement | null) {
+  const main = bar?.closest<HTMLElement>('.shell-main')
+  if (!bar || !main || typeof ResizeObserver === 'undefined') return
+  const ro = new ResizeObserver(() => main.style.setProperty('--site-bar-h', `${bar.offsetHeight}px`))
+  ro.observe(bar)
+  return () => {
+    ro.disconnect()
+    main.style.removeProperty('--site-bar-h')
+  }
+}
 
 export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse }: SitePlanArgs) {
   const tool = useSiteStore(s => s.tool)
@@ -223,7 +236,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     st().notify(
       `Lined up${scale ? ` at 1:${scale.toFixed(scale > 50 ? 0 : 1)}` : ''}${o.scale ? ` (the drawing says 1:${o.scale})` : ''} and locked.` +
         (worst > 0.005 ? ` The points are ${mm(worst)} mm off at most.` : '') +
-        (o.vector ? ' What it shows is listed under Site features, to add.' : ''),
+        (o.vector ? ' What it shows is listed under Existing features, to add.' : ''),
     )
   }
 
@@ -255,7 +268,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
       st().notify(`${featureName(f)} added, but it doesn’t touch the block. ${why}`)
       return
     }
-    st().notify(`${featureName(f)} added. Its details are in Existing features, on the left; Esc stops tracing.`, true)
+    st().notify(`${featureName(f)} added. Its details are in its card; Esc stops tracing.`, true)
   }
 
   const newFeature = (geom: SiteFeature['geom'], extra: Partial<SiteFeature> = {}): SiteFeature | null => {
@@ -620,8 +633,8 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   })()
 
   const bar = tool ? (
-    <div className="site-toolbar" role="toolbar" aria-label="Site features tool">
-      <span className="site-toolbar-hint">{hint}</span>
+    <div className="site-toolbar" role="toolbar" aria-label="Existing features tool" ref={measureBar}>
+      <span className="site-toolbar-hint">{forTouch(hint)}</span>
       <span className="site-toolbar-title">
         {tool.kind === 'align' ? `Lining up · step ${Math.min(4, tool.pairs.length * 2 + (tool.pairs.at(-1)?.to || !tool.pairs.length ? 1 : 0))} of 4` : `Tracing: ${traceTool?.type === 'service' ? `${serviceInfo(traceTool.service).label} ${traceTool.geom}` : typeInfo(traceTool!.type).label.toLowerCase()}`}
       </span>
