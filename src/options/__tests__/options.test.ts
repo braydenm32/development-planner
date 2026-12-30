@@ -32,11 +32,11 @@ async function load() {
 }
 
 describe('a project with no options', () => {
-  it('is one option, "Option 1", with nothing saved and nothing for the person to do', async () => {
+  it('is one option, "Version 1", with nothing saved and nothing for the person to do', async () => {
     const app = await load()
     const { id } = await app.actions.create({ survey: survey(), plan: garageFloor() })
     expect(app.rec()).toEqual(singleOption())
-    expect(app.rec().items.map(i => i.name)).toEqual(['Option 1'])
+    expect(app.rec().items.map(i => i.name)).toEqual(['Version 1'])
     expect((await app.actions.read(id))?.options).toBeUndefined()
     // an older project's records never gain one just by opening it
     await app.settle()
@@ -50,7 +50,7 @@ describe('a project with no options', () => {
     // another option with no plan to show is dropped
     const r = normalizeOptions({ version: 1, current: 'a', items: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: ' ', plan: garageFloor() }] })!
     expect(r.items.map(i => i.id)).toEqual(['a', 'c'])
-    expect(r.items[1].name).toBe('Option 2')
+    expect(r.items[1].name).toBe('Version 2')
   })
 
   it('a record with more options than a project can hold (an older Undo could save nine) loads whole, the open one too', () => {
@@ -206,7 +206,7 @@ describe('copying, opening, renaming and deleting', () => {
     await app.settle()
     const copy = await app.actions.duplicate(id)
     const r = (await app.actions.read(copy.id))?.options as OptionsRecord
-    expect(r.items.map(i => i.name)).toEqual(['Option 1', 'Piers'])
+    expect(r.items.map(i => i.name)).toEqual(['Version 1', 'Piers'])
   })
 })
 
@@ -244,6 +244,14 @@ describe('the project file', () => {
     expect(optionsForFile(singleOption())).toBeUndefined()
     const named = { ...singleOption(), items: [{ id: 'option-1', name: 'Slab' }] }
     expect(optionsForFile(named)?.items[0].name).toBe('Slab')
+  })
+
+  it('keeps a name saved when versions were called options, through a file and back (roofs-interior-41)', () => {
+    const old = { version: 1, current: 'option-1', items: [{ id: 'option-1', name: 'Option 1' }, { id: 'o_2', name: 'Option 1 copy', plan: withFfl(9) }] }
+    expect(normalizeOptions(old)!.items.map(i => i.name)).toEqual(['Option 1', 'Option 1 copy'])
+    const lone = { ...old, items: [old.items[0]] }
+    const text = projectFileText(survey(), garageFloor(), undefined, undefined, normalizeOptions(lone)!)
+    expect(normalizeOptions(parseProjectFile(text).options)!.items[0].name).toBe('Option 1')
   })
 
   it('switchedTo files the open plan under the option it leaves', () => {
