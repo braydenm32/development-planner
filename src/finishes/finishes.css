@@ -107,3 +107,8 @@
   display: block;
   margin-top: 6px;
 }
+
+/* Clear of the colour's name above it. */
+.app-shell .tool-options.finish-lower {
+  margin-top: 10px;
+}
