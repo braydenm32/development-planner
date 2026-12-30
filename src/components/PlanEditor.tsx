@@ -1,6 +1,6 @@
 import { useSettledPlan } from '../plan/settled'
 import { spanDone, spanStart } from '../speed/readout'
-import { useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { pathLength, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { planTurn, upBearing } from '../lib/orientation'
@@ -2894,15 +2894,18 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   useLabelDeclutter(svgRef, !!touch?.phone && k < PHONE_LABELS_K, gesturing)
   const selWall = !group && selection?.type === 'wall' ? walls.find(w => w.id === selection.id) : undefined
   // A label in a space another label already names says so, in place of the same area twice.
-  const firstIn = new Map<Face, string>()
-  const roomShapes = plan.rooms
-    .filter(r => r.level === level)
-    .map(r => {
-      const face = faceAround(r.at, faces)
-      const sameAs = face ? firstIn.get(face) : undefined
-      if (face && sameAs === undefined) firstIn.set(face, r.name)
-      return { room: r, shape: roomShape(r, faces), sameAs }
-    })
+  // Worked out when the rooms or the walls change, not on every pointer move (lag-06).
+  const roomShapes = useMemo(() => {
+    const firstIn = new Map<Face, string>()
+    return plan.rooms
+      .filter(r => r.level === level)
+      .map(r => {
+        const face = faceAround(r.at, faces)
+        const sameAs = face ? firstIn.get(face) : undefined
+        if (face && sameAs === undefined) firstIn.set(face, r.name)
+        return { room: r, shape: roomShape(r, faces), sameAs }
+      })
+  }, [plan.rooms, level, faces])
 
   const dimLabel = (a: Vec2, b: Vec2, offset: number, text: string, key: string, cls = 'dim', minPx = 36) => {
     const d: Vec2 = [b[0] - a[0], b[1] - a[1]]
@@ -3294,12 +3297,16 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   // The tint keeps to the house and what's being drawn, fading out NEAR_HOUSE metres past them.
   // What's being drawn is its clicked corners, not the line to the pointer: the tint is part of the
   // plan's own drawing, and nothing in that changes while the pointer only moves (or rests).
-  const drafts: Vec2[][] = tool === 'wall' ? [chain] : tool === 'area' || tool === 'roof' ? [areaPts] : []
-  const nearHouse = ground
-    ? nearShapes(plan, level, id => (id === level ? buildingOutline(faces).outlines : buildingOutline(planarFaces(plan.walls.filter(w => w.level === id))).outlines), drafts)
-    : null
+  // (Worked out, and written out to compare, when one of those changes: not on every pointer move, lag-06.)
+  const tinted = !!ground
+  const nearHouse = useMemo(() => {
+    if (!tinted) return null
+    const drafts: Vec2[][] = tool === 'wall' ? [chain] : tool === 'area' || tool === 'roof' ? [areaPts] : []
+    return nearShapes(plan, level, id => (id === level ? buildingOutline(faces).outlines : buildingOutline(planarFaces(plan.walls.filter(w => w.level === id))).outlines), drafts)
+  }, [tinted, plan, level, faces, tool, chain, areaPts])
+  const nearJson = useMemo(() => (nearHouse ? JSON.stringify(nearHouse) : ''), [nearHouse])
   // Each step of the fade, as rings in the plan frame: worked out again only when what the tint keeps near changes.
-  const nearKey = useRestedWhile(nearHouse ? JSON.stringify(nearHouse) : '', gesturing)
+  const nearKey = useRestedWhile(nearJson, gesturing)
   const nearFade = useMemo(
     () => (nearKey ? nearRings(JSON.parse(nearKey) as NearShapes, NEAR_FADE.map(f => f.to * NEAR_HOUSE)) : null),
     [nearKey],
@@ -3317,6 +3324,22 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     () => nearFade && nearFade.map(rings => rings.map(r => path(r)).join('')),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [nearFade, viewSig],
+  )
+
+  // What the ground tint is handed, the same from one drawing to the next while the view, the
+  // house and the block stay as they are, so the tint and its label aren't worked out again as
+  // the pointer moves (lag-06). S reads only the view.
+  const placement = plan.placement
+  const origin = survey.origin
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const tintToScreen = useCallback((p: Vec2) => S(fromSite(p, placement, origin)), [viewSig, placement, origin])
+  const tintWithin = useCallback((p: Vec2) => !nearHouse || isNear(fromSite(p, placement, origin), nearHouse, NEAR_HOUSE * 0.8), [nearHouse, placement, origin])
+  const tintAvoid = useCallback(
+    (p: Vec2) => {
+      const q = fromSite(p, placement, origin)
+      return [...faces.filter(f => f.area > 0), ...plan.areas].some(f => pointInPolygon(q[0], q[1], f.pts))
+    },
+    [faces, plan.areas, placement, origin],
   )
 
   // Where each stair's UP or DN and its note sit: just off the step you start on, and clear of
@@ -3546,18 +3569,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
         {works && <WorksTint overlay={works} toScreen={p => S(fromSite(p, plan.placement, survey.origin))} />}
         {ground && !works && (
-          <GroundOverlay
-            near={nearPaths}
-            within={p => !nearHouse || isNear(fromSite(p, plan.placement, survey.origin), nearHouse, NEAR_HOUSE * 0.8)}
-            overlay={ground}
-            toScreen={p => S(fromSite(p, plan.placement, survey.origin))}
-            size={size}
-            subtle={!isLowest}
-            avoid={p => {
-              const q = fromSite(p, plan.placement, survey.origin)
-              return [...faces.filter(f => f.area > 0), ...plan.areas].some(f => pointInPolygon(q[0], q[1], f.pts))
-            }}
-          />
+          <GroundOverlay near={nearPaths} within={tintWithin} overlay={ground} toScreen={tintToScreen} size={size} subtle={!isLowest} avoid={tintAvoid} />
         )}
 
         {habits.under}
