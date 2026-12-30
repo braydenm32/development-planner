@@ -127,6 +127,17 @@ export function settledPlanNow(): Plan | null {
 }
 
 /**
+ * The plan the earthworks on show belong to, for a figure beside something drawn or typed that shows at once:
+ * `live`, but the plan before the change for the moment new earthworks take to arrive. While something is dragged
+ * it is `live`: what follows the pointer says its figures as it goes.
+ */
+export function useHeldPlan(live: Plan): Plan {
+  const now = usePlan(s => s.gestureStart === null && s.plan === live)
+  const held = useHeld(s => s.plan)
+  return now && held ? held : live
+}
+
+/**
  * `live` (the plan a caller has), but during a drag the plan as it last rested, and for the moment
  * new earthworks take to arrive, the plan the ones on show belong to. Everything worked
  * out from it in one render is worked out from the same plan. A plan that isn't the one being

@@ -18,6 +18,7 @@ import { CutFillPanel } from '../../grading/CutFillPanel'
 import { DriveVolumes } from '../../grading/GroundThings'
 import { usePlacementInfo } from '../../components/planNumbers'
 import { areaKind, type Area } from '../../plan/model'
+import { useHeldPlan } from '../../plan/settled'
 import { usePlan } from '../../plan/store'
 import { Caveat } from '../../legal/CaveatNote'
 import { DemFlag } from '../../map/DemNotes'
@@ -89,7 +90,11 @@ function CutFill({ d }: { d: Loaded }) {
 
 /** One driveway's panels: its crossing is worked out once, here, so the headline and the checks under it give one answer. */
 function DriveCard({ d, area: a, on }: { d: Loaded; area: Area; on: boolean }) {
-  const crossing = useDriveCrossing({ plan: d.plan, area: a, survey: d.survey, terrain: d.terrain, earth: d.earth })
+  // Its figures are the earthworks' plan's: for the moment new earthworks take, the drive as it was.
+  const calm = useHeldPlan(d.plan)
+  const was = calm.areas.find(x => x.id === a.id)
+  const at = was ? { plan: calm, area: was } : { plan: d.plan, area: a }
+  const crossing = useDriveCrossing({ ...at, survey: d.survey, terrain: d.terrain, earth: d.earth })
   // The car driven along it, once too: its section and the one line for the driveway checks both say how it goes.
   const swept = useSweptPaths(d.plan, d.survey, d.earth).find(p => p.site.id === a.id) ?? null
   return (
@@ -99,11 +104,11 @@ function DriveCard({ d, area: a, on }: { d: Loaded; area: Area; on: boolean }) {
           {a.name}
         </button>
       </h3>
-      <DrivewayLevels plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} crossing={crossing} />
+      <DrivewayLevels plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} crossing={crossing} figures={at} />
       <DriveVolumes plan={d.plan} earth={d.earth} areaId={a.id} />
       <DrivewayCrossing plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} crossing={crossing} swept={swept} />
       <DrivewaySwept plan={d.plan} area={a} swept={swept} />
-      <DrivewayGrade plan={d.plan} area={a} survey={d.survey} terrain={d.terrain} earth={d.earth} crossing={crossing} />
+      <DrivewayGrade {...at} survey={d.survey} terrain={d.terrain} earth={d.earth} crossing={crossing} />
     </div>
   )
 }

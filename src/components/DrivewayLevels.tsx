@@ -27,6 +27,8 @@ interface Props {
   earth: Earth | null
   /** The drive's crossing as the checks work it out: the headline says what its Driveway grade check says. */
   crossing: DriveCrossing | null
+  /** The plan and drive the earthworks belong to, for the figures; the boxes and choices are the plan's as it is now. */
+  figures: { plan: Plan; area: Area }
 }
 
 /** Kerb lines in the survey's local frame, from the site features (hidden ones too: a kerb is a kerb). */
@@ -35,11 +37,11 @@ function useKerbs(): Vec2[][] {
   return useMemo(() => features.flatMap(f => (f.type === 'kerb' && f.geom.kind === 'line' ? [f.geom.pts] : [])), [features])
 }
 
-export function DrivewayLevels({ plan, area, survey, terrain, earth, crossing }: Props) {
+export function DrivewayLevels({ plan, area, survey, terrain, earth, crossing, figures: at }: Props) {
   const kerbs = useKerbs()
   // The finished ground, with this drive graded into it once it has a level.
   const ground = useMemo(() => driveGround(earth, terrain.grid), [earth, terrain])
-  const ends = useMemo(() => driveEndPoints(plan, area, survey.origin, survey.boundary), [plan, area, survey])
+  const ends = useMemo(() => driveEndPoints(at.plan, at.area, survey.origin, survey.boundary), [at.plan, at.area, survey])
   if (!ends) return null
   // As typed, and as built: left alone, a garage end at the house meets the garage's slab.
   const typed = area.drive ?? {}
@@ -89,7 +91,7 @@ export function DrivewayLevels({ plan, area, survey, terrain, earth, crossing }:
     else set({ garage: Math.round((typeof garage === 'number' ? garage : garage === 'slab' ? slab.rl : groundGarage) * 100) / 100 })
   }
 
-  const design = driveDesign(plan, area, ends, ground)
+  const design = driveDesign(at.plan, at.area, ends, ground)
   // One answer: the headline is the Driveway grade check's, read off the same long section.
   // The words give the same run as its chart: garage to boundary, where the drive meets it.
   const run = (crossing && driveRun(crossing)) ?? (design ? { ...design, length: design.grade.length, average: design.grade.average, atBoundary: false } : null)

@@ -11,6 +11,7 @@ import { houseWalls, sortedLevels, type Plan } from '../plan/model'
 import { planBounds } from '../plan/ops'
 import { ringsCentre, rotatedPlacement } from '../plan/placement'
 import { RETAINING_FREEBOARD, retainingProfiles } from '../plan/retaining'
+import { useSettledPlan } from '../plan/settled'
 import type { Earth } from '../plan/useEarthworks'
 
 /** Ground held back (ground to ground) and the wall's height, which adds the upstand: "2.74 m · wall 2.84 m high". */
@@ -22,8 +23,9 @@ export function areaSizeText(pts: Vec2[]): string {
   return `${Math.abs(signedArea(pts)).toFixed(2)} m² · ${around.toFixed(2)} m around`
 }
 
-/** Every retaining wall, measured against the finished ground. */
-export function useRetainingWalls(plan: Plan, survey: Survey, terrain: Terrain, earth: Earth | null) {
+/** Every retaining wall, measured against the finished ground: the walls of the plan that ground belongs to. */
+export function useRetainingWalls(live: Plan, survey: Survey, terrain: Terrain, earth: Earth | null) {
+  const plan = useSettledPlan(live)
   return useMemo(() => retainingProfiles(plan, survey.origin, earth?.result.grid ?? terrain.grid), [plan, survey, earth, terrain])
 }
 

@@ -53,6 +53,7 @@ import { hasLanding, MAX_RISERS, MIN_LANDING, mm1, stairArrivalLevel, stairCount
 import { stairLandingIssues, UNWALKABLE } from '../plan/stairLanding'
 import { DrawnTwiceNote } from './DrawnTwiceNote'
 import { openingOutlook } from '../plan/openingOutlook'
+import { useHeldPlan } from '../plan/settled'
 import { isOpeningTool, usePlan, type Tool } from '../plan/store'
 import { placeAtClearance, signedClearance } from '../plan/placement'
 import { overText } from '../plan/setbacks'
@@ -445,6 +446,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
   const selection = usePlan(s => s.selection)
   const extra = usePlan(s => s.extra)
   const st = usePlan.getState()
+  const calm = useHeldPlan(plan)
   if (!selection) return null
   // Several items: a short summary and what can be done with them together.
   if (extra.length > 0) {
@@ -478,8 +480,8 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
       </section>
     )
   }
-  const pl = plan.placement
-  /** Finished ground (after cut and fill) at a plan point. */
+  const pl = calm.placement
+  /** Finished ground (after cut and fill) at a point of `calm`, the plan the ground belongs to. */
   const groundAt = (p: Vec2) => {
     const q = toSite(p, pl, survey.origin)
     return (earth?.result.grid ?? terrain.grid).sample(q[0], q[1])
@@ -501,7 +503,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         <DrawnTwiceNote plan={plan} kind="wall" id={w.id} />
         <WallsHere wall={w} plan={plan} />
         <OnRetainingNote wall={w} plan={plan} />
-        <WallFacts plan={plan} wall={w} groundAt={groundAt} retained={retainingProfiles(plan, survey.origin, earth?.result.grid ?? terrain.grid)} />
+        <WallFacts plan={plan} wall={w} was={calm.walls.find(x => x.id === w.id) ?? w} groundAt={groundAt} retained={retainingProfiles(calm, survey.origin, earth?.result.grid ?? terrain.grid)} />
         <WallLength key={w.id} plan={plan} wall={w} />
         <Num label="Thickness" unit="mm" value={w.thickness} min={0.05} max={MAX_THICKNESS} onCommit={thickness => st.commit(p => updateWall(p, w.id, { thickness }))} />
         <Select
@@ -533,7 +535,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
     const head = o.sill + o.height
     const gaps = openingGaps(plan.walls, w, o)
     // A window or glass door with another level or the ground on the other side of its wall.
-    const outlook = openingOutlook(plan, o, { at: groundAt, retained: retainingProfiles(plan, survey.origin, earth?.result.grid ?? terrain.grid) })
+    const outlook = openingOutlook(calm, calm.openings.find(x => x.id === o.id) ?? o, { at: groundAt, retained: retainingProfiles(calm, survey.origin, earth?.result.grid ?? terrain.grid) })
     return (
       <section className="selection">
         <DrawnTwiceNote plan={plan} kind="opening" id={o.id} />
@@ -1007,14 +1009,15 @@ function WallLength({ plan, wall: w }: { plan: Plan; wall: Wall }) {
 }
 
 /** A house wall's level, its height and top, and how far the ground comes up it. */
-function WallFacts({ plan, wall: w, groundAt, retained }: { plan: Plan; wall: Wall; groundAt: (p: Vec2) => number; retained: RetainingProfile[] }) {
+/** `was`: the wall as it stood when the ground was worked out (usually as it is). */
+function WallFacts({ plan, wall: w, was, groundAt, retained }: { plan: Plan; wall: Wall; was: Wall; groundAt: (p: Vec2) => number; retained: RetainingProfile[] }) {
   const level = levelById(plan, w.level)
   if (!level) return null
   const floor = floorRL(plan, w.level)
   // Inside walls stand on the floor; only an outside wall can have earth against it.
   const outside = w.kind === 'external'
   // A retaining wall against it: the earth it holds back, as its own panel says (CE-03).
-  const earth = outside ? earthAgainstWall(w, floor, groundAt, retained) : -Infinity
+  const earth = outside ? earthAgainstWall(was, floor, groundAt, retained) : -Infinity
   const buried = earth > 0.05
   // An outside wall under a roof whose eaves sit above the ceiling rises to meet it.
   const top = wallTopRL(plan, w)

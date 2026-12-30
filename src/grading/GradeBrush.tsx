@@ -13,6 +13,7 @@ import { navigate, useRouter } from '../nav/router'
 import { nearestContour, type ContourLine } from '../plan/contourPick'
 import type { ContourRun } from '../plan/finishedContours'
 import { fromSite, isRetaining, toSite, type Plan } from '../plan/model'
+import { useSettledPlan } from '../plan/settled'
 import { usePlan, type Tool } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { showToast } from '../safety/store'
@@ -65,6 +66,8 @@ function earthTab(r: ReturnType<typeof useRouter.getState>['route'], part: Groun
 
 export function useGradeBrush(a: GradeBrushArgs) {
   const { plan, survey, terrain, earth, S, k, viewOnly } = a
+  /** The plan the earthworks belong to: the walls suggested are for its slopes. */
+  const calm = useSettledPlan(plan)
   const frame = useContext(CanvasFrame)
   const route = useRouter(s => s.route)
   const part = useParts(s => s.ground)
@@ -230,9 +233,9 @@ export function useGradeBrush(a: GradeBrushArgs) {
   // ---- what it draws ----
   const g = plan.grading
   const path = (pts: Vec2[], close = true) => (pts.length ? `M${pts.map(p => SA(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
-  const found = isGroundTab(tab ?? undefined) || isWallsTab(tab ?? undefined) ? planWallSuggestions(plan, survey, earth ?? null, trees, suggester) : []
+  const found = isGroundTab(tab ?? undefined) || isWallsTab(tab ?? undefined) ? planWallSuggestions(calm, survey, earth ?? null, trees, suggester) : []
   // Each suggestion's tag says the height Add will give its wall, once measured (TI-16); a wall the design already has says the one the list and the strip count.
-  if (found.length) scheduleAddHeights(plan, found, survey, earth ?? null, { trees, suggester })
+  if (found.length) scheduleAddHeights(calm, found, survey, earth ?? null, { trees, suggester })
   const suggestions = withAddHeights(found, earth ?? null)
   /** Roughly where the plan's own names are (px): the rooms' of the level on show, the outdoor areas' and the painted ground's, and the retaining wall picked. */
   const wordsOnPlan = (): Box[] => {

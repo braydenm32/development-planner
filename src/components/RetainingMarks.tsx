@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react'
 import type { Vec2 } from '../lib/geom'
 import type { Heightfield } from '../lib/terrain'
 import { fromSite, isRetaining, wallDir, wallLength, type Plan, type Wall } from '../plan/model'
+import { useHeldPlan } from '../plan/settled'
 import { engineerNote, needsEngineer, retainingProfile } from '../plan/retaining'
 
 interface Props {
@@ -40,9 +41,18 @@ function readable(a: Vec2, b: Vec2): number {
  * On Design › Ground › Retaining walls every wall carries its height ("H 1.3").
  */
 export function RetainingMarks({ plan, walls, origin, ground, show, toScreen: S, k, tags = false, changed = null }: Props) {
+  // What each holds back is of the plan the ground belongs to; the marks stand where the walls are now. A wall
+  // just drawn has none until the ground is worked out for it.
+  const calm = useHeldPlan(plan)
   const profiles = useMemo(
-    () => walls.filter(w => isRetaining(w) && wallLength(w) > 0.05).map(w => retainingProfile(w, plan, origin, ground)),
-    [walls, plan, origin, ground],
+    () =>
+      walls
+        .filter(w => isRetaining(w) && wallLength(w) > 0.05)
+        .flatMap(w => {
+          const was = calm === plan ? w : calm.walls.find(x => x.id === w.id)
+          return was && wallLength(was) > 0.05 ? [{ wall: w, at: retainingProfile(was, calm, origin, ground) }] : []
+        }),
+    [walls, plan, calm, origin, ground],
   )
   const changedPath = useMemo(() => {
     if (!changed?.cells.length) return ''
@@ -53,13 +63,12 @@ export function RetainingMarks({ plan, walls, origin, ground, show, toScreen: S,
   return (
     <g className="rw-marks">
       {changedPath && <path className="rw-changed" d={changedPath} />}
-      {profiles.map(p => {
-        const w = p.wall
+      {profiles.map(({ wall: w, at: p }) => {
         const d = wallDir(w)
         const hs = p.high === 'right' ? -1 : 1
         const n: Vec2 = [-d[1] * hs, d[0] * hs]
         const at = (s: number, off: number): Vec2 => [w.a[0] + d[0] * s + n[0] * off, w.a[1] + d[1] * s + n[1] * off]
-        const len = p.length
+        const len = wallLength(w)
         const t2 = w.thickness / 2
         const ang = readable(S(w.a), S(w.b))
         const tall = needsEngineer(p.maxHeight)

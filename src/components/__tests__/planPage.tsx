@@ -6,6 +6,7 @@ import { vi } from 'vitest'
 import { fakePage, FakeNode } from '../../__tests__/fakePage'
 import { loadBlock } from '../../phone/__tests__/block'
 import { TouchCanvas, type TouchCanvasInfo } from '../../phone/device'
+import type { Earth } from '../../plan/useEarthworks'
 import { PlanEditor } from '../PlanEditor'
 
 const { survey, terrain } = loadBlock()
@@ -68,8 +69,13 @@ export function canvasPage() {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 }
 
-/** The plan editor on the test house, and its canvas (`svg.plan-svg`). */
-export async function mount(touch: TouchCanvasInfo | null = null) {
+/** The plan editor as the app sets it up on the test block, with the earthworks it is handed. */
+export const Editor = ({ earth = null }: { earth?: Earth | null }) => (
+  <PlanEditor survey={survey} terrain={terrain} up="house" onUpChange={() => {}} showGround={false} onShowGroundChange={() => {}} earth={earth} />
+)
+
+/** The plan editor on the test house, and its canvas (`svg.plan-svg`). `ui`: something round it, in place of the editor alone. */
+export async function mount(touch: TouchCanvasInfo | null = null, ui: ReactNode = <Editor />) {
   const page = fakePage()
   // Elements with a style, a class list and data, as the plan's own effects use them.
   const doc = page.box.ownerDocument as unknown as Record<string, (...a: string[]) => FakeNode>
@@ -79,7 +85,6 @@ export async function mount(touch: TouchCanvasInfo | null = null) {
       Object.assign(was(...a), { style: { setProperty() {}, removeProperty() {} }, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false } })
   }
   Object.assign(document, { body: { style: { setProperty() {}, removeProperty() {} } } })
-  const ui: ReactNode = <PlanEditor survey={survey} terrain={terrain} up="house" onUpChange={() => {}} showGround={false} onShowGroundChange={() => {}} earth={null} />
   page.render(<TouchCanvas.Provider value={touch}>{ui}</TouchCanvas.Provider>)
   // What the plan fetches as it opens comes in.
   await act(async () => {})

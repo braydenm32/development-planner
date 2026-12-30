@@ -2,6 +2,7 @@
 // which way the block falls and where the water would have to go. A concept for the DA's
 // stormwater sketch; the plan draws the path as a dashed line while this tab is open.
 
+import { useSettledPlan } from '../plan/settled'
 import { Num } from '../components/fields'
 import { StreetSidePick } from '../components/StreetSidePick'
 import { isLevel } from '../components/siteWords'
@@ -291,7 +292,8 @@ function Clauses({ d, council }: { d: Loaded; council: Council }) {
   const planning = useMap(s => s.place?.planning ?? null)
   const features = useSiteFeatures({ includeHidden: true })
   const warnings = useSiteWarnings()
-  const { plan, survey, terrain, earth } = d
+  const { survey, terrain, earth } = d
+  const plan = useSettledPlan(d.plan)
   const clauses = useMemo(() => stormClauses(stormFacts({ plan, survey, terrain, earth, planning, features, warnings })), [plan, survey, terrain, earth, planning, features, warnings])
   const osd = clauses[0]
   return (
