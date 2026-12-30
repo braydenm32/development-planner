@@ -49,4 +49,4 @@ jobs:
           cd ../main-copy
           npx vite --host 127.0.0.1 --port 5401 --strictPort &
           sleep 5
-          node "$GITHUB_WORKSPACE/scripts/plan-speed.mjs" http://127.0.0.1:5401/ webkit
+          node "$GITHUB_WORKSPACE/scripts/plan-speed.mjs" http://127.0.0.1:5401/ webkit --layers
