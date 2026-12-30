@@ -400,6 +400,8 @@ export function planSetPdf(input: PlanSetInput): Uint8Array {
  */
 export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] {
   const { plan, survey } = input
+  /** On the sheets that call the contours the natural ground's: whose lines they are, when the file had none. */
+  const madeNote = survey.madeContours ? ['The natural contours are worked out from the spot levels, not surveyed.'] : []
   const { W, H, margin, strip, area } = frame
   const rho = planTurn(input.up, plan.placement.rotation)
   const levels = sortedLevels(plan)
@@ -529,8 +531,8 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
     const cut = input.contours?.any ? input.contours : null
     const every = cut ? (cut.minor < 1 ? `${Math.round(cut.minor * 1000)} mm` : `${cut.minor} m`) : ''
     const legend = cut ? [`Contours every ${every}, labelled every ${cut.major} m`, 'Finished ground, proposed', 'Natural ground, existing (dashed where cut or filled)'] : []
-    // A file of spot levels only: its contours are drawn here from them, and the sheet says so.
-    if (survey.madeContours) rows.push(['Contours', 'drawn from the spot levels'])
+    // A file of spot levels only: its contours are worked out here from them, and the sheet says so.
+    if (survey.madeContours) rows.push(['Contours, not surveyed', 'worked out from the spot levels'])
     // The numbers and the keys take their places first, on a page of their own to see how big they
     // come out, and the block is fitted to what is left: they are drawn last, over nothing.
     const keys = (on: PdfPage): Box[] => {
@@ -869,7 +871,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
       legend.push({ text: `Finished contours every ${every}, proposed`, mark: line(INK, 0.3, []) }, { text: 'Natural ground, existing', mark: line(NATURAL_MAJOR, 0.25, [0.8, 0.8]) })
     }
     const keys = (on: PdfPage): Box[] => {
-      const key = keyBox(on, rows, ['Volumes are estimates from the survey’s ground model, as Design › Ground works them out. An engineer or builder confirms them.'])
+      const key = keyBox(on, rows, ['Volumes are estimates from the survey’s ground model, as Design › Ground works them out. An engineer or builder confirms them.', ...madeNote])
       return [key.box, legendBox(on, key.x, key.w, key.bottom - 3, legend)]
     }
     const { tf, boundary, view } = blockView(keys(new PdfPage(W, H)))
@@ -938,7 +940,7 @@ export function planSheets(input: PlanSetInput, frame: SheetFrame): PlanSheet[] 
       })
     }
     const keys = (on: PdfPage): Box[] => {
-      const key = keyBox(on, storm.rows, notes, 80)
+      const key = keyBox(on, storm.rows, [...notes, ...madeNote], 80)
       return [key.box, legendBox(on, key.x, key.w, key.bottom - 3, legend)]
     }
     const { tf, boundary, view } = blockView(keys(new PdfPage(W, H)))

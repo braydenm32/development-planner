@@ -555,7 +555,7 @@ export default function App() {
               {view.showContours && (
                 <li>
                   {/* A file of spot levels only: the contours are the app's, drawn from them (src/lib/madeContours.ts). */}
-                  <i className="line" /> {site.survey.madeContours ? 'Contour, drawn from the spot levels' : 'Contour'}
+                  <i className="line" /> {site.survey.madeContours ? 'Contour, worked out from the spot levels, not surveyed' : 'Contour'}
                 </li>
               )}
               {view.showLevels && (
