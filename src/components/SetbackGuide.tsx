@@ -10,7 +10,7 @@ import { useLiveSetbacks } from '../checks/liveSetbacks'
 import { fromSite, houseWalls, toSite, type Plan } from '../plan/model'
 import { needText, ROLE_WORD, setbackLines, wallSetbackHit, type SetbackHit } from '../plan/setbackGuide'
 import type { Mark, Marks } from '../plancanvas/picture'
-import { PlanLayer } from '../plancanvas/PlanLayer'
+import { PictureSvg } from '../plancanvas/PictureSvg'
 
 interface Props {
   plan: Plan
@@ -79,5 +79,5 @@ export function SetbackGuide({ plan, level, survey, drawing, S }: Props) {
     ...hits.map((h): Mark => ({ t: 'path', key: h.id, cls: `setback-guide-wall ${h.hit.kind}`, d: line(S(h.a), S(h.b)) })),
     ...labelled.map(h => tag(h.a, h.b, h.half, h.hit, `tag-${h.id}`)),
   ]
-  return <PlanLayer sheet="live" marks={[{ t: 'group', cls: 'setbacks setback-guide', label: 'Setbacks', marks }]} />
+  return <PictureSvg marks={[{ t: 'group', cls: 'setbacks setback-guide', label: 'Setbacks', marks }]} />
 }

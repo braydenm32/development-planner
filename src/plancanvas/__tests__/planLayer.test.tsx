@@ -22,9 +22,9 @@ async function drawnWith(kept: Record<string, string>, broken = false) {
   return renderToStaticMarkup(
     <div>
       <svg>
-        <PlanLayer sheet="live" marks={[{ t: 'path', cls: 'a', d: 'M0 0' }]} />
+        <PlanLayer sheet="ground" marks={[{ t: 'path', cls: 'a', d: 'M0 0' }]} />
       </svg>
-      <PlanCanvas sheet="live" />
+      <PlanCanvas sheet="ground" />
     </div>,
   )
 }
@@ -39,6 +39,6 @@ describe('the plan canvas switch', () => {
   })
 
   it('on, the layer leaves its place marked and its sheet is hidden from a screen reader', async () => {
-    expect(await drawnWith({ 'plan-canvas': 'on' })).toBe('<div><svg><g style="display:none"></g></svg><canvas class="plan-canvas live" aria-hidden="true"></canvas></div>')
+    expect(await drawnWith({ 'plan-canvas': 'on' })).toBe('<div><svg><g style="display:none"></g></svg><canvas class="plan-canvas ground" aria-hidden="true"></canvas></div>')
   })
 })

@@ -10,6 +10,7 @@ import { PhoneLevelChip } from '../phone/PlanChips'
 import { PLAN_HATCHES } from '../plancanvas/hatches'
 import { PictureSvg } from '../plancanvas/PictureSvg'
 import { PlanCanvas } from '../plancanvas/PlanLayer'
+import { Along } from '../plancanvas/switch'
 import { BlockLayers } from '../planedit/BlockLayers'
 import { HouseLayers } from '../planedit/HouseLayers'
 import { LiveSheet } from '../planedit/LiveSheet'
@@ -36,7 +37,7 @@ import { usePlanScene } from '../planedit/usePlanScene'
 import { usePlanState, type PlanEditorProps } from '../planedit/usePlanState'
 import { usePlanTools } from '../planedit/usePlanTools'
 import { useStackNote } from '../planedit/useStackNote'
-import { useViewport } from '../planedit/useViewport'
+import { groundScreen, useViewport } from '../planedit/useViewport'
 import { useWallRun } from '../planedit/useWallRun'
 import { StillDrawing } from '../plan/settled'
 import { spanDone, spanStart } from '../speed/readout'
@@ -59,6 +60,9 @@ export function PlanEditor(props: PlanEditorProps) {
   const env: PlanEnv = { now, hand, draft, scene, screen, handles, symbols, aim, run, tools }
   // The big drawing goes by the earthworks it was last drawn with while something is dragged (usePlanState.ts).
   const drawnEnv: PlanEnv = now.earth === now.groundDrawn ? env : { ...env, now: { ...now, earth: now.groundDrawn } }
+  // What is on the ground is drawn where it was written, and moved along by a pan (paper.ts).
+  const onGround = groundScreen(screen)
+  const groundEnv: PlanEnv = onGround === screen ? drawnEnv : { ...drawnEnv, screen: onGround, symbols: planSymbols(now, scene, onGround) }
   const placing = planPlacing(env)
   const noteStack = useStackNote(now.selection)
   const drags = planDrags(env, placing)
@@ -81,8 +85,9 @@ export function PlanEditor(props: PlanEditorProps) {
   return (
     <div className={`plan-editor${viewOnly ? ' view-only' : ''}`}>
       <PlanWords plan={gesturing ? calmPlan : plan} level={level} changes={!viewOnly} earth={earthWords} />
-      {/* With the plan drawn on canvases, all of it from the block up to the grid is on this one, and the drawing over it is see-through there. */}
-      <PlanCanvas sheet="ground" />
+      {/* With the plan drawn on canvases, all of it from the block up to the grid is on these two, and the drawing over them is see-through there. */}
+      <PlanCanvas sheet="ground" along={onGround.along} />
+      <PlanCanvas sheet="tint" along={onGround.along} />
       <svg
         ref={svgRef}
         {...PLAN_CANVAS}
@@ -110,7 +115,9 @@ export function PlanEditor(props: PlanEditorProps) {
         <PictureSvg marks={[PLAN_HATCHES]} />
         {/* While something in the plan is dragged this drawing is left as it is: what moves is hidden here, once, and drawn on the sheet over it (Carried.tsx). */}
         <StillDrawing.Provider value={true}>
-          <BlockLayers env={drawnEnv} />
+          <Along.Provider value={onGround.along}>
+            <BlockLayers env={groundEnv} />
+          </Along.Provider>
           <g data-lift="house">
             <HouseLayers env={env} />
             <WordLayers env={env} />
@@ -124,7 +131,6 @@ export function PlanEditor(props: PlanEditorProps) {
         setback guide) is drawn on a layer of its own over the plan, so a pointer move redraws
         this layer and not the whole plan under it. It takes no clicks: they go to the plan.
       */}
-      <PlanCanvas sheet="live" />
       <LiveSheet env={env} />
       {comments.pins}
       {habits.html}

@@ -26,7 +26,7 @@ export function usePlanTools({ now, hand, scene, screen, handles, symbols, aim, 
   const { earth, fitToken, frame, groundDrawn, guarded, level, onUpChange, plan, stripShows, survey, terrain, tool, touch, viewKey, viewOnly } = now
   const { cursor, dragKind } = hand
   const { calmPlan, contours, guides, planContourLines, sketchShown, walls } = scene
-  const { S, W, canvasRect, k, path, setAround, setView, showing, size, svgRef, v } = screen
+  const { S, W, canvasRect, k, paper, path, setAround, setView, showing, size, svgRef, v } = screen
   const { dimLabel, liveDim, tag } = symbols
   const { snapHere } = aim
   const { askSince } = run
@@ -41,6 +41,7 @@ export function usePlanTools({ now, hand, scene, screen, handles, symbols, aim, 
     survey,
     placement: plan.placement,
     S,
+    paper: paper.S,
     // Tracing snaps to the sketch layer too: its points, then onto its lines.
     snapHouse: (p, tolM) => {
       if (!guides.points.length && !guides.segs.length) return null
@@ -120,6 +121,7 @@ export function usePlanTools({ now, hand, scene, screen, handles, symbols, aim, 
     earth,
     tool,
     S,
+    paper: paper.S,
     k: v.k,
     finished: planContourLines ? (contours?.finished ?? null) : null,
     viewOnly,
@@ -136,6 +138,7 @@ export function usePlanTools({ now, hand, scene, screen, handles, symbols, aim, 
     plan,
     svg: svgRef,
     S,
+    paper: paper.S,
     W,
     k: v.k,
     size,

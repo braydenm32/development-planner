@@ -17,8 +17,12 @@ export interface Easel {
   photo: (href: string) => CanvasImageSource | null
   /** A clear canvas the size of `like`, for what is drawn aside and laid on once. `n`: how many are in use already. */
   aside: (n: number, like: { width: number; height: number }) => CanvasRenderingContext2D
-  /** What faded marks are drawn whole on, and what was drawn there last. */
-  keep: { kept?: Kept; used?: boolean; fresh: (w: number, h: number) => CanvasRenderingContext2D }
+  /** Nothing is on the canvas yet, where it shows. */
+  clean?: boolean
+  /** Of a sheet painted a strip at a time, all of what it shows (`view` is the strip). */
+  all?: { x: number; y: number; w: number; h: number }
+  /** What faded marks are drawn whole on, and what was drawn there last. `fresh`: a clear canvas, never the one kept. */
+  keep: { kept?: Kept; fresh: (w: number, h: number) => CanvasRenderingContext2D }
   /** Hatches a stylesheet names that the layer doesn't have itself. */
   hatches?: readonly Hatch[]
   /** Marks left out: labels hidden for want of room. */
@@ -33,6 +37,8 @@ interface At {
   /** How see-through what it is in is. */
   alpha: number
   asides: number
+  /** Nothing is drawn on `ctx` yet. */
+  bare: { now: boolean }
 }
 
 /** Paths a mark was made into, kept while the mark is: a layer that hasn't changed isn't read through again. */
@@ -86,24 +92,44 @@ export function paintPicture(easel: Easel, marks: Marks, group: Kind | null = nu
       if (!m || m.t === 'defs') continue
       if (m.t === 'faded') faded(m, at)
       else one(m, at)
+      at.bare.now = false
     }
   }
 
-  /** What is in each band, laid on from where all of it is drawn whole. (Faded marks are the sheet's own: in no group that moves or turns them.) */
+  /**
+   * All of it, from where it is drawn whole, and then what is in each band thinned to its share: one
+   * picture and a plain shape for each band. (A picture for each band, cut to it, is five as big, and
+   * was most of what painting the plan's ground took.) Thinning takes from whatever is there, so it is
+   * done on a canvas with nothing else on it. (Faded marks are the sheet's own: in no group that moves or turns them.)
+   */
   const faded = (m: Faded, at: At) => {
     const all = whole(m)
     const looks = JSON.stringify(inksOf([all], at.group, inks))
     const k = keptFor(easel, m, looks, (ctx, base, view) => paintPicture({ ...easel, ctx, base, view }, [...clips(marks), all], at.group))
     if (!k) return
+    const alone = at.bare.now && at.alpha === 1
+    const c = alone ? at.ctx : easel.aside(at.asides, at.ctx.canvas)
+    c.save()
+    c.setTransform(1, 0, 0, 1, 0, 0)
+    c.globalAlpha = 1
+    c.drawImage(k.ctx.canvas, ...k.at)
+    place(c, STILL)
+    c.globalCompositeOperation = 'destination-out'
+    c.fillStyle = '#000'
     for (const b of m.bands) {
-      at.ctx.save()
-      place(at.ctx, STILL)
-      at.ctx.clip(pathOf(b), b.rule)
-      at.ctx.setTransform(1, 0, 0, 1, 0, 0)
-      at.ctx.globalAlpha = at.alpha * (b.laid ?? b.weight)
-      at.ctx.drawImage(k.ctx.canvas, ...k.at)
-      at.ctx.restore()
+      const share = b.laid ?? b.weight
+      if (share >= 1) continue
+      c.globalAlpha = 1 - share
+      c.fill(pathOf(b), b.rule)
     }
+    // Past the last of them there is none of it.
+    c.globalAlpha = 1
+    const [x, y] = [(k.at[0] - base[4]) / base[0] - 1, (k.at[1] - base[5]) / base[3] - 1]
+    const past = new Path2D(m.edge)
+    past.rect(x, y, k.ctx.canvas.width / base[0] + 2, k.ctx.canvas.height / base[3] + 2)
+    c.fill(past, 'evenodd')
+    c.restore()
+    if (!alone) layOn(at, c, at.alpha)
   }
 
   /** Lay what was drawn aside on the sheet. */
@@ -126,7 +152,7 @@ export function paintPicture(easel: Easel, marks: Marks, group: Kind | null = nu
     if (ink.opacity < 1 && !aside) at = { ...at, alpha: at.alpha * ink.opacity }
     if (aside) {
       const c = easel.aside(at.asides, at.ctx.canvas)
-      draw(m, { ...at, ctx: c, alpha: 1, asides: at.asides + 1 }, kind, ink)
+      draw(m, { ...at, ctx: c, alpha: 1, asides: at.asides + 1, bare: { now: true } }, kind, ink)
       layOn(at, c, at.alpha * ink.opacity)
     } else draw(m, at, kind, ink)
   }
@@ -261,7 +287,7 @@ export function paintPicture(easel: Easel, marks: Marks, group: Kind | null = nu
   }
 
   ctx.save()
-  list(marks, { ctx, m: STILL, group, alpha: 1, asides: 0 })
+  list(marks, { ctx, m: STILL, group, alpha: 1, asides: 0, bare: { now: !!easel.clean } })
   ctx.restore()
 }
 
@@ -281,31 +307,53 @@ export interface Kept {
 
 /** The faded marks drawn whole, wherever they are now: as they were kept if they are the same and enough of them was drawn. */
 function keptFor(easel: Easel, m: Faded, looks: string, draw: (ctx: CanvasRenderingContext2D, base: Matrix, view: Easel['view']) => void): Kept | null {
-  const { base, view, keep } = easel
+  const { base, keep } = easel
+  const view = easel.all ?? easel.view
   const [sx, , , sy, ox, oy] = base
   const zero: [number, number] = [sx * m.matrix[4] + ox, sy * m.matrix[5] + oy]
   const [l, t, r, b] = m.reach
   const shows: Box = [Math.max(l, view.x), Math.max(t, view.y), Math.min(r, view.x + view.w), Math.min(b, view.y + view.h)]
   if (shows[0] >= shows[2] || shows[1] >= shows[3]) return null
-  keep.used = true
   /** In whole pixels of the canvas, outwards. */
   const pixels = ([l, t, r, b]: Box): Box => [Math.floor(sx * l + ox), Math.floor(sy * t + oy), Math.ceil(sx * r + ox), Math.ceil(sy * b + oy)]
   const want = pixels(shows)
   const was = keep.kept
+  /** What is kept, where it is now. */
+  let have: Kept | null = null
   if (was && was.looks === looks && was.scale[0] === sx && was.scale[1] === sy && was.from.length === m.from.length && was.from.every((x, i) => x === m.from[i])) {
     // Moved by whole pixels, so it stays as sharp as it was drawn.
-    const at: [number, number] = [was.at[0] + Math.round(zero[0] - was.zero[0]), was.at[1] + Math.round(zero[1] - was.zero[1])]
-    const { width, height } = was.ctx.canvas
-    if (at[0] <= want[0] && at[1] <= want[1] && at[0] + width >= want[2] && at[1] + height >= want[3]) return { ...was, at }
+    have = { ...was, at: [was.at[0] + Math.round(zero[0] - was.zero[0]), was.at[1] + Math.round(zero[1] - was.zero[1])] }
+    if (!strips(want, boxOf(have)).length) return have
   }
   // All of it if that is no more than a sheet's worth, so a pan finds the rest already there; else what shows.
   const all: Box = [l - m.slack, t - m.slack, r + m.slack, b + m.slack]
   const box = (all[2] - all[0]) * (all[3] - all[1]) <= view.w * view.h ? pixels(all) : want
   const ctx = keep.fresh(box[2] - box[0], box[3] - box[1])
-  const now: Kept = { ctx, from: m.from, looks, scale: [sx, sy], at: [box[0], box[1]], zero }
-  draw(ctx, [sx, 0, 0, sy, ox - box[0], oy - box[1]], { x: (box[0] - ox) / sx, y: (box[1] - oy) / sy, w: (box[2] - box[0]) / sx, h: (box[3] - box[1]) / sy })
+  // Its zero where it was drawn from, to the part of a pixel: strips of it added later meet what is there.
+  const part = have ? [zero[0] - (have.zero[0] + have.at[0] - was!.at[0]), zero[1] - (have.zero[1] + have.at[1] - was!.at[1])] : [0, 0]
+  const now: Kept = { ctx, from: m.from, looks, scale: [sx, sy], at: [box[0], box[1]], zero: [zero[0] - part[0], zero[1] - part[1]] }
+  if (have) ctx.drawImage(have.ctx.canvas, have.at[0] - box[0], have.at[1] - box[1])
+  for (const [l, t, r, b] of have ? strips(box, boxOf(have)) : [box]) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(l - box[0], t - box[1], r - l, b - t)
+    ctx.clip()
+    draw(ctx, [sx, 0, 0, sy, ox - part[0] - box[0], oy - part[1] - box[1]], { x: (l - ox) / sx, y: (t - oy) / sy, w: (r - l) / sx, h: (b - t) / sy })
+    ctx.restore()
+  }
+  if (was) was.ctx.canvas.width = was.ctx.canvas.height = 1
   keep.kept = now
   return now
+}
+
+const boxOf = (k: Kept): Box => [k.at[0], k.at[1], k.at[0] + k.ctx.canvas.width, k.at[1] + k.ctx.canvas.height]
+
+/** What of a box another doesn't cover, as boxes that don't lie over one another: at the sides first, then above and below. */
+export function strips([l, t, r, b]: Box, [hl, ht, hr, hb]: Box): Box[] {
+  if (hl >= r || hr <= l || ht >= b || hb <= t) return [[l, t, r, b]]
+  const [ml, mr] = [Math.max(l, hl), Math.min(r, hr)]
+  const all: Box[] = [[l, t, ml, b], [mr, t, r, b], [ml, t, mr, Math.max(t, ht)], [ml, Math.min(b, hb), mr, b]]
+  return all.filter(s => s[0] < s[2] && s[1] < s[3])
 }
 
 /** How each of the marks looks, those in groups too. */

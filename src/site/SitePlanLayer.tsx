@@ -33,6 +33,8 @@ export interface SitePlanArgs {
   placement: Placement
   /** House frame to screen pixels, and back (from client coordinates). */
   S: (p: Vec2) => Vec2
+  /** The same for what lies under the plan (planedit/paper.ts). */
+  paper?: (p: Vec2) => Vec2
   toHouse: (clientX: number, clientY: number) => Vec2
   /** Screen pixels per metre. */
   k: number
@@ -71,7 +73,7 @@ function measureBar(bar: HTMLDivElement | null) {
 /** The strongest a drawing shows while it is lined up over the block's own lines. */
 const THROUGH = 0.5
 
-export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse }: SitePlanArgs) {
+export function useSitePlan({ survey, placement, S, paper = S, toHouse, k, fitTo, snapHouse }: SitePlanArgs) {
   const tool = useSiteStore(s => s.tool)
   const data = useSiteStore(s => s.data)
   const images = useSiteStore(s => s.images)
@@ -92,6 +94,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
 
   // Local survey frame (x = E − origin) to and from the plan's house frame.
   const toScreen = (p: Vec2) => S(fromSite(p, placement, origin))
+  const toPaper = (p: Vec2) => paper(fromSite(p, placement, origin))
   const worldToLocal = (p: Vec2): Vec2 => [p[0] - origin[0], p[1] - origin[1]]
   const localToWorld = (p: Vec2): Vec2 => [p[0] + origin[0], p[1] + origin[1]]
   const houseToLocal = (p: Vec2) => toSite(p, placement, origin)
@@ -424,11 +427,11 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
 
   // ---- Drawing ----
   // The aerial photo and the lot's lines from the cadastre, once the block is placed (Site › Map).
-  const aerial = useAerialLayer(screenAffine(toScreen, origin), k)
-  const picture = (o: Overlay, transform = o.transform, opacity = o.opacity, hidden = false): Mark | null => {
+  const aerial = useAerialLayer(screenAffine(toPaper, origin), k)
+  const picture = (o: Overlay, on: typeof toScreen, transform = o.transform, opacity = o.opacity, hidden = false): Mark | null => {
     const url = images[o.id]
     if (!url || !o.visible) return null
-    const m = compose(compose(screenAffine(toScreen, origin), transform), pictureToDrawing(o))
+    const m = compose(compose(screenAffine(on, origin), transform), pictureToDrawing(o))
     return {
       t: 'picture',
       key: o.id,
@@ -444,7 +447,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   }
   // The one being lined up follows the pointer on the plan's top sheet (`live`, below), and is hidden here, once, meanwhile.
   const pictures = (away: boolean) => (
-    <PlanLayer sheet="ground" marks={[{ t: 'group', cls: 'site-backdrop', marks: [aerial, ...data.overlays.map(o => picture(o, o.transform, o.opacity, away && o.id === alignOverlay?.id))] }]} />
+    <PlanLayer sheet="ground" marks={[{ t: 'group', cls: 'site-backdrop', marks: [aerial, ...data.overlays.map(o => picture(o, toPaper, o.transform, o.opacity, away && o.id === alignOverlay?.id))] }]} />
   )
 
   const warned = new Set(warnings.filter(w => w.severity === 'attn').map(w => w.feature))
@@ -509,7 +512,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   const hlLocal = (p: Vec2) => worldToLocal(applyAffine(shownAt(hl!), p))
 
   const backdrop = alignOverlay ? <InPlace o={alignOverlay}>{pictures}</InPlace> : pictures(false)
-  const covered = areas.flatMap(f => (f.geom.kind === 'area' ? [areaMark({ ...looks(f), f: { ...f, geom: f.geom }, unlabelled: unlabelled.has(f.id) })] : []))
+  const covered = areas.flatMap(f => (f.geom.kind === 'area' ? [areaMark({ ...looks(f), toScreen: toPaper, f: { ...f, geom: f.geom }, unlabelled: unlabelled.has(f.id) })] : []))
   const under = (
     <PlanLayer
       sheet="ground"
@@ -612,7 +615,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
         followed(alignOverlay, at) && (
           <g className="site-over">
             {/* Over the block's lines here, not under them: thin enough to line it up with them through it. */}
-            <PictureSvg marks={[picture(alignOverlay, shownAt(alignOverlay, at), Math.min(alignOverlay.opacity, THROUGH))]} />
+            <PictureSvg marks={[picture(alignOverlay, toScreen, shownAt(alignOverlay, at), Math.min(alignOverlay.opacity, THROUGH))]} />
             {alignMarks(shownAt(alignOverlay, at))}
           </g>
         )

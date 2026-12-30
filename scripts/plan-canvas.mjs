@@ -13,7 +13,8 @@
 // Needs a dev server (it reaches into the app's own modules), with the fonts it serves. The two are
 // never the same to the last pixel: a canvas and an SVG smooth an edge a little differently. So a
 // pixel counts as different only when nothing within one pixel of it, in the other picture, comes near
-// its colour, or when it lies in a plain patch of colour in both and the two colours aren't the same.
+// its colour, or when it lies in a plain patch of colour in both and the two colours aren't the same (by
+// more than 6 of 255: a faint tint laid in ten layers, or in one go, is rounded that differently).
 // Exits 1 when more than a few are.
 
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -70,7 +71,7 @@ const compare = (page, a, b) =>
           const i = (y * w + x) * 4
           if (off(A.data, i, paper, 0) > 8 || off(B.data, i, paper, 0) > 8) drawn++
           const plain = off(A.data, i, B.data, i)
-          const n = plain <= 48 ? (plain > 5 && plainPatch(A.data, x, y) && plainPatch(B.data, x, y) ? 255 : 0) : Math.max(nearest(A.data, B.data, x, y), nearest(B.data, A.data, x, y))
+          const n = plain <= 48 ? (plain > 6 && plainPatch(A.data, x, y) && plainPatch(B.data, x, y) ? 255 : 0) : Math.max(nearest(A.data, B.data, x, y), nearest(B.data, A.data, x, y))
           if (n > 48) far++
           out.data.set(n > 48 ? [220, 0, 0, 255] : [255 - plain, 255 - plain, 255 - plain, 255], i)
         }
@@ -139,7 +140,7 @@ for (const dpr of !only || only === 'card' ? [1, 2] : []) {
       await pose()
       await page.waitForTimeout(250)
       const held = await page.evaluate(() => [...document.querySelectorAll('.plan-editor > canvas.plan-canvas')].filter(c => c.width > 1).length)
-      // The ground's, and the guide's own.
+      // The ground's and its tint's: the guide is always SVG, over them.
       if (held !== (on ? 2 : 0)) throw new Error(`${name}: ${held} canvases drawn on with the switch ${on ? 'on' : 'off'}.`)
       pics[on] = await plan.screenshot()
       await after()
@@ -315,6 +316,9 @@ const withHouse = (page, more = {}, [x, y] = [0.35, 0.45]) =>
     { house: { ...HOUSE, ...more }, x, y },
   )
 
+/** Known to differ where the view has been panned since the ground was written. */
+const ONITS = 'the hatching stays on its ground through a pan, and an SVG’s on the screen'
+
 const parts = {
   /** The example: everything the ground has on it. */
   async example() {
@@ -419,7 +423,7 @@ const parts = {
         await inPage(page, "async use => { const s = (await use('site/store')).useSiteStore; const o = s.getState().data.overlays[0]; s.getState().setTool({ kind: 'align', overlay: o.id, pairs: [{ from: [450, 300] }], start: o.transform, keepScale: false }) }")
         await page.waitForTimeout(800)
         await page.mouse.move(mid[0] + 60, mid[1] + 30)
-      })
+      }, { known: ONITS })
       await inPage(page, "async use => { const s = (await use('site/store')).useSiteStore; s.getState().setTool(null) }")
       await go(page, '#/design/plan?view=plan')
       // Mid-pan: the canvas moved as a picture with the drawing over it.
@@ -431,6 +435,34 @@ const parts = {
         await page.mouse.move(mid[0] + 90, mid[1] + 50, { steps: 4 })
       })
       await page.mouse.up({ button: 'middle' })
+      // Let go: the canvas moved along, with the strips that came in. (Along its hatching, which would else be further on than the SVG's.)
+      /** Fitted, and the canvases with the ground written where it is. */
+      const afresh = async () => {
+        await fit(page)
+        await page.waitForTimeout(600)
+        for (const on of [false, true]) await inPage(page, "async (use, on) => (await use('plancanvas/switch')).setPlanCanvas(on)", on)
+      }
+      const panned = async (n, far) => {
+        for (let i = 0; i < n; i++) {
+          await page.mouse.move(...mid)
+          await page.mouse.down({ button: 'middle' })
+          await page.mouse.move(mid[0] + far, mid[1] - far, { steps: 4 })
+          await page.mouse.up({ button: 'middle' })
+          await page.waitForTimeout(250)
+        }
+      }
+      await pair(page, named('panned'), async () => {
+        await afresh()
+        await panned(1, 130)
+      })
+      await pair(page, named('panned on, a little at a time'), () => panned(5, -83))
+      await pair(page, named('zoomed in, and panned'), async () => {
+        await page.mouse.move(...mid)
+        for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -240)
+        await page.waitForTimeout(900)
+        await panned(4, 95)
+      })
+      await afresh()
       const letGo = async () => {
         await page.mouse.up()
         await page.waitForTimeout(300)
@@ -447,7 +479,7 @@ const parts = {
         await page.mouse.move(...at)
         await page.mouse.down()
         await page.mouse.move(at[0] + 25, at[1] + 25, { steps: 5 })
-      }, { undo: letGo })
+      }, { undo: letGo, known: ONITS })
       await page.mouse.up()
       await pair(page, named('… and let go'))
       await plan(page, 'p => { p.getState().undo(); p.getState().select(null) }')

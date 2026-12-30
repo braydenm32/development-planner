@@ -5,6 +5,8 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { panBy, zoomAbout } from '../phone/gestures'
 import { coolGlide, GLIDE_APART_MS, GLIDE_WARM_MS, glideRest, glideSpent, glideTransform, glideWait, placeGlide, warmGlide } from '../plan/glide'
 import { wheelZoom } from '../plan/viewMemory'
+import { isOnCanvas } from '../plancanvas/switch'
+import { restOn } from './paper'
 import type { View } from './types'
 import { wheelPan } from '../pointer/wheel'
 
@@ -62,12 +64,17 @@ export function useGlide({ svgRef, canvasRect, v, vRef, rho, rhoRef, size, setVi
     const d = drawnAt.current
     placeGlide(stage, to && to.token === d.v.token ? glideTransform(d.v, to, d.rho, d.size) : null)
   }
+  /** The view a pan or zoom has reached, to draw the plan at: with the ground on canvases, a whole number of the screen's pixels from the last. */
+  const landingOn = (to: View): View => {
+    const d = drawnAt.current
+    return (glide.current = isOnCanvas() && to.token === d.v.token ? restOn(d.v, to, d.rho, d.size, window.devicePixelRatio || 1) : to)
+  }
   /** Draw the plan at the view a pan or zoom has reached. */
   const landGlide = () => {
     clearTimeout(glideTimer.current)
     cancelAnimationFrame(glideFrame.current)
-    const to = glide.current
-    if (to) {
+    if (glide.current) {
+      const to = landingOn(glide.current)
       redraw.current.from = performance.now()
       landing.current = to
       setView(to)
@@ -90,8 +97,8 @@ export function useGlide({ svgRef, canvasRect, v, vRef, rho, rhoRef, size, setVi
     const wait = r.from && now - r.from < 1000 ? 100 : glideWait(r.cost, now - r.shown)
     if (!wait) {
       r.from = now
-      landing.current = to
-      setView(to)
+      landing.current = landingOn(to)
+      setView(landing.current)
     } else {
       showGlide()
       // (A wheel's own rest draws it.) A finger or mouse that stops here with a bare edge gets its drawing too.

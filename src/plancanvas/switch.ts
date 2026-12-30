@@ -39,6 +39,9 @@ export const isOnCanvas = (): boolean => useSwitch.getState().on && !useSwitch.g
 /** Round part of the plan that is drawn as SVG whatever the switch says: what is dragged, which the top sheet carries. */
 export const AsSvg = createContext(false)
 
+/** How far along the marks of the layers in here stand from where they are written, while the plan is on canvases (planedit/paper.ts): `sheet.ts` paints them there, and the unseen copies are moved there. */
+export const Along = createContext<readonly [number, number]>([0, 0])
+
 /** Whether a layer here goes on a canvas. */
 export function useOnCanvas(): boolean {
   const asSvg = useContext(AsSvg)

@@ -74,9 +74,9 @@ export function showCard(into: Element): (fault: string | null) => void {
     flushSync(() =>
       root.render(
         <>
-          <PlanCanvas sheet="live" />
+          <PlanCanvas sheet="ground" />
           <svg className="plan-over tool-select">
-            <PlanLayer sheet="live" marks={fault ? FAULTS[fault](cardMarks()) : cardMarks()} />
+            <PlanLayer sheet="ground" marks={fault ? FAULTS[fault](cardMarks()) : cardMarks()} />
           </svg>
         </>,
       ),

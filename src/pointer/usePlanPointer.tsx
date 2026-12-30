@@ -20,6 +20,8 @@ interface Args {
   svg: RefObject<SVGSVGElement | null>
   /** House frame to plan pixels, and back. */
   S: (p: Vec2) => Vec2
+  /** The same for what is on the ground, under everything (planedit/paper.ts). */
+  paper: (p: Vec2) => Vec2
   W: (sx: number, sy: number) => Vec2
   k: number
   size: { w: number; h: number }
@@ -32,7 +34,7 @@ interface Args {
   snaps: boolean
 }
 
-export function usePlanPointer({ plan, svg, S, W, k, size, edits, lengths, cursor, snaps }: Args) {
+export function usePlanPointer({ plan, svg, S, paper, W, k, size, edits, lengths, cursor, snaps }: Args) {
   const space = useSpacePan(svg)
   const dims = useDimLabels({
     plan,
@@ -51,7 +53,7 @@ export function usePlanPointer({ plan, svg, S, W, k, size, edits, lengths, curso
     dimLabel: dims.label,
     dimPress: dims.press,
     /** Inside the plan's SVG, under everything drawn. */
-    under: <PlanGrid S={S} k={k} size={size} /> as ReactNode,
+    under: <PlanGrid S={paper} k={k} size={size} /> as ReactNode,
     /** Inside the plan's SVG, over everything: the end a typed length moves. */
     over: dims.ring as ReactNode,
     /** On the plan's top sheet, with what follows the pointer: "Snapping off" beside it while it is. */

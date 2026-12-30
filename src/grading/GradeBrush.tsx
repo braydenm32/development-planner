@@ -44,6 +44,8 @@ export interface GradeBrushArgs {
   tool: Tool
   /** House frame to screen pixels. */
   S: (p: Vec2) => Vec2
+  /** The same for the painted ground, which lies under the plan (planedit/paper.ts). */
+  paper?: (p: Vec2) => Vec2
   /** Pixels per metre. */
   k: number
   /** The finished ground's contours, while the plan shows them. */
@@ -93,6 +95,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
   }
   const fromAbs = (p: Vec2): Vec2 => fromSite([p[0] - o[0], p[1] - o[1]], plan.placement, o)
   const SA = (p: Vec2) => S(fromAbs(p))
+  const ground = a.paper ?? S
 
   // The brush's ring and the stroke under it follow the pointer, so neither draws the plan again (src/pointer/liveValue.ts).
   const cursor = useLiveValue<Vec2 | null>(null)
@@ -234,7 +237,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
 
   // ---- what it draws ----
   const g = plan.grading
-  const path = (pts: Vec2[], close = true) => (pts.length ? `M${pts.map(p => SA(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
+  const path = (pts: Vec2[], close = true) => (pts.length ? `M${pts.map(p => ground(fromAbs(p)).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
   const found = isGroundTab(tab ?? undefined) || isWallsTab(tab ?? undefined) ? planWallSuggestions(calm, survey, earth ?? null, trees, suggester) : []
   // Each suggestion's tag says the height Add will give its wall, once measured (TI-16); a wall the design already has says the one the list and the strip count.
   if (found.length) scheduleAddHeights(calm, found, survey, earth ?? null, { trees, suggester })

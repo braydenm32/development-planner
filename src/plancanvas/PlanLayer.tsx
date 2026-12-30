@@ -2,12 +2,12 @@
 // on (switch.ts), on one of the plan's canvas sheets, leaving a place in the drawing where it stood.
 // And the canvas a sheet is painted on, which PlanEditor puts between its drawings.
 
-import { useLayoutEffect, useRef } from 'react'
+import { useContext, useLayoutEffect, useRef } from 'react'
 import { sortLabels } from '../components/declutter'
 import { anyFelt, kept, type Marks } from './picture'
 import { PictureSvg, Unseen } from './PictureSvg'
 import { sheetOn, type SheetName } from './sheet'
-import { useOnCanvas } from './switch'
+import { Along, useOnCanvas } from './switch'
 
 interface LayerProps {
   sheet: SheetName
@@ -46,15 +46,18 @@ function OnSheet({ sheet, marks: now }: LayerProps) {
   const one = marks.length === 1 && marks[0]
   const only = one && one.t !== 'defs' && one.t !== 'faded' ? one.lift : undefined
   const felt = anyFelt(marks)
+  const [x, y] = useContext(Along)
   return (
-    <g ref={stood} data-lift={only} style={felt ? UNSEEN : EMPTY}>
+    <g ref={stood} data-lift={only} style={felt ? UNSEEN : EMPTY} transform={felt && (x || y) ? `translate(${x} ${y})` : undefined}>
       {felt && <Unseen marks={marks} />}
     </g>
   )
 }
 
-/** The canvas of a sheet; nothing while the switch is off. */
-export function PlanCanvas({ sheet }: { sheet: SheetName }) {
+const STILL = [0, 0] as const
+
+/** The canvas of a sheet; nothing while the switch is off. `along`: how far along its marks stand (Along). */
+export function PlanCanvas({ sheet, along = STILL }: { sheet: SheetName; along?: readonly [number, number] }) {
   const on = useOnCanvas()
   const ref = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
@@ -62,6 +65,11 @@ export function PlanCanvas({ sheet }: { sheet: SheetName }) {
     const stage = stageOf(canvas)
     if (canvas && stage) return sheetOn(stage, sheet).mount(canvas)
   }, [on, sheet])
+  const [x, y] = along
+  useLayoutEffect(() => {
+    const stage = on && stageOf(ref.current)
+    if (stage) sheetOn(stage, sheet).place([x, y])
+  }, [on, sheet, x, y])
   // Turned on or off, the ground's labels are new pieces of the drawing, not yet sorted out.
   const stage = useRef<Element | null>(null)
   useLayoutEffect(() => {

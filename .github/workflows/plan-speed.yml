@@ -10,6 +10,7 @@ on:
       - src/plancanvas/**
       - src/pointer/**
       - scripts/plan-speed.mjs
+      - scripts/plan-canvas-time.mjs
       - scripts/plan-drags.mjs
       - .github/workflows/plan-speed.yml
   workflow_dispatch:
@@ -47,6 +48,7 @@ jobs:
           node node_modules/vite/bin/vite.js --mode production --host 127.0.0.1 --port 5400 --strictPort & sleep 8
           node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --layers --svg
           node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --layers --canvas
+          node scripts/plan-canvas-time.mjs http://127.0.0.1:5400/ webkit
           TURNS=3 node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --compare --json shots/compare.json
       - name: Everything on the plan can be dragged, in the app as it is built
         run: |

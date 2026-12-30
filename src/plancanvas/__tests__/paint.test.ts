@@ -35,15 +35,17 @@ class Path {
 
 /** A canvas's context that writes down each thing drawn: what, how it is painted, and where its zero is. */
 function paper(log: string[], name = '', size: object = {}) {
-  let state = { globalAlpha: 1, fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: '', clips: 0, m: [1, 0, 0, 1, 0, 0] as number[] }
+  let state = { globalAlpha: 1, fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: '', globalCompositeOperation: 'source-over', clips: 0, m: [1, 0, 0, 1, 0, 0] as number[] }
   const saved: (typeof state)[] = []
-  const at = () => `@${state.m.map(n => +n.toFixed(3)).join(',')}${state.clips ? ` cut${state.clips}` : ''} a${+state.globalAlpha.toFixed(3)}`
+  const at = () => `@${state.m.map(n => +n.toFixed(3)).join(',')}${state.clips ? ` cut${state.clips}` : ''} a${+state.globalAlpha.toFixed(3)}${state.globalCompositeOperation === 'source-over' ? '' : ` ${state.globalCompositeOperation}`}`
   const ctx = {
     canvas: { name, ...size },
     save: () => saved.push({ ...state }),
     restore: () => (state = saved.pop()!),
     setTransform: (...m: number[]) => (state.m = m),
-    clearRect: () => log.push(`${name}clear`),
+    clearRect: (...n: number[]) => log.push(`${name}clear ${n.join(',')}`),
+    beginPath() {},
+    rect() {},
     setLineDash() {},
     clip: () => state.clips++,
     fill: (p: Path, rule: string) => log.push(`${name}fill ${p.d} ${state.fillStyle} ${rule} ${at()}`),
@@ -66,13 +68,14 @@ const styled = (by: Record<string, Partial<Ink>>): Inks => ({ meet() {}, again: 
 /** Where faded marks are kept whole, from one drawing to the next. */
 const keeping = (): Easel['keep'] & { log: string[] } => {
   const log: string[] = []
-  return { log, fresh: (width, height) => paper(log, 'whole ', { width, height }) }
+  let n = 0
+  return { log, fresh: (width, height) => paper(log, n++ ? `whole${n} ` : 'whole ', { width, height }) }
 }
 
 function draw(marks: Marks, by: Record<string, Partial<Ink>> = {}, base: [number, number, number, number, number, number] = [1, 0, 0, 1, 0, 0], keep = keeping()) {
   const log: string[] = (keep.log.length = 0, keep.log)
   const photos: Record<string, unknown> = { 'in.png': { name: 'in' } }
-  paintPicture({ ctx: paper(log), base, view: { x: 0, y: 0, w: 20, h: 10 }, inks: styled(by), photo: h => (photos[h] as CanvasImageSource) ?? null, aside: n => paper(log, `aside${n} `), keep }, marks)
+  paintPicture({ ctx: paper(log), base, view: { x: 0, y: 0, w: 20, h: 10 }, inks: styled(by), photo: h => (photos[h] as CanvasImageSource) ?? null, aside: n => paper(log, `aside${n} `), clean: true, keep }, marks)
   return [...log]
 }
 
@@ -92,7 +95,7 @@ describe('marks on a canvas', () => {
     expect(draw([{ t: 'path', cls: 'no', d: 'M0 0' }, { t: 'group', cls: 'no', marks: [{ t: 'path', d: 'M0 0' }] }, { t: 'line', x1: 0, y1: 0, x2: 1, y2: 1 }], { no: { hidden: true } })).toEqual([])
   })
 
-  it('faded in bands: drawn whole on a canvas of their own, and laid on band by band; drawn there again only when they change or run out', () => {
+  it('faded in bands: drawn whole on a canvas of their own, laid on from there and thinned band by band; drawn there again only when they change or run out', () => {
     const band = (id: string, d: string, weight: number) => ({ t: 'clip' as const, id, d, rule: 'evenodd' as const, weight })
     const from = [{}, 1]
     /** `x`: how far along the marks' zero is; the bands reach from 2 to 12 each way. */
@@ -100,31 +103,34 @@ describe('marks on a canvas', () => {
       const bands = [band('near', 'N', 1), { ...band('far', 'F', 0.25), laid: 0.3 }]
       return [
         { t: 'defs', items: [...bands, { t: 'clip', id: 'all', d: 'A' }] },
-        { t: 'faded', bands, matrix: [1, 0, 0, 1, x, 0], clip: 'all', marks: [{ t: 'path', d: 'T' }, { t: 'path', d: 'L' }], from, reach: [2, 2, 12, 12], slack: 0, ...more },
+        { t: 'faded', bands, matrix: [1, 0, 0, 1, x, 0], clip: 'all', edge: 'E', marks: [{ t: 'path', d: 'T' }, { t: 'path', d: 'L' }], from, reach: [2, 2, 12, 12], slack: 0, ...more },
       ]
     }
     const keep = keeping()
-    const at = '@1,0,0,1,0,0 cut1'
-    const laid = (x: number) => [`picture whole  ${x} 2 ${at} a1`, `picture whole  ${x} 2 ${at} a0.3`]
+    const at = '@1,0,0,1,0,0'
+    /** The nearest band is left as it is, the other thinned to what it lays, and all past the edge of it taken off. */
+    const laid = (x: number, w = 12) => [`picture whole  ${x} 2 ${at} a1`, `fill F #000 evenodd ${at} a0.7 destination-out`, `fill ER${x - 1} 1 ${w} ${w} #000 evenodd ${at} a1 destination-out`]
     // Twice as sharp, and all of the reach though the sheet shows less: 20 pixels from 4.
-    expect(draw(faded(3), {}, [2, 0, 0, 2, 0, 0], keep)).toEqual(['whole fill T black nonzero @2,0,0,2,2,-4 cut1 a1', 'whole fill L black nonzero @2,0,0,2,2,-4 cut1 a1', `picture whole  4 4 ${at} a1`, `picture whole  4 4 ${at} a0.3`])
-    keep.kept = undefined
-    draw(faded(3), {}, undefined, keep)
+    expect(draw(faded(3), {}, [2, 0, 0, 2, 0, 0], keep)).toEqual(['whole fill T black nonzero @2,0,0,2,2,-4 cut2 a1', 'whole fill L black nonzero @2,0,0,2,2,-4 cut2 a1', 'picture whole  4 4 @1,0,0,1,0,0 a1', 'fill F #000 evenodd @2,0,0,2,0,0 a0.7 destination-out', 'fill ER1 1 12 12 #000 evenodd @2,0,0,2,0,0 a1 destination-out'])
+    // Where something else is drawn already, it is thinned aside and laid over that.
+    expect(draw([{ t: 'path', d: 'B' }, ...faded(3)], {}, [2, 0, 0, 2, 0, 0], keep).map(l => l.split(' ').slice(0, 3).join(' '))).toEqual(['fill B black', 'aside0 picture whole', 'aside0 fill F', 'aside0 fill ER1', 'picture aside0 '])
+    const again = keeping()
+    draw(faded(3), {}, undefined, again)
     // Other bands, and the marks moved along: nothing drawn again.
-    expect(draw(faded(3), {}, undefined, keep)).toEqual(laid(2))
-    expect(draw(faded(1, { reach: [0, 2, 10, 12] }), {}, undefined, keep)).toEqual(laid(0))
+    expect(draw(faded(3), {}, undefined, again)).toEqual(laid(2))
+    expect(draw(faded(1, { reach: [0, 2, 10, 12] }), {}, undefined, again)).toEqual(laid(0))
     // Further than was drawn, made from something else, or looking different: drawn again.
     for (const [marks, by] of [[faded(3, { reach: [2, 2, 14, 12] })], [faded(3, { from: [{}, 1] })], [faded(3), { '': { fill: 'red' } }]] as [Marks, Record<string, Partial<Ink>>?][]) {
       const kept = keeping()
       draw(faded(3), {}, undefined, kept)
-      expect(draw(marks, by, undefined, kept)).toHaveLength(4)
+      expect(draw(marks, by, undefined, kept)).toHaveLength(marks[1] && (marks[1] as { reach: number[] }).reach[2] > 12 ? 6 : 5)
     }
     // With a little to spare, bands that move out by less than that are laid from what is there.
     const spare = keeping()
     draw(faded(3, { slack: 1 }), {}, undefined, spare)
-    expect(draw(faded(3, { slack: 1, reach: [1, 2, 13, 12] }), {}, undefined, spare)).toHaveLength(2)
+    expect(draw(faded(3, { slack: 1, reach: [1, 2, 13, 12] }), {}, undefined, spare)).toHaveLength(3)
     // Nowhere on the sheet: nothing at all.
-    expect(draw(faded(3, { reach: [30, 2, 40, 12] }), {}, undefined, keep)).toEqual([])
+    expect(draw(faded(3, { reach: [30, 2, 40, 12] }), {}, undefined, again)).toEqual([])
   })
 
   it('see-through: one paint is thinned as it is drawn, parts over one another are drawn aside and laid on once', () => {
@@ -265,18 +271,18 @@ describe('a sheet', () => {
   /** A sheet with its canvas on the page. At rest a drawing has a margin all round, and its zero is that far in. */
   const onPage = () => {
     const ctx = paper(log)
-    const canvas = { width: 300, height: 150, dataset: { glide: '100x50' }, getContext: () => ctx, parentElement: { parentElement: null, querySelector: () => null, removeEventListener() {}, addEventListener: (_: string, fn: (e: object) => void) => (over = fn), getAttribute: () => null } } as unknown as HTMLCanvasElement
+    const canvas = { width: 300, height: 150, style: {}, dataset: { glide: '100x50' }, getContext: () => ctx, parentElement: { parentElement: null, querySelector: () => null, removeEventListener() {}, addEventListener: (_: string, fn: (e: object) => void) => (over = fn), getAttribute: () => null } } as unknown as HTMLCanvasElement
     const stage = {} as Element
     const sheet = sheetOn(stage, 'ground')
     expect(sheetOn(stage, 'ground')).toBe(sheet)
-    expect(sheetOn(stage, 'live')).not.toBe(sheet)
+    expect(sheetOn(stage, 'tint')).not.toBe(sheet)
     return { sheet, canvas, end: sheet.mount(canvas) }
   }
   const path = (d: string): Marks => [{ t: 'path', d }]
   /** What was painted since last asked, in short. */
   const painted = async () => {
     await Promise.resolve()
-    return log.splice(0).map(l => l.split(' ').slice(0, 2).join(' '))
+    return log.splice(0).map(l => (l.startsWith('clear') ? 'clear' : l.split(' ').slice(0, 2).join(' ')))
   }
 
   it('is as sharp as the screen until the canvas would be bigger than its browser shows', () => {
@@ -297,7 +303,7 @@ describe('a sheet', () => {
     sheet.put(under, spot(1), path('UNDER'))
     expect(log).toEqual([])
     await Promise.resolve()
-    expect(log).toEqual(['clear', 'fill UNDER black nonzero @2,0,0,2,50,26 a1', 'fill OVER black nonzero @2,0,0,2,50,26 a1'])
+    expect(log).toEqual(['clear 0,0,300,150', 'fill UNDER black nonzero @2,0,0,2,50,26 a1', 'fill OVER black nonzero @2,0,0,2,50,26 a1'])
     expect([canvas.width, canvas.height]).toEqual([300, 150])
     sheet.take(top)
     sheet.take(under)
@@ -333,6 +339,43 @@ describe('a sheet', () => {
     wall.lifted = false
     checkSheets()
     expect(await painted()).toEqual(['clear', 'fill GROUND', 'fill AREA'])
+    end()
+  })
+
+  it('all of it lifted, is put out of sight as it is and shown again, with nothing painted', async () => {
+    const { sheet, canvas, end } = onPage()
+    const tint = spot(1)
+    sheet.put({}, tint, path('TINT'))
+    expect(await painted()).toEqual(['clear', 'fill TINT'])
+    tint.lifted = true
+    checkSheets()
+    expect(await painted()).toEqual([])
+    expect(canvas.style.visibility).toBe('hidden')
+    tint.lifted = false
+    checkSheets()
+    expect(await painted()).toEqual([])
+    expect(canvas.style.visibility).toBe('')
+    end()
+  })
+
+  it('moves what is painted along with a pan, and paints only the strips that came in', async () => {
+    const { sheet, end } = onPage()
+    sheet.put({}, spot(1), path('A'))
+    expect(await painted()).toEqual(['clear', 'fill A'])
+    sheet.place([10, -5])
+    await Promise.resolve()
+    // Twice as many of its own pixels: 20 along and 10 up. A strip at the left, and one along the foot.
+    const zero = '@2,0,0,2,70,16 cut1 a1'
+    expect(log.splice(0)).toEqual(['picture undefined 20 -10 @1,0,0,1,0,0 a1 copy', 'clear 0,0,20,150', `fill A black nonzero ${zero}`, 'clear 20,140,280,10', `fill A black nonzero ${zero}`])
+    // Not to a whole pixel of it, or most of it new: all of it is painted.
+    for (const at of [[10.2, -5], [90, -5]] as const) {
+      sheet.place(at)
+      expect(await painted()).toEqual(['clear', 'fill A'])
+    }
+    // Something on it changed as well.
+    sheet.place([80, -5])
+    sheet.put({}, spot(2), path('B'))
+    expect(await painted()).toEqual(['clear', 'fill A', 'fill B'])
     end()
   })
 

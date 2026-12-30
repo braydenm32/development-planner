@@ -149,6 +149,7 @@ export function FloorParts({ env }: { env: PlanEnv }) {
   return <PlanLayer sheet="ground" marks={[{ t: 'group', lift: 'floor', marks }]} />
 }
 
+/** `env`: with the ground's own screen (groundScreen, useViewport.ts). */
 export function BlockLayers({ env }: { env: PlanEnv }) {
   const { askingStreet, earth, frame, plan, streetEdge, streetPicked, survey, terrain, touch, viewOnly } = env.now
   const { roomShapes, spotDrawn, underlay } = env.scene

@@ -69,8 +69,8 @@ describe('the plan with the ground on a canvas', () => {
     })
     vi.useRealTimers()
   })
-  /** What the canvas under the plan has on it. */
-  const onIt = (box: FakeNode) => (box.all().find(n => /plan-canvas ground/.test(n.attributes.class ?? '')) as (FakeNode & { shown?: string[] }) | undefined)?.shown ?? []
+  /** What the canvases under the plan have on them. */
+  const onIt = (box: FakeNode) => box.all().filter(n => /plan-canvas/.test(n.attributes.class ?? '')).flatMap(n => (n as FakeNode & { shown?: string[] }).shown ?? [])
   const unseen = (n: FakeNode | null): boolean => !!n && ((n.style as { visibility?: string }).visibility === 'hidden' || unseen(n.parentNode))
   const settled = () => act(async () => {})
 
@@ -144,7 +144,7 @@ describe('the plan with the ground on a canvas', () => {
 
   it('isn’t painted again for a tool, the pointer, something being drawn or a wall picked', async () => {
     const { on } = await ready()
-    let was = painted.ground
+    let was = painted.times
     expect(was).toBeGreaterThan(0)
     const hover = async () => {
       for (let i = 0; i < 10; i++) act(() => on().onPointerMove({ ...pointer(210 + i * 9, 160 + i * 5), buttons: 0 }))
@@ -152,21 +152,21 @@ describe('the plan with the ground on a canvas', () => {
     }
     act(() => st().setTool('wall'))
     await hover()
-    expect(painted.ground).toBe(was)
-    // The tint reaches out round a corner put down, which shows; then the wall follows the pointer over it.
+    expect(painted.times).toBe(was)
+    // The tint, on a canvas of its own, reaches out round a corner put down, which shows; then the wall follows the pointer over it.
     act(() => on().onPointerDown(pointer(200, 150)))
     act(() => on().onPointerUp(pointer(200, 150)))
     await settled()
-    expect(painted.ground).toBeLessThanOrEqual(was + 1)
-    was = painted.ground
+    expect(painted.times).toBeLessThanOrEqual(was + 1)
+    was = painted.times
     await hover()
-    expect(painted.ground).toBe(was)
+    expect(painted.times).toBe(was)
     act(() => st().setTool('select'))
     await settled()
-    was = painted.ground
+    was = painted.times
     act(() => st().select({ type: 'wall', id: 's' }))
     await hover()
-    expect(painted.ground).toBe(was)
+    expect(painted.times).toBe(was)
   })
 
   it.each(['the block’s own', 'the finished ground’s'])('keeps only a copy of each number of %s contours, for the pointer and for finding room for it', whose => {
@@ -188,17 +188,41 @@ describe('the plan with the ground on a canvas', () => {
     expect(page.box.all().filter(n => /fc-finished major|contour-major/.test(n.attributes.class ?? '')).length).toBe(finished ? 3 : 1)
   })
 
+  it('is moved along by a pan as it was written, its unseen copies with it, and not written out again', async () => {
+    const { page, svg, on } = await ready()
+    const copy = () => svg.all().find(n => n.attributes.class === 'area kind-slab')!
+    const wall = () => svg.all().find(n => /^wall external/.test(n.attributes.class ?? ''))!.attributes.d
+    const at = (d: string) => d.match(/-?[\d.]+/g)!.slice(0, 2).map(Number)
+    const [area, was, shown, times] = [copy().attributes.d, at(wall()), [...onIt(page.box)].sort(), painted.times]
+    const pan = async (dx: number, dy: number) => {
+      act(() => on().onPointerDown({ ...pointer(300, 200), button: 1, buttons: 4 }))
+      act(() => on().onPointerMove({ ...pointer(300 + dx, 200 + dy), buttons: 4 }))
+      act(() => on().onPointerUp({ ...pointer(300 + dx, 200 + dy), button: 1 }))
+      await settled()
+    }
+    await pan(40, 25)
+    expect(at(wall())).toEqual([expect.closeTo(was[0] + 40, 1), expect.closeTo(was[1] + 25, 1)])
+    expect(copy().attributes.d).toBe(area)
+    expect((copy().parentNode!.parentNode as FakeNode).attributes.transform ?? (copy().parentNode as FakeNode).attributes.transform).toBe('translate(40 25)')
+    // Each canvas once, for the pan; and all that was on them is on them still.
+    expect(painted.times).toBe(times + 2)
+    expect(new Set(onIt(page.box))).toEqual(new Set(shown))
+    // As far as its paper goes; then it is written where it is.
+    for (let i = 0; i < 6; i++) await pan(300, 0)
+    expect(copy().attributes.d).not.toBe(area)
+  })
+
   it('is painted once for an area picked, and once for an edit that changes what is on it', async () => {
     const { svg } = await ready()
-    let was = painted.ground
+    let was = painted.times
     act(() => st().select({ type: 'area', id: 'patio' }))
     await settled()
-    expect(painted.ground).toBe(was + 1)
-    // Its corners can be taken hold of.
+    expect(painted.times).toBe(was + 1)
+    // Its corners can be taken hold of, where they are.
     expect(svg.all().filter(n => n.attributes.class === 'handle' && unseen(n))).toHaveLength(4)
-    was = painted.ground
+    was = painted.times
     act(() => st().commit(p => ({ ...p, areas: p.areas.map(a => ({ ...a, name: 'Terrace' })) })))
     await settled()
-    expect(painted.ground).toBe(was + 1)
+    expect(painted.times).toBe(was + 1)
   })
 })

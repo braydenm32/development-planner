@@ -13,7 +13,7 @@ export function FloorTint({ env, ids }: { env: PlanEnv; ids?: string }) {
   const { level, plan, survey, tool } = env.now
   const { areaPts, chain } = env.draft
   const { faces, gesturing, ground, isLowest } = env.scene
-  const { S, path, size, viewSig } = env.screen
+  const { S, along, path, size, viewSig } = env.screen
 
   // The tint keeps to the house and what's being drawn, fading out NEAR_HOUSE metres past them.
   // What's being drawn is its clicked corners, not the line to the pointer: the tint is part of the
@@ -55,5 +55,5 @@ export function FloorTint({ env, ids }: { env: PlanEnv; ids?: string }) {
   )
 
   if (!ground) return null
-  return <GroundOverlay ids={ids} near={nearPaths} within={tintWithin} overlay={ground} toScreen={tintToScreen} size={size} subtle={!isLowest} avoid={tintAvoid} />
+  return <GroundOverlay ids={ids} along={along} near={nearPaths} within={tintWithin} overlay={ground} toScreen={tintToScreen} size={size} subtle={!isLowest} avoid={tintAvoid} />
 }

@@ -1,0 +1,259 @@
+#!/usr/bin/env node
+// Where the time goes when the plan's ground is on canvases (src/plancanvas), in the browser named: meant
+// for WebKit on a Mac. First each piece of the painting by itself, drawn again frame after frame: how long
+// the page is held up by it, and how long the frame that shows it takes to come. Then the actions that
+// were slow, with the ground as SVG, on canvases, and on canvases painted whole after a pan.
+//
+//   NODE_ENV=production npx vite --mode production --host 127.0.0.1 --port 5400 --strictPort &
+//   node scripts/plan-canvas-time.mjs http://127.0.0.1:5400/ webkit
+
+const [base = 'http://127.0.0.1:5400/', engine = 'webkit'] = process.argv.slice(2)
+const TURNS = Number(process.env.TURNS ?? 5)
+const playwright = await import(process.env.PLAYWRIGHT ?? 'playwright')
+const browser = await (playwright[engine] ?? playwright.default[engine]).launch()
+const page = await browser.newPage({ viewport: { width: 1728, height: 1000 }, deviceScaleFactor: 2 })
+page.on('pageerror', e => console.log('page error', e.message))
+await page.addInitScript(() => localStorage.setItem('plan-canvas', 'on'))
+await page.goto(base)
+await page.getByText('Open an example').first().click()
+await page.waitForTimeout(3000)
+await page.evaluate(() => (location.hash = '#/design/plan?view=plan'))
+await page.waitForTimeout(3000)
+const store = fn => page.evaluate(`import('/src/plan/store.ts').then(m => (${fn})(m.usePlan))`)
+await store("p => { p.getState().setTool('select'); p.getState().requestFit('house') }")
+await page.waitForTimeout(1500)
+
+const pieces = await page.evaluate(async () => {
+  const { sheetOn } = await import('/src/plancanvas/sheet.ts')
+  const stage = document.querySelector('.plan-editor')
+  const [ground, tint] = ['ground', 'tint'].map(n => sheetOn(stage, n))
+  const frame = () => new Promise(r => requestAnimationFrame(r))
+  const mid = v => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]
+  const rows = []
+  /** `work` done at the start of a frame, ten times: the usual and longest time it holds the page, and the time to the frame after the next. */
+  const time = async (name, work, n = 10) => {
+    const [held, came] = [[], []]
+    await work(0)
+    for (let i = 0; i < 3; i++) await frame()
+    for (let i = 1; i <= n; i++) {
+      const t = await frame()
+      const a = performance.now()
+      await work(i)
+      held.push(performance.now() - a)
+      await frame()
+      came.push((await frame()) - t)
+      await new Promise(r => setTimeout(r, 40))
+    }
+    rows.push([name, mid(held), Math.max(...held), mid(came), Math.max(...came)])
+  }
+  const only = (sheet, test) => {
+    const all = sheet.layers
+    sheet.layers = new Map([...all].filter(([, l]) => test(l)))
+    return () => (sheet.layers = all)
+  }
+  const cls = l => l.marks.find(Boolean)?.lift ?? l.marks.find(Boolean)?.cls ?? ''
+  await time('nothing', () => {})
+  await time('ground, whole', () => ground.repaint())
+  let back = only(ground, l => cls(l) === 'contours')
+  await time('ground, contours only', () => ground.repaint())
+  await time('ground, contours read afresh', () => {
+    for (const l of ground.layers.values()) l.marks = structuredClone(l.marks.map(m => ({ ...m })))
+    ground.repaint()
+  })
+  back()
+  back = only(ground, l => cls(l) !== 'contours')
+  await time('ground, all but contours', () => ground.repaint())
+  back()
+  await time('tint, laid again', () => tint.repaint())
+  await time('tint, drawn and laid', () => (tint.forget(), tint.repaint()))
+  const at = i => [240 * (i % 2 ? 1 : -1) * 0.5, 60 * (i % 2 ? 1 : -1) * 0.5]
+  await time('ground, panned 240 × 60: strips', i => (ground.place(at(i)), ground.paint()))
+  await time('tint, panned 240 × 60: strips', i => (tint.place(at(i)), tint.paint()))
+  await time('both, strips', i => (ground.place(at(i)), ground.paint(), tint.place(at(i)), tint.paint()))
+  await time('both, painted whole', i => (ground.place(at(i)), ground.repaint(), tint.place(at(i)), tint.repaint()))
+  for (const s of [ground, tint]) s.place([0, 0])
+  // Plain canvases of the same size, over the plan.
+  const like = stage.querySelector('canvas.ground')
+  const add = (w, h) => {
+    const c = document.createElement('canvas')
+    c.width = w
+    c.height = h
+    c.style.cssText = `${like.style.cssText}; pointer-events: none; will-change: transform`
+    stage.append(c)
+    return c
+  }
+  for (const [name, share] of [['full size', 1], ['half as wide and high', 0.5]]) {
+    const c = add(like.width * share, like.height * share)
+    const x = c.getContext('2d')
+    const dot = i => {
+      x.clearRect(0, 0, c.width, c.height)
+      x.fillRect(20 + i, 20, 9, 9)
+    }
+    await time(`a canvas ${name}: cleared, one dot`, dot)
+    await time(`a canvas ${name}: the ground’s copied to it`, () => (x.clearRect(0, 0, c.width, c.height), x.drawImage(like, 0, 0)))
+    await time(`a canvas ${name}: moved along on itself`, i => {
+      x.globalCompositeOperation = 'copy'
+      x.drawImage(c, i % 2 ? 9 : -9, 0)
+      x.globalCompositeOperation = 'source-over'
+    })
+    await time(`a canvas ${name}: made afresh, one dot`, i => {
+      c.width = c.width + 0
+      dot(i)
+    })
+    c.remove()
+  }
+  const back2 = tint.canvas.style
+  await time('the tint’s canvas hidden and shown', i => (back2.visibility = i % 2 ? 'hidden' : ''))
+  back2.visibility = ''
+  await time('the canvases moved 9 px', i => {
+    for (const s of [ground, tint]) s.canvas.style.transform = `translate(${i % 2 ? 9 : 0}px, 0)`
+  })
+  for (const s of [ground, tint]) s.canvas.style.transform = ''
+  const can = {
+    OffscreenCanvas: typeof OffscreenCanvas, '2d there': typeof OffscreenCanvas === 'undefined' ? '' : !!new OffscreenCanvas(9, 9).getContext('2d'), createImageBitmap: typeof createImageBitmap, bitmaprenderer: !!document.createElement('canvas').getContext('bitmaprenderer'), requestIdleCallback: typeof requestIdleCallback, agent: navigator.userAgent, cores: navigator.hardwareConcurrency, size: `${like.width} × ${like.height}`,
+  }
+  return { rows, can }
+})
+console.log(JSON.stringify(pieces.can))
+console.log('\nEach piece, ms: holds the page usual / longest, two frames usual / longest')
+for (const [name, ...ms] of pieces.rows) console.log(`  ${name.padEnd(62)} ${ms.map(n => n.toFixed(1).padStart(7)).join(' ')}`)
+
+// ---- The actions ----
+await page.evaluate(async () => {
+  const { sheetOn } = await import('/src/plancanvas/sheet.ts')
+  const { setReadout, spanTally } = await import('/src/speed/readout.ts')
+  const { setPlanCanvas } = await import('/src/plancanvas/switch.ts')
+  setReadout(true)
+  const stage = document.querySelector('.plan-editor')
+  const sheets = ['ground', 'tint'].map(n => sheetOn(stage, n))
+  let painting = 0
+  let whole = false
+  for (const s of sheets) {
+    const { paint, place } = s
+    s.paint = function () {
+      const t = performance.now()
+      paint.call(s)
+      painting += performance.now() - t
+    }
+    s.place = shift => {
+      if (whole) s.stale = true
+      place.call(s, shift)
+    }
+  }
+  window.way = w => {
+    whole = w === 'whole'
+    setPlanCanvas(w !== 'svg')
+  }
+  const seen = () => ({ painting, react: spanTally('Plan drawn') })
+  // From the input: the page free again, the frame begun, and the frame after it.
+  window.stepped = null
+  window.watch = () => {
+    let last = performance.now()
+    let stop = 0
+    let id = requestAnimationFrame(function tick() {
+      const t = performance.now()
+      stop = Math.max(stop, t - last)
+      last = t
+      id = requestAnimationFrame(tick)
+    })
+    const steps = []
+    let ready
+    const on = e => {
+      if (!e.isTrusted || ready) return
+      const was = seen()
+      const from = e.timeStamp
+      ready = new Promise(r => {
+        setTimeout(() => {
+          const free = performance.now() - from
+          requestAnimationFrame(() => {
+            const begun = performance.now() - from
+            requestAnimationFrame(() => {
+              const now = seen()
+              r({ free, begun, after: performance.now() - from, painting: now.painting - was.painting, react: now.react.ms - was.react.ms })
+            })
+          })
+        })
+      })
+    }
+    const types = ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown']
+    for (const t of types) addEventListener(t, on, { capture: true, passive: true })
+    return {
+      begin: () => (ready = null),
+      end: async () => void steps.push(await ready),
+      done: async () => {
+        await new Promise(r => setTimeout(r, 900))
+        cancelAnimationFrame(id)
+        for (const t of types) removeEventListener(t, on, { capture: true })
+        return { stop, worst: steps.reduce((a, b) => (b && (!a || b.after > a.after) ? b : a), null) }
+      },
+    }
+  }
+})
+const { mouse, keyboard } = page
+const box = await page.locator('.plan-editor').boundingBox()
+const [mx, my] = [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)]
+const seen = {}
+let way = 'svg'
+const act = async (name, steps, rest = 700) => {
+  await page.waitForTimeout(rest)
+  await page.evaluate(() => (window.now = window.watch()))
+  for (const step of steps) {
+    await page.evaluate(() => window.now.begin())
+    await step()
+    await page.evaluate(() => window.now.end())
+  }
+  ;((seen[name] ??= {})[way] ??= []).push(await page.evaluate(() => window.now.done()))
+}
+const times = (n, f) => Array.from({ length: n }, (_, i) => () => f(i))
+const turns = async work => {
+  const ways = ['svg', 'canvas', 'whole']
+  for (let n = 0; n < TURNS; n++)
+    for (let i = 0; i < ways.length; i++) {
+      way = ways[(n + i) % ways.length]
+      await page.evaluate(w => window.way(w), way)
+      await page.waitForTimeout(500)
+      await work()
+    }
+}
+await turns(async () => {
+  await store("p => p.getState().requestFit('house')")
+  await mouse.move(mx, my)
+  await mouse.down({ button: 'middle' })
+  await act('pan, and let go', [...times(12, i => mouse.move(mx + (i + 1) * 20, my + (i + 1) * 5)), () => mouse.up({ button: 'middle' })])
+  await store("p => p.getState().requestFit('house')")
+  await mouse.move(mx, my)
+  await act('long pan with the wheel', times(24, i => mouse.wheel(i < 12 ? 90 : -90, 0)))
+  await store("p => p.getState().requestFit('house')")
+})
+let at = null
+for (let x = mx; x < box.x + box.width - 40 && !at; x += 3) {
+  await mouse.click(x, my)
+  if (await store('p => p.getState().selection?.type === "wall" && !p.getState().plan.walls.find(w => w.id === p.getState().selection.id).kind.startsWith("retaining")')) at = x
+  await page.waitForTimeout(at ? 0 : 60)
+}
+await turns(async () => {
+  await mouse.move(at, my)
+  await mouse.down()
+  await act('a wall dragged', times(8, i => mouse.move(at + (i + 1) * 9, my)))
+  await act('… let go', [() => mouse.up()])
+  await act('… undone', [() => keyboard.press('ControlOrMeta+z')])
+})
+await page.evaluate(() => (location.hash = '#/design/ground?view=plan'))
+await page.waitForTimeout(2500)
+await turns(async () => {
+  await store("p => p.getState().setTool('move')")
+  await mouse.move(mx, my)
+  await mouse.down()
+  await act('the house moved', times(8, i => mouse.move(mx + (i + 1) * 9, my + i)))
+  await act('… let go of it', [() => mouse.up()])
+  await act('… move undone', [() => keyboard.press('ControlOrMeta+z')])
+})
+const mid = v => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]
+console.log(`\nThe slowest step of each, the middle of ${TURNS}, ms: page free, frame begun, frame after; of that React and painting; longest stop (least–most)`)
+for (const [name, by] of Object.entries(seen))
+  for (const [w, runs] of Object.entries(by)) {
+    const of = k => mid(runs.map(r => r.worst?.[k] ?? 0)).toFixed(0).padStart(5)
+    const stops = runs.map(r => r.stop)
+    console.log(`  ${name.padEnd(26)} ${w.padEnd(7)} ${['free', 'begun', 'after'].map(of).join(' ')}   react ${of('react')} painting ${of('painting')}   stop ${mid(stops).toFixed(0).padStart(5)} (${Math.min(...stops).toFixed(0)}–${Math.max(...stops).toFixed(0)})`)
+  }
+await browser.close()

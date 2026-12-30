@@ -9,7 +9,10 @@ import { planarFaces, roomShape } from '../plan/geometry'
 import { floorVsGround, formatOffset, groundRange, groundUnder, NEAR_FADE, type GroundOverlay as Overlay, type WorksOverlay as Works } from '../plan/groundOverlay'
 import { floorRL, type Plan, type Room } from '../plan/model'
 import { whole, type Box, type Clip, type Faded, type Hatch, type Mark, type Matrix } from '../plancanvas/picture'
+import { PictureSvg } from '../plancanvas/PictureSvg'
 import { PlanLayer } from '../plancanvas/PlanLayer'
+import { useOnCanvas } from '../plancanvas/switch'
+import { PAPER } from '../planedit/paper'
 
 const FILL = rgbCss(FILL_RGB)
 const CUT = rgbCss(CUT_RGB)
@@ -45,19 +48,20 @@ function stackedShare(weight: number, layers: number, subtle: boolean): number {
 const HATCH_GAP = 12
 const HATCH_LINE = 0.6
 
-/** The drawing's box (screen px), with room for the margin it is panned by (src/plan/glide.ts). */
-const viewBox = (size: { w: number; h: number }): Box => [-size.w * HATCH_MARGIN, -size.h * HATCH_MARGIN, size.w * (1 + HATCH_MARGIN), size.h * (1 + HATCH_MARGIN)]
+/** The drawing's box (screen px) and `more` of it all round (a share of it). */
+const viewBox = (size: { w: number; h: number }, more: number): Box => [-size.w * more, -size.h * more, size.w * (1 + more), size.h * (1 + more)]
 
 /** How much further than it shows the tint is drawn each way (screen px): a wall moved out takes its edge with it. */
 const SLACK = 120
 
 /** As far as the tint can be seen, a pan or two on as well: the box of its outermost ring, and not much more than the drawing's own size beyond that. */
-function reachOf(ring: string, size: { w: number; h: number }): Box {
+function reachOf(ring: string, size: { w: number; h: number }, more: number): Box {
   const n = ring.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [0, 0]
   const [xs, ys] = [n.filter((_, i) => i % 2 === 0), n.filter((_, i) => i % 2 === 1)]
   const least = (v: number[]) => v.reduce((a, b) => Math.min(a, b))
   const most = (v: number[]) => v.reduce((a, b) => Math.max(a, b))
-  return [Math.max(least(xs), -size.w), Math.max(least(ys), -size.h), Math.min(most(xs), 2 * size.w), Math.min(most(ys), 2 * size.h)]
+  const [l, t, r, b] = viewBox(size, more)
+  return [Math.max(least(xs), l), Math.max(least(ys), t), Math.min(most(xs), r), Math.min(most(ys), b)]
 }
 
 /** A box of the screen in the tint's own units, by its corners. */
@@ -68,6 +72,7 @@ function boxIn([a, b, c, d]: number[], at: Vec2, [l, t, r, u]: Box): Vec2[] {
     return [(d * p - c * q) / det, (a * q - b * p) / det]
   })
 }
+/** Room for the margin the drawing is panned by (src/plan/glide.ts). */
 const HATCH_MARGIN = GLIDE_MARGIN + 0.05
 
 /**
@@ -107,26 +112,34 @@ interface OverlayProps {
   within: (p: Vec2) => boolean
   /** Added to the names of the shapes it is cut to, where the page has the tint twice. */
   ids?: string
+  /** How far along the screen all of it is seen (planedit/paper.ts). */
+  along?: readonly [number, number]
 }
+
+const STILL = [0, 0] as const
 
 /**
  * The natural ground against the floor being drawn: tinted where the floor is above or below it, with the line where they meet.
  * Drawn again only when what it is handed changes: the plan round it is drawn on every pointer move (lag-06).
  */
-export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen, size, subtle, avoid, near, within, ids = '' }: OverlayProps) {
+export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen, size, subtle, avoid, near, within, ids = '', along = STILL }: OverlayProps) {
+  // On a canvas the tint stays as it is written while a pan moves it along under the window: it is written as far as that goes.
+  const onCanvas = useOnCanvas()
+  const more = onCanvas ? PAPER : 0
   // Grid units to screen, as one transform, so the paths stay the same while the view moves.
   const at = toScreen([o.x0, o.y0])
   const ex = toScreen([o.x0 + o.cell, o.y0])
   const ey = toScreen([o.x0, o.y0 + o.cell])
   const matrix: Matrix = [ex[0] - at[0], ex[1] - at[1], ey[0] - at[0], ey[1] - at[1], at[0], at[1]]
-  const label = meetsLabel(o.meets, toScreen, size, avoid, within)
+  // The label goes by the window, and is drawn there.
+  const label = meetsLabel(o.meets, p => add(toScreen(p), along), size, avoid, within)
   // Hatched as well as shaded, so this tint (the floor against the ground, over the whole block)
   // never reads as the cut and fill itself, which Design › Ground › Cut and fill shows solid.
   const unit = Math.hypot(ex[0] - at[0], ex[1] - at[1]) || 1
   // The two lean opposite ways, so above and below are told apart without their colours (greyscale, a print, forced colours).
   // Plain lines cut to shape, not an SVG pattern: Safari's engine, which the Mac app runs on, takes
   // about 125 ms to fill the tint with patterns every time anything at all in the plan changes.
-  const reach = near ? reachOf(near[near.length - 1], size) : viewBox(size)
+  const reach = near ? reachOf(near[near.length - 1], size, 1 + more) : viewBox(size, HATCH_MARGIN + more)
   const view = boxIn(matrix.slice(0, 4), at, [reach[0] - SLACK, reach[1] - SLACK, reach[2] + SLACK, reach[3] + SLACK])
   const hatches = [
     { side: 'above', where: o.above[0], ink: FLOOR_ABOVE, lines: o.above[0] && hatchLines(view, HATCH_GAP / unit, 45, HATCH_LINE / unit) },
@@ -153,10 +166,11 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
     { t: 'path', cls: 'ground-meets-halo', d: o.meetsPath, paint: { strokeOpacity: 1 } },
     { t: 'path', cls: 'ground-meets', d: o.meetsPath, paint: { strokeOpacity: 1 } },
   ]
-  const tint: Faded = { t: 'faded', bands: [], matrix, clip: `ground-clip${ids}`, marks, from: [o, subtle, ...matrix.slice(0, 4).map(n => n.toFixed(6))], reach, slack: SLACK }
-  return (
+  const tint: Faded = { t: 'faded', bands: [], edge: near?.at(-1) ?? '', matrix, clip: `ground-clip${ids}`, marks, from: [o, subtle, ...matrix.slice(0, 4).map(n => n.toFixed(6))], reach, slack: SLACK }
+  const words: Mark | null = label && { t: 'text', cls: 'ground-meets-label', x: label.x, y: label.y, transform: `rotate(${label.angle} ${label.x} ${label.y})`, anchor: 'middle', text: `Ground meets floor (RL ${o.rl.toFixed(2)})` }
+  const layer = (
     <PlanLayer
-      sheet="ground"
+      sheet="tint"
       marks={[
         {
           t: 'group',
@@ -171,13 +185,24 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
               ],
             },
             bands ? { ...tint, bands } : { t: 'group', marks: [whole(tint)] },
-            label && { t: 'text', felt: true, cls: 'ground-meets-label', x: label.x, y: label.y, transform: `rotate(${label.angle} ${label.x} ${label.y})`, anchor: 'middle', text: `Ground meets floor (RL ${o.rl.toFixed(2)})` },
+            !onCanvas && words,
           ],
         },
       ]}
     />
   )
+  // Where it is written changes with every pan, so on a canvas it would have the tint painted again: it stays in the drawing over it.
+  return onCanvas ? (
+    <>
+      {layer}
+      <PictureSvg marks={[{ t: 'group', cls: 'ground-overlay', marks: [words] }]} />
+    </>
+  ) : (
+    layer
+  )
 })
+
+const add = (p: Vec2, by: readonly [number, number]): Vec2 => [p[0] + by[0], p[1] + by[1]]
 
 /** How strongly each layer of the works tint is painted: clearly there from the first 20 mm, a shade more every half metre. */
 const worksOpacity = (k: number) => (k === 0 ? 0.22 : 0.12)
@@ -208,7 +233,7 @@ export function WorksTint({ overlay: o, toScreen, ids = '' }: { overlay: Works; 
   const tint = (list: string[], fill: string): Mark[] => list.flatMap((d, k): Mark[] => (d ? [{ t: 'path', d, paint: { fill, fillOpacity: worksOpacity(k), fillRule: 'evenodd' } }] : []))
   return (
     <PlanLayer
-      sheet="ground"
+      sheet="tint"
       marks={[
         {
           t: 'group',

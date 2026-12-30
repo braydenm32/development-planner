@@ -83,17 +83,19 @@ export type Box = [number, number, number, number]
 /**
  * Marks that fade out in bands round something: all of them in each band, that much fainter. As SVG
  * they are drawn once for every band and cut to it. On a canvas they are drawn once, whole, on a
- * canvas of their own, and what is in each band is laid on from there (paint.ts): cutting a large
- * tint five times over is most of what a sheet takes. That canvas is kept while what is on it stays
- * the same, so an edit that only moves the bands draws none of them again, nor does a pan.
+ * canvas of their own, laid on from there in one go and thinned band by band (paint.ts): drawing a
+ * large tint five times over is most of what a sheet takes. That canvas is kept while what is on it
+ * stays the same, so an edit that only moves the bands draws none of them again, nor does a pan.
  */
 export interface Faded {
   t: 'faded'
   /**
    * One outside another and nowhere over one another, each also a clip of a `defs` mark by its id.
-   * `laid`: how much of the marks drawn whole to lay there, where that isn't the weight (they lie over one another).
+   * `laid`: how much of the marks drawn whole to leave there, where that isn't the weight (they lie over one another).
    */
   bands: (Clip & { weight: number; laid?: number })[]
+  /** The outside of the last band, past which there is none of it. */
+  edge: string
   /** What all of it is drawn in: its units, and what it is cut to. */
   matrix: Matrix
   clip: string

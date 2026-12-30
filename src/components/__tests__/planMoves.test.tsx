@@ -158,9 +158,9 @@ describe('lining a drawing up', () => {
   it('moves its picture with the pointer, and neither the plan nor the site data until a click', async () => {
     const { page, svg, on, click } = await plan()
     act(() => on().onPointerMove(hover(300, 250)))
+    const before = picture(page)
     const was = on()
     const under = drawn(svg)
-    const before = picture(page)
     act(() => on().onPointerMove(hover(360, 280)))
     expect(on()).toBe(was)
     expect(drawn(svg)).toBe(under)

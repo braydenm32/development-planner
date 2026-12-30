@@ -14,7 +14,7 @@ export interface Changes {
   plan: number
   /** The same for the top sheet. */
   top: number
-  /** Times the canvas under the plan drawing was painted, where the plan has one (src/plancanvas). */
+  /** Times the canvases under the plan drawing were painted, where the plan has them (src/plancanvas). */
   ground: number
   /** The drawing moved as a picture (src/plan/glide.ts), which costs no redraw. */
   moved: number
@@ -152,15 +152,15 @@ export function watchPlan(): Watch {
 
   const steps: Step[] = []
   let before = spanTally('Plan drawn')
-  let paintedBefore = painted.ground
+  let paintedBefore = painted.times
   const take = (ms: number): Step => {
     for (const { o, svg } of observers) records.get(svg)!.push(...o.takeRecords())
     const p = taken(plan)
     const t = taken(top)
     const now = spanTally('Plan drawn')
-    const step = { plan: p.changed, moved: p.moved, top: t.changed, ground: painted.ground - paintedBefore, drawn: now.n - before.n, drawnMs: now.ms - before.ms, ms }
+    const step = { plan: p.changed, moved: p.moved, top: t.changed, ground: painted.times - paintedBefore, drawn: now.n - before.n, drawnMs: now.ms - before.ms, ms }
     before = now
-    paintedBefore = painted.ground
+    paintedBefore = painted.times
     return step
   }
   return {

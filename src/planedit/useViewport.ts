@@ -10,7 +10,9 @@ import type { Plan } from '../plan/model'
 import { houseBounds } from '../plan/ops'
 import { FOCUS_WAIT_MS, usePlanFocus } from '../plan/planFocus'
 import { isPlace, loadPlanView, usePlanZoom } from '../plan/viewMemory'
+import { useOnCanvas } from '../plancanvas/switch'
 import { onScreen } from './onScreen'
+import { paperFor, type Paper } from './paper'
 import type { View } from './types'
 import { useGlide } from './useGlide'
 import type { Hand } from './useHand'
@@ -20,6 +22,11 @@ import type { PlanState } from './usePlanState'
 import { useRevealing } from './useRevealing'
 
 export type PlanScreen = ReturnType<typeof useViewport>
+
+const STILL: readonly [number, number] = [0, 0]
+
+/** The screen for what is drawn on the ground, under the plan: its paper (paper.ts). */
+export const groundScreen = (screen: PlanScreen): PlanScreen => (!screen.paper.along[0] && !screen.paper.along[1] ? screen : { ...screen, ...screen.paper, v: screen.v })
 
 export function useViewport(now: PlanState, hand: Hand, scene: PlanScene) {
   const { fitTarget, fitToken, frame, insets, plan, touch, up, viewKey } = now
@@ -187,6 +194,11 @@ export function useViewport(now: PlanState, hand: Hand, scene: PlanScene) {
   useEffect(() => () => cancelAnimationFrame(zoomFrame.current), [])
 
   const { S, W, path, k, viewSig } = onScreen(v, rho, size)
+  // What the ground under the plan is written on (paper.ts): as the plan is, unless it is on canvases and was panned.
+  const onCanvas = useOnCanvas()
+  const lastPaper = useRef<Paper | null>(null)
+  // eslint-disable-next-line react-hooks/refs -- where the paper is only ever stands for the view being drawn now
+  const paper = (lastPaper.current = paperFor(onCanvas ? lastPaper.current : null, v, rho, size, plan.placement))
   /** Where a pointer is on the plan, in pixels from its top left. */
   const local = (e: ReactPointerEvent<SVGSVGElement>): Pt => {
     const rect = canvasRect()
@@ -219,5 +231,8 @@ export function useViewport(now: PlanState, hand: Hand, scene: PlanScene) {
     local,
     k,
     viewSig,
+    paper,
+    /** How far from where they are written things on this screen are seen: nowhere, but for the ground's (groundScreen). */
+    along: STILL,
   }
 }
