@@ -18,7 +18,7 @@ export function RoofWallsNote({ plan, roof, onFit }: { plan: Plan; roof: Roof; o
   return (
     <>
       <p className="notice small" role="note">
-        Its outline was changed by hand, so it no longer follows the walls under it.
+        Its outline was drawn or changed by hand, so it doesn’t follow the walls under it.
       </p>
       <div className="row">
         <button className="secondary" onClick={onFit}>

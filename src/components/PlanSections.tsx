@@ -721,7 +721,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         <RoofLineFields plan={plan} roof={r} />
         {r.type === 'dutch' && <GabletField roof={r} set={set} />}
         {r.type === 'gable' && <p className="muted small">{forTouch('Click')} the G and H markers on the plan to choose which ends are gables (G) and which are hipped (H).</p>}
-        {r.type === 'skillion' && <p className="muted small explain">Click a marker on the plan to choose the low side. The roof rises away from it.</p>}
+        {r.type === 'skillion' && <p className="muted small explain">{forTouch('Click')} a marker on the plan to choose the low side. The roof rises away from it.</p>}
         {g.error ? (
           <p className="notice small">{g.error}</p>
         ) : (
