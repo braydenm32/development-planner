@@ -57,6 +57,11 @@ export function setSpeedWhere(fn: () => string): void {
   whereNow = fn
 }
 
+/** How often each piece of work has been done since the readout went on, and for how long in all (ms): the short ones too. */
+const tally = new Map<string, { n: number; ms: number }>()
+
+export const spanTally = (label: string): { n: number; ms: number } => tally.get(label) ?? { n: 0, ms: 0 }
+
 /** Time a piece of work for the readout. */
 export function span<T>(label: string, work: () => T): T {
   if (!on) return work()
@@ -75,6 +80,8 @@ export const spanStart = (): number => (on ? now() : 0)
 export function spanDone(label: string, t: number): void {
   if (!on || !t) return
   const dur = now() - t
+  const all = tally.get(label)
+  tally.set(label, { n: (all?.n ?? 0) + 1, ms: (all?.ms ?? 0) + dur })
   if (dur < 1) return
   spans.push({ label, t, dur })
   if (spans.length > SPANS_MAX) spans.splice(0, spans.length - SPANS_MAX)
