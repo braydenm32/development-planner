@@ -259,16 +259,15 @@ export default function App() {
     () => (plan && site?.survey && site.terrain ? { plan, survey: site.survey, ground: earth?.result.grid ?? site.terrain.grid, features: siteFeatures } : null),
     [plan, site, earth, siteFeatures],
   )
-  const print = usePrintModel(printInput, printPrefs.settings, mode === 'print')
-  const changePrintPrefs = useCallback(
-    (patch: Partial<PrintPrefs>) => {
-      const next = { ...printPrefs, ...patch }
-      setPrintPrefs(next)
-      savePrintPrefs(next)
-      void projectActions.savePrefs({ print: next })
-    },
-    [printPrefs],
-  )
+  const printNow = usePrintModel(printInput, printPrefs.settings, mode === 'print')
+  // One value while the model, its error and whether it's being made stay the same (lag-03).
+  const print = useMemo(() => ({ model: printNow.model, error: printNow.error, busy: printNow.busy }), [printNow.model, printNow.error, printNow.busy])
+  const changePrintPrefs = (patch: Partial<PrintPrefs>) => {
+    const next = { ...printPrefs, ...patch }
+    setPrintPrefs(next)
+    savePrintPrefs(next)
+    void projectActions.savePrefs({ print: next })
+  }
   // Assembled or Apart in the print preview, remembered with the other print settings.
   const apart = !!printPrefs.apart
   const setApart = (on: boolean) => {
@@ -314,40 +313,55 @@ export default function App() {
     void projectActions.savePrefs({ view: viewToSave(v) })
   }, [])
 
-  // This and the frame's data below stay the same objects while what is in them does: this draws again at
-  // every step of a drag, and a new one would draw the whole frame, and the 3D view kept behind the plan, with it.
-  const folding = useMemo(
-    () => ({
-      collapsed: view.collapsed,
-      toggle: (id: string) =>
-        changeView({ ...view, collapsed: view.collapsed.includes(id) ? view.collapsed.filter(x => x !== id) : [...view.collapsed, id] }),
-    }),
-    [view, changeView],
-  )
+  const toggleFold = (id: string) =>
+    changeView({ ...view, collapsed: view.collapsed.includes(id) ? view.collapsed.filter(x => x !== id) : [...view.collapsed, id] })
   // The 3D view turns its camera to a new Top of view itself (src/components/SiteView.tsx).
   const changeUp = useCallback((up: 'house' | number) => changeView({ ...view, up }), [view, changeView])
 
-  const { model: printModel, error: printError, busy: printBusy } = print
-  const shellData = useMemo<ShellData>(
-    () => ({
-      project: project!,
-      layers,
-      onRoleChange: changeRole,
-      survey: site?.survey ?? null,
-      terrain: site?.terrain ?? null,
-      siteError: site?.error ?? null,
-      earth,
-      view,
-      changeView,
-      changeUp,
-      resetCamera: () => setCameraKey(k => k + 1),
-      printPrefs,
-      changePrintPrefs,
-      print: { model: printModel, error: printError, busy: printBusy },
-      openProject: openAnyFile,
-      replaceSurvey,
-    }),
-    [project, layers, changeRole, site, earth, view, changeView, changeUp, printPrefs, changePrintPrefs, printModel, printError, printBusy],
+  // What the frame and the folds are handed stays one value while what it holds stays the same:
+  // everything that reads it, and the kept 3D view's canvas, would otherwise be drawn again on
+  // every step of a drag (lag-03). So each thing they can do is one function for the life of the
+  // app, which does the latest of its kind.
+  const doing = { changeRole, changeView, changeUp, changePrintPrefs, openAnyFile, replaceSurvey, toggleFold }
+  const latest = useRef(doing)
+  useLayoutEffect(() => {
+    latest.current = doing
+  })
+  const [does] = useState(() => ({
+    onRoleChange: (layer: string, role: LayerRole) => latest.current.changeRole(layer, role),
+    changeView: (v: ViewSettings) => latest.current.changeView(v),
+    changeUp: (up: 'house' | number) => latest.current.changeUp(up),
+    resetCamera: () => setCameraKey(k => k + 1),
+    changePrintPrefs: (patch: Partial<PrintPrefs>) => latest.current.changePrintPrefs(patch),
+    openProject: (file: File) => latest.current.openAnyFile(file),
+    replaceSurvey: () => latest.current.replaceSurvey(),
+    toggle: (id: string) => latest.current.toggleFold(id),
+  }))
+  const folding = useMemo(() => ({ collapsed: view.collapsed, toggle: does.toggle }), [view.collapsed, does])
+  const shellSurvey = site?.survey ?? null
+  const shellTerrain = site?.terrain ?? null
+  const siteError = site?.error ?? null
+  const shellData = useMemo<ShellData | null>(
+    () =>
+      project && {
+        project,
+        layers,
+        onRoleChange: does.onRoleChange,
+        survey: shellSurvey,
+        terrain: shellTerrain,
+        siteError,
+        earth,
+        view,
+        changeView: does.changeView,
+        changeUp: does.changeUp,
+        resetCamera: does.resetCamera,
+        printPrefs,
+        changePrintPrefs: does.changePrintPrefs,
+        print,
+        openProject: does.openProject,
+        replaceSurvey: does.replaceSurvey,
+      },
+    [project, layers, shellSurvey, shellTerrain, siteError, earth, view, printPrefs, print, does],
   )
 
   /** Check the layers, after an import: Site › More › Survey layers (going to it there unfolds it). */
@@ -392,7 +406,7 @@ export default function App() {
   // change its layout; it has a way back to the project open now.
   if (page === 'projects') return alone(home())
   // A project with no site yet (never a project with one): its start screen, with the way out.
-  if (!project) return alone(<StartScreen into="current" onCancel={() => toProjects()} cancelLabel="All projects" />)
+  if (!project || !shellData) return alone(<StartScreen into="current" onCancel={() => toProjects()} cancelLabel="All projects" />)
 
   // The plan, the 3D site or the print preview, in the middle of the frame.
   const canvas = (
@@ -574,10 +588,7 @@ export default function App() {
       <SafetyLayer />
       <ColumnsSheet />
       <ProjectCopyKeeper projectId={openedId} />
-      <AppShell
-        canvas={canvas}
-        data={shellData}
-      />
+      <AppShell canvas={canvas} data={shellData} />
     </FoldingContext.Provider>
   )
 }

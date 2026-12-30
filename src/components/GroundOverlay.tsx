@@ -1,4 +1,4 @@
-import { Fragment, useMemo, type ReactNode } from 'react'
+import { Fragment, memo, useMemo, type ReactNode } from 'react'
 import { CUT_RGB, FILL_RGB, rgbCss } from '../lib/colors'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
@@ -46,8 +46,11 @@ interface OverlayProps {
   within: (p: Vec2) => boolean
 }
 
-/** The natural ground against the floor being drawn: tinted where the floor is above or below it, with the line where they meet. */
-export function GroundOverlay({ overlay: o, toScreen, size, subtle, avoid, near, within }: OverlayProps) {
+/**
+ * The natural ground against the floor being drawn: tinted where the floor is above or below it, with the line where they meet.
+ * Drawn again only when what it is handed changes: the plan round it is drawn on every pointer move (lag-06).
+ */
+export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen, size, subtle, avoid, near, within }: OverlayProps) {
   // Grid units to screen, as one transform, so the paths stay the same while the view moves.
   const at = toScreen([o.x0, o.y0])
   const ex = toScreen([o.x0 + o.cell, o.y0])
@@ -103,7 +106,7 @@ export function GroundOverlay({ overlay: o, toScreen, size, subtle, avoid, near,
       )}
     </g>
   )
-}
+})
 
 /** How strongly each layer of the works tint is painted: clearly there from the first 20 mm, a shade more every half metre. */
 const worksOpacity = (k: number) => (k === 0 ? 0.22 : 0.12)

@@ -285,7 +285,8 @@ button.secondary:hover {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  /* The drawing is bigger than its window: clipped, nothing can scroll it out of place. */
+  /* The drawing is made larger than this box so a pan can glide (src/plan/glide.ts): clip, where
+     the browser has it, so nothing (a focus, a scroll into view) can scroll the plan off its place. */
   overflow: clip;
   /* The plan's paper: what shows past the drawing while it's moved as a picture (src/plan/glide.ts). */
   background: #fbfbf9;
@@ -323,8 +324,13 @@ button.secondary:hover {
   cursor: grab;
 }
 
-.site-boundary {
+/* The block: its fill under any drawing or aerial photo laid on it, its outline over them (PlanEditor). */
+.site-fill {
   fill: #f1f5ec;
+}
+
+.site-boundary {
+  fill: none;
   stroke: #3c4a3a;
   stroke-width: 1.5;
 }

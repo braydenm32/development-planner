@@ -9,6 +9,10 @@
 // the area and the note are measured on their own, so at a phone's fitted zoom they give way to a
 // neighbour's name instead of printing through it (PH-16, HO-43).
 //
+// The sizes and marks of what is selected now (LABELS_OVER) are what is being read: they always
+// stay, and a standing label under one (a wall's length under a selected roof's) gives way until
+// the selection goes (overlap-12, draw-07).
+//
 // It works on what was drawn, by class, so the plan's own drawing code stays as it is.
 
 import { useLayoutEffect, useRef, type RefObject } from 'react'
@@ -21,10 +25,23 @@ export const LABEL_PRIORITY = [
   '.area-label',
   'text.stair-label',
   'text.dim',
+  // A stair's note, "6R to Living level": after the lengths, so a wall's length never loses to it.
+  'text.stair-dest',
   '.rw-flag, text.site-label',
   'text.ground-meets-label',
   'text.contour-label',
 ] as const
+
+/**
+ * Labels of the moment, on the plan only while something is selected: the lengths of a selected
+ * roof's or outdoor area's sides and a selected door's gaps to its wall's ends, a selected roof's
+ * end markers (G, H, low), and a piece of furniture's gaps to the walls. They never hide, and
+ * anything but a room's name hides under them.
+ */
+export const LABELS_OVER = ['text.live-dim', 'g.roof-marker', 'text.clearance-label'] as const
+
+/** The priority of a label of the moment: before every standing label. */
+export const OVER = -1
 
 export interface Box {
   x: number
@@ -39,6 +56,7 @@ const overlaps = (a: Box, b: Box, pad: number) => a.x < b.x + b.w + pad && b.x <
  * Which labels to hide: each in priority order is kept unless it overlaps one kept already.
  * `labels` are in priority order (lowest number first), each with its box. Returns the indexes hidden.
  * The rooms' own names (priority 0) always stay, even over one another: a room never loses its name.
+ * So do the labels of the moment (priority OVER), which come first.
  * Lines of one label (the same `own`) sit a hair apart by design and never hide each other.
  */
 export function crowded(labels: { priority: number; box: Box; own?: unknown }[], pad = 1): Set<number> {
@@ -87,6 +105,10 @@ export function useLabelDeclutter(svg: RefObject<SVGSVGElement | null>, far: boo
     const pass = () => {
       const nodes: Element[] = []
       const priorities: number[] = []
+      el.querySelectorAll(LABELS_OVER.join(',')).forEach(n => {
+        nodes.push(n)
+        priorities.push(OVER)
+      })
       LABEL_PRIORITY.forEach((sel, priority) => {
         el.querySelectorAll(sel).forEach(n => {
           nodes.push(n)
@@ -100,7 +122,8 @@ export function useLabelDeclutter(svg: RefObject<SVGSVGElement | null>, far: boo
       const labels = nodes.map((n, i) => {
         // Already hidden for the zoom (display: none) measures as nothing.
         const r = n.getBoundingClientRect()
-        return { priority: priorities[i], box: { x: r.left, y: r.top, w: r.width, h: r.height }, own: n.closest('.room-label') ?? undefined }
+        // A room's lines, and a stair's UP or DN and its note, are one label each.
+        return { priority: priorities[i], box: { x: r.left, y: r.top, w: r.width, h: r.height }, own: n.closest('.room-label, .stair-words') ?? undefined }
       })
       const hide = crowded(labels)
       nodes.forEach((n, i) => n.classList.toggle('crowded', hide.has(i)))

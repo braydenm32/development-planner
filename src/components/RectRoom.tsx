@@ -52,6 +52,8 @@ export function useRectRoom({ level, tool, S, snapAt, cursor, viewOnly, phone, p
   const key = `${active}|${level}`
   const [state, setState] = useState<{ key: string; from: Vec2 | null; pressed: boolean; typed: string }>({ key, from: null, pressed: false, typed: '' })
   const { from, pressed, typed } = state.key === key ? state : { from: null, pressed: false, typed: '' }
+  // Dropped for good: coming back to the tool starts afresh, never from a corner left behind (journey-02).
+  if (state.key !== key) setState({ key, from: null, pressed: false, typed: '' })
   const set = (patch: Partial<{ from: Vec2 | null; pressed: boolean; typed: string }>) => setState({ key, from, pressed, typed, ...patch })
 
   // Width is the side that runs across the screen, however the plan is turned.

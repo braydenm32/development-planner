@@ -1,6 +1,6 @@
 import { useSettledPlan } from '../plan/settled'
 import { spanDone, spanStart } from '../speed/readout'
-import { useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { pathLength, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { planTurn, upBearing } from '../lib/orientation'
@@ -136,12 +136,13 @@ import { useQuestionContext } from '../flow/questions'
 import { PlanHints } from '../guide/PlanHints'
 import { EmptyPlanCard } from '../phone/EmptyPlanCard'
 import { fitName, PHONE_LABELS_K, useLabelDeclutter } from './declutter'
+import { placeStairLabels, type LabelBox } from './stairLabels'
 import { navigate, useRouter } from '../nav/router'
 import { readsTheHouse, tabRoute } from '../nav/route'
 import { chooseStreetEdge, edgeNear, hoverStreetEdge, useStreetAsk, useStreetAskOpen } from '../start/streetQuestion'
 import { onNaturalGround, roomFloorNote } from '../plan/floorTypes'
 import { CostsPlanLayer } from '../costs/PlanHighlight'
-import { ChecksOverLayer, ChecksPlanLayer } from '../checks/ChecksPlanLayer'
+import { ChecksPlanLayer, ChecksPointedLayer } from '../checks/ChecksPlanLayer'
 import { DrawingFlags } from './DrawingFlags'
 import { sayIfPlacedTwice } from '../plan/twiceActions'
 import { useCommentsPlan } from '../comments/PlanComments'
@@ -230,6 +231,9 @@ type Drag =
    * was ended, and the press point goes down on the next move; `placedFirst`: it went down.
    */
   | { type: 'draw'; sx: number; sy: number; world: Vec2; slop: number; started: boolean; pending: boolean; placedFirst: boolean }
+
+/** How far off the step you start on a stair's UP or DN sits (m). */
+const STAIR_MARK_OFF = 0.22
 
 /** How near a side of the boundary the moved house snaps onto it (px). */
 const MOVE_SNAP_PX = 8
@@ -471,6 +475,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const draftKey = `${tool === 'wall' ? `wall:${wallMode}:${wallFace}` : tool}|${level}`
   const [draftState, setDraft] = useState<Draft>(emptyDraft(draftKey))
   const draft = draftState.key === draftKey ? draftState : emptyDraft(draftKey)
+  // Leaving the tool or the level drops what was being drawn for good: coming back to the tool
+  // starts afresh, never from a corner left behind (journey-02).
+  if (draftState.key !== draftKey) setDraft(draft)
   const { chain, areaPts, typed, stairStart } = draft
   const updateDraft = (fn: (d: Draft) => Partial<Draft>) =>
     setDraft(prev => {
@@ -562,6 +569,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const guides = useSketchGuides(plan, sketchShown)
   // Its own roofs, and any over a level whose ceiling lines up with this one's (one roof over both).
   const roofs = useMemo(() => roofsOverLevel(plan, level), [plan, level])
+  const roofShapes = useMemo(() => roofs.map(roof => ({ roof, g: roofGeometry(roof) })), [roofs])
   const stairs = useMemo(() => plan.stairs.filter(s => s.level === level), [plan.stairs, level])
   // Stairs that come up through this floor are drawn as the hole they climb into, over the rooms;
   // the level below's other stairs show faintly under them, for lining up.
@@ -1118,7 +1126,59 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   }
   // Switching tool or level drops the run, and leaving the plan ends it: ask then.
   useEffect(() => askAfterChain, [draftKey])
+  /** The walls of a run drawn by a face so far, so each corner can meet the next wall. */
+  const faceRun = useRef<FaceRun>({ ids: [] })
+  /**
+   * The run of walls being drawn, wall by wall: the plan before and after each, and the run's
+   * corners once it was in (`at`: how many of them stand now). Undo and Redo part way through a
+   * run take the run's corners with its walls, so the next wall starts from a corner that is
+   * still there (draw-04).
+   */
+  const runSteps = useRef<{ at: number; steps: { before: Plan; after: Plan; chain: Vec2[]; face: FaceRun }[] }>({ at: 0, steps: [] })
+  const forgetRun = () => {
+    runSteps.current = { at: 0, steps: [] }
+  }
+  useEffect(() => forgetRun, [draftKey])
+  /** A corner of the run went down, from the plan as it was `before`: with its wall, or (one already there) without. */
+  const noteRunStep = (before: Plan, corners: Vec2[]) => {
+    const r = runSteps.current
+    const after = usePlan.getState().plan!
+    if (after === before) {
+      // No wall was added: the corner goes with the wall before it.
+      if (r.at > 0) r.steps[r.at - 1].chain = corners
+      return
+    }
+    r.steps = [...r.steps.slice(0, r.at), { before, after, chain: corners, face: faceRun.current }]
+    r.at = r.steps.length
+  }
+  /** The plan changed under a run: when Undo or Redo took it to before or after one of the run's walls, the run's corners follow. */
+  const followRun = useEffectEvent((now: Plan) => {
+    const r = runSteps.current
+    if (!r.at && !r.steps.length) return
+    if (r.at > 0 && now === r.steps[0].before) {
+      // Every wall of the run is undone: the run is over, with nothing to ask about.
+      forgetRun()
+      chainStart.current = null
+      faceRun.current = { ids: [] }
+      updateDraft(() => ({ chain: [], typed: '' }))
+      return
+    }
+    const i = r.steps.findIndex(s => s.after === now)
+    if (i < 0 || i + 1 === r.at) return
+    r.at = i + 1
+    faceRun.current = r.steps[i].face
+    const corners = r.steps[i].chain
+    updateDraft(() => ({ chain: corners, typed: '' }))
+  })
+  useEffect(
+    () =>
+      usePlan.subscribe((s, prev) => {
+        if (s.plan && s.plan !== prev.plan) followRun(s.plan)
+      }),
+    [],
+  )
   const finishChain = () => {
+    forgetRun()
     updateDraft(() => ({ chain: [], typed: '' }))
     askAfterChain()
   }
@@ -1134,8 +1194,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     return typedLengthEnd(a, toward, Math.hypot(p[0] - a[0], p[1] - a[1]), cursor?.kind === 'free')
   }
 
-  /** The walls of a run drawn by a face so far, so each corner can meet the next wall. */
-  const faceRun = useRef<FaceRun>({ ids: [] })
   /** Which side a wall drawn by a face goes from the face points so far: the run's turn, else the marker. */
   const faceSide = (pts: Vec2[]): Side => {
     // The house frame's side that looks right on screen (the plan is drawn with its y axis flipped).
@@ -1149,6 +1207,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const placeWallPoint = (p: Vec2) => {
     if (chain.length === 0) {
       faceRun.current = { ids: [] }
+      forgetRun()
       setChain([p])
       return
     }
@@ -1185,7 +1244,11 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     // Walls that close round a space make a room: its floor type, or a retaining wall, is asked
     // about when the run ends (finishChain).
     if (closes) finishChain()
-    else updateDraft(() => ({ chain: [...chain, end], typed: '' }))
+    else {
+      const corners = [...chain, end]
+      noteRunStep(now, corners)
+      updateDraft(() => ({ chain: corners, typed: '' }))
+    }
   }
 
   /**
@@ -1197,17 +1260,21 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     // While the wall just drawn asks for its earth side by a click, that click answers it and starts nothing.
     if (waitingForSide()) return
     if (chain.length === 0) {
+      forgetRun()
       setChain([p])
       return
     }
     const a = chain[chain.length - 1]
     if (Math.hypot(p[0] - a[0], p[1] - a[1]) < 0.05) return
+    const before = usePlan.getState().plan!
     const w = newRetainingWall(plan, level, a, p, retainingThickness, survey.origin, terrain.grid)
     if (chain.length < 2 || !extendRun(w, survey.origin, terrain.grid)) placeRetainingWall(w)
     // An end that stopped just short of another wall's end was joined to it: the run carries on from the corner.
     const made = usePlan.getState().plan?.walls.find(x => x.id === w.id)
     const at = made && Math.hypot(made.b[0] - p[0], made.b[1] - p[1]) < 0.6 ? made.b : p
-    updateDraft(() => ({ chain: [...chain, at], typed: '' }))
+    const corners = [...chain, at]
+    noteRunStep(before, corners)
+    updateDraft(() => ({ chain: corners, typed: '' }))
     notify(null)
   }
 
@@ -2036,20 +2103,12 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const rect = canvasRect()
     const sx = e.clientX - rect.left
     const sy = e.clientY - rect.top
-    const world = W(sx, sy)
-    setPointer(world)
     const d = drag.current
-    // Alt (or the Key's Snapping switch, off) turns snapping off; Shift keeps a line square (src/pointer/snapping.ts).
-    const free = snapFree(e)
-    shift.current = e.shiftKey
-    if (askingStreet && frame && !viewOnly && !d) hoverStreetEdge(streetEdgeAt(sx, sy))
-    flow.move(world, sx, sy, { dragging: !!d || dragKind !== null || brush.active, pointerType: e.pointerType, buttons: e.buttons })
-    sections.move(world, free, e.shiftKey)
-    brush.move(world)
-    if (d?.type === 'brush') return
-    if (d?.type === 'draw') moveDrawDrag(d, sx, sy, free, e.shiftKey)
-
+    // A pan moves the plan as a picture (src/plan/glide.ts), and nothing drawn follows the pointer
+    // meanwhile (the point of the plan under it stays the same one): the plan isn't drawn again
+    // until the pan ends (lag-05).
     if (d?.type === 'pan') {
+      shift.current = e.shiftKey
       const f = fingerHold.current
       if (f && fingerPress({ onSelection: false, dist: Math.hypot(sx - f.sx, sy - f.sy), ms: 0, lifted: false }) === 'pan') {
         // The finger moved off: it's a pan, not a tap or a hold.
@@ -2064,6 +2123,17 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       glideTo(touch && e.pointerType === 'touch' ? clampToBounds(next, panBounds) : next)
       return
     }
+    const world = W(sx, sy)
+    setPointer(world)
+    // Alt (or the Key's Snapping switch, off) turns snapping off; Shift keeps a line square (src/pointer/snapping.ts).
+    const free = snapFree(e)
+    shift.current = e.shiftKey
+    if (askingStreet && frame && !viewOnly && !d) hoverStreetEdge(streetEdgeAt(sx, sy))
+    flow.move(world, sx, sy, { dragging: !!d || dragKind !== null || brush.active, pointerType: e.pointerType, buttons: e.buttons })
+    sections.move(world, free, e.shiftKey)
+    brush.move(world)
+    if (d?.type === 'brush') return
+    if (d?.type === 'draw') moveDrawDrag(d, sx, sy, free, e.shiftKey)
     if (viewOnly) return
     if (flow.active || sections.active) return
     if (site.active) {
@@ -2826,15 +2896,18 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   useLabelDeclutter(svgRef, !!touch?.phone && k < PHONE_LABELS_K, gesturing)
   const selWall = !group && selection?.type === 'wall' ? walls.find(w => w.id === selection.id) : undefined
   // A label in a space another label already names says so, in place of the same area twice.
-  const firstIn = new Map<Face, string>()
-  const roomShapes = plan.rooms
-    .filter(r => r.level === level)
-    .map(r => {
-      const face = faceAround(r.at, faces)
-      const sameAs = face ? firstIn.get(face) : undefined
-      if (face && sameAs === undefined) firstIn.set(face, r.name)
-      return { room: r, shape: roomShape(r, faces), sameAs }
-    })
+  // Worked out when the rooms or the walls change, not on every pointer move (lag-06).
+  const roomShapes = useMemo(() => {
+    const firstIn = new Map<Face, string>()
+    return plan.rooms
+      .filter(r => r.level === level)
+      .map(r => {
+        const face = faceAround(r.at, faces)
+        const sameAs = face ? firstIn.get(face) : undefined
+        if (face && sameAs === undefined) firstIn.set(face, r.name)
+        return { room: r, shape: roomShape(r, faces), sameAs }
+      })
+  }, [plan.rooms, level, faces])
 
   const dimLabel = (a: Vec2, b: Vec2, offset: number, text: string, key: string, cls = 'dim', minPx = 36) => {
     const d: Vec2 = [b[0] - a[0], b[1] - a[1]]
@@ -2858,10 +2931,26 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   /** A length written along a line, on a halo so it reads over anything. */
   const liveDim = (a: Vec2, b: Vec2, offset: number, key: string) => dimLabel(a, b, offset, mm(Math.hypot(b[0] - a[0], b[1] - a[1])), key, 'live-dim', 26)
 
-  /** Side lengths of a closed outline, written just outside it. */
-  const outlineDims = (pts: Vec2[], key: string) => {
-    const out = (signedArea(pts) >= 0 ? -1 : 1) * (11 / k)
-    return pts.map((p, i) => liveDim(p, pts[(i + 1) % pts.length], out, `${key}-${i}`))
+  /**
+   * Side lengths of a closed outline, written just outside it; further out where one of `clear`
+   * (a selected roof's end markers, `r` px round) sits there, so the length is never under it (overlap-12).
+   */
+  const outlineDims = (pts: Vec2[], key: string, clear: { at: Vec2; r: number }[] = []) => {
+    const side = signedArea(pts) >= 0 ? -1 : 1
+    return pts.map((p, i) => {
+      const q = pts[(i + 1) % pts.length]
+      const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
+      const along: Vec2 = [(q[0] - p[0]) / len, (q[1] - p[1]) / len]
+      const outward: Vec2 = [-along[1] * side, along[0] * side]
+      let out = 11 / k
+      for (const c of clear) {
+        const d: Vec2 = [c.at[0] - (p[0] + q[0]) / 2, c.at[1] - (p[1] + q[1]) / 2]
+        const off = d[0] * outward[0] + d[1] * outward[1]
+        // The length is some 40 px long and 12 high: a marker within its reach sends it past the marker.
+        if (Math.abs(d[0] * along[0] + d[1] * along[1]) * k < c.r + 24 && Math.abs(off) * k < c.r + 26) out = Math.max(out, off + (c.r + 9) / k)
+      }
+      return liveDim(p, q, side * out, `${key}-${i}`)
+    })
   }
 
   /** A dark label beside the pointer, one line per entry. */
@@ -3131,31 +3220,50 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const h = Math.min(0.3, st.width * 0.3)
     const a1: Vec2 = [end[0] - ux * h - uy * h * 0.6, end[1] - uy * h + ux * h * 0.6]
     const a2: Vec2 = [end[0] - ux * h + uy * h * 0.6, end[1] - uy * h - ux * h * 0.6]
-    // The label sits just off where you step on: the bottom step going up, the top going down.
+    // The stair being placed reads UP just off its bottom step; one on the plan has its words
+    // drawn over the walls (stairWords, below).
     const start = walk[0]
     const sx = walk[1][0] - start[0]
     const sy = walk[1][1] - start[1]
     const sl = Math.hypot(sx, sy) || 1
-    const [lx, ly] = S([start[0] - (sx / sl) * 0.22, start[1] - (sy / sl) * 0.22])
-    // UP or DN whenever the stair is wide enough on screen to read it, and with room, how many
-    // risers and the level it takes you to.
-    const labelled = !ghost && st.width * k > 14
-    const detailed = labelled && !isPreview && st.width * k > 34
-    const nowhere = !ghost && !arriving && !isPreview && stairMeetsNoFloor(plan, st)
-    const [fx, fy] = S(L.walk[L.walk.length - 1])
+    const [lx, ly] = S([start[0] - (sx / sl) * STAIR_MARK_OFF, start[1] - (sy / sl) * STAIR_MARK_OFF])
     return (
       <g key={`${st.id}${ghost ? '-ghost' : ''}${arriving ? '-arriving' : ''}`} className={cls}>
         <path className="stair-body" d={path(L.outline)} />
         {!ghost && <path className="stair-treads" d={L.treadLines.map(l => path(l, false)).join('')} />}
         {!ghost && <path className="stair-walk" d={path(walk, false) + path([a1, end, a2], false)} />}
-        {labelled && (
+        {isPreview && st.width * k > 14 && (
           <text className="stair-label" x={lx} y={ly} textAnchor="middle" dominantBaseline="middle">
+            UP
+          </text>
+        )}
+      </g>
+    )
+  }
+
+  /**
+   * A stair's words: UP or DN whenever the stair is wide enough on screen to read it and, with
+   * room, how many risers and the level it takes you to; and a flag on one that meets no floor.
+   * They are drawn over the walls, so no wall cuts through them, and sit clear of the walls where
+   * there is room (stairMarks, below; overlap-13).
+   */
+  const stairWords = (st: Stair, arriving = false) => {
+    const key = `${st.id}${arriving ? '-arriving' : ''}`
+    const m = stairMarks.get(key)
+    const nowhere = !arriving && stairMeetsNoFloor(plan, st)
+    if (!m && !nowhere) return null
+    const walk = stairLayout(st).walk
+    const [fx, fy] = S(walk[walk.length - 1])
+    return (
+      <g key={key} className="stair-words">
+        {m && (
+          <text className="stair-label" x={m.mark[0]} y={m.mark[1]} textAnchor="middle" dominantBaseline="middle">
             {arriving ? 'DN' : 'UP'}
           </text>
         )}
-        {detailed && (
-          <text className="stair-dest" x={lx} y={ly + 13} textAnchor="middle" dominantBaseline="middle">
-            {stairPlanTag(plan, st, arriving)}
+        {m?.note && (
+          <text className="stair-dest" x={m.note[0]} y={m.note[1]} textAnchor="middle" dominantBaseline="middle">
+            {m.tag}
           </text>
         )}
         {nowhere && (
@@ -3191,12 +3299,16 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   // The tint keeps to the house and what's being drawn, fading out NEAR_HOUSE metres past them.
   // What's being drawn is its clicked corners, not the line to the pointer: the tint is part of the
   // plan's own drawing, and nothing in that changes while the pointer only moves (or rests).
-  const drafts: Vec2[][] = tool === 'wall' ? [chain] : tool === 'area' || tool === 'roof' ? [areaPts] : []
-  const nearHouse = ground
-    ? nearShapes(plan, level, id => (id === level ? buildingOutline(faces).outlines : buildingOutline(planarFaces(plan.walls.filter(w => w.level === id))).outlines), drafts)
-    : null
+  // (Worked out, and written out to compare, when one of those changes: not on every pointer move, lag-06.)
+  const tinted = !!ground
+  const nearHouse = useMemo(() => {
+    if (!tinted) return null
+    const drafts: Vec2[][] = tool === 'wall' ? [chain] : tool === 'area' || tool === 'roof' ? [areaPts] : []
+    return nearShapes(plan, level, id => (id === level ? buildingOutline(faces).outlines : buildingOutline(planarFaces(plan.walls.filter(w => w.level === id))).outlines), drafts)
+  }, [tinted, plan, level, faces, tool, chain, areaPts])
+  const nearJson = useMemo(() => (nearHouse ? JSON.stringify(nearHouse) : ''), [nearHouse])
   // Each step of the fade, as rings in the plan frame: worked out again only when what the tint keeps near changes.
-  const nearKey = useRestedWhile(nearHouse ? JSON.stringify(nearHouse) : '', gesturing)
+  const nearKey = useRestedWhile(nearJson, gesturing)
   const nearFade = useMemo(
     () => (nearKey ? nearRings(JSON.parse(nearKey) as NearShapes, NEAR_FADE.map(f => f.to * NEAR_HOUSE)) : null),
     [nearKey],
@@ -3215,6 +3327,53 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [nearFade, viewSig],
   )
+
+  // What the ground tint is handed, the same from one drawing to the next while the view, the
+  // house and the block stay as they are, so the tint and its label aren't worked out again as
+  // the pointer moves (lag-06). S reads only the view.
+  const placement = plan.placement
+  const origin = survey.origin
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const tintToScreen = useCallback((p: Vec2) => S(fromSite(p, placement, origin)), [viewSig, placement, origin])
+  const tintWithin = useCallback((p: Vec2) => !nearHouse || isNear(fromSite(p, placement, origin), nearHouse, NEAR_HOUSE * 0.8), [nearHouse, placement, origin])
+  const tintAvoid = useCallback(
+    (p: Vec2) => {
+      const q = fromSite(p, placement, origin)
+      return [...faces.filter(f => f.area > 0), ...plan.areas].some(f => pointInPolygon(q[0], q[1], f.pts))
+    },
+    [faces, plan.areas, placement, origin],
+  )
+
+  // Where each stair's UP or DN and its note sit: just off the step you start on, and clear of
+  // this level's walls where that would put them on one (src/components/stairLabels.ts). Worked
+  // out again only when the stairs, the walls or the view change, never as the pointer moves.
+  const stairMarks = useMemo(() => {
+    const out = new Map<string, { mark: Vec2; note: Vec2 | null; tag: string | null }>()
+    // A label lies on a wall when any point of it does (looked at every few pixels).
+    const blocked = (b: LabelBox) => {
+      const nx = Math.max(1, Math.ceil(b.w / 6))
+      for (let i = 0; i <= nx; i++)
+        for (let j = 0; j <= 2; j++) {
+          const p = W(b.x - b.w / 2 + (b.w * i) / nx, b.y - b.h / 2 + (b.h * j) / 2)
+          if (wallOutlines.some(poly => pointInPolygon(p[0], p[1], poly))) return true
+        }
+      return false
+    }
+    const place = (st: Stair, arriving: boolean) => {
+      if (st.width * k <= 14) return
+      const L = stairLayout(st)
+      const walk = arriving ? [...L.walk].reverse() : L.walk
+      const a = S(walk[0])
+      const b = S(walk[1])
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+      const tag = st.width * k > 34 ? stairPlanTag(plan, st, arriving) : null
+      out.set(`${st.id}${arriving ? '-arriving' : ''}`, { ...placeStairLabels(a, [(a[0] - b[0]) / l, (a[1] - b[1]) / l], STAIR_MARK_OFF * k, tag, blocked), tag })
+    }
+    for (const st of arrivingStairs) place(st, true)
+    for (const st of stairs) place(st, false)
+    return out
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stairs, arrivingStairs, wallOutlines, plan, viewSig])
 
   // How far the floor is above the ground at the corners being drawn or dragged: walls, and slabs and
   // decks being reshaped, from their own top. A new area's top comes from the ground once it's closed.
@@ -3294,8 +3453,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             <line x1="0" y1="0" x2="0" y2="5" stroke="#8a7a62" strokeWidth="1.6" />
           </pattern>
         </defs>
+        {/* Site: the block's fill goes under a drawing or the aerial photo laid on it, so they show inside the block, where they are traced (site-05) */}
+        <path className="site-fill" d={path(underlay.boundary)} />
         {site.backdrop}
-        {/* Site */}
         <path className="site-boundary" d={path(underlay.boundary)} />
         {/* The street side, once it's set: "Street" outside the side that faces it. */}
         {!askingStreet && streetEdge !== undefined && <StreetMark pts={underlay.boundary.map(S)} edge={streetEdge} />}
@@ -3411,18 +3571,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
 
         {works && <WorksTint overlay={works} toScreen={p => S(fromSite(p, plan.placement, survey.origin))} />}
         {ground && !works && (
-          <GroundOverlay
-            near={nearPaths}
-            within={p => !nearHouse || isNear(fromSite(p, plan.placement, survey.origin), nearHouse, NEAR_HOUSE * 0.8)}
-            overlay={ground}
-            toScreen={p => S(fromSite(p, plan.placement, survey.origin))}
-            size={size}
-            subtle={!isLowest}
-            avoid={p => {
-              const q = fromSite(p, plan.placement, survey.origin)
-              return [...faces.filter(f => f.area > 0), ...plan.areas].some(f => pointInPolygon(q[0], q[1], f.pts))
-            }}
-          />
+          <GroundOverlay near={nearPaths} within={tintWithin} overlay={ground} toScreen={tintToScreen} size={size} subtle={!isLowest} avoid={tintAvoid} />
         )}
 
         {habits.under}
@@ -3457,6 +3606,18 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             const w = walls.find(x => x.id === o.wall)
             return w ? <g key={`gaps-${o.id}`}>{openingGapDims(walls, w, o, liveDim, 'sel')}</g> : null
           })}
+
+        {/* Roofs: under the plan's words, so a room's name or a wall's length breaks a roof line instead of being struck through by it (draw-06) */}
+        {roofShapes.map(({ roof: r, g }) => (
+          <g key={r.id} className={`roof${isSel('roof', r.id) ? ' selected' : ''}${g.error ? ' broken' : ''}`}>
+            <path className="roof-outline" d={path(g.outline)} />
+            <path className="roof-lines" d={g.lines.map(l => path(l, false)).join('')} />
+          </g>
+        ))}
+
+        {/* Stairs' UP and DN, their notes and flags: over the walls, so no wall cuts through them */}
+        {arrivingStairs.map(st => stairWords(st, true))}
+        {stairs.map(st => stairWords(st))}
 
         {/* Wall lengths */}
         {walls.map(w => {
@@ -3503,17 +3664,12 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             <g key={`${a.id}-dims`}>{outlineDims(a.pts, `${a.id}-dim`)}</g>
           ))}
 
-        {/* Roofs */}
-        {roofs.map(r => {
-          const g = roofGeometry(r)
-          const sel = isSel('roof', r.id)
-          return (
-            <g key={r.id} className={`roof${sel ? ' selected' : ''}${g.error ? ' broken' : ''}`}>
-              <path className="roof-outline" d={path(g.outline)} />
-              <path className="roof-lines" d={g.lines.map(l => path(l, false)).join('')} />
-              {sel && g.outline.length > 2 && outlineDims(g.outline, `${r.id}-dim`)}
-            </g>
-          )
+        {/* The selected roof's side lengths, past its end markers where those show (below) */}
+        {roofShapes.map(({ roof: r, g }) => {
+          if (!isSel('roof', r.id) || g.outline.length <= 2) return null
+          const marked = !viewOnly && tool === 'select' && !group && hasRoofMarkers(r)
+          const markers = marked ? roofMarkers(r).flatMap((at, i) => (roofSide(r, i) === 'eaves' ? [{ at, r: hasLowSide(r) && r.lowEdge === i ? 13 : 9 }] : [])) : []
+          return <g key={`${r.id}-dims`}>{outlineDims(g.outline, `${r.id}-dim`, markers)}</g>
         })}
         {roofs
           .filter(r => !viewOnly && tool === 'select' && !group && selection?.type === 'roof' && selection.id === r.id)
@@ -3618,9 +3774,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         this layer and not the whole plan under it. It takes no clicks: they go to the plan.
       */}
       <svg className={`plan-over tool-${tool}`} aria-hidden="true" focusable="false">
-        {/* What a row of Costs or Checks under the pointer measures */}
+        {/* What a row of Costs or Checks under the pointer measures, the check's own pin lit (lag-11) */}
         <CostsPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
-        <ChecksOverLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
+        <ChecksPointedLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
         {/* While walls are drawn or dragged: each side's setback, and the walls that cross one (U4) */}
         {guideOn && <SetbackGuide plan={plan} level={level} survey={survey} drawing={guideDrawing} S={S} />}
         {ghost && cursor && tag(cursor.p, [`${furnitureName(ghost.item)}  ${mm(ghost.item.width)} × ${mm(ghost.item.depth)}`])}
