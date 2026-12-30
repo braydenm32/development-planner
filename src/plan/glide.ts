@@ -66,8 +66,8 @@ export function glideSpent(t: GlideTransform, size: Size): boolean {
   return t.tx - t.s * mx > 0 || t.ty - t.s * my > 0 || t.tx + t.s * (size.w + mx) < size.w || t.ty + t.s * (size.h + my) < size.h
 }
 
-/** The plan's drawing and the layer over it, and what's pinned on the plan beside them. */
-const DRAWN = ':scope > .plan-svg, :scope > .plan-over'
+/** The plan's drawing, the canvas sheets and the layer over it (src/plancanvas), and what's pinned on the plan beside them. */
+const DRAWN = ':scope > .plan-svg, :scope > .plan-canvas, :scope > .plan-over'
 const PINNED = ':scope > .plan-ground-pin, :scope > .cm-pin'
 
 const MARGIN_STYLES = ['position', 'left', 'top', 'width', 'height', 'transform', 'transformOrigin', 'willChange'] as const
@@ -78,6 +78,12 @@ const MARGIN_STYLES = ['position', 'left', 'top', 'width', 'height', 'transform'
  * the plan on the page measures this.
  */
 export const canvasOf = (svg: Element): Element => ((svg as HTMLElement).dataset?.glide && svg.parentElement) || svg
+
+/** The margin a drawing has at the moment (px), as warmGlide gave it: its zero is this far in from its corner. */
+export function glideMargin(el: HTMLElement | SVGElement): { x: number; y: number } {
+  const [w, h] = el.dataset.glide?.split('x').map(Number) ?? [0, 0]
+  return { x: Math.round(GLIDE_MARGIN * w), y: Math.round(GLIDE_MARGIN * h) }
+}
 
 /**
  * Give the drawing its margin ahead of a move, where it is: a quarter bigger all round, so a pan
@@ -94,7 +100,8 @@ export function warmGlide(stage: HTMLElement): void {
   for (const el of stage.querySelectorAll<SVGSVGElement>(DRAWN)) {
     if (el.dataset.glide === key) continue
     el.dataset.glide = key
-    el.setAttribute('viewBox', `${-mx} ${-my} ${w + 2 * mx} ${h + 2 * my}`)
+    // (A canvas works its margin out as it paints.)
+    if (el.tagName !== 'CANVAS') el.setAttribute('viewBox', `${-mx} ${-my} ${w + 2 * mx} ${h + 2 * my}`)
     el.style.position = 'absolute'
     el.style.left = `${-mx}px`
     el.style.top = `${-my}px`

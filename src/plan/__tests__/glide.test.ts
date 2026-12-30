@@ -4,7 +4,7 @@
 
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { canvasOf, coolGlide, GLIDE_MARGIN, GLIDE_MAX_SCALE, glideSpent, glideTransform, placeGlide, warmGlide, type GlideView } from '../glide'
+import { canvasOf, coolGlide, GLIDE_MARGIN, GLIDE_MAX_SCALE, glideMargin, glideSpent, glideTransform, placeGlide, warmGlide, type GlideView } from '../glide'
 
 const size = { w: 1200, h: 800 }
 /** A point on the canvas, as the plan editor draws it. */
@@ -48,6 +48,12 @@ describe('gliding the plan', () => {
     expect(about(GLIDE_MAX_SCALE + 0.01)).toBe(true)
     expect(about(0.7)).toBe(false)
     expect(about(0.6)).toBe(true)
+  })
+
+  it('tells a canvas sheet how far in its zero is', () => {
+    const sheet = (glide?: string) => ({ dataset: { glide } }) as unknown as HTMLElement
+    expect(glideMargin(sheet())).toEqual({ x: 0, y: 0 })
+    expect(glideMargin(sheet('1200x801'))).toEqual({ x: 300, y: 200 })
   })
 
   it('gives the drawing its margin at rest, keeps it through moves, and takes it off when asked', () => {
