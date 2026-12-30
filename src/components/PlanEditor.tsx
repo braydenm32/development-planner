@@ -86,7 +86,7 @@ import { bodySide, faceRunStep, faceWord, flipWallSide, FLIP_KEY, startSide, use
 import { useRectRoom } from './RectRoom'
 import { ghostOpacity, groundedLevels, levelRows, stepLevel, useGhosts } from '../plan/levelMenu'
 import { FOCUS_WAIT_MS, usePlanFocus } from '../plan/planFocus'
-import { RetainingMarks } from './RetainingMarks'
+import { RetainingHover, RetainingMarks } from './RetainingMarks'
 import { clockwiseOf, floorToFirstWalls } from './placeActions'
 import { sayKept } from './houseMove'
 import { moveHouse, type HouseMove } from '../plan/moveHouse'
@@ -3581,7 +3581,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
           toScreen={S}
           k={k}
           tags={onRetainingTab}
-          hover={wallHover}
           changed={wallChanged}
         />
 
@@ -3617,6 +3616,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         this layer and not the whole plan under it. It takes no clicks: they go to the plan.
       */}
       <svg className={`plan-over tool-${tool}`} aria-hidden="true" focusable="false">
+        <RetainingHover walls={walls} id={wallHover} toScreen={S} />
         {/* While walls are drawn or dragged: each side's setback, and the walls that cross one (U4) */}
         {guideOn && <SetbackGuide plan={plan} level={level} survey={survey} drawing={guideDrawing} S={S} />}
         {ghost && cursor && tag(cursor.p, [`${furnitureName(ghost.item)}  ${mm(ghost.item.width)} × ${mm(ghost.item.depth)}`])}

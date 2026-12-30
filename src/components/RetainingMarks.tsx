@@ -18,8 +18,6 @@ interface Props {
   k: number
   /** Tag every wall with the ground it holds ("H 1.3"): on Design › Ground › Retaining walls. */
   tags?: boolean
-  /** The wall whose row in a list is under the pointer: lit up. */
-  hover?: string | null
   /** Ground a wall's height changes, lit while its height box has focus (survey local frame). */
   changed?: { cells: Vec2[]; cell: number } | null
 }
@@ -35,10 +33,9 @@ function readable(a: Vec2, b: Vec2): number {
 /**
  * On the plan: "Holds back up to …" beside the selected or new retaining wall, on the side it holds,
  * with a marker at its tallest point; and a quiet amber flag on every wall that needs an engineer (needsEngineer).
- * On Design › Ground › Retaining walls every wall carries its height ("H 1.3"), and the one pointed at
- * in the list is lit up.
+ * On Design › Ground › Retaining walls every wall carries its height ("H 1.3").
  */
-export function RetainingMarks({ plan, walls, origin, ground, show, toScreen: S, k, tags = false, hover = null, changed = null }: Props) {
+export function RetainingMarks({ plan, walls, origin, ground, show, toScreen: S, k, tags = false, changed = null }: Props) {
   const profiles = useMemo(
     () => walls.filter(w => isRetaining(w) && wallLength(w) > 0.05).map(w => retainingProfile(w, plan, origin, ground)),
     [walls, plan, origin, ground],
@@ -98,11 +95,6 @@ export function RetainingMarks({ plan, walls, origin, ground, show, toScreen: S,
             )
           }
         }
-        if (w.id === hover) {
-          const [ax, ay] = S(w.a)
-          const [bx, by] = S(w.b)
-          out.unshift(<path key="hover" className="rw-hover" d={`M${ax.toFixed(1)} ${ay.toFixed(1)}L${bx.toFixed(1)} ${by.toFixed(1)}`} />)
-        }
         if (tags && !labelled) {
           // Short, to sit on every wall at once: the ground held, to 10 mm as its panel, the list and the strip give it.
           const t = `H ${p.maxHeight.toFixed(2)}`
@@ -132,6 +124,18 @@ export function RetainingMarks({ plan, walls, origin, ground, show, toScreen: S,
         }
         return <g key={w.id}>{out}</g>
       })}
+    </g>
+  )
+}
+
+/** The wall whose row in the list is under the pointer, lit up. Drawn over the plan, so moving down the list never redraws the plan. */
+export function RetainingHover({ walls, id, toScreen: S }: { walls: Wall[]; id: string | null; toScreen: (p: Vec2) => Vec2 }) {
+  const w = id ? walls.find(x => x.id === id && isRetaining(x)) : undefined
+  if (!w) return null
+  const at = (p: Vec2) => S(p).map(v => v.toFixed(1)).join(' ')
+  return (
+    <g className="rw-marks">
+      <path className="rw-hover" d={`M${at(w.a)}L${at(w.b)}`} />
     </g>
   )
 }
