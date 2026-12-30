@@ -653,7 +653,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       ? `${c.plan.plan}: ${Number((c.rate * 100).toFixed(2))}% of ${basis}${c.plan.except ? `, ${c.plan.except}` : ''}`
       : fees.council
         ? `No figure for ${fees.council.name} here yet: ask the council and add it`
-        : 'Switch on your council in Review › Checks, or ask the council and add it',
+        : 'Pick your council in Review › Checks, or ask the council and add it',
     'review/checks',
   )
 
