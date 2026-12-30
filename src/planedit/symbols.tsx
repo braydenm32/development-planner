@@ -7,6 +7,8 @@ import { garageDoorSymbol } from '../plan/garageDoor'
 import { pointOnWall, wallDir, type Furniture, type Opening, type Stair, type Wall } from '../plan/model'
 import { styleSymbol } from '../plan/openingStyles'
 import { stairLayout } from '../plan/stairs'
+import type { Mark } from '../plancanvas/picture'
+import { PictureSvg } from '../plancanvas/PictureSvg'
 import type { PlanScene } from './usePlanScene'
 import type { PlanState } from './usePlanState'
 import type { PlanScreen } from './useViewport'
@@ -166,10 +168,10 @@ export function planSymbols(now: PlanState, scene: PlanScene, screen: PlanScreen
   }
 
   // A side of the block, lit while the street question is up: the one picked, or the one under the pointer.
-  const streetLine = (i: number, picked: boolean) => {
+  const streetLine = (i: number, picked: boolean): Mark => {
     const a = S(underlay.boundary[i])
     const b = S(underlay.boundary[(i + 1) % underlay.boundary.length])
-    return <line className={`street-edge${picked ? ' picked' : ''}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />
+    return { t: 'line', cls: `street-edge${picked ? ' picked' : ''}`, x1: a[0], y1: a[1], x2: b[0], y2: b[1] }
   }
   /** How far a piece (the one being placed, or the selected one) is from the walls around it. */
   const gapMarks = (of: Furniture | undefined) =>
@@ -185,7 +187,7 @@ export function planSymbols(now: PlanState, scene: PlanScene, screen: PlanScreen
    * arrives at (`arriving`) it's the hole it comes up into, reading DN from its top; `ghost` is
    * the level below's stair, faint, for lining up.
    */
-  const stairSymbol = (st: Stair, ghost = false, isPreview = false, arriving = false) => {
+  const stairMark = (st: Stair, ghost = false, isPreview = false, arriving = false): Mark => {
     const L = stairLayout(st)
     const sel = !arriving && isSel('stair', st.id)
     const cls = `stair${sel ? ' selected' : ''}${ghost ? ' ghost' : ''}${isPreview ? ' preview' : ''}${arriving ? ' arriving' : ''}`
@@ -205,18 +207,20 @@ export function planSymbols(now: PlanState, scene: PlanScene, screen: PlanScreen
     const sy = walk[1][1] - start[1]
     const sl = Math.hypot(sx, sy) || 1
     const [lx, ly] = S([start[0] - (sx / sl) * STAIR_MARK_OFF, start[1] - (sy / sl) * STAIR_MARK_OFF])
-    return (
-      <g key={`${st.id}${ghost ? '-ghost' : ''}${arriving ? '-arriving' : ''}`} className={cls}>
-        <path className="stair-body" d={path(L.outline)} />
-        {!ghost && <path className="stair-treads" d={L.treadLines.map(l => path(l, false)).join('')} />}
-        {!ghost && <path className="stair-walk" d={path(walk, false) + path([a1, end, a2], false)} />}
-        {isPreview && st.width * k > 14 && (
-          <text className="stair-label" x={lx} y={ly} textAnchor="middle" dominantBaseline="middle">
-            UP
-          </text>
-        )}
-      </g>
-    )
+    return {
+      t: 'group',
+      key: `${st.id}${ghost ? '-ghost' : ''}${arriving ? '-arriving' : ''}`,
+      cls,
+      marks: [
+        // A hole in the floor covers what is under it from the pointer too.
+        { t: 'path', felt: arriving, cls: 'stair-body', d: path(L.outline) },
+        !ghost && { t: 'path', cls: 'stair-treads', d: L.treadLines.map(l => path(l, false)).join('') },
+        !ghost && { t: 'path', cls: 'stair-walk', d: path(walk, false) + path([a1, end, a2], false) },
+        isPreview && st.width * k > 14 && { t: 'text', cls: 'stair-label', x: lx, y: ly, anchor: 'middle', baseline: 'middle', text: 'UP' },
+      ],
+    }
   }
-  return { dimLabel, liveDim, outlineDims, tag, openingSymbol, furnitureShape, streetLine, gapMarks, stairSymbol }
+  /** Drawn where it is asked for, on the plan or on the top sheet (`isPreview`: the one being placed). */
+  const stairSymbol = (st: Stair, isPreview = false) => <PictureSvg key={st.id} marks={[stairMark(st, false, isPreview)]} />
+  return { dimLabel, liveDim, outlineDims, tag, openingSymbol, furnitureShape, streetLine, gapMarks, stairMark, stairSymbol }
 }

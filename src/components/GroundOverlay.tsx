@@ -8,6 +8,8 @@ import { GLIDE_MARGIN } from '../plan/glide'
 import { planarFaces, roomShape } from '../plan/geometry'
 import { floorVsGround, formatOffset, groundRange, groundUnder, NEAR_FADE, type GroundOverlay as Overlay, type WorksOverlay as Works } from '../plan/groundOverlay'
 import { floorRL, type Plan, type Room } from '../plan/model'
+import type { Clip, Hatch, Mark } from '../plancanvas/picture'
+import { PlanLayer } from '../plancanvas/PlanLayer'
 
 const FILL = rgbCss(FILL_RGB)
 const CUT = rgbCss(CUT_RGB)
@@ -109,47 +111,48 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
   // painted a little fainter (NEAR_FADE): plain clipped shapes, which are cheap to draw again.
   // (A blurred mask did this once, and had the whole plan blurred again on every pointer move.)
   const steps = near ? NEAR_FADE.map((f, i) => ({ weight: f.weight, band: (i ? near[i - 1] : '') + near[i] })) : [{ weight: 1, band: null }]
+  /** One step of the fade: the tint and its hatch, each fainter by the step's weight. */
+  const tinted = (weight: number): Mark[] => [
+    ...o.above.flatMap((d, k): Mark[] => (d ? [{ t: 'path', d, paint: { fill: FLOOR_ABOVE, fillOpacity: layerOpacity(k, subtle) * weight, fillRule: 'evenodd' } }] : [])),
+    ...o.below.flatMap((d, k): Mark[] => (d ? [{ t: 'path', d, paint: { fill: FLOOR_BELOW, fillOpacity: layerOpacity(k, subtle) * weight, fillRule: 'evenodd' } }] : [])),
+    ...hatches.map(
+      (h): Mark => ({
+        t: 'group',
+        clip: `ground-is-${h.side}${ids}`,
+        marks: [{ t: 'path', cls: 'ground-hatch', d: h.lines, paint: { fill: 'none', stroke: h.ink, strokeWidth: HATCH_LINE / unit, strokeOpacity: (subtle ? 0.18 : 0.32) * weight } }],
+      }),
+    ),
+    { t: 'path', cls: 'ground-meets-halo', d: o.meetsPath, paint: { strokeOpacity: weight } },
+    { t: 'path', cls: 'ground-meets', d: o.meetsPath, paint: { strokeOpacity: weight } },
+  ]
   return (
-    <g className="ground-overlay">
-      <defs>
-        <clipPath id={`ground-clip${ids}`}>
-          <path d={o.clip} />
-        </clipPath>
-        {hatches.map(h => (
-          <clipPath key={h.side} id={`ground-is-${h.side}${ids}`}>
-            <path d={h.where} clipRule="evenodd" />
-          </clipPath>
-        ))}
-        {steps.map(
-          (s, i) =>
-            s.band !== null && (
-              <clipPath key={i} id={`ground-near-${i}${ids}`}>
-                <path d={s.band} clipRule="evenodd" />
-              </clipPath>
+    <PlanLayer
+      sheet="ground"
+      marks={[
+        {
+          t: 'group',
+          cls: 'ground-overlay',
+          marks: [
+            {
+              t: 'defs',
+              items: [
+                { t: 'clip', id: `ground-clip${ids}`, d: o.clip },
+                ...hatches.map((h): Clip => ({ t: 'clip', id: `ground-is-${h.side}${ids}`, d: h.where, rule: 'evenodd' })),
+                ...steps.flatMap((s, i): Clip[] => (s.band === null ? [] : [{ t: 'clip', id: `ground-near-${i}${ids}`, d: s.band, rule: 'evenodd' }])),
+              ],
+            },
+            ...steps.map(
+              (s, i): Mark => ({
+                t: 'group',
+                clip: s.band !== null ? `ground-near-${i}${ids}` : undefined,
+                marks: [{ t: 'group', transform: `matrix(${matrix})`, clip: `ground-clip${ids}`, marks: tinted(s.weight) }],
+              }),
             ),
-        )}
-      </defs>
-      {steps.map((s, i) => (
-        <g key={i} clipPath={s.band !== null ? `url(#ground-near-${i}${ids})` : undefined}>
-          <g transform={`matrix(${matrix})`} clipPath={`url(#ground-clip${ids})`}>
-            {o.above.map((d, k) => d && <path key={`above-${k}`} d={d} fill={FLOOR_ABOVE} fillOpacity={layerOpacity(k, subtle) * s.weight} fillRule="evenodd" />)}
-            {o.below.map((d, k) => d && <path key={`below-${k}`} d={d} fill={FLOOR_BELOW} fillOpacity={layerOpacity(k, subtle) * s.weight} fillRule="evenodd" />)}
-            {hatches.map(h => (
-              <g key={h.side} clipPath={`url(#ground-is-${h.side}${ids})`}>
-                <path className="ground-hatch" d={h.lines} fill="none" stroke={h.ink} strokeWidth={HATCH_LINE / unit} strokeOpacity={(subtle ? 0.18 : 0.32) * s.weight} />
-              </g>
-            ))}
-            <path className="ground-meets-halo" d={o.meetsPath} strokeOpacity={s.weight} />
-            <path className="ground-meets" d={o.meetsPath} strokeOpacity={s.weight} />
-          </g>
-        </g>
-      ))}
-      {label && (
-        <text className="ground-meets-label" x={label.x} y={label.y} transform={`rotate(${label.angle} ${label.x} ${label.y})`} textAnchor="middle">
-          Ground meets floor (RL {o.rl.toFixed(2)})
-        </text>
-      )}
-    </g>
+            label && { t: 'text', felt: true, cls: 'ground-meets-label', x: label.x, y: label.y, transform: `rotate(${label.angle} ${label.x} ${label.y})`, anchor: 'middle', text: `Ground meets floor (RL ${o.rl.toFixed(2)})` },
+          ],
+        },
+      ]}
+    />
   )
 })
 
@@ -178,29 +181,34 @@ export function WorksTint({ overlay: o, toScreen, ids = '' }: { overlay: Works; 
   const upright = `rotate(${(m[0] * m[3] - m[1] * m[2] < 0 ? turn : -turn).toFixed(2)})`
   const gap = 16 / unit
   const arm = 2.5 / unit
-  const mark = { strokeWidth: 1.2 / unit, strokeOpacity: 0.6, strokeLinecap: 'round' as const }
+  const small = (side: 'cut' | 'fill', mark: 'minus' | 'plus', ink: string): Hatch => ({ t: 'hatch', id: `works-marks-${side}${ids}`, gap, transform: upright, mark, ink, width: 1.2 / unit, opacity: 0.6, arm })
+  const tint = (list: string[], fill: string): Mark[] => list.flatMap((d, k): Mark[] => (d ? [{ t: 'path', d, paint: { fill, fillOpacity: worksOpacity(k), fillRule: 'evenodd' } }] : []))
   return (
-    <g className="ground-overlay works-tint">
-      <g transform={`matrix(${matrix})`} clipPath={`url(#works-clip${ids})`}>
-        <clipPath id={`works-clip${ids}`}>
-          <path d={o.clip} />
-        </clipPath>
-        <defs>
-          <pattern id={`works-marks-cut${ids}`} patternUnits="userSpaceOnUse" width={gap} height={gap} patternTransform={upright}>
-            <line x1={gap / 2 - arm} y1={gap / 2} x2={gap / 2 + arm} y2={gap / 2} stroke={CUT_MARK} {...mark} />
-          </pattern>
-          <pattern id={`works-marks-fill${ids}`} patternUnits="userSpaceOnUse" width={gap} height={gap} patternTransform={upright}>
-            <line x1={gap / 2 - arm} y1={gap / 2} x2={gap / 2 + arm} y2={gap / 2} stroke={FILL_MARK} {...mark} />
-            <line x1={gap / 2} y1={gap / 2 - arm} x2={gap / 2} y2={gap / 2 + arm} stroke={FILL_MARK} {...mark} />
-          </pattern>
-        </defs>
-        {o.fill.map((d, k) => d && <path key={`fill-${k}`} d={d} fill={FILL} fillOpacity={worksOpacity(k)} fillRule="evenodd" />)}
-        {o.cut.map((d, k) => d && <path key={`cut-${k}`} d={d} fill={CUT} fillOpacity={worksOpacity(k)} fillRule="evenodd" />)}
-        {o.fill[0] && <path className="works-marks" d={o.fill[0]} fill={`url(#works-marks-fill${ids})`} fillRule="evenodd" />}
-        {o.cut[0] && <path className="works-marks" d={o.cut[0]} fill={`url(#works-marks-cut${ids})`} fillRule="evenodd" />}
-        <path className="works-edge" d={o.edge} />
-      </g>
-    </g>
+    <PlanLayer
+      sheet="ground"
+      marks={[
+        {
+          t: 'group',
+          cls: 'ground-overlay works-tint',
+          marks: [
+            {
+              t: 'group',
+              transform: `matrix(${matrix})`,
+              clip: `works-clip${ids}`,
+              marks: [
+                { t: 'defs', bare: true, items: [{ t: 'clip', id: `works-clip${ids}`, d: o.clip }] },
+                { t: 'defs', items: [small('cut', 'minus', CUT_MARK), small('fill', 'plus', FILL_MARK)] },
+                ...tint(o.fill, FILL),
+                ...tint(o.cut, CUT),
+                o.fill[0] && { t: 'path', cls: 'works-marks', d: o.fill[0], paint: { fill: `url(#works-marks-fill${ids})`, fillRule: 'evenodd' } },
+                o.cut[0] && { t: 'path', cls: 'works-marks', d: o.cut[0], paint: { fill: `url(#works-marks-cut${ids})`, fillRule: 'evenodd' } },
+                { t: 'path', cls: 'works-edge', d: o.edge },
+              ],
+            },
+          ],
+        },
+      ]}
+    />
   )
 }
 

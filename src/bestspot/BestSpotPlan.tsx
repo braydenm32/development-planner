@@ -11,6 +11,8 @@ import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { toSite, type Plan } from '../plan/model'
+import type { Mark } from '../plancanvas/picture'
+import { PlanLayer } from '../plancanvas/PlanLayer'
 import { useProjectsState } from '../projects/session'
 import { useMapNorth } from '../sun/mapNorth'
 import { heatColour, heatShade, HEAT_SHADES } from './heat'
@@ -55,38 +57,37 @@ export function BestSpotLayer({ plan, survey, toScreen }: Props) {
   const rings = useMemo(() => houseOutline(plan).rings, [plan])
   if (!result || (!st.heat && st.preview === null)) return null
   const shown = st.preview !== null ? result.top[st.preview] : null
+  const ring = (r: Vec2[], placement: Plan['placement']) =>
+    r
+      .map(p => toScreen(toSite(p, placement, survey.origin)))
+      .map(([x, y], j) => `${j ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`)
+      .join('') + 'Z'
   return (
-    <g className="best-spot-layer" aria-label="Best spot on the block">
-      {st.heat &&
-        heatPaths(result.heat, toScreen).map((d, k) =>
-          d ? <path key={k} className="best-spot-heat" d={d} fill={heatColour(k)} /> : null,
-        )}
-      {shown &&
-        rings.map((r, i) => (
-          <path
-            key={i}
-            className="best-spot-ghost"
-            d={
-              r
-                .map(p => toScreen(toSite(p, shown.placement, survey.origin)))
-                .map(([x, y], j) => `${j ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`)
-                .join('') + 'Z'
-            }
-          />
-        ))}
-      {(st.heat || shown) &&
-        result.top.map((s, i) => {
-          const [x, y] = toScreen(s.at)
-          return (
-            <g key={i} className={`best-spot-pin${st.preview === i ? ' on' : ''}`}>
-              <circle cx={x} cy={y} r={9} />
-              <text x={x} y={y} dy={4} textAnchor="middle">
-                {i + 1}
-              </text>
-            </g>
-          )
-        })}
-    </g>
+    <PlanLayer
+      sheet="ground"
+      marks={[
+        {
+          t: 'group',
+          cls: 'best-spot-layer',
+          label: 'Best spot on the block',
+          marks: [
+            ...(st.heat ? heatPaths(result.heat, toScreen).map((d, k): Mark | null => (d ? { t: 'path', cls: 'best-spot-heat', d, paint: { fill: heatColour(k) } } : null)) : []),
+            ...(shown ? rings.map((r): Mark => ({ t: 'path', cls: 'best-spot-ghost', d: ring(r, shown.placement) })) : []),
+            ...(st.heat || shown ? result.top : []).map((s, i): Mark => {
+              const [x, y] = toScreen(s.at)
+              return {
+                t: 'group',
+                cls: `best-spot-pin${st.preview === i ? ' on' : ''}`,
+                marks: [
+                  { t: 'circle', cx: x, cy: y, r: 9 },
+                  { t: 'text', x, y, dy: 4, anchor: 'middle', text: `${i + 1}` },
+                ],
+              }
+            }),
+          ],
+        },
+      ]}
+    />
   )
 }
 

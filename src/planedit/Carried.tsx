@@ -8,6 +8,7 @@ import { Areas, Contours, FloorParts, GroundTint, RoomFills, SiteWalls } from '.
 import { HouseLayers } from './HouseLayers'
 import { MarkLayers } from './MarkLayers'
 import { WordLayers } from './WordLayers'
+import { checkSheets } from '../plancanvas/sheet'
 import type { PlanEnv } from './env'
 import { carryTo } from './onScreen'
 import { useGroundParts } from './usePlanScene'
@@ -54,11 +55,16 @@ export function Carried({ env, live }: { env: PlanEnv; live: PlanEnv }) {
     const under = svgRef.current
     if (!under) return
     for (const el of under.querySelectorAll('[data-lift]')) if (lifted.has(el.getAttribute('data-lift')!)) el.setAttribute('visibility', 'hidden')
+    // What of it is on a canvas is taken off that (src/plancanvas/sheet.ts), and put back after.
+    checkSheets()
     // Again when something more has moved, or the drawing under this one was itself drawn again.
   }, [svgRef, lifted, many, env])
   useLayoutEffect(() => {
     const under = svgRef.current
-    return () => under?.querySelectorAll('[data-lift][visibility]').forEach(el => el.removeAttribute('visibility'))
+    return () => {
+      under?.querySelectorAll('[data-lift][visibility]').forEach(el => el.removeAttribute('visibility'))
+      checkSheets()
+    }
   }, [svgRef])
 
   // The labels are sorted out as the drag starts, as they were in the drawing under this, and each time it rests.

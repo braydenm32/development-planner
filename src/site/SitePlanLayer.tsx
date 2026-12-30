@@ -8,9 +8,12 @@ import { featureId, featureName, geomPoints, mapGeom, serviceInfo, typeInfo, wit
 import { InPlace } from './InPlace'
 import { addFeatures, followed, liningUp, removeFeature, shownAt, updateOverlay, useSiteFeatures, useSiteStore, type Overlay, type SiteTool } from './store'
 import { useSiteWarnings } from './sync'
+import type { Mark } from '../plancanvas/picture'
+import { PictureSvg } from '../plancanvas/PictureSvg'
+import { PlanLayer } from '../plancanvas/PlanLayer'
 import { LockedFor } from '../phone/lockedFor'
 import { forTouch } from '../phone/words'
-import { DraggedCorner, FeatureSymbol, LiveDim, Tag } from './FeatureSymbol'
+import { areaMark, DraggedCorner, FeatureSymbol, LiveDim, Tag } from './FeatureSymbol'
 import { useCornerDrag } from './cornerDrag'
 import { snapPoints } from './pdfVector'
 import { snapToEdges, touchesBlock, tracedCanopy } from './traceSnap'
@@ -422,28 +425,27 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   // ---- Drawing ----
   // The aerial photo and the lot's lines from the cadastre, once the block is placed (Site › Map).
   const aerial = useAerialLayer(screenAffine(toScreen, origin), k)
-  const picture = (o: Overlay, transform = o.transform, opacity = o.opacity, hidden = false) => {
+  const picture = (o: Overlay, transform = o.transform, opacity = o.opacity, hidden = false): Mark | null => {
     const url = images[o.id]
     if (!url || !o.visible) return null
     const m = compose(compose(screenAffine(toScreen, origin), transform), pictureToDrawing(o))
-    return (
-      <image
-        key={o.id}
-        className="site-overlay"
-        href={url}
-        x={0}
-        y={0}
-        width={o.width * o.pxPerUnit}
-        height={o.height * o.pxPerUnit}
-        preserveAspectRatio="none"
-        transform={`matrix(${m.map(n => n.toFixed(5)).join(' ')})`}
-        opacity={opacity}
-        visibility={hidden ? 'hidden' : undefined}
-      />
-    )
+    return {
+      t: 'picture',
+      key: o.id,
+      cls: 'site-overlay',
+      href: url,
+      x: 0,
+      y: 0,
+      w: o.width * o.pxPerUnit,
+      h: o.height * o.pxPerUnit,
+      transform: `matrix(${m.map(n => n.toFixed(5)).join(' ')})`,
+      paint: { opacity, visibility: hidden ? 'hidden' : undefined },
+    }
   }
   // The one being lined up follows the pointer on the plan's top sheet (`live`, below), and is hidden here, once, meanwhile.
-  const overlayImages = data.overlays.map(o => (o.id === alignOverlay?.id ? <InPlace key={o.id} o={o}>{away => picture(o, o.transform, o.opacity, away)}</InPlace> : picture(o)))
+  const pictures = (away: boolean) => (
+    <PlanLayer sheet="ground" marks={[{ t: 'group', cls: 'site-backdrop', marks: [aerial, ...data.overlays.map(o => picture(o, o.transform, o.opacity, away && o.id === alignOverlay?.id))] }]} />
+  )
 
   const warned = new Set(warnings.filter(w => w.severity === 'attn').map(w => w.feature))
   const sel = features.find(f => f.id === selected)
@@ -494,18 +496,8 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     window.addEventListener('pointercancel', onCancel)
   }
 
-  const shape = (f: SiteFeature, hit: boolean) => (
-    <FeatureSymbol
-      key={f.id}
-      f={merged.has(f.id) ? { ...f, label: merged.get(f.id) } : f}
-      toScreen={toScreen}
-      k={k}
-      selected={f.id === selected}
-      warned={warned.has(f.id)}
-      onPick={hit ? pick(f) : undefined}
-      unlabelled={unlabelled.has(f.id)}
-    />
-  )
+  /** How a feature is drawn: picked by a press unless a tool is out. */
+  const looks = (f: SiteFeature) => ({ toScreen, k, selected: f.id === selected, warned: warned.has(f.id), onPick: tool ? undefined : pick(f) })
   const areas = features.filter(f => f.geom.kind === 'area')
   const unlabelled = repeatedLabels(features)
   const others = features.filter(f => f.geom.kind !== 'area')
@@ -516,22 +508,19 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   const hl = highlight && data.overlays.find(o => o.id === highlight.overlay)
   const hlLocal = (p: Vec2) => worldToLocal(applyAffine(shownAt(hl!), p))
 
-  const backdrop = (
-    <g className="site-backdrop">
-      {aerial}
-      {overlayImages}
-    </g>
-  )
+  const backdrop = alignOverlay ? <InPlace o={alignOverlay}>{pictures}</InPlace> : pictures(false)
+  const covered = areas.flatMap(f => (f.geom.kind === 'area' ? [areaMark({ ...looks(f), f: { ...f, geom: f.geom }, unlabelled: unlabelled.has(f.id) })] : []))
   const under = (
-    <g className="site-under">
-      <defs>
-        <pattern id="site-hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
-          <rect width="6" height="6" fill="rgba(184, 98, 47, 0.05)" />
-          <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(184, 98, 47, 0.42)" strokeWidth="1" />
-        </pattern>
-      </defs>
-      {areas.map(f => shape(f, !tool))}
-    </g>
+    <PlanLayer
+      sheet="ground"
+      marks={[
+        {
+          t: 'group',
+          cls: 'site-under',
+          marks: [{ t: 'defs', items: [{ t: 'hatch', id: 'site-hatch', gap: 6, transform: 'rotate(45)', ground: 'rgba(184, 98, 47, 0.05)', ink: 'rgba(184, 98, 47, 0.42)', width: 1 }] }, ...covered],
+        },
+      ]}
+    />
   )
 
   // What is being traced, live.
@@ -595,7 +584,9 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
 
   const over = (
     <g className="site-over">
-      {others.map(f => shape(f, !tool))}
+      {others.map(f => (
+        <FeatureSymbol key={f.id} {...looks(f)} f={merged.has(f.id) ? { ...f, label: merged.get(f.id) } : f} />
+      ))}
       {sel && !tool && geomPoints(sel.geom).map((p, i) => <circle key={`h${i}`} className="handle" cx={toScreen(p)[0]} cy={toScreen(p)[1]} r={5} onPointerDown={startVertexDrag(sel, i)} />)}
       {hl &&
         highlight!.features.map(f => (
@@ -621,7 +612,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
         followed(alignOverlay, at) && (
           <g className="site-over">
             {/* Over the block's lines here, not under them: thin enough to line it up with them through it. */}
-            {picture(alignOverlay, shownAt(alignOverlay, at), Math.min(alignOverlay.opacity, THROUGH))}
+            <PictureSvg marks={[picture(alignOverlay, shownAt(alignOverlay, at), Math.min(alignOverlay.opacity, THROUGH))]} />
             {alignMarks(shownAt(alignOverlay, at))}
           </g>
         )

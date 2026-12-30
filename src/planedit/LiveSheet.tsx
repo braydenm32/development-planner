@@ -20,6 +20,8 @@ import { SnapMarker } from './SnapMarker'
 import { near } from './corners'
 import type { PlanEnv } from './env'
 import { useCarriedEnv } from './useCarriedEnv'
+import { PictureSvg } from '../plancanvas/PictureSvg'
+import { AsSvg } from '../plancanvas/switch'
 import { openingGapDims } from '../pointer/openingGaps'
 import { typedLabel } from '../pointer/typedEntry'
 import { mm } from '../shell/format'
@@ -40,10 +42,11 @@ export function LiveSheet({ env }: { env: PlanEnv }) {
 function Dragging({ env, moving }: { env: PlanEnv; moving: Plan }) {
   const live = useCarriedEnv(env, moving)
   return (
-    <>
+    // All of it here, on the one sheet, the ground it carries too: a canvas would be under what moves.
+    <AsSvg.Provider value={true}>
       <Carried env={env} live={live} />
       <Following env={live} />
-    </>
+    </AsSvg.Provider>
   )
 }
 
@@ -192,7 +195,7 @@ function Following({ env }: { env: PlanEnv }) {
     const span = (v: number[]) => Math.max(...v) - Math.min(...v)
     return (
       <g>
-        {stairSymbol(st, false, true)}
+        {stairSymbol(st, true)}
         {tag(cursor.p, [`${mm(span(along))} × ${mm(span(across))} mm  ${angle.toFixed(0)}°`, `${L.risers} risers`])}
       </g>
     )
@@ -234,7 +237,7 @@ function Following({ env }: { env: PlanEnv }) {
       {/* The door or window a click would add */}
       {hoverOpening && isOpeningTool(tool) && openingHover(hoverOpening.wall, hoverOpening.offset, tool)}
       {/* The side of the block under the pointer, while the street question is up */}
-      {askingStreet && frame && (!viewOnly || touch?.phone) && streetHover !== null && streetHover !== undefined && streetHover !== streetPicked && streetLine(streetHover, false)}
+      {askingStreet && frame && (!viewOnly || touch?.phone) && streetHover !== null && streetHover !== undefined && streetHover !== streetPicked && <PictureSvg marks={[streetLine(streetHover, false)]} />}
       {site.live}
       {flow.live}
       {sections.live}

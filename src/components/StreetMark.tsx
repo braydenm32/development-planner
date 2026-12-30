@@ -3,6 +3,7 @@
 // front setback is measured from this side.
 
 import type { Vec2 } from '../lib/geom'
+import { PlanLayer } from '../plancanvas/PlanLayer'
 
 /** How far out from the side the word sits (px). */
 const OUT = 12
@@ -31,11 +32,19 @@ export function StreetMark({ pts, edge }: { pts: Vec2[]; edge: number }) {
   if (ang > 90) ang -= 180
   if (ang < -90) ang += 180
   return (
-    <g className="street-mark" aria-label="Street side">
-      <line className="street-mark-edge" x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />
-      <text x={x} y={y} textAnchor="middle" dominantBaseline="central" transform={`rotate(${ang.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})`}>
-        Street
-      </text>
-    </g>
+    <PlanLayer
+      sheet="ground"
+      marks={[
+        {
+          t: 'group',
+          cls: 'street-mark',
+          label: 'Street side',
+          marks: [
+            { t: 'line', cls: 'street-mark-edge', x1: a[0], y1: a[1], x2: b[0], y2: b[1] },
+            { t: 'text', x, y, anchor: 'middle', baseline: 'central', transform: `rotate(${ang.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})`, text: 'Street' },
+          ],
+        },
+      ]}
+    />
   )
 }

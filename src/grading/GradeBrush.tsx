@@ -13,6 +13,8 @@ import { navigate, useRouter } from '../nav/router'
 import { nearestContour, type ContourLine } from '../plan/contourPick'
 import type { ContourRun } from '../plan/finishedContours'
 import { fromSite, isRetaining, toSite, type Plan } from '../plan/model'
+import type { Mark } from '../plancanvas/picture'
+import { PlanLayer } from '../plancanvas/PlanLayer'
 import { useSettledPlan } from '../plan/settled'
 import { usePlan, type Tool } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
@@ -301,20 +303,20 @@ export function useGradeBrush(a: GradeBrushArgs) {
   let live: ReactNode = null
   if (tab) {
     const c = g?.cell ?? 0.5
-    under = (
-      <g className="grade-marks">
-        {g?.areas.map(ar => {
-          const fill = ar.rows.map(([j, i0, i1]) => path([[i0 * c, j * c], [(i1 + 1) * c, j * c], [(i1 + 1) * c, (j + 1) * c], [i0 * c, (j + 1) * c]])).join('')
-          const edge = areaOutline(ar, c).map(([p, q]) => path([p, q], false)).join('')
-          return (
-            <g key={ar.id} className={`grade-area ${ar.mode}${picked.has(ar.id) ? ' selected' : ''}`}>
-              <path className="grade-fill" d={fill} />
-              <path className="grade-edge" d={edge} />
-            </g>
-          )
-        })}
-      </g>
-    )
+    const painted = (g?.areas ?? []).map((ar): Mark => {
+      const fill = ar.rows.map(([j, i0, i1]) => path([[i0 * c, j * c], [(i1 + 1) * c, j * c], [(i1 + 1) * c, (j + 1) * c], [i0 * c, (j + 1) * c]])).join('')
+      const edge = areaOutline(ar, c).map(([p, q]) => path([p, q], false)).join('')
+      return {
+        t: 'group',
+        key: ar.id,
+        cls: `grade-area ${ar.mode}${picked.has(ar.id) ? ' selected' : ''}`,
+        marks: [
+          { t: 'path', cls: 'grade-fill', d: fill },
+          { t: 'path', cls: 'grade-edge', d: edge },
+        ],
+      }
+    })
+    under = <PlanLayer sheet="ground" marks={[{ t: 'group', cls: 'grade-marks', marks: painted }]} />
     over = (
       <g className="grade-marks">
         {g?.areas.map(ar => {

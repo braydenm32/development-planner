@@ -7,6 +7,8 @@ import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import type { Plan } from '../plan/model'
+import type { Mark } from '../plancanvas/picture'
+import { PlanLayer } from '../plancanvas/PlanLayer'
 import type { Earth } from '../plan/useEarthworks'
 import { DIAGRAM_TIMES } from './facts'
 import { hourText } from './solar'
@@ -47,28 +49,26 @@ function Shadows({ plan, survey, terrain, earth, toScreen }: Props) {
       )
       .join('Z') + 'Z'
   return (
-    <g className="plan-shadows" aria-label="Shadows at 9 am, 12 pm and 3 pm on 21 June">
-      <defs>
-        {HATCH.map((a, i) => (
-          <pattern key={i} id={`sun-hatch-${i}`} patternUnits="userSpaceOnUse" width="7" height="7" patternTransform={`rotate(${a})`}>
-            <line x1="0" y1="0" x2="0" y2="7" stroke={COLOURS[i]} strokeOpacity="0.7" strokeWidth="1" />
-          </pattern>
-        ))}
-      </defs>
-      {diagram.shadows.map((s, i) =>
-        s.shadow && s.shadow.rings.length ? <path key={s.minutes} className={`plan-shadow t${i}`} d={d(s.shadow.rings)} fill={`url(#sun-hatch-${i})`} /> : null,
-      )}
-      {diagram.shadows.map(s => (s.shadow && s.shadow.over.rings.length ? <path key={`over-${s.minutes}`} className="plan-shadow-over" d={d(s.shadow.over.rings)} /> : null))}
-      {diagram.shadows.map((s, i) => {
-        if (!s.shadow || !s.shadow.rings.length) return null
-        const [x, y] = toScreen(s.shadow.tip)
-        return (
-          <text key={`label-${s.minutes}`} className={`plan-shadow-label t${i}`} x={x} y={y} dy={4} textAnchor="middle">
-            {hourText(s.minutes)}
-          </text>
-        )
-      })}
-    </g>
+    <PlanLayer
+      sheet="ground"
+      marks={[
+        {
+          t: 'group',
+          cls: 'plan-shadows',
+          label: 'Shadows at 9 am, 12 pm and 3 pm on 21 June',
+          marks: [
+            { t: 'defs', items: HATCH.map((a, i) => ({ t: 'hatch', id: `sun-hatch-${i}`, gap: 7, transform: `rotate(${a})`, ink: COLOURS[i], opacity: 0.7, width: 1 })) },
+            ...diagram.shadows.map((s, i): Mark | null => (s.shadow && s.shadow.rings.length ? { t: 'path', cls: `plan-shadow t${i}`, d: d(s.shadow.rings), paint: { fill: `url(#sun-hatch-${i})` } } : null)),
+            ...diagram.shadows.map((s): Mark | null => (s.shadow && s.shadow.over.rings.length ? { t: 'path', cls: 'plan-shadow-over', d: d(s.shadow.over.rings) } : null)),
+            ...diagram.shadows.map((s, i): Mark | null => {
+              if (!s.shadow || !s.shadow.rings.length) return null
+              const [x, y] = toScreen(s.shadow.tip)
+              return { t: 'text', cls: `plan-shadow-label t${i}`, x, y, dy: 4, anchor: 'middle', text: hourText(s.minutes) }
+            }),
+          ],
+        },
+      ]}
+    />
   )
 }
 

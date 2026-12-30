@@ -7,6 +7,8 @@ import { PlanHints } from '../guide/PlanHints'
 import { endTyping } from '../nav/keys'
 import { EmptyPlanCard } from '../phone/EmptyPlanCard'
 import { PhoneLevelChip } from '../phone/PlanChips'
+import { PLAN_HATCHES } from '../plancanvas/hatches'
+import { PictureSvg } from '../plancanvas/PictureSvg'
 import { PlanCanvas } from '../plancanvas/PlanLayer'
 import { BlockLayers } from '../planedit/BlockLayers'
 import { HouseLayers } from '../planedit/HouseLayers'
@@ -79,6 +81,8 @@ export function PlanEditor(props: PlanEditorProps) {
   return (
     <div className={`plan-editor${viewOnly ? ' view-only' : ''}`}>
       <PlanWords plan={gesturing ? calmPlan : plan} level={level} changes={!viewOnly} earth={earthWords} />
+      {/* With the plan drawn on canvases, all of it from the block up to the grid is on this one, and the drawing over it is see-through there. */}
+      <PlanCanvas sheet="ground" />
       <svg
         ref={svgRef}
         {...PLAN_CANVAS}
@@ -103,16 +107,7 @@ export function PlanEditor(props: PlanEditorProps) {
         onDoubleClick={onDoubleClick}
         onContextMenu={e => e.preventDefault()}
       >
-        <defs>
-          <pattern id="piers-hatch" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)">
-            <rect width="7" height="7" fill="#f4efe4" />
-            <line x1="0" y1="0" x2="0" y2="7" stroke="#ddd2bd" strokeWidth="2" />
-          </pattern>
-          <pattern id="retaining-hatch" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)">
-            <rect width="5" height="5" fill="#cbbfa8" />
-            <line x1="0" y1="0" x2="0" y2="5" stroke="#8a7a62" strokeWidth="1.6" />
-          </pattern>
-        </defs>
+        <PictureSvg marks={[PLAN_HATCHES]} />
         {/* While something in the plan is dragged this drawing is left as it is: what moves is hidden here, once, and drawn on the sheet over it (Carried.tsx). */}
         <StillDrawing.Provider value={true}>
           <BlockLayers env={drawnEnv} />

@@ -6,6 +6,9 @@ import type { Vec2 } from '../lib/geom'
 /** An outdoor area's name, and a selected room's, goes on another line past this many letters. */
 export const AREA_NAME_CHARS = 24
 
+/** A name in its lines, as a mark's text: a space at the end of each but the last, so it is copied and read as it is written. */
+export const nameLinesOf = (lines: string[]): string | string[] => (lines.length === 1 ? lines[0] : lines.map((l, i) => (i < lines.length - 1 ? `${l} ` : l)))
+
 /** A name in its lines, one under the other. */
 export const nameSpans = (lines: string[], x: number) =>
   lines.length === 1

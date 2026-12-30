@@ -1,6 +1,8 @@
 import type { ReactNode, PointerEvent as ReactPointerEvent } from 'react'
 import { centroidOf, type Vec2 } from '../lib/geom'
 import { geomPoints, serviceInfo, type SiteFeature } from './model'
+import type { Mark } from '../plancanvas/picture'
+import { PictureSvg } from '../plancanvas/PictureSvg'
 import { useCornerDrag } from './cornerDrag'
 import { srzRadius, tpzRadius } from './warnings'
 
@@ -84,17 +86,7 @@ function lineLabels(pts: Vec2[], step: number): { p: Vec2; ang: number }[] {
   return out
 }
 
-/** One feature as a quiet plan symbol. */
-export function FeatureSymbol({
-  f,
-  toScreen,
-  k,
-  selected,
-  warned,
-  onPick,
-  preview,
-  unlabelled,
-}: {
+interface SymbolProps {
   f: SiteFeature
   toScreen: (p: Vec2) => Vec2
   k: number
@@ -104,11 +96,40 @@ export function FeatureSymbol({
   preview?: boolean
   /** Leave the name off, as a strip beside it already says it. */
   unlabelled?: boolean
-}) {
-  const cls = `site-f t-${f.type}${selected ? ' selected' : ''}${warned ? ' warned' : ''}${f.remove ? ' removed' : ''}${f.neighbour ? ' neighbour' : ''}${preview ? ' preview' : ''}`
+}
+
+/** Its stylesheet classes. */
+const symbolClass = ({ f, selected, warned, preview }: SymbolProps) =>
+  `site-f t-${f.type}${selected ? ' selected' : ''}${warned ? ' warned' : ''}${f.remove ? ' removed' : ''}${f.neighbour ? ' neighbour' : ''}${preview ? ' preview' : ''}`
+
+/** Past this many pixels to the metre the names show. */
+const NAMED_K = 6
+
+/** An easement, a slab, any feature that covers ground: its fill and edge, which picks it, and its name. */
+export function areaMark(p: SymbolProps & { f: { geom: { kind: 'area'; pts: Vec2[] } } }): Mark {
+  const { f, toScreen, k, onPick, unlabelled } = p
+  const d = pathOf(f.geom.pts.map(toScreen), true)
+  const [x, y] = toScreen(centroidOf(f.geom.pts))
+  const text = f.type === 'easement' ? [f.label, f.width !== undefined ? `${f.width} m` : null].filter(Boolean).join(' ') || 'Easement' : f.label
+  return {
+    t: 'group',
+    key: f.id,
+    cls: symbolClass(p),
+    marks: [
+      { t: 'path', cls: 'fill', d },
+      { t: 'path', felt: true, cls: 'edge', d, press: onPick },
+      !unlabelled && text && k > NAMED_K && { t: 'text', felt: true, cls: 'site-label', x, y: y + 4, anchor: 'middle', text, press: onPick },
+    ],
+  }
+}
+
+/** One feature as a quiet plan symbol. */
+export function FeatureSymbol(p: SymbolProps) {
+  const { f, toScreen, k, selected, warned, onPick, preview } = p
+  const cls = symbolClass(p)
   const pick = onPick ? { onPointerDown: onPick } : {}
   const label = (at: Vec2, text: string | undefined, dy = 0, ang = 0): ReactNode =>
-    text && k > 6 ? (
+    text && k > NAMED_K ? (
       <text className="site-label" x={at[0]} y={at[1] + dy} textAnchor="middle" transform={ang ? `rotate(${ang} ${at[0]} ${at[1] + dy})` : undefined} {...pick}>
         {text}
       </text>
@@ -157,19 +178,8 @@ export function FeatureSymbol({
       </g>
     )
   }
+  if (g.kind === 'area') return <PictureSvg marks={[areaMark({ ...p, f: { ...f, geom: g } })]} />
   const sp = g.pts.map(toScreen)
-  if (g.kind === 'area') {
-    const d = pathOf(sp, true)
-    const c = toScreen(centroidOf(g.pts))
-    const text = f.type === 'easement' ? [f.label, f.width !== undefined ? `${f.width} m` : null].filter(Boolean).join(' ') || 'Easement' : f.label
-    return (
-      <g className={cls}>
-        <path className="fill" d={d} />
-        <path className="edge" d={d} {...pick} />
-        {!unlabelled && label(c, text, 4)}
-      </g>
-    )
-  }
   const d = pathOf(sp)
   if (f.type === 'fence') {
     return (
