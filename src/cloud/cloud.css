@@ -286,6 +286,20 @@
   margin-top: 12px;
 }
 
+/* What was just done from the account's sheet, along its foot in the look of the app's own messages,
+   which show under every dialog. */
+.cl-said {
+  flex: none;
+  margin: 0;
+  padding: 12px 24px calc(12px + env(safe-area-inset-bottom));
+  background: var(--cl-ink);
+  color: #ffffff;
+}
+
+.cl-said:empty {
+  display: none;
+}
+
 /* ---- Fields ---- */
 
 .cl-field {

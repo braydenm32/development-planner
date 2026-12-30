@@ -23,6 +23,25 @@ describe('nothing on a phone is out of reach', () => {
     expect(rule(guide, '.app-shell.phone .shell-main.has-peek .float-col:has(> .first-house)')).toMatch(/bottom: var\(--peek-h\)/)
   })
 
+  it('gives the guide’s last step room for all its links over a tab’s panel, on a short phone too', () => {
+    const share = Number(/max-height: (\d+)%/.exec(rule(guide, '.app-shell.phone .float-col > .first-house:has(.fh-next):has(+ .tab-panel)'))![1])
+    // The step is 277 px tall; the two share 74% of the 544 px between the bars of a 664 px phone (Safari with its own bars up).
+    expect((share / 100) * 0.74 * 544).toBeGreaterThanOrEqual(277)
+  })
+
+  it('puts the Key away between a sketch block’s line and a picked thing’s card, where only the buttons fit', () => {
+    expect(rule(phone, '.app-shell.phone .shell-main.canvas-plan.has-inspector:has(> .sketch-chip) .key-chip:not(.open)')).toMatch(/visibility: hidden/)
+  })
+
+  it('puts the empty plan’s tip away under an open sheet, whose name it covered', () => {
+    expect(rule(phone, '.app-shell.phone .shell-main:is(.has-col, .has-inspector) .plan-hint.phone-empty')).toMatch(/visibility: hidden/)
+  })
+
+  it('leaves a tool’s open options room under the guide', () => {
+    // The guide's share is a percentage, which holds only in a sheet with a height of its own.
+    expect(rule(guide, '.app-shell.phone .float-col:not(.tall):has(> .first-house + .tool-card > :not(header))')).toMatch(/\bheight: \d+%/)
+  })
+
   it('scrolls a tool’s card taller than its column (overlap-02)', () => {
     expect(rule(shell, '.app-shell.phone .tool-card')).toMatch(/overflow-y: auto/)
   })

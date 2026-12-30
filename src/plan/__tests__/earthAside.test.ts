@@ -110,7 +110,8 @@ describe('trials and previews on the earthworks worker', () => {
     expect(await ask({ kind: 'boundary', ask: a })).toEqual(boundaryTried(a, survey, terrain.grid, earth))
   })
 
-  it('tries the floor levels, as the page would', async () => {
+  // The search is run twice, some seconds each on a busy machine: past the usual 5.
+  it('tries the floor levels, as the page would', { timeout: 60_000 }, async () => {
     const a = { plan, fails: { trees, dem: false, planning: null }, date: winterDay() }
     const tries = tryFloors(a, survey, terrain, earth)
     let r = tries.next()

@@ -90,7 +90,8 @@ function Tabs({ route, go, bar, phone }: { route: AppRoute; go: Go; bar: RefObje
   const area = areaById(route.area)!
   const comments = useNewComments() > 0
   // Keep the open tab in sight, clear of the "+2 tabs": the row starts at a tab's edge, as far back as
-  // still shows the open tab. Again when the bar narrows (a phone's Edit brings Undo and Redo in beside it, AP-20).
+  // still shows the open tab. Again when the bar narrows (a phone's Edit brings Undo and Redo in beside it, AP-20)
+  // and when new comments put their count on a tab, which widens it.
   useEffect(() => {
     const el = bar.current
     const on = el?.querySelector<HTMLElement>('.tab.on')
@@ -110,7 +111,7 @@ function Tabs({ route, go, bar, phone }: { route: AppRoute; go: Go; bar: RefObje
     })
     ro.observe(el)
     return () => ro.disconnect()
-  }, [route.area, route.tab, bar, phone])
+  }, [route.area, route.tab, bar, phone, comments])
   return (
     <nav className="tab-bar" aria-label={`${area.label} tabs`} ref={bar}>
       {area.tabs.map(t => {

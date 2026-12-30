@@ -138,6 +138,21 @@ describe('passkeys and other devices', () => {
     expect(await passkeys(app)).toEqual([])
   })
 
+  it('says what was done in the sheet that stays open, where a message under it would be missed', async () => {
+    const { app } = await owner()
+    const { useSafety } = await import('../../safety/store')
+    useSafety.setState({ toast: null })
+    await app.cloudActions.signOutOthers()
+    expect(app.now()).toMatchObject({ sheet: 'account', said: 'No other device was signed in. This one stays signed in.' })
+    expect(useSafety.getState().toast).toBeNull()
+    // The next thing done, or closing the sheet, clears it.
+    app.cloudActions.close()
+    expect(app.now().said).toBeNull()
+    // With no sheet to say it in, it's the app's message.
+    await app.cloudActions.signOutOthers()
+    expect(useSafety.getState().toast?.text).toMatch(/^No other device/)
+  })
+
   it('signs out every other browser and not this one', async () => {
     const { server, app } = await owner()
     const other = await freshApp(server.browser())
