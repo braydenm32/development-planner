@@ -46,7 +46,7 @@ export function BrushControls({ plan }: { plan: Plan }) {
       {!brush.on && (
         <p className="muted small explain">
           Paint ground to bring it to a level. Cut lowers ground above the level and leaves lower ground alone; Fill raises ground below it and leaves higher ground alone.
-          Batters slope from the painted edge at the slopes above.
+          Earth slopes (batters) run from the painted edge, as steep as the slopes above.
         </p>
       )}
       <div className="grade-seg" role="radiogroup" aria-label="Brush">
@@ -118,7 +118,7 @@ export function BrushSection({ plan, survey, earth }: { plan: Plan; survey: Surv
                   </div>
                   {v && (
                     <span className="muted small">
-                      Its own cut {m3(v.cut)}, fill {m3(v.fill)}, batters included
+                      Its own cut {m3(v.cut)}, fill {m3(v.fill)}, its earth slopes included
                     </span>
                   )}
                   <div className="actions">

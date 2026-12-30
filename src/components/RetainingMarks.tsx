@@ -22,6 +22,9 @@ interface Props {
   changed?: { cells: Vec2[]; cell: number } | null
 }
 
+/** The warning's circle (px). */
+const FLAG_R = 11
+
 /** Text along a line on screen reads left to right. */
 function readable(a: Vec2, b: Vec2): number {
   let ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI
@@ -32,7 +35,8 @@ function readable(a: Vec2, b: Vec2): number {
 
 /**
  * On the plan: "Holds back up to …" beside the selected or new retaining wall, on the side it holds,
- * with a marker at its tallest point; and a quiet amber flag on every wall that needs an engineer (needsEngineer).
+ * with a marker at its tallest point; and a quiet amber flag against every wall that needs an engineer
+ * (needsEngineer), on its low side.
  * On Design › Ground › Retaining walls every wall carries its height ("H 1.3").
  */
 export function RetainingMarks({ plan, walls, origin, ground, show, toScreen: S, k, tags = false, changed = null }: Props) {
@@ -110,13 +114,14 @@ export function RetainingMarks({ plan, walls, origin, ground, show, toScreen: S,
           )
         }
         if (tall) {
-          // Where the label goes, or just before it when it's showing.
-          const r = (ang * Math.PI) / 180
-          const back = labelled ? pill / 2 + 16 : tags ? 36 : 0
+          // Against the middle of the wall it's about, on its low side: the height label is on the other. Zoomed
+          // out it touches the wall, so it never stands metres off it.
+          const gap = Math.min(5, k * 0.08)
+          const [fx, fy] = S(at(len / 2, -t2 - (FLAG_R + gap) / k))
           out.push(
-            <g key="flag" className="rw-flag" transform={`translate(${lx - Math.cos(r) * back} ${ly - Math.sin(r) * back})`}>
+            <g key="flag" className="rw-flag" transform={`translate(${fx} ${fy})`}>
               <title>{engineerNote(p.maxHeight)}</title>
-              <circle r={11} />
+              <circle r={FLAG_R} />
               <path d="M0 -6.5 7 5.5H-7Z" />
               <path d="M0 -2V1.8M0 3.4V3.6" />
             </g>,

@@ -82,7 +82,7 @@ export function CutFillPanel({ plan: live, survey, terrain, earth }: Props) {
       {(suggestions.length > 0 || walls.length > 0) && (
         <p className="muted small">
           {suggestions.length > 0 && `${suggestions.length === 1 ? 'One retaining wall is' : `${suggestions.length} retaining walls are`} suggested, dashed on the plan. `}
-          {walls.length > 0 && `${walls.length} retaining wall${walls.length > 1 ? 's hold' : ' holds'} back the batters. `}
+          {walls.length > 0 && `${walls.length} retaining wall${walls.length > 1 ? 's hold' : ' holds'} back the earth slopes. `}
           <button className="link" onClick={() => goGround('retaining')}>
             See them under Retaining walls
           </button>
@@ -151,7 +151,7 @@ function SlopeFields({ plan }: { plan: Plan }) {
         </p>
       )}
       <p className="muted small">
-        A batter is the slope the levelled ground is trimmed back at to meet the natural ground: 1 in 2 is 2 m across for every 1 m up. Fill is offered no steeper than 1 in{' '}
+        The edges of the levelled ground slope to meet the natural ground (a builder calls the slope a batter): 1 in 2 is 2 m across for every 1 m up. Fill is offered no steeper than 1 in{' '}
         {STEEPEST_FILL_BATTER}; cut steeper than 1 in 2 suits only firm clay or rock. 1 in {MOWABLE_BATTER} or flatter can be mown. For a wall instead, set that
         thing’s edges to Walls in the list above.
       </p>
@@ -164,13 +164,13 @@ function HowItWorks() {
     <div className="cf-how">
       <p className="muted small explain">
         The ground is levelled under slab floors and concrete slabs, cut back under floors on piers to leave room underneath, and brought to a level where you paint it
-        with the grading brush. Batters slope from there back to the natural ground. A pool or tank set in the ground is dug straight down to its floor; one above the
+        with the grading brush. Earth slopes (batters) run from there back to the natural ground. A pool or tank set in the ground is dug straight down to its floor; one above the
         ground stands on a level base of its own.
       </p>
       <p className="muted small">
         Volumes are in the ground; dug soil bulks up by about {Math.round((BULKING - 1) * 100)}% once it is loose, so the earth to take away is shown, and priced in Review › Costs, at
-        its loose volume too, in truckloads of 10 m³. The topsoil is stripped off the ground the works disturb first (100 mm unless you set it), kept on site to spread back or carted away. Retaining walls stop the batters, so the ground behind them stays as it is,
-        unless a wall is given a level for that side; then it’s levelled beside the wall and battered back.
+        its loose volume too, in truckloads of 10 m³. The topsoil is stripped off the ground the works disturb first (100 mm unless you set it), kept on site to spread back or carted away. Retaining walls stop the earth slopes, so the ground behind them stays as it is,
+        unless a wall is given a level for that side; then it’s levelled beside the wall and sloped back.
       </p>
       <p className="muted small explain">On the plan and in the section, cut is orange with − marks and fill is blue with + marks, darker where it’s deeper, only where earth is moved.</p>
     </div>

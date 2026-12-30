@@ -131,7 +131,7 @@ export function OfferCard({ o }: { o: OfferState }) {
                 </span>{' '}
                 out from the house
               </b>
-              <span>The gap between them is levelled to the house pad, as a bench.</span>
+              <span>The gap between them is levelled to the house pad, as a flat strip (a bench).</span>
             </span>
           </label>
           <label className={`flow-choice flow-radio${placement === 'house' ? ' on' : ''}`}>

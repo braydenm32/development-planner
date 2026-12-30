@@ -9,6 +9,8 @@
 //  - backyard: the largest flat open rectangle left on the block
 //  - room to the boundaries: space all round, more even being better
 //  - checks: how many of the checks fail there
+// That quick score is for the house alone, off the coarse ground. The few that come out best, and
+// the place the house is in now, are then worked out on the whole plan (./finalists.ts).
 // A spot outside the lot, or inside a setback the checks ask for, doesn't count at all.
 
 import { evaluateEarthworks, prepareEarthworks, type EarthworksOptions, type EarthworksResult, type Platform, type PreparedEarthworks } from '../lib/earthworks'
@@ -16,10 +18,13 @@ import { bounds, centroidOf, pointInPolygon, signedArea, unionArea, type Vec2 } 
 import type { Survey } from '../lib/survey'
 import { Heightfield, type Terrain } from '../lib/terrain'
 import { measure, stacking, type Measures } from '../checks/measure'
-import { runChecks, countChecks } from '../checks/rules'
-import { checksFor } from '../checks/useChecks'
+import { runChecks } from '../checks/rules'
+import { isDriveCheck } from '../checks/crossing'
 import { activeCouncil } from '../checks/councils'
 import type { CheckTree } from '../checks/types'
+import type { PlanningFacts } from '../map/planning'
+import type { MapNorth } from '../sun/mapNorth'
+import type { SunDate } from '../sun/solar'
 import { setHouseFloor } from '../plan/floorLevel'
 import { buildingOutline, planarFaces } from '../plan/geometry'
 import { earthworksOf, floorRL, houseWalls, levelsGround, sortedLevels, toSite, type Placement, type Plan } from '../plan/model'
@@ -27,6 +32,7 @@ import { boundaryClearances, outsideLot, ringsCentre, signedClearance } from '..
 import { thingsWithHouse } from '../plan/moveHouse'
 import { earthworksPlatforms, slabPlatformId } from '../plan/platforms'
 import { WALL_LIKELY } from '../plan/floorLevel'
+import { winterDay } from '../sun/facts'
 import { isLiving, roomWindows } from '../sun/rooms'
 
 export type PartKey = 'earth' | 'walls' | 'north' | 'yard' | 'room' | 'checks'
@@ -82,10 +88,12 @@ export interface SpotScore {
   parts: SpotPart[]
   cut: number
   fill: number
-  /** Failing checks, from the quick pass or, for the finalists, every check. */
+  /** Failing checks, from the quick pass (without the driveway's) or, for the finalists, every check. */
   fails: number
-  /** The finalists' checks were all run on this spot. */
+  /** Worked out on the whole plan, as it will be with the house there (./finalists.ts). */
   checked?: boolean
+  /** Only the place the house is in now can have it: it runs outside the lot, or stands inside a setback. */
+  misfit?: 'outside' | 'setback'
 }
 
 /** What every candidate is scored against, worked out once per search. */
@@ -121,8 +129,20 @@ export interface SpotSetup {
   /** The checks on the house where it is now, to try each spot's setbacks against; null when they can't be measured. */
   measures: Measures | null
   weights: SpotWeights
-  /** For the finalists' full checks. */
-  full?: { survey: Survey; terrain: Terrain; trees: CheckTree[]; dem: boolean }
+  /** For working the finalists out on the whole plan. */
+  full?: SpotSite
+}
+
+/** What Review › Checks counts with besides the plan, and the block itself. */
+export interface SpotSite {
+  survey: Survey
+  terrain: Terrain
+  trees: CheckTree[]
+  dem: boolean
+  planning: PlanningFacts | null
+  /** True north from the block's place on the map, and the day, for the winter sun. */
+  mapNorth: MapNorth | null
+  date: SunDate
 }
 
 const outlinesOf = (plan: Plan, levelId: string) => buildingOutline(planarFaces(houseWalls(plan.walls.filter(w => w.level === levelId)))).outlines
@@ -151,6 +171,8 @@ export interface SetupInput {
   terrain?: Terrain
   trees?: CheckTree[]
   dem?: boolean
+  planning?: PlanningFacts | null
+  mapNorth?: MapNorth | null
   weights?: Partial<SpotWeights>
   /**
    * Degrees from the survey's north to true north, as the sun takes it (src/sun/location.ts
@@ -160,7 +182,7 @@ export interface SetupInput {
 }
 
 /** Everything a search needs, or null when there's no house outline to place. */
-export function spotSetup({ plan, survey, natural, terrain, trees = [], dem = false, weights, north }: SetupInput): SpotSetup | null {
+export function spotSetup({ plan, survey, natural, terrain, trees = [], dem = false, planning = null, mapNorth = null, weights, north }: SetupInput): SpotSetup | null {
   const levels = sortedLevels(plan)
   const byLevel = levels.map(l => outlinesOf(plan, l.id))
   const rings = byLevel.flat()
@@ -177,7 +199,7 @@ export function spotSetup({ plan, survey, natural, terrain, trees = [], dem = fa
   const carried = thingsWithHouse(plan)
   const left = new Map(plan.areas.filter(a => levelsGround(a) && !carried.has(a.id)).map(a => [slabPlatformId(a.id), a]))
   let measures: Measures | null = null
-  const full = terrain && 'contours' in survey ? { survey: survey as Survey, terrain, trees, dem } : undefined
+  const full = terrain && 'contours' in survey ? { survey: survey as Survey, terrain, trees, dem, planning, mapNorth, date: winterDay() } : undefined
   if (full) {
     try {
       measures = measure({ plan, survey: full.survey, terrain: full.terrain, earth: null, trees, dem })
@@ -410,7 +432,7 @@ export function northShare(setup: Pick<SpotSetup, 'living' | 'trueNorth'>, rotat
   return all ? got / all : null
 }
 
-export type Fit = { fits: true; clear: number[]; fails: number; fallback: boolean } | { fits: false; why: 'outside' | 'setback' }
+export type Fit = { fits: true; clear: number[]; fails: number; fallback: boolean } | { fits: false; why: 'outside' | 'setback'; clear?: number[] }
 
 /**
  * Whether the house fits at `pl`: inside the lot, and clear of every setback the checks ask for
@@ -430,108 +452,148 @@ function fitAt(setup: SpotSetup, pl: Placement): Fit {
     const edges = ms.edges.map((e, i) => ({ ...e, clearance: clear[i] ? dists[i] : null, upperClearance: up[i] ? signedClearance(up[i]) : null, near: clear[i] ? ([clear[i].from, clear[i].to] as [Vec2, Vec2]) : undefined }))
     const results = runChecks({ ...ms, edges, outside: null }, ms.settings.pathway, activeCouncil(ms.settings)?.id ?? null)
     const setbacks = results.filter(r => SETBACK_ID.test(r.id))
-    if (setbacks.some(r => r.status === 'fail')) return { fits: false, why: 'setback' }
+    if (setbacks.some(r => r.status === 'fail')) return { fits: false, why: 'setback', clear: dists }
     fallback = !setbacks.length || setbacks.some(r => r.status === 'unknown')
-    fails = results.filter(r => r.status === 'fail').length
+    // Not the driveway's: with no earthworks worked out it's read off the natural ground, where it always fails.
+    fails = results.filter(r => r.status === 'fail' && !isDriveCheck(r.id)).length
   }
-  if (fallback && dists.some(d => d + 1e-6 < FALLBACK_SETBACK)) return { fits: false, why: 'setback' }
+  if (fallback && dists.some(d => d + 1e-6 < FALLBACK_SETBACK)) return { fits: false, why: 'setback', clear: dists }
   return { fits: true, clear: dists, fails, fallback }
 }
 
 const pctWords = (v: number) => `${Math.round(v * 100)}%`
 
-/** The score for the house's middle at `at` turned to `rotation`, or why it doesn't fit there. */
-export function scoreSpot(setup: SpotSetup, at: Vec2, rotation: number): SpotScore | { fits: false; why: 'outside' | 'setback' } {
+/** What the ground parts of a score are read from: a spot's earthworks. */
+interface GroundFacts {
+  cut: number
+  fill: number
+  maxCut: number
+  maxFill: number
+  /** How many boundaries the works run into. */
+  edges: number
+  /** The largest flat open area left (m²). */
+  yard: number
+  /** What the first line says of the floor: "with the floor at RL 45.35 where cut and fill balance". */
+  floorWords: string
+  fails: number
+}
+
+type PartOf = (key: PartKey, score: number, words: string) => SpotPart
+const partsWith = (w: SpotWeights): PartOf => (key, score, words) => ({ key, name: PART_NAMES[key], score: Math.max(0, Math.min(100, score)), weight: w[key], words })
+
+/** The parts that depend on the ground worked out there, in the order they're listed (the others come between: scoreSpot). */
+function groundParts(part: PartOf, footprint: number, g: GroundFacts, every: boolean): Record<'earth' | 'walls' | 'yard' | 'checks', SpotPart> {
+  const { cut, fill, yard, edges, fails } = g
+  const spare = Math.abs(cut - fill)
+  const ref = Math.max(30, 0.3 * footprint)
+  const deep = Math.max(g.maxCut, g.maxFill)
+  const wallPenalty = Math.max(0, deep - WALL_LIKELY) / 1.5 + 0.25 * Math.min(edges, 2)
+  return {
+    // Earthworks: what's dug and filled, and what's carted in or away on top where they don't balance.
+    earth: part(
+      'earth',
+      (100 * ref) / (ref + cut + fill + spare),
+      `Digs about ${m3(cut)} and fills ${m3(fill)}${spare >= 1 ? `, ${m3(spare)} ${cut > fill ? 'to cart away' : 'to bring in'}` : ''}, ${g.floorWords}.`,
+    ),
+    // Retaining walls: deeper than a batter is likely to be left, or the works reach a boundary.
+    walls: part(
+      'walls',
+      deep <= WALL_LIKELY && !edges ? 100 : Math.min(80, 100 * (1 - wallPenalty)),
+      deep <= WALL_LIKELY && !edges
+        ? `No retaining wall likely: the ground is cut or filled ${(deep * 1000).toFixed(0)} mm at most.`
+        : `A retaining wall is likely: ${deep > WALL_LIKELY ? `the ground is ${g.maxCut >= g.maxFill ? 'cut' : 'filled'} up to ${deep.toFixed(1)} m` : 'the cut and fill'}${edges ? `${deep > WALL_LIKELY ? ', and it' : ''} reaches ${edges === 1 ? 'a boundary' : `${edges} boundaries`}` : ''}.`,
+    ),
+    // The backyard: the biggest flat open rectangle left.
+    yard: part(
+      'yard',
+      (100 * yard) / YARD_GOAL,
+      yard > 0 ? `The largest flat open area left is about ${Math.round(yard)} m²${yard >= YARD_GOAL ? '' : ` (${YARD_GOAL} m² or more gets full marks)`}.` : `No flat open area at least ${YARD_MIN_SIDE} m across is left.`,
+    ),
+    checks: part('checks', 100 * Math.max(0, 1 - fails / 4), fails ? `${fails} check${fails === 1 ? '' : 's'} fail${fails === 1 ? 's' : ''} here${every ? ' (Review › Checks)' : ''}.` : `No check fails here${every ? '' : ' that moving the house changes'}.`),
+  }
+}
+
+const totalOf = (parts: SpotPart[]): number => {
+  const all = parts.reduce((t, p) => t + p.weight, 0)
+  return all ? parts.reduce((t, p) => t + p.score * p.weight, 0) / all : 0
+}
+
+const siteRings = (rings: Vec2[][], pl: Placement, origin: Vec2) => rings.map(r => r.map(p => toSite(p, pl, origin)))
+
+/** The score for the house's middle at `at` turned to `rotation`, or why it doesn't fit there. `anyway`: score it even so (the place the house is in now). */
+export function scoreSpot(setup: SpotSetup, at: Vec2, rotation: number): SpotScore | { fits: false; why: 'outside' | 'setback' }
+export function scoreSpot(setup: SpotSetup, at: Vec2, rotation: number, anyway: true): SpotScore
+export function scoreSpot(setup: SpotSetup, at: Vec2, rotation: number, anyway = false): SpotScore | { fits: false; why: 'outside' | 'setback' } {
   const pl0 = placementAt(setup, at, rotation, setup.plan.placement.ffl)
   const fit = fitAt(setup, pl0)
-  if (!fit.fits) return fit
+  if (!fit.fits && !anyway) return { fits: false, why: fit.why }
+  const clear = fit.clear ?? boundaryClearances(setup.rings, pl0, setup.survey as Survey).map(signedClearance)
+  const fallback = fit.fits && fit.fallback
+  const fails = fit.fits ? fit.fails : 0
   const earth = spotEarth(setup, pl0)
   const { result } = earth
-  const w = setup.weights
-  const parts: SpotPart[] = []
-  const push = (key: PartKey, score: number, words: string) => parts.push({ key, name: PART_NAMES[key], score: Math.max(0, Math.min(100, score)), weight: w[key], words })
-
-  // Earthworks: what's dug and filled, and what's carted in or away on top where they don't balance.
-  const cut = result.cut
-  const fill = result.fill
-  const spare = Math.abs(cut - fill)
-  const ref = Math.max(30, 0.3 * setup.footprint)
-  push(
-    'earth',
-    (100 * ref) / (ref + cut + fill + spare),
-    `Digs about ${m3(cut)} and fills ${m3(fill)}` +
-      (spare >= 1 ? `, ${m3(spare)} ${cut > fill ? 'to cart away' : 'to bring in'}` : '') +
-      (earth.balanced ? `, with the floor at RL ${earth.floor.toFixed(2)} where cut and fill balance.` : `, with the floor at RL ${earth.floor.toFixed(2)}, the ground in the middle of the house (they can’t balance here).`),
-  )
-
-  // Retaining walls: deeper than a batter is likely to be left, or the works reach a boundary.
-  const deep = Math.max(result.maxCut, result.maxFill)
-  const edges = result.boundaryEdges.length
-  const wallPenalty = Math.max(0, deep - WALL_LIKELY) / 1.5 + 0.25 * Math.min(edges, 2)
-  push(
-    'walls',
-    deep <= WALL_LIKELY && !edges ? 100 : Math.min(80, 100 * (1 - wallPenalty)),
-    deep <= WALL_LIKELY && !edges
-      ? `No retaining wall likely: the ground is cut or filled ${(deep * 1000).toFixed(0)} mm at most.`
-      : `A retaining wall is likely: ${deep > WALL_LIKELY ? `the ground is ${result.maxCut >= result.maxFill ? 'cut' : 'filled'} up to ${deep.toFixed(1)} m` : 'the cut and fill'}${edges ? `${deep > WALL_LIKELY ? ', and it' : ''} runs into ${edges === 1 ? 'a boundary' : `${edges} boundaries`}` : ''}.`,
-  )
+  const part = partsWith(setup.weights)
+  const floorAt = `with the floor at RL ${earth.floor.toFixed(2)}`
+  const ground = groundParts(part, setup.footprint, {
+    cut: result.cut,
+    fill: result.fill,
+    maxCut: result.maxCut,
+    maxFill: result.maxFill,
+    edges: result.boundaryEdges.length,
+    yard: yardArea(result, earth.prep.inside, siteRings(setup.rings, pl0, setup.survey.origin)),
+    floorWords: earth.balanced ? `${floorAt} where cut and fill balance` : `${floorAt}, the ground in the middle of the house (they can’t balance here)`,
+    fails,
+  }, false)
 
   // The living areas' windows to the north.
   const north = northShare(setup, rotation)
-  push(
+  const northPart = part(
     'north',
     north === null ? 50 : 100 * north,
     north === null
       ? 'No living areas are marked, so every turn counts the same here.'
       : `${setup.livingByWindows ? 'The living areas’ windows and glass doors face' : 'The living areas sit on the side facing'} north ${pctWords(north)} of the way (a north-facing living area gets the winter sun).`,
   )
-
-  // The backyard: the biggest flat open rectangle left.
-  const site = setup.rings.map(r => r.map(p => toSite(p, pl0, setup.survey.origin)))
-  const yard = yardArea(result, earth.prep.inside, site)
-  push(
-    'yard',
-    (100 * yard) / YARD_GOAL,
-    yard > 0 ? `The largest flat open area left is about ${Math.round(yard)} m²${yard >= YARD_GOAL ? '' : ` (${YARD_GOAL} m² or more gets full marks)`}.` : `No flat open area at least ${YARD_MIN_SIDE} m across is left.`,
-  )
-
   // Room all round: each side's gap counts less the bigger it is, so an even spread does best.
-  const room = fit.clear.length ? fit.clear.reduce((t, d) => t + (1 - Math.exp(-Math.max(0, d) / 4)), 0) / fit.clear.length : 0
-  const closest = Math.min(...fit.clear)
-  push(
+  const room = clear.length ? clear.reduce((t, d) => t + (1 - Math.exp(-Math.max(0, d) / 4)), 0) / clear.length : 0
+  const closest = Math.min(...clear)
+  const roomPart = part(
     'room',
     100 * room,
-    `${closest.toFixed(1)} m to the nearest boundary${fit.fallback ? ` (without the street side picked, each side keeps at least ${FALLBACK_SETBACK} m)` : ', clear of the setbacks the checks ask for'}.`,
+    !fit.fits
+      ? fit.why === 'outside'
+        ? 'Part of the house is outside the lot.'
+        : `${closest.toFixed(1)} m to the nearest boundary, inside a setback the checks ask for.`
+      : `${closest.toFixed(1)} m to the nearest boundary${fallback ? ` (without the street side picked, each side keeps at least ${FALLBACK_SETBACK} m)` : ', clear of the setbacks the checks ask for'}.`,
   )
-
-  push('checks', checksScore(fit.fails), checksWords(fit.fails, false))
-
+  const parts = [ground.earth, ground.walls, northPart, ground.yard, roomPart, ground.checks]
   const placement = { ...pl0, ffl: setHouseFloor({ ...setup.plan, placement: pl0 }, earth.floor).placement.ffl }
-  return { at, rotation, placement, floor: earth.floor, total: totalOf(parts), parts, cut, fill, fails: fit.fails }
+  return { at, rotation, placement, floor: earth.floor, total: totalOf(parts), parts, cut: result.cut, fill: result.fill, fails, ...(fit.fits ? {} : { misfit: fit.why }) }
 }
 
-const checksScore = (fails: number) => 100 * Math.max(0, 1 - fails / 4)
-const checksWords = (fails: number, all: boolean) =>
-  fails ? `${fails} check${fails === 1 ? '' : 's'} fail${fails === 1 ? 's' : ''} here${all ? ' (Review › Checks)' : ''}.` : `No check fails here${all ? '' : ' that moving the house changes'}.`
-
-function totalOf(parts: SpotPart[]): number {
-  const all = parts.reduce((t, p) => t + p.weight, 0)
-  return all ? parts.reduce((t, p) => t + p.score * p.weight, 0) / all : 0
+/** What working a spot out on the whole plan found (./finalists.ts), with the plan's own earthworks there. */
+export interface PlanFacts extends Omit<GroundFacts, 'yard'> {
+  result: EarthworksResult
+  inside: Uint8Array
 }
 
-/** A finalist with every check run on the house there (on the coarse cut and fill), and its score again. */
-export function fullyChecked(setup: SpotSetup, spot: SpotScore): SpotScore {
-  if (!setup.full) return spot
-  const plan = spotPlan(setup.plan, spot)
-  const earth = spotEarth(setup, spot.placement)
-  let fails: number
-  try {
-    fails = countChecks(checksFor({ plan, survey: setup.full.survey, terrain: setup.full.terrain, earth: { prep: earth.prep, result: earth.result, platforms: earth.platforms }, trees: setup.full.trees, dem: setup.full.dem }).results).fail
-  } catch {
-    return spot
-  }
-  const parts = spot.parts.map(p => (p.key === 'checks' ? { ...p, score: checksScore(fails), words: checksWords(fails, true) } : p))
-  return { ...spot, parts, fails, checked: true, total: totalOf(parts) }
+/** What a score's ground parts need of the search's setup. */
+export type SpotBasis = Pick<SpotSetup, 'rings' | 'footprint' | 'weights'>
+
+/** A spot's score again from what the whole plan has there: its cut and fill, walls, backyard and checks. The rest of it stands. */
+export function withPlanFacts(spot: SpotScore, basis: SpotBasis, origin: Vec2, facts: PlanFacts): SpotScore {
+  const yard = yardArea(facts.result, facts.inside, siteRings(basis.rings, spot.placement, origin))
+  const now: Partial<Record<PartKey, SpotPart>> = groundParts(partsWith(basis.weights), basis.footprint, { ...facts, yard }, true)
+  const parts = spot.parts.map(p => now[p.key] ?? p)
+  return { ...spot, parts, cut: facts.cut, fill: facts.fill, fails: facts.fails, checked: true, total: totalOf(parts) }
+}
+
+/** The place the house is in now, its floor where it is, scored even where it wouldn't count (`misfit`). */
+export function presentSpot(setup: SpotSetup): SpotScore {
+  const { plan, survey } = setup
+  const quick = scoreSpot(setup, toSite(setup.mid, plan.placement, survey.origin), plan.placement.rotation, true)
+  // Its own placement and floor, not rounded or balanced as a spot tried is.
+  return { ...quick, placement: plan.placement, floor: floorRL(plan) }
 }
 
 /** The turns worth trying: square to the block's longest side, 15° either way, and each a quarter turn round; and the house's own turn. */

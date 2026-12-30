@@ -1,7 +1,10 @@
 // A floor on piers' framing: bearers across the outline, piers under them, joists across them,
 // laid out from the level's own sizes and spacings or the usual ones.
 
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { LevelFloorType } from '../../components/FloorTypeFields'
 import { cantileverWarning, FLOORING, framingSummary, levelFraming, subfloorFraming, tallestPier, tallPierWarning } from '../framing'
 import { designQuantities } from '../quantities'
 import { FLOOR_STRUCTURE, type Level, type Plan } from '../model'
@@ -27,6 +30,15 @@ describe('subfloor framing', () => {
     const fr = subfloorFraming(garageFloor(), 'level_ground')
     expect(fr.piers).toHaveLength(0)
     expect(fr.joists).toHaveLength(0)
+  })
+
+  it('has no timber on a suspended slab, even where it was ticked to show (ground-16)', () => {
+    const p = onPiers({ show: true })
+    const slab = { ...p, levels: p.levels.map(l => ({ ...l, floorType: 'suspended' as const })) }
+    expect(subfloorFraming(slab, 'level_ground')).toMatchObject({ piers: [], bearers: [], joists: [] })
+    const panel = (q: Plan) => renderToStaticMarkup(createElement(LevelFloorType, { plan: q, level: 'level_ground', onGround: true }))
+    expect(panel(p)).toContain('Show the framing')
+    expect(panel(slab)).not.toMatch(/Show the framing|\d bearers|\d joists/)
   })
 
   it('lays bearers no further apart than set, piers under them, and joists across them', () => {

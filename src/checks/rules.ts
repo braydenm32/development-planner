@@ -556,12 +556,13 @@ function housingCode(ms: Measures): CheckResult[] {
     limit: 'The foot and the top of each earth slope (batter) stay more than 1 m from the side and rear boundaries',
     note: [
       e?.closestAt && e.closestWorks !== null && e.closestWorks <= 1 ? spotWords(e.closestAt) : '',
+      worksFixedByWall(e) ? 'What would fix it: Design › Ground › Retaining walls works out the wall that clears it or, where none does, how far to move the house.' : '',
       e && e.nearBoundary.length > 1 ? `Within 1 m of a boundary: ${e.nearBoundary.map(x => `${x.source.name} (${m(x.d)} from ${edgeWords(ms, x.edge)})`).join('; ')}.` : '',
       e && !e.sideRearOnly ? (s.battleAxe ? 'On a battle-axe lot every boundary is measured.' : 'Measured to every boundary, the front included, until you pick the street side under Lot facts.') : '',
       drivesNote(ms),
     ].filter(Boolean).join(' ') || undefined,
     source: HC('cl 3.30'),
-    ...fixAtSpot(e?.closestWorks !== null && (e?.closestWorks ?? Infinity) <= 1 ? e?.closestAt : null),
+    ...(worksFixedByWall(e) ? { fixAt: 'walls' as const } : fixAtSpot(e?.closestWorks !== null && (e?.closestWorks ?? Infinity) <= 1 ? e?.closestAt : null)),
   })
   // Drawn walls, and the walls the earthworks imply (vertical edges, the step between two pads): the
   // strip, the engineer note and Costs count those, so this row does too, and says they're implied.
@@ -605,6 +606,12 @@ function spotWords(spot: EarthSpot): string {
 function fixAtSpot(spot: EarthSpot | null | undefined): Pick<CheckResult, 'fixAt'> {
   const k = spot?.source?.kind
   return k === 'driveway' ? { fixAt: 'driveway' } : k === 'bench' ? { fixAt: 'walls' } : {}
+}
+
+/** Whether the works too near a boundary are ones a suggested wall could hold: not a driveway's, a pool's or a retaining wall's own level ground. */
+function worksFixedByWall(e: EarthNumbers | null): boolean {
+  const k = e?.closestAt?.source?.kind
+  return !!e && e.closestWorks !== null && e.closestWorks <= 1 && k !== 'driveway' && k !== 'piece' && k !== 'bench'
 }
 
 /** Whether the fill outside the house comes down with the floor: not a driveway's, a pool's or a retaining wall's level ground. */
@@ -670,7 +677,7 @@ function wallsValue(ms: Measures): string {
   const n = ms.implied.length
   // Which wall it is, by the name Design › Ground › Retaining walls gives it.
   const name = top.name ? `: ${top.name}` : ''
-  return `Tallest holds back ${m(top.height)}${top.implied ? ` (implied)${name}` : `${name}${n ? `; ${n} more implied` : ''}`}${asBuiltWords(ms).value}`
+  return `Tallest holds back ${m(top.height)}${top.implied ? ` (needed, not drawn yet)${name}` : `${name}${n ? `; ${n} more needed, not drawn yet` : ''}`}${asBuiltWords(ms).value}`
 }
 
 /** The works the checks leave out, in words: "the drive's", "a pool's or tank's". */
@@ -714,7 +721,7 @@ function wholeWalls(walls: WallNumbers[]): WallNumbers[] {
 /** Walls by name, tallest first, with what each holds back: "West wall by Living, 1.48 m; North yard wall, 0.90 m (implied)". */
 function wallList(walls: WallNumbers[], most = 4): string {
   const sorted = [...walls].sort((a, b) => b.height - a.height)
-  const one = (w: WallNumbers) => `${w.name ?? 'A retaining wall'}, ${m(w.height)}${w.implied ? ' (implied, not drawn yet)' : ''}`
+  const one = (w: WallNumbers) => `${w.name ?? 'A retaining wall'}, ${m(w.height)}${w.implied ? ' (needed, not drawn yet)' : ''}`
   return `${sorted.slice(0, most).map(one).join('; ')}${sorted.length > most ? `; and ${sorted.length - most} more` : ''}`
 }
 
@@ -722,7 +729,7 @@ function wallList(walls: WallNumbers[], most = 4): string {
 function impliedWords(walls: WallNumbers[]): string {
   const n = walls.filter(w => w.implied).length
   if (!n) return ''
-  return n === walls.length ? (n === 1 ? ' (implied)' : ' (all implied)') : ` (${n} implied)`
+  return n === walls.length ? (n === 1 ? ' (needed, not drawn yet)' : ' (all needed, not drawn yet)') : ` (${n} needed, not drawn yet)`
 }
 
 /** Said on the earthworks and wall rows when a driveway with levels, or a pool or tank in or on the ground, is in the cut and fill: these rows leave it out. */
@@ -740,7 +747,7 @@ const noCutFill = (ms: Measures): string =>
 
 /** What an implied wall is, once, where a row counts any. */
 const impliedNote = (ms: Measures): string =>
-  ms.implied.length ? 'Implied walls aren’t drawn yet: the vertical edges of the cut and fill, or the step between two floor levels on the ground, that someone has to build. Design › Ground › Retaining walls lists them.' : ''
+  ms.implied.length ? 'Needed walls aren’t drawn yet: the vertical edges of the cut and fill, or the step between two floor levels on the ground, that someone has to build. Design › Ground › Retaining walls lists them.' : ''
 
 /**
  * Which walls are one wall: those that touch, end to end or in a corner, and so on along the chain.

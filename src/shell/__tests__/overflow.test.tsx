@@ -244,8 +244,8 @@ describe('the summary strip', () => {
       return text.indexOf(t)
     }
     expect(at('Out of balance')).toBeLessThan(at('Retained'))
-    expect(at('Retained')).toBeLessThan(at('Earth slopes (batters) cross'))
-    expect(at('Earth slopes (batters) cross')).toBeLessThan(at('Floor level (FFL)'))
+    expect(at('Retained')).toBeLessThan(at('Earth slopes (batters) reach'))
+    expect(at('Earth slopes (batters) reach')).toBeLessThan(at('Floor level (FFL)'))
     expect(at('Floor level (FFL)')).toBeLessThan(at('Floor 203.52'))
     expect(at('Floor 203.52')).toBeLessThan(at('Estimate'))
   })

@@ -126,13 +126,13 @@ describe('what is said', () => {
 
   it('says the results that changed after an edit, with what the checks were', () => {
     const after: ResultFacts = { checks: 'CDC checks: 6 to fix', balance: 'Out of balance, 160.7 m³ to bring in', batters: 'the east boundary', site: 0 }
-    expect(resultsWords(CALM, after)).toBe('CDC checks: 6 to fix. It was Nothing to fix. Out of balance, 160.7 m³ to bring in. Earth slopes (batters) cross the east boundary.')
+    expect(resultsWords(CALM, after)).toBe('CDC checks: 6 to fix. It was Nothing to fix. Out of balance, 160.7 m³ to bring in. Earth slopes (batters) reach the east boundary.')
     expect(resultsWords(after, after)).toBe('')
   })
 
   it('says a warning has gone when it has', () => {
     const before: ResultFacts = { checks: 'CDC checks: 6 to fix', balance: 'Out of balance, 160.7 m³ to bring in', batters: 'the east boundary', site: 2 }
-    expect(resultsWords(before, { ...before, balance: null, batters: null, site: 0 })).toBe('The cut and fill are back in balance. The earth slopes no longer cross a boundary. Site: nothing left to check.')
+    expect(resultsWords(before, { ...before, balance: null, batters: null, site: 0 })).toBe('The cut and fill are back in balance. The earth slopes no longer reach a boundary. Site: nothing left to check.')
   })
 
   it('speaks up when saving stops and when it works again, and stays quiet for routine saves', () => {

@@ -5,8 +5,8 @@
 /** A batter of 0 (or less) is held by retaining walls, not sloped. */
 export const isRetained = (run: number) => !(run > 0)
 
-/** "a 1 in 2 batter", or "a vertical edge" where a retaining wall holds it. */
-export const batterText = (run: number) => (isRetained(run) ? 'a vertical edge' : `a 1 in ${run} batter`)
+/** "a 1 in 2 slope (batter)", or "a vertical edge" where a retaining wall holds it. */
+export const batterText = (run: number) => (isRetained(run) ? 'a vertical edge' : `a 1 in ${run} slope (batter)`)
 
 /** Both sides: "Cut 1 in 2, fill 1 in 2", "Cut: held by retaining walls; fill 1 in 2". */
 export function battersText(cut: number, fill: number): string {

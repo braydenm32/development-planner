@@ -117,7 +117,7 @@ export function resultsWords(was: ResultFacts, now: ResultFacts): string {
   const out: string[] = []
   if (now.checks !== was.checks && now.checks) out.push(was.checks ? `${now.checks}. It was ${was.checks.replace(/^.*?: /, '')}.` : `${now.checks}.`)
   if (now.balance !== was.balance) out.push(now.balance ? `${now.balance}.` : 'The cut and fill are back in balance.')
-  if (now.batters !== was.batters) out.push(now.batters ? `Earth slopes (batters) cross ${now.batters}.` : 'The earth slopes no longer cross a boundary.')
+  if (now.batters !== was.batters) out.push(now.batters ? `Earth slopes (batters) reach ${now.batters}.` : 'The earth slopes no longer reach a boundary.')
   if (now.site !== was.site) out.push(now.site ? `Site: ${now.site} to check.` : 'Site: nothing left to check.')
   return out.join(' ')
 }

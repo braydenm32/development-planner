@@ -18,7 +18,7 @@ export function OfferSettings() {
         <Num label="Where earth would stand more than" unit="mm" value={s.offerAt} min={0.1} max={5} onCommit={offerAt => setFlowSettings({ offerAt })} />
       )}
       <p className="muted small">
-        One suggester: the walls dashed on the plan (where a batter would be taller than this, cross the boundary, come within 1 m of a side or rear one, run into the
+        One suggester: the walls dashed on the plan (where an earth slope (a batter) would be taller than this, reach the boundary, come within 1 m of a side or rear one, run into the
         house, or spread more than 3 m), and the card while you draw a room on a slab whose floor is more than this below or above the ground on one side.
         {s.quiet.length > 0 && ' '}
         {s.quiet.length > 0 && (

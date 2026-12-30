@@ -26,7 +26,7 @@ export function retainingTypes(thickness: number): { id: number; label: string }
  * side that's digging a wall is expected to save, so say why it adds some, and what digs least (NU-25).
  */
 export function benchNote(gap: number, addedCut: number): string {
-  const base = 'Levelled to the house pad, as a bench between them.'
+  const base = 'Levelled to the house pad, as a flat strip (a bench) between them.'
   if (addedCut < 0.5) return base
   return `${base} Levelling those ${gap.toFixed(1)} m is why the wall adds ${addedCut.toFixed(1)} m³ of cut: a gap of 0, the wall against the house, digs least.`
 }

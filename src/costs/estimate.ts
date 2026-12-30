@@ -353,7 +353,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
     const link = { label: im.count === 1 ? 'Show it' : 'Show them', at: 'design/ground/retaining' }
     if (sleeper >= 0.05)
       add('retaining-implied-sleeper', 'retaining-sleeper', sleeper, {
-        label: `Retaining walls the cut and fill imply (not drawn), sleepers up to ${SLEEPER_MAX_RETAINED.toFixed(1)} m`,
+        label: `Retaining walls the cut and fill need (not drawn), sleepers up to ${SLEEPER_MAX_RETAINED.toFixed(1)} m`,
         from,
         dp: 1,
         target: { kind: 'cut' },
@@ -362,7 +362,7 @@ export function estimate(q: DesignQuantities, data: CostsData, fees: FeeContext 
       })
     if (im.face - sleeper >= 0.05 || sleeper < 0.05)
       add('retaining-implied', 'retaining-block', sleeper >= 0.05 ? im.face - sleeper : im.face, {
-        label: sleeper >= 0.05 ? 'Retaining walls the cut and fill imply (not drawn), block' : 'Retaining walls the cut and fill imply (not drawn)',
+        label: sleeper >= 0.05 ? 'Retaining walls the cut and fill need (not drawn), block' : 'Retaining walls the cut and fill need (not drawn)',
         from,
         dp: 1,
         target: { kind: 'cut' },

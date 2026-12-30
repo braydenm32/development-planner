@@ -7,7 +7,7 @@ import { wallText } from './suggest'
 /** The tag's label, and its width (px) with and without its Add and Dismiss buttons. An implied wall is no question, and can't be dismissed. */
 export function tagSize(height: number, buttons: boolean, implied = false, open = false) {
   // The earth it holds back, to 10 mm, as its row, the wall's panel and the strip give it.
-  const label = open ? `Open edge ${height.toFixed(2)} m` : implied ? `Implied ${height.toFixed(2)} m wall` : `${wallText(height)} wall?`
+  const label = open ? `Open edge ${height.toFixed(2)} m` : implied ? `Needed ${height.toFixed(2)} m wall` : `${wallText(height)} wall?`
   const w = label.length * 6.4 + 30
   // Add alone on an implied wall; Add and Dismiss on a suggestion; Add and Slope on an open edge.
   return { label, w, total: w + (buttons ? (open ? 86 : implied ? 38 : 68) : 0) }

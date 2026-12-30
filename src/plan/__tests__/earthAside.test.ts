@@ -5,6 +5,8 @@
 // to work it out (as it always did).
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { onPlan, spotAsk } from '../../bestspot/finalists'
+import { presentSpot, scoreSpot, spotSetup, type SpotScore } from '../../bestspot/score'
 import { measure } from '../../checks/measure'
 import { forgetCovers, zoneCover } from '../../checks/trees'
 import type { CheckTree } from '../../checks/types'
@@ -13,6 +15,8 @@ import { emptyCosts } from '../../costs/model'
 import { exampleProjectText } from '../../example/exampleProject'
 import { measureAdd } from '../../grading/addMeasure'
 import { balancePreview, failsCounter, type FailsContext } from '../../grading/balance'
+import { boundaryTried } from '../../grading/boundaryTry'
+import { tryFloors } from '../../grading/floorSearch'
 import { boundaryCrossings } from '../../grading/counted'
 import { compareEdges, previewChange } from '../../grading/previewFigures'
 import { levelledThings } from '../../grading/things'
@@ -99,6 +103,21 @@ describe('trials and previews on the earthworks worker', () => {
     expect(got).toEqual(list.filter(s => !s.step).map(s => [s.key, measureAdd(plan, s, survey, earth)]))
   })
 
+  it('tries the walls on offer against the boundary, as the page would', async () => {
+    const suggester = { offers: true, offerAt: 1 }
+    const list = planWallSuggestions(plan, survey, earth, trees, suggester)
+    const a = { plan, list, trees, suggester }
+    expect(await ask({ kind: 'boundary', ask: a })).toEqual(boundaryTried(a, survey, terrain.grid, earth))
+  })
+
+  it('tries the floor levels, as the page would', async () => {
+    const a = { plan, fails: { trees, dem: false, planning: null }, date: winterDay() }
+    const tries = tryFloors(a, survey, terrain, earth)
+    let r = tries.next()
+    while (!r.done) r = tries.next()
+    expect(await ask({ kind: 'floor', ask: a, north: null })).toEqual(r.value)
+  })
+
   it('puts the edge choices side by side, the same as the page', async () => {
     const got = await ask({ kind: 'edges', plan, id: pad.id, current: 'walls', costs, fails })
     const here = compareEdges(plan, pad.id, 'walls', survey, terrain, earth, costs, failsCounter(fails, survey, terrain))
@@ -118,6 +137,15 @@ describe('trials and previews on the earthworks worker', () => {
     const here = balancePreview(plan, survey, terrain, earth, failsCounter(fails, survey, terrain))
     expect(here).not.toBeNull()
     expect(got).toEqual({ to: here!.to, before: here!.before, after: here!.after })
+  })
+
+  it('works out where the house is and a best spot on the whole plan, the same as the page', async () => {
+    const setup = spotSetup({ plan, survey, natural: terrain.grid, terrain, trees })!
+    const there = scoreSpot(setup, [13.7, 15.2], 0) as SpotScore
+    for (const [spot, here] of [[presentSpot(setup), true], [there, false]] as const) {
+      const ask1 = spotAsk(setup, spot, here)!
+      expect(await ask({ kind: 'spot', ask: ask1 })).toEqual(onPlan(ask1, survey, terrain))
+    }
   })
 
   it('works out each option for Compare, the same as the page', async () => {

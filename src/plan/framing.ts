@@ -144,7 +144,7 @@ export function floorsBelow(plan: Plan, levelId: string): Vec2[][] {
   return plan.levels.filter(l => l.elevation < lv.elevation).flatMap(l => levelOutlines(plan, l.id))
 }
 
-/** The piers, bearers and joists under every part of a level that sits on piers; empty when none does. */
+/** The piers, bearers and joists under every part of a level that sits on piers; empty when none does, and on a suspended slab, which is concrete. */
 export function subfloorFraming(plan: Plan, levelId: string): SubfloorFraming {
   if (levelBuildsAs(plan, levelId) === 'framed') return framedFloor(plan, levelId)
   const f = levelFraming(plan, levelId)
@@ -157,6 +157,7 @@ export function subfloorFraming(plan: Plan, levelId: string): SubfloorFraming {
   const u: Vec2 = [Math.cos(t), Math.sin(t)]
   const v: Vec2 = [-u[1], u[0]]
   const P = (a: number, b: number): Vec2 => [u[0] * a + v[0] * b, u[1] * a + v[1] * b]
+  if (levelBuildsAs(plan, levelId) === 'suspended') return out
   for (const ring of pierOutlines(plan, levelId)) {
     if (ring.length < 3) continue
     const along = ring.map(p => p[0] * u[0] + p[1] * u[1])

@@ -128,7 +128,7 @@ export function DrivewayTab() {
     </>
   ) : (
     <>
-      <p className="muted">No driveway yet. Draw one with Driveway on the tool rail (A), and its grade, its footpath crossing and whether a car gets in show here.</p>
+      <p className="muted">No driveway yet. Draw one with Driveway, in the tools beside the plan (A), and its grade, its footpath crossing and whether a car gets in show here.</p>
       <DriveFromSlab plan={d.plan} survey={d.survey} />
       <div className="row">
         <button className="secondary" onClick={draw}>

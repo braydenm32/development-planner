@@ -7,7 +7,7 @@
 // AS/NZS 2890.1:2004 fills in the rest, with the same marks for how sure the research is
 // (docs/research/compliance-and-swept-path-sources.md). The geometry is src/plan/crossing.ts.
 
-import { gradeText, MAX_CROSS_FALL } from '../lib/drape'
+import { flatWords, gradeText, MAX_CROSS_FALL } from '../lib/drape'
 import {
   driveProfile,
   gradeBreaks,
@@ -226,9 +226,10 @@ export function analyseDrive(line: DriveLine, std: CrossingStandard): DriveCross
 // Words
 
 const pctText = (g: number) => `${(Math.abs(g) * 100).toFixed(1).replace(/\.0$/, '')}%`
-const oneIn = (g: number) => (Math.abs(g) < 0.005 ? 'level' : `1 in ${(1 / Math.abs(g)).toFixed(1).replace(/\.0$/, '')}`)
+const oneIn = (g: number) => flatWords(Math.abs(g)) ?? `1 in ${(1 / Math.abs(g)).toFixed(1).replace(/\.0$/, '')}`
 /** "1 in 40 (2.5%)": a fall or grade, finer than gradeText for the gentle ones across a footpath. */
 export const fallText = (g: number) => (Math.abs(g) < 0.0005 ? 'level (0%)' : `${oneIn(g)} (${pctText(g)})`)
+const sentence = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 const metres = (m: number) => `${m.toFixed(1)} m`
 
 /** Where along the drive a chainage is, in words. */
@@ -341,6 +342,15 @@ function gradeVerdict(d: DriveCrossing): GradeVerdict | null {
   return { status, grade: g, where, entry }
 }
 
+/** The drive end to end as its long section draws it, for the panel's words: the levels at each end, how long it is, and its fall on average. */
+export function driveRun(d: DriveCrossing): { garage: number; street: number; length: number; average: number; atBoundary: boolean } | null {
+  const a = d.own[0]
+  const b = d.own[d.own.length - 1]
+  if (!a || b.x1 - a.x0 < 1e-6) return null
+  const length = b.x1 - a.x0
+  return { garage: a.z0, street: b.z1, length, average: Math.abs(b.z1 - a.z0) / length, atBoundary: !!d.line.boundary }
+}
+
 /** The Driveway panel's headline: what its chip says, whether that's a warning, and the line beside it. */
 export interface DriveHeadline {
   chip: string
@@ -356,7 +366,8 @@ export interface DriveHeadline {
 /**
  * One answer for the Driveway panel: its headline agrees with the Driveway grade check under it.
  * Steeper than the limit anywhere, it leads with the steepest grade and where it is, and never
- * says it is OK to drive. `average` is the grade end to end, which leads when nothing is too steep.
+ * says it is OK to drive. `average` is the grade end to end, which leads when nothing is too steep
+ * and it's the same all the way; where it isn't, the steepest leads, as on the chart.
  */
 export function driveHeadline(d: DriveCrossing, average: number): DriveHeadline {
   const v = gradeVerdict(d)
@@ -373,6 +384,7 @@ export function driveHeadline(d: DriveCrossing, average: number): DriveHeadline 
   }
   if (tilted) return { chip: 'Worth checking: tilts over 1 in 16 across', bad: true, lead: 'Grade', grade: gradeText(average), where: '' }
   // The grade alone: whether a car gets in is the checks' answer, below it.
+  if (v && gradeText(v.grade) !== gradeText(average)) return { chip: 'Grade OK', bad: false, lead: 'Steepest', grade: gradeText(v.grade), where: v.where }
   return { chip: 'Grade OK', bad: false, lead: 'Grade', grade: gradeText(average), where: '' }
 }
 
@@ -417,13 +429,14 @@ export function driveChecks(d: DriveCrossing, suffix = ''): CheckResult[] {
   // The tilt across the drive: on the drive as built to its levels, or the ground it follows.
   if (line.crossFall !== null) {
     const over = line.crossFall > MAX_CROSS_FALL + 1e-6
-    const flat = line.crossFall < 0.005
+    // Built level across, it still measures a few mm: under 0.5% is level.
+    const flat = line.crossFall < 0.005 ? 'level' : flatWords(line.crossFall)
     out.push({
       id: id('drive-crossfall'),
       title: title('drive-crossfall'),
       // A warning, not a fail: the 1 in 16 figure is unverified and whoever designs the drive decides.
       status: over ? 'warn' : 'pass',
-      value: `${flat ? 'Level across' : `Tilts ${gradeText(line.crossFall)} sideways at most`}${line.built ? ', built to its levels' : ', on the ground it follows'}`,
+      value: `${flat ? `${sentence(flat)} across` : `Tilts ${gradeText(line.crossFall)} sideways at most`}${line.built ? ', built to its levels' : ', on the ground it follows'}`,
       limit: `Up to about ${gradeText(MAX_CROSS_FALL)} across the drive; the council’s driveway drawing decides`,
       note: [
         over ? 'More tilt than is comfortable to drive or park on: worth checking with whoever designs the drive.' : null,
@@ -457,7 +470,7 @@ export function driveChecks(d: DriveCrossing, suffix = ''): CheckResult[] {
       id: id('drive-footpath'),
       title: title('drive-footpath'),
       status,
-      value: wrongWay ? `Falls ${fallText(fall)} towards the lot` : `Falls ${fallText(fall)} to the road over ${run.toFixed(2)} m`,
+      value: `${flatWords(Math.abs(fall)) ? `${sentence(fallText(fall))}, falling` : `Falls ${fallText(fall)}`} ${wrongWay ? 'towards the lot' : `to the road over ${run.toFixed(2)} m`}`,
       limit: band !== null ? `Up to ${fallText(band)} towards the road` : `About ${fallText(fp.fall)} towards the road; the council’s crossing drawing decides`,
       note: [
         wrongWay ? 'Water from the street would run into the drive: the footpath has to fall to the kerb.' : null,

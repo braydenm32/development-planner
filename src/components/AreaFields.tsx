@@ -41,7 +41,7 @@ function AreaEarth({ plan, area: a, earth }: { plan: Plan; area: Area; earth: Ea
   if (!t) return null
   return (
     <p className="muted small" role="status">
-      This level makes {t.cut.toFixed(1)} m³ of cut and {t.fill.toFixed(1)} m³ of fill, its batters included.
+      This level makes {t.cut.toFixed(1)} m³ of cut and {t.fill.toFixed(1)} m³ of fill, its earth slopes (batters) included.
     </p>
   )
 }

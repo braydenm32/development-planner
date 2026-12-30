@@ -23,8 +23,8 @@ describe('the driveway checks in one line', () => {
 
   it('counts the swept path, so it never says drivable while the car hits something', () => {
     const swept = (status: CheckStatus) => [{ id: 'drive-swept', title: 'B85 car can drive in', status } as CheckResult]
-    expect(driveVerdict(six(), swept('fail'))).toEqual({ tone: 'fix', text: 'Not OK to drive yet: 1 to fix (swept path).' })
-    expect(driveVerdict(six(), swept('warn')).text).toBe('Looks drivable, with 1 to look at (swept path).')
+    expect(driveVerdict(six(), swept('fail'))).toEqual({ tone: 'fix', text: 'Not OK to drive yet: 1 to fix (the car’s path in).' })
+    expect(driveVerdict(six(), swept('warn')).text).toBe('Looks drivable, with 1 to look at (the car’s path in).')
     expect(driveVerdict(six(), swept('pass')).text).toBe('OK to drive: all 6 driveway checks pass, and the car fits.')
   })
 

@@ -148,7 +148,7 @@ export function LevelsBody({ plan, beforePick, survey, terrain }: { plan: Plan; 
                         startContourPick(l.id)
                       }}
                     >
-                      {picking?.level === l.id ? forTouch('Picking a contour… (Esc)') : 'Pick a contour'}
+                      {picking?.level === l.id ? forTouch('Picking a height line… (Esc)') : 'Pick a height line (contour)'}
                     </button>
                   </div>
                   <p className="muted small">

@@ -148,7 +148,7 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
                 {n.batters && (
                   <div className="ov-problem">
                     <span className="chip warn">
-                      <Icon name="warn" size={14} /> Earth slopes (batters) cross {n.batters}
+                      <Icon name="warn" size={14} /> Earth slopes (batters) reach {n.batters}
                     </span>
                     {!readOnly && (
                       <button className="primary" onClick={() => navigate({ ...at('design', 'ground')!, item: 'retaining' })}>
@@ -199,9 +199,9 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
                     <dl className="stats">
                       {n.retaining.count > 0 && <FragmentRow label={`${n.retaining.count} wall${n.retaining.count > 1 ? 's' : ''}, total length`} value={`${n.retaining.length.toFixed(1)} m`} />}
                       {n.retaining.implied && (
-                        <FragmentRow label={`${n.retaining.implied.count} implied wall${n.retaining.implied.count > 1 ? 's' : ''}, not drawn`} value={`${n.retaining.implied.length.toFixed(1)} m`} />
+                        <FragmentRow label={`${n.retaining.implied.count} needed wall${n.retaining.implied.count > 1 ? 's' : ''}, not drawn`} value={`${n.retaining.implied.length.toFixed(1)} m`} />
                       )}
-                      <FragmentRow label="Holds back up to" value={`${retainedText(n.retaining.maxHeight)}${n.retaining.impliedTallest ? ' (implied)' : ''}`} strong />
+                      <FragmentRow label="Holds back up to" value={`${retainedText(n.retaining.maxHeight)}${n.retaining.impliedTallest ? ' (needed, not drawn)' : ''}`} strong />
                       {n.retaining.count > 0 && <FragmentRow label="Face, ground to ground" value={`${n.retaining.face.toFixed(1)} m²`} />}
                     </dl>
                     {n.retaining.engineer && <p className="notice small">{ENGINEER_WARNING}.</p>}

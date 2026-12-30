@@ -7,6 +7,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { forTouch } from '../phone/words'
 import { cancelContourPick, startContourPick, useFlow } from '../flow/store'
 import { BalanceBlock } from '../grading/BalanceBlock'
+import { FloorFind } from '../grading/FloorFind'
 import { FloorResult } from '../grading/EarthworksSummary'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
@@ -97,11 +98,11 @@ export function FloorLevel({ d, info }: { d: Loaded; info: PlacementInfo | null 
       <div className="row">
         {picking ? (
           <button className="secondary on" aria-pressed onClick={cancelContourPick}>
-            Picking a contour… (Esc stops)
+            Picking a height line… (Esc stops)
           </button>
         ) : (
           <button className="secondary" onClick={() => startContourPick(lowest?.id)} title={forTouch('Click a contour on the plan to put this floor at its level')}>
-            Pick a contour
+            Pick a height line (contour)
           </button>
         )}
         {info && mid !== null && (
@@ -111,13 +112,14 @@ export function FloorLevel({ d, info }: { d: Loaded; info: PlacementInfo | null 
         )}
       </div>
       <FloorResult d={d} />
+      <FloorFind plan={plan} survey={d.survey} terrain={d.terrain} earth={d.earth} />
       <BalanceBlock plan={plan} survey={d.survey} terrain={d.terrain} earth={d.earth} />
       <p className="muted small place-same">
         {split && 'Every level moves with it, keeping its height above this one. '}This is the same number as the floor level in{' '}
         <button className="link" onClick={() => navigate(tabRoute(useRouter.getState().route, 'design', 'floors'))}>
           Design › Levels
         </button>
-        .
+        .{!sketch && ' RL (reduced level) is a height in metres on the survey’s own scale.'}
       </p>
     </div>
   )

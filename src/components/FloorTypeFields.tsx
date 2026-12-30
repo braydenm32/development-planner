@@ -144,13 +144,15 @@ function PiersCut({ plan, level, rings }: { plan: Plan; level: string; rings: Ve
  * A floor's framing: whether its piers, bearers and joists show (in 3D, on the plan and as a print
  * part of their own), which way the bearers run, and, folded away, their sizes and spacings. On a
  * floor on piers it's all of it; on a framed floor, its joists over the walls below, and where part
- * of it has no floor under it, how that part is held up: on piers, or cantilevered.
+ * of it has no floor under it, how that part is held up: on piers, or cantilevered. Nothing on a suspended slab.
  */
 function FloorFramingFields({ plan, level }: { plan: Plan; level: string }) {
   const shell = useContext(ShellContext)
-  const framedLevel = levelBuildsAs(plan, level) === 'framed'
+  const builds = levelBuildsAs(plan, level)
+  const framedLevel = builds === 'framed'
   const fr = subfloorFraming(plan, level)
-  if (!(framedLevel ? fr.joists.length : pierOutlines(plan, level).length)) return null
+  // A suspended slab is concrete: no bearers or joists to show.
+  if (builds === 'suspended' || !(framedLevel ? fr.joists.length : pierOutlines(plan, level).length)) return null
   const f = levelFraming(plan, level)
   const own = levelById(plan, level)?.framing ?? {}
   const set = (patch: Partial<FloorFraming>) => usePlan.getState().commit(p => updateLevel(p, level, { framing: { ...own, ...patch } }))
@@ -163,7 +165,7 @@ function FloorFramingFields({ plan, level }: { plan: Plan; level: string }) {
   )
   // A framed floor with no piers under it: its joists alone, on the walls below.
   const joistsOnly = framedLevel && !fr.piers.length
-  const what = joistsOnly ? 'joists' : 'piers, bearers and joists'
+  const what = joistsOnly ? 'floor timbers (joists)' : 'posts and timbers (piers, bearers and joists)'
   return (
     <div className="floor-framing">
       {fr.open && (
@@ -189,7 +191,7 @@ function FloorFramingFields({ plan, level }: { plan: Plan; level: string }) {
       {tall && <p className="small floor-type-warn">{tall}</p>}
       <label className="check">
         <input type="checkbox" checked={f.show} onChange={e => set({ show: e.target.checked })} />
-        Show the framing ({what})
+        Show the framing: {what}
       </label>
       <p className="muted small">
         {f.show

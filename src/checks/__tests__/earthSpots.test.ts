@@ -243,8 +243,8 @@ describe('pools and tanks in the earthworks', () => {
 })
 
 describe('where to fix it', () => {
-  it('sends a row whose worst spot is a pad’s to Design › Ground › Cut and fill', () => {
-    expect(fixOf(run(withSplit(base())).r('hc-works-boundary'))?.where).toBe('Design › Ground › Cut and fill')
+  it('sends works too near the boundary to Retaining walls, where its words say a wall or a move is worked out', () => {
+    expect(fixOf(run(withSplit(base())).r('hc-works-boundary'))?.where).toBe('Design › Ground › Retaining walls')
   })
 
   it('sends too much fill to Place, where its words say to lower the floor', () => {

@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import { checkSettingsOf, activeCouncil } from '../checks/councils'
 import { MAX_STREET_PAST } from '../plan/driveway'
 import { driveChecks, fallText, kerbText, type DriveCrossing } from '../checks/crossing'
-import { gradeText } from '../lib/drape'
+import { flatWords, gradeText } from '../lib/drape'
 import { sweptChecks } from '../checks/swept'
 import type { SweptPath } from '../plan/swept'
 import type { Vec2 } from '../lib/geom'
@@ -243,7 +243,8 @@ const CROSSING_SHARE = 0.36
 function gradeLabel(g: number, room: number): string | null {
   // One format everywhere: 1 in N to one decimal, as the rows and Levels write it.
   if (room < 30) return null
-  if (g < 0.0005) return 'level'
+  const flat = flatWords(g)
+  if (flat) return room >= 72 || flat === 'level' ? flat : null
   const pct = `${(g * 100).toFixed(g < 0.1 ? 1 : 0).replace(/\.0$/, '')}%`
   return room >= 84 ? `1 in ${(1 / g).toFixed(1)} (${pct})` : pct
 }
