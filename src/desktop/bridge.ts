@@ -80,6 +80,12 @@ export const findSlicers = () => invoke<Slicer[]>('find_slicers')
 
 export const openWith = (app: string, file: string) => invoke<void>('open_with', { app, file })
 
+/** How this copy was installed ("nsis", "msi", "appimage", "deb", "rpm", "app"), or null when it doesn't say (a build that wasn't packaged). */
+export async function installedAs(): Promise<string | null> {
+  const { getBundleType } = await import('@tauri-apps/api/app')
+  return (await getBundleType()) ?? null
+}
+
 /**
  * Closing the window or quitting: the app asks the page first (src-tauri/src/closing.rs) and
  * waits, a few seconds at most, for readyToClose.
