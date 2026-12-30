@@ -5,7 +5,7 @@
 // The parts, each 0 to 100, weighted into one score:
 //  - earthworks: how much is dug and filled, with the floor where cut and fill balance
 //  - retaining walls: whether the cut or fill is deep enough, or runs into a boundary, to need one
-//  - living areas to the north: the living rooms' windows facing north (the winter sun, in Australia)
+//  - living areas to the north: the living rooms' windows and glass doors facing north (the winter sun, in Australia)
 //  - backyard: the largest flat open rectangle left on the block
 //  - room to the boundaries: space all round, more even being better
 //  - checks: how many of the checks fail there
@@ -209,7 +209,7 @@ export function spotSetup({ plan, survey, natural, terrain, trees = [], dem = fa
   }
 }
 
-/** The living rooms' windows to the outside, or (none drawn) which side of the house each living room is on. */
+/** The living rooms' windows and glass doors to the outside, or (none drawn) which side of the house each living room is on. */
 function livingOf(home: Plan): Pick<SpotSetup, 'living' | 'livingByWindows'> {
   const rooms = home.rooms.filter(isLiving)
   const out: SpotSetup['living'] = []
@@ -483,7 +483,7 @@ export function scoreSpot(setup: SpotSetup, at: Vec2, rotation: number): SpotSco
     north === null ? 50 : 100 * north,
     north === null
       ? 'No living areas are marked, so every turn counts the same here.'
-      : `${setup.livingByWindows ? 'The living areas’ windows face' : 'The living areas sit on the side facing'} north ${pctWords(north)} of the way (a north-facing living area gets the winter sun).`,
+      : `${setup.livingByWindows ? 'The living areas’ windows and glass doors face' : 'The living areas sit on the side facing'} north ${pctWords(north)} of the way (a north-facing living area gets the winter sun).`,
   )
 
   // The backyard: the biggest flat open rectangle left.

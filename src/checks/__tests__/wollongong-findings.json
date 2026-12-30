@@ -93,7 +93,7 @@
     "status": "pass",
     "value": "About 671.7 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -333,7 +333,7 @@
     "status": "pass",
     "value": "About 671.7 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -564,7 +564,7 @@
     "status": "pass",
     "value": "About 671.7 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -809,7 +809,7 @@
     "status": "pass",
     "value": "About 671.7 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -1040,7 +1040,7 @@
     "status": "pass",
     "value": "About 671.7 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -1285,7 +1285,7 @@
     "status": "pass",
     "value": "About 671.7 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -1516,7 +1516,7 @@
     "status": "pass",
     "value": "About 671.7 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -1762,7 +1762,7 @@
     "status": "pass",
     "value": "About 671.7 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -1993,7 +1993,7 @@
     "status": "pass",
     "value": "About 671.7 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -2238,7 +2238,7 @@
     "status": "pass",
     "value": "About 671.7 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -2472,7 +2472,7 @@
     "status": "pass",
     "value": "About 671.7 m²",
     "limit": "183.1 m² on an 810 m² lot, 210.0 m² on the title; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -2740,7 +2740,7 @@
     "status": "pass",
     "value": "About 671.7 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -2983,7 +2983,7 @@
     "status": "pass",
     "value": "About 671.7 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -3251,7 +3251,7 @@
     "status": "pass",
     "value": "About 671.7 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -3493,7 +3493,7 @@
     "status": "pass",
     "value": "About 671.7 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -3757,7 +3757,7 @@
     "status": "pass",
     "value": "About 671.7 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -3999,7 +3999,7 @@
     "status": "pass",
     "value": "About 671.7 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -4244,7 +4244,7 @@
     "status": "pass",
     "value": "About 671.7 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -4487,7 +4487,7 @@
     "status": "pass",
     "value": "About 671.6 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -4732,7 +4732,7 @@
     "status": "pass",
     "value": "About 671.6 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -4978,7 +4978,7 @@
     "status": "pass",
     "value": "About 671.6 m²",
     "limit": "183.1 m² on an 810 m² lot, 198.0 m² on the title; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -5246,7 +5246,7 @@
     "status": "pass",
     "value": "About 671.6 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -5500,7 +5500,7 @@
     "status": "pass",
     "value": "About 671.6 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -5740,7 +5740,7 @@
     "status": "pass",
     "value": "About 671.6 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -5983,7 +5983,7 @@
     "status": "pass",
     "value": "About 671.6 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -6228,7 +6228,7 @@
     "status": "pass",
     "value": "About 671.6 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -6471,7 +6471,7 @@
     "status": "pass",
     "value": "About 671.6 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -6711,7 +6711,7 @@
     "status": "pass",
     "value": "About 671.6 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -6942,7 +6942,7 @@
     "status": "pass",
     "value": "About 671.7 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -7192,7 +7192,7 @@
     "status": "pass",
     "value": "About 671.7 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -7443,7 +7443,7 @@
     "status": "pass",
     "value": "About 671.7 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -7759,7 +7759,7 @@
     "status": "pass",
     "value": "About 671.7 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -8061,7 +8061,7 @@
     "status": "pass",
     "value": "About 671.7 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -8379,7 +8379,7 @@
     "status": "pass",
     "value": "About 671.7 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -8683,7 +8683,7 @@
     "status": "incomplete",
     "value": "Draw the outside walls as a closed outline to check this.",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -8927,7 +8927,7 @@
     "status": "incomplete",
     "value": "Draw the outside walls as a closed outline to check this.",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -9158,7 +9158,7 @@
     "status": "pass",
     "value": "About 671.7 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -9403,7 +9403,7 @@
     "status": "pass",
     "value": "About 671.7 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -9633,7 +9633,7 @@
     "status": "pass",
     "value": "About 671.7 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -9878,7 +9878,7 @@
     "status": "pass",
     "value": "About 671.7 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -10109,7 +10109,7 @@
     "status": "pass",
     "value": "About 671.7 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -10349,7 +10349,7 @@
     "status": "pass",
     "value": "About 671.7 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -10592,7 +10592,7 @@
     "status": "pass",
     "value": "About 671.7 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -10837,7 +10837,7 @@
     "status": "pass",
     "value": "About 671.7 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -11082,7 +11082,7 @@
     "status": "pass",
     "value": "About 671.7 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -11350,7 +11350,7 @@
     "status": "pass",
     "value": "About 671.7 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -11592,7 +11592,7 @@
     "status": "pass",
     "value": "About 357.6 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -11837,7 +11837,7 @@
     "status": "pass",
     "value": "About 357.6 m² (44%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -12070,7 +12070,7 @@
     "status": "pass",
     "value": "About 357.6 m²",
     "limit": "183.1 m² on an 810 m² lot, 207.0 m² on the title; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -12338,7 +12338,7 @@
     "status": "pass",
     "value": "About 357.6 m² (44%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -12582,7 +12582,7 @@
     "status": "pass",
     "value": "About 357.6 m²",
     "limit": "183.1 m² on an 810 m² lot, 330.0 m² on the title; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -12850,7 +12850,7 @@
     "status": "pass",
     "value": "About 357.6 m² (44%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -13093,7 +13093,7 @@
     "status": "fail",
     "value": "About 18.3 m²",
     "limit": "183.1 m² on an 810 m² lot, 198.0 m² on the title; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -13338,7 +13338,7 @@
     "status": "fail",
     "value": "About 18.3 m² (2%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",
@@ -13569,7 +13569,7 @@
     "status": "pass",
     "value": "About 671.7 m²",
     "limit": "183.1 m² on an 810 m² lot; half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here; paths and paving drawn as outdoor areas count against it.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden.",
     "source": {
      "clause": "Wollongong DCP B1 4.5.2(2)",
      "confidence": "read",
@@ -13814,7 +13814,7 @@
     "status": "pass",
     "value": "About 671.7 m² (83%)",
     "limit": "243.1 m² (30%), half behind the building line",
-    "note": "Everything outside the house, slabs, driveways and decks counts here. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
+    "note": "Everything outside the house, slabs, driveways, decks, pools, alfresco roofs, tanks, concrete or paver paths and outdoor steps counts here. Pergolas, gravel and stepping stones count as garden. For the Housing Code, leaving a pool out is the app’s own reading: ask your certifier. Strips under 1.5 m wide and the split either side of the building line aren’t checked yet.",
     "source": {
      "clause": "Housing Code cl 3.13 (table)",
      "confidence": "read",

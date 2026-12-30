@@ -171,11 +171,11 @@ function LivingSun({ facts }: { facts: SunFacts }) {
           {facts.rooms.map(r => (
             <p key={r.room} className="sun-room small">
               {r.name}: <b>{hoursText(r.hours)}</b>
-              {r.windows.length ? <span className="muted"> ({r.windows.map(w => `${w.facing} window ${hoursText(w.hours)}`).join(', ')})</span> : <span className="muted"> (no windows to the outside)</span>}
+              {r.windows.length ? <span className="muted"> ({r.windows.map(w => `${w.facing} ${w.door ? 'glass door' : 'window'} ${hoursText(w.hours)}`).join(', ')})</span> : <span className="muted"> (no windows or glass doors to the outside)</span>}
             </p>
           ))}
           <p className="muted small">
-            Hours of direct sun on the windows between {hourText(STUDY_FROM)} and {hourText(STUDY_TO)} on 21 June, with the house&rsquo;s own walls, roof and the ground in the way. Councils ask for different hours; see Review › Checks.
+            Hours of direct sun on the windows and glass doors between {hourText(STUDY_FROM)} and {hourText(STUDY_TO)} on 21 June, with the house&rsquo;s own walls, roof and the ground in the way. Councils ask for different hours; see Review › Checks.
           </p>
         </>
       ) : (

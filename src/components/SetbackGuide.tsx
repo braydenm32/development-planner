@@ -8,7 +8,7 @@ import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { useLiveSetbacks } from '../checks/liveSetbacks'
 import { fromSite, houseWalls, toSite, type Plan } from '../plan/model'
-import { needText, setbackLines, wallSetbackHit, type SetbackHit } from '../plan/setbackGuide'
+import { needText, ROLE_WORD, setbackLines, wallSetbackHit, type SetbackHit } from '../plan/setbackGuide'
 
 interface Props {
   plan: Plan
@@ -72,7 +72,7 @@ export function SetbackGuide({ plan, level, survey, drawing, S }: Props) {
           <g key={l.index} className="setback-guide-line">
             <path d={`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`} />
             <text x={mx} y={my} dy={-4} transform={`rotate(${ang.toFixed(1)} ${mx} ${my})`} textAnchor="middle">
-              {needText(l.need)} {l.role}
+              {needText(l.need)} {ROLE_WORD[l.role]}
             </text>
           </g>
         )

@@ -46,6 +46,7 @@ export const BLUE_MOUNTAINS: Council = {
     battleAxe: { min: 9, note: 'Garages, carports and the like may sit within it.', source: { in: 'b', clause: 'B2.3 C3(d)', sure: 'read' } },
     source: { in: 'b', clause: 'B2.3 C3(b)', sure: 'read' },
   },
+  second: { min: 3, source: { in: 'b', clause: 'B2.3 C3(c)', sure: 'read' } },
   side: {
     min: 1,
     upper: 1.5,
@@ -74,7 +75,8 @@ export const BLUE_MOUNTAINS: Council = {
   notChecked: [
     'Zone and the LEP map values (height, floor space ratio, overlays)',
     'Building width: at most 80% of the lot’s width (B2.3 C3(a))',
-    'Secondary frontage on a corner lot: 3 m (B2.3 C3(c))',
+    'The second street of a corner lot (3 m, B2.3 C3(c)), until it’s picked under Lot facts: it’s checked as a side boundary',
+    'A garage’s own setback to a second street',
     'Zones C3 and C4: the LEP’s own site cover (cl 4.4A) instead of the R2 figures here',
   ],
 }

@@ -182,7 +182,7 @@ describe('a council whose table leaves controls out', () => {
 })
 
 describe('a corner lot’s second street', () => {
-  it('is said to be unchecked on every route: it only gets a side boundary’s setback (review-01)', () => {
+  it('is said to be checked as a side boundary until it’s picked, on every route (review-01)', () => {
     for (const c of COUNCILS) expect(notChecked('da', c).join(' '), c.name).toMatch(/second street|secondary frontage/i)
     expect(notChecked('cdc', null).join(' ')).toMatch(/second street/i)
   })

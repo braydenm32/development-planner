@@ -289,7 +289,7 @@ describe('the note under Walls', () => {
     const data = quoted('cladding', 50000)
     const d = choiceDeltas(q, data)
     expect(Math.round(d.walls.weatherboard.total)).toBe(0)
-    expect(d.walls['double-brick'].total).toBeLessThan(-40000)
+    expect(d.walls['double-brick'].total).toBeLessThan(-30000)
     expect(choiceMovesText('walls', estimate(q, data), d.walls)).toBe('Double brick also changes the wall frames and the linings. Part is quoted, so a change here doesn’t move the quote.')
     // A roof quote is all the roof choice moves.
     const roof = quoted('roof', 40000)

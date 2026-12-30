@@ -582,7 +582,7 @@ describe('sun on 21 June (Wollongong DCP B1 4.7)', () => {
     for (const rs of [cdc, da]) {
       const r = byId(rs, 'sun-living')
       expect(r.status).toBe('info')
-      expect(r.value).toBe('Living 6 h of sun on the windows between 9 am and 3 pm on 21 June')
+      expect(r.value).toBe('Living 6 h of sun on the windows and glass doors between 9 am and 3 pm on 21 June')
       expect(r.source.confidence).toBe('unverified')
     }
     expect(countChecks(cdc).info).toBe(1)

@@ -81,7 +81,8 @@ function segsCross(a: Vec2, b: Vec2, c: Vec2, d: Vec2): boolean {
 
 const segSeg = (a: Vec2, b: Vec2, c: Vec2, d: Vec2) => (segsCross(a, b, c, d) ? 0 : Math.min(pointSeg(a, c, d), pointSeg(b, c, d), pointSeg(c, a, b), pointSeg(d, a, b)))
 
-const ROLE_WORD: Record<EdgeNeed['role'], string> = { front: 'front', side: 'side', rear: 'rear' }
+/** What each side is called on its line. */
+export const ROLE_WORD: Record<EdgeNeed['role'], string> = { front: 'front', side: 'side', rear: 'rear', second: 'second street' }
 
 /** The setback's length as the label says it: "4.5 m", "900 mm". */
 export const needText = (m: number) => (m < 1 ? `${Math.round(m * 1000)} mm` : `${Math.round(m * 100) / 100} m`)

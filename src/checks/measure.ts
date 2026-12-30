@@ -11,7 +11,8 @@ import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { buildingOutline, planarFaces } from '../plan/geometry'
 import { buildingHeight, floorAreasOf, levelSummaries, roomsTotal, sideLabel } from '../plan/keyNumbers'
-import { areaKind, earthworksOf, houseWalls, isRetaining, sortedLevels, toSite, wallLength, type Plan, type Wall } from '../plan/model'
+import { areaKind, earthworksOf, fromSite, houseWalls, isRetaining, sortedLevels, toSite, wallLength, type Plan, type Wall } from '../plan/model'
+import { coveredArea } from '../plan/hardGround'
 import { driveLines, type DriveLine } from '../plan/crossing'
 import { sweptPaths, type SweptImplied, type SweptPath } from '../plan/swept'
 import { driveGround } from '../plan/driveway'
@@ -34,7 +35,8 @@ import { leftOutOfChecks } from '../grading/counted'
 import { worksOf, type Works, type WorksGround } from './trees'
 import type { CheckSettings, CheckTree } from './types'
 
-export type EdgeRole = 'front' | 'rear' | 'side'
+/** 'second' is the second street of a corner lot, once it's picked. */
+export type EdgeRole = 'front' | 'rear' | 'side' | 'second'
 
 export interface Edge {
   index: number
@@ -153,7 +155,7 @@ export interface Measures {
   garageSpace: number
   /** Area the house covers in plan (m²). */
   footprint: number
-  /** Area under the house, slabs, driveways and decks together (m²). */
+  /** Area the house, slabs, driveways and decks cover together with the pools, tanks, hard paths and the like on the block (m², see src/plan/hardGround.ts). */
   hardArea: number
   /** Highest point of the house above the natural ground under it (m). */
   height: number
@@ -413,6 +415,8 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
   const sides: BoundaryClearance[] = clear.length ? clear : boundaryClearances([[[0, 0], [0.001, 0]]], pl, survey)
   const front = settings.frontEdge !== undefined && settings.frontEdge < survey.boundary.length ? settings.frontEdge : undefined
   const rear = rearEdgeOf(sides, front, settings.rearEdge)
+  // A battle-axe lot reaches the street only by its handle, so it has no second one. A side that is the front or the rear stays that.
+  const second = settings.battleAxe ? undefined : settings.secondEdge
   const b = survey.boundary
   const edges: Edge[] = b.map((a, i) => {
     const q = b[(i + 1) % b.length]
@@ -420,7 +424,7 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
       index: i,
       label: sides[i] ? sideLabel(sides, sides[i]) : `Side ${i + 1}`,
       length: Math.hypot(q[0] - a[0], q[1] - a[1]),
-      role: i === front ? 'front' : i === rear ? 'rear' : 'side',
+      role: i === front ? 'front' : i === rear ? 'rear' : i === second ? 'second' : 'side',
       a,
       b: q,
       clearance: clear[i] ? signedClearance(clear[i]) : null,
@@ -525,7 +529,7 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
     gfa: floors.gfa,
     garageSpace: floors.carSpace,
     footprint: all.length ? unionArea(all) : 0,
-    hardArea: all.length || hardPolys.length ? unionArea([...all, ...hardPolys]) : 0,
+    hardArea: coveredArea(plan, [...all, ...hardPolys], b.map(p => fromSite(p, pl, survey.origin))),
     height: houseHeight(plan, survey, terrain),
     storeys: all.length ? stack.storeys : 0,
     levels: outlinesBy.filter(o => o.length > 0).length,

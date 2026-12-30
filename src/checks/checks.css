@@ -253,6 +253,16 @@
   background: #ffffff;
 }
 
+/* The last design's verdict while a new one is worked out: faded after a moment, as the strip is. */
+.app-shell .checks-verdict > * {
+  transition: opacity 0.12s;
+}
+
+.app-shell .checks-verdict.updating > * {
+  opacity: 0.55;
+  transition: opacity 0.2s ease 0.25s;
+}
+
 /* An h3, straight under the panel's h2 (no skipped level); the longer selector beats the float card's small grey h3. */
 .app-shell .checks-verdict h3,
 .app-shell .float-card .checks .checks-verdict h3 {
