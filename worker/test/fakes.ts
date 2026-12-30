@@ -23,6 +23,8 @@ export function fakeD1(): D1Database & { sqlite: DatabaseSync } {
   for (const f of readdirSync(MIGRATIONS).filter(f => f.endsWith('.sql')).sort()) db.exec(readFileSync(join(MIGRATIONS, f), 'utf8'))
 
   const exec = (sql: string, args: unknown[]): D1Result => {
+    // D1's own limit; SQLite here would take far more.
+    if (args.length > 100) throw new Error(`D1_ERROR: too many SQL variables (${args.length})`)
     const stmt: StatementSync = db.prepare(sql)
     const params = args.map(toSql)
     if (stmt.columns().length) {

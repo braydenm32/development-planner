@@ -12,7 +12,7 @@
 
 import type { Env } from './env'
 import { HttpError, json } from './http'
-import { kvKey, quota, storageUsed } from './projects'
+import { kvKey, lastPart, quota, storageUsed } from './projects'
 import { clearedCookie, requireUser, type User } from './session'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -85,14 +85,15 @@ export async function purgeAccounts(env: Env, now: number): Promise<string[]> {
   let kvLeft = PURGE_KV_DELETES
   for (const { id } of due.results) {
     for (;;) {
-      const big = await env.DB.prepare('SELECT hash, got FROM blobs WHERE user_id = ? AND inline IS NULL LIMIT ?').bind(id, KV_PAGE).all<{ hash: string; got: number }>()
+      const big = await env.DB.prepare('SELECT hash, got, parts FROM blobs WHERE user_id = ? AND inline IS NULL LIMIT ?').bind(id, KV_PAGE).all<{ hash: string; got: number; parts: number }>()
       if (!big.results.length) break
       const gone: string[] = []
       for (const b of big.results) {
         // A blob's parts go together; one with more parts than a whole run allows still goes, alone.
-        if (b.got > kvLeft && kvLeft < PURGE_KV_DELETES) break
-        for (let p = 0; p < b.got; p++) await env.BLOBS.delete(kvKey(id, b.hash, p))
-        kvLeft -= b.got
+        const n = lastPart(b) + 1
+        if (n > kvLeft && kvLeft < PURGE_KV_DELETES) break
+        for (let p = 0; p < n; p++) await env.BLOBS.delete(kvKey(id, b.hash, p))
+        kvLeft -= n
         gone.push(b.hash)
       }
       if (gone.length) await env.DB.prepare(`DELETE FROM blobs WHERE user_id = ? AND hash IN (${gone.map(() => '?').join(', ')})`).bind(id, ...gone).run()

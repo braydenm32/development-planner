@@ -177,3 +177,26 @@ describe('the cloud store on the Worker', () => {
     await expect(offline.health()).rejects.toThrow(/Offline/)
   })
 })
+
+describe('steady drawing', () => {
+  // The pre-publish audit's simulation: one edit then one save, over and over. A 70-wall plan is
+  // about 17 KB and its undo history 160 KB. When the copies each save replaced were kept for an
+  // hour, this filled the account's 50 MB in under half an hour and it never saved again.
+  it('keeps saving through an hour of an edit every five seconds, and never fills the account', async () => {
+    const { server, store } = await signedInCloud()
+    const m = metaFor('p_draw', 'House')
+    await store.put('p_draw', 0, m, await encoded({ survey: 's'.repeat(1.5 * 1024 * 1024) }))
+    const pad = { plan: 'p'.repeat(17_000), history: 'h'.repeat(160_000) }
+    const stored = server.env.DB.sqlite.prepare('SELECT SUM(size) AS n FROM blobs')
+    let peak = 0
+    for (let i = 1; i <= 720; i++) {
+      server.clock.now += 5000
+      const r = await store.put('p_draw', i, m, await encoded({ plan: [i, pad.plan], history: [i, pad.history] }))
+      expect(r.revision).toBe(i + 1)
+      peak = Math.max(peak, (stored.get() as { n: number }).n)
+    }
+    expect(peak).toBeLessThan(15 * 1024 * 1024)
+    // The project is whole: every record it names reads back.
+    expect(await store.fetch((await store.remote('p_draw'))!.records)).toMatchObject({ plan: [720, pad.plan], history: [720, pad.history] })
+  }, 120_000)
+})

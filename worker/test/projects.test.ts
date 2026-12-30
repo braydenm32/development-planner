@@ -327,8 +327,10 @@ describe('deleting from the cloud', () => {
     expect((await del(2)).status).toBe(200)
     const [tomb] = (await (await s.fetch('/api/projects')).json()).projects
     expect(tomb).toEqual({ id: 'p_d', revision: 3, deleted: true, records: {}, meta: { id: 'p_d', name: 'Doomed' } })
-    // Deleting again is harmless; saving to it again from revision 3 brings it back.
+    // Deleting again is harmless; saving to it again from revision 3 brings it back, its records sent again (they went with it).
     expect((await del(3)).status).toBe(200)
+    expect((await commit(s, 'p_d', { base: 3, meta: meta('Back'), records: { plan } })).status).toBe(422)
+    await upload(s, '"p"')
     expect((await commit(s, 'p_d', { base: 3, meta: meta('Back'), records: { plan } })).status).toBe(200)
   })
 
