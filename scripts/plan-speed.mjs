@@ -12,7 +12,7 @@
 //   npx vite --host 127.0.0.1 --port 5400 --strictPort &
 //   PLAYWRIGHT=/path/to/playwright/index.mjs node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit [limit ms] [--moves | --layers | --compare] [--canvas | --svg] [--json file]
 //
-// --canvas  with the plan from the block up to the grid on a canvas under the plan drawing (src/plancanvas)
+// --canvas  with the plan from the block up to the roofs on canvases under the plan drawing (src/plancanvas)
 // --svg     with all of it in the plan drawing; without either, as the app has it
 //
 // --compare  only the pans, drags, edits and undos, seven times each (TURNS=3: three) with the canvas off and on, turn about in
@@ -55,7 +55,7 @@ await page.goto(base)
 await page.getByText('Open an example').first().click()
 await page.waitForTimeout(3000)
 const onCanvas = await page.evaluate(() => import('/src/plancanvas/switch.ts').then(m => m.isOnCanvas()))
-console.log(`The ground is ${onCanvas ? 'on a canvas' : 'in the plan drawing'}.`)
+console.log(`The ground and the house are ${onCanvas ? 'on canvases' : 'in the plan drawing'}.`)
 
 const out = { engine, canvas: onCanvas, layers: {}, moves: [] }
 let slow = false
@@ -125,7 +125,7 @@ if (only !== '--layers') {
   const TURNS = Number(process.env.TURNS ?? 7)
   /**
    * The ways compared. `bare` and `noWords` are the canvas with what is left in the plan drawing (or only
-   * its words) not painted: the most that putting walls and words on a canvas too could save.
+   * its words) not painted: the most that putting words, handles and markers on a canvas too could save.
    */
   const WAYS = (process.env.WAYS ?? 'off,on').split(',')
   const LEFT = {
@@ -302,11 +302,16 @@ if (only !== '--layers') {
     await ready()
     // What was picked, to pick again each time.
     await page.evaluate("import('/src/plan/store.ts').then(m => { const { selection, extra } = m.usePlan.getState(); window.planPicked = { selection, extra } })")
+    // Where it is, asked with all of it in the drawing: on a canvas a thing need not have a piece there of its own.
+    const switched = on => page.evaluate(on => import('/src/plancanvas/switch.ts').then(m => m.setPlanCanvas(on)), on)
+    await switched(false)
+    await page.waitForTimeout(600)
+    const from = await middle(sel)
+    await switched(onCanvas)
+    if (!from) return console.log(`  (nothing to drag: ${what})`)
     await each(async () => {
       await page.evaluate("import('/src/plan/store.ts').then(m => m.usePlan.setState(window.planPicked))")
       await page.waitForTimeout(600)
-      const from = await middle(sel)
-      if (!from) return console.log(`  (nothing to drag: ${what})`)
       const [x, y] = from
       const was = await page.evaluate("import('/src/plan/store.ts').then(m => m.usePlan.getState().past.length)")
       await watched(`${what} dragged (20 steps)`, times(20, i => mouse.move(x + by(i)[0], y + by(i)[1])), async () => {

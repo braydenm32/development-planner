@@ -41,7 +41,7 @@ jobs:
       - run: npm ci --include=dev
       - run: npm install --no-save --include=dev playwright@1.63.0
       - run: npx playwright install webkit
-      - name: How fast, with the ground on a canvas and without
+      - name: How fast, with the ground and the house on canvases and without
         run: |
           mkdir -p shots
           node node_modules/vite/bin/vite.js --mode production --host 127.0.0.1 --port 5400 --strictPort & sleep 8
