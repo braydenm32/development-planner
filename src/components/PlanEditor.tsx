@@ -1,11 +1,8 @@
-import { useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { PlanWords } from '../a11y/PlanWords'
 import { KEY_PAN, PLAN_CANVAS } from '../a11y/planCanvas'
-import type { EarthWords } from '../a11y/summary'
-import { useSpotDrawn } from '../bestspot/drawn'
 import { ChecksPlanLayer, ChecksPointedLayer } from '../checks/ChecksPlanLayer'
-import { needsEngineer } from '../checks/engineer'
 import { useCommentsPlan } from '../comments/PlanComments'
 import { DrawingFlags } from './DrawingFlags'
 import { DrivewayArrows } from './DrivewayArrows'
@@ -20,7 +17,6 @@ import { SetbackLines, SetbacksKey } from './SetbackLines'
 import { StreetMark } from './StreetMark'
 import { SweptPathLayer } from './SweptPathLayer'
 import { ZoomButtons } from './ZoomButtons'
-import { CanvasFrame } from './canvasFrame'
 import { NAME_LINE_PX, PHONE_LABELS_K, placeName, useLabelDeclutter, wrapWords } from './declutter'
 import { sayKept } from './houseMove'
 import { askName, askNameIfUnnamed } from './nameFocus'
@@ -33,40 +29,21 @@ import { CostsPlanLayer } from '../costs/PlanHighlight'
 import { costsUndoKey } from '../costs/store'
 import { DrainageLayer } from '../drainage/DrainageLayer'
 import { usePlanFlow } from '../flow/PlanFlow'
-import { useQuestionContext } from '../flow/questions'
 import { roomMade, wallsPlaced } from '../flow/store'
 import { useGradeBrush } from '../grading/GradeBrush'
 import { PlanHints } from '../guide/PlanHints'
 import { groundOf } from '../landscape/calc'
 import { useLandscapeLayer } from '../landscape/useLandscapeLayer'
 import { pathLength, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
-import { labelsContour, madeContoursText } from '../lib/madeContours'
+import { madeContoursText } from '../lib/madeContours'
 import { planTurn, upBearing } from '../lib/orientation'
-import type { Survey } from '../lib/survey'
-import type { Terrain } from '../lib/terrain'
 import { useMeasureNotes } from '../measure/useMeasure'
 import { editsPlan, endTyping, modKey, shortcutAllowed, singleKeysOn } from '../nav/keys'
-import { readsTheHouse, tabRoute } from '../nav/route'
+import { tabRoute } from '../nav/route'
 import { navigate, useRouter } from '../nav/router'
 import { EmptyPlanCard } from '../phone/EmptyPlanCard'
 import { KeyChip, PhoneLevelChip } from '../phone/PlanChips'
-import { useTouchCanvas } from '../phone/device'
-import {
-  boundsOf,
-  clampToBounds,
-  clearOfSheet,
-  DOUBLE_TAP_ZOOM,
-  isDoubleTap,
-  panBy,
-  PHONE_FIT,
-  pinchView,
-  TAP_SLOP,
-  TOUCH_PICK_PX,
-  zoomAbout,
-  zoomStep,
-  type Pt,
-  type Tap,
-} from '../phone/gestures'
+import { clampToBounds, clearOfSheet, DOUBLE_TAP_ZOOM, isDoubleTap, panBy, PHONE_FIT, pinchView, TAP_SLOP, TOUCH_PICK_PX, zoomAbout, zoomStep, type Pt } from '../phone/gestures'
 import { HOLD_MS } from '../phone/holdDrag'
 import { selectionScreenY } from '../phone/selectionPeek'
 import { useTapMeasure } from '../phone/tapMeasure'
@@ -76,10 +53,9 @@ import { nextRoomName, roomsMadeNote, stillToName } from '../plan/autoRooms'
 import { dormerAtClick, dormerFit, dormerMisfitText, dormerSides, placeDormer, useDormerPlace } from '../plan/dormers'
 import { copySelected, cutSelected, deleteSelected, duplicateSelected, nudgeSelected, pasteCopied, selectAllOnLevel, undoToastFor } from '../plan/editActions'
 import { itemsWhere, selectedList, translateSelection } from '../plan/editing'
-import { contourText, finishedContours, finishedShown, planContours, readFinishedPref, saveFinishedPref } from '../plan/finishedContours'
 import { floorStack, menuPick, nextOnFloor } from '../plan/floorPick'
 import { onNaturalGround, roomFloorNote } from '../plan/floorTypes'
-import { levelFraming, memberFootprint, pierFootprint, subfloorFraming } from '../plan/framing'
+import { memberFootprint, pierFootprint } from '../plan/framing'
 import {
   fitFurniture,
   furnitureContains,
@@ -94,34 +70,19 @@ import {
   wallClearances,
 } from '../plan/furniture'
 import { garageDoorSymbol } from '../plan/garageDoor'
-import { buildingOutline, closestOnSegment, faceAround, planarFaces, roomShape, wallPolygons, type Face } from '../plan/geometry'
+import { buildingOutline, closestOnSegment, planarFaces, roomShape } from '../plan/geometry'
 import { coolGlide, GLIDE_REST_MS, GLIDE_WARM_MS, glideSpent, glideTransform, placeGlide, warmGlide } from '../plan/glide'
-import {
-  cornerOffsets,
-  floorVsGround,
-  groundAtPlan,
-  groundOverlay,
-  isNear,
-  NEAR_FADE,
-  NEAR_HOUSE,
-  nearRings,
-  nearShapes,
-  tintIsWorks,
-  worksOverlay,
-  type NearShapes,
-} from '../plan/groundOverlay'
+import { cornerOffsets, floorVsGround, groundAtPlan, isNear, NEAR_FADE, NEAR_HOUSE, nearRings, nearShapes, type NearShapes } from '../plan/groundOverlay'
 import { allInView, keepOnPage, type CanvasBox } from '../plan/holdStill'
-import { ghostOpacity, groundedLevels, levelRows, stepLevel, useGhosts } from '../plan/levelMenu'
+import { stepLevel } from '../plan/levelMenu'
 import {
   areaKind,
   areaTopRL,
-  floorRL,
   fromSite,
   houseWalls,
   isRetaining,
   levelById,
   pointOnWall,
-  sortedLevels,
   wallDir,
   wallLength,
   type Area,
@@ -134,8 +95,7 @@ import {
   type Stair,
   type Wall,
 } from '../plan/model'
-import { moveHouse, type HouseMove } from '../plan/moveHouse'
-import { useMovingEnd } from '../plan/movingEnd'
+import { moveHouse } from '../plan/moveHouse'
 import { MIN_OPENING, wallClear } from '../plan/openingFit'
 import { doorSwingAt } from '../plan/openingHit'
 import { styleSymbol } from '../plan/openingStyles'
@@ -151,7 +111,6 @@ import {
   moveJoint,
   moveWall,
   newStair,
-  planBounds,
   updateFurniture,
   updateOpening,
   updateRoof,
@@ -161,26 +120,19 @@ import {
 } from '../plan/ops'
 import { boundaryClearances, centreWithBlockStill, draggedPlacement, ringsCentre, snapToBoundary, snapTurn, TURN_STEP } from '../plan/placement'
 import { FOCUS_WAIT_MS, usePlanFocus } from '../plan/planFocus'
-import { retainingProfiles } from '../plan/retaining'
-import { extendRun, keepAskedHeights, newRetainingWall, placeRetainingWall, useRetaining, waitingForSide } from '../plan/retainingSession'
+import { extendRun, keepAskedHeights, newRetainingWall, placeRetainingWall, waitingForSide } from '../plan/retainingSession'
 import { revealShift, selectionPoints } from '../plan/reveal'
-import { hasLowSide, hasRoofMarkers, roofGeometry, roofSide, toggleGable } from '../plan/roof'
+import { hasLowSide, hasRoofMarkers, roofSide, toggleGable } from '../plan/roof'
 import { madeByRoofTool, reshapedByHand, roofTheHouse } from '../plan/roofHouse'
 import { roofAtPoint } from '../plan/roofPick'
 import { moveRoofUp, roofCoveredBy, roofEavesRL, roofName, roofsOverLevel } from '../plan/roofline'
 import { setRoomType, suggestedRoomName } from '../plan/roomTypes'
-import { setbackDims } from '../plan/setbacks'
-import { useSettledPlan } from '../plan/settled'
-import { snap, typedLengthEnd, type Guides, type SnapResult } from '../plan/snap'
-import { stairArrivesAt, stairContains, stairLayout, stairMeetsNoFloor, stairPlanTag } from '../plan/stairs'
+import { snap, typedLengthEnd, type Guides } from '../plan/snap'
+import { stairContains, stairLayout, stairMeetsNoFloor, stairPlanTag } from '../plan/stairs'
 import { isOpeningTool, usePlan, type Selection, type Tool } from '../plan/store'
-import { frontEdgeOf } from '../plan/streetSide'
 import { sayIfPlacedTwice } from '../plan/twiceActions'
-import type { Earth } from '../plan/useEarthworks'
 import { isPlace, loadPlanView, savePlanView, usePlanZoom, wheelZoom, zoomPlan } from '../plan/viewMemory'
-import { bodySide, faceRunStep, faceWord, FLIP_KEY, flipWallSide, startSide, useWallFace, type FaceRun, type Side } from '../plan/wallFace'
-import { useWallFocus } from '../plan/wallFocus'
-import { useWallMode } from '../plan/wallMode'
+import { bodySide, faceRunStep, faceWord, FLIP_KEY, flipWallSide, startSide, type FaceRun, type Side } from '../plan/wallFace'
 import { nextInStack, pickFromStack, stackNotice, wallStackAt } from '../plan/wallStack'
 import { PlanCanvas } from '../plancanvas/PlanLayer'
 import { ScaleBar } from '../planedit/ScaleBar'
@@ -188,12 +140,15 @@ import { SnapMarker } from '../planedit/SnapMarker'
 import { near, SAME_CORNER, withoutRepeats } from '../planedit/corners'
 import { ARROW_KEYS, DRIVEWAY_HINT, EARTH_SELECT_HINT, GUARDED_HINT, HINTS, PLACE_SELECT_HINT, pointFirst, ROOF_HINTS, STAIR_NEXT, VIEW_HINT } from '../planedit/hints'
 import { AREA_NAME_CHARS, cornerAverage, nameSpans } from '../planedit/names'
-import { emptyDraft, type Draft, type Drag, type View } from '../planedit/types'
+import type { Drag, View } from '../planedit/types'
+import { useDraft } from '../planedit/useDraft'
+import { useHand } from '../planedit/useHand'
+import { usePlanScene } from '../planedit/usePlanScene'
+import { usePlanState, type PlanEditorProps } from '../planedit/usePlanState'
 import { SnapKey } from '../pointer/PlanGrid'
 import { continuesRun, dragDraws, DRAW_SLOP, PAN_WHILE_DRAWING, pastSlop } from '../pointer/dragDraw'
 import { dragHint, isDragHint } from '../pointer/dragHint'
 import { setDrawStep } from '../pointer/drawStep'
-import { faceGuides } from '../pointer/faceSnap'
 import { fingerPress, type SelectPress } from '../pointer/fingerPress'
 import { openingGapDims } from '../pointer/openingGaps'
 import { openPlanMenu } from '../pointer/planMenuStore'
@@ -202,23 +157,20 @@ import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
 import { usePlanPointer } from '../pointer/usePlanPointer'
 import { wheelPan } from '../pointer/wheel'
 import { showToast } from '../safety/store'
-import { useStripSpace } from '../sectionStrip/store'
 import { useSectionStrip } from '../sectionStrip/useSectionStrip'
 import { useSectionMarks } from '../sections/SectionMarks'
 import { startSectionLine, useSections } from '../sections/store'
 import { mm } from '../shell/format'
 import { lazily } from '../shell/lazily'
-import { goGround, useOnGround, useOnGroundTabs } from '../shell/parts'
+import { goGround } from '../shell/parts'
 import { pickToolByKey } from '../shell/toolHome'
 import { undoTarget } from '../shell/undoTarget'
 import { DrawingsKey } from '../site/DrawingsKey'
 import { useSitePlan } from '../site/SitePlanLayer'
-import { useSiteStore } from '../site/store'
 import { SketchKey } from '../sketch/SketchPanel'
-import { useSketch } from '../sketch/store'
-import { useSketchGuides, useSketchLayer } from '../sketch/useSketchLayer'
+import { useSketchLayer } from '../sketch/useSketchLayer'
 import { spanDone, spanStart } from '../speed/readout'
-import { chooseStreetEdge, edgeNear, hoverStreetEdge, useStreetAsk, useStreetAskOpen } from '../start/streetQuestion'
+import { chooseStreetEdge, edgeNear, hoverStreetEdge } from '../start/streetQuestion'
 import { ShadowPlanLayer, ShadowsKey } from '../sun/ShadowPlan'
 
 // Best spot on the block (src/bestspot) brings its search with it: fetched when the Key is first
@@ -248,90 +200,38 @@ function toEarthworks() {
   goGround(wall ? 'retaining' : 'levelling')
 }
 
-interface PlanEditorProps {
-  survey: Survey
-  terrain: Terrain
-  /** What sits at the top of the page: square to the house, or a compass bearing. */
-  up: 'house' | number
-  onUpChange: (up: 'house' | number) => void
-  /** Tint the plan where this level's floor is above or below the natural ground. */
-  showGround: boolean
-  onShowGroundChange: (on: boolean) => void
-  /** Cut and fill, for the heights of retaining walls on the finished ground. */
-  earth?: Earth | null
-  /** The project whose zoom and pan to remember, one view for every floor (src/plan/viewMemory.ts); none, and it isn’t kept. */
-  viewKey?: string | null
-  /** Draw the house's distance to each side of the block (setbacks). */
-  showSetbacks?: boolean
-  /** The plan key's Setbacks switch; left out where setbacks always show (Design › Ground › Place). */
-  setbacksSwitch?: { on: boolean; onChange: (on: boolean) => void }
-  /** Shown from Earthworks, where the finished contours draw unless they've been switched off. */
-  earthworks?: boolean
-  /** A shared view: the sketch layer starts hidden, and its key's switch is its own. */
-  shared?: boolean
-  /** The block came from a survey: not one sketched, or made from the State's height data. */
-  surveyed?: boolean
-}
-
 /** How long after the last wheel notch the view counts as settled, and is remembered (ms). */
 const WHEEL_SETTLE_MS = 250
 
-export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShowGroundChange, earth, viewKey = null, showSetbacks = false, setbacksSwitch, earthworks = false, shared = false, surveyed = true }: PlanEditorProps) {
+export function PlanEditor(props: PlanEditorProps) {
+  const { survey, terrain, onUpChange, showGround, onShowGroundChange, setbacksSwitch } = props
   // Timed for the speed readout while it's on (src/speed/readout.ts).
   const drawStart = spanStart()
   useLayoutEffect(() => spanDone('Plan drawn', drawStart))
-  const plan = usePlan(s => s.plan)!
-  const tool = usePlan(s => s.tool)
-  const level = usePlan(s => s.activeLevel)
-  const selection = usePlan(s => s.selection)
-  const extra = usePlan(s => s.extra)
-  // Several items picked: they move and go together, and none shows its own handles.
-  const group = extra.length > 0
-  const isSel = (type: Selection['type'], id: string) => (selection?.type === type && selection.id === id) || extra.some(x => x.type === type && x.id === id)
-  const wallStyle = usePlan(s => s.wallStyle)
-  const openingDefaults = usePlan(s => s.openingDefaults)
-  const roofDefaults = usePlan(s => s.roofDefaults)
-  const roofMode = usePlan(s => s.roofMode)
-  const stairDefaults = usePlan(s => s.stairDefaults)
-  const areaDefault = usePlan(s => s.areaDefault)
-  const furnitureDefaults = usePlan(s => s.furnitureDefaults)
-  const notice = usePlan(s => s.notice)
-  const fitToken = usePlan(s => s.fitToken)
-  const fitTarget = usePlan(s => s.fitTarget)
-  const frame = useContext(CanvasFrame)
-  // The new layout's touch: pinch and double tap everywhere, and on a phone in View, pan and tap to read only.
-  const touch = useTouchCanvas()
-  const viewOnly = !!touch?.viewOnly
-  const area = useRouter(s => (s.route.kind === 'app' ? s.route.area : null))
-  const tabOpen = useRouter(s => (s.route.kind === 'app' ? s.route.tab : null))
-  const groundTabs = useOnGroundTabs()
-  const inDesign = area === 'design' && !groundTabs
-  // In the app's frame, outside Design: a drag pans, and only a selected thing moves (AREA_HINTS).
-  const guarded = !!frame && !viewOnly && area !== null && area !== 'design'
-  // On Design's Ground and Driveway tabs the house's shape is fixed (TI-04): Select reads its walls, rooms,
-  // doors and stairs but never reshapes them, and on Place a drag on the house moves the whole house.
-  const houseLocked = !!frame && !viewOnly && groundTabs
-  // Review and Share read the house (src/nav/route.ts): the frame makes the plan view-only there.
-  const readsHouse = !!frame && viewOnly && area !== null && readsTheHouse(area)
-  // Site is the block before the house, and tracing a feature is about the block too: no floor to
-  // draw on, no ground-meets-floor line and no drawing hints there.
-  const siteTool = useSiteStore(s => s.tool !== null)
-  const noFloor = area === 'site' || siteTool
-  // The live section strip under the plan, in Design (src/sectionStrip): fitting keeps the house above it.
-  // A phone, short of room, waits for a wall to cut through before it gives the strip any (PH-14).
-  const stripShows = !!frame && area === 'design' && !noFloor && !(touch?.phone && !plan.walls.some(w => !isRetaining(w)))
-  const stripH = useStripSpace(stripShows, !!touch?.phone)
-  // A phone's open question list covers the foot of the plan too (src/flow/QuestionTray.tsx).
-  const questionsCover = useQuestionContext(q => q.covers)
-  const insets = frame ? { ...frame.insets, b: Math.max(frame.insets.b + stripH, questionsCover) } : null
-  // A drawing tool left out in Design is put down where the plan is only for looking at.
-  const looking = guarded || (viewOnly && readsHouse)
-  useEffect(() => {
-    if (looking && tool !== 'select') usePlan.getState().setTool('select')
-  }, [looking, tool])
+  const now = usePlanState(props)
+  const hand = useHand(now.draftKey)
+  const draft = useDraft(now.draftKey)
+  const scene = usePlanScene(now, hand.dragKind)
+  const {
+    area, areaDefault, askingStreet, byFace, draftKey, earth, faceFlipped, fitTarget, fitToken, frame, furnitureDefaults, groundTabs, group, guarded, houseLocked, inDesign,
+    insets, isSel, level, movingEnd, newRetaining, noFloor, notice, onPlaceTab, onRetainingTab, openingDefaults, plan, readsHouse, retainingThickness, roofDefaults, roofMode,
+    selection, sketchMode, stairDefaults, streetEdge, streetHover, streetPicked, stripShows, surveyed, tabOpen, tool, touch, up, viewKey, viewOnly, wallChanged, wallFace,
+    wallHover, wallMode, wallStyle, wallZoom, worksTab,
+  } = now
+  const {
+    afterPinch, box, cursor, downAt, drag, dragKind, escaped, fingerHold, fingers, floorNext, groundPin, houseKept, hoverOpening, lastDown, lastFloorPress, lastTap, pinch,
+    pointer, pressNow, pressedAt, selectPressNow, setBox, setCursor, setDragKind, setGroundPin, setHoverOpening, setPointer, shift, streetPress,
+  } = hand
+  const { areaPts, chain, setAreaPts, setChain, setTyped, stairStart, typed, updateDraft } = draft
+  const {
+    arrivingStairs, calmPlan, changeFinished, contours, earthWords, faceSnaps, faces, faintWalls, finishedOn, furniture, gesturing, ghostLevels, ghostStairs, ground, groundOn,
+    grounded, guides, houseless, isLowest, levelMenu, levelRL, moveRings, panBounds, planContourLines, polys, roofShapes, roofs, roomShapes, selFurniture, selWall,
+    setSketchShown, setbacks, siteLayer, sketchShown, snapWalls, spotDrawn, stairs, subfloor, underlay, wallOutlines, walls, works,
+  } = scene
+  const { commit, preview, beginGesture, endGesture, select, toggleSelect, notify } = usePlan.getState()
   // Review and Share on a computer say the house is changed in Design, with the way there.
   const readHint =
-    readsHouse && !touch?.phone ? (
+    area !== null && readsHouse && !touch?.phone ? (
       <>
         {areaHint(area, tabOpen, surveyed)}{' '}
         <button type="button" className="link" onClick={toDesign}>
@@ -348,25 +248,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       </>
     ) : null
   // One thing at a time: the next-step tip waits while the street question is up.
-  const askingStreet = useStreetAskOpen(plan, survey.boundary)
-  // While it's asked, the side picked (none to start) and the one pointed at show on the block.
-  const streetPicked = useStreetAsk(s => s.chosen)
-  const streetHover = useStreetAsk(s => s.hover)
-  const streetEdge = frontEdgeOf(plan, survey.boundary)
-  /** A press on a side of the block while the street question is up: a click (not a drag) picks it. */
-  const streetPress = useRef<number | null>(null)
-  const newRetaining = useRetaining(s => s.newWall)
-  // Retaining walls tags every wall with its height, and its list lights the wall pointed at or zooms to it.
-  const onRetainingTab = useOnGround('retaining')
-  // Ground and Driveway tint the plan with the cut and fill itself, so orange and blue mean one thing there (FL-09).
-  const worksTab = useRouter(s => s.route.kind === 'app' && tintIsWorks(s.route.area, s.route.tab))
-  const onPlaceTab = useOnGround('place')
-  const wallHover = useWallFocus(s => s.hover)
-  const movingEnd = useMovingEnd(s => s.at)
-  const wallChanged = useWallFocus(s => s.changed)
-  const wallZoom = useWallFocus(s => s.zoom)
-  const retainingThickness = useRetaining(s => s.thickness)
-  const { commit, preview, beginGesture, endGesture, select, toggleSelect, notify } = usePlan.getState()
+  const zoomFrame = useRef(0)
 
   const svgRef = useRef<SVGSVGElement>(null)
   /** The canvas's box on the page. Not the drawing's own: a pan or zoom in flight moves that (src/plan/glide.ts). */
@@ -407,207 +289,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     // Once for each wall asked for.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wallZoom?.token])
-  const [cursor, setCursor] = useState<SnapResult | null>(null)
-  const [pointer, setPointer] = useState<Vec2 | null>(null)
-  /** A phone in View: the spot of ground last tapped, whose level shows on a pin (fingers can't hover, PH-29). */
-  const [groundPin, setGroundPin] = useState<Vec2 | null>(null)
   // In-progress drawing belongs to one tool on one level; switching either drops it.
   // (The Wall tool's two ways of drawing count as two tools here.)
-  const wallMode = useWallMode(s => s.mode)
-  // Wall by wall, drawn by a face (src/plan/wallFace.ts): the points are that face, not the centreline.
-  const wallFace = useWallFace(s => s.face)
-  // What a press and drag does with the Sketch tool depends on what it draws (src/pointer/dragDraw.ts).
-  const sketchMode = useSketch(s => s.mode)
-  const faceFlipped = useWallFace(s => s.flipped)
-  const byFace = tool === 'wall' && wallMode === 'line' && wallFace !== 'centre'
-  const draftKey = `${tool === 'wall' ? `wall:${wallMode}:${wallFace}` : tool}|${level}`
-  const [draftState, setDraft] = useState<Draft>(emptyDraft(draftKey))
-  const draft = draftState.key === draftKey ? draftState : emptyDraft(draftKey)
-  // Leaving the tool or the level drops what was being drawn for good: coming back to the tool
-  // starts afresh, never from a corner left behind (journey-02).
-  if (draftState.key !== draftKey) setDraft(draft)
-  const { chain, areaPts, typed, stairStart } = draft
-  const updateDraft = (fn: (d: Draft) => Partial<Draft>) =>
-    setDraft(prev => {
-      const cur = prev.key === draftKey ? prev : emptyDraft(draftKey)
-      return { ...cur, ...fn(cur) }
-    })
-  const setChain = (c: Vec2[]) => updateDraft(() => ({ chain: c, typed: '' }))
-  const setAreaPts = (a: Vec2[]) => updateDraft(() => ({ areaPts: a, typed: '' }))
-  const setTyped = (fn: (t: string) => string) => updateDraft(d => ({ typed: fn(d.typed) }))
-  const [hover, setHoverOpening] = useState<{ key: string; wall: Wall; offset: number } | null>(null)
-  const hoverOpening = hover && hover.key === draftKey ? hover : null
-  const [dragKind, setDragKind] = useState<Drag['type'] | null>(null)
-  const [box, setBox] = useState<{ a: Pt; b: Pt } | null>(null)
-  const drag = useRef<Drag | null>(null)
-  const downAt = useRef<{ x: number; y: number } | null>(null)
-  const shift = useRef(false)
-  // Esc ended the drag under way: the release that follows is neither a click nor a drop.
-  const escaped = useRef(false)
-  /** Driveways the house move being dragged has left where they were (src/plan/moveHouse.ts), to say once it's let go. */
-  const houseKept = useRef<HouseMove['kept']>([])
-  // Fingers on the plan, a pinch in progress, and the last tap (for a double tap).
-  const fingers = useRef(new Map<number, Pt>())
-  // A finger's press with Select that waits to see if it is a tap, a drag (a pan) or a hold (AP-01).
-  const fingerHold = useRef<{ world: Vec2; sx: number; sy: number; press: SelectPress; timer: ReturnType<typeof setTimeout> } | null>(null)
-  // The hold's timer fires after a render or two: it picks with the plan as it is then.
-  const selectPressNow = useRef<(world: Vec2, sx: number, sy: number, e: SelectPress) => void>(() => {})
-  // A press that lands a wheel's pan or zoom goes on with the drawing it landed (onPointerDown).
-  const pressNow = useRef<(e: ReactPointerEvent<SVGSVGElement>) => void>(() => {})
-  useEffect(() => () => clearTimeout(fingerHold.current?.timer), [])
-  const pinch = useRef<{ start: View; from: [Pt, Pt] } | null>(null)
-  const afterPinch = useRef(false)
-  const lastTap = useRef<Tap | null>(null)
-  const zoomFrame = useRef(0)
-
-  // A drag in progress: what only reads the plan (the live section, the words for screen readers,
-  // the tint's edge, the labels' sorting out) follows when the pointer rests, not on every move.
-  // Best spot's layer is fetched once a search has something to draw.
-  const spotDrawn = useSpotDrawn(s => s.any)
-  const gesturing = usePlan(s => s.gestureStart !== null)
-  const calmPlan = useSettledPlan(plan)
-  // On the ground's tabs the plan's name for a screen reader says what it shows of the ground (AP-14):
-  // the earthworks on show, with the plan they belong to.
-  const earthWords = useMemo<EarthWords | null>(() => {
-    if (!groundTabs || !earth) return null
-    const r = earth.result
-    const walls = retainingProfiles(calmPlan, survey.origin, r.grid).map(w => ({ height: w.maxHeight, engineer: needsEngineer(w.maxHeight) }))
-    return { cut: r.cut, fill: r.fill, maxCut: r.maxCut, maxFill: r.maxFill, boundarySides: r.boundaryEdges.length, walls }
-  }, [groundTabs, earth, calmPlan, survey.origin])
-  const walls = useMemo(() => plan.walls.filter(w => w.level === level), [plan.walls, level])
-  // The level's subfloor framing, when it's set to show (src/plan/framing.ts).
-  const subfloor = useMemo(() => (levelFraming(plan, level).show ? subfloorFraming(plan, level) : null), [plan, level])
-  const polys = useMemo(() => wallPolygons(walls), [walls])
-  const faces = useMemo(() => planarFaces(walls), [walls])
-  // The levels as the level menu lists them, and which of them show faintly under this one.
-  const ghostsOff = useGhosts(s => s.off)
-  const grounded = useMemo(() => groundedLevels(plan, survey, terrain.grid), [plan, survey, terrain])
-  const levelMenu = useMemo(() => levelRows(plan, level, new Set(ghostsOff), grounded), [plan, level, ghostsOff, grounded])
-  // Every other level's walls, faint, fainter the further away: to line up with, and to snap to.
-  const ghostLevels = useMemo(
-    () =>
-      levelMenu
-        .filter(r => r.ghost)
-        .map(r => {
-          const ws = houseWalls(plan.walls.filter(w => w.level === r.id))
-          return { id: r.id, opacity: ghostOpacity(r.steps), walls: ws, polys: [...wallPolygons(ws).values()] }
-        }),
-    [plan.walls, levelMenu],
-  )
-  // Retaining walls are on the site, not a floor: those drawn on other levels show on this one too,
-  // greyed with their level's name, and a click goes to them there. Outdoor areas are on the ground
-  // too, and show and change the same on every level (drawn with the rest below).
-  const siteLayer = useMemo(() => {
-    const names = new Map(plan.levels.map(l => [l.id, l.name]))
-    const ws = plan.walls.filter(w => w.level !== level && isRetaining(w))
-    return { names, walls: ws, polys: wallPolygons(ws) }
-  }, [plan.walls, plan.levels, level])
-  // What drawing snaps to: this level's walls and the site layer's walls; and, more weakly and
-  // saying so ("Courtyard level wall"), the ghosts showing (src/plan/snap.ts).
-  const snapWalls = useMemo(() => [...walls, ...siteLayer.walls], [walls, siteLayer])
-  const faintWalls = useMemo(
-    () => ghostLevels.map(g => ({ walls: g.walls, label: `${plan.levels.find(l => l.id === g.id)?.name ?? 'Another level'} wall` })),
-    [ghostLevels, plan.levels],
-  )
-  // The sketch layer (src/sketch): on every level while it shows. A shared view keeps its own switch, off to start.
-  const sketchPref = useSketch(s => s.shown)
-  const [sharedSketch, setSharedSketch] = useState(false)
-  const sketchShown = shared ? sharedSketch : sketchPref
-  const setSketchShown = shared ? setSharedSketch : useSketch.getState().setShown
-  const guides = useSketchGuides(plan, sketchShown)
-  // Its own roofs, and any over a level whose ceiling lines up with this one's (one roof over both).
-  const roofs = useMemo(() => roofsOverLevel(plan, level), [plan, level])
-  const roofShapes = useMemo(() => roofs.map(roof => ({ roof, g: roofGeometry(roof) })), [roofs])
-  const stairs = useMemo(() => plan.stairs.filter(s => s.level === level), [plan.stairs, level])
-  // Stairs that come up through this floor are drawn as the hole they climb into, over the rooms;
-  // the level below's other stairs show faintly under them, for lining up.
-  const arrivingStairs = useMemo(() => plan.stairs.filter(s => s.level !== level && stairArrivesAt(plan, s, level)), [plan, level])
-  const ghostStairs = useMemo(
-    () => ghostLevels.map(g => ({ opacity: g.opacity, stairs: plan.stairs.filter(s => s.level === g.id && !arrivingStairs.includes(s)) })),
-    [plan.stairs, ghostLevels, arrivingStairs],
-  )
-  const isLowest = sortedLevels(plan)[0]?.id === level
-  // This floor against the natural ground: worked out again only when the floor level or the survey changes.
-  const levelRL = floorRL(plan, level)
-  // Before the house has a wall there's no floor to compare the ground with: the block shows as surveyed,
-  // not tinted in the cut and fill colours as if all of it were to be dug or filled (NU-21).
-  const houseless = !plan.walls.some(w => !isRetaining(w))
-  const groundOn = showGround && !noFloor && !houseless
-  // In Earthworks the tint is the cut and fill itself, only where the earth is moved, in place of
-  // the floor against the ground over the whole block (which reads as cut far past the batters).
-  const worksOn = !!(worksTab && showGround && earth && earth.result.cut + earth.result.fill > 0.01)
-  // The floor's tint is only worked out where it's drawn: not under the cut and fill's own.
-  const ground = useMemo(() => (groundOn && !worksOn ? groundOverlay(terrain.grid, survey.boundary, levelRL) : null), [groundOn, worksOn, terrain, survey, levelRL])
-  const furniture = useMemo(() => plan.furniture.filter(f => f.level === level), [plan.furniture, level])
-  const wallOutlines = useMemo(() => [...polys.values()], [polys])
-  // What Measure and Sketch snap to besides: the faces of the walls and their corners (src/pointer/faceSnap.ts).
-  const faceSnaps = useMemo(() => faceGuides(wallOutlines, guides), [wallOutlines, guides])
-  const selFurniture = !group && selection?.type === 'furniture' ? furniture.find(f => f.id === selection.id) : undefined
-
-  // Setbacks: how far the house is from each side of the block, while moving the house and wherever they're switched on.
-  // From every level's outline, as Design › Ground › Place measures them: a split level can be the nearest.
-  const setbacks = useMemo(() => {
-    if (tool !== 'move' && dragKind !== 'move' && !showSetbacks) return []
-    return setbackDims(houseOutline(plan).rings, plan.placement, survey, { over: true })
-  }, [tool, dragKind, showSetbacks, plan, survey])
-
-  // The Move tool's turn handle (TI-12): the house's outline, to put a handle above it.
-  const moveRings = useMemo(() => (tool === 'move' && !viewOnly && !touch?.phone ? houseOutline(plan).rings : null), [tool, viewOnly, touch?.phone, plan])
-
-  // Site boundary and contours in the house's frame.
-  const underlay = useMemo(() => {
-    const pl = plan.placement
-    const tf = (p: Vec2) => fromSite(p, pl, survey.origin)
-    const boundary = survey.boundary.map(tf)
-    const minor: [Vec2, Vec2][] = []
-    const major: [Vec2, Vec2][] = []
-    const labels: { p: Vec2; text: string }[] = []
-    for (const c of survey.contours) {
-      let labelled = !labelsContour(survey, c)
-      for (let i = 0; i + 1 < c.pts.length; i++) {
-        const a = c.pts[i]
-        const b = c.pts[i + 1]
-        if (!pointInPolygon((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, survey.boundary)) continue
-        const seg: [Vec2, Vec2] = [tf([a[0], a[1]]), tf([b[0], b[1]])]
-        ;(c.major ? major : minor).push(seg)
-        if (!labelled && i > c.pts.length / 3) {
-          labels.push({ p: seg[0], text: contourText(c.z) })
-          labelled = true
-        }
-      }
-    }
-    return { boundary, minor, major, labels }
-  }, [survey, plan.placement])
-
-  // A finger can pan as far as the block (or the house, if it sits off the block) and no further.
-  const panBounds = useMemo(() => {
-    const b = planBounds(plan)
-    const house: Vec2[] = b
-      ? [
-          [b.minX, b.minY],
-          [b.maxX, b.maxY],
-        ]
-      : []
-    return boundsOf([...underlay.boundary, ...house])
-  }, [underlay.boundary, plan])
-
-  // Once the ground is cut or filled: the finished ground's contours, worked out once for each earthworks result.
-  const contours = useMemo(
-    () => (earth && earth.result.cut + earth.result.fill > 0.01 ? finishedContours(survey, terrain.grid, earth.result.grid, earth.strips) : null),
-    [earth, survey, terrain],
-  )
-  const works = useMemo(() => (worksOn && earth ? worksOverlay(earth.prep.natural, earth.result.grid, survey.boundary) : null), [worksOn, earth, survey])
-  // Drawn as the user last chose; until then only in Earthworks, where the ground is the subject.
-  const [finishedPref, setFinishedPref] = useState(readFinishedPref)
-  const finishedOn = finishedShown(finishedPref, earthworks)
-  const changeFinished = (on: boolean) => {
-    setFinishedPref(on)
-    saveFinishedPref(on)
-  }
-  const planContourLines = useMemo(
-    () => (finishedOn && contours?.any ? planContours(contours, plan.placement, survey.origin, underlay.labels) : null),
-    [finishedOn, contours, plan.placement, survey.origin, underlay.labels],
-  )
 
   // The canvas changing size or place (a panel beside it opening or closing, the window resized)
   // leaves every point of the plan under the same pixel of the page (src/plan/holdStill.ts).
@@ -794,7 +477,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   // the next click lands where they mean it to.
   const coveredRight = insets?.r ?? 0
   const selId = selection?.id
-  const pressedAt = useRef(-Infinity)
   // The card's width settling just after the pick counts with it; widening later doesn't move the plan.
   const pickedAt = useRef({ id: selId, at: -Infinity })
   if (pickedAt.current.id !== selId) pickedAt.current = { id: selId, at: performance.now() }
@@ -873,7 +555,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   }, [viewKey, fitToken])
   // A phone's sheet opens over the lower half of the plan, often on top of what was just tapped:
   // the plan slides up (at the same zoom) so the thing shows in the part left clear (PH-12).
-  const lastDown = useRef<{ x: number; y: number; t: number } | null>(null)
   const sheet = touch?.phone ? (frame?.sheet ?? 0) : 0
   const lastSheet = useRef({ sheet, sel: selection?.id })
   useEffect(() => {
@@ -1563,10 +1244,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     if (roof) return { type: 'roof', item: roof }
     return null
   }
-
-  /** What lies flat under a point (src/plan/floorPick.ts): the next of them to pick if this press turns out a click, and when a floor was last pressed. */
-  const floorNext = useRef<Selection | null>(null)
-  const lastFloorPress = useRef(0)
 
   /**
    * What every drawing tool snaps a point to: the walls it can see and the sketch layer; for Measure and
@@ -2859,22 +2536,6 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const viewSig = `${v.cx} ${v.cy} ${v.k} ${rho} ${size.w} ${size.h}`
   // Labels that would pile up hide the lower of each pair; a phone zoomed out drops the small numbers (C20).
   useLabelDeclutter(svgRef, !!touch?.phone && k < PHONE_LABELS_K, gesturing)
-  const selWall = !group && selection?.type === 'wall' ? walls.find(w => w.id === selection.id) : undefined
-  // A label in a space another label already names says so, in place of the same area twice.
-  // Worked out when the rooms or the walls change, not on every pointer move (lag-06).
-  const roomShapes = useMemo(() => {
-    const firstIn = new Map<Face, string>()
-    return plan.rooms
-      .filter(r => r.level === level)
-      .map(r => {
-        const face = faceAround(r.at, faces)
-        const sameAs = face ? firstIn.get(face) : undefined
-        if (face && sameAs === undefined) firstIn.set(face, r.name)
-        return { room: r, shape: roomShape(r, faces), sameAs }
-      })
-  }, [plan.rooms, level, faces])
-
-  // Where each room's name goes and the lines it is written in, by the room's width on the screen.
   // Worked out when the rooms or the view change, not on every pointer move (as lag-06).
   const roomNames = useMemo(
     () =>
