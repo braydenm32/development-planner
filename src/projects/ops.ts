@@ -117,10 +117,10 @@ export function describeContents(meta: ProjectMeta, records: ProjectRecords | nu
   const earlier = records?.['previous-survey'] as { fileName?: string } | undefined
   if (earlier) out.push(`The survey it replaced${earlier.fileName ? ` (${earlier.fileName})` : ''}`)
   const others = (records?.[OPTIONS_KIND] as { items?: unknown[] } | undefined)?.items
-  if (Array.isArray(others) && others.length > 1) out.push(`Its ${others.length} options (named versions of the design)`)
+  if (Array.isArray(others) && others.length > 1) out.push(`Its ${others.length} versions of the design`)
   if (records?.history) out.push('Its undo history')
   const other = Object.keys(records ?? {}).filter(k => !['survey', 'plan', 'prefs', 'history', 'previous-survey', OPTIONS_KIND, SITE_KIND, SITE_FILES_KIND, COSTS_KIND, MAP_KIND, DA_DETAILS_KIND].includes(k))
-  if (other.length) out.push(`Everything else saved with it (${other.join(', ')})`)
+  if (other.length) out.push('Everything else saved with it')
   if (!out.length) out.push(`The project “${meta.name}”`)
   return out
 }

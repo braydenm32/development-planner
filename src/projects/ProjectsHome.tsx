@@ -4,6 +4,7 @@ import { useInCloud } from '../cloud/state'
 import { openExample } from '../example/open'
 import { saveFile } from '../lib/download'
 import { LegalFooter } from '../legal/LegalFooter'
+import { arrowStep } from '../nav/arrowKeys'
 import { focusSoon, useModal } from '../nav/useModal'
 import type { SavedProject } from '../lib/storage'
 import type { Plan } from '../plan/model'
@@ -595,8 +596,13 @@ function RenameField({ name, onDone }: { name: string; onDone: (name: string | n
       onChange={e => setValue(e.target.value)}
       onBlur={() => finish(value)}
       onKeyDown={e => {
-        if (e.key === 'Enter') finish(value)
-        if (e.key === 'Escape') finish(null)
+        if (e.key !== 'Enter' && e.key !== 'Escape') return
+        // Or the same press would go on to the button below and open its menu.
+        e.preventDefault()
+        const row = e.currentTarget.closest('.ph-title-row')
+        finish(e.key === 'Enter' ? value : null)
+        // The box goes: the keyboard stays on the card, at its ⋯ button, rather than fall to the page.
+        row?.querySelector<HTMLElement>('.ph-icon-btn')?.focus()
       }}
     />
   )
@@ -623,7 +629,21 @@ function Menu({ children, onClose }: { children: ReactNode; onClose: () => void 
     return () => document.removeEventListener('pointerdown', away)
   }, [])
   return (
-    <div ref={ref} className="ph-menu" role="menu">
+    <div
+      ref={ref}
+      className="ph-menu"
+      role="menu"
+      onKeyDown={e => {
+        const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])]
+        const i = items.indexOf(document.activeElement as HTMLElement)
+        // Opened with a click too, which the app's own arrows (src/nav/arrowKeys.ts) leave alone.
+        const to = arrowStep(e.key, i, items.length)
+        if (to === null) return
+        e.preventDefault()
+        e.stopPropagation()
+        items[to]?.focus()
+      }}
+    >
       {children}
     </div>
   )
