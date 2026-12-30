@@ -405,9 +405,8 @@ const parts = {
             const zone = g.zoneOf(place[0])
             const [E, N] = g.toMga(place, zone)
             const [c, sn] = [Math.cos(0.3), Math.sin(0.3)]
-            const fit = await use('map/fit')
             const ring = b.map(([x, y]) => g.fromMga([E + c * x - sn * y, N + sn * x + c * y], zone))
-            const placed = (await use('map/store')).placeOnLot({ boundary: survey.boundary, origin: survey.origin }, { id: '12//DP1000001', ring })
+            const placed = (await use('map/store')).placeOnLot({ boundary: b.map(at), origin: survey.origin }, { id: '12//DP1000001', ring })
             useMap.setState({ place: { ...placed, aerial: true, opacity: 0.7 } })
           }`,
         )
@@ -541,11 +540,7 @@ const parts = {
         }`,
       )
       await page.waitForTimeout(500)
-      const [x, y] = await page.evaluate(() => {
-        const r = document.querySelector('.plan-editor').getBoundingClientRect()
-        return [r.left + r.width / 2, r.top + r.height / 2]
-      })
-      await page.mouse.click(x, y)
+      await inPage(page, "async use => (await use('start/streetQuestion')).chooseStreetEdge(1)")
     })
     finish(errors)
     await context.close()
