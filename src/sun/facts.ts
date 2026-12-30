@@ -171,7 +171,7 @@ export function workOutSunFacts(
         room: r.id,
         name: r.name,
         level: r.level,
-        windows: wins.map((w, k) => ({ opening: w.opening, facing: facingOf(w.out, tn), hours: (lit[k].filter(Boolean).length * ROOM_STEP) / 60 })),
+        windows: wins.map((w, k) => ({ opening: w.opening, ...(w.door ? { door: w.door } : {}), facing: facingOf(w.out, tn), hours: (lit[k].filter(Boolean).length * ROOM_STEP) / 60 })),
         hours: (any.filter(Boolean).length * ROOM_STEP) / 60,
       })
     }

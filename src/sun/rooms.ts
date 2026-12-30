@@ -1,13 +1,14 @@
-// Winter sun on a living area's windows. For each window to the outside, a few points just
+// Winter sun on a living area's windows and glass doors. For each one to the outside, a few points just
 // outside the glass are tested every quarter hour from 9 am to 3 pm: is the sun in front of the
 // window, and does a straight line to it clear the house (walls, upper floors, eaves) and the
-// ground? A window counts as sunny when at least half its points are. That leaves out trees,
-// fences and the neighbours' houses, which the app doesn't know, and glass doors, which the plan
-// doesn't mark as glass.
+// ground? It counts as sunny when at least half its points are. That leaves out trees, fences and
+// the neighbours' houses, which the app doesn't know. Which doors are glass is isGlassDoor's say, as
+// it is for BASIX.
 
 import { pointInPolygon, type Vec2 } from '../lib/geom'
 import { faceAround, planarFaces } from '../plan/geometry'
 import { floorRL, houseWalls, pointOnWall, toSite, wallDir, type Plan, type Room } from '../plan/model'
+import { isGlassDoor } from '../plan/openingStyles'
 import { roomTypeInfo } from '../plan/roomTypes'
 import type { Ground, SunRay } from './shadow'
 import { bearingName } from '../lib/terrain'
@@ -24,13 +25,15 @@ export function isLiving(r: Pick<Room, 'living' | 'name' | 'type'>): boolean {
 
 export interface RoomWindow {
   opening: string
+  /** A glass door, not a window. */
+  door?: true
   /** Points just outside the glass: x, y (survey frame) and RL. */
   pts: [number, number, number][]
   /** Unit vector out of the window, in the survey frame. */
   out: Vec2
 }
 
-/** The room's windows to the outside, with points to test on each. */
+/** The room's windows and glass doors to the outside, with points to test on each. */
 export function roomWindows(plan: Plan, room: Room, origin: Vec2): RoomWindow[] {
   const level = plan.levels.find(l => l.id === room.level)
   if (!level) return []
@@ -44,7 +47,7 @@ export function roomWindows(plan: Plan, room: Room, origin: Vec2): RoomWindow[] 
   const t = (plan.placement.rotation * Math.PI) / 180
   const out: RoomWindow[] = []
   for (const o of plan.openings) {
-    if (o.kind !== 'window') continue
+    if (o.kind !== 'window' && !isGlassDoor(o)) continue
     const w = walls.find(x => x.id === o.wall)
     if (!w) continue
     const d = wallDir(w)
@@ -63,7 +66,7 @@ export function roomWindows(plan: Plan, room: Room, origin: Vec2): RoomWindow[] 
       const p = toSite([q[0] + n[0] * (w.thickness / 2 + 0.03), q[1] + n[1] * (w.thickness / 2 + 0.03)], plan.placement, origin)
       for (const up of [0.25, 0.75]) pts.push([p[0], p[1], floor + o.sill + (top - o.sill) * up])
     }
-    out.push({ opening: o.id, pts, out: [n[0] * Math.cos(t) - n[1] * Math.sin(t), n[0] * Math.sin(t) + n[1] * Math.cos(t)] })
+    out.push({ opening: o.id, ...(o.kind === 'window' ? {} : { door: true as const }), pts, out: [n[0] * Math.cos(t) - n[1] * Math.sin(t), n[0] * Math.sin(t) + n[1] * Math.cos(t)] })
   }
   return out
 }
@@ -126,9 +129,9 @@ export interface RoomSun {
   room: string
   name: string
   level: string
-  /** Each window to the outside: which way it faces and its hours of sun. */
-  windows: { opening: string; facing: string; hours: number }[]
-  /** Hours from 9 am to 3 pm when at least one window has sun on half its glass or more. */
+  /** Each window and glass door to the outside: which way it faces and its hours of sun. */
+  windows: { opening: string; door?: true; facing: string; hours: number }[]
+  /** Hours from 9 am to 3 pm when at least one of them has sun on half its glass or more. */
   hours: number
 }
 

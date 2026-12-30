@@ -324,7 +324,7 @@ function neighbourSun(ms: Measures, c: Council): CheckResult[] {
   return out
 }
 
-/** The winter sun on the living areas' windows, for information on either pathway. */
+/** The winter sun on the living areas' windows and glass doors, for information on either pathway. */
 function livingSun(ms: Measures, pathway: Pathway, c?: Council): CheckResult[] {
   const rooms = ms.sun?.rooms ?? []
   if (!rooms.length) return []
@@ -334,9 +334,9 @@ function livingSun(ms: Measures, pathway: Pathway, c?: Council): CheckResult[] {
       id: 'sun-living',
       title: 'Winter sun to your living areas',
       status: 'info',
-      value: `${roomsText(rooms)} of sun on the windows between ${DAY}`,
+      value: `${roomsText(rooms)} of sun on the windows and glass doors between ${DAY}`,
       note:
-        'For your information: the hours when at least one window has sun on half its glass or more. It counts windows (not glass doors), the house itself and the ground, not trees, fences or the neighbours’ houses. ' +
+        'For your information: the hours when at least one window or glass door has sun on half its glass or more. It counts the house itself and the ground, not trees, fences or the neighbours’ houses. ' +
         (pathway === 'cdc'
           ? 'The Housing Code has no sun standard for your own house.'
           : c?.sun
