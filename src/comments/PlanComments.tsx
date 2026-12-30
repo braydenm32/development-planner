@@ -56,8 +56,10 @@ export function useCommentsPlan({ plan, level, S, size, fitTo }: Args): Comments
   const here = list.filter(c => floorOf(c, plan) === level)
   const at = (c: { x: number; y: number }) => S(surveyToPlan(c, plan.placement))
 
-  // Esc leaves Add a comment, the comment being written, or the card open.
-  const busy = placing || !!draft || !!open
+  // Esc leaves Add a comment, a comment with nothing written yet, or the card open. One with words in
+  // it stays: Cancel puts that away.
+  const [writing, setWriting] = useState(false)
+  const busy = (placing || !!draft || !!open) && !writing
   useEffect(() => {
     if (!busy) return
     const onKey = (e: KeyboardEvent) => {
@@ -136,7 +138,7 @@ export function useCommentsPlan({ plan, level, S, size, fitTo }: Args): Comments
       <>
         {placing && <PlacingBar onWhole={() => commentActions.place(wholeFloorSpot(plan, level))} />}
         {!placing && !draft && sent > putAway && side === 'viewer' && <SentBar />}
-        {draft && <ComposeCard place={cardPlace(at(draft), size)} />}
+        {draft && <ComposeCard place={cardPlace(at(draft), size)} onWriting={setWriting} />}
         {openOne && !draft && (
           <Card place={cardPlace(at(openOne), size)} n={numbers.get(openOne.id) ?? 0}>
             {side === 'owner' ? <OwnerBody c={openOne as OwnerComment} /> : <ViewerBody c={openOne as ViewerComment} />}
