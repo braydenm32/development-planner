@@ -356,6 +356,9 @@ export const NEAR_FADE: { to: number; weight: number }[] = [
   { to: 1.28, weight: 0.16 },
 ]
 
+/** The most cells nearRings works out: a kilometre square at 1 m, far past any house and its yard. */
+const MAX_NEAR_CELLS = 1_000_000
+
 /**
  * Everywhere within each of `dists` metres of the shapes (inside a filled one counts), in the
  * plan frame: one set of rings per distance, to fill even-odd. Each lies inside the next, so
@@ -383,6 +386,11 @@ export function nearRings(s: NearShapes, dists: number[], cell = 1): Vec2[][][] 
     minY = Math.min(minY, segs[k + 1], segs[k + 1] + segs[k + 3])
     maxY = Math.max(maxY, segs[k + 1], segs[k + 1] + segs[k + 3])
   }
+  // Shapes kilometres apart (a coordinate typed wrong) get coarser cells, never a grid that hangs the page.
+  const reach = 2 * Math.max(...dists)
+  const w = maxX - minX + reach
+  const h = maxY - minY + reach
+  if (w * h > MAX_NEAR_CELLS * cell * cell) cell = Math.max(Math.sqrt((w * h) / MAX_NEAR_CELLS), (Math.max(w, h) * 8) / MAX_NEAR_CELLS)
   const pad = Math.max(...dists) + 2 * cell
   const x0 = minX - pad
   const y0 = minY - pad

@@ -11,7 +11,9 @@ const lotsAt = async (h: AddressHit, signal: AbortSignal): Promise<Lot[]> => (aw
 
 export function LotSearch({ onLots }: { onLots: (lots: Lot[]) => void }) {
   const [text, setText] = useState('')
-  const [hits, setHits] = useState<AddressHit[]>([])
+  // What was found, and the words it was found for: the list stays up while more is typed, but Find
+  // only ever takes from it when it answers what's in the box now.
+  const [found, setFound] = useState<{ q: string; hits: AddressHit[] }>({ q: '', hits: [] })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const ctrl = useRef<AbortController | null>(null)
@@ -25,13 +27,13 @@ export function LotSearch({ onLots }: { onLots: (lots: Lot[]) => void }) {
   useEffect(() => {
     if (!typing) return
     const c = new AbortController()
-    const t = setTimeout(() => searchAddress(q, c.signal).then(setHits, () => {}), 300)
+    const t = setTimeout(() => searchAddress(q, c.signal).then(hits => setFound({ q, hits }), () => {}), 300)
     return () => {
       clearTimeout(t)
       c.abort()
     }
   }, [q, typing])
-  const shownHits = typing ? hits : []
+  const shownHits = typing ? found.hits : []
 
   const run = async (job: (signal: AbortSignal) => Promise<Lot[]>, none: string) => {
     ctrl.current?.abort()
@@ -44,7 +46,7 @@ export function LotSearch({ onLots }: { onLots: (lots: Lot[]) => void }) {
       if (c.signal.aborted) return
       if (!lots.length) setError(none)
       else {
-        setHits([])
+        setFound({ q: '', hits: [] })
         onLots(lots)
       }
     } catch (e) {
@@ -57,7 +59,9 @@ export function LotSearch({ onLots }: { onLots: (lots: Lot[]) => void }) {
   const submit = () => {
     const id = parseLotDp(text)
     if (id) return run(async s => [(await lotById(id, s))].filter((l): l is Lot => !!l), `No lot ${id.replace(/\//g, ' ').replace(/\s+/g, ' ')} was found. Check the numbers on your title or survey.`)
-    if (shownHits[0]) return choose(shownHits[0])
+    if (shownHits[0] && found.q === q) return choose(shownHits[0])
+    // Looked up here now, so the list for the same words doesn't open over the answer.
+    setChosen(text)
     return run(
       async s => {
         const h = await searchAddress(text, s)

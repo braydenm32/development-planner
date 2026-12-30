@@ -87,5 +87,5 @@ export function featureSolids(features: SiteFeature[], boundary: Vec2[], t: Feat
     buildings ? `${buildings} building${buildings > 1 ? 's' : ''}` : null,
     fences ? `${fences} fence${fences > 1 ? 's' : ''}` : null,
   ].filter(Boolean)
-  return { solids, trunksThickened, summary: parts.length ? `The terrain carries ${parts.join(', ')} from Site features, trimmed to the block.` : null }
+  return { solids, trunksThickened, summary: parts.length ? `The terrain carries ${parts.join(', ')} from Existing features, trimmed to the block.` : null }
 }

@@ -5,6 +5,9 @@
 
 import { signedArea, type Vec2 } from '../lib/geom'
 
+/** The most cells a grid is given: far more than any real house and block need, and quick to fill. */
+export const MAX_CELLS = 16_000_000
+
 export class Raster {
   readonly x0: number
   readonly y0: number
@@ -23,8 +26,16 @@ export class Raster {
     this.v = new Uint8Array(this.nx * this.ny)
   }
 
-  /** A grid covering a box, padded by a cell all round. */
+  /**
+   * A grid covering a box, padded by a cell all round. A box too big for MAX_CELLS (a house drawn or
+   * placed kilometres out by a slip of the keys) gets coarser cells, never a grid that can't be made.
+   */
   static around(minX: number, minY: number, maxX: number, maxY: number, cell: number): Raster {
+    const w = maxX - minX
+    const h = maxY - minY
+    if (!Number.isFinite(w) || !Number.isFinite(h)) return new Raster(0, 0, cell, 1, 1)
+    // Each side first, so a box that is long one way only can't slip past the cap on the whole.
+    if ((w / cell + 4) * (h / cell + 4) > MAX_CELLS) cell = Math.max(cell, Math.sqrt((w * h) / MAX_CELLS) * 1.01, (Math.max(w, h) * 8) / MAX_CELLS)
     const x0 = Math.floor(minX / cell) * cell - cell
     const y0 = Math.floor(minY / cell) * cell - cell
     return new Raster(x0, y0, cell, Math.ceil((maxX - x0) / cell) + 2, Math.ceil((maxY - y0) / cell) + 2)

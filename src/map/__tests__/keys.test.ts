@@ -2,7 +2,8 @@
 // under the cross, and the words a screen reader hears as it moves.
 
 import { describe, expect, it } from 'vitest'
-import { crossWords, lotAt, lotsViewKey, mapKey, mapWheel, newWheelMemo, PAN_STEP } from '../keys'
+import { crossWords, lotAt, lotsViewKey, mapKey, mapWheel, newWheelMemo, PAN_STEP, pinchView, TILE } from '../keys'
+import { tileXY, type LonLat } from '../geo'
 import type { Lot } from '../services'
 
 // Two made-up lots side by side.
@@ -93,5 +94,31 @@ describe('the lots in view', () => {
     expect(lotsViewKey(view, 800, 760)).not.toBe(key)
     expect(lotsViewKey(view, 900, 600)).not.toBe(key)
     expect(lotsViewKey({ ...view, zoom: 19 }, 800, 600)).not.toBe(key)
+  })
+})
+
+describe('two fingers on the map', () => {
+  const spot: LonLat = [150.8931, -34.4248]
+  const from = { zoom: 17, apart: 100, spot }
+  const now = { apart: 100, mid: [120, 80] as [number, number], zoom: 17, width: 300, height: 200 }
+  /** Where a spot is drawn on the map, in pixels. */
+  const at = (v: { center: LonLat; zoom: number }) => {
+    const [x, y] = tileXY(spot, v.zoom)
+    const [cx, cy] = tileXY(v.center, v.zoom)
+    return [(x - cx) * TILE + now.width / 2, (y - cy) * TILE + now.height / 2]
+  }
+
+  it('zooms in as they spread and out as they close, with what is between them staying there', () => {
+    for (const [apart, zoom] of [[100, 17], [130, 17], [200, 18], [400, 19], [5000, 20], [50, 16], [2, 15]]) {
+      const v = pinchView(from, { ...now, apart })
+      expect(v.zoom).toBe(zoom)
+      expect(at(v)[0]).toBeCloseTo(120, 3)
+      expect(at(v)[1]).toBeCloseTo(80, 3)
+    }
+  })
+
+  it('keeps the level it has stepped to while the fingers tremble half way', () => {
+    expect(pinchView(from, { ...now, apart: 145 }).zoom).toBe(17)
+    expect(pinchView(from, { ...now, apart: 145, zoom: 18 }).zoom).toBe(18)
   })
 })

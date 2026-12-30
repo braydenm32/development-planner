@@ -7,7 +7,7 @@ import { confirmColumns } from '../formats/columns'
 import { isLandXml, readLandXml } from '../lib/landxml'
 import { NeedColumns, looksLikePoints, readPointsCsv } from '../lib/pointsCsv'
 import { withMadeContours } from '../lib/madeContours'
-import { analyzeLayers, buildSurvey, guessRoles, NoGroundError, type LayerInfo, type LayerRole } from '../lib/survey'
+import { analyzeLayers, buildSurvey, guessRoles, NoGroundError, type LayerInfo, type LayerRole, type Survey } from '../lib/survey'
 import { buildTerrain } from '../lib/terrain'
 import type { Plan } from '../plan/model'
 import { parsePlanFile } from '../plan/store'
@@ -20,7 +20,7 @@ export type OpenedFile =
   | { kind: 'plan'; name: string; plan: Plan }
 
 const NOT_OURS =
-  'That file isn’t one the planner can open. Choose a survey (.dxf, LandXML .xml, or spot levels as .csv or .txt), a project file, or a plan (.json). A PDF or picture of the survey can be laid over the plan afterwards, under Site features.'
+  'That file isn’t one the planner can open. Choose a survey (.dxf, LandXML .xml, or spot levels as .csv or .txt), a project file, or a plan (.json). A PDF or picture of the survey can be laid over the plan afterwards, under Site › Existing features.'
 
 const DWG = new DxfError('That’s a DWG, the CAD program’s own kind of file, which the planner can’t read. Ask your surveyor for the survey as an ASCII DXF, or save it as one from a CAD program.')
 
@@ -53,6 +53,15 @@ export class PickLayersError extends Error {
 /** Whether the fix for this error is a better file from the surveyor (so the request is offered). */
 export const askSurveyor = (e: unknown): boolean => e instanceof DxfError || e instanceof PickLayersError
 
+/** The ground a survey makes. Points that can't make any (all in one line) are said here, not left as a project that can never show ground. */
+function groundOf(fileName: string, survey: Survey) {
+  try {
+    buildTerrain(survey)
+  } catch (e) {
+    throw new DxfError(`${fileName} can’t be opened. ${(e as Error).message}`)
+  }
+}
+
 /** A survey record from DXF text, with its layers guessed. Throws the reader's message if it can't make a site. */
 export function readSurvey(fileName: string, dxfText: string): SavedProject {
   const doc = parseDxf(dxfText)
@@ -60,13 +69,15 @@ export function readSurvey(fileName: string, dxfText: string): SavedProject {
   if (doc.entities.length === 0) throw new DxfError(`${fileName} is empty: it has no lines, points or text in it. Ask your surveyor to send the survey again.`)
   const layers = analyzeLayers(doc)
   const roles = guessRoles(layers)
+  let survey: Survey
   try {
-    buildSurvey(doc, roles) // fail early with a clear message
+    survey = buildSurvey(doc, roles) // fail early with a clear message
   } catch (e) {
     // Nothing on the layers guessed: the layers can still be picked by hand.
     if (e instanceof NoGroundError) throw new PickLayersError(fileName, dxfText, roles, layers)
     throw e
   }
+  groundOf(fileName, survey)
   return { fileName, dxfText, roles }
 }
 
@@ -104,7 +115,7 @@ export function detectFile(name: string, text: string): OpenedFile {
 
 /** Fail early, with the reader's message, if a survey can't make a site. */
 function checked(saved: SavedProject): SavedProject {
-  buildSurvey(parseDxf(saved.dxfText), saved.roles)
+  groundOf(saved.fileName, buildSurvey(parseDxf(saved.dxfText), saved.roles))
   return saved
 }
 

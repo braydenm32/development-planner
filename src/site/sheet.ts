@@ -295,7 +295,7 @@ export function drawFeatureLegend(pg: PdfPage, right: number, bottom: number, fe
   const y = bottom
   pg.lineWidth(0.25).stroke([0.75, 0.77, 0.8]).fill([1, 1, 1]).rect(x, y, w, h, 'both')
   let cy = y + h - 4
-  pg.text(x + 3, cy, 'Site features', { size: 2.6, font: 'bold' })
+  pg.text(x + 3, cy, 'Existing features', { size: 2.6, font: 'bold' })
   cy -= lineH
   for (const r of rows) {
     r.draw(pg, x + 3, cy + 0.8)

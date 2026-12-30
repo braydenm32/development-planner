@@ -19,12 +19,14 @@ interface Props {
   buttonClass?: string
   /** Lead with "No survey yet?" (off where the heading already asks it). */
   ask?: boolean
+  /** The block is on the lot's ground now (in place of a sketch: only once its review was accepted). */
+  onDone?: () => void
 }
 
 /** What the levels are good for, in one line, wherever they're offered. */
 const DEM_GOOD_FOR = `Accurate to about ±${DEM.accuracy} m: good for a first look before you buy, not for design or earthworks quantities.`
 
-export function StateGround({ lot, into, buttonClass = 'primary', ask = true }: Props) {
+export function StateGround({ lot, into, buttonClass = 'primary', ask = true, onDone }: Props) {
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const ctrl = useRef<AbortController | null>(null)
@@ -43,11 +45,13 @@ export function StateGround({ lot, into, buttonClass = 'primary', ask = true }: 
       if (into === 'replace') {
         await replaceSurvey(block.survey)
         // Only if the review was accepted.
-        if (projectsNow().opened?.survey === block.survey) placeDemBlock(block, lot)
+        if (projectsNow().opened?.survey !== block.survey) return
+        placeDemBlock(block, lot)
       } else {
         await startFromGround(block.survey, into, nameFromLot(lot))
         placeDemBlock(block, lot)
       }
+      onDone?.()
     } catch (e) {
       if (c.signal.aborted) return
       setError(e instanceof ElevationError ? e.message : (e as Error)?.message || 'The ground levels couldn’t be read. Try again in a minute.')

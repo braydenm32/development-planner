@@ -218,6 +218,19 @@ function median(values: number[]): number {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
 
+/** Closer than this (m) to the middle of the survey is never "a long way from the rest". */
+const FAR_MIN = 200
+/** Nor is anything within this many times the usual distance from the middle. */
+const FAR_TIMES = 20
+
+/** Points nowhere near the others: a row of zeros, or a coordinate with a digit wrong. */
+function farPoints(pts: Vec2[]): Vec2[] {
+  const mid: Vec2 = [median(pts.map(p => p[0])), median(pts.map(p => p[1]))]
+  const from = pts.map(p => Math.hypot(p[0] - mid[0], p[1] - mid[1]))
+  const far = Math.max(FAR_MIN, FAR_TIMES * median(from))
+  return pts.filter((_, i) => from[i] > far)
+}
+
 export function buildSurvey(doc: DxfDocument, roles: Record<string, LayerRole>): Survey {
   const warnings: string[] = []
   const rawContours: { layer: string; pts: Vec3[] }[] = []
@@ -272,6 +285,14 @@ export function buildSurvey(doc: DxfDocument, roles: Record<string, LayerRole>):
     boundaryWorld = normalizeRing(convexHull(allXY))
     boundaryIsGuess = true
     warnings.push('No site boundary found, so the extent of the survey data is used instead.')
+    const far = farPoints(allXY)
+    if (far.length) {
+      const [x, y] = far[0]
+      const at = `at easting ${x.toFixed(2)}, northing ${y.toFixed(2)}`
+      warnings.push(
+        `${far.length === 1 ? `1 point is a long way from the rest (${at})` : `${far.length} points are a long way from the rest (the first ${at})`}, so the block comes out far too big and its ground is only rough. Correct or remove ${far.length === 1 ? 'it' : 'them'} in the file, then replace the survey.`,
+      )
+    }
   }
 
   const b = bounds(boundaryWorld)

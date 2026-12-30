@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { DRIVE_RUN, driveVerdict, gradeText, MAX_CROSS_FALL, MAX_DRIVE_GRADE } from '../lib/drape'
 import { driveHeadline, type DriveCrossing } from '../checks/crossing'
 import { moveHouseTo } from './houseMove'
+import { FAR_FROM_BLOCK, originCheck } from './originCheck'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
@@ -1129,8 +1130,8 @@ export function PlacementOriginFields({ plan, survey }: { plan: Plan; survey: Su
   const pl = plan.placement
   return (
     <>
-      <Num label="Easting of plan origin" unit="m" value={pl.e} onCommit={e => moveHouseTo(p => ({ ...p.placement, e }), survey)} />
-      <Num label="Northing of plan origin" unit="m" value={pl.n} onCommit={n => moveHouseTo(p => ({ ...p.placement, n }), survey)} />
+      <Num label="Easting of plan origin" unit="m" value={pl.e} check={originCheck(survey, 0)} onCommit={e => moveHouseTo(p => ({ ...p.placement, e }), survey)} />
+      <Num label="Northing of plan origin" unit="m" value={pl.n} check={originCheck(survey, 1)} onCommit={n => moveHouseTo(p => ({ ...p.placement, n }), survey)} />
     </>
   )
 }
@@ -1154,6 +1155,7 @@ export function BoundaryDistances({ plan, survey, info }: { plan: Plan; survey: 
             unit="mm"
             value={Math.round(signedClearance(s) * 1000) / 1000}
             min={0}
+            check={d => (d > FAR_FROM_BLOCK ? 'Over 1 km from the boundary' : null)}
             onCommit={d => moveHouseTo(p => placeAtClearance(gross, p.placement, survey, i, d), survey)}
           />
           {s.over > 0 && <p className="over-note small">{overText(s.over)} the boundary: part of the house is outside the lot.</p>}
