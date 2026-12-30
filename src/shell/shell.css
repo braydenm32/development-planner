@@ -1487,6 +1487,28 @@ button.chip:hover .chip-label {
   border-bottom: 0;
 }
 
+/* In a short window a tool's card taller than its column scrolls inside, its name and Done staying at
+   the top; a tab's panel under it gives way first, and a card of one line never does. */
+@media (max-height: 800px) {
+  .app-shell:not(.phone) .tool-card:not(:has(> header:only-child)) {
+    flex: 0 1 auto;
+    min-height: 46px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .app-shell:not(.phone) .tool-card:not(:has(> header:only-child)) > header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #ffffff;
+  }
+
+  .app-shell:not(.phone) .tool-card + .tab-panel {
+    flex-shrink: 40;
+  }
+}
+
 .tool-card .tool-options,
 .tool-card > p {
   margin: 0;
