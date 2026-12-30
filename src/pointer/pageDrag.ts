@@ -1,9 +1,9 @@
 // A press on a drawing is the drawing's, never the start of selecting the page's words or of dragging
 // them off. Safari and the Mac app select words from a press on the plan (those of the panels beside it
-// too), though the stylesheets say the plan has none to select. And with words selected, a press on
-// them and a move is, to any browser, those words being picked up: it stops telling the page where the
-// pointer is, and whatever was to be dragged on the plan stays where it was, every time, until the
-// selection goes. Words in a panel, and in a box typed in on the plan, are left as they are.
+// too), though the stylesheets say the plan has none to select, and count the drawing itself as part of
+// what is selected, words or none. A press on something selected and a move is, to any browser, that
+// being picked up: it stops telling the page where the pointer is, and whatever was to be dragged on
+// the plan stays where it was, every time, until the selection goes. Words in a panel, and in a box typed in on the plan, are left as they are.
 
 /** What is dragged on by hand: the plan, the live section, the map, the 3D view and the photo. */
 const DRAWINGS = 'svg, canvas, .plan-editor, .map-surface'

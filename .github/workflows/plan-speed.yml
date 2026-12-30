@@ -8,7 +8,9 @@ on:
       - src/planview/**
       - src/planedit/**
       - src/plancanvas/**
+      - src/pointer/**
       - scripts/plan-speed.mjs
+      - scripts/plan-drags.mjs
       - .github/workflows/plan-speed.yml
   workflow_dispatch:
 
@@ -16,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: plan-speed-${{ github.run_id }}
+  group: plan-speed-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -26,8 +28,6 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest, macos-15-intel]
-        # Before (5b3035e) and after, while the drags and the trackpad are being put right.
-        leg: [cause, compare]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
@@ -41,34 +41,20 @@ jobs:
       - run: npm ci --include=dev
       - run: npm install --no-save --include=dev playwright@1.63.0
       - run: npx playwright install webkit
-      - name: The branch before
-        run: |
-          git fetch --depth 1 origin 5b3035e6a3c8ef168fa1d652eb1b676ce0b1e483
-          git worktree add ../before FETCH_HEAD
-          ln -s "$PWD/node_modules" ../before/node_modules
-      - name: Why the drags stopped
-        if: matrix.leg == 'cause'
-        run: |
-          here=$PWD
-          mkdir -p shots
-          vite() { cd "$1"; node node_modules/vite/bin/vite.js --mode production --host 127.0.0.1 --port 5400 --strictPort & pid=$!; cd "$here"; sleep 8; }
-          # As the build writes it.
-          sed -i '' 's/^  user-select: none;/  -webkit-user-select: none; user-select: none;/' ../before/src/App.css
-          vite ../before; echo "== Before"; node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --moves --canvas --json shots/before.json || true; kill $pid; sleep 2
-          mkdir -p ../before/src/pointer; cp src/pointer/pageDrag.ts ../before/src/pointer/
-          echo "import './pointer/pageDrag'" >> ../before/src/main.tsx
-          vite ../before; echo "== Before, with only pageDrag.ts put in"; node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --moves --canvas --json shots/before-with.json || true
-      - name: The canvas off and on
-        if: matrix.leg == 'compare'
+      - name: How fast, with the ground on a canvas and without
         run: |
           mkdir -p shots
           node node_modules/vite/bin/vite.js --mode production --host 127.0.0.1 --port 5400 --strictPort & sleep 8
-          node scripts/tint-time.mjs http://127.0.0.1:5400/ webkit || true
           node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --layers --svg
           node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --layers --canvas
           node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --compare --json shots/compare.json
+      - name: Everything on the plan can be dragged, in the app as it is built
+        run: |
+          node node_modules/vite/bin/vite.js build > /dev/null
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5401 --strictPort & sleep 8
+          node scripts/plan-drags.mjs http://127.0.0.1:5401/ webkit --shots shots
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: plan-${{ matrix.os }}-${{ matrix.leg }}
+          name: plan-${{ matrix.os }}
           path: shots
