@@ -49,6 +49,7 @@ function Sheet({ title, children, closable = true, wide }: { title: string; chil
   const id = useId()
   const ref = useRef<HTMLDivElement>(null)
   const busy = useCloud(s => s.busy)
+  const said = useCloud(s => s.said)
   const canClose = closable && !busy
   const close = useRef(canClose)
   useLayoutEffect(() => {
@@ -74,6 +75,10 @@ function Sheet({ title, children, closable = true, wide }: { title: string; chil
           {/* Cloudflare's bot check (./turnstile.ts), when a step needs it: empty unless it asks for a click. */}
           <div className="cl-human" ref={setHumanHost} />
         </div>
+        {/* What was just done, under what scrolls: the sheet can be longer than a screen. */}
+        <p className="cl-said" role="status">
+          {said}
+        </p>
       </div>
     </div>
   )

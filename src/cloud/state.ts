@@ -80,6 +80,8 @@ export interface CloudState {
   busy: boolean
   /** What went wrong in the open sheet, in plain words. */
   problem: string | null
+  /** What was just done from the account's sheet, said at its foot. */
+  said: string | null
 }
 
 const IDLE: SyncState = { busy: 0, offline: false, signedOut: false, error: null, lastSynced: null }
@@ -103,6 +105,7 @@ export const useCloud = create<CloudState>(() => ({
   approve: null,
   busy: false,
   problem: null,
+  said: null,
 }))
 
 const set = useCloud.setState
@@ -300,7 +303,7 @@ const emailTrouble = (e: unknown) => (e as Error)?.message || 'That didn’t wor
 
 /** Run a passkey step: busy while it runs, a plain problem if it fails, quiet if he closed the prompt. */
 async function step<T>(fn: () => Promise<T>, trouble: (e: unknown) => string | null = passkeyTrouble): Promise<T | null> {
-  set({ busy: true, problem: null })
+  set({ busy: true, problem: null, said: null })
   try {
     return await fn()
   } catch (e) {
@@ -309,6 +312,16 @@ async function step<T>(fn: () => Promise<T>, trouble: (e: unknown) => string | n
   } finally {
     set({ busy: false })
   }
+}
+
+/**
+ * Say what was done. The app's own messages show under every dialog, so one that comes while the
+ * account's sheet stays open (or its check, on the way back to it) is said in the sheet instead.
+ */
+function tell(text: string) {
+  const { sheet } = get()
+  if (sheet === 'account' || sheet === 'confirm') set({ said: text })
+  else showToast({ text })
 }
 
 /**
@@ -366,7 +379,7 @@ function signedOutHere() {
 export const cloudActions = {
   /** Open a sheet; the sign-in sheet can say why it opened (`reason`), which carries on to Create account. */
   open(sheet: CloudSheet, reason?: SignInReason) {
-    set(reason !== undefined ? { sheet, problem: null, reason } : sheet === 'sign-in' || sheet === 'create' ? { sheet, problem: null } : { sheet, problem: null, reason: null })
+    set({ sheet, problem: null, said: null, ...(reason !== undefined ? { reason } : sheet === 'sign-in' || sheet === 'create' ? {} : { reason: null }) })
   },
   /** The project menu's and ⌘K's way in: sign in, or the account when signed in. False when there's no cloud here. */
   async openHome(): Promise<boolean> {
@@ -380,7 +393,7 @@ export const cloudActions = {
     const { sheet, code, email } = get()
     // Recovered into an account that's being deleted: the code is kept, now keep the account or not.
     if (sheet === 'code' && get().user?.deleteAfter) return void set({ sheet: 'deleting', code: null, problem: null })
-    set({ sheet: null, problem: null, reason: null, ...(sheet === 'code' ? { code: null } : {}), ...(sheet === 'app-link' ? { appLink: null } : {}), ...(sheet === 'app-approve' ? { approve: null } : {}), ...(sheet === 'confirm' ? { confirm: null, code: null } : {}) })
+    set({ sheet: null, problem: null, said: null, reason: null, ...(sheet === 'code' ? { code: null } : {}), ...(sheet === 'app-link' ? { appLink: null } : {}), ...(sheet === 'app-approve' ? { approve: null } : {}), ...(sheet === 'confirm' ? { confirm: null, code: null } : {}) })
     // Signed in from the desktop app's link, other sheets done: let it in.
     if (sheet !== 'app-approve' && sheet !== 'sign-in' && get().approve && get().phase === 'signed-in' && !get().user?.deleteAfter) return void set({ sheet: 'app-approve' })
     // A new account, its code kept: once, ask for an email to get back in with (where it works).
@@ -504,7 +517,7 @@ export const cloudActions = {
   /** Sign out every other browser and desktop app; this one stays. */
   async signOutOthers() {
     const done = await step(() => api.signOutOthers(), emailTrouble)
-    if (done) showToast({ text: signedOutOthers(done.signedOut) })
+    if (done) tell(signedOutOthers(done.signedOut))
   },
 
   /** Open the sheet for a guarded step, once it's certain it's the owner (so nothing is typed and then refused). */
@@ -551,14 +564,14 @@ export const cloudActions = {
       () => set({ sheet: 'passkey-offer' }),
       passkeyTrouble,
     )
-    if (done) showToast({ text: 'Passkey added. You can sign in with it on this device now.' })
+    if (done) tell('Passkey added. You can sign in with it on this device now.')
     return !!done
   },
 
   /** True once the passkey is gone. */
   async removePasskey(id: string): Promise<boolean> {
     const done = await guarded('passkey-remove', async () => (await api.passkeyRemove(id), true), () => cloudActions.removePasskey(id), emailTrouble)
-    if (done) showToast({ text: 'Passkey removed. It can’t sign in any more.' })
+    if (done) tell('Passkey removed. It can’t sign in any more.')
     return !!done
   },
 
@@ -594,15 +607,15 @@ export const cloudActions = {
   async confirmEmail(email: string, code: string): Promise<boolean> {
     const added = await step(() => api.emailConfirm(email, code), emailTrouble)
     if (!added) return false
-    showToast({ text: `Email added. If you lose this device, you can sign in with a code sent to ${added}.` })
     if (get().sheet === 'email-nudge') cloudActions.close()
     else set({ sheet: 'account', problem: null })
+    tell(`Email added. If you lose this device, you can sign in with a code sent to ${added}.`)
     return true
   },
 
   async removeEmail(): Promise<boolean> {
     const done = await guarded('email-remove', async () => (await api.emailRemove(), true), () => cloudActions.removeEmail(), emailTrouble)
-    if (done) showToast({ text: 'Email removed. Sign in with your passkey, or your recovery code.' })
+    if (done) tell('Email removed. Sign in with your passkey, or your recovery code.')
     return !!done
   },
 
