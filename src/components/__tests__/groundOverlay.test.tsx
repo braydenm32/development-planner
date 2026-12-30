@@ -5,8 +5,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../lib/geom'
-import type { WorksOverlay } from '../../plan/groundOverlay'
-import { GroundKey, WorksTint } from '../GroundOverlay'
+import type { GroundOverlay as Overlay, WorksOverlay } from '../../plan/groundOverlay'
+import { GroundKey, GroundOverlay, hatchLines, WorksTint } from '../GroundOverlay'
 
 const square = 'M0 0H4V4H0Z'
 const works: WorksOverlay = { x0: 0, y0: 0, cell: 1, cut: [square], fill: ['M5 0H9V4H5Z'], edge: '', clip: 'M0 0H10V10H0Z' }
@@ -40,6 +40,37 @@ describe('the cut and fill tint', () => {
     // The plan's x axis runs down the screen here: the pattern turns back by that quarter turn.
     expect(turned).toMatch(/<pattern id="works-marks-cut"[^>]*patternTransform="rotate\(-?90\.00\)"/)
     expect(html).toMatch(/<pattern id="works-marks-cut"[^>]*patternTransform="rotate\(-?0\.00\)"/)
+  })
+})
+
+describe('the floor against the ground', () => {
+  const o: Overlay = { rl: 10, boundary: [], x0: 0, y0: 0, cell: 1, above: [square], below: ['M5 0H9V4H5Z'], meetsPath: 'M0 0', meets: [], clip: 'M0 0H10V10H0Z' }
+  const html = renderToStaticMarkup(
+    <svg>
+      <GroundOverlay overlay={o} toScreen={toScreen} size={{ w: 400, h: 300 }} subtle={false} avoid={() => false} near={['M0 0H9V9Z', 'M0 0H9V9Z', 'M0 0H9V9Z', 'M0 0H9V9Z', 'M0 0H9V9Z']} within={() => true} />
+    </svg>,
+  )
+
+  it('is hatched with plain lines, never an SVG pattern (125 ms a frame in the Mac app)', () => {
+    expect(html).not.toContain('<pattern')
+    expect(html.match(/class="ground-hatch"/g)).toHaveLength(10)
+  })
+
+  it('cuts each hatch to its own ground', () => {
+    expect(html).toContain('<clipPath id="ground-is-above"><path d="M0 0H4V4H0Z"')
+    expect(html).toContain('<clipPath id="ground-is-below"><path d="M5 0H9V4H5Z"')
+  })
+
+  it('leans the two opposite ways, a gap apart, and keeps the lines on the same ground when the box moves', () => {
+    const box = (x: number): Vec2[] => [[x, 0], [x + 4, 0], [x + 4, 4], [x, 4]]
+    const at = (d: string) => [...d.matchAll(/M([-\d.]+) ([-\d.]+)L([-\d.]+) ([-\d.]+)/g)].map(m => m.slice(1).map(Number))
+    const slope = ([x0, y0, x1, y1]: number[]) => Math.round((y1 - y0) / (x1 - x0))
+    const up = at(hatchLines(box(0), 0.5, 45, 0))
+    expect(up.every(l => slope(l) === -1)).toBe(true)
+    expect(at(hatchLines(box(0), 0.5, -45, 0)).every(l => slope(l) === 1)).toBe(true)
+    // How far each line is from the origin: always a whole number of gaps.
+    const off = ([x0, y0]: number[]) => (x0 + y0) * Math.SQRT1_2
+    for (const l of [...up, ...at(hatchLines(box(1.23), 0.5, 45, 0))]) expect(Math.abs(off(l) / 0.5 - Math.round(off(l) / 0.5))).toBeLessThan(0.01)
   })
 })
 

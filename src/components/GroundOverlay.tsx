@@ -1,9 +1,10 @@
-import { Fragment, memo, useMemo, type ReactNode } from 'react'
+import { memo, useMemo, type ReactNode } from 'react'
 import { CUT_RGB, FILL_RGB, rgbCss } from '../lib/colors'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { onNaturalGround, roomFloorType } from '../plan/floorTypes'
+import { GLIDE_MARGIN } from '../plan/glide'
 import { planarFaces, roomShape } from '../plan/geometry'
 import { floorVsGround, formatOffset, groundRange, groundUnder, NEAR_FADE, type GroundOverlay as Overlay, type WorksOverlay as Works } from '../plan/groundOverlay'
 import { floorRL, type Plan, type Room } from '../plan/model'
@@ -26,6 +27,40 @@ export const FLOOR_BELOW = '#a3861f'
 function layerOpacity(k: number, subtle: boolean): number {
   const total = (n: number) => (n < 0 ? 0 : (0.08 + 0.05 * n) * (subtle ? 0.5 : 1))
   return 1 - (1 - total(k)) / (1 - total(k - 1))
+}
+
+/** The hatch: how far apart its lines are, and how wide each is, in screen pixels. */
+const HATCH_GAP = 12
+const HATCH_LINE = 0.6
+
+/** The drawing's box in the tint's own units, with room for the margin it is panned by (src/plan/glide.ts). */
+function viewIn([a, b, c, d]: number[], at: Vec2, size: { w: number; h: number }): Vec2[] {
+  const det = a * d - b * c || 1
+  const [mx, my] = [size.w * HATCH_MARGIN, size.h * HATCH_MARGIN]
+  return ([[-mx, -my], [size.w + mx, -my], [size.w + mx, size.h + my], [-mx, size.h + my]] as Vec2[]).map(([x, y]) => {
+    const [p, q] = [x - at[0], y - at[1]]
+    return [(d * p - c * q) / det, (a * q - b * p) / det]
+  })
+}
+const HATCH_MARGIN = GLIDE_MARGIN + 0.05
+
+/**
+ * Hatch lines across a box, as one path: `gap` apart, leaning `deg` from the y axis. They are
+ * counted from the units' own zero, so they stay on the same ground while the plan is moved.
+ */
+export function hatchLines(box: Vec2[], gap: number, deg: number, width: number): string {
+  const [s, c] = [Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180)]
+  // Along the hatch's own two axes: across the lines, and down them.
+  const across = box.map(([x, y]) => x * c + y * s)
+  const down = box.map(([x, y]) => y * c - x * s)
+  const [from, to] = [Math.min(...down), Math.max(...down)]
+  const n = (v: number) => v.toFixed(3)
+  let d = ''
+  for (let i = Math.floor(Math.min(...across) / gap); i * gap <= Math.max(...across); i++) {
+    const u = i * gap + width / 2
+    d += `M${n(u * c - from * s)} ${n(u * s + from * c)}L${n(u * c - to * s)} ${n(u * s + to * c)}`
+  }
+  return d
 }
 
 interface OverlayProps {
@@ -60,7 +95,14 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
   // Hatched as well as shaded, so this tint (the floor against the ground, over the whole block)
   // never reads as the cut and fill itself, which Design › Ground › Cut and fill shows solid.
   const unit = Math.hypot(ex[0] - at[0], ex[1] - at[1]) || 1
-  const gap = 12 / unit
+  // The two lean opposite ways, so above and below are told apart without their colours (greyscale, a print, forced colours).
+  // Plain lines cut to shape, not an SVG pattern: Safari's engine, which the Mac app runs on, takes
+  // about 125 ms to fill the tint with patterns every time anything at all in the plan changes.
+  const view = viewIn([ex[0] - at[0], ex[1] - at[1], ey[0] - at[0], ey[1] - at[1]], at, size)
+  const hatches = [
+    { side: 'above', where: o.above[0], ink: FLOOR_ABOVE, lines: o.above[0] && hatchLines(view, HATCH_GAP / unit, 45, HATCH_LINE / unit) },
+    { side: 'below', where: o.below[0], ink: FLOOR_BELOW, lines: o.below[0] && hatchLines(view, HATCH_GAP / unit, -45, HATCH_LINE / unit) },
+  ].filter(h => h.where)
   // The tint fades out round the house in a few steps, each the band between two distances and
   // painted a little fainter (NEAR_FADE): plain clipped shapes, which are cheap to draw again.
   // (A blurred mask did this once, and had the whole plan blurred again on every pointer move.)
@@ -71,29 +113,30 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
         <clipPath id="ground-clip">
           <path d={o.clip} />
         </clipPath>
-        {steps.map((s, i) => (
-          <Fragment key={i}>
-            {s.band !== null && (
-              <clipPath id={`ground-near-${i}`}>
+        {hatches.map(h => (
+          <clipPath key={h.side} id={`ground-is-${h.side}`}>
+            <path d={h.where} clipRule="evenodd" />
+          </clipPath>
+        ))}
+        {steps.map(
+          (s, i) =>
+            s.band !== null && (
+              <clipPath key={i} id={`ground-near-${i}`}>
                 <path d={s.band} clipRule="evenodd" />
               </clipPath>
-            )}
-            {/* The two lean opposite ways, so above and below are told apart without their colours (greyscale, a print, forced colours). */}
-            {(['above', 'below'] as const).map(side => (
-              <pattern key={side} id={`ground-hatch-${side}-${i}`} patternUnits="userSpaceOnUse" width={gap} height={gap} patternTransform={`rotate(${side === 'above' ? 45 : -45})`}>
-                <line x1={0} y1={0} x2={0} y2={gap} stroke={side === 'above' ? FLOOR_ABOVE : FLOOR_BELOW} strokeWidth={1.2 / unit} strokeOpacity={(subtle ? 0.18 : 0.32) * s.weight} />
-              </pattern>
-            ))}
-          </Fragment>
-        ))}
+            ),
+        )}
       </defs>
       {steps.map((s, i) => (
         <g key={i} clipPath={s.band !== null ? `url(#ground-near-${i})` : undefined}>
           <g transform={`matrix(${matrix})`} clipPath="url(#ground-clip)">
             {o.above.map((d, k) => d && <path key={`above-${k}`} d={d} fill={FLOOR_ABOVE} fillOpacity={layerOpacity(k, subtle) * s.weight} fillRule="evenodd" />)}
             {o.below.map((d, k) => d && <path key={`below-${k}`} d={d} fill={FLOOR_BELOW} fillOpacity={layerOpacity(k, subtle) * s.weight} fillRule="evenodd" />)}
-            {o.above[0] && <path d={o.above[0]} fill={`url(#ground-hatch-above-${i})`} fillRule="evenodd" />}
-            {o.below[0] && <path d={o.below[0]} fill={`url(#ground-hatch-below-${i})`} fillRule="evenodd" />}
+            {hatches.map(h => (
+              <g key={h.side} clipPath={`url(#ground-is-${h.side})`}>
+                <path className="ground-hatch" d={h.lines} fill="none" stroke={h.ink} strokeWidth={HATCH_LINE / unit} strokeOpacity={(subtle ? 0.18 : 0.32) * s.weight} />
+              </g>
+            ))}
             <path className="ground-meets-halo" d={o.meetsPath} strokeOpacity={s.weight} />
             <path className="ground-meets" d={o.meetsPath} strokeOpacity={s.weight} />
           </g>
