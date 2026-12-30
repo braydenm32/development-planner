@@ -12,6 +12,8 @@
 // at rest, not as a move starts: painting the bigger drawing is the slow step, and at the start
 // of a move it showed as a pause before the plan followed the hand.
 
+import { trace, tried } from './tryout'
+
 /** A view of the plan: its centre in the house's frame (m) and its scale (px per m). */
 export interface GlideView {
   cx: number
@@ -92,6 +94,18 @@ export const glideWait = (cost: number, since: number): number => Math.max(0, (D
 const DRAWN = ':scope > .plan-svg, :scope > .plan-canvas, :scope > .plan-over'
 const PINNED = ':scope > .plan-ground-pin, :scope > .cm-pin'
 
+/** Where a canvas not painted again since the view changed goes from where it was painted. */
+const unders = new WeakMap<Element, GlideTransform>()
+const placedAt = new WeakMap<Element, GlideTransform | null>()
+export const after = (t: GlideTransform, u: GlideTransform | null): GlideTransform => (u ? { s: t.s * u.s, tx: t.s * u.tx + t.tx, ty: t.s * u.ty + t.ty } : t)
+export function putUnder(el: HTMLElement, u: GlideTransform | null): void {
+  if (u) unders.set(el, u)
+  else unders.delete(el)
+  const t = placedAt.get(el.parentElement!) ?? null
+  el.style.transform = t || u ? css(after(t ?? { s: 1, tx: 0, ty: 0 }, u)) : ''
+}
+const css = (t: GlideTransform) => `translate(${t.tx}px, ${t.ty}px) scale(${t.s})`
+
 const MARGIN_STYLES = ['position', 'left', 'top', 'width', 'height', 'transform', 'transformOrigin', 'willChange'] as const
 
 /**
@@ -120,7 +134,8 @@ export function warmGlide(stage: HTMLElement): void {
   const my = Math.round(GLIDE_MARGIN * h)
   const key = `${w}x${h}`
   for (const el of stage.querySelectorAll<SVGSVGElement>(DRAWN)) {
-    if (el.dataset.glide === key) continue
+    if (el.dataset.glide === key || (el.tagName === 'CANVAS' && tried('nomargin'))) continue
+    trace('warm')
     el.dataset.glide = key
     // (A canvas works its margin out as it paints.)
     if (el.tagName !== 'CANVAS') el.setAttribute('viewBox', `${-mx} ${-my} ${w + 2 * mx} ${h + 2 * my}`)
@@ -143,6 +158,8 @@ export function joinGlide(stage: HTMLElement): void {
 export function coolGlide(stage: HTMLElement): void {
   for (const el of stage.querySelectorAll<SVGSVGElement>(DRAWN)) {
     if (!el.dataset.glide) continue
+    trace('cool')
+    unders.delete(el)
     delete el.dataset.glide
     el.removeAttribute('viewBox')
     for (const k of MARGIN_STYLES) el.style[k] = ''
@@ -158,10 +175,11 @@ export function coolGlide(stage: HTMLElement): void {
 export function placeGlide(stage: HTMLElement, t: GlideTransform | null): void {
   const still = !t || (Math.abs(t.s - 1) < 1e-9 && Math.abs(t.tx) < 1e-6 && Math.abs(t.ty) < 1e-6)
   if (!still) warmGlide(stage)
+  placedAt.set(stage, still ? null : t)
   for (const el of stage.querySelectorAll<SVGSVGElement>(DRAWN)) {
     if (still) {
-      if (el.dataset.glide) el.style.transform = ''
-    } else el.style.transform = `translate(${t.tx}px, ${t.ty}px) scale(${t.s})`
+      if (el.dataset.glide) el.style.transform = unders.has(el) ? css(unders.get(el)!) : ''
+    } else el.style.transform = css(after(t, unders.get(el) ?? null))
   }
   // What's pinned on the plan keeps its size and goes where its point goes.
   for (const el of stage.querySelectorAll<HTMLElement>(PINNED)) {

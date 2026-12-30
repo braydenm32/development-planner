@@ -10,7 +10,8 @@
 // It paints at the end of the change that caused it, before the browser draws the page, so it never
 // shows a different moment from the SVG drawings it lies between.
 
-import { GLIDE_MARGIN, glideMargin } from '../plan/glide'
+import { after, GLIDE_MARGIN, glideMargin, glideSpent, putUnder, type GlideTransform } from '../plan/glide'
+import { trace, tried } from '../plan/tryout'
 import { PLAN_HATCHES } from './hatches'
 import { inksIn, type Asked, type Inks } from './ink'
 import { paintPicture, type Easel } from './paint'
@@ -103,6 +104,26 @@ class Sheet {
   private done: Done | null = null
   /** Something on it is different from what was painted. */
   private stale = true
+  private under: GlideTransform | null = null
+  private holding = false
+  twin: Sheet | null = null
+
+  hold(t: GlideTransform, size: { w: number; h: number }) {
+    if (!this.canvas || !this.done || !(tried('split') || tried('kept'))) return
+    const to = after(t, this.under)
+    if (glideSpent(to, size)) return
+    this.under = to
+    this.holding = true
+    putUnder(this.canvas, to)
+    if (tried('split')) turns.add(this)
+  }
+
+  release() {
+    if (!this.holding) return
+    this.holding = false
+    this.paint()
+  }
+
   private photos = new Map<string, HTMLImageElement>()
   private queued = false
   private photoFrame = 0
@@ -132,7 +153,7 @@ class Sheet {
 
   /** Paint again if what is left out of it (labels with no room, what a drag has lifted) isn't what it was. */
   check() {
-    if (!this.canvas) return
+    if (!this.canvas || (this.name === 'house' && tried('two'))) return
     const now = this.leftOut()
     if (!same(now.layers, this.seen.layers) || !same(now.marks, this.seen.marks)) this.soon()
   }
@@ -208,7 +229,11 @@ class Sheet {
   }
 
   /** Paint once whatever is being changed now has been. */
-  private soon() {
+  private soon(): void {
+    if (this.name === 'house' && this.twin && tried('two')) {
+      this.twin.stale = true
+      return this.twin.soon()
+    }
     if (this.queued) return
     this.queued = true
     queueMicrotask(() => {
@@ -217,10 +242,14 @@ class Sheet {
     })
   }
 
+  private all(): Layer[] {
+    return [...this.layers.values(), ...(this.name === 'tint' && this.twin && tried('two') ? this.twin.layers.values() : [])]
+  }
+
   private leftOut(): Out {
     const layers = new Set<Layer>()
     const marks = new Set<Mark>()
-    for (const l of this.layers.values()) {
+    for (const l of this.all()) {
       if (l.host.closest('[data-lift][visibility="hidden"]')) layers.add(l)
       for (const el of l.host.querySelectorAll(CROWDED)) {
         const m = copyOf.get(el)
@@ -240,8 +269,19 @@ class Sheet {
   private paint() {
     const canvas = this.canvas
     if (!canvas) return
+    if (this.name === 'house' && this.twin && tried('two')) {
+      if (canvas.width > 1) canvas.width = canvas.height = 1
+      this.done = null
+      return
+    }
+    if (this.holding) {
+      const b = getComputedStyle(canvas)
+      if (this.done && Number.parseFloat(b.width) === this.done.w && Number.parseFloat(b.height) === this.done.h) return
+      this.holding = false
+    }
+    const began = performance.now()
     const left = (this.seen = this.leftOut())
-    const all = [...this.layers.values()].filter(l => l.marks.length)
+    const all = this.all().filter(l => l.marks.length)
     const layers = all.filter(l => !left.layers.has(l))
     // Its size on the page, to the part of a pixel, however it is being moved.
     const box = getComputedStyle(canvas)
@@ -257,13 +297,14 @@ class Sheet {
     // through, not hidden, so the page keeps its layer: a little quicker in Safari's engine on a Mac.)
     canvas.style.opacity = layers.length ? '' : '0'
     if (!layers.length) return
-    const [pw, ph] = backing(w, h, window.devicePixelRatio || 1, mostPixels())
+    const [pw, ph] = backing(w, h, tried('coarse') ? 1 : window.devicePixelRatio || 1, mostPixels())
     const margin = glideMargin(canvas)
     const at: [number, number] = [margin.x + this.shift[0], margin.y + this.shift[1]]
     const now: Done = { w, h, pw, ph, zero: [(at[0] * pw) / w, (at[1] * ph) / h] }
     const was = this.done
     if (!this.stale && was && was.w === w && was.h === h && was.pw === pw && was.ph === ph && was.zero[0] === now.zero[0] && was.zero[1] === now.zero[1] && same(left.layers, this.left.layers) && same(left.marks, this.left.marks)) return
-    const ctx = canvas.getContext('2d')
+    const solid = this.name === 'ground' && tried('opaque')
+    const ctx = canvas.getContext('2d', solid ? { alpha: false } : undefined)
     if (!ctx) return withoutCanvas()
     painted.times++
     painted[this.name]++
@@ -285,7 +326,12 @@ class Sheet {
     }
     layers.sort((a, b) => (a.host.compareDocumentPosition(b.host) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
     ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.clearRect(0, 0, pw, ph)
+    if (solid) {
+      ctx.fillStyle = '#fbfbf9'
+      ctx.fillRect(0, 0, pw, ph)
+    } else ctx.clearRect(0, 0, pw, ph)
+    this.under = null
+    putUnder(canvas, null)
     layers.forEach((layer, i) =>
       paintPicture({ ctx, base, view, clean: !i, moved: layer.moved, inks: layer.inks, photo, aside: (n, like) => this.aside(n, like.width, like.height), keep: this.keep, most, hatches: PLAN_HATCHES.items, without: left.marks }, layer.marks),
     )
@@ -293,6 +339,7 @@ class Sheet {
     if (this.keep.kept && !all.some(l => anyFaded(l.marks))) this.forget()
     // As big as the sheet each, and wanted only while it is painted.
     for (const c of this.asides) c.width = c.height = 1
+    trace(`paint ${this.name}`, began)
   }
 
   /** Hold no memory for a tint that isn't there. */
@@ -351,7 +398,29 @@ export function sheetOn(stage: Element, name: SheetName): Sheet {
   if (!on) sheets.set(stage, (on = new Map()))
   let sheet = on.get(name)
   if (!sheet) on.set(name, (sheet = new Sheet(name)))
+  const [tint, house] = [on.get('tint'), on.get('house')]
+  if (tint && house) {
+    tint.twin = house
+    house.twin = tint
+  }
   return sheet
+}
+
+const turns = new Set<Sheet>()
+let turning = false
+export function holdSheets(t: GlideTransform, size: { w: number; h: number }): void {
+  for (const s of mounted) s.hold(t, size)
+  if (turning || !turns.size) return
+  turning = true
+  const next = () => {
+    const [s] = turns
+    if (s) {
+      turns.delete(s)
+      s.release()
+      requestAnimationFrame(() => requestAnimationFrame(next))
+    } else turning = false
+  }
+  requestAnimationFrame(() => requestAnimationFrame(next))
 }
 
 /** Something was hidden in the plan's drawing, or shown again, on the page only: a label with no room, a part a drag has lifted. */

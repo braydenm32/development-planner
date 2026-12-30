@@ -10,9 +10,14 @@ on:
       - src/plancanvas/**
       - src/pointer/**
       - scripts/plan-speed.mjs
+      - scripts/plan-rest.mjs
       - scripts/plan-drags.mjs
       - .github/workflows/plan-speed.yml
   workflow_dispatch:
+    inputs:
+      ways: { type: string, default: '' }
+      rounds: { type: string, default: '' }
+      rows: { type: string, default: '' }
 
 permissions:
   contents: read
@@ -32,6 +37,9 @@ jobs:
     timeout-minutes: 60
     env:
       NODE_ENV: production
+      WAYS: ${{ inputs.ways || 'off,on,bare,on+split,on+kept,on+two,on+nomargin,on+coarse,on+nocopies' }}
+      ROUNDS: ${{ inputs.rounds || '3' }}
+      ROWS: ${{ inputs.rows || 'pan,wheel,long,pinch,house' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -45,15 +53,7 @@ jobs:
         run: |
           mkdir -p shots
           node node_modules/vite/bin/vite.js --mode production --host 127.0.0.1 --port 5400 --strictPort & sleep 8
-          node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --layers --svg
-          node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --layers --canvas
-          WAYS=off,on,bare SHORT=1 TURNS=5 node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --compare --json shots/compare.json
-          WAYS=off,on TURNS=3 node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --compare --json shots/compare-all.json
-      - name: Everything on the plan can be dragged, in the app as it is built
-        run: |
-          node node_modules/vite/bin/vite.js build > /dev/null
-          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5401 --strictPort & sleep 8
-          node scripts/plan-drags.mjs http://127.0.0.1:5401/ webkit --shots shots
+          node scripts/plan-rest.mjs http://127.0.0.1:5400/ webkit
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

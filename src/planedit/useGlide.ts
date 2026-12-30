@@ -6,6 +6,8 @@ import { panBy, zoomAbout } from '../phone/gestures'
 import { coolGlide, GLIDE_APART_MS, GLIDE_WARM_MS, glideRest, glideSpent, glideTransform, glideWait, placeGlide, warmGlide } from '../plan/glide'
 import { wheelZoom } from '../plan/viewMemory'
 import { isOnCanvas } from '../plancanvas/switch'
+import { holdSheets } from '../plancanvas/sheet'
+import { trace } from '../plan/tryout'
 import { restOn } from './paper'
 import type { View } from './types'
 import { wheelPan } from '../pointer/wheel'
@@ -76,6 +78,7 @@ export function useGlide({ svgRef, canvasRect, v, vRef, rho, rhoRef, size, setVi
     if (glide.current) {
       const to = landingOn(glide.current)
       redraw.current.from = performance.now()
+      trace('land')
       landing.current = to
       setView(to)
     } else showGlide()
@@ -97,6 +100,7 @@ export function useGlide({ svgRef, canvasRect, v, vRef, rho, rhoRef, size, setVi
     const wait = r.from && now - r.from < 1000 ? 100 : glideWait(r.cost, now - r.shown)
     if (!wait) {
       r.from = now
+      trace('onway')
       landing.current = landingOn(to)
       setView(landing.current)
     } else {
@@ -145,6 +149,8 @@ export function useGlide({ svgRef, canvasRect, v, vRef, rho, rhoRef, size, setVi
     const stage = svgRef.current?.parentElement
     const g = glide.current
     const ours = same(g, v) || same(landing.current, v)
+    if (!same(was.v, v)) trace(ours ? 'commit' : 'jump')
+    if (stage && ours && !same(was.v, v) && was.rho === rho && was.size === size) holdSheets(glideTransform(was.v, v, rho, size), size)
     if (g && same(g, v)) glide.current = null
     else if (g && !same(was.v, v) && !ours) {
       // The view was set some other way (a fit, a key, a button) part way through: that stands.
