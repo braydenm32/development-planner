@@ -14,19 +14,23 @@ import { GLIDE_MARGIN, glideMargin } from '../plan/glide'
 import { PLAN_HATCHES } from './hatches'
 import { inksIn, type Inks } from './ink'
 import { paintPicture, type Easel } from './paint'
-import { copyOf, type Mark, type Marks, type Matrix } from './picture'
+import { copyOf, STILL, type Mark, type Marks, type Matrix } from './picture'
 import { withoutCanvas } from './switch'
 
 /**
- * Which sheet, both under the plan's drawing: `ground` is from the block up to the rooms' floors, and
- * `tint` over it the ground's tint and the grid. The tint changes with nearly every edit and is hidden
- * all through a drag, and is most of what there is to paint: on a sheet of its own it isn't painted for
- * the contours, nor they for it, and hiding it paints nothing.
+ * Which sheet, all under the plan's drawing: `ground` is from the block up to the rooms' floors, `tint`
+ * over it the ground's tint and the grid, and `house` over that the garden's beds and paths, the sketch
+ * lines and the house. They are apart for what changes together: the tint is most of what there is to
+ * paint and seldom changes, and the house changes with every edit and with what is picked.
+ *
+ * While something is dragged the sheets are painted at each step, with what moves drawn where it is now
+ * (planedit/Carried.tsx): WebKit, which takes tens of milliseconds to draw as much as SVG, has a canvas
+ * painted in one or two.
  */
-export type SheetName = 'ground' | 'tint'
+export type SheetName = 'ground' | 'tint' | 'house'
 
-/** How many times the sheets have been painted since the app opened: read by scripts/plan-speed.mjs (src/speed/planWork.ts). */
-export const painted = { times: 0 }
+/** How many times the sheets have been painted since the app opened, in all and each: read by scripts/plan-speed.mjs (src/speed/planWork.ts). */
+export const painted = { times: 0, ground: 0, tint: 0, house: 0 }
 
 /** As many pixels as one canvas is made on a phone or tablet: WebKit there shows nothing at all for more than this, 4096 × 4096. */
 const TOUCH_PIXELS = 4096 * 4096
@@ -50,6 +54,8 @@ interface Layer {
   /** Its place in the drawing, which says what it lies over, and is where its styles are read. */
   host: Element
   marks: Marks
+  /** Where it is moved to from where its marks are written: the house, while it is dragged. */
+  moved: Matrix
   inks: Inks
 }
 
@@ -72,6 +78,10 @@ interface Done {
 }
 
 class Sheet {
+  private readonly name: SheetName
+  constructor(name: SheetName) {
+    this.name = name
+  }
   private layers = new Map<object, Layer>()
   private canvas: HTMLCanvasElement | null = null
   private asides: HTMLCanvasElement[] = []
@@ -100,9 +110,9 @@ class Sheet {
   private seen: Out = this.left
 
   /** Put a layer on the sheet, or its new marks. `host`: where it stands in the drawing. */
-  put(layer: object, host: Element, marks: Marks) {
+  put(layer: object, host: Element, marks: Marks, moved = STILL) {
     const was = this.layers.get(layer)
-    this.layers.set(layer, { host, marks, inks: was?.host === host ? was.inks : inksIn(host) })
+    this.layers.set(layer, { host, marks, moved, inks: was?.host === host ? was.inks : inksIn(host) })
     this.again()
   }
 
@@ -250,6 +260,7 @@ class Sheet {
     const ctx = canvas.getContext('2d')
     if (!ctx) return withoutCanvas()
     painted.times++
+    painted[this.name]++
     this.left = left
     this.stale = false
     if (canvas.width !== pw || canvas.height !== ph) {
@@ -270,7 +281,7 @@ class Sheet {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, pw, ph)
     layers.forEach((layer, i) =>
-      paintPicture({ ctx, base, view, clean: !i, inks: layer.inks, photo, aside: (n, like) => this.aside(n, like.width, like.height), keep: this.keep, most, hatches: PLAN_HATCHES.items, without: left.marks }, layer.marks),
+      paintPicture({ ctx, base, view, clean: !i, moved: layer.moved, inks: layer.inks, photo, aside: (n, like) => this.aside(n, like.width, like.height), keep: this.keep, most, hatches: PLAN_HATCHES.items, without: left.marks }, layer.marks),
     )
     for (const href of this.photos.keys()) if (!shown.has(href)) this.photos.delete(href)
     if (this.keep.kept && !all.some(l => anyFaded(l.marks))) this.forget()
@@ -333,7 +344,7 @@ export function sheetOn(stage: Element, name: SheetName): Sheet {
   let on = sheets.get(stage)
   if (!on) sheets.set(stage, (on = new Map()))
   let sheet = on.get(name)
-  if (!sheet) on.set(name, (sheet = new Sheet()))
+  if (!sheet) on.set(name, (sheet = new Sheet(name)))
   return sheet
 }
 

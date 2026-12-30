@@ -11,7 +11,7 @@ import type { Plan } from '../../plan/model'
 import { usePlan, type Selection } from '../../plan/store'
 import { loadParts } from '../../shell/lazily'
 import { useSketch } from '../../sketch/store'
-import { canvasPage, mount, pointer } from './planPage'
+import { canvasPage, mount, pointer, sheets } from './planPage'
 
 const L0 = 'level_ground'
 const wall = (id: string, a: [number, number], b: [number, number], kind = 'external') => ({ id, level: L0, a, b, thickness: 0.2, kind }) as Plan['walls'][number]
@@ -131,7 +131,10 @@ describe('dragging on the plan', () => {
     expect(changed).toBeGreaterThanOrEqual(kind.includes('turn handle') ? 1 : 9)
     // What moves is drawn on the top sheet alone.
     const hidden = p.svg.all().filter(n => n.attributes.visibility === 'hidden').map(n => n.attributes['data-lift'])
-    expect(hidden).toEqual(expect.arrayContaining(['house', ...(DRAGS[kind].lifts ?? [])]))
+    // (On canvases the tint lies over what moves as it is, and only a house that takes it along has it drawn there again.)
+    const stays = sheets.on && !kind.includes('house') ? 'tint' : null
+    expect(hidden).toEqual(expect.arrayContaining(['house', ...(DRAGS[kind].lifts ?? []).filter(l => l !== stays)]))
+    if (stays) expect(hidden).not.toContain(stays)
     const moving = st().moving
     expect(moving).not.toBeNull()
 

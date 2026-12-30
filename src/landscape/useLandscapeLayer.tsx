@@ -10,6 +10,8 @@ import type { Survey } from '../lib/survey'
 import { fromSite, toSite, type Plan } from '../plan/model'
 import type { SnapResult } from '../plan/snap'
 import { livePlanNow, usePlan, type Tool } from '../plan/store'
+import type { Mark } from '../plancanvas/picture'
+import { PlanLayer } from '../plancanvas/PlanLayer'
 import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
 import { gradeWords, landFacts, LANDING, stepsOutline, type Ground, type LandFacts } from './calc'
 import { addLand, isLandTool, landId, landOf, moveLand, type LandPiece, type LandTool } from './model'
@@ -27,6 +29,8 @@ export interface LandArgs {
   ground: Ground
   tool: Tool
   S: (p: Vec2) => Vec2
+  /** The same for what lies under the walls: where that is written (planedit/paper.ts). */
+  paper: (p: Vec2) => Vec2
   k: number
   snapAt: SnapAt
   cursor: LiveValue<SnapResult | null>
@@ -73,7 +77,7 @@ function keptFor<T extends object, R>(work: (of: T) => R): (of: T) => R {
 }
 
 export function useLandscapeLayer(a: LandArgs) {
-  const { plan, survey, ground, tool, S, k, snapAt, cursor, viewOnly, tag } = a
+  const { plan, survey, ground, tool, S, paper, k, snapAt, cursor, viewOnly, tag } = a
   const pl = plan.placement
   const o = survey.origin
   // Survey coordinates to the plan's frame and back.
@@ -267,26 +271,34 @@ export function useLandscapeLayer(a: LandArgs) {
   // ---- Drawing ----
 
   const isSel = (id: string) => (selection?.type === 'land' && selection.id === id) || extra.some(x => x.type === 'land' && x.id === id)
-  const path = (pts: Vec2[], close = false) => (pts.length ? `M${pts.map(p => S(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
+  const pathOn = (to: LandArgs['S'], pts: Vec2[], close = false) => (pts.length ? `M${pts.map(p => to(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
 
+  const path = (pts: Vec2[], close = false) => pathOn(S, pts, close)
+
+  /** A bed or a path, which lie under the walls. */
+  const flat = (f: LandFacts): Mark | null => {
+    const p = f.piece
+    const d = pathOn(paper, p.pts.map(toPlan), f.kind === 'bed')
+    const sel = isSel(p.id) ? ' selected' : ''
+    if (f.kind === 'bed') return { t: 'path', key: p.id, cls: `land-bed${f.piece.sunk ? ' sunk' : ''} edge-${f.piece.edge}${sel}`, d }
+    if (f.kind !== 'path') return null
+    return {
+      t: 'group',
+      key: p.id,
+      cls: `land-path paving-${f.piece.paving} ${f.facts.verdict}${sel}`,
+      marks: [
+        { t: 'path', cls: 'land-path-edge', d, style: { strokeWidth: Math.max(2, f.piece.width * k + 2) } },
+        { t: 'path', cls: 'land-path-fill', d, style: { strokeWidth: Math.max(1, f.piece.width * k) } },
+        !!f.piece.fall && { t: 'path', cls: 'land-path-fall', d },
+      ],
+    }
+  }
+
+  /** Steps or a fence, which stand over them. */
   const mark = (f: LandFacts): ReactNode => {
     const p = f.piece
     const pts = p.pts.map(toPlan)
     const sel = isSel(p.id) ? ' selected' : ''
-    if (f.kind === 'bed') {
-      const piece = f.piece
-      return <path key={p.id} className={`land-bed${piece.sunk ? ' sunk' : ''} edge-${piece.edge}${sel}`} d={path(pts, true)} />
-    }
-    if (f.kind === 'path') {
-      const piece = f.piece
-      return (
-        <g key={p.id} className={`land-path paving-${piece.paving} ${f.facts.verdict}${sel}`}>
-          <path className="land-path-edge" d={path(pts)} style={{ strokeWidth: Math.max(2, piece.width * k + 2) }} />
-          <path className="land-path-fill" d={path(pts)} style={{ strokeWidth: Math.max(1, piece.width * k) }} />
-          {piece.fall && <path className="land-path-fall" d={path(pts)} />}
-        </g>
-      )
-    }
     if (f.kind === 'steps') {
       const piece = f.piece
       const [a, b] = pts
@@ -314,6 +326,7 @@ export function useLandscapeLayer(a: LandArgs) {
         </g>
       )
     }
+    if (f.kind !== 'fence') return null
     const piece = f.piece
     const posts = f.facts.panels.flatMap((q, i) => (i === 0 ? [q.a, q.b] : [q.b])).map(toPlan)
     return (
@@ -380,7 +393,7 @@ export function useLandscapeLayer(a: LandArgs) {
     const facts = pieces.map(factOf)
     const picked = handlesShow ? pieces.find(p => p.id === single?.id) : undefined
     return {
-      under: facts.length ? <g className="land-layer">{facts.filter(f => f.kind === 'bed' || f.kind === 'path').map(mark)}</g> : null,
+      under: facts.length ? <PlanLayer sheet="house" marks={[{ t: 'group', cls: 'land-layer', marks: facts.map(flat) }]} /> : null,
       over: (
         <g className="land-over">
           {facts.filter(f => f.kind === 'steps' || f.kind === 'fence').map(mark)}

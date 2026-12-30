@@ -2,7 +2,7 @@
 // what the screen shows while the canvas is off.
 
 import type { ReactNode } from 'react'
-import { anyFelt, banded, copyOf, type Clip, type Faded, type Hatch, type Look, type Mark, type Marks } from './picture'
+import { anyFelt, banded, copyOf, isFelt, type Clip, type Faded, type Hatch, type Look, type Mark, type Marks } from './picture'
 
 export function PictureSvg({ marks }: { marks: Marks }) {
   return <>{marks.map((m, i) => m && (m.t === 'faded' ? <PictureSvg key={i} marks={banded(m)} /> : <Piece key={(m.t !== 'defs' && m.key) || i} m={m} />))}</>
@@ -11,16 +11,16 @@ export function PictureSvg({ marks }: { marks: Marks }) {
 /**
  * The marks of a layer on a canvas that the page must still find (Look's `felt`), in their groups: laid
  * out where they are drawn, but not seen (PlanLayer.tsx hides what they are in). They take the pointer,
- * show their tips and cursors, and are measured, as the drawn ones would.
+ * show their tips and cursors, and are measured, as the drawn ones would. `words`: only the words are found.
  */
-export function Unseen({ marks }: { marks: Marks }) {
+export function Unseen({ marks, words }: { marks: Marks; words: boolean }) {
   return marks.map((m, i) => {
     if (!m || m.t === 'defs' || m.t === 'faded') return null
-    if (m.felt) return <Piece key={m.key || i} m={m} copy />
-    if (m.t !== 'group' || !anyFelt(m.marks)) return null
+    if (isFelt(m, words)) return <Piece key={m.key || i} m={m} copy />
+    if (m.t !== 'group' || !anyFelt(m.marks, words)) return null
     return (
       <g key={m.key || i} className={m.cls} transform={m.transform}>
-        <Unseen marks={m.marks} />
+        <Unseen marks={m.marks} words={words} />
       </g>
     )
   })

@@ -159,6 +159,17 @@ export async function mount(touch: TouchCanvasInfo | null = null, ui: ReactNode 
   return { page, svg, on }
 }
 
+/** Where one of the house's outside walls is drawn on the canvas: the points of its outline (px), moved along as what it is in is (all of the house is by a pan, while it is on a canvas: src/planedit/paper.ts). */
+export function wallAt(svg: FakeNode, nth = 0): [number, number][] {
+  const wall = svg.all().filter(n => n.nodeName === 'path' && /^wall external/.test(n.attributes.class ?? ''))[nth]
+  let [x, y] = [0, 0]
+  for (let n = wall.parentNode; n && n !== svg; n = n.parentNode) {
+    const by = /^translate\((-?[\d.]+) (-?[\d.]+)\)$/.exec(n.attributes.transform ?? '')
+    if (by) [x, y] = [x + Number(by[1]), y + Number(by[2])]
+  }
+  return [...wall.attributes.d.matchAll(/(-?[\d.]+)[ ,]+(-?[\d.]+)/g)].map(m => [Number(m[1]) + x, Number(m[2]) + y])
+}
+
 /** A pointer event at a spot on the canvas. */
 export const pointer = (x: number, y: number, pointerType = 'mouse') => ({
   clientX: x,

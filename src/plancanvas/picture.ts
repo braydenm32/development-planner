@@ -241,8 +241,11 @@ function fainter(marks: Marks, weight: number): Marks {
   })
 }
 
-/** Whether any of the marks must be found on the page. (Faded ones never are.) */
-export const anyFelt = (marks: Marks): boolean => marks.some(m => m && m.t !== 'defs' && m.t !== 'faded' && (m.felt || (m.t === 'group' && anyFelt(m.marks))))
+/** Whether a mark must be found on the page. `words`: only its words, where there is no pointer to find the rest. */
+export const isFelt = (m: Seen, words: boolean): boolean => !!m.felt && (!words || m.t === 'text')
+
+/** Whether any of the marks must. (Faded ones never.) */
+export const anyFelt = (marks: Marks, words: boolean): boolean => marks.some(m => m && m.t !== 'defs' && m.t !== 'faded' && (isFelt(m, words) || (m.t === 'group' && anyFelt(m.marks, words))))
 
 /** What each unseen copy in the drawing (PictureSvg.tsx) is a copy of. */
 export const copyOf = new WeakMap<Element, Mark>()

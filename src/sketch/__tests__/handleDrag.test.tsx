@@ -27,7 +27,7 @@ function layer() {
   type Layer = ReturnType<typeof useSketchLayer>
   let sk: Layer | null = null
   function Probe({ take }: { take: (l: Layer) => void }) {
-    take(useSketchLayer({ plan, level: 'level_ground', tool: 'select', shown: true, S, k: K, snapAt, cursor: liveValue<SnapResult | null>(null), viewOnly: false, tag: () => null, dim: () => null }))
+    take(useSketchLayer({ plan, level: 'level_ground', tool: 'select', shown: true, S, paper: S, k: K, snapAt, cursor: liveValue<SnapResult | null>(null), viewOnly: false, tag: () => null, dim: () => null }))
     return null
   }
   // A render on the server reads the stores' first state: make it the state now.

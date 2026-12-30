@@ -4,15 +4,13 @@
 
 import { act } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fakePages, type FakeNode } from '../../__tests__/fakePage'
+import { fakePages } from '../../__tests__/fakePage'
 import { house } from '../../phone/__tests__/block'
 import { usePlan } from '../../plan/store'
 import { loadParts } from '../../shell/lazily'
-import { canvasPage, heard, mount, pointer } from './planPage'
+import { canvasPage, heard, mount, pointer, wallAt } from './planPage'
 
-const wallPath = (svg: FakeNode) => svg.all().find(x => x.nodeName === 'path' && /^wall external/.test(x.attributes.class ?? ''))!.attributes.d
-const points = (d: string) => [...d.matchAll(/(-?[\d.]+)[ ,]+(-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])])
-const width = (d: string) => Math.max(...points(d).map(p => p[0])) - Math.min(...points(d).map(p => p[0]))
+const width = (wall: [number, number][]) => Math.max(...wall.map(p => p[0])) - Math.min(...wall.map(p => p[0]))
 
 describe('the plan moved by a wheel or trackpad', () => {
   fakePages()
@@ -40,9 +38,9 @@ describe('the plan moved by a wheel or trackpad', () => {
   async function open() {
     const { svg, on } = await mount()
     const seen = { drawings: 0 }
-    let was = wallPath(svg)
+    let was = String(wallAt(svg))
     const look = () => {
-      const now = wallPath(svg)
+      const now = String(wallAt(svg))
       if (now === was) return
       was = now
       seen.drawings++
@@ -77,7 +75,7 @@ describe('the plan moved by a wheel or trackpad', () => {
   it('is drawn once for a pan, when it stops, though the moves come in slowly', async () => {
     drawing = 100
     const { svg, seen, wait, send } = await open()
-    const [x0] = points(wallPath(svg))[0]
+    const [x0] = wallAt(svg)[0]
     // Each move takes this computer a tenth of a second and more to come in.
     for (let i = 0; i < 20; i++) {
       send('wheel', { deltaX: 6, deltaY: 3 })
@@ -86,7 +84,7 @@ describe('the plan moved by a wheel or trackpad', () => {
     expect(seen.drawings).toBe(0)
     wait(1000)
     expect(seen.drawings).toBe(1)
-    expect(points(wallPath(svg))[0][0]).toBeCloseTo(x0 - 120, 1)
+    expect(wallAt(svg)[0][0]).toBeCloseTo(x0 - 120, 1)
   })
 
   it('learns from a drawing made too soon, and makes one more at the end', async () => {
@@ -116,7 +114,7 @@ describe('the plan moved by a wheel or trackpad', () => {
   it('spends no more than a quarter of a long pan drawing, once its picture runs out', async () => {
     drawing = 100
     const { svg, seen, wait, send } = await open()
-    const [x0] = points(wallPath(svg))[0]
+    const [x0] = wallAt(svg)[0]
     const from = t
     // 120 px a frame, where the picture has 200 px to spare each side.
     for (let i = 0; i < 100; i++) {
@@ -126,13 +124,13 @@ describe('the plan moved by a wheel or trackpad', () => {
     expect(seen.drawings).toBeGreaterThan(2)
     expect((seen.drawings - 1) * drawing).toBeLessThanOrEqual((t - from) / 4)
     wait(1000)
-    expect(points(wallPath(svg))[0][0]).toBeCloseTo(x0 - 12_000, 0)
+    expect(wallAt(svg)[0][0]).toBeCloseTo(x0 - 12_000, 0)
   })
 
   it('draws what a finger or mouse stops on past the picture’s edge, without waiting for it to let go', async () => {
     drawing = 100
     const { svg, on, seen, wait } = await open()
-    const [x0] = points(wallPath(svg))[0]
+    const [x0] = wallAt(svg)[0]
     act(() => on().onPointerDown({ ...pointer(400, 300), button: 1 }))
     for (const x of [650, 900, 1150]) {
       act(() => on().onPointerMove(pointer(x, 300)))
@@ -140,12 +138,12 @@ describe('the plan moved by a wheel or trackpad', () => {
     }
     wait(1000)
     expect(seen.drawings).toBeGreaterThan(1)
-    expect(points(wallPath(svg))[0][0]).toBeCloseTo(x0 + 750, 0)
+    expect(wallAt(svg)[0][0]).toBeCloseTo(x0 + 750, 0)
   })
 
   it('zooms with a pinch as WebKit tells of one, scaled as a picture and drawn once at the end', async () => {
     const { svg, seen, wait, send } = await open()
-    const was = width(wallPath(svg))
+    const was = width(wallAt(svg))
     // Kept from the page, which Safari would zoom whole.
     expect(send('gesturestart', { scale: 1 })).toBe(true)
     for (let i = 1; i <= 10; i++) {
@@ -156,7 +154,7 @@ describe('the plan moved by a wheel or trackpad', () => {
     send('gestureend', { scale: 1.5 })
     wait(20)
     expect(seen.drawings).toBe(1)
-    expect(width(wallPath(svg))).toBeCloseTo(was * 1.5, 0)
+    expect(width(wallAt(svg))).toBeCloseTo(was * 1.5, 0)
     wait(1000)
     expect(seen.drawings).toBe(1)
   })

@@ -2,13 +2,13 @@
 // on (switch.ts), on one of the plan's canvas sheets, leaving a place in the drawing where it stood.
 // And the canvas a sheet is painted on, which PlanEditor puts between its drawings.
 
-import { useContext, useLayoutEffect, useRef } from 'react'
+import { useContext, useLayoutEffect, useMemo, useRef } from 'react'
 import { sortLabels } from '../components/declutter'
 import { joinGlide } from '../plan/glide'
-import { anyFelt, kept, type Marks } from './picture'
+import { anyFelt, kept, matrixOf, type Marks } from './picture'
 import { PictureSvg, Unseen } from './PictureSvg'
 import { sheetOn, type SheetName } from './sheet'
-import { Along, useOnCanvas } from './switch'
+import { Along, Moved, OnTop, useOnCanvas } from './switch'
 
 interface LayerProps {
   sheet: SheetName
@@ -32,11 +32,13 @@ function OnSheet({ sheet, marks: now }: LayerProps) {
   const was = useRef<Marks>(now)
   // eslint-disable-next-line react-hooks/refs -- what it holds only ever stands for what is being drawn now
   const marks = (was.current = kept(was.current, now))
+  const by = useContext(Moved)
+  const moved = useMemo(() => matrixOf(by), [by])
   useLayoutEffect(() => {
     const host = stood.current
     const stage = stageOf(host)
-    if (host && stage) sheetOn(stage, sheet).put(stood, host, marks)
-  }, [sheet, marks])
+    if (host && stage) sheetOn(stage, sheet).put(stood, host, marks, moved)
+  }, [sheet, marks, moved])
   useLayoutEffect(() => {
     const stage = stageOf(stood.current)
     return () => {
@@ -46,11 +48,12 @@ function OnSheet({ sheet, marks: now }: LayerProps) {
   // A layer that is one thing a drag can lift is lifted by its place.
   const one = marks.length === 1 && marks[0]
   const only = one && one.t !== 'defs' && one.t !== 'faded' ? one.lift : undefined
-  const felt = anyFelt(marks)
+  const words = useContext(OnTop)
+  const felt = anyFelt(marks, words)
   const [x, y] = useContext(Along)
   return (
     <g ref={stood} data-lift={only} style={felt ? UNSEEN : EMPTY} transform={felt && (x || y) ? `translate(${x} ${y})` : undefined}>
-      {felt && <Unseen marks={marks} />}
+      {felt && <Unseen marks={marks} words={words} />}
     </g>
   )
 }

@@ -206,7 +206,7 @@ describe('what is just under the house as SVG', () => {
     } as unknown as Partial<Plan>)
     picked('land', 'p')
     function Under() {
-      return useLandscapeLayer({ plan, survey: { origin: [e, n], boundary: [[0, 0], [20, 0], [20, 20], [0, 20]] }, ground: () => 30, tool: 'select', S: screen.S, k: 40, snapAt, cursor, viewOnly: false, tag: () => null }).under
+      return useLandscapeLayer({ plan, survey: { origin: [e, n], boundary: [[0, 0], [20, 0], [20, 20], [0, 20]] }, ground: () => 30, tool: 'select', S: screen.S, paper: screen.S, k: 40, snapAt, cursor, viewOnly: false, tag: () => null }).under
     }
     expect(lines(<Under />)).toMatchInlineSnapshot(`
       "<g class="land-layer">
@@ -234,7 +234,7 @@ describe('what is just under the house as SVG', () => {
     const plan = bare({ sketch: [{ id: 'l', level: L, kind: 'line', pts: [[0, 0], [5, 2]] }, { id: 'c', level: L, kind: 'circle', pts: [[3, 3], [3.2, 3]], colour: 'red' }, { id: 'm', level: L, kind: 'measure', pts: [[0, 0], [1, 1]] }] } as unknown as Partial<Plan>)
     picked('sketch', 'l')
     function Under({ shown }: { shown: boolean }) {
-      return useSketchLayer({ plan, level: L, tool: 'select', shown, S: screen.S, k: 40, snapAt, cursor, viewOnly: false, tag: () => null, dim: () => null }).under
+      return useSketchLayer({ plan, level: L, tool: 'select', shown, S: screen.S, paper: screen.S, k: 40, snapAt, cursor, viewOnly: false, tag: () => null, dim: () => null }).under
     }
     expect(lines(<Under shown />)).toMatchInlineSnapshot(`
       "<g class="sketch-layer">

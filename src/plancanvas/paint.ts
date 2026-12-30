@@ -13,6 +13,8 @@ export interface Easel {
   base: Matrix
   /** What the canvas shows, in the sheet's screen pixels. */
   view: { x: number; y: number; w: number; h: number }
+  /** Where the marks are moved to from where they are written; not said, nowhere. (Faded ones never are.) */
+  moved?: Matrix
   inks: Inks
   /** A picture by its address, once it's in; null until then. */
   photo: (href: string) => CanvasImageSource | null
@@ -295,7 +297,7 @@ export function paintPicture(easel: Easel, marks: Marks, group: Kind | null = nu
   }
 
   ctx.save()
-  list(marks, { ctx, m: STILL, group, alpha: 1, asides: 0, bare: { now: !!easel.clean } })
+  list(marks, { ctx, m: easel.moved ?? STILL, group, alpha: 1, asides: 0, bare: { now: !!easel.clean } })
   ctx.restore()
 }
 

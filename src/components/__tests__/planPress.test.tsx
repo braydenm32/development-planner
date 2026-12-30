@@ -9,12 +9,11 @@ import { house } from '../../phone/__tests__/block'
 import { updateWall } from '../../plan/ops'
 import { usePlan, type Selection } from '../../plan/store'
 import { loadParts } from '../../shell/lazily'
-import { canvasPage, heard, mount, pointer } from './planPage'
+import { canvasPage, heard, mount, pointer, wallAt } from './planPage'
 
 /** Where a wall of the house is drawn on the canvas: the middle of its outline (px). */
 function drawnAt(svg: FakeNode, n: number): [number, number] {
-  const d = svg.all().filter(x => x.nodeName === 'path' && /^wall external/.test(x.attributes.class ?? ''))[n].attributes.d
-  const xy = [...d.matchAll(/(-?[\d.]+)[ ,]+(-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])])
+  const xy = wallAt(svg, n)
   return [xy.reduce((s, p) => s + p[0], 0) / xy.length, xy.reduce((s, p) => s + p[1], 0) / xy.length]
 }
 

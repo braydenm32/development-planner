@@ -25,9 +25,6 @@ export type PlanScreen = ReturnType<typeof useViewport>
 
 const STILL: readonly [number, number] = [0, 0]
 
-/** The screen for what is drawn on the ground, under the plan: its paper (paper.ts). */
-export const groundScreen = (screen: PlanScreen): PlanScreen => (!screen.paper.along[0] && !screen.paper.along[1] ? screen : { ...screen, ...screen.paper, v: screen.v })
-
 export function useViewport(now: PlanState, hand: Hand, scene: PlanScene) {
   const { fitTarget, fitToken, frame, insets, plan, touch, up, viewKey } = now
   const { drag, pinch } = hand
@@ -194,7 +191,7 @@ export function useViewport(now: PlanState, hand: Hand, scene: PlanScene) {
   useEffect(() => () => cancelAnimationFrame(zoomFrame.current), [])
 
   const { S, W, path, k, viewSig } = onScreen(v, rho, size)
-  // What the ground under the plan is written on (paper.ts): as the plan is, unless it is on canvases and was panned.
+  // What the house and all under it is written on (paper.ts): as the plan is, unless it is on canvases and was panned.
   const onCanvas = useOnCanvas()
   const lastPaper = useRef<Paper | null>(null)
   // eslint-disable-next-line react-hooks/refs -- where the paper is only ever stands for the view being drawn now
@@ -232,7 +229,7 @@ export function useViewport(now: PlanState, hand: Hand, scene: PlanScene) {
     k,
     viewSig,
     paper,
-    /** How far from where they are written things on this screen are seen: nowhere, but for the ground's (groundScreen). */
+    /** How far from where they are written things on this screen are seen: nowhere, but for what is written on the paper (onPaper.ts). */
     along: STILL,
   }
 }

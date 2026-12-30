@@ -31,8 +31,12 @@ export function onScreen(v: View, rho: number, size: { w: number; h: number }) {
 
 /** The screen with the house put at `to` instead of `from`, and the block left where it is. */
 export function screenAt(screen: PlanScreen, up: 'house' | number, from: Placement, to: Placement): PlanScreen {
-  const [cx, cy] = centreWithBlockStill([screen.v.cx, screen.v.cy], from, to)
-  return { ...screen, ...onScreen({ ...screen.v, cx, cy }, planTurn(up, to.rotation), screen.size) }
+  const at = (v: View) => {
+    const [cx, cy] = centreWithBlockStill([v.cx, v.cy], from, to)
+    return onScreen({ ...v, cx, cy }, planTurn(up, to.rotation), screen.size)
+  }
+  const paper = at(screen.paper.v)
+  return { ...screen, ...at(screen.v), paper: { ...screen.paper, v: paper.v, S: paper.S, path: paper.path, viewSig: paper.viewSig } }
 }
 
 /** What moves a drawing of the house made for one screen to where another has it: an SVG transform. */

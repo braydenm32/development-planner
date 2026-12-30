@@ -1,6 +1,6 @@
 // The plan from the ground up to the house's floor: the block, its contours, outdoor areas and rooms,
-// the levels below, and the ground's tint. Drawn first, under the walls: everything here up to the grid is
-// on one canvas under the plan's drawing when the plan is drawn on canvases (src/plancanvas), and where
+// the levels below, and the ground's tint. Drawn first, under the walls: all of it is
+// on canvases under the plan's drawing when the plan is drawn on them (src/plancanvas), and where
 // it stands otherwise. The parts of it a drag can move are layers of their own, known by their `lift`: a
 // drag hides them here and draws them on the top sheet (Carried.tsx).
 
@@ -149,7 +149,7 @@ export function FloorParts({ env }: { env: PlanEnv }) {
   return <PlanLayer sheet="ground" marks={[{ t: 'group', lift: 'floor', marks }]} />
 }
 
-/** `env`: with the ground's own screen (groundScreen, useViewport.ts). */
+/** `env`: with the ground's own screen (onPaper.ts). */
 export function BlockLayers({ env }: { env: PlanEnv }) {
   const { askingStreet, earth, frame, plan, streetEdge, streetPicked, survey, terrain, touch, viewOnly } = env.now
   const { roomShapes, spotDrawn, underlay } = env.scene

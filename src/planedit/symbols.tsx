@@ -7,7 +7,7 @@ import { garageDoorSymbol } from '../plan/garageDoor'
 import { pointOnWall, wallDir, type Furniture, type Opening, type Stair, type Wall } from '../plan/model'
 import { styleSymbol } from '../plan/openingStyles'
 import { stairLayout } from '../plan/stairs'
-import type { Mark } from '../plancanvas/picture'
+import type { Mark, Words } from '../plancanvas/picture'
 import { PictureSvg } from '../plancanvas/PictureSvg'
 import type { PlanScene } from './usePlanScene'
 import type { PlanState } from './usePlanState'
@@ -23,7 +23,7 @@ export function planSymbols(now: PlanState, scene: PlanScene, screen: PlanScreen
   const { isSel } = now
   const { underlay, wallOutlines } = scene
   const { S, k, path, size } = screen
-  const dimLabel = (a: Vec2, b: Vec2, offset: number, text: string, key: string, cls = 'dim', minPx = 36) => {
+  const dimMark = (a: Vec2, b: Vec2, offset: number, text: string, key: string, cls = 'dim', minPx = 36): Words | null => {
     const d: Vec2 = [b[0] - a[0], b[1] - a[1]]
     const len = Math.hypot(d[0], d[1])
     if (len * k < minPx) return null
@@ -35,15 +35,23 @@ export function planSymbols(now: PlanState, scene: PlanScene, screen: PlanScreen
     let ang = (Math.atan2(sb[1] - sa[1], sb[0] - sa[0]) * 180) / Math.PI
     if (ang > 90) ang -= 180
     if (ang < -90) ang += 180
+    return { t: 'text', key, felt: true, cls, x, y, transform: `rotate(${ang} ${x} ${y})`, anchor: 'middle', baseline: 'middle', text }
+  }
+  const dimLabel = (...of: Parameters<typeof dimMark>) => {
+    const m = dimMark(...of)
     return (
-      <text key={key} className={cls} x={x} y={y} transform={`rotate(${ang} ${x} ${y})`} textAnchor="middle" dominantBaseline="middle">
-        {text}
-      </text>
+      m && (
+        <text key={m.key} className={m.cls} x={m.x} y={m.y} transform={m.transform} textAnchor={m.anchor} dominantBaseline={m.baseline}>
+          {m.text}
+        </text>
+      )
     )
   }
 
-  /** A length written along a line, on a halo so it reads over anything. */
-  const liveDim = (a: Vec2, b: Vec2, offset: number, key: string) => dimLabel(a, b, offset, mm(Math.hypot(b[0] - a[0], b[1] - a[1])), key, 'live-dim', 26)
+  const liveDimOf = (a: Vec2, b: Vec2, offset: number, key: string): Parameters<typeof dimMark> => [a, b, offset, mm(Math.hypot(b[0] - a[0], b[1] - a[1])), key, 'live-dim', 26]
+  /** A length written along a line, on a halo so it reads over anything: as a mark, and drawn. */
+  const liveDimMark = (...of: Parameters<typeof liveDimOf>) => dimMark(...liveDimOf(...of))
+  const liveDim = (...of: Parameters<typeof liveDimOf>) => dimLabel(...liveDimOf(...of))
 
   /**
    * Side lengths of a closed outline, written just outside it; further out where one of `clear`
@@ -87,7 +95,7 @@ export function planSymbols(now: PlanState, scene: PlanScene, screen: PlanScreen
     )
   }
 
-  const openingSymbol = (o: Opening, w: Wall, ghost = false) => {
+  const openingMark = (o: Opening, w: Wall, ghost = false): Mark => {
     const d = wallDir(w)
     const n: Vec2 = [-d[1], d[0]]
     const c = pointOnWall(w, o.offset)
@@ -99,18 +107,18 @@ export function planSymbols(now: PlanState, scene: PlanScene, screen: PlanScreen
     const gap = [at(p0, -ht), at(p1, -ht), at(p1, ht), at(p0, ht)]
     const selected = isSel('opening', o.id)
     const cls = `opening${selected ? ' selected' : ''}${ghost ? ' ghost' : ''}`
-    const parts = [<path key="gap" className="opening-gap" d={path(gap)} />]
+    const parts: Mark[] = [{ t: 'path', felt: true, cls: 'opening-gap', d: path(gap) }]
     // A sliding, double or bifold door, or a window of a named kind, has its own symbol (src/plan/openingStyles.ts).
     const styled = styleSymbol(o, p0, p1, n, ht)
     if (styled) {
       parts.push(
-        <path key="kind" className={`${cls} kind-${o.kind}`} d={styled.lines.map(l => path(l, false)).join('')} />,
-        <path key="kind-light" className={`${cls} swing`} d={styled.light.map(l => path(l, false)).join('')} />,
+        { t: 'path', cls: `${cls} kind-${o.kind}`, d: styled.lines.map(l => path(l, false)).join('') },
+        { t: 'path', cls: `${cls} swing`, d: styled.light.map(l => path(l, false)).join('') },
       )
     } else if (o.kind === 'window') {
       parts.push(
-        <path key="glass" className={cls} d={`${path([at(p0, -ht / 3), at(p1, -ht / 3)], false)}${path([at(p0, ht / 3), at(p1, ht / 3)], false)}`} />,
-        <path key="jambs" className={cls} d={`${path([at(p0, -ht), at(p0, ht)], false)}${path([at(p1, -ht), at(p1, ht)], false)}`} />,
+        { t: 'path', cls, d: `${path([at(p0, -ht / 3), at(p1, -ht / 3)], false)}${path([at(p0, ht / 3), at(p1, ht / 3)], false)}` },
+        { t: 'path', cls, d: `${path([at(p0, -ht), at(p0, ht)], false)}${path([at(p1, -ht), at(p1, ht)], false)}` },
       )
     } else if (o.kind === 'door') {
       const hinge = o.flipHinge ? p1 : p0
@@ -129,43 +137,46 @@ export function planSymbols(now: PlanState, scene: PlanScene, screen: PlanScreen
         arc.push([hingeFace[0] + Math.cos(t) * o.width, hingeFace[1] + Math.sin(t) * o.width])
       }
       parts.push(
-        <path key="leaf" className={cls} d={path([hingeFace, leafEnd], false)} />,
-        <path key="arc" className={`${cls} swing`} d={path(arc, false)} />,
+        { t: 'path', cls, d: path([hingeFace, leafEnd], false) },
+        { t: 'path', cls: `${cls} swing`, d: path(arc, false) },
       )
     } else if (o.kind === 'garage') {
       const g = garageDoorSymbol(p0, p1, n, ht)
       parts.push(
-        <path key="jambs" className={cls} d={g.jambs.map(l => path(l, false)).join('')} />,
-        <path key="panel" className={`${cls} garage-panel`} d={path(g.panel, false)} />,
+        { t: 'path', cls, d: g.jambs.map(l => path(l, false)).join('') },
+        { t: 'path', cls: `${cls} garage-panel`, d: path(g.panel, false) },
       )
     } else {
-      parts.push(<path key="head" className={`${cls} head`} d={`${path([at(p0, -ht), at(p1, -ht)], false)}${path([at(p0, ht), at(p1, ht)], false)}`} />)
+      parts.push({ t: 'path', cls: `${cls} head`, d: `${path([at(p0, -ht), at(p1, -ht)], false)}${path([at(p0, ht), at(p1, ht)], false)}` })
     }
-    return <g key={o.id}>{parts}</g>
+    return { t: 'group', key: o.id, marks: parts }
   }
+  /** Drawn where it is asked for, on the top sheet: one a click would add. */
+  const openingSymbol = (o: Opening, w: Wall, ghost = false) => <PictureSvg marks={[openingMark(o, w, ghost)]} />
 
   /** A piece of furniture as an architectural symbol: white parts with thin outlines, and its note (REF, DW). */
-  const furnitureShape = (f: Furniture, cls = '') => {
+  const furnitureMark = (f: Furniture, cls = ''): Mark => {
     const { parts, code } = furnitureSymbol(f)
     const [x, y] = S(f.at)
     const o = S(furnitureToPlan(f, [1, 0]))
     let ang = (Math.atan2(o[1] - y, o[0] - x) * 180) / Math.PI
     if (ang > 90) ang -= 180
     if (ang < -90) ang += 180
-    return (
-      <g key={f.id} className={`furniture${cls}`}>
-        <path className="furniture-fill" d={parts.filter(p => p.closed).map(p => path(p.pts)).join('')} />
-        <path className="furniture-lines" d={parts.filter(p => !p.closed && !p.dashed).map(p => path(p.pts, false)).join('')} />
-        {/* What's overhead (wall cupboards, a roof over), dashed as a plan shows it. */}
-        {parts.some(p => p.dashed) && <path className="furniture-lines over" d={parts.filter(p => p.dashed).map(p => path(p.pts, false)).join('')} />}
-        {code && Math.min(f.width, f.depth) * k > 24 && (
-          <text className="furniture-code" x={x} y={y} transform={`rotate(${ang} ${x} ${y})`} textAnchor="middle" dominantBaseline="middle">
-            {code}
-          </text>
-        )}
-      </g>
-    )
+    return {
+      t: 'group',
+      key: f.id,
+      cls: `furniture${cls}`,
+      marks: [
+        { t: 'path', felt: true, cls: 'furniture-fill', d: parts.filter(p => p.closed).map(p => path(p.pts)).join('') },
+        { t: 'path', cls: 'furniture-lines', d: parts.filter(p => !p.closed && !p.dashed).map(p => path(p.pts, false)).join('') },
+        // What's overhead (wall cupboards, a roof over), dashed as a plan shows it.
+        parts.some(p => p.dashed) && { t: 'path', cls: 'furniture-lines over', d: parts.filter(p => p.dashed).map(p => path(p.pts, false)).join('') },
+        code && Math.min(f.width, f.depth) * k > 24 && { t: 'text', cls: 'furniture-code', x, y, transform: `rotate(${ang} ${x} ${y})`, anchor: 'middle', baseline: 'middle', text: code },
+      ],
+    }
   }
+  /** Drawn on the top sheet: the piece being placed. */
+  const furnitureShape = (f: Furniture, cls = '') => <PictureSvg marks={[furnitureMark(f, cls)]} />
 
   // A side of the block, lit while the street question is up: the one picked, or the one under the pointer.
   const streetLine = (i: number, picked: boolean): Mark => {
@@ -212,15 +223,15 @@ export function planSymbols(now: PlanState, scene: PlanScene, screen: PlanScreen
       key: `${st.id}${ghost ? '-ghost' : ''}${arriving ? '-arriving' : ''}`,
       cls,
       marks: [
-        // A hole in the floor covers what is under it from the pointer too.
-        { t: 'path', felt: arriving, cls: 'stair-body', d: path(L.outline) },
+        // It covers what is under it from the pointer too, as a hole in the floor does.
+        { t: 'path', felt: !ghost, cls: 'stair-body', d: path(L.outline) },
         !ghost && { t: 'path', cls: 'stair-treads', d: L.treadLines.map(l => path(l, false)).join('') },
         !ghost && { t: 'path', cls: 'stair-walk', d: path(walk, false) + path([a1, end, a2], false) },
         isPreview && st.width * k > 14 && { t: 'text', cls: 'stair-label', x: lx, y: ly, anchor: 'middle', baseline: 'middle', text: 'UP' },
       ],
     }
   }
-  /** Drawn where it is asked for, on the plan or on the top sheet (`isPreview`: the one being placed). */
-  const stairSymbol = (st: Stair, isPreview = false) => <PictureSvg key={st.id} marks={[stairMark(st, false, isPreview)]} />
-  return { dimLabel, liveDim, outlineDims, tag, openingSymbol, furnitureShape, streetLine, gapMarks, stairMark, stairSymbol }
+  /** Drawn on the top sheet: the one being placed. */
+  const stairPreview = (st: Stair) => <PictureSvg marks={[stairMark(st, false, true)]} />
+  return { dimLabel, liveDim, liveDimMark, outlineDims, tag, openingMark, openingSymbol, furnitureMark, furnitureShape, streetLine, gapMarks, stairMark, stairPreview }
 }

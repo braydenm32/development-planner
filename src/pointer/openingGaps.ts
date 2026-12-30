@@ -3,7 +3,6 @@
 // there, or the wall's own end where nothing does). Both show on the plan beside the opening and
 // both can be typed in its card, so "which end is the start?" never has to be asked.
 
-import type { ReactNode } from 'react'
 import type { Vec2 } from '../lib/geom'
 import { pointOnWall, type Opening, type Wall } from '../plan/model'
 import { wallClear } from '../plan/openingFit'
@@ -42,7 +41,7 @@ export function offsetForGap(walls: Wall[], w: Wall, o: Pick<Opening, 'width'>, 
 }
 
 /** The two gaps written along the wall beside the opening, with the plan's own way of writing a length (`dim`). */
-export function openingGapDims(walls: Wall[], w: Wall, o: Pick<Opening, 'offset' | 'width'>, dim: (a: Vec2, b: Vec2, offset: number, key: string) => ReactNode, key: string): ReactNode[] {
+export function openingGapDims<T>(walls: Wall[], w: Wall, o: Pick<Opening, 'offset' | 'width'>, dim: (a: Vec2, b: Vec2, offset: number, key: string) => T, key: string): (T | null)[] {
   const g = openingGaps(walls, w, o)
   return [g.a.gap > 0.001 ? dim(g.a.from, g.a.to, 0, `${key}-gap-a`) : null, g.b.gap > 0.001 ? dim(g.b.from, g.b.to, 0, `${key}-gap-b`) : null]
 }

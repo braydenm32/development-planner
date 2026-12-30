@@ -142,7 +142,7 @@ function factsOf(svg: SVGSVGElement, over: SVGSVGElement | null, sheets: HTMLCan
     `Plan drawing: ${Math.round(box.width)} × ${Math.round(box.height)} px at ${dpr}x (${big(Math.round(box.width * dpr * box.height * dpr))} screen pixels), pan margin ${svg.dataset.glide ? 'on' : 'off'}`,
     `In it: ${big(svg.querySelectorAll('*').length)} pieces, ${images.length} pictures, ${big(svg.querySelectorAll('path').length)} lines and shapes (${big(pathChars)} characters), ${big(svg.querySelectorAll('text').length)} labels`,
     ...(over ? [`Top sheet: ${big(over.querySelectorAll('*').length)} pieces`] : []),
-    ...(sheets.length ? [`Under it, canvases of ${sheets.map(c => `${big(c.width)} × ${big(c.height)}`).join(' and ')}: the block and contours, and the ground tint and grid`] : []),
+    ...(sheets.length ? [`Under it, canvases of ${sheets.map(c => `${big(c.width)} × ${big(c.height)}`).join(', ')}: the block and contours, the ground tint and grid, and the house`] : []),
   ]
 }
 
@@ -155,7 +155,7 @@ export async function runDrawTest(): Promise<void> {
   const svg = document.querySelector<SVGSVGElement>('.plan-editor > svg.plan-svg')
   const over = document.querySelector<SVGSVGElement>('.plan-editor > svg.plan-over')
   const stage = svg?.parentElement
-  // The layers from the block up to the grid, where the plan has them on a canvas (src/plancanvas).
+  // The layers from the block up to the roofs, where the plan has them on canvases (src/plancanvas).
   const sheets = [...(stage?.querySelectorAll<HTMLCanvasElement>(CANVASES) ?? [])]
   if (!svg || !stage || !stage.clientWidth) {
     useDrawTest.setState({ problem: 'Open the plan in 2D first (Design › Plan), then open Help › Speed again.', rows: [], facts: [] })

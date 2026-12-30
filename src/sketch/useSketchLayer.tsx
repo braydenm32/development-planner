@@ -8,6 +8,7 @@ import type { Vec2 } from '../lib/geom'
 import type { Plan, SketchColour, SketchItem } from '../plan/model'
 import type { SnapResult } from '../plan/snap'
 import { livePlanNow, usePlan, type Tool } from '../plan/store'
+import { PlanLayer } from '../plancanvas/PlanLayer'
 import { DRAW_SAGITTA, distanceToSketch, sketchCentre, sketchGuides, sketchPolyline, NO_GUIDES, type SnapGuides } from './geometry'
 import { addSketch, moveSketch, moveSketchPoint, newSketch, sketchOf } from './ops'
 import { colourOf, SKETCH_PAINT } from './colours'
@@ -28,6 +29,8 @@ export interface SketchArgs {
   shown: boolean
   /** House frame to screen pixels, and pixels per metre. */
   S: (p: Vec2) => Vec2
+  /** The same for what lies under the walls: where that is written (planedit/paper.ts). */
+  paper: (p: Vec2) => Vec2
   k: number
   snapAt: SnapAt
   /** The snapped pointer PlanEditor keeps, for the line being drawn to it. */
@@ -80,7 +83,7 @@ interface Draft {
 type SketchDrag = { id: string; index: number; both: boolean; guides: SnapGuides } | { id: string; from: SketchItem; start: Vec2 }
 
 export function useSketchLayer(a: SketchArgs) {
-  const { plan, level, tool, shown, S, k, snapAt, cursor, viewOnly, tag, dim } = a
+  const { plan, level, tool, shown, S, paper, k, snapAt, cursor, viewOnly, tag, dim } = a
   const mode = useSketch(s => s.mode)
   const colour = useSketch(s => s.colour)
   const selection = usePlan(s => s.selection)
@@ -276,7 +279,8 @@ export function useSketchLayer(a: SketchArgs) {
   // ---- Drawing ----
 
   const isSel = (id: string) => (selection?.type === 'sketch' && selection.id === id) || extra.some(x => x.type === 'sketch' && x.id === id)
-  const path = (pts: Vec2[]) => (pts.length ? `M${pts.map(p => S(p).map(n => n.toFixed(1)).join(' ')).join('L')}` : '')
+  const pathOn = (to: SketchArgs['S'], pts: Vec2[]) => (pts.length ? `M${pts.map(p => to(p).map(n => n.toFixed(1)).join(' ')).join('L')}` : '')
+  const path = (pts: Vec2[]) => pathOn(S, pts)
   // Fine enough to look smooth at this zoom, without thousands of points zoomed out.
   const sagitta = Math.max(DRAW_SAGITTA / 4, 0.5 / k)
 
@@ -372,11 +376,16 @@ export function useSketchLayer(a: SketchArgs) {
     const picked = handlesShow ? items.find(s => s.id === single?.id) : undefined
     return {
       under: shown ? (
-        <g className="sketch-layer">
-          {lines.map(s => (
-            <path key={s.id} className={`sketch-line${isSel(s.id) ? ' selected' : ''}`} style={paintStyle(colourOf(s))} d={path(sketchPolyline(s, sagitta))} />
-          ))}
-        </g>
+        <PlanLayer
+          sheet="house"
+          marks={[
+            {
+              t: 'group',
+              cls: 'sketch-layer',
+              marks: lines.map(s => ({ t: 'path', key: s.id, cls: `sketch-line${isSel(s.id) ? ' selected' : ''}`, style: paintStyle(colourOf(s)), d: pathOn(paper, sketchPolyline(s, sagitta)) })),
+            },
+          ]}
+        />
       ) : null,
       over: (
         <g className="sketch-over">

@@ -25,6 +25,7 @@ import type { PlanEnv } from '../planedit/env'
 import { planGrabbing } from '../planedit/grabbing'
 import { planHandles } from '../planedit/handles'
 import { planMoving } from '../planedit/moving'
+import { onPaper } from '../planedit/onPaper'
 import { planPlacing } from '../planedit/placing'
 import { planPress } from '../planedit/press'
 import { planRelease } from '../planedit/release'
@@ -37,7 +38,7 @@ import { usePlanScene } from '../planedit/usePlanScene'
 import { usePlanState, type PlanEditorProps } from '../planedit/usePlanState'
 import { usePlanTools } from '../planedit/usePlanTools'
 import { useStackNote } from '../planedit/useStackNote'
-import { groundScreen, useViewport } from '../planedit/useViewport'
+import { useViewport } from '../planedit/useViewport'
 import { useWallRun } from '../planedit/useWallRun'
 import { StillDrawing } from '../plan/settled'
 import { spanDone, spanStart } from '../speed/readout'
@@ -60,9 +61,9 @@ export function PlanEditor(props: PlanEditorProps) {
   const env: PlanEnv = { now, hand, draft, scene, screen, handles, symbols, aim, run, tools }
   // The big drawing goes by the earthworks it was last drawn with while something is dragged (usePlanState.ts).
   const drawnEnv: PlanEnv = now.earth === now.groundDrawn ? env : { ...env, now: { ...now, earth: now.groundDrawn } }
-  // What is on the ground is drawn where it was written, and moved along by a pan (paper.ts).
-  const onGround = groundScreen(screen)
-  const groundEnv: PlanEnv = onGround === screen ? drawnEnv : { ...drawnEnv, screen: onGround, symbols: planSymbols(now, scene, onGround) }
+  // What is under the plan's words, the house and all under it, is drawn where it was written, and moved along by a pan (paper.ts).
+  const groundEnv = onPaper(drawnEnv)
+  const { along } = groundEnv.screen
   const placing = planPlacing(env)
   const noteStack = useStackNote(now.selection)
   const drags = planDrags(env, placing)
@@ -85,9 +86,10 @@ export function PlanEditor(props: PlanEditorProps) {
   return (
     <div className={`plan-editor${viewOnly ? ' view-only' : ''}`}>
       <PlanWords plan={gesturing ? calmPlan : plan} level={level} changes={!viewOnly} earth={earthWords} />
-      {/* With the plan drawn on canvases, all of it from the block up to the grid is on these two, and the drawing over them is see-through there. */}
-      <PlanCanvas sheet="ground" along={onGround.along} />
-      <PlanCanvas sheet="tint" along={onGround.along} />
+      {/* With the plan drawn on canvases, all of it from the block up to the roofs is on these three, and the drawing over them is see-through there. */}
+      <PlanCanvas sheet="ground" along={along} />
+      <PlanCanvas sheet="tint" along={along} />
+      <PlanCanvas sheet="house" along={along} />
       <svg
         ref={svgRef}
         {...PLAN_CANVAS}
@@ -115,11 +117,13 @@ export function PlanEditor(props: PlanEditorProps) {
         <PictureSvg marks={[PLAN_HATCHES]} />
         {/* While something in the plan is dragged this drawing is left as it is: what moves is hidden here, once, and drawn on the sheet over it (Carried.tsx). */}
         <StillDrawing.Provider value={true}>
-          <Along.Provider value={onGround.along}>
+          <Along.Provider value={along}>
             <BlockLayers env={groundEnv} />
           </Along.Provider>
           <g data-lift="house">
-            <HouseLayers env={env} />
+            <Along.Provider value={along}>
+              <HouseLayers env={groundEnv} />
+            </Along.Provider>
             <WordLayers env={env} />
             <MarkLayers env={drawnEnv} />
             {habits.over}
