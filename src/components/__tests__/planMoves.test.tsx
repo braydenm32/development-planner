@@ -143,41 +143,48 @@ describe('lining a drawing up', () => {
     // Its first point is down, and waits for the same point on the survey.
     useSiteStore.getState().setTool({ kind: 'align', overlay: 'o1', pairs: [{ from: [100, 75] }], start, keepScale: false })
   })
-  const picture = (svg: FakeNode) => svg.all().find(x => x.nodeName === 'image')!.attributes.transform
+  /** Where the picture shows: on the top sheet while it follows the pointer, hidden in the plan meanwhile. */
+  const picture = (page: Awaited<ReturnType<typeof plan>>['page']) => {
+    const shown = page.box.all().filter(x => x.nodeName === 'image' && x.attributes.visibility !== 'hidden')
+    expect(shown.length).toBe(1)
+    return shown[0].attributes.transform
+  }
 
   it('moves its picture with the pointer, and neither the plan nor the site data until a click', async () => {
-    const { svg, on, click } = await plan()
+    const { page, svg, on, click } = await plan()
     act(() => on().onPointerMove(hover(300, 250)))
     const was = on()
-    const before = picture(svg)
+    const under = drawn(svg)
+    const before = picture(page)
     act(() => on().onPointerMove(hover(360, 280)))
     expect(on()).toBe(was)
-    expect(picture(svg)).not.toBe(before)
+    expect(drawn(svg)).toBe(under)
+    expect(picture(page)).not.toBe(before)
     expect(at()).toBe(start)
-    const shown = picture(svg)
+    const shown = picture(page)
     click(360, 280)
     expect(at()).not.toEqual(start)
-    expect(picture(svg)).toBe(shown)
+    expect(picture(page)).toBe(shown)
   })
 
   it('stays where the pointer had it when another tool is picked, and goes back on Cancel', async () => {
-    const { svg, on, page } = await plan()
+    const { on, page } = await plan()
     act(() => on().onPointerMove(hover(360, 280)))
-    const shown = picture(svg)
+    const shown = picture(page)
     act(() => usePlan.getState().setTool('wall'))
     expect(useSiteStore.getState().tool).toBeNull()
-    expect(picture(svg)).toBe(shown)
+    expect(picture(page)).toBe(shown)
     const left = at()
     expect(left).not.toEqual(start)
 
     act(() => usePlan.getState().setTool('select'))
     act(() => useSiteStore.getState().setTool({ kind: 'align', overlay: 'o1', pairs: [{ from: [100, 75] }], start: left, keepScale: false }))
     act(() => on().onPointerMove(hover(200, 180)))
-    expect(picture(svg)).not.toBe(shown)
+    expect(picture(page)).not.toBe(shown)
     const cancel = page.box.all().find(x => /^button$/i.test(x.nodeName) && x.textContent === 'Cancel')!
     const key = Object.keys(cancel).find(k => k.startsWith('__reactProps$'))!
     act(() => (cancel as unknown as Record<string, { onClick: () => void }>)[key].onClick())
     expect(at()).toEqual(left)
-    expect(picture(svg)).toBe(shown)
+    expect(picture(page)).toBe(shown)
   })
 })

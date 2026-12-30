@@ -5,7 +5,8 @@ import { fromSite, toSite, type Placement } from '../plan/model'
 import { usePlan } from '../plan/store'
 import { alignFromPairs, applyAffine, compose, impliedScale, invert, scaleOf, type Affine } from './align'
 import { featureId, featureName, geomPoints, mapGeom, serviceInfo, typeInfo, withDefaults, type SiteFeature } from './model'
-import { addFeatures, liningUp, removeFeature, shownAt, updateOverlay, useSiteFeatures, useSiteStore, type Overlay, type SiteTool } from './store'
+import { InPlace } from './InPlace'
+import { addFeatures, followed, liningUp, removeFeature, shownAt, updateOverlay, useSiteFeatures, useSiteStore, type Overlay, type SiteTool } from './store'
 import { useSiteWarnings } from './sync'
 import { LockedFor } from '../phone/lockedFor'
 import { forTouch } from '../phone/words'
@@ -63,6 +64,9 @@ function measureBar(bar: HTMLDivElement | null) {
     body.style.removeProperty('--site-bar-foot')
   }
 }
+
+/** The strongest a drawing shows while it is lined up over the block's own lines. */
+const THROUGH = 0.7
 
 export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse }: SitePlanArgs) {
   const tool = useSiteStore(s => s.tool)
@@ -418,35 +422,28 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   // ---- Drawing ----
   // The aerial photo and the lot's lines from the cadastre, once the block is placed (Site › Map).
   const aerial = useAerialLayer(screenAffine(toScreen, origin), k)
-  const overlayImages = data.overlays.map(o => {
+  const picture = (o: Overlay, transform = o.transform, opacity = o.opacity, hidden = false) => {
     const url = images[o.id]
     if (!url || !o.visible) return null
-    const picture = (transform: Affine) => {
-      const m = compose(compose(screenAffine(toScreen, origin), transform), pictureToDrawing(o))
-      return (
-        <image
-          key={o.id}
-          className="site-overlay"
-          href={url}
-          x={0}
-          y={0}
-          width={o.width * o.pxPerUnit}
-          height={o.height * o.pxPerUnit}
-          preserveAspectRatio="none"
-          transform={`matrix(${m.map(n => n.toFixed(5)).join(' ')})`}
-          opacity={o.opacity}
-        />
-      )
-    }
-    // The one being lined up moves with the pointer, and it alone is drawn again.
-    return o.id === alignOverlay?.id ? (
-      <Following key={o.id} value={liningUp}>
-        {at => picture(shownAt(o, at))}
-      </Following>
-    ) : (
-      picture(o.transform)
+    const m = compose(compose(screenAffine(toScreen, origin), transform), pictureToDrawing(o))
+    return (
+      <image
+        key={o.id}
+        className="site-overlay"
+        href={url}
+        x={0}
+        y={0}
+        width={o.width * o.pxPerUnit}
+        height={o.height * o.pxPerUnit}
+        preserveAspectRatio="none"
+        transform={`matrix(${m.map(n => n.toFixed(5)).join(' ')})`}
+        opacity={opacity}
+        visibility={hidden ? 'hidden' : undefined}
+      />
     )
-  })
+  }
+  // The one being lined up follows the pointer on the plan's top sheet (`live`, below), and is hidden here, once, meanwhile.
+  const overlayImages = data.overlays.map(o => (o.id === alignOverlay?.id ? <InPlace key={o.id} o={o}>{away => picture(o, o.transform, o.opacity, away)}</InPlace> : picture(o)))
 
   const warned = new Set(warnings.filter(w => w.severity === 'attn').map(w => w.feature))
   const sel = features.find(f => f.id === selected)
@@ -604,7 +601,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
         highlight!.features.map(f => (
           <FeatureSymbol key={`hl-${f.id}`} f={{ ...f, geom: f.geom.kind === 'point' ? { kind: 'point', at: hlLocal(f.geom.at) } : { kind: f.geom.kind, pts: f.geom.pts.map(hlLocal) } }} toScreen={toScreen} k={k} selected={false} warned={false} preview />
         ))}
-      {alignOverlay && <Following value={liningUp}>{at => alignMarks(shownAt(alignOverlay, at))}</Following>}
+      {alignOverlay && <InPlace o={alignOverlay}>{away => (away ? null : alignMarks(alignOverlay.transform))}</InPlace>}
     </g>
   )
   // The rings that point out what was found pulse for as long as they show: on the top sheet too,
@@ -618,7 +615,20 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   // What follows the pointer (the feature being traced, the cross while a drawing is lined up, the snap square) goes
   // on the plan's top sheet, not in the plan: a pointer move then redraws that sheet alone.
   const dragged = cornerDragging ? <DraggedCorner toScreen={toScreen} k={k} /> : null
-  const live = (
+  const liningUpNow = alignOverlay && (
+    <Following value={liningUp}>
+      {at =>
+        followed(alignOverlay, at) && (
+          <g className="site-over">
+            {/* Over the block's lines here, not under them: thin enough to line it up with them through it. */}
+            {picture(alignOverlay, shownAt(alignOverlay, at), Math.min(alignOverlay.opacity, THROUGH))}
+            {alignMarks(shownAt(alignOverlay, at))}
+          </g>
+        )
+      }
+    </Following>
+  )
+  const followingPointer = (
     <Following value={pointer}>
       {at => {
         const drawing = at && preview(at.p)
@@ -636,6 +646,13 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
         ) : null
       }}
     </Following>
+  )
+
+  const live = (
+    <>
+      {liningUpNow}
+      {followingPointer}
+    </>
   )
 
   const hint = (() => {

@@ -147,8 +147,11 @@ const HISTORY = 100
  */
 export const liningUp = liveValue<{ id: string; from: Affine; to: Affine } | null>(null)
 
+/** Whether a drawing is following the pointer, away from where it is kept. */
+export const followed = (o: Overlay, at = liningUp.now) => !!at && at.id === o.id && at.from === o.transform
+
 /** Where a drawing shows now: as the site data has it, or where the pointer has it while it is lined up. */
-export const shownAt = (o: Overlay, at = liningUp.now): Affine => (at && at.id === o.id && at.from === o.transform ? at.to : o.transform)
+export const shownAt = (o: Overlay, at = liningUp.now): Affine => (at && followed(o, at) ? at.to : o.transform)
 
 /** Put the drawing being lined up down where it shows. */
 function settleLiningUp() {
