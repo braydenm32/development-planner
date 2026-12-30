@@ -63,7 +63,6 @@ export async function openExample(opts: { fresh?: boolean } = {}): Promise<void>
     text: 'Opened the example, a made-up house. Your own projects aren’t touched.',
     link: { label: 'Getting started', go: () => openGuide() },
     undo: putAway,
-    project: true,
     // A note's time, not Undo's: Undo for this stays on the top bar (below), so the toast needn't sit over the page.
     ms: NOTE_MS,
   })
@@ -83,7 +82,6 @@ async function reopenExample(here: ProjectMeta, before: ProjectMeta | null) {
   const back = before && before.id !== here.id ? before : null
   showToast({
     text: 'Opened the example you already have, as you left it.',
-    project: true,
     link: { label: 'Start a fresh copy', go: () => void openExample({ fresh: true }) },
     undo: back
       ? async () => {

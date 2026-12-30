@@ -425,23 +425,6 @@ body:has(.app-shell.phone .float-col .float-card, .app-shell.phone .inspector) .
   bottom: auto;
 }
 
-/* With the shell's own note up too, it sits clear of it (--toast-h is that note's height,
-   src/shell/AppShell.tsx): above it at the foot, under it at the top, so both can be read. */
-body:has(.app-shell.phone .toast) .sf-toast {
-  bottom: calc(78px + var(--peek-size, 0px) + env(safe-area-inset-bottom) + var(--section-strip-h, 0px) + var(--toast-h, 44px) + 8px);
-}
-
-body:has(.app-shell.phone .toast):has(.app-shell.phone .float-col .float-card, .app-shell.phone .inspector) .sf-toast {
-  top: calc(52px + env(safe-area-inset-top) + 66px + var(--toast-h, 44px) + 8px);
-  bottom: auto;
-}
-
-/* Over an open sheet (the Overview, Compare versions) it keeps to the foot, off the sheet's heading. */
-body:has(.app-shell.phone .overview-sheet) .sf-toast {
-  top: auto;
-  bottom: calc(76px + env(safe-area-inset-bottom));
-}
-
 @keyframes sf-fade {
   from {
     opacity: 0;

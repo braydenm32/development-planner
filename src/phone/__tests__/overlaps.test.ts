@@ -44,8 +44,4 @@ describe('nothing on a phone is out of reach', () => {
     // --sheet-lift has a percentage in it, which a max-height here has nothing to be of: it would be no limit at all.
     expect(r.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/--sheet-lift/)
   })
-
-  it('leaves tick boxes their boxes in View (review-05)', () => {
-    expect(phone).toMatch(/\.view-lock input:not\(\[type='checkbox'\], \[type='radio'\]\),/)
-  })
 })

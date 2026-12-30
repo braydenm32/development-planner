@@ -900,7 +900,8 @@ body:has(.app-shell.phone) {
   overscroll-behavior: contain;
 }
 
-/* View locks the fields: they read as values, not as boxes waiting to be typed in. */
+/* View locks the fields: they read as values, not as boxes waiting to be typed in. A tick box
+   stays a box (without it, ticked and not ticked look the same), and a slider or a colour keeps its look. */
 .app-shell.phone .view-lock-note {
   display: flex;
   align-items: center;
@@ -929,8 +930,7 @@ body:has(.app-shell.phone) {
   padding: 0 14px;
 }
 
-/* A tick box keeps its box: without it, ticked and unticked look the same. */
-.app-shell.phone .view-lock input:not([type='checkbox'], [type='radio']),
+.app-shell.phone .view-lock input:not(:where([type='checkbox'], [type='radio'], [type='range'], [type='color'])),
 .app-shell.phone .view-lock select,
 .app-shell.phone .view-lock textarea {
   border-color: transparent;
@@ -1242,7 +1242,7 @@ body:has(.app-shell.phone) {
   flex: none;
 }
 
-.app-shell:not(.phone) .inspector.read-only .view-lock input,
+.app-shell:not(.phone) .inspector.read-only .view-lock input:not(:where([type='checkbox'], [type='radio'], [type='range'], [type='color'])),
 .app-shell:not(.phone) .inspector.read-only .view-lock select,
 .app-shell:not(.phone) .inspector.read-only .view-lock textarea,
 .app-shell:not(.phone) .inspector.read-only .view-lock .num-input {
@@ -1387,7 +1387,8 @@ body:has(.app-shell.phone) {
 }
 
 /* Over an open sheet (the Overview, Compare versions) a message keeps to the foot, off the sheet's heading. */
-body .app-shell.phone:has(.overview-sheet) .toast {
+body .app-shell.phone:has(.overview-sheet):has(.bottom-bar) .toast,
+body:has(.app-shell.phone .overview-sheet):has(.app-shell.phone) .sf-toast {
   top: auto;
   bottom: calc(76px + env(safe-area-inset-bottom));
 }
