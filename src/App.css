@@ -786,6 +786,11 @@ kbd {
   padding: 2px 4px;
 }
 
+/* On a button (a tool's menu, a black one) the key letter is as dark, or as light, as its name. */
+button kbd {
+  color: inherit;
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -794,6 +799,11 @@ kbd {
 
 .row button.secondary {
   margin-top: 10px;
+}
+
+/* Beside the main button or a box, level with it: only a row of its own keeps the space above. */
+:is(.row, .fh-nav):has(> :is(button:not(.secondary, .link), input)) > button.secondary {
+  margin-top: 0;
 }
 
 button.secondary:disabled {
