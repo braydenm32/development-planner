@@ -15,6 +15,7 @@ import { emptyCosts } from '../../costs/model'
 import { exampleProjectText } from '../../example/exampleProject'
 import { measureAdd } from '../../grading/addMeasure'
 import { balancePreview, failsCounter, type FailsContext } from '../../grading/balance'
+import { boundaryTried } from '../../grading/boundaryTry'
 import { boundaryCrossings } from '../../grading/counted'
 import { compareEdges, previewChange } from '../../grading/previewFigures'
 import { levelledThings } from '../../grading/things'
@@ -99,6 +100,13 @@ describe('trials and previews on the earthworks worker', () => {
     expect(list.filter(s => !s.step).length).toBeGreaterThan(0)
     const got = await ask({ kind: 'addHeights', plan, list })
     expect(got).toEqual(list.filter(s => !s.step).map(s => [s.key, measureAdd(plan, s, survey, earth)]))
+  })
+
+  it('tries the walls on offer against the boundary, as the page would', async () => {
+    const suggester = { offers: true, offerAt: 1 }
+    const list = planWallSuggestions(plan, survey, earth, trees, suggester)
+    const a = { plan, list, trees, suggester }
+    expect(await ask({ kind: 'boundary', ask: a })).toEqual(boundaryTried(a, survey, terrain.grid, earth))
   })
 
   it('puts the edge choices side by side, the same as the page', async () => {

@@ -13,7 +13,7 @@ import { BENCH_PREFIX, isPadId, isPiersId, padSteps } from '../plan/platforms'
 import type { Earth } from '../plan/useEarthworks'
 import { GRADE_CELL } from './model'
 import { needsEngineer } from '../checks/engineer'
-import { lineDir, MIN_WALL_LENGTH, segmentsOf, stepWhy, suggestWalls, type WallSuggestion } from './suggest'
+import { lineDir, longestRun, MIN_WALL_LENGTH, segmentsOf, stepWhy, suggestWalls, type WallSuggestion } from './suggest'
 
 /** Thickness of a suggested wall of unknown height: concrete block, as the retaining wall offer uses (m). */
 export const SUGGESTED_THICKNESS = BLOCK_WALL_THICKNESS
@@ -273,8 +273,7 @@ export function clipSuggestions(list: WallSuggestion[], k: KeepOut): WallSuggest
       const path = raw.map(r3).filter((v, i, all) => i === 0 || Math.hypot(v[0] - all[i - 1][0], v[1] - all[i - 1][1]) > 1e-3)
       const L = pathLength(path)
       if (path.length < 2 || L < MIN_WALL_LENGTH) continue
-      let main: [Vec2, Vec2] = [path[0], path[1]]
-      for (const [a, b] of segmentsOf(path)) if (Math.hypot(b[0] - a[0], b[1] - a[1]) > Math.hypot(main[1][0] - main[0][0], main[1][1] - main[0][1])) main = [a, b]
+      const main = longestRun(path)
       k2++
       out.push({ ...s, key: k2 === 1 ? s.key : `${s.key}~${k2}`, path, a: main[0], b: main[1], face: total > 0 ? (s.face * L) / total : s.face })
     }

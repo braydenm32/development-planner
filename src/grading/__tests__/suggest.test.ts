@@ -67,7 +67,7 @@ describe('retaining wall suggestions', () => {
     expect(SUGGEST_RULES.map(r => r.id)).toEqual(['boundary', 'clearance', 'room', 'tall', 'wide'])
     for (const r of SUGGEST_RULES) expect(r.why({ kind: 'fill', wall: 0.9, edge: 'east', what: 'the house', height: 1.4, width: 3.5 })).toMatch(/0\.90 m wall/)
     // To 10 mm, the figure the wall's panel gives once it's added; never rounded up to another (CE-17).
-    expect(SUGGEST_RULES[0].why({ kind: 'fill', wall: 0.86, edge: 'east' })).toBe('Fill batter reaches the east boundary: a 0.86 m wall here keeps it inside')
+    expect(SUGGEST_RULES[0].why({ kind: 'fill', wall: 0.86, edge: 'east' })).toBe('Fill batter reaches the east boundary: a 0.86 m wall here holds it back')
   })
 
   it('suggests nothing for a batter with room to spare', () => {
@@ -80,7 +80,7 @@ describe('retaining wall suggestions', () => {
     const s = suggest([painted('a', rect(1.6, 15, 10, 25), 11, 'fill')])
     expect(s).toHaveLength(1)
     expect(s[0]).toMatchObject({ rule: 'boundary', kind: 'fill', source: 'grade:a' })
-    expect(s[0].why).toBe('Fill batter reaches the west boundary: a 1.00 m wall here keeps it inside')
+    expect(s[0].why).toBe('Fill batter reaches the west boundary: a 1.00 m wall here holds it back')
     // Along the west edge of the area, about 10 m long, the face on the area's edge.
     expect(Math.abs(s[0].a[0] - s[0].b[0])).toBeLessThan(0.05)
     expect((s[0].a[0] + s[0].b[0]) / 2).toBeGreaterThan(1.2)
@@ -96,7 +96,7 @@ describe('retaining wall suggestions', () => {
     const s = suggest([area])
     expect(s).toHaveLength(1)
     expect(s[0].rule).toBe('clearance')
-    expect(s[0].why).toBe(`Fill batter comes within ${WORKS_CLEARANCE} m of the west boundary: a 0.50 m wall here keeps it clear`)
+    expect(s[0].why).toBe(`Fill batter comes within ${WORKS_CLEARANCE} m of the west boundary: a 0.50 m wall here holds it back`)
     // With the west side the street, the Housing Code's clearance doesn't apply there.
     expect(suggest([area], { counted: [0, 1, 2] })).toEqual([])
   })

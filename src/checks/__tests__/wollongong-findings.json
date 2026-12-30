@@ -2277,12 +2277,13 @@
     "status": "fail",
     "value": "Closest 0.00 m from the west side boundary",
     "limit": "The foot and the top of each earth slope (batter) stay more than 1 m from the side and rear boundaries",
-    "note": "There the ground is cut 0.78 m by the cut batter of the Ground floor's slab pad. Within 1 m of a boundary: the Ground floor's slab pad (0.00 m from the west side boundary); the slab “Patio” (0.13 m from the east side boundary).",
+    "note": "There the ground is cut 0.78 m by the cut batter of the Ground floor's slab pad. What would fix it: Design › Ground › Retaining walls works out the wall that clears it or, where none does, how far to move the house. Within 1 m of a boundary: the Ground floor's slab pad (0.00 m from the west side boundary); the slab “Patio” (0.13 m from the east side boundary).",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
      "asAt": "NSW legislation, as at 29 Aug 2025"
-    }
+    },
+    "fixAt": "walls"
    },
    {
     "id": "hc-retaining",
@@ -8418,12 +8419,13 @@
     "status": "fail",
     "value": "Closest 0.00 m from the west side boundary",
     "limit": "The foot and the top of each earth slope (batter) stay more than 1 m from the side and rear boundaries",
-    "note": "There the ground is cut 0.78 m by the cut batter of the Ground floor's slab pad. Within 1 m of a boundary: the Ground floor's slab pad (0.00 m from the west side boundary); the slab “Patio” (0.13 m from the east side boundary).",
+    "note": "There the ground is cut 0.78 m by the cut batter of the Ground floor's slab pad. What would fix it: Design › Ground › Retaining walls works out the wall that clears it or, where none does, how far to move the house. Within 1 m of a boundary: the Ground floor's slab pad (0.00 m from the west side boundary); the slab “Patio” (0.13 m from the east side boundary).",
     "source": {
      "clause": "Housing Code cl 3.30",
      "confidence": "read",
      "asAt": "NSW legislation, as at 29 Aug 2025"
-    }
+    },
+    "fixAt": "walls"
    },
    {
     "id": "hc-retaining",

@@ -14,13 +14,15 @@ import { EarthworksSummary } from '../../grading/EarthworksSummary'
 import { addSuggestion, dismissWall, slopeOpenEdge } from '../../grading/actions'
 import { AddAllWalls } from '../../grading/AddAllWalls'
 import { impliedWalls } from '../../grading/implied'
+import { WORKS_CLEARANCE } from '../../grading/suggest'
 import { undismissAll } from '../../grading/walls'
-import { useSuggestionNumbers, useSuggestions } from '../../grading/words'
+import { useBoundaryLeft, useSuggestionNumbers, useSuggestions } from '../../grading/words'
 import { FragmentRow, RetainingToolOptions } from '../../components/PlanSections'
 import { retainedText, useRetainingWalls } from '../../components/planNumbers'
 import { Num, Select } from '../../components/fields'
 import { levelLabel } from '../../components/retainingWords'
 import { ENGINEER_TEXT, needsEngineer } from '../../checks/engineer'
+import { useChecks } from '../../checks/useChecks'
 import { focusLost } from '../../a11y/rowFocus'
 import { OfferSettings } from '../../flow/OfferSettings'
 import { usePhone } from '../../phone/device'
@@ -67,7 +69,10 @@ function Draw() {
 
 function Walls({ d }: { d: Loaded }) {
   const drawn = useRetainingWalls(d.plan, d.survey, d.terrain, d.earth)
-  const suggested = useSuggestions(d.plan, d.survey, d.earth)
+  // Where the boundary check still fails with nothing left to suggest, the list says what would fix it.
+  const close = useChecks(d.plan, d.survey, d.terrain, d.earth).measures.earth?.closestWorks ?? null
+  const suggested = useSuggestions(d.plan, d.survey, d.earth, close !== null && close <= WORKS_CLEARANCE)
+  const left = useBoundaryLeft(d.plan, d.survey, d.earth)
   const implied = useMemo(() => impliedWalls(d.survey, d.earth), [d.survey, d.earth])
   const numbers = useSuggestionNumbers(d.plan, d.survey, d.earth)
   const rows = useMemo(() => wallRows(d.plan, d.survey, drawn, suggested, implied), [d.plan, d.survey, drawn, suggested, implied])
@@ -104,6 +109,7 @@ function Walls({ d }: { d: Loaded }) {
       <h3 ref={head} tabIndex={-1}>
         Walls
       </h3>
+      {left && <p className="notice small">{left}</p>}
       {rows.length ? (
         <>
           {/* Drawn, suggested and implied side by side, each saying what it counts (FL-08). */}

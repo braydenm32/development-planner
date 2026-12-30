@@ -18,6 +18,7 @@ import type { SiteWorks } from '../costs/estimate'
 import { measureAddOn, worth, type AddedWall } from '../grading/addMeasure'
 import { balancedFloorRL } from './keyNumbers'
 import { balanceFacts, balancedPlan, failsCounter, type BalanceFacts, type FailsContext } from '../grading/balance'
+import { tryBoundary, type BoundaryAsk, type BoundaryTry } from '../grading/boundaryTry'
 import { changeFacts, edgeColumn, type ChangeColumn, type ChangeFacts } from '../grading/previewFigures'
 import type { WallSuggestion } from '../grading/suggest'
 import type { Survey } from '../lib/survey'
@@ -34,6 +35,8 @@ import { earthFrom, earthInputs, type Earth } from './useEarthworks'
 export type AsideAsk =
   /** The height and lengths Add gives each suggestion worth measuring. */
   | { kind: 'addHeights'; plan: Plan; list: WallSuggestion[] }
+  /** The walls suggested to keep earth off a boundary, tried out, and their ends run on until they do. */
+  | { kind: 'boundary'; ask: BoundaryAsk }
   /** One levelled thing's edge choices, side by side. */
   | { kind: 'edges'; plan: Plan; id: string; current: EdgeChoice; costs: CostsData; fails: FailsContext }
   /** A change to the plan, before and after (a painted area's new level). */
@@ -64,6 +67,7 @@ export type PlainColumn = Omit<ChangeColumn, 'plan'>
 
 export interface AsideAnswers {
   addHeights: [string, AddedWall | null][]
+  boundary: BoundaryTry
   edges: PlainColumn[]
   change: [ChangeFacts, ChangeFacts]
   /** 'none' when moving the floor can't balance cut and fill. */
@@ -98,6 +102,14 @@ export async function answerAside(ask: AsideAsk, site: AsideSite, go: () => Prom
         out.push([s.key, measureAddOn(ask.plan, s, survey, terrain.grid)])
       }
       return out
+    }
+    case 'boundary': {
+      const tries = tryBoundary(ask.ask, survey, terrain.grid, site.earthOf(ask.ask.plan))
+      for (;;) {
+        if (!(await go())) return undefined
+        const r = tries.next()
+        if (r.done) return r.value
+      }
     }
     case 'edges': {
       const earth = site.earthOf(ask.plan)

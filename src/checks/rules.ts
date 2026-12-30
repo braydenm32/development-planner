@@ -540,12 +540,13 @@ function housingCode(ms: Measures): CheckResult[] {
     limit: 'The foot and the top of each earth slope (batter) stay more than 1 m from the side and rear boundaries',
     note: [
       e?.closestAt && e.closestWorks !== null && e.closestWorks <= 1 ? spotWords(e.closestAt) : '',
+      worksFixedByWall(e) ? 'What would fix it: Design › Ground › Retaining walls works out the wall that clears it or, where none does, how far to move the house.' : '',
       e && e.nearBoundary.length > 1 ? `Within 1 m of a boundary: ${e.nearBoundary.map(x => `${x.source.name} (${m(x.d)} from ${edgeWords(ms, x.edge)})`).join('; ')}.` : '',
       e && !e.sideRearOnly ? (s.battleAxe ? 'On a battle-axe lot every boundary is measured.' : 'Measured to every boundary, the front included, until you pick the street side under Lot facts.') : '',
       drivesNote(ms),
     ].filter(Boolean).join(' ') || undefined,
     source: HC('cl 3.30'),
-    ...fixAtSpot(e?.closestWorks !== null && (e?.closestWorks ?? Infinity) <= 1 ? e?.closestAt : null),
+    ...(worksFixedByWall(e) ? { fixAt: 'walls' as const } : fixAtSpot(e?.closestWorks !== null && (e?.closestWorks ?? Infinity) <= 1 ? e?.closestAt : null)),
   })
   // Drawn walls, and the walls the earthworks imply (vertical edges, the step between two pads): the
   // strip, the engineer note and Costs count those, so this row does too, and says they're implied.
@@ -589,6 +590,12 @@ function spotWords(spot: EarthSpot): string {
 function fixAtSpot(spot: EarthSpot | null | undefined): Pick<CheckResult, 'fixAt'> {
   const k = spot?.source?.kind
   return k === 'driveway' ? { fixAt: 'driveway' } : k === 'bench' ? { fixAt: 'walls' } : {}
+}
+
+/** Whether the works too near a boundary are ones a suggested wall could hold: not a driveway's, a pool's or a retaining wall's own level ground. */
+function worksFixedByWall(e: EarthNumbers | null): boolean {
+  const k = e?.closestAt?.source?.kind
+  return !!e && e.closestWorks !== null && e.closestWorks <= 1 && k !== 'driveway' && k !== 'piece' && k !== 'bench'
 }
 
 /** Whether the fill outside the house comes down with the floor: not a driveway's, a pool's or a retaining wall's level ground. */

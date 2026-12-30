@@ -380,6 +380,20 @@ function checkedEarth<E extends NonNullable<MeasureInput['earth']>>(plan: Plan, 
   return { ...earth, prep, result: evaluateEarthworks(prep), platforms }
 }
 
+/**
+ * How near a plan's earthworks come to a side or rear boundary (m), and to which edge, exactly as
+ * "Earthworks clear of the boundary" measures it: null where none are counted. For trying a
+ * change out (src/grading/boundaryTry.ts) without measuring everything else.
+ */
+export function worksToBoundary(plan: Plan, survey: Pick<Survey, 'origin' | 'boundary'>, earth: NonNullable<MeasureInput['earth']>): { d: number; edge: number } | null {
+  const checked = checkedEarth(plan, earth)
+  if (!checked.platforms.length) return null
+  const s = checkSettingsOf(plan.checks)
+  const front = !s.battleAxe && s.frontEdge !== undefined && s.frontEdge < survey.boundary.length ? s.frontEdge : undefined
+  const n = earthNumbers(plan, survey.origin, checked.prep, checked.result, survey.boundary, [], front)
+  return n.closestWorks === null || !n.closestAt ? null : { d: n.closestWorks, edge: n.closestAt.edge }
+}
+
 /** The house's highest point above the natural ground under it: the app's one building height (see buildingHeight). */
 export const houseHeight = buildingHeight
 

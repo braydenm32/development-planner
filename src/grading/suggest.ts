@@ -75,19 +75,23 @@ const mText = (v: number) => `${v.toFixed(1)} m`
 /** A suggestion's one line with its wall's height given as `height` in place of the one it was found with. */
 export const whyAtHeight = (s: Pick<WallSuggestion, 'why' | 'height'>, height: number) => s.why.replace(`a ${wallText(s.height)} wall`, `a ${wallText(height)} wall`)
 
-/** The rules, most pressing first: a suggestion gives the first one that holds anywhere along it. */
+/**
+ * The rules, most pressing first: a suggestion gives the first one that holds anywhere along it.
+ * The boundary's two only say the wall holds the slope back: whether that keeps the works clear of
+ * the boundary is said once it's been tried (./boundaryTry.ts).
+ */
 export const SUGGEST_RULES: SuggestRule[] = [
   {
     id: 'boundary',
     title: 'Reaches the boundary',
     rule: 'The batter would run over the boundary onto the neighbour’s land or the street.',
-    why: f => `${Kind(f.kind)} batter reaches the ${f.edge ?? ''} boundary: a ${wallText(f.wall)} wall here keeps it inside`.replace('  ', ' '),
+    why: f => `${Kind(f.kind)} batter reaches the ${f.edge ?? ''} boundary: a ${wallText(f.wall)} wall here holds it back`.replace('  ', ' '),
   },
   {
     id: 'clearance',
     title: 'Too close to the boundary',
     rule: `The batter would come within ${WORKS_CLEARANCE} m of a side or rear boundary (Housing Code cl 3.30).`,
-    why: f => `${Kind(f.kind)} batter comes within ${WORKS_CLEARANCE} m of the ${f.edge ?? ''} boundary: a ${wallText(f.wall)} wall here keeps it clear`.replace('  ', ' '),
+    why: f => `${Kind(f.kind)} batter comes within ${WORKS_CLEARANCE} m of the ${f.edge ?? ''} boundary: a ${wallText(f.wall)} wall here holds it back`.replace('  ', ' '),
   },
   {
     id: 'room',
@@ -225,7 +229,7 @@ interface Hit {
 }
 
 /** Which way each boundary edge faces, outward: "east". */
-function edgeNames(boundary: Vec2[]): string[] {
+export function edgeNames(boundary: Vec2[]): string[] {
   const ccw = signedArea(boundary) > 0
   return boundary.map((a, i) => {
     const b = boundary[(i + 1) % boundary.length]
@@ -407,6 +411,12 @@ export function suggestWalls(inp: SuggestInput): WallSuggestion[] {
 /** The straight runs of a path. */
 export const segmentsOf = (path: Vec2[]): [Vec2, Vec2][] => path.slice(1).map((p, i) => [path[i], p])
 
+/** A path's longest straight run, which a suggestion's tag sits by. */
+export function longestRun(path: Vec2[]): [Vec2, Vec2] {
+  const length = ([a, b]: [Vec2, Vec2]) => Math.hypot(b[0] - a[0], b[1] - a[1])
+  return segmentsOf(path).reduce((best, r) => (length(r) > length(best) ? r : best))
+}
+
 /** Runs whose ends are this close (m) are one wall turning a corner. */
 const JOIN = 2
 
@@ -458,8 +468,7 @@ function joinPieces(pieces: Piece[], source: string, level: number, tall?: numbe
     if (clean.length < 2 || pathLength(clean) < MIN_WALL_LENGTH) continue
     const top = chain.reduce((t, p) => (RANK[p.rule] < RANK[t.rule] || (p.rule === t.rule && p.height > t.height) ? p : t), chain[0])
     const height = Math.max(...chain.map(p => p.height))
-    let main: [Vec2, Vec2] = [clean[0], clean[1]]
-    for (const [a, b] of segmentsOf(clean)) if (gap(a, b) > gap(main[0], main[1])) main = [a, b]
+    const main = longestRun(clean)
     out.push({
       key: `${source}|${top.kind}|${Math.round(main[0][0])}|${Math.round(main[0][1])}|${Math.round(lineDir(main[0], main[1]) / 10)}`,
       source,
