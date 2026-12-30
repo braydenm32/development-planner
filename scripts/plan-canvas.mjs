@@ -497,7 +497,9 @@ const parts = {
         }, sel)
         await page.mouse.move(...at)
         await page.mouse.down()
-        await page.mouse.move(at[0] + dx, at[1] + dy, { steps: 6 })
+        // Off, and there in one: the live section and the numbers catch up a metre at a time, so where they are then goes by how fast the steps came (src/plan/settled.ts).
+        await page.mouse.move(at[0] + dx / 6, at[1] + dy / 6)
+        await page.mouse.move(at[0] + dx, at[1] + dy)
       }
       await pair(page, named('a corner dragged'), async () => {
         await pickOne('wall', 'walls', "w => w.kind === 'external'")

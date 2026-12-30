@@ -138,7 +138,7 @@ await page.evaluate(async () => {
   const { setPlanCanvas } = await import('/src/plancanvas/switch.ts')
   setReadout(true)
   const stage = document.querySelector('.plan-editor')
-  const sheets = ['ground', 'tint'].map(n => sheetOn(stage, n))
+  const sheets = ['ground', 'tint', 'house'].map(n => sheetOn(stage, n))
   let painting = 0
   let way = ''
   for (const s of sheets) {
