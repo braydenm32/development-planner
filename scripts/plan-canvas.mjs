@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Whether the plan looks the same drawn on canvases as drawn as SVG (src/plancanvas), by comparing
 // pictures of the page: a card with every kind of mark, the setback guide, and then the plan with
-// everything the ground's canvas has on it (from the block up to the grid) on made-up blocks, a phone
+// everything its canvases have on them (from the block up to the roofs) on made-up blocks, a phone
 // and a shared view, each with the switch off and on. First it puts faults in the card, and stops if
 // the comparing doesn't notice them. With each picture of the plan it also asks what is under the
 // pointer all over it (its cursor, its tip, whether it answers a press itself) and which labels are
@@ -140,8 +140,8 @@ for (const dpr of !only || only === 'card' ? [1, 2] : []) {
       await pose()
       await page.waitForTimeout(250)
       const held = await page.evaluate(() => [...document.querySelectorAll('.plan-editor > canvas.plan-canvas')].filter(c => c.width > 1).length)
-      // The ground's and its tint's: the guide is always SVG, over them.
-      if (held !== (on ? 2 : 0)) throw new Error(`${name}: ${held} canvases drawn on with the switch ${on ? 'on' : 'off'}.`)
+      // The ground's, its tint's and the house's: the guide is always SVG, over them.
+      if (held !== (on ? 3 : 0)) throw new Error(`${name}: ${held} canvases drawn on with the switch ${on ? 'on' : 'off'}.`)
       pics[on] = await plan.screenshot()
       await after()
     }
@@ -178,7 +178,7 @@ for (const dpr of !only || only === 'card' ? [1, 2] : []) {
   await page.close()
 }
 
-// ---- The plan from the block up to the grid ----
+// ---- The plan from the block up to the roofs ----
 
 /** Run a function in the page with the app's modules by name: `use('plan/store')`. */
 const inPage = (page, fn, arg) => page.evaluate(`(async arg => { const use = f => import('/src/' + f + (/\\.tsx?$/.test(f) ? '' : '.ts')); return await (${fn})(use, arg) })(${JSON.stringify(arg ?? null)})`)
@@ -316,11 +316,11 @@ const withHouse = (page, more = {}, [x, y] = [0.35, 0.45]) =>
     { house: { ...HOUSE, ...more }, x, y },
   )
 
-/** Known to differ where the view has been panned since the ground was written. */
+/** Known to differ where the view has been panned since the ground was written, as a card that opens over the plan has it (a wall picked, or a roof). */
 const ONITS = 'the hatching stays on its ground through a pan, and an SVG’s on the screen'
 
 const parts = {
-  /** The example: everything the ground has on it. */
+  /** The example: everything the ground has on it, and the house. */
   async example() {
     for (const dpr of [1, 2]) {
       const { page, errors, context } = await opened({ dpr })
@@ -483,6 +483,73 @@ const parts = {
       await page.mouse.up()
       await pair(page, named('… and let go'))
       await plan(page, 'p => { p.getState().undo(); p.getState().select(null) }')
+      // The rest of the house, each thing picked; and dragged where the drag draws it otherwise.
+      const pickOne = (type, list, test = '() => true') => plan(page, `p => { const s = p.getState(); const x = s.plan.${list}.find(x => (x.level === undefined || x.level === s.activeLevel) && (${test})(x, s.plan)); if (!x) throw new Error('No ${type} to pick.'); s.select({ type: '${type}', id: x.id }) }`)
+      await pair(page, named('a door picked'), () => pickOne('opening', 'openings', "(o, p) => o.kind === 'door' && p.walls.find(w => w.id === o.wall)?.level === p.levels[0].id"))
+      await pair(page, named('a piece of furniture picked'), () => pickOne('furniture', 'furniture'))
+      await pair(page, named('a stair picked'), () => pickOne('stair', 'stairs'))
+      await pair(page, named('a roof picked'), () => pickOne('roof', 'roofs'), { known: ONITS })
+      /** What is picked, dragged by the middle of its first handle, or of itself, and held. */
+      const held = async (sel, dx, dy) => {
+        const at = await page.evaluate(q => {
+          const mids = [...document.querySelectorAll(q)].map(e => e.getBoundingClientRect()).map(r => [r.left + r.width / 2, r.top + r.height / 2])
+          return mids.find(([x, y]) => document.elementFromPoint(x, y)?.closest('.plan-svg'))
+        }, sel)
+        await page.mouse.move(...at)
+        await page.mouse.down()
+        await page.mouse.move(at[0] + dx, at[1] + dy, { steps: 6 })
+      }
+      await pair(page, named('a corner dragged'), async () => {
+        await pickOne('wall', 'walls', "w => w.kind === 'external'")
+        await page.waitForTimeout(400)
+        await held('.plan-svg circle.handle', 40, 30)
+      }, { undo: letGo })
+      await letGo()
+      await pair(page, named('a piece of furniture dragged'), async () => {
+        await pickOne('furniture', 'furniture')
+        await page.waitForTimeout(400)
+        await held('.plan-svg .furniture-fill', 30, 25)
+      }, { undo: letGo })
+      await letGo()
+      await pair(page, named('a sketch line and a garden path under the walls, the line picked'), async () => {
+        await page.evaluate(async () => {
+          const [{ usePlan }, { useSiteStore }, { toSite }] = await Promise.all([import('/src/plan/store.ts'), import('/src/site/store.ts'), import('/src/plan/model.ts')])
+          const o = useSiteStore.getState().origin
+          const at = q => toSite(q, usePlan.getState().plan.placement, o).map((v, i) => v + o[i])
+          usePlan.getState().commit(pl => ({
+            ...pl,
+            sketch: [{ id: 'l1', level: pl.levels[0].id, kind: 'line', pts: [[-3, 2], [14, 3]] }],
+            landscape: [{ id: 'g1', kind: 'path', pts: [at([-3, 4]), at([12, 4])], width: 1, paving: 'concrete' }, { id: 'g2', kind: 'bed', pts: [at([-3, -2]), at([3, -2]), at([3, 1]), at([-3, 1])] }],
+          }))
+          usePlan.getState().select({ type: 'sketch', id: 'l1' })
+        })
+      })
+      await pair(page, named('the path picked'), () => plan(page, "p => p.getState().select({ type: 'land', id: 'g1' })"))
+      await pair(page, named('… and dragged by its end'), () => held('.plan-svg .land-handle', 30, 40), { undo: letGo })
+      await letGo()
+      // (Without the garden: as SVG the ground's tint comes up over a path while a wall is dragged; on the canvases it stays under it.)
+      await plan(page, 'p => { p.getState().undo(); p.getState().select(null) }')
+      // The same with the paper moved along by a pan.
+      await afresh()
+      await pair(page, named('panned, a wall dragged'), async () => {
+        await panned(1, 60)
+        await page.waitForTimeout(400)
+        await pickOne('wall', 'walls', "w => w.kind === 'external'")
+        await page.waitForTimeout(400)
+        await held('.plan-svg .wall.selected', 25, 25)
+      }, {
+        undo: async () => {
+          await letGo()
+          await plan(page, 'p => p.getState().select(null)')
+          await page.waitForTimeout(600)
+          await afresh()
+          await page.waitForTimeout(600)
+        },
+        known: ONITS,
+      })
+      await letGo()
+      await plan(page, 'p => p.getState().select(null)')
+      await afresh()
       await go(page, '#/design/ground?view=plan')
       await pair(page, named('the house being moved'), async () => {
         await plan(page, "p => p.getState().setTool('move')")

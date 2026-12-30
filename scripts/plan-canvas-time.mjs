@@ -28,7 +28,7 @@ await page.waitForTimeout(1500)
 const pieces = await page.evaluate(async () => {
   const { sheetOn } = await import('/src/plancanvas/sheet.ts')
   const stage = document.querySelector('.plan-editor')
-  const [ground, tint] = ['ground', 'tint'].map(n => sheetOn(stage, n))
+  const [ground, tint, house] = ['ground', 'tint', 'house'].map(n => sheetOn(stage, n))
   const frame = () => new Promise(r => requestAnimationFrame(r))
   const mid = v => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]
   const rows = []
@@ -67,6 +67,7 @@ const pieces = await page.evaluate(async () => {
   back = only(ground, l => cls(l) !== 'contours')
   await time('ground, all but contours', () => ground.repaint())
   back()
+  await time('house, whole', () => house.repaint())
   await time('tint, laid again', () => tint.repaint())
   await time('tint, drawn and laid', () => (tint.forget(), tint.repaint()))
   const at = i => [240 * (i % 2 ? 1 : -1) * 0.5, 60 * (i % 2 ? 1 : -1) * 0.5]
