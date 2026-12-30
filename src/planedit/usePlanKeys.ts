@@ -26,7 +26,7 @@ export function usePlanKeys(env: PlanEnv, { placeWallPoint, placeRetainingPoint,
   const { areaPts, chain, setAreaPts, setTyped, stairStart, typed, updateDraft } = env.draft
   const { panBounds } = env.scene
   const { W, rho, setView, settle, v } = env.screen
-  const { ghost, typedEnd } = env.aim
+  const { ghostAt, typedEnd } = env.aim
   const { finishChain } = env.run
   const { brush, flow, ld, mn, rectRoom, sections, site, sk } = env.tools
   const { notify } = usePlan.getState()
@@ -158,7 +158,7 @@ export function usePlanKeys(env: PlanEnv, { placeWallPoint, placeRetainingPoint,
       // Mid-number, a stray letter is a slip of the finger, never a change of tool or a fit.
       if (typed && e.key.length === 1) return
       if (e.key === 'Enter' && typed) {
-        const end = typedEnd(drawnFrom, cursor?.p ?? drawnFrom)
+        const end = typedEnd(drawnFrom, cursor.now?.p ?? drawnFrom)
         // Off the plan (or still on the last corner) the pointer gives no direction: the number is kept, and what it waits for is said.
         if (!end) return typedEnd(drawnFrom, [drawnFrom[0] + 1, drawnFrom[1]]) ? st.notify(pointFirst(chain.length ? 'wall' : 'side')) : undefined
         st.notify(null)
@@ -197,7 +197,7 @@ export function usePlanKeys(env: PlanEnv, { placeWallPoint, placeRetainingPoint,
       const turn = e.shiftKey ? 90 : -90
       const sel = st.selection
       const f = sel?.type === 'furniture' ? st.plan?.furniture.find(x => x.id === sel.id) : undefined
-      if (ghost) st.setFurnitureDefaults({ ...st.furnitureDefaults, rotation: normDeg(st.furnitureDefaults.rotation + turn) })
+      if (ghostAt(cursor.now)) st.setFurnitureDefaults({ ...st.furnitureDefaults, rotation: normDeg(st.furnitureDefaults.rotation + turn) })
       else if (f) st.commit(p => updateFurniture(p, f.id, { rotation: normDeg(f.rotation + turn) }))
       return
     }

@@ -44,7 +44,7 @@ export function PlanEditor(props: PlanEditorProps) {
   const drawStart = spanStart()
   useLayoutEffect(() => spanDone('Plan drawn', drawStart))
   const now = usePlanState(props)
-  const hand = useHand(now.draftKey)
+  const hand = useHand()
   const draft = useDraft(now.draftKey)
   const scene = usePlanScene(now, hand.dragKind)
   const screen = useViewport(now, hand, scene)
@@ -63,8 +63,8 @@ export function PlanEditor(props: PlanEditorProps) {
   const { onPointerUp, onPointerCancel } = planRelease(env, placing, drags, press, noteStack)
   usePlanKeys(env, placing, drags)
   useDrawStep(env)
-  const { askingStreet, frame, inDesign, level, noFloor, plan, streetHover, tool, touch, viewOnly } = now
-  const { drag, setCursor, setHoverOpening, setPointer } = hand
+  const { askingStreet, frame, inDesign, level, noFloor, plan, tool, touch, viewOnly } = now
+  const { cursor, drag, hoverOpening, pointer } = hand
   const { calmPlan, earthWords, gesturing, grounded, levelMenu, levelRL } = scene
   const { k, svgRef } = screen
   const { brush, comments, flow, habits, mn, sections, site, strip, tm } = tools
@@ -74,7 +74,7 @@ export function PlanEditor(props: PlanEditorProps) {
   useLabelDeclutter(svgRef, !!touch?.phone && k < PHONE_LABELS_K, gesturing)
 
   return (
-    <div className={`plan-editor${viewOnly ? ' view-only' : ''}${askingStreet && streetHover !== null ? ' street-hover' : ''}`}>
+    <div className={`plan-editor${viewOnly ? ' view-only' : ''}`}>
       <PlanWords plan={gesturing ? calmPlan : plan} level={level} changes={!viewOnly} earth={earthWords} />
       <svg
         ref={svgRef}
@@ -93,9 +93,9 @@ export function PlanEditor(props: PlanEditorProps) {
         onPointerCancel={touch ? onPointerCancel : undefined}
         onPointerLeave={() => {
           flow.leave()
-          if (!drag.current) setCursor(null)
-          setHoverOpening(null)
-          setPointer(null)
+          if (!drag.current) cursor.set(null)
+          hoverOpening.set(null)
+          pointer.set(null)
         }}
         onDoubleClick={onDoubleClick}
         onContextMenu={e => e.preventDefault()}

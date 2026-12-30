@@ -10,19 +10,24 @@ import type { SnapResult } from '../plan/snap'
 import type { Selection } from '../plan/store'
 import type { Drag, View } from './types'
 import type { SelectPress } from '../pointer/fingerPress'
+import { useLiveValue } from '../pointer/liveValue'
 
 export type Hand = ReturnType<typeof useHand>
 
-export function useHand(draftKey: string) {
-  const [cursor, setCursor] = useState<SnapResult | null>(null)
-  const [pointer, setPointer] = useState<Vec2 | null>(null)
+export function useHand() {
+  // What follows the pointer isn't state: a move over the plan draws only the pieces that show it
+  // (src/pointer/liveValue.ts), never the plan.
+  /** Where the pointer is with what it has snapped to, for the tool that is out, and where it is on the ground. */
+  const cursor = useLiveValue<SnapResult | null>(null)
+  const pointer = useLiveValue<Vec2 | null>(null)
+  /** The wall a door or window would go in, and how far along: with the tool and level it was found for (`draftKey`). */
+  const hoverOpening = useLiveValue<{ key: string; wall: Wall; offset: number } | null>(null)
+  /** The box being drawn round things to pick them. */
+  const box = useLiveValue<{ a: Pt; b: Pt } | null>(null)
   /** A phone in View: the spot of ground last tapped, whose level shows on a pin (fingers can't hover, PH-29). */
   const [groundPin, setGroundPin] = useState<Vec2 | null>(null)
 
-  const [hover, setHoverOpening] = useState<{ key: string; wall: Wall; offset: number } | null>(null)
-  const hoverOpening = hover && hover.key === draftKey ? hover : null
   const [dragKind, setDragKind] = useState<Drag['type'] | null>(null)
-  const [box, setBox] = useState<{ a: Pt; b: Pt } | null>(null)
   const drag = useRef<Drag | null>(null)
   const downAt = useRef<{ x: number; y: number } | null>(null)
   const shift = useRef(false)
@@ -52,17 +57,13 @@ export function useHand(draftKey: string) {
   const lastFloorPress = useRef(0)
   return {
     cursor,
-    setCursor,
     pointer,
-    setPointer,
     groundPin,
     setGroundPin,
     hoverOpening,
-    setHoverOpening,
     dragKind,
     setDragKind,
     box,
-    setBox,
     drag,
     downAt,
     shift,

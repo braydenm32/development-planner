@@ -1,9 +1,11 @@
 // The marks over the plan: handles on what is picked, setbacks, retaining walls' heights, and what each
 // tool, check and overlay puts on top.
 
+import { useLayoutEffect, useRef } from 'react'
 import { ChecksPlanLayer } from '../checks/ChecksPlanLayer'
 import { DrawingFlags } from '../components/DrawingFlags'
 import { DrivewayArrows } from '../components/DrivewayArrows'
+import { sortLabels } from '../components/declutter'
 import { RetainingMarks } from '../components/RetainingMarks'
 import { SetbackLines } from '../components/SetbackLines'
 import { SweptPathLayer } from '../components/SweptPathLayer'
@@ -15,14 +17,41 @@ import { TURN_STEP } from '../plan/placement'
 import { hasLowSide, hasRoofMarkers, roofSide } from '../plan/roof'
 import type { PlanEnv } from './env'
 import { FREE_KEY } from '../pointer/snapping'
+import { useFollowed } from '../pointer/liveValue'
+
+/** The selected piece's distances to the walls and its turn handle, put away while another piece follows the pointer to be placed. */
+function PickedPiece({ env }: { env: PlanEnv }) {
+  const { tool, viewOnly } = env.now
+  const { selFurniture } = env.scene
+  const { S, path, svgRef } = env.screen
+  const { turnHandle } = env.handles
+  const placing = useFollowed(env.hand.cursor, at => env.aim.ghostAt(at) !== null)
+  // The distances are labels, and coming or going they make room for others or take it.
+  const was = useRef(placing)
+  useLayoutEffect(() => {
+    if (was.current === placing) return
+    was.current = placing
+    sortLabels(svgRef.current)
+  })
+  if (placing || !selFurniture) return null
+  return (
+    <>
+      {env.symbols.gapMarks(selFurniture)}
+      {!viewOnly && (tool === 'select' || tool === 'furniture') && (
+        <g className="turn-handle">
+          <path d={path([furnitureToPlan(selFurniture, [0, -selFurniture.depth / 2]), turnHandle(selFurniture)], false)} />
+          <circle cx={S(turnHandle(selFurniture))[0]} cy={S(turnHandle(selFurniture))[1]} r={6} />
+        </g>
+      )}
+    </>
+  )
+}
 
 export function MarkLayers({ env }: { env: PlanEnv }) {
   const { earth, group, level, movingEnd, newRetaining, onRetainingTab, plan, selection, survey, terrain, tool, viewOnly, wallChanged } = env.now
-  const { roofs, selFurniture, selWall, setbacks, walls } = env.scene
-  const { S, k, path, size } = env.screen
-  const { houseTurnHandle, roofMarkers, turnHandle } = env.handles
-  const { gapMarks } = env.symbols
-  const { ghost } = env.aim
+  const { roofs, selWall, setbacks, walls } = env.scene
+  const { S, k, size } = env.screen
+  const { houseTurnHandle, roofMarkers } = env.handles
   const { brush, flow, ld, mn, sections, site, sk, strip, tm } = env.tools
 
   // The roof a dormer is being placed on, by a click on one of its sides.
@@ -66,13 +95,7 @@ export function MarkLayers({ env }: { env: PlanEnv }) {
       {/* Setbacks: the house's distance to each side of the block */}
       {setbacks.length > 0 && <SetbackLines dims={setbacks} toScreen={p => S(fromSite(p, plan.placement, survey.origin))} />}
       {/* Distances from furniture to the walls, and the handle that turns it */}
-      {!ghost && gapMarks(selFurniture)}
-      {selFurniture && !ghost && !viewOnly && (tool === 'select' || tool === 'furniture') && (
-        <g className="turn-handle">
-          <path d={path([furnitureToPlan(selFurniture, [0, -selFurniture.depth / 2]), turnHandle(selFurniture)], false)} />
-          <circle cx={S(turnHandle(selFurniture))[0]} cy={S(turnHandle(selFurniture))[1]} r={6} />
-        </g>
-      )}
+      <PickedPiece env={env} />
       {(() => {
         const h = houseTurnHandle()
         if (!h) return null

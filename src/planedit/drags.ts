@@ -16,7 +16,7 @@ export type Drags = ReturnType<typeof planDrags>
 
 export function planDrags(env: PlanEnv, { placeWallPoint, placeRetainingPoint, clickAt }: Placing) {
   const { tool } = env.now
-  const { downAt, drag, escaped, fingerHold, setBox, setCursor, setDragKind, shift } = env.hand
+  const { box, cursor, downAt, drag, escaped, fingerHold, setDragKind, shift } = env.hand
   const { chain, stairStart, typed, updateDraft } = env.draft
   const { S, landGlide, setView } = env.screen
   const { snapHere, typedEnd } = env.aim
@@ -42,7 +42,7 @@ export function planDrags(env: PlanEnv, { placeWallPoint, placeRetainingPoint, c
     else if (d && d.type !== 'pan') {
       const start = usePlan.getState().gestureStart
       if (start) usePlan.setState({ plan: start, gestureStart: null })
-      setCursor(null)
+      cursor.set(null)
     }
   }
 
@@ -54,7 +54,7 @@ export function planDrags(env: PlanEnv, { placeWallPoint, placeRetainingPoint, c
     const d = drag.current
     if (!d || !ESC_CANCELS.has(d.type)) return false
     if (d.type === 'move' || d.type === 'houseTurn') setView(d.start)
-    if (d.type === 'box') setBox(null)
+    if (d.type === 'box') box.set(null)
     cancelDrag()
     escaped.current = true
     notify('Put back where it was.')

@@ -5,7 +5,7 @@ import { fromSite, toSite, type Placement } from '../plan/model'
 import { usePlan } from '../plan/store'
 import { alignFromPairs, applyAffine, compose, impliedScale, invert, scaleOf, type Affine } from './align'
 import { featureId, featureName, geomPoints, mapGeom, serviceInfo, typeInfo, withDefaults, type SiteFeature } from './model'
-import { addFeatures, removeFeature, updateOverlay, useSiteFeatures, useSiteStore, type Overlay, type SiteTool } from './store'
+import { addFeatures, liningUp, removeFeature, shownAt, updateOverlay, useSiteFeatures, useSiteStore, type Overlay, type SiteTool } from './store'
 import { useSiteWarnings } from './sync'
 import { LockedFor } from '../phone/lockedFor'
 import { forTouch } from '../phone/words'
@@ -16,6 +16,8 @@ import { snapToEdges, touchesBlock, tracedCanopy } from './traceSnap'
 import { useAerialLayer } from '../map/aerial'
 import { FREE_KEY } from '../pointer/snapping'
 import { mm } from '../shell/format'
+import { Following } from '../pointer/Following'
+import { useLiveValue } from '../pointer/liveValue'
 
 /**
  * Site features on the plan: the drawings laid under it, the features drawn as quiet
@@ -95,7 +97,8 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   const typed = draft.key === toolKey ? draft.typed : ''
   const setPts = (p: Vec2[]) => setDraft({ key: toolKey, pts: p, typed: '' })
   const setTyped = (fn: (t: string) => string) => setDraft(d => ({ key: toolKey, pts: d.key === toolKey ? d.pts : [], typed: fn(d.key === toolKey ? d.typed : '') }))
-  const [pointer, setPointer] = useState<{ p: Vec2; snapped: boolean } | null>(null)
+  /** The snapped pointer: what it draws goes on the plan's top sheet, and the plan isn't drawn again (src/pointer/liveValue.ts). */
+  const pointer = useLiveValue<{ p: Vec2; snapped: boolean } | null>(null)
 
   // Leave Site features' selection when something of the house is selected.
   const planSelection = usePlan(s => s.selection)
@@ -218,6 +221,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     const to = localToWorld(snapLocal(pLocal, free, surveyPoints).p)
     const next = pairs.map((p, i) => (i === pairs.length - 1 ? { ...p, to } : p))
     const transform = alignFromPairs(next, tool.start, tool.keepScale ? alignOverlay.scale : null)
+    liningUp.set(null)
     updateOverlay(alignOverlay.id, { transform }, false)
     if (next.length < 2) {
       st().setTool({ ...tool, pairs: next })
@@ -336,11 +340,11 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     if (tool?.kind === 'align' && alignOverlay) {
       const waitingForSurvey = tool.pairs.length > 0 && !tool.pairs[tool.pairs.length - 1].to
       const s = waitingForSurvey ? snapLocal(local, free, surveyPoints) : snapDrawing(local, free, alignOverlay)
-      setPointer(s)
-      if (waitingForSurvey) updateOverlay(alignOverlay.id, { transform: alignPreview(alignOverlay, tool, s.p) }, false)
+      pointer.set(s)
+      if (waitingForSurvey) liningUp.set({ id: alignOverlay.id, from: alignOverlay.transform, to: alignPreview(alignOverlay, tool, s.p) })
       return
     }
-    setPointer(snapAny(local, free))
+    pointer.set(snapAny(local, free))
   }
   const click = (house: Vec2, free: boolean) => {
     const local = houseToLocal(house)
@@ -348,6 +352,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     else traceClick(local, free)
   }
   const cancel = () => {
+    liningUp.set(null)
     if (tool?.kind === 'align' && alignOverlay) updateOverlay(alignOverlay.id, { transform: tool.start }, false)
     setPts([])
     st().setTool(null)
@@ -396,8 +401,8 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
       return true
     }
     if (e.key === 'Enter') {
-      if (traceTool && typed && pts.length && pointer && traceTool.type !== 'tree') {
-        const end = typedEnd(pts[pts.length - 1], pointer.p)
+      if (traceTool && typed && pts.length && pointer.now && traceTool.type !== 'tree') {
+        const end = typedEnd(pts[pts.length - 1], pointer.now.p)
         if (end) setPts([...pts, end])
       } else finishTrace()
       return true
@@ -416,20 +421,30 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   const overlayImages = data.overlays.map(o => {
     const url = images[o.id]
     if (!url || !o.visible) return null
-    const m = compose(compose(screenAffine(toScreen, origin), o.transform), pictureToDrawing(o))
-    return (
-      <image
-        key={o.id}
-        className="site-overlay"
-        href={url}
-        x={0}
-        y={0}
-        width={o.width * o.pxPerUnit}
-        height={o.height * o.pxPerUnit}
-        preserveAspectRatio="none"
-        transform={`matrix(${m.map(n => n.toFixed(5)).join(' ')})`}
-        opacity={o.opacity}
-      />
+    const picture = (transform: Affine) => {
+      const m = compose(compose(screenAffine(toScreen, origin), transform), pictureToDrawing(o))
+      return (
+        <image
+          key={o.id}
+          className="site-overlay"
+          href={url}
+          x={0}
+          y={0}
+          width={o.width * o.pxPerUnit}
+          height={o.height * o.pxPerUnit}
+          preserveAspectRatio="none"
+          transform={`matrix(${m.map(n => n.toFixed(5)).join(' ')})`}
+          opacity={o.opacity}
+        />
+      )
+    }
+    // The one being lined up moves with the pointer, and it alone is drawn again.
+    return o.id === alignOverlay?.id ? (
+      <Following key={o.id} value={liningUp}>
+        {at => picture(shownAt(o, at))}
+      </Following>
+    ) : (
+      picture(o.transform)
     )
   })
 
@@ -502,7 +517,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
 
   // Found features being pointed out, in the drawing's units.
   const hl = highlight && data.overlays.find(o => o.id === highlight.overlay)
-  const hlLocal = (p: Vec2) => worldToLocal(applyAffine(hl!.transform, p))
+  const hlLocal = (p: Vec2) => worldToLocal(applyAffine(shownAt(hl!), p))
 
   const backdrop = (
     <g className="site-backdrop">
@@ -523,9 +538,9 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   )
 
   // What is being traced, live.
-  const preview = (() => {
-    if (!traceTool || !pointer) return null
-    const p = pts.length && typed && traceTool.type !== 'tree' ? (typedEnd(pts[pts.length - 1], pointer.p) ?? pointer.p) : pointer.p
+  const preview = (at: Vec2) => {
+    if (!traceTool) return null
+    const p = pts.length && typed && traceTool.type !== 'tree' ? (typedEnd(pts[pts.length - 1], at) ?? at) : at
     if (traceTool.type === 'tree') {
       if (!pts.length) return <circle className="site-draft-dot" cx={toScreen(p)[0]} cy={toScreen(p)[1]} r={4} />
       const r = typed ? parseFloat(typed) / 2000 : Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1])
@@ -557,11 +572,11 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
         <Tag at={toScreen(p)} lines={lines} />
       </g>
     )
-  })()
+  }
 
-  const alignMarks = (() => {
-    if (tool?.kind !== 'align' || !alignOverlay) return null
-    const t = alignOverlay.transform
+  /** The points put down so far, those on the drawing where it shows now. */
+  const alignMarks = (t: Affine) => {
+    if (tool?.kind !== 'align') return null
     return (
       <g>
         {tool.pairs.map((pr, i) => {
@@ -579,12 +594,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
         })}
       </g>
     )
-  })()
-  // The cross that follows the pointer while a drawing is lined up (on the plan's top sheet, with the rest of what follows it).
-  const alignCursor =
-    tool?.kind === 'align' && alignOverlay && pointer ? (
-      <path className={`site-align-cursor${pointer.snapped ? ' snapped' : ''}`} d={(([x, y]) => `M${x - 9} ${y}H${x + 9}M${x} ${y - 9}V${y + 9}`)(toScreen(pointer.p))} />
-    ) : null
+  }
 
   const over = (
     <g className="site-over">
@@ -594,7 +604,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
         highlight!.features.map(f => (
           <FeatureSymbol key={`hl-${f.id}`} f={{ ...f, geom: f.geom.kind === 'point' ? { kind: 'point', at: hlLocal(f.geom.at) } : { kind: f.geom.kind, pts: f.geom.pts.map(hlLocal) } }} toScreen={toScreen} k={k} selected={false} warned={false} preview />
         ))}
-      {alignMarks}
+      {alignOverlay && <Following value={liningUp}>{at => alignMarks(shownAt(alignOverlay, at))}</Following>}
     </g>
   )
   // The rings that point out what was found pulse for as long as they show: on the top sheet too,
@@ -605,20 +615,28 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
         return <circle key={`m${i}`} className="site-mark" cx={x} cy={y} r={11} />
       })
     : null
-  // What follows the pointer (the feature being traced, the lining-up cross, the snap square) goes
+  // What follows the pointer (the feature being traced, the cross while a drawing is lined up, the snap square) goes
   // on the plan's top sheet, not in the plan: a pointer move then redraws that sheet alone.
-  const snapSquare = pointer?.snapped && traceTool ? <rect className="snap" x={toScreen(pointer.p)[0] - 5} y={toScreen(pointer.p)[1] - 5} width={10} height={10} /> : null
   const dragged = cornerDragging ? <DraggedCorner toScreen={toScreen} k={k} /> : null
-  const live =
-    preview || alignCursor || snapSquare || dragged || foundMarks?.length ? (
-      <g className="site-over">
-        {foundMarks}
-        {preview}
-        {alignCursor}
-        {snapSquare}
-        {dragged}
-      </g>
-    ) : null
+  const live = (
+    <Following value={pointer}>
+      {at => {
+        const drawing = at && preview(at.p)
+        const [x, y] = at ? toScreen(at.p) : [0, 0]
+        const alignCursor = at && alignOverlay && <path className={`site-align-cursor${at.snapped ? ' snapped' : ''}`} d={`M${x - 9} ${y}H${x + 9}M${x} ${y - 9}V${y + 9}`} />
+        const snapSquare = at?.snapped && traceTool && <rect className="snap" x={x - 5} y={y - 5} width={10} height={10} />
+        return drawing || alignCursor || snapSquare || dragged || foundMarks?.length ? (
+          <g className="site-over">
+            {foundMarks}
+            {drawing}
+            {alignCursor}
+            {snapSquare}
+            {dragged}
+          </g>
+        ) : null
+      }}
+    </Following>
+  )
 
   const hint = (() => {
     if (tool?.kind === 'align') {

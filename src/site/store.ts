@@ -9,6 +9,7 @@ import { featuresFromDxf } from './fromDxf'
 import { FEATURE_TYPES, geomPoints, mapGeom, normalizeFeature, toLocal, type EdgeKind, type FeatureType, type GeometryKind, type PavingKind, type ServiceKind, type SiteFeature } from './model'
 import type { VectorPage } from './pdfVector'
 import { normalizePhotoViews, type PhotoView } from '../photoview/model'
+import { liveValue } from '../pointer/liveValue'
 
 /** A drawing (a PDF page or a picture) laid over the plan. Its picture is kept in IndexedDB, not here. */
 export interface Overlay {
@@ -139,6 +140,23 @@ interface SiteStore {
 
 const HISTORY = 100
 
+/**
+ * While a drawing is lined up it follows the pointer: which one, where it is in the site data
+ * (`from`) and where it shows (`to`). Kept out of the data until a click puts it down, so a move
+ * of the pointer draws the drawing's picture again and nothing else (src/site/SitePlanLayer.tsx).
+ */
+export const liningUp = liveValue<{ id: string; from: Affine; to: Affine } | null>(null)
+
+/** Where a drawing shows now: as the site data has it, or where the pointer has it while it is lined up. */
+export const shownAt = (o: Overlay, at = liningUp.now): Affine => (at && at.id === o.id && at.from === o.transform ? at.to : o.transform)
+
+/** Put the drawing being lined up down where it shows. */
+function settleLiningUp() {
+  const at = liningUp.now
+  liningUp.set(null)
+  if (at) useSiteStore.setState(s => ({ data: { ...s.data, overlays: s.data.overlays.map(o => (o.id === at.id && o.transform === at.from ? { ...o, transform: at.to } : o)) } }))
+}
+
 export const useSiteStore = create<SiteStore>((setState, getState) => ({
   data: emptySiteData(),
   loaded: false,
@@ -173,14 +191,24 @@ export const useSiteStore = create<SiteStore>((setState, getState) => ({
   undo: () => {
     const { data, past, future } = getState()
     if (!past.length) return
+    liningUp.set(null)
     setState({ data: past[past.length - 1], past: past.slice(0, -1), future: [data, ...future], selected: null })
   },
   redo: () => {
     const { data, past, future } = getState()
     if (!future.length) return
+    liningUp.set(null)
     setState({ data: future[0], past: [...past, data], future: future.slice(1), selected: null })
   },
-  setTool: tool => setState({ tool, notice: null, noticeOk: false }),
+  setTool: tool => {
+    // A drawing left part way through lining up stays where it had followed the pointer to.
+    const at = liningUp.now
+    if (at) {
+      settleLiningUp()
+      if (tool?.kind === 'align' && tool.start === at.from) tool = { ...tool, start: at.to }
+    }
+    setState({ tool, notice: null, noticeOk: false })
+  },
   select: selected => setState({ selected }),
   notify: (notice, ok = false) => setState({ notice, noticeOk: ok }),
 }))

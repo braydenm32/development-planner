@@ -14,6 +14,8 @@ import { colourOf, SKETCH_PAINT } from './colours'
 import { useSketch, type SketchMode } from './store'
 import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
 import { mm } from '../shell/format'
+import { Following } from '../pointer/Following'
+import type { LiveValue } from '../pointer/liveValue'
 
 /** How a point is snapped: PlanEditor's snapping, with the walls and the sketch it knows; `guides` in place of the sketch's own. */
 export type SnapAt = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean; guides?: SnapGuides }) => SnapResult
@@ -29,7 +31,7 @@ export interface SketchArgs {
   k: number
   snapAt: SnapAt
   /** The snapped pointer PlanEditor keeps, for the line being drawn to it. */
-  cursor: SnapResult | null
+  cursor: LiveValue<SnapResult | null>
   /** A phone in View: nothing can be drawn or moved. */
   viewOnly: boolean
   /** PlanEditor's dark label by the pointer, and a length written along a line. */
@@ -183,7 +185,7 @@ export function useSketchLayer(a: SketchArgs) {
     if (draft.typed && e.key.length === 1 && !e.ctrlKey && !e.metaKey) return true
     if (e.key === 'Enter') {
       if (from && draft.typed) {
-        const p = typedPoint(from, cursor?.p ?? from, draft.typed)
+        const p = typedPoint(from, cursor.now?.p ?? from, draft.typed)
         if (p) place(p)
         return true
       }
@@ -313,9 +315,9 @@ export function useSketchLayer(a: SketchArgs) {
   }
 
   // What's being drawn with the tool, to the pointer.
-  const preview = (() => {
-    if (!active || !cursor) return null
-    const c = cursor.p
+  const preview = (at: SnapResult | null) => {
+    if (!active || !at) return null
+    const c = at.p
     if (mode === 'circle') {
       if (!draft.pts.length) return null
       const centre = draft.pts[0]
@@ -364,7 +366,7 @@ export function useSketchLayer(a: SketchArgs) {
         {tag(to, [draft.typed ? typedLabel(draft.typed) : `${mm(len)} mm  ${angle.toFixed(0)}°`])}
       </g>
     )
-  })()
+  }
 
   const centreMark = (it: SketchItem) => {
     const c = sketchCentre(it)
@@ -382,7 +384,14 @@ export function useSketchLayer(a: SketchArgs) {
   )
   // The line being drawn follows the pointer: it goes on the plan's top sheet, not in the plan
   // (a pointer move then redraws that sheet alone).
-  const live: ReactNode = preview ? <g className="sketch-over">{preview}</g> : null
+  const live: ReactNode = (
+    <Following value={cursor}>
+      {at => {
+        const drawing = preview(at)
+        return drawing && <g className="sketch-over">{drawing}</g>
+      }}
+    </Following>
+  )
 
   const hint = active ? HINTS[mode] : null
 

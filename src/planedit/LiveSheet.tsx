@@ -21,18 +21,30 @@ import type { PlanEnv } from './env'
 import { openingGapDims } from '../pointer/openingGaps'
 import { typedLabel } from '../pointer/typedEntry'
 import { mm } from '../shell/format'
+import { useFollowed } from '../pointer/liveValue'
+import { useStreetAsk } from '../start/streetQuestion'
+import { useWallFocus } from '../plan/wallFocus'
 
 export function LiveSheet({ env }: { env: PlanEnv }) {
   const {
-    askingStreet, byFace, earth, frame, group, level, openingDefaults, plan, retainingThickness, selection, stairDefaults, streetHover, streetPicked, survey, terrain, tool,
-    touch, viewOnly, wallFace, wallHover, wallStyle,
+    askingStreet, byFace, draftKey, earth, frame, group, level, openingDefaults, plan, retainingThickness, selection, stairDefaults, streetPicked, survey, terrain, tool,
+    touch, viewOnly, wallFace, wallStyle,
   } = env.now
-  const { box, cursor, dragKind, hoverOpening } = env.hand
+  const { dragKind } = env.hand
+  // What moves with the pointer: this sheet hears of it, and nothing else of the plan is drawn again.
+  const cursor = useFollowed(env.hand.cursor)
+  const box = useFollowed(env.hand.box)
+  const hovered = useFollowed(env.hand.hoverOpening)
+  const hoverOpening = hovered?.key === draftKey ? hovered : null
+  // The side of the block pointed at while the street question is up, and the wall a row of Retaining walls points at.
+  const streetHover = useStreetAsk(s => s.hover)
+  const wallHover = useWallFocus(s => s.hover)
   const { areaPts, chain, stairStart, typed } = env.draft
   const { groundOn, levelRL, selFurniture, selWall, walls } = env.scene
   const { S, k, path, v } = env.screen
   const { furnitureShape, gapMarks, liveDim, openingSymbol, stairSymbol, streetLine, tag } = env.symbols
-  const { faceSide, ghost, stairAngle, typedEnd } = env.aim
+  const { faceSide, ghostAt, stairAngle, typedEnd } = env.aim
+  const ghost = ghostAt(cursor)
   const { brush, flow, habits, ld, mn, rectRoom, sections, site, sk, strip } = env.tools
 
   /** Length and bearing of the side being drawn, the typed length, and the running total. */

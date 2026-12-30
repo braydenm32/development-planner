@@ -15,6 +15,7 @@ import { DRIVEWAY_HINT, EARTH_SELECT_HINT, GUARDED_HINT, HINTS, PLACE_SELECT_HIN
 import type { PlanState } from './usePlanState'
 import { dragDraws, PAN_WHILE_DRAWING } from '../pointer/dragDraw'
 import { goGround } from '../shell/parts'
+import { useFollowed } from '../pointer/liveValue'
 
 /** From a plan that only reads the house to Design › Plan, with what's selected still selected. */
 function toDesign() {
@@ -49,19 +50,26 @@ function ReadHint({ area, tabOpen, surveyed }: { area: NonNullable<PlanState['ar
   )
 }
 
+/** The ground's level under the pointer, read afresh as it moves; the rest of the line stays as it is. */
+function GroundUnder({ env }: { env: PlanEnv }) {
+  const { noFloor, plan, survey, terrain } = env.now
+  const { isLowest, levelRL } = env.scene
+  const snapped = useFollowed(env.hand.cursor)
+  const pointer = useFollowed(env.hand.pointer)
+  const at = snapped?.p ?? pointer
+  const ground = at ? groundAtPlan(at, plan.placement, survey, terrain.grid) : null
+  return ground === null ? null : <GroundReadout ground={ground} floor={noFloor ? null : levelRL} lowest={isLowest} />
+}
+
 export function PlanStatus({ env }: { env: PlanEnv }) {
   const {
-    area, areaDefault, groundTabs, guarded, houseLocked, noFloor, notice, onPlaceTab, plan, readsHouse, roofMode, sketchMode, survey, surveyed, tabOpen, terrain, tool, touch,
+    area, areaDefault, groundTabs, guarded, houseLocked, notice, onPlaceTab, readsHouse, roofMode, sketchMode, surveyed, tabOpen, tool, touch,
     viewOnly, wallMode,
   } = env.now
-  const { cursor, pointer } = env.hand
-  const { isLowest, levelRL } = env.scene
   const { brush, flow, ld, rectRoom, sections, site, sk } = env.tools
-  const probe = cursor?.p ?? pointer
-  const probeGround = probe ? groundAtPlan(probe, plan.placement, survey, terrain.grid) : null
   return (
     <div className="readout plan-status">
-      {probeGround !== null && <GroundReadout ground={probeGround} floor={noFloor ? null : levelRL} lowest={isLowest} />}
+      <GroundUnder env={env} />
       {site.notice || notice ? (
         <span className={`notice${site.notice && site.noticeOk ? ' ok' : ''}`}>{site.notice || notice}</span>
       ) : (

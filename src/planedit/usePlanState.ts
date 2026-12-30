@@ -105,9 +105,8 @@ export function usePlanState(props: PlanEditorProps) {
   }, [looking, tool])
 
   const askingStreet = useStreetAskOpen(plan, survey.boundary)
-  // While it's asked, the side picked (none to start) and the one pointed at show on the block.
+  // While it's asked, the side picked (none to start) shows on the block, and the one pointed at (LiveSheet.tsx).
   const streetPicked = useStreetAsk(s => s.chosen)
-  const streetHover = useStreetAsk(s => s.hover)
   const streetEdge = frontEdgeOf(plan, survey.boundary)
   const newRetaining = useRetaining(s => s.newWall)
   // Retaining walls tags every wall with its height, and its list lights the wall pointed at or zooms to it.
@@ -116,7 +115,6 @@ export function usePlanState(props: PlanEditorProps) {
   const worksTab = useRouter(s => s.route.kind === 'app' && tintIsWorks(s.route.area, s.route.tab))
   const onPlaceTab = useOnGround('place')
   const movingEnd = useMovingEnd(s => s.at)
-  const wallHover = useWallFocus(s => s.hover)
   const wallChanged = useWallFocus(s => s.changed)
   const wallZoom = useWallFocus(s => s.zoom)
   const retainingThickness = useRetaining(s => s.thickness)
@@ -173,13 +171,11 @@ export function usePlanState(props: PlanEditorProps) {
     insets,
     askingStreet,
     streetPicked,
-    streetHover,
     streetEdge,
     newRetaining,
     onRetainingTab,
     worksTab,
     onPlaceTab,
-    wallHover,
     movingEnd,
     wallChanged,
     wallZoom,

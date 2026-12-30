@@ -15,6 +15,8 @@ import { gradeWords, landFacts, LANDING, stepsOutline, type Ground, type LandFac
 import { addLand, isLandTool, landId, landOf, moveLand, type LandPiece, type LandTool } from './model'
 import { useLandDefaults } from './store'
 import { mm } from '../shell/format'
+import { Following } from '../pointer/Following'
+import type { LiveValue } from '../pointer/liveValue'
 
 export type SnapAt = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean }) => SnapResult
 
@@ -27,7 +29,7 @@ export interface LandArgs {
   S: (p: Vec2) => Vec2
   k: number
   snapAt: SnapAt
-  cursor: SnapResult | null
+  cursor: LiveValue<SnapResult | null>
   viewOnly: boolean
   tag: (at: Vec2, lines: string[]) => ReactNode
 }
@@ -163,7 +165,7 @@ export function useLandscapeLayer(a: LandArgs) {
     if (draft.typed && e.key.length === 1 && !e.ctrlKey && !e.metaKey) return true
     if (e.key === 'Enter') {
       if (from && draft.typed) {
-        const p = typedPoint(from, cursor?.p ?? from, draft.typed)
+        const p = typedPoint(from, cursor.now?.p ?? from, draft.typed)
         if (p) place(p)
         return true
       }
@@ -324,10 +326,10 @@ export function useLandscapeLayer(a: LandArgs) {
 
   const under: ReactNode = facts.length ? <g className="land-layer">{facts.filter(f => f.kind === 'bed' || f.kind === 'path').map(mark)}</g> : null
 
-  const preview = (() => {
+  const preview = (at: SnapResult | null) => {
     if (!active) return null
     // A finger has no pointer for the line to follow: the points tapped show on their own (journey-27).
-    if (!cursor)
+    if (!at)
       return draft.pts.length ? (
         <g className="land-draft">
           {draft.pts.length > 1 && <path className="land-draft-line" d={path(draft.pts)} />}
@@ -337,7 +339,7 @@ export function useLandscapeLayer(a: LandArgs) {
         </g>
       ) : null
     const last = draft.pts[draft.pts.length - 1]
-    const c = cursor.p
+    const c = at.p
     if (!last) return <circle className="land-start" cx={S(c)[0]} cy={S(c)[1]} r={3} />
     const to = draft.typed ? typedPoint(last, c, draft.typed) : c
     if (!to) return null
@@ -359,7 +361,7 @@ export function useLandscapeLayer(a: LandArgs) {
         {tag(to, words)}
       </g>
     )
-  })()
+  }
 
   const over: ReactNode = (
     <g className="land-over">
@@ -369,7 +371,14 @@ export function useLandscapeLayer(a: LandArgs) {
     </g>
   )
   // What's being drawn follows the pointer: it goes on the plan's top sheet, not in the plan.
-  const live: ReactNode = preview ? <g className="land-over">{preview}</g> : null
+  const live: ReactNode = (
+    <Following value={cursor}>
+      {at => {
+        const drawing = preview(at)
+        return drawing && <g className="land-over">{drawing}</g>
+      }}
+    </Following>
+  )
 
   return {
     active,

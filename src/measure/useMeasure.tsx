@@ -25,6 +25,8 @@ import { forTouch } from '../phone/words'
 import { wrapWords } from '../components/declutter'
 import { NoteBox, type Editing } from './NoteBox'
 import { mmText } from '../shell/format'
+import { Following } from '../pointer/Following'
+import { useLiveValue } from '../pointer/liveValue'
 
 export interface MeasureArgs {
   plan: Plan
@@ -78,7 +80,8 @@ export function useMeasureNotes(a: MeasureArgs) {
   const keep = useSketch(s => s.keepMeasures)
   /** The measurement just kept, for the card's numbers, until the next click. */
   const [kept, setKept] = useState<{ key: string; pts: Vec2[] } | null>(null)
-  const [cursor, setCursor] = useState<Vec2 | null>(null)
+  /** The snapped pointer: the ruler and its card follow it, and the plan isn't drawn again (src/pointer/liveValue.ts). */
+  const cursor = useLiveValue<Vec2 | null>(null)
   const [editState, setEditState] = useState<Editing | null>(null)
   // The box being typed in, also kept here so a blur that arrives as the box closes can't save it twice.
   const editRef = useRef<Editing | null>(null)
@@ -174,7 +177,7 @@ export function useMeasureNotes(a: MeasureArgs) {
 
   const move = (world: Vec2, free: boolean) => {
     if (tool !== 'measure') return
-    setCursor(snapped(world, free))
+    cursor.set(snapped(world, free))
   }
 
   /** A click on the plan: true when this took it. */
@@ -230,20 +233,17 @@ export function useMeasureNotes(a: MeasureArgs) {
 
   // The chain so far, and on to the pointer while it's still being made (or the one just kept).
   const shownPts = kept && kept.key === key && !placed.length ? kept.pts : placed
-  // Straight after a click the pointer is still on the point just put down: the card keeps the piece
-  // just finished until the pointer moves, where it used to read 0 for the piece not yet begun.
-  const lastPlaced = placed.at(-1)
-  const still = !!cursor && !!lastPlaced && Math.hypot(cursor[0] - lastPlaced[0], cursor[1] - lastPlaced[1]) < 0.005
-  const live = !done && placed.length > 0 && cursor && !still ? [...placed, cursor] : shownPts
-  const from = live.length >= 2 ? live[live.length - 2] : null
-  const end = live.length >= 2 ? live[live.length - 1] : null
-  const m = from && end ? measure(from, end, plan.placement, survey, terrain.grid) : null
-  const txt = m ? measureText(m) : null
-  const total = live.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - live[i][0], p[1] - live[i][1]), 0)
-  const drawnLine = tool === 'measure' && placed.length > 0 ? live : []
+  /** The points of the measurement with the pointer there. */
+  const lineTo = (at: Vec2 | null): Vec2[] => {
+    // Straight after a click the pointer is still on the point just put down: the card keeps the piece
+    // just finished until the pointer moves, where it used to read 0 for the piece not yet begun.
+    const last = placed.at(-1)
+    const still = !!at && !!last && Math.hypot(at[0] - last[0], at[1] - last[1]) < 0.005
+    return !done && last && at && !still ? [...placed, at] : shownPts
+  }
 
   // The measurement's line, dots and lengths.
-  const ruler = drawnLine.length > 1 && (
+  const rulerOf = (drawnLine: Vec2[]) => drawnLine.length > 1 && (
     <g className="measure-line">
       <path d={`M${drawnLine.map(p => S(p).join(' ')).join('L')}`} className={done ? 'done' : 'draft'} />
       {placed.map((p, i) => (
@@ -280,66 +280,81 @@ export function useMeasureNotes(a: MeasureArgs) {
         )
       })}
       {/* A finished measurement stays put: it is part of the plan's drawing (and of a saved picture of it). */}
-      {done && ruler}
+      {done && tool === 'measure' && rulerOf(placed)}
     </g>
   )
 
   // What follows the pointer (the measurement being made, the dot before its first point) is drawn
   // on the plan's top sheet, not in the plan: a pointer move then redraws that sheet alone.
   const liveOver: ReactNode = (
-    <g className="measure-layer">
-      {!done && ruler}
-      {tool === 'measure' && placed.length === 0 && cursor && <circle className="measure-cursor" cx={S(cursor)[0]} cy={S(cursor)[1]} r={4} />}
-      {/* The first point alone (a finger has no pointer to draw on to): marked, so the second tap knows where it's from (PH-29). */}
-      {drawnLine.length === 1 && (
-        <g className="measure-line">
-          <circle cx={S(drawnLine[0])[0]} cy={S(drawnLine[0])[1]} r={4.5} />
-        </g>
-      )}
-    </g>
+    <Following value={cursor}>
+      {at => {
+        const drawnLine = tool === 'measure' && placed.length > 0 ? lineTo(at) : []
+        return (
+          <g className="measure-layer">
+            {!done && rulerOf(drawnLine)}
+            {tool === 'measure' && placed.length === 0 && at && <circle className="measure-cursor" cx={S(at)[0]} cy={S(at)[1]} r={4} />}
+            {/* The first point alone (a finger has no pointer to draw on to): marked, so the second tap knows where it's from (PH-29). */}
+            {drawnLine.length === 1 && (
+              <g className="measure-line">
+                <circle cx={S(drawnLine[0])[0]} cy={S(drawnLine[0])[1]} r={4.5} />
+              </g>
+            )}
+          </g>
+        )
+      }}
+    </Following>
   )
 
-  const hint = tool === 'measure' && !m ? (placed.length ? 'Click the next point.' : 'Click a start point on the plan, then each point after it.') : null
+  const hint = placed.length ? 'Click the next point.' : 'Click a start point on the plan, then each point after it.'
+
+  /** The card's words: the last piece's numbers and the total, or what to click. */
+  const numbers = (at: Vec2 | null) => {
+    const line = lineTo(at)
+    if (line.length < 2) return <span className="muted">{forTouch(`${hint} Esc finishes.`)}</span>
+    const m = measure(line[line.length - 2], line[line.length - 1], plan.placement, survey, terrain.grid)
+    const txt = measureText(m)
+    const total = line.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - line[i][0], p[1] - line[i][1]), 0)
+    return (
+      <>
+        <span>
+          Flat <b>{txt.flat}</b>
+        </span>
+        <span>
+          Along the ground <b>{txt.sloped}</b>
+        </span>
+        <span>
+          Height <b>{txt.rise}</b>
+        </span>
+        {m.rlA !== null && m.rlB !== null && (
+          <span className="muted">
+            Ground RL {m.rlA.toFixed(2)} → {m.rlB.toFixed(2)}
+          </span>
+        )}
+        {line.length > 2 && (
+          <span>
+            Total <b>{mmText(total)}</b>
+          </span>
+        )}
+        {!keep && placed.length >= 2 && (
+          <button className="secondary small" onClick={keepThis}>
+            Keep
+          </button>
+        )}
+        {placed.length > 0 && (
+          <button className="plain small" onClick={() => setPts({ key: '', pts: [] })}>
+            Clear
+          </button>
+        )}
+      </>
+    )
+  }
 
   const html: ReactNode = (
     <>
       {tool === 'measure' && !viewOnly && (
         <div className="measure-card" role="status" aria-live="polite">
-          {m && txt ? (
-            <>
-              <span>
-                Flat <b>{txt.flat}</b>
-              </span>
-              <span>
-                Along the ground <b>{txt.sloped}</b>
-              </span>
-              <span>
-                Height <b>{txt.rise}</b>
-              </span>
-              {m.rlA !== null && m.rlB !== null && (
-                <span className="muted">
-                  Ground RL {m.rlA.toFixed(2)} → {m.rlB.toFixed(2)}
-                </span>
-              )}
-              {live.length > 2 && (
-                <span>
-                  Total <b>{mmText(total)}</b>
-                </span>
-              )}
-              {!keep && placed.length >= 2 && (
-                <button className="secondary small" onClick={keepThis}>
-                  Keep
-                </button>
-              )}
-              {placed.length > 0 && (
-                <button className="plain small" onClick={() => setPts({ key: '', pts: [] })}>
-                  Clear
-                </button>
-              )}
-            </>
-          ) : (
-            <span className="muted">{forTouch(`${hint} Esc finishes.`)}</span>
-          )}
+          <Following value={cursor}>{numbers}</Following>
           <label className="check measure-keep">
             <input type="checkbox" checked={keep} onChange={e => useSketch.getState().setKeepMeasures(e.target.checked)} />
             Keep measurements

@@ -5,7 +5,8 @@
 // wall's Add and Dismiss) can keep out from under them.
 
 import { canvasOf } from '../plan/glide'
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, type RefObject } from 'react'
+import { useLiveValue, type LiveValue } from '../pointer/liveValue'
 
 export interface Box {
   x0: number
@@ -29,20 +30,24 @@ export function boxesIn(to: { left: number; top: number }, els: { getBoundingCli
 
 const same = (a: Box[], b: Box[]) => a.length === b.length && a.every((x, i) => Math.abs(x.x0 - b[i].x0) < 1 && Math.abs(x.y0 - b[i].y0) < 1 && Math.abs(x.x1 - b[i].x1) < 1 && Math.abs(x.y1 - b[i].y1) < 1)
 
+const NONE: Box[] = []
+
 /**
  * The boxes over the plan `svg`, kept up to date as the window, the sheet or the buttons change.
- * `on` false measures nothing (no suggestions to place).
+ * `on` false measures nothing (no suggestions to place). Not state: a change draws only what asks for
+ * it (src/pointer/liveValue.ts), as the line at the plan's foot changes size with the pointer.
  */
-export function useCovers(svg: RefObject<Element | null>, on: boolean): Box[] {
-  const [boxes, setBoxes] = useState<Box[]>([])
+export function useCovers(svg: RefObject<Element | null>, on: boolean): LiveValue<Box[]> {
+  const boxes = useLiveValue<Box[]>(NONE)
   useEffect(() => {
+    if (!on) boxes.set(NONE)
     if (!on || typeof ResizeObserver === 'undefined') return
     const shell = svg.current?.closest('.shell-main') ?? null
     const measure = () => {
       const el = svg.current
       if (!el || !shell) return
       const next = boxesIn(canvasOf(el).getBoundingClientRect(), [...shell.querySelectorAll(COVERS)])
-      setBoxes(prev => (same(prev, next) ? prev : next))
+      if (!same(boxes.now, next)) boxes.set(next)
     }
     measure()
     const ro = new ResizeObserver(measure)
@@ -57,6 +62,6 @@ export function useCovers(svg: RefObject<Element | null>, on: boolean): Box[] {
       mo.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [svg, on])
-  return on ? boxes : []
+  }, [svg, on, boxes])
+  return boxes
 }

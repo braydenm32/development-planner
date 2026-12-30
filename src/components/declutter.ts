@@ -16,7 +16,7 @@
 //
 // It works on what was drawn, by class, so the plan's own drawing code stays as it is.
 
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 
 /** The labels, highest priority first, by the selector that finds them. */
 export const LABEL_PRIORITY = [
@@ -145,6 +145,14 @@ function written(n: Element, root: Element): string {
  */
 export function useLabelDeclutter(svg: RefObject<SVGSVGElement | null>, far: boolean, busy = false) {
   const last = useRef('')
+  // A font that comes in after the plan was drawn changes the labels' sizes; nothing else would sort them out again.
+  useEffect(() => {
+    const fonts = typeof document !== 'undefined' ? document.fonts : undefined
+    if (!fonts?.addEventListener) return
+    const again = () => sortLabels(svg.current)
+    fonts.addEventListener('loadingdone', again)
+    return () => fonts.removeEventListener('loadingdone', again)
+  }, [svg])
   useLayoutEffect(() => {
     const el = svg.current
     if (!el) return
@@ -176,10 +184,19 @@ export function useLabelDeclutter(svg: RefObject<SVGSVGElement | null>, far: boo
       const hide = crowded(labels)
       nodes.forEach((n, i) => n.classList.toggle('crowded', hide.has(i)))
     }
+    passes.set(el, pass)
     if (!busy) return pass()
     const t = setTimeout(pass, BUSY_REST_MS)
     return () => clearTimeout(t)
   })
+}
+
+/** Each plan's pass over its labels, as it was last drawn. */
+const passes = new WeakMap<SVGSVGElement, () => void>()
+
+/** Sort the labels out again after a piece of the plan has drawn itself, without the rest (src/planedit/MarkLayers.tsx). */
+export function sortLabels(svg: SVGSVGElement | null) {
+  if (svg) passes.get(svg)?.()
 }
 
 /** How long the plan stays as drawn, mid-drag, before its labels are sorted out again. */

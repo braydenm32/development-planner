@@ -19,10 +19,7 @@ export type Press = ReturnType<typeof planPress>
 
 export function planPress(env: PlanEnv, { clickAt }: Placing, { cancelDrag }: Drags, { selectPress, grabHouseTurn, grabTurnHandle, grabFurniture }: Grabbing) {
   const { askingStreet, fitToken, frame, plan, sketchMode, tool, touch, viewOnly, wallMode } = env.now
-  const {
-    afterPinch, downAt, drag, escaped, fingerHold, fingers, floorNext, lastDown, lastTap, pinch, pressNow, pressedAt, selectPressNow, setCursor, setDragKind, shift,
-    streetPress,
-  } = env.hand
+  const { afterPinch, cursor, downAt, drag, escaped, fingerHold, fingers, floorNext, lastDown, lastTap, pinch, pressedAt, pressNow, selectPressNow, setDragKind, shift, streetPress } = env.hand
   const { W, canvasRect, glide, landGlide, local, setView, stopZoom, svgRef, v, view, viewNow, zoomInAt } = env.screen
   const { brush, flow, habits, ld, rectRoom, sections, site, sk } = env.tools
   const { grabsSelection, streetEdgeAt } = env.tools.picking
@@ -187,7 +184,7 @@ export function planPress(env: PlanEnv, { clickAt }: Placing, { cancelDrag }: Dr
     if (d?.type === 'land') ld.release()
     if (d && d.type !== 'pan') {
       endGesture()
-      setCursor(null)
+      cursor.set(null)
       return
     }
     clickAt(f.world, free, false)

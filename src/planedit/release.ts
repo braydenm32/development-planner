@@ -27,7 +27,7 @@ export function planRelease(
   noteStack: (stack: Wall[], id: string) => void,
 ) {
   const { askingStreet, frame, isSel, level, plan, roofMode, selection, tool, touch, viewOnly } = env.now
-  const { afterPinch, downAt, drag, escaped, fingerHold, fingers, houseKept, pinch, setBox, setCursor, setDragKind, setGroundPin, streetPress } = env.hand
+  const { afterPinch, box, cursor, downAt, drag, escaped, fingerHold, fingers, houseKept, pinch, setDragKind, setGroundPin, streetPress } = env.hand
   const { areaPts, chain, stairStart } = env.draft
   const { faces, roofs, sketchShown } = env.scene
   const { S, W, canvasRect, landGlide, local, settle, v } = env.screen
@@ -43,7 +43,7 @@ export function planRelease(
       escaped.current = false
       drag.current = null
       downAt.current = null
-      setCursor(null)
+      cursor.set(null)
       habits.space.release()
       return
     }
@@ -119,7 +119,7 @@ export function planRelease(
     const d: Drag | null = shaky ? { type: 'pan', sx: shaky.sx, sy: shaky.sy, start: v } : pressed
     drag.current = null
     setDragKind(null)
-    setBox(null)
+    box.set(null)
     const edge = streetPress.current
     streetPress.current = null
     if (edge !== null && d?.type === 'pan') {
@@ -188,7 +188,7 @@ export function planRelease(
     }
     if (d?.type === 'sketch') sk.release()
     if (d?.type === 'land') ld.release()
-    if (d?.type === 'joint' || d?.type === 'areaVertex' || d?.type === 'roofVertex' || d?.type === 'furniture' || d?.type === 'furnitureTurn' || d?.type === 'sketch' || d?.type === 'land') setCursor(null)
+    if (d?.type === 'joint' || d?.type === 'areaVertex' || d?.type === 'roofVertex' || d?.type === 'furniture' || d?.type === 'furnitureTurn' || d?.type === 'sketch' || d?.type === 'land') cursor.set(null)
     const rect = canvasRect()
     const sx = e.clientX - rect.left
     const sy = e.clientY - rect.top

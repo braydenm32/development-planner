@@ -28,7 +28,7 @@ const MOVE_SNAP_PX = 8
 
 export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
   const { askingStreet, draftKey, earth, frame, plan, survey, terrain, tool, touch, viewOnly } = env.now
-  const { afterPinch, downAt, drag, dragKind, fingerHold, fingers, houseKept, pinch, setBox, setCursor, setHoverOpening, setPointer, shift } = env.hand
+  const { afterPinch, box, cursor, downAt, drag, dragKind, fingerHold, fingers, houseKept, hoverOpening, pinch, pointer, shift } = env.hand
   const { areaPts, chain, stairStart } = env.draft
   const { guides, panBounds, walls } = env.scene
   const { W, canvasRect, glide, glideTo, landGlide, local, rc, rho, rs, setView, size, v } = env.screen
@@ -75,7 +75,7 @@ export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
       return
     }
     const world = W(sx, sy)
-    setPointer(world)
+    pointer.set(world)
     // Alt (or the Key's Snapping switch, off) turns snapping off; Shift keeps a line square (src/pointer/snapping.ts).
     const free = snapFree(e)
     shift.current = e.shiftKey
@@ -96,23 +96,23 @@ export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
       return
     }
     if (d?.type === 'sketch') {
-      setCursor(sk.drag(world, free))
+      cursor.set(sk.drag(world, free))
       return
     }
     if (sk.active) {
-      setCursor(sk.move(world, free))
+      cursor.set(sk.move(world, free))
       return
     }
     if (d?.type === 'land') {
-      setCursor(ld.drag(world, free))
+      cursor.set(ld.drag(world, free))
       return
     }
     if (ld.active) {
-      setCursor(ld.move(world, free))
+      cursor.set(ld.move(world, free))
       return
     }
     if (d?.type === 'box') {
-      if (Math.hypot(sx - d.fromPx[0], sy - d.fromPx[1]) > 4) setBox({ a: d.fromPx, b: [sx, sy] })
+      if (Math.hypot(sx - d.fromPx[0], sy - d.fromPx[1]) > 4) box.set({ a: d.fromPx, b: [sx, sy] })
       return
     }
     if (d?.type === 'group') {
@@ -124,7 +124,7 @@ export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
     }
     if (d?.type === 'joint') {
       const s = snap(world, { walls: walls.filter(w => !d.exclude.has(w.id)), anchor: d.anchor, tol, free, guides, ortho: e.shiftKey })
-      setCursor(s)
+      cursor.set(s)
       const start = usePlan.getState().gestureStart!
       preview(() => keepAskedHeights(start, moveJoint(start, d.level, d.from, s.p), survey.origin, earth?.result.grid ?? terrain.grid))
       return
@@ -161,7 +161,7 @@ export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
       const area = plan.areas.find(a => a.id === d.id)
       const others = area ? area.pts.filter((_, i) => i !== d.index) : []
       const s = snap(world, { walls, points: others, tol, free, guides })
-      setCursor(s)
+      cursor.set(s)
       preview(p => ({
         ...p,
         areas: p.areas.map(a => (a.id === d.id ? { ...a, pts: a.pts.map((q, i) => (i === d.index ? s.p : q)) } : a)),
@@ -172,7 +172,7 @@ export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
       const r = plan.roofs.find(x => x.id === d.id)
       const others = r ? r.pts.filter((_, i) => i !== d.index) : []
       const s = snap(world, { walls, points: others, tol, free, guides })
-      setCursor(s)
+      cursor.set(s)
       preview(p => ({
         ...p,
         roofs: p.roofs.map(x => (x.id === d.id ? reshapedByHand(x, x.pts.map((q, i) => (i === d.index ? s.p : q))) : x)),
@@ -187,7 +187,7 @@ export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
     }
     if (d?.type === 'furniture') {
       const fit = fitFurniture(d.item, [world[0] + d.offset[0], world[1] + d.offset[1]], walls, { tol: furnTol, free })
-      setCursor(fit.touch ? { p: fit.touch, kind: 'wall', guides: [] } : null)
+      cursor.set(fit.touch ? { p: fit.touch, kind: 'wall', guides: [] } : null)
       preview(p => updateFurniture(p, d.item.id, { at: fit.at, rotation: fit.rotation }))
       return
     }
@@ -196,7 +196,7 @@ export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
       if (!f || Math.hypot(world[0] - f.at[0], world[1] - f.at[1]) * v.k < 8) return
       // The handle sits in front of the piece, so point its front at the pointer.
       const rotation = snapRotation((Math.atan2(world[0] - f.at[0], -(world[1] - f.at[1])) * 180) / Math.PI, free)
-      setCursor({ p: world, kind: 'free', guides: [] })
+      cursor.set({ p: world, kind: 'free', guides: [] })
       preview(p => updateFurniture(p, d.id, { rotation }))
       return
     }
@@ -235,21 +235,21 @@ export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
     // Hover feedback for drawing tools
     if (tool === 'wall' || tool === 'retaining') {
       const anchor = chain.at(-1) ?? null
-      setCursor(snapHere(world, { anchor, points: chain.slice(0, 1), free }))
+      cursor.set(snapHere(world, { anchor, points: chain.slice(0, 1), free }))
     } else if (tool === 'area' || tool === 'roof') {
-      setCursor(snapHere(world, { anchor: areaPts.at(-1) ?? null, points: areaPts, free }))
+      cursor.set(snapHere(world, { anchor: areaPts.at(-1) ?? null, points: areaPts, free }))
     } else if (tool === 'stair') {
       // once the start is down, 'free' vs 'angle' records whether snapping is off
-      setCursor(stairStart ? { p: world, kind: free ? 'free' : 'angle', guides: [] } : snapHere(world, { free }))
+      cursor.set(stairStart ? { p: world, kind: free ? 'free' : 'angle', guides: [] } : snapHere(world, { free }))
     } else if (isOpeningTool(tool)) {
       const h = nearestWall(world)
-      setHoverOpening(h ? { ...h, key: draftKey } : null)
-      setCursor(null)
+      hoverOpening.set(h ? { ...h, key: draftKey } : null)
+      cursor.set(null)
     } else if (tool === 'furniture') {
       // 'free' records that snapping is off
-      setCursor({ p: world, kind: free ? 'free' : 'grid', guides: [] })
+      cursor.set({ p: world, kind: free ? 'free' : 'grid', guides: [] })
     } else {
-      setCursor({ p: world, kind: 'free', guides: [] })
+      cursor.set({ p: world, kind: 'free', guides: [] })
     }
   }
 

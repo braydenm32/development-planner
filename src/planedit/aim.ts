@@ -5,7 +5,7 @@ import type { Vec2 } from '../lib/geom'
 import { fitFurniture, furnitureContains, newFurniture } from '../plan/furniture'
 import { closestOnSegment } from '../plan/geometry'
 import { houseWalls, wallLength, type Wall } from '../plan/model'
-import { snap, typedLengthEnd, type Guides } from '../plan/snap'
+import { snap, typedLengthEnd, type Guides, type SnapResult } from '../plan/snap'
 import { bodySide, startSide, type Side } from '../plan/wallFace'
 import type { Drafting } from './useDraft'
 import type { Hand } from './useHand'
@@ -26,15 +26,15 @@ export function planAim(now: PlanState, hand: Hand, draft: Drafting, scene: Plan
   // Furniture snaps to a wall when its edge comes within a few pixels, but never from far off.
   const furnTol = Math.min(14 / v.k, 0.25)
 
-  // The piece the Furniture tool would place, following the pointer (not over the selected piece, which drags instead).
-  const ghost = (() => {
-    if (tool !== 'furniture' || !cursor || dragKind) return null
-    if (selFurniture && furnitureContains(selFurniture, cursor.p)) return null
-    const f = newFurniture(furnitureDefaults.kind, level, cursor.p, furnitureDefaults.rotation)
+  /** The piece the Furniture tool would place with the pointer there (not over the selected piece, which drags instead). */
+  const ghostAt = (at: SnapResult | null) => {
+    if (tool !== 'furniture' || !at || dragKind) return null
+    if (selFurniture && furnitureContains(selFurniture, at.p)) return null
+    const f = newFurniture(furnitureDefaults.kind, level, at.p, furnitureDefaults.rotation)
     if (!f) return null
-    const fit = fitFurniture(f, cursor.p, walls, { tol: furnTol, free: cursor.kind === 'free' })
+    const fit = fitFurniture(f, at.p, walls, { tol: furnTol, free: at.kind === 'free' })
     return { item: { ...f, at: fit.at, rotation: fit.rotation }, fit }
-  })()
+  }
 
   /**
    * Where the side being drawn from `a` ends: at the pointer, or where what's typed puts it (src/pointer/typedEntry.ts).
@@ -44,7 +44,7 @@ export function planAim(now: PlanState, hand: Hand, draft: Drafting, scene: Plan
     if (!typed) return Math.hypot(toward[0] - a[0], toward[1] - a[1]) > 1e-6 ? toward : null
     const p = typedPoint(a, toward, typed)
     if (!p || typed.includes('<') || typed.startsWith('@')) return p
-    return typedLengthEnd(a, toward, Math.hypot(p[0] - a[0], p[1] - a[1]), cursor?.kind === 'free')
+    return typedLengthEnd(a, toward, Math.hypot(p[0] - a[0], p[1] - a[1]), cursor.now?.kind === 'free')
   }
 
   /** Which side a wall drawn by a face goes from the face points so far: the run's turn, else the marker. */
@@ -87,5 +87,5 @@ export function planAim(now: PlanState, hand: Hand, draft: Drafting, scene: Plan
    */
   const snapHere = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean; guides?: Guides }) =>
     snap(raw, { walls: snapWalls, faint: faintWalls, guides: tool === 'measure' || tool === 'sketch' || byFace ? faceSnaps : guides, tol, ortho: shift.current, ...o })
-  return { tol, furnTol, ghost, typedEnd, faceSide, stairAngle, nearestWall, snapHere }
+  return { tol, furnTol, ghostAt, typedEnd, faceSide, stairAngle, nearestWall, snapHere }
 }
