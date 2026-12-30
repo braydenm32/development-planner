@@ -339,7 +339,8 @@ export function House3D({ plan, origin, refZ, showLevels, showRoof, showFurnitur
     <group>
       {geoms.slabs && (
         <mesh name="floor structure" geometry={geoms.slabs} castShadow receiveShadow>
-          <meshStandardMaterial color="#bdb6aa" roughness={0.9} />
+          {/* A higher floor's edge lies in the face of the lower level's wall (a split level): the wall shows there. */}
+          <meshStandardMaterial color="#bdb6aa" roughness={0.9} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
         </mesh>
       )}
       {geoms.concrete && (
