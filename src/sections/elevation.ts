@@ -30,6 +30,8 @@ import { farToNear, type Piece } from './nearness'
 
 export type Side = 'north' | 'east' | 'south' | 'west'
 export const SIDES: Side[] = ['north', 'east', 'south', 'west']
+/** "North elevation". */
+export const elevationName = (side: Side) => `${side[0].toUpperCase()}${side.slice(1)} elevation`
 
 /** Something on an elevation, drawn far to near so the nearer hides what is behind it. */
 export type ElevationShape =
@@ -391,7 +393,7 @@ export function elevationDrawing(side: Side, input: DrawingInput): ElevationDraw
     kind: 'elevation',
     id: side,
     side,
-    title: `${side[0].toUpperCase()}${side.slice(1)} elevation`,
+    title: elevationName(side),
     s0: u0 - GROUND_PAST,
     s1: u1 + GROUND_PAST,
     shapes,

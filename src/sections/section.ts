@@ -32,6 +32,7 @@ import { ROOF_EDGE, roofGeometry, type RoofMesh } from '../plan/roof'
 import { mm1, stairLayout } from '../plan/stairs'
 import { compassWord, intersectSpans, postStations, spansInside, stations, subtractSpans, type Box, type DrawingInput, type LevelMark, type Pt } from './common'
 import { roofEavesRL, wallTopRL } from '../plan/roofline'
+import { sectionName } from './lines'
 
 /** A floor where the cut passes through it. */
 export interface CutFloor {
@@ -444,7 +445,7 @@ export function sectionDrawing(line: SectionLine, input: DrawingInput): SectionD
   return {
     kind: 'section',
     id: line.id,
-    title: `Section ${line.label}–${line.label}`,
+    title: sectionName(line),
     length: len,
     natural: nat,
     finished: fin,
