@@ -77,6 +77,13 @@
   gap: 4px;
   font-size: 13px;
 }
+/* The last step's links to what the guide leaves out. */
+.fh-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+}
 
 /* ---- On a phone: a sheet at the foot, above the key numbers. The words scroll inside it, with the
    step's name and Close kept at its top and Skip, Back and Next at its foot. ---- */
