@@ -128,7 +128,7 @@ function openEdges(survey: Pick<Survey, 'boundary'>, earth: Earth): WallSuggesti
 }
 
 // ---------------------------------------------------------------------------
-// Where a wall can't be: across a driveway, inside the house, or along a wall already drawn.
+// Where a wall can't be: across a driveway (or in front of a garage door still waiting for one), inside the house, or along a wall already drawn.
 
 /** Where the suggested and implied walls can't stand, from the earthworks (survey frame). */
 export interface KeepOut {
@@ -136,6 +136,8 @@ export interface KeepOut {
   house: Vec2[][]
   /** The driveways with levels, and each one's level where the grid has it. */
   drives: { ring: Vec2[]; level: (p: Vec2) => number | null }[]
+  /** The ground in front of garage doors with no driveway yet, kept clear as a driveway would be. */
+  fronts?: Vec2[][]
   /** The retaining walls already drawn. */
   drawn: [Vec2, Vec2][]
 }
@@ -180,6 +182,7 @@ export function keepOutOf(earth: Earth): KeepOut {
     // The house's pads: a floor on piers stands over open ground, where a wall can be.
     house: earth.platforms.filter(p => isPadId(p.id)).flatMap(p => p.include),
     drives,
+    fronts: earth.fronts,
     // Walls where needed's own lines are strips too; they aren't drawn walls.
     drawn: earth.strips.filter(s => !s.shell && !edge.has(lineKey(s.a, s.b))).map(s => [s.a, s.b] as [Vec2, Vec2]),
   }
@@ -202,6 +205,7 @@ function blocked(k: KeepOut, p: Vec2, out: Vec2, level: number, dir: number): bo
       if (l !== null && Math.abs(l - level) < DRIVE_MEETS) return true
     }
   }
+  if (k.fronts?.some(r => pointInPolygon(p[0], p[1], r))) return true
   // Inside the house, clear of its outside walls.
   for (const r of k.house) if (pointInPolygon(p[0], p[1], r) && r.every((a, i) => segmentDistance(p, a, r[(i + 1) % r.length]) > IN_HOUSE)) return true
   // Along a wall already drawn.
@@ -221,7 +225,7 @@ function blocked(k: KeepOut, p: Vec2, out: Vec2, level: number, dir: number): bo
  * back as they were.
  */
 export function clipSuggestions(list: WallSuggestion[], k: KeepOut): WallSuggestion[] {
-  if (!k.drives.length && !k.house.length && !k.drawn.length) return list
+  if (!k.drives.length && !k.fronts?.length && !k.house.length && !k.drawn.length) return list
   const out: WallSuggestion[] = []
   for (const s of list) {
     if (s.step) {
