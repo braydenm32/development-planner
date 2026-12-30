@@ -2101,20 +2101,12 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const rect = canvasRect()
     const sx = e.clientX - rect.left
     const sy = e.clientY - rect.top
-    const world = W(sx, sy)
-    setPointer(world)
     const d = drag.current
-    // Alt (or the Key's Snapping switch, off) turns snapping off; Shift keeps a line square (src/pointer/snapping.ts).
-    const free = snapFree(e)
-    shift.current = e.shiftKey
-    if (askingStreet && frame && !viewOnly && !d) hoverStreetEdge(streetEdgeAt(sx, sy))
-    flow.move(world, sx, sy, { dragging: !!d || dragKind !== null || brush.active, pointerType: e.pointerType, buttons: e.buttons })
-    sections.move(world, free, e.shiftKey)
-    brush.move(world)
-    if (d?.type === 'brush') return
-    if (d?.type === 'draw') moveDrawDrag(d, sx, sy, free, e.shiftKey)
-
+    // A pan moves the plan as a picture (src/plan/glide.ts), and nothing drawn follows the pointer
+    // meanwhile (the point of the plan under it stays the same one): the plan isn't drawn again
+    // until the pan ends (lag-05).
     if (d?.type === 'pan') {
+      shift.current = e.shiftKey
       const f = fingerHold.current
       if (f && fingerPress({ onSelection: false, dist: Math.hypot(sx - f.sx, sy - f.sy), ms: 0, lifted: false }) === 'pan') {
         // The finger moved off: it's a pan, not a tap or a hold.
@@ -2129,6 +2121,17 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
       glideTo(touch && e.pointerType === 'touch' ? clampToBounds(next, panBounds) : next)
       return
     }
+    const world = W(sx, sy)
+    setPointer(world)
+    // Alt (or the Key's Snapping switch, off) turns snapping off; Shift keeps a line square (src/pointer/snapping.ts).
+    const free = snapFree(e)
+    shift.current = e.shiftKey
+    if (askingStreet && frame && !viewOnly && !d) hoverStreetEdge(streetEdgeAt(sx, sy))
+    flow.move(world, sx, sy, { dragging: !!d || dragKind !== null || brush.active, pointerType: e.pointerType, buttons: e.buttons })
+    sections.move(world, free, e.shiftKey)
+    brush.move(world)
+    if (d?.type === 'brush') return
+    if (d?.type === 'draw') moveDrawDrag(d, sx, sy, free, e.shiftKey)
     if (viewOnly) return
     if (flow.active || sections.active) return
     if (site.active) {
