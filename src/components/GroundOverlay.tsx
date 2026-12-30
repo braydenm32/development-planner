@@ -31,6 +31,16 @@ function layerOpacity(k: number, subtle: boolean): number {
   return 1 - (1 - total(k)) / (1 - total(k - 1))
 }
 
+/**
+ * How much of the whole stacked tint to leave where each layer of it should be `weight` as strong.
+ * Fainter layers hide less of one another, so a stack of them comes to a little more than that share
+ * of the whole one: the most where it is deepest. This is within 1% of right at every depth.
+ */
+function stackedShare(weight: number, layers: number, subtle: boolean): number {
+  const stack = (w: number) => 1 - Array.from({ length: layers }, (_, k) => 1 - w * layerOpacity(k, subtle)).reduce((a, b) => a * b, 1)
+  return layers ? weight + 0.8 * (stack(weight) / stack(1) - weight) : weight
+}
+
 /** The hatch: how far apart its lines are, and how wide each is, in screen pixels. */
 const HATCH_GAP = 12
 const HATCH_LINE = 0.6
@@ -110,20 +120,26 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
   // The tint fades out round the house in a few steps, each the band between two distances and
   // painted a little fainter (NEAR_FADE): plain clipped shapes, which are cheap to draw again.
   // (A blurred mask did this once, and had the whole plan blurred again on every pointer move.)
-  const steps = near ? NEAR_FADE.map((f, i) => ({ weight: f.weight, band: (i ? near[i - 1] : '') + near[i] })) : [{ weight: 1, band: null }]
-  /** One step of the fade: the tint and its hatch, each fainter by the step's weight. */
-  const tinted = (weight: number): Mark[] => [
-    ...o.above.flatMap((d, k): Mark[] => (d ? [{ t: 'path', d, paint: { fill: FLOOR_ABOVE, fillOpacity: layerOpacity(k, subtle) * weight, fillRule: 'evenodd' } }] : [])),
-    ...o.below.flatMap((d, k): Mark[] => (d ? [{ t: 'path', d, paint: { fill: FLOOR_BELOW, fillOpacity: layerOpacity(k, subtle) * weight, fillRule: 'evenodd' } }] : [])),
+  const layers = Math.max(o.above.filter(Boolean).length, o.below.filter(Boolean).length)
+  const bands = near?.map((d, i): Clip & { weight: number; laid: number } => {
+    const { weight } = NEAR_FADE[i]
+    return { t: 'clip', id: `ground-near-${i}${ids}`, d: (i ? near[i - 1] : '') + d, rule: 'evenodd', weight, laid: stackedShare(weight, layers, subtle) }
+  })
+  const drawnIn = { transform: `matrix(${matrix})`, clip: `ground-clip${ids}` }
+  const tint: Mark[] = [
+    ...o.above.flatMap((d, k): Mark[] => (d ? [{ t: 'path', d, paint: { fill: FLOOR_ABOVE, fillOpacity: layerOpacity(k, subtle), fillRule: 'evenodd' } }] : [])),
+    ...o.below.flatMap((d, k): Mark[] => (d ? [{ t: 'path', d, paint: { fill: FLOOR_BELOW, fillOpacity: layerOpacity(k, subtle), fillRule: 'evenodd' } }] : [])),
     ...hatches.map(
       (h): Mark => ({
         t: 'group',
         clip: `ground-is-${h.side}${ids}`,
-        marks: [{ t: 'path', cls: 'ground-hatch', d: h.lines, paint: { fill: 'none', stroke: h.ink, strokeWidth: HATCH_LINE / unit, strokeOpacity: (subtle ? 0.18 : 0.32) * weight } }],
+        marks: [{ t: 'path', cls: 'ground-hatch', d: h.lines, paint: { fill: 'none', stroke: h.ink, strokeWidth: HATCH_LINE / unit, strokeOpacity: subtle ? 0.18 : 0.32 } }],
       }),
     ),
-    { t: 'path', cls: 'ground-meets-halo', d: o.meetsPath, paint: { strokeOpacity: weight } },
-    { t: 'path', cls: 'ground-meets', d: o.meetsPath, paint: { strokeOpacity: weight } },
+  ]
+  const lines: Mark[] = [
+    { t: 'path', cls: 'ground-meets-halo', d: o.meetsPath, paint: { strokeOpacity: 1 } },
+    { t: 'path', cls: 'ground-meets', d: o.meetsPath, paint: { strokeOpacity: 1 } },
   ]
   return (
     <PlanLayer
@@ -138,16 +154,10 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
               items: [
                 { t: 'clip', id: `ground-clip${ids}`, d: o.clip },
                 ...hatches.map((h): Clip => ({ t: 'clip', id: `ground-is-${h.side}${ids}`, d: h.where, rule: 'evenodd' })),
-                ...steps.flatMap((s, i): Clip[] => (s.band === null ? [] : [{ t: 'clip', id: `ground-near-${i}${ids}`, d: s.band, rule: 'evenodd' }])),
+                ...(bands ?? []),
               ],
             },
-            ...steps.map(
-              (s, i): Mark => ({
-                t: 'group',
-                clip: s.band !== null ? `ground-near-${i}${ids}` : undefined,
-                marks: [{ t: 'group', transform: `matrix(${matrix})`, clip: `ground-clip${ids}`, marks: tinted(s.weight) }],
-              }),
-            ),
+            near && bands ? { t: 'faded', bands, within: { t: 'clip', id: '', d: near[near.length - 1], rule: 'evenodd' }, ...drawnIn, tint, lines } : { t: 'group', marks: [{ t: 'group', ...drawnIn, marks: [...tint, ...lines] }] },
             label && { t: 'text', felt: true, cls: 'ground-meets-label', x: label.x, y: label.y, transform: `rotate(${label.angle} ${label.x} ${label.y})`, anchor: 'middle', text: `Ground meets floor (RL ${o.rl.toFixed(2)})` },
           ],
         },

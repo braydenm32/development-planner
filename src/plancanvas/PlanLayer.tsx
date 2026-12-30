@@ -43,7 +43,8 @@ function OnSheet({ sheet, marks: now }: LayerProps) {
     }
   }, [sheet])
   // A layer that is one thing a drag can lift is lifted by its place.
-  const only = marks.length === 1 && marks[0] && marks[0].t !== 'defs' ? marks[0].lift : undefined
+  const one = marks.length === 1 && marks[0]
+  const only = one && one.t !== 'defs' && one.t !== 'faded' ? one.lift : undefined
   const felt = anyFelt(marks)
   return (
     <g ref={stood} data-lift={only} style={felt ? UNSEEN : EMPTY}>

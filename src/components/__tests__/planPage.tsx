@@ -30,7 +30,7 @@ function sheetPage() {
       fill: (p: { d?: string }) => note(p.d),
       stroke: (p: { d?: string }) => note(p.d),
       fillText: (words: string) => note(words),
-      drawImage: (img: { src?: string }) => note(img.src),
+      drawImage: (img: { src?: string; shown?: string[] }) => void (img.shown ? shown.push(...img.shown) : note(img.src)),
     }
     return new Proxy({} as Record<string, unknown>, { get: (t, k: string) => t[k] ?? own[k] ?? (() => {}) })
   }
@@ -55,6 +55,13 @@ function sheetPage() {
       return (this.drawing ??= drawingOn((this.shown = [])))
     },
   })
+  // What is drawn aside is on the canvas it is laid on.
+  const aside = () => {
+    const shown: string[] = []
+    const canvas = { shown, getContext: () => Object.assign(drawingOn(shown), { canvas }) }
+    return canvas
+  }
+  Object.assign(document, { createElement: aside })
   // Every picture is in as soon as it is asked for.
   vi.stubGlobal('Image', class { complete = true; naturalWidth = 1 })
   vi.stubGlobal('Node', class { static DOCUMENT_POSITION_FOLLOWING = 4 })

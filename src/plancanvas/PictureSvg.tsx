@@ -2,10 +2,10 @@
 // what the screen shows while the canvas is off.
 
 import type { ReactNode } from 'react'
-import { anyFelt, copyOf, type Clip, type Hatch, type Look, type Mark, type Marks } from './picture'
+import { anyFelt, banded, copyOf, type Clip, type Faded, type Hatch, type Look, type Mark, type Marks } from './picture'
 
 export function PictureSvg({ marks }: { marks: Marks }) {
-  return <>{marks.map((m, i) => m && <Piece key={(m.t !== 'defs' && m.key) || i} m={m} />)}</>
+  return <>{marks.map((m, i) => m && (m.t === 'faded' ? <PictureSvg key={i} marks={banded(m)} /> : <Piece key={(m.t !== 'defs' && m.key) || i} m={m} />))}</>
 }
 
 /**
@@ -15,7 +15,7 @@ export function PictureSvg({ marks }: { marks: Marks }) {
  */
 export function Unseen({ marks }: { marks: Marks }) {
   return marks.map((m, i) => {
-    if (!m || m.t === 'defs') return null
+    if (!m || m.t === 'defs' || m.t === 'faded') return null
     if (m.felt) return <Piece key={m.key || i} m={m} copy />
     if (m.t !== 'group' || !anyFelt(m.marks)) return null
     return (
@@ -31,7 +31,7 @@ const look = (m: Look) => ({ className: m.cls, 'aria-label': m.label, 'aria-hidd
 const own = (m: Look) => ({ transform: m.transform, ...m.paint, style: m.style })
 const tip = (m: Look): ReactNode => m.title && <title>{m.title}</title>
 
-function Piece({ m, copy }: { m: Mark; copy?: boolean }) {
+function Piece({ m, copy }: { m: Exclude<Mark, Faded>; copy?: boolean }) {
   // Told apart by what they are a copy of: only a copy is looked up.
   const ref = copy ? (el: Element | null) => void (el && copyOf.set(el, m)) : undefined
   switch (m.t) {

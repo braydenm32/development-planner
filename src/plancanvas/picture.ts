@@ -77,6 +77,29 @@ export type Group = Look & {
   marks: Marks
 }
 
+/**
+ * Marks that fade out in bands round something: all of them in each band, that much fainter. As SVG
+ * they are drawn once for every band and cut to it. On a canvas a `tint` is drawn whole and then
+ * thinned band by band (paint.ts), as cutting a large one five times over is most of what a sheet takes.
+ */
+export interface Faded {
+  t: 'faded'
+  /**
+   * One outside another and nowhere over one another, each also a clip of a `defs` mark by its id.
+   * `laid`: how much of a tint drawn whole is left there, where that isn't the weight (its shapes lie over one another).
+   */
+  bands: (Clip & { weight: number; laid?: number })[]
+  /** All the bands together. */
+  within: Clip
+  /** What all of it is drawn in: its units, and what it is cut to. */
+  transform: string
+  clip: string
+  /** Large faint shapes and thin lines, hardly over one another. */
+  tint: Marks
+  /** Lines that lie over one another, drawn band by band on a canvas too. */
+  lines: Marks
+}
+
 /** A shape things are cut to, by name. */
 export interface Clip {
   t: 'clip'
@@ -115,7 +138,9 @@ export interface Defs {
   items: (Clip | Hatch)[]
 }
 
-export type Mark = Shape | Words | Photo | Group | Defs
+export type Mark = Shape | Words | Photo | Group | Defs | Faded
+/** One that draws something itself. */
+export type Seen = Exclude<Mark, Defs | Faded>
 /** The marks, first drawn first; anything falsy is left out, so a layer can write `cond && mark`. */
 export type Marks = readonly (Mark | null | undefined | false | '')[]
 
@@ -193,8 +218,22 @@ export function kept<T>(was: T, now: T): T {
   return was
 }
 
-/** Whether any of the marks must be found on the page. */
-export const anyFelt = (marks: Marks): boolean => marks.some(m => m && m.t !== 'defs' && (m.felt || (m.t === 'group' && anyFelt(m.marks))))
+/** Faded marks as groups, one for each band. */
+export const banded = (f: Faded, marks: Marks = [...f.tint, ...f.lines]): Group[] =>
+  f.bands.map(b => ({ t: 'group', clip: b.id, marks: [{ t: 'group', transform: f.transform, clip: f.clip, marks: fainter(marks, b.weight) }] }))
+
+function fainter(marks: Marks, weight: number): Marks {
+  return marks.map(m => {
+    if (!m || m.t === 'defs' || m.t === 'faded') return m
+    if (m.t === 'group') return { ...m, marks: fainter(m.marks, weight) }
+    const paint = { ...m.paint }
+    for (const k of ['fillOpacity', 'strokeOpacity'] as const) if (paint[k] !== undefined) paint[k] *= weight
+    return { ...m, paint }
+  })
+}
+
+/** Whether any of the marks must be found on the page. (Faded ones never are.) */
+export const anyFelt = (marks: Marks): boolean => marks.some(m => m && m.t !== 'defs' && m.t !== 'faded' && (m.felt || (m.t === 'group' && anyFelt(m.marks))))
 
 /** What each unseen copy in the drawing (PictureSvg.tsx) is a copy of. */
 export const copyOf = new WeakMap<Element, Mark>()

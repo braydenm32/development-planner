@@ -86,6 +86,23 @@ describe('marks on a canvas', () => {
     expect(draw([{ t: 'path', cls: 'no', d: 'M0 0' }, { t: 'group', cls: 'no', marks: [{ t: 'path', d: 'M0 0' }] }, { t: 'line', x1: 0, y1: 0, x2: 1, y2: 1 }], { no: { hidden: true } })).toEqual([])
   })
 
+  it('faded in bands: a tint is drawn whole aside and thinned in each band, its lines drawn band by band', () => {
+    const band = (id: string, d: string, weight: number) => ({ t: 'clip' as const, id, d, rule: 'evenodd' as const, weight })
+    const bands = [band('near', 'N', 1), band('far', 'F', 0.25)]
+    const faded: Marks = [
+      { t: 'defs', items: [...bands, { t: 'clip', id: 'all', d: 'A' }] },
+      { t: 'faded', bands, within: { t: 'clip', id: '', d: 'W' }, transform: 'translate(3 4)', clip: 'all', tint: [{ t: 'path', d: 'T', }], lines: [{ t: 'path', d: 'L', cls: 'l', paint: { strokeOpacity: 1 } }] },
+    ]
+    const at = '@1,0,0,1'
+    expect(draw(faded, { l: { fill: null, stroke: 'blue' } }).map(l => l.replace('  ', ' '))).toEqual([
+      `aside0 fill T black nonzero ${at},3,4 cut2 a1`,
+      `aside0 fill F #000 evenodd ${at},0,0 cut1 a0.75`,
+      `picture aside0 0 0 ${at},0,0 a1`,
+      `stroke L blue 1 ${at},3,4 cut2 a1`,
+      `stroke L blue 1 ${at},3,4 cut2 a1`,
+    ])
+  })
+
   it('see-through: one paint is thinned as it is drawn, parts over one another are drawn aside and laid on once', () => {
     expect(draw([{ t: 'path', cls: 'g', d: 'A' }], { g: { opacity: 0.5, fillOpacity: 0.5 } })).toEqual(['fill A black nonzero @1,0,0,1,0,0 a0.25'])
     const both: Marks = [{ t: 'path', cls: 'g', d: 'A' }]

@@ -6,7 +6,7 @@
 // Asking costs the browser a pass over the styles, so each kind of mark is asked about once and
 // remembered, and all the new ones of a picture are asked about together.
 
-import type { Hatch, Look, Mark, Marks } from './picture'
+import { banded, type Hatch, type Look, type Marks, type Seen } from './picture'
 
 /** How a mark is drawn, as the stylesheets have it. */
 export interface Ink {
@@ -37,7 +37,7 @@ export interface Ink {
   baseline: string
 }
 
-const TAG: Record<Exclude<Mark['t'], 'defs'>, string> = { path: 'path', line: 'line', circle: 'circle', rect: 'rect', text: 'text', picture: 'image', group: 'g' }
+const TAG: Record<Seen['t'], string> = { path: 'path', line: 'line', circle: 'circle', rect: 'rect', text: 'text', picture: 'image', group: 'g' }
 /** The settings of a mark as SVG spells them. */
 const ATTR: Record<string, string> = {
   fill: 'fill',
@@ -101,7 +101,7 @@ export interface Kind {
 
 /** Each mark's own part of what it is remembered by, worked out once. */
 const written = new WeakMap<object, string>()
-function part(m: Exclude<Mark, { t: 'defs' }>): string {
+function part(m: Seen): string {
   let s = written.get(m)
   if (s === undefined) {
     const words = m.t === 'text' ? `${m.anchor ?? ''},${m.baseline ?? ''}` : ''
@@ -111,7 +111,7 @@ function part(m: Exclude<Mark, { t: 'defs' }>): string {
   return s
 }
 
-export const kindOf = (m: Exclude<Mark, { t: 'defs' }>, group: Kind | null): Kind => ({
+export const kindOf = (m: Seen, group: Kind | null): Kind => ({
   key: `${group ? `${group.key} > ` : ''}${part(m)}`,
   in: group,
   tag: TAG[m.t],
@@ -178,6 +178,11 @@ export function inksIn(host: Element): Inks {
       if (!m) continue
       if (m.t === 'defs') {
         for (const h of m.items) if (h.t === 'hatch' && h.cls) note(hatchKind(h, group), out)
+        continue
+      }
+      if (m.t === 'faded') {
+        // (Each band's own lines, and the tint as it is before it is thinned.)
+        gather([...banded(m), { t: 'group', marks: m.tint }], group, out)
         continue
       }
       const k = kindOf(m, group)
