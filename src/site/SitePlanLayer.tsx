@@ -46,15 +46,19 @@ let endCornerDrag: ((keep: boolean) => void) | null = null
 /** Where a drawing's picture pixel lands in drawing units (y up). */
 const pictureToDrawing = (o: Overlay): Affine => [1 / o.pxPerUnit, 0, 0, -1 / o.pxPerUnit, 0, o.height]
 
-/** How tall the bar for tracing and lining up is, kept on the canvas: on a phone the plan's buttons start below it (site.css). */
+/** How tall the bar for tracing and lining up is and where it ends, kept on the page: on a phone the plan's buttons, and a message, start below it (site.css). */
 function measureBar(bar: HTMLDivElement | null) {
-  const main = bar?.closest<HTMLElement>('.shell-main')
-  if (!bar || !main || typeof ResizeObserver === 'undefined') return
-  const ro = new ResizeObserver(() => main.style.setProperty('--site-bar-h', `${bar.offsetHeight}px`))
+  if (!bar || typeof ResizeObserver === 'undefined') return
+  const { body } = document
+  const ro = new ResizeObserver(() => {
+    body.style.setProperty('--site-bar-h', `${bar.offsetHeight}px`)
+    body.style.setProperty('--site-bar-foot', `${Math.round(bar.getBoundingClientRect().bottom)}px`)
+  })
   ro.observe(bar)
   return () => {
     ro.disconnect()
-    main.style.removeProperty('--site-bar-h')
+    body.style.removeProperty('--site-bar-h')
+    body.style.removeProperty('--site-bar-foot')
   }
 }
 

@@ -479,6 +479,15 @@
   gap: 4px;
 }
 
+/* A message with a card or panel open goes under the bar, so Done and Undo point stay in reach. */
+body:has(.app-shell.phone .site-toolbar):has(.app-shell.phone .float-col .float-card, .app-shell.phone .inspector) :is(.toast, .sf-toast) {
+  top: calc(var(--site-bar-foot, 200px) + 6px);
+}
+
+body:has(.app-shell.phone .site-toolbar):has(.app-shell.phone .float-col .float-card, .app-shell.phone .inspector):has(.toast) .sf-toast {
+  top: calc(var(--site-bar-foot, 200px) + 6px + var(--toast-h, 0px));
+}
+
 /* On its side with nothing docked, those buttons are a row above the bar, and the compass is at its right. */
 @media (orientation: landscape) and (max-height: 500px) {
   .app-shell.phone .shell-main:not(.has-col, .has-inspector) .site-toolbar {
