@@ -260,8 +260,8 @@ const GUARDED_HINT = 'Drag to pan, scroll to zoom. Click something to select it;
 /** Said after the stair tool's first click. */
 const STAIR_NEXT = 'Now click which way it goes up.'
 /** Select in Earthworks: the house's shape stays as Design drew it (TI-04). */
-const PLACE_SELECT_HINT = 'Drag the house to move it, whole (Shift keeps it straight, Esc puts it back). Drag empty ground to pan. The house’s shape is changed in Design.'
-const EARTH_SELECT_HINT = 'Click to select. Retaining walls, slabs and pools can be dragged here; the house’s shape is changed in Design. Drag empty ground to pan.'
+const PLACE_SELECT_HINT = 'Drag the house to move it, whole (Shift keeps it straight, Esc puts it back). Drag empty ground to pan. The house’s shape is changed in Design › Plan.'
+const EARTH_SELECT_HINT = 'Click to select. Retaining walls, slabs and pools can be dragged here; the house’s shape is changed in Design › Plan. Drag empty ground to pan.'
 
 /** Where nothing can be drawn (the phone's View, a shared project): how to look. */
 const VIEW_HINT = {
@@ -324,12 +324,14 @@ interface PlanEditorProps {
   earthworks?: boolean
   /** A shared view: the sketch layer starts hidden, and its key's switch is its own. */
   shared?: boolean
+  /** The block came from a survey: not one sketched, or made from the State's height data. */
+  surveyed?: boolean
 }
 
 /** How long after the last wheel notch the view counts as settled, and is remembered (ms). */
 const WHEEL_SETTLE_MS = 250
 
-export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShowGroundChange, earth, viewKey = null, showSetbacks = false, setbacksSwitch, earthworks = false, shared = false }: PlanEditorProps) {
+export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShowGroundChange, earth, viewKey = null, showSetbacks = false, setbacksSwitch, earthworks = false, shared = false, surveyed = true }: PlanEditorProps) {
   // Timed for the speed readout while it's on (src/speed/readout.ts).
   const drawStart = spanStart()
   useLayoutEffect(() => spanDone('Plan drawn', drawStart))
@@ -386,7 +388,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const readHint =
     readsHouse && !touch?.phone ? (
       <>
-        {areaHint(area, tabOpen)}{' '}
+        {areaHint(area, tabOpen, surveyed)}{' '}
         <button type="button" className="link" onClick={toDesign}>
           Go to Design
         </button>
@@ -3953,7 +3955,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
                     (site.active
                       ? site.hint
                       : guarded
-                        ? (areaHint(area!, tabOpen) ?? GUARDED_HINT)
+                        ? (areaHint(area!, tabOpen, surveyed) ?? GUARDED_HINT)
                         : tool === 'roof'
                           ? ROOF_HINTS[roofMode]
                           : houseLocked && tool === 'select'
