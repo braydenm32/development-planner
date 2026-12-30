@@ -469,6 +469,9 @@ fn scan_slicers() -> Vec<Slicer> {
     found
 }
 
+/// The slicer chosen was there once, and isn't now.
+const SLICER_GONE: &str = "It isn’t on this computer any more. Choose another from the Slicer list.";
+
 /// Open `file` in the app at `app` (a slicer): a macOS .app, a program, or "flatpak:<id>".
 #[tauri::command]
 async fn open_with(guard: tauri::State<'_, Guard>, app: String, file: String) -> Result<(), String> {
@@ -480,17 +483,27 @@ async fn open_with(guard: tauri::State<'_, Guard>, app: String, file: String) ->
         let found = scan_slicers();
         guard.with(|a| a.found.extend(found.into_iter().map(|s| s.path)));
         if !guard.with(|a| a.app_ok(&app)) {
-            return Err("That isn’t a slicer the app found or you picked. Choose it again in the desktop settings.".into());
+            return Err("That isn’t a slicer the app found or you picked. Choose it again from the Slicer list.".into());
         }
     }
     let mut cmd = if let Some(id) = app.strip_prefix("flatpak:") {
+        // `flatpak run` lasts as long as the slicer does, so whether it's still there is asked first.
+        if !Command::new("flatpak").args(["info", id]).output().is_ok_and(|o| o.status.success()) {
+            return Err(SLICER_GONE.into());
+        }
         let mut c = Command::new("flatpak");
         c.args(["run", "--file-forwarding", id, "@@", &file, "@@"]);
         c
     } else if cfg!(target_os = "macos") && app.to_lowercase().ends_with(".app") {
-        let mut c = Command::new("open");
-        c.arg("-a").arg(&app).arg(&file);
-        c
+        if !Path::new(&app).exists() {
+            return Err(SLICER_GONE.into());
+        }
+        // `open` ends once the slicer has started, or says why it couldn't.
+        let out = Command::new("open").arg("-a").arg(&app).arg(&file).output().map_err(|e| format!("Couldn’t open {app}: {e}"))?;
+        if !out.status.success() {
+            return Err(format!("Couldn’t open {app}: {}", String::from_utf8_lossy(&out.stderr).trim()));
+        }
+        return Ok(());
     } else {
         let mut c = Command::new(&app);
         c.arg(&file);
