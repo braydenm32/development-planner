@@ -63,7 +63,7 @@ export function SharedChecks({ results, verdict, against, onClose }: { results: 
           </button>
         </header>
         <div className="vc-body">
-          <p className="vc-missing small">{NOT_SHOWN}</p>
+          <p className="small">{NOT_SHOWN}</p>
           <p className="muted small">{against}. These are the planner’s own checks on a concept design, for reading: a council or certifier decides.</p>
           {first.length > 0 && (
             <ul className="vc-list" aria-label="To fix and to confirm">
