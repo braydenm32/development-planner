@@ -1160,6 +1160,8 @@ body:has(.app-shell.phone) {
    stay at the top, and the Key chip steps aside with the ground key. */
 .app-shell.phone .plan-editor .site-toolbar {
   top: 64px;
+  /* --controls-w: the view buttons' own width, one column or more (src/shell/CanvasChrome.tsx). */
+  right: calc(var(--controls-w, 44px) + 2 * var(--gap));
 }
 
 .app-shell .plan-editor:has(.site-toolbar) .key-chip {
@@ -1754,7 +1756,16 @@ body:has(.app-shell.phone .overview-sheet):has(.app-shell.phone) .sf-toast {
 }
 
 
-/* The phone's 3D camera buttons, behind one View button (src/shell/CanvasChrome.tsx, U11). */
+/* The phone's 3D camera buttons, behind one View button (src/shell/CanvasChrome.tsx, U11). Open, they lie over
+   the hidden panel's pill. */
+.app-shell.phone .view-menu {
+  display: contents;
+}
+
+.app-shell.phone .canvas-controls:has(.view-sheet) {
+  z-index: 8;
+}
+
 .app-shell.phone .canvas-controls .view-sheet {
   position: fixed;
   left: 12px;

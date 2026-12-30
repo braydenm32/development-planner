@@ -14,6 +14,8 @@ import type { ActionId, CanvasView } from '../nav/menu'
 import { isOpeningTool, usePlan, type Selection, type Tool } from '../plan/store'
 import { ViewLock } from '../phone/ViewLock'
 import { useTouchCanvas } from '../phone/device'
+import { useDismiss } from '../phone/useDismiss'
+import { useBackCloses } from '../nav/backCloses'
 import { useSun } from '../sun/store'
 import { TurnButtons } from '../a11y/SceneKeys'
 import { focusLost } from '../a11y/rowFocus'
@@ -602,23 +604,30 @@ function ViewBar({ canvas, up, run }: ControlsProps) {
 /** The phone's 3D camera buttons, in a sheet behind one View button. */
 function PhoneViewSheet({ up, run }: Pick<ControlsProps, 'up' | 'run'>) {
   const [open, setOpen] = useState(false)
+  const close = () => setOpen(false)
+  // It goes as the other small lists do: a tap outside it, Escape, or Back.
+  const ref = useDismiss(open, close)
+  useBackCloses(open, close)
   return (
-    <>
+    <div ref={ref} className="view-menu">
       <Ctl icon="sliders" label="View" pressed={open} onClick={() => setOpen(!open)} />
       {open && (
         <div className="view-sheet" role="group" aria-label="Camera">
           <ZoomButtons onZoom={dir => useCamera.getState().nudge({ zoom: dir })} />
           <TurnButtons />
           <Ctl icon="rotate" label="Reset camera" onClick={() => run('reset-camera')} />
-          {/* Full screen for showing people (src/present), also on the bar above. */}
-          <Ctl icon="people" label="Present" onClick={() => usePresent.getState().start()} />
-          <WalkButton />
-          <PhotoViewButton />
-          <SunCtl />
-          <Ctl icon="download" label="Picture" onClick={() => run('save-picture')} />
+          {/* What these open comes up under the sheet, so it goes as they're pressed. */}
+          <span onClick={close}>
+            {/* Full screen for showing people (src/present), also on the bar above. */}
+            <Ctl icon="people" label="Present" onClick={() => usePresent.getState().start()} />
+            <WalkButton />
+            <PhotoViewButton />
+            <SunCtl />
+            <Ctl icon="download" label="Picture" onClick={() => run('save-picture')} />
+          </span>
           <Ctl icon="north" label="North up" pressed={up === 0} onClick={() => run('north-up')} />
         </div>
       )}
-    </>
+    </div>
   )
 }
