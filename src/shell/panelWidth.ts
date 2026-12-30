@@ -10,6 +10,13 @@ export const STEPS_W = 340
 /** Site › Existing features, a retaining wall's card and the sections' drawings have the most to read: they get a wider panel (px). */
 export const WIDE_W = 440
 
+/**
+ * The narrowest window with room for a wide panel, a retaining wall's wide card and some plan
+ * between them (px): under it, with the panel open, the card is as narrow as the others, rather than
+ * lie over the panel's numbers.
+ */
+export const BOTH_WIDE_MIN = 1200
+
 /** The tabs whose panel is wide. A retaining wall's card is wide in the inspector too. */
 export const WIDE_TABS: ReadonlySet<string> = new Set(['site/features', 'design/ground', 'design/driveway', 'design/sections'])
 

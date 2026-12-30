@@ -13,7 +13,7 @@ import { useCloud } from '../cloud/state'
 import { Panel } from '../components/Panel'
 import { CanvasFrame, type Insets } from '../components/canvasFrame'
 import { useFlow } from '../flow/store'
-import { COSTS_ASIDE_W, COSTS_W, INSPECTOR_W, PANEL_W, panelIsWide, STEPS_W, WIDE_W } from './panelWidth'
+import { BOTH_WIDE_MIN, COSTS_ASIDE_W, COSTS_W, INSPECTOR_W, PANEL_W, panelIsWide, STEPS_W, WIDE_W } from './panelWidth'
 import { useCosts } from '../costs/store'
 import { useEstimate, useWideForAside } from '../costs/useEstimate'
 import { Icon, Logo } from '../nav/icons'
@@ -75,6 +75,7 @@ import { FinishesButton } from '../finishes/FinishesPanel'
 import { canEdit, TouchCanvas, usePhone, usePhoneMode, useSideways } from '../phone/device'
 import { useStripRoom } from '../sectionStrip/store'
 import { usePeekSize, type PeekSize } from '../phone/peekSize'
+import { useMedia, watchMedia } from '../phone/media'
 import { useNativeFeel } from '../phone/native'
 import { PeekSheet } from '../phone/PeekSheet'
 import { inspectorShows, panelLocked, panelReads, panelStartsHidden, peekShows, siteTapClears, tabTapped, wasTapped } from '../phone/reach'
@@ -117,6 +118,8 @@ const SAFE = (a: ActionId) =>
   a.startsWith('tool:') ||
   a.startsWith('term:') ||
   ['guide', 'glossary', 'plan-tips', 'check-everything', 'view-plan', 'view-3d', 'overview', 'fit-house', 'fit-block', 'zoom-in', 'zoom-out', 'projects', 'new-project', 'about', 'privacy', 'terms', 'accuracy', 'cloud', 'reset-camera', 'camera-street', 'camera-above', 'camera-rear', 'pick-contour', 'keyboard-help', 'rect-room'].includes(a)
+
+const BOTH_WIDE = watchMedia(`(min-width: ${BOTH_WIDE_MIN}px)`)
 
 /** The tab a route is on. */
 const placeOf = (r: Route) => (r.kind === 'app' ? `${r.area}/${r.tab}` : r.kind)
@@ -583,6 +586,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   // Upright, a phone shows what was tapped as one line first, the plan still in view; a tap on it
   // opens the full card (src/phone/SelectionPeek.tsx). So does asking for a room's name.
   const [fullFor, setFullFor] = useState<string | null>(null)
+  // Put down, it's asked for no longer: picked again, it starts as one line.
+  if (fullFor && selection?.id !== fullFor) setFullFor(null)
   const naming = useNameAsk(s => s.id)
   const selPeek = inspector && phone && !sideways && !!selection && fullFor !== selection.id && naming !== selection.id
   // Back closes what is open over a phone's plan, one at a time (PH-20).
@@ -605,7 +610,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const wide = panelIsWide(tabKey)
   // On a phone, a tab's panel pulled up to full height stays so from tab to tab (src/phone/sheetDrag.ts).
   const tall = useSheetSize(s => s.tall) && phone
-  const wideInspector = selRetaining
+  const roomForBoth = useMedia(BOTH_WIDE, true)
+  const wideInspector = selRetaining && (phone || roomForBoth || !showPanel)
   // Docked (DB-21): the panels sit beside the canvas, which takes the space left, so the plan and
   // the 3D view frame what they show in that, with nothing over it. A computer only.
   const dockable = useDockable(phone)

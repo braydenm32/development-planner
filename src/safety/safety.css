@@ -334,7 +334,8 @@
   /* As wide as its words up to the most it may be: from left alone it had only the room to the window's right edge. */
   width: max-content;
   max-width: min(600px, calc(100vw - 32px));
-  padding: 6px 6px 6px 14px;
+  /* Its close button keeps the corner, whatever wraps. */
+  padding: 6px 42px 6px 14px;
   transform: translateX(-50%);
   border-radius: var(--sf-r-lg);
   background: var(--sf-ink);
@@ -394,7 +395,9 @@
 }
 
 .sf-close {
-  flex: none;
+  position: absolute;
+  top: 6px;
+  right: 6px;
   display: grid;
   place-items: center;
   width: 30px;
