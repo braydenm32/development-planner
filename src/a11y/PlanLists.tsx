@@ -22,6 +22,9 @@ import { focusLost, rowFocusAfter } from './rowFocus'
 /** The first thing to change in the Selection panel, for the row's "Change it" button. */
 const toSelectionPanel = () => focusSoon('.inspector input:not([type="hidden"])', '.inspector select', '.inspector button:not(.inspector-close)')
 
+/** A piece's name inside a sentence: its first letter small, but BBQ, TV unit and (5000 L) as they are written. */
+export const inSentence = (name: string) => (/^[A-Z][a-z]/.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name)
+
 /** A list of things on the plan: each row picks its item and frames it, as Rooms & areas' rows do. */
 function PickRows({ rows, level, label, empty }: { rows: PlanRow[]; level: string; label: string; empty: string }) {
   const selection = usePlan(s => s.selection)
@@ -333,7 +336,8 @@ export function FurnitureOnPlan({ plan }: { plan: Plan }) {
     <>
       <h3>Put it in a room</h3>
       {into ? (
-        <div className="tool-options add-by-typing">
+        // Named, so a screen reader tells this Room list from the catalogue's.
+        <div className="tool-options add-by-typing" role="group" aria-label="Put it in a room">
           <Select
             label="Room"
             value={into.id}
@@ -355,7 +359,7 @@ export function FurnitureOnPlan({ plan }: { plan: Plan }) {
                 )
               }}
             >
-              Add {piece.toLowerCase()} to {into.name}
+              Add {inSentence(piece)} to {into.name}
             </button>
           </div>
           {problem && (
