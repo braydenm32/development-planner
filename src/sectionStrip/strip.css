@@ -94,6 +94,7 @@
 
 /* On the heading's own line: no gap above it, as the hints on cards have. */
 .app-shell .sstrip-head .hint {
+  flex-shrink: 1000;
   margin: 0;
   min-width: 0;
   overflow: hidden;
