@@ -174,6 +174,7 @@ import { useRestedWhile } from './restedWhile'
 import { frontEdgeOf } from '../plan/streetSide'
 import { StreetMark } from './StreetMark'
 import { mm } from '../shell/format'
+import { PlanCanvas } from '../plancanvas/PlanLayer'
 
 // Best spot on the block (src/bestspot) brings its search with it: fetched when the Key is first
 // opened or a search has a result to draw (src/shell/lazily.tsx).
@@ -3856,6 +3857,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         setback guide) is drawn on a layer of its own over the plan, so a pointer move redraws
         this layer and not the whole plan under it. It takes no clicks: they go to the plan.
       */}
+      <PlanCanvas sheet="live" />
       <svg className={`plan-over tool-${tool}`} aria-hidden="true" focusable="false">
         {/* What a row of Costs or Checks under the pointer measures, the check's own pin lit (lag-11) */}
         <CostsPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />

@@ -9,6 +9,8 @@ import type { Survey } from '../lib/survey'
 import { useLiveSetbacks } from '../checks/liveSetbacks'
 import { fromSite, houseWalls, toSite, type Plan } from '../plan/model'
 import { needText, setbackLines, wallSetbackHit, type SetbackHit } from '../plan/setbackGuide'
+import type { Mark, Marks } from '../plancanvas/picture'
+import { PlanLayer } from '../plancanvas/PlanLayer'
 
 interface Props {
   plan: Plan
@@ -41,7 +43,7 @@ export function SetbackGuide({ plan, level, survey, drawing, S }: Props) {
   // The middle of the walls: a label goes on the side of its wall away from it.
   const middle = S([segs.reduce((n, s) => n + (s.a[0] + s.b[0]) / 2, 0) / (segs.length || 1), segs.reduce((n, s) => n + (s.a[1] + s.b[1]) / 2, 0) / (segs.length || 1)])
   /** The label beside its wall, outside the house and past the wall's own length, which is written close along it (draw-12). */
-  const tag = (a: Vec2, b: Vec2, half: number, hit: SetbackHit, key: string) => {
+  const tag = (a: Vec2, b: Vec2, half: number, hit: SetbackHit, key: string): Mark => {
     const pa = S(a)
     const pb = S(b)
     const len = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) || 1
@@ -52,37 +54,30 @@ export function SetbackGuide({ plan, level, survey, drawing, S }: Props) {
     const off = (half * len) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1) + LABEL_OFF
     const beside = Math.abs(n[0]) > 0.5
     const p: Vec2 = [m[0] + n[0] * off, m[1] + n[1] * off + (beside ? 4 : n[1] > 0 ? 9 : -2)]
-    return (
-      <text key={key} className={`setback-guide-tag ${hit.kind}`} x={p[0]} y={p[1]} textAnchor={!beside ? 'middle' : n[0] > 0 ? 'start' : 'end'}>
-        {hit.label}
-      </text>
-    )
+    return { t: 'text', key, cls: `setback-guide-tag ${hit.kind}`, x: p[0], y: p[1], anchor: !beside ? 'middle' : n[0] > 0 ? 'start' : 'end', text: hit.label }
   }
-  return (
-    <g className="setbacks setback-guide" aria-label="Setbacks">
-      {lines.map(l => {
-        const a = screen(l.a)
-        const b = screen(l.b)
-        const mx = (a[0] + b[0]) / 2
-        const my = (a[1] + b[1]) / 2
-        let ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI
-        if (ang > 90) ang -= 180
-        if (ang < -90) ang += 180
-        return (
-          <g key={l.index} className="setback-guide-line">
-            <path d={`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`} />
-            <text x={mx} y={my} dy={-4} transform={`rotate(${ang.toFixed(1)} ${mx} ${my})`} textAnchor="middle">
-              {needText(l.need)} {l.role}
-            </text>
-          </g>
-        )
-      })}
-      {hits.map(h => {
-        const a = S(h.a)
-        const b = S(h.b)
-        return <path key={h.id} className={`setback-guide-wall ${h.hit.kind}`} d={`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`} />
-      })}
-      {labelled.map(h => tag(h.a, h.b, h.half, h.hit, `tag-${h.id}`))}
-    </g>
-  )
+  const line = (a: Vec2, b: Vec2) => `M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`
+  const marks: Marks = [
+    ...lines.map((l): Mark => {
+      const a = screen(l.a)
+      const b = screen(l.b)
+      const mx = (a[0] + b[0]) / 2
+      const my = (a[1] + b[1]) / 2
+      let ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI
+      if (ang > 90) ang -= 180
+      if (ang < -90) ang += 180
+      return {
+        t: 'group',
+        key: `line-${l.index}`,
+        cls: 'setback-guide-line',
+        marks: [
+          { t: 'path', d: line(a, b) },
+          { t: 'text', x: mx, y: my, dy: -4, transform: `rotate(${ang.toFixed(1)} ${mx} ${my})`, anchor: 'middle', text: `${needText(l.need)} ${l.role}` },
+        ],
+      }
+    }),
+    ...hits.map((h): Mark => ({ t: 'path', key: h.id, cls: `setback-guide-wall ${h.hit.kind}`, d: line(S(h.a), S(h.b)) })),
+    ...labelled.map(h => tag(h.a, h.b, h.half, h.hit, `tag-${h.id}`)),
+  ]
+  return <PlanLayer sheet="live" order={40} marks={[{ t: 'group', cls: 'setbacks setback-guide', label: 'Setbacks', marks }]} />
 }
