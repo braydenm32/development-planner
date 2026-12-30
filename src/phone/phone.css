@@ -1078,6 +1078,54 @@ body:has(.app-shell.phone) {
   }
 }
 
+/* The live section open takes most of what a sheet leaves of the plan. Upright, the view buttons go in
+   one row of smaller squares beside the tool rail, not over it, and the Key waits until the sheet closes. */
+@media (orientation: portrait) {
+  .app-shell.phone .shell-main.canvas-plan:is(.has-col, .has-inspector):not(.report):has(.sstrip-body) .canvas-controls {
+    top: calc(var(--gap) + 51px + var(--notice-h, 0px));
+    grid-template-rows: 36px;
+    grid-auto-columns: 36px;
+    gap: 3px;
+    height: 36px;
+    min-height: 0;
+  }
+
+  .app-shell.phone .shell-main.canvas-plan:is(.has-col, .has-inspector):not(.report):has(.sstrip-body) .canvas-controls button {
+    width: 36px;
+    height: 36px;
+  }
+
+  .app-shell.phone .shell-main.canvas-plan:is(.has-col, .has-inspector):has(.sstrip-body) .key-chip:not(.open) {
+    visibility: hidden;
+  }
+}
+
+/* On its side, the Key goes beside the floor's chip, which it slid under (phone-38). */
+@media (orientation: landscape) and (max-height: 500px) {
+  .app-shell.phone .shell-main.canvas-plan:has(.sstrip-body) .level-chip.phone-level {
+    max-width: 120px;
+  }
+
+  .app-shell.phone .shell-main.canvas-plan:has(.sstrip-body) .plan-actions:has(.key-chip) {
+    top: calc(var(--gap) + 1px);
+    bottom: auto;
+    left: calc(var(--gap) + 124px);
+  }
+
+  .app-shell.phone .shell-main.canvas-plan:has(.sstrip-body) .key-chip-button {
+    padding: 0 8px;
+  }
+
+  /* So its list drops down from it, over the section. */
+  .app-shell.phone .shell-main.canvas-plan:has(.sstrip-body) .key-chip {
+    flex-direction: column-reverse;
+  }
+
+  .app-shell.phone .shell-main.canvas-plan:has(.sstrip-body) .key-pop {
+    max-height: calc(var(--room) - var(--peek-h, 0px) - 44px - 8px - 2 * var(--gap));
+  }
+}
+
 /* ---- Share on a phone: the two files first, one tap each ---- */
 
 .app-shell .share-first {
