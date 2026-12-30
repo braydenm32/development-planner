@@ -2534,8 +2534,20 @@ button.ov-verdict:hover {
   padding: 12px 18px 18px;
 }
 
+/* A tool's card taller than the column scrolls inside, its name and Done staying at the top. */
 .app-shell.phone .tool-card {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 18px 18px 0 0;
+}
+
+.app-shell.phone .tool-card > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #ffffff;
 }
 
 .app-shell.phone .tool-card + .tab-panel {
