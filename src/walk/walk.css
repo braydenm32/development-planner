@@ -6,7 +6,8 @@
   /* Under the camera buttons along the top. */
   top: calc(var(--gap, 14px) + 50px);
   left: calc(var(--free-left, 0px) + var(--gap, 14px));
-  max-width: min(360px, calc(100% - var(--free-left, 0px) - 2 * var(--gap, 14px)));
+  /* Narrower where the view is short of room, so it doesn't run over the colour key at the right (about 290 px). */
+  max-width: min(360px, max(190px, calc(100% - var(--free-left, 0px) - 2 * var(--gap, 14px) - 290px)));
   padding: 10px 12px;
   border: 1px solid var(--overlay-line, #dcdfe3);
   border-radius: 6px;
