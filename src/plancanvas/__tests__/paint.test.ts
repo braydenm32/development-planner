@@ -4,7 +4,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { inkFrom, inksIn, kindOf, type Ink, type Inks } from '../ink'
-import { paintPicture, type Easel } from '../paint'
+import { boundsOf, paintPicture, type Easel } from '../paint'
 import { copyOf, kept, type Group, type Look, type Mark, type Marks } from '../picture'
 import { backing, checkSheets, restyleSheets, sharpness, sheetOn } from '../sheet'
 import { isOnCanvas, setPlanCanvas } from '../switch'
@@ -109,11 +109,11 @@ describe('marks on a canvas', () => {
     const keep = keeping()
     const at = '@1,0,0,1,0,0'
     /** The nearest band is left as it is, the other thinned to what it lays, and all past the edge of it taken off. */
-    const laid = (x: number, w = 12) => [`picture whole  ${x} 2 ${at} a1`, `fill F #000 evenodd ${at} a0.7 destination-out`, `fill ER${x - 1} 1 ${w} ${w} #000 evenodd ${at} a1 destination-out`]
+    const laid = (x: number) => [`picture whole  ${x} 2 ${at} a1`, `fill F #000 evenodd ${at} a0.7 destination-out`, `fill ER-1 -1 22 12 #000 evenodd ${at} a1 destination-out`]
     // Twice as sharp, and all of the reach though the sheet shows less: 20 pixels from 4.
-    expect(draw(faded(3), {}, [2, 0, 0, 2, 0, 0], keep)).toEqual(['whole fill T black nonzero @2,0,0,2,2,-4 cut2 a1', 'whole fill L black nonzero @2,0,0,2,2,-4 cut2 a1', 'picture whole  4 4 @1,0,0,1,0,0 a1', 'fill F #000 evenodd @2,0,0,2,0,0 a0.7 destination-out', 'fill ER1 1 12 12 #000 evenodd @2,0,0,2,0,0 a1 destination-out'])
+    expect(draw(faded(3), {}, [2, 0, 0, 2, 0, 0], keep)).toEqual(['whole fill T black nonzero @2,0,0,2,2,-4 cut1 a1', 'whole fill L black nonzero @2,0,0,2,2,-4 cut1 a1', 'picture whole  4 4 @1,0,0,1,0,0 a1', 'fill F #000 evenodd @2,0,0,2,0,0 a0.7 destination-out', 'fill ER-1 -1 22 12 #000 evenodd @2,0,0,2,0,0 a1 destination-out'])
     // Where something else is drawn already, it is thinned aside and laid over that.
-    expect(draw([{ t: 'path', d: 'B' }, ...faded(3)], {}, [2, 0, 0, 2, 0, 0], keep).map(l => l.split(' ').slice(0, 3).join(' '))).toEqual(['fill B black', 'aside0 picture whole', 'aside0 fill F', 'aside0 fill ER1', 'picture aside0 '])
+    expect(draw([{ t: 'path', d: 'B' }, ...faded(3)], {}, [2, 0, 0, 2, 0, 0], keep).map(l => l.split(' ').slice(0, 3).join(' '))).toEqual(['fill B black', 'aside0 picture whole', 'aside0 fill F', 'aside0 fill ER-1', 'picture aside0 '])
     const again = keeping()
     draw(faded(3), {}, undefined, again)
     // Other bands, and the marks moved along: nothing drawn again.
@@ -123,12 +123,14 @@ describe('marks on a canvas', () => {
     for (const [marks, by] of [[faded(3, { reach: [2, 2, 14, 12] })], [faded(3, { from: [{}, 1] })], [faded(3), { '': { fill: 'red' } }]] as [Marks, Record<string, Partial<Ink>>?][]) {
       const kept = keeping()
       draw(faded(3), {}, undefined, kept)
-      expect(draw(marks, by, undefined, kept)).toHaveLength(marks[1] && (marks[1] as { reach: number[] }).reach[2] > 12 ? 6 : 5)
+      expect(draw(marks, by, undefined, kept)).toHaveLength(5)
     }
     // With a little to spare, bands that move out by less than that are laid from what is there.
     const spare = keeping()
     draw(faded(3, { slack: 1 }), {}, undefined, spare)
     expect(draw(faded(3, { slack: 1, reach: [1, 2, 13, 12] }), {}, undefined, spare)).toHaveLength(3)
+    // More than a sheet's worth of it: what shows is drawn on the sheet itself, and thinned there.
+    expect(draw(faded(3, { reach: [2, 2, 42, 12] }), {}, undefined, again)).toEqual([`fill T black nonzero @1,0,0,1,3,0 cut1 a1`, `fill L black nonzero @1,0,0,1,3,0 cut1 a1`, ...laid(2).slice(1)])
     // Nowhere on the sheet: nothing at all.
     expect(draw(faded(3, { reach: [30, 2, 40, 12] }), {}, undefined, again)).toEqual([])
   })
@@ -149,6 +151,18 @@ describe('marks on a canvas', () => {
       { t: 'path', d: 'C' },
     ])
     expect(out).toEqual(['fill A black nonzero @1,0,0,1,0,0 cut1 a1', 'fill B black nonzero @1,0,0,1,0,0 cut2 a1', 'fill C black nonzero @1,0,0,1,0,0 a1'])
+  })
+
+  it('a hatch goes no further than the shape it fills, where that is told from how it is written', () => {
+    const d: Marks = [{ t: 'defs', items: [{ t: 'hatch', id: 'h', gap: 2, ink: 'brown', width: 1 }] }]
+    const lines = (m: Mark) => draw([...d, { ...m, cls: 'h' } as Mark], { h: { fill: 'url(#h)' } }).map(l => l.split('M').length - 1)
+    // The sheet is 20 by 10: a line every 2 across all of it, and only where the shape is.
+    expect(lines({ t: 'path', d: 'A' })).toEqual([11])
+    expect(lines({ t: 'path', d: 'M6,1L9.5 1L9.5-3Z' })).toEqual([4])
+    expect(lines({ t: 'rect', x: 6, y: 1, w: 3.5, h: 2 })).toEqual([4])
+    expect(lines({ t: 'path', d: 'M60 1L95 1L95 3Z' })).toEqual([])
+    expect(boundsOf({ t: 'path', d: 'M1e1 -2.5L-3-4L.5 7Z' })).toEqual([-3, -4, 10, 7])
+    expect(boundsOf({ t: 'path', d: 'M1 1l3 3' })).toBeNull()
   })
 
   it('a hatch is lines across what shows, cut to the shape, half as wide as an SVG pattern’s are written', () => {
@@ -358,24 +372,16 @@ describe('a sheet', () => {
     end()
   })
 
-  it('moves what is painted along with a pan, and paints only the strips that came in', async () => {
+  it('paints all of it further along after a pan, and nothing where it didn’t move', async () => {
     const { sheet, end } = onPage()
     sheet.put({}, spot(1), path('A'))
     expect(await painted()).toEqual(['clear', 'fill A'])
     sheet.place([10, -5])
     await Promise.resolve()
-    // Twice as many of its own pixels: 20 along and 10 up. A strip at the left, and one along the foot.
-    const zero = '@2,0,0,2,70,16 cut1 a1'
-    expect(log.splice(0)).toEqual(['picture undefined 20 -10 @1,0,0,1,0,0 a1 copy', 'clear 0,0,20,150', `fill A black nonzero ${zero}`, 'clear 20,140,280,10', `fill A black nonzero ${zero}`])
-    // Not to a whole pixel of it, or most of it new: all of it is painted.
-    for (const at of [[10.2, -5], [90, -5]] as const) {
-      sheet.place(at)
-      expect(await painted()).toEqual(['clear', 'fill A'])
-    }
-    // Something on it changed as well.
-    sheet.place([80, -5])
-    sheet.put({}, spot(2), path('B'))
-    expect(await painted()).toEqual(['clear', 'fill A', 'fill B'])
+    // Twice as many of its own pixels: 20 along and 10 up.
+    expect(log.splice(0)).toEqual(['clear 0,0,300,150', 'fill A black nonzero @2,0,0,2,70,16 a1'])
+    sheet.place([10, -5])
+    expect(await painted()).toEqual([])
     end()
   })
 

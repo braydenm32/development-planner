@@ -3,8 +3,9 @@
 // lifted off it, the sheet's size or the stylesheets. Never for what is drawn over it. It is moved as a
 // picture during a pan or zoom, with the drawings beside it (src/plan/glide.ts), and so has the same
 // margin round it as they have. After a zoom it is painted afresh, sharp. After a pan the same marks
-// stand a little further along (planedit/paper.ts): what is painted is moved there, and only the strips
-// that came in at its edges are painted.
+// stand a little further along (planedit/paper.ts), and are painted again there from what they were made
+// into the time before. (Moving the picture along on its own canvas and painting only what came in took
+// far longer on a Mac: WebKit reads the whole canvas back to copy it to itself.)
 //
 // It paints at the end of the change that caused it, before the browser draws the page, so it never
 // shows a different moment from the SVG drawings it lies between.
@@ -12,8 +13,8 @@
 import { glideMargin } from '../plan/glide'
 import { PLAN_HATCHES } from './hatches'
 import { inksIn, type Inks } from './ink'
-import { paintPicture, strips, type Easel } from './paint'
-import { copyOf, type Box, type Mark, type Marks, type Matrix } from './picture'
+import { paintPicture, type Easel } from './paint'
+import { copyOf, type Mark, type Marks, type Matrix } from './picture'
 import { withoutCanvas } from './switch'
 
 /**
@@ -24,7 +25,7 @@ import { withoutCanvas } from './switch'
  */
 export type SheetName = 'ground' | 'tint'
 
-/** How many times the sheets have been painted since the app opened, a pan's strips included: read by scripts/plan-speed.mjs (src/speed/planWork.ts). */
+/** How many times the sheets have been painted since the app opened: read by scripts/plan-speed.mjs (src/speed/planWork.ts). */
 export const painted = { times: 0 }
 
 /** As many pixels as one canvas is made on a phone or tablet: WebKit there shows nothing at all for more than this, 4096 × 4096. */
@@ -69,12 +70,6 @@ interface Done {
   ph: number
   zero: [number, number]
 }
-
-/** Whether a sheet can be moved along by this much and stay as sharp: a whole number of its pixels, to the eye. */
-const wholePixels = (n: number) => Math.abs(n - Math.round(n)) < 0.02
-
-/** The most of a sheet that is painted in strips: past this it may as well be painted whole. */
-const MOST_IN_STRIPS = 0.6
 
 class Sheet {
   private layers = new Map<object, Layer>()
@@ -250,58 +245,30 @@ class Sheet {
     const at: [number, number] = [margin.x + this.shift[0], margin.y + this.shift[1]]
     const now: Done = { w, h, pw, ph, zero: [(at[0] * pw) / w, (at[1] * ph) / h] }
     const was = this.done
-    const asIs = !this.stale && !!was && was.w === w && was.h === h && was.pw === pw && was.ph === ph && same(left.layers, this.left.layers) && same(left.marks, this.left.marks)
-    const by = was ? [now.zero[0] - was.zero[0], now.zero[1] - was.zero[1]] : [0, 0]
-    if (asIs && !by[0] && !by[1]) return
+    if (!this.stale && was && was.w === w && was.h === h && was.pw === pw && was.ph === ph && was.zero[0] === now.zero[0] && was.zero[1] === now.zero[1] && same(left.layers, this.left.layers) && same(left.marks, this.left.marks)) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return withoutCanvas()
     painted.times++
     this.left = left
     this.stale = false
-    // A pan: what is there is moved along, and the strips that came in are painted.
-    const whole: Box = [0, 0, pw, ph]
-    let bare = [whole]
-    if (asIs && by.every(wholePixels)) {
-      const [x, y] = by.map(Math.round)
-      const come = strips(whole, [x, y, x + pw, y + ph])
-      if (come.reduce((n, [l, t, r, b]) => n + (r - l) * (b - t), 0) <= MOST_IN_STRIPS * pw * ph) {
-        bare = come
-        // (Where it is to the pixel, so that many small pans don't add up to a part of one.)
-        now.zero = [was!.zero[0] + x, was!.zero[1] + y]
-        ctx.setTransform(1, 0, 0, 1, 0, 0)
-        ctx.globalCompositeOperation = 'copy'
-        ctx.drawImage(canvas, x, y)
-        ctx.globalCompositeOperation = 'source-over'
-      }
-    }
     if (canvas.width !== pw || canvas.height !== ph) {
       canvas.width = pw
       canvas.height = ph
     }
     this.done = now
     const base: Matrix = [pw / w, 0, 0, ph / h, now.zero[0], now.zero[1]]
-    const viewOf = ([l, t, r, b]: Box) => ({ x: ((l - now.zero[0]) * w) / pw, y: ((t - now.zero[1]) * h) / ph, w: ((r - l) * w) / pw, h: ((b - t) * h) / ph })
+    const view = { x: -at[0], y: -at[1], w, h }
     const shown = new Set<string>()
     const photo = (href: string) => {
       shown.add(href)
       return this.photo(href)
     }
     layers.sort((a, b) => (a.host.compareDocumentPosition(b.host) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
-    for (const strip of bare) {
-      const [l, t, r, b] = strip
-      ctx.save()
-      ctx.setTransform(1, 0, 0, 1, 0, 0)
-      if (strip !== whole) {
-        ctx.beginPath()
-        ctx.rect(l, t, r - l, b - t)
-        ctx.clip()
-      }
-      ctx.clearRect(l, t, r - l, b - t)
-      layers.forEach((layer, i) =>
-        paintPicture({ ctx, base, view: viewOf(strip), all: viewOf(whole), clean: !i, inks: layer.inks, photo, aside: (n, like) => this.aside(n, like.width, like.height), keep: this.keep, hatches: PLAN_HATCHES.items, without: left.marks }, layer.marks),
-      )
-      ctx.restore()
-    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, pw, ph)
+    layers.forEach((layer, i) =>
+      paintPicture({ ctx, base, view, clean: !i, inks: layer.inks, photo, aside: (n, like) => this.aside(n, like.width, like.height), keep: this.keep, hatches: PLAN_HATCHES.items, without: left.marks }, layer.marks),
+    )
     for (const href of this.photos.keys()) if (!shown.has(href)) this.photos.delete(href)
     if (this.keep.kept && !all.some(l => anyFaded(l.marks))) this.forget()
     // As big as the sheet each, and wanted only while it is painted.

@@ -2,7 +2,7 @@
 // Where the time goes when the plan's ground is on canvases (src/plancanvas), in the browser named: meant
 // for WebKit on a Mac. First each piece of the painting by itself, drawn again frame after frame: how long
 // the page is held up by it, and how long the frame that shows it takes to come. Then the actions that
-// were slow, with the ground as SVG, on canvases, and on canvases painted whole after a pan.
+// were slow, with the ground as SVG and on canvases, and with some of the canvases' work left out.
 //
 //   NODE_ENV=production npx vite --mode production --host 127.0.0.1 --port 5400 --strictPort &
 //   node scripts/plan-canvas-time.mjs http://127.0.0.1:5400/ webkit
@@ -67,41 +67,28 @@ const pieces = await page.evaluate(async () => {
   await time('tint, laid again', () => tint.repaint())
   await time('tint, drawn and laid', () => (tint.forget(), tint.repaint()))
   const at = i => [240 * (i % 2 ? 1 : -1) * 0.5, 60 * (i % 2 ? 1 : -1) * 0.5]
-  await time('ground, panned 240 × 60: strips', i => (ground.place(at(i)), ground.paint()))
-  await time('tint, panned 240 × 60: strips', i => (tint.place(at(i)), tint.paint()))
-  await time('both, strips', i => (ground.place(at(i)), ground.paint(), tint.place(at(i)), tint.paint()))
-  await time('both, painted whole', i => (ground.place(at(i)), ground.repaint(), tint.place(at(i)), tint.repaint()))
+  await time('tint, drawn where it shows', () => {
+    for (const l of tint.layers.values()) for (const g of l.marks) for (const m of g.marks ?? []) if (m.t === 'faded') m.slack += 1e5
+    tint.forget()
+    tint.repaint()
+    for (const l of tint.layers.values()) for (const g of l.marks) for (const m of g.marks ?? []) if (m.t === 'faded') m.slack -= 1e5
+  })
+  await time('both, panned 240 × 60', i => (ground.place(at(i)), ground.paint(), tint.place(at(i)), tint.paint()))
   for (const s of [ground, tint]) s.place([0, 0])
-  // Plain canvases of the same size, over the plan.
-  const like = stage.querySelector('canvas.ground')
-  const add = (w, h) => {
-    const c = document.createElement('canvas')
-    c.width = w
-    c.height = h
-    c.style.cssText = `${like.style.cssText}; pointer-events: none; will-change: transform`
-    stage.append(c)
-    return c
-  }
-  for (const [name, share] of [['full size', 1], ['half as wide and high', 0.5]]) {
-    const c = add(like.width * share, like.height * share)
-    const x = c.getContext('2d')
-    const dot = i => {
-      x.clearRect(0, 0, c.width, c.height)
-      x.fillRect(20 + i, 20, 9, 9)
-    }
-    await time(`a canvas ${name}: cleared, one dot`, dot)
-    await time(`a canvas ${name}: the ground’s copied to it`, () => (x.clearRect(0, 0, c.width, c.height), x.drawImage(like, 0, 0)))
-    await time(`a canvas ${name}: moved along on itself`, i => {
-      x.globalCompositeOperation = 'copy'
-      x.drawImage(c, i % 2 ? 9 : -9, 0)
-      x.globalCompositeOperation = 'source-over'
-    })
-    await time(`a canvas ${name}: made afresh, one dot`, i => {
-      c.width = c.width + 0
-      dot(i)
-    })
-    c.remove()
-  }
+  location.hash = '#/design/ground?view=plan'
+  await new Promise(r => setTimeout(r, 3000))
+  const like = tint.canvas
+  await time('Cut and fill: ground', () => ground.repaint())
+  await time('Cut and fill: tint', () => tint.repaint())
+  const asWas = [...tint.layers.values()].map(l => [l, l.marks])
+  const each = f => asWas.forEach(([l, marks]) => (l.marks = marks.map(function on(m) { return m?.marks ? { ...m, marks: m.marks.map(on).filter(f) } : m })))
+  await time('Cut and fill: tint, made afresh', () => (each(() => true), tint.repaint()))
+  each(m => m?.cls !== 'works-marks')
+  await time('Cut and fill: tint without its marks', () => tint.repaint())
+  each(m => m?.t === 'defs' || m?.marks || m?.cls === 'works-edge')
+  await time('Cut and fill: tint, its edge only', () => tint.repaint())
+  for (const [l, marks] of asWas) l.marks = marks
+  await time('Cut and fill: both', () => (ground.repaint(), tint.repaint()))
   const back2 = tint.canvas.style
   await time('the tint’s canvas hidden and shown', i => (back2.visibility = i % 2 ? 'hidden' : ''))
   back2.visibility = ''
@@ -119,6 +106,10 @@ console.log('\nEach piece, ms: holds the page usual / longest, two frames usual 
 for (const [name, ...ms] of pieces.rows) console.log(`  ${name.padEnd(62)} ${ms.map(n => n.toFixed(1).padStart(7)).join(' ')}`)
 
 // ---- The actions ----
+await page.evaluate(() => (location.hash = '#/design/plan?view=plan'))
+await page.waitForTimeout(2500)
+await store("p => { p.getState().setTool('select'); p.getState().requestFit('house') }")
+await page.waitForTimeout(1000)
 await page.evaluate(async () => {
   const { sheetOn } = await import('/src/plancanvas/sheet.ts')
   const { setReadout, spanTally } = await import('/src/speed/readout.ts')
@@ -127,21 +118,21 @@ await page.evaluate(async () => {
   const stage = document.querySelector('.plan-editor')
   const sheets = ['ground', 'tint'].map(n => sheetOn(stage, n))
   let painting = 0
-  let whole = false
+  let way = ''
   for (const s of sheets) {
-    const { paint, place } = s
+    const { paint } = s
     s.paint = function () {
       const t = performance.now()
-      paint.call(s)
+      const kept = s === sheets[0] && way === 'still' && s.leftOut().layers.size
+      if (!kept) paint.call(s)
+      const { style } = s.canvas ?? {}
+      if (style) style.opacity = ''
+      if (way === 'faint' && style?.visibility === 'hidden') [style.visibility, style.opacity] = ['', '0']
       painting += performance.now() - t
-    }
-    s.place = shift => {
-      if (whole) s.stale = true
-      place.call(s, shift)
     }
   }
   window.way = w => {
-    whole = w === 'whole'
+    way = w
     setPlanCanvas(w !== 'svg')
   }
   const seen = () => ({ painting, react: spanTally('Plan drawn') })
@@ -205,8 +196,8 @@ const act = async (name, steps, rest = 700) => {
   ;((seen[name] ??= {})[way] ??= []).push(await page.evaluate(() => window.now.done()))
 }
 const times = (n, f) => Array.from({ length: n }, (_, i) => () => f(i))
-const turns = async work => {
-  const ways = ['svg', 'canvas', 'whole']
+// `faint`: the tint put out of sight in a drag by being see-through; `still`: the ground not painted again without what is lifted off it.
+const turns = async (work, ways = ['svg', 'canvas', 'faint', 'still']) => {
   for (let n = 0; n < TURNS; n++)
     for (let i = 0; i < ways.length; i++) {
       way = ways[(n + i) % ways.length]
@@ -224,7 +215,7 @@ await turns(async () => {
   await mouse.move(mx, my)
   await act('long pan with the wheel', times(24, i => mouse.wheel(i < 12 ? 90 : -90, 0)))
   await store("p => p.getState().requestFit('house')")
-})
+}, ['svg', 'canvas'])
 let at = null
 for (let x = mx; x < box.x + box.width - 40 && !at; x += 3) {
   await mouse.click(x, my)
@@ -247,6 +238,21 @@ await turns(async () => {
   await act('the house moved', times(8, i => mouse.move(mx + (i + 1) * 9, my + i)))
   await act('… let go of it', [() => mouse.up()])
   await act('… move undone', [() => keyboard.press('ControlOrMeta+z')])
+})
+await page.evaluate(() => (location.hash = '#/design/ground?view=plan'))
+await store("p => { p.getState().setTool('select'); p.getState().requestFit('house') }")
+await page.waitForTimeout(1500)
+await turns(async () => {
+  await store("p => { p.getState().select(null); p.getState().setTool('move') }")
+  await page.waitForTimeout(600)
+  const h = await page.locator('.plan-svg .house-turn circle').first().boundingBox({ timeout: 5000 }).catch(() => null)
+  if (!h) return console.log('(no handle to turn the house by)')
+  const [x, y] = [h.x + h.width / 2, h.y + h.height / 2]
+  await mouse.move(x, y)
+  await mouse.down()
+  await act('the house turned', times(8, i => mouse.move(x + (i + 1) * 12, y + i * 4)))
+  await act('… let go of that', [() => mouse.up()])
+  await act('… turn undone', [() => keyboard.press('ControlOrMeta+z')])
 })
 const mid = v => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]
 console.log(`\nThe slowest step of each, the middle of ${TURNS}, ms: page free, frame begun, frame after; of that React and painting; longest stop (least–most)`)
