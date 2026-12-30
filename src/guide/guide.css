@@ -458,6 +458,25 @@
   min-height: 40px;
 }
 
+/* Turned sideways it has the width beside the tools, so its last links aren't cut off at its foot. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .app-shell.phone .plan-editor .plan-hint:not(.phone-empty) {
+    right: 8px;
+    max-height: 134px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    row-gap: 2px;
+  }
+
+  .app-shell.phone .plan-editor .plan-hint:not(.phone-empty) .plan-hint-actions {
+    row-gap: 0;
+  }
+
+  .app-shell.phone .plan-editor .plan-hint:not(.phone-empty) .plan-hint-link {
+    min-height: 34px;
+  }
+}
+
 .app-shell.phone .plan-editor .plan-hint-x {
   width: 40px;
   height: 40px;
