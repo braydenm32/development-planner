@@ -81,6 +81,9 @@ describe('a project’s file name', () => {
     expect(keptNames('我的房子', 'p_aaaa1111')[0]).toBe('part-aaaa.project.json')
     expect(keptNames('海边的房子', 'p_bbbb2222')[0]).toBe('part-bbbb.project.json')
     expect(olderName('My house')).toBe('my-house.project.json')
+    // An accented letter stays in a name chosen now; the older versions' names had a dash for it.
+    expect(keptNames('Müller’s house', 'p_7fd10000')[0]).toBe('müllers-house-7fd1.project.json')
+    expect(olderName('Müller’s house')).toBe('m-llers-house.project.json')
   })
 
   it('keeps two projects of the same name apart, each file saying whose it is', async () => {

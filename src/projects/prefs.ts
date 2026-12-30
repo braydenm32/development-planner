@@ -1,6 +1,6 @@
 import type { ViewSettings } from '../lib/storage'
-import { DEFAULT_PRINT, withCurrentBed } from '../print/settings'
-import type { PrintPrefs } from '../print/prefs'
+import { DEFAULT_PRINT, OLD_LINE, withCurrentBed } from '../print/settings'
+import type { DevicePrintPrefs, PrintPrefs } from '../print/prefs'
 import { floorScaleOf } from '../share/floorScale'
 import type { ProjectPrefs } from './session'
 
@@ -25,12 +25,16 @@ export function viewToSave(v: ViewSettings): Partial<ViewSettings> {
   return out
 }
 
-export function printFor(prefs: ProjectPrefs | undefined, device: PrintPrefs): PrintPrefs {
-  const p = prefs?.print
-  if (!p) return device
+/**
+ * The nozzle isn't filled from this device: a new project stores its own as it's made (session.ts), so one
+ * with none was saved before new projects started at 0.4 mm, and keeps the nozzle it had then.
+ */
+export function printFor(prefs: ProjectPrefs | undefined, device: DevicePrintPrefs): PrintPrefs {
+  if (!prefs) return device
+  const p = prefs.print ?? {}
   // Every key of PrintPrefs is carried here: one left out is forgotten each time the project opens.
   return {
-    settings: withCurrentBed({ ...DEFAULT_PRINT, ...device.settings, ...p.settings }),
+    settings: withCurrentBed({ ...DEFAULT_PRINT, ...device.settings, line: device.oldLine ?? OLD_LINE, ...p.settings }),
     paper: p.paper === 'A4' || p.paper === 'A3' ? p.paper : device.paper,
     pdfFurniture: typeof p.pdfFurniture === 'boolean' ? p.pdfFurniture : device.pdfFurniture,
     pdfSketch: typeof p.pdfSketch === 'boolean' ? p.pdfSketch : device.pdfSketch,

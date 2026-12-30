@@ -6,7 +6,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { enterSubmits } from '../nav/enterSubmits'
 import { useModal } from '../nav/useModal'
 import { SurveyLayers } from '../components/SiteSections'
-import { parseDxf } from '../lib/dxf'
+import { CUT_SHORT, parseDxf } from '../lib/dxf'
 import { buildSurvey, NoGroundError, type LayerRole, type Survey } from '../lib/survey'
 import { useSafety, type LayersAsk } from './store'
 import { SurveyorRequest } from './SurveyorRequest'
@@ -50,6 +50,11 @@ function LayersReview({ ask }: { ask: LayersAsk }) {
             No contours or spot levels were found in <b>{ask.fileName}</b> on the layers they’re usually on. Set the layer with the contour lines to <b>Contours</b>, and any
             spot heights to <b>Spot levels</b>.
           </p>
+          {doc.cutShort && (
+            <p className="sf-warn" role="note">
+              {CUT_SHORT}
+            </p>
+          )}
           <div className="sf-layer-list">
             <SurveyLayers layers={ask.layers} roles={roles} onRoleChange={setRole} survey={survey} />
           </div>

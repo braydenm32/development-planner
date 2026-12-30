@@ -8,7 +8,7 @@ import { useProjects } from '../projects/session'
 import { replaceSurvey } from '../safety/flows'
 import { pickFile, showToast } from '../safety/store'
 import { FallPicker } from './FallPicker'
-import { chipFit, describeSketch, fallChoiceOf, fallNumbers, FLAT, readSketchSize, SIDE_NAME, sketchSurvey, type FallChoice, type SketchBlock, type StreetSide } from './sketch'
+import { chipFit, describeSketch, fallChoiceOf, fallNumbers, FLAT, noSize, readSketchSize, SIDE_NAME, sketchSurvey, type FallChoice, type SketchBlock, type StreetSide } from './sketch'
 
 /** On the canvas: this block is a sketch, and the survey can come in any time. */
 export function SketchChip() {
@@ -73,6 +73,7 @@ export function SketchNotice() {
   const [fall, setFall] = useState<FallChoice>(sent && sketch ? fallChoiceOf(sketch) : FLAT)
   const [street, setStreet] = useState<StreetSide>(sent && sketch ? sketch.street : 'S')
   const [error, setError] = useState<string | null>(null)
+  const form = useRef<HTMLFormElement>(null)
   useEffect(() => {
     if (sent) useRouter.setState({ focus: null })
   }, [sent])
@@ -87,6 +88,12 @@ export function SketchNotice() {
     setEditing(true)
   }
   const apply = () => {
+    // Left empty, the change would be from the default block to the same one.
+    if (noSize(width, depth)) {
+      setError('Type the block’s width and depth first.')
+      form.current?.querySelector('input')?.focus()
+      return
+    }
     let block: SketchBlock
     try {
       const { fall: f, cross } = fallNumbers(fall)
@@ -106,6 +113,7 @@ export function SketchNotice() {
       </p>
       {editing ? (
         <form
+          ref={form}
           className="sketch-size"
           onSubmit={e => {
             e.preventDefault()
@@ -131,7 +139,7 @@ export function SketchNotice() {
           <div className="sketch-fall">
             <FallPicker id="sketch-fall" look="compact" value={fall} onChange={setFall} />
           </div>
-          {error && <p className="sketch-error">{error}</p>}
+          {error && <p className="sketch-error" role="alert">{error}</p>}
           <div className="row">
             <button type="submit" className="secondary">
               Review the change

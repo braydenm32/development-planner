@@ -25,6 +25,11 @@ const SIDEWAYS_QUERY = '(orientation: landscape) and (max-height: 500px)'
 const PHONE = watchMedia(PHONE_QUERY)
 const SIDEWAYS = watchMedia(SIDEWAYS_QUERY)
 
+/** A phone, held either way: too small for the line under a panel's title. A tablet with the phone's layout has the room. */
+const SMALL = watchMedia(`(max-width: 760px), ${SIDEWAYS_QUERY}`)
+
+export const useSmallScreen = (): boolean => useMedia(SMALL)
+
 export const usePhone = (): boolean => useMedia(PHONE)
 
 export const useSideways = (): boolean => useMedia(SIDEWAYS)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PrintPart } from '../build'
 import { CAVEAT_LINE } from '../../legal/caveat'
+import { plainLetters } from '../../lib/fileNames'
 import { crc32, fileSafe, layOut, to3mf, toStl, toStlZip, zip } from '../export'
 
 /** A w x d x h box with its lowest corner at (x, y, z). */
@@ -141,6 +142,13 @@ describe('print files', () => {
     expect(fileSafe('Roof over First floor')).toBe('roof-over-first-floor')
     expect(fileSafe("Sam's house")).toBe('sams-house')
     expect(fileSafe('***')).toBe('part')
+    // Accented letters stay, however they were typed (one character, or a letter and its mark).
+    expect(fileSafe("Müller's best house")).toBe('müllers-best-house')
+    expect(fileSafe('Mu\u0308ller')).toBe('müller')
+    expect(fileSafe('Søren & Zoë, Łódź')).toBe('søren-zoë-łódź')
+    // A letter and mark with no character of their own: the plain letter.
+    expect(fileSafe('x\u030cy')).toBe('xy')
+    expect(plainLetters('Müller’s café, Straße Ærø Łódź.pdf')).toBe('Muller’s cafe, Strasse Aero Lodz.pdf')
     const files = unzip(toStlZip([box('Roof', [0, 0, 0], [1, 1, 1]), box('Roof', [0, 0, 0], [1, 1, 1])]))
     expect([...files.keys()]).toEqual(['roof.stl', 'roof-2.stl', 'README.txt'])
   })

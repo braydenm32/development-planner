@@ -5,7 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyPlan } from '../../plan/model'
 import { garageFloor } from '../../plan/__tests__/fixtures'
 import { areaById, tabIds } from '../../nav/menu'
-import { blankPlan, CLIP_SECONDS, clipLength, GUIDE_STEPS, stepDone, stepRoute, stepSays } from '../steps'
+import { useRouter } from '../../nav/router'
+import { usePlan } from '../../plan/store'
+import { showNext } from '../go'
+import { blankPlan, CLIP_SECONDS, clipLength, GUIDE_NEXT, GUIDE_STEPS, stepDone, stepRoute, stepSays } from '../steps'
 import { closeGuide, goToStep, guideKnown, loadGuide, openGuide, useFirstHouse } from '../store'
 
 const store = new Map<string, string>()
@@ -19,6 +22,21 @@ describe('the guided first house', () => {
     expect(GUIDE_STEPS.map(s => s.id)).toEqual(['block', 'outline', 'levels', 'roof', 'check', 'share'])
     for (const s of GUIDE_STEPS) expect(tabIds(areaById(s.at.area)!), s.id).toContain(s.at.tab)
     expect(stepRoute(GUIDE_STEPS[2], { kind: 'app', area: 'site', tab: 'block', view: '3d', level: 'L1' })).toEqual({ kind: 'app', area: 'design', tab: 'ground', item: 'place', view: 'plan', level: 'L1' })
+  })
+
+  it('ends with links to what comes next, each on a tab that exists, and going there finishes it (journey-39)', () => {
+    expect(GUIDE_NEXT.map(x => `${x.at.area}/${x.at.tab}`)).toEqual(['design/ground', 'design/driveway', 'design/plan', 'review/costs'])
+    for (const x of GUIDE_NEXT) expect(tabIds(areaById(x.at.area)!), x.label).toContain(x.at.tab)
+    vi.stubGlobal('location', { hash: '#/share/plans' })
+    vi.stubGlobal('history', { state: null, pushState: () => {}, replaceState: () => {} })
+    loadGuide('p-next')
+    openGuide(GUIDE_STEPS.length - 1)
+    showNext(GUIDE_NEXT[2])
+    expect(useFirstHouse.getState()).toMatchObject({ open: false, skipped: false })
+    expect(useFirstHouse.getState().seen).toContain('share')
+    expect(useRouter.getState().route).toMatchObject({ area: 'design', tab: 'plan', view: 'plan' })
+    expect(usePlan.getState().tool).toBe('stair')
+    usePlan.getState().setTool('select')
   })
 
   it('knows the outline and the roof are done from the plan, the rest once seen', () => {

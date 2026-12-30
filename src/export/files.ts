@@ -8,6 +8,7 @@ import type { Terrain } from '../lib/terrain'
 import { finishedContours } from '../plan/finishedContours'
 import type { Plan } from '../plan/model'
 import type { Earth } from '../plan/useEarthworks'
+import { plainLetters } from '../lib/fileNames'
 import { fileSafe } from '../print/export'
 import { projectTitle } from '../share/project'
 import { planDxf } from './planDxf'
@@ -65,7 +66,7 @@ async function modelFile(i: ExportInput & { format: ModelFormat; ground?: boolea
     case 'glb':
       return { name, data: await m.modelGlb(i), type: 'model/gltf-binary' }
     case 'obj':
-      return { name, data: await m.modelObjZip(i, `${fileSafe(projectTitle(i.plan))}-3d-model`), type: 'application/zip' }
+      return { name, data: await m.modelObjZip(i, `${fileSafe(plainLetters(projectTitle(i.plan)))}-3d-model`), type: 'application/zip' }
     case 'dae':
       return { name, data: await m.modelDae(i), type: 'model/vnd.collada+xml' }
     case 'ifc':

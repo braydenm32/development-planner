@@ -4,6 +4,7 @@
 // brings new guesses.
 
 import { create } from 'zustand'
+import { fromPointsFile } from '../lib/pointsToSurvey'
 import type { SavedProject } from '../lib/storage'
 import type { LayerInfo } from '../lib/survey'
 
@@ -42,8 +43,8 @@ export const madeBlock = (p: Pick<SavedProject, 'sketch' | 'dem'>): boolean => !
 
 /**
  * How many layers the import gave a use to by guessing from their names: every one not ignored.
- * None on a block the app made, where nothing was guessed.
+ * None on a block the app made, or from a file with no layers of its own (CSV, text, LandXML), where nothing was guessed.
  */
-export function guessCount(layers: LayerInfo[], project: Pick<SavedProject, 'roles' | 'sketch' | 'dem'>): number {
-  return madeBlock(project) ? 0 : layers.filter(l => (project.roles[l.name] ?? 'ignore') !== 'ignore').length
+export function guessCount(layers: LayerInfo[], project: Pick<SavedProject, 'fileName' | 'roles' | 'sketch' | 'dem'>): number {
+  return madeBlock(project) || fromPointsFile(project.fileName, layers) ? 0 : layers.filter(l => (project.roles[l.name] ?? 'ignore') !== 'ignore').length
 }
