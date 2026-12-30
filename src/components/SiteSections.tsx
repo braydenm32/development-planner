@@ -114,7 +114,7 @@ export function SurveyLayers({
                   </option>
                 ))}
               </optgroup>
-              <optgroup label="Site features">
+              <optgroup label="Existing features">
                 {FEATURE_ROLES.map(r => (
                   <option key={r} value={r}>
                     {ROLE_LABELS[r]}
