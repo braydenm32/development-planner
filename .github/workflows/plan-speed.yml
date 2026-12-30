@@ -26,33 +26,53 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest, macos-15-intel]
+        # Before (5b3035e) and after, while the drags and the trackpad are being put right.
+        leg: [drags, before, after]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    timeout-minutes: 60
+    env:
+      NODE_ENV: production
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm install --no-save playwright@1.63.0
+      - run: npm ci --include=dev
+      - run: npm install --no-save --include=dev playwright@1.63.0
       - run: npx playwright install webkit
-      - name: Measure
+      - name: The branch before
         run: |
-          npx vite --host 127.0.0.1 --port 5400 --strictPort &
-          sleep 5
-          node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit
-      - name: The same on main, to compare
-        if: github.event_name == 'pull_request'
+          git fetch --depth 1 origin 5b3035e6a3c8ef168fa1d652eb1b676ce0b1e483
+          git worktree add ../before FETCH_HEAD
+          ln -s "$PWD/node_modules" ../before/node_modules
+      - name: Drags
+        if: matrix.leg == 'drags'
         run: |
-          git fetch --depth 1 origin main
-          git worktree add ../main-copy FETCH_HEAD
-          ln -s "$PWD/node_modules" ../main-copy/node_modules
-          cd ../main-copy
-          npx vite --host 127.0.0.1 --port 5401 --strictPort &
-          sleep 5
-          node "$GITHUB_WORKSPACE/scripts/plan-speed.mjs" http://127.0.0.1:5401/ webkit --layers
-      - name: This branch again, with the ground on a canvas
+          here=$PWD
+          vite() { cd "$1"; shift; node node_modules/vite/bin/vite.js "$@" --host 127.0.0.1 --port 5400 --strictPort & pid=$!; cd "$here"; sleep 8; }
+          drags() { node scripts/plan-drags.mjs http://127.0.0.1:5400/ webkit --shots shots "$@" || true; }
+          vite ../before --mode production; drags --name "Before, dev server" --svg; kill $pid; sleep 2
+          (cd ../before && node node_modules/vite/bin/vite.js build > /dev/null)
+          vite ../before preview; drags --name "Before, built" --svg; kill $pid; sleep 2
+          vite . --mode production; drags --name "After, dev server" --svg; kill $pid; sleep 2
+          node node_modules/vite/bin/vite.js build > /dev/null
+          vite . preview; drags --name "After, built" --svg; drags --name "After, built, on a canvas" --canvas; kill $pid
+      - name: Speed
+        if: matrix.leg != 'drags'
         run: |
-          curl -s http://127.0.0.1:5400/ > /dev/null || { npx vite --host 127.0.0.1 --port 5400 --strictPort & sleep 5; }
-          node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --canvas
+          here=$PWD
+          tree=.
+          if [ "${{ matrix.leg }}" = before ]; then
+            tree=../before
+            # So that its drags happen at all and can be timed.
+            sed -i '' 's/^  user-select: none;/  -webkit-user-select: none; user-select: none;/' ../before/src/App.css
+          fi
+          cd $tree; node node_modules/vite/bin/vite.js --mode production --host 127.0.0.1 --port 5400 --strictPort & cd "$here"; sleep 8
+          mkdir -p shots
+          for way in svg canvas; do node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --$way --json shots/$way.json || true; done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: plan-${{ matrix.os }}-${{ matrix.leg }}
+          path: shots

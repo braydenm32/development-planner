@@ -10,32 +10,38 @@
 //           waits on a timer); the times are not.
 //
 //   npx vite --host 127.0.0.1 --port 5400 --strictPort &
-//   PLAYWRIGHT=/path/to/playwright/index.mjs node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit [limit ms] [--moves | --layers] [--canvas] [--json file]
+//   PLAYWRIGHT=/path/to/playwright/index.mjs node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit [limit ms] [--moves | --layers] [--canvas | --svg] [--json file]
 //
-// --canvas  with the plan from the block up to the grid on a canvas under the plan drawing (src/plancanvas), which is off by default
+// --canvas  with the plan from the block up to the grid on a canvas under the plan drawing (src/plancanvas)
+// --svg     with all of it in the plan drawing; without either, as the app has it
 //
-// Needs a dev server (it reaches into the app's own modules). With a limit, exits 1 when a dot moving
-// in the plan drawing takes longer than that.
+// Needs a dev server (it reaches into the app's own modules), and one with React as the app is built with
+// it: NODE_ENV=production npx vite --mode production …. A plain dev server's React checks itself as it
+// goes, which is more than half the time of an edit. With a limit, exits 1 when a dot moving in the plan
+// drawing takes longer than that; and always when something dragged didn't move.
 
 import { writeFileSync } from 'node:fs'
 
 const flags = process.argv.slice(2)
 const jsonAt = flags.indexOf('--json')
 const jsonFile = jsonAt < 0 ? null : flags.splice(jsonAt, 2)[1]
-const canvas = flags.includes('--canvas')
+const canvas = flags.includes('--canvas') ? 'on' : flags.includes('--svg') ? 'off' : null
 const only = ['--moves', '--layers'].find(f => flags.includes(f))
 const [base = 'http://127.0.0.1:5173/', engine = 'webkit', limit] = flags.filter(f => !f.startsWith('--'))
 const playwright = await import(process.env.PLAYWRIGHT ?? 'playwright')
 const browser = await (playwright[engine] ?? playwright.default[engine]).launch()
 const page = await browser.newPage({ viewport: { width: 1728, height: 1000 }, deviceScaleFactor: 2 })
-if (canvas) await page.addInitScript(() => localStorage.setItem('plan-canvas', 'on'))
+if (canvas) await page.addInitScript(way => localStorage.setItem('plan-canvas', way), canvas)
 await page.goto(base)
 await page.getByText('Open an example').first().click()
 await page.waitForTimeout(3000)
-console.log(`The ground is ${canvas ? 'on a canvas' : 'in the plan drawing'}.`)
+const onCanvas = await page.evaluate(() => import('/src/plancanvas/switch.ts').then(m => m.isOnCanvas()))
+console.log(`The ground is ${onCanvas ? 'on a canvas' : 'in the plan drawing'}.`)
 
-const out = { engine, canvas, layers: {}, moves: [] }
+const out = { engine, canvas: onCanvas, layers: {}, moves: [] }
 let slow = false
+/** What was dragged and didn't move. */
+const stuck = []
 for (const [name, hash] of only === '--moves' ? [] : [
   ['Design › Plan', '#/design/plan?view=plan'],
   ['Design › Ground › Cut and fill', '#/design/ground/levelling?view=plan'],
@@ -99,6 +105,15 @@ if (only !== '--layers') {
   })
   await store('p => p.getState().requestFit("house")')
   await watched('Pan with the wheel (20 notches of a trackpad)', times(20, () => mouse.wheel(6, 3)), () => mouse.move(mx, my))
+  await store('p => p.getState().requestFit("house")')
+  // Further than its picture goes, there and back.
+  await watched('A long pan with the wheel (40 notches)', times(40, i => mouse.wheel(i < 20 ? 90 : -90, 0)), () => mouse.move(mx, my))
+  await store('p => p.getState().requestFit("house")')
+  // As Chrome tells of a trackpad's pinch; WebKit's own way goes the same path from there (src/planedit/useGlide.ts).
+  await watched('Zoom with a pinch on a trackpad (20 steps in and out)', times(20, i => mouse.wheel(0, i < 10 ? -20 : 20)), async () => {
+    await mouse.move(mx, my)
+    await keyboard.down('Control')
+  }, () => keyboard.up('Control'))
   await store('p => p.getState().requestFit("house")')
 
   /** Something of the app's called by its module, in the page. */
@@ -240,7 +255,10 @@ if (only !== '--layers') {
     })
     await watched('… let go', [() => mouse.up()])
     const steps = (await page.evaluate("import('/src/plan/store.ts').then(m => m.usePlan.getState().past.length)")) - was
-    if (steps !== 1) console.log(`  (${what}: ${steps} steps on the history)`)
+    if (steps !== 1) {
+      console.log(`  (${what}: ${steps} steps on the history)`)
+      stuck.push(what)
+    }
     await watched('Undo it', [() => keyboard.press('ControlOrMeta+z')])
     await store('p => p.getState().select(null)')
   }
@@ -283,6 +301,10 @@ if (only !== '--layers') {
 }
 if (jsonFile) writeFileSync(jsonFile, JSON.stringify(out, null, 1))
 await browser.close()
+if (stuck.length) {
+  console.error(`\nDragged, and not moved once: ${stuck.join(', ')}.`)
+  process.exitCode = 1
+}
 if (slow) {
   console.error(`\nOver ${limit} ms for a small change in the plan drawing.`)
   process.exit(1)
