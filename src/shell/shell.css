@@ -2681,6 +2681,13 @@ button.ov-verdict:hover {
   font-size: 15px;
 }
 
+/* A box for words takes the room its label leaves, so a piece's name or an address shows whole where it can. */
+.app-shell.phone .num > input.text {
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 260px;
+}
+
 .app-shell.phone button.secondary,
 .app-shell.phone button.primary,
 .app-shell.phone a.button.primary,
