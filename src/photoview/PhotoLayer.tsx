@@ -246,6 +246,8 @@ function PhotoControls({ photo, image, survey, plan, narrow, exag, note, setNote
   const show = usePhotoView(s => s.show)
   const seeThrough = usePhotoView(s => s.seeThrough)
   const lines = usePhotoView(s => s.lines)
+  // While the first press on the small plan lasts: the spot is down, and the drag from it is the way faced.
+  const [holding, setHolding] = useState(false)
   const touch = isTouch()
   const set = (patch: Partial<PhotoView>) => updatePhoto(photo.id, patch)
   const boundary = survey.boundary as Vec2[]
@@ -253,12 +255,12 @@ function PhotoControls({ photo, image, survey, plan, narrow, exag, note, setNote
   const levels = plan ? sortedLevels(plan) : []
   const onLevel = photo.level && plan && levelById(plan, photo.level)
 
-  if (!photo.at) {
+  if (!photo.at || holding) {
     return (
       <>
         <p className="pv-lead">Where was “{photo.name}” taken?</p>
         <p className="pv-note">{forTouch('Click the spot on this plan of the block, then drag the way you faced. A photo from the street is fine: put the spot on the road.', touch)}</p>
-        <InsetPlan photo={photo} boundary={boundary} origin={origin} plan={plan} placing width={narrow ? 300 : 290} height={narrow ? 170 : 230} />
+        <InsetPlan photo={photo} boundary={boundary} origin={origin} plan={plan} placing onHold={setHolding} width={narrow ? 300 : 290} height={narrow ? 170 : 230} />
         {!image && <MissingPicture />}
       </>
     )

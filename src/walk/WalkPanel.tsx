@@ -33,7 +33,7 @@ export function WalkButton() {
 /** A room's card: walk through, starting in it. */
 export function WalkFromHere({ room }: { room: string }) {
   return (
-    <button type="button" onClick={() => walkThrough(room)} title="Open the 3D view standing in this room, at eye height">
+    <button type="button" className="secondary" onClick={() => walkThrough(room)} title="Open the 3D view standing in this room, at eye height">
       Walk through from here
     </button>
   )

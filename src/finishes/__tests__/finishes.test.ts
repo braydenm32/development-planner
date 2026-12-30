@@ -3,6 +3,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import * as THREE from 'three'
+import { examplePlan } from '../../example/examplePlan'
 import { garageFloor } from '../../plan/__tests__/fixtures'
 import { normalizePlan, type Plan } from '../../plan/model'
 import { parsePlanFile, usePlan } from '../../plan/store'
@@ -159,6 +160,43 @@ describe('finishes in 3D', () => {
     ).getNormal(new THREE.Vector3())
     // North in the site is -z in the scene: the face looks north, into the room.
     expect(n.z).toBeCloseTo(-1, 5)
+  })
+
+  it('cut a wall that is outside for part of its length, so no triangle takes the wrong side', () => {
+    // The example's living level: its west wall is outside at the front, and against the bedroom
+    // level (1 m higher, from 2 m back) for the rest.
+    const plan = examplePlan(0)
+    const origin: [number, number] = [plan.placement.e, plan.placement.n]
+    const refZ = plan.placement.ffl
+    const g = new THREE.BoxGeometry(0.27, 2.7, 12.8).toNonIndexed()
+    g.translate(7.6, 1.35, -6.4)
+    metreUVs(g)
+    splitInsideFaces(g, insideTest(plan, origin, refZ))
+    const pos = g.getAttribute('position')
+    const uv = g.getAttribute('uv')
+    expect(uv.count).toBe(pos.count)
+    // The outside face (x 7.465, looking west), by which finish each part is drawn in.
+    const area = [0, 0]
+    const tri = new THREE.Triangle()
+    for (const grp of g.groups)
+      for (let i = grp.start; i < grp.start + grp.count; i += 3) {
+        tri.setFromAttributeAndIndices(pos, i, i + 1, i + 2)
+        if (tri.getNormal(new THREE.Vector3()).x > -0.9) continue
+        area[grp.materialIndex!] += tri.getArea()
+        const mid = tri.getMidpoint(new THREE.Vector3())
+        // Inside is only behind the bedroom level's front wall, and above its floor.
+        if (grp.materialIndex === 1) {
+          expect(-mid.z).toBeGreaterThan(2)
+          expect(mid.y).toBeGreaterThan(0.95)
+        }
+        // The bricks keep their size and their courses across the cut.
+        for (let k = i; k < i + 3; k++) {
+          expect(uv.getY(k)).toBeCloseTo(pos.getY(k), 4)
+          expect(Math.abs(uv.getX(k))).toBeCloseTo(Math.abs(pos.getZ(k)), 4)
+        }
+      }
+    expect(area[1]).toBeCloseTo(10.8 * (2.7 - 0.95), 2)
+    expect(area[0] + area[1]).toBeCloseTo(12.8 * 2.7, 2)
   })
 
   it('lay floors only where a room has a finish other than plain', () => {

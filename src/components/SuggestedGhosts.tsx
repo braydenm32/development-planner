@@ -5,6 +5,7 @@
 import { useMemo } from 'react'
 import { ghostBoxes } from '../grading/ghosts'
 import type { WallSuggestion } from '../grading/suggest'
+import { BEHIND_GROUND } from '../look/groundMark'
 
 /** The amber the plan draws suggested walls in (--grade-amber, src/grading/grading.css). */
 const GHOST_COLOUR = '#a85f00'
@@ -15,14 +16,17 @@ export function SuggestedGhosts({ suggestions, refZ }: { suggestions: WallSugges
   if (!boxes.length) return null
   return (
     <group name="suggested walls">
-      {boxes.map(b => (
-        <mesh key={b.key} position={b.at} rotation={[0, b.turn, 0]} renderOrder={10}>
-          <boxGeometry args={b.size} />
-          {/* The plan's amber for suggested walls; firmer where it would need an engineer. Seen through
-              the ground, since a wall that would stand in place of a batter sits inside the batter shown. */}
-          <meshBasicMaterial color={GHOST_COLOUR} transparent opacity={b.engineer ? 0.6 : 0.45} depthWrite={false} depthTest={false} />
-        </mesh>
-      ))}
+      {/* The plan's amber for suggested walls; firmer where it would need an engineer. Drawn as it stands,
+          then again where the ground hides it, since a wall that would stand in place of a batter sits
+          inside the batter shown. The house hides it as it hides anything behind it. */}
+      {boxes.map(b =>
+        [null, BEHIND_GROUND].map(behind => (
+          <mesh key={`${b.key}${behind ? ' behind' : ''}`} position={b.at} rotation={[0, b.turn, 0]} renderOrder={10}>
+            <boxGeometry args={b.size} />
+            <meshBasicMaterial color={GHOST_COLOUR} transparent opacity={b.engineer ? 0.6 : 0.45} depthWrite={false} {...behind} />
+          </mesh>
+        )),
+      )}
     </group>
   )
 }
