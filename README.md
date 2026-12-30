@@ -142,7 +142,7 @@ Volumes are bank measure, so allow extra for spoil bulking when ordering trucks.
 
 ## Costs
 
-**Review › Costs** prices the design from its own quantities (floor, walls, windows, roof, cut and fill, retaining walls, driveway) at starting rates, as a likely range 20% either way, with a cross-check against what custom-built houses at that finish usually cost and rough council and government fees. Pick a builder or yourself as owner-builder (each line then splits into materials and labour), change the **Materials**, add **Quotes** as they come in, and change any rate under **Costs › More**. It is a guide for budgeting, not a quote.
+**Review › Costs** prices the design from its own quantities (floor, walls, windows, roof, cut and fill, retaining walls, driveway) at starting rates, as a likely range 20% either way, with a cross-check against what custom-built houses at that finish usually cost and rough council and government fees. Pick a builder or yourself as owner-builder (each line then splits into materials and labour), change the **Materials**, add **Quotes** as they come in, and change any rate under **Review › Costs**. It is a guide for budgeting, not a quote.
 
 ## Print and share
 
