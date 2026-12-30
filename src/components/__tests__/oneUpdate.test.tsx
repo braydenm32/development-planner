@@ -18,7 +18,7 @@ import { loadParts } from '../../shell/lazily'
 import { useKeyNumbers } from '../../shell/useKeyNumbers'
 import { useSiteSource, useSiteWarnings } from '../../site/sync'
 import { useSunFacts } from '../../sun/useSun'
-import { canvasPage, Editor, mount } from './planPage'
+import { canvasPage, editor, mount } from './planPage'
 
 const { survey, terrain } = loadBlock()
 
@@ -53,7 +53,7 @@ function Page() {
   return (
     <>
       <Profiler id="plan" onRender={() => drawings++}>
-        <Editor earth={earth} />
+        {editor(earth)}
       </Profiler>
       <Figures plan={plan} of={of} earth={earth} />
     </>

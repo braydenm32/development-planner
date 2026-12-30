@@ -210,6 +210,68 @@ if (only !== '--layers') {
   })
   await watched('… let go', [() => mouse.up()])
   await watched('Undo it', [() => keyboard.press('ControlOrMeta+z')])
+  // ---- Every other kind of drag: 20 steps, let go, and undone. ----
+  const handle = '.plan-svg circle.handle'
+  /** The middle of the first thing a selector finds on the plan with nothing floating over it (px). */
+  const middle = sel =>
+    page.evaluate(q => {
+      const mids = [...document.querySelectorAll(q)].map(el => el.getBoundingClientRect()).map(r => [r.left + r.width / 2, r.top + r.height / 2])
+      return mids.find(([x, y]) => document.elementFromPoint(x, y)?.closest('.plan-svg')) ?? null
+    }, sel)
+  const dragged = async (what, ready, sel, { fit = 'house', by = i => [(i + 1) * 3, i + 1], hash = '#/design/plan?view=plan' } = {}) => {
+    await go(hash)
+    await tool('select')
+    await store(`p => p.getState().requestFit('${fit}')`)
+    await page.waitForTimeout(600)
+    await ready()
+    await page.waitForTimeout(600)
+    const from = await middle(sel)
+    if (!from) return console.log(`  (nothing to drag: ${what})`)
+    const [x, y] = from
+    const was = await page.evaluate("import('/src/plan/store.ts').then(m => m.usePlan.getState().past.length)")
+    await watched(`${what} dragged (20 steps)`, times(20, i => mouse.move(x + by(i)[0], y + by(i)[1])), async () => {
+      await mouse.move(x, y)
+      await mouse.down()
+    })
+    await watched('… let go', [() => mouse.up()])
+    const steps = (await page.evaluate("import('/src/plan/store.ts').then(m => m.usePlan.getState().past.length)")) - was
+    if (steps !== 1) console.log(`  (${what}: ${steps} steps on the history)`)
+    await watched('Undo it', [() => keyboard.press('ControlOrMeta+z')])
+    await store('p => p.getState().select(null)')
+  }
+  /** The first of a list on the level showing that passes, picked. */
+  const pick = (list, type, test = '() => true') =>
+    store(`p => { const s = p.getState(); const x = s.plan.${list}.find(x => (x.level === undefined || x.level === s.activeLevel || '${list}' === 'areas') && (${test})(x, s.plan)); p.getState().select(x ? { type: '${type}', id: x.id } : null) }`)
+  const outside = "x => x.kind === 'external'"
+  await dragged('A wall’s corner', () => pick('walls', 'wall', outside), handle)
+  await dragged('A door or window', () => pick('openings', 'opening', "(x, p) => p.walls.find(w => w.id === x.wall)?.level === p.levels[0].id"), '.plan-svg .opening.selected')
+  await dragged('A piece of furniture', () => pick('furniture', 'furniture'), '.plan-svg .furniture.selected')
+  await dragged('A piece of furniture’s turn handle', () => pick('furniture', 'furniture'), '.plan-svg .turn-handle circle', { by: i => [(i + 1) * 4, (i + 1) * 3] })
+  await dragged('A stair', () => pick('stairs', 'stair'), '.plan-svg .stair.selected')
+  await dragged('A room’s name', () => pick('rooms', 'room'), '.plan-svg .room-label.selected')
+  await dragged('An outdoor area’s corner', () => pick('areas', 'area'), handle, { fit: 'block' })
+  await dragged('A roof’s corner', () => pick('roofs', 'roof'), handle)
+  await dragged(
+    'Four walls and what is in them',
+    () => store("p => { const s = p.getState(); const on = x => x.level === s.activeLevel; s.selectMany([...s.plan.walls.filter(w => on(w) && w.kind === 'external').slice(0, 4).map(w => ({ type: 'wall', id: w.id })), ...s.plan.furniture.filter(on).slice(0, 6).map(f => ({ type: 'furniture', id: f.id }))]) }"),
+    '.plan-svg .wall.selected',
+  )
+  await dragged('A retaining wall', () => pick('walls', 'wall', "x => x.kind.startsWith('retaining')"), '.plan-svg .wall.selected')
+  const give = json => store(`p => p.getState().commit(pl => ({ ...pl, ...(${json})(pl) }))`)
+  await dragged('A sketch line', async () => {
+    await give("pl => ({ sketch: [...(pl.sketch ?? []), { id: 'speed-sketch', level: p0(pl), kind: 'line', pts: [[-3, -3], [14, -3]] }] })".replace('p0(pl)', 'pl.levels[0].id'))
+    await store("p => p.getState().select({ type: 'sketch', id: 'speed-sketch' })")
+  }, '.plan-svg .sketch-line.selected')
+  await dragged('A path in the garden', async () => {
+    await page.evaluate(async () => {
+      const [{ usePlan }, { useSiteStore }, { toSite }] = await Promise.all([import('/src/plan/store.ts'), import('/src/site/store.ts'), import('/src/plan/model.ts')])
+      const o = useSiteStore.getState().origin
+      const at = q => toSite(q, usePlan.getState().plan.placement, o).map((v, i) => v + o[i])
+      usePlan.getState().commit(pl => ({ ...pl, landscape: [...(pl.landscape ?? []), { id: 'speed-path', kind: 'path', pts: [at([-3, -4]), at([12, -4])], width: 1, paving: 'concrete' }] }))
+      usePlan.getState().select({ type: 'land', id: 'speed-path' })
+    })
+  }, '.plan-svg .land-path.selected', { fit: 'block' })
+  await dragged('The house’s turn handle', () => tool('move'), '.plan-svg .house-turn circle', { hash: '#/design/ground?view=plan', by: i => [(i + 1) * 6, (i + 1) * 2] })
   console.log('\nMoves')
   const lines = await page.evaluate(rows => import('/src/speed/planWork.ts').then(m => m.workLines(rows)), out.moves)
   for (const l of lines) console.log(`  ${l}`)

@@ -70,12 +70,12 @@ export function canvasPage() {
 }
 
 /** The plan editor as the app sets it up on the test block, with the earthworks it is handed. */
-export const Editor = ({ earth = null }: { earth?: Earth | null }) => (
+export const editor = (earth: Earth | null = null) => (
   <PlanEditor survey={survey} terrain={terrain} up="house" onUpChange={() => {}} showGround={false} onShowGroundChange={() => {}} earth={earth} />
 )
 
 /** The plan editor on the test house, and its canvas (`svg.plan-svg`). `ui`: something round it, in place of the editor alone. */
-export async function mount(touch: TouchCanvasInfo | null = null, ui: ReactNode = <Editor />) {
+export async function mount(touch: TouchCanvasInfo | null = null, ui: ReactNode = editor()) {
   const page = fakePage()
   // Elements with a style, a class list and data, as the plan's own effects use them.
   const doc = page.box.ownerDocument as unknown as Record<string, (...a: string[]) => FakeNode>
