@@ -142,7 +142,7 @@ export function AppShell({ data: app, canvas }: Props) {
   // Someone with a project from before the tabs were tidied is told once where things went (./MovedSheet.tsx).
   useMovedNote(useProjectsState(st => (st.list.length ? Math.min(...st.list.map(m => m.created)) : undefined)))
   const [palette, setPalette] = useState(false)
-  const [menu, setMenu] = useState<{ open: boolean; focus: string | null }>({ open: false, focus: null })
+  const [menu, setMenu] = useState<{ open: boolean; focus: string | null; hint?: string }>({ open: false, focus: null })
   const [helpOpen, setHelpOpen] = useState(false)
   const [toast, setToast] = useState<{ text: string; n: number } | null>(null)
   const [panelHidden, setPanelHidden] = useState(false)
@@ -341,7 +341,7 @@ export function AppShell({ data: app, canvas }: Props) {
   }
   const openMenuAt = (e: Entry, place: Place) => {
     const id = place.kind === 'home' && place.home.id === 'project-menu' ? e.id : (PROJECT_ITEMS.find(i => i.action && i.action === e.action)?.id ?? null)
-    setMenu({ open: true, focus: id })
+    setMenu({ open: true, focus: id, hint: e.hint })
   }
   const choose = (item: SearchItem, direct: boolean): Choice => {
     const e = item.entry
@@ -367,7 +367,11 @@ export function AppShell({ data: app, canvas }: Props) {
       if (mode === 'now' || direct) {
         run(e.action)
         // Things on the Projects home's cards: the action goes there, the hint says where on the card.
-        if (e.hint) say(e.hint)
+        // This frame goes as that page opens, and its own message with it, so the app's says it.
+        if (e.hint) {
+          if (useRouter.getState().route.kind === 'app') say(e.hint)
+          else showToast({ text: e.hint })
+        }
         return 'done'
       }
       if (e.at) goTo(e.at, null)
@@ -380,7 +384,7 @@ export function AppShell({ data: app, canvas }: Props) {
     }
     // A feature in a closed fold opens it; one that shows only once something is so says what first (FL-11).
     const fold = item.featureId ? (FEATURE_FOLDS[item.featureId] ?? partOfFeature(item.featureId)) : undefined
-    const when = item.featureId ? SHOWS_WHEN[item.featureId] : undefined
+    const when = SHOWS_WHEN[item.featureId ?? e.id]
     if (fold && place.kind === 'tab') navigate(tabRoute(route, place.area.id, place.tab.id), { focus: fold })
     else if (e.at) goTo(e.at, null)
     else goToPlace(place, e)
@@ -414,7 +418,11 @@ export function AppShell({ data: app, canvas }: Props) {
       <OfflineChip />
       <SyncChip />
       {route.kind === 'app' && <LocalSaveChip onDownload={() => run('save-project')} />}
-      <ProjectMenu open={menu.open} focusItem={menu.focus} onOpenChange={open => setMenu({ open, focus: null })} run={run} />
+      <ProjectMenu open={menu.open} focusItem={menu.focus} onOpenChange={open => setMenu({ open, focus: null })} onMissing={() => {
+        // Not offered here: say where it is instead of opening the menu on something else.
+        setMenu({ open: false, focus: null })
+        if (menu.hint) say(menu.hint)
+      }} run={run} />
     </div>
   )
 

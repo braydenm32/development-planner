@@ -1857,7 +1857,7 @@ button.chip:hover .chip-label {
   cursor: pointer;
 }
 
-.app-shell button.link {
+.app-shell :is(button, a).link {
   color: var(--accent);
   text-underline-offset: 3px;
 }

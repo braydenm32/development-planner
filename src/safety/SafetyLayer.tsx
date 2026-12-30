@@ -39,7 +39,7 @@ function ReviewSheet() {
       <div ref={sheet} className={`sf-sheet sf-${review.kind}`} role="dialog" aria-modal="true" aria-labelledby="sf-title" onKeyDown={enterSubmits}>
         <div className="sf-grab" aria-hidden="true" />
         <header className="sf-head">
-          <span className="sf-step">{review.replaces ? 'Review before it changes' : 'Check before it opens'}</span>
+          <span className="sf-step">{review.replaces ? 'Review before it changes' : review.kind === 'starter' ? 'Check before it goes in' : 'Check before it opens'}</span>
           <h2 id="sf-title">{review.title}</h2>
         </header>
         <div className="sf-body">

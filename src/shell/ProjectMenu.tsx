@@ -24,10 +24,12 @@ interface Props {
   onOpenChange: (open: boolean) => void
   /** An item to focus when the menu opens (from ⌘K). */
   focusItem: string | null
+  /** The item asked for isn't in this menu here (Install, where the browser can't; Check for updates, on the website). */
+  onMissing: () => void
   run: (a: ActionId) => void
 }
 
-export function ProjectMenu({ open, onOpenChange, focusItem, run }: Props) {
+export function ProjectMenu({ open, onOpenChange, focusItem, onMissing, run }: Props) {
   const { project } = useShell()
   const plan = usePlan(s => s.plan)
   const button = useRef<HTMLButtonElement>(null)
@@ -40,9 +42,11 @@ export function ProjectMenu({ open, onOpenChange, focusItem, run }: Props) {
   useModal(pop, open, () => onOpenChange(false), { focus: 'none', returnTo: button })
   // Focus the asked-for item, or the first, when the menu opens: only then, so a rename that redraws
   // the frame (a new onOpenChange) leaves the focus in the name box rather than on the first item.
+  const missing = useEffectEvent(onMissing)
   useEffect(() => {
     if (!open) return
     const el = pop.current
+    if (focusItem && !el?.querySelector(`[data-item="${focusItem}"]`)) return missing()
     const target = (focusItem && el?.querySelector<HTMLElement>(`[data-item="${focusItem}"]`)) || el?.querySelector<HTMLElement>('[data-item]')
     const focusable = target?.matches('button, input') ? target : target?.querySelector<HTMLElement>('input, button')
     focusable?.focus()

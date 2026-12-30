@@ -1668,7 +1668,7 @@ export const HOMES: Home[] = [
         icon: 'chevD',
         keywords: ['more tabs', 'hidden tabs', 'overflow', 'tab bar'],
         features: ['tab-bar-more-tabs'],
-        hint: 'When an area’s tabs don’t fit, the +N button at the end of the tab bar lists the rest. On a phone the tabs scroll.',
+        hint: 'When an area’s tabs don’t fit, the +N button at the end of the tab bar lists the rest.',
       },
     ],
   },

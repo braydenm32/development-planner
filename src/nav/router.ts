@@ -5,7 +5,7 @@
 
 import { create } from 'zustand'
 import { afterBacks, forgetMarks, leaveMark, markMoved, sheetPopped, withoutMark } from './backCloses'
-import { areaById, MORE } from './menu'
+import { areaById, MORE, TAB_FOLDS } from './menu'
 import { currentTab, defaultRoute, formatHash, helpSheetOf, parseHash, unknownHash, type Route } from './route'
 import { isShareHash } from '../share-links/address'
 
@@ -57,6 +57,8 @@ export function navigate(route: Route, opts: { replace?: boolean; focus?: string
   }
   // A More item opened by search or a link goes in the address, so a reload lands on it (LD-31).
   if (route.kind === 'app' && route.tab === MORE && opts.focus && areaById(route.area)?.more.items.some(i => i.id === opts.focus)) route = { ...route, item: opts.focus }
+  // So does a part or a fold of a tab (Quotes, Finishes, Retaining walls), as pressing its switch does.
+  if (route.kind === 'app' && opts.focus && TAB_FOLDS[`${route.area}/${route.tab}`]?.includes(opts.focus)) route = { ...route, item: opts.focus }
   const hash = formatHash(route)
   // After a Back that closes a sheet has landed, or this would be written on the entry it leaves.
   afterBacks(() => {
