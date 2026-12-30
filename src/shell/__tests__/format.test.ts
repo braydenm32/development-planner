@@ -29,6 +29,10 @@ describe('one format per quantity', () => {
 
   it('grades read 1 in N (P%), on the block as on the driveway', () => {
     expect(gradeText(0.03)).toBe('1 in 33.3 (3%)')
+    // Flatter than 1 in 100 in words, not "1 in 108.1" (ground-31).
+    expect(gradeText(1 / 108.1)).toBe('almost level (0.9%)')
+    expect(gradeText(0.0002)).toBe('level (0%)')
+    expect(slopeText(0.8)).toBe('Almost level (0.8%)')
     expect(slopeText(17)).toBe(gradeText(0.17))
   })
 

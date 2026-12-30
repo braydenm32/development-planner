@@ -10,4 +10,4 @@ export const LEVEL_PCT = 0.5
 export const isLevel = (stats: Pick<SiteStats, 'maxSlopePct'>): boolean => stats.maxSlopePct < 0.05
 
 /** "1 in 25.0 (4%)", as every grade is written (gradeText), or "Level" under half a percent. */
-export const slopeText = (pct: number): string => (pct < LEVEL_PCT ? 'Level' : gradeText(pct / 100))
+export const slopeText = (pct: number): string => (pct < LEVEL_PCT ? 'Level' : gradeText(pct / 100).replace(/^a/, 'A'))

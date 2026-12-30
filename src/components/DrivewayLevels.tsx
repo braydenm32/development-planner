@@ -5,7 +5,7 @@
 // the app's limits.
 
 import { useMemo } from 'react'
-import { driveHeadline, type DriveCrossing } from '../checks/crossing'
+import { driveHeadline, driveRun, type DriveCrossing } from '../checks/crossing'
 import { gradeText } from '../lib/drape'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
@@ -91,7 +91,9 @@ export function DrivewayLevels({ plan, area, survey, terrain, earth, crossing }:
 
   const design = driveDesign(plan, area, ends, ground)
   // One answer: the headline is the Driveway grade check's, read off the same long section.
-  const head = design && crossing ? driveHeadline(crossing, design.grade.average) : null
+  // The words give the same run as its chart: garage to boundary, where the drive meets it.
+  const run = (crossing && driveRun(crossing)) ?? (design ? { ...design, length: design.grade.length, average: design.grade.average, atBoundary: false } : null)
+  const head = design && run && crossing ? driveHeadline(crossing, run.average) : null
   const bad = !!head?.bad
   // Which way the plan's arrow points: north is up the survey's y.
   const heading = bearingName((Math.atan2(ends.street[0] - ends.garage[0], ends.street[1] - ends.garage[1]) * 180) / Math.PI)
@@ -118,11 +120,11 @@ export function DrivewayLevels({ plan, area, survey, terrain, earth, crossing }:
       {street?.from === 'typed' && <Num label="Street end level" unit="RL" value={street.rl} onCommit={rl => set({ street: { rl, from: 'typed' } })} />}
       <Choice label="Garage end" value={garageChoice} options={garageOptions} onChange={chooseGarage} />
       {typeof garage === 'number' && <Num label="Garage end level" unit="RL" value={garage} onCommit={rl => set({ garage: rl })} />}
-      {design ? (
+      {design && run ? (
         <>
           <div className="drive-grade">
             <span>
-              {head?.lead ?? 'Grade'} <b>{head?.grade ?? gradeText(design.grade.average)}</b>
+              {head?.lead ?? 'Grade'} <b>{head?.grade ?? gradeText(run.average)}</b>
               {head?.where}
             </span>
             {head && (
@@ -132,9 +134,9 @@ export function DrivewayLevels({ plan, area, survey, terrain, earth, crossing }:
             )}
           </div>
           <p className={bad ? 'notice small' : 'muted small'}>
-            {rlText(design.street)} at the street to {rlText(design.garage)} at the garage, over {design.grade.length.toFixed(2)} m: {gradeText(design.grade.average)} on average.
+            {rlText(run.street)} at the {run.atBoundary ? 'boundary' : 'street'} to {rlText(run.garage)} at the garage, over {run.length.toFixed(1)} m: {gradeText(run.average)} on average.
             {head?.chip === 'Too steep for a car' && ' Lower the garage, raise the street end or lengthen the drive. See Driveway grade below.'}
-            {head && head.lead === 'Steepest' && head.chip !== 'Too steep for a car' && ' See Driveway grade below.'}
+            {bad && head.lead === 'Steepest' && head.chip !== 'Too steep for a car' && ' See Driveway grade below.'}
             {head?.lead === 'Grade' && bad && ` It tilts ${gradeText(crossing?.line.crossFall ?? design.grade.crossFall)} across, more than about 1 in 16: worth checking with whoever designs the drive. See Tilt across the drive below.`}
           </p>
         </>

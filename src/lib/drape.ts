@@ -244,9 +244,16 @@ export function driveWidth(poly: Vec2[], along?: Vec2): { min: number; max: numb
   return { min: Math.min(...ws), max: Math.max(...ws), a: ws[0], b: ws[ws.length - 1] }
 }
 
-/** A grade as "1 in 7.9 (13%)", or "level (0%)" when it rounds to 0 %. */
+/** Flatter than this (1 in 100), a grade is said to be almost level: "1 in 108.1" reads as a slope. */
+const NEAR_FLAT = 0.01
+/** Level, or almost: how a grade too flat to give as 1 in N is said; null for any other. */
+export const flatWords = (g: number): string | null => (g < 0.0005 ? 'level' : g < NEAR_FLAT ? 'almost level' : null)
+
+/** A grade as "1 in 7.9 (13%)", "almost level (0.9%)" when it's flatter than 1 in 100, or "level (0%)". */
 export function gradeText(g: number): string {
-  return g < 0.005 ? 'level (0%)' : `1 in ${(1 / g).toFixed(1)} (${(g * 100).toFixed(0)}%)`
+  const flat = flatWords(g)
+  if (flat) return flat === 'level' ? 'level (0%)' : `almost level (${(g * 100).toFixed(1)}%)`
+  return `1 in ${(1 / g).toFixed(1)} (${(g * 100).toFixed(0)}%)`
 }
 
 /** Whether the steepest stretch along the drive is drivable, and the tilt across it. */
