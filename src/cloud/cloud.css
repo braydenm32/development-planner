@@ -423,6 +423,7 @@
   font-weight: 500;
   letter-spacing: 0.06em;
   word-break: break-word;
+  -webkit-user-select: all;
   user-select: all;
 }
 
@@ -1084,6 +1085,7 @@
   font-size: 28px;
   font-weight: 600;
   letter-spacing: 0.12em;
+  -webkit-user-select: all;
   user-select: all;
 }
 
