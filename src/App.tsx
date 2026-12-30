@@ -265,7 +265,7 @@ export default function App() {
   const changePrintPrefs = (patch: Partial<PrintPrefs>) => {
     const next = { ...printPrefs, ...patch }
     setPrintPrefs(next)
-    savePrintPrefs(next)
+    savePrintPrefs(next, next.settings.line !== printPrefs.settings.line)
     void projectActions.savePrefs({ print: next })
   }
   // Assembled or Apart in the print preview, remembered with the other print settings.

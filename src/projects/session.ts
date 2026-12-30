@@ -4,7 +4,8 @@ import type { SavedProject, ViewSettings } from '../lib/storage'
 import { normalizePlan, type Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
 import { textEntry } from '../nav/keys'
-import type { PrintPrefs } from '../print/prefs'
+import { newProjectLine, type PrintPrefs } from '../print/prefs'
+import type { PrintSettings } from '../print/settings'
 import { legacySource, migrateLegacy } from './legacy'
 import { askToKeep, isKept, localFlags } from './keep'
 import { createLocalProjectStore, type LocalProjectStore } from './localStore'
@@ -18,7 +19,7 @@ import { NotArchivedError, StaleProjectError, type MetaPatch, type ProjectChange
 /** Per-project choices: the last view and the print settings, and where the new layout was left. */
 export interface ProjectPrefs {
   view?: Partial<ViewSettings>
-  print?: Partial<PrintPrefs>
+  print?: Partial<Omit<PrintPrefs, 'settings'>> & { settings?: Partial<PrintSettings> }
   /** The new layout's last area, tab, view and level, as its route hash (`#/design/plan?view=plan&level=…`). */
   place?: string
 }
@@ -420,9 +421,14 @@ async function closeProject() {
   writePointer(null)
 }
 
-/** A new project, opened straight away. Without a survey, the start screen asks for one. */
-/** A new project, opened. Named `name` when the file or address it starts from gives one, or My house / New house. */
-async function createProject(records: ProjectRecords = {}, name0?: string | null): Promise<ProjectMeta> {
+/** A new project's own nozzle, stored from the start: one with none is from before new projects started at 0.4 mm (prefs.ts). */
+function withNozzle(prefs: ProjectPrefs = {}): ProjectPrefs {
+  return { ...prefs, print: { ...prefs.print, settings: { line: newProjectLine(), ...prefs.print?.settings } } }
+}
+
+/** A new project, opened straight away. Without a survey, the start screen asks for one. Named `name` when the file or address it starts from gives one, or My house / New house. */
+async function createProject(given: ProjectRecords = {}, name0?: string | null): Promise<ProjectMeta> {
+  const records = { ...given, prefs: withNozzle(given.prefs as ProjectPrefs | undefined) }
   const survey = records.survey as SavedProject | undefined
   const name = await freeName(store, name0?.trim() || (get().list.length ? 'New house' : 'My house'))
   const meta = await store.create({ name, records, meta: { surveyFileName: survey?.fileName ?? null } })

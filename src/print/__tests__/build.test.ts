@@ -464,8 +464,9 @@ describe('nothing too thin to print', () => {
   const fine = { checkLevels: 120 }
 
   it('takes two lines of plastic as the least width, and never a thinner wall than that', () => {
-    expect(DEFAULT_PRINT.line).toBe(0.2)
-    expect(leastWidth(DEFAULT_PRINT)).toBeCloseTo(0.4)
+    // New projects start at the usual 0.4 mm nozzle (share-29).
+    expect(DEFAULT_PRINT.line).toBe(0.4)
+    expect(leastWidth(DEFAULT_PRINT)).toBeCloseTo(0.8)
     expect(thinnest({ line: 0.2, minFeature: 1.2 })).toBe(1.2)
     expect(thinnest({ line: 0.2, minFeature: 0.1 })).toBeCloseTo(0.4)
     expect(thinnest({ line: 0.4, minFeature: 0.5 })).toBeCloseTo(0.8)
