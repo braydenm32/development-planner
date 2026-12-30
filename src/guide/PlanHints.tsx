@@ -8,6 +8,7 @@ import { Icon } from '../nav/icons'
 import { lazily } from '../shell/lazily'
 import type { Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
+import { useWallMode } from '../plan/wallMode'
 import { useFirstHouse } from '../firsthouse/store'
 import { hideAllHints, hideHint, nextHint, TIPS, useHintPrefs } from './hints'
 import { openGuide } from './store'
@@ -24,6 +25,7 @@ const StarterSheet = lazily(() => import('../starters/StarterCards').then(m => m
 export function PlanHints({ plan, level, phone }: { plan: Plan; level: string; phone: boolean }) {
   const prefs = useHintPrefs()
   const tool = usePlan(s => s.tool)
+  const roomMode = useWallMode(s => s.mode) !== 'line'
   // An empty block's other way in: a starter house to change (src/starters).
   const [starters, setStarters] = useState(false)
   const id = nextHint(plan, level, prefs)
@@ -35,6 +37,8 @@ export function PlanHints({ plan, level, phone }: { plan: Plan; level: string; p
   if (phone && tool !== 'select') return null
   const tip = TIPS[id]
   const using = tool === tip.tool
+  // With another tool in hand, Rectangle room included, the tip would tell how to use the wrong one (draw-26).
+  if (tool !== 'select' && (!using || roomMode)) return null
   return (
     <section className="plan-hint" aria-label="Tip">
       <div className="plan-hint-text">

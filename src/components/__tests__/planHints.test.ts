@@ -22,4 +22,10 @@ describe('the read-only plan’s note', () => {
     expect(AREA_HINTS.share).toMatch(/changed in Design\.$/)
     expect(ALSO_EARTHWORKS.has('share')).toBe(false)
   })
+
+  it('calls the block surveyed only when it is (site-31)', () => {
+    expect(areaHint('site', 'block')).toMatch(/This is the block as surveyed; the house is drawn in Design\./)
+    expect(areaHint('site', 'block', false)).toMatch(/This is the block, with no survey yet; the house is drawn in Design\./)
+    expect(areaHint('review', 'checks', false)).toBe(AREA_HINTS.review)
+  })
 })

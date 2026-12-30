@@ -357,6 +357,8 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   const deselect = () => {
     if (performance.now() - pickedAt > 400 && st().selected) st().select(null)
   }
+  /** Take the last point put down off the drawing under way, as Undo does. */
+  const back = () => setPts(pts.slice(0, -1))
   const key = (e: KeyboardEvent): boolean => {
     // Esc while a corner is dragged puts it back where it was.
     if (e.key === 'Escape' && endCornerDrag) {
@@ -366,7 +368,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     }
     const mod = e.ctrlKey || e.metaKey
     if (mod && e.key.toLowerCase() === 'z' && (active || focus || selected)) {
-      if (pts.length) setPts(pts.slice(0, -1))
+      if (pts.length) back()
       else if (e.shiftKey) st().redo()
       else st().undo()
       return true
@@ -679,7 +681,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     </div>
   ) : null
 
-  return { active, hint, notice: active || focus ? notice : null, noticeOk, move, click, dblclick, deselect, key, backdrop, under, over, live, bar, chips }
+  return { active, hint, notice: active || focus ? notice : null, noticeOk, move, click, dblclick, deselect, key, drawing: pts.length > 0, back, backdrop, under, over, live, bar, chips }
 }
 
 /** Easements named again by a strip of the same name within a few metres (one easement either side of a line): named once. */

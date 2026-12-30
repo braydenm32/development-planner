@@ -71,6 +71,17 @@
   stroke-width: 2;
 }
 
+/* A kept measurement's lengths, written as a wall's are. */
+.kept-measure-label {
+  font-size: 12px;
+  fill: #4d5560;
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: #fbfbf9;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
 .kept-measure-total {
   font-size: 11px;
   font-weight: 600;
@@ -188,4 +199,9 @@
 
 .sketch-names-box summary {
   cursor: pointer;
+}
+
+/* The app's own rule for these lists leaves no gap between a name and what is beside it (draw-20). */
+.app-shell .sketch-selection .stats dt {
+  padding-right: 12px;
 }

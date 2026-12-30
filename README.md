@@ -63,14 +63,14 @@ A PDF survey or site plan can't be read for levels, but **Site › Existing feat
 | Furniture | U | Pick a piece from the catalog in **Design › Interior** and click to place it. Beds, sofas, benches and the like snap their back flush to a nearby wall, and into a corner. The distance from each side to the nearest wall shows as you place or drag it. Q turns it 90° (Shift+Q the other way). |
 | Move on site | M | On Design › Ground’s tool rail as **Move house**. Drag to slide the house around the block. The distance to each side of the block shows on the plan, and you can type an exact distance for any side in **Design › Place**; the house slides square to that side. Rotation and floor level are there too. |
 | Measure | L | Click from point to point to read each distance, the distance along the ground and the height, with a running total. Double-click, Enter or Esc finishes. With **Keep measurements** (on by default) each one stays on the plan as a dimension line until you delete it; drag its ends to measure again. |
-| Note | E | Click the plan to drop a short label, with an arrow if you like; click a note to change or delete it. |
+| Note | E | Click the plan to drop a short label beside a dot; click a note to change or delete it. |
 | Sketch | K | Construction lines that change nothing: straight lines (chained, with typed lengths, or `3000<45` for a length and angle), arcs (start, end, then the bulge), circles and smooth curves. Every tool snaps to their ends, middles, crossings and centres, and onto the lines. Select one to **Make walls**, **Make a retaining wall** or **Make an area outline** along it (curves in short straight pieces); the sketch stays. They show on every level; **Sketch & measurements** in the key hides them, and **Clear sketch layer** removes them all (with Undo). On a computer only; a phone shows them. |
 | Section line | X | Two clicks across the plan draw a section, square to the house unless you hold Alt. **Design › Sections** shows it, with the four elevations. |
 | Grading brush | B | In **Design › Ground**: paint ground to cut or fill to a level you type or pick from a contour ([ and ] change its size). |
 
 With Wall, Retaining wall, Measure, Stair, Sketch and a section line you can also press, drag and release to draw from one point to the other (with a finger, one finger draws and two move and zoom the plan); a click without moving works as before.
 
-Press **?** for every keyboard shortcut. The **live section** under the plan (in Design and Earthworks) is a cut through the house and the ground that follows the plan as you pan and zoom; drag a level band in it to move that floor up or down.
+Press **?** for every keyboard shortcut. The **live section** under the plan (in Design) is a cut through the house and the ground that follows the plan as you pan and zoom; drag a level band in it to move that floor up or down.
 
 **Top of view** (under **Site › More**) turns the plan and the 3D view so north, east, south, west or any bearing is at the top, or keeps the plan square to the house; **North up** in the view bar does the same in one click.
 

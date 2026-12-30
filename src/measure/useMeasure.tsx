@@ -22,6 +22,7 @@ import { addSketch, newSketch } from '../sketch/ops'
 import { useSketch } from '../sketch/store'
 import { measure, measureText } from './measure'
 import { forTouch } from '../phone/words'
+import { wrapWords } from '../components/declutter'
 import { NoteBox, type Editing } from './NoteBox'
 import { mmText } from '../shell/format'
 
@@ -57,6 +58,9 @@ interface Ruler {
 /** Pixels per character of a note's label, and the room round it, for finding the note under a click. */
 const CHAR_PX = 6.6
 const NOTE_PAD = 10
+/** A note goes on another line past this many letters, its lines this far apart (px), so a long one doesn't run across the plan (overlap-16). */
+const NOTE_CHARS = 24
+const NOTE_LINE = 15
 
 export function useMeasureNotes(a: MeasureArgs) {
   const { plan, level, tool, survey, terrain, S, walls, tol, guides, viewOnly, size } = a
@@ -122,11 +126,32 @@ export function useMeasureNotes(a: MeasureArgs) {
     [key],
   )
 
+  // Where the rooms' names are written on the screen, for the notes to keep off.
+  const names = notes.length
+    ? plan.rooms.filter(r => r.level === level).map(r => ({ at: S(r.at), half: (Math.min(r.name.length, NOTE_CHARS) * CHAR_PX) / 2 }))
+    : []
+  /** A note's words in their lines, right of its dot and level with it, or wherever else round the dot they miss the rooms' names. */
+  const placeNote = (n: PlanNote): { lines: string[]; x: number; top: number; left: boolean } => {
+    const [x, y] = S(n.at)
+    const lines = wrapWords(n.text, NOTE_CHARS)
+    const w = Math.max(...lines.map(l => l.length)) * CHAR_PX
+    const tall = (lines.length - 1) * NOTE_LINE
+    const spots = [false, true].flatMap(left => [y - tall / 2, y - tall, y, y - tall - 12, y + 12].map(top => ({ lines, x: left ? x - 8 : x + 8, top, left })))
+    const clear = (s: (typeof spots)[number]) => {
+      const from = s.left ? s.x - w : s.x
+      return names.every(({ at: [rx, ry], half }) => from > rx + half || from + w < rx - half || s.top - 8 > ry - 3 || s.top + tall + 8 < ry - 20)
+    }
+    return spots.find(clear) ?? spots[0]
+  }
+
   const noteAt = (world: Vec2): PlanNote | undefined => {
     const [px, py] = S(world)
     return [...notes].reverse().find(n => {
       const [x, y] = S(n.at)
-      return px >= x - NOTE_PAD && px <= x + NOTE_PAD + n.text.length * CHAR_PX && Math.abs(py - y) <= NOTE_PAD
+      if (Math.abs(px - x) <= NOTE_PAD && Math.abs(py - y) <= NOTE_PAD) return true
+      const p = placeNote(n)
+      const along = p.left ? p.x - px : px - p.x
+      return along >= 0 && along <= Math.max(...p.lines.map(l => l.length)) * CHAR_PX + NOTE_PAD && py >= p.top - NOTE_PAD && py <= p.top + (p.lines.length - 1) * NOTE_LINE + NOTE_PAD
     })
   }
 
@@ -240,10 +265,17 @@ export function useMeasureNotes(a: MeasureArgs) {
       {notes.map(n => {
         const [x, y] = S(n.at)
         const open = edit?.id === n.id
+        const p = placeNote(n)
         return (
           <g key={n.id} className={`plan-note${open ? ' open' : ''}`}>
             <circle cx={x} cy={y} r={3.5} />
-            <text x={x + 8} y={y + 4}>{n.text}</text>
+            <text x={p.x} y={p.top + 4} textAnchor={p.left ? 'end' : undefined}>
+              {p.lines.map((l, i) => (
+                <tspan key={i} x={p.x} dy={i ? NOTE_LINE : 0}>
+                  {i < p.lines.length - 1 ? `${l} ` : l}
+                </tspan>
+              ))}
+            </text>
           </g>
         )
       })}
@@ -330,6 +362,8 @@ export function useMeasureNotes(a: MeasureArgs) {
     drawing: tool === 'measure' && placed.length > 0 && !done,
     /** The measurement's last point, while one is under way (a drag from it carries on: src/pointer/dragDraw.ts). */
     last: tool === 'measure' && !done ? (placed.at(-1) ?? null) : null,
+    /** Take the last point off, as Undo does part way through. */
+    back: () => setPts({ key, pts: placed.slice(0, -1) }),
     /** Drop a measurement's first point, keeping nothing (a drag that turned into a pinch). */
     drop: () => {
       if (ptsRef.current.pts.length < 2) setPts({ key: '', pts: [] })

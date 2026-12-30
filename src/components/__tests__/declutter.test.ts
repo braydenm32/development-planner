@@ -2,8 +2,10 @@
 // room > area > dimension > warning > contour number, whatever order they were drawn in.
 
 import { describe, expect, it } from 'vitest'
-import { crowded, fitName, LABEL_PRIORITY, LABELS_OVER, OVER } from '../declutter'
+import { clearRun, crowded, fitName, LABEL_PRIORITY, LABELS_OVER, nameLines, OVER, placeName, wrapWords } from '../declutter'
 
+/** Where a label's class comes in the order. */
+const rank = (sel: string) => LABEL_PRIORITY.findIndex(p => p.split(', ').includes(sel))
 const box = (x: number, y: number, w = 40, h = 14) => ({ x, y, w, h })
 
 describe('crowded plan labels', () => {
@@ -19,15 +21,17 @@ describe('crowded plan labels', () => {
   it('runs down the order: room, area, dimension, warning, contour number', () => {
     expect(LABEL_PRIORITY[0]).toContain('.room-label .room-name')
     expect(LABEL_PRIORITY[1]).toBe('.room-label .room-area')
-    expect(LABEL_PRIORITY[2]).toBe('.area-label')
+    const order = ['.room-label .room-area', '.area-label .room-name', '.area-label .room-area', 'text.dim', '.rw-flag', 'text.contour-label'].map(rank)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(order).not.toContain(-1)
     expect(LABEL_PRIORITY[LABEL_PRIORITY.length - 1]).toBe('text.contour-label')
     // "Garden beds", its 23 m², two warning flags and a 7000 all in one spot: only the area name stays.
     const labels = [
-      { priority: 7, box: box(0, 0) },
-      { priority: 5, box: box(5, 2, 20, 20) },
-      { priority: 5, box: box(12, 2, 20, 20) },
-      { priority: 4, box: box(0, 6) },
-      { priority: 2, box: box(2, 4) },
+      { priority: rank('text.contour-label'), box: box(0, 0) },
+      { priority: rank('.rw-flag'), box: box(5, 2, 20, 20) },
+      { priority: rank('.rw-flag'), box: box(12, 2, 20, 20) },
+      { priority: rank('text.dim'), box: box(0, 6) },
+      { priority: rank('.area-label .room-name'), box: box(2, 4) },
     ]
     expect([...crowded(labels)].sort()).toEqual([0, 1, 2, 3])
   })
@@ -84,6 +88,37 @@ describe('crowded plan labels', () => {
     expect(crowded([{ priority: up, box: box(100, 100, 18, 12), own: stair }, { priority: note, box: box(70, 112, 90, 12), own: stair }]).size).toBe(0)
   })
 
+  it('never hides a note or a setback over the boundary (overlap-16)', () => {
+    expect(rank('.plan-note text')).toBe(0)
+    expect(rank('.setback.over .setback-label')).toBe(0)
+  })
+
+  it('shows a kept measurement in place of the wall’s own length under it (draw-08)', () => {
+    const labels = [
+      { priority: rank('text.dim'), box: box(100, 100) },
+      { priority: rank('.kept-measure-label'), box: box(104, 102) },
+    ]
+    expect([...crowded(labels)]).toEqual([0])
+  })
+
+  it('hides an outdoor area’s size along with its name, never the size alone left behind', () => {
+    const deck = {}
+    const labels = [
+      { priority: 0, box: box(100, 100) },
+      { priority: rank('.area-label .room-name'), box: box(110, 104), own: deck, lead: true },
+      { priority: rank('.area-label .room-area'), box: box(110, 160), own: deck },
+    ]
+    expect([...crowded(labels)].sort()).toEqual([1, 2])
+  })
+
+  it('measures a slanted label by its own shape, not the upright box round it', () => {
+    // Text running from bottom left to top right: its box is 100 square, and it is nowhere near the top left of it.
+    const slant = { x: 0, y: 0, w: 100, h: 100, corners: [[0, 90], [90, 0], [100, 10], [10, 100]] as [number, number][] }
+    const at = (x: number, y: number) => crowded([{ priority: 0, box: box(x, y, 20, 14) }, { priority: 5, box: slant }]).size
+    expect(at(5, 5)).toBe(0)
+    expect(at(40, 45)).toBe(1)
+  })
+
   it('leaves labels apart alone, and ignores ones with nothing drawn', () => {
     expect(crowded([{ priority: 0, box: box(0, 0) }, { priority: 2, box: box(100, 0) }, { priority: 2, box: box(0, 0, 0, 0) }]).size).toBe(0)
     // Touching within a pixel counts as overlapping, so text never sits hard against text.
@@ -97,10 +132,43 @@ describe('a room’s name across a narrow room on a phone (PH-16)', () => {
     expect(fitName('Kitchen and dining', Infinity)).toBe('Kitchen and dining')
   })
 
-  it('is cut at a word, never at a joining word, and never shorter than its first word', () => {
+  it('is cut at a word, never at a joining word, and within its first word only where that is too wide', () => {
     expect(fitName('Kitchen and dining', 100)).toBe('Kitchen…')
     expect(fitName('Main bedroom with robe', 100)).toBe('Main bedroom…')
-    expect(fitName('Kitchen and dining', 10)).toBe('Kitchen…')
-    expect(fitName('Rumpus', 10)).toBe('Rumpus')
+    expect(fitName('Kitchen and dining', 56)).toBe('Kitchen…')
+    expect(fitName('Laundry', 40)).toBe('Laun…')
+    // Something always shows.
+    expect(fitName('Rumpus', 10)).toBe('R…')
+  })
+})
+
+describe('where a room’s name goes (overlap-15, roofs-interior-21)', () => {
+  const room: [number, number][] = [[0, 0], [100, 0], [100, 80], [0, 80]]
+
+  it('wraps words, a longer word on a line of its own', () => {
+    expect(wrapWords('Check with the plumber first', 12)).toEqual(['Check with', 'the plumber', 'first'])
+    expect(wrapWords('a conservatorium b', 6)).toEqual(['a', 'conservatorium', 'b'])
+    expect(wrapWords('', 6)).toEqual([''])
+  })
+
+  it('goes on two lines before it is cut short', () => {
+    expect(nameLines('Main bedroom', 90)).toEqual(['Main bedroom'])
+    expect(nameLines('Main bedroom', 60)).toEqual(['Main', 'bedroom'])
+    expect(nameLines('Main bedroom', 60, 1)).toEqual(['Main…'])
+    expect(nameLines('Main bedroom', 45)).toEqual(['Main…'])
+  })
+
+  it('reads the clear run across an L-shaped room from the arm the label is in', () => {
+    const ell: [number, number][] = [[0, 0], [100, 0], [100, 40], [40, 40], [40, 100], [0, 100]]
+    expect(clearRun(ell, [20, 20])).toEqual([0, 100, 0, 100])
+    expect(clearRun(ell, [20, 70])).toEqual([0, 40, 0, 100])
+    expect(clearRun(ell, [70, 70])).toBeNull()
+  })
+
+  it('moves a name off the wall beside it, and leaves one that fits where it is', () => {
+    expect(placeName('Hall', room, [50, 40])).toEqual({ lines: ['Hall'], x: 50 })
+    expect(placeName('Hall', room, [5, 40])).toEqual({ lines: ['Hall'], x: 16 })
+    // Outside the room (a label dragged there), it is left alone.
+    expect(placeName('Hall', room, [150, 40])).toEqual({ lines: ['Hall'], x: 150 })
   })
 })

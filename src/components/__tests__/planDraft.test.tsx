@@ -8,6 +8,7 @@ import { fakePage, fakePages, FakeNode } from '../../__tests__/fakePage'
 import { house, loadBlock } from '../../phone/__tests__/block'
 import { usePlan } from '../../plan/store'
 import { loadParts } from '../../shell/lazily'
+import { undoTarget } from '../../shell/undoTarget'
 import { PlanEditor } from '../PlanEditor'
 
 const { survey, terrain } = loadBlock()
@@ -103,7 +104,7 @@ async function mount() {
 }
 
 const walls = () => usePlan.getState().plan!.walls
-const tool = (t: 'select' | 'wall' | 'retaining') => act(() => usePlan.getState().setTool(t))
+const tool = (t: 'select' | 'wall' | 'retaining' | 'area' | 'stair') => act(() => usePlan.getState().setTool(t))
 
 // Open ground left of the house (the house is fitted in the middle of the 800 × 600 canvas).
 const A: [number, number] = [20, 60]
@@ -196,7 +197,7 @@ describe('Undo part way through a run of walls (draw-04)', () => {
     expect(walls().at(-1)!.a).toEqual(toC.b)
   })
 
-  it('ends the run when every wall of it is undone: the next click starts a new one', async () => {
+  it('leaves the first corner when every wall of the run is undone; one more Undo takes it, and only then the plan is touched (journey-03)', async () => {
     const { click, run } = await mount()
     const had = walls().length
     tool('wall')
@@ -204,12 +205,18 @@ describe('Undo part way through a run of walls (draw-04)', () => {
     click(...B)
     click(...C)
     expect(run()).toBe(1)
-    act(() => usePlan.getState().undo())
-    act(() => usePlan.getState().undo())
+    act(() => undoTarget('undo').undo())
+    act(() => undoTarget('undo').undo())
     expect(walls().length).toBe(had)
     expect(run()).toBe(0)
+    expect(undoTarget('undo').label).toBe('last corner')
+    act(() => undoTarget('undo').undo())
+    expect(walls().length).toBe(had)
+    // Nothing is being drawn now: the next click is a first corner, and draws no wall.
     click(...E)
     expect(walls().length).toBe(had)
+    click(...D)
+    expect(walls().length).toBe(had + 1)
   })
 
   it('leaves a run that was finished alone: Undo afterwards does not start it again', async () => {
@@ -227,5 +234,113 @@ describe('Undo part way through a run of walls (draw-04)', () => {
     expect(run()).toBe(0)
     click(...E)
     expect(walls().length).toBe(had + 1)
+  })
+})
+
+describe('Undo while an outline or a first corner is down (journey-03)', () => {
+  fakePages()
+  beforeAll(() => loadParts())
+  afterEach(() => vi.useRealTimers())
+  beforeEach(() => {
+    canvasPage()
+    usePlan.getState().load(house())
+    usePlan.getState().select(null)
+  })
+
+  it('takes the outline’s last corner, then the one before, and only then the last finished thing', async () => {
+    const { click } = await mount()
+    // Something finished first: a retaining wall.
+    tool('retaining')
+    click(...A)
+    click(...B)
+    const had = walls().length
+    tool('area')
+    click(...C)
+    click(...D)
+    expect(undoTarget('undo')).toMatchObject({ kind: 'corner', label: 'last corner' })
+    act(() => undoTarget('undo').undo())
+    act(() => undoTarget('undo').undo())
+    expect(walls().length).toBe(had)
+    expect(undoTarget('undo').kind).toBe('plan')
+    act(() => undoTarget('undo').undo())
+    expect(walls().length).toBe(had - 1)
+  })
+
+  it('takes a wall’s first corner and a stair’s start, leaving the plan alone', async () => {
+    const { click } = await mount()
+    const was = usePlan.getState().plan
+    tool('wall')
+    click(...A)
+    act(() => undoTarget('undo').undo())
+    expect(undoTarget('undo').kind).not.toBe('corner')
+    tool('stair')
+    click(...B)
+    expect(undoTarget('undo').label).toBe('start of the stair')
+    act(() => undoTarget('undo').undo())
+    expect(undoTarget('undo').kind).not.toBe('corner')
+    expect(usePlan.getState().plan).toBe(was)
+  })
+
+  it('has nothing to take once the tool is put down', async () => {
+    const { click } = await mount()
+    tool('area')
+    click(...C)
+    tool('select')
+    expect(undoTarget('undo').kind).not.toBe('corner')
+  })
+})
+
+describe('a double-click that finishes what is drawn (draw-09, draw-15)', () => {
+  fakePages()
+  beforeAll(() => loadParts())
+  afterEach(() => vi.useRealTimers())
+  beforeEach(() => {
+    canvasPage()
+    usePlan.getState().load(house())
+    usePlan.getState().select(null)
+  })
+
+  it('says nothing about a wall being there already', async () => {
+    const { click } = await mount()
+    const had = walls().length
+    tool('wall')
+    click(...A)
+    click(...B)
+    click(...C)
+    click(...C)
+    expect(walls().length).toBe(had + 2)
+    expect(usePlan.getState().notice).toBeNull()
+  })
+
+  it('never puts an outline’s last corner down twice', async () => {
+    const { click } = await mount()
+    const had = usePlan.getState().plan!.areas.length
+    tool('area')
+    for (const p of [A, B, C, D, D, A]) click(...p)
+    const areas = usePlan.getState().plan!.areas
+    expect(areas.length).toBe(had + 1)
+    expect(areas.at(-1)!.pts.length).toBe(4)
+  })
+})
+
+describe('the first corner put down (journey-27)', () => {
+  fakePages()
+  beforeAll(() => loadParts())
+  afterEach(() => vi.useRealTimers())
+  beforeEach(() => {
+    canvasPage()
+    usePlan.getState().load(house())
+    usePlan.getState().select(null)
+  })
+
+  it('has a dot on it until the line leaves it', async () => {
+    const { page, click } = await mount()
+    const dots = () => page.box.all().filter(n => n.nodeName === 'circle' && n.attributes.class === 'stair-start').length
+    tool('wall')
+    expect(dots()).toBe(0)
+    click(...A)
+    expect(dots()).toBe(1)
+    click(...B)
+    expect(dots()).toBe(0)
   })
 })

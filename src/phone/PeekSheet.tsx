@@ -26,7 +26,7 @@ interface Props {
   onSize?: (size: PeekSize) => void
   /** Its height as it changes, so the plan and the 3D camera can keep clear of it. */
   onHeight?: (h: number) => void
-  /** Easements and tree zones the plan reaches into (Site features' amber warnings). */
+  /** Easements and tree zones the plan reaches into (Existing features' amber warnings). */
   checks?: number
   /** The DA or CDC checks' verdict, in Review › Checks' words. */
   verdict?: ChecksHeadline
@@ -97,7 +97,7 @@ export function PeekSheet({ numbers: n, stats, title, slim = false, onOpen, onSi
   const roof = n.height != null ? `${n.height.toFixed(2)} m` : 'No walls yet'
   const floors = floorsText(n.floors, n.ffl)
   // Easements and tree zones first (Site › Existing features says which), then the balance, then batters.
-  const checkText = readOnly ? `${checks} to check: easements and tree zones` : `${checks} to check in Site features`
+  const checkText = readOnly ? `${checks} to check: easements and tree zones` : `${checks} to check in Existing features`
   const status =
     checks > 0 ? (
       <span className="chip warn">

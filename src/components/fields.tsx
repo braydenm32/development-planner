@@ -259,8 +259,9 @@ export function TextField({ label, value, onCommit, selectOn = 0 }: { label: str
             keep()
             kept.current = true
           }
-          // Esc puts the old text back and leaves the box, as it does in a number box.
-          if (e.key === 'Escape' && editing !== null) {
+          // Esc puts the old text back and leaves the box, as it does in a number box: with nothing
+          // typed since Enter kept a name it leaves too, or the next tool's key would type over it (draw-05).
+          if (e.key === 'Escape') {
             cancelled.current = true
             const box = e.target as HTMLInputElement
             const owner = escOwner(box)

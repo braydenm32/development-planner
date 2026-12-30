@@ -437,6 +437,7 @@ export default function App() {
               showSetbacks={placing || (view.planSetbacks && !inEarthworks)}
               setbacksSwitch={placing || inEarthworks ? undefined : { on: view.planSetbacks, onChange: planSetbacks => changeView({ ...view, planSetbacks }) }}
               earthworks={inEarthworks}
+              surveyed={!isSketch(project) && !project.dem}
             />
           </ErrorBoundary>
         ) : null

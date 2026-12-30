@@ -1281,7 +1281,7 @@ export const HOMES: Home[] = [
       { id: 'overview', label: 'Overview of every number', icon: 'list', keywords: ['numbers', 'summary', 'key numbers', 'facts'], features: ['overview-sheet', 'overview-sun'], action: 'overview', run: 'now' },
       {
         id: 'site-checks',
-        label: 'Site features to check',
+        label: 'Existing features to check',
         icon: 'warn',
         keywords: ['easement', 'tree protection zone', 'TPZ', 'warnings', 'council', 'arborist'],
         features: ['site-checks-chip', 'strip-waits-for-floor'],
