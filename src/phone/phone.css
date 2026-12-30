@@ -786,6 +786,24 @@ body:has(.app-shell.phone) {
   box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.22);
 }
 
+/* The list opens upward from its button: as tall as the plan above it allows, and it scrolls inside. */
+.app-shell.phone .plan-actions:has(.key-chip.open) {
+  z-index: 8;
+}
+
+.app-shell.phone .key-pop {
+  /* --room: the canvas's height. (--sheet-lift can't be used: its 60% has no height to be of here.) */
+  --room: (100dvh - var(--top-h) - var(--bottom-h, 0px) - var(--keyboard-inset, 0px) - env(safe-area-inset-top));
+  max-height: calc(var(--room) - max(var(--peek-h, 0px), min(var(--sheet-h, 0px), 0.6 * var(--room))) - var(--section-strip-h, 0px) - 44px - 8px - 2 * var(--gap));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: calc(var(--r) + 3px);
+}
+
+.app-shell.phone .has-rail .key-pop {
+  width: min(320px, calc(100vw - 2 * var(--gap) - 66px));
+}
+
 /* ---- The 3D view on a phone ---- */
 
 .app-shell.phone .preset-bar {
