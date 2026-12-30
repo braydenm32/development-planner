@@ -320,7 +320,7 @@ export async function placeOutline(): Promise<boolean> {
   const through = mode === 'replace' ? throughNote(before, after!) : null
   const says = through?.text ?? (mode === 'beside' && houseOverBoundary(before, after!, site) ? OVER_BOUNDARY : '')
   showToast({
-    text: `Put ${info.name || 'the builder’s plan'} on your block, ${info.area.toFixed(0)} m². ${says ? `${says} ` : ''}Flip it, turn it or find its best spot from Design › More › Fit a builder’s plan.`,
+    text: `Put ${info.name || 'the builder’s plan'} on your block, ${info.area.toFixed(0)} m². Flip it, turn it or find its best spot from Design › More › Fit a builder’s plan.${says ? ` ${says}` : ''}`,
     link: through?.link ?? { label: 'Set its floor level', go: () => goGround('place') },
     undo: () => {
       if (usePlan.getState().plan === after) usePlan.getState().undo()

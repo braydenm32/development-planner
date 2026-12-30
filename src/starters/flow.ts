@@ -87,7 +87,7 @@ export async function startFromHouse(id: string, opts: StartOptions = {}): Promi
     text:
       mode === 'beside'
         ? `Added the ${s.noun} beside your house. ${over ? `${OVER_BOUNDARY} ` : ''}It’s picked: move or turn it from its card.`
-        : `Put the ${s.noun} on your block${house === s.downslope ? ', its bedrooms a half flight down at the back, as your block falls away from the street' : ''}. ${through ? `${through.text} ` : ''}Drag it to move it.`,
+        : `Put the ${s.noun} on your block${house === s.downslope ? ', its bedrooms a half flight down at the back, as your block falls away from the street' : ''}. Drag it to move it.${through ? ` ${through.text}` : ''}`,
     link: mode === 'beside' ? undefined : through ? through.link : { label: 'Turn or place it exactly', go: () => goGround('place') },
     undo: () => {
       if (usePlan.getState().plan === after) usePlan.getState().undo()
