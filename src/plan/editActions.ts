@@ -7,11 +7,12 @@ import type { Vec2 } from '../lib/geom'
 import { allOnLevel, clipCount, copySelection, deleteSelections, pasteClip, selectedList, selectionName, translateSelection, type Clip } from './editing'
 import { deleteLevel } from './ops'
 import { areaGoesWith, floorRL, isRetaining, type Plan } from './model'
+import { goesInYard, isTank } from './library'
 import { notesOf } from './notes'
 import { usePlan, type Selection } from './store'
 import { levelLeftAbove } from './storeys'
 import { useSketch } from '../sketch/store'
-import { rlText } from '../shell/format'
+import { andList, rlText } from '../shell/format'
 
 /** An arrow key moves 10 mm; with Shift, 100 mm. */
 const NUDGE = 0.01
@@ -147,21 +148,33 @@ const NO_ROOM = 'There’s no room in that wall for another one that size. Make 
 const NO_WALL = 'Pick the wall to put it in, then paste.'
 
 /**
- * A floor copied to another level leaves what is on the ground where it is: the outdoor areas and
- * retaining walls picked along with its house walls would land exactly on themselves, and be paid
- * for twice (draw-03). Only the ones still in the plan: cut, or copied into another project, they
+ * A floor copied to another level leaves what is on the ground where it is: the outdoor areas,
+ * retaining walls and yard pieces (a pool, a tank, a pergola) picked along with its house walls
+ * would land exactly on themselves, up in the air, and be paid for twice (draw-03). Only the ones still in the plan: cut, or copied into another project, they
  * have to be pasted. Copied without house walls, a deck is meant for the other level.
  */
 function leaveOnGround(plan: Plan, clip: Clip): { clip: Clip; left: string } {
   if (!clip.walls.some(w => !isRetaining(w))) return { clip, left: '' }
   const areas = new Set(plan.areas.map(a => a.id))
   const walls = new Set(plan.walls.filter(isRetaining).map(w => w.id))
-  const kept: Clip = { ...clip, areas: clip.areas.filter(a => !areas.has(a.id)), walls: clip.walls.filter(w => !walls.has(w.id)) }
+  const yard = new Set(plan.furniture.filter(f => goesInYard(f.kind)).map(f => f.id))
+  const kept: Clip = {
+    ...clip,
+    areas: clip.areas.filter(a => !areas.has(a.id)),
+    walls: clip.walls.filter(w => !walls.has(w.id)),
+    furniture: clip.furniture.filter(f => !yard.has(f.id)),
+  }
+  const pieces = clip.furniture.filter(f => yard.has(f.id))
+  const pools = pieces.filter(f => f.kind === 'pool').length
+  const tanks = pieces.filter(f => isTank(f.kind)).length
   const left = [
     ...countOf(clip.areas.length - kept.areas.length, 'an outdoor area', 'outdoor areas'),
     ...countOf(clip.walls.length - kept.walls.length, 'a retaining wall', 'retaining walls'),
+    ...countOf(pools, 'a pool', 'pools'),
+    ...countOf(tanks, 'a tank', 'tanks'),
+    ...countOf(pieces.length - pools - tanks, 'an outdoor roof', 'outdoor roofs'),
   ]
-  return { clip: kept, left: left.length ? `. Left ${left.join(' and ')} on the ground` : '' }
+  return { clip: kept, left: left.length ? `. Left ${andList(left)} on the ground` : '' }
 }
 
 /** "an outdoor area", "3 outdoor areas", or nothing for none. */

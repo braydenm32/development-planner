@@ -9,6 +9,7 @@ import { allOnLevel, copySelection, itemsWhere, pasteClip, selectionCounts, sele
 import { normalizePlan } from '../model'
 import type { LandPiece } from '../../landscape/model'
 import { addNote, newNote } from '../notes'
+import { newFurniture } from '../furniture'
 import { addLevelAbove } from '../ops'
 import { usePlan, type Selection } from '../store'
 import { garageFloor } from './fixtures'
@@ -297,6 +298,15 @@ describe('copy, paste and duplicate', () => {
       const had = before.walls.filter(w => w.level === up).length
       expect(plan().walls.filter(w => w.level === up)).toHaveLength(had + house)
       expect(useSafety.getState().toast?.text).toMatch(/pasted in place on .+\. Left an outdoor area and a retaining wall on the ground$/)
+    })
+
+    it('leaves a pool, a tank and a pergola in the yard too, and takes the furniture', () => {
+      usePlan.getState().commit(p => ({ ...p, furniture: ['pool', 'tank', 'pergola', 'desk'].map((kind, i) => newFurniture(kind, L, [20 + 8 * i, -20], 0)!) }))
+      const up = copyFloor(copySelected)
+      pasteCopied()
+      expect(plan().furniture.filter(f => f.level === up).map(f => f.kind)).toEqual(['desk'])
+      expect(plan().furniture).toHaveLength(5)
+      expect(useSafety.getState().toast?.text).toMatch(/Left an outdoor area, a retaining wall, a pool, a tank and an outdoor roof on the ground$/)
     })
 
     it('pastes them all the same when they were cut: they are nowhere else', () => {
