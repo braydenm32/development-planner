@@ -1,12 +1,13 @@
 // The grading brush's part of Design › Ground › Cut and fill: Cut, Fill or the eraser, the level and the
 // brush size, and the painted areas with their own cut and fill.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Num, Select } from '../components/fields'
 import { AREA_KINDS, areaKind, type Plan } from '../plan/model'
 import { showToast } from '../safety/store'
 import { levelByTyping, type TypedShape } from './typedLevel'
 import { housePadRL } from '../plan/platforms'
+import { removePainted } from '../plan/ops'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { areaM2, areaName, BRUSH_MAX, BRUSH_MIN, type BrushMode, type GradeArea, type GradeMode } from './model'
@@ -14,7 +15,6 @@ import { ownVolumes } from './ownVolumes'
 import { beginBrush, BRUSH_KEY, setBrushLevel, setBrushMode, setBrushRadius, startLevelPick, stopBrush, stopLevelPick, useBrush } from './store'
 import { brushNow } from './words'
 import { forTouch } from '../phone/words'
-import { usePhone } from '../phone/device'
 
 const MODES: { id: BrushMode; label: string }[] = [
   { id: 'cut', label: 'Cut' },
@@ -26,17 +26,6 @@ const m3 = (v: number) => (v < 0.05 ? 'none' : `${v.toFixed(1)} m³`)
 
 const useOwnVolumes = (earth: Earth | null, areas: GradeArea[]) => useMemo(() => ownVolumes(earth, areas), [earth, areas])
 
-const removeArea = (id: string) =>
-  usePlan.getState().commit(p => {
-    const g = p.grading
-    if (!g) return p
-    const areas = g.areas.filter(a => a.id !== id)
-    if (areas.length || g.dismissed?.length) return { ...p, grading: { ...g, areas } }
-    const rest = { ...p }
-    delete rest.grading
-    return rest
-  })
-
 /**
  * The brush's controls: Cut, Fill or the eraser, the level, the size, and Paint or Done. In the
  * brush's card beside the rail while it's in hand (TI-22), and in Cut and fill's fold while it isn't.
@@ -45,14 +34,8 @@ export function BrushControls({ plan }: { plan: Plan }) {
   const brush = useBrush()
   // Until one is set, the level shown (and painted to) is the house pad's.
   const level = brush.rl ?? Math.round(housePadRL(plan) * 100) / 100
-  // On a phone the sheet shows its top, a long way above the brush: picking the brush brings its controls into the sheet (AP-07).
-  const phone = usePhone()
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (brush.on && phone) box.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-  }, [brush.on, phone])
   return (
-    <div ref={box} className="grade-controls">
+    <div className="grade-controls">
       {brush.on && (
         <p className="grade-now" role="status">
           {brushNow(brush.mode, brush.picking, level)} {forTouch('Drag on the plan to paint (a finger on a phone; two fingers move the plan). Each stroke is one Undo. [ and ] change the size.')}
@@ -148,7 +131,7 @@ export function BrushSection({ plan, earth }: { plan: Plan; earth: Earth | null 
                     >
                       Paint more
                     </button>
-                    <button className="link" onClick={() => removeArea(a.id)}>
+                    <button className="link" onClick={() => usePlan.getState().commit(p => removePainted(p, a.id))}>
                       Remove
                     </button>
                   </div>

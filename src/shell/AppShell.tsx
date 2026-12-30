@@ -56,7 +56,7 @@ import { ProjectMenu } from './ProjectMenu'
 import { lazily } from './lazily'
 import { MORE_SECTIONS, TAB_ASIDES, TAB_PANELS, tabTool } from './sections'
 import { groundRoute, onGround, onGroundTabs, useParts } from './parts'
-import { BRUSH_KEY, beginBrush, stopBrush } from '../grading/store'
+import { BRUSH_KEY, beginBrush, stopBrush, useBrush } from '../grading/store'
 import { useChecks } from '../checks/useChecks'
 import { SummaryStrip } from './SummaryStrip'
 import { floorDrawn, outlineClosed, stripWaitText } from './drawn'
@@ -549,10 +549,12 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const siteSel = useSiteStore(s => s.selected)
   const toolCard = rail && hasToolCard(tool) && tabTool(tabKey, parts) !== tool
   const inspector = !report && inspectorShows(canvasKind, !!loaded, !!selection || !!siteSel, false)
+  // The grading brush's card stands where a tool's does, so the peek and the panel's pill make way for it too.
+  const anyCard = !!toolCard || (useBrush(s => s.on) && rail)
   // A phone's numbers sit at the bottom of the canvas when nothing else is there: one line while
   // editing or turned sideways, and otherwise the line or the card as it was last pulled (PH-04).
   // Showing people full screen shows the house alone: no cost on screen while presenting.
-  const peek = peekShows({ phone, loaded: !!loaded, canvas: canvasKind, inspector, panel: showPanel, toolCard: !!toolCard, overview }) && !presenting
+  const peek = peekShows({ phone, loaded: !!loaded, canvas: canvasKind, inspector, panel: showPanel, toolCard: anyCard, overview }) && !presenting
   const peekSize = usePeekSize(s => s.size)
   const sideways = useSideways()
   // Upright, a phone shows what was tapped as one line first, the plan still in view; a tap on it
@@ -601,7 +603,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const aside = !!Aside && !phone && showPanel && wideWindow && !!loaded && canvasKind !== 'print' && !steps
   // A phone's open sheet covers the foot of the canvas: measured, so what's drawn can keep clear of it.
   const [mainEl, setMainEl] = useState<HTMLElement | null>(null)
-  const sheetH = useSheetHeight(mainEl, phone && !sideways && !report, `${tabKey}|${showPanel}|${!!toolCard}|${inspector}|${selPeek}|${tall}|${selection?.type}`).sheet
+  const sheetH = useSheetHeight(mainEl, phone && !sideways && !report, `${tabKey}|${showPanel}|${anyCard}|${inspector}|${selPeek}|${tall}|${selection?.type}`).sheet
   const panel = useSheetHeight(mainEl, phone && !sideways && !report && showPanel, `${tabKey}|${tall}`, PANEL_SELECTOR)
   const panelClear = fitClearOf(panel.sheet, panel.canvas)
   useBackCloses(phone && !report && showPanel && tall, () => useSheetSize.setState({ tall: false }))
@@ -752,7 +754,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
       <main
         ref={setMainEl}
         // Docked, nothing floats over the canvas, so the classes that make room for what does are left off.
-        className={`shell-main viewport canvas-${canvasKind}${docked ? ` docked${dockInsp ? ' dock-insp' : inspector ? ' has-inspector' : ''}` : `${rail ? ' has-rail' : ''}${showPanel || toolCard ? ' has-col' : ''}${inspector ? (selPeek ? ' has-sel-peek' : ' has-inspector') : ''}${steps ? ' has-steps' : ''}`}${hasPanel && !showPanel && !toolCard ? ' has-pill' : ''}${peek ? (slim ? ' has-peek slim' : ' has-peek') : ''}${report ? ' report' : ''}`}
+        className={`shell-main viewport canvas-${canvasKind}${docked ? ` docked${dockInsp ? ' dock-insp' : inspector ? ' has-inspector' : ''}` : `${rail ? ' has-rail' : ''}${showPanel || anyCard ? ' has-col' : ''}${inspector ? (selPeek ? ' has-sel-peek' : ' has-inspector') : ''}${steps ? ' has-steps' : ''}`}${hasPanel && !showPanel && !anyCard ? ' has-pill' : ''}${peek ? (slim ? ' has-peek slim' : ' has-peek') : ''}${report ? ' report' : ''}`}
         style={{
           ['--free-left' as string]: `${insets.l}px`,
           ...(phone ? {} : { ['--free-right' as string]: `${insets.r}px` }),
