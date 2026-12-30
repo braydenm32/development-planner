@@ -213,6 +213,14 @@ export interface Retain {
    * (an open edge, src/grading/implied.ts) until it's sloped here or a wall is drawn along it.
    */
   slopes?: boolean
+  /**
+   * What set `high`: 'hand' when it was picked for this wall (it's never turned again by itself),
+   * 'house' when it was worked out from the levels either side as a house wall went on top
+   * (./earthSide.ts). Missing (and in older plans): as it was drawn.
+   */
+  sideBy?: 'hand' | 'house'
+  /** `highLevel` came with picking the lower side as the earth side (it's filled up to hold that side), not from anyone typing it. */
+  filledSide?: boolean
 }
 
 /** Level ground beside a retaining wall when its width isn't set (m). */

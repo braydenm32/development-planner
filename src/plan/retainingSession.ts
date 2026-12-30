@@ -165,10 +165,21 @@ export function setEarthSide(id: string, side: Side, origin: Vec2, natural: Heig
   const st = usePlan.getState()
   const w = st.plan?.walls.find(x => x.id === id)
   if (!w || !isRetaining(w)) return
-  if (w.retain?.high === side) return
-  // A new run turns as one: every piece holds back the same side (they were drawn end to end).
+  // A new run turns as one: every piece holds back the same side (they were drawn end to end). That's
+  // one answer for them all, not a pick for each, so a house put on them still works out its own sides.
   const ids = runOf(id)
-  st.commit(p => ids.reduce((next, wid) => withEarthSide(next, wid, side, origin, natural, wid === id ? height : undefined), p))
+  if (ids.length > 1) {
+    if (w.retain?.high !== side) st.commit(p => ids.reduce((next, wid) => withEarthSide(next, wid, side, origin, natural, wid === id ? height : undefined), p))
+    return
+  }
+  // Picked for this wall: remembered, so nothing turns it back (src/plan/earthSide.ts). Pressing the
+  // side it's on already picks that side too.
+  if (w.retain?.high === side && w.retain.sideBy === 'hand') return
+  st.commit(p => {
+    const next = withEarthSide(p, id, side, origin, natural, height)
+    const r = next.walls.find(x => x.id === id)?.retain
+    return r ? updateWall(next, id, { retain: { ...r, sideBy: 'hand' } }) : next
+  })
 }
 
 /** The plan with a wall's earth side set (see setEarthSide). */
@@ -183,7 +194,7 @@ function withEarthSide(p: Plan, id: string, side: Side, origin: Vec2, natural: H
   const h = w.retain?.askedHeight ?? (lower ? height : undefined)
   const next = h !== undefined && h > 0.05 ? levelsForHeight(fresh, p, { ...nat, wall: w }, h) : fresh
   // A height that wasn't typed stays unasked, so the panel goes on showing what the ground gives.
-  return updateWall(p, id, { retain: tidyRetain({ ...next, askedHeight: w.retain?.askedHeight }) })
+  return updateWall(p, id, { retain: tidyRetain({ ...next, askedHeight: w.retain?.askedHeight, filledSide: next !== fresh && w.retain?.askedHeight === undefined ? true : undefined }) })
 }
 
 /**

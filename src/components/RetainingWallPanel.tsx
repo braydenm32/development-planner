@@ -6,6 +6,8 @@ import { moveWall, setWallLength, updateWall } from '../plan/ops'
 import { wallLengthProblem } from '../plan/wallJoins'
 import { housePadRL, MIN_BENCH, sideRL } from '../plan/platforms'
 import { batterText } from '../plan/batters'
+import { earthSideOf, workOutSide } from '../plan/earthSide'
+import { wallsOnTop } from '../plan/wallOnRetaining'
 import { gapShift, HOUSE_WALL_NOTE } from '../plan/retainOffer'
 import { ENGINEER_TEXT, needsEngineer } from '../checks/engineer'
 import {
@@ -42,7 +44,7 @@ import { useSettledPlan } from '../plan/settled'
 import type { Earth } from '../plan/useEarthworks'
 import { Num, Select } from './fields'
 import { LevelBox, NumberBox } from './RetainingBoxes'
-import { benchNote, retainingTypes } from './retainingWords'
+import { benchNote, EARTH_SIDE_NOTE, earthSideNote, otherWayNote, retainingTypes } from './retainingWords'
 import { holdsBackSentence, levelLabel, SIDE_WORDS, sideLabel as sideWords } from './retainingWords'
 import { WallsHere } from './WallsHere'
 import { HouseOnTop, houseOnTopNote } from './HouseOnTop'
@@ -121,7 +123,7 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
   // Clears the flag older saves left on a drawn wall that was waiting for Keep.
   const set = (next: Retain) => st.commit(p => updateWall(p, w.id, { retain: tidyRetain({ ...next, draft: undefined }) }))
   // Setting a level or the top by hand overrides the height question's answer.
-  const setExact = (next: Retain) => set({ ...next, askedHeight: undefined })
+  const setExact = (next: Retain) => set({ ...next, askedHeight: undefined, filledSide: undefined })
 
   // Uphill and downhill by the natural ground, named by compass.
   const uphill: Side | null = nat.high
@@ -135,6 +137,13 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
   const sideName = (s: Side) =>
     bend ? `${s === bend ? 'Inside' : 'Outside'} of the bend` : uphill ? `${s === uphill ? 'Uphill' : 'Downhill'} (${compass(s)})` : `${cap(compass(s))} side`
   const slopeWord = (s: Side) => (uphill ? (s === uphill ? 'Uphill' : 'Downhill') : `${cap(compass(s))} side`)
+
+  // With the house on it, the levels either side say which side the earth is on (src/plan/earthSide.ts).
+  const found = useMemo(() => (wallsOnTop(plan, w.id).length ? earthSideOf(w, plan, survey.origin, terrain.grid) : null), [plan, w, survey, terrain])
+  const foundNote = found && earthSideNote(r, found)
+  // The end of the wall that wants a wall of its own: along the wall is a quarter turn on from its left side.
+  const endOf = found?.other?.end ? bearingName((sideBearing(w, 'left', plan) + (found.other.end === 'b' ? 90 : 270)) % 360) : null
+  const splitNote = found && otherWayNote(found, endOf)
 
   const chooseSide = (s: Side) => {
     stopSidePick()
@@ -229,7 +238,8 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
   const note = heightNote(w.retain, prof, plan, nat)
   // The earth side still ends up lower than the low side: nothing has raised it yet.
   const lean = prof.samples.reduce((t, x) => t + x[r.high] - x[low], 0) / prof.samples.length
-  const wrongWay = lean < -0.02
+  // A side worked out from the levels isn't asked to be filled: where it reads level, a pad beyond it was cut to the same level.
+  const wrongWay = lean < -0.02 && !(r.sideBy === 'house' && found?.side === r.high)
   const filledTo = uphill && r.high !== uphill && !wrongWay && r.highLevel !== undefined ? levelRL(r.highLevel) : null
 
   const benchField = (s: Side) => {
@@ -254,6 +264,7 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
   }
 
   const notes = [
+    !inside && found ? EARTH_SIDE_NOTE : null,
     !inside && offersHouseOnTop(plan, w) ? houseOnTopNote(plan, w) : null,
     !inside && houseSide && gapNow !== null ? `Gap to the house: ${gapNow < 0.05 ? HOUSE_WALL_NOTE : benchNote(gapNow, houseSide === low ? (change?.cut ?? 0) : 0)}` : null,
     along || null,
@@ -268,8 +279,8 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
               ? `${pieces > 1 ? 'Drawn end to end: the answers here go to every piece. ' : ''}It’s on the plan with the side and height the ground gives. Check which side the earth is on and how high it is.`
               : `${len.toFixed(1)} m long${split && beside.near ? ` · beside the ${levelLabel(levelById(plan, wl)?.name ?? 'house')}` : ''}.`}
         </p>
+        {!isNew && <WallsHere wall={w} plan={plan} />}
       </header>
-      {!isNew && <WallsHere wall={w} plan={plan} />}
       <RetainingSetNotes wall={w} plan={plan} survey={survey} />
 
       {inside && <p className="rw-note rw-warn-text rw-inside">{INSIDE_HOUSE_NOTE}</p>}
@@ -282,9 +293,21 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
               Stop picking
             </button>
           ) : (
-            <button type="button" className="rw-link" onClick={() => startSidePick(w.id)}>
-              Pick on the plan
-            </button>
+            <span className="rw-side-ways">
+              {found && (r.sideBy !== 'house' || (found.side !== null && found.side !== r.high)) && (
+                <button
+                  type="button"
+                  className="rw-link"
+                  title="Work out the earth side from the floor and the ground either side"
+                  onClick={() => st.commit(p => workOutSide(p, w.id, survey.origin, terrain.grid))}
+                >
+                  Work it out
+                </button>
+              )}
+              <button type="button" className="rw-link" onClick={() => startSidePick(w.id)}>
+                Pick on the plan
+              </button>
+            </span>
           )}
         </div>
         <div className="rw-seg rw-seg-full" role="radiogroup" aria-label="Which side is the earth on?">
@@ -299,6 +322,8 @@ export function RetainingWallPanel({ wall, plan: livePlan, survey, terrain, eart
             </button>
           ))}
         </div>
+        {foundNote && <p className="rw-note rw-side-from">{foundNote}</p>}
+        {splitNote && <p className="rw-note rw-warn-text rw-side-split">{splitNote}</p>}
         {/* Asked only where it matters: the wall's levels follow a pad, and there's more than one part of the house it could be. */}
         {besides.length > 1 && beside.follows && (
           <div className="rw-beside">

@@ -5,6 +5,7 @@
 
 import { emptyPlan, floorRL, sortedLevels, type Plan } from '../plan/model'
 import { defaultPlacement } from '../plan/placement'
+import { setSideGround, sidesAsSaved } from '../plan/earthSide'
 import { usePlan } from '../plan/store'
 import { freeName, nameFromFile, nameInProjectFile } from '../projects/ops'
 import { projectActions, projectsNow } from '../projects/session'
@@ -48,6 +49,7 @@ export function connectHost(h: Host) {
 /** The open project's survey and ground, as the app built them (null while it can't be read). */
 export function setOpenSite(site: Site | null) {
   openSite = site
+  setSideGround(site && { origin: site.survey.origin, natural: site.terrain.grid })
 }
 
 const plan = () => usePlan.getState().plan
@@ -73,10 +75,10 @@ async function busy<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Run a plan change as one undoable step, and keep the level being drawn on. */
+/** Put a whole plan in as one undoable step, as it was saved (its retaining walls keep their earth sides), and keep the level being drawn on. */
 function setPlan(next: Plan) {
   const st = usePlan.getState()
-  st.commit(() => next)
+  sidesAsSaved(() => st.commit(() => next))
   if (!next.levels.some(l => l.id === usePlan.getState().activeLevel)) st.setActiveLevel(sortedLevels(next)[0].id)
 }
 

@@ -466,7 +466,7 @@ export const AREAS: Area[] = [
           'click-select',
           'drag-wall',
           'drag-wall-end-handles',
-          'walls-on-one-another',
+          'walls-on-one-another', 'earth-side-from-house',
           'drag-opening',
           'drag-room-label',
           'drag-stair',

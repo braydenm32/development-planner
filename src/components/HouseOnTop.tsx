@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { isRetaining, levelById, padLevelOf, wallLength, type Plan, type Wall } from '../plan/model'
 import { presetThickness } from '../plan/ops'
 import { runsById } from '../plan/retainJoin'
+import { leaveNewRetaining, useRetaining } from '../plan/retainingSession'
 import { usePlan } from '../plan/store'
 import { wallsPlaced } from '../flow/store'
 import { hasHouseOnTop, putHouseOnTop, retainingUnder, seatedShare, takeHouseOffTop, wallsOnTop } from '../plan/wallOnRetaining'
@@ -34,11 +35,18 @@ export function houseOnTopNote(plan: Plan, w: Wall): string {
 
 export function HouseOnTop({ wall: w, plan }: { wall: Wall; plan: Plan }) {
   const on = hasHouseOnTop(plan, w.id)
-  const run = useMemo(() => (runsById(plan).get(w.id) ?? [w.id]).filter(id => plan.walls.some(x => x.id === id && isRetaining(x))), [plan, w.id])
+  // Pieces whose earth sides were worked out from a house wall already on them still belong to the
+  // wall they were drawn as, though they no longer all hold back the same side.
+  const run = useMemo(() => {
+    const walls = plan.walls.map(x => (x.retain?.sideBy === 'house' ? { ...x, retain: undefined } : x))
+    return (runsById({ walls }).get(w.id) ?? [w.id]).filter(id => plan.walls.some(x => x.id === id && isRetaining(x)))
+  }, [plan, w.id])
   const allOn = run.every(id => hasHouseOnTop(plan, id))
   const set = (ids: string[], put: boolean) => {
     const before = usePlan.getState().plan
     usePlan.getState().commit(p => (put ? putHouseOnTop(p, ids, onTopThickness()) : takeHouseOffTop(p, ids)))
+    // Each piece has its own earth side now: the card of a run just drawn stops asking one for them all.
+    if (put && useRetaining.getState().run.length > 1) leaveNewRetaining()
     // Walls that close round a space ask what drawn ones would: the floor type, then the open sides.
     if (put && before) wallsPlaced(before, padLevelOf(before, w))
   }
