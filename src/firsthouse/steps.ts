@@ -42,7 +42,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
   {
     id: 'roof',
     title: 'The roof',
-    says: 'Roof the whole house in one click, then change its type and pitch on its card.',
+    says: 'Roof the whole house in one go, then change its type and pitch on its card.',
     at: { area: 'design', tab: 'roofs', view: 'plan' },
     done: plan => plan.roofs.length > 0,
   },
@@ -69,6 +69,9 @@ export function stepSays(s: GuideStep, sketch?: SketchBlock | null): string {
   const size = sketch.rough ? `a ${sketch.width} × ${sketch.depth} m sheet (its size isn’t set yet)` : `${sketch.width} × ${sketch.depth} m`
   return `This is a sketch block, ${size}. Set its real size in Site › Block, or add the survey when it comes: your drawing is kept either way.`
 }
+
+/** The same words on a phone, where 3D is a button beside the plan and not in the top bar. */
+export const onPhone = (says: string): string => says.replace('3D at the top shows it in 3D', 'The cube button beside the plan shows it in 3D')
 
 /** Whether a step is done: from the plan where it can tell, else once it has been seen. */
 export const stepDone = (s: GuideStep, plan: Plan | null, seen: readonly string[]): boolean => (s.done && plan ? s.done(plan) : seen.includes(s.id))

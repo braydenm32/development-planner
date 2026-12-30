@@ -21,6 +21,7 @@ import { useSiteFeatures } from '../site/store'
 import { useRouter } from '../nav/router'
 import { usePhone } from '../phone/device'
 import { LockedFor } from '../phone/lockedFor'
+import { forTouch } from '../phone/words'
 import { useProjects } from '../projects/session'
 import { QuestionTray } from './QuestionTray'
 import { SiteStreetPrompt } from '../start/StreetAsk'
@@ -225,7 +226,7 @@ export function usePlanFlow(a: PlanFlowArgs) {
     liveOver = (
       <g className="flow-pick">
         {c && <path className="flow-pick-line" d={path(c.pts.map(p => fromSite(p, plan.placement, survey.origin)))} />}
-        <Tag x={hover.sx} y={hover.sy} size={size} lines={c ? [`RL ${c.z.toFixed(2)}`, `Click to put ${name} here`, ...(plan.levels.length > 1 ? [floorMoveWords(plan, picking.level)] : [])] : ['Point at a contour line']} />
+        <Tag x={hover.sx} y={hover.sy} size={size} lines={c ? [`RL ${c.z.toFixed(2)}`, forTouch(`Click to put ${name} here`), ...(plan.levels.length > 1 ? [floorMoveWords(plan, picking.level)] : [])] : ['Point at a contour line']} />
       </g>
     )
   } else if (sideWall && hover) {
