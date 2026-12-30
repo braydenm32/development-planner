@@ -27,7 +27,7 @@ import { startToolDefaults } from './plan/toolDefaults'
 import { startCostRecords } from './costs/persist'
 import { startMapRecords } from './map/store'
 import { useAerialGround } from './map/aerialGround'
-import { setEarthSite, useEarthAway } from './plan/earthAway'
+import { finishedGround, setEarthSite, useEarthAway } from './plan/earthAway'
 import type { PrintInput } from './print/build'
 import { loadPrintPrefs, savePrintPrefs, type PrintPrefs } from './print/prefs'
 import { usePrintModel } from './print/usePrintModel'
@@ -224,7 +224,7 @@ export default function App() {
   const earth = useEarthAway(earthTerrain)
   // Placing or changing a pool or tank says what it digs (src/grading/dugIn.ts).
   useDugInNote(calcPlan, earth)
-  useSiteSource(project, site?.survey ?? null, site?.terrain?.grid, earth && earth.result.cut + earth.result.fill > 0.01 ? earth.result.grid : null)
+  useSiteSource(project, site?.survey ?? null, site?.terrain?.grid, finishedGround(earth))
 
   // The aerial photo on the 3D ground, once the block is on the map (Site › Map; the Show menu turns it off).
   const aerial = useAerialGround(site?.survey?.origin, site?.terrain?.grid, mode === '3d' && view.showAerial !== false)

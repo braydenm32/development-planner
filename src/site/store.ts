@@ -518,3 +518,15 @@ export function projectSiteFromRecords(records: Record<string, unknown> | null):
   if (!site?.data) return undefined
   return projectSite(normalizeSiteData(site.data), normalizeSiteFiles(records?.[SITE_FILES_KIND]))
 }
+
+/**
+ * The ground the features stand on: the natural ground and, when any is cut or filled, the finished
+ * ground. New earthworks set it as they show (src/plan/earthAway.ts), so what reads it changes with
+ * the rest of the numbers and not a drawing later. The same two again change nothing.
+ */
+export function setSiteGround(natural: Heightfield | null | undefined, finished: Heightfield | null | undefined) {
+  const now = useSiteStore.getState().ground
+  const to = natural && finished && finished !== natural ? { natural, finished } : null
+  if (now?.natural === to?.natural && now?.finished === to?.finished) return
+  useSiteStore.setState({ ground: to })
+}

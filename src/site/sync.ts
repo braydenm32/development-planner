@@ -8,7 +8,7 @@ import { useSettledPlan } from '../plan/settled'
 import { usePlan } from '../plan/store'
 import { toLocal } from './model'
 import { startSiteRecords } from './persist'
-import { allFeatures, useSiteStore, type SiteData } from './store'
+import { allFeatures, setSiteGround, useSiteStore, type SiteData } from './store'
 import { siteWarnings, type SiteWarning } from './warnings'
 
 /**
@@ -28,7 +28,7 @@ export function useSiteSource(project: SavedProject | null, survey: Survey | nul
     useSiteStore.setState({ origin: survey?.origin ?? null, boundary: survey?.boundary ?? null })
   }, [survey])
   useEffect(() => {
-    useSiteStore.setState({ ground: natural && finished && finished !== natural ? { natural, finished } : null })
+    setSiteGround(natural, finished)
   }, [natural, finished])
 }
 
