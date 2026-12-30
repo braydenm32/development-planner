@@ -21,10 +21,10 @@ export const rlRangeText = (stats: Pick<SiteStats, 'minRL' | 'maxRL'>) => `RL ${
  * contours, but no boundary" when the survey's extent has to stand in for one.
  */
 export function foundText(survey: Survey): string {
-  // Contours drawn here from the spot levels weren't found in the file.
+  // Contours worked out here from the spot levels weren't found in the file.
   const contours = survey.contours.length && !survey.madeContours ? count(survey.contours.length, 'contour') : null
   const parts = [contours, survey.levels.length ? count(survey.levels.length, 'spot level') : null].filter((p): p is string => !!p)
-  const made = survey.madeContours ? ' (contours drawn from the levels)' : ''
+  const made = survey.madeContours ? ' (contours worked out from the levels, not surveyed)' : ''
   if (survey.boundaryIsGuess) return `${andList(parts)}, but no boundary${made}`
   return `${andList([...parts, 'the boundary'])}${made}`
 }

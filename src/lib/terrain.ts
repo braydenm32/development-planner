@@ -163,7 +163,8 @@ function honourSpotLevels(grid: Heightfield, spots: { x: number; y: number; z: n
 
 export function terrainPoints(survey: Survey): { x: number; y: number; z: number }[] {
   const pts: { x: number; y: number; z: number }[] = []
-  for (const c of survey.contours) for (const p of c.pts) pts.push({ x: p[0], y: p[1], z: p[2] })
+  // Contours worked out from the ground say nothing new about it: the ground is made from what was measured.
+  if (!survey.madeContours) for (const c of survey.contours) for (const p of c.pts) pts.push({ x: p[0], y: p[1], z: p[2] })
   for (const p of survey.levels) pts.push(p)
   return pts
 }

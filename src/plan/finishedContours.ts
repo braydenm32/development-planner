@@ -40,7 +40,9 @@ export interface FinishedContours {
 const NICE = [0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10]
 
 /** The survey's contour interval: the smallest step between its contours' levels, as a round number, and 1 m (or 5 steps) for the labelled ones. */
-export function contourInterval(survey: Pick<Survey, 'contours'>): { minor: number; major: number } {
+export function contourInterval(survey: Pick<Survey, 'contours' | 'madeContours'>): { minor: number; major: number } {
+  // Worked out from spot levels: at the step they were made at.
+  if (survey.madeContours) return survey.madeContours
   const zs = [...new Set(survey.contours.map(c => Math.round(c.z * 1000) / 1000))].sort((a, b) => a - b)
   let gap = Infinity
   for (let i = 1; i < zs.length; i++) if (zs[i] - zs[i - 1] > 1e-3) gap = Math.min(gap, zs[i] - zs[i - 1])

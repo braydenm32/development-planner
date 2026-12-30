@@ -28,6 +28,8 @@ import { mm } from '../shell/format'
 export const LAYERS = {
   boundary: 'BOUNDARY',
   existing: 'CONTOURS-EXISTING',
+  /** The existing contours of a survey of spot levels only, so whoever opens the file knows they weren't surveyed. */
+  madeExisting: 'CONTOURS-FROM-SPOT-LEVELS',
   finished: 'CONTOURS-FINISHED',
   retaining: 'RETAINING',
   driveway: 'DRIVEWAY',
@@ -86,7 +88,8 @@ export function planDxf({ plan, survey, finished, ground, pads, title, date }: P
   const fromHouse = (p: Vec2): Vec2 => toSite(p, plan.placement, [0, 0])
 
   dxf.addLayer(LAYERS.boundary, 1)
-  dxf.addLayer(LAYERS.existing, 8)
+  const existing = survey.madeContours ? LAYERS.madeExisting : LAYERS.existing
+  dxf.addLayer(existing, 8)
   dxf.addLayer(LAYERS.finished, 3)
   const levels = sortedLevels(plan)
   const names = levelLayerNames(plan)
@@ -105,7 +108,7 @@ export function planDxf({ plan, survey, finished, ground, pads, title, date }: P
   dxf.addLayer(LAYERS.notes, 7)
 
   dxf.polyline(LAYERS.boundary, survey.boundary.map(world), { closed: true })
-  for (const c of survey.contours) dxf.polyline(LAYERS.existing, c.pts.map(p => world([p[0], p[1]])), { z: c.z })
+  for (const c of survey.contours) dxf.polyline(existing, c.pts.map(p => world([p[0], p[1]])), { z: c.z })
   for (const c of finished ?? []) dxf.polyline(LAYERS.finished, c.pts.map(world), { z: c.z })
 
   // Labels stay off each other: one that would print over another goes a line below it, and the same
