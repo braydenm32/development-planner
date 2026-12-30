@@ -10,7 +10,8 @@
 // - A print sent straight to the slicer (find_slicers, open_with).
 // - Folder and app pickers, and "Show in folder".
 // - Closing the window or quitting waits (a few seconds at most) while the page writes what it
-//   was waiting to write, the project's file in the projects folder too (./closing.rs).
+//   was waiting to write, the project's file in the projects folder too (./closing.rs). Not when
+//   a Mac ends the app itself: Quit from the Dock, logging out, shutting down.
 //
 // Which paths and programs those commands take is decided here, not by the page (./allow.rs):
 // the app's own folders, and what the person picked in the computer's own pickers. The window's
@@ -572,9 +573,38 @@ fn ready_to_close(app: tauri::AppHandle) {
     close_now(&app);
 }
 
+/// The Mac menu's Quit, by the name its event goes by.
+#[cfg(target_os = "macos")]
+const QUIT: &str = "quit-when-saved";
+
+/// The usual Mac menu with a Quit (Cmd+Q) of the app's own. The usual one tells macOS to end the
+/// app there and then, and Tauri hears of it too late to hold; this one asks hold_close first.
+#[cfg(target_os = "macos")]
+fn mac_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem};
+    let menu = Menu::default(app)?;
+    // The first menu is the app's own, and Quit is the last thing in it.
+    if let Some(first) = menu.items()?.first().and_then(|m| m.as_submenu()) {
+        let n = first.items()?.len();
+        if n > 0 {
+            first.remove_at(n - 1)?;
+        }
+        let name = format!("Quit {}", app.package_info().name);
+        first.append(&MenuItem::with_id(app, QUIT, name, true, Some("Cmd+Q"))?)?;
+    }
+    Ok(menu)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(mac_menu).on_menu_event(|app, event| {
+        if event.id() == QUIT && !hold_close(app) {
+            app.exit(0);
+        }
+    });
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         // Check for updates (src/desktop/updates.ts): the new version is checked against the
@@ -613,8 +643,10 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while running Contour and Gable")
-        // Quitting (Cmd+Q, say) waits for the page too, while its window is there to ask. The
-        // app's own exit, once the page is done, has a code and goes ahead.
+        // Anything else that ends the app through Tauri waits for the page too, while its window
+        // is there to ask. The app's own exit, once the page is done, has a code and goes ahead.
+        // On a Mac, Quit in the menu (Cmd+Q) is mac_menu's; Quit from the Dock, and logging out or
+        // shutting down, end the app without asking, and Tauri has no way yet to hold those.
         .run(|app, event| {
             if let tauri::RunEvent::ExitRequested { code: None, api, .. } = &event {
                 if app.get_webview_window("main").is_some() && hold_close(app) {
