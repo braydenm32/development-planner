@@ -55,7 +55,7 @@ function takePlan(onShowPlan: () => void) {
 
 export function SiteFeaturesPanel({ survey, onShowPlan, viewOnly = false }: PanelProps) {
   const loaded = useSiteStore(s => s.loaded)
-  if (!survey) return <p className="muted">Site features need a survey that reads.</p>
+  if (!survey) return <p className="muted">Existing features need a survey that reads.</p>
   if (!loaded) return <p className="muted">Loading…</p>
   if (viewOnly)
     return (

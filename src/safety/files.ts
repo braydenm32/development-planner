@@ -20,7 +20,7 @@ export type OpenedFile =
   | { kind: 'plan'; name: string; plan: Plan }
 
 const NOT_OURS =
-  'That file isn’t one the planner can open. Choose a survey (.dxf, LandXML .xml, or spot levels as .csv or .txt), a project file, or a plan (.json). A PDF or picture of the survey can be laid over the plan afterwards, under Site features.'
+  'That file isn’t one the planner can open. Choose a survey (.dxf, LandXML .xml, or spot levels as .csv or .txt), a project file, or a plan (.json). A PDF or picture of the survey can be laid over the plan afterwards, under Site › Existing features.'
 
 const DWG = new DxfError('That’s a DWG, the CAD program’s own kind of file, which the planner can’t read. Ask your surveyor for the survey as an ASCII DXF, or save it as one from a CAD program.')
 

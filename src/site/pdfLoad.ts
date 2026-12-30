@@ -95,7 +95,10 @@ async function loadPdf(file: File, pageNo: number): Promise<LoadedDrawing> {
 }
 
 async function loadPicture(file: File): Promise<LoadedDrawing> {
-  const bmp = await createImageBitmap(file)
+  const bmp = await createImageBitmap(file).catch(() => {
+    // The browser's own words for it ("The source image could not be decoded") say nothing to do.
+    throw new Error('This picture could not be opened. Try saving it again as a PNG or JPG.')
+  })
   const { width, height } = bmp
   let image: Blob = file
   let pxPerUnit = 1
