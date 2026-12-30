@@ -13,7 +13,7 @@ import { useProjects } from '../projects/session'
 import { levelWords } from '../start/sketch'
 import { winterDay } from '../sun/facts'
 import { mapNorthNow } from '../sun/mapNorth'
-import { useFailsContext } from './countFails'
+import { useFailsBasis } from './countFails'
 import { moveFloorTo } from './floorMove'
 import { tryFloors, type FloorFound } from './floorSearch'
 
@@ -28,7 +28,7 @@ const m3 = (v: number) => `${v.toFixed(1)} m³`
 const list = (names: string[]) => names.map((n, i) => (i ? n.charAt(0).toLowerCase() + n.slice(1) : n)).join(', ')
 
 export function FloorFind({ plan, survey, terrain, earth }: Props) {
-  const { trees, dem, planning } = useFailsContext(plan, survey, terrain, earth)
+  const fails = useFailsBasis()
   const [got, setGot] = useState<FloorFound | 'working' | null>(null)
   const off = useRef<(() => void) | null>(null)
   const stop = () => {
@@ -37,14 +37,14 @@ export function FloorFind({ plan, survey, terrain, earth }: Props) {
     setGot(null)
   }
   // What it found is for the plan it was asked about: a change (or an undo) puts it away.
-  useEffect(() => stop, [plan, survey, terrain, trees, dem, planning])
+  useEffect(() => stop, [plan, survey, terrain, fails])
   const sketch = !!useProjects().opened?.survey?.sketch
   if (!earth?.platforms.length) return null
 
   const find = () => {
     stop()
     setGot('working')
-    const ask = { plan, fails: { trees, dem, planning }, date: winterDay() }
+    const ask = { plan, fails, date: winterDay() }
     const done = (f: FloorFound) => {
       off.current = null
       setGot(f)
