@@ -391,6 +391,14 @@ body:has(.toast, .sf-toast) .app-shell:not(.phone) .plan-editor .flow-card {
   bottom: calc(var(--sheet-lift) + var(--gap) + var(--section-strip-h, 0px));
 }
 
+/* The first-house guide over a tab's panel is taller than that share: the strip and the Key go wholly
+   under it, not half. */
+@media (orientation: portrait) {
+  .app-shell.phone .shell-main:has(.float-col:not(.tall) > .first-house + .tab-panel) :is(.sstrip, .plan-actions) {
+    bottom: var(--peek-h, 0px);
+  }
+}
+
 /* The pill of a folded panel stands in its column, as tall as the tool's card there: a share of that
    is no measure of the plan, so it goes by the card's own height. */
 .app-shell.phone .shell-main .panel-pill {
