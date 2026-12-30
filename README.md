@@ -37,7 +37,7 @@ Or **start from a house**: seven made-up starter plans (a studio, a compact two-
 
 From a DXF the importer reads:
 
-- **Contours** as 3D polylines, or 2D polylines/LWPOLYLINEs with an elevation. A survey with only spot levels gets contours drawn from them.
+- **Contours** as 3D polylines, or 2D polylines/LWPOLYLINEs with an elevation. A survey with only spot levels gets contours worked out from the ground they make, 100 mm to 2 m apart to suit the block's fall and only where the points reach. The plan's key, the 3D key, **Site › More › Survey layers** and the PDF say they're worked out, not surveyed. The ground, the volumes and the checks come out the same with or without them.
 - **Spot levels** as points (or 3DFACE vertices).
 - **The lot boundary** as a closed polyline. Without one, the extent of the data is used.
 - **Site features** (trees, easements, fences, buildings) from layers whose names say so.
