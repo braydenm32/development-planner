@@ -25,7 +25,7 @@ import type { SavedProject } from '../lib/storage'
 import type { ProjectMeta } from '../projects/types'
 import { planBounds } from '../plan/ops'
 import { usePhoneMode } from '../phone/device'
-import { streetSideOf, withStreetSide } from '../plan/streetSide'
+import { streetSideOf, withSecondEdgeOnto, withStreetSide } from '../plan/streetSide'
 import { checkSettingsOf } from '../checks/councils'
 import { askStreetSide } from '../start/streetQuestion'
 
@@ -264,9 +264,14 @@ export async function replaceSurvey(next: SavedProject): Promise<void> {
     const faced = withStreetSide(turned, to.survey.boundary, side)
     if (faced.checks?.frontEdge !== turned.checks?.frontEdge) setPlan(faced)
   }
+  const corner = plan()
+  if (corner) {
+    const kept = withSecondEdgeOnto(corner, from?.survey.boundary ?? null, to.survey.boundary)
+    if (kept !== corner) setPlan(kept)
+  }
   if (!isSketch(next) && plan()?.checks?.frontEdge === undefined) askStreetSide(id)
   const after = plan()
-  const sideMoved = after?.checks?.frontEdge !== current?.checks?.frontEdge || after?.checks?.rearEdge !== current?.checks?.rearEdge
+  const sideMoved = (['frontEdge', 'rearEdge', 'secondEdge'] as const).some(k => after?.checks?.[k] !== current?.checks?.[k])
   // The toast's Undo and the top bar's (./fileUndo.ts) both put it back, once.
   let undone = false
   const putBack = async () => {
@@ -282,7 +287,7 @@ export async function replaceSurvey(next: SavedProject): Promise<void> {
       else {
         // Later edits stay; what the replace changed goes back: the floor, the levels set as RLs that
         // moved with it (not a later floor change, which moved none), and the street side it renumbered.
-        const side = sideMoved ? { checks: { ...checkSettingsOf(now.checks), frontEdge: before.plan.checks?.frontEdge, rearEdge: before.plan.checks?.rearEdge } } : {}
+        const side = sideMoved ? { checks: { ...checkSettingsOf(now.checks), frontEdge: before.plan.checks?.frontEdge, rearEdge: before.plan.checks?.rearEdge, secondEdge: before.plan.checks?.secondEdge } } : {}
         setPlan(shiftLevels({ ...now, placement: before.plan.placement, ...side }, -dz))
       }
       usePlan.getState().requestFit()

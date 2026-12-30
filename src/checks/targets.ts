@@ -84,9 +84,11 @@ function earthSpotOf(r: CheckResult, ms: Measures): { spot: EarthSpot; edge?: Ed
 const SETBACK_EDGES: Record<string, (ms: Measures) => Edge[]> = {
   'hc-front': ms => ms.edges.filter(e => e.role === 'front'),
   'da-front': ms => ms.edges.filter(e => e.role === 'front'),
+  'hc-second': ms => ms.edges.filter(e => e.role === 'second'),
+  'da-second': ms => ms.edges.filter(e => e.role === 'second'),
   'hc-side': ms => ms.edges.filter(e => e.role === 'side'),
   'da-side': ms => ms.edges.filter(e => e.role === 'side'),
-  'da-side-rear': ms => ms.edges.filter(e => e.role !== 'front'),
+  'da-side-rear': ms => ms.edges.filter(e => e.role !== 'front' && e.role !== 'second'),
   'hc-rear': ms => ms.edges.filter(e => e.role === 'rear'),
   'da-rear': ms => ms.edges.filter(e => e.role === 'rear'),
   'da-rear-upper': ms => ms.edges.filter(e => e.role === 'rear'),

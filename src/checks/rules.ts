@@ -5,7 +5,7 @@
 // is legal advice.
 
 import type { Vec2 } from '../lib/geom'
-import type { EarthNumbers, EarthSpot, Edge, Measures, WallNumbers } from './measure'
+import type { EarthNumbers, EarthSpot, Edge, EdgeRole, Measures, WallNumbers } from './measure'
 import { sourceWords } from './earthSources'
 import { ENGINEER_SOURCE, ENGINEER_TEXT, ENGINEER_WARNING, needsEngineer, overFigure } from './engineer'
 import { encroachment, isMajor, MINOR_ENCROACHMENT, treeTitles } from './trees'
@@ -20,6 +20,7 @@ import {
   type FrontRule,
   type LandscapedRule,
   type RuleSource,
+  type SecondStreetRule,
   type SetbackRule,
 } from './councils/types'
 import { lepValue, lepSource, noMapWords } from './lep'
@@ -102,6 +103,13 @@ export function hcRoadSetback(area: number): number {
   return 10
 }
 
+/** Housing Code cl 3.10: setback from the secondary road of a corner lot of this area. */
+export function hcSecondSetback(area: number): number {
+  if (area <= 600) return 2
+  if (area <= 1500) return 3
+  return 5
+}
+
 /** The band of a council's table an area falls in. */
 export function bandOf<T>(bands: AreaBand<T>[], area: number): T {
   const b = bands.find(b => (b.below !== undefined ? area < b.below : b.upTo !== undefined ? area <= b.upTo : true))
@@ -144,6 +152,7 @@ export function minWidth(ring: Vec2[]): number {
 const front = (ms: Measures) => ms.edges.find(e => e.role === 'front')
 const rear = (ms: Measures) => ms.edges.find(e => e.role === 'rear')
 const sides = (ms: Measures) => ms.edges.filter(e => e.role === 'side')
+const second = (ms: Measures) => ms.edges.find(e => e.role === 'second')
 const minClear = (es: Edge[], upper = false) => {
   const ds = es.map(e => (upper ? e.upperClearance : e.clearance)).filter((d): d is number => d !== null)
   return ds.length ? Math.min(...ds) : null
@@ -170,7 +179,7 @@ const atMost = (value: number, max: number): CheckStatus => (value <= max + 1e-6
 function lotWidths(ms: Measures): { width: number; label: string }[] {
   const f = front(ms)
   if (!f) return []
-  const sideLen = Math.max(0, ...sides(ms).map(e => e.length))
+  const sideLen = Math.max(0, ...ms.edges.filter(e => e.role === 'side' || e.role === 'second').map(e => e.length))
   const along = { width: f.length, label: `${m(f.length)} along the front` }
   const across = { width: sideLen, label: `${m(sideLen)} along the sides` }
   const w = ms.settings.lotWidth
@@ -449,13 +458,16 @@ function housingCode(ms: Measures): CheckResult[] {
     })
   }
 
+  const corner = second(ms)
+  if (corner) out.push(secondCheck(corner, 'hc-second', { min: hcSecondSetback(area) }, `${num(hcSecondSetback(area))} m on ${lotM2(area)}`, HC_TABLE('cl 3.10')))
+
   // Side setbacks, by lot width. With the width reading unknown, both readings are shown.
   const widths = lotWidths(ms)
   const sideEdges = sides(ms)
   const sideMin = minClear(sideEdges)
   if (!f) {
     out.push({ id: 'hc-side', title: 'Side setbacks', status: 'unknown', note: NEED_FRONT, source: HC_TABLE('cl 3.10(4)') })
-  } else {
+  } else if (sideEdges.length || !corner) {
     const needs = widths.map(w => ({ ...w, need: hcSideSetback(w.width, H) }))
     const hi = Math.max(...needs.map(n => n.need))
     const lo = Math.min(...needs.map(n => n.need))
@@ -852,6 +864,23 @@ function setbackCheck(ms: Measures, c: Council, r: SetbackRule, id: string, titl
   }
 }
 
+/** The setback from the second street of a corner lot, once it's picked under Lot facts. */
+function secondCheck(e: Edge, id: string, r: Omit<SecondStreetRule, 'source'>, limit: string, source: Source): CheckResult {
+  const between = r.orMore !== undefined && e.clearance !== null && e.clearance + 1e-6 >= r.min && e.clearance + 1e-6 < r.orMore
+  return {
+    id,
+    title: 'Second street setback',
+    status: e.clearance === null ? 'pass' : between ? 'warn' : atLeast(e.clearance, r.min),
+    value: e.clearance === null ? 'No house yet' : toEdge(e.clearance, e),
+    limit,
+    note: [
+      r.orMore !== undefined ? `The DCP asks ${num(r.min)} m of some second streets and ${num(r.orMore)} m of others, and which is which isn’t in the app: ask council.` : '',
+      `The garage’s own setback to this street${r.garage !== undefined ? ` (${num(r.garage)} m)` : ''} isn’t checked.`,
+    ].filter(Boolean).join(' '),
+    source,
+  }
+}
+
 /** The front setback, by the band of site area the lot is in, or from the lot in front on a battle-axe lot. */
 function frontCheck(ms: Measures, c: Council, fr: FrontRule, f: Edge | undefined): CheckResult {
   const s = ms.settings
@@ -1029,9 +1058,12 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
   const f = front(ms)
   if (c.front) out.push(frontCheck(ms, c, c.front, f))
 
+  const corner = second(ms)
+  if (corner) out.push(secondCheck(corner, 'da-second', c.second, `${num(c.second.min)} m${c.second.orMore !== undefined ? `, or ${num(c.second.orMore)} m,` : ''} to a second street`, cite(c, c.second.source)))
+
   if (c.sideRear) {
     const sr = c.sideRear
-    const others = ms.edges.filter(e => e.role !== 'front')
+    const others = ms.edges.filter(e => e.role !== 'front' && e.role !== 'second')
     const need = setbackNeed(sr, H)
     const tall = need > sr.min
     const closestSide = closest(others)
@@ -1046,7 +1078,7 @@ export function councilChecks(ms: Measures, c: Council): CheckResult[] {
       source: cite(c, sr.source),
     })
   }
-  if (c.side) out.push(setbackCheck(ms, c, c.side, 'da-side', 'Side setbacks', sides(ms)))
+  if (c.side && (sides(ms).length || !corner)) out.push(setbackCheck(ms, c, c.side, 'da-side', 'Side setbacks', sides(ms)))
   if (c.rear) {
     const r = rear(ms)
     out.push(setbackCheck(ms, c, c.rear, 'da-rear', 'Rear setback', r ? [r] : []))
@@ -1208,6 +1240,7 @@ const NEEDS: Record<string, Part[]> = {
   'hc-height': ['outline', 'roof'],
   'hc-storeys': ['outline'],
   'hc-front': ['outline'],
+  'hc-second': ['outline'],
   'hc-side': ['outline', 'roof'],
   'hc-rear': ['outline', 'roof'],
   'hc-landscaped': ['outline'],
@@ -1220,6 +1253,7 @@ const NEEDS: Record<string, Part[]> = {
   'da-storeys': ['outline'],
   'da-fsr': ['outline'],
   'da-front': ['outline'],
+  'da-second': ['outline'],
   'da-side-rear': ['outline', 'roof'],
   // A council's side or rear rule can grow with the house's height, which the roof sets.
   'da-side': ['outline', 'roof'],
@@ -1363,7 +1397,8 @@ export const NOT_CHECKED: { cdc: string[] } = {
     'Privacy screens, balconies and decks',
     'Garage door width and garage setback; parking to AS/NZS 2890.1',
     'Walls within 900 mm of a side boundary',
-    'The second street of a corner lot: 2 to 5 m by lot size (cl 3.10). It is checked as a side boundary here',
+    'The second street of a corner lot (2 to 5 m by lot size, cl 3.10), until it’s picked under Lot facts: it’s checked as a side boundary',
+    'A garage’s own setback to a second street',
     'The smallest lot: 200 m², and 6 m wide at the front of the house',
     'Landslide risk land is excluded (cl 3.2(1)(h))',
     'A battle-axe lot’s parking must let cars leave forwards (cl 3.16(3))',
@@ -1400,7 +1435,7 @@ export function notChecked(pathway: Pathway, council: Council | null): string[] 
 export interface EdgeNeed {
   /** The side, by its index in the boundary. */
   index: number
-  role: 'front' | 'side' | 'rear'
+  role: EdgeRole
   /** How far in from this side the house has to stay (m). */
   need: number
 }
@@ -1421,7 +1456,8 @@ export function setbackNeeds(ms: Measures, pathway: Pathway, council: Council | 
     const side = widths.length ? Math.min(...widths.map(w => hcSideSetback(w.width, H))) : hcSideSetback(0, H)
     const [rearLow, rearHigh] = hcRearSetback(area)
     for (const e of ms.edges) {
-      if (!f) out.push({ index: e.index, role: 'side', need: side })
+      if (e.role === 'second') out.push({ index: e.index, role: 'second', need: hcSecondSetback(area) })
+      else if (!f) out.push({ index: e.index, role: 'side', need: side })
       else if (e.role === 'front') out.push({ index: e.index, role: 'front', need: ms.settings.battleAxe ? 3 : hcRoadSetback(area) })
       else if (e.role === 'rear') out.push({ index: e.index, role: 'rear', need: ms.storeys <= 1 && H > 4.5 ? rearHigh : rearLow })
       else out.push({ index: e.index, role: 'side', need: side })
@@ -1435,6 +1471,10 @@ export function setbackNeeds(ms: Measures, pathway: Pathway, council: Council | 
       if (!fr) continue
       const ba = fr.battleAxe
       out.push({ index: e.index, role: 'front', need: ms.settings.battleAxe && 'min' in ba ? ba.min : bandOf(fr.bands, ms.lotArea).min })
+      continue
+    }
+    if (e.role === 'second') {
+      out.push({ index: e.index, role: 'second', need: council.second.min })
       continue
     }
     const role = !f ? 'side' : e.role === 'rear' ? 'rear' : 'side'

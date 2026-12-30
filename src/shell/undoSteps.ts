@@ -181,7 +181,7 @@ export function namePlanStep(a: Plan, b: Plan): StepName {
   if (differ(p, q)) return { what: p.rotation !== q.rotation && p.e === q.e && p.n === q.n ? 'turn the house' : 'move the house', ...PLACE }
   if (differ(a.grading, b.grading)) return { what: 'shape the ground', area: 'design', tab: 'ground', item: 'levelling' }
   if (differ(a.earthworks, b.earthworks)) return { what: 'change earthworks setting', area: 'design', tab: 'ground', item: 'levelling' }
-  if (differ(a.checks, b.checks) && !differ({ ...a.checks, frontEdge: 0, rearEdge: 0 }, { ...b.checks, frontEdge: 0, rearEdge: 0 })) return { what: 'change the street side', area: 'review', tab: 'checks' }
+  if (differ(a.checks, b.checks) && !differ({ ...a.checks, frontEdge: 0, rearEdge: 0, secondEdge: 0 }, { ...b.checks, frontEdge: 0, rearEdge: 0, secondEdge: 0 })) return { what: 'change the street side', area: 'review', tab: 'checks' }
   if (differ(a.checks, b.checks)) return { what: 'change planning check setting', area: 'review', tab: 'checks' }
   if (differ(a.stormwater, b.stormwater)) return { what: 'change stormwater setting', area: 'review', tab: 'stormwater' }
   if (differ(a.basix, b.basix)) return { what: 'change BASIX answer', area: 'review', tab: 'basix' }

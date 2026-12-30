@@ -35,7 +35,8 @@ import { leftOutOfChecks } from '../grading/counted'
 import { worksOf, type Works, type WorksGround } from './trees'
 import type { CheckSettings, CheckTree } from './types'
 
-export type EdgeRole = 'front' | 'rear' | 'side'
+/** 'second' is the second street of a corner lot, once it's picked. */
+export type EdgeRole = 'front' | 'rear' | 'side' | 'second'
 
 export interface Edge {
   index: number
@@ -414,6 +415,8 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
   const sides: BoundaryClearance[] = clear.length ? clear : boundaryClearances([[[0, 0], [0.001, 0]]], pl, survey)
   const front = settings.frontEdge !== undefined && settings.frontEdge < survey.boundary.length ? settings.frontEdge : undefined
   const rear = rearEdgeOf(sides, front, settings.rearEdge)
+  // A battle-axe lot reaches the street only by its handle, so it has no second one. A side that is the front or the rear stays that.
+  const second = settings.battleAxe ? undefined : settings.secondEdge
   const b = survey.boundary
   const edges: Edge[] = b.map((a, i) => {
     const q = b[(i + 1) % b.length]
@@ -421,7 +424,7 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
       index: i,
       label: sides[i] ? sideLabel(sides, sides[i]) : `Side ${i + 1}`,
       length: Math.hypot(q[0] - a[0], q[1] - a[1]),
-      role: i === front ? 'front' : i === rear ? 'rear' : 'side',
+      role: i === front ? 'front' : i === rear ? 'rear' : i === second ? 'second' : 'side',
       a,
       b: q,
       clearance: clear[i] ? signedClearance(clear[i]) : null,

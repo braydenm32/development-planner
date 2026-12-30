@@ -37,7 +37,7 @@ const TOPICS: { id: TopicId; title: string }[] = [
   { id: 'drawing', title: 'The drawing' },
 ]
 
-const SETBACKS = ['lot-inside', 'hc-front', 'hc-side', 'hc-rear', 'da-front', 'da-side-rear', 'da-side', 'da-rear', 'da-rear-upper']
+const SETBACKS = ['lot-inside', 'hc-front', 'hc-second', 'hc-side', 'hc-rear', 'da-front', 'da-second', 'da-side-rear', 'da-side', 'da-rear', 'da-rear-upper']
 const EARTH = ['hc-cut', 'hc-fill', 'hc-works-boundary', 'hc-retaining', 'hc-retaining-gap', 'da-batters', 'da-cut-fill', 'da-geotech', 'da-erosion', 'da-retaining']
 const SUN = ['sun-living', 'da-sun-neighbours', 'da-shadow-diagrams']
 

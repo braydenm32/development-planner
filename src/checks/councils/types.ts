@@ -96,6 +96,16 @@ export interface FrontRule {
   source: RuleSource
 }
 
+/** da-second: the setback from the second street of a corner lot (m), once that side is picked under Lot facts. */
+export interface SecondStreetRule {
+  min: number
+  /** Some streets ask this much instead, and the research couldn't tell which: between the two is something to confirm. */
+  orMore?: number
+  /** What a garage has to keep from that street, which isn't checked (m). */
+  garage?: number
+  source: RuleSource
+}
+
 /** A setback from the side or rear boundaries (m). */
 export interface SetbackRule {
   min: number
@@ -303,6 +313,7 @@ export interface Council {
   rearUpper?: RearUpperRule
   fsr?: FsrRule
   front?: FrontRule
+  second: SecondStreetRule
   /** Side and rear setbacks as one rule (da-side-rear), or each on its own (da-side, da-rear). */
   sideRear?: SetbackRule
   side?: SetbackRule
