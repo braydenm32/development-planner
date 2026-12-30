@@ -169,6 +169,11 @@
   align-items: stretch;
 }
 
+/* Start from a house, under the ways to start: its heading clear of the cards above. */
+.st-choices + .starters {
+  margin-top: 28px;
+}
+
 .st-card {
   display: flex;
   flex-direction: column;
@@ -637,6 +642,16 @@
   right: calc(var(--free-right, 16px) + 60px - var(--tight));
   transform: none;
   max-width: calc(var(--row-room) - 16px - clamp(0px, (var(--row-room) - 880px) * 999, 490px));
+}
+
+/* Site has no floor's chip to leave room for: the whole notice, on a second line in a small window. */
+.app-shell:not(.phone) .shell-main.canvas-plan:not(.report, :has(.level-chip)) .sketch-chip {
+  max-width: calc(var(--row-room) - 76px + var(--tight));
+  white-space: normal;
+}
+
+.app-shell:not(.phone) .shell-main.canvas-plan:not(.report, :has(.level-chip)) .sketch-chip .sk-what {
+  display: inline;
 }
 
 /* Placed by measuring (SketchChip, chipFit): in the top row whole or short, under the compass, or
