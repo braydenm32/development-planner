@@ -79,13 +79,15 @@ interface OverlayProps {
   near: string[] | null
   /** Whether a site point is within the tinted area, so the line's label stays on it. */
   within: (p: Vec2) => boolean
+  /** Added to the names of the shapes it is cut to, where the page has the tint twice. */
+  ids?: string
 }
 
 /**
  * The natural ground against the floor being drawn: tinted where the floor is above or below it, with the line where they meet.
  * Drawn again only when what it is handed changes: the plan round it is drawn on every pointer move (lag-06).
  */
-export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen, size, subtle, avoid, near, within }: OverlayProps) {
+export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen, size, subtle, avoid, near, within, ids = '' }: OverlayProps) {
   // Grid units to screen, as one transform, so the paths stay the same while the view moves.
   const at = toScreen([o.x0, o.y0])
   const ex = toScreen([o.x0 + o.cell, o.y0])
@@ -110,30 +112,30 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
   return (
     <g className="ground-overlay">
       <defs>
-        <clipPath id="ground-clip">
+        <clipPath id={`ground-clip${ids}`}>
           <path d={o.clip} />
         </clipPath>
         {hatches.map(h => (
-          <clipPath key={h.side} id={`ground-is-${h.side}`}>
+          <clipPath key={h.side} id={`ground-is-${h.side}${ids}`}>
             <path d={h.where} clipRule="evenodd" />
           </clipPath>
         ))}
         {steps.map(
           (s, i) =>
             s.band !== null && (
-              <clipPath key={i} id={`ground-near-${i}`}>
+              <clipPath key={i} id={`ground-near-${i}${ids}`}>
                 <path d={s.band} clipRule="evenodd" />
               </clipPath>
             ),
         )}
       </defs>
       {steps.map((s, i) => (
-        <g key={i} clipPath={s.band !== null ? `url(#ground-near-${i})` : undefined}>
-          <g transform={`matrix(${matrix})`} clipPath="url(#ground-clip)">
+        <g key={i} clipPath={s.band !== null ? `url(#ground-near-${i}${ids})` : undefined}>
+          <g transform={`matrix(${matrix})`} clipPath={`url(#ground-clip${ids})`}>
             {o.above.map((d, k) => d && <path key={`above-${k}`} d={d} fill={FLOOR_ABOVE} fillOpacity={layerOpacity(k, subtle) * s.weight} fillRule="evenodd" />)}
             {o.below.map((d, k) => d && <path key={`below-${k}`} d={d} fill={FLOOR_BELOW} fillOpacity={layerOpacity(k, subtle) * s.weight} fillRule="evenodd" />)}
             {hatches.map(h => (
-              <g key={h.side} clipPath={`url(#ground-is-${h.side})`}>
+              <g key={h.side} clipPath={`url(#ground-is-${h.side}${ids})`}>
                 <path className="ground-hatch" d={h.lines} fill="none" stroke={h.ink} strokeWidth={HATCH_LINE / unit} strokeOpacity={(subtle ? 0.18 : 0.32) * s.weight} />
               </g>
             ))}
@@ -164,7 +166,7 @@ const FILL_MARK = '#2c5a94'
  * Cut carries small − marks and fill small + marks (earth taken away, earth added), because the
  * orange and the blue are about as light as each other and merge in greyscale or a print.
  */
-export function WorksTint({ overlay: o, toScreen }: { overlay: Works; toScreen: (p: Vec2) => Vec2 }) {
+export function WorksTint({ overlay: o, toScreen, ids = '' }: { overlay: Works; toScreen: (p: Vec2) => Vec2; ids?: string }) {
   const at = toScreen([o.x0, o.y0])
   const ex = toScreen([o.x0 + o.cell, o.y0])
   const ey = toScreen([o.x0, o.y0 + o.cell])
@@ -179,23 +181,23 @@ export function WorksTint({ overlay: o, toScreen }: { overlay: Works; toScreen: 
   const mark = { strokeWidth: 1.2 / unit, strokeOpacity: 0.6, strokeLinecap: 'round' as const }
   return (
     <g className="ground-overlay works-tint">
-      <g transform={`matrix(${matrix})`} clipPath="url(#works-clip)">
-        <clipPath id="works-clip">
+      <g transform={`matrix(${matrix})`} clipPath={`url(#works-clip${ids})`}>
+        <clipPath id={`works-clip${ids}`}>
           <path d={o.clip} />
         </clipPath>
         <defs>
-          <pattern id="works-marks-cut" patternUnits="userSpaceOnUse" width={gap} height={gap} patternTransform={upright}>
+          <pattern id={`works-marks-cut${ids}`} patternUnits="userSpaceOnUse" width={gap} height={gap} patternTransform={upright}>
             <line x1={gap / 2 - arm} y1={gap / 2} x2={gap / 2 + arm} y2={gap / 2} stroke={CUT_MARK} {...mark} />
           </pattern>
-          <pattern id="works-marks-fill" patternUnits="userSpaceOnUse" width={gap} height={gap} patternTransform={upright}>
+          <pattern id={`works-marks-fill${ids}`} patternUnits="userSpaceOnUse" width={gap} height={gap} patternTransform={upright}>
             <line x1={gap / 2 - arm} y1={gap / 2} x2={gap / 2 + arm} y2={gap / 2} stroke={FILL_MARK} {...mark} />
             <line x1={gap / 2} y1={gap / 2 - arm} x2={gap / 2} y2={gap / 2 + arm} stroke={FILL_MARK} {...mark} />
           </pattern>
         </defs>
         {o.fill.map((d, k) => d && <path key={`fill-${k}`} d={d} fill={FILL} fillOpacity={worksOpacity(k)} fillRule="evenodd" />)}
         {o.cut.map((d, k) => d && <path key={`cut-${k}`} d={d} fill={CUT} fillOpacity={worksOpacity(k)} fillRule="evenodd" />)}
-        {o.fill[0] && <path className="works-marks" d={o.fill[0]} fill="url(#works-marks-fill)" fillRule="evenodd" />}
-        {o.cut[0] && <path className="works-marks" d={o.cut[0]} fill="url(#works-marks-cut)" fillRule="evenodd" />}
+        {o.fill[0] && <path className="works-marks" d={o.fill[0]} fill={`url(#works-marks-fill${ids})`} fillRule="evenodd" />}
+        {o.cut[0] && <path className="works-marks" d={o.cut[0]} fill={`url(#works-marks-cut${ids})`} fillRule="evenodd" />}
         <path className="works-edge" d={o.edge} />
       </g>
     </g>

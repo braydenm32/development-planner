@@ -9,7 +9,7 @@ import { isNear, NEAR_FADE, NEAR_HOUSE, nearRings, nearShapes, type NearShapes }
 import { fromSite } from '../plan/model'
 import type { PlanEnv } from './env'
 
-export function FloorTint({ env }: { env: PlanEnv }) {
+export function FloorTint({ env, ids }: { env: PlanEnv; ids?: string }) {
   const { level, plan, survey, tool } = env.now
   const { areaPts, chain } = env.draft
   const { faces, gesturing, ground, isLowest } = env.scene
@@ -55,5 +55,5 @@ export function FloorTint({ env }: { env: PlanEnv }) {
   )
 
   if (!ground) return null
-  return <GroundOverlay near={nearPaths} within={tintWithin} overlay={ground} toScreen={tintToScreen} size={size} subtle={!isLowest} avoid={tintAvoid} />
+  return <GroundOverlay ids={ids} near={nearPaths} within={tintWithin} overlay={ground} toScreen={tintToScreen} size={size} subtle={!isLowest} avoid={tintAvoid} />
 }

@@ -12,6 +12,10 @@ import type { PlanTools } from './usePlanTools'
 import type { PlanScreen } from './useViewport'
 import type { WallRun } from './useWallRun'
 
+/** Whether things in the plan that haven't changed themselves would be drawn just the same in these two: the view and what is picked are as they were. */
+export const sameLook = (a: PlanEnv, b: PlanEnv) =>
+  a === b || (a.screen.viewSig === b.screen.viewSig && a.now.selection === b.now.selection && a.now.extra === b.now.extra && a.now.tool === b.now.tool && a.now.viewOnly === b.now.viewOnly)
+
 export interface PlanEnv {
   now: PlanState
   hand: Hand

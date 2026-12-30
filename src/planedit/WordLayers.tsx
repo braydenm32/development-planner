@@ -1,26 +1,37 @@
 // The plan's words, over the walls: which way a stair goes, how long each wall is, each room's name and
 // size, and the side lengths of what is picked.
 
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import { NAME_LINE_PX, placeName, wrapWords } from '../components/declutter'
 import { placeStairLabels, type LabelBox } from '../components/stairLabels'
 import { pointInPolygon, type Vec2 } from '../lib/geom'
 import { roomFloorNote } from '../plan/floorTypes'
-import { pointOnWall, wallDir, wallLength, type Stair } from '../plan/model'
+import { pointOnWall, wallDir, wallLength, type Stair, type Wall } from '../plan/model'
 import { hasLowSide, hasRoofMarkers, roofSide } from '../plan/roof'
 import { stairLayout, stairMeetsNoFloor, stairPlanTag } from '../plan/stairs'
-import type { PlanEnv } from './env'
+import { sameLook, type PlanEnv } from './env'
 import { AREA_NAME_CHARS, nameSpans } from './names'
 import { STAIR_MARK_OFF } from './symbols'
 import { mm } from '../shell/format'
+
+/** How long a wall is, written beside it: on the outside of the building for an external wall, on its left for the others. */
+const WallLength = memo(
+  ({ env, w, inside }: { env: PlanEnv; w: Wall; inside: boolean }) => {
+    const off = lengthOff(env, w)
+    // Lengths are in mm (the scale bar says so); the selected wall's says it too.
+    const text = env.now.isSel('wall', w.id) ? `${mm(wallLength(w))} mm` : mm(wallLength(w))
+    return env.tools.habits.dimLabel(w, env.symbols.dimLabel(w.a, w.b, w.kind === 'external' && inside ? -off : off, text, `dim-${w.id}`))
+  },
+  (a, b) => a.w === b.w && a.inside === b.inside && a.env.tools.habits === b.env.tools.habits && sameLook(a.env, b.env),
+)
+const lengthOff = (env: PlanEnv, w: Wall) => w.thickness / 2 + 12 / env.screen.k
 
 export function WordLayers({ env }: { env: PlanEnv }) {
   const { group, isSel, plan, selection, tool, viewOnly } = env.now
   const { arrivingStairs, faces, roofShapes, roomShapes, stairs, wallOutlines, walls } = env.scene
   const { S, W, k, viewSig } = env.screen
   const { roofMarkers } = env.handles
-  const { dimLabel, outlineDims } = env.symbols
-  const { habits } = env.tools
+  const { outlineDims } = env.symbols
 
   // Where each room's name goes and the lines it is written in, by the room's width on the screen.
   // Worked out when the rooms or the view change, not on every pointer move (as lag-06).
@@ -109,15 +120,12 @@ export function WordLayers({ env }: { env: PlanEnv }) {
       {stairs.map(st => stairWords(st))}
       {/* Wall lengths */}
       {walls.map(w => {
-        // External wall lengths go on the outside of the building, internal ones on their left.
-        const off = w.thickness / 2 + 12 / k
+        const off = lengthOff(env, w)
         const d = wallDir(w)
         const mid = pointOnWall(w, wallLength(w) / 2)
         const probe: Vec2 = [mid[0] - d[1] * off, mid[1] + d[0] * off]
         const inside = faces.some(f => f.area > 0 && pointInPolygon(probe[0], probe[1], f.pts))
-        // Lengths are in mm (the scale bar says so); the selected wall's says it too.
-        const text = isSel('wall', w.id) ? `${mm(wallLength(w))} mm` : mm(wallLength(w))
-        return habits.dimLabel(w, dimLabel(w.a, w.b, w.kind === 'external' && inside ? -off : off, text, `dim-${w.id}`))
+        return <WallLength key={w.id} env={env} w={w} inside={inside} />
       })}
       {/* Room labels */}
       {roomShapes.map(({ room, shape, sameAs }) => {
