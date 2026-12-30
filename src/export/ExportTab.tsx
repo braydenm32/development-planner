@@ -2,7 +2,7 @@
 // a CSV for a spreadsheet), a DXF for a surveyor or engineer, the 3D model, and pictures of the plan
 // and the 3D view. In the desktop app, where its files are saved, folded at the foot.
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { toastDownloaded } from '../components/printFiles'
 import { DesktopFolders } from '../desktop/DesktopPanel'
 import { Waiting } from '../shell/tabs/Waiting'
@@ -24,6 +24,7 @@ const MODEL_BUTTONS: [ModelFormat, string][] = [
 export function ExportTab() {
   const d = useLoaded()
   const [error, setError] = useState<string | null>(null)
+  const note = useRef<HTMLParagraphElement>(null)
   const [dxfError, setDxfError] = useState<string | null>(null)
   const [model, setModel] = useState<{ ground: boolean; furniture: boolean; busy: ModelFormat | null; error: string | null }>({ ground: true, furniture: true, busy: null, error: null })
   if (!d) return <Waiting />
@@ -33,7 +34,11 @@ export function ExportTab() {
   // The layer names as this plan's file has them, so the list reads like the file.
   const lowest = sortedLevels(d.plan)[0]?.id
   const layers = lowest ? `${wallLayer(d.plan, lowest)}, ${openingLayer(d.plan, lowest)}` : 'WALLS-GROUND-FLOOR, OPENINGS-GROUND-FLOOR'
-  const picture = async (which: 'plan' | '3d') => setError(await savePicture(d.plan, which))
+  const picture = async (which: 'plan' | '3d') => {
+    setError(await savePicture(d.plan, which))
+    // The note goes under the buttons, which can be the last thing in sight: brought up to be read.
+    requestAnimationFrame(() => note.current?.scrollIntoView({ block: 'nearest' }))
+  }
   const dxf = () => {
     setDxfError(null)
     try {
@@ -177,7 +182,11 @@ export function ExportTab() {
           3D picture (PNG)
         </button>
       </div>
-      {error && <p className="notice small">{error}</p>}
+      {error && (
+        <p ref={note} className="notice small" role="status">
+          {error}
+        </p>
+      )}
 
       <DesktopFolders folded />
     </>
