@@ -54,6 +54,29 @@
   display: none;
 }
 
+/* The Overview ends above the foot, however many lines the foot takes: it is placed in the main
+   area, and what dims the page dims the foot with it. */
+.app-shell.shared-view {
+  position: relative;
+}
+
+.shared-view > .overview-sheet {
+  position: absolute;
+  top: 8px;
+  grid-area: main;
+  max-height: calc(100% - 16px);
+}
+
+.app-shell.phone.shared-view > .overview-sheet {
+  top: auto;
+  bottom: 0;
+  max-height: calc(100% - 8px);
+}
+
+.app-shell.phone.shared-view > .sheet-backdrop {
+  bottom: 0;
+}
+
 .app-shell.phone.shared-view .shared-foot {
   padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
   font-size: 11px;

@@ -104,18 +104,34 @@ const colsFor = (cells: Cell[], cols: Col[]): Col[] => (cells.length === 1 && co
 
 const rowHeight = (cells: Cell[], cols: Col[], width: number) => Math.max(...cells.map((c, i) => cellLines(c, colsFor(cells, cols)[i], width).length)) * LINE + 2 * PAD
 
-/** Split rows into pages: `first` mm of room on the first page, `next` on the rest (each after the header row). */
-function paginate(heights: number[], first: number, next: number): number[][] {
+/**
+ * Split rows into pages: `first` mm of room on the first page, `next` on the rest (each after the
+ * header row), keeping `foot` mm under the last page's rows. A heading (`heads`) goes over with the
+ * row it heads, never left as the last line of a page.
+ */
+export function paginate(heights: number[], first: number, next: number, { heads = [], foot = 0 }: { heads?: boolean[]; foot?: number } = {}): number[][] {
+  const room = (page: number) => (page ? next : first) - LINE - 2 * PAD
   const pages: number[][] = [[]]
-  let room = first - LINE - 2 * PAD
+  let left = room(0)
   heights.forEach((h, i) => {
-    if (h > room && pages[pages.length - 1].length) {
+    const page = pages[pages.length - 1]
+    // A heading needs the room for its first row too.
+    const need = heads[i] && i + 1 < heights.length ? h + heights[i + 1] : h
+    // The row a heading brought over with it is already on this page.
+    if (need > left + 1e-6 && page.length && !(page.length === 1 && heads[page[0]])) {
       pages.push([])
-      room = next - LINE - 2 * PAD
+      left = room(pages.length - 1)
     }
     pages[pages.length - 1].push(i)
-    room -= h
+    left -= h
   })
+  // The notes go under the last row: with no room for them there, that row (and its heading) goes over with them.
+  const last = pages[pages.length - 1]
+  if (left + 1e-6 < foot && last.length > 1) {
+    let k = last.length - 1
+    if (k > 0 && heads[last[k - 1]]) k--
+    if (k > 0) pages.push(last.splice(k))
+  }
   return pages
 }
 
@@ -241,7 +257,7 @@ function layout(input: DaPackInput) {
   const checkHeights = checkRows.map(r => rowHeight(r, CHECK_COLS, area.w))
   // With nothing checked there is no table to print: the sheet is left out, and the cover says what to do.
   const foot = checksFoot(input, area.w)
-  const checkPages = listed.length ? paginate(checkHeights, area.h - CHECKS_HEAD - foot, area.h - 12 - foot) : []
+  const checkPages = listed.length ? paginate(checkHeights, area.h - CHECKS_HEAD - 2, area.h - 12, { heads: listed.map(l => l.kind === 'group'), foot }) : []
   const controls = controlsName(input)
 
   const driveway = input.plan.areas.some(a => areaKind(a) === 'driveway')
@@ -249,6 +265,7 @@ function layout(input: DaPackInput) {
   let coverCount = 1
   let rows: ChecklistRow[] = []
   let coverPages: number[][] = [[]]
+  let side: SideItem[][] = []
   for (let tries = 0; tries < 4; tries++) {
     const numbers: Partial<Record<DaSheet, string[]>> = {}
     let n = coverCount
@@ -261,13 +278,17 @@ function layout(input: DaPackInput) {
       area.h - COVER_HEAD,
       area.h - 12,
     )
+    // The right-hand column can run longer than the table: it carries on beside it, or on a cover sheet of its own.
+    const sheets = Array.from({ length: coverCount }, (_, i) => coverName(i)).concat(drawings.map(d => d.name), checkPages.map((_, i) => (i ? `${controls} (continued)` : controls)))
+    side = coverSide(sheets, input.council?.id ?? null, area)
+    while (coverPages.length < side.length) coverPages.push([])
     if (coverPages.length === coverCount) break
     coverCount = coverPages.length
   }
 
   const pages: Page[] = []
   coverPages.forEach((idx, i) =>
-    pages.push({ kind: 'cover', name: i ? 'Cover and checklist (continued)' : 'Cover and checklist', north: false, draw: pg => (coverSheet(pg, frame, input, rows, idx, i, pages), null) }),
+    pages.push({ kind: 'cover', name: coverName(i), north: false, draw: pg => (coverSheet(pg, frame, input, rows, idx, i, side[i] ?? []), null) }),
   )
   pages.push(...drawings)
   checkPages.forEach((idx, i) =>
@@ -336,8 +357,8 @@ function checksNotes(input: Pick<DaPackInput, 'planning' | 'notChecked'>): strin
 }
 
 /**
- * Room to keep under the controls table on each page (mm), so every line of the notes fits under
- * it on the last page: the gap above them, their lines and the space between notes, down to 2 mm
+ * Room to keep under the controls table on its last page (mm), so every line of the notes fits under
+ * it: the gap above them, their lines and the space between notes, down to 2 mm
  * above the drawing area, and the 2 mm the sheet starts below the area's top, which paginate
  * doesn't count; to the next whole mm.
  */
@@ -347,7 +368,77 @@ function checksFoot(input: Pick<DaPackInput, 'planning' | 'notChecked'>, width: 
   return Math.max(CHECKS_FOOT, Math.ceil(2 + NOTE_GAP + NOTE_LINE * (lines - 1) + NOTE_SPACE * (notes.length - 1) + 2))
 }
 
-function coverSheet(pg: PdfPage, f: SheetFrame, input: DaPackInput, rows: ChecklistRow[], idx: number[], page: number, pages: Page[]) {
+const coverName = (i: number): string => (i ? 'Cover and checklist (continued)' : 'Cover and checklist')
+
+/** The right-hand column's left edge and width. */
+const sideOf = (area: SheetFrame['area']) => ({ x: area.x + area.w * COVER_SPLIT + 8, w: area.w * (1 - COVER_SPLIT) - 8 })
+
+/** Something in the cover's right-hand column: a heading, a sheet or a source, never split over two pages. */
+interface SideItem {
+  h: number
+  draw: (pg: PdfPage, x: number, y: number) => void
+}
+
+/** The cover's right-hand column by page: the sheets in the pack, then the sources, each to the foot of the drawing area. */
+function coverSide(sheets: string[], council: Council['id'] | null, area: SheetFrame['area']): SideItem[][] {
+  const { w } = sideOf(area)
+  const heading = (text: string, h: number): SideItem => ({ h, draw: (pg, x, y) => pg.text(x, y, text, { size: 2.2, font: 'bold', color: GREY }) })
+  const lists: { title: string; head: number; items: SideItem[] }[] = [
+    {
+      title: 'SHEETS IN THIS PACK',
+      head: 5,
+      items: sheets.map((name, i) => {
+        const lines = wrapText(name, w - 14, 2.6)
+        return {
+          h: lines.length * 3.6,
+          draw: (pg, x, y) => {
+            pg.text(x, y, sheetNo(i + 1), { size: 2.6, font: 'bold' })
+            lines.forEach((l, k) => pg.text(x + 14, y - k * 3.6, l, { size: 2.6 }))
+          },
+        }
+      }),
+    },
+    {
+      title: 'WHERE THE CHECKLIST COMES FROM',
+      head: 4.4,
+      items: sourcesFor(council).map(k => {
+        const s = DA_SOURCES[k]
+        const name = wrapText(s.name, w, 2.3, 'bold')
+        const link = wrapAny(`${s.url} (read ${s.read})`, w, 2.1)
+        return {
+          h: name.length * 3 + link.length * 2.8 + 1.6,
+          draw: (pg, x, y) => {
+            name.forEach((l, i) => pg.text(x, y - i * 3, l, { size: 2.3, font: 'bold' }))
+            link.forEach((l, i) => pg.text(x, y - name.length * 3 - i * 2.8, l, { size: 2.1, color: GREY }))
+          },
+        }
+      }),
+    },
+  ]
+  const room = area.h - 6
+  const pages: SideItem[][] = [[]]
+  let left = room
+  for (const list of lists) {
+    list.items.forEach((item, i) => {
+      const page = pages[pages.length - 1]
+      const gap = page.length ? 4 : 0
+      const head = i ? 0 : gap + list.head
+      if (item.h + head > left && page.length) {
+        pages.push([heading(i ? `${list.title} (CONTINUED)` : list.title, list.head)])
+        left = room - list.head
+      } else if (!i) {
+        if (gap) page.push({ h: gap, draw: () => {} })
+        page.push(heading(list.title, list.head))
+        left -= head
+      }
+      pages[pages.length - 1].push(item)
+      left -= item.h
+    })
+  }
+  return pages
+}
+
+function coverSheet(pg: PdfPage, f: SheetFrame, input: DaPackInput, rows: ChecklistRow[], idx: number[], page: number, side: SideItem[]) {
   const { area } = f
   const x = area.x
   const tableW = area.w * COVER_SPLIT
@@ -378,44 +469,23 @@ function coverSheet(pg: PdfPage, f: SheetFrame, input: DaPackInput, rows: Checkl
     pg.text(x, y, hazards, { size: 2.6, color: GREY })
     y -= 3
   } else y -= 4
-  const end = drawTable(
-    pg,
-    x,
-    y,
-    tableW,
-    COVER_COLS,
-    idx.map(i => coverCells(rows[i])),
-  )
-  if (rows.some(r => r.unverified) && idx.some(i => rows[i].unverified)) pg.text(x, end - 4, '* The checklist names it without saying what it shows: ask council.', { size: 2.3, color: GREY })
-
-  if (page > 0) return
+  if (idx.length) {
+    const end = drawTable(
+      pg,
+      x,
+      y,
+      tableW,
+      COVER_COLS,
+      idx.map(i => coverCells(rows[i])),
+    )
+    if (idx.some(i => rows[i].unverified)) pg.text(x, end - 4, '* The checklist names it without saying what it shows: ask council.', { size: 2.3, color: GREY })
+  }
   // The sheets in the pack, then the sources, in the right-hand column.
-  const rx = x + tableW + 8
-  const rw = area.w - tableW - 8
+  const at = sideOf(area)
   let ry = area.y + area.h - 6
-  pg.text(rx, ry, 'SHEETS IN THIS PACK', { size: 2.2, font: 'bold', color: GREY })
-  ry -= 5
-  pages.forEach((p, i) => {
-    pg.text(rx, ry, sheetNo(i + 1), { size: 2.6, font: 'bold' })
-    for (const l of wrapText(p.name, rw - 14, 2.6)) {
-      pg.text(rx + 14, ry, l, { size: 2.6 })
-      ry -= 3.6
-    }
-  })
-  ry -= 4
-  pg.text(rx, ry, 'WHERE THE CHECKLIST COMES FROM', { size: 2.2, font: 'bold', color: GREY })
-  ry -= 4.4
-  for (const k of sourcesFor(input.council?.id ?? null)) {
-    const s = DA_SOURCES[k]
-    for (const l of wrapText(s.name, rw, 2.3, 'bold')) {
-      pg.text(rx, ry, l, { size: 2.3, font: 'bold' })
-      ry -= 3
-    }
-    for (const l of wrapAny(`${s.url} (read ${s.read})`, rw, 2.1)) {
-      pg.text(rx, ry, l, { size: 2.1, color: GREY })
-      ry -= 2.8
-    }
-    ry -= 1.6
+  for (const item of side) {
+    item.draw(pg, at.x, ry)
+    ry -= item.h
   }
 }
 

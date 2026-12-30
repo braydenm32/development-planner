@@ -64,7 +64,7 @@ export function DaPackTab() {
     <>
       <div className="tool-options">
         <PaperSelect paper={printPrefs.paper} onPaper={paper => changePrintPrefs({ paper })} />
-        <FloorScaleSelect {...pdf} onFloorScale={floorScale => changePrintPrefs({ floorScale })} />
+        <FloorScaleSelect {...pdf} daPack onFloorScale={floorScale => changePrintPrefs({ floorScale })} />
       </div>
       <p className="muted small">The same paper and scale as Plans (PDF): change them here or there.</p>
     </>

@@ -27,9 +27,19 @@ describe('door and window schedule', () => {
     expect(byType('D2').wall).toMatch(/^External wall, 4\.50 m$/)
   })
 
+  it('says Outside only for an outside wall', () => {
+    const wall = plan.openings[0].wall
+    const none = doorWindowSchedule({ ...plan, rooms: [], walls: plan.walls.map(w => (w.id === wall ? { ...w, kind: 'internal' } : w)) })
+    const inside = new Set(plan.openings.filter(o => o.wall === wall).map(o => o.id))
+    expect(inside.size).toBeGreaterThan(0)
+    for (const r of none) expect(r.room).toBe(inside.has(r.opening) ? 'Not in a named room' : 'Outside')
+  })
+
   it('writes a CSV in millimetres with the caveat last, quoting commas', () => {
     const csv = scheduleCsv([{ id: 'D1', opening: 'door_1', floor: 'Ground, rear', type: 'Door', room: 'Hall', wall: 'External wall, 1.00 m', width: 0.82, height: 2.04, sill: 0 }])
-    const lines = csv.trimEnd().split('\r\n')
+    // The mark that has Excel read it as UTF-8.
+    expect(csv.startsWith('\ufeff')).toBe(true)
+    const lines = csv.slice(1).trimEnd().split('\r\n')
     expect(lines[0]).toBe('Mark,Floor,Type,Room,Wall,Width (mm),Height (mm),Sill height (mm)')
     expect(lines[1]).toBe('D1,"Ground, rear",Door,Hall,"External wall, 1.00 m",820,2040,0')
     expect(lines.at(-1)).toBe(`"${EXPORT_CAVEAT}"`)

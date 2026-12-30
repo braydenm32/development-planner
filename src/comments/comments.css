@@ -14,7 +14,8 @@
 /* ---- Pins: a numbered bubble whose tail sits on the spot ---- */
 
 /* No z-index: drawn just after the plan, so the plan's buttons, key and sheets sit over the pins. */
-.cm-pin {
+/* Under .app-shell so the shell's own button colours don't win over a pin's. */
+.app-shell .cm-pin {
   position: absolute;
   display: grid;
   place-items: center;
@@ -32,19 +33,19 @@
   cursor: pointer;
 }
 
-.cm-pin:hover,
-.cm-pin.on {
+.app-shell .cm-pin:hover,
+.app-shell .cm-pin.on {
   box-shadow:
     0 0 0 3px rgba(35, 70, 208, 0.25),
     0 2px 6px rgba(22, 24, 27, 0.28);
 }
 
-.cm-pin:focus-visible {
+.app-shell .cm-pin:focus-visible {
   outline: 2px solid var(--cm-ink);
   outline-offset: 2px;
 }
 
-.cm-pin.resolved {
+.app-shell .cm-pin.resolved {
   border-color: #ffffff;
   background: #e4e7eb;
   color: #4d5259;
@@ -53,7 +54,7 @@
     0 1px 4px rgba(22, 24, 27, 0.22);
 }
 
-.cm-pin.draft {
+.app-shell .cm-pin.draft {
   width: 26px;
   border: 2px dashed var(--cm-accent);
   background: var(--cm-accent-soft);
@@ -323,7 +324,7 @@
     height: 44px;
   }
 
-  .cm-pin {
+  .app-shell .cm-pin {
     min-width: 30px;
     height: 30px;
     border-radius: 15px 15px 15px 4px;

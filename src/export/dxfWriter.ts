@@ -12,10 +12,13 @@ export interface DxfLayer {
 
 type Entity = string[]
 
-/** DXF text is ASCII: drop accents, and turn anything else into "?" rather than corrupt the file. */
+/** DXF text is ASCII: drop accents, write fractions and small figures plainly (2½ as 2 1/2, m² as m2), and turn anything else into "?" rather than corrupt the file. */
 export function asciiText(s: string): string {
   return s
-    .normalize('NFD')
+    .replace(/(\d)(?=[¼½¾⅐-⅞])/g, '$1 ')
+    .normalize('NFKD')
+    .replace(/⁄/g, '/')
+    .replace(/×/g, 'x')
     .replace(/[̀-ͯ]/g, '')
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')

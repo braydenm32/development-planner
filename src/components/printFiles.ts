@@ -44,25 +44,27 @@ export interface DownloadProps {
 export const printReady = (print: PrintState) => !!print.model && !print.busy && print.model.parts.length > 0
 const printBase = (plan: Plan, settings: PrintSettings) => `${fileSafe(projectTitle(plan))}-1-${settings.scale}`
 
-/** Save the print parts as one 3MF; false if they aren't ready. */
 /** The print parts as a 3MF, or null if they aren't ready. */
 export function print3mfFile({ plan, settings, print }: DownloadProps): OutFile | null {
   if (!printReady(print) || !print.model) return null
   return { name: `${printBase(plan, settings)}.3mf`, data: to3mf(print.model.parts, projectTitle(plan)), type: 'model/3mf' }
 }
 
-/** Save the print parts as a 3MF; false if they aren't ready. */
+/** Save the print parts as a 3MF, and say so by its name; false if they aren't ready. */
 export function save3mf(p: DownloadProps): boolean {
   const f = print3mfFile(p)
   if (!f) return false
   saveFile(f.name, f.data, f.type)
+  toastDownloaded(f.name)
   return true
 }
 
-/** Save the print parts as a ZIP of STLs; false if they aren't ready. */
+/** Save the print parts as a ZIP of STLs, and say so by its name; false if they aren't ready. */
 export function saveStls({ plan, settings, print }: DownloadProps): boolean {
   if (!printReady(print) || !print.model) return false
-  saveFile(`${printBase(plan, settings)}-stl.zip`, toStlZip(print.model.parts, settings.scale), 'application/zip')
+  const name = `${printBase(plan, settings)}-stl.zip`
+  saveFile(name, toStlZip(print.model.parts, settings.scale), 'application/zip')
+  toastDownloaded(name)
   return true
 }
 
@@ -195,6 +197,7 @@ export function saveDaPack(p: PdfInput): string {
 export async function saveProjectFile(project: SavedProject, plan: Plan) {
   const f = await projectFile(project, plan, new Date())
   saveFile(f.name, f.data, f.type)
+  toastDownloaded(f.name)
 }
 
 /**

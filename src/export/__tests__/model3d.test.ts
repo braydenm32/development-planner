@@ -10,7 +10,7 @@ import { analyzeLayers, buildSurvey, guessRoles } from '../../lib/survey'
 import { buildTerrain } from '../../lib/terrain'
 import { garageFloor } from '../../plan/__tests__/fixtures'
 import { normalizePlan } from '../../plan/model'
-import { buildModel, modelGlb, modelObj, modelParts } from '../model3d'
+import { buildModel, modelGlb, modelObj, modelParts, rawPixels } from '../model3d'
 import { newFurniture } from '../../plan/furniture'
 import { levelsOf } from '../../plan/groundPieces'
 import { earthFrom, earthInputs } from '../../plan/useEarthworks'
@@ -269,5 +269,14 @@ describe('what a model file leaves out', () => {
     expect(copy.position.x).toBe(2)
     // The scene's own material is left alone.
     expect(glass.name).toBe('')
+  })
+})
+
+describe('finish pictures', () => {
+  it('reads a pattern held as raw pixels, top row first', () => {
+    const px = (n: number) => [n, n, n, 255]
+    const tex = new THREE.DataTexture(new Uint8Array([...px(1), ...px(2), ...px(3), ...px(4)]), 2, 2)
+    expect([...rawPixels(tex)!.data]).toEqual([...px(3), ...px(4), ...px(1), ...px(2)])
+    expect(rawPixels(new THREE.Texture())).toBeNull()
   })
 })

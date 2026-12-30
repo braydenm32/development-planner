@@ -4,7 +4,7 @@
 // drawing so they can be tested without reading a PDF.
 
 import { CAVEAT_LINE } from '../legal/caveat'
-import { wrapText, type PdfPage, type RGB } from '../share/pdfWriter'
+import { fitText, wrapText, type PdfPage, type RGB } from '../share/pdfWriter'
 import { drawNorthArrow, drawScaleBar, type SheetFrame, type View } from '../share/plans'
 
 export interface TitleInfo {
@@ -86,6 +86,7 @@ export function drawTitleBlock(pg: PdfPage, f: SheetFrame, text: TitleText, view
   pg.lineWidth(0.5).stroke(INK).rect(m, m, w, H - 2 * m, 'stroke')
   pg.lineWidth(0.35).line([m, m + strip], [m + w, m + strip])
 
+  // Words too long for their cell are set smaller, and end in "…" where that isn't enough.
   // Cells, left to right: project and site, sheet, scale and north, date and revision, the concept note.
   const parts = [0.27, 0.19, 0.19, 0.14, 0.21]
   const xs = [m]
@@ -103,17 +104,19 @@ export function drawTitleBlock(pg: PdfPage, f: SheetFrame, text: TitleText, view
     const cw = xs[1] - xs[0] - 2 * pad
     label(x, top - 4.5 * t, 'Project')
     let y = top - 10 * t
-    for (const l of wrapText(text.project, cw, 3.8 * t, 'bold').slice(0, 2)) {
-      pg.text(x, y, l, { size: 3.8 * t, font: 'bold' })
-      y -= lineH(3.8 * t)
+    const project = fitText(text.project, cw, 3.8 * t, 'bold', 2)
+    for (const l of project.lines) {
+      pg.text(x, y, l, { size: project.size, font: 'bold' })
+      y -= lineH(project.size)
     }
     y -= 1
     label(x, y, 'Site')
     y -= 4 * t
     for (const s of text.site) {
-      for (const l of wrapText(s, cw, 2.8 * t).slice(0, 2)) {
-        pg.text(x, y, l, { size: 2.8 * t, color: s === NOT_SET ? GREY : INK })
-        y -= lineH(2.8 * t)
+      const line = fitText(s, cw, 2.8 * t, 'regular', 2)
+      for (const l of line.lines) {
+        pg.text(x, y, l, { size: line.size, color: s === NOT_SET ? GREY : INK })
+        y -= lineH(line.size)
       }
     }
   }
@@ -124,9 +127,10 @@ export function drawTitleBlock(pg: PdfPage, f: SheetFrame, text: TitleText, view
     const cw = xs[2] - xs[1] - 2 * pad
     label(x, top - 4.5 * t, 'Sheet')
     let y = top - 10 * t
-    for (const l of wrapText(text.sheet, cw, 3.4 * t, 'bold').slice(0, 3)) {
-      pg.text(x, y, l, { size: 3.4 * t, font: 'bold' })
-      y -= lineH(3.4 * t)
+    const sheet = fitText(text.sheet, cw, 3.4 * t, 'bold', 3)
+    for (const l of sheet.lines) {
+      pg.text(x, y, l, { size: sheet.size, font: 'bold' })
+      y -= lineH(sheet.size)
     }
     pg.text(x, m + 4.5, text.number, { size: 4.4 * t, font: 'bold' })
   }
@@ -163,10 +167,10 @@ export function drawTitleBlock(pg: PdfPage, f: SheetFrame, text: TitleText, view
       y -= 9 * t
     }
     label(x, y, 'Prepared by')
-    // Wrapped like the other cells: two lines fit above the frame.
-    const by = wrapText(text.preparedBy, cw, 2.8 * t).slice(0, 2)
-    by.forEach((l, i) => pg.text(x, y - 4 * t - i * lineH(2.8 * t), l, { size: 2.8 * t }))
-    if (!by.length) pg.lineWidth(0.2).stroke(GREY).line([x, y - 4.6 * t], [x + cw, y - 4.6 * t])
+    // Set like the other cells: two lines fit above the frame.
+    const by = fitText(text.preparedBy, cw, 2.8 * t, 'regular', 2)
+    by.lines.forEach((l, i) => pg.text(x, y - 4 * t - i * lineH(by.size), l, { size: by.size }))
+    if (!by.lines.length) pg.lineWidth(0.2).stroke(GREY).line([x, y - 4.6 * t], [x + cw, y - 4.6 * t])
   }
 
   // Concept only, and the caveat
