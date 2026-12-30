@@ -168,11 +168,22 @@ export function terrainPoints(survey: Survey): { x: number; y: number; z: number
   return pts
 }
 
+/**
+ * The most nodes the ground's grid is given. The grid covers the block's whole box, so a block that
+ * is a long thin sliver across it (one stray point at 0, 0 in a survey with no boundary makes one)
+ * would otherwise ask for tens of millions and hang the page each time the project opened.
+ */
+export const MAX_GRID_NODES = 1_000_000
+
 function autoCellSize(boundary: Vec2[]): number {
   const area = Math.abs(signedArea(boundary))
-  // Aim for at most ~200k grid nodes; never finer than 0.25 m.
-  const cell = Math.sqrt(area / 200_000)
-  return Math.max(0.25, Math.ceil(cell * 20) / 20)
+  // Aim for at most ~200k grid nodes on the block; never finer than 0.25 m.
+  const cell = Math.max(0.25, Math.ceil(Math.sqrt(area / 200_000) * 20) / 20)
+  const b = bounds(boundary)
+  const [w, h] = [b.maxX - b.minX, b.maxY - b.minY]
+  if ((w / cell + 4) * (h / cell + 4) <= MAX_GRID_NODES) return cell
+  // Coarser, so the box fits the cap (a box long one way only by its length).
+  return Math.max(cell, Math.sqrt((w * h) / MAX_GRID_NODES) * 1.01, (Math.max(w, h) * 8) / MAX_GRID_NODES)
 }
 
 function smooth(z: Float32Array, nx: number, ny: number): Float32Array {
@@ -265,7 +276,8 @@ function siteStats(grid: Heightfield, boundary: Vec2[]): SiteStats {
   // point is, so "Levels" and "Low point of the block" agree, and a sketch's fall reads as typed.
   boundary.forEach((a, k) => {
     const b = boundary[(k + 1) % boundary.length]
-    const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5))
+    // (A side of over 10 km is a stray point's, and is walked in bigger steps.)
+    const steps = Math.min(20_000, Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5)))
     for (let i = 0; i < steps; i++) {
       const h = grid.sample(a[0] + ((b[0] - a[0]) * i) / steps, a[1] + ((b[1] - a[1]) * i) / steps)
       if (!Number.isFinite(h)) continue
