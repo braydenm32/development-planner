@@ -118,6 +118,31 @@
   font: inherit;
 }
 
+/* One choice to a row, its box at the right edge like every other field's: in the DA pack's
+   settings, and on a phone, where the two never fit side by side. */
+.app-shell .tool-options > .pdf-paper,
+.app-shell.phone .pdf-go > .pdf-paper {
+  display: flex;
+  flex: 1 1 100%;
+  justify-content: space-between;
+  min-height: 36px;
+  font-size: inherit;
+}
+
+.app-shell .tool-options > .pdf-paper select {
+  height: 32px;
+  padding: 4px;
+}
+
+.app-shell.phone .pdf-paper {
+  min-height: 44px;
+}
+
+.app-shell.phone .pdf-paper select {
+  height: 44px;
+  font-size: 15px;
+}
+
 /* ---- 3D print ---- */
 
 .app-shell .parts li.part-group {
@@ -211,6 +236,17 @@
   padding: 12px 20px;
   border-top: 1px solid var(--line);
   background: #ffffff;
+}
+
+/* A phone's panel has less at its sides. */
+.app-shell.phone .print-foot {
+  margin-inline: -18px;
+  padding-inline: 18px;
+}
+
+/* The row's gap spaces them, so the buttons sit level. */
+.app-shell .print-foot button {
+  margin-top: 0;
 }
 
 .app-shell .print-foot .muted {
