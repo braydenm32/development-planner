@@ -282,7 +282,7 @@ export function CompareSheet({ d, onClose }: { d: Loaded; onClose: () => void })
                           {r.text(c.nums) && <span className="opt-val">{r.text(c.nums)}</span>}
                           {marks[ri]?.[ci] && <span className="opt-best">Best</span>}
                           {list.length > 0 && (
-                            <ul className={`opt-list ${r.id}`}>
+                            <ul className={`opt-checks ${r.id}`}>
                               {list.map((t, k) => (
                                 <li key={k}>{t}</li>
                               ))}

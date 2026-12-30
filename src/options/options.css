@@ -2,6 +2,8 @@
 
 .opt {
   display: grid;
+  /* No wider than the panel, whatever a version is called. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 
@@ -10,6 +12,7 @@
   margin: 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 
@@ -46,9 +49,8 @@
 }
 
 .opt-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 500;
 }
 
@@ -98,7 +100,6 @@
   border-collapse: separate;
   border-spacing: 0;
   width: 100%;
-  min-width: max-content;
 }
 
 .opt-table th,
@@ -219,8 +220,18 @@
   padding: 8px 12px 6px 18px;
 }
 
+/* Two versions beside the measures on a 360 px phone; more scroll. */
 .app-shell.phone .opt-table thead th {
-  min-width: 136px;
+  min-width: 118px;
+}
+
+.app-shell.phone .opt-table th,
+.app-shell.phone .opt-table td {
+  padding-right: 10px;
+}
+
+.app-shell.phone .opt-thumb {
+  max-width: 100%;
 }
 
 .app-shell.phone .opt-table tbody th,
@@ -252,26 +263,26 @@
   margin: 10px 26px 0;
 }
 
-/* Each option's own checks to fix (red) and to confirm (amber), one per line. */
-.opt-list {
+/* Each version's own checks to fix (red) and to confirm (amber), one per line. */
+.opt-checks {
   margin: 0;
   padding: 0;
   list-style: none;
   max-width: 220px;
 }
 
-.opt-list li {
+.opt-checks li {
   position: relative;
   padding-left: 12px;
   font-size: 12.5px;
   line-height: 1.35;
 }
 
-.opt-list li + li {
+.opt-checks li + li {
   margin-top: 3px;
 }
 
-.opt-list li::before {
+.opt-checks li::before {
   content: '';
   position: absolute;
   left: 0;
@@ -282,7 +293,7 @@
   background: var(--danger);
 }
 
-.opt-list.to-confirm li::before {
+.opt-checks.to-confirm li::before {
   background: var(--warn-dot);
 }
 
