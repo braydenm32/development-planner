@@ -137,6 +137,19 @@ export async function rateLimit(env: Env, key: string, limit: number, windowMs: 
 }
 
 /**
+ * Hourly: counters whose window ended over a day ago (their keys can hold an IP address, which the
+ * privacy page says goes after a day or so), and sessions and passkey challenges that ran out.
+ * Requests clear these now and then too, but on a quiet site there may be none for weeks.
+ */
+export async function tidySessions(env: Env, now: number): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM rate_limits WHERE win < ?').bind(now - DAY),
+    env.DB.prepare('DELETE FROM sessions WHERE expires < ?').bind(now),
+    env.DB.prepare('DELETE FROM challenges WHERE expires < ?').bind(now),
+  ])
+}
+
+/**
  * The address a request came from (Cloudflare sets it; local runs have none), as the rate limits
  * count it. An IPv6 address counts by its /64: one connection is usually given a whole /64, so
  * counting each address alone would let one person step round every per-address limit.

@@ -3,11 +3,12 @@
 // (or a save on its way) uses is ever let go. An hour of steady drawing, through the app's own
 // cloud store, is in src/cloud/__tests__/cloudStore.test.ts.
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CSRF_HEADER } from '../src/api'
+import worker from '../src/index'
 import { GRACE_MS, INLINE_MAX, REPLACED_MS, type RecordRef } from '../src/projects'
 import { post, type TestServer } from './fakes'
-import { hashOf, linkBlob, meta, openLink, person, rowsOf, server, type Person } from './people'
+import { DAY, hashOf, linkBlob, meta, openLink, person, rowsOf, server, type Person } from './people'
 
 const MB = 1024 * 1024
 const stored = (s: TestServer) => (s.env.DB.sqlite.prepare('SELECT COALESCE(SUM(size), 0) AS n FROM blobs').get() as { n: number }).n
@@ -16,6 +17,8 @@ const save = (p: Person, id: string, base: number, records: Record<string, Recor
 const del = (p: Person, id: string, base: number) => p.fetch(`/api/projects/${id}?base=${base}`, { method: 'DELETE', headers: { [CSRF_HEADER]: '1' } })
 const put = (p: Person, text: string) => p.fetch(`/api/blobs/${hashOf(text)}/0?parts=1&size=${text.length}`, { method: 'PUT', headers: { [CSRF_HEADER]: '1' }, body: text })
 const text = (letter: string, size: number) => JSON.stringify(letter.repeat(size - 2))
+
+afterEach(() => void vi.useRealTimers())
 
 describe('old copies and the account’s quota', () => {
   it('starts saving again in an account that old copies had already filled', async () => {
@@ -172,5 +175,30 @@ describe('deleting a project for good', () => {
     await ana.save('p_other', 'Other', {})
     expect(hashes(s)).toEqual([])
     expect(s.env.BLOBS.map.size).toBe(0)
+  })
+})
+
+describe('the hourly clean-up', () => {
+  it('clears rate-limit counters (which can hold an IP address) after a day, and sessions and challenges that ran out', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const s = server()
+    const ana = await person(s, 'Ana')
+    await ana.fetch('/api/auth/login/options', post({}))
+    const count = (table: string) => (s.env.DB.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n
+    const run = async () => {
+      vi.setSystemTime(s.clock.now)
+      const waits: Promise<unknown>[] = []
+      await worker.scheduled({}, s.env, { waitUntil: p => void waits.push(p) })
+      await Promise.all(waits)
+    }
+    await run()
+    expect([count('rate_limits') > 0, count('sessions'), count('challenges')]).toEqual([true, 1, 1])
+    s.clock.now += 2 * DAY
+    await run()
+    expect([count('rate_limits'), count('sessions'), count('challenges')]).toEqual([0, 1, 0])
+    s.clock.now += 40 * DAY
+    await run()
+    expect(count('sessions')).toBe(0)
+    expect(rowsOf(s, ana.id).users).toHaveLength(1)
   })
 })
