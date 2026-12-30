@@ -2,6 +2,8 @@
 // Uses the made-up garage plan only.
 
 import { beforeEach, describe, expect, it } from 'vitest'
+import { staysPut } from '../../components/TransformTools'
+import type { LandPiece } from '../../landscape/model'
 import { signedArea } from '../../lib/geom'
 import { allOnLevel } from '../editing'
 import { normalizePlan, wallLength, type Furniture, type Plan, type Roof, type Stair } from '../model'
@@ -237,5 +239,18 @@ describe('which way is right on the screen', () => {
     expect(screenAxes(Math.PI / 2)).toEqual({ right: [0, -1], up: [1, 0] })
     expect(screenAxes(Math.PI)).toEqual({ right: [-1, 0], up: [0, -1] })
     expect(screenAxes(-Math.PI / 2)).toEqual({ right: [0, 1], up: [-1, 0] })
+  })
+})
+
+describe('what a flip leaves where it is (draw-13)', () => {
+  it('is said for the paths, beds, fences and steps the plan has, and for nothing else', () => {
+    const fence = { id: 'f', kind: 'fence', pts: [[0, 0], [5, 0]], height: 1.8, type: 'paling' } as LandPiece
+    const path = { id: 'p', kind: 'path', pts: [[0, 0], [5, 0]], width: 1, paving: 'pavers' } as LandPiece
+    expect(staysPut({})).toBe('')
+    expect(staysPut({ landscape: [fence] })).toBe('. Fences stay where they are')
+    expect(staysPut({ landscape: [fence, path] })).toBe('. Paths and fences stay where they are')
+    // And they do.
+    const p = { ...full(), landscape: [fence, path] }
+    expect(flipPlan(p, 'x').landscape).toEqual(p.landscape)
   })
 })

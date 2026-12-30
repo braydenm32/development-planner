@@ -5,6 +5,7 @@
 import { useContext, useState } from 'react'
 import { planTurn } from '../lib/orientation'
 import type { Vec2 } from '../lib/geom'
+import { landOf, type LandKind } from '../landscape/model'
 import { undoToastFor } from '../plan/editActions'
 import { selectedList, selectionName, translateSelection } from '../plan/editing'
 import type { Plan } from '../plan/model'
@@ -12,6 +13,7 @@ import { usePlan, type Selection } from '../plan/store'
 import { alignSelection, canTransform, flipPlan, flipSelection, rotateSelection, screenAxes, type AlignTo, type FlipAxis } from '../plan/transform'
 import { showToast } from '../safety/store'
 import { ShellContext } from '../shell/context'
+import { andList } from '../shell/format'
 import { Num } from './fields'
 
 /** The furthest one typed move goes (m): a slip of a nought is said, not made. */
@@ -21,6 +23,16 @@ const MAX_MOVE = 100
 function useScreenAxes(plan: Plan): { right: Vec2; up: Vec2 } {
   const up = useContext(ShellContext)?.view.up ?? 'house'
   return screenAxes(planTurn(up, plan.placement.rotation))
+}
+
+const STAYS: Record<LandKind, string> = { path: 'paths', bed: 'garden beds', fence: 'fences', steps: 'outdoor steps' }
+
+/** What a flip leaves where it is, of what this plan has: ". Paths and fences stay where they are". Nothing when it has none (draw-13). */
+export function staysPut(plan: Pick<Plan, 'landscape'>): string {
+  const kinds = (Object.keys(STAYS) as LandKind[]).filter(k => landOf(plan).some(p => p.kind === k)).map(k => STAYS[k])
+  if (!kinds.length) return ''
+  const list = andList(kinds)
+  return `. ${list[0].toUpperCase()}${list.slice(1)} stay where they are`
 }
 
 /** Make one change to the plan and say so, with Undo; when it changes nothing, say `nothing` instead. */
@@ -125,7 +137,7 @@ export function FlipPlanSection() {
   if (!plan) return null
   const drawn = plan.walls.length + plan.areas.length + plan.roofs.length + plan.stairs.length + plan.furniture.length > 0
   const flip = (way: 'left-right' | 'top-bottom') =>
-    change(p => flipPlan(p, flipAxisOf(axes.right, way)), `The plan is flipped ${way === 'left-right' ? 'left to right' : 'top to bottom'}, on every level`, 'There’s nothing drawn to flip yet.')
+    change(p => flipPlan(p, flipAxisOf(axes.right, way)), `The plan is flipped ${way === 'left-right' ? 'left to right' : 'top to bottom'}, on every level${staysPut(plan)}`, 'There’s nothing drawn to flip yet.')
   return (
     <>
       <p className="muted small explain">
@@ -141,7 +153,7 @@ export function FlipPlanSection() {
         </button>
       </div>
       <p className="muted small explain">
-        Retaining walls, driveways and gardens flip with the house, so check them against the block afterwards. Sketch lines stay put. To flip or turn only part of the plan, pick it and use Move, turn or flip on
+        Retaining walls, driveways, decks and lawns flip with the house, so check them against the block afterwards. Paths, garden beds, fences, outdoor steps and sketch lines stay where they are. To flip or turn only part of the plan, pick it and use Move, turn or flip on
         its card.
       </p>
     </>
