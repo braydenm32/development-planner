@@ -28,16 +28,31 @@ interface Props {
 const NEAR = 18
 const STEP = 24
 
+/** The pins, in the plan's drawing: they stay as they are while the pointer goes down the list (lag-11). */
 export function ChecksPlanLayer(props: Props) {
   const pins = useChecksPointing(s => s.pins)
   const targets = useChecksPointing(s => s.targets)
-  const shown = useChecksPointing(pointedRow)
-  return <ChecksMarks {...props} pins={pins} targets={targets} shown={shown} />
+  return <ChecksMarks {...props} pins={pins} targets={targets} shown={null} />
 }
 
-/** The pins and the pointed row's marks, from what the panel gave (src/checks/pointStore.ts). */
-export function ChecksMarks(props: Props & { pins: Pin[]; targets: Record<string, CheckTarget>; shown: string | null }) {
-  const { plan, survey, S, k, pins, targets, shown } = props
+/**
+ * What the row under the pointer (or tapped) measures, and its pin lit, on the plan's top sheet
+ * (svg.plan-over): pointing down the list changes that sheet and not the whole drawing under it.
+ */
+export function ChecksPointedLayer(props: Props) {
+  const pins = useChecksPointing(s => s.pins)
+  const targets = useChecksPointing(s => s.targets)
+  const shown = useChecksPointing(pointedRow)
+  if (!shown) return null
+  return <ChecksMarks {...props} pins={pins} targets={targets} shown={shown} only="pointed" />
+}
+
+/**
+ * The pins and the pointed row's marks, from what the panel gave (src/checks/pointStore.ts).
+ * `only="pointed"` leaves out the pins at rest: the pointed row's marks and its own pin, lit.
+ */
+export function ChecksMarks(props: Props & { pins: Pin[]; targets: Record<string, CheckTarget>; shown: string | null; only?: 'pointed' }) {
+  const { plan, survey, S, k, pins, targets, shown, only } = props
   const t = shown ? targets[shown] : null
   if (!pins.length && !t) return null
   const site = (p: Vec2) => S(fromSite(p, plan.placement, survey.origin))
@@ -77,7 +92,7 @@ export function ChecksMarks(props: Props & { pins: Pin[]; targets: Record<string
           })}
         </g>
       )}
-      {placed.map(p => (
+      {(only === 'pointed' ? placed.filter(p => p.id === shown) : placed).map(p => (
         <g
           key={p.id}
           className={`ck-pin ${p.word}${p.id === shown ? ' on' : ''}`}

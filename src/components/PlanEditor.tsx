@@ -141,7 +141,7 @@ import { readsTheHouse, tabRoute } from '../nav/route'
 import { chooseStreetEdge, edgeNear, hoverStreetEdge, useStreetAsk, useStreetAskOpen } from '../start/streetQuestion'
 import { onNaturalGround, roomFloorNote } from '../plan/floorTypes'
 import { CostsPlanLayer } from '../costs/PlanHighlight'
-import { ChecksPlanLayer } from '../checks/ChecksPlanLayer'
+import { ChecksPlanLayer, ChecksPointedLayer } from '../checks/ChecksPlanLayer'
 import { DrawingFlags } from './DrawingFlags'
 import { sayIfPlacedTwice } from '../plan/twiceActions'
 import { useCommentsPlan } from '../comments/PlanComments'
@@ -3773,6 +3773,8 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         this layer and not the whole plan under it. It takes no clicks: they go to the plan.
       */}
       <svg className={`plan-over tool-${tool}`} aria-hidden="true" focusable="false">
+        {/* Review › Checks: what the row pointed at in the list measures, and its pin lit (lag-11) */}
+        <ChecksPointedLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
         {/* While walls are drawn or dragged: each side's setback, and the walls that cross one (U4) */}
         {guideOn && <SetbackGuide plan={plan} level={level} survey={survey} drawing={guideDrawing} S={S} />}
         {ghost && cursor && tag(cursor.p, [`${furnitureName(ghost.item)}  ${mm(ghost.item.width)} × ${mm(ghost.item.depth)}`])}
