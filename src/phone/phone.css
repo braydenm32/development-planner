@@ -587,6 +587,11 @@ body:has(.app-shell.phone) {
   pointer-events: auto;
 }
 
+/* A tool's card down to one line, the panel folded: the compass stands on that line (strip.css). */
+.app-shell.phone .shell-main.canvas-plan:has(.tool-card > header:only-child):not(:has(.float-col > .tab-panel)) .canvas-controls {
+  height: calc(100% - 58px - var(--notice-h, 0px) - 52px - max(var(--peek-h, 0px), var(--sheet-h, 0px)) - 3 * var(--gap) - var(--section-strip-h, 0px));
+}
+
 /* The first-house guide with a tab's panel under it: a taller sheet than the 60% allowed for above. */
 .app-shell.phone .shell-main:has(.float-col:not(.tall) > .first-house + .tab-panel) .canvas-controls {
   height: calc(100% - 74% - 58px - var(--notice-h, 0px) - 2 * var(--gap));
@@ -1481,6 +1486,15 @@ body:has(.app-shell.phone) {
   max-height: calc(100% - var(--gap) * 2 - 56px - var(--sheet-h, 0px));
 }
 
+/* In Edit the tools push the Key in, so the pill starts after it and ends before the compass. */
+.app-shell.phone .shell-main.canvas-plan.has-rail .panel-pill {
+  left: calc(var(--gap) + 159px);
+  max-width: calc(100% - 2 * var(--gap) - 159px - 52px);
+  overflow: hidden;
+  transform: none;
+  white-space: nowrap;
+}
+
 /* The plan keeps its scale bar on a phone, beside the compass (PH-29). */
 .app-shell.phone .canvas-plan .scalebar {
   display: flex;
@@ -1493,6 +1507,11 @@ body:has(.app-shell.phone) {
 
 .app-shell.phone .canvas-plan .scalebar-units {
   display: none;
+}
+
+/* Beside a folded panel's pill there is no room for it on that row: it sits just above. */
+.app-shell.phone .shell-main.canvas-plan:has(.panel-pill) .scalebar {
+  bottom: calc(var(--sheet-lift, 0px) + var(--gap) + var(--section-strip-h, 0px) + 48px);
 }
 
 /* The level of the ground where the plan was tapped in View, as the 3D view shows it. */
@@ -2051,6 +2070,13 @@ body:has(.app-shell.phone .overview-sheet):has(.app-shell.phone) .sf-toast {
 
   .app-shell.phone .shell-main:is(.has-col, .has-inspector):not(.report) .panel-pill {
     left: calc((100% - var(--side)) / 2);
+  }
+
+  /* With a tool's card at the side the pill is placed from that card's edge. */
+  .app-shell.phone .shell-main.canvas-plan:is(.has-col, .has-inspector):not(.report):has(.tool-card) .panel-pill {
+    right: calc(100% + var(--gap) + 52px);
+    left: auto;
+    max-width: none;
   }
 
   /* The first-house guide over the key numbers leaves the plan three short rows: the compass goes up
