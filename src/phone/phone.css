@@ -844,6 +844,12 @@ body:has(.app-shell.phone) {
   text-align: center;
 }
 
+/* While the 3D view is being built the plan still shows, but the camera buttons are up already: what
+   floats over the plan in the same corner steps aside for them. */
+.app-shell.phone .shell-main.canvas-3d .plan-editor :is(.level-chip, .plan-hint, .key-chip, .q-pill) {
+  display: none;
+}
+
 /* ---- Sheets that follow the finger ---- */
 
 .app-shell.phone .tab-panel::before,
@@ -1574,7 +1580,8 @@ body .app-shell.phone:has(.overview-sheet) .toast {
 .app-shell.phone .plan-hint.phone-empty {
   top: 66px;
   left: var(--gap);
-  right: 66px;
+  /* --controls-w: the buttons' own width, one column or more (src/shell/CanvasChrome.tsx). */
+  right: calc(var(--controls-w, 44px) + 2 * var(--gap));
   width: auto;
   font-size: 14px;
 }
