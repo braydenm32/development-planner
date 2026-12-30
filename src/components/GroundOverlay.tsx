@@ -9,7 +9,6 @@ import { planarFaces, roomShape } from '../plan/geometry'
 import { floorVsGround, formatOffset, groundRange, groundUnder, NEAR_FADE, type GroundOverlay as Overlay, type WorksOverlay as Works } from '../plan/groundOverlay'
 import { floorRL, type Plan, type Room } from '../plan/model'
 import { whole, type Box, type Clip, type Faded, type Hatch, type Mark, type Matrix } from '../plancanvas/picture'
-import { PictureSvg } from '../plancanvas/PictureSvg'
 import { PlanLayer } from '../plancanvas/PlanLayer'
 import { useOnCanvas } from '../plancanvas/switch'
 import { PAPER } from '../planedit/paper'
@@ -131,7 +130,7 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
   const ex = toScreen([o.x0 + o.cell, o.y0])
   const ey = toScreen([o.x0, o.y0 + o.cell])
   const matrix: Matrix = [ex[0] - at[0], ex[1] - at[1], ey[0] - at[0], ey[1] - at[1], at[0], at[1]]
-  // The label goes by the window, and is drawn there.
+  // The label goes by the window, wherever that is on what is written.
   const label = meetsLabel(o.meets, p => add(toScreen(p), along), size, avoid, within)
   // Hatched as well as shaded, so this tint (the floor against the ground, over the whole block)
   // never reads as the cut and fill itself, which Design › Ground › Cut and fill shows solid.
@@ -167,7 +166,8 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
     { t: 'path', cls: 'ground-meets', d: o.meetsPath, paint: { strokeOpacity: 1 } },
   ]
   const tint: Faded = { t: 'faded', bands: [], edge: near?.at(-1) ?? '', matrix, clip: `ground-clip${ids}`, marks, from: [o, subtle, ...matrix.slice(0, 4).map(n => n.toFixed(6))], reach, slack: SLACK }
-  const words: Mark | null = label && { t: 'text', cls: 'ground-meets-label', x: label.x, y: label.y, transform: `rotate(${label.angle} ${label.x} ${label.y})`, anchor: 'middle', text: `Ground meets floor (RL ${o.rl.toFixed(2)})` }
+  const [lx, ly] = label ? [label.x - along[0], label.y - along[1]] : [0, 0]
+  const words: Mark | null = label && { t: 'text', felt: true, cls: 'ground-meets-label', x: lx, y: ly, transform: `rotate(${label.angle} ${lx} ${ly})`, anchor: 'middle', text: `Ground meets floor (RL ${o.rl.toFixed(2)})` }
   const layer = (
     <PlanLayer
       sheet="tint"
@@ -191,11 +191,11 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
       ]}
     />
   )
-  // Where it is written changes with every pan, so on a canvas it would have the tint painted again: it stays in the drawing over it.
+  // Where the label is changes with every pan, which would have the tint painted again: it is on the house's sheet, under the house.
   return onCanvas ? (
     <>
       {layer}
-      <PictureSvg marks={[{ t: 'group', cls: 'ground-overlay', marks: [words] }]} />
+      <PlanLayer sheet="house" marks={[{ t: 'group', cls: 'ground-overlay', marks: [words] }]} />
     </>
   ) : (
     layer

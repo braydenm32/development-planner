@@ -96,15 +96,16 @@ describe('the plan with the ground and the house on canvases', () => {
     ['the framing', 'sub-joist', false],
     ['the ground’s tint', 'ground-hatch', false],
     ['where the ground meets the floor', 'ground-meets', false],
-    ['a garden path', 'land-path-edge', false],
+    ['what that line is called', 'ground-meets-label', true],
+    ['a garden path', 'land-path-edge', true],
     ['a sketch line', 'sketch-line', false],
     ['a stair', 'stair-body', true],
     ['its treads', 'stair-treads', false],
     ['a piece of furniture', 'furniture-fill', true],
     ['the house’s walls', 'wall external', true],
     ['the gap a door makes', 'opening-gap', true],
-    ['the door', 'opening', false],
-    ['a roof', 'roof-outline', false],
+    ['the door', 'opening', true],
+    ['a roof', 'roof-outline', true],
   ]
   /** And on Design › Ground › Cut and fill, with ground painted there, something already on the block, and the shadows and the grid on. */
   const GROUND: typeof LAYERS = [
@@ -265,6 +266,7 @@ describe('the plan with the ground and the house on canvases', () => {
     }
     // The top sheet has no picture of it, only what the pointer or the labels need.
     for (const n of top.all().filter(m => /^(wall|room-fill|furniture-fill|stair-body|opening|roof)/.test(m.attributes.class ?? ''))) expect(unseen(n)).toBe(true)
+    expect(top.all().some(n => (n.style as { pointerEvents?: string } | undefined)?.pointerEvents === 'painted')).toBe(false)
     expect(top.all().some(n => /ground-hatch/.test(n.attributes.class ?? ''))).toBe(false)
     act(() => on().onPointerUp(pointer(x + 45, y + 81)))
     await settled()

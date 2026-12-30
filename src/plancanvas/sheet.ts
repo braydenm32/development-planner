@@ -19,9 +19,10 @@ import { withoutCanvas } from './switch'
 
 /**
  * Which sheet, all under the plan's drawing: `ground` is from the block up to the rooms' floors, `tint`
- * over it the ground's tint and the grid, and `house` over that the garden's beds and paths, the sketch
- * lines and the house. They are apart for what changes together: the tint is most of what there is to
- * paint and seldom changes, and the house changes with every edit and with what is picked.
+ * over it the ground's tint and the grid, and `house` over that what the line where they meet is called,
+ * the garden's beds and paths, the sketch lines and the house. They are apart for what changes together:
+ * the tint is most of what there is to paint and seldom changes, and the house changes with every edit
+ * and with what is picked.
  *
  * While something is dragged the sheets are painted at each step, with what moves drawn where it is now
  * (planedit/Carried.tsx): WebKit, which takes tens of milliseconds to draw as much as SVG, has a canvas

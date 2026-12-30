@@ -25,6 +25,8 @@ const stageOf = (el: Element | null) => el?.closest('.plan-editor') ?? null
 /** Where nothing is left in the drawing but the place, which its colours are read in; and where unseen copies are, which take the pointer as if they were seen. */
 const EMPTY = { display: 'none' } as const
 const UNSEEN = { visibility: 'hidden', pointerEvents: 'painted' } as const
+/** The same on the top sheet, which takes no pointer: there for the labels' sorting out alone. */
+const MEASURED = { visibility: 'hidden' } as const
 
 function OnSheet({ sheet, marks: now }: LayerProps) {
   const stood = useRef<SVGGElement>(null)
@@ -52,7 +54,7 @@ function OnSheet({ sheet, marks: now }: LayerProps) {
   const felt = anyFelt(marks, words)
   const [x, y] = useContext(Along)
   return (
-    <g ref={stood} data-lift={only} style={felt ? UNSEEN : EMPTY} transform={felt && (x || y) ? `translate(${x} ${y})` : undefined}>
+    <g ref={stood} data-lift={only} style={!felt ? EMPTY : words ? MEASURED : UNSEEN} transform={felt && (x || y) ? `translate(${x} ${y})` : undefined}>
       {felt && <Unseen marks={marks} words={words} />}
     </g>
   )

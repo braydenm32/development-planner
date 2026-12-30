@@ -58,8 +58,8 @@ export function HouseLayers({ env }: { env: PlanEnv }) {
         key: r.id,
         cls: `roof${isSel('roof', r.id) ? ' selected' : ''}${g.error ? ' broken' : ''}`,
         marks: [
-          { t: 'path', cls: 'roof-outline', d: path(g.outline) },
-          { t: 'path', cls: 'roof-lines', d: g.lines.map(l => path(l, false)).join('') },
+          { t: 'path', felt: true, cls: 'roof-outline', d: path(g.outline) },
+          { t: 'path', felt: true, cls: 'roof-lines', d: g.lines.map(l => path(l, false)).join('') },
         ],
       }),
     ),

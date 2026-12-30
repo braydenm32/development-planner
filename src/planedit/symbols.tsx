@@ -7,7 +7,7 @@ import { garageDoorSymbol } from '../plan/garageDoor'
 import { pointOnWall, wallDir, type Furniture, type Opening, type Stair, type Wall } from '../plan/model'
 import { styleSymbol } from '../plan/openingStyles'
 import { stairLayout } from '../plan/stairs'
-import type { Mark, Words } from '../plancanvas/picture'
+import type { Mark, Shape, Words } from '../plancanvas/picture'
 import { PictureSvg } from '../plancanvas/PictureSvg'
 import type { PlanScene } from './usePlanScene'
 import type { PlanState } from './usePlanState'
@@ -107,7 +107,7 @@ export function planSymbols(now: PlanState, scene: PlanScene, screen: PlanScreen
     const gap = [at(p0, -ht), at(p1, -ht), at(p1, ht), at(p0, ht)]
     const selected = isSel('opening', o.id)
     const cls = `opening${selected ? ' selected' : ''}${ghost ? ' ghost' : ''}`
-    const parts: Mark[] = [{ t: 'path', felt: true, cls: 'opening-gap', d: path(gap) }]
+    const parts: Shape[] = [{ t: 'path', cls: 'opening-gap', d: path(gap) }]
     // A sliding, double or bifold door, or a window of a named kind, has its own symbol (src/plan/openingStyles.ts).
     const styled = styleSymbol(o, p0, p1, n, ht)
     if (styled) {
@@ -149,7 +149,8 @@ export function planSymbols(now: PlanState, scene: PlanScene, screen: PlanScreen
     } else {
       parts.push({ t: 'path', cls: `${cls} head`, d: `${path([at(p0, -ht), at(p1, -ht)], false)}${path([at(p0, ht), at(p1, ht)], false)}` })
     }
-    return { t: 'group', key: o.id, marks: parts }
+    // All of it is over what lies under it for the pointer as well, a door's swing out past its wall too.
+    return { t: 'group', key: o.id, marks: parts.map(p => ({ ...p, felt: true })) }
   }
   /** Drawn where it is asked for, on the top sheet: one a click would add. */
   const openingSymbol = (o: Opening, w: Wall, ghost = false) => <PictureSvg marks={[openingMark(o, w, ghost)]} />
@@ -168,9 +169,9 @@ export function planSymbols(now: PlanState, scene: PlanScene, screen: PlanScreen
       cls: `furniture${cls}`,
       marks: [
         { t: 'path', felt: true, cls: 'furniture-fill', d: parts.filter(p => p.closed).map(p => path(p.pts)).join('') },
-        { t: 'path', cls: 'furniture-lines', d: parts.filter(p => !p.closed && !p.dashed).map(p => path(p.pts, false)).join('') },
+        { t: 'path', felt: true, cls: 'furniture-lines', d: parts.filter(p => !p.closed && !p.dashed).map(p => path(p.pts, false)).join('') },
         // What's overhead (wall cupboards, a roof over), dashed as a plan shows it.
-        parts.some(p => p.dashed) && { t: 'path', cls: 'furniture-lines over', d: parts.filter(p => p.dashed).map(p => path(p.pts, false)).join('') },
+        parts.some(p => p.dashed) && { t: 'path', felt: true, cls: 'furniture-lines over', d: parts.filter(p => p.dashed).map(p => path(p.pts, false)).join('') },
         code && Math.min(f.width, f.depth) * k > 24 && { t: 'text', cls: 'furniture-code', x, y, transform: `rotate(${ang} ${x} ${y})`, anchor: 'middle', baseline: 'middle', text: code },
       ],
     }

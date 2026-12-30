@@ -280,14 +280,14 @@ export function useLandscapeLayer(a: LandArgs) {
     const p = f.piece
     const d = pathOn(paper, p.pts.map(toPlan), f.kind === 'bed')
     const sel = isSel(p.id) ? ' selected' : ''
-    if (f.kind === 'bed') return { t: 'path', key: p.id, cls: `land-bed${f.piece.sunk ? ' sunk' : ''} edge-${f.piece.edge}${sel}`, d }
+    if (f.kind === 'bed') return { t: 'path', key: p.id, felt: true, cls: `land-bed${f.piece.sunk ? ' sunk' : ''} edge-${f.piece.edge}${sel}`, d }
     if (f.kind !== 'path') return null
     return {
       t: 'group',
       key: p.id,
       cls: `land-path paving-${f.piece.paving} ${f.facts.verdict}${sel}`,
       marks: [
-        { t: 'path', cls: 'land-path-edge', d, style: { strokeWidth: Math.max(2, f.piece.width * k + 2) } },
+        { t: 'path', felt: true, cls: 'land-path-edge', d, style: { strokeWidth: Math.max(2, f.piece.width * k + 2) } },
         { t: 'path', cls: 'land-path-fill', d, style: { strokeWidth: Math.max(1, f.piece.width * k) } },
         !!f.piece.fall && { t: 'path', cls: 'land-path-fall', d },
       ],
