@@ -256,6 +256,8 @@ body:has(.app-shell.phone) .drive-chip {
 /* A pool's or tank's card: Sits above ground or in the ground, and its levels. */
 .piece-ground {
   display: grid;
+  /* A long choice in its list (Top edge: the ground under it, on average (RL 102.71)) shrinks to the card instead of pushing it sideways. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   margin: 8px 0;
 }
