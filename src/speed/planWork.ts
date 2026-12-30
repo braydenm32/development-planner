@@ -4,6 +4,7 @@
 // app did what it was meant to; the times say what it was worth on this one. Read by
 // scripts/plan-speed.mjs, which makes the moves with a real pointer. The page is only watched.
 
+import { painted } from '../plancanvas/sheet'
 import { middle } from './drawTest'
 import { spanTally } from './readout'
 
@@ -13,6 +14,8 @@ export interface Changes {
   plan: number
   /** The same for the top sheet. */
   top: number
+  /** Times the canvas under the plan drawing was painted, where the plan has one (src/plancanvas). */
+  ground: number
   /** The drawing moved as a picture (src/plan/glide.ts), which costs no redraw. */
   moved: number
 }
@@ -32,6 +35,7 @@ export interface WorkRow {
   drawn: number
   plan: number
   top: number
+  ground: number
   /** Steps that changed anything in the plan drawing: each has the browser paint some of it again. */
   planSteps: number
   /** The usual step and the slowest (ms). */
@@ -68,6 +72,7 @@ export function workRow(label: string, steps: Step[], stop: number): WorkRow {
     drawn: sum(s => s.drawn),
     plan: sum(s => s.plan),
     top: sum(s => s.top),
+    ground: sum(s => s.ground),
     planSteps: steps.filter(s => s.plan > 0).length,
     ms: Math.round(middle(steps.map(s => s.ms))),
     worst: Math.round(Math.max(0, ...steps.map(s => s.ms))),
@@ -78,8 +83,8 @@ export function workRow(label: string, steps: Step[], stop: number): WorkRow {
 /** The actions as a table to read or paste. */
 export function workLines(rows: WorkRow[]): string[] {
   const cells = [
-    ['', 'steps', 'plan worked out', 'plan changed', 'in steps', 'top sheet', 'usual ms', 'slowest', 'longest stop'],
-    ...rows.map(r => [r.label, r.steps, r.drawn, r.plan, r.planSteps, r.top, r.ms, r.worst, r.stop].map(String)),
+    ['', 'steps', 'plan worked out', 'plan changed', 'in steps', 'top sheet', 'canvas painted', 'usual ms', 'slowest', 'longest stop'],
+    ...rows.map(r => [r.label, r.steps, r.drawn, r.plan, r.planSteps, r.top, r.ground, r.ms, r.worst, r.stop].map(String)),
   ]
   const wide = cells[0].map((_, i) => Math.max(...cells.map(c => c[i].length)))
   return cells.map(c => c.map((s, i) => (i ? s.padStart(wide[i]) : s.padEnd(wide[i]))).join('  ').trimEnd())
@@ -147,13 +152,15 @@ export function watchPlan(): Watch {
 
   const steps: Step[] = []
   let before = spanTally('Plan drawn')
+  let paintedBefore = painted.ground
   const take = (ms: number): Step => {
     for (const { o, svg } of observers) records.get(svg)!.push(...o.takeRecords())
     const p = taken(plan)
     const t = taken(top)
     const now = spanTally('Plan drawn')
-    const step = { plan: p.changed, moved: p.moved, top: t.changed, drawn: now.n - before.n, drawnMs: now.ms - before.ms, ms }
+    const step = { plan: p.changed, moved: p.moved, top: t.changed, ground: painted.ground - paintedBefore, drawn: now.n - before.n, drawnMs: now.ms - before.ms, ms }
     before = now
+    paintedBefore = painted.ground
     return step
   }
   return {
@@ -171,7 +178,7 @@ export function watchPlan(): Watch {
       // What came after the last step (a pan drawn at rest) counts with it.
       const after = take(0)
       const end = steps.at(-1)
-      if (end) for (const k of ['plan', 'moved', 'top', 'drawn', 'drawnMs'] as const) end[k] += after[k]
+      if (end) for (const k of ['plan', 'moved', 'top', 'ground', 'drawn', 'drawnMs'] as const) end[k] += after[k]
       cancelAnimationFrame(ticking)
       for (const { o } of observers) o.disconnect()
       for (const type of INPUTS) window.removeEventListener(type, heard, { capture: true })

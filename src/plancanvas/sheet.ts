@@ -16,6 +16,9 @@ import { copyOf, type Mark, type Marks, type Matrix } from './picture'
 /** Which sheet: `ground` lies under the plan's drawing, from the block up to the grid; `live` is what follows the pointer, just under the plan's top sheet. */
 export type SheetName = 'ground' | 'live'
 
+/** How many times each sheet has been painted since the app opened: read by scripts/plan-speed.mjs (src/speed/planWork.ts). */
+export const painted: Record<SheetName, number> = { ground: 0, live: 0 }
+
 /** As many pixels as one canvas is made on a phone or tablet: WebKit there shows nothing at all for more than this, 4096 × 4096. */
 const TOUCH_PIXELS = 4096 * 4096
 /** And on a computer, where a canvas can be far bigger: a 6K screen at its full sharpness, with the margin for panning. */
@@ -45,6 +48,7 @@ interface Layer {
 const CROWDED = '.crowded'
 
 class Sheet {
+  private name: SheetName
   private layers = new Map<object, Layer>()
   private canvas: HTMLCanvasElement | null = null
   private asides: HTMLCanvasElement[] = []
@@ -55,6 +59,10 @@ class Sheet {
   private pointed: Element | null = null
   /** What was left out when it was last painted. */
   private left = { layers: new Set<Layer>(), marks: new Set<Mark>() }
+
+  constructor(name: SheetName) {
+    this.name = name
+  }
 
   /** Put a layer on the sheet, or its new marks. `host`: where it stands in the drawing. */
   put(layer: object, host: Element, marks: Marks) {
@@ -177,6 +185,7 @@ class Sheet {
     }
     const ctx = canvas.getContext('2d')
     if (!ctx) return
+    painted[this.name]++
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, pw, ph)
     const margin = glideMargin(canvas)
@@ -237,7 +246,7 @@ export function sheetOn(stage: Element, name: SheetName): Sheet {
   let on = sheets.get(stage)
   if (!on) sheets.set(stage, (on = new Map()))
   let sheet = on.get(name)
-  if (!sheet) on.set(name, (sheet = new Sheet()))
+  if (!sheet) on.set(name, (sheet = new Sheet(name)))
   return sheet
 }
 

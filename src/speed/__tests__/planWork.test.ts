@@ -7,7 +7,7 @@ import { countChanges, workLines, workRow, type Step } from '../planWork'
 const root = {} as Node
 const inside = {} as Node
 const none = [] as unknown[]
-const step = (over: Partial<Step>): Step => ({ plan: 0, top: 0, moved: 0, drawn: 0, drawnMs: 0, ms: 0, ...over })
+const step = (over: Partial<Step>): Step => ({ plan: 0, top: 0, ground: 0, moved: 0, drawn: 0, drawnMs: 0, ms: 0, ...over })
 
 describe('what an action costs the plan', () => {
   it('counts pieces put in, taken out and altered, and the drawing itself moving apart from those', () => {
@@ -31,8 +31,8 @@ describe('what an action costs the plan', () => {
   })
 
   it('adds the steps up, and says how many touched the plan drawing', () => {
-    const row = workRow('Drag', [step({ plan: 4, top: 1, drawn: 1, ms: 20.4 }), step({ top: 2, drawn: 1, ms: 12 }), step({ plan: 3, drawn: 2, ms: 90 })], 130.6)
-    expect(row).toEqual({ label: 'Drag', steps: 3, drawn: 4, plan: 7, top: 3, planSteps: 2, ms: 20, worst: 90, stop: 131 })
+    const row = workRow('Drag', [step({ plan: 4, top: 1, ground: 1, drawn: 1, ms: 20.4 }), step({ top: 2, drawn: 1, ms: 12 }), step({ plan: 3, drawn: 2, ms: 90 })], 130.6)
+    expect(row).toEqual({ label: 'Drag', steps: 3, drawn: 4, plan: 7, top: 3, ground: 1, planSteps: 2, ms: 20, worst: 90, stop: 131 })
     expect(workRow('Nothing', [], 0)).toMatchObject({ steps: 0, ms: 0, worst: 0 })
   })
 
