@@ -1517,9 +1517,26 @@ body .app-shell.phone:has(.overview-sheet) .toast {
 
 /* ---- The waiting questions on a phone (PH-14, PH-15) ---- */
 
-/* The pill sits above the Key and the scale bar rather than on them. */
+/* The pill sits above the Key and the scale bar rather than on them, and with a sheet open (a tab's
+   panel, a tool's card, what's picked) above that too, never on its fields. In Edit it starts beside the tools. */
 .app-shell.phone .plan-editor .q-pill {
-  bottom: calc(var(--peek-h, 0px) + var(--gap) + var(--section-strip-h, 0px) + 54px);
+  bottom: calc(var(--sheet-lift, 0px) + var(--gap) + var(--section-strip-h, 0px) + 54px);
+}
+
+.app-shell.phone .has-rail .plan-editor .q-pill {
+  left: calc(var(--gap) + 66px);
+}
+
+/* Under a panel pulled up to full height it waits: there is no plan left in sight to sit on. So it does with
+   any sheet open on a phone held upright: the strip of plan above has the buttons and the Key, and no room for it. */
+.app-shell.phone .shell-main:has(.float-col.tall > .tab-panel) .q-pill {
+  visibility: hidden;
+}
+
+@media (max-width: 500px) {
+  .app-shell.phone .shell-main:is(.has-col, .has-inspector) .q-pill {
+    visibility: hidden;
+  }
 }
 
 /* While the questions are open, the drawing tip steps aside: the block stays in sight for the answer. */
