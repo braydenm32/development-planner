@@ -858,7 +858,8 @@ body:has(.app-shell.phone) {
   overscroll-behavior: contain;
 }
 
-/* View locks the fields: they read as values, not as boxes waiting to be typed in. */
+/* View locks the fields: they read as values, not as boxes waiting to be typed in. A tick box
+   stays a box (without it, ticked and not ticked look the same), and a slider or a colour keeps its look. */
 .app-shell.phone .view-lock-note {
   display: flex;
   align-items: center;
@@ -887,7 +888,7 @@ body:has(.app-shell.phone) {
   padding: 0 14px;
 }
 
-.app-shell.phone .view-lock input,
+.app-shell.phone .view-lock input:not(:where([type='checkbox'], [type='radio'], [type='range'], [type='color'])),
 .app-shell.phone .view-lock select,
 .app-shell.phone .view-lock textarea {
   border-color: transparent;
@@ -1184,7 +1185,7 @@ body:has(.app-shell.phone) {
   flex: none;
 }
 
-.app-shell:not(.phone) .inspector.read-only .view-lock input,
+.app-shell:not(.phone) .inspector.read-only .view-lock input:not(:where([type='checkbox'], [type='radio'], [type='range'], [type='color'])),
 .app-shell:not(.phone) .inspector.read-only .view-lock select,
 .app-shell:not(.phone) .inspector.read-only .view-lock textarea,
 .app-shell:not(.phone) .inspector.read-only .view-lock .num-input {

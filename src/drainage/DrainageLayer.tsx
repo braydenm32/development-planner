@@ -2,14 +2,17 @@
 // from the house to where the water would go, dots at the likely downpipe spots, and an arrow for
 // which way the ground falls. Everything here is a concept; the labels say so.
 
-import { useMemo } from 'react'
+import { useContext, useMemo } from 'react'
+import { CanvasFrame } from '../components/canvasFrame'
 import { isLevel } from '../components/siteWords'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { bearingName } from '../lib/terrain'
 import { useRouter } from '../nav/router'
+import { usePhone } from '../phone/device'
 import { fromSite, type Plan } from '../plan/model'
+import { atLeastDown, besidePath, LINE_PX, pastArrow, type LabelSpot } from './labels'
 import { destinationText, downpipeSpots, fallReport, houseCorners, streetEdgeOf } from './stormwater'
 
 interface Props {
@@ -20,10 +23,16 @@ interface Props {
   S: (p: Vec2) => Vec2
   /** Pixels per metre. */
   k: number
+  /** How wide the plan's drawing is on screen (px). */
+  width: number
 }
 
 /** How far the fall arrow reaches on the plan (m). */
 const ARROW_M = 5
+
+/** How far down the plan the north arrow reaches on a computer, and the plan's buttons on a phone, with the room a line of words takes under each (px). */
+const NORTH_FOOT = 76
+const BUTTONS_FOOT = 230
 
 export function DrainageLayer(props: Props) {
   const route = useRouter(s => s.route)
@@ -33,7 +42,26 @@ export function DrainageLayer(props: Props) {
 
 const fmt = (p: Vec2) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`
 
-function Layer({ plan, survey, terrain, S, k }: Props) {
+/** A label's lines, set as `spot` says. */
+function Words({ spot, className }: { spot: LabelSpot; className?: string }) {
+  return (
+    <text className={className} x={spot.x} y={spot.y} textAnchor={spot.anchor}>
+      {spot.lines.map((l, i) => (
+        <tspan key={i} x={spot.x} dy={i ? LINE_PX : 0}>
+          {l}
+        </tspan>
+      ))}
+    </text>
+  )
+}
+
+function Layer({ plan, survey, terrain, S, k, width }: Props) {
+  const insets = useContext(CanvasFrame)?.insets
+  // The part of the plan the panels leave to see, side to side.
+  const left = insets?.l ?? 0
+  const phone = usePhone()
+  // On a computer only the north arrow, at the top, stands in from the right edge; on a phone the buttons run down it.
+  const right = (y: number) => width - (phone || y < NORTH_FOOT ? (insets?.r ?? 0) : 4)
   const report = useMemo(() => fallReport(plan, survey, terrain, streetEdgeOf(plan, survey)), [plan, survey, terrain])
   const spots = useMemo(() => downpipeSpots(plan), [plan])
   const site = (p: Vec2) => S(fromSite(p, plan.placement, survey.origin))
@@ -75,16 +103,9 @@ function Layer({ plan, survey, terrain, S, k }: Props) {
         <>
           <path className="drainage-path" d={arrow(path[0], path[1])} />
           <circle className="drainage-end" cx={path[0][0]} cy={path[0][1]} r={4} />
-          {mid && long && (
-            <text
-              className="drainage-label"
-              x={mid[0]}
-              y={mid[1]}
-              dx={steep ? 10 : 0}
-              dy={steep ? 4 : -6}
-              transform={steep ? undefined : `rotate(${ang.toFixed(1)} ${mid[0]} ${mid[1]})`}
-              textAnchor={steep ? 'start' : 'middle'}
-            >
+          {mid && long && steep && <Words className="drainage-label level" spot={besidePath(label, phone ? atLeastDown(path[0], path[1], mid, BUTTONS_FOOT) : mid, left, right(mid[1]))} />}
+          {mid && long && !steep && (
+            <text className="drainage-label" x={mid[0]} y={mid[1]} dy={-6} transform={`rotate(${ang.toFixed(1)} ${mid[0]} ${mid[1]})`} textAnchor="middle">
               {label}
             </text>
           )}
@@ -92,10 +113,9 @@ function Layer({ plan, survey, terrain, S, k }: Props) {
       )}
       {!level && (
         <g className="drainage-fall">
+          {/* On a phone the words stay with the arrow's point: pulled back from the edge they'd be under its buttons. */}
           <path d={arrow(site(a0), site(a1))} />
-          <text x={site(a1)[0]} y={site(a1)[1]} dy={16} textAnchor="middle">
-            falls to the {bearingName(terrain.stats.fallBearing)}
-          </text>
+          <Words spot={pastArrow(`falls to the ${bearingName(terrain.stats.fallBearing)}`, site(a0), site(a1), phone ? -Infinity : left, phone ? Infinity : right(site(a1)[1]))} />
         </g>
       )}
     </g>

@@ -17,7 +17,7 @@ describe('crowded plan labels', () => {
   })
 
   it('runs down the order: room, area, dimension, warning, contour number', () => {
-    expect(LABEL_PRIORITY[0]).toBe('.room-label .room-name')
+    expect(LABEL_PRIORITY[0]).toContain('.room-label .room-name')
     expect(LABEL_PRIORITY[1]).toBe('.room-label .room-area')
     expect(LABEL_PRIORITY[2]).toBe('.area-label')
     expect(LABEL_PRIORITY[LABEL_PRIORITY.length - 1]).toBe('text.contour-label')

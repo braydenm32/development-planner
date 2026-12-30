@@ -114,7 +114,7 @@ import { KeyChip, PhoneLevelChip } from '../phone/PlanChips'
 import { usePlanFlow } from '../flow/PlanFlow'
 import { undoTarget } from '../shell/undoTarget'
 import { pickToolByKey } from '../shell/toolHome'
-import { ALSO_EARTHWORKS, AREA_HINTS } from './planHints'
+import { ALSO_EARTHWORKS, areaHint } from './planHints'
 import { goGround, useOnGround, useOnGroundTabs } from '../shell/parts'
 import { useSiteStore } from '../site/store'
 import { DrawingsKey } from '../site/DrawingsKey'
@@ -140,7 +140,7 @@ import { readsTheHouse, tabRoute } from '../nav/route'
 import { chooseStreetEdge, edgeNear, hoverStreetEdge, useStreetAsk, useStreetAskOpen } from '../start/streetQuestion'
 import { onNaturalGround, roomFloorNote } from '../plan/floorTypes'
 import { CostsPlanLayer } from '../costs/PlanHighlight'
-import { ChecksPlanLayer } from '../checks/ChecksPlanLayer'
+import { ChecksOverLayer, ChecksPlanLayer } from '../checks/ChecksPlanLayer'
 import { DrawingFlags } from './DrawingFlags'
 import { sayIfPlacedTwice } from '../plan/twiceActions'
 import { useCommentsPlan } from '../comments/PlanComments'
@@ -350,6 +350,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const touch = useTouchCanvas()
   const viewOnly = !!touch?.viewOnly
   const area = useRouter(s => (s.route.kind === 'app' ? s.route.area : null))
+  const tabOpen = useRouter(s => (s.route.kind === 'app' ? s.route.tab : null))
   const groundTabs = useOnGroundTabs()
   const inDesign = area === 'design' && !groundTabs
   // In the app's frame, outside Design: a drag pans, and only a selected thing moves (AREA_HINTS).
@@ -379,7 +380,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const readHint =
     readsHouse && !touch?.phone ? (
       <>
-        {AREA_HINTS[area]}{' '}
+        {areaHint(area, tabOpen)}{' '}
         <button type="button" className="link" onClick={toDesign}>
           Go to Design
         </button>
@@ -3602,10 +3603,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         {tm.over}
         {sk.over}
         {ld.over}
-        <CostsPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
         <DrawingFlags plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} />
         <ChecksPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
-        <DrainageLayer plan={plan} survey={survey} terrain={terrain} S={S} k={k} />
+        <DrainageLayer plan={plan} survey={survey} terrain={terrain} S={S} k={k} width={size.w} />
         <SweptPathLayer plan={plan} survey={survey} earth={earth ?? null} S={S} />
         <DrivewayArrows plan={plan} survey={survey} S={S} />
 
@@ -3617,6 +3617,9 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
         this layer and not the whole plan under it. It takes no clicks: they go to the plan.
       */}
       <svg className={`plan-over tool-${tool}`} aria-hidden="true" focusable="false">
+        {/* What a row of Costs or Checks under the pointer measures */}
+        <CostsPlanLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
+        <ChecksOverLayer plan={plan} level={level} survey={survey} terrain={terrain} earth={earth ?? null} S={S} k={k} />
         {/* While walls are drawn or dragged: each side's setback, and the walls that cross one (U4) */}
         {guideOn && <SetbackGuide plan={plan} level={level} survey={survey} drawing={guideDrawing} S={S} />}
         {ghost && cursor && tag(cursor.p, [`${furnitureName(ghost.item)}  ${mm(ghost.item.width)} × ${mm(ghost.item.depth)}`])}
@@ -3752,7 +3755,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
                     (site.active
                       ? site.hint
                       : guarded
-                        ? (AREA_HINTS[area!] ?? GUARDED_HINT)
+                        ? (areaHint(area!, tabOpen) ?? GUARDED_HINT)
                         : tool === 'roof'
                           ? ROOF_HINTS[roofMode]
                           : houseLocked && tool === 'select'

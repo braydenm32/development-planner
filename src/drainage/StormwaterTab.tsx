@@ -123,7 +123,10 @@ function Stormwater({ d }: { d: Loaded }) {
                     setStormwater({ tankRoofs: ids.length === roofs.length ? undefined : ids })
                   }}
                 />
-                {ROOF_NAMES[r.type]} <span className="muted small">· {levelById(plan, r.level)?.name}</span>
+                {/* One piece of text, so the name and its level sit on one line. */}
+                <span>
+                  {ROOF_NAMES[r.type]} <span className="muted small">· {levelById(plan, r.level)?.name}</span>
+                </span>
               </label>
             )
           })}
