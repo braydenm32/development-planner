@@ -94,3 +94,71 @@
 .app-shell .stormwater h3 {
   margin-top: 14px;
 }
+
+/* The picked council's clauses: one folded row each, its badge at the right as Review › Checks has it. */
+.app-shell .stormwater .storm-counts {
+  margin-bottom: 8px;
+}
+
+.app-shell .storm-clauses {
+  border-top: 1px solid var(--line);
+}
+
+.app-shell .storm-clauses > details {
+  border-bottom: 1px solid var(--line);
+}
+
+.app-shell .storm-clauses summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 5px 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.app-shell .storm-clauses summary::-webkit-details-marker {
+  display: none;
+}
+
+.app-shell .storm-clauses .check-title {
+  min-width: 0;
+}
+
+.app-shell .storm-clauses details[open] .cg-chev {
+  transform: rotate(90deg);
+}
+
+.app-shell .storm-clauses dl {
+  margin: 0 0 8px 14px;
+  font-size: 12.5px;
+}
+
+.app-shell .storm-clauses dt {
+  margin-top: 6px;
+  font-weight: 600;
+}
+
+.app-shell .storm-clauses dd {
+  margin: 0;
+}
+
+.app-shell .storm-clauses ul {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 12px 14px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.app-shell.phone .storm-clauses summary {
+  min-height: 44px;
+}
+
+.app-shell.phone .storm-clauses dl,
+.app-shell.phone .storm-clauses ul {
+  font-size: 14px;
+}

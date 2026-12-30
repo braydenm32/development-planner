@@ -10,16 +10,19 @@ import { bearingName } from '../lib/terrain'
 import { levelById } from '../plan/model'
 import { pickTool, useLoaded, type Loaded } from '../shell/useSite'
 import { Waiting } from '../shell/tabs/Waiting'
-import { activeCouncil, checkSettingsOf } from '../checks/councils'
+import { useMemo } from 'react'
+import { activeCouncil, checkSettingsOf, type Council } from '../checks/councils'
+import { useMap } from '../map/store'
+import { useSiteFeatures } from '../site/store'
+import { useSiteWarnings } from '../site/sync'
+import { CLAUSE_WORD, clauseCounts, stormClauses, stormFacts, type ClauseStatus } from './clauses'
 import { setStormwater, stormwaterOf } from './model'
 import { TankOffer } from './TankOffer'
 import {
   destinationText,
   fallReport,
-  KERB_MAX_FLOW,
-  KERB_PIPE_MM,
   litresFromRain,
-  osdCall,
+  noPumpClause,
   rainHeldByTank,
   roofCatchments,
   SOURCES,
@@ -37,6 +40,9 @@ const CONFIDENCE_TIP = {
   secondary: 'From an official summary or explainer, not the legal text',
   unverified: 'Not confirmed yet: check before relying on it',
 }
+
+/** The Checks tab's badge colours: blue for something to do or add, amber to confirm, grey for the rest. */
+const BADGE: Record<ClauseStatus, string> = { do: 'fact', fact: 'fact', confirm: 'confirm', draw: '', unchecked: '', na: '' }
 
 const fmt = (n: number, d = 1) => n.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d })
 const litres = (n: number) => `${Math.round(n).toLocaleString()} L`
@@ -66,7 +72,7 @@ function Stormwater({ d }: { d: Loaded }) {
   return (
     <div className="stormwater">
       {/* The answer first: where the water goes. The how and why are folded under each part. */}
-      <p className={report.verdict === 'away' ? 'notice small' : 'small'}>{verdictText(report)}</p>
+      <p className={report.verdict === 'away' ? 'notice small' : 'small'}>{verdictText(report, noPumpClause(plan))}</p>
       <p className="muted small explain">A concept for the DA, dashed on the plan. A hydraulic engineer designs the real pipes and pits.</p>
 
       <h3>Roof catchment</h3>
@@ -155,19 +161,7 @@ function Stormwater({ d }: { d: Loaded }) {
         </p>
       </details>
 
-      <h3>On-site detention</h3>
-      <CouncilCaveat council={activeCouncil(checkSettingsOf(plan.checks))?.name ?? null} id={activeCouncil(checkSettingsOf(plan.checks))?.id ?? null} />
-      {roofs.length ? (
-        <OsdNote roofArea={total} />
-      ) : (
-        <p className="muted small">Draw a roof to see whether council is likely to ask for on-site detention.</p>
-      )}
-      {report.verdict === 'street' && (
-        <p className="muted small">
-          To the kerb: up to {KERB_MAX_FLOW.value} L/s can go to the street gutter by gravity, through {KERB_PIPE_MM.value} mm pipes, at most two at each end of the
-          site. <span className="muted">({KERB_MAX_FLOW.clause})</span>
-        </p>
-      )}
+      <CouncilRules d={d} />
 
       <h3>Fall of the block</h3>
       <dl className="stats">
@@ -253,28 +247,94 @@ function Stormwater({ d }: { d: Loaded }) {
   )
 }
 
-/** The rules below are Wollongong's (the stormwater chapter read so far): said when the council picked in Review › Checks is another, or none. */
-function CouncilCaveat({ council, id }: { council: string | null; id: string | null }) {
-  if (id === 'wollongong') return null
+/** The picked council's stormwater rules for this design, or that they aren't checked: one council's clauses are never shown for another. */
+function CouncilRules({ d }: { d: Loaded }) {
+  const council = activeCouncil(checkSettingsOf(d.plan.checks))
+  return council?.stormwater ? <Clauses d={d} council={council} /> : <NoRules council={council} />
+}
+
+function NoRules({ council }: { council: Council | null }) {
   return (
-    <p className="muted small">
-      These are Wollongong’s stormwater rules, the only ones read so far. {council ? `${council} may ask for something different` : 'Your council may ask for something different'}: check its own stormwater rules.
-    </p>
+    <>
+      <h3>Council stormwater rules</h3>
+      <p className="small">
+        <span className="check-badge">Not checked</span>{' '}
+        {council ? (
+          `${council.name}’s stormwater rules aren’t in the app yet.`
+        ) : (
+          <>
+            Each council has its own.{' '}
+            <button className="link" data-view-reads onClick={() => navigate({ kind: 'app', area: 'review', tab: 'checks', view: 'plan' })}>
+              Pick your council
+            </button>{' '}
+            to see its rules, where the app has them.
+          </>
+        )}
+      </p>
+      <p className="muted small explain">
+        Ask {council ? council.lga : 'your council'} whether a new house needs on-site detention (storage that holds storm water back), how roof water may leave the
+        block, and what the application has to show.
+      </p>
+    </>
   )
 }
 
-/** Wollongong DCP E14's area test for on-site detention, with its clause beside it. */
-function OsdNote({ roofArea }: { roofArea: number }) {
-  const c = osdCall(roofArea)
+function Clauses({ d, council }: { d: Loaded; council: Council }) {
+  const planning = useMap(s => s.place?.planning ?? null)
+  const features = useSiteFeatures({ includeHidden: true })
+  const warnings = useSiteWarnings()
+  const { plan, survey, terrain, earth } = d
+  const clauses = useMemo(() => stormClauses(stormFacts({ plan, survey, terrain, earth, planning, features, warnings })), [plan, survey, terrain, earth, planning, features, warnings])
+  const osd = clauses[0]
   return (
     <>
-      <p className={c.likely ? 'notice small' : 'small'}>
-        {c.text} <span className="muted">(Wollongong DCP E14 {c.clause})</span>
+      <h3>On-site detention</h3>
+      <p className={osd.status === 'do' ? 'notice small' : 'small'}>
+        {osd.here} <span className="muted">({osd.sources[0].clause})</span>
       </p>
-      <p className="muted small explain">
-        It isn’t needed on land inside the 5 year flood extent, in rural and environmental zones, or in the lower-catchment areas council maps (E14 10.1.2(a)).
-        Without it, the DA needs a written reason.
-      </p>
+
+      <h3>{council.name}’s stormwater rules</h3>
+      <p className="small storm-counts">{clauseCounts(clauses)}</p>
+      {checkSettingsOf(plan.checks).pathway === 'cdc' && (
+        <p className="muted small">These are the council’s rules for a DA. On the fast-track (CDC) route, ask your certifier which apply.</p>
+      )}
+      <div className="storm-clauses">
+        {clauses.map(c => (
+          <details key={c.id} data-clause={c.id}>
+            <summary>
+              <span className="cg-chev" aria-hidden />
+              <span className="check-title">{c.title}</span>
+              <span className={`check-badge ${BADGE[c.status]}`}>{CLAUSE_WORD[c.status]}</span>
+            </summary>
+            <dl>
+              <dt>What council asks</dt>
+              <dd>{c.asks}</dd>
+              <dt>This design</dt>
+              <dd>{c.here}</dd>
+              {c.todo && (
+                <>
+                  <dt>What to do</dt>
+                  <dd>{c.todo}</dd>
+                </>
+              )}
+            </dl>
+            <ul>
+              {c.sources.map(s => (
+                <li key={s.clause}>
+                  <span className={`conf ${s.confidence}`} title={CONFIDENCE_TIP[s.confidence]}>
+                    {CONFIDENCE_TEXT[s.confidence]}
+                  </span>{' '}
+                  <a href={s.url} target="_blank" rel="noreferrer">
+                    {s.clause}
+                  </a>{' '}
+                  <span className="muted">({s.version})</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ))}
+      </div>
+      <p className="muted small explain">None of these is marked as met: each depends on something the drawing doesn’t hold. Council has the final word.</p>
     </>
   )
 }

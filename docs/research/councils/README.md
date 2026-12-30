@@ -4,7 +4,7 @@ Each NSW council adds its own LEP and DCP on top of the state rules in [../compl
 
 | Council | File | State |
 | --- | --- | --- |
-| Wollongong City Council | [wollongong.md](wollongong.md) | LEP (2 Oct 2026 version) and DCP read, 8 Nov 2026. In the app: 14 of 14 controls, zone R2. |
+| Wollongong City Council | [wollongong.md](wollongong.md) | LEP (2 Oct 2026 version) and DCP read, 8 Nov 2026. In the app: 14 of 14 controls, zone R2, and the stormwater clauses (chapters E14 and E15, 30 Dec 2026), the only council with these so far. |
 | Kiama Municipal Council | [kiama.md](kiama.md) | LEP (15 Dec 2023 version) and DCP 2020 chapters 3 and 6 read, 9 Nov 2026. In the app: 9 of 11 controls. |
 | Blue Mountains City Council | [blue-mountains.md](blue-mountains.md) | LEP (as made, 2015) and DCP 2015 Parts B and E (Amendment 8) read, 9 Nov 2026. In the app: 9 of 13 controls, zone R2. |
 | Central Coast Council | [central-coast.md](central-coast.md) | LEP (as made, 2022) and DCP 2022 chapters 2.1 and 3.7 read, 9 Nov 2026. In the app: 9 of 11 controls, zones R1, R2, R3 and RU5. |

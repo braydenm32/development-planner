@@ -235,6 +235,52 @@ export interface CrossingRule {
   width?: { boundary: number; kerb: number; source: RuleSource }
 }
 
+/**
+ * How roof and ground water may leave a house's block, and when it has to be held back first.
+ * Review › Stormwater and the DA pack read this (src/drainage/clauses.ts); it isn't one of the
+ * CONTROLS, and a council without it shows as not checked there, never another council's numbers.
+ */
+export interface StormwaterRules {
+  /** On-site detention: needed unless the work adds less than `under` m² of hard surface, or another exemption fits. */
+  detention: {
+    under: number
+    /** Zones left out, by today's LEP codes, and what the DCP calls them when that differs. */
+    zones: string[]
+    zonesNote: string
+    source: RuleSource
+    /** What the storage has to do, and that it goes on the title. */
+    design: RuleSource
+    /** The council's web page: a tank usually can't stand in, and a DA without detention needs a written reason. */
+    page: RuleSource
+  }
+  /** To the gutter by gravity: the most flow (L/s), the pipe (mm) and how many at each end of the site. */
+  kerb: { flow: number; pipe: number; each: number; source: RuleSource }
+  /** What the DCP says about a pipe's fall. It gives no number itself. */
+  pipeFall: { source: RuleSource }
+  /** A site that falls away from the road: an easement at least this wide (m) with a pipe at least this big (mm). */
+  easement: { pipe: number; width: number; source: RuleSource }
+  /** Pumps aren't allowed for roof and ground water: where that is said. */
+  noPump: RuleSource
+  /** Soaking it away on the block: clear distances (m), the slope (%) and tank (L) the council's guide gives. */
+  absorption: { boundary: number; building: number; paving: number; slope: number; tank: number; source: RuleSource; guide: RuleSource }
+  /** Work in the footpath, and the smallest pipe across it to the council's own drain (mm). */
+  footpath: { pipe: number; source: RuleSource }
+  /** The grated drain across a driveway that falls to the footpath (mm). */
+  boxDrain: { width: number; depth: number; source: RuleSource }
+  /** Water arriving from next door. */
+  neighbours: RuleSource
+  /** Building over or near drains and drainage easements. */
+  drains: RuleSource
+  /** Floors above the 100 year water level (m). */
+  floors: { habitable: number; garage: number; floodplain: number; source: RuleSource }
+  /** Who designs it. */
+  engineer: RuleSource
+  /** What the DA has to show. */
+  da: RuleSource
+  /** The water sensitive urban design chapter, which doesn't list a single house. */
+  wsud: { from: number; source: RuleSource }
+}
+
 /** One council's LEP and DCP rules for a dwelling house, as the research read them. */
 export interface Council {
   id: CouncilId
@@ -277,6 +323,8 @@ export interface Council {
   sun?: { hours: number; source: RuleSource; diagrams?: RuleSource }
   /** The driveway and its footpath crossing (src/checks/crossing.ts). */
   crossing?: CrossingRule
+  /** How stormwater may leave the block (src/drainage/clauses.ts). */
+  stormwater?: StormwaterRules
   /**
    * Controls the research read the council's text for and found it has none of its own (so there's
    * nothing to check), as against ones it couldn't read, which the checks list as not checked.
