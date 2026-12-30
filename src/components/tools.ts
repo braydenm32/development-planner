@@ -50,7 +50,7 @@ export const TOOLS: ToolDef[] = [
   { id: 'move', label: 'Move the house', key: 'M', icon: 'move', more: true, short: 'Move house', group: 'site', tip: 'drag the whole house to another spot on the block' },
   // Measure and Note use the keys L (length) and E (edit a label); every other plan key is taken.
   { id: 'measure', label: 'Measure', key: 'L', icon: 'ruler', group: 'notes', tip: 'a length between two points, which stays on the plan' },
-  { id: 'note', label: 'Note', key: 'E', icon: 'note', group: 'notes', tip: 'words on the plan, with an arrow if you like' },
+  { id: 'note', label: 'Note', key: 'E', icon: 'note', group: 'notes', tip: 'a few words on the plan, with a dot where they belong' },
   // K for sKetch: construction lines that change nothing, to draw over and snap to.
   { id: 'sketch', label: 'Sketch', key: 'K', icon: 'sketch', desk: true, group: 'notes', tip: 'guide lines that change nothing, to draw over and snap to' },
 ]
