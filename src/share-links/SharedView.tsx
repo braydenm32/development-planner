@@ -65,6 +65,7 @@ import { shareHash, type ShareAddress, type SharedCanvas } from './address'
 import { createShareApi, type ShareApi } from './api'
 import { loadShared, troubleOf, type SharedProject, type SharedTrouble } from './load'
 import { showReadOnly, stopReadOnly } from './readOnly'
+import { sharedPdfInput } from './sharedPdf'
 
 // The 3D engine comes when the 3D view is first opened (as in the app: src/App.tsx).
 const SunCard = lazy(() => import('../sun/SunCard').then(m => ({ default: m.SunCard })))
@@ -259,8 +260,8 @@ export function Viewer({ shared, view: canvas, setView: changeCanvas }: { shared
 
   const pdf = async () => {
     if (!plan || !survey || !terrain) return
-    const input = { plan, survey, terrain, earth, up: view.up, paper: print.paper, pdfFurniture: print.pdfFurniture }
     try {
+      const input = sharedPdfInput({ plan, survey, terrain, earth, up: view.up }, print)
       if (phone) {
         const r = await shareOrSave(plansPdfFile(input), projectTitle(plan))
         if (r === 'saved') setNote(n => ({ text: 'PDF plans saved.', n: (n?.n ?? 0) + 1 }))
