@@ -1003,6 +1003,22 @@ button.chip:hover .chip-label {
   min-width: 0;
 }
 
+/* What gives there is the space round the icons, never the icons (the zoom and turn ones went to
+   nothing): ten buttons share the room, 16 px of each its icon. */
+.app-shell:not(.phone) .canvas-controls {
+  --icon-pad: clamp(3px, var(--foot-room) / 20 - 9px, 11px);
+}
+
+.app-shell:not(.phone) .canvas-controls button,
+.app-shell:not(.phone) .canvas-controls > .zoom-buttons button {
+  width: auto;
+  padding-inline: var(--icon-pad);
+}
+
+.app-shell:not(.phone) .canvas-controls button > svg {
+  flex: none;
+}
+
 /* With no room beside the view bar at all, the plan's hint moves up to its own line, the width of
    the plan's free part: its sentence is never cut off under the buttons (HO-14, DB-26). There the
    width it keeps clear of is nothing, so --controls-w, which its max-width subtracts, cancels out. */
