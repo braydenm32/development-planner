@@ -13,7 +13,8 @@ import { useCloud } from '../cloud/state'
 import { Panel } from '../components/Panel'
 import { CanvasFrame, type Insets } from '../components/canvasFrame'
 import { useFlow } from '../flow/store'
-import { COSTS_ASIDE_W, COSTS_W, INSPECTOR_W, PANEL_W, panelIsWide, STEPS_W, WIDE_W } from './panelWidth'
+import { COSTS_ASIDE_W, COSTS_W, INSPECTOR_W, PANEL_W, panelIsWide, STEPS_W, WIDE_PAIR_MIN, WIDE_W } from './panelWidth'
+import { useMedia, watchMedia } from '../phone/media'
 import { useCosts } from '../costs/store'
 import { useEstimate, useWideForAside } from '../costs/useEstimate'
 import { Icon, Logo } from '../nav/icons'
@@ -105,6 +106,9 @@ const OverviewSheet = lazily(() => import('./OverviewSheet').then(m => m.Overvie
 const StepsPanel = lazily(() => import('../steps/StepsPanel').then(m => m.StepsPanel), null)
 const CostsStrip = lazily(() => import('../costs/CostsTabs').then(m => m.CostsStrip), null)
 const SunCard = lazily(() => import('../sun/SunCard').then(m => m.SunCard), null)
+
+/** A window with no room for a wide panel beside a retaining wall's card. */
+const NARROW = watchMedia(`(max-width: ${WIDE_PAIR_MIN}px)`)
 
 /** The plan's tool rail and a little room beside it, from the canvas's left edge (px): shell.css's rail at its --gap. */
 const RAIL_CLEAR = { desk: 80, phone: 76 }
@@ -541,7 +545,6 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   // On a touch screen the line says Tap for Click (src/phone/words.ts).
   const subtitle = forTouch((route.tab === MORE ? area.more.subtitle : noCloud && tab.offlineSubtitle ? tab.offlineSubtitle : tab.subtitle) ?? '')
   const hasPanel = !tab.noPanel && !!Body
-  const showPanel = hasPanel && !panelHidden
   const parts = useParts()
   // A retaining wall's card is the one inspector on the right, as everything picked is (R3, TI-14), with the
   // tab's panel left as its list; it's the wider card. A tree or another site feature picked opens it too.
@@ -549,8 +552,14 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const siteSel = useSiteStore(s => s.selected)
   const toolCard = rail && hasToolCard(tool) && tabTool(tabKey, parts) !== tool
   const inspector = !report && inspectorShows(canvasKind, !!loaded, !!selection || !!siteSel, false)
+  // On a small laptop a wide panel gives way to the wall's card while it's open, and comes back as it closes.
+  const narrow = useMedia(NARROW)
+  const beside = useDocked(phone)
+  const giveWay = !phone && narrow && !beside && inspector && selRetaining && panelIsWide(tabKey)
+  const showPanel = hasPanel && !panelHidden && !giveWay
   // The grading brush's card stands where a tool's does, so the peek and the panel's pill make way for it too.
-  const anyCard = !!toolCard || (useBrush(s => s.on) && rail)
+  const brushing = useBrush(s => s.on)
+  const anyCard = !!toolCard || (brushing && rail)
   // A phone's numbers sit at the bottom of the canvas when nothing else is there: one line while
   // editing or turned sideways, and otherwise the line or the card as it was last pulled (PH-04).
   // Showing people full screen shows the house alone: no cost on screen while presenting.
@@ -877,6 +886,8 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
                 <button
                   className="float-card panel-pill"
                   onClick={() => {
+                    // The panel gave way to the wall's card: putting the wall down brings it back.
+                    if (giveWay) usePlan.getState().select(null)
                     setPanelHidden(false)
                     focusSoon('.tab-panel .panel-hide')
                   }}
