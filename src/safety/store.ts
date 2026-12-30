@@ -3,6 +3,7 @@
 // Undo for at least UNDO_MS.
 
 import { create } from 'zustand'
+import type { Route } from '../nav/route'
 import { useRouter } from '../nav/router'
 import type { SavedProject } from '../lib/storage'
 import type { ProjectThumbnail } from '../projects/types'
@@ -14,7 +15,7 @@ export const UNDO_MS = 12_000
 export const NOTE_MS = 6_000
 
 /** Room the toast needs beside the panel to sit over the plan instead of over it (px). */
-const TOAST_MIN_W = 360
+const TOAST_MIN_W = 312
 
 /**
  * Where a toast sits on a computer: in the middle of the plan's free part, clear of the panel
@@ -85,6 +86,8 @@ export interface Toast {
    */
   error?: boolean
   ms: number
+  /** When it came up (ms), so one raised by going somewhere isn't taken for one left from before. */
+  at?: number
 }
 
 /** A survey whose contours weren't on the layers guessed: pick them by hand, then it opens. */
@@ -156,7 +159,7 @@ export const said = (err: unknown, otherwise: string): string => (err instanceof
 export function showToast(t: { text: string; link?: Toast['link']; undo?: Toast['undo']; settle?: Toast['settle']; project?: boolean; error?: boolean; ms?: number }): number {
   const old = get().toast
   const id = ++toastId
-  set({ toast: { id, text: t.text, link: t.link, undo: t.undo, settle: t.settle, project: t.project, error: t.error, ms: t.ms ?? (t.undo || t.link ? UNDO_MS : NOTE_MS) } })
+  set({ toast: { id, text: t.text, link: t.link, undo: t.undo, settle: t.settle, project: t.project, error: t.error, ms: t.ms ?? (t.undo || t.link ? UNDO_MS : NOTE_MS), at: Date.now() } })
   old?.settle?.()
   return id
 }
@@ -175,9 +178,21 @@ export function leftProject() {
   if (t?.project) dismissToast(t.id)
 }
 
+/** A note that has been up this long was about where you were, not about going somewhere else (ms). */
+export const NOTE_LEFT_BEHIND_MS = 1_000
+
+/** Off to another tab: a plain note goes rather than cover what opens next. One that offers Undo or a link, and an error, stays its time. */
+function leftTab() {
+  const t = get().toast
+  if (t && !t.undo && !t.link && !t.error && Date.now() - (t.at ?? 0) > NOTE_LEFT_BEHIND_MS) dismissToast(t.id)
+}
+
+const tabNow = (r: Route) => (r.kind === 'app' ? `${r.area}/${r.tab}` : r.kind)
+
 // However you get there (the projects button, Back, a link), All projects clears them.
 useRouter.subscribe((s, prev) => {
   if (s.route.kind === 'projects' && prev.route.kind !== 'projects') leftProject()
+  if (tabNow(s.route) !== tabNow(prev.route)) leftTab()
 })
 
 /** Undo what the toast offers. Resolves once it's put back. */

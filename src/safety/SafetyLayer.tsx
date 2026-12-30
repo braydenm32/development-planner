@@ -1,7 +1,7 @@
 // The review sheet, the layer review, the Undo toast and the one file picker, mounted once by the
 // app in both layouts (and over the start screen and the Projects home).
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { enterSubmits } from '../nav/enterSubmits'
 import { useModal } from '../nav/useModal'
 import { useRouter } from '../nav/router'
@@ -122,9 +122,12 @@ function ReviewSheet() {
   )
 }
 
-/** Over the plan beside the open panel, on a computer's layout (./store.ts toastSpot). */
-function useToastSpot() {
-  const [spot, setSpot] = useState<{ left: number; maxWidth: number } | null>(null)
+/**
+ * Where a message goes on a computer's layout, as its style: over the plan beside the open panel
+ * (./store.ts toastSpot), and above the hint at its foot (--toast-foot, read by safety.css and shell.css).
+ */
+export function useToastSpot(): CSSProperties | undefined {
+  const [spot, setSpot] = useState<{ left: number; maxWidth: number; foot: number } | null>(null)
   // Again when the place changes: a panel opens or closes with it.
   const route = useRouter(s => s.route)
   useLayoutEffect(() => {
@@ -133,18 +136,22 @@ function useToastSpot() {
       if (!main) return setSpot(null)
       const css = getComputedStyle(main)
       const px = (name: string) => parseFloat(css.getPropertyValue(name)) || 0
-      setSpot(toastSpot(main.getBoundingClientRect(), px('--free-left'), px('--free-right')))
+      const at = toastSpot(main.getBoundingClientRect(), px('--free-left'), px('--free-right'))
+      const hint = main.querySelector('.readout')?.getBoundingClientRect()
+      setSpot(at && { ...at, foot: hint?.height ? Math.round(window.innerHeight - hint.top) + 8 : 0 })
     }
     place()
-    // And once the new place has drawn.
+    // And once the new place has drawn, its canvas a moment after.
     const frame = requestAnimationFrame(place)
+    const later = setTimeout(place, 600)
     window.addEventListener('resize', place)
     return () => {
       cancelAnimationFrame(frame)
+      clearTimeout(later)
       window.removeEventListener('resize', place)
     }
   }, [route])
-  return spot
+  return useMemo(() => (spot ? ({ left: spot.left, maxWidth: spot.maxWidth, '--toast-foot': `${spot.foot}px` } as CSSProperties) : undefined), [spot])
 }
 
 function UndoToast() {
@@ -166,7 +173,7 @@ export function ToastNote({ toast }: { toast: Toast }) {
   return (
     <div
       className={`sf-toast${toast.error ? ' sf-error' : ''}`}
-      style={spot ? { left: spot.left, maxWidth: spot.maxWidth } : undefined}
+      style={spot}
       role={toast.error ? 'alert' : 'status'}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}

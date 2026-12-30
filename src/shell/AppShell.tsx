@@ -87,6 +87,7 @@ import { fitClearOf, PANEL_SELECTOR, useSheetHeight } from '../phone/sheetHeight
 import { forTouch, isTouch } from '../phone/words'
 import { projectsNow, useProjectsState } from '../projects/session'
 import { projectTitle } from '../share/project'
+import { useToastSpot } from '../safety/SafetyLayer'
 import { showToast } from '../safety/store'
 import { ErrorBoundary } from './ErrorBoundary'
 import { Announcer } from '../a11y/Announcer'
@@ -116,6 +117,9 @@ const SAFE = (a: ActionId) =>
   a.startsWith('tool:') ||
   a.startsWith('term:') ||
   ['guide', 'glossary', 'plan-tips', 'check-everything', 'view-plan', 'view-3d', 'overview', 'fit-house', 'fit-block', 'zoom-in', 'zoom-out', 'projects', 'new-project', 'about', 'privacy', 'terms', 'accuracy', 'cloud', 'reset-camera', 'camera-street', 'camera-above', 'camera-rear', 'pick-contour', 'keyboard-help', 'rect-room'].includes(a)
+
+/** The tab a route is on. */
+const placeOf = (r: Route) => (r.kind === 'app' ? `${r.area}/${r.tab}` : r.kind)
 
 /** The 3D presets' actions, by the preset they show. */
 const PRESET_OF = { 'camera-street': 'street', 'camera-above': 'above', 'camera-rear': 'rear' } as const
@@ -177,6 +181,15 @@ export function AppShell({ data: app, canvas }: Props) {
     const t = setTimeout(() => setToast(null), 5000)
     return () => clearTimeout(t)
   }, [toast])
+  // On another tab it's about something no longer in view, and in the way of what is. One said by
+  // going there (a search result's hint) comes in the same moment, so it stays.
+  const saidAt = useRef('')
+  useEffect(() => {
+    saidAt.current = placeOf(useRouter.getState().route)
+  }, [toast])
+  useEffect(() => {
+    if (saidAt.current && saidAt.current !== placeOf(route)) setToast(null)
+  }, [route])
 
   // The 3D camera is remembered per project: by its id in Projects, or by its survey before that.
   // A new survey object comes with every project opened, so the id is current when it changes.
@@ -439,16 +452,28 @@ export function AppShell({ data: app, canvas }: Props) {
             <CommandPalette things={things} choose={choose} run={item => item.entry.action && run(item.entry.action)} onClose={closePalette} />
           </ErrorBoundary>
         )}
-        {toast && (
-          <div key={toast.n} className="toast" role="status">
-            {toast.text}
-            <button className="icon-button" onClick={() => setToast(null)} aria-label="Dismiss">
-              <Icon name="x" size={14} />
-            </button>
-          </div>
-        )}
+        {toast && <ShellNote key={toast.n} text={toast.text} onClose={() => setToast(null)} />}
       </div>
     </ShellContext.Provider>
+  )
+}
+
+/** The frame's own message. The other one, with Undo (src/safety), keeps clear of it by its height (--toast-h). */
+function ShellNote({ text, onClose }: { text: string; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const spot = useToastSpot()
+  useLayoutEffect(() => {
+    const body = document.body
+    body.style.setProperty('--toast-h', `${Math.ceil(ref.current?.offsetHeight ?? 44) + 8}px`)
+    return () => void body.style.removeProperty('--toast-h')
+  }, [text, spot])
+  return (
+    <div ref={ref} className="toast" role="status" style={spot}>
+      {text}
+      <button className="icon-button" onClick={onClose} aria-label="Dismiss">
+        <Icon name="x" size={14} />
+      </button>
+    </div>
   )
 }
 
@@ -575,7 +600,7 @@ function AreaView({ route, loaded, canvas, canvasKind, phone, editing, projectKe
   const [peekH, setPeekH] = useState(0)
   // The sun study's card at the foot of the 3D view: the picture moves up clear of it.
   const [sunH, setSunH] = useState(0)
-  const sunClear = canvasKind === '3d' && sunH > 0 ? sunH + 70 : 0
+  const sunClear = canvasKind === '3d' && sunH > 0 ? sunH + 88 : 0
   // Every Earthworks tab is as wide as its widest (Walls), so the plan doesn't jump sideways from tab to tab (TI-14).
   const wide = panelIsWide(tabKey)
   // On a phone, a tab's panel pulled up to full height stays so from tab to tab (src/phone/sheetDrag.ts).
