@@ -1,4 +1,4 @@
-import type { DxfDocument, Vec3 } from './dxf'
+import { CUT_SHORT, type DxfDocument, type Vec3 } from './dxf'
 import { bounds, convexHull, normalizeRing, signedArea, type Vec2 } from './geom'
 
 /** What a layer holds: the shape of the ground, or a kind of site feature (see src/site). */
@@ -234,8 +234,25 @@ function farPoints(pts: Vec2[]): Vec2[] {
   return pts.filter((_, i) => from[i] > far)
 }
 
+/** A closed shape smaller than this (m²) on the boundary layer is a mark or a symbol, not a lot. */
+const LOT_MIN = 20
+
+/** The areas (m²) of the different lots among the closed boundaries, largest first: one drawn twice counts once. */
+function lotAreas(rings: Vec2[][]): number[] {
+  const lots: { area: number; at: Vec2 }[] = []
+  for (const r of rings) {
+    const area = Math.abs(signedArea(r))
+    if (r.length < 3 || area < LOT_MIN) continue
+    // The middle of its extent: steady even in full MGA coordinates.
+    const b = bounds(r)
+    const at: Vec2 = [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2]
+    if (!lots.some(l => Math.abs(l.area - area) <= 0.01 * Math.max(l.area, area) && Math.hypot(l.at[0] - at[0], l.at[1] - at[1]) < 1)) lots.push({ area, at })
+  }
+  return lots.map(l => l.area).sort((a, b) => b - a)
+}
+
 export function buildSurvey(doc: DxfDocument, roles: Record<string, LayerRole>): Survey {
-  const warnings: string[] = []
+  const warnings: string[] = doc.cutShort ? [CUT_SHORT] : []
   const rawContours: { layer: string; pts: Vec3[] }[] = []
   const rings: Vec2[][] = []
   const levels: SurveyPoint[] = []
@@ -274,6 +291,8 @@ export function buildSurvey(doc: DxfDocument, roles: Record<string, LayerRole>):
       boundaryWorld = ring
     }
   }
+  const lots = lotAreas(rings.map(normalizeRing))
+  if (lots.length > 1) warnings.push(`This survey shows ${lots.length} lots. The largest, ${Math.round(lots[0]).toLocaleString()} m², is used.`)
 
   const allXY: Vec2[] = [
     ...rawContours.flatMap(c => c.pts.map(p => [p[0], p[1]] as Vec2)),

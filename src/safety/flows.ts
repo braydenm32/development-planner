@@ -20,6 +20,7 @@ import { PickLayersError, readFile, readSite, type OpenedFile } from './files'
 import { CHECK_LAYERS, demReadBack, readBackLine } from './readBack'
 import { newPlanReview, planReview, projectReview, surveyReview } from './review'
 import { askLayers, askReview, showToast, useSafety } from './store'
+import { inRightUnits } from './units'
 import { forgetFileStep, rememberFileStep } from './fileUndo'
 import type { SavedProject } from '../lib/storage'
 import type { ProjectMeta } from '../projects/types'
@@ -126,7 +127,9 @@ async function readOrPick(file: File): Promise<OpenedFile | null> {
   } catch (e) {
     if (!(e instanceof PickLayersError)) throw e
     const survey = await askLayers(e)
-    return survey ? { kind: 'survey', name: e.fileName, survey } : null
+    // With the layers picked there's a block to judge the file's unit by.
+    const dxfText = survey && (await inRightUnits(e.fileName, survey.dxfText, survey.roles))
+    return survey && dxfText !== null ? { kind: 'survey', name: e.fileName, survey: { ...survey, dxfText } } : null
   }
 }
 

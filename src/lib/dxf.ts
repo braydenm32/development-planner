@@ -30,6 +30,8 @@ export interface DxfDocument {
   unitScale: number
   /** Entity types we saw but don't import, with counts. */
   skipped: Record<string, number>
+  /** The file has no end marker, so it probably stops part way (a few programs leave it out of whole files). */
+  cutShort?: boolean
 }
 
 /**
@@ -42,6 +44,9 @@ export class DxfError extends Error {
     this.name = 'DxfError'
   }
 }
+
+/** What to say of a file with no end marker. */
+export const CUT_SHORT = 'This file stops part way. Ask for it again.'
 
 /** How a binary DXF starts: it holds the same drawing, packed in a form only CAD programs read. */
 const BINARY_DXF = 'AutoCAD Binary DXF'
@@ -57,6 +62,26 @@ const UNIT_SCALE: Record<number, number> = {
   5: 0.01, // cm
   6: 1, // m
   14: 0.1, // dm
+}
+
+/** What each unit is called, where the file says one other than metres. */
+const UNIT_NAME: Record<number, string> = { 1: 'inches', 2: 'feet', 4: 'millimetres', 5: 'centimetres', 14: 'decimetres' }
+
+/** The header's unit setting: the text before its code, and the code. */
+const UNIT_SETTING = /(\$INSUNITS[ \t]*(?:\r\n|\r|\n)[ \t]*70[ \t]*(?:\r\n|\r|\n)[ \t]*)(\d+)/
+
+/** What a DXF says it's drawn in when that isn't metres ("millimetres"); null for metres, or when it doesn't say. */
+export function markedUnit(text: string): string | null {
+  // Looked for first as plain text: the pattern is only tried on the few characters after it.
+  const at = text.indexOf('$INSUNITS')
+  const m = at < 0 ? null : UNIT_SETTING.exec(text.slice(at, at + 80))
+  return m ? (UNIT_NAME[Number(m[2])] ?? null) : null
+}
+
+/** The same DXF marked as drawn in metres. Only the setting changes, so it reads the same everywhere it's opened. */
+export function markedMetres(text: string): string {
+  const at = text.indexOf('$INSUNITS')
+  return at < 0 ? text : text.slice(0, at) + text.slice(at, at + 80).replace(UNIT_SETTING, (_, before: string) => `${before}6`) + text.slice(at + 80)
 }
 
 /** The next line of `text` from `at`: its start and end (without the line break), and where the next one starts. */
@@ -322,7 +347,10 @@ export function parseDxfOnce(text: string): DxfDocument {
 export function parseDxf(text: string): DxfDocument {
   const pairs = readPairs(text)
   const unitScale = readUnitScale(pairs)
+  const end = pairs[pairs.length - 1]
+  const cutShort = !(end && end[0] === 0 && end[1] === 'EOF')
   const section = findSection(pairs, 'ENTITIES')
+  if (!section && cutShort) throw new DxfError(`${CUT_SHORT} It has nothing drawn in it yet.`)
   if (!section) throw new DxfError('This DXF has nothing drawn in it (it has no ENTITIES section). Ask your surveyor for the contour survey as an ASCII DXF.')
 
   const groups = groupEntities(section)
@@ -442,5 +470,5 @@ export function parseDxf(text: string): DxfDocument {
     }
   }
 
-  return { entities, unitScale, skipped }
+  return { entities, unitScale, skipped, ...(cutShort ? { cutShort } : {}) }
 }

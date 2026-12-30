@@ -8,6 +8,7 @@ import { useRouter } from '../nav/router'
 import type { SavedProject } from '../lib/storage'
 import type { ProjectThumbnail } from '../projects/types'
 import type { PickLayersError } from './files'
+import type { UnitsDoubt } from './units'
 
 /** How long an Undo toast stays (ms). Hovering or focusing it keeps it longer. */
 export const UNDO_MS = 12_000
@@ -101,9 +102,16 @@ export interface LayersAsk {
   answer: (survey: SavedProject | null) => void
 }
 
+/** A survey whose unit looks like a slip for metres (./units.ts): metres, as marked, or null if it was put aside. */
+export interface UnitsAsk extends UnitsDoubt {
+  fileName: string
+  answer: (a: 'metres' | 'marked' | null) => void
+}
+
 interface SafetyState {
   review: (Review & { answer: (choice: string | null) => void }) | null
   layers: LayersAsk | null
+  units: UnitsAsk | null
   toast: Toast | null
   /** A flow is busy (reading a file, saving). */
   busy: boolean
@@ -112,7 +120,7 @@ interface SafetyState {
 /** What the one file picker is for: anything, or only a survey (Replace survey) or a plan (Import plan). */
 export type PickMode = 'any' | 'survey' | 'plan'
 
-export const useSafety = create<SafetyState>(() => ({ review: null, layers: null, toast: null, busy: false }))
+export const useSafety = create<SafetyState>(() => ({ review: null, layers: null, units: null, toast: null, busy: false }))
 
 const set = useSafety.setState
 const get = useSafety.getState

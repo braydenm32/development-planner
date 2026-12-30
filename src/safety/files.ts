@@ -13,6 +13,7 @@ import type { Plan } from '../plan/model'
 import { parsePlanFile } from '../plan/store'
 import { isProjectFile } from '../share/project'
 import type { Site } from './align'
+import { inRightUnits } from './units'
 
 export type OpenedFile =
   | { kind: 'survey'; name: string; survey: SavedProject }
@@ -119,11 +120,13 @@ function checked(saved: SavedProject): SavedProject {
   return saved
 }
 
-/** Read a chosen or dropped file and work out what it is. */
-export async function readFile(file: File): Promise<OpenedFile> {
+/** Read a chosen or dropped file and work out what it is. Null when a question about it was cancelled. */
+export async function readFile(file: File): Promise<OpenedFile | null> {
   if (/\.dwg$/i.test(file.name)) throw DWG
   if (/\.(pdf|png|jpe?g|gif|webp|heic)$/i.test(file.name)) throw new Error(NOT_OURS)
-  const text = await file.text()
+  // Asked before the ground is built: a block a thousand times too small may not make any.
+  const text = await inRightUnits(file.name, await file.text())
+  if (text === null) return null
   try {
     return detectFile(file.name, text)
   } catch (e) {
