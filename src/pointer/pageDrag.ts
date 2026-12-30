@@ -1,33 +1,35 @@
-// A press on a drawing never becomes the browser's own drag of the page's text. With text selected on
-// the page (everything, or a line of a panel dragged over and on across the plan) a press on it and a
-// move is, to a browser, that text being picked up: it stops telling the page where the pointer is, and
-// whatever was being dragged on the plan stays where it was, every time, until the selection goes.
-// Text in a panel can still be dragged, into a box say.
+// A press on a drawing is the drawing's, never the start of selecting the page's words or of dragging
+// them off. Safari and the Mac app select words from a press on the plan (those of the panels beside it
+// too), though the stylesheets say the plan has none to select. And with words selected, a press on
+// them and a move is, to any browser, those words being picked up: it stops telling the page where the
+// pointer is, and whatever was to be dragged on the plan stays where it was, every time, until the
+// selection goes. Words in a panel, and in a box typed in on the plan, are left as they are.
 
 /** What is dragged on by hand: the plan, the live section, the map, the 3D view and the photo. */
 const DRAWINGS = 'svg, canvas, .plan-editor, .map-surface'
+const TYPED = 'input, textarea, [contenteditable]'
 
-let pressed: EventTarget | null = null
-
+/** Whether a piece of the page (a piece of its text has no `closest` of its own) is a drawing, or on one. */
 const onDrawing = (t: EventTarget | null): boolean => {
-  // (A piece of text has no closest of its own.)
   const n = t as (Partial<Element> & { parentElement?: Element | null }) | null
-  return !!(n?.closest ? n.closest(DRAWINGS) : n?.parentElement?.closest(DRAWINGS))
+  const el = n?.closest ? (n as Element) : n?.parentElement
+  return !!el?.closest(DRAWINGS) && !el.closest(TYPED)
 }
 
 /** Listen on a window; returns what stops it. */
 export function noPageDrag(w: EventTarget): () => void {
+  let pressed: EventTarget | null = null
   const down = (e: Event) => (pressed = e.target)
-  // Where it was pressed says it, not only what the browser calls the thing dragged: for selected text that can be another piece of the page.
+  // Where it was pressed says it, not only what the browser says is selected or dragged: that can be another piece of the page.
   const start = (e: Event) => {
     if (onDrawing(pressed) || onDrawing(e.target)) e.preventDefault()
   }
-  w.addEventListener('pointerdown', down, { capture: true })
-  w.addEventListener('dragstart', start, { capture: true })
-  return () => {
-    w.removeEventListener('pointerdown', down, { capture: true })
-    w.removeEventListener('dragstart', start, { capture: true })
-  }
+  // (Selecting without a press, Select all in a box say, isn't this: a press is over once it is let go.)
+  const up = () => (pressed = null)
+  const on = { capture: true }
+  const heard: [string, (e: Event) => void][] = [['pointerdown', down], ['pointerup', up], ['pointercancel', up], ['dragstart', start], ['selectstart', start]]
+  for (const [type, fn] of heard) w.addEventListener(type, fn, on)
+  return () => heard.forEach(([type, fn]) => w.removeEventListener(type, fn, on))
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') noPageDrag(window)

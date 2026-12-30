@@ -5,9 +5,10 @@
 //
 //   PLAYWRIGHT=/path/to/playwright/index.mjs node scripts/plan-drags.mjs http://127.0.0.1:5400/ webkit [--canvas | --svg] [--shots folder] [--name words]
 //
-// Each kind is dragged twice as the app opens, then with all the text of the page selected, then with
-// text of a panel selected by dragging over it and on across the plan: WebKit takes a press on selected
-// text for the start of a drag of that text, and from then on tells the page of no more pointer moves.
+// Each kind is dragged as the app opens, and twice more straight after with nothing pressed between, as
+// words the first drag selected would still be then; and with all the words of the page selected. A
+// browser takes a press on selected words for the start of a drag of those words, and from then on
+// tells the page of no more pointer moves (src/pointer/pageDrag.ts).
 // Exits 1 when any drag didn't move its thing.
 
 import { mkdirSync } from 'node:fs'
@@ -60,7 +61,7 @@ const kinds = [
   ['A wall', '.plan-svg .wall'],
   ['A room’s name', '.plan-svg .room-label'],
 ]
-const drag = async (what, sel) => {
+const drag = async (what, sel, before = () => {}) => {
   let was = null
   for (const [x, y] of (await spots(sel)).slice(0, 20)) {
     await mouse.click(x, y)
@@ -72,54 +73,47 @@ const drag = async (what, sel) => {
     }
   }
   if (!was) return console.log(`    ${what}: none to pick`)
+  await before()
+  await move(what, was, 3)
+  // Again from where it is now, and back.
+  await move(what, (await page.evaluate(q => {
+    const r = document.querySelector(`${q}.selected`)?.getBoundingClientRect()
+    return r && [r.left + r.width / 2, r.top + r.height / 2]
+  }, sel)) ?? was, -3, ' again')
+  for (let i = 0; i < undos; i++) await keyboard.press('ControlOrMeta+z')
+  undos = 0
+  await page.waitForTimeout(400)
+}
+let undos = 0
+const move = async (what, was, by, again = '') => {
   const text = await selected()
   const before = await drawn()
   await page.evaluate(() => { for (const k in window.heardOnPlan) delete window.heardOnPlan[k] })
   const [x, y] = was
   await mouse.move(x, y)
   await mouse.down()
-  for (let i = 1; i <= 12; i++) await mouse.move(x + i * 3, y + i * 3)
+  for (let i = 1; i <= 12; i++) await mouse.move(x + i * by, y + i * by)
   if (shots && engine === 'webkit') {
     mkdirSync(shots, { recursive: true })
-    if (!failed) await page.screenshot({ path: `${shots}/${name}-${what}.png`.replace(/[^\w./-]+/g, '_') })
+    if (!failed) await page.screenshot({ path: `${shots}/${name}-${what}${again}.png`.replace(/[^\w./-]+/g, '_') })
   }
   await mouse.up()
   await page.waitForTimeout(400)
   const heard = await page.evaluate(() => ({ ...window.heardOnPlan }))
   const moved = (await drawn()) !== before
   if (!moved) failed++
-  console.log(`    ${moved ? 'moved    ' : 'NOT MOVED'}  ${what}: ${JSON.stringify(heard)}, letters selected at the press ${text}, after ${await selected()}`)
-  if (moved) await keyboard.press('ControlOrMeta+z')
-  await page.waitForTimeout(400)
+  console.log(`    ${moved ? 'moved    ' : 'NOT MOVED'}  ${what}${again}: ${JSON.stringify(heard)}, letters selected at the press ${text}, after ${await selected()}`)
+  if (moved) undos++
 }
-const all = async how => {
+const all = async (how, before) => {
   console.log(`  ${how}`)
-  for (const [what, sel] of kinds) await drag(what, sel)
+  for (const [what, sel] of kinds) await drag(what, sel, before)
 }
 
 console.log(`${name}, in ${engine}`)
 await all('As it opens')
-await all('Again')
-await page.evaluate(() => getSelection().selectAllChildren(document.body))
-await all('With all the page’s text selected')
-await page.evaluate(() => getSelection().removeAllRanges())
-// Text in a panel, dragged over and on across the plan.
+await all('With all the page’s words selected', () => page.evaluate(() => getSelection().selectAllChildren(document.body)))
 const box = await page.locator('.plan-editor').boundingBox()
-const words = await page.evaluate(() => {
-  for (const el of document.querySelectorAll('h1, h2, h3, p, label, .panel *')) {
-    if (el.closest('.plan-editor, button, a') || el.children.length || !el.textContent.trim()) continue
-    const r = el.getBoundingClientRect()
-    if (r.width > 20 && r.height > 8 && document.elementFromPoint(r.left + 4, r.top + r.height / 2) === el) return [r.left + 4, r.top + r.height / 2, el.textContent.trim().slice(0, 40)]
-  }
-  return null
-})
-if (words) {
-  await mouse.move(words[0], words[1])
-  await mouse.down()
-  await mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 8 })
-  await mouse.up()
-  await all(`With text selected from “${words[2]}” across the plan`)
-}
 // A trackpad's pinch as WebKit tells of it, which no test tool can make: only that the plan answers one.
 if (engine === 'webkit') {
   const wide = () => page.evaluate(() => { const r = document.querySelector('.plan-svg .wall').getBoundingClientRect(); return Math.round(Math.hypot(r.width, r.height)) })

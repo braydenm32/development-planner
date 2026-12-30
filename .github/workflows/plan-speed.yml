@@ -27,9 +27,9 @@ jobs:
       matrix:
         os: [macos-latest, macos-15-intel]
         # Before (5b3035e) and after, while the drags and the trackpad are being put right.
-        leg: [drags, before, after]
+        leg: [drags, compare]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       NODE_ENV: production
     steps:
@@ -58,19 +58,20 @@ jobs:
           vite . --mode production; drags --name "After, dev server" --svg; kill $pid; sleep 2
           node node_modules/vite/bin/vite.js build > /dev/null
           vite . preview; drags --name "After, built" --svg; drags --name "After, built, on a canvas" --canvas; kill $pid
-      - name: Speed
-        if: matrix.leg != 'drags'
+      - name: Where an edit's time goes
+        if: matrix.leg == 'drags'
         run: |
-          here=$PWD
-          tree=.
-          if [ "${{ matrix.leg }}" = before ]; then
-            tree=../before
-            # So that its drags happen at all and can be timed.
-            sed -i '' 's/^  user-select: none;/  -webkit-user-select: none; user-select: none;/' ../before/src/App.css
-          fi
-          cd $tree; node node_modules/vite/bin/vite.js --mode production --host 127.0.0.1 --port 5400 --strictPort & cd "$here"; sleep 8
+          node node_modules/vite/bin/vite.js --mode production --host 127.0.0.1 --port 5401 --strictPort & sleep 8
+          for way in off on; do node scripts/edit-time.mjs http://127.0.0.1:5401/ webkit $way || true; done
+          node scripts/tint-time.mjs http://127.0.0.1:5401/ webkit || true
+      - name: The canvas off and on
+        if: matrix.leg == 'compare'
+        run: |
           mkdir -p shots
-          for way in svg canvas; do node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --$way --json shots/$way.json || true; done
+          node node_modules/vite/bin/vite.js --mode production --host 127.0.0.1 --port 5400 --strictPort & sleep 8
+          node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --layers --svg
+          node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --layers --canvas
+          node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --compare --json shots/compare.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
