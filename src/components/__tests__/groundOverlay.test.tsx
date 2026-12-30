@@ -2,6 +2,7 @@
 // are about as light as each other, so cut carries − marks and fill + marks, the floor-vs-ground
 // hatch leans opposite ways, and the Key says so.
 
+import '../../plancanvas/__tests__/asSvg'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../lib/geom'

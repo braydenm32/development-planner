@@ -2,6 +2,7 @@
 // straight as SVG: it is now a picture (src/plancanvas) drawn as SVG or on a canvas, and the SVG
 // has to stay the same. Made-up block and house only.
 
+import '../../plancanvas/__tests__/asSvg'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { EdgeNeed } from '../../checks/rules'
