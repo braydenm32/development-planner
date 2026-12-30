@@ -31,7 +31,7 @@ export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
   const { afterPinch, box, cursor, downAt, drag, dragKind, fingerHold, fingers, houseKept, hoverOpening, pinch, pointer, shift } = env.hand
   const { areaPts, chain, stairStart } = env.draft
   const { guides, panBounds } = env.scene
-  const { W, canvasRect, glide, glideTo, landGlide, local, rc, rho, rs, size, v } = env.screen
+  const { W, awayFromWheel, canvasRect, glide, glideTo, landGlide, local, rc, rho, rs, size, v } = env.screen
   const { furnTol, nearestWall, snapHere, tol } = env.aim
   const { brush, flow, ld, mn, sections, site, sk } = env.tools
   const { streetEdgeAt } = env.tools.picking
@@ -50,7 +50,10 @@ export function planMoving(env: PlanEnv, { moveDrawDrag }: Drags) {
       if (afterPinch.current) return
     }
     // The pointer moving over a plan the wheel has just moved: draw it where it is, so what's under the pointer is what's seen.
-    if (glide.current && drag.current?.type !== 'pan') landGlide()
+    if (glide.current && drag.current?.type !== 'pan') {
+      if (!drag.current && !awayFromWheel(e)) return
+      landGlide()
+    }
     const rect = canvasRect()
     const sx = e.clientX - rect.left
     const sy = e.clientY - rect.top

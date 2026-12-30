@@ -136,7 +136,7 @@ export function useViewport(now: PlanState, hand: Hand, scene: PlanScene) {
   useLayoutEffect(() => {
     vRef.current = v
   })
-  const { glide, viewNow, landGlide, glideTo } = useGlide({ svgRef, canvasRect, v, vRef, rho, rhoRef, size, setView, settle, busy: () => !!(drag.current || pinch.current) })
+  const { glide, viewNow, landGlide, glideTo, awayFromWheel } = useGlide({ svgRef, canvasRect, v, vRef, rho, rhoRef, size, setView, settle, busy: () => !!(drag.current || pinch.current) })
   useLayoutEffect(() => {
     if (!fitting || !sized) return
     heldFit.current = v
@@ -208,6 +208,7 @@ export function useViewport(now: PlanState, hand: Hand, scene: PlanScene) {
     viewNow,
     landGlide,
     glideTo,
+    awayFromWheel,
     showing,
     settle,
     stopZoom,

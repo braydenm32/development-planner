@@ -35,8 +35,11 @@ interface Size {
 export const GLIDE_MARGIN = 0.25
 /** The picture is drawn afresh once it would show this much bigger (soft) than it was drawn. */
 export const GLIDE_MAX_SCALE = 2
-/** How long after the last wheel or trackpad move the plan is drawn afresh (ms). */
-export const GLIDE_REST_MS = 90
+/** How long after the last wheel or trackpad move shows the plan is drawn afresh, at the least and at the most (ms). */
+const GLIDE_REST_MS = 140
+export const GLIDE_LONGEST_REST_MS = 400
+/** Of a move that outruns its picture, the most that is spent drawing it afresh on the way: one part in this many. */
+const DRAWING_SHARE = 4
 /** How long a view has to stay put before the drawing gets its margin (ms). */
 export const GLIDE_WARM_MS = 350
 
@@ -65,6 +68,21 @@ export function glideSpent(t: GlideTransform, size: Size): boolean {
   // The drawing with its margin, where it is now, has to cover the canvas.
   return t.tx - t.s * mx > 0 || t.ty - t.s * my > 0 || t.tx + t.s * (size.w + mx) < size.w || t.ty + t.s * (size.h + my) < size.h
 }
+
+/**
+ * How long a wheel or trackpad has to be still to have stopped (ms), its moves so far having come
+ * `gap` apart. On a computer that draws slowly the moves come in slowly too: a wait shorter than the
+ * time between two of them had the plan drawn afresh for each, which made the next slower still.
+ */
+export const glideRest = (gap: number): number => Math.min(GLIDE_LONGEST_REST_MS, Math.max(GLIDE_REST_MS, 2.5 * gap))
+
+/**
+ * How long until a plan whose picture has run out may be drawn afresh part way through the move (ms):
+ * straight away, unless it was drawn so lately that the move would be mostly drawing. Until then the
+ * picture goes on moving, with bare paper past its edge. `cost`: what the last such drawing took, and
+ * `since` how long ago it showed.
+ */
+export const glideWait = (cost: number, since: number): number => Math.max(0, (DRAWING_SHARE - 1) * cost - since)
 
 /** The plan's drawing, the canvas sheets and the layer over it (src/plancanvas), and what's pinned on the plan beside them. */
 const DRAWN = ':scope > .plan-svg, :scope > .plan-canvas, :scope > .plan-over'
