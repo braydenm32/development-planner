@@ -308,6 +308,11 @@ function signedOutHere() {
   setHint(null)
   setAppToken(null)
   set({ phase: 'signed-out', user: null, sync: IDLE, sheet: null, appLink: null, waiting: [], kept: [], inCloud: [], notices: [] })
+  // Whether another account can be made here (it can by invite; not where the first one closed it).
+  void api.health().then(
+    h => h && set({ signup: h.signup }),
+    () => {},
+  )
 }
 
 export const cloudActions = {
