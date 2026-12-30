@@ -92,7 +92,9 @@
   flex: 1;
 }
 
-.sstrip-head .hint {
+/* On the heading's own line: no gap above it, as the hints on cards have. */
+.app-shell .sstrip-head .hint {
+  margin: 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -310,6 +312,11 @@
   stroke-width: 1.3;
   stroke-dasharray: 12 4 2 4;
   pointer-events: none;
+}
+
+/* While it's dragged the line is drawn on the layer over the plan; this one holds the pointer. */
+.sstrip-cut.lifted {
+  opacity: 0;
 }
 
 .sstrip-cut.folded .line {
