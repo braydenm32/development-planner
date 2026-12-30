@@ -493,7 +493,7 @@ describe('nothing too thin to print', () => {
     expect(thinSpots(wedge, 0.4).length).toBe(0)
   })
 
-  it('leaves no strip narrower than 0.4 mm in any part, at every scale, tiled and hollow, with furniture and site features', () => {
+  it('leaves no strip narrower than two lines of plastic in any part, at every scale, tiled and hollow, with furniture and site features', () => {
     const { plan, survey, ground } = setup()
     const b = survey.boundary
     const cx = b.reduce((a, p) => a + p[0], 0) / b.length
@@ -503,9 +503,10 @@ describe('nothing too thin to print', () => {
       { id: 'f1', type: 'fence', geom: { kind: 'line', pts: [b[0], b[1]] } },
     ] as unknown as SiteFeature[]
     for (const scale of [50, 75, 100, 200]) {
-      for (const minFeature of [1.2, 0.4]) {
-        const model = buildPrintModel(wasm, { plan, survey, ground, features }, { ...DEFAULT_PRINT, scale, minFeature, furniture: true, siteFeatures: true }, fine)
-        expect(model.printable, `1:${scale}, ${minFeature} mm`).toEqual({ least: 0.4, thin: [] })
+      // The usual nozzle with the usual walls, and a fine one with the thinnest it can do.
+      for (const { line, minFeature } of [{ line: DEFAULT_PRINT.line, minFeature: 1.2 }, { line: 0.2, minFeature: 0.4 }]) {
+        const model = buildPrintModel(wasm, { plan, survey, ground, features }, { ...DEFAULT_PRINT, line, scale, minFeature, furniture: true, siteFeatures: true }, fine)
+        expect(model.printable, `1:${scale}, ${minFeature} mm`).toEqual({ least: 2 * line, thin: [] })
         expect(model.notes.some(n => /couldn’t be thickened/.test(n))).toBe(false)
       }
     }
@@ -522,9 +523,11 @@ describe('nothing too thin to print', () => {
         { id: 'w_b', wall: 'east', kind: 'window' as const, offset: 1.93, width: 0.9, height: 1.2, sill: 0.9, flipHinge: false, flipSwing: false },
       ],
     }
-    const model = buildPrintModel(wasm, { plan: twin, survey, ground }, { ...DEFAULT_PRINT, minFeature: 0.4 }, fine)
-    expect(model.notes.some(n => /between and around doors and windows are printed 0.4 mm wide/.test(n))).toBe(true)
-    expect(model.printable.thin).toEqual([])
+    for (const line of [DEFAULT_PRINT.line, 0.2]) {
+      const model = buildPrintModel(wasm, { plan: twin, survey, ground }, { ...DEFAULT_PRINT, line, minFeature: 0.4 }, fine)
+      expect(model.notes.some(n => n.includes(`between and around doors and windows are printed ${2 * line} mm wide`))).toBe(true)
+      expect(model.printable.thin).toEqual([])
+    }
     // With nothing narrow, it says nothing.
     const plain = buildPrintModel(wasm, { plan, survey, ground }, DEFAULT_PRINT)
     expect(plain.notes.some(n => /doors and windows/.test(n))).toBe(false)
