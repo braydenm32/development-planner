@@ -24,6 +24,7 @@ import {
   sortedLevels,
   toSite,
   wallLength,
+  HOUSE_WALL_KINDS,
   WALL_KINDS,
   WALL_PRESETS,
   type Area,
@@ -506,7 +507,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         <Select
           label="Kind"
           value={w.kind}
-          options={WALL_KINDS}
+          options={HOUSE_WALL_KINDS}
           // The Wall tool's own thickness for that kind, when it's set to it: the type the house is being drawn in.
           onChange={kind => st.commit(p => setWallKind(p, w.id, kind, st.wallStyle.kind === kind ? st.wallStyle.thickness : undefined))}
         />

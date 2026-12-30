@@ -3,7 +3,11 @@
 
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
+import { fakePage, fakePages } from '../../__tests__/fakePage'
 import { garageFloor } from '../../plan/__tests__/fixtures'
+import { normalizePlan } from '../../plan/model'
+import { usePlan } from '../../plan/store'
+import { SelectionPanel } from '../PlanSections'
 import { inspectorHead, retainingTitle } from '../inspector'
 import { InspectorHead } from '../InspectorHead'
 
@@ -53,5 +57,18 @@ describe('the inspector’s header', () => {
     const read = renderToStaticMarkup(<InspectorHead head={head} onClose={vi.fn()} />)
     expect(read).not.toContain('>Delete<')
     expect(read).toContain('inspector-close')
+  })
+})
+
+describe('a house wall’s Kind (draw-24)', () => {
+  fakePages()
+  it('offers External and Internal, never Retaining', () => {
+    const st = usePlan.getState()
+    st.load(normalizePlan({ ...garageFloor(), name: 'Sample house' }))
+    st.select({ type: 'wall', id: 'south' })
+    const page = fakePage()
+    page.render(<SelectionPanel plan={usePlan.getState().plan!} survey={{ origin: [0, 0] } as never} terrain={{ grid: { sample: () => 80 } } as never} earth={null} />)
+    const kinds = page.box.all().filter(n => n.nodeName === 'SELECT').map(n => n.options.map(o => o.attributes.value)).find(o => o.includes('internal'))
+    expect(kinds).toEqual(['external', 'internal'])
   })
 })
