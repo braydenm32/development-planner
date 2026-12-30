@@ -2525,6 +2525,11 @@ button.ov-verdict:hover {
   padding: 8px 8px 10px 18px;
 }
 
+/* The picked thing's card keeps the corner for Close, so Delete never sits under it. */
+.app-shell.phone .float-card > header.inspector-head {
+  padding-right: 58px;
+}
+
 .app-shell.phone .panel-body {
   padding: 12px 18px 18px;
 }
