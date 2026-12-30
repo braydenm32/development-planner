@@ -440,7 +440,7 @@ export function AppShell({ data: app, canvas }: Props) {
           </ErrorBoundary>
         )}
         {toast && (
-          <div key={toast.n} className="toast" role="status">
+          <div key={toast.n} ref={toastHeight} className="toast" role="status">
             {toast.text}
             <button className="icon-button" onClick={() => setToast(null)} aria-label="Dismiss">
               <Icon name="x" size={14} />
@@ -450,6 +450,12 @@ export function AppShell({ data: app, canvas }: Props) {
       </div>
     </ShellContext.Provider>
   )
+}
+
+/** Tells the page how tall the shell's note is (--toast-h), so an Undo message up at the same time sits clear of it on a phone (src/safety/safety.css). */
+function toastHeight(el: HTMLElement | null) {
+  if (el) document.body.style.setProperty('--toast-h', `${Math.ceil(el.offsetHeight)}px`)
+  else document.body.style.removeProperty('--toast-h')
 }
 
 /** Check everything (src/steps): the six steps beside the plan. A phone has it in the project menu and the Overview. */

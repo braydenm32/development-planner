@@ -1328,6 +1328,12 @@ body:has(.app-shell.phone) {
   width: max-content;
 }
 
+/* Over an open sheet (the Overview, Compare versions) a message keeps to the foot, off the sheet's heading. */
+body .app-shell.phone:has(.overview-sheet) .toast {
+  top: auto;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+}
+
 /* ---- Thumb-sized targets (PH-26) ---- */
 
 /* A check's pin is 18 to 22 px across: on a touch screen an unseen 44 px square round it takes the tap. */
