@@ -27,7 +27,7 @@ import { CeilingLineUp } from './RoofLineFields'
 import { FragmentRow } from './PlanSections'
 import { groundRoute } from '../shell/parts'
 import { forTouch } from '../phone/words'
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 
 /** The highest a ceiling can be typed (m). */
 const MAX_CEILING = 8
@@ -55,7 +55,7 @@ function addAndPick(add: (p: Plan) => { plan: Plan; id: string; roofsMoved?: num
 export function LevelsBody({ plan, beforePick, survey, terrain }: { plan: Plan; beforePick?: () => void; survey?: Survey | null; terrain?: Terrain | null }) {
   const level = usePlan(s => s.activeLevel)
   const picking = useFlow(s => s.picking)
-  const sketch = !!useProjects().opened?.survey?.sketch
+  const sketch = useProjectsState(s => !!s.opened?.survey?.sketch)
   const st = usePlan.getState()
   const levels = sortedLevels(plan)
   const grounded = useMemo(() => groundedLevels(plan, survey, terrain?.grid), [plan, survey, terrain])

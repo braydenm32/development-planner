@@ -10,10 +10,10 @@ import { driveLines } from '../plan/crossing'
 import { driveGround } from '../plan/driveway'
 import type { Area, Plan } from '../plan/model'
 import type { Earth } from '../plan/useEarthworks'
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 
 export function useDriveCrossing({ plan, area, survey, terrain, earth }: { plan: Plan; area: Area; survey: Survey; terrain: Terrain; earth: Earth | null }): DriveCrossing | null {
-  const dem = !!useProjects().opened?.survey?.dem
+  const dem = useProjectsState(s => !!s.opened?.survey?.dem)
   return useMemo(() => {
     const s = checkSettingsOf(plan.checks)
     const ground = driveGround(earth, terrain.grid)

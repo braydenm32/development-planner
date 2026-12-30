@@ -7,7 +7,7 @@ import { useCheckTrees } from '../checks/siteTrees'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import type { Plan } from '../plan/model'
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 import { useMapNorth } from '../sun/mapNorth'
 import { clockwiseOf } from '../components/placeActions'
 import { cancelSearch, freshResult, moveToSpot, saveSpots, setHeat, setPreview, spotName, startSearch, useBestSpot } from './store'
@@ -37,7 +37,7 @@ export function BestSpot({ plan, survey, terrain, hasHouse }: { plan: Plan; surv
   // The results are for true north as it was: placing or re-fitting the block on the map changes it.
   useMapNorth(s => s.north)
   const trees = useCheckTrees()
-  const dem = !!useProjects().opened?.survey?.dem
+  const dem = useProjectsState(s => !!s.opened?.survey?.dem)
   const result = freshResult(st, plan, survey)
   const stale = !!st.result && !result
   const [saving, setSaving] = useState(false)

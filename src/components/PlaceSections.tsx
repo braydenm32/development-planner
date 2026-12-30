@@ -19,7 +19,7 @@ import { groundedLevels, levelFloorWords } from '../plan/levelMenu'
 import { levelGrounds } from '../plan/levelGround'
 import { floorRL, sortedLevels, type Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 import { showToast } from '../safety/store'
 import { aboveStreet, levelWords, SKETCH_DATUM } from '../start/sketch'
 import { pickTool, type Loaded } from '../shell/useSite'
@@ -34,7 +34,7 @@ const setFfl = (rl: number) => usePlan.getState().commit(p => setHouseFloor(p, r
 const midGround = (info: PlacementInfo) => Math.round(info.centreRL * 20) / 20
 
 /** A sketch block: its RLs hang off a made-up RL 100 at the street, so levels are said against the street (NU-11). */
-const useSketchBlock = () => !!useProjects().opened?.survey?.sketch
+const useSketchBlock = () => useProjectsState(s => !!s.opened?.survey?.sketch)
 
 /**
  * The house's floor level: the lowest floor's RL, with every other level moving with it. A value

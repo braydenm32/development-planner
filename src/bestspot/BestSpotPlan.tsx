@@ -11,7 +11,7 @@ import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { toSite, type Plan } from '../plan/model'
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 import { useMapNorth } from '../sun/mapNorth'
 import { heatColour, heatShade, HEAT_SHADES } from './heat'
 import type { Heat } from './search'
@@ -95,7 +95,7 @@ export function BestSpotKey({ plan, survey, terrain }: { plan: Plan; survey: Sur
   const st = useBestSpot()
   useMapNorth(s => s.north)
   const trees = useCheckTrees()
-  const dem = !!useProjects().opened?.survey?.dem
+  const dem = useProjectsState(s => !!s.opened?.survey?.dem)
   const result = freshResult(st, plan, survey)
   const change = (on: boolean) => {
     setHeat(on)

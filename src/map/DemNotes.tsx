@@ -3,11 +3,11 @@
 // attribution, and a line beside the numbers that lean on levels (cut and fill, retaining walls,
 // the driveway, the checks). A real survey shows none of them.
 
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 import { pickFile } from '../safety/store'
 import type { DemSource } from '../lib/storage'
 
-const useDem = (): DemSource | undefined => useProjects().opened?.survey?.dem
+const useDem = (): DemSource | undefined => useProjectsState(s => s.opened?.survey?.dem)
 
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
 

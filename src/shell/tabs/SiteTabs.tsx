@@ -6,7 +6,7 @@ import { navigate, useRouter } from '../../nav/router'
 import { tabRoute } from '../../nav/route'
 import { StreetSideField } from '../../phone/StreetSide'
 import { STREET_SIDE_ID } from '../../phone/streetSideWords'
-import { useProjects } from '../../projects/session'
+import { useProjectsState } from '../../projects/session'
 import { guessCount, layersKey, useLayersSeen } from '../../site/layersSeen'
 import { SketchNotice } from '../../start/SketchNotice'
 import { DemNotice } from '../../map/DemNotes'
@@ -53,7 +53,7 @@ export function SiteBlockTab() {
 /** "Survey layers: 5 guesses", until the layers have been looked at, so the import's toast isn't the only way to them. */
 function LayerGuesses() {
   const { layers, project } = useShell()
-  const id = useProjects().currentId
+  const id = useProjectsState(s => s.currentId)
   const seen = useLayersSeen(s => s.seen.includes(layersKey(id, project.fileName)))
   const route = useRouter(s => s.route)
   const n = guessCount(layers, project)

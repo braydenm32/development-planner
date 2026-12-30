@@ -7,7 +7,7 @@ import { Icon } from '../nav/icons'
 import { useModal } from '../nav/useModal'
 import { setGhost, type LevelRow } from '../plan/levelMenu'
 import { usePlan } from '../plan/store'
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 import { aboveStreet, SKETCH_DATUM } from '../start/sketch'
 import { useDismiss } from '../phone/useDismiss'
 
@@ -22,7 +22,7 @@ export function LevelMenu({ rows, action }: { rows: LevelRow[]; action?: ReactNo
   useModal(list, open, () => setOpen(false), { returnTo: chip })
   const on = rows.find(r => r.active)
   // A sketch block's RLs hang off a made-up RL 100: the chip says how high the floor is above the street instead.
-  const sketch = !!useProjects().opened?.survey?.sketch
+  const sketch = useProjectsState(s => !!s.opened?.survey?.sketch)
   const many = rows.length > 1
   const ghosts = rows.filter(r => r.ghost).length
   if (!on) return null

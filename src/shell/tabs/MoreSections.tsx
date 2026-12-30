@@ -9,7 +9,7 @@ import { ExaggerationSlider, SurveyLayers, SurveyWarnings } from '../../componen
 import type { ViewSettings } from '../../lib/storage'
 import { useEffect } from 'react'
 import { navigate } from '../../nav/router'
-import { useProjects } from '../../projects/session'
+import { useProjectsState } from '../../projects/session'
 import { layersKey, madeBlock, markLayersSeen } from '../../site/layersSeen'
 import { DRAWINGS_ID } from '../../site/sync'
 import { PreviousSurvey } from '../../safety/PreviousSurvey'
@@ -22,7 +22,7 @@ import { Waiting } from './Waiting'
 
 export function SurveyLayersSection() {
   const { layers, project, onRoleChange, survey } = useShell()
-  const id = useProjects().currentId
+  const id = useProjectsState(s => s.currentId)
   // Shown means seen: Site › Block's "guesses" badge goes.
   useEffect(() => markLayersSeen(layersKey(id, project.fileName)), [id, project.fileName])
   // A block the app made has no survey file: its own layers aren't the person's to sort out.

@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react'
 import { useCloud } from '../cloud/state'
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 import { newCount } from './model'
 import { commentActions, useComments } from './store'
 
@@ -48,7 +48,7 @@ const LOOK_AGAIN_MS = 60_000
 /** Keep the open project's comments read while signed in and it is in the cloud. */
 export function useOwnerComments() {
   const phase = useCloud(s => s.phase)
-  const projectId = useProjects().currentId
+  const projectId = useProjectsState(s => s.currentId)
   const inCloud = useCloud(s => !!projectId && s.inCloud.includes(projectId))
   const on = phase === 'signed-in' && !!projectId && inCloud
   useEffect(() => {

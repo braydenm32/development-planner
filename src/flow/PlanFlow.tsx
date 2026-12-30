@@ -22,7 +22,7 @@ import { useRouter } from '../nav/router'
 import { usePhone } from '../phone/device'
 import { LockedFor } from '../phone/lockedFor'
 import { forTouch } from '../phone/words'
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 import { QuestionTray } from './QuestionTray'
 import { SiteStreetPrompt } from '../start/StreetAsk'
 import { EarthSide, Tag } from './PlanMarks'
@@ -104,7 +104,7 @@ export function usePlanFlow(a: PlanFlowArgs) {
   const features = useSiteFeatures()
   const phone = usePhone()
   const visitor = !!useContext(LockedFor)
-  const sketch = !!useProjects().opened?.survey?.sketch
+  const sketch = useProjectsState(s => !!s.opened?.survey?.sketch)
   // The questions are about the house: they wait in Design, where it's drawn.
   const drawing = useRouter(s => s.route.kind === 'app' && s.route.area === 'design')
   // The street side is about the block: the Site area's plan asks it too, the first time it's opened.

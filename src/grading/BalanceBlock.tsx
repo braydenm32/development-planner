@@ -8,7 +8,7 @@ import type { Terrain } from '../lib/terrain'
 import type { Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 import { showToast } from '../safety/store'
 import { levelWords } from '../start/sketch'
 import { workAside } from '../plan/earthAway'
@@ -65,7 +65,7 @@ export function BalanceBlock({ plan, survey, terrain, earth }: Props) {
     wasOpen.current = open
   }, [open])
   const actions = useShowActions<HTMLDivElement>(open && preview !== null && preview !== 'working')
-  const sketch = !!useProjects().opened?.survey?.sketch
+  const sketch = useProjectsState(s => !!s.opened?.survey?.sketch)
   const apply = (p: BalancePreview) => {
     closeBalance()
     const st = usePlan.getState()
