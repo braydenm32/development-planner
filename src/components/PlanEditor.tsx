@@ -135,6 +135,7 @@ import { useQuestionContext } from '../flow/questions'
 import { PlanHints } from '../guide/PlanHints'
 import { EmptyPlanCard } from '../phone/EmptyPlanCard'
 import { fitName, PHONE_LABELS_K, useLabelDeclutter } from './declutter'
+import { placeStairLabels, type LabelBox } from './stairLabels'
 import { navigate, useRouter } from '../nav/router'
 import { readsTheHouse, tabRoute } from '../nav/route'
 import { chooseStreetEdge, edgeNear, hoverStreetEdge, useStreetAsk, useStreetAskOpen } from '../start/streetQuestion'
@@ -229,6 +230,9 @@ type Drag =
    * was ended, and the press point goes down on the next move; `placedFirst`: it went down.
    */
   | { type: 'draw'; sx: number; sy: number; world: Vec2; slop: number; started: boolean; pending: boolean; placedFirst: boolean }
+
+/** How far off the step you start on a stair's UP or DN sits (m). */
+const STAIR_MARK_OFF = 0.22
 
 /** How near a side of the boundary the moved house snaps onto it (px). */
 const MOVE_SNAP_PX = 8
@@ -563,6 +567,7 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   const guides = useSketchGuides(plan, sketchShown)
   // Its own roofs, and any over a level whose ceiling lines up with this one's (one roof over both).
   const roofs = useMemo(() => roofsOverLevel(plan, level), [plan, level])
+  const roofShapes = useMemo(() => roofs.map(roof => ({ roof, g: roofGeometry(roof) })), [roofs])
   const stairs = useMemo(() => plan.stairs.filter(s => s.level === level), [plan.stairs, level])
   // Stairs that come up through this floor are drawn as the hole they climb into, over the rooms;
   // the level below's other stairs show faintly under them, for lining up.
@@ -2918,10 +2923,26 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
   /** A length written along a line, on a halo so it reads over anything. */
   const liveDim = (a: Vec2, b: Vec2, offset: number, key: string) => dimLabel(a, b, offset, mm(Math.hypot(b[0] - a[0], b[1] - a[1])), key, 'live-dim', 26)
 
-  /** Side lengths of a closed outline, written just outside it. */
-  const outlineDims = (pts: Vec2[], key: string) => {
-    const out = (signedArea(pts) >= 0 ? -1 : 1) * (11 / k)
-    return pts.map((p, i) => liveDim(p, pts[(i + 1) % pts.length], out, `${key}-${i}`))
+  /**
+   * Side lengths of a closed outline, written just outside it; further out where one of `clear`
+   * (a selected roof's end markers, `r` px round) sits there, so the length is never under it (overlap-12).
+   */
+  const outlineDims = (pts: Vec2[], key: string, clear: { at: Vec2; r: number }[] = []) => {
+    const side = signedArea(pts) >= 0 ? -1 : 1
+    return pts.map((p, i) => {
+      const q = pts[(i + 1) % pts.length]
+      const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
+      const along: Vec2 = [(q[0] - p[0]) / len, (q[1] - p[1]) / len]
+      const outward: Vec2 = [-along[1] * side, along[0] * side]
+      let out = 11 / k
+      for (const c of clear) {
+        const d: Vec2 = [c.at[0] - (p[0] + q[0]) / 2, c.at[1] - (p[1] + q[1]) / 2]
+        const off = d[0] * outward[0] + d[1] * outward[1]
+        // The length is some 40 px long and 12 high: a marker within its reach sends it past the marker.
+        if (Math.abs(d[0] * along[0] + d[1] * along[1]) * k < c.r + 24 && Math.abs(off) * k < c.r + 26) out = Math.max(out, off + (c.r + 9) / k)
+      }
+      return liveDim(p, q, side * out, `${key}-${i}`)
+    })
   }
 
   /** A dark label beside the pointer, one line per entry. */
@@ -3191,31 +3212,50 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     const h = Math.min(0.3, st.width * 0.3)
     const a1: Vec2 = [end[0] - ux * h - uy * h * 0.6, end[1] - uy * h + ux * h * 0.6]
     const a2: Vec2 = [end[0] - ux * h + uy * h * 0.6, end[1] - uy * h - ux * h * 0.6]
-    // The label sits just off where you step on: the bottom step going up, the top going down.
+    // The stair being placed reads UP just off its bottom step; one on the plan has its words
+    // drawn over the walls (stairWords, below).
     const start = walk[0]
     const sx = walk[1][0] - start[0]
     const sy = walk[1][1] - start[1]
     const sl = Math.hypot(sx, sy) || 1
-    const [lx, ly] = S([start[0] - (sx / sl) * 0.22, start[1] - (sy / sl) * 0.22])
-    // UP or DN whenever the stair is wide enough on screen to read it, and with room, how many
-    // risers and the level it takes you to.
-    const labelled = !ghost && st.width * k > 14
-    const detailed = labelled && !isPreview && st.width * k > 34
-    const nowhere = !ghost && !arriving && !isPreview && stairMeetsNoFloor(plan, st)
-    const [fx, fy] = S(L.walk[L.walk.length - 1])
+    const [lx, ly] = S([start[0] - (sx / sl) * STAIR_MARK_OFF, start[1] - (sy / sl) * STAIR_MARK_OFF])
     return (
       <g key={`${st.id}${ghost ? '-ghost' : ''}${arriving ? '-arriving' : ''}`} className={cls}>
         <path className="stair-body" d={path(L.outline)} />
         {!ghost && <path className="stair-treads" d={L.treadLines.map(l => path(l, false)).join('')} />}
         {!ghost && <path className="stair-walk" d={path(walk, false) + path([a1, end, a2], false)} />}
-        {labelled && (
+        {isPreview && st.width * k > 14 && (
           <text className="stair-label" x={lx} y={ly} textAnchor="middle" dominantBaseline="middle">
+            UP
+          </text>
+        )}
+      </g>
+    )
+  }
+
+  /**
+   * A stair's words: UP or DN whenever the stair is wide enough on screen to read it and, with
+   * room, how many risers and the level it takes you to; and a flag on one that meets no floor.
+   * They are drawn over the walls, so no wall cuts through them, and sit clear of the walls where
+   * there is room (stairMarks, below; overlap-13).
+   */
+  const stairWords = (st: Stair, arriving = false) => {
+    const key = `${st.id}${arriving ? '-arriving' : ''}`
+    const m = stairMarks.get(key)
+    const nowhere = !arriving && stairMeetsNoFloor(plan, st)
+    if (!m && !nowhere) return null
+    const walk = stairLayout(st).walk
+    const [fx, fy] = S(walk[walk.length - 1])
+    return (
+      <g key={key} className="stair-words">
+        {m && (
+          <text className="stair-label" x={m.mark[0]} y={m.mark[1]} textAnchor="middle" dominantBaseline="middle">
             {arriving ? 'DN' : 'UP'}
           </text>
         )}
-        {detailed && (
-          <text className="stair-dest" x={lx} y={ly + 13} textAnchor="middle" dominantBaseline="middle">
-            {stairPlanTag(plan, st, arriving)}
+        {m?.note && (
+          <text className="stair-dest" x={m.note[0]} y={m.note[1]} textAnchor="middle" dominantBaseline="middle">
+            {m.tag}
           </text>
         )}
         {nowhere && (
@@ -3275,6 +3315,37 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [nearFade, viewSig],
   )
+
+  // Where each stair's UP or DN and its note sit: just off the step you start on, and clear of
+  // this level's walls where that would put them on one (src/components/stairLabels.ts). Worked
+  // out again only when the stairs, the walls or the view change, never as the pointer moves.
+  const stairMarks = useMemo(() => {
+    const out = new Map<string, { mark: Vec2; note: Vec2 | null; tag: string | null }>()
+    // A label lies on a wall when any point of it does (looked at every few pixels).
+    const blocked = (b: LabelBox) => {
+      const nx = Math.max(1, Math.ceil(b.w / 6))
+      for (let i = 0; i <= nx; i++)
+        for (let j = 0; j <= 2; j++) {
+          const p = W(b.x - b.w / 2 + (b.w * i) / nx, b.y - b.h / 2 + (b.h * j) / 2)
+          if (wallOutlines.some(poly => pointInPolygon(p[0], p[1], poly))) return true
+        }
+      return false
+    }
+    const place = (st: Stair, arriving: boolean) => {
+      if (st.width * k <= 14) return
+      const L = stairLayout(st)
+      const walk = arriving ? [...L.walk].reverse() : L.walk
+      const a = S(walk[0])
+      const b = S(walk[1])
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+      const tag = st.width * k > 34 ? stairPlanTag(plan, st, arriving) : null
+      out.set(`${st.id}${arriving ? '-arriving' : ''}`, { ...placeStairLabels(a, [(a[0] - b[0]) / l, (a[1] - b[1]) / l], STAIR_MARK_OFF * k, tag, blocked), tag })
+    }
+    for (const st of arrivingStairs) place(st, true)
+    for (const st of stairs) place(st, false)
+    return out
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stairs, arrivingStairs, wallOutlines, plan, viewSig])
 
   // How far the floor is above the ground at the corners being drawn or dragged: walls, and slabs and
   // decks being reshaped, from their own top. A new area's top comes from the ground once it's closed.
@@ -3518,6 +3589,18 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             return w ? <g key={`gaps-${o.id}`}>{openingGapDims(walls, w, o, liveDim, 'sel')}</g> : null
           })}
 
+        {/* Roofs: under the plan's words, so a room's name or a wall's length breaks a roof line instead of being struck through by it (draw-06) */}
+        {roofShapes.map(({ roof: r, g }) => (
+          <g key={r.id} className={`roof${isSel('roof', r.id) ? ' selected' : ''}${g.error ? ' broken' : ''}`}>
+            <path className="roof-outline" d={path(g.outline)} />
+            <path className="roof-lines" d={g.lines.map(l => path(l, false)).join('')} />
+          </g>
+        ))}
+
+        {/* Stairs' UP and DN, their notes and flags: over the walls, so no wall cuts through them */}
+        {arrivingStairs.map(st => stairWords(st, true))}
+        {stairs.map(st => stairWords(st))}
+
         {/* Wall lengths */}
         {walls.map(w => {
           // External wall lengths go on the outside of the building, internal ones on their left.
@@ -3563,17 +3646,12 @@ export function PlanEditor({ survey, terrain, up, onUpChange, showGround, onShow
             <g key={`${a.id}-dims`}>{outlineDims(a.pts, `${a.id}-dim`)}</g>
           ))}
 
-        {/* Roofs */}
-        {roofs.map(r => {
-          const g = roofGeometry(r)
-          const sel = isSel('roof', r.id)
-          return (
-            <g key={r.id} className={`roof${sel ? ' selected' : ''}${g.error ? ' broken' : ''}`}>
-              <path className="roof-outline" d={path(g.outline)} />
-              <path className="roof-lines" d={g.lines.map(l => path(l, false)).join('')} />
-              {sel && g.outline.length > 2 && outlineDims(g.outline, `${r.id}-dim`)}
-            </g>
-          )
+        {/* The selected roof's side lengths, past its end markers where those show (below) */}
+        {roofShapes.map(({ roof: r, g }) => {
+          if (!isSel('roof', r.id) || g.outline.length <= 2) return null
+          const marked = !viewOnly && tool === 'select' && !group && hasRoofMarkers(r)
+          const markers = marked ? roofMarkers(r).flatMap((at, i) => (roofSide(r, i) === 'eaves' ? [{ at, r: hasLowSide(r) && r.lowEdge === i ? 13 : 9 }] : [])) : []
+          return <g key={`${r.id}-dims`}>{outlineDims(g.outline, `${r.id}-dim`, markers)}</g>
         })}
         {roofs
           .filter(r => !viewOnly && tool === 'select' && !group && selection?.type === 'roof' && selection.id === r.id)

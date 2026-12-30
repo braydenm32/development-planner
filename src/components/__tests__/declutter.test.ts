@@ -2,7 +2,7 @@
 // room > area > dimension > warning > contour number, whatever order they were drawn in.
 
 import { describe, expect, it } from 'vitest'
-import { crowded, fitName, LABEL_PRIORITY } from '../declutter'
+import { crowded, fitName, LABEL_PRIORITY, LABELS_OVER, OVER } from '../declutter'
 
 const box = (x: number, y: number, w = 40, h = 14) => ({ x, y, w, h })
 
@@ -57,6 +57,31 @@ describe('crowded plan labels', () => {
     const ground = LABEL_PRIORITY.indexOf('text.ground-meets-label')
     expect(ground).toBeGreaterThan(LABEL_PRIORITY.indexOf('text.dim'))
     expect([...crowded([{ priority: ground, box: box(90, 90, 150, 30) }, { priority: 0, box: box(100, 100) }])]).toEqual([0])
+  })
+
+  it('keeps the sizes and markers of what is selected, and hides a wall’s length under one (overlap-12)', () => {
+    expect(LABELS_OVER).toContain('text.live-dim')
+    expect(LABELS_OVER).toContain('g.roof-marker')
+    const dim = LABEL_PRIORITY.indexOf('text.dim')
+    // A selected roof's H marker and its side's length, drawn after the wall's length they sit on.
+    const labels = [
+      { priority: dim, box: box(100, 100) },
+      { priority: OVER, box: box(110, 96, 18, 18) },
+      { priority: OVER, box: box(104, 112) },
+    ]
+    expect([...crowded(labels)]).toEqual([0])
+    // They never hide one another, and a room's name under one still stays.
+    expect(crowded([{ priority: OVER, box: box(0, 0) }, { priority: OVER, box: box(4, 2) }, { priority: 0, box: box(2, 2) }]).size).toBe(0)
+  })
+
+  it('lets a wall’s length win over a stair’s note, and never hides the note for its own UP (overlap-13)', () => {
+    const note = LABEL_PRIORITY.indexOf('text.stair-dest')
+    const dim = LABEL_PRIORITY.indexOf('text.dim')
+    const up = LABEL_PRIORITY.indexOf('text.stair-label')
+    expect(note).toBeGreaterThan(dim)
+    expect([...crowded([{ priority: note, box: box(100, 100, 90, 12) }, { priority: dim, box: box(150, 96, 12, 40) }])]).toEqual([0])
+    const stair = {}
+    expect(crowded([{ priority: up, box: box(100, 100, 18, 12), own: stair }, { priority: note, box: box(70, 112, 90, 12), own: stair }]).size).toBe(0)
   })
 
   it('leaves labels apart alone, and ignores ones with nothing drawn', () => {
