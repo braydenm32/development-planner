@@ -7,7 +7,8 @@ import { toastSpot } from './store'
 
 /**
  * Where a message goes on a computer's layout, as its style: over the plan beside the open panel
- * (./store.ts toastSpot), and above the hint at its foot (--toast-foot, read by safety.css and shell.css).
+ * (./store.ts toastSpot), and above the hint at its foot, or the sun study's card where that is open
+ * (--toast-foot, read by safety.css and shell.css).
  */
 export function useToastSpot(): CSSProperties | undefined {
   const [spot, setSpot] = useState<{ left: number; maxWidth: number; foot: number } | null>(null)
@@ -20,7 +21,7 @@ export function useToastSpot(): CSSProperties | undefined {
       const css = getComputedStyle(main)
       const px = (name: string) => parseFloat(css.getPropertyValue(name)) || 0
       const at = toastSpot(main.getBoundingClientRect(), px('--free-left'), px('--free-right'))
-      const hint = main.querySelector('.readout')?.getBoundingClientRect()
+      const hint = (main.querySelector('.sun-card') ?? main.querySelector('.readout'))?.getBoundingClientRect()
       setSpot(at && { ...at, foot: hint?.height ? Math.round(window.innerHeight - hint.top) + 8 : 0 })
     }
     place()
@@ -28,7 +29,12 @@ export function useToastSpot(): CSSProperties | undefined {
     const frame = requestAnimationFrame(place)
     const later = setTimeout(place, 600)
     window.addEventListener('resize', place)
+    // The sun study's card opening or closing under it.
+    const main = document.querySelector('.app-shell:not(.phone) .shell-main')
+    const watch = main && typeof MutationObserver !== 'undefined' ? new MutationObserver(place) : null
+    if (main) watch?.observe(main, { childList: true })
     return () => {
+      watch?.disconnect()
       cancelAnimationFrame(frame)
       clearTimeout(later)
       window.removeEventListener('resize', place)
