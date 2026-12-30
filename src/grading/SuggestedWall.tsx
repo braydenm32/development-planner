@@ -14,7 +14,7 @@ export function Suggested({ n, s, at, readOnly, onAdd, onDismiss, onSlope }: { n
   const open = s.edge === 'open' && !!onSlope
   const { label, w } = tagSize(s.height, !readOnly, implied, open)
   // What Add makes, said before it's pressed (TI-16): its length, turning corners as it does, and the height it'll hold back.
-  const makes = `${pathLength(s.path).toFixed(1)} m${s.path.length > 2 ? ' round the corner' : ''}, holding back ${s.height.toFixed(2)} m`
+  const makes = `${pathLength(s.path).toFixed(1)} m${s.path.length > 2 ? ' round the corner' : ''}, holding back ${(s.adds ?? s.height).toFixed(2)} m`
   return (
     <g className={`grade-suggest ${s.kind}${implied ? ' implied' : ''}${open ? ' open' : ''}`} aria-label={`${open ? 'Open edge' : implied ? 'Implied retaining wall' : 'Suggested retaining wall'} ${n}: ${s.why}`}>
       <title>{`${s.why}. Add makes a wall ${makes}.${open ? ' Slope batters it back to the natural ground instead.' : ''}`}</title>

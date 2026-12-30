@@ -51,7 +51,8 @@ export interface ChangeFacts {
 export function changeFacts(plan: Plan, survey: Survey, earth: Earth, costs: CostsData, fails?: CountFails): ChangeFacts {
   const r = earth.result
   const drawn = retainingProfiles(plan, survey.origin, r.grid)
-  const implied = impliedWalls(survey, earth)
+  // An open edge is flagged, not built: it isn't one of the walls, here or in Costs and the strip.
+  const implied = impliedWalls(survey, earth).filter(w => w.edge !== 'open')
   // Paths, steps, beds and fences too: the estimate counts their earth with the house's.
   const land = plan.landscape?.length ? landFactsOf({ landscape: plan.landscape }, survey, r.grid) : []
   const est = estimate({ ...designQuantities(plan, r, drawn, impliedTotals(implied)), landscape: landQuantities(land) }, costs, feeContextOf(plan))

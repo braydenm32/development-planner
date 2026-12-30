@@ -9,7 +9,10 @@ import { earthFrom, earthInputs } from '../../plan/useEarthworks'
 import { readSite } from '../../safety/files'
 import { parseProjectFile } from '../../share/project'
 import { openEdgeWall, withWallSlopes } from '../actions'
+import { emptyCosts } from '../../costs/model'
+import { retainingProfiles } from '../../plan/retaining'
 import { impliedTotals, impliedWalls } from '../implied'
+import { changeFacts } from '../previewFigures'
 
 const opened = parseProjectFile(exampleProjectText())
 const { survey, terrain } = readSite(opened.survey)
@@ -54,6 +57,18 @@ describe('open edges of the level ground beside a retaining wall', () => {
     expect(impliedTotals(impliedWalls(survey, flat))?.count ?? 0).toBe(before?.count ?? 0)
     // Sloped, they're gone.
     expect(impliedWalls(survey, sloped).filter(w => w.edge === 'open')).toHaveLength(0)
+  })
+
+  it('aren’t walls in the before and after table either: it counts what the strip and Costs count', () => {
+    const plan = withWall(false)
+    const flat = earthFrom(terrain.grid, survey.boundary, earthInputs(plan, survey))
+    expect(impliedWalls(survey, flat).some(w => w.edge === 'open')).toBe(true)
+    const drawn = retainingProfiles(plan, survey.origin, flat.result.grid)
+    const totals = impliedTotals(impliedWalls(survey, flat))
+    const f = changeFacts(plan, survey, flat, emptyCosts())
+    expect(f.walls).toBe(drawn.length + (totals?.count ?? 0))
+    expect(f.wallLength).toBeCloseTo(drawn.reduce((t, w) => t + w.length, 0) + (totals?.length ?? 0), 6)
+    expect(f.tallestWall).toBeCloseTo(Math.max(...drawn.map(w => w.maxHeight), totals?.maxHeight ?? 0), 6)
   })
 
   it('Slope it sets the wall’s slopes, and the default drops the field', () => {

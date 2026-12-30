@@ -9,6 +9,7 @@ import { readSite } from '../../safety/files'
 import { parseProjectFile } from '../../share/project'
 import { addedText } from '../actions'
 import { measureAdd, measureAll, withAddHeights } from '../addHeights'
+import { impliedWalls } from '../implied'
 import { levelledThings } from '../things'
 import { addSuggestedWall, planWallSuggestions } from '../walls'
 
@@ -31,10 +32,30 @@ describe('the height Add gives a suggested wall', () => {
     expect(addedText(next, walls, survey, terrain.grid)).toContain(`holding back up to ${m.height.toFixed(2)} m`)
   })
 
-  it('replaces the estimate once measured', () => {
+  it('goes with a wall the design already has, which keeps the height the list, the strip and Costs count', () => {
     expect(withAddHeights(list, earth)).toBe(list)
+    const implied = list.filter(s => s.rule === 'implied')
+    expect(implied.length).toBeGreaterThan(0)
     measureAll(plan, list, survey, earth)
-    const after = withAddHeights(list, earth)
-    after.forEach((s, i) => expect(s.height).toBeCloseTo(measureAdd(plan, list[i], survey, earth)!.height, 9))
+    withAddHeights(list, earth).forEach((s, i) => {
+      const m = measureAdd(plan, list[i], survey, earth)!.height
+      expect(s.adds).toBeCloseTo(m, 9)
+      expect(s.height).toBeCloseTo(s.rule === 'implied' ? list[i].height : m, 9)
+    })
+    const top = Math.max(...impliedWalls(survey, earth).filter(s => !s.step).map(s => s.height))
+    expect(Math.max(...withAddHeights(list, earth).filter(s => s.rule === 'implied').map(s => s.height))).toBeCloseTo(top, 9)
+  })
+
+  it('replaces a suggestion’s estimate once measured, in its line too', () => {
+    const found = planWallSuggestions(opened.plan, survey, e0).filter(s => s.rule !== 'implied')
+    expect(found.length).toBeGreaterThan(0)
+    measureAll(opened.plan, found, survey, e0)
+    const after = withAddHeights(found, e0)
+    // The example's suggestions do settle to another height once added, so the line had two.
+    expect(after.some((s, i) => s.height.toFixed(2) !== found[i].height.toFixed(2))).toBe(true)
+    after.forEach((s, i) => {
+      expect(s.height).toBeCloseTo(measureAdd(opened.plan, found[i], survey, e0)!.height, 9)
+      expect(s.why).toContain(`a ${s.height.toFixed(2)} m wall`)
+    })
   })
 })

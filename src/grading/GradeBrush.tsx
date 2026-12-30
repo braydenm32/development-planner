@@ -223,7 +223,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
   const g = plan.grading
   const path = (pts: Vec2[], close = true) => (pts.length ? `M${pts.map(p => SA(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
   const found = isGroundTab(tab ?? undefined) || isWallsTab(tab ?? undefined) ? planWallSuggestions(plan, survey, earth ?? null, trees, suggester) : []
-  // Each tag says the height Add will give its wall, once measured (TI-16).
+  // Each suggestion's tag says the height Add will give its wall, once measured (TI-16); a wall the design already has says the one the list and the strip count.
   if (found.length) scheduleAddHeights(plan, found, survey, earth ?? null)
   const suggestions = withAddHeights(found, earth ?? null)
   let under: ReactNode = null

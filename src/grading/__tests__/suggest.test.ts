@@ -165,7 +165,7 @@ describe('implied retaining walls', () => {
     expect(s.length).toBeGreaterThan(0)
     expect(s.every(x => x.rule === 'implied' && x.kind === 'cut')).toBe(true)
     expect(Math.max(...s.map(x => x.height))).toBeCloseTo(1, 1)
-    expect(s[0].why).toMatch(/^Cut slopes are set to Retaining wall, so this cut edge is a (0\.9[5-9]|1\.0[0-5]) m wall someone has to build$/)
+    expect(s[0].why).toMatch(/^The edges here are set to Walls, so this cut edge is a (0\.9[5-9]|1\.0[0-5]) m wall someone has to build$/)
     // Its face, ground to ground: about its length times the metre it holds.
     const len = s.reduce((t, x) => t + x.path.slice(1).reduce((u, p, i) => u + Math.hypot(p[0] - x.path[i][0], p[1] - x.path[i][1]), 0), 0)
     expect(s.reduce((t, x) => t + x.face, 0)).toBeCloseTo(len, -1)

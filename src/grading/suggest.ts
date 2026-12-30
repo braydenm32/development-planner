@@ -72,6 +72,9 @@ const Kind = (k: 'cut' | 'fill') => (k === 'cut' ? 'Cut' : 'Fill')
 export const wallText = (h: number) => `${h.toFixed(2)} m`
 const mText = (v: number) => `${v.toFixed(1)} m`
 
+/** A suggestion's one line with its wall's height given as `height` in place of the one it was found with. */
+export const whyAtHeight = (s: Pick<WallSuggestion, 'why' | 'height'>, height: number) => s.why.replace(`a ${wallText(s.height)} wall`, `a ${wallText(height)} wall`)
+
 /** The rules, most pressing first: a suggestion gives the first one that holds anywhere along it. */
 export const SUGGEST_RULES: SuggestRule[] = [
   {
@@ -107,16 +110,16 @@ export const SUGGEST_RULES: SuggestRule[] = [
 ]
 
 /**
- * Not a suggestion but a wall the design already has: with the cut (or fill) slopes set to
- * Retaining wall the ground stops in a vertical face, and someone has to build the wall that holds
+ * Not a suggestion but a wall the design already has: with a levelled thing's edges set to
+ * Walls the ground stops in a vertical face, and someone has to build the wall that holds
  * it. Traced like the suggestions, it shows dashed with its height, and counts as an implied wall
  * (./implied.ts).
  */
 const IMPLIED_RULE: SuggestRule = {
   id: 'implied',
   title: 'Vertical edge',
-  rule: 'The slopes are set to Retaining wall, so the ground stops in a vertical face here: a wall someone has to build.',
-  why: f => `${Kind(f.kind)} slopes are set to Retaining wall, so this ${f.kind} edge is a ${wallText(f.wall)} wall someone has to build`,
+  rule: 'The edges are set to Walls, so the ground stops in a vertical face here: a wall someone has to build.',
+  why: f => `The edges here are set to Walls, so this ${f.kind} edge is a ${wallText(f.wall)} wall someone has to build`,
 }
 
 /** The step between two of the house's pads, as an implied wall's one line. */
@@ -145,6 +148,8 @@ export interface WallSuggestion {
   level: number
   /** Ground it holds back, at most (m). */
   height: number
+  /** What it'll hold back once Add has drawn it, measured in a trial (./addHeights.ts); missing until then (m). */
+  adds?: number
   /** Its face, ground to ground: each straight run's length times the ground it holds there on average (m²). */
   face: number
   why: string
