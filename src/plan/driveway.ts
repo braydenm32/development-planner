@@ -92,6 +92,42 @@ function garageDoors(plan: Plan, origin: Vec2): { at: Vec2; dir: Vec2 }[] {
   return out
 }
 
+/** How far out from a garage door is kept clear for a car before a driveway is drawn (m): a B85 car's length and a little. */
+const FRONT_DEPTH = 5.5
+
+/**
+ * The ground a car needs in front of each garage door that has no driveway yet, the door's width
+ * and FRONT_DEPTH out (survey frame): where a retaining wall would shut the garage in, so none is
+ * suggested there (src/grading/walls.ts keepOutOf). A door a driveway already runs up to has that
+ * driveway to say it.
+ */
+export function doorFronts(plan: Plan, origin: Vec2): Vec2[][] {
+  const doors = plan.openings.filter(o => o.kind === 'garage')
+  if (!doors.length) return []
+  const drives = plan.areas.filter(a => areaKind(a) === 'driveway' && a.pts.length >= 3).map(a => a.pts.map(p => toSite(p, plan.placement, origin)))
+  let house: Vec2[][] | null = null
+  const out: Vec2[][] = []
+  for (const o of doors) {
+    const w = plan.walls.find(x => x.id === o.wall)
+    if (!w) continue
+    const a = toSite(w.a, plan.placement, origin)
+    const b = toSite(w.b, plan.placement, origin)
+    const l = dist(a, b)
+    if (l < 1e-9) continue
+    const at = toSite(pointOnWall(w, o.offset), plan.placement, origin)
+    if (distToRings(at, drives) <= DOOR_NEAR) continue
+    house ??= houseRings(plan, origin)
+    const u: Vec2 = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
+    // Out of the house: the side of the wall that isn't in it. A door between two rooms has none.
+    const n = [[u[1], -u[0]], [-u[1], u[0]]].find(([x, y]) => distToRings([at[0] + x * 0.4, at[1] + y * 0.4], house!) > 0)
+    if (!n) continue
+    const h = o.width / 2
+    const p = (s: number, d: number): Vec2 => [at[0] + u[0] * s + n[0] * d, at[1] + u[1] * s + n[1] * d]
+    out.push([p(-h, 0), p(h, 0), p(h, FRONT_DEPTH), p(-h, FRONT_DEPTH)])
+  }
+  return out
+}
+
 /**
  * The drive's two ends and the one direction everything about it runs along: from the garage end
  * out to the street end. A drive runs along its outline's long side unless its ends say it runs

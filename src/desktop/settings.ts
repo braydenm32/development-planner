@@ -63,6 +63,11 @@ export function keptName(id: string): string | undefined {
   return typeof name === 'string' && name ? name : undefined
 }
 
+/** The files the app itself keeps in the projects folder for these projects, by name in lower case (some computers ignore case). */
+export function keptFor(keptFiles: Record<string, string>, ids: string[]): Set<string> {
+  return new Set(ids.map(id => keptFiles[id]).filter((n): n is string => typeof n === 'string' && !!n).map(n => n.toLowerCase()))
+}
+
 export const setKeptName = (id: string, name: string) => setDesktop({ keptFiles: { ...useDesktop.getState().keptFiles, [id]: name } })
 
 export const projectsDir = () => useDesktop.getState().projectsDir ?? useDesktop.getState().info?.projectsDir ?? ''

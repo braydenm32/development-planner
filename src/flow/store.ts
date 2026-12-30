@@ -16,6 +16,7 @@ import { levelFloorAnswer, levelOnPad, onGroundLevels, onPad, setLevelFloorType,
 import { groundAtPlan } from '../plan/groundOverlay'
 import { faceAround, planarFaces, type Face } from '../plan/geometry'
 import { earthworksOf, levelById, wallLength, type EdgeChoice, type Plan } from '../plan/model'
+import { sidesAgain } from '../plan/earthSide'
 import { withEdge } from '../plan/edges'
 import { padId } from '../plan/platforms'
 import { seatedShare } from '../plan/wallOnRetaining'
@@ -257,7 +258,8 @@ export function answerFloorType(type: LevelFloor, level = get().ask?.space.level
     return
   }
   set({ ask: null })
-  usePlan.getState().commit(p => setLevelFloorType(p, a.space.level, type))
+  // The retaining walls under the walls just placed go by the floor now it's known (piers leave the ground as it is).
+  usePlan.getState().commit(p => sidesAgain(setLevelFloorType(p, a.space.level, type), a.space.level))
   if (type !== 'framed' && floorTypeInfo(type).ground === 'pad') afterFloor(a.space)
 }
 

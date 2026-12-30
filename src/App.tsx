@@ -1,6 +1,6 @@
 import { useDugInNote } from './grading/dugIn'
 import { ProjectCopyKeeper } from './desktop/DesktopPanel'
-import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useCheckTrees } from './checks/siteTrees'
 import { planWallSuggestions } from './grading/walls'
 import { FoldingContext } from './components/folding'
@@ -34,6 +34,7 @@ import { usePrintModel } from './print/usePrintModel'
 import { ensureProjects, projectActions, projectsNow, useProjectsState, useProjectSite } from './projects'
 import { printFor, viewFor, viewToSave } from './projects/prefs'
 import { AppShell } from './shell/AppShell'
+import type { ShellData } from './shell/context'
 import { connectHost, openFile, setOpenSite } from './safety/flows'
 import { ColumnsSheet } from './formats/ColumnsSheet'
 import { SafetyLayer } from './safety/SafetyLayer'
@@ -77,6 +78,17 @@ const building3d = (
 
 /** The finished ground's solid for each earthworks result, on the site it was made for (dropped with the result). */
 const earthSolids = new WeakMap<object, { site: object; solid: SiteSolid }>()
+
+/**
+ * Open a file from Share › Send and comments: one Open, so a project file opens as a new project after a
+ * light review, and a survey or plan goes the way Open takes it.
+ */
+const openAnyFile = (file: File) => {
+  openFile(file).catch(sayFileError)
+}
+
+/** Replace survey: choose the new DXF; a review shows how the block and house will line up before anything changes. */
+const replaceSurvey = () => pickFile('survey')
 
 export default function App() {
   // Everything below works on the current project, read through the project store: only the parts
@@ -240,19 +252,20 @@ export default function App() {
   if (keptWalls.from !== suggestedNow) keepWalls({ from: suggestedNow, walls: JSON.stringify(keptWalls.walls) === JSON.stringify(suggestedNow) ? keptWalls.walls : suggestedNow })
   const suggested = keptWalls.from === suggestedNow ? keptWalls.walls : suggestedNow
 
-  // The print parts, made only while Share › 3D print or Share's More (with its STL download) is open.
+  // The print parts, made only while Share › 3D print is open.
   const allSiteFeatures = useSiteFeatures()
   const siteFeatures = printPrefs.settings.siteFeatures ? allSiteFeatures : undefined
   const printInput = useMemo<PrintInput | null>(
     () => (plan && site?.survey && site.terrain ? { plan, survey: site.survey, ground: earth?.result.grid ?? site.terrain.grid, features: siteFeatures } : null),
     [plan, site, earth, siteFeatures],
   )
-  const sharingMore = route.kind === 'app' && route.area === 'share' && route.tab === 'more'
-  const print = usePrintModel(printInput, printPrefs.settings, mode === 'print' || sharingMore)
+  const printNow = usePrintModel(printInput, printPrefs.settings, mode === 'print')
+  // One value while the model, its error and whether it's being made stay the same (lag-03).
+  const print = useMemo(() => ({ model: printNow.model, error: printNow.error, busy: printNow.busy }), [printNow.model, printNow.error, printNow.busy])
   const changePrintPrefs = (patch: Partial<PrintPrefs>) => {
     const next = { ...printPrefs, ...patch }
     setPrintPrefs(next)
-    savePrintPrefs(next)
+    savePrintPrefs(next, next.settings.line !== printPrefs.settings.line)
     void projectActions.savePrefs({ print: next })
   }
   // Assembled or Apart in the print preview, remembered with the other print settings.
@@ -286,35 +299,70 @@ export default function App() {
   const builtSite = useMemo(() => (site?.survey && site.terrain ? { survey: site.survey, terrain: site.terrain } : null), [site])
   useEffect(() => setOpenSite(builtSite), [builtSite])
 
-  /**
-   * Open a file from Share › Send and comments: one Open, so a project file opens as a new project after a
-   * light review, and a survey or plan goes the way Open takes it.
-   */
-  const openAnyFile = (file: File) => {
-    openFile(file).catch(sayFileError)
-  }
+  const changeRole = useCallback(
+    (layer: string, role: LayerRole) => {
+      if (!project) return
+      void projectActions.saveSurvey({ ...project, roles: { ...project.roles, [layer]: role } })
+    },
+    [project],
+  )
 
-  /** Replace survey: choose the new DXF; a review shows how the block and house will line up before anything changes. */
-  const replaceSurvey = () => pickFile('survey')
-
-  const changeRole = (layer: string, role: LayerRole) => {
-    if (!project) return
-    void projectActions.saveSurvey({ ...project, roles: { ...project.roles, [layer]: role } })
-  }
-
-  const changeView = (v: ViewSettings) => {
+  const changeView = useCallback((v: ViewSettings) => {
     setView(v)
     saveView(v)
     void projectActions.savePrefs({ view: viewToSave(v) })
-  }
+  }, [])
 
-  const folding = {
-    collapsed: view.collapsed,
-    toggle: (id: string) =>
-      changeView({ ...view, collapsed: view.collapsed.includes(id) ? view.collapsed.filter(x => x !== id) : [...view.collapsed, id] }),
-  }
+  const toggleFold = (id: string) =>
+    changeView({ ...view, collapsed: view.collapsed.includes(id) ? view.collapsed.filter(x => x !== id) : [...view.collapsed, id] })
   // The 3D view turns its camera to a new Top of view itself (src/components/SiteView.tsx).
-  const changeUp = (up: 'house' | number) => changeView({ ...view, up })
+  const changeUp = useCallback((up: 'house' | number) => changeView({ ...view, up }), [view, changeView])
+
+  // What the frame and the folds are handed stays one value while what it holds stays the same:
+  // everything that reads it, and the kept 3D view's canvas, would otherwise be drawn again on
+  // every step of a drag (lag-03). So each thing they can do is one function for the life of the
+  // app, which does the latest of its kind.
+  const doing = { changeRole, changeView, changeUp, changePrintPrefs, openAnyFile, replaceSurvey, toggleFold }
+  const latest = useRef(doing)
+  useLayoutEffect(() => {
+    latest.current = doing
+  })
+  const [does] = useState(() => ({
+    onRoleChange: (layer: string, role: LayerRole) => latest.current.changeRole(layer, role),
+    changeView: (v: ViewSettings) => latest.current.changeView(v),
+    changeUp: (up: 'house' | number) => latest.current.changeUp(up),
+    resetCamera: () => setCameraKey(k => k + 1),
+    changePrintPrefs: (patch: Partial<PrintPrefs>) => latest.current.changePrintPrefs(patch),
+    openProject: (file: File) => latest.current.openAnyFile(file),
+    replaceSurvey: () => latest.current.replaceSurvey(),
+    toggle: (id: string) => latest.current.toggleFold(id),
+  }))
+  const folding = useMemo(() => ({ collapsed: view.collapsed, toggle: does.toggle }), [view.collapsed, does])
+  const shellSurvey = site?.survey ?? null
+  const shellTerrain = site?.terrain ?? null
+  const siteError = site?.error ?? null
+  const shellData = useMemo<ShellData | null>(
+    () =>
+      project && {
+        project,
+        layers,
+        onRoleChange: does.onRoleChange,
+        survey: shellSurvey,
+        terrain: shellTerrain,
+        siteError,
+        earth,
+        view,
+        changeView: does.changeView,
+        changeUp: does.changeUp,
+        resetCamera: does.resetCamera,
+        printPrefs,
+        changePrintPrefs: does.changePrintPrefs,
+        print,
+        openProject: does.openProject,
+        replaceSurvey: does.replaceSurvey,
+      },
+    [project, layers, shellSurvey, shellTerrain, siteError, earth, view, printPrefs, print, does],
+  )
 
   /** Check the layers, after an import: Site › More › Survey layers (going to it there unfolds it). */
   const toLayers = () => navigate(tabRoute(useRouter.getState().route, 'site', MORE), { focus: 'survey-layers' })
@@ -358,7 +406,7 @@ export default function App() {
   // change its layout; it has a way back to the project open now.
   if (page === 'projects') return alone(home())
   // A project with no site yet (never a project with one): its start screen, with the way out.
-  if (!project) return alone(<StartScreen into="current" onCancel={() => toProjects()} cancelLabel="All projects" />)
+  if (!project || !shellData) return alone(<StartScreen into="current" onCancel={() => toProjects()} cancelLabel="All projects" />)
 
   // The plan, the 3D site or the print preview, in the middle of the frame.
   const canvas = (
@@ -389,6 +437,7 @@ export default function App() {
               showSetbacks={placing || (view.planSetbacks && !inEarthworks)}
               setbacksSwitch={placing || inEarthworks ? undefined : { on: view.planSetbacks, onChange: planSetbacks => changeView({ ...view, planSetbacks }) }}
               earthworks={inEarthworks}
+              surveyed={!isSketch(project) && !project.dem}
             />
           </ErrorBoundary>
         ) : null
@@ -507,7 +556,7 @@ export default function App() {
               {view.showContours && (
                 <li>
                   {/* A file of spot levels only: the contours are the app's, drawn from them (src/lib/madeContours.ts). */}
-                  <i className="line" /> {site.survey.madeContours ? 'Contour, drawn from the spot levels' : 'Contour'}
+                  <i className="line" /> {site.survey.madeContours ? 'Contour, worked out from the spot levels, not surveyed' : 'Contour'}
                 </li>
               )}
               {view.showLevels && (
@@ -540,27 +589,7 @@ export default function App() {
       <SafetyLayer />
       <ColumnsSheet />
       <ProjectCopyKeeper projectId={openedId} />
-      <AppShell
-        canvas={canvas}
-        data={{
-          project,
-          layers,
-          onRoleChange: changeRole,
-          survey: site?.survey ?? null,
-          terrain: site?.terrain ?? null,
-          siteError: site?.error ?? null,
-          earth,
-          view,
-          changeView,
-          changeUp,
-          resetCamera: () => setCameraKey(k => k + 1),
-          printPrefs,
-          changePrintPrefs,
-          print,
-          openProject: openAnyFile,
-          replaceSurvey,
-        }}
-      />
+      <AppShell canvas={canvas} data={shellData} />
     </FoldingContext.Provider>
   )
 }

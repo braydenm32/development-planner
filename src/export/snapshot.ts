@@ -27,7 +27,27 @@ const STYLE_PROPS = [
   'dominant-baseline',
   'paint-order',
   'letter-spacing',
+  'vector-effect',
 ] as const
+
+/** The plan's picture is drawn this many times as sharp as the screen. */
+const SHARP = 2
+
+/** Every length in a style value made `by` times as long: "3px, 2px" by 2 is "6px, 4px". */
+const longer = (value: string, by: number) => value.replace(/[\d.]+/g, n => String(Number(n) * by))
+
+/**
+ * What an element's style sheets give it, as the picture needs it. A line that keeps its width
+ * whatever the zoom (vector-effect: non-scaling-stroke) keeps it in the picture's own pixels too,
+ * of which there are `sharp` to one of the screen's, so its width and dashes grow by that much.
+ */
+export function pictureStyles(get: (prop: string) => string, sharp = SHARP): [string, string][] {
+  const keepsWidth = get('vector-effect') === 'non-scaling-stroke'
+  return STYLE_PROPS.map(p => {
+    const v = get(p)
+    return [p, keepsWidth && (p === 'stroke-width' || p === 'stroke-dasharray') ? longer(v, sharp) : v]
+  })
+}
 
 /** Copy what the page's style sheets do to each element into the element itself, in a copy of the SVG. */
 function inlineStyles(svg: SVGSVGElement): SVGSVGElement {
@@ -41,7 +61,7 @@ function inlineStyles(svg: SVGSVGElement): SVGSVGElement {
       target.remove()
       return
     }
-    for (const p of STYLE_PROPS) target.style.setProperty(p, cs.getPropertyValue(p))
+    for (const [p, v] of pictureStyles(p => cs.getPropertyValue(p))) target.style.setProperty(p, v)
     // Hover and focus rings, handles and the like belong to the screen, not the picture.
     if (el.getAttribute('pointer-events') === 'none' && !el.textContent) target.remove()
   })
@@ -99,7 +119,7 @@ async function withCaveat(source: CanvasImageSource, w: number, h: number, backg
   return new Uint8Array(await blob.arrayBuffer())
 }
 
-/** The plan as it looks now, as a PNG. Drawn twice as sharp as the screen, within MAX_SIDE. */
+/** The plan as it looks now, as a PNG. Drawn SHARP times as sharp as the screen, within MAX_SIDE. */
 export async function planPicture(svg: SVGSVGElement): Promise<Uint8Array> {
   // The canvas's size, not the drawing's: at rest the drawing is a margin bigger (src/plan/glide.ts).
   const box = canvasOf(svg)
@@ -108,14 +128,14 @@ export async function planPicture(svg: SVGSVGElement): Promise<Uint8Array> {
   const copy = inlineStyles(svg)
   for (const k of ['position', 'left', 'top', 'width', 'height', 'transform'] as const) copy.style[k] = ''
   copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
-  copy.setAttribute('width', String(w * 2))
-  copy.setAttribute('height', String(h * 2))
+  copy.setAttribute('width', String(w * SHARP))
+  copy.setAttribute('height', String(h * SHARP))
   copy.setAttribute('viewBox', `0 0 ${w} ${h}`)
   const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml;charset=utf-8' }))
   try {
     const img = await loadImage(url)
     // The plan's own paper colour (App.css .plan-svg), which the copy doesn't carry.
-    return await withCaveat(img, w * 2, h * 2, getComputedStyle(svg).backgroundColor || '#ffffff')
+    return await withCaveat(img, w * SHARP, h * SHARP, getComputedStyle(svg).backgroundColor || '#ffffff')
   } finally {
     URL.revokeObjectURL(url)
   }

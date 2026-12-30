@@ -4,6 +4,7 @@ import { useInCloud } from '../cloud/state'
 import { openExample } from '../example/open'
 import { saveFile } from '../lib/download'
 import { LegalFooter } from '../legal/LegalFooter'
+import { arrowStep } from '../nav/arrowKeys'
 import { focusSoon, useModal } from '../nav/useModal'
 import type { SavedProject } from '../lib/storage'
 import type { Plan } from '../plan/model'
@@ -25,6 +26,7 @@ import { isDesktop } from '../desktop/bridge'
 import { FolderProjects } from '../desktop/DesktopPanel'
 import { pickFromDisk } from '../desktop/files'
 import { FLOOR_AREA_HOW } from '../plan/floorAreaWords'
+import { savedPlace } from '../cloud/saveState'
 
 interface Props {
   /** Show archived projects instead of active ones (`#/projects/archived`). */
@@ -411,7 +413,7 @@ export function ProjectsHome(props: Props) {
                 <path className="ph-house" d="M46 30h30v22H46z" />
               </svg>
               <h2>{tucked.length ? 'No active projects' : 'Start your first project'}</h2>
-              <p>Bring in your block’s survey (DXF), or sketch the block until it comes, and draw the house on it. Everything saves in this browser as you go.</p>
+              <p>Bring in your block’s survey (DXF), or sketch the block until it comes, and draw the house on it. Everything saves in {savedPlace()} as you go.</p>
               <button className="ph-btn primary big" onClick={onNew}>
                 <Icon name="plus" size={16} />
                 New project
@@ -595,8 +597,13 @@ function RenameField({ name, onDone }: { name: string; onDone: (name: string | n
       onChange={e => setValue(e.target.value)}
       onBlur={() => finish(value)}
       onKeyDown={e => {
-        if (e.key === 'Enter') finish(value)
-        if (e.key === 'Escape') finish(null)
+        if (e.key !== 'Enter' && e.key !== 'Escape') return
+        // Or the same press would go on to the button below and open its menu.
+        e.preventDefault()
+        const row = e.currentTarget.closest('.ph-title-row')
+        finish(e.key === 'Enter' ? value : null)
+        // The box goes: the keyboard stays on the card, at its ⋯ button, rather than fall to the page.
+        row?.querySelector<HTMLElement>('.ph-icon-btn')?.focus()
       }}
     />
   )
@@ -623,7 +630,21 @@ function Menu({ children, onClose }: { children: ReactNode; onClose: () => void 
     return () => document.removeEventListener('pointerdown', away)
   }, [])
   return (
-    <div ref={ref} className="ph-menu" role="menu">
+    <div
+      ref={ref}
+      className="ph-menu"
+      role="menu"
+      onKeyDown={e => {
+        const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])]
+        const i = items.indexOf(document.activeElement as HTMLElement)
+        // Opened with a click too, which the app's own arrows (src/nav/arrowKeys.ts) leave alone.
+        const to = arrowStep(e.key, i, items.length)
+        if (to === null) return
+        e.preventDefault()
+        e.stopPropagation()
+        items[to]?.focus()
+      }}
+    >
       {children}
     </div>
   )
@@ -643,7 +664,7 @@ function DeleteReview(p: { meta: ProjectMeta; lines: string[]; onDownload: () =>
       <div ref={box} className="ph-dialog" role="dialog" aria-modal="true" aria-labelledby="ph-review-title">
         <h2 id="ph-review-title">Delete “{p.meta.name}” for good?</h2>
         <p>
-          {inCloud ? 'This removes it from this browser and from the cloud, so from your other devices too.' : 'This removes it from this browser.'} Undo brings it back for a few
+          {inCloud ? `This removes it from ${savedPlace()} and from the cloud, so from your other devices too.` : `This removes it from ${savedPlace()}.`} Undo brings it back for a few
           seconds after; then it’s gone. You’ll lose:
         </p>
         <ul>

@@ -1,5 +1,5 @@
 // The selected room's sun: whether it's a living area, and for one, the hours of direct sun on
-// its windows from 9 am to 3 pm on 21 June. The tick follows the room's type (or, with none, a
+// its windows and glass doors from 9 am to 3 pm on 21 June. The tick follows the room's type (or, with none, a
 // name like Living or Family) until someone sets it, and says what it is for.
 
 import type { Survey } from '../lib/survey'
@@ -39,10 +39,10 @@ function RoomHours({ plan, room, survey, terrain, earth }: Props) {
   const r = facts.rooms.find(x => x.room === room.id)
   // Worked out once the plan settles; a room just ticked shows nothing for a moment.
   if (!r) return null
-  if (!r.windows.length) return <p className="muted small">No windows to the outside, so no winter sun.</p>
+  if (!r.windows.length) return <p className="muted small">No windows or glass doors to the outside, so no winter sun.</p>
   return (
     <p className="muted small">
-      Winter sun on its windows: <b>{hoursText(r.hours)}</b> between 9 am and 3 pm on 21 June ({r.windows.map(w => `${w.facing} ${hoursText(w.hours)}`).join(', ')}).
+      Winter sun on its windows and glass doors: <b>{hoursText(r.hours)}</b> between 9 am and 3 pm on 21 June ({r.windows.map(w => `${w.facing} ${hoursText(w.hours)}`).join(', ')}).
     </p>
   )
 }

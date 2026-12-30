@@ -34,6 +34,7 @@ describe('wording for a finger (PH-13)', () => {
     expect(touchWords('Click each corner of the roof, then the first corner again (or press Enter) to close it.')).toBe('Tap each corner of the roof, then the first corner again to close it.')
     expect(touchWords('Picking a contour… (Esc)')).toBe('Picking a contour…')
     expect(touchWords('Tree added. Its details are in Features, on the left; Esc stops tracing.')).toBe('Tree added. Its details are in Features; Done stops tracing.')
+    expect(touchWords('Tree added. Its details are in its card; Esc stops tracing.')).toBe('Tree added. Its details are in its card; Done stops tracing.')
   })
 
   it('keeps letters that are not keys: the gable and hip markers', () => {

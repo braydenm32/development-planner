@@ -38,6 +38,8 @@ interface Props {
   cost?: CostHeadline
   /** Open Check everything (src/steps) in its place; left out in a shared view. */
   onSteps?: () => void
+  /** A shared view: open its list of checks, to read (src/share-links/SharedChecks.tsx). */
+  onChecks?: () => void
 }
 
 function Group({ icon, title, to, action, children }: { icon: IconName; title: string; to?: AppRoute; action?: ReactNode; children: ReactNode }) {
@@ -59,7 +61,7 @@ function Group({ icon, title, to, action, children }: { icon: IconName; title: s
   )
 }
 
-export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly = false, verdict, cost, onSteps }: Props) {
+export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly = false, verdict, cost, onSteps, onChecks }: Props) {
   const sheet = useRef<HTMLDivElement>(null)
   // Tab stays in the sheet, Esc closes it wherever focus is, and focus goes back when it closes (src/nav/useModal.ts).
   useModal(sheet, true, onClose, { focus: 'none' })
@@ -99,7 +101,7 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
                 term={verdict.term}
                 value={verdict.head}
                 note={verdict.rest}
-                to={readOnly ? undefined : () => navigate({ kind: 'app', area: 'review', tab: 'checks', view: 'plan' })}
+                to={readOnly ? onChecks : () => navigate({ kind: 'app', area: 'review', tab: 'checks', view: 'plan' })}
               />
             )}
             {cost && (
@@ -120,7 +122,8 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
             {n && (
               <Group icon="design" title="House" to={readOnly ? undefined : { ...at('design', MORE)!, item: 'rooms' }}>
                 <dl className="stats">
-                  {n.levels.map(l => (
+                  {/* Someone reading a shared project isn't told about levels with nothing on them yet. */}
+                  {n.levels.filter(l => !(readOnly && n.levels.length > 1 && l.area === 0)).map(l => (
                     <FragmentRow key={l.id} label={n.levels.length > 1 ? `Floor area, ${l.name}` : `Floor area (${FLOOR_AREA_SHORT})`} value={m2(l.area)} strong />
                   ))}
                   {n.levels.length > 1 && n.floorArea !== null && <FragmentRow label={`Floor area, all levels (${FLOOR_AREA_SHORT})`} value={m2(n.floorArea)} strong />}
@@ -145,7 +148,7 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
                 {n.batters && (
                   <div className="ov-problem">
                     <span className="chip warn">
-                      <Icon name="warn" size={14} /> Earth slopes (batters) cross {n.batters}
+                      <Icon name="warn" size={14} /> Earth slopes (batters) reach {n.batters}
                     </span>
                     {!readOnly && (
                       <button className="primary" onClick={() => navigate({ ...at('design', 'ground')!, item: 'retaining' })}>
@@ -196,9 +199,9 @@ export function OverviewSheet({ numbers: n, stats, onBalance, onClose, readOnly 
                     <dl className="stats">
                       {n.retaining.count > 0 && <FragmentRow label={`${n.retaining.count} wall${n.retaining.count > 1 ? 's' : ''}, total length`} value={`${n.retaining.length.toFixed(1)} m`} />}
                       {n.retaining.implied && (
-                        <FragmentRow label={`${n.retaining.implied.count} implied wall${n.retaining.implied.count > 1 ? 's' : ''}, not drawn`} value={`${n.retaining.implied.length.toFixed(1)} m`} />
+                        <FragmentRow label={`${n.retaining.implied.count} needed wall${n.retaining.implied.count > 1 ? 's' : ''}, not drawn`} value={`${n.retaining.implied.length.toFixed(1)} m`} />
                       )}
-                      <FragmentRow label="Holds back up to" value={`${retainedText(n.retaining.maxHeight)}${n.retaining.impliedTallest ? ' (implied)' : ''}`} strong />
+                      <FragmentRow label="Holds back up to" value={`${retainedText(n.retaining.maxHeight)}${n.retaining.impliedTallest ? ' (needed, not drawn)' : ''}`} strong />
                       {n.retaining.count > 0 && <FragmentRow label="Face, ground to ground" value={`${n.retaining.face.toFixed(1)} m²`} />}
                     </dl>
                     {n.retaining.engineer && <p className="notice small">{ENGINEER_WARNING}.</p>}

@@ -35,7 +35,7 @@ const RULES: [RegExp, string][] = [
   [/ Esc stops\./g, ''],
   [/ Esc finishes\./g, ''],
   // Site features: on a phone the panel is the sheet underneath, and Done ends tracing.
-  [/, on the left; Esc stops tracing\./g, '; Done stops tracing.'],
+  [/(?:, on the left)?; Esc stops tracing\./g, '; Done stops tracing.'],
   [/, on the left\b/g, ''],
   // "Press W, then tap each corner" / "Press R and tap inside": the tool is on the rail.
   [/\bPress ([A-Z]), then tap/g, 'Pick the tool, then tap'],

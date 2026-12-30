@@ -7,7 +7,7 @@
 // The drawing is the same one Design › Sections makes (sections/section.ts, painted by
 // sections/paint.ts); this file lays it out on the strip and handles the drags.
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
@@ -83,7 +83,14 @@ interface Bubble {
 const signed = (m: number) => `${m >= 0 ? '+' : '−'}${Math.abs(m).toFixed(2)} m`
 
 export function SectionStrip(props: SectionStripProps) {
-  const { plan, survey, terrain, earth, S, k, width: planW, left: coverL, right, cut, alongHouse, onReset, onLineUp, editable, phone } = props
+  const { survey, terrain, earth, S, k, width: planW, left: coverL, right, cut, alongHouse, onReset, onLineUp, editable, phone } = props
+  /** What's being dragged, for the styles: a level band or a roof's eave by its id. */
+  const [dragging, setDragging] = useState<{ kind: Drag['kind']; id?: string } | null>(null)
+  // The plan it's given rests while anything is dragged, so a drag on the plan doesn't cut the
+  // section afresh at every step. Its own drag of a level or an eave is drawn as it goes, so the
+  // floor or the eave stays under the pointer (roofs-interior-02).
+  const livePlan = usePlan(s => s.plan)
+  const plan = (dragging?.kind === 'level' || dragging?.kind === 'eaves') && livePlan ? livePlan : props.plan
   const from = Math.max(0, props.from ?? 0)
   const width = Math.max(0, planW - from)
   const left = Math.max(0, coverL - from)
@@ -134,8 +141,6 @@ export function SectionStrip(props: SectionStripProps) {
   const [panned, setPanned] = useState({ level: '', by: 0 })
   const [bubble, setBubble] = useState<Bubble | null>(null)
   const drag = useRef<Drag | null>(null)
-  /** What's being dragged, for the styles: a level band or a roof's eave by its id. */
-  const [dragging, setDragging] = useState<{ kind: Drag['kind']; id?: string } | null>(null)
   /** While a level or an eave is dragged the drawing holds still, so it stays under the pointer: the RL at its top. */
   const [hold, setHold] = useState<number | null>(null)
   const pan = panned.level === level ? panned.by : 0
@@ -258,17 +263,20 @@ export function SectionStrip(props: SectionStripProps) {
     e.currentTarget.releasePointerCapture?.(e.pointerId)
   }
 
-  // Esc puts a drag back where it started.
+  // Esc puts a drag back where it started. One listener for the length of the drag, which reads
+  // the drag as it is now (lag-12: it was taken off and put back after every pointer move).
+  const putBack = useEffectEvent(() => finish(true))
+  const isDragging = dragging !== null
   useEffect(() => {
-    if (!dragging) return
+    if (!isDragging) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.stopPropagation()
-      finish(true)
+      putBack()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  })
+  }, [isDragging])
 
   // A level button's keys, said to a screen reader, and the floor it moved to (AP-13).
   const keysId = useId()
@@ -335,8 +343,7 @@ export function SectionStrip(props: SectionStripProps) {
                   key={r.id}
                   className={`sstrip-eaves${dragging?.kind === 'eaves' && dragging.id === r.id ? ' on' : ''}`}
                   onPointerDown={e => start(e, { kind: 'eaves', id: r.id, y: e.clientY, rl: r.eaves, start: st().plan!, moved: false, top: zTop })}
-                  onPointerMove={onMove}
-                  onPointerUp={onUp}
+                  // Its moves and its end reach the drawing round it, which handles them.
                 >
                   <title>{`${r.name}: eaves RL ${rlText(r.eaves)}. Drag to raise or lower it; it snaps to another level's ceiling or roofline.`}</title>
                   <line className="hit" x1={x0} x2={x1} y1={y} y2={y} />
@@ -378,6 +385,7 @@ export function SectionStrip(props: SectionStripProps) {
                 onPointerDown={e => (editable ? start(e, { kind: 'level', id: l.id, y: e.clientY, rl, start: st().plan!, moved: false, top: zTop }) : e.stopPropagation())}
                 onPointerMove={onMove}
                 onPointerUp={onUp}
+                onPointerCancel={() => finish(true)}
                 onClick={e => {
                   // A drag or a press handled by the pointer already; keys (Enter, Space) land here.
                   if (e.detail === 0 || !editable) st().setActiveLevel(l.id)
@@ -427,6 +435,7 @@ export function SectionStrip(props: SectionStripProps) {
           onPointerDown={e => start(e, { kind: 'size', y: e.clientY, h: height })}
           onPointerMove={onMove}
           onPointerUp={onUp}
+          onPointerCancel={() => finish(false)}
           onKeyDown={e => {
             if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
               e.preventDefault()

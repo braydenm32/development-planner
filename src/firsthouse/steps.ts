@@ -4,6 +4,7 @@
 
 import type { AppRoute } from '../nav/route'
 import { houseWalls, type Plan } from '../plan/model'
+import type { Tool } from '../plan/store'
 import type { SketchBlock } from '../start/sketch'
 
 export type GuideStepId = 'block' | 'outline' | 'levels' | 'roof' | 'check' | 'share'
@@ -42,7 +43,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
   {
     id: 'roof',
     title: 'The roof',
-    says: 'Roof the whole house in one click, then change its type and pitch on its card.',
+    says: 'Roof the whole house in one go, then change its type and pitch on its card.',
     at: { area: 'design', tab: 'roofs', view: 'plan' },
     done: plan => plan.roofs.length > 0,
   },
@@ -70,6 +71,17 @@ export function stepSays(s: GuideStep, sketch?: SketchBlock | null): string {
   return `This is a sketch block, ${size}. Set its real size in Site › Block, or add the survey when it comes: your drawing is kept either way.`
 }
 
+/** What comes after the guide: the parts of a design its six steps leave out. `tool` is picked up on the plan there. */
+export const GUIDE_NEXT: readonly { label: string; at: GuideStep['at']; tool?: Tool }[] = [
+  { label: 'The slope', at: { area: 'design', tab: 'ground', view: 'plan', item: 'levelling' } },
+  { label: 'A driveway', at: { area: 'design', tab: 'driveway', view: 'plan' } },
+  { label: 'A stair', at: { area: 'design', tab: 'plan', view: 'plan' }, tool: 'stair' },
+  { label: 'What it costs', at: { area: 'review', tab: 'costs', view: 'plan', item: 'estimate' } },
+]
+
+/** The same words on a phone, where 3D is a button beside the plan and not in the top bar. */
+export const onPhone = (says: string): string => says.replace('3D at the top shows it in 3D', 'The cube button beside the plan shows it in 3D')
+
 /** Whether a step is done: from the plan where it can tell, else once it has been seen. */
 export const stepDone = (s: GuideStep, plan: Plan | null, seen: readonly string[]): boolean => (s.done && plan ? s.done(plan) : seen.includes(s.id))
 
@@ -77,7 +89,7 @@ export const stepDone = (s: GuideStep, plan: Plan | null, seen: readonly string[
 export const blankPlan = (plan: Plan | null): boolean => !!plan && houseWalls(plan.walls).length === 0 && plan.rooms.length === 0
 
 /** The route for a step, keeping the level from where you are. */
-export function stepRoute(s: GuideStep, from: AppRoute | null): AppRoute {
+export function stepRoute(s: Pick<GuideStep, 'at'>, from: AppRoute | null): AppRoute {
   const r: AppRoute = { kind: 'app', area: s.at.area, tab: s.at.tab, view: s.at.view }
   if (s.at.item) r.item = s.at.item
   if (from?.level) r.level = from.level

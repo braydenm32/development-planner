@@ -66,6 +66,9 @@ async function loadPdf(file: File, pageNo: number): Promise<LoadedDrawing> {
     const canvas = document.createElement('canvas')
     canvas.width = Math.round(viewport.width)
     canvas.height = Math.round(viewport.height)
+    // Asked for first, with its transparency: pdf.js would make it without, and a page with no
+    // background of its own (most drawings from CAD) would come out black.
+    canvas.getContext('2d', { willReadFrequently: true })
     await page.render({ canvas, viewport, background: 'rgba(0,0,0,0)' }).promise
     const image = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The drawing could not be drawn.'))), 'image/png'))
 
@@ -92,7 +95,10 @@ async function loadPdf(file: File, pageNo: number): Promise<LoadedDrawing> {
 }
 
 async function loadPicture(file: File): Promise<LoadedDrawing> {
-  const bmp = await createImageBitmap(file)
+  const bmp = await createImageBitmap(file).catch(() => {
+    // The browser's own words for it ("The source image could not be decoded") say nothing to do.
+    throw new Error('This picture could not be opened. Try saving it again as a PNG or JPG.')
+  })
   const { width, height } = bmp
   let image: Blob = file
   let pxPerUnit = 1

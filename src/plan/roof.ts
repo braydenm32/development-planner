@@ -109,13 +109,13 @@ export function levelOutlines(walls: Wall[]): Vec2[][] {
     .filter(o => o.length >= 3 && signedArea(o) > 0)
 }
 
-/** Gable ends for a new gable roof: the short end edges of each wing. */
+/** Gable ends for a new gable roof: the end edges of each wing (outside corners at both ends), where they meet another end, the shorter one. */
 export function defaultGables(pts: Vec2[]): boolean[] {
   const n = pts.length
   const len = pts.map((p, i) => Math.hypot(pts[(i + 1) % n][0] - p[0], pts[(i + 1) % n][1] - p[1]))
   const convex = pts.map((p, i) => cross(sub(p, pts[(i - 1 + n) % n]), sub(pts[(i + 1) % n], p)) > 0)
   const ends = pts.map((_, i) => convex[i] && convex[(i + 1) % n])
-  let g = pts.map((_, i) => ends[i] && len[i] < len[(i - 1 + n) % n] - 1e-6 && len[i] < len[(i + 1) % n] - 1e-6)
+  let g = pts.map((_, i) => ends[i] && [(i - 1 + n) % n, (i + 1) % n].every(j => !ends[j] || len[i] < len[j] - 1e-6))
   if (!g.some(Boolean)) {
     // e.g. a square: take the first end edge and any end edge running the opposite way
     const first = ends.findIndex(Boolean)

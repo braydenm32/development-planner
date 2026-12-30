@@ -1,4 +1,4 @@
-import type { DxfDocument, Vec3 } from './dxf'
+import { CUT_SHORT, type DxfDocument, type Vec3 } from './dxf'
 import { bounds, convexHull, normalizeRing, signedArea, type Vec2 } from './geom'
 
 /** What a layer holds: the shape of the ground, or a kind of site feature (see src/site). */
@@ -98,8 +98,11 @@ export interface Survey {
   levels: SurveyPoint[]
   reference: SurveyPoint[]
   warnings: string[]
-  /** The file had no contours, so they were drawn from its spot levels (src/lib/madeContours.ts). */
-  madeContours?: boolean
+  /**
+   * The file had no contours, so they were worked out from its spot levels (src/lib/madeContours.ts):
+   * the step (m) between them, and between the labelled ones. Missing when the contours are the file's own.
+   */
+  madeContours?: { minor: number; major: number }
 }
 
 function isClosedRing(pts: Vec3[], closedFlag: boolean): boolean {
@@ -218,8 +221,38 @@ function median(values: number[]): number {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
 
+/** Closer than this (m) to the middle of the survey is never "a long way from the rest". */
+const FAR_MIN = 200
+/** Nor is anything within this many times the usual distance from the middle. */
+const FAR_TIMES = 20
+
+/** Points nowhere near the others: a row of zeros, or a coordinate with a digit wrong. */
+function farPoints(pts: Vec2[]): Vec2[] {
+  const mid: Vec2 = [median(pts.map(p => p[0])), median(pts.map(p => p[1]))]
+  const from = pts.map(p => Math.hypot(p[0] - mid[0], p[1] - mid[1]))
+  const far = Math.max(FAR_MIN, FAR_TIMES * median(from))
+  return pts.filter((_, i) => from[i] > far)
+}
+
+/** A closed shape smaller than this (m²) on the boundary layer is a mark or a symbol, not a lot. */
+const LOT_MIN = 20
+
+/** The areas (m²) of the different lots among the closed boundaries, largest first: one drawn twice counts once. */
+function lotAreas(rings: Vec2[][]): number[] {
+  const lots: { area: number; at: Vec2 }[] = []
+  for (const r of rings) {
+    const area = Math.abs(signedArea(r))
+    if (r.length < 3 || area < LOT_MIN) continue
+    // The middle of its extent: steady even in full MGA coordinates.
+    const b = bounds(r)
+    const at: Vec2 = [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2]
+    if (!lots.some(l => Math.abs(l.area - area) <= 0.01 * Math.max(l.area, area) && Math.hypot(l.at[0] - at[0], l.at[1] - at[1]) < 1)) lots.push({ area, at })
+  }
+  return lots.map(l => l.area).sort((a, b) => b - a)
+}
+
 export function buildSurvey(doc: DxfDocument, roles: Record<string, LayerRole>): Survey {
-  const warnings: string[] = []
+  const warnings: string[] = doc.cutShort ? [CUT_SHORT] : []
   const rawContours: { layer: string; pts: Vec3[] }[] = []
   const rings: Vec2[][] = []
   const levels: SurveyPoint[] = []
@@ -258,6 +291,8 @@ export function buildSurvey(doc: DxfDocument, roles: Record<string, LayerRole>):
       boundaryWorld = ring
     }
   }
+  const lots = lotAreas(rings.map(normalizeRing))
+  if (lots.length > 1) warnings.push(`This survey shows ${lots.length} lots. The largest, ${Math.round(lots[0]).toLocaleString()} m², is used.`)
 
   const allXY: Vec2[] = [
     ...rawContours.flatMap(c => c.pts.map(p => [p[0], p[1]] as Vec2)),
@@ -272,6 +307,14 @@ export function buildSurvey(doc: DxfDocument, roles: Record<string, LayerRole>):
     boundaryWorld = normalizeRing(convexHull(allXY))
     boundaryIsGuess = true
     warnings.push('No site boundary found, so the extent of the survey data is used instead.')
+    const far = farPoints(allXY)
+    if (far.length) {
+      const [x, y] = far[0]
+      const at = `at easting ${x.toFixed(2)}, northing ${y.toFixed(2)}`
+      warnings.push(
+        `${far.length === 1 ? `1 point is a long way from the rest (${at})` : `${far.length} points are a long way from the rest (the first ${at})`}, so the block comes out far too big and its ground is only rough. Correct or remove ${far.length === 1 ? 'it' : 'them'} in the file, then replace the survey.`,
+      )
+    }
   }
 
   const b = bounds(boundaryWorld)

@@ -92,5 +92,5 @@ export function costsSummary(d: CostsData): string {
   return parts.length ? parts.join(', ') : 'Material choices'
 }
 
-/** Today, as a quote's date. */
-export const today = () => new Date().toISOString().slice(0, 10)
+/** Today, as a quote's date: the day where the person is (a UTC date is yesterday's until mid-morning in Australia). */
+export { today } from '../checks/confirm'

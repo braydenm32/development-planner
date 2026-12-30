@@ -45,7 +45,7 @@ describe('the earthworks verdict', () => {
   it('lists what needs attention', () => {
     const v = earthworksVerdict({ earth: earth({ net: -53.6, outOfBalance: true }), retaining: walls(0.98), batters: 'the south and east boundaries' })!
     expect(v.ok).toBe(false)
-    expect(v.text).toBe('Needs attention: out of balance, 53.6 m³ to bring in; a retaining wall over 600 mm needs an engineer; earth slopes (batters) cross the south and east boundaries.')
+    expect(v.text).toBe('Needs attention: out of balance, 53.6 m³ to bring in; a retaining wall over 600 mm needs an engineer; earth slopes (batters) reach the south and east boundaries.')
   })
 
   it('has nothing to say before anything is levelled', () => {
@@ -68,6 +68,8 @@ describe('under the floor level box', () => {
     expect(floorResultLines({ earth: earth(), retaining: walls(0.98) })).toEqual(['Cut 48.8 · fill 48.4 m³ · about balance: 0.4 m³ to take away', 'Retaining walls up to 0.98 m: over 600 mm, needs an engineer'])
     expect(floorResultLines({ earth: earth({ net: 0 }), retaining: null })).toEqual(['Cut 48.8 · fill 48.4 m³ · in balance', 'No retaining walls needed'])
     expect(floorResultLines({ earth: earth({ net: -53.6, outOfBalance: true, balance: 'in' as BalanceKind }), retaining: null })[0]).toBe('Cut 48.8 · fill 48.4 m³ · 53.6 m³ to bring in')
+    // None drawn, but Retaining walls suggests some: it doesn't say none is needed.
+    expect(floorResultLines({ earth: earth({ net: 0 }), retaining: null }, 2)[1]).toBe('No retaining walls drawn, 2 suggested')
     expect(floorResultLines({ earth: null, retaining: null })).toEqual([])
   })
 })

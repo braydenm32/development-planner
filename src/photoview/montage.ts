@@ -13,7 +13,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
  */
 export function modelPixels(gl: THREE.WebGLRenderer, scene: THREE.Object3D, cam: THREE.Camera, w: number, h: number): Uint8Array {
   if (!gl.extensions.has('EXT_color_buffer_float')) return untonedPixels(gl, scene, cam, w, h)
-  const linear = new THREE.WebGLRenderTarget(w, h, { samples: 4, type: THREE.HalfFloatType })
+  const linear = new THREE.WebGLRenderTarget(w, h, { samples: 4, type: THREE.HalfFloatType, stencilBuffer: true })
   const shown = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false })
   const output = new OutputPass()
   const pixels = new Uint8Array(w * h * 4)
@@ -37,7 +37,7 @@ export function modelPixels(gl: THREE.WebGLRenderer, scene: THREE.Object3D, cam:
 
 /** The model drawn straight into an 8-bit sRGB target and read: no filmic curve or exposure. */
 function untonedPixels(gl: THREE.WebGLRenderer, scene: THREE.Object3D, cam: THREE.Camera, w: number, h: number): Uint8Array {
-  const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4, colorSpace: THREE.SRGBColorSpace })
+  const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4, colorSpace: THREE.SRGBColorSpace, stencilBuffer: true })
   const pixels = new Uint8Array(w * h * 4)
   const clear = gl.getClearAlpha()
   try {

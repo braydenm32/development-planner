@@ -3,7 +3,9 @@ import { parseProjectFile, projectFileText } from '../../share/project'
 import { normalizePlan } from '../../plan/model'
 import { garageFloor } from '../../plan/__tests__/fixtures'
 import { mapChecks } from '../checks'
-import { MAP_KIND, normalizeMapPlace, type MapPlace } from '../model'
+import { signedArea, type Vec2 } from '../../lib/geom'
+import { toMga } from '../geo'
+import { MAP_KIND, normalizeMapPlace, placeIsStale, type MapPlace } from '../model'
 import { mapFromRecords } from '../store'
 import { fitWords } from '../words'
 
@@ -88,5 +90,25 @@ describe('how well it fits, in words', () => {
     expect(loose.loose).toBe(true)
     expect(loose.text).toMatch(/3\.2 m.*right lot/)
     expect(fitWords(place({ onGrid: true })).text).toMatch(/already on the state’s grid/)
+  })
+})
+
+describe('a block changed since it was put on the map (site-17)', () => {
+  const p = place()
+  const lot = Math.abs(signedArea(p.lot.ring.map(q => toMga(q, p.zone))))
+  const block = (area: number, origin: Vec2 = [5000, 8000]) => ({ origin, boundary: [[0, 0], [20, 0], [20, area / 20], [0, area / 20]].map(([x, y]) => [x + origin[0], y + origin[1]] as Vec2) })
+
+  it('is told by its area as well as its grid: Undo brings the sketch back on the same one', () => {
+    expect(placeIsStale(p, block(lot))).toBe(false)
+    expect(placeIsStale(p, block(lot + 0.4))).toBe(false)
+    expect(placeIsStale(p, block(lot * 1.2))).toBe(true)
+    expect(placeIsStale(p, block(lot, [5010, 8000]))).toBe(true)
+  })
+
+  it('looks at the area of a survey placed on the state’s own grid too, and allows for one that covers part of the lot', () => {
+    const onGrid = place({ onGrid: true })
+    expect(placeIsStale(onGrid, block(lot, [5010, 8000]))).toBe(false)
+    expect(placeIsStale(onGrid, block(lot * 0.7, [5010, 8000]))).toBe(true)
+    expect(placeIsStale(place({ areaRatio: 0.7 }), block(lot * 0.7))).toBe(false)
   })
 })

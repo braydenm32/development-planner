@@ -87,7 +87,7 @@ export function drawShadowLabels({ pg, toPaper }: ShadowSheetArgs, d: ShadowDiag
     const c = toPaper([tip[0] - Math.sin(b), tip[1] - Math.cos(b)])
     const len = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1
     const off = 3.5
-    pg.text(a[0] + ((c[0] - a[0]) / len) * off, a[1] + ((c[1] - a[1]) / len) * off, hourText(s.minutes), { size: 3, font: 'bold', align: 'center', baseline: 'middle', color: INKS[i] })
+    pg.text(a[0] + ((c[0] - a[0]) / len) * off, a[1] + ((c[1] - a[1]) / len) * off, hourText(s.minutes), { size: 3, font: 'bold', align: 'center', baseline: 'middle', color: INKS[i], back: [1, 1, 1] })
   })
 }
 
@@ -112,8 +112,8 @@ export function shadowNotes(d: ShadowDiagram): string[] {
   ]
 }
 
-/** The key, its top right corner at (right, top). */
-export function drawShadowKey(pg: PdfPage, right: number, top: number, d: ShadowDiagram) {
+/** The key, its top right corner at (right, top). Returns its box, [x0, y0, x1, y1]. */
+export function drawShadowKey(pg: PdfPage, right: number, top: number, d: ShadowDiagram): [number, number, number, number] {
   const size = 2.5
   const lineH = 4.2
   const rows = d.shadows.map(s => ({ time: hourText(s.minutes), text: shadowLine(s) }))
@@ -153,4 +153,5 @@ export function drawShadowKey(pg: PdfPage, right: number, top: number, d: Shadow
     pg.text(x + 3, cy, n, { size: 2.2, color: GREY })
     cy -= 3.4
   }
+  return [x, y, x + w, top]
 }

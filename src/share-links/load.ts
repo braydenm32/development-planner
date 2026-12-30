@@ -7,15 +7,14 @@ import { readRecords } from '../cloud/cloudStore'
 import type { SavedProject } from '../lib/storage'
 import type { Plan } from '../plan/model'
 import type { ProjectPrefs } from '../projects/session'
-import type { ProjectMeta } from '../projects/types'
 import type { SiteRecord } from '../site/store'
-import type { ShareApi } from './api'
+import type { ShareApi, SharedMeta } from './api'
 
 export interface SharedProject {
   /** The name on the account it was shared from. */
   sharedBy: string
   revision: number
-  meta: ProjectMeta
+  meta: SharedMeta
   survey: SavedProject | null
   plan: Plan | null
   prefs: ProjectPrefs

@@ -72,9 +72,9 @@ export function pointsScale(a: Vec2, b: Vec2, metres: number): PlanScale | null 
   return { metresPerPoint, source: 'points', ratio: Math.round((metresPerPoint * 1000) / MM_PER_POINT), paper: null }
 }
 
-/** A distance typed as written on a drawing: "12.5 m", "12500" (millimetres, as dimensions are), "12,500 mm". */
+/** A distance typed as written on a drawing: "12.5 m", "12500" (millimetres, as dimensions are), "12 500", "12,500 mm". */
 export function parseLength(s: string): number | null {
-  const t = s.trim().toLowerCase().replace(/,/g, '')
+  const t = s.trim().toLowerCase().replace(/,/g, '').replace(/(\d)\s(?=\d{3}(?!\d))/g, '$1')
   const m = /^(\d+(?:\.\d+)?)\s*(mm|m|cm)?$/.exec(t)
   if (!m) return null
   const v = Number(m[1])

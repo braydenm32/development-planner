@@ -2,6 +2,7 @@
 // looking at an empty block with no next step: this card says honestly that drawing is easier on a
 // computer, how to get the project there, and that Edit is here if they want to try.
 
+import { useFirstHouse } from '../firsthouse/store'
 import { emptyPlanCardShows, hideHint, useHintPrefs } from '../guide/hints'
 import { Icon } from '../nav/icons'
 import { navigate, useRouter } from '../nav/router'
@@ -11,7 +12,9 @@ import { usePhoneMode } from './device'
 
 export function EmptyPlanCard({ plan }: { plan: Plan }) {
   const prefs = useHintPrefs()
-  if (!emptyPlanCardShows(plan, prefs.off || prefs.hidden.includes('walls'))) return null
+  // The first-house guide says what comes next in its own card, as the empty floor's tip leaves it to (src/guide/PlanHints.tsx).
+  const guiding = useFirstHouse(s => s.open)
+  if (guiding || !emptyPlanCardShows(plan, prefs.off || prefs.hidden.includes('walls'))) return null
   return (
     <section className="plan-hint phone-empty" aria-label="Tip">
       <div className="plan-hint-text">

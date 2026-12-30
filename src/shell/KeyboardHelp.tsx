@@ -41,7 +41,7 @@ export function SingleKeysSwitch() {
         <span className="muted small">
           {on
             ? 'A letter on its own picks a tool (W for Wall). Turn this off if keys get pressed by accident, or you use speech input.'
-            : `Off: letters and symbols on their own do nothing. ${shortcutText('mod')} keys, arrows, Delete and Esc still work. To turn them back on, find this list under Help (the button at the foot of the area list), or press ? again.`}
+            : `Off: letters and symbols on their own do nothing. ${shortcutText('mod')} keys, arrows, Delete and Esc still work. To turn them back on, find this list under Help (the button at the foot of the area list).`}
         </span>
       </span>
     </label>

@@ -55,6 +55,9 @@ function labelTexture(text: string, ratio: number): { tex: THREE.CanvasTexture; 
   return { tex, w, h }
 }
 
+/** The camera's lens (degrees), or a usual one for a camera without. */
+const lensOf = (camera: THREE.Camera) => ((camera as THREE.PerspectiveCamera).isPerspectiveCamera ? (camera as THREE.PerspectiveCamera).fov : 40)
+
 /** The labels, at scene positions (metres; y up and stretched by the exaggeration, as the ground is). */
 export function ContourLabels3D({ labels, refZ, exag }: { labels: ContourLabel[]; refZ: number; exag: number }) {
   // The app's font may still be loading the first time 3D opens: draw again once it's in.
@@ -71,9 +74,14 @@ export function ContourLabels3D({ labels, refZ, exag }: { labels: ContourLabel[]
   }, [])
 
   const dpr = useThree(s => s.viewport.dpr)
+  const get = useThree(s => s.get)
   const sprites = useMemo(() => {
     void fontKey
     const ratio = Math.max(1, Math.round(dpr))
+    // Sized as they are made: a picture can be drawn before the first useFrame below, and at a sprite's
+    // own size of 1 a number fills the window. A Mac app opened behind other windows stays on that picture.
+    const { camera, size } = get()
+    const k = spriteScale(1, lensOf(camera), size.height)
     return labels.map(l => {
       const { tex, w, h } = labelTexture(contourText(l.z), ratio)
       // Depth-tested, so the house hides the numbers behind it; no depth written, so they never cut into each other.
@@ -85,9 +93,10 @@ export function ContourLabels3D({ labels, refZ, exag }: { labels: ContourLabel[]
       s.renderOrder = 2
       s.raycast = () => {}
       s.userData.size = [w, h]
+      s.scale.set(w * k, h * k, 1)
       return s
     })
-  }, [labels, refZ, exag, fontKey, dpr])
+  }, [labels, refZ, exag, fontKey, dpr, get])
 
   useEffect(
     () => () => {
@@ -103,7 +112,7 @@ export function ContourLabels3D({ labels, refZ, exag }: { labels: ContourLabel[]
   const size = useThree(s => s.size)
   const last = useRef<{ key: string; sprites: THREE.Sprite[] | null }>({ key: '', sprites: null })
   useFrame(({ camera }) => {
-    const fov = (camera as THREE.PerspectiveCamera).isPerspectiveCamera ? (camera as THREE.PerspectiveCamera).fov : 40
+    const fov = lensOf(camera)
     const key = `${fov}:${size.height}`
     if (key === last.current.key && sprites === last.current.sprites) return
     last.current = { key, sprites }

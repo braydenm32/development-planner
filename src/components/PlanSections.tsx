@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { DRIVE_RUN, driveVerdict, gradeText, MAX_CROSS_FALL, MAX_DRIVE_GRADE } from '../lib/drape'
 import { driveHeadline, type DriveCrossing } from '../checks/crossing'
 import { moveHouseTo } from './houseMove'
+import { FAR_FROM_BLOCK, originCheck } from './originCheck'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
@@ -23,6 +24,7 @@ import {
   sortedLevels,
   toSite,
   wallLength,
+  HOUSE_WALL_KINDS,
   WALL_KINDS,
   WALL_PRESETS,
   type Area,
@@ -102,6 +104,7 @@ import { forTouch } from '../phone/words'
 import { WalkFromHere } from '../walk/WalkPanel'
 import { WallFinishField } from '../finishes/WallFinishField'
 import { mm } from '../shell/format'
+import { savedPlace } from '../cloud/saveState'
 
 const ROOF_TYPES: { id: RoofType; label: string }[] = [
   { id: 'hip', label: 'Hip' },
@@ -378,7 +381,7 @@ export function PlanFileBody({ plan }: { plan: Plan }) {
   const fileInput = useRef<HTMLInputElement>(null)
   return (
     <>
-      <p className="muted small explain">Your plan saves automatically in this browser. This file holds the house plan only, without the survey, to move the house to another project. To keep a copy of everything, use Download a backup (project file) in the project menu.</p>
+      <p className="muted small explain">Your plan saves automatically in {savedPlace()}. This file holds the house plan only, without the survey, to move the house to another project. To keep a copy of everything, use Download a backup (project file) in the project menu.</p>
       <div className="row">
         <button className="secondary" onClick={() => downloadPlan(plan)}>
           Download
@@ -504,7 +507,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         <Select
           label="Kind"
           value={w.kind}
-          options={WALL_KINDS}
+          options={HOUSE_WALL_KINDS}
           // The Wall tool's own thickness for that kind, when it's set to it: the type the house is being drawn in.
           onChange={kind => st.commit(p => setWallKind(p, w.id, kind, st.wallStyle.kind === kind ? st.wallStyle.thickness : undefined))}
         />
@@ -721,7 +724,7 @@ export function SelectionPanel({ plan, survey, terrain, earth }: SelectionProps)
         <RoofLineFields plan={plan} roof={r} />
         {r.type === 'dutch' && <GabletField roof={r} set={set} />}
         {r.type === 'gable' && <p className="muted small">{forTouch('Click')} the G and H markers on the plan to choose which ends are gables (G) and which are hipped (H).</p>}
-        {r.type === 'skillion' && <p className="muted small explain">Click a marker on the plan to choose the low side. The roof rises away from it.</p>}
+        {r.type === 'skillion' && <p className="muted small explain">{forTouch('Click')} a marker on the plan to choose the low side. The roof rises away from it.</p>}
         {g.error ? (
           <p className="notice small">{g.error}</p>
         ) : (
@@ -1129,8 +1132,8 @@ export function PlacementOriginFields({ plan, survey }: { plan: Plan; survey: Su
   const pl = plan.placement
   return (
     <>
-      <Num label="Easting of plan origin" unit="m" value={pl.e} onCommit={e => moveHouseTo(p => ({ ...p.placement, e }), survey)} />
-      <Num label="Northing of plan origin" unit="m" value={pl.n} onCommit={n => moveHouseTo(p => ({ ...p.placement, n }), survey)} />
+      <Num label="Easting of plan origin" unit="m" value={pl.e} check={originCheck(survey, 0)} onCommit={e => moveHouseTo(p => ({ ...p.placement, e }), survey)} />
+      <Num label="Northing of plan origin" unit="m" value={pl.n} check={originCheck(survey, 1)} onCommit={n => moveHouseTo(p => ({ ...p.placement, n }), survey)} />
     </>
   )
 }
@@ -1154,6 +1157,7 @@ export function BoundaryDistances({ plan, survey, info }: { plan: Plan; survey: 
             unit="mm"
             value={Math.round(signedClearance(s) * 1000) / 1000}
             min={0}
+            check={d => (d > FAR_FROM_BLOCK ? 'Over 1 km from the boundary' : null)}
             onCommit={d => moveHouseTo(p => placeAtClearance(gross, p.placement, survey, i, d), survey)}
           />
           {s.over > 0 && <p className="over-note small">{overText(s.over)} the boundary: part of the house is outside the lot.</p>}

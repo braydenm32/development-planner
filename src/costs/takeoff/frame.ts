@@ -25,6 +25,11 @@ export interface FrameTakeoff {
     masonry: number
     /** Inside walls. */
     inside: number
+    /**
+     * The part of `outside` between split levels (q.walls.between): inside the house, so it stays
+     * framed whatever the outside walls are built of. Missing with none.
+     */
+    between?: number
   }
   /** What the roofs that build (q.roofs) cover on plan, inside their overhang (m²): the trusses and the ceiling under them. */
   roof: { count: number; plan: number }
@@ -35,7 +40,25 @@ export interface FrameTakeoff {
    * 1.2 m, 2.4 m, 3 m), and the beams (garage doors and anything wider) with their length, bearing
    * included. Those in masonry are the cladding's to carry.
    */
-  lintels: { bands: [number, number, number]; beams: { count: number; length: number } }
+  lintels: Lintels & {
+    /** Those of them in the walls between split levels. Missing with none. */
+    between?: Lintels
+  }
+}
+
+export interface Lintels {
+  bands: [number, number, number]
+  beams: { count: number; length: number }
+}
+
+const noLintels = (): Lintels => ({ bands: [0, 0, 0], beams: { count: 0, length: 0 } })
+
+/** An opening's lintel or beam, added to the count. */
+function carry(into: Lintels, o: Pick<Plan['openings'][number], 'kind' | 'width'>): void {
+  if (o.kind === 'garage' || o.width > BEAM_OVER) {
+    into.beams.count++
+    into.beams.length += o.width + 2 * BEAM_BEARING
+  } else into.bands[o.width <= LINTEL_BANDS[0] ? 0 : o.width <= LINTEL_BANDS[1] ? 1 : 2]++
 }
 
 const len = (a: Vec2, b: Vec2) => Math.hypot(b[0] - a[0], b[1] - a[1])
@@ -68,14 +91,14 @@ export function frameTakeoff(plan: Plan, q: DesignQuantities): FrameTakeoff | nu
     }
   }
 
-  const bands: [number, number, number] = [0, 0, 0]
-  const beams = { count: 0, length: 0 }
+  const lintels = noLintels()
+  // Openings from one split level to the other aren't in the outside walls the cladding carries.
+  const between = q.walls.between ? noLintels() : null
+  const out = new Set(q.outsideOpenings?.map(o => o.id))
   for (const o of plan.openings) {
     if (!framedOutside.has(o.wall)) continue
-    if (o.kind === 'garage' || o.width > BEAM_OVER) {
-      beams.count++
-      beams.length += o.width + 2 * BEAM_BEARING
-    } else bands[o.width <= LINTEL_BANDS[0] ? 0 : o.width <= LINTEL_BANDS[1] ? 1 : 2]++
+    carry(lintels, o)
+    if (between && !out.has(o.id)) carry(between, o)
   }
 
   const roof = { count: 0, plan: 0 }
@@ -91,5 +114,5 @@ export function frameTakeoff(plan: Plan, q: DesignQuantities): FrameTakeoff | nu
   }
 
   if (!(walls.outside + walls.masonry + walls.inside > 0) && !(roof.plan > 0)) return null
-  return { walls, roof, eaves, lintels: { bands, beams } }
+  return { walls: { ...walls, ...(q.walls.between ? { between: Math.min(q.walls.between, walls.outside) } : {}) }, roof, eaves, lintels: { ...lintels, ...(between ? { between } : {}) } }
 }

@@ -3,6 +3,7 @@
 
 import type { Survey } from '../lib/survey'
 import type { Heightfield } from '../lib/terrain'
+import { sidesAgain } from '../plan/earthSide'
 import { firstFloorPlan } from '../plan/levelGround'
 import type { Plan } from '../plan/model'
 import { planBounds } from '../plan/ops'
@@ -61,7 +62,8 @@ export function floorToFirstWalls(before: Plan, survey: Pick<Survey, 'origin'>, 
   if (!st.plan) return
   const first = firstFloorPlan(before, st.plan, survey, natural)
   if (!first) return
-  st.commit(() => first.plan)
+  // Retaining walls those walls were drawn on read the floor where it is now.
+  st.commit(() => sidesAgain(first.plan))
   const after = usePlan.getState().plan
   // On a sketch block the RL is off a made-up datum: say how high above the street the floor is.
   const sketch = !!projectsNow().opened?.survey?.sketch

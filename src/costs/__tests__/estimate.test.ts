@@ -125,7 +125,7 @@ describe('the estimate, built by a builder', () => {
     expect(line(e, 'da-fee')).toMatchObject({ group: 'gov', computed: false, rate: null, quote: null })
     expect(line(e, 'da-fee').amount).toBeCloseTo(daFee(WORKS * (1 + MARGIN)), 6)
     expect(line(e, 'lsl').amount).toBeCloseTo(longServiceLevy(WORKS * (1 + MARGIN)), 6)
-    expect(line(e, 'contribution')).toMatchObject({ amount: 0, from: 'Switch on your council in Review › Checks, or ask the council and add it' })
+    expect(line(e, 'contribution')).toMatchObject({ amount: 0, from: 'Pick your council in Review › Checks, or ask the council and add it' })
     const subtotal = WORKS + FEES + GOV(WORKS * (1 + MARGIN))
     expect(e.subtotal).toBeCloseTo(subtotal, 6)
     expect(line(e, 'margin')).toMatchObject({ amount: WORKS * MARGIN, computed: true, group: 'summary', from: '20% of the building work' })
@@ -226,7 +226,7 @@ describe('the estimate, built by a builder', () => {
     // Totals made before sleepers were counted price them all as block, as before.
     const old = estimate({ ...quantities(), impliedRetaining: { count: 3, length: 12, maxHeight: 1.5, face: 12, engineer: 1 } }, emptyCosts())
     expect(old.lines.some(l => l.id === 'retaining-implied-sleeper')).toBe(false)
-    expect(line(old, 'retaining-implied')).toMatchObject({ qty: 12, label: 'Retaining walls the cut and fill imply (not drawn)' })
+    expect(line(old, 'retaining-implied')).toMatchObject({ qty: 12, label: 'Retaining walls the cut and fill need (not drawn)' })
   })
 
   it('says so where a retaining wall looks drawn twice, as both are counted', async () => {

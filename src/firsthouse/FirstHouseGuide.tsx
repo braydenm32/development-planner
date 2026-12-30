@@ -1,19 +1,21 @@
 // The guided first house on screen (R4): a card at the head of the panel column with the step's
 // words, the one thing to do there, Back and Next, and Skip. Each step opens the tab its work is on.
 
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Icon } from '../nav/icons'
 import { navigate, useRouter } from '../nav/router'
 import { tabRoute } from '../nav/route'
 import { usePlan } from '../plan/store'
 import { roofTheHouse } from '../plan/roofHouse'
 import { askBalance } from '../grading/balanceAsk'
-import { pickTool, selectOnPlan } from '../shell/useSite'
+import { pickTool, selectRoofMade } from '../shell/useSite'
 import { useProjects } from '../projects/session'
-import { blankPlan, GUIDE_STEPS, stepDone, stepSays, type GuideStep } from './steps'
+import { blankPlan, GUIDE_NEXT, GUIDE_STEPS, onPhone, stepDone, stepSays, type GuideStep } from './steps'
+import { usePhone } from '../phone/device'
+import { forTouch } from '../phone/words'
 import { StepClip } from './StepClip'
 import { closeGuide, guideKnown, loadGuide, openGuide, useFirstHouse } from './store'
-import { showStep } from './go'
+import { showNext, showStep } from './go'
 
 /** The one thing each step offers to do for you, where there is one. */
 function StepAction({ step }: { step: GuideStep }) {
@@ -59,7 +61,7 @@ function StepAction({ step }: { step: GuideStep }) {
           const st = usePlan.getState()
           st.commit(p => roofTheHouse(p, st.roofDefaults))
           const first = usePlan.getState().plan?.roofs[0]
-          if (first) selectOnPlan(first.level, { type: 'roof', id: first.id })
+          if (first) selectRoofMade(first)
         }}
       >
         Roof the whole house
@@ -76,6 +78,7 @@ export function FirstHouseGuide() {
   const project = opened?.id ?? null
   const plan = usePlan(s => s.plan)
   const planReady = !!plan
+  const phone = usePhone()
 
   // Each project keeps its own place; a new, empty one offers the guide once.
   useEffect(() => {
@@ -84,11 +87,19 @@ export function FirstHouseGuide() {
     if (blankPlan(usePlan.getState().plan)) openGuide(0)
   }, [project, planReady])
 
+  // A step starts at its title, however far down the last one was read (the card scrolls on a phone,
+  // and the column round it with the phone turned).
+  const card = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    for (const e of [card.current, card.current?.parentElement]) if (e) e.scrollTop = 0
+  }, [n])
+
   if (!open || !plan) return null
   const step = GUIDE_STEPS[n]
+  const said = stepSays(step, opened?.survey?.sketch)
   const last = n === GUIDE_STEPS.length - 1
   return (
-    <section className="float-card first-house" aria-label="Your first house, step by step">
+    <section ref={card} className="float-card first-house" aria-label="Your first house, step by step">
       <header>
         <span className="muted small">
           First house · step {n + 1} of {GUIDE_STEPS.length}
@@ -112,9 +123,19 @@ export function FirstHouseGuide() {
         ))}
       </ol>
       <h3>{step.title}</h3>
-      <p className="small">{stepSays(step, opened?.survey?.sketch)}</p>
+      <p className="small">{forTouch(phone ? onPhone(said) : said)}</p>
       <StepAction step={step} />
       <StepClip key={step.id} id={step.id} title={step.title} />
+      {last && (
+        <nav className="fh-next" aria-label="What comes next">
+          <span className="small">What comes next:</span>
+          {GUIDE_NEXT.map(x => (
+            <button key={x.label} type="button" className="link" onClick={() => showNext(x)}>
+              {x.label}
+            </button>
+          ))}
+        </nav>
+      )}
       <footer>
         <button type="button" className="link" onClick={() => closeGuide(true)}>
           Skip the guide

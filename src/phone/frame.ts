@@ -102,6 +102,9 @@ export interface OpenArea {
   dy: number
 }
 
+/** The room a phone's side buttons take in its right inset (px): src/shell/AppShell.tsx. */
+export const PHONE_BUTTONS_W = 60
+
 /**
  * The part of the 3D canvas nothing covers. On a phone, the camera buttons and the peek sheet
  * cover the top and bottom. On a desktop, a tab panel (or a tool's card) covers the left, the
@@ -112,9 +115,10 @@ export interface OpenArea {
 export function openArea(w: number, h: number, insets: Insets | null | undefined, phone: boolean): OpenArea {
   const t = insets?.t ?? 0
   const b = insets?.b ?? 0
-  // A phone's side buttons float over the picture; only its top and bottom are covered.
+  // A phone's side buttons float over the picture; only its top and bottom are covered, and the side
+  // where a panel docks there with the phone turned (the right inset past the buttons' own).
   const l = phone ? 0 : (insets?.l ?? 0)
-  const r = phone ? 0 : (insets?.r ?? 0)
+  const r = phone ? Math.max(0, (insets?.r ?? 0) - PHONE_BUTTONS_W) : (insets?.r ?? 0)
   const freeW = Math.max(w - l - r, Math.min(w, 160), 1)
   const freeH = Math.max(h - t - b, Math.min(h, 120), 1)
   return { aspect: freeW / freeH, freeHeight: freeH / Math.max(h, 1), dx: (r - l) / 2, dy: (b - t) / 2 }

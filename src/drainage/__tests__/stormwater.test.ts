@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parseDxf } from '../../lib/dxf'
-import { signedArea } from '../../lib/geom'
+import { signedArea, type Vec2 } from '../../lib/geom'
 import { analyzeLayers, buildSurvey, guessRoles } from '../../lib/survey'
 import { bearingName, buildTerrain } from '../../lib/terrain'
 import { garageFloor } from '../../plan/__tests__/fixtures'
@@ -15,10 +15,7 @@ import {
   boundaryLowPoint,
   downpipeSpots,
   fallReport,
-  KERB_MAX_FLOW,
   litresFromRain,
-  OSD_EXEMPT_BELOW,
-  osdCall,
   rainHeldByTank,
   roofCatchments,
   SOURCES,
@@ -68,6 +65,26 @@ describe('roof catchment', () => {
     expect(roofCatchments(bad)).toEqual([])
   })
 
+  it('counts the rain once where roofs overlap, off the lower one’s own figure (review-06)', () => {
+    const outline: Vec2[] = [[0, 0], [10, 0], [10, 8], [0, 8]]
+    const flat = { type: 'flat' as const, pitch: 2, overhang: 0 }
+    const base = { ...garageFloor(), levels: [...garageFloor().levels, { id: 'up', name: 'First floor', elevation: 3, height: 2.7 }] }
+    // The lower roof is drawn first, and the upper covers 4 × 8 m of it.
+    const two = addRoof(addRoof(base, 'level_ground', outline, flat), 'up', outline.map(([x, y]) => [x + 6, y] as Vec2), flat)
+    const [low, high] = roofCatchments(two)
+    expect(low.level).toBe('level_ground')
+    expect(low.planArea).toBeCloseTo(48, 6)
+    expect(low.under).toBeCloseTo(32, 6)
+    expect(high.planArea).toBeCloseTo(80, 6)
+    expect(high.under).toBeUndefined()
+    expect(totalCatchment([low, high])).toBeCloseTo(128, 6)
+    // The tank's roofs are the same figures.
+    expect(totalCatchment(tankRoofs({ ...two, stormwater: { tankLitres: 3000, tankRoofs: [low.id] } }, [low, high]))).toBeCloseTo(48, 6)
+    // Roofs side by side keep their whole outlines.
+    const beside = addRoof(addRoof(base, 'level_ground', outline, flat), 'up', outline.map(([x, y]) => [x + 10, y] as Vec2), flat)
+    expect(roofCatchments(beside).map(r => [r.planArea, r.under])).toEqual([[80, undefined], [80, undefined]])
+  })
+
   it('puts downpipe spots at the convex corners of the eaves', () => {
     const plan = roofed()
     const spots = downpipeSpots(plan)
@@ -94,7 +111,7 @@ describe('the tank', () => {
   })
 
   it('names a source for every rule it leans on, and suggests no tank size', () => {
-    expect(SOURCES.length).toBeGreaterThanOrEqual(3)
+    expect(SOURCES.length).toBeGreaterThanOrEqual(2)
     for (const s of SOURCES) {
       expect(['read', 'secondary', 'unverified']).toContain(s.confidence)
       expect(s.asAt.length).toBeGreaterThan(0)
@@ -117,6 +134,27 @@ describe('old plans', () => {
 describe('the fall of the sample block', () => {
   const { survey, terrain } = loadSample()
   const plan = normalizePlan({ ...roofed(), name: 'Sample house', placement: SAMPLE_PLACEMENT })
+
+  it('gives the length of the line it draws, street side picked or not (review-07)', () => {
+    const drawn = (r: ReturnType<typeof fallReport>) => Math.hypot(r.path[1][0] - r.path[0][0], r.path[1][1] - r.path[0][1])
+    for (const street of [null, ...survey.boundary.map((_, edge) => ({ edge }))]) {
+      const r = fallReport(plan, survey, terrain, street)
+      expect(r.run, r.verdict).toBeCloseTo(drawn(r), 6)
+    }
+    expect(fallReport(plan, survey, terrain, null).verdict).toBe('no-street')
+  })
+
+  it('doesn’t promise the street by gravity where the ground only just falls to it (review-19)', () => {
+    const low = edgeFacing(survey.boundary, terrain.stats.fallBearing)
+    const r = fallReport(plan, survey, terrain, { edge: low })
+    expect(r.verdict).toBe('street')
+    expect(verdictText(r)).toMatch(/^To the street by gravity/)
+    const nearly = { ...r, run: 20, fall: 0.19 }
+    expect(verdictText(nearly)).toMatch(/^Only just falls to the street.*may not have enough fall: have the gutter level checked\.$/)
+    // The figure it turns on isn't a rule everywhere, so it isn't given as one.
+    expect(verdictText(nearly)).not.toMatch(/1 in|%/)
+    expect(verdictText({ ...nearly, fall: 0.2 })).toMatch(/^To the street by gravity/)
+  })
 
   it('finds the low point on the boundary where the ground is lowest', () => {
     const low = boundaryLowPoint(survey.boundary, terrain.grid)!
@@ -182,21 +220,8 @@ describe('the fall of the sample block', () => {
   })
 })
 
-describe('Wollongong DCP E14 rules', () => {
-  it('carry the clause they come from', () => {
-    expect(OSD_EXEMPT_BELOW).toEqual({ value: 100, clause: 'Wollongong DCP E14 10.1.2(a)(i)' })
-    expect(KERB_MAX_FLOW).toEqual({ value: 55, clause: 'Wollongong DCP E14 9.3.4(a)' })
-    for (const s of SOURCES.filter(s => s.instrument.includes('Chapter E1'))) {
-      expect(s.confidence).toBe('read')
-      expect(s.clause).toBeTruthy()
-      expect(s.url).toMatch(/^https:\/\/wollongong\.nsw\.gov\.au\//)
-    }
-  })
-
-  it('call on-site detention likely from 100 m² of added hard surface', () => {
-    expect(osdCall(99.4).likely).toBe(false)
-    expect(osdCall(100).likely).toBe(true)
-    expect(osdCall(125).text).toContain('125 m²')
-    expect(osdCall(125).clause).toContain('10.1.2(a)(i)')
+describe('the sources anyone in NSW sees', () => {
+  it('name no council', () => {
+    expect(JSON.stringify(SOURCES)).not.toMatch(/Wollongong|DCP/)
   })
 })

@@ -10,6 +10,7 @@ import { Icon, Logo } from '../nav/icons'
 import { AREAS, areaById, MORE } from '../nav/menu'
 import { PROJECTS, tabRoute, type AppRoute, type Route } from '../nav/route'
 import { linkTo, type Go } from './links'
+import { startAt } from './overflow'
 import { ScrollCue } from './ScrollCue'
 import { usePhone } from '../phone/device'
 
@@ -89,16 +90,16 @@ function Tabs({ route, go, bar, phone }: { route: AppRoute; go: Go; bar: RefObje
   const area = areaById(route.area)!
   const comments = useNewComments() > 0
   // Keep the open tab in sight, clear of the "+2 tabs": the row starts at a tab's edge, as far back as
-  // still shows the open tab. Again when the bar narrows (a phone's Edit brings Undo and Redo in beside it, AP-20).
+  // still shows the open tab. Again when the bar narrows (a phone's Edit brings Undo and Redo in beside it, AP-20)
+  // and when new comments put their count on a tab, which widens it.
   useEffect(() => {
     const el = bar.current
     const on = el?.querySelector<HTMLElement>('.tab.on')
     if (!el || !on) return
     const fit = () => {
-      const room = el.clientWidth - MORE_W
-      const end = on.offsetLeft + on.offsetWidth
-      const first = el.scrollWidth <= el.clientWidth + 1 || end <= room ? null : ([...el.children] as HTMLElement[]).find(k => end - k.offsetLeft <= room)
-      el.scrollTo({ left: first ? first.offsetLeft : 0 })
+      const kids = [...el.children] as HTMLElement[]
+      const items = kids.map(k => ({ left: k.offsetLeft, right: k.offsetLeft + k.offsetWidth }))
+      el.scrollTo({ left: el.scrollWidth <= el.clientWidth + 1 ? 0 : startAt(items, kids.indexOf(on), el.clientWidth - MORE_W) })
     }
     fit()
     if (!phone || typeof ResizeObserver === 'undefined') return
@@ -110,14 +111,14 @@ function Tabs({ route, go, bar, phone }: { route: AppRoute; go: Go; bar: RefObje
     })
     ro.observe(el)
     return () => ro.disconnect()
-  }, [route.area, route.tab, bar, phone])
+  }, [route.area, route.tab, bar, phone, comments])
   return (
     <nav className="tab-bar" aria-label={`${area.label} tabs`} ref={bar}>
       {area.tabs.map(t => {
         const on = route.tab === t.id
         return (
           <a key={t.id} className={`tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} {...(area.id === 'share' && t.id === 'send' && comments ? toComments(route, go) : linkTo(tabRoute(route, area.id, t.id), go))}>
-            {t.label}
+            <span className="tab-name">{t.label}</span>
             {area.id === 'share' && t.id === 'send' && <CommentsBadge />}
           </a>
         )

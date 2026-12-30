@@ -56,6 +56,11 @@ describe('two points and a distance', () => {
     expect(parseLength('12.5 m')).toBe(12.5)
     expect(parseLength('12500')).toBe(12.5)
     expect(parseLength('12,500 mm')).toBe(12.5)
+    // Australian drawings space the thousands.
+    expect(parseLength('15 000')).toBe(15)
+    expect(parseLength('15\u00a0000 mm')).toBe(15)
+    expect(parseLength('1 200')).toBe(1.2)
+    expect(parseLength('12 5')).toBeNull()
     expect(parseLength('350cm')).toBe(3.5)
     expect(parseLength(' 4.2 ')).toBe(4.2)
     expect(parseLength('0')).toBeNull()

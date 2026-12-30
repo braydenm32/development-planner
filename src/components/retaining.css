@@ -412,6 +412,11 @@
   flex-wrap: wrap;
 }
 
+.rw-side-ways {
+  display: flex;
+  gap: 14px;
+}
+
 /* The one sentence, and the engineer flag beside it. */
 .rw-sum {
   display: flex;
@@ -547,6 +552,11 @@
     font-size: 15px;
   }
 
+  /* "follows ground" shows whole. */
+  .rw-field input::placeholder {
+    font-size: 12px;
+  }
+
   .rw-bench .rw-field {
     min-height: 40px;
     width: 84px;
@@ -624,6 +634,15 @@
 .rw-list .rw-suggested p {
   margin: 0;
 }
+/* The height and its ⚠ stay on one line, whatever the name beside them does. */
+.rw-suggested-body > span:last-child,
+.rw-list button > span:last-child:not(:only-child) {
+  flex: none;
+}
+/* Add all, a gap above the list it adds from. */
+.row + .rw-list {
+  margin-top: 8px;
+}
 .rw-suggested-body {
   display: flex;
   justify-content: space-between;
@@ -656,5 +675,63 @@
 }
 .rw-list .rw-suggested .actions button {
   display: inline-flex;
+  align-items: center;
   width: auto;
+  margin-top: 0;
+}
+
+/* On a desktop the card shows whole in the inspector with its folds closed: closer rows, and the
+   side's link no taller than its heading. A phone keeps its roomier rows and finger-sized link. */
+.app-shell:not(.phone) .inspector .rw-panel {
+  gap: 10px;
+}
+
+.app-shell:not(.phone) .inspector .rw-panel .rw-head {
+  padding-bottom: 8px;
+}
+
+.app-shell:not(.phone) .inspector .rw-group {
+  gap: 8px;
+}
+
+/* The panel's own gap spaces these: the inspector's margins on top of it made room the card needs. */
+.app-shell:not(.phone) .inspector .rw-side-head h3,
+.app-shell:not(.phone) .inspector .rw-set .rw-note,
+.app-shell:not(.phone) .inspector .rw-group .rw-note,
+.app-shell:not(.phone) .inspector .rw-sentence,
+.app-shell:not(.phone) .inspector .rw-head > p,
+.app-shell:not(.phone) .inspector .rw-panel .walls-here,
+.app-shell:not(.phone) .inspector .rw-panel .walls-here button {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* The wall's length and the wall on top of it share a line: the card has one line fewer to fit. */
+.app-shell:not(.phone) .inspector .rw-panel .rw-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.app-shell:not(.phone) .inspector .rw-side-head .rw-link {
+  min-height: 24px;
+}
+
+.app-shell:not(.phone) .inspector .rw-more {
+  padding-top: 8px;
+}
+
+.app-shell:not(.phone) .inspector .rw-foot {
+  padding-top: 10px;
+}
+
+.rw-drawing[open] > summary {
+  margin-bottom: 2px;
+}
+
+.app-shell:not(.phone) .inspector .rw-panel + .transform-tools.selection {
+  padding-top: 10px;
+  padding-bottom: 10px;
 }

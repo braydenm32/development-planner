@@ -11,7 +11,8 @@ import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
 import { buildingOutline, planarFaces } from '../plan/geometry'
 import { buildingHeight, floorAreasOf, levelSummaries, roomsTotal, sideLabel } from '../plan/keyNumbers'
-import { areaKind, earthworksOf, houseWalls, isRetaining, sortedLevels, toSite, wallLength, type Plan, type Wall } from '../plan/model'
+import { areaKind, earthworksOf, fromSite, houseWalls, isRetaining, sortedLevels, toSite, wallLength, type Plan, type Wall } from '../plan/model'
+import { coveredArea } from '../plan/hardGround'
 import { driveLines, type DriveLine } from '../plan/crossing'
 import { sweptPaths, type SweptImplied, type SweptPath } from '../plan/swept'
 import { driveGround } from '../plan/driveway'
@@ -34,7 +35,8 @@ import { leftOutOfChecks } from '../grading/counted'
 import { worksOf, type Works, type WorksGround } from './trees'
 import type { CheckSettings, CheckTree } from './types'
 
-export type EdgeRole = 'front' | 'rear' | 'side'
+/** 'second' is the second street of a corner lot, once it's picked. */
+export type EdgeRole = 'front' | 'rear' | 'side' | 'second'
 
 export interface Edge {
   index: number
@@ -153,7 +155,7 @@ export interface Measures {
   garageSpace: number
   /** Area the house covers in plan (m²). */
   footprint: number
-  /** Area under the house, slabs, driveways and decks together (m²). */
+  /** Area the house, slabs, driveways and decks cover together with the pools, tanks, hard paths and the like on the block (m², see src/plan/hardGround.ts). */
   hardArea: number
   /** Highest point of the house above the natural ground under it (m). */
   height: number
@@ -380,6 +382,20 @@ function checkedEarth<E extends NonNullable<MeasureInput['earth']>>(plan: Plan, 
   return { ...earth, prep, result: evaluateEarthworks(prep), platforms }
 }
 
+/**
+ * How near a plan's earthworks come to a side or rear boundary (m), and to which edge, exactly as
+ * "Earthworks clear of the boundary" measures it: null where none are counted. For trying a
+ * change out (src/grading/boundaryTry.ts) without measuring everything else.
+ */
+export function worksToBoundary(plan: Plan, survey: Pick<Survey, 'origin' | 'boundary'>, earth: NonNullable<MeasureInput['earth']>): { d: number; edge: number } | null {
+  const checked = checkedEarth(plan, earth)
+  if (!checked.platforms.length) return null
+  const s = checkSettingsOf(plan.checks)
+  const front = !s.battleAxe && s.frontEdge !== undefined && s.frontEdge < survey.boundary.length ? s.frontEdge : undefined
+  const n = earthNumbers(plan, survey.origin, checked.prep, checked.result, survey.boundary, [], front)
+  return n.closestWorks === null || !n.closestAt ? null : { d: n.closestWorks, edge: n.closestAt.edge }
+}
+
 /** The house's highest point above the natural ground under it: the app's one building height (see buildingHeight). */
 export const houseHeight = buildingHeight
 
@@ -413,6 +429,8 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
   const sides: BoundaryClearance[] = clear.length ? clear : boundaryClearances([[[0, 0], [0.001, 0]]], pl, survey)
   const front = settings.frontEdge !== undefined && settings.frontEdge < survey.boundary.length ? settings.frontEdge : undefined
   const rear = rearEdgeOf(sides, front, settings.rearEdge)
+  // A battle-axe lot reaches the street only by its handle, so it has no second one. A side that is the front or the rear stays that.
+  const second = settings.battleAxe ? undefined : settings.secondEdge
   const b = survey.boundary
   const edges: Edge[] = b.map((a, i) => {
     const q = b[(i + 1) % b.length]
@@ -420,7 +438,7 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
       index: i,
       label: sides[i] ? sideLabel(sides, sides[i]) : `Side ${i + 1}`,
       length: Math.hypot(q[0] - a[0], q[1] - a[1]),
-      role: i === front ? 'front' : i === rear ? 'rear' : 'side',
+      role: i === front ? 'front' : i === rear ? 'rear' : i === second ? 'second' : 'side',
       a,
       b: q,
       clearance: clear[i] ? signedClearance(clear[i]) : null,
@@ -525,7 +543,7 @@ export function measure({ plan, survey, terrain, earth, trees = [], sun = null, 
     gfa: floors.gfa,
     garageSpace: floors.carSpace,
     footprint: all.length ? unionArea(all) : 0,
-    hardArea: all.length || hardPolys.length ? unionArea([...all, ...hardPolys]) : 0,
+    hardArea: coveredArea(plan, [...all, ...hardPolys], b.map(p => fromSite(p, pl, survey.origin))),
     height: houseHeight(plan, survey, terrain),
     storeys: all.length ? stack.storeys : 0,
     levels: outlinesBy.filter(o => o.length > 0).length,

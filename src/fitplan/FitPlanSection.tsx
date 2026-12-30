@@ -17,6 +17,7 @@ import { hasHouse } from '../starters/place'
 import { clockwiseOf } from '../components/placeActions'
 import { sitingFacts, sitingReportPdf, type FitInfo } from './report'
 import { fitSpotName } from './spots'
+import { HereRow } from '../bestspot/HereRow'
 import { cancelFitSearch, fitBlockKey, fittedFor, flipFitted, freshFitSearch, moveToFitSpot, openFitSheet, saveFitSpots, searchFitted, turnFitted, useFit } from './store'
 import { FitPlanSheet } from './FitPlanSheet'
 
@@ -32,7 +33,7 @@ export function FitPlanSection() {
         Drop in a project home’s or a published floor plan PDF. The app reads its scale and the house’s outline (or you trace it), puts it on your block, then you can flip it, turn it, find its best spot and
         print a one-page siting report.
       </p>
-      <div className="row">
+      <div className="row fp-start">
         <button className={info ? 'secondary' : 'primary'} onClick={openFitSheet}>
           {info ? 'Fit another plan…' : 'Choose a builder’s plan PDF…'}
         </button>
@@ -52,7 +53,8 @@ function FitCard({ info, d }: { info: FitInfo; d: NonNullable<ReturnType<typeof 
   const [error, setError] = useState<string | null>(null)
   const house = hasHouse(d.plan)
   // Only this project's search, on its block as it is now (not another project's, or before Replace survey).
-  const fresh = !!freshFitSearch(search, currentId, d.plan, d.survey)
+  const spots = freshFitSearch(search, currentId, d.plan, d.survey)
+  const fresh = !!spots
   const report = () => {
     setError(null)
     try {
@@ -105,20 +107,21 @@ function FitCard({ info, d }: { info: FitInfo; d: NonNullable<ReturnType<typeof 
       {!!search.result && !fresh && !search.running && search.project === currentId && (
         <p className="muted small">The {search.block === fitBlockKey(d.survey) ? 'house' : 'block'} has changed since the last search. Find again to see its best spots.</p>
       )}
-      {fresh && search.result && !search.running && (
+      {spots && !search.running && (
         <>
           <p className="muted small">
-            {search.result.top.length
-              ? `${search.result.fitted} of ${search.result.tried} spots and turns fit${search.result.stopped ? ' (it ran out of time, so these are the best of those tried)' : ''}. Scores are out of 100.`
+            {spots.top.length
+              ? `${spots.fitted} of ${spots.tried} spots and turns fit${spots.stopped ? ' (it ran out of time, so these are the best of those tried)' : ''}. Scores are out of 100.`
               : 'The house doesn’t fit anywhere on the block clear of the setbacks, either way round.'}
           </p>
+          {spots.here && <HereRow here={spots.here} spots={spots.top.map((s, i) => ({ ...s, name: fitSpotName(i, s) }))} now={d.plan.placement} />}
           <ol className="fp-spots">
-            {search.result.top.map((s, i) => (
+            {spots.top.map((s, i) => (
               <li key={i}>
                 <b>{fitSpotName(i, s)}</b> <span className="muted">score {Math.round(s.spot.total)}</span>
                 <span className="small">
                   {' '}
-                  turned {clockwiseOf(s.spot.rotation)}° clockwise, floor at RL {s.spot.floor.toFixed(2)}, cut {Math.round(s.spot.cut)} m³ and fill {Math.round(s.spot.fill)} m³.
+                  turned {clockwiseOf(s.spot.rotation)}° clockwise, floor at RL {s.spot.floor.toFixed(2)}, cut {Math.round(s.spot.cut)} m³ and fill {Math.round(s.spot.fill)} m³, {s.spot.fails ? `${s.spot.fails} check${s.spot.fails === 1 ? '' : 's'} to fix` : 'no checks to fix'}.
                 </span>{' '}
                 <button className="link" onClick={() => moveToFitSpot(s, d.survey)}>
                   Move the house here
@@ -126,7 +129,7 @@ function FitCard({ info, d }: { info: FitInfo; d: NonNullable<ReturnType<typeof 
               </li>
             ))}
           </ol>
-          {search.result.top.length > 0 && (
+          {spots.top.length > 0 && (
             <div className="row">
               <button
                 className="primary"
@@ -134,13 +137,13 @@ function FitCard({ info, d }: { info: FitInfo; d: NonNullable<ReturnType<typeof 
                 onClick={async () => {
                   setSaving(true)
                   try {
-                    await saveFitSpots(d.plan, search.result!.top, d.survey)
+                    await saveFitSpots(d.plan, spots.top, d.survey)
                   } finally {
                     setSaving(false)
                   }
                 }}
               >
-                Save {search.result.top.length === 1 ? 'it as a version' : `all ${search.result.top.length} as versions`}
+                Save {spots.top.length === 1 ? 'it as a version' : `all ${spots.top.length} as versions`}
               </button>
             </div>
           )}

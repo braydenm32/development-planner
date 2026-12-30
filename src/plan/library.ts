@@ -11,6 +11,9 @@ import { houseWalls, type Furniture, type Plan } from './model'
 /** Whether a piece is a rainwater tank (round or slimline). */
 export const isTank = (kind: string) => catalogItem(kind)?.family === 'tank'
 
+/** Pieces that only go outside: a pool, a rainwater tank, a pergola or an alfresco roof. They are placed in the yard, never offered for a room. */
+export const goesInYard = (kind: string) => isTank(kind) || kind === 'pool' || kind === 'pergola' || kind === 'alfresco'
+
 /** The share of a tank's outside size that holds water. */
 const fullShare = (kind: string) => (kind === 'tank-slimline' ? TANK_FULL.slimline : TANK_FULL.round)
 

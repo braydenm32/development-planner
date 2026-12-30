@@ -206,6 +206,19 @@ describe('cloud saves in the app', () => {
     expect(app.useCloud.getState().problem).toMatch(/invite/i)
     await app.cloudActions.createAccount('Tester', 'right-code')
     expect(app.useCloud.getState()).toMatchObject({ phase: 'signed-in', sheet: 'code' })
+    // Signed out again: the next person can still make theirs, without a reload.
+    await app.cloudActions.signOut()
+    await vi.waitFor(() => expect(app.useCloud.getState()).toMatchObject({ phase: 'signed-out', signup: 'invite' }))
+  })
+
+  it('offers no second account after signing out of a cloud meant for one', async () => {
+    const app = await freshApp(testServer().fetch)
+    await app.startCloud()
+    expect(app.useCloud.getState().signup).toBe('open')
+    await app.cloudActions.createAccount('Tester')
+    await app.cloudActions.signOut()
+    await new Promise(r => setTimeout(r, 50))
+    expect(app.useCloud.getState()).toMatchObject({ phase: 'signed-out', signup: 'closed' })
   })
 
   it('stays quiet when he closes the passkey prompt', async () => {

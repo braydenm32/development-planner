@@ -3,9 +3,9 @@
 // so share links never carry it (worker/src/shares.ts sends only the survey, plan, prefs and site)
 // and project files only when the owner says so.
 
-import type { Vec2 } from '../lib/geom'
+import { signedArea, type Vec2 } from '../lib/geom'
 import type { GridFit } from './fit'
-import type { LonLat } from './geo'
+import { toMga, type LonLat } from './geo'
 import type { PlanningFacts } from './planning'
 import type { Lot } from './services'
 
@@ -34,6 +34,19 @@ export interface MapPlace {
   include: boolean
   planning: PlanningFacts | null
   placedAt: string
+}
+
+/**
+ * Whether the block has changed since it was put on the map, so the fit no longer describes it: a
+ * survey on another grid, or a boundary with another area (the levels from the state's model
+ * undone, say, which brings the sketch back on the same grid).
+ */
+export function placeIsStale(place: MapPlace, block: { boundary: Vec2[]; origin: Vec2 }): boolean {
+  const moved = Math.hypot(place.fit.from[0] - block.origin[0], place.fit.from[1] - block.origin[1]) > 0.001
+  if (moved && !place.onGrid) return true
+  const placed = place.areaRatio * Math.abs(signedArea(place.lot.ring.map(p => toMga(p, place.zone))))
+  // Saved to more digits than a lot is measured to: anything over a square metre, or half a percent, is another block.
+  return Math.abs(Math.abs(signedArea(block.boundary)) - placed) > Math.max(1, placed * 0.005)
 }
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)

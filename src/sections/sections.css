@@ -544,8 +544,9 @@
   background: var(--line-soft, #eef0f2);
 }
 
+/* It keeps its height, and the sheet scrolls: shrunk, its foot ran under the key on a phone on its side. */
 .sec-large-body {
-  min-height: 0;
+  flex: none;
 }
 
 .sec-scrim:has(.sec-large.phone) {

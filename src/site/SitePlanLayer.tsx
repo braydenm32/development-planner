@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { centroidOf, signedArea, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { fromSite, toSite, type Placement } from '../plan/model'
@@ -7,6 +7,8 @@ import { alignFromPairs, applyAffine, compose, impliedScale, invert, scaleOf, ty
 import { featureId, featureName, geomPoints, mapGeom, serviceInfo, typeInfo, withDefaults, type SiteFeature } from './model'
 import { addFeatures, removeFeature, updateOverlay, useSiteFeatures, useSiteStore, type Overlay, type SiteTool } from './store'
 import { useSiteWarnings } from './sync'
+import { LockedFor } from '../phone/lockedFor'
+import { forTouch } from '../phone/words'
 import { DraggedCorner, FeatureSymbol, LiveDim, Tag } from './FeatureSymbol'
 import { useCornerDrag } from './cornerDrag'
 import { snapPoints } from './pdfVector'
@@ -44,6 +46,22 @@ let endCornerDrag: ((keep: boolean) => void) | null = null
 /** Where a drawing's picture pixel lands in drawing units (y up). */
 const pictureToDrawing = (o: Overlay): Affine => [1 / o.pxPerUnit, 0, 0, -1 / o.pxPerUnit, 0, o.height]
 
+/** How tall the bar for tracing and lining up is and where it ends, kept on the page: on a phone the plan's buttons, and a message, start below it (site.css). */
+function measureBar(bar: HTMLDivElement | null) {
+  if (!bar || typeof ResizeObserver === 'undefined') return
+  const { body } = document
+  const ro = new ResizeObserver(() => {
+    body.style.setProperty('--site-bar-h', `${bar.offsetHeight}px`)
+    body.style.setProperty('--site-bar-foot', `${Math.round(bar.getBoundingClientRect().bottom)}px`)
+  })
+  ro.observe(bar)
+  return () => {
+    ro.disconnect()
+    body.style.removeProperty('--site-bar-h')
+    body.style.removeProperty('--site-bar-foot')
+  }
+}
+
 export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse }: SitePlanArgs) {
   const tool = useSiteStore(s => s.tool)
   const data = useSiteStore(s => s.data)
@@ -58,6 +76,8 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   const cornerDragging = useCornerDrag(s => s.drag !== null)
   const features = useSiteFeatures()
   const warnings = useSiteWarnings()
+  // A shared project: its reader has no tabs to be sent to.
+  const visitor = !!useContext(LockedFor)
   const origin = survey.origin
   const st = useSiteStore.getState
 
@@ -220,7 +240,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     st().notify(
       `Lined up${scale ? ` at 1:${scale.toFixed(scale > 50 ? 0 : 1)}` : ''}${o.scale ? ` (the drawing says 1:${o.scale})` : ''} and locked.` +
         (worst > 0.005 ? ` The points are ${mm(worst)} mm off at most.` : '') +
-        (o.vector ? ' What it shows is listed under Site features, to add.' : ''),
+        (o.vector ? ' What it shows is listed under Existing features, to add.' : ''),
     )
   }
 
@@ -252,7 +272,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
       st().notify(`${featureName(f)} added, but it doesn’t touch the block. ${why}`)
       return
     }
-    st().notify(`${featureName(f)} added. Its details are in Existing features, on the left; Esc stops tracing.`, true)
+    st().notify(`${featureName(f)} added. Its details are in its card; Esc stops tracing.`, true)
   }
 
   const newFeature = (geom: SiteFeature['geom'], extra: Partial<SiteFeature> = {}): SiteFeature | null => {
@@ -337,6 +357,8 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   const deselect = () => {
     if (performance.now() - pickedAt > 400 && st().selected) st().select(null)
   }
+  /** Take the last point put down off the drawing under way, as Undo does. */
+  const back = () => setPts(pts.slice(0, -1))
   const key = (e: KeyboardEvent): boolean => {
     // Esc while a corner is dragged puts it back where it was.
     if (e.key === 'Escape' && endCornerDrag) {
@@ -346,7 +368,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     }
     const mod = e.ctrlKey || e.metaKey
     if (mod && e.key.toLowerCase() === 'z' && (active || focus || selected)) {
-      if (pts.length) setPts(pts.slice(0, -1))
+      if (pts.length) back()
       else if (e.shiftKey) st().redo()
       else st().undo()
       return true
@@ -617,8 +639,8 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   })()
 
   const bar = tool ? (
-    <div className="site-toolbar" role="toolbar" aria-label="Site features tool">
-      <span className="site-toolbar-hint">{hint}</span>
+    <div className="site-toolbar" role="toolbar" aria-label="Existing features tool" ref={measureBar}>
+      <span className="site-toolbar-hint">{forTouch(hint)}</span>
       <span className="site-toolbar-title">
         {tool.kind === 'align' ? `Lining up · step ${Math.min(4, tool.pairs.length * 2 + (tool.pairs.at(-1)?.to || !tool.pairs.length ? 1 : 0))} of 4` : `Tracing: ${traceTool?.type === 'service' ? `${serviceInfo(traceTool.service).label} ${traceTool.geom}` : typeInfo(traceTool!.type).label.toLowerCase()}`}
       </span>
@@ -654,12 +676,12 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
         </button>
       ))}
       {/* Two chips on a wide screen, one on a phone, where the plan is short. */}
-      {attn.length > 2 && <span className="site-chip more-wide">+{attn.length - 2} more to check in Site features</span>}
-      {attn.length > 1 && <span className="site-chip more-narrow">+{attn.length - 1} more to check in Site features</span>}
+      {attn.length > 2 && <span className="site-chip more-wide">+{attn.length - 2} more to check{visitor ? '' : ' in Existing features'}</span>}
+      {attn.length > 1 && <span className="site-chip more-narrow">+{attn.length - 1} more to check{visitor ? '' : ' in Existing features'}</span>}
     </div>
   ) : null
 
-  return { active, hint, notice: active || focus ? notice : null, noticeOk, move, click, dblclick, deselect, key, backdrop, under, over, live, bar, chips }
+  return { active, hint, notice: active || focus ? notice : null, noticeOk, move, click, dblclick, deselect, key, drawing: pts.length > 0, back, backdrop, under, over, live, bar, chips }
 }
 
 /** Easements named again by a strip of the same name within a few metres (one easement either side of a line): named once. */

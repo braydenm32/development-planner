@@ -48,6 +48,8 @@ export const KIAMA: Council = {
     battleAxe: { note: 'Chapter 6 has no front setback of its own for a house on a battle-axe lot, so ask council which boundary it treats as the front.' },
     source: { in: 'ch6', clause: '6.1.16, 6.1.17, 6.1.25', sure: 'read' },
   },
+  // 6.1.18 asks 3.5 m and 6.1.19 3 m: which street gets which wasn't read (docs/research/councils/kiama.md).
+  second: { min: 3, orMore: 3.5, source: { in: 'ch6', clause: '6.1.18, 6.1.19', sure: 'read' } },
   side: {
     min: 0.9,
     note: 'Measured to the wall; eaves, gutters and fascias can come to 675 mm.',
@@ -70,7 +72,9 @@ export const KIAMA: Council = {
   notChecked: [
     'Zone and the LEP map values (height, floor space ratio, overlays)',
     'The building height plane: 45° in from 5 m above the ground at each boundary (6.1.15)',
-    'Building line maps, secondary frontages and foreshore building lines (6.1.16 to 6.1.19)',
+    'Building line maps and foreshore building lines (6.1.16 to 6.1.19)',
+    'The second street of a corner lot (3 or 3.5 m, 6.1.18 and 6.1.19), until it’s picked under Lot facts: it’s checked as a side boundary',
+    'A garage’s own setback to a second street',
     'Private open space: 24 m², at least 6 × 4 m, no steeper than 1 in 4 (6.1.70, 6.1.72)',
     'Garages: at most half the street elevation, set back 6 m (6.1.65, 6.1.69)',
     'Land steeper than 20%: no house without a registered building envelope (3.3.4)',

@@ -227,7 +227,9 @@ function Row({ q, phone, answer, fold }: { q: Question; phone: boolean; answer: 
       </li>
     )
   const tip = q.hint ? TIPS[q.hint] : null
-  const detail = tip ? (phone ? tip.phone : tip.desk) : q.detail
+  const how = tip && (phone ? tip.phone : tip.desk)
+  // The stair's tip names its two floors, then says how.
+  const detail = q.hint === 'stair' ? `${q.detail} ${how}` : (how ?? q.detail)
   let action
   if (tip)
     action = (
@@ -237,13 +239,14 @@ function Row({ q, phone, answer, fold }: { q: Question; phone: boolean; answer: 
           className="q-go"
           onClick={() => {
             // The next click belongs to the plan: the list folds as its tool starts.
+            if (q.level) usePlan.getState().setActiveLevel(q.level)
             usePlan.getState().setTool(tip.tool)
             fold()
           }}
         >
           {tip.button}
         </button>
-        <button type="button" className="q-hide" aria-label={`Hide the tip: ${tip.title}`} title="Hide this tip" onClick={() => hideHint(q.hint!)}>
+        <button type="button" className="q-hide" aria-label={`Hide the tip: ${q.title}`} title="Hide this tip" onClick={() => hideHint(q.hint!)}>
           <Icon name="x" size={13} />
         </button>
       </>

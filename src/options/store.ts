@@ -25,7 +25,7 @@ import {
 } from './model'
 
 interface OptionsState {
-  /** The open project's options (one, "Option 1", for a project that has never had more). */
+  /** The open project's options (one, "Version 1", for a project that has never had more). */
   rec: OptionsRecord
   /** An option change is being saved; the buttons wait. */
   busy: boolean
@@ -89,7 +89,7 @@ export function copyOption(name?: string): Promise<string | undefined> {
     if (rec0.items.length >= MAX_OPTIONS) throw new Error(`A project can hold ${MAX_OPTIONS} versions. Delete one to make room.`)
     const cur = rec0.items.find(i => i.id === rec0.current)
     const id = newOptionId()
-    const label = freeOptionName(rec0.items, name?.trim() || `${cur?.name ?? 'Option'} copy`)
+    const label = freeOptionName(rec0.items, name?.trim() || `${cur?.name ?? 'Version'} copy`)
     const had = anyUndo()
     await flushHistory()
     let next = rec0

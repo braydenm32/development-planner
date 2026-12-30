@@ -13,7 +13,7 @@ import { usePlan } from '../plan/store'
 import { useLoaded, type Loaded } from '../shell/useSite'
 import { Waiting } from '../shell/tabs/Waiting'
 import { DrawingSvg } from './DrawingSvg'
-import { elevationDrawing, SIDES } from './elevation'
+import { elevationDrawing, elevationName, SIDES, type Side } from './elevation'
 import { projectsNow } from '../projects/session'
 import { keepStripSection, stripCut } from '../sectionStrip/keep'
 import { useStrip } from '../sectionStrip/store'
@@ -24,25 +24,44 @@ import { beginSectionLine, SECTION_KEY } from './SectionMarks'
 import { showDrawing, showLarge, stopSectionLine, useSections, type Shown } from './store'
 import { forTouch } from '../phone/words'
 
-/** Every drawing of the house: its sections, then its four elevations. */
-function useDrawings(d: Loaded): Drawing[] {
+/** A drawing to pick: its name, and where it's worked out from. */
+interface Pick {
+  id: string
+  kind: Drawing['kind']
+  title: string
+  make: () => Drawing
+}
+
+/** Every drawing of the house: its sections, then its four elevations. Named here, and drawn only when shown. */
+function useDrawings(d: Loaded): Pick[] {
   const { plan, survey, terrain, earth } = d
   return useMemo(() => {
     const input = { plan, survey, terrain, finished: earth?.result.grid }
-    return [...sectionsOf(plan).map(l => sectionDrawing(l, input)), ...SIDES.map(s => elevationDrawing(s, input))]
+    return [
+      ...sectionsOf(plan).map((l): Pick => ({ id: l.id, kind: 'section', title: sectionName(l), make: () => sectionDrawing(l, input) })),
+      ...SIDES.map((s): Pick => ({ id: s, kind: 'elevation', title: elevationName(s), make: () => elevationDrawing(s, input) })),
+    ]
   }, [plan, survey, terrain, earth])
 }
 
 const keyOf = (s: Shown) => (s.kind === 'section' ? s.id : s.side)
-const shownOf = (d: Drawing): Shown => (d.kind === 'section' ? { kind: 'section', id: d.id } : { kind: 'elevation', side: d.side })
+const shownOf = (d: Pick): Shown => (d.kind === 'section' ? { kind: 'section', id: d.id } : { kind: 'elevation', side: d.id as Side })
 /** Short names for the chips: "A–A", "North". */
-const chipName = (d: Drawing) => (d.kind === 'section' ? d.title.replace('Section ', '') : d.title.replace(' elevation', ''))
+const chipName = (d: Pick) => (d.kind === 'section' ? d.title.replace('Section ', '') : d.title.replace(' elevation', ''))
 
 /** The drawing to show: the one picked, or the first section, or the north elevation. */
-function useShown(drawings: Drawing[]): Drawing {
+function useShown(drawings: Pick[]): Drawing {
   const shown = useSections(s => s.shown)
   const key = shown && keyOf(shown)
-  return drawings.find(x => x.id === key) ?? drawings.find(x => x.kind === 'section') ?? drawings.find(x => x.id === 'north')!
+  const pick = drawings.find(x => x.id === key) ?? drawings.find(x => x.kind === 'section') ?? drawings.find(x => x.id === 'north')!
+  return useMemo(() => pick.make(), [pick])
+}
+
+/** What to say instead of a drawing with nothing in it; null when there's something to show. */
+function emptyText(d: Drawing, editing: boolean): string | null {
+  if (d.kind === 'elevation') return d.any ? null : 'Draw some walls to see the elevations.'
+  if (d.natural.length || d.floors.length || d.roofs.length) return null
+  return `This line doesn’t cross the block or the house.${editing ? ' Delete it, or draw another.' : ''}`
 }
 
 export function SectionsTab() {
@@ -50,10 +69,10 @@ export function SectionsTab() {
   return d ? <Sections d={d} /> : <Waiting />
 }
 
-function Picks({ drawings, on }: { drawings: Drawing[]; on: Drawing }) {
+function Picks({ drawings, on }: { drawings: Pick[]; on: Drawing }) {
   const sections = drawings.filter(x => x.kind === 'section')
   const elevations = drawings.filter(x => x.kind === 'elevation')
-  const chip = (x: Drawing) => (
+  const chip = (x: Pick) => (
     <button key={x.id} className={x.id === on.id ? 'on' : ''} aria-pressed={x.id === on.id} onClick={() => showDrawing(shownOf(x))}>
       {chipName(x)}
     </button>
@@ -88,6 +107,7 @@ function Sections({ d }: { d: Loaded }) {
   const phone = usePhone()
   const editing = canEdit(phone, usePhoneMode(s => s.mode))
   const lines = sectionsOf(d.plan)
+  const empty = emptyText(shown, editing)
   const line = shown.kind === 'section' ? lines.find(l => l.id === shown.id) : undefined
   const commit = usePlan(s => s.commit)
 
@@ -98,8 +118,8 @@ function Sections({ d }: { d: Loaded }) {
     <div className="sec-panel">
       <Picks drawings={drawings} on={shown} />
       <figure className="sec-figure">
-        {shown.kind === 'elevation' && !shown.any ? (
-          <p className="muted small sec-empty">Draw some walls to see the elevations.</p>
+        {empty ? (
+          <p className="muted small sec-empty">{empty}</p>
         ) : (
           <button className="sec-open" onClick={() => showLarge(true)} aria-label={`Open ${shown.title} large`} title="Open large">
             <DrawingSvg drawing={shown} maxHeight={phone ? 200 : 300} compact={phone ? 'phone' : true} />
@@ -165,7 +185,7 @@ function Sections({ d }: { d: Loaded }) {
         </button>
         , at 1:100 where they fit on the paper chosen there, otherwise at a smaller scale.
       </p>
-      {large && <Large drawings={drawings} shown={shown} />}
+      {large && <Large drawings={drawings} shown={shown} empty={empty} />}
     </div>
   )
 }
@@ -205,7 +225,7 @@ function Key({ drawing }: { drawing: Drawing }) {
 }
 
 /** Every drawing, large, over the app; Esc or the cross closes it. */
-function Large({ drawings, shown }: { drawings: Drawing[]; shown: Drawing }) {
+function Large({ drawings, shown, empty }: { drawings: Pick[]; shown: Drawing; empty: string | null }) {
   const ref = useRef<HTMLDivElement>(null)
   const phone = usePhone()
   // Tab stays in it, Esc closes it, and focus goes back where it was (src/nav/useModal.ts).
@@ -223,8 +243,8 @@ function Large({ drawings, shown }: { drawings: Drawing[]; shown: Drawing }) {
         </header>
         <Picks drawings={drawings} on={shown} />
         <div className="sec-large-body">
-          {shown.kind === 'elevation' && !shown.any ? (
-            <p className="muted">Draw some walls to see the elevations.</p>
+          {empty ? (
+            <p className="muted">{empty}</p>
           ) : (
             <DrawingSvg drawing={shown} maxHeight={Math.max(260, h - (phone ? 210 : 230))} minWidth={phone ? 720 : 0} />
           )}

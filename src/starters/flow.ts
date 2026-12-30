@@ -11,6 +11,7 @@ import { currentSite, startSketch } from '../safety/flows'
 import { planLine } from '../safety/review'
 import { askReview, showToast } from '../safety/store'
 import { ROUGH_SIZE, type SketchBlock } from '../start/sketch'
+import { houseOverBoundary, OVER_BOUNDARY, throughNote } from './after'
 import { factsLine, sizeLine, starterFacts } from './facts'
 import { starterById, type Starter } from './houses'
 import { hasHouse, placeStarter, starterHouseFor, type StarterMode } from './place'
@@ -29,10 +30,11 @@ async function askMode(s: Starter): Promise<StarterMode | null> {
   const site = currentSite()
   const house = starterHouseFor(s, plan, site)
   const thumb = (mode: StarterMode) => (site ? projectThumbnail({ boundary: site.survey.boundary, origin: site.survey.origin }, placeStarter(plan, house, site, mode).plan) : null)
-  const f = starterFacts(s.plan)
+  // The version that goes in: a split level has one that steps down to the back.
+  const f = starterFacts(house)
   const choice = await askReview({
     kind: 'starter',
-    title: `Put the ${s.name.toLowerCase()} on your block?`,
+    title: `Put this ${s.noun} on your block?`,
     facts: [
       { label: 'It has', value: factsLine(f) },
       { label: 'Size', value: sizeLine(f) },
@@ -79,12 +81,14 @@ export async function startFromHouse(id: string, opts: StartOptions = {}): Promi
     st.selectMany(placed.added)
   } else st.setTool('move')
   usePlan.getState().requestFit(mode === 'beside' ? 'house' : 'block')
+  const over = mode === 'beside' && houseOverBoundary(before, after!, site)
+  const through = mode === 'replace' ? throughNote(before, after!) : null
   showToast({
     text:
       mode === 'beside'
-        ? `Added the ${s.name.toLowerCase()} beside your house. It’s picked: move or turn it from its card.`
-        : `Put the ${s.name.toLowerCase()} on your block${house === s.downslope ? ', its bedrooms a half flight down at the back, as your block falls away from the street' : ''}. Drag it to move it.`,
-    link: mode === 'beside' ? undefined : { label: 'Turn or place it exactly', go: () => goGround('place') },
+        ? `Added the ${s.noun} beside your house. ${over ? `${OVER_BOUNDARY} ` : ''}It’s picked: move or turn it from its card.`
+        : `Put the ${s.noun} on your block${house === s.downslope ? ', its bedrooms a half flight down at the back, as your block falls away from the street' : ''}. Drag it to move it.${through ? ` ${through.text}` : ''}`,
+    link: mode === 'beside' ? undefined : through ? through.link : { label: 'Turn or place it exactly', go: () => goGround('place') },
     undo: () => {
       if (usePlan.getState().plan === after) usePlan.getState().undo()
     },

@@ -387,7 +387,7 @@ describe('batters crossing the boundary', () => {
     const n = numbersOf(plan, survey, terrain, earth)
     expect(n.batters).toBe('the south boundary')
     const text = words(strip(n))
-    expect(text).toContain('Earth slopes (batters) cross the south boundary')
+    expect(text).toContain('Earth slopes (batters) reach the south boundary')
     expect(strip(n)).toContain('The earthworks run past the south boundary')
   })
 
@@ -718,7 +718,7 @@ describe('the panels', () => {
       ),
     )
     const overview = words(renderToStaticMarkup(<OverviewSheet numbers={n} stats={terrain.stats} onClose={() => {}} onBalance={() => {}} />))
-    for (const text of [tab, words(strip(n)), overview]) expect(text).toContain('Earth slopes (batters) cross the south boundary')
+    for (const text of [tab, words(strip(n)), overview]) expect(text).toContain('Earth slopes (batters) reach the south boundary')
     expect(tab).not.toMatch(/ and \w+ and /)
   })
 

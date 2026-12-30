@@ -169,6 +169,11 @@
   align-items: stretch;
 }
 
+/* Start from a house, under the ways to start: its heading clear of the cards above. */
+.st-choices + .starters {
+  margin-top: 28px;
+}
+
 .st-card {
   display: flex;
   flex-direction: column;
@@ -639,6 +644,16 @@
   max-width: calc(var(--row-room) - 16px - clamp(0px, (var(--row-room) - 880px) * 999, 490px));
 }
 
+/* Site has no floor's chip to leave room for: the whole notice, on a second line in a small window. */
+.app-shell:not(.phone) .shell-main.canvas-plan:not(.report, :has(.level-chip)) .sketch-chip {
+  max-width: calc(var(--row-room) - 76px + var(--tight));
+  white-space: normal;
+}
+
+.app-shell:not(.phone) .shell-main.canvas-plan:not(.report, :has(.level-chip)) .sketch-chip .sk-what {
+  display: inline;
+}
+
 /* Placed by measuring (SketchChip, chipFit): in the top row whole or short, under the compass, or
    waiting while the selection's card is open, so it never sits on the house (final check 4). */
 .app-shell:not(.phone) .shell-main.canvas-plan:not(.report) .sketch-chip.fit-row,
@@ -687,9 +702,11 @@
 .app-shell:not(.phone) .shell-main.report.canvas-plan .sketch-chip {
   top: auto;
   right: auto;
-  bottom: var(--gap);
+  /* With no room for it beside the view bar it has a line of its own over it and the scale bar. */
+  --over: clamp(0px, (var(--view-bar-w, 470px) + 250px - var(--foot-room)) * 999, 78px);
+  bottom: calc(var(--gap) + var(--over));
   left: var(--free-left, 14px);
-  max-width: calc(100% - var(--free-left, 14px) - var(--controls-w, 470px) - 2 * var(--gap) - 12px);
+  max-width: calc(100% - var(--free-left, 14px) - 2 * var(--gap) - 12px - max(0px, var(--view-bar-w, 470px) - var(--over) * 99));
 }
 
 /* The empty floor's tip steps down a line when the notice has dropped under the floor's chip. */
@@ -702,11 +719,12 @@
   top: 60px;
 }
 
-/* On a phone: under the floor chip, clear of the tool rail (in Edit) and the canvas buttons down the right. */
+/* On a phone: a line of its own under the floor chip and View / Edit, clear of the tool rail (in Edit). The canvas
+   buttons start below it: they go into two or three columns when a sheet leaves them little height. */
 .app-shell.phone .sketch-chip {
   top: 64px;
   left: calc(var(--free-left, 0px) + 12px);
-  right: 64px;
+  right: 12px;
   max-width: none;
   justify-content: space-between;
   transform: none;
@@ -715,6 +733,10 @@
 
 .app-shell.phone .sketch-chip button {
   min-height: 36px;
+}
+
+.app-shell.phone .shell-main:has(> .sketch-chip) {
+  --notice-h: 52px;
 }
 
 .sketch-notice {

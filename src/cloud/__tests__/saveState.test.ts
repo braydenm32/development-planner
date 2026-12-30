@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ensureProjects, projectActions } from '../../projects/session'
-import { localSaveLook, savedTime, saveNow, type LocalSaveFacts } from '../saveState'
+import { localSaveLook, savedPlace, savedTime, saveNow, type LocalSaveFacts } from '../saveState'
 
 const NOW = new Date(2026, 10, 9, 15, 30).getTime()
 const AT = new Date(2026, 10, 9, 14, 14).getTime()
@@ -41,6 +41,19 @@ describe('where the work is saved, while not signed in', () => {
     expect(savedTime(yesterday, NOW)).toBe(new Date(yesterday).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))
     const lastYear = new Date(2025, 10, 8).getTime()
     expect(savedTime(lastYear, NOW)).toMatch(/2025/)
+  })
+})
+
+describe('in the desktop app', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('says the app, never a browser or a tab', async () => {
+    vi.stubGlobal('window', { __TAURI_INTERNALS__: {} })
+    expect(savedPlace()).toBe('this app')
+    const look = localSaveLook(facts(), NOW)!
+    expect(look.label).toBe('Saved in this app')
+    for (const said of [look, localSaveLook(facts({ memoryOnly: true }), NOW)!, localSaveLook(facts({ saveError: 'Disk full' }), NOW)!]) expect(`${said.label} ${said.detail}`).not.toMatch(/browser|tab|sites/i)
+    expect(await saveNow()).not.toMatch(/browser/)
   })
 })
 

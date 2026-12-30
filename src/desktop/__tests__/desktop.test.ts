@@ -24,13 +24,16 @@ vi.mock('../bridge', () => ({
   findSlicers: async () => slicers,
   openWith: async (app: string, file: string) => void calls.push({ cmd: 'openWith', args: [app, file] }),
   openDefault: async (file: string) => void calls.push({ cmd: 'openDefault', args: [file] }),
-  reveal: async () => undefined,
+  reveal: async (path: string, folder: boolean) => {
+    calls.push({ cmd: 'reveal', args: [path, folder] })
+    if (path.includes('gone')) throw 'It isn’t there any more. It may have been moved, renamed or deleted.'
+  },
   adoptSettings: async (folders: string[], slicer: string | null) => (calls.push({ cmd: 'adopt', args: [folders, slicer] }), true),
   whenClosing: async () => undefined,
   readyToClose: async () => undefined,
 }))
 
-const { adoptOlderSettings, startDesktop, folderFor, sendToSlicer } = await import('../files')
+const { adoptOlderSettings, startDesktop, folderFor, sendToSlicer, show } = await import('../files')
 const { saveFile, savesElsewhere } = await import('../../lib/download')
 const { pickFile, registerPicked, useSafety } = await import('../../safety/store')
 const { setDesktop, setInfo, useDesktop } = await import('../settings')
@@ -46,6 +49,13 @@ beforeEach(async () => {
 })
 
 describe('the desktop app', () => {
+  it('has a folder it saves in made before showing it, and says when something can’t be shown', async () => {
+    await show('C:\\Docs\\Contour and Gable\\Exports', true)
+    expect(calls).toEqual([{ cmd: 'reveal', args: ['C:\\Docs\\Contour and Gable\\Exports', true] }])
+    await show('C:\\Docs\\Contour and Gable\\Exports\\gone.pdf')
+    expect(useSafety.getState().toast).toMatchObject({ error: true, text: 'gone.pdf couldn’t be shown: It isn’t there any more. It may have been moved, renamed or deleted.' })
+  })
+
   it('saves straight into the folders: project files in Projects, the rest in Exports', async () => {
     startDesktop()
     expect(savesElsewhere()).toBe(true)
@@ -68,7 +78,8 @@ describe('the desktop app', () => {
     await tick()
     await tick()
     const pick = calls.find(c => c.cmd === 'pick')!
-    expect(pick.args[2]).toBe('C:\\Docs\\Contour and Gable\\Projects')
+    // What it says and offers is the app's own to decide: the page only names what it wants.
+    expect(pick.args).toEqual(['any', 'C:\\Docs\\Contour and Gable\\Projects'])
     expect(got).toEqual([{ name: 'My house.project.json', mode: 'any' }])
   })
 

@@ -84,9 +84,11 @@ function earthSpotOf(r: CheckResult, ms: Measures): { spot: EarthSpot; edge?: Ed
 const SETBACK_EDGES: Record<string, (ms: Measures) => Edge[]> = {
   'hc-front': ms => ms.edges.filter(e => e.role === 'front'),
   'da-front': ms => ms.edges.filter(e => e.role === 'front'),
+  'hc-second': ms => ms.edges.filter(e => e.role === 'second'),
+  'da-second': ms => ms.edges.filter(e => e.role === 'second'),
   'hc-side': ms => ms.edges.filter(e => e.role === 'side'),
   'da-side': ms => ms.edges.filter(e => e.role === 'side'),
-  'da-side-rear': ms => ms.edges.filter(e => e.role !== 'front'),
+  'da-side-rear': ms => ms.edges.filter(e => e.role !== 'front' && e.role !== 'second'),
   'hc-rear': ms => ms.edges.filter(e => e.role === 'rear'),
   'da-rear': ms => ms.edges.filter(e => e.role === 'rear'),
   'da-rear-upper': ms => ms.edges.filter(e => e.role === 'rear'),
@@ -110,7 +112,8 @@ export function targetOf(r: CheckResult, ms: Measures): CheckTarget | null {
     return { at: t.at, lines: [], gaps: [], circles, plan: null }
   }
   if (r.walls?.length) {
-    const walls = ms.walls.filter(w => r.walls!.includes(w.id))
+    // In the row's own order, so the pin is on the wall its words and Go to fix are about: the tallest.
+    const walls = r.walls.flatMap(id => ms.walls.filter(w => w.id === id))
     if (!walls.length) return null
     return { at: mid(walls[0].a, walls[0].b), lines: walls.map(w => [w.a, w.b] as [Vec2, Vec2]), gaps: [], circles: [], plan: { kind: 'retaining', ids: walls.map(w => w.id) } }
   }
@@ -190,6 +193,7 @@ function placeOf(r: CheckResult): FixLink | null {
   if (r.id.startsWith('easement:')) return { ...go('site', 'features', 'Site › Existing features'), feature: r.id.slice('easement:'.length) }
   if (r.id === 'hc-height' || r.id === 'da-height') return go('design', 'roofs', 'Design › Roofs')
   if (r.id === 'hc-landscaped' || r.id === 'da-landscaped' || r.id === 'da-coverage') return go('design', 'more', 'Design › More › Room sizes & floor area', 'rooms')
+  if (r.fixAt === 'place') return go('design', 'ground', 'Design › Ground › Place', 'place')
   if (r.fixAt === 'driveway') return go('design', 'driveway', 'Design › Driveway')
   if (r.walls || r.fixAt === 'walls' || r.id.endsWith('-retaining')) return go('design', 'ground', 'Design › Ground › Retaining walls', 'retaining')
   switch (topicOf(r.id)) {

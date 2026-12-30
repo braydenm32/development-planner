@@ -14,13 +14,15 @@ import { EarthworksSummary } from '../../grading/EarthworksSummary'
 import { addSuggestion, dismissWall, slopeOpenEdge } from '../../grading/actions'
 import { AddAllWalls } from '../../grading/AddAllWalls'
 import { impliedWalls } from '../../grading/implied'
+import { WORKS_CLEARANCE } from '../../grading/suggest'
 import { undismissAll } from '../../grading/walls'
-import { useSuggestions } from '../../grading/words'
+import { useBoundaryLeft, useSuggestionNumbers, useSuggestions } from '../../grading/words'
 import { FragmentRow, RetainingToolOptions } from '../../components/PlanSections'
 import { retainedText, useRetainingWalls } from '../../components/planNumbers'
 import { Num, Select } from '../../components/fields'
 import { levelLabel } from '../../components/retainingWords'
 import { ENGINEER_TEXT, needsEngineer } from '../../checks/engineer'
+import { useChecks } from '../../checks/useChecks'
 import { focusLost } from '../../a11y/rowFocus'
 import { OfferSettings } from '../../flow/OfferSettings'
 import { usePhone } from '../../phone/device'
@@ -67,8 +69,12 @@ function Draw() {
 
 function Walls({ d }: { d: Loaded }) {
   const drawn = useRetainingWalls(d.plan, d.survey, d.terrain, d.earth)
-  const suggested = useSuggestions(d.plan, d.survey, d.earth)
+  // Where the boundary check still fails with nothing left to suggest, the list says what would fix it.
+  const close = useChecks(d.plan, d.survey, d.terrain, d.earth).measures.earth?.closestWorks ?? null
+  const suggested = useSuggestions(d.plan, d.survey, d.earth, close !== null && close <= WORKS_CLEARANCE)
+  const left = useBoundaryLeft(d.plan, d.survey, d.earth)
   const implied = useMemo(() => impliedWalls(d.survey, d.earth), [d.survey, d.earth])
+  const numbers = useSuggestionNumbers(d.plan, d.survey, d.earth)
   const rows = useMemo(() => wallRows(d.plan, d.survey, drawn, suggested, implied), [d.plan, d.survey, drawn, suggested, implied])
   const phone = usePhone()
   const list = useRef<HTMLUListElement>(null)
@@ -103,6 +109,7 @@ function Walls({ d }: { d: Loaded }) {
       <h3 ref={head} tabIndex={-1}>
         Walls
       </h3>
+      {left && <p className="notice small">{left}</p>}
       {rows.length ? (
         <>
           {/* Drawn, suggested and implied side by side, each saying what it counts (FL-08). */}
@@ -126,14 +133,14 @@ function Walls({ d }: { d: Loaded }) {
           )}
           <AddAllWalls list={rows.flatMap(r => (r.kind === 'drawn' || r.suggestion.edge === 'open' ? [] : [r.suggestion]))} survey={d.survey} />
           <ul className="pick-list rw-list" ref={list} onPointerLeave={() => hoverWall(null)}>
-            {rows.map(r => (r.kind === 'drawn' ? <DrawnRow key={r.id} r={r} d={d} split={split} phone={phone} names={names} /> : <SuggestedRow key={r.id} r={r} d={d} natural={natural} />))}
+            {rows.map(r => (r.kind === 'drawn' ? <DrawnRow key={r.id} r={r} d={d} split={split} phone={phone} names={names} /> : <SuggestedRow key={r.id} r={r} n={numbers.get(r.suggestion.key)} d={d} natural={natural} />))}
           </ul>
           <p className="muted small">
             Tallest first; each height is the earth it holds back, and its exposed face stands about {Math.round(RETAINING_FREEBOARD * 1000)} mm more, with its posts or footing below the low ground. Pick a drawn wall to set which side it holds back and how high{phone ? '; the plan zooms to it' : ''}. Suggested walls are dashed on the plan: Add draws one, Add all draws every one, and Undo takes them back.
           </p>
         </>
       ) : (
-        <p className="muted">No retaining walls yet. Draw one where the batters run too far: it’s kept as soon as it’s drawn, and its panel asks which side it holds back and how high. It carries on round corners.</p>
+        <p className="muted">No retaining walls yet. Draw one where the earth slopes (batters) run too far: it’s kept as soon as it’s drawn, and its panel asks which side it holds back and how high. It carries on round corners.</p>
       )}
       {dismissed > 0 && (
         <button className="link" onClick={() => usePlan.getState().commit(undismissAll)}>
@@ -209,7 +216,7 @@ function removeCopyNow(id: string) {
 }
 
 /** A suggested wall (or one the earthworks imply) in the list: dashed, with what Add makes, Add and Dismiss. */
-function SuggestedRow({ r, d, natural }: { r: Extract<WallRow, { kind: 'suggested' | 'implied' }>; d: Loaded; natural: Loaded['terrain']['grid'] | null }) {
+function SuggestedRow({ r, n, d, natural }: { r: Extract<WallRow, { kind: 'suggested' | 'implied' }>; n: number | undefined; d: Loaded; natural: Loaded['terrain']['grid'] | null }) {
   const s = r.suggestion
   const eng = needsEngineer(r.height)
   // Its pieces round a corner said as lengths, not "returns" (NU-08), as Add's note says them.
@@ -220,7 +227,11 @@ function SuggestedRow({ r, d, natural }: { r: Extract<WallRow, { kind: 'suggeste
     <li className={`rw-suggested ${r.kind}`}>
       <div className="rw-suggested-body" onPointerEnter={() => hoverWall(null)}>
         <span className="rw-row-name">
-          <span className="rw-kind-tag">{tag}</span> {r.name}
+          <span className="rw-kind-tag">
+            {/* The number its tag has on the plan. */}
+            {n !== undefined && `${n} · `}
+            {tag}
+          </span> {r.name}
           <span className="muted">
             {' '}
             · {r.length.toFixed(1)} m{returns}

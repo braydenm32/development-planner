@@ -9,6 +9,16 @@
 .map-search input[type='search'] {
   flex: 1;
   min-width: 0;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+/* Find lines up with the box, without the gap a button under a paragraph gets. */
+.map-search .row button.secondary {
+  margin-top: 0;
 }
 
 .map-hits {
@@ -24,7 +34,7 @@
   border-top: 1px solid var(--line);
 }
 
-.map-hits button {
+.map-hits button.link {
   display: block;
   width: 100%;
   text-align: left;
@@ -33,8 +43,12 @@
   text-decoration: none;
 }
 
-.map-hits button:hover,
-.map-hits button:focus-visible {
+.app-shell.phone .map-hits button.link {
+  min-height: 44px;
+}
+
+.map-hits button.link:hover,
+.map-hits button.link:focus-visible {
   background: var(--accent-soft);
 }
 
@@ -329,6 +343,25 @@
   z-index: 4;
   padding: 12px 12px 12px max(12px, var(--free-left, 0px));
   background: var(--bg);
+}
+
+/* On a phone on its side the panel is docked at the right: the map, its buttons and its hint stay beside it. */
+.app-shell.phone .map-canvas {
+  right: var(--side, 0px);
+}
+
+/* The map is short then: the move buttons go beside the zoom ones, clear of the credit, and the hint under them. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .app-shell.phone .map-canvas .map-pan {
+    top: 8px;
+    right: 60px;
+  }
+
+  .app-shell.phone .map-canvas .map-hint {
+    top: 112px;
+    left: 8px;
+    transform: none;
+  }
 }
 
 .map-canvas .map-picker.fill {

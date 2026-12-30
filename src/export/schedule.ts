@@ -15,7 +15,7 @@ export interface ScheduleRow {
   opening: string
   floor: string
   type: string
-  /** Rooms either side of its wall, "Hall / Study"; "Outside" for a wall with no room behind it. */
+  /** Rooms either side of its wall, "Hall / Study"; "Outside" for an outside wall with no named room behind it. */
   room: string
   /** The wall it is in, "External wall, 4.50 m". */
   wall: string
@@ -59,7 +59,7 @@ export function doorWindowSchedule(plan: Plan): ScheduleRow[] {
       opening: o.id,
       floor: levelById(plan, w.level)?.name ?? '',
       type: openingName(o),
-      room: names.length ? names.join(' / ') : 'Outside',
+      room: names.length ? names.join(' / ') : w.kind === 'external' ? 'Outside' : 'Not in a named room',
       wall: `${w.kind === 'internal' ? 'Internal' : w.kind === 'retaining' ? 'Retaining' : 'External'} wall, ${wallLength(w).toFixed(2)} m`,
       width: o.width,
       height: o.height,
@@ -77,8 +77,11 @@ const field = (v: string | number) => {
 
 const SCHEDULE_HEAD = ['Mark', 'Floor', 'Type', 'Room', 'Wall', 'Width (mm)', 'Height (mm)', 'Sill height (mm)']
 
+/** Tells Excel the file is UTF-8, so a room called Café doesn't open as CafÃ©. */
+const BOM = '\ufeff'
+
 /** The schedule as a CSV file for a spreadsheet: sizes in millimetres, the caveat on the last line. */
 export function scheduleCsv(rows: ScheduleRow[]): string {
   const lines = [SCHEDULE_HEAD, ...rows.map(r => [r.id, r.floor, r.type, r.room, r.wall, mm(r.width), mm(r.height), mm(r.sill)])]
-  return `${lines.map(l => l.map(field).join(',')).join('\r\n')}\r\n\r\n${field(EXPORT_CAVEAT)}\r\n`
+  return `${BOM}${lines.map(l => l.map(field).join(',')).join('\r\n')}\r\n\r\n${field(EXPORT_CAVEAT)}\r\n`
 }

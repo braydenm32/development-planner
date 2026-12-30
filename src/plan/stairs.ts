@@ -283,6 +283,32 @@ export const NCC_STAIR = {
   twoRG: [0.55, 0.7],
 } as const
 
+/**
+ * Two storeys with rooms and no stair between them: the upper one and the floor to climb from, or
+ * null when every level with rooms can be reached (journey-21). Floors within one step of each
+ * other, such as a garage set down from the house, need no stair.
+ */
+export function stairMissing(plan: Plan): { from: Level; to: Level } | null {
+  const levels = plan.levels.filter(l => plan.rooms.some(r => r.level === l.id)).sort((a, b) => a.elevation - b.elevation)
+  if (levels.length < 2) return null
+  // Each level's group: the levels you can walk between.
+  const group = new Map(plan.levels.map(l => [l.id, l.id]))
+  const join = (a: string, b: string) => {
+    const [from, to] = [group.get(b), group.get(a)!]
+    for (const [k, g] of group) if (g === from) group.set(k, to)
+  }
+  for (const s of plan.stairs) {
+    const [a, b] = [stairBottomLevel(plan, s) ?? levelById(plan, s.level), stairArrivalLevel(plan, s)]
+    if (a && b) join(a.id, b.id)
+  }
+  for (const a of levels) for (const b of levels) if (a !== b && Math.abs(a.elevation - b.elevation) <= NCC_STAIR.riser[1] + 0.0005) join(a.id, b.id)
+  for (let i = 1; i < levels.length; i++) {
+    const below = levels.slice(0, i)
+    if (!below.some(l => group.get(l.id) === group.get(levels[i].id))) return { from: below[i - 1], to: levels[i] }
+  }
+  return null
+}
+
 export interface StairRule {
   id: 'riser' | 'going' | 'twoRG'
   label: string

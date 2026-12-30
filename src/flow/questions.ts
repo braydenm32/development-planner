@@ -10,6 +10,7 @@ import { nextHint, TIPS, type HintId, type HintPrefs } from '../guide/hints'
 import { isLowestLevel, levelFloorAnswer } from '../plan/floorTypes'
 import { planarFaces } from '../plan/geometry'
 import { sortedLevels, type Plan } from '../plan/model'
+import { stairMissing } from '../plan/stairs'
 import type { EdgesAsk, OfferState } from './store'
 
 export type QuestionKind = 'street' | 'floor-type' | 'room-names' | 'retain-offer' | 'edges' | 'next-step' | 'facts'
@@ -22,7 +23,7 @@ export interface Question {
   title: string
   /** A line under it. */
   detail?: string
-  /** The level it's about, for a floor type. */
+  /** The level it's about: a floor type's, or the one a stair starts on. */
   level?: string
   /** The next-step tip it is. */
   hint?: HintId
@@ -110,7 +111,10 @@ export function questionsFor(q: QuestionInput): Question[] {
     out.push({ id: 'room-names', kind: 'room-names', title: 'Rooms are called Room 1, Room 2… for now', detail: 'Rename one any time: double-click it and type.' })
     hint = nextHint(plan, q.level, { ...q.hints, hidden: [...q.hints.hidden, 'rooms'] })
   }
-  if (hint && hint !== 'walls') out.push({ id: `next:${hint}`, kind: 'next-step', hint, title: TIPS[hint].title, detail: TIPS[hint].desk })
+  const stair = hint === 'stair' ? stairMissing(plan) : null
+  if (stair)
+    out.push({ id: 'next:stair', kind: 'next-step', hint: 'stair', level: stair.from.id, title: `Add a stair to ${stair.to.name}`, detail: `No stair joins it to ${stair.from.name} yet.` })
+  else if (hint && hint !== 'walls') out.push({ id: `next:${hint}`, kind: 'next-step', hint, title: TIPS[hint].title, detail: TIPS[hint].desk })
   if (q.facts > 0) out.push({ id: 'facts', kind: 'facts', title: `${q.facts} fact${q.facts > 1 ? 's' : ''} the checks need`, detail: 'Things the plan can’t say, such as the zone or the street’s kerb level.' })
   return out
 }

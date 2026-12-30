@@ -7,7 +7,7 @@
 // the layer review included.
 
 import type { SavedProject } from './storage'
-import type { LayerRole } from './survey'
+import type { LayerInfo, LayerRole } from './survey'
 
 export interface SurveyPoints {
   /** Easting, northing, RL in metres. */
@@ -20,6 +20,13 @@ export interface SurveyPoints {
 
 const POINTS_LAYER = 'SURVEY_POINTS'
 const BOUNDARY_LAYER = 'LOT_BOUNDARY'
+
+/**
+ * Whether a survey's layers are the ones written here, from a CSV, text or LandXML file: named and
+ * given their uses by the app, so there is nothing to guess about them.
+ */
+export const fromPointsFile = (fileName: string, layers: Pick<LayerInfo, 'name'>[]): boolean =>
+  !/\.dxf$/i.test(fileName) && layers.length > 0 && layers.every(l => l.name === POINTS_LAYER || l.name === BOUNDARY_LAYER)
 
 const r3 = (v: number) => String(Math.round(v * 1000) / 1000)
 const pairs = (...items: (string | number)[]) => items.map(String).join('\n')

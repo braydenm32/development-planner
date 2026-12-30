@@ -8,6 +8,7 @@ import type { Terrain } from '../lib/terrain'
 import { finishedContours } from '../plan/finishedContours'
 import type { Plan } from '../plan/model'
 import type { Earth } from '../plan/useEarthworks'
+import { plainLetters } from '../lib/fileNames'
 import { fileSafe } from '../print/export'
 import { projectTitle } from '../share/project'
 import { planDxf } from './planDxf'
@@ -43,8 +44,11 @@ export function saveDxf(i: ExportInput): string {
 
 export const scheduleRows = (plan: Plan) => doorWindowSchedule(plan)
 
+/** The schedule for a spreadsheet, and says it was downloaded by its name. */
 export function saveScheduleCsv(plan: Plan): void {
-  saveFile(`${fileSafe(projectTitle(plan))}-doors-windows.csv`, scheduleCsv(doorWindowSchedule(plan)), 'text/csv')
+  const name = `${fileSafe(projectTitle(plan))}-doors-windows.csv`
+  saveFile(name, scheduleCsv(doorWindowSchedule(plan)), 'text/csv')
+  saidDownloaded(name)
 }
 
 export type ModelFormat = 'glb' | 'obj' | 'dae' | 'ifc' | 'stl'
@@ -62,7 +66,7 @@ async function modelFile(i: ExportInput & { format: ModelFormat; ground?: boolea
     case 'glb':
       return { name, data: await m.modelGlb(i), type: 'model/gltf-binary' }
     case 'obj':
-      return { name, data: await m.modelObjZip(i, `${fileSafe(projectTitle(i.plan))}-3d-model`), type: 'application/zip' }
+      return { name, data: await m.modelObjZip(i, `${fileSafe(plainLetters(projectTitle(i.plan)))}-3d-model`), type: 'application/zip' }
     case 'dae':
       return { name, data: await m.modelDae(i), type: 'model/vnd.collada+xml' }
     case 'ifc':
@@ -82,13 +86,17 @@ export async function saveModel(i: ExportInput & { format: ModelFormat; ground?:
   return f.name
 }
 
+/** Say a file was downloaded, by its name. The desktop app says where it saved the file itself, once it has. */
+const saidDownloaded = (name: string) => {
+  if (!savesElsewhere()) showToast({ text: `Downloaded ${name}` })
+}
+
 /** Save a picture of the plan or the 3D view, whichever is open. Returns a sentence to show when it can't. */
 export async function savePicture(plan: Plan, which: 'plan' | '3d'): Promise<string | null> {
   // Said by its name once it's saved, as every download is: a picture saved with no sign looked like nothing happened.
   const saved = (name: string, data: Uint8Array) => {
     saveFile(name, data, 'image/png')
-    // The desktop app says where it saved the file itself, once it has.
-    if (!savesElsewhere()) showToast({ text: `Downloaded ${name}` })
+    saidDownloaded(name)
     return null
   }
   try {

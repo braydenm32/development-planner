@@ -332,6 +332,33 @@ div.ce-guide {
   text-align: right;
 }
 
+/* A short window (a laptop with its browser's bars): the total, who builds it and the CSV would
+   leave the lines a row or none, so the panel scrolls as one page, as it does on a phone. */
+@media (max-height: 820px) {
+  .app-shell:not(.phone) .panel-body:has(> .costs-est) {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .app-shell:not(.phone) .costs-est,
+  .app-shell:not(.phone) .ce-list {
+    display: block;
+    overflow: visible;
+  }
+}
+
+/* The same with the first-house guide open above it, which leaves the lines no height at any window's size. */
+.app-shell:not(.phone) .with-guide .panel-body:has(> .costs-est) {
+  display: block;
+  overflow-y: auto;
+}
+
+.app-shell:not(.phone) .with-guide .costs-est,
+.app-shell:not(.phone) .with-guide .ce-list {
+  display: block;
+  overflow: visible;
+}
+
 /* The material choices, folded into the estimate above the groups. */
 /* It wraps rather than cut the list short: the whole of it shows on a phone too. */
 .ce-picked {
@@ -341,7 +368,9 @@ div.ce-guide {
   white-space: normal;
 }
 
-.ce-mat .ce-gh {
+/* The name first, whole, and what's said beside it in the room left: it wraps rather than print over the name. */
+.ce-mat .ce-gh,
+.ce-footfold .ce-gh {
   grid-template-columns: 16px auto minmax(0, 1fr) 0;
 }
 
@@ -1034,6 +1063,18 @@ div.ce-guide {
 
 .app-shell.phone .summary-strip.costs-strip {
   display: flex;
+}
+
+/* Its first number keeps clear of "+2 numbers" (src/shell/ScrollCue.tsx keeps 96 px for it): on a
+   narrow phone "or more" goes on a second line instead of under it. */
+.app-shell.phone .costs-strip .chips > .chip:first-child {
+  flex-wrap: wrap;
+  row-gap: 0;
+  height: auto;
+  min-height: 30px;
+  max-width: calc(100% - 96px);
+  padding-right: 8px;
+  line-height: 1.2;
 }
 
 .app-shell.phone .shell-main.report {

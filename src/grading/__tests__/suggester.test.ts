@@ -34,6 +34,6 @@ describe('the one suggester', () => {
     const low = planWallSuggestions(plan, site.survey, earth, [], { offers: true, offerAt: 0.3 })
     const tall = (xs: typeof on) => xs.filter(s => s.rule === 'tall').length
     expect(tall(low)).toBeGreaterThanOrEqual(tall(on))
-    expect(low.some(s => /more than the 0.3 m a batter alone should be/.test(s.why)) || tall(low) === 0).toBe(true)
+    expect(low.some(s => /more than the 0.3 m a slope alone should be/.test(s.why)) || tall(low) === 0).toBe(true)
   })
 })

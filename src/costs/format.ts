@@ -13,9 +13,9 @@ import { CAVEAT_LINE } from '../legal/caveat'
 import { areaById, TAB_PARTS } from '../nav/menu'
 import type { Component } from './buildup'
 import { andList } from '../shell/format'
-import { CHOICE_LINES, type ChoiceDelta, type CostLine, type Estimate } from './estimate'
+import { CHOICE_LINES, quotedGroup, type ChoiceDelta, type CostLine, type Estimate } from './estimate'
 import { priceUnitText } from './prices'
-import { CHOICES, FINISH_GUIDE_SOURCE, finishGuide, NOT_COUNTED, type ChoiceGroup, type Unit } from './rates'
+import { CHOICES, FINISH_GUIDE_SOURCE, finishGuide, GROUPS, NOT_COUNTED, STARTING_RATES, type ChoiceGroup, type Unit } from './rates'
 
 const commas = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 
@@ -115,6 +115,34 @@ export const finishName = (e: Pick<Estimate, 'finish'>) => CHOICES.finish.option
 const lineName = (l: CostLine) => {
   const n = l.label.split(/,|:| and /)[0]
   return n.charAt(0).toLowerCase() + n.slice(1)
+}
+
+/** The lines whose id isn't a rate's own: each rate has its name in STARTING_RATES. */
+const LINE_NAMES: Record<string, string> = {
+  frame: 'Wall frames and roof trusses',
+  stairs: 'Stairs',
+  roof: 'Roofing',
+  cladding: 'External walls',
+  'cladding-masonry': 'External walls drawn as masonry',
+  'cladding-block': 'House walls on retaining walls, reinforced concrete block',
+  windows: 'Windows',
+  'land-cut': 'Dig out for paths, steps, garden beds and fence posts',
+  'land-fill': 'Fill under paths and steps, placed and compacted',
+  'retaining-implied': 'Retaining walls the cut and fill need (not drawn)',
+  'retaining-implied-sleeper': 'Retaining walls the cut and fill need (not drawn), sleepers',
+  'floor-slab-under': 'Slab on ground under an upper level',
+  'da-fee': 'Development application fee',
+  lsl: 'Long service levy',
+  contribution: 'Council development contribution',
+}
+
+/** A line's name from its id, for a quote whose line has gone from the estimate. */
+export function goneLineName(id: string): string {
+  const rate = STARTING_RATES.find(x => x.id === id)
+  if (rate) return rate.label
+  const group = quotedGroup(id)
+  if (group) return `${GROUPS.find(g => g.id === group)!.label}, the whole group`
+  return LINE_NAMES[id] ?? id
 }
 
 /**

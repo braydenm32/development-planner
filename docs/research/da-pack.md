@@ -20,7 +20,7 @@ Shellharbour and Lake Macquarie have no checklist here, as they have no rule set
 
 ## How the rows are marked
 
-- **In this pack**, with its sheet numbers: the site plan, floor plans, roof plan, elevations and sections, shadow diagrams, cut and fill plan, stormwater concept, and the checks summary (as the start of the SEE's table of controls).
+- **In this pack**, with its sheet numbers: the site plan, floor plans, roof plan, elevations and sections, shadow diagrams, cut and fill plan, stormwater concept (with the council's stormwater rules after it for Wollongong), and the checks summary (as the start of the SEE's table of controls).
 - **Not drawn yet**, with what to add: one of those sheets the plan can't make yet (no walls, no roof, no cut or fill).
 - **From someone else**, with who usually makes it: survey, BASIX, SEE, landscape plan, finishes schedule, waste plan, cost report, owner's consent, and for some councils the site analysis plan, driveway long section (only with a driveway), erosion and sediment plan and notification plan.
 - **Hazard rows** (bushfire assessment, flood report, geotechnical report, heritage impact statement) appear only when the NSW planning maps (Site › Map) flag the lot for bushfire, flood, landslide or heritage. Without the map, the cover says they aren't known.

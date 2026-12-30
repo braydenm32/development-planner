@@ -66,7 +66,7 @@ export const TERMS: Term[] = [
   { id: 'site-scrape', short: 'Site scrape', says: 'The shallow dig under a slab, for the slab and its bed of sand or gravel, so the finished floor lands at its level. Design › Levels › Under the floor sets how deep.', match: /\bsite scrape\b|\bslab bed\b/i },
   { id: 'bench', short: 'Bench', says: 'A level step of ground between two retaining walls, or between a wall and the house pad, so a slope comes down in steps instead of one tall wall.', match: /\bbench(es)?\b/i },
   { id: 'return', short: 'Return', says: 'A short length of retaining wall turned back into the slope at its end, so the earth it holds doesn’t spill round the end of the wall.', match: /\b\d+(\.\d+)? m returns?\b|\breturns of\b/i },
-  { id: 'implied-wall', short: 'Implied wall', says: 'A retaining wall the cut and fill needs but nobody has drawn yet: where an edge is set to walls, or where two of the house’s pads step. It counts in the wall totals, the checks and the costs until you add it as a real wall.', match: /\bimplied (retaining )?walls?\b/i },
+  { id: 'implied-wall', short: 'Needed wall', says: 'A retaining wall the cut and fill needs but nobody has drawn yet: where an edge is set to walls, or where two of the house’s pads step. It counts in the wall totals, the checks and the costs until you add it as a real wall.', match: /\b(needed|implied) (retaining )?walls?\b/i },
   { id: 'earth-side', short: 'Earth side', says: 'The side of a retaining wall with the higher ground: the earth the wall holds back. The other, lower side is the low side.', match: /\bearth side\b/i },
   { id: 'low-side', short: 'Low side', says: 'The lower side of a retaining wall, in front of it, away from the earth it holds back. It can be left natural, or cut or filled to a level. Not the same as an open edge, the end of level ground that no wall holds.', match: /\blow side\b/i },
 ]
@@ -82,8 +82,11 @@ const BY_ID = new Map(TERMS.map(t => [t.id, t]))
 
 export const termById = (id: string): Term | undefined => BY_ID.get(id)
 
+/** Its long name inside a line: "finished floor level", and a proper name as it is written. */
+const inLine = (long: string): string => (/^Australian\b/.test(long) ? long : long.toLowerCase())
+
 /** "FFL: finished floor level" or "Batter". */
-export const termTitle = (t: Term): string => (t.long ? `${t.short}: ${t.long.toLowerCase()}` : t.short)
+export const termTitle = (t: Term): string => (t.long ? `${t.short}: ${inLine(t.long)}` : t.short)
 
 /**
  * The first term a label mentions, and where: "Floor level (FFL)" finds FFL. Earlier in the

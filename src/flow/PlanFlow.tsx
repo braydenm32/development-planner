@@ -4,7 +4,7 @@
 // PlanEditor hands it the pointer,
 // clicks and keys first, and renders what it returns.
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { pointInPolygon, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
@@ -20,6 +20,8 @@ import type { SiteFeature } from '../site/model'
 import { useSiteFeatures } from '../site/store'
 import { useRouter } from '../nav/router'
 import { usePhone } from '../phone/device'
+import { LockedFor } from '../phone/lockedFor'
+import { forTouch } from '../phone/words'
 import { useProjects } from '../projects/session'
 import { QuestionTray } from './QuestionTray'
 import { SiteStreetPrompt } from '../start/StreetAsk'
@@ -99,11 +101,13 @@ export function usePlanFlow(a: PlanFlowArgs) {
   const sidePick = useRetaining(s => s.sidePick)
   const features = useSiteFeatures()
   const phone = usePhone()
+  const visitor = !!useContext(LockedFor)
   const sketch = !!useProjects().opened?.survey?.sketch
   // The questions are about the house: they wait in Design, where it's drawn.
   const drawing = useRouter(s => s.route.kind === 'app' && s.route.area === 'design')
   // The street side is about the block: the Site area's plan asks it too, the first time it's opened.
-  const onSite = useRouter(s => s.route.kind === 'app' && s.route.area === 'site')
+  // The street question is answered on the plan: the Map covers it, and the Sun tab's card has its place.
+  const onSite = useRouter(s => s.route.kind === 'app' && s.route.area === 'site' && s.route.tab !== 'map' && s.route.tab !== 'sun')
   const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null)
   const [hover, setHover] = useState<{ world: Vec2; sx: number; sy: number } | null>(null)
   const timer = useRef(0)
@@ -222,7 +226,7 @@ export function usePlanFlow(a: PlanFlowArgs) {
     liveOver = (
       <g className="flow-pick">
         {c && <path className="flow-pick-line" d={path(c.pts.map(p => fromSite(p, plan.placement, survey.origin)))} />}
-        <Tag x={hover.sx} y={hover.sy} size={size} lines={c ? [`RL ${c.z.toFixed(2)}`, `Click to put ${name} here`, ...(plan.levels.length > 1 ? [floorMoveWords(plan, picking.level)] : [])] : ['Point at a contour line']} />
+        <Tag x={hover.sx} y={hover.sy} size={size} lines={c ? [`RL ${c.z.toFixed(2)}`, forTouch(`Click to put ${name} here`), ...(plan.levels.length > 1 ? [floorMoveWords(plan, picking.level)] : [])] : ['Point at a contour line']} />
       </g>
     )
   } else if (sideWall && hover) {
@@ -251,7 +255,7 @@ export function usePlanFlow(a: PlanFlowArgs) {
       {picking && (
         <div className="flow-bar" role="status">
           <span>
-            Pick a contour for <b>{levelById(plan, picking.level)?.name}</b>: {fine() ? 'click' : 'tap'} a contour line to put its floor at that RL.
+            Pick a height line (contour) for <b>{levelById(plan, picking.level)?.name}</b>: {fine() ? 'click' : 'tap'} one to put its floor at that RL.
             {plan.levels.length > 1 && ` ${floorMoveWords(plan, picking.level)}`}
           </span>
           <button type="button" onClick={cancelContourPick}>
@@ -267,7 +271,8 @@ export function usePlanFlow(a: PlanFlowArgs) {
           </button>
         </div>
       )}
-      {drawing && !a.siteActive && !picking && !sideWall && <QuestionTray plan={plan} level={level} survey={survey} terrain={terrain} phone={phone} viewOnly={a.viewOnly} />}
+      {/* The to-do list is the owner's: someone reading a shared project can answer none of it. */}
+      {drawing && !a.siteActive && !picking && !sideWall && !visitor && <QuestionTray plan={plan} level={level} survey={survey} terrain={terrain} phone={phone} viewOnly={a.viewOnly} />}
       {onSite && !a.siteActive && <SiteStreetPrompt survey={survey} terrain={terrain} phone={phone} />}
     </>
   )
@@ -275,7 +280,7 @@ export function usePlanFlow(a: PlanFlowArgs) {
   // A sketch block's contours are the app's own, from a rough fall: Pick a contour waits in Design › Levels for who asks.
   const chipAction = sketch ? undefined : (
     <button type="button" className="flow-chip-btn" onClick={() => startContourPick(level)} title={`Click a contour to put this floor at its level. ${floorMoveWords(plan, level)}`}>
-      Pick a contour
+      Pick a height line (contour)
     </button>
   )
 

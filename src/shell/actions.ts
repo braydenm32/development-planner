@@ -249,6 +249,13 @@ export function runAction(a: ActionId, c: ActionContext): boolean {
     case 'download-3mf':
     case 'download-stls': {
       const { printPrefs, print } = shell
+      // The parts are made only while their tab is open (App.tsx): from anywhere else, go there first.
+      const at = useRouter.getState().route
+      if (!print.model && at.kind === 'app' && !(at.area === 'share' && at.tab === '3d-print')) {
+        navigate(tabRoute(at, 'share', '3d-print'))
+        c.toast(`The print parts are made here. Press ${a === 'download-3mf' ? 'Download 3MF' : 'Download STLs'} once they show.`)
+        return true
+      }
       const waiting = () => c.toast(print.error ?? 'The print parts are still being made. Try again in a moment.')
       void printFiles().then(f => {
         if (!(a === 'download-3mf' ? f.save3mf : f.saveStls)({ plan, settings: printPrefs.settings, print })) waiting()

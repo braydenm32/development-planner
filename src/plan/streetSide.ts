@@ -75,6 +75,18 @@ export function withFrontEdge(plan: Plan, edge: number | undefined): Plan {
   return { ...plan, checks: { ...checkSettingsOf(plan.checks), frontEdge: edge, rearEdge: undefined } }
 }
 
+/**
+ * The plan with its second street (a corner lot's) kept by the way it faces when the block's boundary
+ * changes from `from` to `to`, whose sides are numbered afresh; dropped when there's no telling.
+ */
+export function withSecondEdgeOnto(plan: Plan, from: Vec2[] | null, to: Vec2[]): Plan {
+  const was = plan.checks?.secondEdge
+  if (was === undefined) return plan
+  const bearing = from ? edgeBearings(from)[was] : null
+  const now = bearing === null || bearing === undefined ? undefined : edgeFacing(to, bearing)
+  return now === was ? plan : { ...plan, checks: { ...checkSettingsOf(plan.checks), secondEdge: now } }
+}
+
 /** The plan with its street side set to the side facing a compass point, or cleared ('auto'). */
 export function withStreetSide(plan: Plan, boundary: Vec2[], side: StreetSide): Plan {
   return withFrontEdge(plan, side === 'auto' ? undefined : edgeFacing(boundary, BEARING[side]))

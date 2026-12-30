@@ -7,6 +7,9 @@ import { findSelection } from '../../shell/selection'
 import { copySelected, cutSelected, forgetCopied, deleteLevelWithReview, deleteSelected, duplicateSelected, nudgeSelected, pasteCopied, selectAllOnLevel } from '../editActions'
 import { allOnLevel, copySelection, itemsWhere, pasteClip, selectionCounts, selectionName, translateSelection } from '../editing'
 import { normalizePlan } from '../model'
+import type { LandPiece } from '../../landscape/model'
+import { addNote, newNote } from '../notes'
+import { newFurniture } from '../furniture'
 import { addLevelAbove } from '../ops'
 import { usePlan, type Selection } from '../store'
 import { garageFloor } from './fixtures'
@@ -271,6 +274,51 @@ describe('copy, paste and duplicate', () => {
     expect(plan().areas.find(a => a.id === sel.id)!.level).toBe(added.id)
   })
 
+  describe('a floor copied to the level above (draw-03)', () => {
+    /** The house with a retaining wall, all of it copied (or cut), and the level above open. */
+    const copyFloor = (how: () => boolean) => {
+      const st = usePlan.getState()
+      st.commit(p => ({ ...p, walls: [...p.walls, { ...p.walls[0], id: 'rw', kind: 'retaining' as const, a: [-3, -4] as [number, number], b: [9, -4] as [number, number] }] }))
+      const added = addLevelAbove(plan())
+      st.commit(() => added.plan)
+      st.setActiveLevel(L)
+      selectAllOnLevel()
+      expect(how()).toBe(true)
+      st.setActiveLevel(added.id)
+      return added.id
+    }
+
+    it('leaves the outdoor areas and retaining walls where they are, and says so', () => {
+      const up = copyFloor(copySelected)
+      const before = plan()
+      pasteCopied()
+      expect(plan().areas).toEqual(before.areas)
+      expect(plan().walls.filter(w => w.kind === 'retaining')).toHaveLength(1)
+      const house = before.walls.filter(w => w.level === L && w.kind !== 'retaining').length
+      const had = before.walls.filter(w => w.level === up).length
+      expect(plan().walls.filter(w => w.level === up)).toHaveLength(had + house)
+      expect(useSafety.getState().toast?.text).toMatch(/pasted in place on .+\. Left an outdoor area and a retaining wall on the ground$/)
+    })
+
+    it('leaves a pool, a tank and a pergola in the yard too, and takes the furniture', () => {
+      usePlan.getState().commit(p => ({ ...p, furniture: ['pool', 'tank', 'pergola', 'desk'].map((kind, i) => newFurniture(kind, L, [20 + 8 * i, -20], 0)!) }))
+      const up = copyFloor(copySelected)
+      pasteCopied()
+      expect(plan().furniture.filter(f => f.level === up).map(f => f.kind)).toEqual(['desk'])
+      expect(plan().furniture).toHaveLength(5)
+      expect(useSafety.getState().toast?.text).toMatch(/Left an outdoor area, a retaining wall, a pool, a tank and an outdoor roof on the ground$/)
+    })
+
+    it('pastes them all the same when they were cut: they are nowhere else', () => {
+      copyFloor(cutSelected)
+      expect(plan().areas).toHaveLength(0)
+      pasteCopied()
+      expect(plan().areas).toHaveLength(1)
+      expect(plan().walls.filter(w => w.kind === 'retaining')).toHaveLength(1)
+      expect(useSafety.getState().toast?.text).not.toContain('on the ground')
+    })
+  })
+
   it('duplicates in one step without touching what was copied', () => {
     usePlan.getState().select({ type: 'area', id: 'a1' })
     expect(duplicateSelected()).toBe(true)
@@ -281,6 +329,45 @@ describe('copy, paste and duplicate', () => {
 
   it('pastes nothing before anything is copied', () => {
     expect(pasteCopied()).toBe(false)
+  })
+})
+
+describe('landscaping and notes, which only the pointer moves (draw-25)', () => {
+  const land = (kind: 'fence' | 'steps') =>
+    usePlan.getState().commit(p => ({ ...p, landscape: [{ id: 'x1', pts: [[0, 0], [3, 0]], ...(kind === 'fence' ? { kind, height: 1.8, type: 'paling' } : { kind, width: 1, material: 'stone' }) } as LandPiece] }))
+  const toast = () => useSafety.getState().toast
+
+  it('says what to do when an arrow key or a copy would do nothing', () => {
+    land('fence')
+    usePlan.getState().select({ type: 'land', id: 'x1' })
+    const steps = usePlan.getState().past.length
+    for (const key of [() => nudgeSelected([1, 0], false), copySelected, cutSelected, duplicateSelected]) {
+      useSafety.setState({ toast: null })
+      expect(key()).toBe(true)
+      expect(toast()?.text).toBe('Drag the fence to move it. It can’t be copied yet.')
+    }
+    expect(usePlan.getState().past).toHaveLength(steps)
+    // A held key leaves the message that is up alone.
+    const id = toast()!.id
+    nudgeSelected([1, 0], false)
+    expect(toast()!.id).toBe(id)
+  })
+
+  it('has the words for steps', () => {
+    land('steps')
+    usePlan.getState().select({ type: 'land', id: 'x1' })
+    copySelected()
+    expect(toast()?.text).toBe('Drag the outdoor steps to move them. They can’t be copied yet.')
+  })
+
+  it('says so for a note, with the Note tool out', () => {
+    usePlan.getState().commit(p => addNote(p, newNote(L, [1, 1], 'Bins here')))
+    usePlan.getState().select(null)
+    expect(copySelected()).toBe(false)
+    usePlan.getState().setTool('note')
+    expect(copySelected()).toBe(true)
+    expect(toast()?.text).toBe('A note can’t be moved or copied yet. Click it to change its words.')
+    usePlan.getState().setTool('select')
   })
 })
 

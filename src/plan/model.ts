@@ -213,6 +213,14 @@ export interface Retain {
    * (an open edge, src/grading/implied.ts) until it's sloped here or a wall is drawn along it.
    */
   slopes?: boolean
+  /**
+   * What set `high`: 'hand' when it was picked for this wall (it's never turned again by itself),
+   * 'house' when it was worked out from the levels either side as a house wall went on top
+   * (./earthSide.ts). Missing (and in older plans): as it was drawn.
+   */
+  sideBy?: 'hand' | 'house'
+  /** `highLevel` came with picking the lower side as the earth side (it's filled up to hold that side), not from anyone typing it. */
+  filledSide?: boolean
 }
 
 /** Level ground beside a retaining wall when its width isn't set (m). */
@@ -608,6 +616,9 @@ export const WALL_KINDS: { id: WallKind; label: string }[] = [
   { id: 'internal', label: 'Internal' },
   { id: 'retaining', label: 'Retaining' },
 ]
+
+/** What a house wall can be changed to: a retaining wall is drawn with its own tool, and picking it here opened up the house (draw-24). */
+export const HOUSE_WALL_KINDS = WALL_KINDS.filter(k => k.id !== 'retaining')
 
 export const isRetaining = (w: Pick<Wall, 'kind'>) => w.kind === 'retaining'
 

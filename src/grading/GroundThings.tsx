@@ -29,6 +29,7 @@ import { setBrushLevel, setBrushMode, beginBrush } from './store'
 import { landTotals, useLandFacts } from '../landscape/facts'
 
 const m3 = (v: number) => (v < 0.05 ? '–' : v.toFixed(1))
+const volume = (v: number) => (v < 0.05 ? 'none' : `${v.toFixed(1)} m³`)
 const commit = (f: (p: Plan) => Plan) => usePlan.getState().commit(f)
 const setEarthworks = (patch: Partial<Earthworks>) => commit(p => ({ ...p, earthworks: { ...earthworksOf(p), ...patch } }))
 
@@ -79,7 +80,8 @@ function ThingRow({ plan, live, survey, terrain, earth, t }: { plan: Plan; live:
         ) : (
           <strong>{t.name}</strong>
         )}
-        {t.rl !== null && <span className="muted"> · {levelWords(t.rl, sketch)}</span>}
+        {/* A painted area's name gives its level already, except against the street on a sketch block. */}
+        {t.rl !== null && (!painted || sketch) && <span className="muted"> · {levelWords(t.rl, sketch)}</span>}
       </div>
       <div className="cf-thing-vol">
         <span>Cut {m3(t.cut)}</span>
@@ -196,7 +198,11 @@ export function GroundThings({ plan, live = plan, survey, terrain, earth, updati
           {deepest.cut.toFixed(2)} · {deepest.fill.toFixed(2)} m
         </dd>
       </dl>
-      <p className={`small cf-status${status.out ? ' warn-text' : ' muted'}`}>{balanceWords(status)}</p>
+      <p className={`small cf-status${status.out ? ' warn-text' : ' muted'}`}>
+        {/* The balance is the house's earthworks alone; the lines above have the landscaping's earth in them too. */}
+        {land.cut + land.fill >= 0.05 && 'The house alone, without paths, steps and beds. '}
+        {balanceWords(status)}
+      </p>
       {(status.kind === 'away' || status.kind === 'in') && (
         <label className="check cf-keep">
           <input type="checkbox" checked={!!ew.keepNet} onChange={e => setEarthworks({ keepNet: e.target.checked || undefined })} />
@@ -255,7 +261,7 @@ export function BoundaryNotice({ plan, survey, earth }: { plan: Plan; survey: Su
       {crossed && (
         <div className="notice small">
           <p>
-            Earth slopes (batters) cross {crossed}.{' '}
+            Earth slopes (batters) reach {crossed}.{' '}
             {held && 'Set the edges of what reaches it (below) to Walls where needed, in the list above, or move the house under Design › Ground › Place.'}
             {walls && ' A retaining wall’s level ground reaches it: move that wall, or change its level, under Design › Ground › Retaining walls.'}
           </p>
@@ -294,7 +300,7 @@ export function DriveVolumes({ plan, earth, areaId }: { plan: Plan; earth: Earth
   if (!t) return null
   return (
     <p className="small cf-drive-volumes">
-      Its own cut {m3(t.cut)} m³, fill {m3(t.fill)} m³: in the totals and Review › Costs, not counted in the checks.
+      Its own cut {volume(t.cut)}, fill {volume(t.fill)}: in the totals and Review › Costs, not counted in the checks.
     </p>
   )
 }

@@ -54,8 +54,8 @@ export interface CheckResult {
   removable?: boolean
   /** The retaining walls this row is about (the ones over the limit, say), so Checks can point them out on the plan. */
   walls?: string[]
-  /** Where it's fixed when that isn't its topic's usual place: an earthworks row whose worst spot is a driveway's, or a retaining wall's level ground. */
-  fixAt?: 'driveway' | 'walls'
+  /** Where it's fixed when that isn't its topic's usual place: an earthworks row whose worst spot is a driveway's, or a retaining wall's level ground, or one put right by the floor level. */
+  fixAt?: 'driveway' | 'walls' | 'place'
   /**
    * The app can't judge this row by itself (it never passes, whatever is drawn), so the person can
    * tick it as checked (./confirm.ts). Only rules set this; a row the app can judge never has it.
@@ -106,6 +106,8 @@ export interface CheckSettings {
   titleArea?: number
   /** Boundary edge (by index) that faces the lot in front, or the street on an ordinary lot. */
   frontEdge?: number
+  /** Boundary edge (by index) along the second street of a corner lot. Missing: the block has one street, or it hasn't been picked. */
+  secondEdge?: number
   /** Boundary edge (by index) at the rear. Defaults to the one opposite the front. */
   rearEdge?: number
   /** Lot width at the building line (m), as council reads it. Unset shows both edge lengths' results. */

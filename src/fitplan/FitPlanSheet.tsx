@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom'
 import type { Vec2 } from '../lib/geom'
 import { Icon } from '../nav/icons'
 import { useModal } from '../nav/useModal'
+import { forTouch } from '../phone/words'
 import { snapPoints } from '../site/pdfVector'
 import { parseLength, scaleLine, titleScale } from './scale'
 import {
@@ -124,8 +125,7 @@ function ScaleRow({ page }: { page: PlanPage }) {
     return (
       <div className="fp-step" role="group" aria-label="Measure the scale">
         <p className="small">
-          {fromTitle ? 'Measure the scale instead: ' : 'The page doesn’t say its scale. '}
-          click the two ends of a dimension written on the drawing ({s.measure.length} of 2 clicked), then type its length.
+          {forTouch(`${fromTitle ? 'Measure the scale instead: click' : 'The page doesn’t say its scale. Click'} the two ends of a dimension written on the drawing (${s.measure.length} of 2 done), then type its length.`)}
         </p>
         <div className="row">
           <label className="fp-field fp-len">
@@ -156,7 +156,7 @@ function ScaleRow({ page }: { page: PlanPage }) {
             </button>
           )}
         </div>
-        {bad && <p className="small fp-error">Type the length as written, such as 12500 (millimetres) or 12.5 m, after clicking two different points.</p>}
+        {bad && <p className="small fp-error">{forTouch('Type the length as written, such as 12500 (millimetres) or 12.5 m, after clicking two different points.')}</p>}
       </div>
     )
   return (
@@ -178,7 +178,7 @@ function OutlineRow() {
   if (s.mode === 'trace')
     return (
       <div className="fp-step" role="group" aria-label="Trace the outline">
-        <p className="small">Click each outside corner in turn, round the house (and its garage, if you want that included). Clicks snap to the ends of the drawing’s lines. Click the first corner again, or Done, to close it.</p>
+        <p className="small">{forTouch('Click each outside corner in turn, round the house (and its garage, if you want that included). Each one snaps to the ends of the drawing’s lines. Click the first corner again, or Done, to close it.')}</p>
         <div className="row">
           <button className="cl-btn" disabled={!s.traced.length} onClick={undoTracePoint}>
             Undo corner

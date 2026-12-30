@@ -53,6 +53,8 @@ export interface LiningsTakeoff {
   spaces: number
   /** The outside walls, for the part whose inside face is rendered masonry (masonryInsideFace). */
   cladding: CladdingTakeoff | null
+  /** The walls between split levels (q.walls.between, m²): in the `outside` faces above, not in `cladding`. Missing with none. */
+  between?: number
 }
 
 const BEDROOM = /\bbed/i
@@ -178,5 +180,6 @@ export function liningsTakeoff(plan: Plan, q: DesignQuantities): LiningsTakeoff 
   }
   if (!out.spaces) return null
   out.cladding = claddingTakeoff(plan, q)
+  if (q.walls.between) out.between = q.walls.between
   return out
 }

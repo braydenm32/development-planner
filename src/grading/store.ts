@@ -29,6 +29,13 @@ export const useBrush = create<BrushUi>(() => ({ on: false, mode: 'cut', rl: nul
 /** The level to start from: the house pad's, to the 10 mm. */
 const startLevel = (plan: Plan | null) => (plan ? Math.round(housePadRL(plan) * 100) / 100 : null)
 
+// Another project opened (a plan with no history either way): its ground is at its own height, so the
+// brush starts again from that house's pad.
+usePlan.subscribe((s, was) => {
+  if (s.plan === was.plan || s.past.length || s.future.length) return
+  useBrush.setState(b => ({ rl: b.on ? startLevel(s.plan) : null, picking: false }))
+})
+
 /** Design › Ground › Cut and fill (was Earthworks' Ground tab, and before that Cut & fill; old routes are mapped in ../nav/route.ts). */
 export const isGroundTab = (part: string | undefined) => part === 'levelling'
 /** Design › Ground › Retaining walls (was Earthworks' Walls tab). */
@@ -54,12 +61,14 @@ export const setBrushLevel = (rl: number) => {
   if (Number.isFinite(rl)) useBrush.setState({ rl: Math.round(rl * 1000) / 1000, picking: false })
 }
 
-export const setBrushRadius = (r: number) => useBrush.setState({ radius: Math.min(BRUSH_MAX, Math.max(BRUSH_MIN, Math.round(r * 10) / 10)) })
+export const setBrushRadius = (r: number) => useBrush.setState({ radius: Math.min(BRUSH_MAX, Math.max(BRUSH_MIN, Math.round(r * 20) / 20)) })
 
 /** Bigger or smaller by a step that suits the size: [ and ]. */
 export const stepBrushRadius = (dir: 1 | -1) => {
   const r = useBrush.getState().radius
-  setBrushRadius(r + dir * (r < 2 ? 0.25 : r < 5 ? 0.5 : 1))
+  // Going down from where the step changes takes the smaller step it came up by, so ] then [ is the size it was.
+  const under = (at: number) => (dir > 0 ? r < at : r <= at)
+  setBrushRadius(r + dir * (under(2) ? 0.25 : under(5) ? 0.5 : 1))
 }
 
 /** The next click picks the level (the brush stays up). */

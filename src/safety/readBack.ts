@@ -3,6 +3,7 @@
 // survey's own (what the ground is built from) and the area and levels are the terrain stats
 // the Site panel shows, in the same format, so no number is worked out a second way (CALM 8).
 
+import { CUT_SHORT } from '../lib/dxf'
 import { andList } from '../shell/format'
 import type { Survey } from '../lib/survey'
 import type { SiteStats } from '../lib/terrain'
@@ -21,23 +22,24 @@ export const rlRangeText = (stats: Pick<SiteStats, 'minRL' | 'maxRL'>) => `RL ${
  * contours, but no boundary" when the survey's extent has to stand in for one.
  */
 export function foundText(survey: Survey): string {
-  // Contours drawn here from the spot levels weren't found in the file.
+  // Contours worked out here from the spot levels weren't found in the file.
   const contours = survey.contours.length && !survey.madeContours ? count(survey.contours.length, 'contour') : null
   const parts = [contours, survey.levels.length ? count(survey.levels.length, 'spot level') : null].filter((p): p is string => !!p)
-  const made = survey.madeContours ? ' (contours drawn from the levels)' : ''
+  const made = survey.madeContours ? ' (contours worked out from the levels, not surveyed)' : ''
   if (survey.boundaryIsGuess) return `${andList(parts)}, but no boundary${made}`
   return `${andList([...parts, 'the boundary'])}${made}`
 }
 
 /**
  * The one line after an import, short enough for a toast: "Survey loaded · 600 m² · RL 80.00 to
- * 87.92", with ", but no boundary" and the warning count when they apply. The counts of what the
+ * 87.92", with ", but no boundary" (or that the file stops part way) and the warning count when they apply. The counts of what the
  * layers gave are a tap away (Check the layers) and at the top of Site › More › Survey layers.
  */
 export function readBackLine(site: Site): string {
   const { survey, terrain } = site
   const warnings = survey.warnings.length ? ` · ${count(survey.warnings.length, 'warning')}` : ''
-  const boundary = survey.boundaryIsGuess ? ', but no boundary' : ''
+  const short = survey.warnings.includes(CUT_SHORT)
+  const boundary = short ? `, but the file stops part way${survey.boundaryIsGuess ? ' and has no boundary' : ''}` : survey.boundaryIsGuess ? ', but no boundary' : ''
   return `Survey loaded${boundary} · ${siteAreaText(terrain.stats)} · ${rlRangeText(terrain.stats)}${warnings}`
 }
 

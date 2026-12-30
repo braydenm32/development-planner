@@ -12,11 +12,11 @@ import { readSite } from '../../safety/files'
 import { sketchSurvey } from '../../start/sketch'
 import { placeStarter } from '../../starters/place'
 import type { Terrain } from '../../lib/terrain'
-import { fitHouse } from '../house'
-import type { FitSearch } from '../spots'
+import { fitHouse, flipHouse } from '../house'
+import type { FitSearch, FitSpot } from '../spots'
 import { freshFitSearch, searchFitted, useFit } from '../store'
 
-const found: FitSearch = { top: [], tried: 10, fitted: 4, stopped: false }
+const found: FitSearch = { top: [], here: null, tried: 10, fitted: 4, stopped: false }
 vi.mock('../spots', async importOriginal => ({
   ...(await importOriginal<typeof import('../spots')>()),
   findFitSpots: async () => found,
@@ -64,5 +64,22 @@ describe('the fit card’s search', () => {
     open = 'project-b'
     await searchFitted({ plan: b.plan, survey: b.site.survey, terrain: b.site.terrain as Terrain })
     expect(freshFitSearch(useFit.getState().search, 'project-b', b.plan, b.site.survey)).toBe(found)
+  })
+
+  it('keeps its spots when the house moves to a flipped one, the others flipped the other way about', async () => {
+    open = 'project-a'
+    // Three walls and a wing, so the flipped house isn't the same as the one drawn.
+    const a = fitted(20, 40)
+    a.plan = { ...a.plan, walls: a.plan.walls.map((w, i) => (i === 1 ? { ...w, b: [w.b[0] - 1.2345, w.b[1]] as Vec2 } : w)) }
+    const spots = [{ flipped: true }, { flipped: false }] as FitSpot[]
+    found.top = spots
+    await searchFitted({ plan: a.plan, survey: a.site.survey, terrain: a.site.terrain as Terrain })
+    const search = useFit.getState().search
+    const turned = flipHouse(a.plan)
+    expect(freshFitSearch(search, 'project-a', turned, a.site.survey)?.top.map(s => s.flipped)).toEqual([false, true])
+    // Flipped back, by Undo or by moving to the other spot: as searched.
+    expect(freshFitSearch(search, 'project-a', flipHouse(turned), a.site.survey)?.top).toBe(spots)
+    expect(freshFitSearch(search, 'project-a', a.plan, a.site.survey)?.top).toBe(spots)
+    found.top = []
   })
 })

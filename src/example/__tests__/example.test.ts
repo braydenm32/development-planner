@@ -13,6 +13,7 @@ import { pointInPolygon, type Vec2 } from '../../lib/geom'
 import { driveDesign, driveEndPoints, driveGround } from '../../plan/driveway'
 import { balancedFloorRL, tallestRoof } from '../../plan/keyNumbers'
 import { floorRL, normalizePlan, sortedLevels, toSite } from '../../plan/model'
+import { roofTheHouse } from '../../plan/roofHouse'
 import { designQuantities } from '../../plan/quantities'
 import { retainingProfiles } from '../../plan/retaining'
 import { streetSideOf } from '../../plan/streetSide'
@@ -55,6 +56,22 @@ describe('the example project', () => {
     expect(plan.areas.map(a => a.kind).sort()).toEqual(['deck', 'driveway', 'garden'])
     expect(plan.furniture.length).toBeGreaterThanOrEqual(10)
     expect(plan.walls.filter(w => w.kind === 'retaining')).toHaveLength(1)
+  })
+
+  it('has its roofs just as Roof the whole house makes them now: none through the higher wall, none in the older form (roofs-interior-16, roofs-interior-17)', () => {
+    expect(roofTheHouse(plan, { type: 'hip', pitch: 22.5, overhang: 0.45 })).toBe(plan)
+    expect(plan.roofs.map(r => r.plateLift)).toEqual([0, 0])
+    // The living level's roof has no overhang on the side the bedroom level is built against.
+    expect(plan.roofs[0].sides).toEqual(['eaves', 'eaves', 'eaves', 'gutter'])
+    expect(tallestRoof(plan, site.survey, site.terrain)!.height).toBeCloseTo(5.36, 2)
+  })
+
+  it('keeps the finished ground under the deck’s top, all over it (3d-15)', () => {
+    const deck = plan.areas.find(a => a.kind === 'deck')!
+    const [x0, y0, x1, y1] = [Math.min(...deck.pts.map(p => p[0])), Math.min(...deck.pts.map(p => p[1])), Math.max(...deck.pts.map(p => p[0])), Math.max(...deck.pts.map(p => p[1]))]
+    let highest = -Infinity
+    for (let x = x0 + 0.05; x < x1; x += 0.1) for (let y = y0 + 0.05; y < y1; y += 0.1) highest = Math.max(highest, earth.result.grid.sample(...toSite([x, y], plan.placement, site.survey.origin)) ?? -Infinity)
+    expect(floorRL(plan) - highest).toBeGreaterThan(0.1)
   })
 
   it('stays inside the block: every wall, roof, area and piece of furniture', () => {
@@ -123,7 +140,7 @@ describe('the example project', () => {
     const walls = retainingProfiles(plan, site.survey.origin, earth.result.grid)
     const e = estimate(designQuantities(plan, earth.result, walls), opened.costs!)
     expect(e.lines.filter(l => l.missing).map(l => l.label)).toEqual([])
-    // About $676k, $3,502 per m² all in, at the starting rates (most raised by a quarter in November 2026).
+    // About $695k, $3,598 per m² all in, at the starting rates (most raised by a quarter in November 2026).
     expect(e.total).toBeGreaterThan(600_000)
     expect(e.perM2!).toBeGreaterThan(3000)
     expect(e.perM2!).toBeLessThan(5500)

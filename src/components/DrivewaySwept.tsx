@@ -5,14 +5,11 @@
 
 import { checkSettingsOf } from '../checks/councils'
 import { sweptChecks } from '../checks/swept'
-import type { Survey } from '../lib/survey'
 import type { Area, CrossingFacts, Plan } from '../plan/model'
 import { updateArea } from '../plan/ops'
 import { usePlan } from '../plan/store'
-import { DESIGN_CARS, type CarId } from '../plan/swept'
+import { DESIGN_CARS, type CarId, type SweptPath } from '../plan/swept'
 import { CheckRow } from '../shell/tabs/ChecksTab'
-import { useSweptPaths } from './useSweptPaths'
-import type { Earth } from '../plan/useEarthworks'
 
 const setCar = (area: Area, car: CarId) => {
   const next: CrossingFacts = { ...(area.crossing ?? {}), car }
@@ -20,14 +17,12 @@ const setCar = (area: Area, car: CarId) => {
   usePlan.getState().commit(p => updateArea(p, area.id, { crossing: Object.keys(next).length ? next : undefined }))
 }
 
-export function DrivewaySwept({ plan, area, survey, earth = null }: { plan: Plan; area: Area; survey: Survey; earth?: Earth | null }) {
-  const paths = useSweptPaths(plan, survey, earth)
-  const s = paths.find(p => p.site.id === area.id)
+export function DrivewaySwept({ plan, area, swept: s }: { plan: Plan; area: Area; swept: SweptPath | null }) {
   const battleAxe = checkSettingsOf(plan.checks).battleAxe
   const car = area.crossing?.car ?? 'B85'
   return (
     <div className="drive-levels drive-swept">
-      <h4>Swept path</h4>
+      <h4>The car’s path (swept path)</h4>
       <div className="segmented" role="group" aria-label="Which car to drive in">
         {(Object.keys(DESIGN_CARS) as CarId[]).map(id => (
           <button key={id} className={car === id ? 'on' : ''} aria-pressed={car === id} onClick={() => setCar(area, id)}>
@@ -36,7 +31,7 @@ export function DrivewaySwept({ plan, area, survey, earth = null }: { plan: Plan
         ))}
       </div>
       <p className="muted small">
-        {DESIGN_CARS[car].length.toFixed(2)} × {DESIGN_CARS[car].width.toFixed(2)} m, turning in a {DESIGN_CARS[car].circle} m circle. The plan shows the ground its body covers driving in from the street, with 300 mm round it; amber where it comes closer than that, red where it hits.
+        {DESIGN_CARS[car].length.toFixed(2)} × {DESIGN_CARS[car].width.toFixed(2)} m, with a turning circle of {DESIGN_CARS[car].circle} m. The plan shows the ground its body covers driving in from the street, with 300 mm round it; amber where it comes closer than that, red where it hits.
         {battleAxe ? ' On a battle-axe lot it also looks for a way to turn round and leave forwards, shaded purple.' : ''}
       </p>
       {s ? (

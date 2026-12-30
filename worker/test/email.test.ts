@@ -430,6 +430,7 @@ describe('the limits on asking for codes', () => {
     const ben = await person(s, 'Ben')
     expect((await ben.fetch('/api/account/email/start', post({ email: 'ben@example.com' }))).status).toBe(200)
     s.clock.now += DAY
+    expect((await ana.signIn()).status).toBe(200)
     expect((await ana.fetch('/api/account/email/start', post({ email: 'ana@example.com' }))).status).toBe(200)
   })
 
@@ -455,6 +456,7 @@ describe('the limits on asking for codes', () => {
     expect(s.env.DB.sqlite.prepare("SELECT count FROM rate_limits WHERE key = 'email-sent'").get()).toEqual({ count: ADD_EMAILS_A_DAY + 1 })
     // The next day, adding works again.
     s.clock.now += DAY
+    expect((await ana.signIn()).status).toBe(200)
     expect((await ana.fetch('/api/account/email/start', from('192.0.2.99', post({ email: 'new@example.com' })))).status).toBe(200)
   })
 })

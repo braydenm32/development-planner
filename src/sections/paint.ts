@@ -193,8 +193,8 @@ export function paintDrawing(p: Painter, d: Drawing, x: number, y: number, k: nu
     }
   }
 
-  if (d.kind === 'elevation' && d.height) heightMark(p, d.height, X, Y, left, x + size.w)
-  levelMarks(p, d, X, Y, left, top, bottom, k)
+  const label = d.kind === 'elevation' && d.height ? heightMark(p, d.height, X, Y, left, x + size.w) : null
+  levelMarks(p, d, X, Y, left, top, bottom, k, label)
 
   // Title, which way it looks, and the scale bar (unless the sheet has its own).
   p.text(x, y + p.size.title, d.title, { size: p.size.title, bold: true })
@@ -336,8 +336,8 @@ function stairNotes(p: Painter, d: SectionDrawing, X: (s: number) => number, Y: 
   }
 }
 
-/** The house's highest point above the natural ground, dimensioned down to the ground under it. */
-function heightMark(p: Painter, h: NonNullable<ElevationDrawing['height']>, X: (s: number) => number, Y: (z: number) => number, minX: number, maxX: number) {
+/** The house's highest point above the natural ground, dimensioned down to the ground under it. Returns the box its label takes. */
+function heightMark(p: Painter, h: NonNullable<ElevationDrawing['height']>, X: (s: number) => number, Y: (z: number) => number, minX: number, maxX: number): LabelBox {
   const u = p.unit
   const hx = X(h.s)
   const yt = Y(h.top)
@@ -351,10 +351,19 @@ function heightMark(p: Painter, h: NonNullable<ElevationDrawing['height']>, X: (
   // Above the top, kept inside the drawing.
   const tx = Math.max(minX + tw / 2, Math.min(hx, maxX - tw / 2))
   p.text(tx, yt - u * 6, text, { size: p.size.small, anchor: 'middle', ink: 'accent', bold: true })
+  return { x0: tx - tw / 2, x1: tx + tw / 2, y0: yt - u * 6 - p.size.small, y1: yt - u * 6 + p.size.small * 0.3 }
+}
+
+/** Where a label sits, in output units. */
+interface LabelBox {
+  x0: number
+  x1: number
+  y0: number
+  y1: number
 }
 
 /** RLs on the left: an axis with whole metres, and each floor and the top of the roof on it. */
-function levelMarks(p: Painter, d: Drawing, X: (s: number) => number, Y: (z: number) => number, left: number, top: number, bottom: number, k: number) {
+function levelMarks(p: Painter, d: Drawing, X: (s: number) => number, Y: (z: number) => number, left: number, top: number, bottom: number, k: number, clear: LabelBox | null = null) {
   const u = p.unit
   const ax = left - u * 6
   p.line(
@@ -370,14 +379,14 @@ function levelMarks(p: Painter, d: Drawing, X: (s: number) => number, Y: (z: num
   const want = marks.map(m => Y(m.rl))
   const at = spread(want, gap)
   marks.forEach((m, i) => {
-    // A dashed line from the axis to where the level is drawn.
-    p.line(
-      [
-        [ax, want[i]],
-        [Math.max(X(m.at ?? e.s0), ax + u * 6), want[i]],
-      ],
-      'level',
-    )
+    // A dashed line from the axis to where the level is drawn, broken where it would run through the height's label.
+    const end = Math.max(X(m.at ?? e.s0), ax + u * 6)
+    const cut = clear && want[i] > clear.y0 && want[i] < clear.y1 ? [clear.x0 - u * 3, clear.x1 + u * 3] : [end, end]
+    for (const [x0, x1] of [
+      [ax, Math.min(cut[0], end)],
+      [cut[1], end],
+    ])
+      if (x1 - x0 > 1e-6) p.line([[x0, want[i]], [x1, want[i]]], 'level')
     p.line(
       [
         [ax - u * 4, want[i]],

@@ -185,6 +185,23 @@
   margin: 0;
 }
 
+/* The brush's rows, in its card and in Cut and fill's fold: the same gap between each. */
+.grade-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.grade-controls p {
+  margin: 0;
+}
+.grade-controls .row button.secondary,
+.cf-actions button.secondary {
+  margin-top: 0;
+}
+.grade-controls .row {
+  align-items: center;
+}
+
 .grade-seg {
   display: inline-flex;
   gap: 2px;
@@ -388,12 +405,15 @@
   border-top: 1px solid var(--line, #e1e4e7);
   padding: 8px 0 2px;
 }
+p + .cf-fold {
+  margin-top: 8px;
+}
+/* A list item, not a flex row, so it keeps the triangle every other fold has. */
 .cf-fold > summary {
   font-weight: 600;
   cursor: pointer;
   min-height: 28px;
-  display: flex;
-  align-items: center;
+  line-height: 28px;
 }
 .cf-fold > .grade-panel {
   margin-top: 6px;

@@ -56,7 +56,6 @@
 
 .stair-rules li span {
   font-weight: 400;
-  opacity: 0.8;
 }
 
 .stair-rules li.ok {
@@ -141,4 +140,9 @@ body:has(.app-shell.phone) .tread-count-steps button {
 
 .tread-set .link {
   white-space: nowrap;
+}
+
+/* Roof one building / Draw a roof outline: the usual gap under the words above it. */
+.explain + .tool-options > .tool-modes:first-child {
+  margin-top: 10px;
 }

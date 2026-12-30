@@ -8,7 +8,8 @@
 // The owner's side (make, list, turn off, undo turning off) needs their session, like the rest of
 // the API. The public side needs only the token, sent in the X-BHP-Share header so it stays out
 // of addresses and logs: GET only, rate limited per address, never cached or indexed, and it
-// reads that one project's index entry and the records a viewer needs, nothing else. The only
+// reads that one project's name and the records a viewer needs, nothing else: not the rest of its
+// index entry, nor the survey file's name, which is often the street address (./surveyName.ts). The only
 // thing it writes is when the link was last opened. A link stops opening while its account is
 // being deleted, and opens again if the account is kept.
 //
@@ -19,6 +20,7 @@ import type { Env } from './env'
 import { HttpError, json, randomId, readBytes, sha256Hex } from './http'
 import { checkId, getBlob, type RecordRef } from './projects'
 import { clientIp, rateLimit } from './session'
+import { withoutFileName } from './surveyName'
 
 /** The header that carries a share token. */
 export const SHARE_HEADER = 'x-bhp-share'
@@ -269,8 +271,9 @@ export async function openLink(env: Env, req: Request, now: number): Promise<Ope
 const publicJson = (text: string) => new Response(text, { headers: { 'content-type': 'application/json; charset=utf-8', ...PUBLIC_HEADERS } })
 
 /**
- * The shared project, as the cloud has it now: who shared it, its index entry, and which blob
- * holds each record a viewer needs. Notes when the link was opened.
+ * The shared project, as the cloud has it now: who shared it, its name, and which blob holds each
+ * record a viewer needs. `unnamed` marks the survey, which comes without its file's name: the same
+ * size, but not the bytes its hash was made from. Notes when the link was opened.
  */
 export async function openShared(env: Env, req: Request, now: number): Promise<Response> {
   const link = await openLink(env, req, now)
@@ -279,23 +282,27 @@ export async function openShared(env: Env, req: Request, now: number): Promise<R
   const recs = await env.DB.prepare(`SELECT kind, hash, size, parts FROM project_records WHERE user_id = ? AND project_id = ? AND kind IN (${sharedList})`)
     .bind(link.user_id, link.project_id, ...SHARED_KINDS)
     .all<{ kind: string; hash: string; size: number; parts: number }>()
-  const records: Record<string, RecordRef> = {}
-  for (const r of recs.results) records[r.kind] = { hash: r.hash, size: r.size, parts: r.parts }
+  const records: Record<string, RecordRef & { unnamed?: true }> = {}
+  for (const r of recs.results) records[r.kind] = { hash: r.hash, size: r.size, parts: r.parts, ...(r.kind === 'survey' ? { unnamed: true as const } : {}) }
   if (link.last_opened === null || link.last_opened < now - OPENED_EVERY)
     await env.DB.prepare('UPDATE share_links SET last_opened = ? WHERE token_hash = ? AND (last_opened IS NULL OR last_opened < ?)').bind(now, link.token_hash, now - OPENED_EVERY).run()
-  // The index entry goes out as stored (the app's ProjectMeta); who shared it, by the name on the account only.
-  return publicJson(`{"sharedBy":${JSON.stringify(link.name)},"project":{"revision":${p.revision},"records":${JSON.stringify(records)},"meta":${p.meta}}}`)
+  // Of the index entry (the app's ProjectMeta), only the name: the rest (the survey file's name, the
+  // drawing on the owner's card, when it was made) is for the owner's own list. Who shared it, by
+  // the name on the account only.
+  const { name } = JSON.parse(p.meta) as { name?: unknown }
+  return publicJson(JSON.stringify({ sharedBy: link.name, project: { revision: p.revision, records, meta: { name: typeof name === 'string' ? name : '' } } }))
 }
 
 /** One part of one of the shared project's records, and only those it shows now. */
 export async function sharedBlob(env: Env, req: Request, hash: string, part: string, now: number): Promise<Response> {
   if (!HASH_RE.test(hash)) throw new HttpError(400, 'bad-request', 'The request was not readable.')
   const link = await openLink(env, req, now)
-  const ok = await env.DB.prepare(`SELECT 1 AS x FROM project_records WHERE user_id = ? AND project_id = ? AND hash = ? AND kind IN (${sharedList}) LIMIT 1`)
+  const ok = await env.DB.prepare(`SELECT MAX(kind = 'survey') AS survey FROM project_records WHERE user_id = ? AND project_id = ? AND hash = ? AND kind IN (${sharedList}) GROUP BY hash`)
     .bind(link.user_id, link.project_id, hash, ...SHARED_KINDS)
-    .first()
+    .first<{ survey: number }>()
   if (!ok) throw new HttpError(404, 'not-found', 'That isn’t part of this shared project now. Open the link again.')
-  return getBlob(env, link.user_id, hash, part, PUBLIC_HEADERS)
+  const res = await getBlob(env, link.user_id, hash, part, PUBLIC_HEADERS)
+  return ok.survey && Number(part) === 0 ? withoutFileName(res) : res
 }
 
 /** A new link's token, as createShare makes it. */

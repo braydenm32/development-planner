@@ -3,11 +3,12 @@
 // app's updater reads: a newer version is then downloaded, checked against the app's own key
 // (tauri.conf.json › plugins.updater.pubkey), installed and the app restarted, all inside the
 // app. A release without it (one made before updates were signed) or an install the updater
-// can't replace (a Linux .deb or .rpm) falls back to the old way: the GitHub releases are read
-// and the note links this computer's installer. Drafts and pre-releases never count.
+// can't replace (a Linux .deb or .rpm, or the Windows .msi) falls back to the old way: the GitHub
+// releases are read and the note links this computer's installer, of the kind it was installed
+// from. Drafts and pre-releases never count.
 
 import { showToast } from '../safety/store'
-import { openUrl } from './bridge'
+import { installedAs, openUrl } from './bridge'
 import { useDesktop } from './settings'
 
 /** The newest published desktop release's page, for when installing in the app goes wrong. */
@@ -114,10 +115,14 @@ export function compareVersions(a: number[], b: number[]): number {
   return 0
 }
 
-/** The installer to download on this system: the Mac disk image, the Windows setup, the Linux AppImage (or the next best). */
-export function installerFor(assets: Asset[], os: string): Asset | null {
+/** The installs the app can't replace itself, and the installer each came from. */
+const BY_HAND: Record<string, RegExp> = { msi: /\.msi$/i, deb: /\.deb$/i, rpm: /\.rpm$/i }
+
+/** The installer to download on this system: the kind this copy was installed from (`kind`) where it matters, else the Mac disk image, the Windows setup, the Linux AppImage (or the next best). */
+export function installerFor(assets: Asset[], os: string, kind: string | null = null): Asset | null {
   const wanted: RegExp[] =
     os === 'macos' ? [/universal\.dmg$/i, /\.dmg$/i] : os === 'windows' ? [/-setup\.exe$/i, /\.msi$/i] : [/\.AppImage$/i, /\.deb$/i, /\.rpm$/i]
+  if (kind && BY_HAND[kind]) wanted.unshift(BY_HAND[kind])
   for (const re of wanted) {
     const a = assets.find(x => re.test(x.name))
     if (a) return a
@@ -126,7 +131,7 @@ export function installerFor(assets: Asset[], os: string): Asset | null {
 }
 
 /** What the published releases say about this version: the newest desktop release, and whether it's newer. */
-export function readReleases(releases: Release[], current: string, os: string): ReleasesResult {
+export function readReleases(releases: Release[], current: string, os: string, kind: string | null = null): ReleasesResult {
   const mine = parseVersion(current) ?? [0, 0, 0]
   let best: { r: Release; v: number[] } | null = null
   for (const r of releases) {
@@ -135,16 +140,19 @@ export function readReleases(releases: Release[], current: string, os: string): 
     if (v && (!best || compareVersions(v, best.v) > 0)) best = { r, v }
   }
   if (!best || compareVersions(best.v, mine) <= 0) return { kind: 'latest', version: current }
-  const asset = installerFor(best.r.assets, os)
+  const asset = installerFor(best.r.assets, os, kind)
   return { kind: 'newer', version: best.v.join('.'), current, page: best.r.html_url, download: asset?.browser_download_url ?? null }
 }
 
 /** Ask GitHub for the published releases and read them. Throws when there's no connection or GitHub says no. */
-async function checkForUpdates(current: string, os: string, get: typeof fetch = fetch): Promise<ReleasesResult> {
+async function checkForUpdates(current: string, os: string, kind: string | null, get: typeof fetch = fetch): Promise<ReleasesResult> {
   const res = await get(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } })
   if (!res.ok) throw new Error(res.status === 403 || res.status === 429 ? 'GitHub is busy just now; try again in a few minutes' : `GitHub answered ${res.status}`)
-  return readReleases((await res.json()) as Release[], current, os)
+  return readReleases((await res.json()) as Release[], current, os, kind)
 }
+
+/** What a Mac needs to run the app (src-tauri/tauri.conf.json › minimumSystemVersion): its window is drawn by the engine that comes with macOS. */
+const MAC_NEEDS = ' It needs macOS 13.3 or later.'
 
 const OS_NAME: Record<string, string> = { macos: 'Mac', windows: 'Windows', linux: 'Linux' }
 
@@ -159,9 +167,11 @@ export async function checkAndTell(get: typeof fetch = fetch, ask: () => Promise
     showToast({ text: 'The app hasn’t said its version yet. Try again in a moment.', error: true })
     return null
   }
+  const kind = await installedAs().catch(() => null)
   let found: FoundUpdate | null | undefined
   try {
-    found = await ask()
+    // An update meant for another kind of install wouldn't go in, or would put a second copy beside this one.
+    if (!kind || !BY_HAND[kind]) found = await ask()
   } catch {
     // No latest.json on the newest release, an install it can't replace, or no connection: the old way says which.
   }
@@ -179,12 +189,12 @@ export async function checkAndTell(get: typeof fetch = fetch, ask: () => Promise
     return { kind: 'install', version: u.version, current: u.currentVersion }
   }
   try {
-    const r = await checkForUpdates(info.version, info.os, get)
+    const r = await checkForUpdates(info.version, info.os, kind, get)
     if (r.kind === 'latest') showToast({ text: `You have the latest version, ${r.version}.` })
     else {
       const go = r.download ?? r.page
       showToast({
-        text: `Version ${r.version} is ready (you have ${r.current}). Download it and open the installer: your projects and settings stay as they are.`,
+        text: `Version ${r.version} is ready (you have ${r.current}). Download it and open the installer: your projects and settings stay as they are.${info.os === 'macos' ? MAC_NEEDS : ''}`,
         link: { label: r.download ? `Download for ${OS_NAME[info.os] ?? 'this computer'}` : 'See the download page', go: () => void openUrl(go) },
         ms: 30_000,
       })

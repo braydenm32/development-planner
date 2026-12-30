@@ -200,7 +200,7 @@ describe('the numbers it reaches', () => {
 
   it('say first what Site features has to check, then the balance', () => {
     const peek = (checks: number) => words(renderToStaticMarkup(<PeekSheet numbers={n} stats={terrain.stats} title="Showing people" onOpen={() => {}} checks={checks} />))
-    expect(peek(2)).toContain('2 to check in Site features')
+    expect(peek(2)).toContain('2 to check in Existing features')
     expect(peek(2)).not.toContain('Out of balance')
     if (n.earth?.outOfBalance) expect(peek(0)).toContain('Out of balance')
     expect(peek(0)).not.toContain('to check')

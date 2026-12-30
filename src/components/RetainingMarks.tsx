@@ -18,11 +18,12 @@ interface Props {
   k: number
   /** Tag every wall with the ground it holds ("H 1.3"): on Design › Ground › Retaining walls. */
   tags?: boolean
-  /** The wall whose row in a list is under the pointer: lit up. */
-  hover?: string | null
   /** Ground a wall's height changes, lit while its height box has focus (survey local frame). */
   changed?: { cells: Vec2[]; cell: number } | null
 }
+
+/** The warning's circle (px). */
+const FLAG_R = 11
 
 /** Text along a line on screen reads left to right. */
 function readable(a: Vec2, b: Vec2): number {
@@ -34,11 +35,11 @@ function readable(a: Vec2, b: Vec2): number {
 
 /**
  * On the plan: "Holds back up to …" beside the selected or new retaining wall, on the side it holds,
- * with a marker at its tallest point; and a quiet amber flag on every wall that needs an engineer (needsEngineer).
- * On Design › Ground › Retaining walls every wall carries its height ("H 1.3"), and the one pointed at
- * in the list is lit up.
+ * with a marker at its tallest point; and a quiet amber flag against every wall that needs an engineer
+ * (needsEngineer), on its low side.
+ * On Design › Ground › Retaining walls every wall carries its height ("H 1.3").
  */
-export function RetainingMarks({ plan, walls, origin, ground, show, toScreen: S, k, tags = false, hover = null, changed = null }: Props) {
+export function RetainingMarks({ plan, walls, origin, ground, show, toScreen: S, k, tags = false, changed = null }: Props) {
   const profiles = useMemo(
     () => walls.filter(w => isRetaining(w) && wallLength(w) > 0.05).map(w => retainingProfile(w, plan, origin, ground)),
     [walls, plan, origin, ground],
@@ -98,11 +99,6 @@ export function RetainingMarks({ plan, walls, origin, ground, show, toScreen: S,
             )
           }
         }
-        if (w.id === hover) {
-          const [ax, ay] = S(w.a)
-          const [bx, by] = S(w.b)
-          out.unshift(<path key="hover" className="rw-hover" d={`M${ax.toFixed(1)} ${ay.toFixed(1)}L${bx.toFixed(1)} ${by.toFixed(1)}`} />)
-        }
         if (tags && !labelled) {
           // Short, to sit on every wall at once: the ground held, to 10 mm as its panel, the list and the strip give it.
           const t = `H ${p.maxHeight.toFixed(2)}`
@@ -118,13 +114,14 @@ export function RetainingMarks({ plan, walls, origin, ground, show, toScreen: S,
           )
         }
         if (tall) {
-          // Where the label goes, or just before it when it's showing.
-          const r = (ang * Math.PI) / 180
-          const back = labelled ? pill / 2 + 16 : tags ? 36 : 0
+          // Against the middle of the wall it's about, on its low side: the height label is on the other. Zoomed
+          // out it touches the wall, so it never stands metres off it.
+          const gap = Math.min(5, k * 0.08)
+          const [fx, fy] = S(at(len / 2, -t2 - (FLAG_R + gap) / k))
           out.push(
-            <g key="flag" className="rw-flag" transform={`translate(${lx - Math.cos(r) * back} ${ly - Math.sin(r) * back})`}>
+            <g key="flag" className="rw-flag" transform={`translate(${fx} ${fy})`}>
               <title>{engineerNote(p.maxHeight)}</title>
-              <circle r={11} />
+              <circle r={FLAG_R} />
               <path d="M0 -6.5 7 5.5H-7Z" />
               <path d="M0 -2V1.8M0 3.4V3.6" />
             </g>,
@@ -132,6 +129,18 @@ export function RetainingMarks({ plan, walls, origin, ground, show, toScreen: S,
         }
         return <g key={w.id}>{out}</g>
       })}
+    </g>
+  )
+}
+
+/** The wall whose row in the list is under the pointer, lit up. Drawn over the plan, so moving down the list never redraws the plan. */
+export function RetainingHover({ walls, id, toScreen: S }: { walls: Wall[]; id: string | null; toScreen: (p: Vec2) => Vec2 }) {
+  const w = id ? walls.find(x => x.id === id && isRetaining(x)) : undefined
+  if (!w) return null
+  const at = (p: Vec2) => S(p).map(v => v.toFixed(1)).join(' ')
+  return (
+    <g className="rw-marks">
+      <path className="rw-hover" d={`M${at(w.a)}L${at(w.b)}`} />
     </g>
   )
 }

@@ -4,6 +4,7 @@
 // squares inside as one stroke would, so it's one Undo and the area is like any painted one.
 
 import { pointInPolygon, type Vec2 } from '../lib/geom'
+import type { Survey } from '../lib/survey'
 import { houseOutline } from '../components/planNumbers'
 import { toSite, type Plan } from '../plan/model'
 import { GRADE_CELL, paintPlan, type GradeMode } from './model'
@@ -55,6 +56,18 @@ export function cellsInRing(ring: Vec2[], cell = GRADE_CELL): Set<string> {
     for (let i = Math.floor(Math.min(...xs) / cell); i <= Math.floor(Math.max(...xs) / cell); i++)
       if (pointInPolygon((i + 0.5) * cell, (j + 0.5) * cell, ring)) out.add(`${i},${j}`)
   return out
+}
+
+/** Whether any of a shape is on the block (`boundary` in the survey's local frame): ground off it is never levelled. */
+export function onBlock(plan: Plan, shape: TypedShape, survey: Pick<Survey, 'origin' | 'boundary'>): boolean {
+  const ring = shapeRing(plan, shape)
+  if (!ring) return false
+  const cell = plan.grading?.cell ?? GRADE_CELL
+  const [ox, oy] = survey.origin
+  return [...cellsInRing(ring, cell)].some(k => {
+    const [i, j] = k.split(',').map(Number)
+    return pointInPolygon((i + 0.5) * cell - ox, (j + 0.5) * cell - oy, survey.boundary)
+  })
 }
 
 /** The plan with the shape painted to a level: the same plan when it covers nothing. */

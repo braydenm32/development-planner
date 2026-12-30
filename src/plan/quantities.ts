@@ -117,6 +117,12 @@ export interface DesignQuantities {
      * Missing in quantities made before it was counted.
      */
     block?: { count: number; gross: number; openings: number; net: number; ids: string[] }
+    /**
+     * The part of the framed walls drawn as outside ones that is really inside the house, where split
+     * levels stand against each other: each wall's length × the height of it covered (m²). Not in the
+     * figures above. Missing with none.
+     */
+    between?: number
   }
   windows: Counted
   externalDoors: Counted
@@ -290,6 +296,29 @@ function openingOutside(o: Pick<Opening, 'offset' | 'width'>, w: Pick<Wall, 'a' 
     if (open([m[0] + n[0] * off, m[1] + n[1] * off]) || open([m[0] - n[0] * off, m[1] - n[1] * off])) return true
   }
   return false
+}
+
+/**
+ * How much of an outside wall is covered by another part of the house, along its centreline (m²).
+ * `coverAt` gives the RL the part of the house standing at a spot rises to.
+ */
+function coveredPart(w: Pick<Wall, 'a' | 'b' | 'thickness'>, height: number, floor: number, own: (p: Vec2) => boolean, coverAt: (out: Vec2) => number): number {
+  const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1])
+  if (len < 1e-9) return 0
+  const d: Vec2 = [(w.b[0] - w.a[0]) / len, (w.b[1] - w.a[1]) / len]
+  const off = w.thickness / 2 + 0.05
+  const steps = Math.max(1, Math.round(len / SHARED_PROBE))
+  let area = 0
+  for (let k = 0; k < steps; k++) {
+    const t = ((k + 0.5) * len) / steps
+    const l: Vec2 = [w.a[0] + d[0] * t - d[1] * off, w.a[1] + d[1] * t + d[0] * off]
+    const r: Vec2 = [w.a[0] + d[0] * t + d[1] * off, w.a[1] + d[1] * t - d[0] * off]
+    const left = own(l)
+    // Out on one side and in on the other, or it isn't on this level's outside here.
+    if (left === own(r)) continue
+    area += (len / steps) * Math.max(0, Math.min(height, coverAt(left ? r : l) - floor))
+  }
+  return area
 }
 
 /** Is this wall between two parts of the house: this level's floor on one side, a level beside it on the other? */
@@ -587,6 +616,7 @@ export function designQuantities(
   const masonryIds = new Set<string>()
   const block = { count: 0, gross: 0, openings: 0, net: 0, ids: [] as string[] }
   const blockIds = new Set<string>()
+  let between = 0
   // The house walls standing on retaining walls, and where along each.
   const seats = new Map<string, [number, number][]>()
   for (const w of plan.walls) if (w.kind === 'external') {
@@ -684,6 +714,7 @@ export function designQuantities(
       const own = (p: Vec2) => s.gross.outlines.some(r => pointInPolygon(p[0], p[1], r))
       const inHouse = (p: Vec2) => others.some(o => o.rings.some(r => pointInPolygon(p[0], p[1], r)))
       for (const w of levelWalls) if (outside.has(w.id) && betweenParts(w, own, inHouse)) outside.delete(w.id)
+      for (const w of levelWalls) if (w.kind === 'external' && outer.has(w.id) && !isMasonryWall(w) && !seats.has(w.id)) between += coveredPart(w, height, floor, own, p => coverAt(p, p))
     }
     walls.ids.push(...outside)
     // An opening is in an outside wall where one side of it is out in the open on its own level:
@@ -782,7 +813,7 @@ export function designQuantities(
     finishes,
     unroomed,
     wet,
-    walls: { ...walls, masonry, ...(block.count ? { block } : {}) },
+    walls: { ...walls, masonry, ...(block.count ? { block } : {}), ...(between > 0.01 ? { between } : {}) },
     windows,
     externalDoors,
     internalDoors,

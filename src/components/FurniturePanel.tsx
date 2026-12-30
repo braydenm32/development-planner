@@ -116,6 +116,7 @@ export function FurniturePicker() {
       {!searching && (
         <Select<FurnitureGroup>
           label="Room"
+          said="Room to show pieces for"
           value={group}
           options={FURNITURE_GROUPS}
           onChange={g => st.setFurnitureDefaults({ ...defaults, kind: CATALOG.find(c => c.group === g)!.key })}
@@ -233,7 +234,7 @@ export function FurnitureSelection({ item: f, ground, plan }: { item: Furniture;
       {ground}
       <PieceNote item={f} plan={plan} />
       <p className="muted small">
-        Drag it to move it; {item?.wall ? 'its back snaps flush to a wall, and into a corner. ' : ''}Drag the round handle to turn it, or press Q. The
+        Drag it to move it{item?.wall ? '; its back snaps flush to a wall, and into a corner' : ''}. Drag the round handle to turn it{isTouch() ? '' : ', or press Q'}. The
         distances to the walls show on the plan. Changing the depth keeps its back where it is.
       </p>
     </section>

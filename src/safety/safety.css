@@ -326,10 +326,16 @@
   bottom: 22px;
   z-index: 35;
   display: flex;
+  /* Short of room, its links go under the words rather than squeeze them to a word a line. */
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 0 6px;
+  /* As wide as its words up to the most it may be: from left alone it had only the room to the window's right edge. */
+  width: max-content;
   max-width: min(600px, calc(100vw - 32px));
-  padding: 6px 6px 6px 14px;
+  /* Its close button keeps the corner, whatever wraps. */
+  padding: 6px 42px 6px 14px;
   transform: translateX(-50%);
   border-radius: var(--sf-r-lg);
   background: var(--sf-ink);
@@ -339,6 +345,7 @@
 }
 
 .sf-toast > span {
+  flex: 1 1 220px;
   padding: 4px 0;
 }
 
@@ -388,7 +395,9 @@
 }
 
 .sf-close {
-  flex: none;
+  position: absolute;
+  top: 6px;
+  right: 6px;
   display: grid;
   place-items: center;
   width: 30px;
@@ -409,19 +418,21 @@
    the picture is what people came for. With a panel or the inspector open as a sheet, it goes under
    the top bar instead, clear of the sheet's handle. */
 body:has(.app-shell) .sf-toast {
-  bottom: 84px;
+  bottom: calc(max(84px, var(--toast-foot, 0px)) + var(--toast-h, 0px));
 }
 
-body:has(.app-shell .toast) .sf-toast {
-  bottom: 136px;
-}
-
+/* With the frame's own message up too (.toast), this one goes clear of it, however tall it is
+   (--toast-h, set by AppShell's message), so both can be read and pressed. */
 body:has(.app-shell.phone) .sf-toast {
   bottom: calc(72px + env(safe-area-inset-bottom));
 }
 
+body:has(.app-shell.phone .toast) .sf-toast {
+  bottom: calc(78px + var(--peek-size, 0px) + env(safe-area-inset-bottom) + var(--section-strip-h, 0px) + var(--toast-h, 0px));
+}
+
 body:has(.app-shell.phone .float-col .float-card, .app-shell.phone .inspector) .sf-toast {
-  top: calc(52px + env(safe-area-inset-top) + 66px);
+  top: calc(52px + env(safe-area-inset-top) + 66px + var(--toast-h, 0px));
   bottom: auto;
 }
 
@@ -557,6 +568,11 @@ body:has(.app-shell.phone .float-col .float-card, .app-shell.phone .inspector) .
     min-width: 44px;
   }
 
+  /* Clear of its close button, a thumb wide here. */
+  .sf-toast {
+    padding-right: 54px;
+  }
+
   .sf-layer-list select {
     min-height: 44px;
     font-size: 16px;
@@ -654,7 +670,7 @@ body:has(.app-shell.phone .float-col .float-card, .app-shell.phone .inspector) .
 
   .sf-toast:has(.sf-link) > span {
     flex: 1 1 100%;
-    padding: 0 8px 0 0;
+    padding: 0 48px 0 0;
   }
 }
 

@@ -21,6 +21,13 @@ describe('the driveway checks in one line', () => {
     expect(driveVerdict(six({ 'Footpath crossing': 'unknown' })).text).toBe('Looks drivable, with 1 to look at (footpath crossing).')
   })
 
+  it('counts the swept path, so it never says drivable while the car hits something', () => {
+    const swept = (status: CheckStatus) => [{ id: 'drive-swept', title: 'B85 car can drive in', status } as CheckResult]
+    expect(driveVerdict(six(), swept('fail'))).toEqual({ tone: 'fix', text: 'Not OK to drive yet: 1 to fix (the car’s path in).' })
+    expect(driveVerdict(six(), swept('warn')).text).toBe('Looks drivable, with 1 to look at (the car’s path in).')
+    expect(driveVerdict(six(), swept('pass')).text).toBe('OK to drive: all 6 driveway checks pass, and the car fits.')
+  })
+
   it('says which wait for something to be drawn', () => {
     expect(driveVerdict(six({ 'Turning in from the street': 'incomplete' })).text).toBe('1 of the 6 checks waits for something to be drawn (turning in from the street); the rest are OK.')
   })

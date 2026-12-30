@@ -22,7 +22,7 @@ import { Waiting } from '../shell/tabs/Waiting'
 import { CHOICE_LINES, choiceDeltas, groupQuoteId, quotedGroup, rateFor, type ChoiceDelta, type CostLine, type Estimate } from './estimate'
 import { TRADES } from './buildup'
 import { PRICE_SOURCES, priceFor, priceUnitText, type StartingPrice } from './prices'
-import { atName, bridgeSteps, choiceMovesText, partPrice, partQty, crossCheckText, dateText, delta, estimateCsv, finishName, incompleteText, money, NO_TOTAL, parseMoney, qtyText, rateText, shortMoney } from './format'
+import { atName, bridgeSteps, choiceMovesText, partPrice, partQty, crossCheckText, dateText, delta, estimateCsv, finishName, goneLineName, incompleteText, money, NO_TOTAL, parseMoney, qtyText, rateText, shortMoney } from './format'
 import { today, type CostsData } from './model'
 import {
   CHOICE_GROUPS,
@@ -330,9 +330,12 @@ function useFold<T extends HTMLElement>(id: string) {
   return { on, set, ref }
 }
 
+/** A share as a percentage, to one decimal: "20", "17.5". The box and the sentence under Who builds it say the same. */
+const percentText = (value: number) => String(Number((value * 100).toFixed(1)))
+
 /** A share of the total (the margin, the contingency) to type over where it shows, as a percentage; Rates lists the same two. */
 function SharePct({ label, value, onCommit }: { label: string; value: number; onCommit: (v: number) => void }) {
-  const shown = String(Number((value * 100).toFixed(1)))
+  const shown = percentText(value)
   const [editing, setEditing] = useState<string | null>(null)
   const commitText = () => {
     const t = editing
@@ -427,7 +430,7 @@ function WhoBuilds() {
       <p className="ce-who-says">
         {who === 'owner'
           ? 'Leaves out the builder’s margin and adds the owner-builder permit and course. You hire and run the trades; the lines split into materials and labour.'
-          : `A builder runs the job and adds ${Math.round(margin * 100)}% for overheads and profit on the building work.`}
+          : `A builder runs the job and adds ${percentText(margin)}% for overheads and profit on the building work.`}
       </p>
     </div>
   )
@@ -956,7 +959,7 @@ function QuotesBody({ d }: { d: Loaded }) {
               <div className="cq-what">
                 <b>{g.label}, the whole group</b>
                 <small className="muted">
-                  {covered.length === g.lines.length ? `All ${covered.length} lines` : `${covered.length} of its ${g.lines.length} lines, the rest quoted on their own`} · {q.from || 'no name given'}
+                  {covered.length === g.lines.length ? (covered.length === 1 ? 'Its only line' : `All ${covered.length} lines`) : `${covered.length} of its ${g.lines.length} lines, the rest quoted on their own`} · {q.from || 'no name given'}
                   {q.date && ` · ${dateText(q.date)}`}
                 </small>
               </div>
@@ -1019,7 +1022,7 @@ function QuotesBody({ d }: { d: Loaded }) {
             <div key={id} className="cq-row">
               <div className="cq-head">
                 <div className="cq-what">
-                  <b>{lineName(id)}</b>
+                  <b>{goneLineName(id)}</b>
                   <small className="muted">
                     {q.from || 'no name given'}
                     {q.date && ` · ${dateText(q.date)}`}
@@ -1116,16 +1119,6 @@ function AddQuote({ e, at, onDone }: { e: Estimate; at?: string; onDone: () => v
   )
 }
 
-/** A line's name from its id, for a quote whose line has gone. */
-function lineName(id: string): string {
-  const r = STARTING_RATES.find(x => x.id === id)
-  if (r) return r.label
-  const group = quotedGroup(id)
-  if (group) return `${GROUPS.find(g => g.id === group)!.label}, the whole group`
-  const names: Record<string, string> = { frame: 'Wall frames and roof trusses', roof: 'Roofing', cladding: 'External walls', 'cladding-masonry': 'External walls drawn as masonry', windows: 'Windows' }
-  return names[id] ?? id
-}
-
 // ---------------------------------------------------------------------------
 // More
 
@@ -1148,22 +1141,23 @@ export function RatesSection() {
   // A rate asked for from the estimate: its group unfolds, and its box is brought into view, ready to
   // type in. A trade's prices: their group unfolds and comes into view.
   const rateAt = useCosts(s => s.rateAt)
+  // The one asked for last time round: it goes back to none below, so asking for the same rate again finds it again.
   const [asked, setAsked] = useState<string | null>(null)
-  if (rateAt && rateAt !== asked) {
-    const g = rateAt.startsWith('trade:') ? rateAt : STARTING_RATES.find(r => r.id === rateAt)!.group
+  if (rateAt !== asked) {
     setAsked(rateAt)
-    setOnlyChanged(false)
-    setOpen(o => (o.includes(g) ? o : [...o, g]))
+    if (rateAt) {
+      const g = rateAt.startsWith('trade:') ? rateAt : STARTING_RATES.find(r => r.id === rateAt)!.group
+      setOnlyChanged(false)
+      setOpen(o => (o.includes(g) ? o : [...o, g]))
+    }
   }
   useEffect(() => {
-    if (rateAt) useCosts.setState({ rateAt: null })
-  }, [rateAt])
-  useEffect(() => {
-    if (!asked) return
-    const row = document.getElementById(asked.startsWith('trade:') ? groupId(asked) : rateRowId(asked as RateId))
+    if (!rateAt) return
+    const row = document.getElementById(rateAt.startsWith('trade:') ? groupId(rateAt) : rateRowId(rateAt as RateId))
     reveal(row)
     row?.querySelector('input')?.focus({ preventScroll: true })
-  }, [asked])
+    useCosts.setState({ rateAt: null })
+  }, [rateAt])
   const changedRate = (id: RateId, start: number) => Math.abs(rateFor(data, id) - start) > 1e-9
   const changedPrice = (p: StartingPrice) => Math.abs(priceFor(data, p.id) - p.price) > 1e-9
   const extras = [

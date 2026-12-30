@@ -66,6 +66,10 @@
   gap: 6px;
   margin-left: auto;
 }
+/* Back stands level with Next: the space a plain button keeps above itself is for one on its own row. */
+.first-house .fh-nav > button.secondary {
+  margin-top: 0;
+}
 .first-house .fh-watch {
   justify-self: start;
   display: inline-flex;
@@ -73,6 +77,159 @@
   gap: 4px;
   font-size: 13px;
 }
+/* The last step's links to what the guide leaves out. */
+.fh-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+}
+
+/* ---- On a phone: a sheet at the foot, above the key numbers. The words scroll inside it, with the
+   step's name and Close kept at its top and Skip, Back and Next at its foot. ---- */
+.app-shell.phone .shell-main.has-peek .float-col:has(> .first-house) {
+  bottom: var(--peek-h);
+}
+
+.app-shell.phone .float-card.first-house {
+  flex: 0 1 auto;
+  min-height: 150px;
+  max-height: 100%;
+  align-content: start;
+  gap: 6px;
+  padding: 0 14px;
+  /* A button reached by Tab comes to rest between the two pinned ends. */
+  scroll-padding: 48px 0 64px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.app-shell.phone .float-card.first-house > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  align-items: center;
+  margin: 0 -8px 0 0;
+  padding: 0;
+  background: #ffffff;
+}
+
+.app-shell.phone .float-card.first-house h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+}
+
+.app-shell.phone .float-card.first-house p {
+  margin: 0;
+}
+
+.app-shell.phone .float-card.first-house button.secondary {
+  margin-top: 0;
+}
+
+.app-shell.phone .float-card.first-house > footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 0 -14px;
+  padding: 6px 14px 8px;
+  border-top: 1px solid var(--line-soft);
+  background: #ffffff;
+  flex-wrap: nowrap;
+}
+
+/* One row on the narrowest phone too: a long "Next: levels and ground" goes to two lines inside its button. */
+.app-shell.phone .first-house footer > .link {
+  flex: none;
+}
+
+.app-shell.phone .first-house .fh-nav {
+  min-width: 0;
+}
+
+.app-shell.phone .first-house .fh-nav button:last-child {
+  min-width: 0;
+  line-height: 1.15;
+  white-space: normal;
+}
+
+/* Alone on a small phone it leaves the row of the plan's buttons and the Key their own room. */
+@media (orientation: portrait) {
+  .app-shell.phone .shell-main.has-peek .float-col:not(.tall):has(> .first-house:only-child) {
+    max-height: min(48%, 100% - var(--peek-h, 0px) - var(--notice-h, 0px) - 166px);
+  }
+}
+
+/* With the tab's panel or a tool's card under it, the two share a taller sheet. */
+.app-shell.phone .float-col:not(.tall):has(> .first-house + :is(.tool-card, .tab-panel)) {
+  /* No higher than the first row of the plan's buttons, which start under a sketch block's notice. */
+  max-height: min(74%, 100% - 118px - var(--notice-h, 0px));
+}
+
+.app-shell.phone .float-col:not(.tall):has(> .first-house + .tab-panel) {
+  height: 74%;
+}
+
+/* A tool's options open: the sheet has a height of its own, or the guide's share below is a share of nothing
+   and the guide takes the lot, leaving the options no room. */
+.app-shell.phone .float-col:not(.tall):has(> .first-house + .tool-card > :not(header)) {
+  height: 74%;
+}
+
+/* A tool in hand, its options folded: the plan keeps its room to draw on, and the words scroll. */
+.app-shell.phone .float-col:not(.tall):has(> .first-house + .tool-card > header:only-child) {
+  max-height: 48%;
+}
+
+.app-shell.phone .float-col > .first-house + .tool-card > header:only-child {
+  position: static;
+}
+
+.app-shell.phone .float-col > .first-house:has(+ .tool-card > header:only-child) {
+  flex: 0 1 auto;
+  max-height: none;
+}
+
+.app-shell.phone .float-col > .first-house + .tool-card:has(> header:only-child) {
+  flex: none;
+}
+
+.app-shell.phone .float-col > .first-house:has(+ .tab-panel, + .tool-card > :not(header)) {
+  flex: none;
+  max-height: 55%;
+}
+
+/* The last step's links all show on the narrowest phone too, and on a short one (Safari with its bars: 664 px). */
+.app-shell.phone .float-col > .first-house:has(.fh-next):has(+ .tab-panel) {
+  max-height: 73%;
+}
+
+.app-shell.phone .float-col > .first-house + :is(.tab-panel, .tool-card:has(> :not(header))) {
+  flex: 1 1 0;
+}
+
+/* Turned sideways it docks at the side as the panels do (src/phone/phone.css), and with a panel under
+   it the column scrolls from the one to the other: there is no height to share. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .app-shell.phone .shell-main .float-col:not(.report):has(> .first-house) {
+    height: auto;
+    max-height: none;
+    overflow-y: auto;
+  }
+
+  .app-shell.phone .float-col > .float-card.first-house {
+    flex: 0 1 auto;
+    max-height: 100%;
+  }
+
+  .app-shell.phone .float-col > .float-card.first-house:not(:last-child),
+  .app-shell.phone .float-col > .first-house + .tab-panel {
+    flex: none;
+    max-height: 100%;
+  }
+}
+
 /* The step's clip, over everything, as large as the window allows. */
 .fh-clip {
   position: fixed;

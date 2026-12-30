@@ -11,6 +11,7 @@ import {
   featureName,
   mapGeom,
   PAVING,
+  canBecome,
   retype,
   SERVICES,
   serviceInfo,
@@ -26,6 +27,7 @@ import { storeExtraDxf, storeOverlayFiles, updateFeature, updateOverlay, useSite
 import { DRAWINGS_ID, TO_CHECK_ID, useSiteWarnings } from './sync'
 import { srzRadius, tpzRadius } from './warnings'
 import { TreeRemoval } from '../checks/TreeRemoval'
+import { savedPlace } from '../cloud/saveState'
 
 /**
  * The Site features panel: the drawings laid over the plan and what was found on them,
@@ -55,7 +57,7 @@ function takePlan(onShowPlan: () => void) {
 
 export function SiteFeaturesPanel({ survey, onShowPlan, viewOnly = false }: PanelProps) {
   const loaded = useSiteStore(s => s.loaded)
-  if (!survey) return <p className="muted">Site features need a survey that reads.</p>
+  if (!survey) return <p className="muted">Existing features need a survey that reads.</p>
   if (!loaded) return <p className="muted">Loading…</p>
   if (viewOnly)
     return (
@@ -202,7 +204,7 @@ function Drawings({ survey, onShowPlan }: { survey: Survey; onShowPlan: () => vo
       {!overlays.length && (
         <p className="muted small explain">
           Lay a detail survey, site plan or a picture of a floor plan over the plan (PDF, PNG or JPG), line it up by two points, then add
-          the trees, easements and fences it shows, or draw the walls over it in Design. It stays in this browser.
+          the trees, easements and fences it shows, or draw the walls over it in Design. It stays in {savedPlace()}.
         </p>
       )}
       <div className="sf-drawings" style={{ display: 'grid', gap: 8 }}>
@@ -264,7 +266,7 @@ function DrawingCard({ o, survey, onShowPlan }: { o: Overlay; survey: Survey; on
           {aligning ? 'Lining up…' : o.aligned ? `Lined up${scale ? ` · 1:${scale.toFixed(0)}` : ''}` : 'Placed roughly'}
         </span>
       </div>
-      {!image && <p className="muted small explain">The picture isn't in this browser. Its line-up is kept; add the drawing again to see it.</p>}
+      {!image && <p className="muted small explain">The picture isn't in {savedPlace()}. Its line-up is kept; add the drawing again to see it.</p>}
       <label className="sf-opacity">
         <span>Fade</span>
         <input
@@ -688,7 +690,8 @@ export function SiteFeatureBody({ f }: { f: SiteFeature }) {
       <Select
         label="Type"
         value={f.type}
-        options={FEATURE_TYPES.map(t => ({ id: t.type, label: t.label }))}
+        // Only what its shape can become: a tree is one point, so it can't be a fence or paving.
+        options={FEATURE_TYPES.filter(t => canBecome(f, t.type)).map(t => ({ id: t.type, label: t.label }))}
         onChange={type => {
           const r = retype(f, type)
           if (r) set({ ...r, id: f.id })
@@ -830,7 +833,7 @@ function ExtraDxf() {
               Remove
             </button>
           </div>
-          {!text && <p className="muted small">The file isn't in this browser any more. Add it again.</p>}
+          {!text && <p className="muted small">The file isn't in {savedPlace()} any more. Add it again.</p>}
           <ul className="layers">
             {layers.map(l => (
               <li key={l.name}>

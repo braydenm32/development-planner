@@ -126,6 +126,20 @@ describe('where the walk starts', () => {
     expect(collides(map.levels[0], s.at)).toBe(false)
   })
 
+  it('passes over a lowest level with no floor drawn on it yet', () => {
+    // A lower floor added and still waiting for its walls: the walk is in the house above it, not "no house".
+    const g = garageFloor()
+    // One wall on it so far: a level, but no floor to stand on.
+    const stray: Wall = { id: 'low0', level: 'level_low', a: [1, 1], b: [6, 1], thickness: 0.27, kind: 'external' }
+    const p: Plan = { ...g, levels: [{ id: 'level_low', name: 'Lower floor', elevation: -3, height: 2.7 }, ...g.levels], walls: [...g.walls, stray] }
+    const map = buildWalkMap(p, ORIGIN)
+    expect(map.levels).toHaveLength(2)
+    expect(map.levels[0].rooms).toHaveLength(0)
+    const s = startSpot(map, { street: 0 })!
+    expect(s.level).toBe(1)
+    expect(placeWords(map, s.level, s.at)).toMatch(/Entry$/)
+  })
+
   it('has nowhere to start with no house', () => {
     const p = garageFloor()
     p.walls = []

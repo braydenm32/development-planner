@@ -4,7 +4,7 @@
 // panel; once it's placed the photo and the lot's lines show under the plan, and the land's flags
 // join Review › Checks.
 
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { tabRoute } from '../nav/route'
 import { SKETCH_SIZE_ID } from '../start/SketchNotice'
@@ -20,14 +20,15 @@ import { useShell } from '../shell/context'
 import { gridToMga } from './fit'
 import { fromMga, middleOf } from './geo'
 import { MapPicker, type MapViewState } from './MapPicker'
-import type { MapPlace } from './model'
+import { placeIsStale, type MapPlace } from './model'
 import type { PlanningFacts } from './planning'
 import { isSketch } from '../start/sketch'
 import { LotSearch } from './LotSearch'
 import { StateGround } from './StateGround'
 import { PLANNING_CREDIT, type Lot } from './services'
 import { adjustPlace, placeOnLot, refreshPlanning, removePlace, setMapOptions, useMap, type SurveyOutline } from './store'
-import { fitWords, pointWord, titleCase } from './words'
+import { fitWords, planningRows, pointWord, titleCase } from './words'
+import { savedPlace } from '../cloud/saveState'
 
 /** Wollongong, where the app starts looking. */
 const START: MapViewState = { center: [150.8931, -34.4248], zoom: 15 }
@@ -61,12 +62,13 @@ export function MapTab() {
       setView({ center: middleOf(lots[0].ring), zoom: 19 })
     }
   }
-  const place_ = (lot: Lot) => {
-    const p = placeOnLot(outline, lot)
+  /** The block is on this lot now: the search and the map over the plan have done their job. */
+  const placed = (lot: Lot) => {
     setMoving(false)
     setPicked(null)
-    setView({ center: middleOf(p.lot.ring), zoom: 19 })
+    setView({ center: middleOf(lot.ring), zoom: 19 })
   }
+  const place_ = (lot: Lot) => placed(placeOnLot(outline, lot).lot)
 
   return (
     <div className="map-tab">
@@ -102,7 +104,7 @@ export function MapTab() {
               <b>{picked.label}</b>
               {noSurvey ? (
                 // A sketch, or levels from the state's model: nothing of the surveyor's to fit, so the lot can give the block instead.
-                <StateGround key={picked.id} lot={picked} into="replace" />
+                <StateGround key={picked.id} lot={picked} into="replace" onDone={() => placed(picked)} />
               ) : (
                 <>
                   <div className="row">
@@ -141,8 +143,7 @@ function Placed({ place, outline, view, onView, onMove, fromLot }: { place: MapP
   const [step, setStep] = useState(0.25)
   const surveyLonLat = useMemo(() => outline.boundary.map(p => fromMga(gridToMga(place.fit, p), place.zone)), [outline, place.fit, place.zone])
   const fit = fitWords(place)
-  // A survey replaced since it was placed has a new grid, so the old fit no longer lines up.
-  const stale = Math.hypot(place.fit.from[0] - outline.origin[0], place.fit.from[1] - outline.origin[1]) > 0.001 && !place.onGrid
+  const stale = placeIsStale(place, outline)
   const handle = place.areaRatio < 0.92 && !fit.loose
   const turn = (deg: number) => adjustPlace(outline, { turn: deg })
   const shift = (e: number, n: number) => adjustPlace(outline, { shift: [e * step, n * step] })
@@ -227,7 +228,7 @@ function Placed({ place, outline, view, onView, onMove, fromLot }: { place: MapP
         <input type="checkbox" checked={place.include} onChange={e => setMapOptions({ include: e.target.checked })} />
         Put the lot in project files I save
       </label>
-      <p className="muted small explain">The lot stays with this project in this browser (and your cloud saves). Share links never show it, and project files only when this is ticked.</p>
+      <p className="muted small explain">The lot stays with this project in {savedPlace()} (and your cloud saves). Share links never show it, and project files only when this is ticked.</p>
       <div className="row">
         <button className="secondary" onClick={removePlace}>
           Take it off the map
@@ -236,9 +237,6 @@ function Placed({ place, outline, view, onView, onMove, fromLot }: { place: MapP
     </>
   )
 }
-
-const yesNo = (hits: { name: string; middle: boolean }[], none: string) =>
-  hits.length ? hits.map(h => `${h.name}${h.middle ? '' : ' (part of the lot)'}`).join(', ') : none
 
 function Planning({ place }: { place: MapPlace }) {
   const reading = useMap(s => s.reading)
@@ -270,36 +268,12 @@ function Planning({ place }: { place: MapPlace }) {
       {f && (
         <>
           <dl className="map-facts">
-            <dt>Council</dt>
-            <dd>{f.lga ? titleCase(f.lga) : 'Not found'}</dd>
-            <dt>Zone</dt>
-            <dd>{f.zones.length ? f.zones.map(z => `${z.name}${z.middle ? '' : ' (part)'}`).join(', ') : 'Not found'}</dd>
-            {f.height !== null && (
-              <>
-                <dt>Height of buildings</dt>
-                <dd>{f.height} m</dd>
-              </>
-            )}
-            {f.fsr !== null && (
-              <>
-                <dt>Floor space ratio</dt>
-                <dd>{f.fsr}:1</dd>
-              </>
-            )}
-            {f.lotSize && (
-              <>
-                <dt>Minimum lot size</dt>
-                <dd>{f.lotSize}</dd>
-              </>
-            )}
-            <dt>Heritage</dt>
-            <dd>{f.heritage.length ? f.heritage.map(h => `${h.name}${h.kind && h.kind !== h.name ? `, ${h.kind.toLowerCase()}` : ''}`).join('; ') : 'None'}</dd>
-            <dt>Bushfire prone</dt>
-            <dd>{yesNo(f.bushfire, 'No')}</dd>
-            <dt>Flood planning</dt>
-            <dd>{yesNo(f.flood, f.lga === 'WOLLONGONG' ? 'Not on a map (ask council)' : 'No')}</dd>
-            <dt>Landslide risk</dt>
-            <dd>{yesNo(f.landslide, 'No')}</dd>
+            {planningRows(f).map(([what, says]) => (
+              <Fragment key={what}>
+                <dt>{what}</dt>
+                <dd>{says}</dd>
+              </Fragment>
+            ))}
           </dl>
           {f.failed.length > 0 && <p className="notice small">Some maps didn’t answer ({f.failed.length}). Their checks say so; read again in a minute.</p>}
           {council && on?.id !== council.id && (

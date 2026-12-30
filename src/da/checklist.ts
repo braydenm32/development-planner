@@ -163,7 +163,7 @@ export const DA_ITEMS: DaItem[] = [
     sheets: ['stormwater'],
     toDraw: 'Draw the ground floor walls and a roof under Design, so the app can see where the water goes.',
     sources: ['state', 'wollongong', 'kiama', 'blue-mountains', 'central-coast'],
-    says: { kiama: 'Council asks for one by a suitably qualified person.', 'central-coast': 'A stormwater management plan (DCP 2022 chapter 3.1).' },
+    says: { wollongong: 'Council’s checklist calls it a drainage concept (DCP chapters E14 and E15).', kiama: 'Council asks for one by a suitably qualified person.', 'central-coast': 'A stormwater management plan (DCP 2022 chapter 3.1).' },
   },
   {
     id: 'controls',

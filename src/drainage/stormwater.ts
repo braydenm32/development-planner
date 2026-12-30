@@ -3,21 +3,23 @@
 // street by gravity, or the low corner). A concept for a DA's stormwater sketch, not a design:
 // a hydraulic engineer sizes the pipes, pits and any on-site detention.
 
-import { centroidOf, signedArea, type Vec2 } from '../lib/geom'
+import { centroidOf, signedArea, unionArea, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Heightfield, type Terrain } from '../lib/terrain'
 import { frontEdgeOf } from '../plan/streetSide'
 import { buildingOutline, planarFaces } from '../plan/geometry'
 import { sortedLevels, toSite, type Plan, type RoofType } from '../plan/model'
 import { roofGeometry } from '../plan/roof'
+import { roofEavesRL } from '../plan/roofline'
+import { activeCouncil, checkSettingsOf } from '../checks/councils'
 import { stormwaterOf } from './model'
 
 // ---------------------------------------------------------------------------
 // Sources. Every number or rule the concept leans on is listed here with how sure it is, in the
 // form docs/research/compliance-and-swept-path-sources.md uses: read | secondary | unverified.
-// Wollongong DCP chapters E14 and E15 were read on 30 Nov 2026 (docs/research/councils/wollongong.md).
-// Neither gives a litres-per-m² rule or a tank size for a house: the BASIX certificate sets the tank,
-// so the tank size stays the person's own setting.
+// These hold anywhere in NSW. A council's own clauses are in its table (src/checks/councils) and are
+// shown only when it is the council picked (./clauses.ts). The BASIX certificate sets the tank, so
+// the tank size stays the person's own setting.
 
 export type Confidence = 'read' | 'secondary' | 'unverified'
 
@@ -34,22 +36,6 @@ export interface SourceNote {
   gives: string
 }
 
-const E14_URL = 'https://wollongong.nsw.gov.au/__data/assets/pdf_file/0025/8980/Wollongong-DCP-2009-Chapter-E14-Stormwater-Management.pdf'
-const E15_URL = 'https://wollongong.nsw.gov.au/__data/assets/pdf_file/0026/8981/DCP-Chapter-E15-Water-Sensitive-Urban-Design-In-force-28-November-2025.pdf'
-
-/** A rule with the clause it comes from, the way the checks cite theirs. */
-export interface SourcedRule {
-  value: number
-  clause: string
-}
-
-/** Wollongong DCP E14: a development that adds less impervious area than this (m²) needs no on-site detention, once per lot. */
-export const OSD_EXEMPT_BELOW: SourcedRule = { value: 100, clause: 'Wollongong DCP E14 10.1.2(a)(i)' }
-/** Wollongong DCP E14: the most a site may send to the kerb by gravity (L/s); more needs a pit and pipe connection. */
-export const KERB_MAX_FLOW: SourcedRule = { value: 55, clause: 'Wollongong DCP E14 9.3.4(a)' }
-/** Wollongong DCP E14: pipes to the kerb are 100 mm, at most two at each end of the site. */
-export const KERB_PIPE_MM: SourcedRule = { value: 100, clause: 'Wollongong DCP E14 9.3.4(a)' }
-
 export const SOURCES: SourceNote[] = [
   {
     instrument: 'Arithmetic (not a rule)',
@@ -65,65 +51,7 @@ export const SOURCES: SourceNote[] = [
     confidence: 'read',
     gives: 'A new home needs a BASIX certificate with a water target. The tank size that meets it comes out of the BASIX tool, not from here.',
   },
-  {
-    instrument: 'Wollongong DCP 2009, Chapter E14 Stormwater Management',
-    clause: '10.1.1(b), 10.1.2(a)',
-    asAt: 'dated 26 Mar 2020 on the DCP contents page; read 30 Nov 2026',
-    url: E14_URL,
-    confidence: 'read',
-    gives: 'On-site detention applies to single dwellings (10.1.1(b)) unless the work adds less than 100 m² of hard surface, once per lot (10.1.2(a)(i)), or another exclusion fits: land inside the 5 year flood extent, rural and environmental zones, or the lower-catchment areas mapped in Appendix A1.',
-  },
-  {
-    instrument: 'Wollongong DCP 2009, Chapter E14 Stormwater Management',
-    clause: '9.2, 9.3.4(a)',
-    asAt: 'dated 26 Mar 2020 on the DCP contents page; read 30 Nov 2026',
-    url: E14_URL,
-    confidence: 'read',
-    gives: 'Up to 55 L/s may go to the street gutter by gravity through 100 mm pipes, at most two at each end of the site; no charged lines (9.3.4(a)). A civil engineer designs the system unless it carries 55 L/s or less and needs no on-site detention (9.2).',
-  },
-  {
-    instrument: 'Wollongong DCP 2009, Chapter E15 Water Sensitive Urban Design',
-    clause: '1.2, 4.3',
-    asAt: 'Revision 1, in force 28 Nov 2025; read 30 Nov 2026',
-    url: E15_URL,
-    confidence: 'read',
-    gives: 'The controls apply to larger work (20 or more lots or dwellings, and big commercial and industrial sites), not a single house (1.2). Where they apply, the roof area going to a tank is to be maximised and BASIX sets the standard (4.3(1)); no tank size is given.',
-  },
-  {
-    instrument: 'Wollongong City Council, Flooding, stormwater and development',
-    asAt: 'web page, read 30 Nov 2026',
-    url: 'https://wollongong.nsw.gov.au/plan-and-build/development-planning-rules/flooding-stormwater-and-development',
-    confidence: 'secondary',
-    gives: 'A rainwater tank usually can’t count as on-site detention, and a DA without detention needs a written reason.',
-  },
 ]
-
-/** Whether on-site detention is likely, from the hard surface the house adds (m²). */
-export interface OsdCall {
-  likely: boolean
-  text: string
-  clause: string
-}
-
-/**
- * Wollongong DCP E14's on-site detention trigger, for a new house: the roof is the least hard surface
- * it adds (driveway and paths add more). Only the area test is checked here; the flood, zone and
- * lower-catchment exclusions are council's call.
- */
-export function osdCall(addedHardSurface: number): OsdCall {
-  const at = OSD_EXEMPT_BELOW.value
-  if (addedHardSurface >= at)
-    return {
-      likely: true,
-      clause: '10.1.1(b), 10.1.2(a)(i)',
-      text: `The roof alone adds ${Math.round(addedHardSurface)} m² of hard surface, so council will usually ask for on-site detention (it applies from ${at} m²). A hydraulic engineer sizes it; a rainwater tank usually can’t stand in for it.`,
-    }
-  return {
-    likely: false,
-    clause: '10.1.2(a)(i)',
-    text: `The roof adds ${Math.round(addedHardSurface)} m² of hard surface. Under ${at} m² in all, counting the driveway and paths, no on-site detention is needed (once per lot).`,
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Roof catchment
@@ -132,17 +60,36 @@ export interface RoofCatchment {
   id: string
   level: string
   type: RoofType
-  /** Plan area of the roof including its eaves (m²): what the rain falls on, as seen from above. */
+  /** Plan area of the roof including its eaves (m²), as seen from above: what the rain falls on. */
   planArea: number
+  /** What of it is under a higher roof and so left out of planArea (m²): that rain lands on the other roof. Missing: none. */
+  under?: number
 }
 
-/** Each roof that builds, with the plan area it catches rain on. */
+/**
+ * Each roof that builds, with the plan area it catches rain on. Where roofs overlap the rain lands on
+ * the higher one (by its eaves; the first drawn where they're level), so it comes off the lower one's
+ * figure and the roofs add up to what is seen from above.
+ */
 export function roofCatchments(plan: Plan): RoofCatchment[] {
-  return plan.roofs.flatMap(r => {
+  const roofs = plan.roofs.flatMap(r => {
     const g = roofGeometry(r)
     if (g.error || g.outline.length < 3) return []
-    return [{ id: r.id, level: r.level, type: r.type, planArea: Math.abs(signedArea(g.outline)) }]
+    return [{ r, outline: g.outline, eaves: roofEavesRL(plan, r) }]
   })
+  const caught = new Map<string, Pick<RoofCatchment, 'planArea' | 'under'>>()
+  const above: Vec2[][] = []
+  let covered = 0
+  for (const x of [...roofs].sort((a, b) => b.eaves - a.eaves)) {
+    const own = Math.abs(signedArea(x.outline))
+    above.push(x.outline)
+    const all = above.length > 1 ? unionArea(above) : own
+    const under = own - (all - covered)
+    covered = all
+    // Under 0.05 m² shows as nothing, and roofs that only touch can differ by a rounding.
+    caught.set(x.r.id, under < 0.05 ? { planArea: own } : { planArea: Math.max(0, own - under), under })
+  }
+  return roofs.map(({ r }) => ({ id: r.id, level: r.level, type: r.type, ...caught.get(r.id)! }))
 }
 
 export const totalCatchment = (roofs: RoofCatchment[]) => roofs.reduce((t, r) => t + r.planArea, 0)
@@ -317,7 +264,7 @@ export function fallReport(plan: Plan, survey: Survey, terrain: Terrain, street:
     // No street side known: the water can only be shown heading for the low point.
     const n = low ? nearest(corners, edges[low.edge]) : null
     const house = n ? at(n.from) : null
-    return { ...base, house, street: null, verdict: 'no-street', fall: house && low ? house.rl - low.rl : null, run: n ? n.dist : null, path: house && low ? [house.p, low.p] : [] }
+    return { ...base, house, street: null, verdict: 'no-street', fall: house && low ? house.rl - low.rl : null, run: house && low ? Math.hypot(low.p[0] - house.p[0], low.p[1] - house.p[1]) : null, path: house && low ? [house.p, low.p] : [] }
   }
   const s = edges[street.edge]
   const toStreet = nearest(corners, s)!
@@ -340,13 +287,31 @@ export function fallReport(plan: Plan, survey: Survey, terrain: Terrain, street:
   }
 }
 
-/** The verdict in a sentence, the way the panel and the PDF say it. */
-export function verdictText(r: FallReport): string {
+/** The picked council's clause against pumping roof water out, when it has one: "Wollongong DCP E14 9.3.11". */
+export function noPumpClause(plan: Pick<Plan, 'checks'>): string | null {
+  const c = activeCouncil(checkSettingsOf(plan.checks))
+  return c?.stormwater ? `${c.instruments[c.stormwater.noPump.in].cite} ${c.stormwater.noPump.clause}` : null
+}
+
+/**
+ * The street boundary is lower, but so little over that distance that a pipe may not run: under 1 in
+ * 100, which three NSW councils ask of a small private pipe (docs/research/councils/wollongong.md,
+ * "Minimum pipe grade"). None speaks for all of NSW, so the words change and the figure isn't given.
+ */
+const onlyJust = (r: FallReport) => r.verdict === 'street' && r.fall! < r.run! / 100 - 1e-9
+
+/**
+ * The verdict in a sentence, the way the panel and the PDF say it. `noPump` is the clause that rules
+ * a pump out (noPumpClause), so a pump isn't offered where the picked council doesn't allow one.
+ */
+export function verdictText(r: FallReport, noPump: string | null = null): string {
   switch (r.verdict) {
     case 'street':
+      if (onlyJust(r))
+        return `Only just falls to the street: the ${r.street!.name} boundary (RL ${r.street!.rl.toFixed(2)}) is ${r.fall!.toFixed(2)} m below the house’s discharge point (RL ${r.house!.rl.toFixed(2)}). The pipe may not have enough fall: have the gutter level checked.`
       return `To the street by gravity: the ${r.street!.name} boundary (RL ${r.street!.rl.toFixed(2)}) is ${r.fall!.toFixed(2)} m below the house’s discharge point (RL ${r.house!.rl.toFixed(2)}).`
     case 'away':
-      return `The block falls away from the street: the ${r.street!.name} boundary (RL ${r.street!.rl.toFixed(2)}) is no lower than the house’s discharge point (RL ${r.house!.rl.toFixed(2)}). Water would need an easement through a downhill neighbour or a pump; ask a hydraulic engineer.`
+      return `The block falls away from the street: the ${r.street!.name} boundary (RL ${r.street!.rl.toFixed(2)}) is no lower than the house’s discharge point (RL ${r.house!.rl.toFixed(2)}). ${noPump ? `Water would need an easement through a downhill neighbour; a pump isn’t allowed for roof water (${noPump}). Ask a hydraulic engineer.` : 'Water would need an easement through a downhill neighbour or a pump; ask a hydraulic engineer.'}`
     case 'no-street':
       return 'Which side the street is on isn’t known yet, so the path heads for the low point of the block.'
     case 'no-house':
@@ -380,17 +345,18 @@ export function stormwaterSheet(plan: Plan, survey: Survey, terrain: Terrain): S
   const report = fallReport(plan, survey, terrain, streetEdgeOf(plan, survey))
   if (!roofs.length && !report.house) return null
   const sw = stormwaterOf(plan)
+  const noPump = noPumpClause(plan)
   const rows: [string, string][] = []
-  if (roofs.length) rows.push(['Roof catchment (plan area)', `${totalCatchment(roofs).toFixed(1)} m²`])
+  if (roofs.length) rows.push(['Roof catchment (plan area)', `${totalCatchment(roofs).toFixed(1)} m²${roofs.some(r => r.under) ? ', overlaps counted once' : ''}`])
   if (sw.tankLitres > 0) rows.push(['Rainwater tank (planned)', `${sw.tankLitres.toLocaleString()} L from ${totalCatchment(tankRoofs(plan, roofs)).toFixed(1)} m² of roof`])
-  if (report.verdict === 'street') rows.push(['Stormwater concept', `to the street by gravity, ${report.fall!.toFixed(2)} m fall over ${report.run!.toFixed(1)} m`])
-  else if (report.verdict === 'away') rows.push(['Stormwater concept', 'falls away from the street: easement or pump, see engineer'])
+  if (report.verdict === 'street') rows.push(['Stormwater concept', `${onlyJust(report) ? 'only just falls to the street' : 'to the street by gravity'}, ${report.fall!.toFixed(2)} m fall over ${report.run!.toFixed(1)} m`])
+  else if (report.verdict === 'away') rows.push(['Stormwater concept', `falls away from the street: ${noPump ? 'easement' : 'easement or pump'}, see engineer`])
   else if (report.verdict === 'no-street' && report.low) rows.push(['Stormwater concept', `to the low point of the block (${report.low.name})`])
   return {
     path: report.path,
     label: `Stormwater concept: to ${destinationText(report)}`,
     rows,
-    verdict: verdictText(report),
+    verdict: verdictText(report, noPump),
     downpipes: downpipeSpots(plan),
     fall: { at: report.centre, bearing: report.fallBearing, text: `The block falls to the ${bearingName(report.fallBearing)}` },
   }

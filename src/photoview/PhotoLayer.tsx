@@ -2,7 +2,7 @@
 // see-through there), a shade over what lies outside the photo, the lining-up helper's marks, and
 // the panel: add a photo, say where it was taken, line it up, and choose what shows over it.
 
-import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { announce } from '../a11y/announce'
 import { CanvasFrame } from '../components/canvasFrame'
 import { Num, Select, TextField } from '../components/fields'
@@ -23,6 +23,7 @@ import { addedWords } from './words'
 import { clampFov, FOV_MAX, FOV_MIN, wrap180, wrap360, type PhotoView } from './model'
 import { sunTimeOf } from './facts'
 import { leavePhotoView, removePhoto, updatePhoto, usePhotoView, type ShowOver } from './store'
+import { savedPlace } from '../cloud/saveState'
 
 /** How to look round, as written for a mouse and keys (src/phone/words.ts rewords it for a finger). */
 const PHOTO_HINT = 'Drag to turn the model onto the photo; the wheel changes the lens angle. Arrow keys move the spot, Q and E turn, R and F tilt, [ and ] lean, + and − change the lens.'
@@ -67,7 +68,12 @@ function Layer({ survey, plan, exag }: { survey: Survey; plan: Plan | null; exag
       setNarrow(isNarrow)
       const pr = p.getBoundingClientRect()
       usePhotoView.getState().set({
-        panel: isNarrow ? { l: 0, r: 0, t: 0, b: Math.max(0, box.bottom - pr.top) } : { l: 0, r: Math.max(0, box.right - pr.left) - (insets?.r ?? 0), t: 0, b: 0 },
+        panel: isNarrow
+          ? // A phone turned sideways has the panel down its left (src/phone/phone.css), upright along its foot.
+            pr.width < box.width * 0.6
+            ? { l: Math.max(0, pr.right - box.left), r: 0, t: 0, b: 0 }
+            : { l: 0, r: 0, t: 0, b: Math.max(0, box.bottom - pr.top) }
+          : { l: 0, r: Math.max(0, box.right - pr.left) - (insets?.r ?? 0), t: 0, b: 0 },
       })
     }
     measure()
@@ -108,7 +114,7 @@ function Layer({ survey, plan, exag }: { survey: Survey; plan: Plan | null; exag
         className="pv-panel"
         aria-label="View from a photo"
         // On a phone, above the sheet and the 2D|3D pill at the foot.
-        style={narrow ? { bottom: (insets?.b ?? 0) + 56 } : { right: 14 + (insets?.r ?? 0) }}
+        style={narrow ? ({ '--pv-foot': `${(insets?.b ?? 0) + 56}px` } as CSSProperties) : { right: 14 + (insets?.r ?? 0) }}
       >
         <Panel photo={photo} photos={photos} image={image} survey={survey} plan={plan} narrow={narrow} exag={exag} />
       </section>
@@ -154,6 +160,7 @@ function Privacy() {
   )
 }
 
+/** The button that adds a photo; `compact` beside one already open, where it adds another and doesn't change this one. */
 function AddPhoto({ onAdded, compact }: { onAdded?: (note: string) => void; compact?: boolean }) {
   const file = useRef<HTMLInputElement>(null)
   const camera = useRef<HTMLInputElement>(null)
@@ -193,7 +200,7 @@ function AddPhoto({ onAdded, compact }: { onAdded?: (note: string) => void; comp
     <div className="pv-add">
       <div className="pv-row">
         <button type="button" className={`pv-btn${compact ? '' : ' primary'}`} disabled={busy} onClick={() => file.current?.click()}>
-          {busy ? 'Adding the photo…' : 'Choose a photo…'}
+          {busy ? 'Adding the photo…' : compact ? 'Add another photo…' : 'Choose a photo…'}
         </button>
         {touch && (
           <button type="button" className="pv-btn" disabled={busy} onClick={() => camera.current?.click()}>
@@ -246,6 +253,8 @@ function PhotoControls({ photo, image, survey, plan, narrow, exag, note, setNote
   const show = usePhotoView(s => s.show)
   const seeThrough = usePhotoView(s => s.seeThrough)
   const lines = usePhotoView(s => s.lines)
+  // While the first press on the small plan lasts: the spot is down, and the drag from it is the way faced.
+  const [holding, setHolding] = useState(false)
   const touch = isTouch()
   const set = (patch: Partial<PhotoView>) => updatePhoto(photo.id, patch)
   const boundary = survey.boundary as Vec2[]
@@ -253,12 +262,12 @@ function PhotoControls({ photo, image, survey, plan, narrow, exag, note, setNote
   const levels = plan ? sortedLevels(plan) : []
   const onLevel = photo.level && plan && levelById(plan, photo.level)
 
-  if (!photo.at) {
+  if (!photo.at || holding) {
     return (
       <>
         <p className="pv-lead">Where was “{photo.name}” taken?</p>
         <p className="pv-note">{forTouch('Click the spot on this plan of the block, then drag the way you faced. A photo from the street is fine: put the spot on the road.', touch)}</p>
-        <InsetPlan photo={photo} boundary={boundary} origin={origin} plan={plan} placing width={narrow ? 300 : 290} height={narrow ? 170 : 230} />
+        <InsetPlan photo={photo} boundary={boundary} origin={origin} plan={plan} placing onHold={setHolding} width={narrow ? 300 : 290} height={narrow ? 170 : 230} />
         {!image && <MissingPicture />}
       </>
     )
@@ -383,7 +392,7 @@ function PhotoControls({ photo, image, survey, plan, narrow, exag, note, setNote
 }
 
 function MissingPicture() {
-  return <p className="pv-warn">The photo itself isn’t in this browser (the project came without it). Where it was taken is kept; add the photo again to see it.</p>
+  return <p className="pv-warn">The photo itself isn’t in {savedPlace()} (the project came without it). Where it was taken is kept; add the photo again to see it.</p>
 }
 
 function setSun(photo: PhotoView) {

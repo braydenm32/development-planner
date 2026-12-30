@@ -8,7 +8,7 @@
 //    (cl 3.30, as hc-works-boundary measures it);
 //  - runs into the house or other levelled ground beyond its foot (a step it can't make in the
 //    room there), or a tree's protection zone;
-//  - ends up taller than a batter alone should be, or so wide it covers more ground than a wall
+//  - ends up taller than a slope alone should be, or so wide it covers more ground than a wall
 //    would (the rule: wider than WIDE_BATTER).
 // Neighbouring edge nodes with the same finding are joined into one straight wall along the edge.
 
@@ -72,51 +72,58 @@ const Kind = (k: 'cut' | 'fill') => (k === 'cut' ? 'Cut' : 'Fill')
 export const wallText = (h: number) => `${h.toFixed(2)} m`
 const mText = (v: number) => `${v.toFixed(1)} m`
 
-/** The rules, most pressing first: a suggestion gives the first one that holds anywhere along it. */
+/** A suggestion's one line with its wall's height given as `height` in place of the one it was found with. */
+export const whyAtHeight = (s: Pick<WallSuggestion, 'why' | 'height'>, height: number) => s.why.replace(`a ${wallText(s.height)} wall`, `a ${wallText(height)} wall`)
+
+/**
+ * The rules, most pressing first: a suggestion gives the first one that holds anywhere along it.
+ * The boundary's two only say the wall holds the slope back: whether that keeps the works clear of
+ * the boundary is said once it's been tried (./boundaryTry.ts).
+ */
 export const SUGGEST_RULES: SuggestRule[] = [
   {
     id: 'boundary',
-    title: 'Crosses the boundary',
-    rule: 'The batter would run over the boundary onto the neighbour’s land or the street.',
-    why: f => `${Kind(f.kind)} batter crosses the ${f.edge ?? ''} boundary: a ${wallText(f.wall)} wall here keeps it inside`.replace('  ', ' '),
+    title: 'Reaches the boundary',
+    rule: 'The earth slope (batter) would run over the boundary onto the neighbour’s land or the street.',
+    why: f => `${Kind(f.kind)} slope (batter) reaches the ${f.edge ?? ''} boundary: a ${wallText(f.wall)} wall here holds it back`.replace('  ', ' '),
   },
   {
     id: 'clearance',
     title: 'Too close to the boundary',
-    rule: `The batter would come within ${WORKS_CLEARANCE} m of a side or rear boundary (Housing Code cl 3.30).`,
-    why: f => `${Kind(f.kind)} batter comes within ${WORKS_CLEARANCE} m of the ${f.edge ?? ''} boundary: a ${wallText(f.wall)} wall here keeps it clear`.replace('  ', ' '),
+    rule: `The earth slope (batter) would come within ${WORKS_CLEARANCE} m of a side or rear boundary (Housing Code cl 3.30).`,
+    why: f => `${Kind(f.kind)} slope (batter) comes within ${WORKS_CLEARANCE} m of the ${f.edge ?? ''} boundary: a ${wallText(f.wall)} wall here holds it back`.replace('  ', ' '),
   },
   {
     id: 'room',
-    title: 'No room for the batter',
-    rule: 'The batter would run into the house, other levelled ground at a different level, or a tree’s protection zone.',
-    why: f => `No room for the ${f.kind} batter before it meets ${f.what ?? 'other works'}: a ${wallText(f.wall)} wall here holds it`,
+    title: 'No room for the earth slope (batter)',
+    rule: 'The earth slope (batter) would run into the house, other levelled ground at a different level, or a tree’s protection zone.',
+    why: f => `No room for the ${f.kind} slope (batter) before it meets ${f.what ?? 'other works'}: a ${wallText(f.wall)} wall here holds it`,
   },
   {
     id: 'tall',
     title: 'Earth slope (batter) too tall',
-    rule: `The batter would be more than ${TALL_BATTER} m high (or the height set under Suggest retaining walls): taller than a batter alone should be.`,
-    why: f => `${Kind(f.kind)} batter would be ${mText(f.height ?? 0)} high, more than the ${f.tall ?? TALL_BATTER} m a batter alone should be: a ${wallText(f.wall)} wall holds it`,
+    rule: `The earth slope (batter) would be more than ${TALL_BATTER} m high (or the height set under Suggest retaining walls): taller than a slope alone should be.`,
+    why: f => `${Kind(f.kind)} slope (batter) would be ${mText(f.height ?? 0)} high, more than the ${f.tall ?? TALL_BATTER} m a slope alone should be: a ${wallText(f.wall)} wall holds it`,
   },
   {
     id: 'wide',
     title: 'Earth slope (batter) covers too much ground',
-    rule: `The batter would be more than ${WIDE_BATTER} m wide: more ground than a wall and its footing take, about six times over.`,
-    why: f => `${Kind(f.kind)} batter would be ${mText(f.width ?? 0)} wide, more ground than a wall takes: a ${wallText(f.wall)} wall gives that strip back as level ground`,
+    rule: `The earth slope (batter) would be more than ${WIDE_BATTER} m wide: more ground than a wall and its footing take, about six times over.`,
+    why: f => `${Kind(f.kind)} slope (batter) would be ${mText(f.width ?? 0)} wide, more ground than a wall takes: a ${wallText(f.wall)} wall gives that strip back as level ground`,
   },
 ]
 
 /**
- * Not a suggestion but a wall the design already has: with the cut (or fill) slopes set to
- * Retaining wall the ground stops in a vertical face, and someone has to build the wall that holds
+ * Not a suggestion but a wall the design already has: with a levelled thing's edges set to
+ * Walls the ground stops in a vertical face, and someone has to build the wall that holds
  * it. Traced like the suggestions, it shows dashed with its height, and counts as an implied wall
  * (./implied.ts).
  */
 const IMPLIED_RULE: SuggestRule = {
   id: 'implied',
   title: 'Vertical edge',
-  rule: 'The slopes are set to Retaining wall, so the ground stops in a vertical face here: a wall someone has to build.',
-  why: f => `${Kind(f.kind)} slopes are set to Retaining wall, so this ${f.kind} edge is a ${wallText(f.wall)} wall someone has to build`,
+  rule: 'The edges are set to Walls, so the ground stops in a vertical face here: a wall someone has to build.',
+  why: f => `The edges here are set to Walls, so this ${f.kind} edge is a ${wallText(f.wall)} wall someone has to build`,
 }
 
 /** The step between two of the house's pads, as an implied wall's one line. */
@@ -145,6 +152,8 @@ export interface WallSuggestion {
   level: number
   /** Ground it holds back, at most (m). */
   height: number
+  /** What it'll hold back once Add has drawn it, measured in a trial (./addHeights.ts); missing until then (m). */
+  adds?: number
   /** Its face, ground to ground: each straight run's length times the ground it holds there on average (m²). */
   face: number
   why: string
@@ -220,7 +229,7 @@ interface Hit {
 }
 
 /** Which way each boundary edge faces, outward: "east". */
-function edgeNames(boundary: Vec2[]): string[] {
+export function edgeNames(boundary: Vec2[]): string[] {
   const ccw = signedArea(boundary) > 0
   return boundary.map((a, i) => {
     const b = boundary[(i + 1) % boundary.length]
@@ -402,6 +411,12 @@ export function suggestWalls(inp: SuggestInput): WallSuggestion[] {
 /** The straight runs of a path. */
 export const segmentsOf = (path: Vec2[]): [Vec2, Vec2][] => path.slice(1).map((p, i) => [path[i], p])
 
+/** A path's longest straight run, which a suggestion's tag sits by. */
+export function longestRun(path: Vec2[]): [Vec2, Vec2] {
+  const length = ([a, b]: [Vec2, Vec2]) => Math.hypot(b[0] - a[0], b[1] - a[1])
+  return segmentsOf(path).reduce((best, r) => (length(r) > length(best) ? r : best))
+}
+
 /** Runs whose ends are this close (m) are one wall turning a corner. */
 const JOIN = 2
 
@@ -453,8 +468,7 @@ function joinPieces(pieces: Piece[], source: string, level: number, tall?: numbe
     if (clean.length < 2 || pathLength(clean) < MIN_WALL_LENGTH) continue
     const top = chain.reduce((t, p) => (RANK[p.rule] < RANK[t.rule] || (p.rule === t.rule && p.height > t.height) ? p : t), chain[0])
     const height = Math.max(...chain.map(p => p.height))
-    let main: [Vec2, Vec2] = [clean[0], clean[1]]
-    for (const [a, b] of segmentsOf(clean)) if (gap(a, b) > gap(main[0], main[1])) main = [a, b]
+    const main = longestRun(clean)
     out.push({
       key: `${source}|${top.kind}|${Math.round(main[0][0])}|${Math.round(main[0][1])}|${Math.round(lineDir(main[0], main[1]) / 10)}`,
       source,

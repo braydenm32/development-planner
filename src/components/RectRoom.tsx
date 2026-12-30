@@ -52,6 +52,8 @@ export function useRectRoom({ level, tool, S, snapAt, cursor, viewOnly, phone, p
   const key = `${active}|${level}`
   const [state, setState] = useState<{ key: string; from: Vec2 | null; pressed: boolean; typed: string }>({ key, from: null, pressed: false, typed: '' })
   const { from, pressed, typed } = state.key === key ? state : { from: null, pressed: false, typed: '' }
+  // Dropped for good: coming back to the tool starts afresh, never from a corner left behind (journey-02).
+  if (state.key !== key) setState({ key, from: null, pressed: false, typed: '' })
   const set = (patch: Partial<{ from: Vec2 | null; pressed: boolean; typed: string }>) => setState({ key, from, pressed, typed, ...patch })
 
   // Width is the side that runs across the screen, however the plan is turned.
@@ -202,5 +204,9 @@ export function useRectRoom({ level, tool, S, snapAt, cursor, viewOnly, phone, p
   // With a finger there's no pointer to follow: the corner tapped shows until the second tap.
   const corner = active && from && !far ? <circle className="chain" cx={S(from)[0]} cy={S(from)[1]} r={5} /> : null
 
-  return { active, down, up, click, key: onKey, over: over ?? typing ?? corner, hint: active ? (phone ? (from ? HINT.phoneNext : HINT.phoneStart) : from ? HINT.next : typed ? HINT.typedFirst : HINT.start) : null }
+  /** The first corner, while it waits for the opposite one: Undo takes it off. */
+  const drawing = active && !!from && !pressed
+  const back = () => set({ from: null, typed: '' })
+
+  return { active, down, up, click, drawing, back, key: onKey, over: over ?? typing ?? corner, hint: active ? (phone ? (from ? HINT.phoneNext : HINT.phoneStart) : from ? HINT.next : typed ? HINT.typedFirst : HINT.start) : null }
 }

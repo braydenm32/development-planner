@@ -52,6 +52,31 @@ export const WOLLONGONG: Council = {
       version: 'chapter E22, in force 12 Jan 2018',
       url: 'https://wollongong.nsw.gov.au/__data/assets/pdf_file/0031/8986/Wollongong-DCP-2009-Chapter-E22-Soil-Erosion-and-Sedimentation.pdf',
     },
+    e14: {
+      name: 'Wollongong Development Control Plan 2009, Chapter E14 Stormwater Management',
+      cite: 'Wollongong DCP',
+      // The chapter's own pages carry no date: council's contents page (version 14, 7 Dec 2026) gives it.
+      version: 'chapter E14, 26 Mar 2020',
+      url: 'https://wollongong.nsw.gov.au/__data/assets/pdf_file/0025/8980/Wollongong-DCP-2009-Chapter-E14-Stormwater-Management.pdf',
+    },
+    e15: {
+      name: 'Wollongong Development Control Plan 2009, Chapter E15 Water Sensitive Urban Design',
+      cite: 'Wollongong DCP',
+      version: 'chapter E15, in force 28 Nov 2025',
+      url: 'https://wollongong.nsw.gov.au/__data/assets/pdf_file/0026/8981/DCP-Chapter-E15-Water-Sensitive-Urban-Design-In-force-28-November-2025.pdf',
+    },
+    osdPage: {
+      name: 'Wollongong City Council, On-site stormwater detention',
+      cite: 'Wollongong council web page',
+      version: 'undated web page, read 30 Dec 2026',
+      url: 'https://wollongong.nsw.gov.au/plan-and-build/development-planning-rules/flooding-stormwater-and-development/accordions/on-site-stormwater-detention-osd',
+    },
+    drainGuide: {
+      name: 'Wollongong City Council, Domestic Stormwater Drainage Systems',
+      cite: 'Wollongong council web page',
+      version: 'undated web page, read 30 Dec 2026',
+      url: 'https://wollongong.nsw.gov.au/plan-and-build/development-planning-rules/flooding-stormwater-and-development/domestic-stormwater-drainage-systems',
+    },
     drawings: {
       name: 'Wollongong City Council Standard Drawings, 7000 series (vehicle crossings C30, C31 and C33)',
       cite: 'Wollongong standard drawing',
@@ -91,6 +116,7 @@ export const WOLLONGONG: Council = {
     },
     source: { in: 'b1', clause: 'B1 4.2.2(1)', sure: 'read' },
   },
+  second: { min: 3, garage: 5.5, source: { in: 'b1', clause: 'B1 4.2.2(2)', sure: 'read' } },
   sideRear: { min: 0.9, tall: { over: 7, min: 3 }, source: { in: 'b1', clause: 'B1 4.3.2(1), (2)', sure: 'read' } },
   coverage: {
     bands: [
@@ -175,10 +201,45 @@ export const WOLLONGONG: Council = {
     width: { boundary: 3, kerb: 5.6, source: { in: 'drawings', clause: '7000-C30', sure: 'read' } },
   },
 
+  // Chapters E14 and E15 (docs/research/councils/wollongong.md, Stormwater).
+  stormwater: {
+    detention: {
+      under: 100,
+      zones: ['RU1', 'RU2', 'RU3', 'RU4', 'RU6', 'C2', 'C3', 'C4'],
+      zonesNote: 'the chapter still calls C2 to C4 by their old names, E2 to E4',
+      source: { in: 'e14', clause: 'E14 10.1.1(b), 10.1.2(a)', sure: 'read' },
+      design: { in: 'e14', clause: 'E14 10.2.3, 10.2.4, 10.4.21', sure: 'read' },
+      page: { in: 'osdPage', clause: 'On-site stormwater detention', sure: 'secondary' },
+    },
+    kerb: { flow: 55, pipe: 100, each: 2, source: { in: 'e14', clause: 'E14 9.3.4(a), 9.3.5(a)', sure: 'read' } },
+    pipeFall: { source: { in: 'e14', clause: 'E14 6.3(2)(h)', sure: 'read' } },
+    easement: { pipe: 150, width: 1, source: { in: 'e14', clause: 'E14 9.3.6(a) to (c)', sure: 'read' } },
+    noPump: { in: 'e14', clause: 'E14 9.3.11', sure: 'read' },
+    absorption: {
+      boundary: 3,
+      building: 5,
+      paving: 1,
+      slope: 15,
+      tank: 5000,
+      source: { in: 'e14', clause: 'E14 9.3.12', sure: 'read' },
+      guide: { in: 'drainGuide', clause: 'Domestic stormwater drainage systems', sure: 'secondary' },
+    },
+    footpath: { pipe: 150, source: { in: 'e14', clause: 'E14 9.3.13(a), 9.3.15', sure: 'read' } },
+    boxDrain: { width: 200, depth: 100, source: { in: 'e14', clause: 'E14 9.3.18(d)', sure: 'read' } },
+    neighbours: { in: 'e14', clause: 'E14 9.3.17(c), (d)', sure: 'read' },
+    drains: { in: 'e14', clause: 'E14 9.4.3, 9.4.4', sure: 'read' },
+    floors: { habitable: 0.3, garage: 0.1, floodplain: 0.5, source: { in: 'e14', clause: 'E14 10.2.1, Table 7', sure: 'read' } },
+    engineer: { in: 'e14', clause: 'E14 9.2(1)', sure: 'read' },
+    da: { in: 'e14', clause: 'E14 11.1', sure: 'read' },
+    wsud: { from: 20, source: { in: 'e15', clause: 'E15 1.2, 4.3(1), 4.6', sure: 'read' } },
+  },
+
   notChecked: [
     'Zone and the LEP map values (height, floor space ratio, overlays)',
     'Private open space (24 m², 4 m wide, 1 in 50)',
     'Where the neighbours’ living room windows and open space are, for their 3 hours of winter sun (the app knows where the shadow falls)',
+    'The second street of a corner lot (3 m, B1 4.2.2), until it’s picked under Lot facts: it’s checked as a side boundary',
+    'A garage’s own setback to a second street: 5.5 m (B1 4.2.2)',
     'Garage doors, parking and driveway width',
     'Fences, pools and storage',
     'Bush fire prone land: check council’s map (E16, in force 19 Aug 2024); if it applies, the DA needs a bush fire assessment',

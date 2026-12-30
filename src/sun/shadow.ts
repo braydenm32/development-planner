@@ -252,13 +252,26 @@ export function sidesCrossed(off: Raster, boundary: Vec2[]): string[] {
   return [...counts].filter(([, n]) => n >= min).sort((a, b) => b[1] - a[1]).map(([s]) => s)
 }
 
-/** A frame for a run of shadows over a day: the block and the house, reaching out as far as the lowest sun throws. */
+/**
+ * A frame for a run of shadows over a day: the block and the house, reaching out as far as the
+ * lowest sun throws. Never further from the house than a shadow is followed: nothing beyond that is
+ * ever covered, and a house placed kilometres from its block would ask for a grid as long as the gap.
+ */
 export function dayFrame(solids: HouseSolids, boundary: Vec2[], ground: Ground, lowestTanE: number, cell: number): Raster {
-  const pts = [...boundary, ...solids.prisms.flatMap(p => p.ring)]
-  for (let k = 0; k + 2 < solids.roofTris.length; k += 3) pts.push([solids.roofTris[k], solids.roofTris[k + 1]])
+  const house = solids.prisms.flatMap(p => p.ring)
+  for (let k = 0; k + 2 < solids.roofTris.length; k += 3) house.push([solids.roofTris[k], solids.roofTris[k + 1]])
+  const pts = [...boundary, ...house]
   const b = bounds(pts)
+  const h = bounds(house)
+  const far = MAX_REACH + 2
   let low = Infinity
   for (const p of pts) low = Math.min(low, ground.sample(p[0], p[1]))
   const reach = Math.min(MAX_REACH, Math.max(0, solids.top - low) / Math.max(lowestTanE, 0.05)) + 2
-  return Raster.around(b.minX - reach, b.minY - reach, b.maxX + reach, b.maxY + reach, cell)
+  return Raster.around(
+    Math.max(b.minX - reach, h.minX - far),
+    Math.max(b.minY - reach, h.minY - far),
+    Math.min(b.maxX + reach, h.maxX + far),
+    Math.min(b.maxY + reach, h.maxY + far),
+    cell,
+  )
 }

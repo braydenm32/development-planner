@@ -8,6 +8,7 @@ import { closestOnSegment, faceAround, planarFaces, roomShape, type Face } from 
 import { roomsForNewSpaces } from '../../plan/autoRooms'
 import { emptyPlan, levelById, normalizePlan, pointOnWall, wallDir, wallLength, type Plan, type Wall } from '../../plan/model'
 import { fitOpenings } from '../../plan/openingFit'
+import { roofTheHouse } from '../../plan/roofHouse'
 import { roomWet } from '../../plan/roomTypes'
 import { stairLayout, stairMeetsNoFloor, stairRules, stairTopLevel } from '../../plan/stairs'
 import { buildStarter, door, rect, type StarterSpec } from '../build'
@@ -62,6 +63,11 @@ describe.each([...STARTER_SPECS, ...Object.values(DOWNSLOPE_SPECS)].map(s => [s.
     expect(normalizePlan(plan)).toEqual(plan)
     // The store adds a room to any closed space without one: there are none for it to add.
     expect(roomsForNewSpaces(emptyPlan(plan.placement), plan).rooms).toEqual(plan.rooms)
+  })
+
+  it('has its roofs as Roof the whole house makes them, so nothing says they no longer match (roofs-interior-16)', () => {
+    expect(roofTheHouse(plan, { type: 'hip', pitch: 22.5, overhang: 0.45 })).toBe(plan)
+    if (id.startsWith('split-3')) expect(plan.roofs[0].sides?.filter(s => s === 'gutter')).toHaveLength(1)
   })
 
   it('has every room closed, found by the room finder, and in a space of its own', () => {
@@ -177,7 +183,7 @@ describe('the starters', () => {
   })
 
   it('refuse a door that isn’t on a wall', () => {
-    const bad: StarterSpec = { id: 'bad', name: 'Bad', blurb: '', levels: [{ name: 'G', floor: 'slab', outline: rect(4, 4), inside: [], rooms: [], openings: [door(2, 2)] }] }
+    const bad: StarterSpec = { id: 'bad', name: 'Bad', noun: 'bad house', blurb: '', levels: [{ name: 'G', floor: 'slab', outline: rect(4, 4), inside: [], rooms: [], openings: [door(2, 2)] }] }
     expect(() => buildStarter(bad)).toThrow(/no wall/)
   })
 })

@@ -497,6 +497,28 @@ export function levelsForHeight(r: Retain, plan: Plan, prof: RetainingProfile, h
 }
 
 /**
+ * The height the wall comes to where the house's pad stops it holding back the height asked for: at
+ * its tallest, the ground behind is a level of the house's own pad, not the level asked for. The card
+ * offers that height, so the level behind the wall (and its fill) comes back down to the pad. Null
+ * where something else is why: a taller wall there is a longer one, not a lower one.
+ */
+export function heldByPad(r: Retain | undefined, prof: RetainingProfile, plan: Plan, natural?: RetainingProfile): number | null {
+  const asked = r?.askedHeight
+  if (!r || asked === undefined || asked - prof.maxHeight < 0.03 || r.highLevel === undefined || spillsRound(r, prof, natural)) return null
+  const set = sideRL(plan, r.highLevel, padLevelOf(plan, { level: prof.wall.level, retain: r }))
+  const pads = plan.levels.map(l => housePadRL(plan, l.id)).filter(p => Math.abs(p - set) > 0.03)
+  const low = otherSide(r.high)
+  const tallest = prof.samples.filter(x => x[r.high] - x[low] >= prof.maxHeight - 1e-3)
+  return tallest.length && tallest.every(x => pads.some(p => Math.abs(x[r.high] - p) < 0.03)) ? Math.round(prof.maxHeight * 100) / 100 : null
+}
+
+/** The earth behind spilling round the wall's ends raises the open side in front of it. */
+const spillsRound = (r: Retain, prof: RetainingProfile, natural?: RetainingProfile) => {
+  const low = otherSide(r.high)
+  return !!natural && prof.samples.some((x, i) => x[low] - (natural.samples[i]?.[low] ?? x[low]) > 0.05)
+}
+
+/**
  * Why the wall's measured height isn't the height asked for, or null when it is (within 30 mm).
  * The finished ground has the last word: other levelled ground (the house pad, a slab, painted ground)
  * can meet the wall, and the ground in front can rise and fall along it.
@@ -510,16 +532,15 @@ export function heightNote(r: Retain | undefined, prof: RetainingProfile, plan: 
   const pad = housePadRL(plan, wl)
   const set = r.highLevel !== undefined ? sideRL(plan, r.highLevel, wl) : null
   const off = set !== null ? prof.samples.filter(x => Math.abs(x[r.high] - set) > 0.03) : []
-  // The earth behind spilling round the wall's ends raises the open side in front of it.
-  const spills = !!natural && prof.samples.some((x, i) => x[low] - (natural.samples[i]?.[low] ?? x[low]) > 0.05)
+  const spills = spillsRound(r, prof, natural)
   const why =
     spills
       ? ": earth behind it spills round the wall's ends and raises the ground in front (a longer wall, or return walls, would stop it)"
-      : off.length && off.every(x => Math.abs(x[r.high] - pad) < 0.03)
+      : heldByPad(r, prof, plan, natural) !== null || (off.length && off.every(x => Math.abs(x[r.high] - pad) < 0.03))
       ? ': the house pad meets the wall there'
       : off.length
         ? houseGap(prof.wall, plan, r.high) !== null
-          ? ': the house pad and its batters set the ground behind it'
+          ? ': the house pad and its earth slopes set the ground behind it'
           : ': other levelled ground meets the wall there'
         : highestOn(prof, low) - lowestOn(prof, low) > 0.03
           ? ': the ground in front rises and falls along it'

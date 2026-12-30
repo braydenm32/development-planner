@@ -34,43 +34,77 @@ function skyTexture(c: SkyColours): THREE.Texture {
   return t
 }
 
+interface Sky {
+  background: THREE.Texture
+  /** The sky's light, blurred for reflections. */
+  env: THREE.WebGLRenderTarget
+}
+
+/**
+ * The skies the view has shown, kept while it lasts: playing the day through, or dragging the time
+ * back and forth, passes the same few again and again. They're small (a gradient each), and there
+ * are few of them (one for each degree of a low sun: src/look/sky.ts).
+ */
+class Skies {
+  private readonly gl: THREE.WebGLRenderer
+  private pmrem: THREE.PMREMGenerator | null = null
+  private made = new Map<string, Sky>()
+
+  constructor(gl: THREE.WebGLRenderer) {
+    this.gl = gl
+  }
+
+  get(c: SkyColours): Sky {
+    const key = `${c.zenith} ${c.horizon} ${c.below}`
+    let sky = this.made.get(key)
+    if (!sky) {
+      // One generator for them all: its shaders are compiled once.
+      this.pmrem ??= new THREE.PMREMGenerator(this.gl)
+      const background = skyTexture(c)
+      sky = { background, env: this.pmrem.fromEquirectangular(background) }
+      this.made.set(key, sky)
+    }
+    return sky
+  }
+
+  /** Free them all; asked again, it makes them again. */
+  dispose() {
+    for (const s of this.made.values()) {
+      s.background.dispose()
+      s.env.dispose()
+    }
+    this.made.clear()
+    this.pmrem?.dispose()
+    this.pmrem = null
+  }
+}
+
 export function SceneLook({ span }: { span: number }) {
   const gl = useThree(s => s.gl)
   const scene = useThree(s => s.scene)
   const elevation = useSunElevation()
   const photo = usePhotoView(s => s.active)
-  const colours = skyColours(elevation)
+  const { zenith, horizon, below } = skyColours(elevation)
   // The reflection is drawn by the graphics card, so it's made again when the card gives the view back.
   const restores = useRestores(gl.domElement)
-
-  const sky = useMemo(() => {
-    const background = skyTexture(colours)
-    // The sky's light, blurred for reflections; small, as it's only a gradient.
-    const pmrem = new THREE.PMREMGenerator(gl)
-    const env = pmrem.fromEquirectangular(background).texture
-    pmrem.dispose()
-    return { background, env }
-    // The colours are strings: a new sky only when one changes (or the view is given back).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gl, colours.zenith, colours.horizon, colours.below, restores])
-  useEffect(() => () => {
-    sky.background.dispose()
-    sky.env.dispose()
-  }, [sky])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const skies = useMemo(() => new Skies(gl), [gl, restores])
+  useEffect(() => () => skies.dispose(), [skies])
 
   useEffect(() => {
     if (photo) return
+    const sky = skies.get({ zenith, horizon, below })
     const before = { background: scene.background, fog: scene.fog }
     scene.background = sky.background
     const [near, far] = fogRange(span)
-    scene.fog = new THREE.Fog(colours.horizon, near, far)
-    setSkyReflection(sky.env)
+    scene.fog = new THREE.Fog(horizon, near, far)
+    setSkyReflection(sky.env.texture)
     return () => {
       scene.background = before.background
       scene.fog = before.fog
       setSkyReflection(null)
     }
-  }, [scene, sky, span, photo, colours.horizon])
+  }, [scene, skies, span, photo, zenith, horizon, below])
 
   return null
 }

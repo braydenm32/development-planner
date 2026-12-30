@@ -80,7 +80,8 @@ export function OwnerBody({ c }: { c: OwnerComment }) {
 }
 
 /** Writing a comment at the spot just pinned: the words, a name if they like, and Send. */
-export function ComposeCard({ place }: { place: { left: number; top: number } }) {
+/** `onWriting` hears whether there are words in it, so Esc doesn't throw them away. */
+export function ComposeCard({ place, onWriting }: { place: { left: number; top: number }; onWriting: (on: boolean) => void }) {
   const [text, setText] = useState('')
   const [name, setName] = useState('')
   const sending = useComments(s => s.sending)
@@ -89,6 +90,11 @@ export function ComposeCard({ place }: { place: { left: number; top: number } })
   const sharedBy = useComments(s => s.sharedBy)
   const box = useRef<HTMLTextAreaElement>(null)
   useEffect(() => box.current?.focus({ preventScroll: true }), [])
+  const writing = !!text.trim()
+  useEffect(() => {
+    onWriting(writing)
+    return () => onWriting(false)
+  }, [writing, onWriting])
   const left = TEXT_MAX - charCount(text.trim())
   const send = () => void commentActions.send(text, name)
   return (

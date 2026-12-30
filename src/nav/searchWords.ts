@@ -45,6 +45,9 @@ export const MORE_WORDS: Record<string, string[]> = {
   // From Earthworks › More, which went (FL-21): its settings' words find where they are now.
   retaining: ['retaining wall offer', 'when to suggest', 'suggest', 'threshold', 'deep cut', 'high fill', 'stop asking', 'don’t ask', 'retaining walls', 'wall list'],
   'paint-grade': ['level the yard', 'level yard', 'flat lawn', 'flatten the yard', 'make it flat'],
+  // Signing in is a row of the project menu.
+  cloud: ['login', 'log in', 'password', 'passkey', 'account'],
+  driveway: ['parking', 'parking space', 'car space', 'car parking'],
   block: ['hill', 'hillside', 'steep block', 'sloping block', 'on a hill'],
 }
 
@@ -136,9 +139,10 @@ export interface NotHere {
 export const NOT_HERE: NotHere[] = [
   { id: 'imperial', words: ['feet', 'foot', 'inches', 'inch', 'imperial', 'ft', 'yards'], label: 'Feet and inches', says: 'Not in this planner: it works in metres and millimetres only.' },
   { id: 'render', words: ['rendering', 'photorealistic', 'realistic', 'photo-real', 'wallpaper'], label: 'Photo-real pictures', says: 'Not in this planner: no photo-real pictures. Design › Interior › Finishes sets the cladding, roof, colours and floors in the 3D view.' },
-  { id: 'skylight', words: ['skylight', 'roof window', 'dormer'], label: 'Skylights and dormers', says: 'Not in this planner: roofs are hip, gable or skillion, with no openings in them.' },
+  { id: 'skylight', words: ['skylight', 'roof window'], label: 'Skylights', says: 'Not in this planner: roofs can be hip, gable, Dutch gable, skillion or flat, and can have dormers, but no skylights.' },
+  { id: 'dark-mode', words: ['dark mode', 'dark theme', 'night mode'], label: 'Dark mode', says: 'Not in this planner: it has light colours only.' },
   { id: 'beam', words: ['beam', 'beams', 'column', 'columns', 'post', 'structure', 'structural', 'truss', 'rafters'], label: 'Beams, posts and framing', says: 'Not in this planner: it draws walls, floors and roofs, and leaves the structure to your engineer.' },
-  { id: 'below-ground', words: ['rock', 'rocky', 'geotech', 'geotechnical', 'soil test', 'soil report', 'soil type', 'clay', 'reactive soil', 'groundwater', 'ground water', 'drainage behind walls', 'ag line', 'agricultural drain', 'subsoil drain'], label: 'Rock, soil type and drainage behind walls', says: 'Not worked out here: the cut and fill assume ordinary soil, with no rock, ground water or drains behind walls. A geotechnical (soil) report tells you what is there; How accurate is this?, in Help, lists what the results leave out.' },
+  { id: 'below-ground', words: ['rock', 'rocky', 'geotech', 'geotechnical', 'soil test', 'soil report', 'soil type', 'clay', 'reactive soil', 'groundwater', 'ground water', 'drainage behind walls', 'ag line', 'agricultural drain', 'subsoil drain'], label: 'Rock, soil type and drainage behind walls', says: 'Not worked out here: the cut and fill assume ordinary soil, with no rock, ground water or drains behind walls. A geotechnical (soil) report tells you what is there; How accurate is this?, in the project menu, lists what the results leave out.' },
   { id: 'electrical', words: ['electrical', 'power point', 'powerpoint', 'lighting plan', 'plumbing', 'wiring'], label: 'Electrical and plumbing plans', says: 'Not in this planner: it stops at walls, rooms, roofs and the ground.' },
 ]
 
@@ -158,7 +162,8 @@ export const FEATURE_FOLDS: Record<string, string> = {
 
 /** Features that show only once something is so: chosen in ⌘K, this says what to do first (FL-11). */
 export const SHOWS_WHEN: Record<string, string> = {
-  'implied-retaining-walls': 'Implied walls show on Design › Ground › Cut and fill once an edge of the levelled ground is set to walls, or where two of the house’s levels step on the ground.',
+  'survey-warnings': 'Survey import warnings show on Site › More only when reading the survey gave some.',
+  'implied-retaining-walls': 'Needed walls show on Design › Ground › Cut and fill once an edge of the levelled ground is set to walls, or where two of the house’s levels step on the ground.',
   'grade-areas': 'Painted ground is listed under Grading brush once some is painted: press B and drag on the plan.',
   'grade-wall-suggestions': 'Suggested walls show on Design › Ground › Retaining walls once a batter needs one: too steep, too wide for the room there, or over the boundary.',
   'furniture-sits-in-ground': 'Place a swimming pool or rainwater tank from Design › Interior › Furniture and select it: In the ground or Above ground is in its settings.',

@@ -31,7 +31,7 @@ export function useBuiltSite(project: SavedProject | null) {
     try {
       const read = buildSurvey(doc, roles)
       const terrain = buildTerrain(read)
-      // Spot levels alone (a CSV or LandXML file) get contours drawn from the ground they make.
+      // Spot levels alone (a CSV or LandXML file) get contours worked out from the ground they make.
       const survey = withMadeContours(read, terrain.grid)
       return { survey, terrain, error: null }
     } catch (e) {

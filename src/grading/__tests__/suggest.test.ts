@@ -67,7 +67,7 @@ describe('retaining wall suggestions', () => {
     expect(SUGGEST_RULES.map(r => r.id)).toEqual(['boundary', 'clearance', 'room', 'tall', 'wide'])
     for (const r of SUGGEST_RULES) expect(r.why({ kind: 'fill', wall: 0.9, edge: 'east', what: 'the house', height: 1.4, width: 3.5 })).toMatch(/0\.90 m wall/)
     // To 10 mm, the figure the wall's panel gives once it's added; never rounded up to another (CE-17).
-    expect(SUGGEST_RULES[0].why({ kind: 'fill', wall: 0.86, edge: 'east' })).toBe('Fill batter crosses the east boundary: a 0.86 m wall here keeps it inside')
+    expect(SUGGEST_RULES[0].why({ kind: 'fill', wall: 0.86, edge: 'east' })).toBe('Fill slope (batter) reaches the east boundary: a 0.86 m wall here holds it back')
   })
 
   it('suggests nothing for a batter with room to spare', () => {
@@ -80,7 +80,7 @@ describe('retaining wall suggestions', () => {
     const s = suggest([painted('a', rect(1.6, 15, 10, 25), 11, 'fill')])
     expect(s).toHaveLength(1)
     expect(s[0]).toMatchObject({ rule: 'boundary', kind: 'fill', source: 'grade:a' })
-    expect(s[0].why).toBe('Fill batter crosses the west boundary: a 1.00 m wall here keeps it inside')
+    expect(s[0].why).toBe('Fill slope (batter) reaches the west boundary: a 1.00 m wall here holds it back')
     // Along the west edge of the area, about 10 m long, the face on the area's edge.
     expect(Math.abs(s[0].a[0] - s[0].b[0])).toBeLessThan(0.05)
     expect((s[0].a[0] + s[0].b[0]) / 2).toBeGreaterThan(1.2)
@@ -96,7 +96,7 @@ describe('retaining wall suggestions', () => {
     const s = suggest([area])
     expect(s).toHaveLength(1)
     expect(s[0].rule).toBe('clearance')
-    expect(s[0].why).toBe(`Fill batter comes within ${WORKS_CLEARANCE} m of the west boundary: a 0.50 m wall here keeps it clear`)
+    expect(s[0].why).toBe(`Fill slope (batter) comes within ${WORKS_CLEARANCE} m of the west boundary: a 0.50 m wall here holds it back`)
     // With the west side the street, the Housing Code's clearance doesn't apply there.
     expect(suggest([area], { counted: [0, 1, 2] })).toEqual([])
   })
@@ -114,7 +114,7 @@ describe('retaining wall suggestions', () => {
       expect(Math.min(Math.abs(x - 14.8), Math.abs(x - 25.2))).toBeLessThan(0.3)
       expect(Math.min(Math.abs(y - 14.8), Math.abs(y - 25.2))).toBeLessThan(0.3)
     }
-    expect(s[0].why).toMatch(new RegExp(`Fill batter would be 1\\.[45] m high, more than the ${TALL_BATTER} m a batter alone should be`))
+    expect(s[0].why).toMatch(new RegExp(`Fill slope \\(batter\\) would be 1\\.[45] m high, more than the ${TALL_BATTER} m a slope alone should be`))
     // 0.9 m is under it.
     expect(suggest([painted('a', rect(15, 15, 25, 25), 10.9, 'fill')])).toEqual([])
   })
@@ -124,7 +124,7 @@ describe('retaining wall suggestions', () => {
     const s = suggest([painted('a', rect(15, 15, 25, 25), 9.1, 'cut')], { batter: 4 })
     expect(s).toHaveLength(1)
     expect(s[0]).toMatchObject({ rule: 'wide', kind: 'cut' })
-    expect(s[0].why).toMatch(/^Cut batter would be 3\.\d m wide/)
+    expect(s[0].why).toMatch(/^Cut slope \(batter\) would be 3\.\d m wide/)
     // At 1 in 2 it's 1.8 m wide, under the limit.
     expect(WIDE_BATTER).toBeGreaterThan(1.8)
     expect(suggest([painted('a', rect(15, 15, 25, 25), 9.1, 'cut')])).toEqual([])
@@ -135,7 +135,7 @@ describe('retaining wall suggestions', () => {
     const s = suggest([painted('a', rect(10, 15, 18, 25), 10.9, 'fill'), painted('b', rect(19.5, 15, 28, 25), 9.2, 'cut')])
     const between = s.filter(x => x.rule === 'room')
     expect(between).toHaveLength(1)
-    expect(between[0].why).toMatch(/^No room for the (cut|fill) batter before it meets other painted ground: a \d\.\d\d m wall here holds it$/)
+    expect(between[0].why).toMatch(/^No room for the (cut|fill) slope \(batter\) before it meets other painted ground: a \d\.\d\d m wall here holds it$/)
     expect((between[0].a[0] + between[0].b[0]) / 2).toBeGreaterThan(17.9)
     expect((between[0].a[0] + between[0].b[0]) / 2).toBeLessThan(19.6)
     // Two fills side by side at about the same level: the ground between just fills, no wall.
@@ -165,7 +165,7 @@ describe('implied retaining walls', () => {
     expect(s.length).toBeGreaterThan(0)
     expect(s.every(x => x.rule === 'implied' && x.kind === 'cut')).toBe(true)
     expect(Math.max(...s.map(x => x.height))).toBeCloseTo(1, 1)
-    expect(s[0].why).toMatch(/^Cut slopes are set to Retaining wall, so this cut edge is a (0\.9[5-9]|1\.0[0-5]) m wall someone has to build$/)
+    expect(s[0].why).toMatch(/^The edges here are set to Walls, so this cut edge is a (0\.9[5-9]|1\.0[0-5]) m wall someone has to build$/)
     // Its face, ground to ground: about its length times the metre it holds.
     const len = s.reduce((t, x) => t + x.path.slice(1).reduce((u, p, i) => u + Math.hypot(p[0] - x.path[i][0], p[1] - x.path[i][1]), 0), 0)
     expect(s.reduce((t, x) => t + x.face, 0)).toBeCloseTo(len, -1)

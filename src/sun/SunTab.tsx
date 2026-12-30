@@ -1,7 +1,7 @@
 // Site › Sun: where the block is (for the sun), the sun study in 3D, the 21 June shadows on the
 // plan, and what they mean for the living areas and the neighbours.
 
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { Num, Select } from '../components/fields'
 import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
@@ -15,6 +15,7 @@ import { activeCouncil, checkSettingsOf } from '../checks/councils'
 import { COUNCIL_TOWN, coordsText, DEFAULT_LOCATION, inNsw, LATITUDE_RANGE, LONGITUDE_RANGE, mgaConvergence, NSW_TOWNS, tidyLatitude, tidyLongitude, useSiteLocation, type SiteLocation } from './location'
 import { hourText } from './solar'
 import { setLocation, useSun } from './store'
+import { visitSun } from './visit'
 import { useShadowDiagram, useSunFacts } from './useSun'
 import { mapNorthText } from './mapNorth'
 import { boundaryText } from '../shell/format'
@@ -26,18 +27,7 @@ export function SiteSunTab() {
   const plan = usePlan(s => s.plan)
   const on = useSun(s => s.on)
   const planShadows = useSun(s => s.planShadows)
-  // The tab is the sun's home, so opening it lights the 3D view by the sun; leaving puts the light back
-  // as it was (SHELL-6), unless its tick was changed here, which is kept. The sun's shadows are the
-  // costliest 3D light, so a visit must not leave them on in every 3D view afterwards.
-  const touched = useRef(false)
-  useEffect(() => {
-    const was = useSun.getState().on
-    touched.current = false
-    useSun.getState().setOn(true)
-    return () => {
-      if (!touched.current) useSun.getState().setOn(was)
-    }
-  }, [])
+  useEffect(visitSun, [])
   const location = useSiteLocation(plan)
   return (
     <div className="sun-tab">
@@ -47,10 +37,7 @@ export function SiteSunTab() {
         <input
           type="checkbox"
           checked={on}
-          onChange={e => {
-            touched.current = true
-            useSun.getState().setOn(e.target.checked)
-          }}
+          onChange={e => useSun.getState().setOn(e.target.checked)}
         />
         Light the 3D view by the sun
       </label>
@@ -184,11 +171,11 @@ function LivingSun({ facts }: { facts: SunFacts }) {
           {facts.rooms.map(r => (
             <p key={r.room} className="sun-room small">
               {r.name}: <b>{hoursText(r.hours)}</b>
-              {r.windows.length ? <span className="muted"> ({r.windows.map(w => `${w.facing} window ${hoursText(w.hours)}`).join(', ')})</span> : <span className="muted"> (no windows to the outside)</span>}
+              {r.windows.length ? <span className="muted"> ({r.windows.map(w => `${w.facing} ${w.door ? 'glass door' : 'window'} ${hoursText(w.hours)}`).join(', ')})</span> : <span className="muted"> (no windows or glass doors to the outside)</span>}
             </p>
           ))}
           <p className="muted small">
-            Hours of direct sun on the windows between {hourText(STUDY_FROM)} and {hourText(STUDY_TO)} on 21 June, with the house&rsquo;s own walls, roof and the ground in the way. Councils ask for different hours; see Review › Checks.
+            Hours of direct sun on the windows and glass doors between {hourText(STUDY_FROM)} and {hourText(STUDY_TO)} on 21 June, with the house&rsquo;s own walls, roof and the ground in the way. Councils ask for different hours; see Review › Checks.
           </p>
         </>
       ) : (

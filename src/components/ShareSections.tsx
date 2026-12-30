@@ -8,6 +8,7 @@ import type { Plan } from '../plan/model'
 import { fitsBed, leastWidth, thinnest, type PrintInput, type PrintSettings } from '../print/build'
 import { aroundHouseVolume, LITRE, partGroups, plasticOf, scaleThatFits, scaleUnder, type PartGroup } from '../print/fit'
 import { pointAtParts, usePrintHover } from '../print/hover'
+import { stripFor } from '../da/titleBlock'
 import { planPages } from '../share/pages'
 import { autoFloorScale, FLOOR_SCALES, floorScaleCutOff, floorScaleOf, sheetFrame, type FloorScale, type Paper } from '../share/plans'
 import { projectsNow } from '../projects/session'
@@ -70,7 +71,7 @@ export function PrintSettingsFields({ settings, onChange: set }: { settings: Pri
       </label>
       <label className="check">
         <input type="checkbox" checked={!!settings.siteFeatures} onChange={e => set({ siteFeatures: e.target.checked })} />
-        Include trees, sheds and fences from Site features
+        Include trees, sheds and fences from Existing features
       </label>
     </div>
   )
@@ -217,7 +218,7 @@ export function PrintDownloads(p: DownloadProps) {
       <SendToSlicerButton {...p} />
       <Download3mfButton {...p} />
       <DownloadStlsButton {...p} />
-      <p className="muted">3MF opens in most slicers with every part named and set out side by side; the STLs come as a ZIP, one file per part.</p>
+      <p className="muted">A 3MF file opens in most slicers (the program that readies a model for a 3D printer) with every part named and set out side by side. The STLs, an older kind of file, come as a ZIP, one file per part.</p>
     </div>
   )
 }
@@ -242,7 +243,7 @@ export function PrintInstructions() {
   return (
     <>
       <p className="muted small explain">
-        3MF opens in most slicers (Bambu Studio, PrusaSlicer, Cura) with every part named, coloured and set out side by side: use your
+        A slicer is the program that readies a model for a 3D printer. The 3MF file opens in most of them (Bambu Studio, PrusaSlicer, Cura) with every part named, coloured and set out side by side: use your
         slicer’s Arrange to fit them to your bed. The STL download is a ZIP with one file per part, and a note of the scale.
       </p>
       <p className="muted small explain">
@@ -295,15 +296,19 @@ export function PlansContents({ children }: { children?: ReactNode }) {
 
 const scaleLabel = (s: FloorScale) => (s === 'auto' ? 'Auto' : `1:${s}`)
 
-type FloorScaleInput = Pick<PdfInput, 'plan' | 'up' | 'paper' | 'pdfFurniture' | 'floorScale'>
+type FloorScaleInput = Pick<PdfInput, 'plan' | 'up' | 'paper' | 'pdfFurniture' | 'floorScale'> & {
+  /** For the DA pack, whose taller title block leaves the drawings less room than the plan set's. */
+  daPack?: boolean
+}
 
 /** The scale Auto prints at, and the sheets the picked scale would really cut off. */
 function useFloorScaleFit(p: FloorScaleInput) {
   const picked = p.floorScale ?? 'auto'
-  const auto = useMemo(() => autoFloorScale(p.plan, p.up, sheetFrame(p.paper).area, p.pdfFurniture), [p.plan, p.up, p.paper, p.pdfFurniture])
+  const area = useMemo(() => sheetFrame(p.paper, p.daPack ? stripFor(p.paper) : undefined).area, [p.paper, p.daPack])
+  const auto = useMemo(() => autoFloorScale(p.plan, p.up, area, p.pdfFurniture), [p.plan, p.up, area, p.pdfFurniture])
   const cut = useMemo(
-    () => (picked === 'auto' || picked >= auto ? [] : floorScaleCutOff(p.plan, p.up, sheetFrame(p.paper).area, picked, p.pdfFurniture)),
-    [picked, auto, p.plan, p.up, p.paper, p.pdfFurniture],
+    () => (picked === 'auto' || picked >= auto ? [] : floorScaleCutOff(p.plan, p.up, area, picked, p.pdfFurniture)),
+    [picked, auto, p.plan, p.up, area, p.pdfFurniture],
   )
   return { picked, auto, cut }
 }
@@ -463,7 +468,7 @@ export function SendProject({ plan, project, download = true }: { plan: Plan; pr
         <summary>What’s in it</summary>
         <p className="muted small explain">
           The survey, the plan, the site features and your costs, and the site address, Lot and DP and Prepared by from Share › DA pack if you
-          typed them. Drawings go in only where you ticked that under Site features. Your print and view settings stay on this device. A
+          typed them. Drawings go in only where you ticked that under Existing features. Your print and view settings stay on this device. A
           project file you open becomes a new project; this one stays as it is under All projects.
         </p>
       </details>

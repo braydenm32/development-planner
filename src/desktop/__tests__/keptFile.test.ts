@@ -14,7 +14,12 @@ const folder = new Map<string, string>()
 const KEPT_FOR_ANOTHER = 'That file is the copy of another project.'
 const ownerOf = (text: string) => /"projectId"\s*:\s*"([^"\\]+)"/.exec(text.slice(0, 4096))?.[1] ?? null
 
+/** Why the folder can't be written to, or null while it can. */
+let refused: string | null = null
+let picked: string | null = null
+
 vi.mock('../bridge', () => ({
+  pickFolder: async () => picked,
   isDesktop: () => true,
   KEPT_FOR_ANOTHER,
   listFiles: async (dir: string, ending: string) =>
@@ -25,6 +30,7 @@ vi.mock('../bridge', () => ({
     return new TextEncoder().encode(text)
   },
   writeFile: async (dir: string, name: string, data: string, owner?: string) => {
+    if (refused && dir === DIR) throw refused
     const there = folder.get(name)
     const other = there === undefined ? null : ownerOf(there)
     if (owner && other && other !== owner) throw KEPT_FOR_ANOTHER
@@ -45,6 +51,7 @@ const { ensureProjects, projectActions, projectsNow } = await import('../../proj
 const { normalizePlan } = await import('../../plan/model')
 const { garageFloor } = await import('../../plan/__tests__/fixtures')
 const { parseProjectFile } = await import('../../share/project')
+const { useSafety } = await import('../../safety/store')
 
 const survey = { fileName: 'garage.dxf', dxfText: '0\nEOF\n', roles: {} }
 /** A project of exactly this name (the store would make a second one "My house 2"; Rename doesn't). */
@@ -74,6 +81,9 @@ describe('a project’s file name', () => {
     expect(keptNames('我的房子', 'p_aaaa1111')[0]).toBe('part-aaaa.project.json')
     expect(keptNames('海边的房子', 'p_bbbb2222')[0]).toBe('part-bbbb.project.json')
     expect(olderName('My house')).toBe('my-house.project.json')
+    // An accented letter stays in a name chosen now; the older versions' names had a dash for it.
+    expect(keptNames('Müller’s house', 'p_7fd10000')[0]).toBe('müllers-house-7fd1.project.json')
+    expect(olderName('Müller’s house')).toBe('m-llers-house.project.json')
   })
 
   it('keeps two projects of the same name apart, each file saying whose it is', async () => {
@@ -191,5 +201,48 @@ describe('what goes in the file', () => {
     setDesktop({ keepCopy: false })
     await writeKept(a.id)
     expect(folder.size).toBe(0)
+  })
+})
+
+describe('a projects folder that can’t be written to', () => {
+  const toast = () => useSafety.getState().toast
+  const said = 'Your work is saved in the app, but its file couldn’t be written to Projects.'
+
+  it('is said once, in plain words, until a write works again', async () => {
+    const a = await newProject('My house')
+    useSafety.setState({ toast: null })
+    refused = `Couldn’t save ${DIR}/my-house.project.json: Permission denied (os error 13)`
+    await writeKept(a.id)
+    expect(toast()).toMatchObject({ text: `${said} (Permission denied)`, error: true, link: { label: 'Choose another folder' } })
+    // Dismissed; the next edits' writes fail too, and say nothing.
+    useSafety.setState({ toast: null })
+    await writeKept(a.id)
+    await writeKept(a.id)
+    expect(toast()).toBeNull()
+    // Asked for by the person: said again.
+    await writeKept(a.id, true)
+    expect(toast()?.text).toContain(said)
+    // Written: the note goes, and the next failure is news.
+    refused = null
+    await writeKept(a.id)
+    expect(toast()).toBeNull()
+    refused = 'Couldn’t save C:\\Docs\\x.project.json: Access is denied. (os error 5)'
+    await writeKept(a.id)
+    expect(toast()?.text).toBe(`${said} (Access is denied)`)
+    refused = null
+    await writeKept(a.id)
+  })
+
+  it('has a link to choose another folder, which writes the file there', async () => {
+    const a = await newProject('My house')
+    refused = `Couldn’t save ${DIR}/x.project.json: No space left on device (os error 28)`
+    await writeKept(a.id)
+    expect(folder.size).toBe(0)
+    picked = '/Backup'
+    toast()!.link!.go()
+    await vi.waitFor(() => expect(folder.size).toBe(1))
+    await vi.waitFor(() => expect(toast()).toBeNull())
+    expect(useDesktop.getState().projectsDir).toBe('/Backup')
+    refused = null
   })
 })

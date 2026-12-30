@@ -92,10 +92,10 @@ export function SpeedSection() {
           </span>
         </p>
         <div className="speed-actions">
-          <button onClick={() => void runDrawTest()} disabled={test.running}>
+          <button className="secondary" onClick={() => void runDrawTest()} disabled={test.running}>
             {test.running ? 'Testing…' : test.rows.length ? 'Run it again' : 'Run the drawing test'}
           </button>
-          {!test.running && test.rows.length > 0 && <button onClick={() => void copyTest()}>Copy report</button>}
+          {!test.running && test.rows.length > 0 && <button className="secondary" onClick={() => void copyTest()}>Copy report</button>}
           {testCopied === 'yes' && <span className="muted small">Copied.</span>}
           {testCopied === 'no' && <span className="muted small">Couldn’t copy. Select the lines below instead.</span>}
         </div>

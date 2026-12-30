@@ -5,7 +5,7 @@ import type { DriveLine } from '../../plan/crossing'
 import { normalizePlan, type CrossingFacts } from '../../plan/model'
 import { BLUE_MOUNTAINS } from '../councils/blueMountains'
 import { WOLLONGONG } from '../councils/wollongong'
-import { analyseDrive, crossingChecks, crossingStandard, driveChecks, driveHeadline, kerbLevel, shapeOf } from '../crossing'
+import { analyseDrive, crossingChecks, crossingStandard, driveChecks, driveHeadline, driveRun, kerbLevel, shapeOf } from '../crossing'
 import { NEED_FRONT, runChecks } from '../rules'
 import type { CheckResult } from '../types'
 import { L0, measureSample, site } from './sample'
@@ -108,10 +108,25 @@ describe('the Driveway panel’s headline agrees with its grade check', () => {
     expect(h.grade).toBe('1 in 3.5 (29%)')
     expect(h.where).toBe(', the 2.0 m inside the boundary')
   })
-  it('says OK to drive, with the grade end to end, when the check passes', () => {
+  it('says the grade is OK, with the grade end to end, when the check passes', () => {
     const ok = analyseDrive(line({ grade: 0.1 }), AS)
     expect(row(driveChecks(ok), 'drive-grade').status).toBe('pass')
-    expect(driveHeadline(ok, 0.1)).toEqual({ chip: 'OK to drive', bad: false, lead: 'Grade', grade: '1 in 10.0 (10%)', where: '' })
+    expect(driveHeadline(ok, 0.1)).toEqual({ chip: 'Grade OK', bad: false, lead: 'Grade', grade: '1 in 10.0 (10%)', where: '' })
+  })
+  it('gives the drive’s run as its chart draws it, and the steepest where it isn’t the same all the way (ground-31)', () => {
+    // 1 in 12.6 most of the way, easing off at the end: the words and the chart lead with the same grade.
+    const eased = analyseDrive(line({ along: along.map(({ x }) => ({ x, z: x <= 9 ? 46 - x / 12.6 : 46 - 9 / 12.6 - (x - 9) / 24 })) }), AS)
+    const run = driveRun(eased)!
+    expect(run.length).toBeCloseTo(eased.own[eased.own.length - 1].x1 - eased.own[0].x0, 9)
+    expect(run.average).toBeCloseTo((run.garage - run.street) / run.length, 9)
+    expect(run.atBoundary).toBe(true)
+    expect(driveHeadline(eased, run.average)).toMatchObject({ chip: 'Grade OK', bad: false, lead: 'Steepest', grade: '1 in 12.6 (8%)' })
+    expect(row(driveChecks(eased), 'drive-grade').value).toContain('Steepest 1 in 12.6 (8%)')
+  })
+  it('says a near-flat grade is almost level', () => {
+    const flat = analyseDrive(line({ grade: 0.00925 }), AS)
+    expect(driveHeadline(flat, 0.00925).grade).toBe('almost level (0.9%)')
+    expect(row(driveChecks(flat), 'drive-grade').value).toContain('almost level (0.9%)')
   })
   it('warns when the check warns', () => {
     const steep = analyseDrive(line({ grade: 0.22 }), AS)

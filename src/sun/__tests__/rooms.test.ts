@@ -80,6 +80,16 @@ describe('living areas', () => {
     expect(hoursText(0)).toBe('no sun')
   })
 
+  it('counts a glass door as it does a window, and not a solid one (3d-05)', () => {
+    const base = house(['n'])
+    const door = (style: Opening['style'], more: Partial<Opening> = {}): Plan => ({ ...base, openings: base.openings.map(o => ({ ...o, kind: 'door', style, sill: 0, height: 2.1, ...more })) })
+    expect(hours(door('sliding'))).toMatchObject({ hours: 6, windows: [{ facing: 'north', door: true, hours: 6 }] })
+    expect(hours(door('hinged')).windows).toEqual([])
+    expect(hours(door('hinged', { glazed: true })).hours).toBe(6)
+    expect(hours(door('sliding', { glazed: false })).windows).toEqual([])
+    expect(hours(base).windows[0]).not.toHaveProperty('door')
+  })
+
   it('turns with the house: a north window on a house turned 90° faces west', () => {
     const r = hours(house(['n'], { placement: { e: 0, n: 0, rotation: 90, ffl: 50.3 } }))
     expect(r.windows[0].facing).toBe('west')

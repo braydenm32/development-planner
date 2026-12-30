@@ -155,6 +155,21 @@
   height: 34px;
 }
 
+/* On the narrowest phones the days give a little, so the date beside them shows whole. */
+@media (max-width: 380px) {
+  .app-shell.phone .sun-days {
+    gap: 4px;
+  }
+
+  .app-shell.phone .sun-days button {
+    padding: 0 6px;
+  }
+
+  .app-shell.phone .sun-days input[type='date'] {
+    padding: 0 2px 0 5px;
+  }
+}
+
 .app-shell.phone .sun-time {
   margin-top: 4px;
 }
@@ -260,7 +275,7 @@
 
 .sun-tab .sun-latlon {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 

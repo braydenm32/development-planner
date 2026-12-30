@@ -12,10 +12,10 @@ import { emptyPlan, type Plan } from '../../plan/model'
 import { fileSafe } from '../../print/export'
 import { projectTitle } from '../../share/project'
 import { earthFrom, earthInputs } from '../../plan/useEarthworks'
-import { checklistRows, DA_ITEMS, sheetRange, type ChecklistInput } from '../checklist'
+import { checklistRows, DA_ITEMS, sheetRange, sourcesFor, type ChecklistInput } from '../checklist'
 import { cleanRevision, daOf } from '../model'
 import { setDaDetail } from '../details'
-import { controlLines, daPackLayout, daPackPdf, type DaPackInput } from '../pack'
+import { controlLines, daPackLayout, daPackPdf, paginate, type DaPackInput } from '../pack'
 import { packRoute } from '../route'
 import { checksFor } from '../../checks/useChecks'
 import { countsWords, notChecked } from '../../checks/rules'
@@ -163,7 +163,9 @@ describe('the title block', () => {
       const [x0, x1] = [f.margin + 0.65 * w, f.margin + 0.79 * w]
       const by = said.slice(said.findIndex(t => t.s === 'PREPARED BY') + 1).filter(t => t.x >= x0 && t.x < x1)
       expect(by.length, paper).toBe(2)
-      expect(name.startsWith(by.map(t => t.s).join(' ')), paper).toBe(true)
+      // Set smaller first; what still doesn't fit ends in "…", so the cut shows.
+      const words = by.map(t => t.s).join(' ')
+      expect(words === name || (words.endsWith('…') && name.startsWith(words.slice(0, -1))), paper).toBe(true)
       for (const t of by) {
         expect(t.x + textWidth(t.s, t.size), paper).toBeLessThanOrEqual(x1 - 3 + 1e-9)
         expect(t.y, paper).toBeGreaterThan(f.margin)
@@ -177,6 +179,29 @@ describe('the title block', () => {
     expect(cleanRevision(' b-2 ')).toBe('B2')
     expect(cleanRevision('  ')).toBeNull()
     expect(cleanRevision('revision')).toBe('REVI')
+  })
+})
+
+describe('paginate', () => {
+  const rows = (n: number) => Array.from({ length: n }, () => 10)
+
+  it('never leaves a heading as the last line of a page', () => {
+    // Room for three rows a page after the header row; the third is a heading.
+    const heads = [false, false, true, false, false]
+    const pages = paginate(rows(5), 38, 38, { heads })
+    expect(pages).toEqual([[0, 1], [2, 3, 4]])
+    expect(paginate(rows(5), 38, 38)).toEqual([[0, 1, 2], [3, 4]])
+  })
+
+  it('keeps room for the notes on the last page only', () => {
+    expect(paginate(rows(4), 38, 38, { foot: 15 })).toEqual([[0, 1, 2], [3]])
+    // No room under three rows: the last goes over with the notes, and takes its heading.
+    expect(paginate(rows(3), 38, 38, { foot: 15 })).toEqual([[0, 1], [2]])
+    expect(paginate(rows(3), 38, 38, { foot: 15, heads: [false, true, false] })).toEqual([[0], [1, 2]])
+  })
+
+  it('takes a row taller than the page rather than looping', () => {
+    expect(paginate([100, 10], 38, 38, { heads: [true, false] })).toEqual([[0, 1]])
   })
 })
 
@@ -323,6 +348,33 @@ describe('the DA pack', () => {
     expect(n).toBeGreaterThan(10)
   })
 
+  it('keeps the cover’s right-hand column above the title block, on as many covers as it takes', () => {
+    // Kiama on A4 with an elevation for each side and a page of controls: a long sheet list, then the sources.
+    for (const paper of ['A3', 'A4'] as const) {
+      const input: DaPackInput = {
+        ...base({ ...garageFloor(), placement }),
+        paper,
+        council: COUNCIL_TABLES.kiama,
+        checks: Array.from({ length: 40 }, (_, i): CheckResult => ({ id: `da-height-${i}`, title: `Control ${i + 1}`, status: 'pass', value: 'Value', limit: 'Limit', source: { clause: 'Test DCP 1.1', confidence: 'read', asAt: 'test' } })),
+      }
+      const covers = daPackLayout(input).pages.filter(p => p.kind === 'cover').length
+      const pdf = daPackPdf(input)
+      const said = text(pdf)
+      const foot = sheetFrame(paper, stripFor(paper)).area.y
+      expect(said).toContain('(SHEETS IN THIS PACK) Tj')
+      expect(said).toContain('(WHERE THE CHECKLIST COMES FROM')
+      const streams = said.split('endstream').filter(s => /Tj/.test(s)).slice(0, covers)
+      expect(streams, paper).toHaveLength(covers)
+      let sources = 0
+      for (const s of streams) {
+        const ys = [...s.matchAll(/([\d.-]+) ([\d.-]+) Tm\s+\((?:DA-\d+|https?:[^)]*)\) Tj/g)].map(m => (+m[2] * 25.4) / 72)
+        for (const y of ys) expect(y, paper).toBeGreaterThan(foot)
+        sources += (s.match(/\(https?:/g) ?? []).length
+      }
+      expect(sources, paper).toBe(sourcesFor('kiama').length)
+    }
+  })
+
   it('builds from the app for garageFloor(), with cut and fill and a stormwater concept', () => {
     const plan: Plan = { ...garageFloor(), placement }
     const earth = earthFrom(terrain.grid, survey.boundary, earthInputs(plan, survey))
@@ -334,6 +386,25 @@ describe('the DA pack', () => {
     if (earth.result.cut + earth.result.fill > 0.01) expect(pdf).toContain('(Cut and fill plan) Tj')
     // A4 landscape.
     expect(pdf).toContain('/MediaBox [0 0 841.89 595.28]')
+  })
+
+  it('prints the stormwater rules after the concept when Wollongong is picked, and for no other council', () => {
+    const made = (id: 'wollongong' | 'kiama' | null, paper: 'A3' | 'A4') => {
+      const plan: Plan = { ...garageFloor(), placement, checks: { pathway: 'da', battleAxe: false, councils: id ? { [id]: true } : {} } }
+      return daPackFile({ plan, survey, terrain, earth: null, up: 'house', paper, pdfFurniture: true }).data as Uint8Array
+    }
+    for (const paper of ['A3', 'A4'] as const) {
+      const pdf = text(made('wollongong', paper))
+      expect(pdf).toContain('(Stormwater rules) Tj')
+      expect(pdf).toContain('(What the DA has to show) Tj')
+      // Every line, the addresses at the foot of the last sheet too, stays above the title block.
+      const sheets = pdf.split('endstream').filter(s => /\(WHAT COUNCIL ASKS\) Tj/.test(s))
+      const foot = sheetFrame(paper, stripFor(paper)).area.y
+      expect(sheets.length).toBeGreaterThan(0)
+      expect(sheets[sheets.length - 1]).toContain('(https://wollongong.nsw.gov.au/')
+      for (const s of sheets) for (const m of s.matchAll(/([\d.-]+) ([\d.-]+) Tm\s+\((?:https?:|Wollongong DCP E1|None of these)[^)]*\) Tj/g)) expect((+m[2] * 25.4) / 72).toBeGreaterThan(foot)
+      for (const id of ['kiama', null] as const) expect(text(made(id, paper))).not.toMatch(/Stormwater rules|DCP E14/)
+    }
   })
 
   it('puts the site details typed above Download on every title block, and only there', () => {

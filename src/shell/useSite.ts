@@ -59,6 +59,15 @@ export function selectOnPlan(level: string, sel: Selection) {
   showPlan()
 }
 
+/** The same for a roof just made, but the 3D view stays if that's where the button was pressed: a roof is easiest to judge there (journey-37). */
+export function selectRoofMade(roof: { id: string; level: string }) {
+  const r = useRouter.getState().route
+  if (r.kind !== 'app' || canvasOf(r) !== '3d') return selectOnPlan(roof.level, { type: 'roof', id: roof.id })
+  const st = usePlan.getState()
+  if (st.activeLevel !== roof.level) st.setActiveLevel(roof.level)
+  st.select({ type: 'roof', id: roof.id })
+}
+
 /** Said on a tab with a canvas of its own (Share › 3D print), where the 2D/3D switch is greyed. */
 export const OWN_VIEW = 'The print preview has its own view'
 

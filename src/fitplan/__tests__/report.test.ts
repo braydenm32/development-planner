@@ -85,6 +85,14 @@ describe('the siting report', () => {
     expect(facts.checks).toEqual({ pass: 2, fail: 1, warn: 1, failing: ['Side setback: 0.6 m (allowed 0.9 m)'], warning: ['Trees near the house'] })
   })
 
+  it('calls a limit written in words the rule, and a figure what’s allowed', () => {
+    const said: CheckResult[] = [
+      { ...checks.find(c => c.status === 'fail')!, title: 'Earth slopes', value: undefined, limit: 'The foot of each slope stays 1 m from the boundary' },
+      { ...checks.find(c => c.status === 'fail')!, title: 'Height', value: '9 m', limit: '8.5 m' },
+    ]
+    expect(sitingFacts(input, said, earth).checks.failing).toEqual(['Earth slopes (rule: the foot of each slope stays 1 m from the boundary)', 'Height: 9 m (allowed 8.5 m)'])
+  })
+
   it('prints one A3 page: the block, where the plan came from as typed, the facts and the caveat', async () => {
     const text = await pageText(sitingReportPdf(input, fit, facts))
     for (const s of [

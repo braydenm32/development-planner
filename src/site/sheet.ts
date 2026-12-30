@@ -278,24 +278,25 @@ const NOTES_HEAD = 'Check with council, and an arborist for trees'
 
 /**
  * The legend of the features shown, with what to check, in a box whose bottom-right corner
- * is at (right, bottom). Returns its height (0 when there is nothing to show).
+ * is at (right, bottom), or bottom-left corner at (left, bottom) when `left` is given. Returns its
+ * box, [x0, y0, x1, y1], or null when there is nothing to show.
  */
-export function drawFeatureLegend(pg: PdfPage, right: number, bottom: number, features: SiteFeature[], warnings: SiteWarning[]): number {
+export function drawFeatureLegend(pg: PdfPage, right: number, bottom: number, features: SiteFeature[], warnings: SiteWarning[], left?: number): [number, number, number, number] | null {
   const attn = warnings.filter(w => w.severity === 'attn').sort((p, q) => Number(q.kind === 'easement') - Number(p.kind === 'easement'))
   const rows = legendRows(features, new Set(attn.filter(w => w.kind === 'tree').map(w => w.feature)))
   const notes = attn.slice(0, attn.length > 6 ? 5 : 6).map(w => w.text)
   if (attn.length > notes.length) notes.push(`and ${attn.length - notes.length} more`)
-  if (!rows.length && !notes.length) return 0
+  if (!rows.length && !notes.length) return null
   const size = 2.4
   const lineH = 3.9
   const textW = Math.max(30, ...rows.map(r => textWidth(r.label, size)), ...notes.map(n => textWidth(n, 2.2) - 10), textWidth(NOTES_HEAD, 2.3, 'bold') - 11)
   const w = 8 + 3 + textW + 6
   const h = 5 + rows.length * lineH + (notes.length ? 4 + notes.length * 3.4 : 0) + 3
-  const x = right - w
+  const x = left ?? right - w
   const y = bottom
   pg.lineWidth(0.25).stroke([0.75, 0.77, 0.8]).fill([1, 1, 1]).rect(x, y, w, h, 'both')
   let cy = y + h - 4
-  pg.text(x + 3, cy, 'Site features', { size: 2.6, font: 'bold' })
+  pg.text(x + 3, cy, 'Existing features', { size: 2.6, font: 'bold' })
   cy -= lineH
   for (const r of rows) {
     r.draw(pg, x + 3, cy + 0.8)
@@ -311,5 +312,5 @@ export function drawFeatureLegend(pg: PdfPage, right: number, bottom: number, fe
       cy -= 3.4
     }
   }
-  return h
+  return [x, y, x + w, y + h]
 }

@@ -28,6 +28,18 @@ const KINDS_MAX = 40
 const HASHES_MAX = 64
 /** A blob nothing uses is tidied away only after this long, so one uploaded for a save in flight stays. */
 export const GRACE_MS = 60 * 60 * 1000
+/**
+ * A copy a save replaced goes sooner: this long is only for another device part way through
+ * downloading it. Steady drawing replaces the plan and its undo history every few seconds, so
+ * keeping them for GRACE_MS filled an account's quota within the hour. Which they are is kept in
+ * `blobs.used`: when the blob was last asked for (ms), or, for one replaced since, minus when.
+ */
+export const REPLACED_MS = 5 * 60 * 1000
+/** Blobs one round of letting go takes: a few after each save, more when making room or deleting; and KV parts (each its own request, 50 a run on the free plan). */
+const LET_GO = 10
+const LET_GO_ALL = 90
+const LET_GO_KV = 10
+const ROUNDS = 3
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/
 const KIND_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/
@@ -69,9 +81,14 @@ function roomFor(env: Env, user: string, id: string, size: number): { sql: strin
   }
 }
 
-/** How much one person keeps now, in bytes: every blob, in D1 or KV, used or waiting to be tidied, and every project's summary. */
-export async function storageUsed(env: Env, user: string): Promise<number> {
+/** Everything stored for one person now, in bytes: every blob, in D1 or KV, used or waiting to be tidied, and every project's summary. */
+async function storedNow(env: Env, user: string): Promise<number> {
   return (await env.DB.prepare(`SELECT (${BLOB_BYTES}) + (${META_BYTES}) AS total`).bind(user, user).first<{ total: number }>())?.total ?? 0
+}
+
+/** How much of the quota one person has used, in bytes: the same, without copies a save replaced, which go when room is needed. */
+export async function storageUsed(env: Env, user: string): Promise<number> {
+  return (await env.DB.prepare(`SELECT (${BLOB_BYTES} AND used >= 0) + (${META_BYTES}) AS total`).bind(user, user).first<{ total: number }>())?.total ?? 0
 }
 
 export interface RecordRef {
@@ -163,25 +180,42 @@ export async function commitProject(env: Env, req: Request, user: string, rawId:
 
   // Every blob it names has to be here, whole.
   const hashes = [...new Set([...refs.values()].filter((r): r is RecordRef => !!r).map(r => r.hash))]
-  if (hashes.length) {
-    const have = await env.DB.prepare(`SELECT hash, size, parts, got FROM blobs WHERE user_id = ? AND hash IN (${inList(hashes.length)})`)
+  const notHere = async (): Promise<Response | null> => {
+    if (!hashes.length) return null
+    const have = await env.DB.prepare(`SELECT hash FROM blobs WHERE user_id = ? AND got >= parts AND hash IN (${inList(hashes.length)})`)
       .bind(user, ...hashes)
-      .all<{ hash: string; size: number; parts: number; got: number }>()
-    const whole = new Set(have.results.filter(b => b.got >= b.parts).map(b => b.hash))
+      .all<{ hash: string }>()
+    const whole = new Set(have.results.map(b => b.hash))
     const missing = hashes.filter(h => !whole.has(h))
-    if (missing.length) return json({ error: 'missing-blobs', message: 'Some records hadn’t finished uploading.', missing }, 422)
+    return missing.length ? json({ error: 'missing-blobs', message: 'Some records hadn’t finished uploading.', missing }, 422) : null
   }
+  const missing = await notHere()
+  if (missing) return missing
 
   // The project row moves from `base` to base + 1 (or is made, at base 0), if there is room for
-  // it; each record change lands only if this commit is the one that moved it.
+  // it and every blob it names is still here (another save may let one go meanwhile); each record
+  // change lands only if this commit is the one that moved it.
   const cid = randomId(12)
   const mine = 'EXISTS (SELECT 1 FROM projects WHERE user_id = ? AND id = ? AND commit_id = ?)'
   const room = roomFor(env, user, id, metaSize)
+  const allHere = hashes.length
+    ? { sql: ` AND (SELECT COUNT(*) FROM blobs WHERE user_id = ? AND got >= parts AND hash IN (${inList(hashes.length)})) = ?`, args: [user, ...hashes, hashes.length] }
+    : { sql: '', args: [] }
   const statements = [
     env.DB.prepare(
-      `INSERT INTO projects (user_id, id, revision, meta, deleted, commit_id, changed) SELECT ?, ?, ?, ?, 0, ?, ? WHERE ${room.sql} ON CONFLICT(user_id, id) DO UPDATE SET revision = excluded.revision, meta = excluded.meta, deleted = 0, commit_id = excluded.commit_id, changed = excluded.changed WHERE projects.revision = ?`,
-    ).bind(user, id, base + 1, metaText, cid, now, ...room.args, base),
+      `INSERT INTO projects (user_id, id, revision, meta, deleted, commit_id, changed) SELECT ?, ?, ?, ?, 0, ?, ? WHERE ${room.sql}${allHere.sql} ON CONFLICT(user_id, id) DO UPDATE SET revision = excluded.revision, meta = excluded.meta, deleted = 0, commit_id = excluded.commit_id, changed = excluded.changed WHERE projects.revision = ?`,
+    ).bind(user, id, base + 1, metaText, cid, now, ...room.args, ...allHere.args, base),
   ]
+  // The copies it replaces are marked so (unless something else uses them), and any it names again aren't.
+  if (kinds.length) {
+    const these = inList(kinds.length)
+    statements.push(
+      env.DB.prepare(
+        `UPDATE blobs SET used = ? WHERE user_id = ? AND hash IN (SELECT hash FROM project_records WHERE user_id = ? AND project_id = ? AND kind IN (${these})) AND NOT EXISTS (SELECT 1 FROM project_records r WHERE r.user_id = blobs.user_id AND r.hash = blobs.hash AND NOT (r.project_id = ? AND r.kind IN (${these}))) AND ${mine}`,
+      ).bind(-now, user, user, id, ...kinds, id, ...kinds, user, id, cid),
+    )
+  }
+  if (hashes.length) statements.push(env.DB.prepare(`UPDATE blobs SET used = ? WHERE user_id = ? AND used < 0 AND hash IN (${inList(hashes.length)}) AND ${mine}`).bind(now, user, ...hashes, user, id, cid))
   for (const [kind, ref] of refs) {
     statements.push(
       ref
@@ -191,15 +225,27 @@ export async function commitProject(env: Env, req: Request, user: string, rawId:
         : env.DB.prepare(`DELETE FROM project_records WHERE user_id = ? AND project_id = ? AND kind = ? AND ${mine}`).bind(user, id, kind, user, id, cid),
     )
   }
-  const results = await env.DB.batch(statements)
+  let results = await env.DB.batch(statements)
   if (!results[0].meta.changes) {
-    // Refused: another device saved first, or there was no room for it.
+    // Refused: another device saved first, a blob it names has gone, or there was no room for it.
     const row = await env.DB.prepare('SELECT revision, deleted FROM projects WHERE user_id = ? AND id = ?').bind(user, id).first<{ revision: number; deleted: number }>()
     if (row && row.revision !== base) return conflict(env, user, id)
+    const gone = await notHere()
+    if (gone) return gone
     const live = await env.DB.prepare('SELECT COUNT(*) AS n FROM projects WHERE user_id = ? AND deleted = 0').bind(user).first<{ n: number }>()
-    throw (!row || row.deleted) && (live?.n ?? 0) >= PROJECTS_MAX ? tooMany() : full(env)
+    if ((!row || row.deleted) && (live?.n ?? 0) >= PROJECTS_MAX) throw tooMany()
+    // Old copies may be what's in the way: let them go, and try once more.
+    if (!(await makeRoom(env, user, metaSize, now))) throw full(env)
+    results = await env.DB.batch(statements)
+    if (!results[0].meta.changes) {
+      const after = await env.DB.prepare('SELECT revision FROM projects WHERE user_id = ? AND id = ?').bind(user, id).first<{ revision: number }>()
+      if (after && after.revision !== base) return conflict(env, user, id)
+      const lost = await notHere()
+      if (lost) return lost
+      throw full(env)
+    }
   }
-  await tidy(env, user, now)
+  await letGo(env, user, now)
   const [one] = await projectsJson(env, user, id)
   return rawJson(`{"project":${one}}`)
 }
@@ -209,7 +255,11 @@ export async function deleteProject(env: Env, req: Request, user: string, rawId:
   const base = Number(new URL(req.url).searchParams.get('base'))
   if (!isInt(base, 0, Number.MAX_SAFE_INTEGER)) throw bad()
   const row = await env.DB.prepare('SELECT revision, meta, deleted FROM projects WHERE user_id = ? AND id = ?').bind(user, id).first<{ revision: number; meta: string; deleted: number }>()
-  if (!row || row.deleted) return json({ ok: true })
+  if (!row || row.deleted) {
+    // Asked again, the first reply lost, say: whatever that one didn't get to goes now.
+    if (row) await letGo(env, user, now, true)
+    return json({ ok: true })
+  }
   if (row.revision !== base) return conflict(env, user, id)
   const meta = JSON.parse(row.meta) as { name?: string; archived?: boolean }
   if (!meta.archived) return conflict(env, user, id, 'not-archived', 'Archive a project before deleting it.')
@@ -224,6 +274,10 @@ export async function deleteProject(env: Env, req: Request, user: string, rawId:
       id,
       base,
     ),
+    // Its records' blobs go now (below), but for those another project uses.
+    env.DB.prepare(
+      'UPDATE blobs SET used = -1 WHERE user_id = ? AND hash IN (SELECT hash FROM project_records WHERE user_id = ? AND project_id = ?) AND NOT EXISTS (SELECT 1 FROM project_records r WHERE r.user_id = blobs.user_id AND r.hash = blobs.hash AND r.project_id <> ?) AND EXISTS (SELECT 1 FROM projects WHERE user_id = ? AND id = ? AND commit_id = ?)',
+    ).bind(user, user, id, id, user, id, cid),
     env.DB.prepare('DELETE FROM project_records WHERE user_id = ? AND project_id = ? AND EXISTS (SELECT 1 FROM projects WHERE user_id = ? AND id = ? AND commit_id = ?)').bind(user, id, user, id, cid),
     // Its share links go off with it, so they don't open it again if it ever comes back.
     env.DB.prepare('UPDATE share_links SET revoked = ? WHERE user_id = ? AND project_id = ? AND revoked IS NULL AND EXISTS (SELECT 1 FROM projects WHERE user_id = ? AND id = ? AND commit_id = ?)').bind(
@@ -236,7 +290,8 @@ export async function deleteProject(env: Env, req: Request, user: string, rawId:
     ),
   ])
   if (!results[0].meta.changes) return conflict(env, user, id)
-  await tidy(env, user, now)
+  // Deleted for good: its records and every copy a save replaced go now, not at the next save.
+  for (let i = 0; i < ROUNDS; i++) if (!(await letGo(env, user, now, true))) break
   return json({ ok: true, revision: base + 1 })
 }
 
@@ -275,7 +330,7 @@ export async function putBlob(env: Env, req: Request, user: string, hash: string
   }
   if (part > got) throw new HttpError(409, 'part-order', `Upload part ${got} first.`, { next: got })
   // Checked here to refuse early, and again as the row goes in (FITS), so uploads at the same moment can't pass it together.
-  if (!row && (await storageUsed(env, user)) + size > quota(env)) throw full(env)
+  if (!row && !(await makeRoom(env, user, size, now))) throw full(env)
   const want = partLength(size, part)
   const bytes = await readBytes(req, want)
   if (bytes.byteLength !== want) throw bad('The upload was cut short.')
@@ -339,17 +394,53 @@ export async function getBlob(env: Env, user: string, hash: string, partText: st
   return new Response(stream, { headers })
 }
 
-/** Let go of a few blobs no project uses any more (each save or delete tidies a little). */
-async function tidy(env: Env, user: string, now: number): Promise<number> {
-  const old = now - GRACE_MS
-  const unused = 'used < ? AND NOT EXISTS (SELECT 1 FROM project_records r WHERE r.user_id = blobs.user_id AND r.hash = blobs.hash)'
-  const pick = await env.DB.prepare(`SELECT hash FROM blobs WHERE user_id = ? AND ${unused} LIMIT 10`).bind(user, old).all<{ hash: string }>()
-  if (!pick.results.length) return 0
-  const hashes = pick.results.map(r => r.hash)
+/** The last KV part of a blob that may be there: a part is put before `got` counts it. */
+export const lastPart = (b: { got: number; parts: number }) => Math.min(b.got, b.parts - 1)
+
+/**
+ * Let go of blobs no project uses any more: those uploaded for a save that never landed after
+ * GRACE_MS, and those a save replaced after REPLACED_MS, a few at a time after each save. With
+ * `all`, replaced ones however new, and more at a time. Returns how many went.
+ */
+async function letGo(env: Env, user: string, now: number, all = false): Promise<number> {
+  const unused = '((used >= 0 AND used < ?) OR (used < 0 AND used > ?)) AND NOT EXISTS (SELECT 1 FROM project_records r WHERE r.user_id = blobs.user_id AND r.hash = blobs.hash)'
+  const when = [now - GRACE_MS, all ? -Number.MAX_SAFE_INTEGER : REPLACED_MS - now]
+  const pick = await env.DB.prepare(`SELECT hash, got, parts, inline IS NULL AS kv FROM blobs WHERE user_id = ? AND ${unused} LIMIT ?`)
+    .bind(user, ...when, all ? LET_GO_ALL : LET_GO)
+    .all<{ hash: string; got: number; parts: number; kv: number }>()
+  const hashes: string[] = []
+  let kv = 0
+  for (const b of pick.results) {
+    const n = b.kv ? lastPart(b) + 1 : 0
+    if (kv && kv + n > LET_GO_KV) continue
+    kv += n
+    hashes.push(b.hash)
+  }
+  if (!hashes.length) return 0
   // The row goes first (checked again), then its KV parts: a save can never name a blob whose parts are gone.
-  const gone = await env.DB.prepare(`DELETE FROM blobs WHERE user_id = ? AND hash IN (${inList(hashes.length)}) AND ${unused} RETURNING hash, got, inline IS NULL AS kv`)
-    .bind(user, ...hashes, old)
-    .all<{ hash: string; got: number; kv: number }>()
-  for (const b of gone.results) if (b.kv) for (let p = 0; p < b.got; p++) await env.BLOBS.delete(kvKey(user, b.hash, p))
-  return gone.results.length
+  const gone = await env.DB.prepare(`DELETE FROM blobs WHERE user_id = ? AND hash IN (${inList(hashes.length)}) AND ${unused} RETURNING hash, size, got, parts, inline IS NULL AS kv`)
+    .bind(user, ...hashes, ...when)
+    .all<{ hash: string; size: number; got: number; parts: number; kv: number }>()
+  let went = gone.results.length
+  for (const b of gone.results) {
+    if (!b.kv) continue
+    let p = lastPart(b)
+    try {
+      for (; p >= 0; p--) await env.BLOBS.delete(kvKey(user, b.hash, p))
+    } catch {
+      // KV wouldn't: put the row back, as an upload that got this far, so the next save or delete
+      // takes the parts left rather than losing track of them.
+      await env.DB.prepare('INSERT INTO blobs (user_id, hash, size, parts, got, inline, used) VALUES (?, ?, ?, ?, ?, NULL, -1) ON CONFLICT(user_id, hash) DO NOTHING').bind(user, b.hash, b.size, b.parts, p).run()
+      went--
+    }
+  }
+  return went
+}
+
+/** Whether `size` more bytes fit the account's quota, once what nothing uses is let go if that's what is in the way. */
+async function makeRoom(env: Env, user: string, size: number, now: number): Promise<boolean> {
+  for (let i = 0; ; i++) {
+    if ((await storedNow(env, user)) + size <= quota(env)) return true
+    if (i === ROUNDS || !(await letGo(env, user, now, true))) return false
+  }
 }

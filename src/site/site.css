@@ -439,8 +439,12 @@
    summary strip's chip says what there is to check, so the plan doesn't say it again. */
 .app-shell .site-toolbar {
   top: 12px;
-  left: calc(var(--free-left, 0px) + (100% - var(--free-left, 0px)) / 2);
-  max-width: calc(100% - var(--free-left, 0px) - 32px);
+  /* Between the panel and the card on the right (a feature just traced opens its own), and onto a
+     second line where that leaves too little for one. */
+  left: calc(var(--free-left, 0px) + (100% - var(--free-left, 0px) - var(--free-right, 0px)) / 2);
+  width: max-content;
+  max-width: calc(100% - var(--free-left, 0px) - var(--free-right, 0px) - 16px);
+  flex-wrap: wrap;
 }
 
 /* Under the level chip (two lines at most) in the same corner, so neither covers the other; and
@@ -453,13 +457,46 @@
   top: 114px;
 }
 
-/* On a phone, clear of the view buttons down the right. */
+/* On a phone, the width of the plan (beside a sheet docked at the side, with the phone on its side),
+   and the plan's own buttons start under it, however many lines it takes: --site-bar-h is its height. */
 .app-shell.phone .site-toolbar {
   top: 8px;
   left: 8px;
-  right: 64px;
+  right: calc(var(--side, 0px) + 8px);
+  width: auto;
   max-width: none;
   transform: none;
+}
+
+.app-shell.phone .shell-main.canvas-plan:has(.site-toolbar) .canvas-controls {
+  box-sizing: border-box;
+  padding-top: calc(var(--site-bar-h, 80px) + 4px);
+}
+
+/* With a card's sheet up there is room for one row of them between the two. */
+.app-shell.phone .shell-main.canvas-plan.has-inspector:has(.site-toolbar) .canvas-controls {
+  grid-template-rows: 44px;
+  gap: 4px;
+}
+
+/* A message with a card or panel open goes under the bar, so Done and Undo point stay in reach. */
+body:has(.app-shell.phone .site-toolbar):has(.app-shell.phone .float-col .float-card, .app-shell.phone .inspector) :is(.toast, .sf-toast) {
+  top: calc(var(--site-bar-foot, 200px) + 6px);
+}
+
+body:has(.app-shell.phone .site-toolbar):has(.app-shell.phone .float-col .float-card, .app-shell.phone .inspector):has(.toast) .sf-toast {
+  top: calc(var(--site-bar-foot, 200px) + 6px + var(--toast-h, 0px));
+}
+
+/* On its side with nothing docked, those buttons are a row above the bar, and the compass is at its right. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .app-shell.phone .shell-main:not(.has-col, .has-inspector) .site-toolbar {
+    right: 64px;
+  }
+
+  .app-shell.phone .shell-main.canvas-plan:not(.has-col, .has-inspector):has(.site-toolbar) .canvas-controls {
+    padding-top: 0;
+  }
 }
 
 .app-shell .site-warnings.on-plan {
@@ -888,11 +925,19 @@
 }
 
 .sf-inspector {
-  border: 1px solid var(--accent);
-  border-radius: var(--r-lg, 8px);
   padding: 10px;
   display: grid;
   gap: 8px;
+}
+
+/* The words boxes as wide as the choices beside them. */
+.sf-inspector .num select {
+  min-width: min(var(--sf-box, 188px), 100%);
+}
+
+.sf-inspector .num > input.text {
+  width: var(--sf-box, 188px);
+  max-width: 100%;
 }
 
 .sf-inspector .num,
@@ -958,6 +1003,24 @@
   .sf button.sf-link {
     min-height: 44px;
     font-size: 14px;
+  }
+
+  /* The panel is about as short as the trace buttons are tall: held at its top they would cover all the rest. */
+  .sf-trace {
+    position: static;
+  }
+
+  .sf-inspector {
+    --sf-box: 224px;
+  }
+
+  /* Every name whole: on two lines, or in fewer columns on a narrow phone. */
+  .sf-tools {
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  }
+
+  .sf-tools .sf-btn span {
+    white-space: normal;
   }
 }
 

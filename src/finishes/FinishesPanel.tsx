@@ -6,7 +6,9 @@ import { Num, Select } from '../components/fields'
 import { usePlan } from '../plan/store'
 import { navigate, useRouter } from '../nav/router'
 import { tabRoute } from '../nav/route'
+import { useFoldFocus } from '../nav/foldFocus'
 import { Icon } from '../nav/icons'
+import { useParts } from '../shell/parts'
 import { useLoaded } from '../shell/useSite'
 import { Waiting } from '../shell/tabs/Waiting'
 import {
@@ -179,14 +181,19 @@ function OwnFinishWalls({ plan }: { plan: Plan }) {
   )
 }
 
+/** The router's focus the 3D button asks for, so a folded panel (a phone's, in 3D) comes back with it. */
+const ASKED = 'finishes'
+
 export function FinishesTab() {
   const d = useLoaded()
+  useFoldFocus(ASKED, () => {})
   return d ? <FinishesPanel plan={d.plan} /> : <Waiting />
 }
 
 /** On the 3D view's bar: opens Design › Interior › Finishes beside the 3D. */
 export function FinishesButton({ phone }: { phone: boolean }) {
-  const open = useRouter(s => s.route.kind === 'app' && s.route.area === 'design' && s.route.tab === 'finishes')
+  const onTab = useRouter(s => s.route.kind === 'app' && s.route.area === 'design' && s.route.tab === 'interior')
+  const open = useParts(s => s.interior === 'finishes') && onTab
   return (
     <button
       type="button"
@@ -196,7 +203,7 @@ export function FinishesButton({ phone }: { phone: boolean }) {
       title="Wall cladding, roof and colours in 3D (Design › Interior › Finishes)"
       onClick={() => {
         const r = useRouter.getState().route
-        navigate({ ...tabRoute(r, 'design', 'finishes'), view: '3d' })
+        navigate({ ...tabRoute(r, 'design', 'finishes'), view: '3d' }, { focus: ASKED })
       }}
     >
       <Icon name="swatch" size={17} />

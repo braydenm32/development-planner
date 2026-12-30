@@ -2,8 +2,8 @@
 // Change link, and only what the user alone knows (the street side, the council's facts) waits.
 
 import { describe, expect, it } from 'vitest'
-import { NO_PREFS } from '../../guide/hints'
-import { garageFloor } from '../../plan/__tests__/fixtures'
+import { NO_PREFS, type HintId } from '../../guide/hints'
+import { garageFloor, splitLevels } from '../../plan/__tests__/fixtures'
 import { FLAT, startDefaults } from '../../start/sketch'
 import { isDefault, questionsFor, waiting } from '../questions'
 
@@ -25,6 +25,16 @@ describe('defaults instead of questions', () => {
     // The tip after it still shows.
     expect(qs.some(q => q.hint === 'openings')).toBe(true)
     expect(waiting(qs)).toBe(0)
+  })
+
+  it('names both floors when it suggests a stair, and starts it on the lower one (journey-21)', () => {
+    const plan = splitLevels()
+    const ask = (hidden: HintId[]) => questionsFor({ plan, level: 'level_top', street: false, ask: null, dismissed: new Set(), offer: null, hints: { hidden, off: false }, facts: 0 })
+    const q = ask([]).find(x => x.kind === 'next-step')
+    expect(q).toMatchObject({ hint: 'stair', title: 'Add a stair to Top level', detail: 'No stair joins it to Middle level yet.', level: 'level_mid' })
+    // A suggestion: it doesn't wait for an answer.
+    expect(waiting(ask([]).filter(x => x === q || x.hint === 'stair'))).toBe(0)
+    expect(ask(['stair']).find(x => x.kind === 'next-step')?.hint).toBe('openings')
   })
 
   it('asks which side is the street, rather than taking the low side, and keeps the council’s facts waiting', () => {

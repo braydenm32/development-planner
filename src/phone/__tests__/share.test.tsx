@@ -116,9 +116,9 @@ describe('the key numbers in a shared view', () => {
   const plan = house()
   const n = numbersOf(plan, survey, terrain, earthOf(plan, survey, terrain))
 
-  it('says what there is to check without sending the viewer to Site features, which they can’t open', () => {
+  it('says what there is to check without sending the viewer to Existing features, which they can’t open', () => {
     const peek = words(renderToStaticMarkup(<PeekSheet numbers={n} stats={terrain.stats} title="Key numbers" onOpen={() => {}} checks={4} readOnly />))
-    expect(peek).not.toContain('in Site features')
+    expect(peek).not.toContain('in Existing features')
     expect(peek).toContain('4 to check: easements and tree zones')
   })
 })

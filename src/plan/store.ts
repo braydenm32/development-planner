@@ -2,7 +2,9 @@ import { create } from 'zustand'
 import { dismissToast, showToast } from '../safety/store'
 import { findSelection } from '../shell/selection'
 import { roomsForNewSpaces } from './autoRooms'
+import { sidesForNewHouse } from './earthSide'
 import { followWalls } from './roofFollow'
+import { keepEdges } from './edges'
 import { keepFloorTypes } from './floorTypes'
 import { followLevels, linkStairs } from './stairs'
 import { NEW_WINDOW_STYLE, type OpeningStyle } from './openingStyles'
@@ -165,7 +167,8 @@ let lastFixes: OpeningFix[] = []
 
 /**
  * After every change: openings stay in their walls, stairs keep to the levels they join, and a
- * floor that was the lowest keeps the floor type it was built with when levels change order.
+ * floor that was the lowest keeps the floor type it was built with, and each pad the edges chosen
+ * for it, when levels change order.
  * A change that leaves the plan as it was gives back the plan itself, so it adds no undo step.
  * Only openings the change touched are fitted to their walls (`since`: the plan the change
  * started from, which for a drag is the plan when it began), so the rest stay as they were saved.
@@ -174,9 +177,16 @@ function tidy(p: Plan, before: Plan, since: Plan = before): Plan {
   const fitted = fitOpenings(adoptOrphans(p), since)
   lastFixes = fitted.fixes
   // Roofs that fit their walls follow them (src/plan/roofFollow.ts), in the same step.
-  const next = followWalls(keepFloorTypes(before, followLevels(linkStairs(fitted.plan))), before)
+  const next = followWalls(keepEdges(before, keepFloorTypes(before, followLevels(linkStairs(fitted.plan)))), before)
   return samePlan(next, before) ? before : next
 }
+
+/**
+ * What follows from where a change left the walls, in the same step: a space they close round is a
+ * room (src/plan/autoRooms.ts), and a retaining wall a house wall was put on works out its earth
+ * side (src/plan/earthSide.ts).
+ */
+const settleWalls = (before: Plan, after: Plan): Plan => sidesForNewHouse(before, roomsForNewSpaces(before, after))
 
 /** Two plans hold the same things (compared part by part, so parts that weren't touched cost nothing). */
 function samePlan(a: Plan, b: Plan): boolean {
@@ -267,8 +277,7 @@ export const usePlan = create<PlanStore>((setState, getState) => ({
   commit: fn => {
     const { plan, past } = getState()
     if (!plan) return
-    // A space the change's walls close round is a room, in the same step (src/plan/autoRooms.ts).
-    const next = tidy(roomsForNewSpaces(plan, fn(plan)), plan)
+    const next = tidy(settleWalls(plan, fn(plan)), plan)
     if (next === plan) return
     setState({ plan: next, past: [...past, plan].slice(-HISTORY), future: [], ...onLevel(next, plan, getState()) })
     reportFixes()
@@ -286,8 +295,8 @@ export const usePlan = create<PlanStore>((setState, getState) => ({
     const { plan, gestureStart, past } = getState()
     // A drag that ends where it began (or never moved anything) is no step.
     if (gestureStart && plan && !samePlan(gestureStart, plan)) {
-      // A drag that closed walls round a space made a room of it, once it's let go.
-      setState({ plan: roomsForNewSpaces(gestureStart, plan), past: [...past, gestureStart].slice(-HISTORY), future: [], gestureStart: null })
+      // A drag that closed walls round a space made a room of it, once it's let go; one that put a house wall on a retaining wall set its earth side.
+      setState({ plan: settleWalls(gestureStart, plan), past: [...past, gestureStart].slice(-HISTORY), future: [], gestureStart: null })
       reportFixes()
     } else setState({ gestureStart: null, ...(gestureStart && plan ? { plan: gestureStart } : {}) })
   },
@@ -325,7 +334,7 @@ export const usePlan = create<PlanStore>((setState, getState) => ({
   nudge: (key, fn) => {
     const { plan, past } = getState()
     if (!plan) return
-    const next = tidy(roomsForNewSpaces(plan, fn(plan)), plan)
+    const next = tidy(settleWalls(plan, fn(plan)), plan)
     if (next === plan) return
     const now = Date.now()
     const run = nudgeRun

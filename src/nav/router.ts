@@ -5,8 +5,9 @@
 
 import { create } from 'zustand'
 import { afterBacks, forgetMarks, leaveMark, markMoved, sheetPopped, withoutMark } from './backCloses'
-import { areaById, MORE } from './menu'
+import { areaById, MORE, TAB_FOLDS } from './menu'
 import { currentTab, defaultRoute, formatHash, helpSheetOf, parseHash, unknownHash, type Route } from './route'
+import { isShareHash } from '../share-links/address'
 
 interface RouterState {
   route: Route
@@ -46,6 +47,9 @@ export const hasAppHistory = (): boolean => backMark() === true
 
 /** Go somewhere. `replace` updates the current history entry instead of adding one. */
 export function navigate(route: Route, opts: { replace?: boolean; focus?: string | null } = {}) {
+  // A share link's page has no tabs: a part of the app it borrows (Walk through, a chip's link) must
+  // not write an app address over the link, or a reload would lose the shared project.
+  if (typeof location !== 'undefined' && isShareHash(location.hash)) return
   // A tab that was renamed (Earthworks › Cut & fill is Ground now) goes to its new id.
   if (route.kind === 'app') {
     const [area, tab] = currentTab(route.area, route.tab)
@@ -53,6 +57,8 @@ export function navigate(route: Route, opts: { replace?: boolean; focus?: string
   }
   // A More item opened by search or a link goes in the address, so a reload lands on it (LD-31).
   if (route.kind === 'app' && route.tab === MORE && opts.focus && areaById(route.area)?.more.items.some(i => i.id === opts.focus)) route = { ...route, item: opts.focus }
+  // So does a part or a fold of a tab (Quotes, Finishes, Retaining walls), as pressing its switch does.
+  if (route.kind === 'app' && opts.focus && TAB_FOLDS[`${route.area}/${route.tab}`]?.includes(opts.focus)) route = { ...route, item: opts.focus }
   const hash = formatHash(route)
   // After a Back that closes a sheet has landed, or this would be written on the entry it leaves.
   afterBacks(() => {

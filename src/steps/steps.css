@@ -224,6 +224,12 @@
   background: var(--line-soft);
 }
 
+/* A suggestion has its own button to hide it, beside it. */
+.step-items .hideable {
+  display: flex;
+  align-items: center;
+}
+
 /* Where you went last, as you work down the list. */
 .step-item.last {
   background: var(--accent-soft);

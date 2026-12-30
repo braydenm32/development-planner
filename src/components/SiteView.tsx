@@ -31,7 +31,7 @@ import { streetBearingOf } from '../plan/streetSide'
 import type { Vec2 } from '../lib/geom'
 import { WalkRig } from '../walk/WalkRig'
 import { WalkPanel } from '../walk/WalkPanel'
-import { useWalk } from '../walk/walkStore'
+import { useWalk, walkingView } from '../walk/walkStore'
 import { PhotoLayer } from '../photoview/PhotoLayer'
 import { PhotoRig } from '../photoview/PhotoRig'
 import { usePhotoView } from '../photoview/store'
@@ -41,6 +41,7 @@ import { warmUp } from '../look/warmUp'
 import { drawsTheSame } from '../look/drawnPlan'
 import { SceneLook } from '../look/SceneLook'
 import { footprintSegments, groundShade } from '../look/groundShade'
+import { GROUND_ORDER, MARKS_GROUND } from '../look/groundMark'
 import { PresentRig } from '../present/PresentRig'
 import { usePresent } from '../present/store'
 import type { ShownPhoto } from '../map/groundPhoto'
@@ -155,7 +156,8 @@ const Scene = memo(function Scene(props: Props) {
       // Soft-edged shadows (each light's shadow radius), and a filmic curve so bright walls and sky
       // roll off gently instead of clipping to white.
       shadows="percentage"
-      gl={{ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: TONE_EXPOSURE }}
+      // The stencil is for what shows through the ground only (src/look/groundMark.ts).
+      gl={{ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: TONE_EXPOSURE, stencil: true }}
       dpr={look.dpr}
       // Nothing drawn while out of sight, from the first moment (src/look/RestWhenIdle.tsx then takes over).
       frameloop={hidden ? 'never' : 'always'}
@@ -267,7 +269,7 @@ const TONE_EXPOSURE = 1.1
 /** How many contour RLs are labelled in 3D at most: enough to read the fall, few enough to stay light. */
 const MAX_CONTOUR_LABELS = 10
 
-export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground, cutFill, suggested, onPin, groundShade: shadeOn, aerial, stage = STAGES }: Props & { refZ: number; onPin?: (p: Pin) => void; groundShade?: boolean; stage?: number }) {
+export function Site({ survey, terrain, solid, view: asked, onHover, refZ, plan, ground, cutFill, suggested, onPin, groundShade: shadeOn, aerial, stage = STAGES }: Props & { refZ: number; onPin?: (p: Pin) => void; groundShade?: boolean; stage?: number }) {
   // Built first: the ground. Then the house; then the contours, the features and the markers.
   const withHouse = stage >= 1
   const withRest = stage >= 2
@@ -277,11 +279,15 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
   if (plan !== drawn && !same) setDrawn(plan)
   const housePlan = same ? drawn : plan
   const { grid, stats } = terrain
-  const exag = view.exaggeration
-  // Survey markers and contour numbers poke up through the floors: not while walking through,
+  const exag = asked.exaggeration
+  // Survey markers, contour numbers and suggested walls are for working on the block, and would
+  // stand in the rooms: not while walking through,
   // and not while presenting, which shows the house and not the survey.
   const presenting = usePresent(s => s.on)
-  const walking = useWalk(s => s.active) || presenting
+  const inWalk = useWalk(s => s.active)
+  const walking = inWalk || presenting
+  // Walking through a house the Show menu has off, or a level of it, would be round nothing (3d-19).
+  const view = walkingView(asked, inWalk)
   // The levels the Show menu leaves on (null: all of them), kept stable so the house isn't rebuilt each frame.
   const hidden = view.hiddenLevels.join(',')
   const levels = housePlan?.levels
@@ -453,6 +459,7 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
         <mesh
           name="ground surface"
           geometry={surface}
+          renderOrder={GROUND_ORDER}
           receiveShadow
           castShadow
           onPointerMove={hoverSurface}
@@ -460,14 +467,14 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
           onClick={onPin ? pinSurface : undefined}
         >
           {photo ? (
-            <meshStandardMaterial key="photo" map={photo} vertexColors roughness={0.95} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
+            <meshStandardMaterial key="photo" map={photo} vertexColors roughness={0.95} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} {...MARKS_GROUND} />
           ) : (
-            <meshStandardMaterial key="ramp" vertexColors roughness={0.95} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
+            <meshStandardMaterial key="ramp" vertexColors roughness={0.95} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} {...MARKS_GROUND} />
           )}
         </mesh>
         {view.showSolid && (
-          <mesh name="block sides" geometry={sides} receiveShadow>
-            <meshStandardMaterial color="#b49a7c" roughness={1} />
+          <mesh name="block sides" geometry={sides} renderOrder={GROUND_ORDER} receiveShadow>
+            <meshStandardMaterial color="#b49a7c" roughness={1} {...MARKS_GROUND} />
           </mesh>
         )}
         {view.showContours && !presenting && contourLines && (
@@ -481,7 +488,7 @@ export function Site({ survey, terrain, solid, view, onHover, refZ, plan, ground
           </>
         )}
         <BoundaryLine survey={survey} ground={ground} refZ={refZ} />
-        {withRest && cutFill && suggested && !presenting && <SuggestedGhosts suggestions={suggested} refZ={refZ} />}
+        {withRest && cutFill && suggested && !walking && <SuggestedGhosts suggestions={suggested} refZ={refZ} />}
         {withRest && <SiteFeatures3D boundary={survey.boundary} ground={ground} refZ={refZ} trees={view.showTrees} />}
         {withHouse && housePlan && view.showHouse && (
           <House3D plan={housePlan} origin={survey.origin} refZ={refZ} showLevels={levelsShown} showRoof={view.showRoof} showFurniture={view.showFurniture} ground={ground} natural={grid} />

@@ -223,6 +223,11 @@
   margin-top: 16px;
 }
 
+/* A note under the buttons: the text above has its own space below, the buttons don't. */
+.cl-actions + p.cl-muted {
+  margin-top: 10px;
+}
+
 .cl-actions.split {
   justify-content: space-between;
 }
@@ -275,6 +280,24 @@
   border-radius: var(--cl-r);
   background: var(--cl-warn-bg);
   color: var(--cl-warn-text);
+}
+
+.cl-section + .cl-problem {
+  margin-top: 12px;
+}
+
+/* What was just done from the account's sheet, along its foot in the look of the app's own messages,
+   which show under every dialog. */
+.cl-said {
+  flex: none;
+  margin: 0;
+  padding: 12px 24px calc(12px + env(safe-area-inset-bottom));
+  background: var(--cl-ink);
+  color: #ffffff;
+}
+
+.cl-said:empty {
+  display: none;
 }
 
 /* ---- Fields ---- */
@@ -367,6 +390,20 @@
   margin: 0;
   accent-color: var(--cl-ink);
   flex: none;
+}
+
+/* A tick with a note under it: the box stays by the first line. */
+.cl-check.top {
+  align-items: flex-start;
+  padding-top: 8px;
+}
+
+.cl-check small {
+  display: block;
+  margin-top: 2px;
+  color: var(--cl-muted);
+  font-size: 12px;
+  font-weight: 400;
 }
 
 /* ---- The recovery code ---- */
@@ -538,6 +575,46 @@
 }
 
 .cl-inline > span {
+  flex-basis: 100%;
+}
+
+/* The passkeys, one to a row; asking about one takes the row's full width under it. */
+.cl-keys {
+  margin: 4px 0 10px;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--cl-line);
+  border-radius: var(--cl-r-lg);
+}
+
+.cl-keys li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+}
+
+.cl-keys li + li {
+  border-top: 1px solid var(--cl-line-soft);
+}
+
+.cl-key-text {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+
+.cl-key-text b {
+  font-weight: 500;
+}
+
+.cl-key-text span {
+  color: var(--cl-muted);
+  font-size: 12px;
+}
+
+.cl-keys .cl-inline {
   flex-basis: 100%;
 }
 
@@ -817,6 +894,8 @@
   }
 
   .cl-field small,
+  .cl-check small,
+  .cl-key-text span,
   .cl-pick-text span,
   .cl-agree {
     font-size: 14px;

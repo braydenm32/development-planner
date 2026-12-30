@@ -41,5 +41,6 @@ describe('DXF writer', () => {
     expect(layerName('walls ground')).toBe('WALLS-GROUND')
     expect(layerName('')).toBe('0')
     expect(asciiText('a\nb')).toBe('a b')
+    expect(asciiText('2½ × 4 m²')).toBe('2 1/2 x 4 m2')
   })
 })

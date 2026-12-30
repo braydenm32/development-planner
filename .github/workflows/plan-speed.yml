@@ -1,0 +1,52 @@
+name: Plan drawing speed (Mac, WebKit)
+
+# How fast the plan draws in the engine the Mac app and Safari use, which no Linux machine can tell.
+on:
+  pull_request:
+    paths:
+      - src/components/**
+      - src/planview/**
+      - scripts/plan-speed.mjs
+      - .github/workflows/plan-speed.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plan-speed-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    # Two kinds of Mac, because either can wait too long for a free machine.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright@1.63.0
+      - run: npx playwright install webkit
+      - name: Measure
+        run: |
+          npx vite --host 127.0.0.1 --port 5400 --strictPort &
+          sleep 5
+          node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit
+      - name: The same on main, to compare
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --depth 1 origin main
+          git worktree add ../main-copy FETCH_HEAD
+          ln -s "$PWD/node_modules" ../main-copy/node_modules
+          cd ../main-copy
+          npx vite --host 127.0.0.1 --port 5401 --strictPort &
+          sleep 5
+          node "$GITHUB_WORKSPACE/scripts/plan-speed.mjs" http://127.0.0.1:5401/ webkit

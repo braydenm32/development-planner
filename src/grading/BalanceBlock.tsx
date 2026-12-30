@@ -93,17 +93,19 @@ export function BalanceBlock({ plan, survey, terrain, earth }: Props) {
             <p className="muted small">Working out what would move…</p>
           ) : preview === 'none' ? (
             <p className="small">Cut and fill can’t be balanced by moving the floor up or down within 6 m.</p>
+          ) : stays(preview) ? (
+            <p className="small">Already balanced: the floor is where cut and fill are closest to equal.</p>
           ) : (
             <BalanceTable p={preview} sketch={sketch} />
           )}
           <div className="row cf-actions" ref={actions}>
-            {preview && typeof preview === 'object' && (
+            {preview && typeof preview === 'object' && !stays(preview) && (
               <button className="primary" onClick={() => apply(preview)}>
                 Move the floor
               </button>
             )}
             <button className="secondary" onClick={closeBalance}>
-              Cancel
+              {preview && typeof preview === 'object' && stays(preview) ? 'Close' : 'Cancel'}
             </button>
           </div>
         </section>
@@ -111,6 +113,9 @@ export function BalanceBlock({ plan, survey, terrain, earth }: Props) {
     </div>
   )
 }
+
+/** The move rounds to nothing (it's shown to the 10 mm): the floor is at its balanced level already. */
+const stays = (p: BalancePreview) => Math.abs(p.after.ffl - p.before.ffl) < 0.005
 
 function BalanceTable({ p, sketch }: { p: BalancePreview; sketch: boolean }) {
   const rows = balanceRows(p)

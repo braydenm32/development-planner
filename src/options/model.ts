@@ -8,7 +8,8 @@ import { normalizePlan, type Plan } from '../plan/model'
  * How they are kept: the project's `plan` record is always the option open now, so everything
  * that reads or writes the plan (autosave, undo, the cloud, older versions of the app) works
  * unchanged. The `options` record lists every option by id and name and holds the plan of each
- * one that is NOT open. A project with no `options` record is one option called "Option 1".
+ * one that is NOT open. A project with no `options` record is one option called "Version 1"
+ * (the tab says Versions; names already stored stay as they are).
  */
 export const OPTIONS_KIND = 'options'
 
@@ -28,7 +29,7 @@ export interface OptionsRecord {
 
 /** The id the lone, unnamed option of an older project gets. */
 const FIRST_OPTION = 'option-1'
-const FIRST_NAME = 'Option 1'
+const FIRST_NAME = 'Version 1'
 
 export const MAX_OPTIONS = 8
 export const MAX_NAME = 40
@@ -60,7 +61,7 @@ export function normalizeOptions(raw: unknown): OptionsRecord | null {
     // Another option with no plan to show is no option at all; the open one's plan is elsewhere.
     if (i.id !== r.current && !isPlan(i.plan)) continue
     seen.add(i.id)
-    const name = typeof i.name === 'string' && i.name.trim() ? i.name.trim().slice(0, MAX_NAME) : `Option ${items.length + 1}`
+    const name = typeof i.name === 'string' && i.name.trim() ? i.name.trim().slice(0, MAX_NAME) : `Version ${items.length + 1}`
     items.push(i.id === r.current ? { id: i.id, name } : { id: i.id, name, plan: normalizePlan(i.plan as Plan) })
   }
   if (!seen.has(r.current)) return null
@@ -69,7 +70,7 @@ export function normalizeOptions(raw: unknown): OptionsRecord | null {
 
 /** `name`, or `name 2`, `name 3`… when another option has it. */
 export function freeOptionName(items: OptionItem[], name: string, except?: string): string {
-  const base = name.trim().slice(0, MAX_NAME) || 'Option'
+  const base = name.trim().slice(0, MAX_NAME) || 'Version'
   const taken = new Set(items.filter(i => i.id !== except).map(i => i.name.trim().toLowerCase()))
   if (!taken.has(base.toLowerCase())) return base
   for (let n = 2; ; n++) if (!taken.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`
@@ -81,9 +82,9 @@ export function freeOptionName(items: OptionItem[], name: string, except?: strin
  */
 export function switchedTo(rec: OptionsRecord, to: string, open: Plan): { rec: OptionsRecord; plan: Plan } {
   const target = rec.items.find(i => i.id === to)
-  if (!target) throw new Error('That option is no longer here.')
+  if (!target) throw new Error('That version is no longer here.')
   if (to === rec.current) return { rec, plan: open }
-  if (!target.plan) throw new Error('That option has no plan saved.')
+  if (!target.plan) throw new Error('That version has no plan saved.')
   const items = rec.items.map(i => (i.id === rec.current ? { ...i, plan: open } : i.id === to ? { id: i.id, name: i.name } : i))
   return { rec: { ...rec, current: to, items }, plan: target.plan }
 }

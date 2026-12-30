@@ -2,11 +2,11 @@
 // here", and while walking, the panel (where you are, how to move, Go up or down, Leave) and, on a
 // touch screen, a pad of forward, back and turn buttons sized for thumbs.
 
-import type { PointerEvent as ReactPointerEvent, MouseEvent as ReactMouseEvent } from 'react'
+import { useEffect, useState, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react'
 import { Icon } from '../nav/icons'
 import { forTouch, isTouch, withKey } from '../phone/words'
 import { walkThrough } from './start'
-import { held, taps, useWalk, type WalkMove } from './walkStore'
+import { padPress, taps, useWalk, type WalkMove } from './walkStore'
 
 /** How to move, as written for a mouse and keys (src/phone/words.ts rewords it for a finger). */
 export const WALK_HINT = 'Drag to look round. Click the floor to walk there. Arrow keys or W A S D walk and step sideways, Q and E turn, and the wheel changes the pace.'
@@ -33,15 +33,16 @@ export function WalkButton() {
 /** A room's card: walk through, starting in it. */
 export function WalkFromHere({ room }: { room: string }) {
   return (
-    <button type="button" onClick={() => walkThrough(room)} title="Open the 3D view standing in this room, at eye height">
+    <button type="button" className="secondary" onClick={() => walkThrough(room)} title="Open the 3D view standing in this room, at eye height">
       Walk through from here
     </button>
   )
 }
 
-/** Held down, it keeps going; pressed from the keyboard, one stride or turn. */
+/** Held down, it keeps going; tapped, or pressed from the keyboard, one stride or turn. */
 function PadButton({ move, label, className, icon }: { move: WalkMove; label: string; className?: string; icon: 'chevU' | 'chevD' | 'chevL' | 'chevR' }) {
-  const stop = () => held.delete(move)
+  const [press] = useState(() => padPress(move))
+  useEffect(() => press.cancel, [press])
   return (
     <button
       type="button"
@@ -50,11 +51,11 @@ function PadButton({ move, label, className, icon }: { move: WalkMove; label: st
       title={label}
       onPointerDown={(e: ReactPointerEvent<HTMLButtonElement>) => {
         e.currentTarget.setPointerCapture?.(e.pointerId)
-        held.add(move)
+        press.down()
       }}
-      onPointerUp={stop}
-      onPointerCancel={stop}
-      onLostPointerCapture={stop}
+      onPointerUp={press.up}
+      onPointerCancel={press.cancel}
+      onLostPointerCapture={press.cancel}
       onContextMenu={e => e.preventDefault()}
       // A click from a pointer was the press above; Enter or Space (detail 0) is a single step.
       onClick={(e: ReactMouseEvent) => e.detail === 0 && taps.push(move)}
@@ -80,7 +81,7 @@ export function WalkPanel() {
         <p className="walk-place">{place}</p>
         <p className="walk-hint">
           {forTouch(WALK_HINT, touch)}
-          {touch ? ' Hold the arrows to walk and turn.' : ` Pace: ${PACE[speed] ?? 'walking'}.`}
+          {touch ? ' Tap an arrow for one step or turn, or hold it to keep going.' : ` Pace: ${PACE[speed] ?? 'walking'}.`}
         </p>
         <div className="walk-actions">
           {up && (

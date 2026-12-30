@@ -23,6 +23,7 @@ import { StarterCards } from '../starters/StarterCards'
 import { FallArt, FallPicker } from './FallPicker'
 import { FALL_NOTE } from './fallWords'
 import { fallNumbers, FLAT, readSketchSize, startDefaults, ROUGH_SIZE, SKETCH_FIELDS, sketchProblems, starterBlock, type FallChoice, type SketchField, type StreetSide } from './sketch'
+import { savedPlace } from '../cloud/saveState'
 
 interface Props {
   /** Into the project open now (one without a survey yet), or a new project. */
@@ -206,7 +207,7 @@ export function StartScreen({ into, onCancel, cancelLabel }: Props) {
               <SurveyArt />
             </div>
             <h2 id="st-import">Open a survey</h2>
-            <p>The survey from your surveyor: a DXF (best), LandXML (.xml), or spot levels as a CSV or text file (.csv, .txt). The file stays in this browser unless you sign in to save to the cloud.</p>
+            <p>The survey from your surveyor: a DXF (best), LandXML (.xml), or spot levels as a CSV or text file (.csv, .txt). The file stays in {savedPlace()} unless you sign in to save to the cloud.</p>
             <div
               className={`st-drop${dragging ? ' dragging' : ''}`}
               onDragOver={e => {

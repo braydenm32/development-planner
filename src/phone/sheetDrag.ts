@@ -11,8 +11,9 @@ import { create } from 'zustand'
 export const SHEETS = [
   { sheet: '.overview-sheet', grab: '.sheet-grab, .overview-sheet > header', close: '.overview-sheet > header .icon-button', grow: false },
   { sheet: '.inspector', grab: '.sheet-grab', close: '.inspector-close', grow: false },
+  // Its header has the explanations' button too, before Hide: Hide is named, not taken as the first.
   // Costs' panel on a phone is the whole screen, not a sheet: it doesn't move.
-  { sheet: '.tab-panel', grab: '.tab-panel:not(.report) > .sheet-grab, .tab-panel:not(.report) > header', close: '.tab-panel > header .icon-button', grow: true },
+  { sheet: '.tab-panel', grab: '.tab-panel:not(.report) > .sheet-grab, .tab-panel:not(.report) > header', close: '.tab-panel > header .panel-hide', grow: true },
 ] as const
 
 /** Whether the tab panels are pulled up to full height (the shell's .float-col.tall). */

@@ -25,15 +25,23 @@ export const LIVE_ACCOUNT = '(u.delete_after IS NULL OR u.delete_after > ?)'
 /**
  * The statement that starts a session, for a batch that creates the account or passkey with it:
  * it lands only if `guard` (an SQL condition, the user existing by default) holds by then.
+ * `verified` is when its owner showed it's them (./fresh.ts): now, or null for a desktop app's.
  */
-export async function sessionInsert(env: Env, userId: string, now: number, guard: { sql: string; args: unknown[] } = { sql: 'EXISTS (SELECT 1 FROM users WHERE id = ?)', args: [userId] }) {
+export async function sessionInsert(
+  env: Env,
+  userId: string,
+  now: number,
+  guard: { sql: string; args: unknown[] } = { sql: 'EXISTS (SELECT 1 FROM users WHERE id = ?)', args: [userId] },
+  verified: number | null = now,
+) {
   const token = randomId(32)
-  const stmt = env.DB.prepare(`INSERT INTO sessions (token_hash, user_id, created, expires, seen) SELECT ?, ?, ?, ?, ? WHERE ${guard.sql}`).bind(
+  const stmt = env.DB.prepare(`INSERT INTO sessions (token_hash, user_id, created, expires, seen, verified) SELECT ?, ?, ?, ?, ?, ? WHERE ${guard.sql}`).bind(
     await sha256Hex(token),
     userId,
     now,
     now + SESSION_DAYS * DAY,
     now,
+    verified,
     ...guard.args,
   )
   return { token, stmt }
@@ -52,7 +60,7 @@ export const APP_ORIGINS: ReadonlySet<string> = new Set(['tauri://localhost', 'h
 export const fromApp = (req: Request) => APP_ORIGINS.has(req.headers.get('origin') ?? '')
 
 /** Whether the request signs in with a token (the desktop app's, as Bearer), never the cookie. */
-const byToken = (req: Request) => req.headers.get('authorization') !== null || fromApp(req)
+export const byToken = (req: Request) => req.headers.get('authorization') !== null || fromApp(req)
 
 /** The session token: the app's Bearer token if it sent one (or comes from the app), else the browser's cookie. */
 function sessionToken(req: Request): string | null {
@@ -112,9 +120,15 @@ export async function requireUser(env: Env, req: Request, now: number): Promise<
   return user
 }
 
-export async function endSession(env: Env, req: Request): Promise<void> {
+/** This request's session, as the sessions table names it (its token's hash), or null when it sent none. */
+export async function sessionHash(req: Request): Promise<string | null> {
   const token = sessionToken(req)
-  if (token && token.length <= 100) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256Hex(token)).run()
+  return token && token.length <= 100 ? sha256Hex(token) : null
+}
+
+export async function endSession(env: Env, req: Request): Promise<void> {
+  const hash = await sessionHash(req)
+  if (hash) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(hash).run()
 }
 
 // ---------------------------------------------------------------------------
@@ -134,6 +148,19 @@ export async function rateLimit(env: Env, key: string, limit: number, windowMs: 
     const wait = Math.max(1, Math.ceil((win + windowMs - now) / 60000))
     throw new HttpError(429, 'slow-down', message ?? `Too many tries. Wait ${wait} minute${wait === 1 ? '' : 's'} and try again.`)
   }
+}
+
+/**
+ * Hourly: counters whose window ended over a day ago (their keys can hold an IP address, which the
+ * privacy page says goes after a day or so), and sessions and passkey challenges that ran out.
+ * Requests clear these now and then too, but on a quiet site there may be none for weeks.
+ */
+export async function tidySessions(env: Env, now: number): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM rate_limits WHERE win < ?').bind(now - DAY),
+    env.DB.prepare('DELETE FROM sessions WHERE expires < ?').bind(now),
+    env.DB.prepare('DELETE FROM challenges WHERE expires < ?').bind(now),
+  ])
 }
 
 /**

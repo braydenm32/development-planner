@@ -113,6 +113,14 @@
   margin-top: 8px;
 }
 
+/* A long piece's name takes two lines: the button grows with it. */
+.app-shell .add-by-typing .row > button.secondary {
+  height: auto;
+  min-height: 34px;
+  padding-block: 6px;
+  text-align: left;
+}
+
 /* The 3D view's bar has Zoom and Turn as well: in a narrower window its other buttons are their
    icons alone (each still named, and titled on hover), so the level read-out beside it keeps its room. */
 @media (max-width: 1180px) {

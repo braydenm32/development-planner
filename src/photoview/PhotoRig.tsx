@@ -52,7 +52,7 @@ interface Props {
 const SNAP_PX = 22
 const TAP_SLOP = 6
 
-/** The camera as it was before the photo view took it. */
+/** The camera as it was before the photo view took it. (The sky behind is src/look/SceneLook.tsx's to clear and put back.) */
 interface Saved {
   pos: THREE.Vector3
   quat: THREE.Quaternion
@@ -61,7 +61,6 @@ interface Saved {
   aspect: number
   view: THREE.PerspectiveCamera['view']
   layers: number
-  background: THREE.Scene['background']
   opacity: string
 }
 
@@ -100,7 +99,7 @@ class Looker {
   }
 
   private take() {
-    const { camera, controls, scene, gl, setEvents } = this.get()
+    const { camera, controls, gl, setEvents } = this.get()
     const cam = camera as THREE.PerspectiveCamera
     const c = controls as unknown as { enabled: boolean; target: THREE.Vector3 } | null
     this.saved = {
@@ -111,13 +110,11 @@ class Looker {
       aspect: cam.aspect,
       view: cam.view ? { ...cam.view } : null,
       layers: cam.layers.mask,
-      background: scene.background,
       opacity: gl.domElement.style.opacity,
     }
     if (c) c.enabled = false
     // The view's own clicks (reading the ground's level) wait until the photo view ends.
     setEvents({ enabled: false })
-    scene.background = null
     // The Picture button saves the photo with the model over it (./montage below).
     setGrab3d(() => this.montage())
     this.stay = false
@@ -128,7 +125,7 @@ class Looker {
     const saved = this.saved
     if (!saved) return
     this.saved = null
-    const { camera, controls, scene, gl, setEvents } = this.get()
+    const { camera, controls, gl, setEvents } = this.get()
     const cam = camera as THREE.PerspectiveCamera
     const c = controls as unknown as { enabled: boolean; target: THREE.Vector3; update(): boolean } | null
     cam.fov = saved.fov
@@ -146,7 +143,6 @@ class Looker {
       c.enabled = true
       c.update()
     }
-    scene.background = saved.background
     gl.domElement.style.opacity = saved.opacity
     setEvents({ enabled: true })
     for (const o of this.lit) o.layers.disable(PHOTO_LAYER)
