@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react'
-import { flushSync } from 'react-dom'
+import { useCallback, useLayoutEffect, useMemo } from 'react'
 import { PlanWords } from '../a11y/PlanWords'
-import { KEY_PAN, PLAN_CANVAS } from '../a11y/planCanvas'
+import { PLAN_CANVAS } from '../a11y/planCanvas'
 import { ChecksPlanLayer, ChecksPointedLayer } from '../checks/ChecksPlanLayer'
 import { DrawingFlags } from './DrawingFlags'
 import { DrivewayArrows } from './DrivewayArrows'
@@ -16,102 +15,77 @@ import { StreetMark } from './StreetMark'
 import { SweptPathLayer } from './SweptPathLayer'
 import { ZoomButtons } from './ZoomButtons'
 import { NAME_LINE_PX, PHONE_LABELS_K, placeName, useLabelDeclutter, wrapWords } from './declutter'
-import { sayKept } from './houseMove'
-import { clockwiseOf } from './placeActions'
 import { ALSO_EARTHWORKS, areaHint } from './planHints'
-import { houseOutline, rotateHouse } from './planNumbers'
 import { useRestedWhile } from './restedWhile'
 import { placeStairLabels, type LabelBox } from './stairLabels'
 import { CostsPlanLayer } from '../costs/PlanHighlight'
-import { costsUndoKey } from '../costs/store'
 import { DrainageLayer } from '../drainage/DrainageLayer'
 import { PlanHints } from '../guide/PlanHints'
 import { pathLength, pointInPolygon, signedArea, type Vec2 } from '../lib/geom'
 import { madeContoursText } from '../lib/madeContours'
-import { upBearing } from '../lib/orientation'
-import { editsPlan, endTyping, modKey, shortcutAllowed, singleKeysOn } from '../nav/keys'
+import { endTyping } from '../nav/keys'
 import { tabRoute } from '../nav/route'
 import { navigate, useRouter } from '../nav/router'
 import { EmptyPlanCard } from '../phone/EmptyPlanCard'
 import { KeyChip, PhoneLevelChip } from '../phone/PlanChips'
-import { clampToBounds, isDoubleTap, panBy, pinchView, TAP_SLOP, type Pt } from '../phone/gestures'
-import { HOLD_MS } from '../phone/holdDrag'
 import { forTouch } from '../phone/words'
-import { dormerAtClick, dormerFit, dormerMisfitText, dormerSides, placeDormer, useDormerPlace } from '../plan/dormers'
-import { copySelected, cutSelected, deleteSelected, duplicateSelected, nudgeSelected, pasteCopied, selectAllOnLevel } from '../plan/editActions'
-import { itemsWhere, selectedList, translateSelection } from '../plan/editing'
-import { floorStack, menuPick, nextOnFloor } from '../plan/floorPick'
+import { dormerSides, useDormerPlace } from '../plan/dormers'
 import { onNaturalGround, roomFloorNote } from '../plan/floorTypes'
 import { memberFootprint, pierFootprint } from '../plan/framing'
-import { fitFurniture, furnitureContains, furnitureName, furnitureToPlan, isHanded, mirrorFurniture, normDeg, snapRotation } from '../plan/furniture'
-import { buildingOutline, closestOnSegment, planarFaces } from '../plan/geometry'
+import { furnitureName, furnitureToPlan, normDeg } from '../plan/furniture'
+import { buildingOutline, planarFaces } from '../plan/geometry'
 import { cornerOffsets, floorVsGround, groundAtPlan, isNear, NEAR_FADE, NEAR_HOUSE, nearRings, nearShapes, type NearShapes } from '../plan/groundOverlay'
-import { stepLevel } from '../plan/levelMenu'
-import { areaKind, areaTopRL, fromSite, isRetaining, pointOnWall, wallDir, wallLength, type Opening, type Roof, type Stair, type Wall } from '../plan/model'
-import { moveHouse } from '../plan/moveHouse'
+import { areaKind, areaTopRL, fromSite, isRetaining, pointOnWall, wallDir, wallLength, type Opening, type Stair, type Wall } from '../plan/model'
 import { MIN_OPENING, wallClear } from '../plan/openingFit'
-import { moveJoint, moveWall, newStair, updateFurniture, updateOpening, updateRoof, updateStair } from '../plan/ops'
-import { boundaryClearances, centreWithBlockStill, draggedPlacement, snapToBoundary, snapTurn, TURN_STEP } from '../plan/placement'
-import { keepAskedHeights } from '../plan/retainingSession'
-import { hasLowSide, hasRoofMarkers, roofSide, toggleGable } from '../plan/roof'
-import { reshapedByHand } from '../plan/roofHouse'
-import { snap } from '../plan/snap'
+import { newStair } from '../plan/ops'
+import { TURN_STEP } from '../plan/placement'
+import { hasLowSide, hasRoofMarkers, roofSide } from '../plan/roof'
 import { stairLayout, stairMeetsNoFloor, stairPlanTag } from '../plan/stairs'
-import { isOpeningTool, usePlan, type Selection, type Tool } from '../plan/store'
-import { zoomPlan } from '../plan/viewMemory'
-import { faceWord, FLIP_KEY, flipWallSide } from '../plan/wallFace'
-import { nextInStack, stackNotice } from '../plan/wallStack'
+import { isOpeningTool, usePlan } from '../plan/store'
+import { faceWord, FLIP_KEY } from '../plan/wallFace'
 import { PlanCanvas } from '../plancanvas/PlanLayer'
 import { ScaleBar } from '../planedit/ScaleBar'
 import { SnapMarker } from '../planedit/SnapMarker'
 import { planAim } from '../planedit/aim'
 import { near } from '../planedit/corners'
+import { planDrags } from '../planedit/drags'
 import type { PlanEnv } from '../planedit/env'
+import { planGrabbing } from '../planedit/grabbing'
 import { planHandles } from '../planedit/handles'
-import { ARROW_KEYS, DRIVEWAY_HINT, EARTH_SELECT_HINT, GUARDED_HINT, HINTS, PLACE_SELECT_HINT, pointFirst, ROOF_HINTS, STAIR_NEXT, VIEW_HINT } from '../planedit/hints'
+import { DRIVEWAY_HINT, EARTH_SELECT_HINT, GUARDED_HINT, HINTS, PLACE_SELECT_HINT, ROOF_HINTS, VIEW_HINT } from '../planedit/hints'
+import { planMoving } from '../planedit/moving'
 import { AREA_NAME_CHARS, cornerAverage, nameSpans } from '../planedit/names'
 import { planPlacing } from '../planedit/placing'
+import { planPress } from '../planedit/press'
+import { planRelease } from '../planedit/release'
 import { planSymbols, STAIR_MARK_OFF } from '../planedit/symbols'
-import type { Drag } from '../planedit/types'
 import { useDraft } from '../planedit/useDraft'
+import { useDrawStep } from '../planedit/useDrawStep'
 import { useHand } from '../planedit/useHand'
+import { usePlanKeys } from '../planedit/usePlanKeys'
 import { usePlanScene } from '../planedit/usePlanScene'
 import { usePlanState, type PlanEditorProps } from '../planedit/usePlanState'
 import { usePlanTools } from '../planedit/usePlanTools'
+import { useStackNote } from '../planedit/useStackNote'
 import { useViewport } from '../planedit/useViewport'
 import { useWallRun } from '../planedit/useWallRun'
 import { SnapKey } from '../pointer/PlanGrid'
-import { continuesRun, dragDraws, DRAW_SLOP, PAN_WHILE_DRAWING, pastSlop } from '../pointer/dragDraw'
-import { dragHint } from '../pointer/dragHint'
-import { setDrawStep } from '../pointer/drawStep'
-import { fingerPress, type SelectPress } from '../pointer/fingerPress'
+import { dragDraws, PAN_WHILE_DRAWING } from '../pointer/dragDraw'
 import { openingGapDims } from '../pointer/openingGaps'
-import { openPlanMenu } from '../pointer/planMenuStore'
-import { FREE_KEY, snapFree } from '../pointer/snapping'
-import { typedKey, typedLabel } from '../pointer/typedEntry'
-import { showToast } from '../safety/store'
-import { startSectionLine, useSections } from '../sections/store'
+import { FREE_KEY } from '../pointer/snapping'
+import { typedLabel } from '../pointer/typedEntry'
 import { mm } from '../shell/format'
 import { lazily } from '../shell/lazily'
 import { goGround } from '../shell/parts'
-import { pickToolByKey } from '../shell/toolHome'
-import { undoTarget } from '../shell/undoTarget'
 import { DrawingsKey } from '../site/DrawingsKey'
 import { SketchKey } from '../sketch/SketchPanel'
 import { spanDone, spanStart } from '../speed/readout'
-import { chooseStreetEdge, hoverStreetEdge } from '../start/streetQuestion'
 import { ShadowPlanLayer, ShadowsKey } from '../sun/ShadowPlan'
 
 // Best spot on the block (src/bestspot) brings its search with it: fetched when the Key is first
 // opened or a search has a result to draw (src/shell/lazily.tsx).
 const BestSpotLayer = lazily(() => import('../bestspot/BestSpotPlan').then(m => m.BestSpotLayer), null)
 const BestSpotKey = lazily(() => import('../bestspot/BestSpotPlan').then(m => m.BestSpotKey), null)
-
-/** How near a side of the boundary the moved house snaps onto it (px). */
-const MOVE_SNAP_PX = 8
-
-/** The drags Esc puts back where they began; a pan has nothing to put back, and the brush and a drawing drag see to their own. */
-const ESC_CANCELS = new Set<Drag['type']>(['joint', 'wall', 'opening', 'room', 'areaVertex', 'move', 'houseTurn', 'roofVertex', 'stair', 'furniture', 'furnitureTurn', 'group', 'box', 'sketch', 'land'])
 
 /** From a plan that only reads the house to Design › Plan, with what's selected still selected. */
 function toDesign() {
@@ -127,7 +101,7 @@ function toEarthworks() {
 }
 
 export function PlanEditor(props: PlanEditorProps) {
-  const { survey, terrain, onUpChange, showGround, onShowGroundChange, setbacksSwitch } = props
+  const { survey, terrain, showGround, onShowGroundChange, setbacksSwitch } = props
   // Timed for the speed readout while it's on (src/speed/readout.ts).
   const drawStart = spanStart()
   useLayoutEffect(() => spanDone('Plan drawn', drawStart))
@@ -143,32 +117,32 @@ export function PlanEditor(props: PlanEditorProps) {
   const tools = usePlanTools({ now, hand, scene, screen, handles, symbols, aim, run })
   const env: PlanEnv = { now, hand, draft, scene, screen, handles, symbols, aim, run, tools }
   const placing = planPlacing(env)
+  const noteStack = useStackNote(now.selection)
+  const drags = planDrags(env, placing)
+  const grabbing = planGrabbing(env, noteStack)
+  const press = planPress(env, placing, drags, grabbing)
+  const onPointerMove = planMoving(env, drags)
+  const { onPointerUp, onPointerCancel } = planRelease(env, placing, drags, press, noteStack)
+  usePlanKeys(env, placing, drags)
+  useDrawStep(env)
   const {
-    area, areaDefault, askingStreet, byFace, draftKey, earth, fitToken, frame, groundTabs, group, guarded, houseLocked, inDesign, isSel, level, movingEnd, newRetaining,
-    noFloor, notice, onPlaceTab, onRetainingTab, openingDefaults, plan, readsHouse, retainingThickness, roofMode, selection, sketchMode, stairDefaults, streetEdge,
-    streetHover, streetPicked, surveyed, tabOpen, tool, touch, up, viewOnly, wallChanged, wallFace, wallHover, wallMode, wallStyle, worksTab,
+    area, areaDefault, askingStreet, byFace, earth, frame, groundTabs, group, guarded, houseLocked, inDesign, isSel, level, movingEnd, newRetaining, noFloor, notice,
+    onPlaceTab, onRetainingTab, openingDefaults, plan, readsHouse, retainingThickness, roofMode, selection, sketchMode, stairDefaults, streetEdge, streetHover, streetPicked,
+    surveyed, tabOpen, tool, touch, viewOnly, wallChanged, wallFace, wallHover, wallMode, wallStyle, worksTab,
   } = now
+  const { box, cursor, drag, dragKind, groundPin, hoverOpening, pointer, setCursor, setHoverOpening, setPointer } = hand
+  const { areaPts, chain, stairStart, typed } = draft
   const {
-    afterPinch, box, cursor, downAt, drag, dragKind, escaped, fingerHold, fingers, floorNext, groundPin, houseKept, hoverOpening, lastDown, lastFloorPress, lastTap, pinch,
-    pointer, pressNow, pressedAt, selectPressNow, setBox, setCursor, setDragKind, setGroundPin, setHoverOpening, setPointer, shift, streetPress,
-  } = hand
-  const { areaPts, chain, setAreaPts, setChain, setTyped, stairStart, typed, updateDraft } = draft
-  const {
-    arrivingStairs, calmPlan, changeFinished, contours, earthWords, faces, finishedOn, furniture, gesturing, ghostLevels, ghostStairs, ground, groundOn, grounded, guides,
-    houseless, isLowest, levelMenu, levelRL, moveRings, panBounds, planContourLines, polys, roofShapes, roofs, roomShapes, selFurniture, selWall, setSketchShown, setbacks,
-    siteLayer, sketchShown, spotDrawn, stairs, subfloor, underlay, wallOutlines, walls, works,
+    arrivingStairs, calmPlan, changeFinished, contours, earthWords, faces, finishedOn, furniture, gesturing, ghostLevels, ghostStairs, ground, groundOn, grounded, houseless,
+    isLowest, levelMenu, levelRL, planContourLines, polys, roofShapes, roofs, roomShapes, selFurniture, selWall, setSketchShown, setbacks, siteLayer, sketchShown, spotDrawn,
+    stairs, subfloor, underlay, wallOutlines, walls, works,
   } = scene
-  const {
-    S, W, canvasRect, fitView, glide, glideTo, k, landGlide, local, path, rc, rho, rs, setAround, setView, settle, size, stopZoom, svgRef, v, view, viewNow, viewSig, zoomInAt,
-  } = screen
+  const { S, W, fitView, k, path, rho, setAround, setView, settle, size, svgRef, v, viewSig } = screen
   const { houseTurnHandle, roofMarkers, turnHandle } = handles
   const { dimLabel, furnitureShape, gapMarks, liveDim, openingSymbol, outlineDims, stairSymbol, streetLine, tag } = symbols
-  const { faceSide, furnTol, ghost, nearestWall, snapHere, stairAngle, tol, typedEnd } = aim
-  const { finishChain, looseCorner } = run
+  const { faceSide, ghost, stairAngle, typedEnd } = aim
   const { brush, comments, flow, habits, ld, mn, rectRoom, sections, site, sk, strip, tm } = tools
-  const { grabsSelection, pickAt, pickOtherLevelSite, streetEdgeAt } = tools.picking
-  const { clickAt, closeArea, closeRoof, onDoubleClick, placeRetainingPoint, placeWallPoint } = placing
-  const { commit, preview, beginGesture, endGesture, select, toggleSelect, notify } = usePlan.getState()
+  const { onDoubleClick } = placing
 
   // Review and Share on a computer say the house is changed in Design, with the way there.
   const readHint =
@@ -189,1170 +163,6 @@ export function PlanEditor(props: PlanEditorProps) {
       </>
     ) : null
   // One thing at a time: the next-step tip waits while the street question is up.
-
-  /** Drop what a finger started (a drag, or a drag's changes) when a second finger turns it into a pinch. */
-  const cancelDrag = () => {
-    landGlide()
-    clearTimeout(fingerHold.current?.timer)
-    fingerHold.current = null
-    const d = drag.current
-    drag.current = null
-    downAt.current = null
-    setDragKind(null)
-    // A drag that was drawing: the first point it put down goes again.
-    if (d?.type === 'draw' && d.placedFirst) drawRun().drop()
-    // The sketch and landscape layers let go of what they were dragging; the plan goes back below.
-    if (d?.type === 'sketch') sk.release()
-    if (d?.type === 'land') ld.release()
-    if (d?.type === 'brush') brush.cancel()
-    else if (d && d.type !== 'pan') {
-      const start = usePlan.getState().gestureStart
-      if (start) usePlan.setState({ plan: start, gestureStart: null })
-      setCursor(null)
-    }
-  }
-
-  /**
-   * Esc while a drag is under way puts things back where the drag began (TI-03), as the grading
-   * brush drops its stroke: the house, a wall, a corner, a piece, a group. True when it did.
-   */
-  const escapeDrag = (): boolean => {
-    const d = drag.current
-    if (!d || !ESC_CANCELS.has(d.type)) return false
-    if (d.type === 'move' || d.type === 'houseTurn') setView(d.start)
-    if (d.type === 'box') setBox(null)
-    cancelDrag()
-    escaped.current = true
-    notify('Put back where it was.')
-    return true
-  }
-
-  /** A tap that didn't move: true when it was the second of a double tap, and zoomed. */
-  const doubleTapped = (e: ReactPointerEvent<SVGSVGElement>, s: Pt): boolean => {
-    const tap = { t: e.timeStamp, x: s[0], y: s[1] }
-    if (isDoubleTap(lastTap.current, tap)) {
-      lastTap.current = null
-      zoomInAt(s)
-      return true
-    }
-    lastTap.current = tap
-    return false
-  }
-
-  const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
-    // A wheel pan or zoom not yet drawn is drawn now, and the press is read from that drawing
-    // (editor-02): where it lands, what is under it and how near counts all go by the plan as it
-    // is seen. Only the drawing that would follow the press anyway, brought forward.
-    if (glide.current && !fingers.current.size) {
-      flushSync(landGlide)
-      pressNow.current(e)
-    } else press(e)
-  }
-  /** A press on the plan, read with this drawing's view. */
-  const press = (e: ReactPointerEvent<SVGSVGElement>) => {
-    const [downX, downY] = local(e)
-    lastDown.current = { x: downX, y: downY, t: performance.now() }
-    pressedAt.current = performance.now()
-    flow.leave()
-    if (touch && e.pointerType === 'touch') {
-      fingers.current.set(e.pointerId, local(e))
-      if (fingers.current.size >= 2) {
-        // A second finger: whatever the first one started becomes a pinch.
-        svgRef.current!.setPointerCapture(e.pointerId)
-        cancelDrag()
-        stopZoom()
-        const [a, b] = [...fingers.current.values()]
-        pinch.current = { start: viewNow(), from: [a, b] }
-        afterPinch.current = true
-        if (!view || view.token !== fitToken) setView(v)
-        return
-      }
-    }
-    if (viewOnly) {
-      // View: a finger only pans, and a tap reads (on the way up).
-      const [sx, sy] = local(e)
-      downAt.current = { x: sx, y: sy }
-      svgRef.current!.setPointerCapture(e.pointerId)
-      stopZoom()
-      if (!view || view.token !== fitToken) setView(v)
-      drag.current = { type: 'pan', sx, sy, start: viewNow() }
-      return
-    }
-    stopZoom()
-    startPointer(e)
-    setDragKind(drag.current?.type ?? null)
-  }
-  pressNow.current = press
-
-  // The line about walls on one another stays while the wall it names is selected.
-  const stackNote = useRef<{ text: string; id: string } | null>(null)
-  const noteStack = (stack: Wall[], id: string) => {
-    const text = stackNotice(stack, id)
-    stackNote.current = text ? { text, id } : null
-    notify(text)
-  }
-  useEffect(() => {
-    const note = stackNote.current
-    if (!note || (selection?.type === 'wall' && selection.id === note.id)) return
-    stackNote.current = null
-    if (usePlan.getState().notice === note.text) notify(null)
-  }, [selection, notify])
-
-  /** The run a drag would draw on from, with the tool out now: its last point, ending it, and dropping a lone first point. */
-  const drawRun = (): { last: Vec2 | null; end: () => void; drop: () => void } => {
-    if (sections.active) return { last: useSections.getState().drawing?.a ?? null, end: startSectionLine, drop: startSectionLine }
-    if (tool === 'measure') return { last: mn.last, end: () => void mn.dblclick(), drop: mn.drop }
-    if (tool === 'sketch') return { last: sk.last, end: sk.end, drop: sk.end }
-    const clearStair = () => updateDraft(() => ({ stairStart: null }))
-    if (tool === 'stair') return { last: stairStart, end: clearStair, drop: clearStair }
-    return { last: chain.at(-1) ?? null, end: finishChain, drop: finishChain }
-  }
-
-  /**
-   * A drawing press moving: once past its slop it's a drag, and the press point goes down as a
-   * click would put it (unless the press was on the run's last point, which it carries on from).
-   * Pressed away from a run under way, the run ends first and the point goes down on the next move,
-   * once the plan has caught up.
-   */
-  const moveDrawDrag = (d: Extract<Drag, { type: 'draw' }>, sx: number, sy: number, free: boolean, shiftKey: boolean) => {
-    if (d.pending) {
-      d.pending = false
-      d.placedFirst = true
-      clickAt(d.world, free, shiftKey)
-      return
-    }
-    if (d.started || !pastSlop({ x: d.sx, y: d.sy }, { x: sx, y: sy }, d.slop)) return
-    d.started = true
-    const run = drawRun()
-    if (run.last && continuesRun({ x: d.sx, y: d.sy }, { x: S(run.last)[0], y: S(run.last)[1] })) return
-    if (run.last) {
-      run.end()
-      d.pending = true
-      return
-    }
-    d.placedFirst = true
-    clickAt(d.world, free, shiftKey)
-  }
-
-  /** The release of a drag that drew: the next click, at the release (a typed length still sets a wall's length). */
-  const endDrawDrag = (d: Extract<Drag, { type: 'draw' }>, world: Vec2, free: boolean, shiftKey: boolean) => {
-    shift.current = shiftKey
-    if (d.pending) {
-      // Let go before the plan caught up: the press point starts the next run.
-      clickAt(d.world, free, shiftKey)
-      return
-    }
-    const from = chain.at(-1)
-    if ((tool === 'wall' || tool === 'retaining') && typed && from) {
-      const end = typedEnd(from, snapHere(world, { anchor: from, points: chain.slice(0, 1), free }).p)
-      if (end) {
-        if (tool === 'wall') placeWallPoint(end)
-        else placeRetainingPoint(end)
-        return
-      }
-    }
-    clickAt(world, free, shiftKey)
-  }
-
-  const startPointer = (e: ReactPointerEvent<SVGSVGElement>) => {
-    const rect = canvasRect()
-    const sx = e.clientX - rect.left
-    const sy = e.clientY - rect.top
-    const world = W(sx, sy)
-    downAt.current = { x: sx, y: sy }
-    shift.current = e.shiftKey
-    escaped.current = false
-    floorNext.current = null
-    svgRef.current!.setPointerCapture(e.pointerId)
-    if (!view || view.token !== fitToken) setView(v) // freeze the fitted view once the user interacts
-
-    // The street question: a side of the block clicked is its answer (on pointer-up); a drag still pans.
-    streetPress.current = askingStreet && frame && !viewOnly ? streetEdgeAt(sx, sy) : null
-    if (streetPress.current !== null) {
-      drag.current = { type: 'pan', sx, sy, start: viewNow() }
-      return
-    }
-    const spaceHeld = e.button !== 1 && e.button !== 2 && habits.space.grab()
-    // A press and drag with a tool that draws point to point draws, from here to the release (src/pointer/dragDraw.ts).
-    const drawDrag =
-      e.button === 0 && !spaceHeld && !site.active && !flow.active && !brush.active && dragDraws({ tool, wallMode, sketchMode, sectionLine: sections.active })
-    if (drawDrag) {
-      const slop = touch && e.pointerType === 'touch' ? TAP_SLOP : DRAW_SLOP
-      drag.current = { type: 'draw', sx, sy, world, slop, started: false, pending: false, placedFirst: false }
-      return
-    }
-    if (e.button === 1 || e.button === 2 || spaceHeld || site.active || flow.active || sections.active || (brush.active && !brush.painting)) {
-      // With a site tool (or picking a contour or an earth side), a click acts on pointer-up and a drag pans.
-      drag.current = { type: 'pan', sx, sy, start: viewNow() }
-      return
-    }
-
-    if (brush.down(world)) {
-      drag.current = { type: 'brush' }
-      return
-    }
-
-    if (tool === 'move' && grabHouseTurn(sx, sy)) return
-    if (tool === 'move') {
-      beginGesture()
-      drag.current = { type: 'move', startWorld: world, startPlacement: plan.placement, start: v, rings: houseOutline(plan).rings, plan }
-      return
-    }
-
-    if (tool === 'furniture' && (grabTurnHandle(sx, sy) || grabFurniture(world, true))) return
-
-    // The Rectangle room: a press and drag goes from one corner to the opposite one.
-    if (rectRoom.down(world, e)) {
-      drag.current = { type: 'rect' }
-      return
-    }
-
-    if (tool !== 'select') {
-      // Drawing tools act on click (pointer up); dragging pans.
-      drag.current = { type: 'pan', sx, sy, start: viewNow() }
-      return
-    }
-
-    // A finger (AP-01): only what is already selected moves at once. Anywhere else a drag pans, a tap
-    // picks what is there (on the way up), and a press held still picks it up to drag (src/pointer/fingerPress.ts).
-    if (touch && e.pointerType === 'touch' && fingerPress({ onSelection: grabsSelection(world, sx, sy), dist: 0, ms: 0, lifted: false }) === 'waiting') {
-      const press: SelectPress = { button: 0, clientX: e.clientX, clientY: e.clientY, shiftKey: false, ctrlKey: false, metaKey: false, timeStamp: e.timeStamp }
-      const pan: Drag = { type: 'pan', sx, sy, start: viewNow() }
-      drag.current = pan
-      clearTimeout(fingerHold.current?.timer)
-      fingerHold.current = {
-        world,
-        sx,
-        sy,
-        press,
-        timer: setTimeout(() => {
-          const f = fingerHold.current
-          if (!f || drag.current !== pan) return
-          fingerHold.current = null
-          selectPressNow.current(f.world, f.sx, f.sy, f.press)
-          // Picked up: a little buzz says the finger now carries it.
-          const now = drag.current as Drag | null
-          if (now && now.type !== 'pan') {
-            navigator.vibrate?.(10)
-            setDragKind(now.type)
-          }
-        }, HOLD_MS),
-      }
-      return
-    }
-    selectPress(world, sx, sy, e)
-  }
-
-  /** A press on one of the selected roof's end markers (G, H or the skillion's low side) switches that end. */
-  const roofMarkerPress = (r: Roof, sx: number, sy: number): boolean => {
-    const m = hasRoofMarkers(r) ? roofMarkers(r).findIndex((p, i) => roofSide(r, i) === 'eaves' && Math.hypot(S(p)[0] - sx, S(p)[1] - sy) < 11) : -1
-    if (m < 0) return false
-    if (hasLowSide(r)) commit(p => updateRoof(p, r.id, { lowEdge: m }))
-    else {
-      // Two gable ends can't share a corner: a new gable hips its neighbours, and says so.
-      const { gables, hipped } = toggleGable(r.gables, r.pts.length, m)
-      commit(p => updateRoof(p, r.id, { gables }))
-      notify(hipped ? `Two gable ends can’t share a corner, so the ${hipped > 1 ? 'ends either side are' : 'end next to it is'} hipped now.` : null)
-    }
-    return true
-  }
-
-  /** A press on the plan with Select, and what it picks or starts to drag: a mouse's at once, a finger's on a tap or a hold. */
-  const selectPress = (world: Vec2, sx: number, sy: number, e: SelectPress) => {
-    // The selected roof's end markers sit over the walls' length labels: a press on one is the marker's, not the label's.
-    if (!group && selection?.type === 'roof' && !modKey(e) && !e.shiftKey && !guarded && useDormerPlace.getState().roof !== selection.id) {
-      const r = plan.roofs.find(x => x.id === selection.id)
-      if (r && roofMarkerPress(r, sx, sy)) return
-    }
-    // A press on a wall's length types it, there (src/pointer/useDimLabels.tsx).
-    if (habits.dimPress(e)) return
-    // Ctrl/⌘ and a click adds an item to the group, or takes it out.
-    const mod = modKey(e)
-    if (mod || e.shiftKey) {
-      const hit = mod ? pickAt(world, sx, sy) : null
-      if (hit) {
-        toggleSelect({ type: hit.type, id: hit.item.id })
-        drag.current = { type: 'pan', sx, sy, start: viewNow() }
-        return
-      }
-      // On empty ground, Shift or Ctrl/⌘ and a drag draws a box (a plain drag still pans).
-      if (!pickAt(world, sx, sy)) {
-        drag.current = { type: 'box', from: world, fromPx: [sx, sy], add: mod }
-        return
-      }
-    }
-    // Outside Design and Earthworks a press only selects (and a drag pans); what is already selected can be dragged.
-    if (guarded && !grabsSelection(world, sx, sy)) {
-      const hit = pickAt(world, sx, sy)
-      if (!hit || !isSel(hit.type, hit.item.id)) select(hit ? { type: hit.type, id: hit.item.id } : null)
-      drag.current = { type: 'pan', sx, sy, start: viewNow() }
-      return
-    }
-    // Handles on the selected wall or area first.
-    if (!group && selection?.type === 'wall') {
-      const w = walls.find(x => x.id === selection.id)
-      if (w && !(houseLocked && !isRetaining(w))) {
-        for (const [end, other] of [
-          [w.a, w.b],
-          [w.b, w.a],
-        ] as [Vec2, Vec2][]) {
-          const [hx, hy] = S(end)
-          if (Math.hypot(hx - sx, hy - sy) < 9) {
-            const attached = walls.filter(x => near(x.a, end) || near(x.b, end))
-            beginGesture()
-            drag.current = {
-              type: 'joint',
-              level,
-              from: end,
-              anchor: attached.length === 1 ? other : null,
-              exclude: new Set(attached.map(x => x.id)),
-            }
-            return
-          }
-        }
-      }
-    }
-    if (!group && selection?.type === 'area') {
-      const a = plan.areas.find(x => x.id === selection.id)
-      const i = a ? a.pts.findIndex(p => Math.hypot(S(p)[0] - sx, S(p)[1] - sy) < 9) : -1
-      if (a && i >= 0) {
-        beginGesture()
-        drag.current = { type: 'areaVertex', id: a.id, index: i }
-        return
-      }
-    }
-    if (!group && selection?.type === 'roof') {
-      const r = plan.roofs.find(x => x.id === selection.id)
-      if (r) {
-        // Placing a dormer from the roof's card: this click puts it on the side nearest, where along it the click was.
-        if (useDormerPlace.getState().roof === r.id) {
-          const dm = dormerAtClick(plan, r, world, 14 / v.k)
-          if (dm) {
-            commit(p => updateRoof(p, r.id, { dormers: [...(r.dormers ?? []), dm] }))
-            placeDormer(null)
-            // On a roof too shallow for it, it's kept but not built: said plainly, with the pitch it needs.
-            const fit = dormerFit(r, dm)
-            if (fit.fits) notify('Dormer added. Its size and pitch are in the roof’s card.')
-            else {
-              notify(null)
-              showToast({ text: `Dormer added, but not built. ${dormerMisfitText(r, fit, 'It')}`, error: true, ms: 9000 })
-            }
-          } else notify(forTouch('Click one of the roof’s sides (not a gable end) to put the dormer there.'))
-          return
-        }
-        const i = r.pts.findIndex(p => Math.hypot(S(p)[0] - sx, S(p)[1] - sy) < 9)
-        if (i >= 0) {
-          beginGesture()
-          drag.current = { type: 'roofVertex', id: r.id, index: i }
-          return
-        }
-        if (roofMarkerPress(r, sx, sy)) return
-      }
-    }
-    if (grabTurnHandle(sx, sy)) return
-    if (!group && sk.grabHandle(sx, sy)) {
-      drag.current = { type: 'sketch' }
-      return
-    }
-    if (!group && ld.grabHandle(sx, sy)) {
-      drag.current = { type: 'land' }
-      return
-    }
-    const hit = pickAt(world, sx, sy)
-    // Landscaping lies on the ground, over an outdoor area or under a roof's eaves: picked before those.
-    if (!group && (!hit || hit.type === 'area' || hit.type === 'roof') && ld.pick(world)) {
-      drag.current = { type: 'land' }
-      return
-    }
-    // A click on one of several picked items moves them all.
-    if (group && hit && isSel(hit.type, hit.item.id)) {
-      beginGesture()
-      drag.current = { type: 'group', start: plan, startWorld: world, sels: selectedList(usePlan.getState()), solo: { type: hit.type, id: hit.item.id } }
-      return
-    }
-    // Earthworks: a press on the house (a wall, door, window, room or stair; on Place its floor too) never reshapes it.
-    if (houseLocked && !group) {
-      const onHouse =
-        hit && (hit.type === 'opening' || hit.type === 'room' || hit.type === 'stair' || (hit.type === 'wall' && !isRetaining(hit.item)))
-          ? true
-          : !hit && onPlaceTab && floorStack(plan, level, faces, roofs, world, 6 / v.k).some(u => u.type === 'room')
-      if (onHouse) {
-        if (onPlaceTab) {
-          beginGesture()
-          drag.current = { type: 'move', startWorld: world, startPlacement: plan.placement, start: v, rings: houseOutline(plan).rings, plan }
-          return
-        }
-        if (hit) select({ type: hit.type, id: hit.item.id } as Selection)
-        drag.current = { type: 'pan', sx, sy, start: viewNow() }
-        return
-      }
-    }
-    // On a floor (no wall, door, furniture or label there): the room it's in is picked, then on
-    // another click what lies with it, a slab under it or the roof over it. A drag still pans.
-    if (!hit || hit.type === 'area' || hit.type === 'roof') {
-      const under = floorStack(plan, level, faces, roofs, world, 6 / v.k)
-      if (under.length) {
-        if (group || !under.some(u => isSel(u.type, u.id))) select(under[0])
-        // Not the second click of a double-click, which is for the room's name.
-        else if (under.length > 1 && e.timeStamp - lastFloorPress.current > 500) floorNext.current = nextOnFloor(under, u => isSel(u.type, u.id))
-        lastFloorPress.current = e.timeStamp
-        drag.current = { type: 'pan', sx, sy, start: viewNow() }
-        return
-      }
-    }
-    switch (hit?.type) {
-      case 'opening': {
-        const op = hit.item
-        select({ type: 'opening', id: op.id })
-        beginGesture()
-        drag.current = { type: 'opening', id: op.id, wall: walls.find(x => x.id === op.wall)! }
-        return
-      }
-      case 'room': {
-        const room = hit.item
-        select({ type: 'room', id: room.id })
-        beginGesture()
-        drag.current = { type: 'room', id: room.id, offset: [room.at[0] - world[0], room.at[1] - world[1]] }
-        return
-      }
-      case 'furniture':
-        grabFurniture(world, false)
-        return
-      case 'stair': {
-        const stair = hit.item
-        select({ type: 'stair', id: stair.id })
-        beginGesture()
-        drag.current = { type: 'stair', id: stair.id, offset: [stair.at[0] - world[0], stair.at[1] - world[1]] }
-        return
-      }
-      case 'wall': {
-        const wall = hit.item
-        const again = hit.stack.length > 1 && isSel('wall', wall.id)
-        select({ type: 'wall', id: wall.id })
-        if (!again) noteStack(hit.stack, wall.id)
-        beginGesture()
-        const d = wallDir(wall)
-        drag.current = { type: 'wall', id: wall.id, start: plan, startWorld: world, dir: d, cycle: again ? hit.stack : undefined }
-        return
-      }
-      case 'area':
-        select({ type: 'area', id: hit.item.id })
-        return
-      case 'roof':
-        select({ type: 'roof', id: hit.item.id })
-        // A drag from inside a roof still pans.
-        drag.current = { type: 'pan', sx, sy, start: viewNow() }
-        return
-      case 'sketch':
-        select({ type: 'sketch', id: hit.item.id })
-        sk.grabItem(hit.item.id, world)
-        drag.current = { type: 'sketch' }
-        return
-    }
-    drag.current = { type: 'pan', sx, sy, start: viewNow() }
-    if (pickOtherLevelSite(world)) return
-    // Painted ground under nothing else, on Design › Ground: picked, so Delete takes it away (TI-11).
-    if (!group && brush.pick(world)) return
-    select(null)
-  }
-  selectPressNow.current = selectPress
-
-  /** A finger's tap that was waiting (see startPointer): pick there now, as a mouse's press and release would. */
-  const fingerTap = (f: NonNullable<typeof fingerHold.current>, free: boolean) => {
-    // A box in the card being typed in keeps its value first, for the thing it was typed for (panels-01).
-    // Not as the finger lands: that would close the phone's keyboard on every pan or pinch.
-    endTyping()
-    selectPress(f.world, f.sx, f.sy, f.press)
-    const d = drag.current
-    drag.current = null
-    setDragKind(null)
-    if (d?.type === 'sketch') sk.release()
-    if (d?.type === 'land') ld.release()
-    if (d && d.type !== 'pan') {
-      endGesture()
-      setCursor(null)
-      return
-    }
-    clickAt(f.world, free, false)
-  }
-
-  /** A press on the house's turn handle starts turning it, the block staying still on the screen. */
-  const grabHouseTurn = (sx: number, sy: number): boolean => {
-    const h = houseTurnHandle()
-    if (!h || Math.hypot(h.handle[0] - sx, h.handle[1] - sy) > 10) return false
-    // A plan kept square to the house would turn the block instead: hold the block where it is.
-    if (up === 'house') onUpChange(upBearing('house', plan.placement.rotation))
-    beginGesture()
-    const sides = boundaryClearances(moveRings ?? [], plan.placement, survey).map(c => c.angle)
-    drag.current = { type: 'houseTurn', startPlacement: plan.placement, start: v, plan, at: h.at, a0: Math.atan2(sy - h.at[1], sx - h.at[0]), sides }
-    return true
-  }
-
-  const grabTurnHandle = (sx: number, sy: number): boolean => {
-    if (!selFurniture) return false
-    const [hx, hy] = S(turnHandle(selFurniture))
-    if (Math.hypot(hx - sx, hy - sy) >= 9) return false
-    beginGesture()
-    drag.current = { type: 'furnitureTurn', id: selFurniture.id }
-    return true
-  }
-
-  /** Start dragging the piece of furniture under the pointer (or only the selected one). */
-  const grabFurniture = (world: Vec2, onlySelected: boolean): boolean => {
-    const hit = onlySelected
-      ? selFurniture && furnitureContains(selFurniture, world)
-        ? selFurniture
-        : undefined
-      : [...furniture].reverse().find(f => furnitureContains(f, world))
-    if (!hit) return false
-    select({ type: 'furniture', id: hit.id })
-    beginGesture()
-    drag.current = { type: 'furniture', item: hit, offset: [hit.at[0] - world[0], hit.at[1] - world[1]] }
-    return true
-  }
-
-  const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
-    if (touch && e.pointerType === 'touch' && fingers.current.has(e.pointerId)) {
-      fingers.current.set(e.pointerId, local(e))
-      const p = pinch.current
-      if (p) {
-        const [a, b] = [...fingers.current.values()]
-        if (b) glideTo(clampToBounds(pinchView(p.start, rho, size, p.from, [a, b]), panBounds))
-        return
-      }
-      // One finger left after a pinch does nothing until it lifts.
-      if (afterPinch.current) return
-    }
-    // The pointer moving over a plan the wheel has just moved: draw it where it is, so what's under the pointer is what's seen.
-    if (glide.current && drag.current?.type !== 'pan') landGlide()
-    const rect = canvasRect()
-    const sx = e.clientX - rect.left
-    const sy = e.clientY - rect.top
-    const d = drag.current
-    // A pan moves the plan as a picture (src/plan/glide.ts), and nothing drawn follows the pointer
-    // meanwhile (the point of the plan under it stays the same one): the plan isn't drawn again
-    // until the pan ends (lag-05).
-    if (d?.type === 'pan') {
-      shift.current = e.shiftKey
-      const f = fingerHold.current
-      if (f && fingerPress({ onSelection: false, dist: Math.hypot(sx - f.sx, sy - f.sy), ms: 0, lifted: false }) === 'pan') {
-        // The finger moved off: it's a pan, not a tap or a hold.
-        clearTimeout(f.timer)
-        fingerHold.current = null
-      }
-      if (Math.hypot(sx - d.sx, sy - d.sy) < (e.pointerType === 'touch' ? TAP_SLOP : 4)) return
-      const dx = sx - d.sx
-      const dy = sy - d.sy
-      const next = { ...d.start, cx: d.start.cx - (dx * rc - dy * rs) / d.start.k, cy: d.start.cy + (dx * rs + dy * rc) / d.start.k }
-      // A finger in the new layout stays over the block; the mouse pans as it always has.
-      glideTo(touch && e.pointerType === 'touch' ? clampToBounds(next, panBounds) : next)
-      return
-    }
-    const world = W(sx, sy)
-    setPointer(world)
-    // Alt (or the Key's Snapping switch, off) turns snapping off; Shift keeps a line square (src/pointer/snapping.ts).
-    const free = snapFree(e)
-    shift.current = e.shiftKey
-    if (askingStreet && frame && !viewOnly && !d) hoverStreetEdge(streetEdgeAt(sx, sy))
-    flow.move(world, sx, sy, { dragging: !!d || dragKind !== null || brush.active, pointerType: e.pointerType, buttons: e.buttons })
-    sections.move(world, free, e.shiftKey)
-    brush.move(world)
-    if (d?.type === 'brush') return
-    if (d?.type === 'draw') moveDrawDrag(d, sx, sy, free, e.shiftKey)
-    if (viewOnly) return
-    if (flow.active || sections.active) return
-    if (site.active) {
-      site.move(world, free)
-      return
-    }
-    if (mn.active) {
-      mn.move(world, free)
-      return
-    }
-    if (d?.type === 'sketch') {
-      setCursor(sk.drag(world, free))
-      return
-    }
-    if (sk.active) {
-      setCursor(sk.move(world, free))
-      return
-    }
-    if (d?.type === 'land') {
-      setCursor(ld.drag(world, free))
-      return
-    }
-    if (ld.active) {
-      setCursor(ld.move(world, free))
-      return
-    }
-    if (d?.type === 'box') {
-      if (Math.hypot(sx - d.fromPx[0], sy - d.fromPx[1]) > 4) setBox({ a: d.fromPx, b: [sx, sy] })
-      return
-    }
-    if (d?.type === 'group') {
-      // Snapping off here too: free, or in 10 mm steps.
-      const raw: Vec2 = [world[0] - d.startWorld[0], world[1] - d.startWorld[1]]
-      const delta: Vec2 = free ? raw : [Math.round(raw[0] * 100) / 100, Math.round(raw[1] * 100) / 100]
-      preview(() => keepAskedHeights(d.start, translateSelection(d.start, d.sels, delta), survey.origin, earth?.result.grid ?? terrain.grid))
-      return
-    }
-    if (d?.type === 'joint') {
-      const s = snap(world, { walls: walls.filter(w => !d.exclude.has(w.id)), anchor: d.anchor, tol, free, guides, ortho: e.shiftKey })
-      setCursor(s)
-      const start = usePlan.getState().gestureStart!
-      preview(() => keepAskedHeights(start, moveJoint(start, d.level, d.from, s.p), survey.origin, earth?.result.grid ?? terrain.grid))
-      return
-    }
-    if (d?.type === 'wall') {
-      if (d.cycle) {
-        // A press on walls that sit on one another: still a click until it moves past the slop.
-        if (downAt.current && Math.hypot(sx - downAt.current.x, sy - downAt.current.y) <= (e.pointerType === 'touch' ? TAP_SLOP : 4)) return
-        d.cycle = undefined
-      }
-      let delta: Vec2 = [world[0] - d.startWorld[0], world[1] - d.startWorld[1]]
-      if (!free) {
-        // Walls move square to themselves, in 10 mm steps.
-        const n: Vec2 = [-d.dir[1], d.dir[0]]
-        const along = Math.round((delta[0] * n[0] + delta[1] * n[1]) * 100) / 100
-        delta = [n[0] * along, n[1] * along]
-      }
-      // A retaining wall asked a height keeps holding it where it goes (TI-05).
-      preview(() => keepAskedHeights(d.start, moveWall(d.start, d.id, delta, d.start), survey.origin, earth?.result.grid ?? terrain.grid))
-      return
-    }
-    if (d?.type === 'opening') {
-      const w = d.wall
-      const c = closestOnSegment(world, w.a, w.b)
-      const offset = Math.round(c.t * wallLength(w) * 100) / 100
-      preview(p => updateOpening(p, d.id, { offset }))
-      return
-    }
-    if (d?.type === 'room') {
-      preview(p => ({ ...p, rooms: p.rooms.map(r => (r.id === d.id ? { ...r, at: [world[0] + d.offset[0], world[1] + d.offset[1]] } : r)) }))
-      return
-    }
-    if (d?.type === 'areaVertex') {
-      const area = plan.areas.find(a => a.id === d.id)
-      const others = area ? area.pts.filter((_, i) => i !== d.index) : []
-      const s = snap(world, { walls, points: others, tol, free, guides })
-      setCursor(s)
-      preview(p => ({
-        ...p,
-        areas: p.areas.map(a => (a.id === d.id ? { ...a, pts: a.pts.map((q, i) => (i === d.index ? s.p : q)) } : a)),
-      }))
-      return
-    }
-    if (d?.type === 'roofVertex') {
-      const r = plan.roofs.find(x => x.id === d.id)
-      const others = r ? r.pts.filter((_, i) => i !== d.index) : []
-      const s = snap(world, { walls, points: others, tol, free, guides })
-      setCursor(s)
-      preview(p => ({
-        ...p,
-        roofs: p.roofs.map(x => (x.id === d.id ? reshapedByHand(x, x.pts.map((q, i) => (i === d.index ? s.p : q))) : x)),
-      }))
-      return
-    }
-    if (d?.type === 'stair') {
-      const at: Vec2 = [world[0] + d.offset[0], world[1] + d.offset[1]]
-      const snapped: Vec2 = free ? at : [Math.round(at[0] * 100) / 100, Math.round(at[1] * 100) / 100]
-      preview(p => updateStair(p, d.id, { at: snapped }))
-      return
-    }
-    if (d?.type === 'furniture') {
-      const fit = fitFurniture(d.item, [world[0] + d.offset[0], world[1] + d.offset[1]], walls, { tol: furnTol, free })
-      setCursor(fit.touch ? { p: fit.touch, kind: 'wall', guides: [] } : null)
-      preview(p => updateFurniture(p, d.item.id, { at: fit.at, rotation: fit.rotation }))
-      return
-    }
-    if (d?.type === 'furnitureTurn') {
-      const f = plan.furniture.find(x => x.id === d.id)
-      if (!f || Math.hypot(world[0] - f.at[0], world[1] - f.at[1]) * v.k < 8) return
-      // The handle sits in front of the piece, so point its front at the pointer.
-      const rotation = snapRotation((Math.atan2(world[0] - f.at[0], -(world[1] - f.at[1])) * 180) / Math.PI, free)
-      setCursor({ p: world, kind: 'free', guides: [] })
-      preview(p => updateFurniture(p, d.id, { rotation }))
-      return
-    }
-    if (d?.type === 'houseTurn') {
-      // Clockwise on the screen is clockwise on the block; the house turns, the block stays (TI-12).
-      const turned = ((Math.atan2(sy - d.at[1], sx - d.at[0]) - d.a0) * 180) / Math.PI
-      const snapped = snapTurn(d.startPlacement.rotation - turned, d.sides, snapFree(e))
-      const to = rotateHouse(d.plan, snapped.rotation)
-      const [cx, cy] = centreWithBlockStill([d.start.cx, d.start.cy], d.startPlacement, to)
-      // What belongs with the house turns with it; the driveway keeps its street end (src/plan/moveHouse.ts).
-      const m = moveHouse(d.plan, to, survey)
-      houseKept.current = m.kept
-      preview(() => m.plan)
-      setView({ ...d.start, cx, cy })
-      notify(`Turned ${clockwiseOf(snapped.rotation)}° clockwise${snapped.squared ? ', square to a side of the block' : ''}. ${FREE_KEY} for any angle, Esc to put it back.`)
-      return
-    }
-    if (d?.type === 'move') {
-      const pl = d.startPlacement
-      // The house follows the pointer and the block stays where it is on screen. The view moves as
-      // the house does, so the pointer's travel is measured in the view the drag began in.
-      let by: Vec2 = [world[0] - v.cx + d.start.cx - d.startWorld[0], world[1] - v.cy + d.start.cy - d.startWorld[1]]
-      // Shift keeps the move straight, along one of the house's own sides (TI-13).
-      if (e.shiftKey) by = Math.abs(by[0]) >= Math.abs(by[1]) ? [by[0], 0] : [0, by[1]]
-      // A side of the house that comes within a few pixels of the boundary sits on it; Alt/Option turns that off.
-      // (Not while Shift holds it straight: sitting it on a side could take it off its line.)
-      const to = snapFree(e) || e.shiftKey ? draggedPlacement(pl, by) : snapToBoundary(d.rings, draggedPlacement(pl, by), survey, MOVE_SNAP_PX / v.k)
-      const [cx, cy] = centreWithBlockStill([d.start.cx, d.start.cy], pl, to)
-      const m = moveHouse(d.plan, to, survey)
-      houseKept.current = m.kept
-      preview(() => m.plan)
-      setView({ ...d.start, cx, cy })
-      return
-    }
-
-    // Hover feedback for drawing tools
-    if (tool === 'wall' || tool === 'retaining') {
-      const anchor = chain.at(-1) ?? null
-      setCursor(snapHere(world, { anchor, points: chain.slice(0, 1), free }))
-    } else if (tool === 'area' || tool === 'roof') {
-      setCursor(snapHere(world, { anchor: areaPts.at(-1) ?? null, points: areaPts, free }))
-    } else if (tool === 'stair') {
-      // once the start is down, 'free' vs 'angle' records whether snapping is off
-      setCursor(stairStart ? { p: world, kind: free ? 'free' : 'angle', guides: [] } : snapHere(world, { free }))
-    } else if (isOpeningTool(tool)) {
-      const h = nearestWall(world)
-      setHoverOpening(h ? { ...h, key: draftKey } : null)
-      setCursor(null)
-    } else if (tool === 'furniture') {
-      // 'free' records that snapping is off
-      setCursor({ p: world, kind: free ? 'free' : 'grid', guides: [] })
-    } else {
-      setCursor({ p: world, kind: 'free', guides: [] })
-    }
-  }
-
-  const onPointerUp = (e: ReactPointerEvent<SVGSVGElement>) => {
-    // The pan or pinch has ended (for a pinch, with its last finger): draw the plan where it got to.
-    if (!(touch && e.pointerType === 'touch' && fingers.current.size > 1)) landGlide()
-    // Esc already put the drag back: letting go does nothing more.
-    if (escaped.current) {
-      escaped.current = false
-      drag.current = null
-      downAt.current = null
-      setCursor(null)
-      habits.space.release()
-      return
-    }
-    if (touch && e.pointerType === 'touch') {
-      fingers.current.delete(e.pointerId)
-      if (pinch.current || afterPinch.current) {
-        // The end of a pinch is never a tap; wait for the last finger to lift.
-        if (fingers.current.size < 2) pinch.current = null
-        if (fingers.current.size === 0) {
-          afterPinch.current = false
-          settle()
-        }
-        drag.current = null
-        downAt.current = null
-        return
-      }
-    }
-    if (viewOnly) {
-      // View: a tap shows what's there and its numbers; a second tap zooms in.
-      drag.current = null
-      const s = local(e)
-      const moved = downAt.current ? Math.hypot(s[0] - downAt.current.x, s[1] - downAt.current.y) : Infinity
-      downAt.current = null
-      if (moved > TAP_SLOP) settle()
-      if (moved <= TAP_SLOP && tm.tap(W(s[0], s[1]), snapFree(e))) return
-      if (moved <= TAP_SLOP && comments.click(W(s[0], s[1]))) return
-      if (moved > TAP_SLOP || doubleTapped(e, s)) return
-      // While the street question is open, a tap on a side of the block picks it, as a click does in Edit.
-      const side = askingStreet && frame ? streetEdgeAt(s[0], s[1]) : null
-      if (side !== null) {
-        chooseStreetEdge(side)
-        return
-      }
-      const hit = pickAt(W(s[0], s[1]), s[0], s[1], true)
-      if (hit?.type === 'wall' && hit.stack.length > 1) {
-        // Walls on one another: a tap on the selected one steps to the next.
-        const pick = isSel('wall', hit.item.id) ? (nextInStack(hit.stack, hit.item.id) ?? hit.item) : hit.item
-        select({ type: 'wall', id: pick.id })
-        noteStack(hit.stack, pick.id)
-        return
-      }
-      if (!hit && pickOtherLevelSite(W(s[0], s[1]))) return
-      // On empty ground a tap reads its level, as it does in 3D; a tap on the pin's own spot or on anything else takes it away.
-      setGroundPin(!hit && touch?.phone && !selection ? W(s[0], s[1]) : null)
-      select(hit ? { type: hit.type, id: hit.item.id } : null)
-      return
-    }
-    // Edit, with a finger and Select: a double tap on empty ground zooms in too.
-    if (touch && e.pointerType === 'touch' && tool === 'select' && drag.current?.type === 'pan' && downAt.current) {
-      const s = local(e)
-      if (Math.hypot(s[0] - downAt.current.x, s[1] - downAt.current.y) <= TAP_SLOP && doubleTapped(e, s)) {
-        drag.current = null
-        downAt.current = null
-        return
-      }
-    }
-    const waiting = fingerHold.current
-    if (waiting) {
-      clearTimeout(waiting.timer)
-      fingerHold.current = null
-      const s = local(e)
-      const tapped = drag.current?.type === 'pan' && fingerPress({ onSelection: false, dist: Math.hypot(s[0] - waiting.sx, s[1] - waiting.sy), ms: 0, lifted: true }) === 'tap'
-      if (tapped) {
-        downAt.current = null
-        fingerTap(waiting, snapFree(e))
-        return
-      }
-    }
-    const pressed = drag.current
-    // A drawing press that never moved past the draw slop is a click, as any press that doesn't move
-    // is: a shaky hand doesn't draw a wall. The click goes where it was pressed.
-    const shaky = pressed?.type === 'draw' && !pressed.started ? pressed : null
-    const d: Drag | null = shaky ? { type: 'pan', sx: shaky.sx, sy: shaky.sy, start: v } : pressed
-    drag.current = null
-    setDragKind(null)
-    setBox(null)
-    const edge = streetPress.current
-    streetPress.current = null
-    if (edge !== null && d?.type === 'pan') {
-      const [sx, sy] = local(e)
-      if (Math.hypot(sx - d.sx, sy - d.sy) <= (e.pointerType === 'touch' ? TAP_SLOP : 4)) {
-        downAt.current = null
-        chooseStreetEdge(edge)
-        return
-      }
-    }
-    if (d?.type === 'brush') {
-      downAt.current = null
-      brush.up()
-      return
-    }
-    if (d?.type === 'rect') {
-      const [sx, sy] = local(e)
-      const dragged = !!downAt.current && Math.hypot(sx - downAt.current.x, sy - downAt.current.y) > 4
-      downAt.current = null
-      rectRoom.up(W(sx, sy), dragged, snapFree(e))
-      return
-    }
-    if (d?.type === 'draw' && d.started) {
-      const [sx, sy] = local(e)
-      downAt.current = null
-      habits.space.release()
-      endDrawDrag(d, W(sx, sy), snapFree(e), e.shiftKey)
-      return
-    }
-    if (d?.type === 'box') {
-      downAt.current = null
-      const [sx, sy] = local(e)
-      if (Math.hypot(sx - d.fromPx[0], sy - d.fromPx[1]) <= 4) {
-        // No box was drawn: it's a click on empty ground.
-        if (!d.add) select(null)
-        return
-      }
-      const x0 = Math.min(sx, d.fromPx[0])
-      const x1 = Math.max(sx, d.fromPx[0])
-      const y0 = Math.min(sy, d.fromPx[1])
-      const y1 = Math.max(sy, d.fromPx[1])
-      // The box is on the screen, so it stays square to the picture when the plan is turned.
-      const found = itemsWhere(
-        plan,
-        level,
-        p => {
-          const [px, py] = S(p)
-          return px >= x0 && px <= x1 && py >= y0 && py <= y1
-        },
-        { sketch: sketchShown },
-      )
-      const st = usePlan.getState()
-      const have = d.add ? selectedList(st) : []
-      st.selectMany([...have, ...found.filter(f => !have.some(h => h.id === f.id))])
-      return
-    }
-    if (d && d.type !== 'pan') endGesture()
-    // A driveway that couldn't follow the house stayed where it was: say so, with Undo.
-    if (d?.type === 'move' || d?.type === 'houseTurn') {
-      if (usePlan.getState().plan !== d.plan) sayKept(houseKept.current)
-      houseKept.current = []
-    }
-    if (d?.type === 'group') {
-      const [gx, gy] = local(e)
-      if (downAt.current && Math.hypot(gx - downAt.current.x, gy - downAt.current.y) <= 4) select(d.solo)
-    }
-    if (d?.type === 'sketch') sk.release()
-    if (d?.type === 'land') ld.release()
-    if (d?.type === 'joint' || d?.type === 'areaVertex' || d?.type === 'roofVertex' || d?.type === 'furniture' || d?.type === 'furnitureTurn' || d?.type === 'sketch' || d?.type === 'land') setCursor(null)
-    const rect = canvasRect()
-    const sx = e.clientX - rect.left
-    const sy = e.clientY - rect.top
-    const moved = shaky ? 0 : downAt.current ? Math.hypot(sx - downAt.current.x, sy - downAt.current.y) : 0
-    downAt.current = null
-    if ((d?.type === 'pan' || d?.type === 'move' || d?.type === 'houseTurn') && moved > 4) settle()
-    // Space and drag only ever pans: nothing is clicked, even if Space lifted first.
-    if (habits.space.release()) return
-    if (d?.type === 'wall' && d.cycle && e.button === 0) {
-      // A click on a selected wall with others under it: the next one in the stack.
-      const next = nextInStack(d.cycle, d.id)
-      if (next) {
-        select({ type: 'wall', id: next.id })
-        noteStack(d.cycle, next.id)
-      }
-      return
-    }
-    // A right-click that didn't move: the menu for what's under it (a right-drag pans).
-    if (e.button === 2 && moved <= 4 && d?.type === 'pan' && !site.active && !flow.active && !sections.active && !brush.active) {
-      const at = W(sx, sy)
-      const hit = tool === 'select' ? pickAt(at, sx, sy) : null
-      // On a floor, the room a left click would pick (src/plan/floorPick.ts).
-      const pick = tool === 'select' ? menuPick(hit && { type: hit.type, id: hit.item.id }, floorStack(plan, level, faces, roofs, at, 6 / v.k), u => isSel(u.type, u.id)) : null
-      openPlanMenu(pick, [sx, sy], at)
-      return
-    }
-    // A press and drag with a tool that draws click by click moved the plan: say how the tool draws.
-    if (e.button === 0 && moved > 4 && d?.type === 'pan' && !site.active && !flow.active && !sections.active && !brush.active) {
-      const say = dragHint(tool, { started: chain.length > 0 || areaPts.length > 0 || !!stairStart || sk.drawing || mn.drawing || ld.drawing, roofOutline: roofMode === 'outline' })
-      if (say) notify(say)
-    }
-    if (e.button !== 0 || moved > 4 || (d && d.type !== 'pan')) return
-    clickAt(shaky ? shaky.world : W(sx, sy), snapFree(e), e.shiftKey)
-  }
-
-  // Keyboard: shortcuts, typed lengths, undo/redo, delete. One listener for the life of the plan, which
-  // reads what's on screen now: added afresh after every drawing of the plan, a key pressed while the
-  // pointer was moving could land in the gap between the old one coming off and the new one going on.
-  const onKey = useEffectEvent((e: KeyboardEvent) => {
-    // The one rule every key handler shares: not behind a dialog or menu, not while typing (src/nav/keys.ts).
-    if (!shortcutAllowed(e)) return
-    // While Costs is open, Undo and Redo work on costs.
-    if (costsUndoKey(e)) {
-      e.preventDefault()
-      return
-    }
-    if (e.key === 'Escape' && escapeDrag()) {
-      e.preventDefault()
-      return
-    }
-    // Esc during a press and drag that draws: the run ends below, as it would anyway, and letting go starts no new one.
-    if (e.key === 'Escape' && drag.current?.type === 'draw') {
-      drag.current = null
-      setDragKind(null)
-      escaped.current = true
-    }
-    // A drag holding the plan keeps it: an edit key's change would be lost on the next move, and the undo history scrambled.
-    if (usePlan.getState().gestureStart && editsPlan(e)) {
-      e.preventDefault()
-      return
-    }
-    if (site.key(e)) {
-      e.preventDefault()
-      return
-    }
-    if (rectRoom.key(e)) {
-      e.preventDefault()
-      return
-    }
-    if (flow.key(e)) {
-      e.preventDefault()
-      return
-    }
-    if (sections.key(e)) {
-      e.preventDefault()
-      return
-    }
-    if (brush.key(e)) {
-      e.preventDefault()
-      return
-    }
-    if (mn.key(e)) {
-      e.preventDefault()
-      return
-    }
-    if (sk.key(e)) {
-      e.preventDefault()
-      return
-    }
-    if (ld.key(e)) {
-      e.preventDefault()
-      return
-    }
-    const st = usePlan.getState()
-    const mod = e.ctrlKey || e.metaKey
-    if ((e.key === 'PageUp' || e.key === 'PageDown') && !mod && !e.altKey && st.plan) {
-      e.preventDefault()
-      const next = stepLevel(st.plan, st.activeLevel, e.key === 'PageUp' ? 1 : -1)
-      if (next) st.setActiveLevel(next)
-      return
-    }
-    // The history the top bar's Undo works on (src/shell/undoTarget.ts): a tree marked for removal from Checks is the site's.
-    if (mod && e.key.toLowerCase() === 'z') {
-      e.preventDefault()
-      if (e.shiftKey) undoTarget('redo').redo()
-      else undoTarget('undo').undo()
-      return
-    }
-    if (mod && e.key.toLowerCase() === 'y') {
-      e.preventDefault()
-      undoTarget('redo').redo()
-      return
-    }
-    if (mod) {
-      // Select all, copy, cut, paste and duplicate; any other Ctrl/⌘ key goes on to the browser or the app (Ctrl+S saves).
-      const k = e.key.toLowerCase()
-      if (e.altKey || viewOnly) return
-      const handled = k === 'a' ? selectAllOnLevel() : k === 'c' ? copySelected() : k === 'x' ? cutSelected() : k === 'v' ? pasteCopied(e.shiftKey) : k === 'd' ? duplicateSelected() : false
-      if (handled) e.preventDefault()
-      return
-    }
-    // + and − zoom, as the buttons do (in View on a phone too: they change nothing).
-    if (e.key === '+' || e.key === '=') {
-      e.preventDefault()
-      zoomPlan(1)
-      return
-    }
-    // (A minus sign in an angle being typed, 3000<-30, is part of it.)
-    if ((e.key === '-' || e.key === '_') && typedKey(typed, e.key) === null) {
-      e.preventDefault()
-      zoomPlan(-1)
-      return
-    }
-    // Arrows with nothing picked (or nothing that can move, where the plan is read) move the view,
-    // Shift further, so the plan can be looked over without a pointer (WCAG 2.1.1).
-    const pan = ARROW_KEYS[e.key]
-    if (pan && (!st.selection || viewOnly) && !chain.length && !areaPts.length) {
-      e.preventDefault()
-      const step = e.shiftKey ? KEY_PAN.big : KEY_PAN.step
-      setView(clampToBounds(panBy(v, rho, [-pan[0] * step, -pan[1] * step]), panBounds))
-      settle()
-      return
-    }
-    // View on a phone changes nothing; Esc still clears the selection.
-    if (viewOnly && e.key !== 'Escape') return
-    // Drawing by a face, H flips the side the wall goes (until the run's turn decides it).
-    if (byFace && e.key.toUpperCase() === FLIP_KEY && !e.altKey && !typed) {
-      e.preventDefault()
-      flipWallSide()
-      return
-    }
-    // A typed length sets the next wall or outline side, towards the pointer, kept square (snap.ts typedLengthEnd).
-    const drawnFrom = tool === 'wall' || tool === 'retaining' ? chain.at(-1) : tool === 'area' || tool === 'roof' ? areaPts.at(-1) : undefined
-    if (drawnFrom) {
-      // A length, and with it an angle (3000<45) or metres (4.5m): src/pointer/typedEntry.ts.
-      const next = typedKey(typed, e.key)
-      if (next !== null) {
-        e.preventDefault()
-        setTyped(() => next)
-        return
-      }
-      if (e.key === 'Backspace' && typed) {
-        setTyped(s => s.slice(0, -1))
-        return
-      }
-      // Mid-number, a stray letter is a slip of the finger, never a change of tool or a fit.
-      if (typed && e.key.length === 1) return
-      if (e.key === 'Enter' && typed) {
-        const end = typedEnd(drawnFrom, cursor?.p ?? drawnFrom)
-        // Off the plan (or still on the last corner) the pointer gives no direction: the number is kept, and what it waits for is said.
-        if (!end) return typedEnd(drawnFrom, [drawnFrom[0] + 1, drawnFrom[1]]) ? st.notify(pointFirst(chain.length ? 'wall' : 'side')) : undefined
-        st.notify(null)
-        if (tool === 'wall') placeWallPoint(end)
-        else if (tool === 'retaining') placeRetainingPoint(end)
-        else setAreaPts([...areaPts, end])
-        return
-      }
-    }
-    // Before the first point a typed length has nothing to run from: the tool keeps the digits (0
-    // isn't Fit while it's out) and says to click first. Rectangle room keeps its own (RectRoom.tsx).
-    if (!drawnFrom && /^[0-9.]$/.test(e.key) && (tool === 'wall' || tool === 'retaining' || tool === 'area' || (tool === 'roof' && roofMode === 'outline'))) {
-      e.preventDefault()
-      st.notify(tool === 'area' || tool === 'roof' ? 'Click the first corner, then type each side’s length.' : 'Click where the wall starts, then type its length.')
-      return
-    }
-    if (e.key === 'Escape') {
-      if (chain.length) finishChain()
-      else if (areaPts.length) setAreaPts([])
-      else if (stairStart) {
-        updateDraft(() => ({ stairStart: null }))
-        if (notice === STAIR_NEXT) notify(null)
-      }
-      // With nothing under way, Esc goes back to Select from any tool; from Select it clears the selection.
-      else if (tool !== 'select') st.setTool('select')
-      else st.select(null)
-      return
-    }
-    if (e.key === 'Enter' && (tool === 'area' || tool === 'roof') && areaPts.length >= 3) {
-      if (tool === 'area') closeArea(areaPts)
-      else closeRoof(areaPts)
-      return
-    }
-    if (e.key.toLowerCase() === 'q') {
-      // Turn the piece about to be placed, or the selected one, a quarter turn: clockwise, as its card counts it.
-      const turn = e.shiftKey ? 90 : -90
-      const sel = st.selection
-      const f = sel?.type === 'furniture' ? st.plan?.furniture.find(x => x.id === sel.id) : undefined
-      if (ghost) st.setFurnitureDefaults({ ...st.furnitureDefaults, rotation: normDeg(st.furnitureDefaults.rotation + turn) })
-      else if (f) st.commit(p => updateFurniture(p, f.id, { rotation: normDeg(f.rotation + turn) }))
-      return
-    }
-    // H mirrors a handed piece (a corner sofa, a bath) left to right.
-    if (e.key.toLowerCase() === 'h' && !e.altKey && st.selection?.type === 'furniture') {
-      const id = st.selection.id
-      const f = st.plan?.furniture.find(x => x.id === id)
-      if (f && isHanded(f)) st.commit(p => mirrorFurniture(p, id))
-      return
-    }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && st.selection) {
-      deleteSelected()
-      return
-    }
-    // Arrows nudge what is selected 10 mm (Shift: 100 mm), the way the screen points. Shift here
-    // is "bigger", not "snapping off", since no drag is under way.
-    const arrow = ARROW_KEYS[e.key]
-    if (arrow && st.selection && !chain.length && !areaPts.length) {
-      const o = W(0, 0)
-      const t = W(arrow[0] * 100, arrow[1] * 100)
-      const len = Math.hypot(t[0] - o[0], t[1] - o[1]) || 1
-      const clean = (x: number) => (Math.abs(x) < 1e-9 ? 0 : x)
-      e.preventDefault()
-      nudgeSelected([clean((t[0] - o[0]) / len), clean((t[1] - o[1]) / len)], e.shiftKey)
-      return
-    }
-    // 0 fits the house, Shift+0 the block (F is the roof tool).
-    if ((e.code === 'Digit0' || e.code === 'Numpad0') && singleKeysOn()) {
-      e.preventDefault()
-      st.requestFit(e.shiftKey ? 'block' : 'house')
-      return
-    }
-    const map: Record<string, Tool> = {
-      v: 'select',
-      w: 'wall',
-      t: 'retaining',
-      d: 'door',
-      n: 'window',
-      o: 'opening',
-      g: 'garage',
-      r: 'room',
-      a: 'area',
-      f: 'roof',
-      s: 'stair',
-      u: 'furniture',
-      m: 'move',
-      l: 'measure',
-      e: 'note',
-      // The phone has no Sketch tool to pick.
-      ...(touch?.phone ? {} : { k: 'sketch' as const }),
-      p: 'path',
-      i: 'steps',
-      y: 'bed',
-      j: 'fence',
-    }
-    const next = map[e.key.toLowerCase()]
-    // In Earthworks its own tools open their tab, and Design's go to Design (TI-19, FL-15).
-    if (next) pickToolByKey(next)
-  })
-  useEffect(() => {
-    const heard = (e: KeyboardEvent) => onKey(e)
-    window.addEventListener('keydown', heard)
-    return () => window.removeEventListener('keydown', heard)
-  }, [])
 
   // ---- rendering ----
   // Labels that would pile up hide the lower of each pair; a phone zoomed out drops the small numbers (C20).
@@ -1426,41 +236,6 @@ export function PlanEditor(props: PlanEditorProps) {
     )
   }
 
-  // While something is being drawn, Undo takes its last corner off before anything finished
-  // (journey-03). A wall of the run is a step of the plan's own, and takes its corner with it (above).
-  const takeBack = useRef<(() => void) | null>(null)
-  const dropStairStart = () => {
-    updateDraft(() => ({ stairStart: null }))
-    if (notice === STAIR_NEXT) notify(null)
-  }
-  useLayoutEffect(() => {
-    const sectionFrom = sections.active && useSections.getState().drawing?.a
-    const [label, back]: [string, (() => void) | null] = viewOnly
-      ? ['', null]
-      : site.drawing
-        ? ['last point', site.back]
-        : sectionFrom
-          ? ['last point', startSectionLine]
-          : mn.drawing
-            ? ['last point', mn.back]
-            : sk.loose
-              ? ['last point', sk.back]
-              : ld.drawing
-                ? ['last point', ld.back]
-                : rectRoom.drawing
-                  ? ['first corner', rectRoom.back]
-                  : stairStart
-                    ? ['start of the stair', dropStairStart]
-                    : areaPts.length
-                      ? ['last corner', () => setAreaPts(areaPts.slice(0, -1))]
-                      : looseCorner()
-                        ? ['last corner', () => setChain(chain.slice(0, -1))]
-                        : ['', null]
-    takeBack.current = back
-    setDrawStep(back ? { label, back: () => takeBack.current?.() } : null)
-  })
-  useEffect(() => () => setDrawStep(null), [])
-
   // The roof a dormer is being placed on, by a click on one of its sides.
   const dormerPlacing = useDormerPlace(s => s.roof)
 
@@ -1518,15 +293,6 @@ export function PlanEditor(props: PlanEditorProps) {
 
   const lone = chain.length === 1 ? chain[0] : areaPts.length === 1 ? areaPts[0] : null
   const firstCorner = lone && (!cursor || near(cursor.p, lone)) ? lone : null
-  // On a phone the first corner also says what to do next, as the stair's start does (journey-27).
-  const nextTap = !touch?.phone || viewOnly ? null : lone || (ld.points === 1 && tool !== 'steps') ? 'Tap the next corner.' : rectRoom.drawing ? 'Tap the opposite corner.' : ld.points === 1 ? 'Tap the other end of the steps.' : null
-  useEffect(() => {
-    if (!nextTap) return
-    notify(nextTap)
-    return () => {
-      if (usePlan.getState().notice === nextTap) notify(null)
-    }
-  }, [nextTap, notify])
 
   /**
    * A stair's words: UP or DN whenever the stair is wide enough on screen to read it and, with
@@ -1705,21 +471,10 @@ export function PlanEditor(props: PlanEditorProps) {
         onPointerDownCapture={e => {
           if (e.pointerType !== 'touch') endTyping()
         }}
-        onPointerDown={onPointerDown}
+        onPointerDown={press.onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={
-          touch
-            ? e => {
-                // The system took the touch (a call, a swipe home): drop it without acting on it.
-                fingers.current.delete(e.pointerId)
-                if (fingers.current.size < 2) pinch.current = null
-                if (fingers.current.size === 0) afterPinch.current = false
-                cancelDrag()
-                settle()
-              }
-            : undefined
-        }
+        onPointerCancel={touch ? onPointerCancel : undefined}
         onPointerLeave={() => {
           flow.leave()
           if (!drag.current) setCursor(null)
