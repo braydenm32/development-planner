@@ -143,9 +143,17 @@
   white-space: normal;
 }
 
+/* Alone on a small phone it leaves the row of the plan's buttons and the Key their own room. */
+@media (orientation: portrait) {
+  .app-shell.phone .shell-main.has-peek .float-col:not(.tall):has(> .first-house:only-child) {
+    max-height: min(48%, 100% - var(--peek-h, 0px) - var(--notice-h, 0px) - 166px);
+  }
+}
+
 /* With the tab's panel or a tool's card under it, the two share a taller sheet. */
 .app-shell.phone .float-col:not(.tall):has(> .first-house + :is(.tool-card, .tab-panel)) {
-  max-height: 74%;
+  /* No higher than the first row of the plan's buttons, which start under a sketch block's notice. */
+  max-height: min(74%, 100% - 118px - var(--notice-h, 0px));
 }
 
 .app-shell.phone .float-col:not(.tall):has(> .first-house + .tab-panel) {

@@ -1,7 +1,7 @@
 // The guided first house on screen (R4): a card at the head of the panel column with the step's
 // words, the one thing to do there, Back and Next, and Skip. Each step opens the tab its work is on.
 
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Icon } from '../nav/icons'
 import { navigate, useRouter } from '../nav/router'
 import { tabRoute } from '../nav/route'
@@ -87,12 +87,19 @@ export function FirstHouseGuide() {
     if (blankPlan(usePlan.getState().plan)) openGuide(0)
   }, [project, planReady])
 
+  // A step starts at its title, however far down the last one was read (the card scrolls on a phone,
+  // and the column round it with the phone turned).
+  const card = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    for (const e of [card.current, card.current?.parentElement]) if (e) e.scrollTop = 0
+  }, [n])
+
   if (!open || !plan) return null
   const step = GUIDE_STEPS[n]
   const said = stepSays(step, opened?.survey?.sketch)
   const last = n === GUIDE_STEPS.length - 1
   return (
-    <section className="float-card first-house" aria-label="Your first house, step by step">
+    <section ref={card} className="float-card first-house" aria-label="Your first house, step by step">
       <header>
         <span className="muted small">
           First house · step {n + 1} of {GUIDE_STEPS.length}

@@ -587,6 +587,28 @@ body:has(.app-shell.phone) {
   pointer-events: auto;
 }
 
+/* The first-house guide with a tab's panel under it: a taller sheet than the 60% allowed for above. */
+.app-shell.phone .shell-main:has(.float-col:not(.tall) > .first-house + .tab-panel) .canvas-controls {
+  height: calc(100% - 74% - 58px - var(--notice-h, 0px) - 2 * var(--gap));
+}
+
+/* Down to one row (a tall sheet up), the squares narrow to fit between the tool rail and the edge. */
+@media (orientation: portrait) {
+  .app-shell.phone .shell-main .canvas-controls {
+    grid-auto-columns: minmax(0, 44px);
+    max-width: calc(100% - 2 * var(--gap));
+  }
+
+  .app-shell.phone .shell-main.has-rail .canvas-controls {
+    max-width: calc(100% - 3 * var(--gap) - 58px);
+  }
+
+  .app-shell.phone .shell-main .canvas-controls button {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
 /* The Show menu's list drops over the key numbers rather than under them. */
 .app-shell.phone .preset-bar:has(.show-pop) {
   z-index: 7;
@@ -2020,6 +2042,33 @@ body:has(.app-shell.phone .overview-sheet):has(.app-shell.phone) .sf-toast {
   /* Its Close by its title, where the View buttons in the corner don't cover it. */
   .app-shell.phone .shell-main:has(.pv-panel) .float-card.sun-card > header .icon-button {
     margin: -4px auto -4px 4px;
+  }
+
+  /* The scale bar and a hidden panel's pill keep to the plan's part too. */
+  .app-shell.phone .shell-main.canvas-plan:is(.has-col, .has-inspector):not(.report) .scalebar {
+    right: calc(var(--gap) + 56px + var(--side));
+  }
+
+  .app-shell.phone .shell-main:is(.has-col, .has-inspector):not(.report) .panel-pill {
+    left: calc((100% - var(--side)) / 2);
+  }
+
+  /* The first-house guide over the key numbers leaves the plan three short rows: the compass goes up
+     beside View and Edit, and the plan's buttons narrow to clear the Key. */
+  .app-shell.phone .shell-main.canvas-plan.has-col.has-peek .plan-compass {
+    top: var(--gap);
+    right: calc(var(--side) + var(--gap) + 170px);
+    bottom: auto;
+  }
+
+  .app-shell.phone .shell-main.canvas-plan.has-col.has-peek:not(.report) .canvas-controls {
+    grid-auto-columns: minmax(0, 36px);
+    max-width: calc(100% - var(--side) - 2 * var(--gap) - 96px);
+  }
+
+  .app-shell.phone .shell-main.canvas-plan.has-col.has-peek:not(.report) .canvas-controls button {
+    width: 100%;
+    min-width: 0;
   }
 
   /* The map runs under the panel: its buttons and its hint keep to the part in sight. */
