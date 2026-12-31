@@ -1,6 +1,6 @@
 // Whether the plan is drawn on canvases where a layer has been converted (src/plancanvas), or all as
-// SVG. Off for now, with no control in the app: from the browser's console,
-//   localStorage.setItem('plan-canvas', 'on')
+// SVG. On, with no control in the app. The way back, from the browser's console:
+//   localStorage.setItem('plan-canvas', 'off')
 // and reload. It is on this device only, and nothing about the plan depends on it.
 
 import { createContext } from 'react'
@@ -11,9 +11,9 @@ const KEY = 'plan-canvas'
 
 function read(): boolean {
   try {
-    return localStorage.getItem(KEY) === 'on'
+    return localStorage.getItem(KEY) !== 'off'
   } catch {
-    return false
+    return true
   }
 }
 
@@ -22,8 +22,8 @@ const useSwitch = create<{ on: boolean; aside: boolean }>(() => ({ on: read(), a
 
 export function setPlanCanvas(on: boolean): void {
   try {
-    if (on) localStorage.setItem(KEY, 'on')
-    else localStorage.removeItem(KEY)
+    if (on) localStorage.removeItem(KEY)
+    else localStorage.setItem(KEY, 'off')
   } catch {
     // Private windows: for this visit.
   }

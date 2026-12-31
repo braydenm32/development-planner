@@ -1,5 +1,5 @@
-// The switch between the two ways of drawing the plan (src/plancanvas/switch.ts): off until asked,
-// and a layer is SVG where it stands or a mark in its place, with the canvas there only when it's on.
+// The switch between the two ways of drawing the plan (src/plancanvas/switch.ts): on unless put back,
+// and a layer is a mark in its place, or SVG where it stands with no canvas there when it's off.
 
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -32,13 +32,14 @@ async function drawnWith(kept: Record<string, string>, broken = false) {
 describe('the plan canvas switch', () => {
   const asSvg = '<div><svg><path class="a" d="M0 0"></path></svg></div>'
 
-  it('is off by default, with nothing added to the page', async () => {
-    expect(await drawnWith({})).toBe(asSvg)
-    expect(await drawnWith({ 'plan-canvas': 'yes' })).toBe(asSvg)
-    expect(await drawnWith({}, true)).toBe(asSvg)
+  it('is on by default: the layer leaves its place marked and its sheet is hidden from a screen reader', async () => {
+    const onCanvas = '<div><svg><g style="display:none"></g></svg><canvas class="plan-canvas ground" aria-hidden="true"></canvas></div>'
+    expect(await drawnWith({})).toBe(onCanvas)
+    expect(await drawnWith({ 'plan-canvas': 'on' })).toBe(onCanvas)
+    expect(await drawnWith({}, true)).toBe(onCanvas)
   })
 
-  it('on, the layer leaves its place marked and its sheet is hidden from a screen reader', async () => {
-    expect(await drawnWith({ 'plan-canvas': 'on' })).toBe('<div><svg><g style="display:none"></g></svg><canvas class="plan-canvas ground" aria-hidden="true"></canvas></div>')
+  it('off, all of it is SVG, with nothing added to the page', async () => {
+    expect(await drawnWith({ 'plan-canvas': 'off' })).toBe(asSvg)
   })
 })
