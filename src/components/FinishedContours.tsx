@@ -1,16 +1,9 @@
-import { memo } from 'react'
 import type { Vec2 } from '../lib/geom'
 import type { PlanContours } from '../plan/finishedContours'
+import type { Mark } from '../plancanvas/picture'
 
-interface LayerProps {
-  contours: PlanContours
-  /** House frame to the screen. */
-  S: (p: Vec2) => Vec2
-  /** Changes whenever S does (pan, zoom, turn, resize), so pointer moves don't redraw the contours. */
-  viewKey: string
-}
-
-function Layer({ contours, S }: LayerProps) {
+/** Natural contours as they were, faint and dashed where the ground is cut or filled, and the finished ground's contours there in ink. `S`: house frame to the screen. */
+export function finishedMarks(contours: PlanContours, S: (p: Vec2) => Vec2): Mark {
   const d = (lines: Vec2[][]) =>
     lines
       .map(
@@ -24,28 +17,23 @@ function Layer({ contours, S }: LayerProps) {
             .join('L')}`,
       )
       .join('')
-  return (
-    <g className="fc-layer">
-      <path className="contour-minor" d={d(contours.natural.minor)} />
-      <path className="contour-major" d={d(contours.natural.major)} />
-      <path className="contour-minor fc-existing" d={d(contours.existing.minor)} />
-      <path className="contour-major fc-existing" d={d(contours.existing.major)} />
-      <path className="fc-finished minor" d={d(contours.finished.minor)} />
-      <path className="fc-finished major" d={d(contours.finished.major)} />
-      {contours.labels.map((l, i) => {
+  return {
+    t: 'group',
+    cls: 'fc-layer',
+    marks: [
+      { t: 'path', cls: 'contour-minor', d: d(contours.natural.minor) },
+      { t: 'path', cls: 'contour-major', d: d(contours.natural.major) },
+      { t: 'path', cls: 'contour-minor fc-existing', d: d(contours.existing.minor) },
+      { t: 'path', cls: 'contour-major fc-existing', d: d(contours.existing.major) },
+      { t: 'path', cls: 'fc-finished minor', d: d(contours.finished.minor) },
+      { t: 'path', cls: 'fc-finished major', d: d(contours.finished.major) },
+      ...contours.labels.map((l): Mark => {
         const [x, y] = S(l.p)
-        return (
-          <text key={i} className={`contour-label${l.finished ? ' fc-label' : ''}`} x={x} y={y}>
-            {l.text}
-          </text>
-        )
-      })}
-    </g>
-  )
+        return { t: 'text', felt: true, cls: `contour-label${l.finished ? ' fc-label' : ''}`, x, y, text: l.text }
+      }),
+    ],
+  }
 }
-
-/** Natural contours as they were, faint and dashed where the ground is cut or filled, and the finished ground's contours there in ink. */
-export const FinishedContourLayer = memo(Layer, (a, b) => a.contours === b.contours && a.viewKey === b.viewKey)
 
 /** The toggle and its key, under "Ground vs this floor". */
 export function ContoursKey({ on, onChange, interval }: { on: boolean; onChange: (on: boolean) => void; interval: number }) {

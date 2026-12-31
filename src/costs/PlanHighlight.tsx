@@ -2,7 +2,7 @@
 // opened for a quote): the floor, the outside walls, the windows, the roof, where the ground is
 // cut or filled, the retaining walls, the driveway. Drawn over the plan on the floor showing.
 
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo } from 'react'
 import { CUT_RGB, FILL_RGB, rgbCss } from '../lib/colors'
 import type { Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
@@ -10,6 +10,7 @@ import type { Heightfield, Terrain } from '../lib/terrain'
 import { buildingOutline, planarFaces, roomShape, wallPolygons } from '../plan/geometry'
 import { fromSite, pointOnWall, sortedLevels, wallDir, type Plan } from '../plan/model'
 import { furnitureCorners } from '../plan/furniture'
+import { restyleSheets } from '../plancanvas/sheet'
 import { roofGeometry } from '../plan/roof'
 import { stairLayout } from '../plan/stairs'
 import type { Earth } from '../plan/useEarthworks'
@@ -40,6 +41,11 @@ export function CostsPlanLayer(props: Props) {
 
 export function Highlight({ plan, level, survey, terrain, earth, S, k, target }: Props & { target: Target }) {
   const ids = useMemo(() => new Set(target.ids ?? []), [target])
+  // The ground's tint is fainter while this is on the plan (costs.css).
+  useLayoutEffect(() => {
+    restyleSheets()
+    return restyleSheets
+  }, [])
   const walls = plan.walls.filter(w => w.level === level)
   const site = (p: Vec2) => S(fromSite(p, plan.placement, survey.origin))
 

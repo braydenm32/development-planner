@@ -7,13 +7,16 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import type { Vec2 } from '../lib/geom'
 import type { Plan, SketchColour, SketchItem } from '../plan/model'
 import type { SnapResult } from '../plan/snap'
-import { usePlan, type Tool } from '../plan/store'
+import { livePlanNow, usePlan, type Tool } from '../plan/store'
+import { PlanLayer } from '../plancanvas/PlanLayer'
 import { DRAW_SAGITTA, distanceToSketch, sketchCentre, sketchGuides, sketchPolyline, NO_GUIDES, type SnapGuides } from './geometry'
 import { addSketch, moveSketch, moveSketchPoint, newSketch, sketchOf } from './ops'
 import { colourOf, SKETCH_PAINT } from './colours'
 import { useSketch, type SketchMode } from './store'
 import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
 import { mm } from '../shell/format'
+import { Following } from '../pointer/Following'
+import type { LiveValue } from '../pointer/liveValue'
 
 /** How a point is snapped: PlanEditor's snapping, with the walls and the sketch it knows; `guides` in place of the sketch's own. */
 export type SnapAt = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean; guides?: SnapGuides }) => SnapResult
@@ -26,10 +29,12 @@ export interface SketchArgs {
   shown: boolean
   /** House frame to screen pixels, and pixels per metre. */
   S: (p: Vec2) => Vec2
+  /** The same for what lies under the walls: where that is written (planedit/paper.ts). */
+  paper: (p: Vec2) => Vec2
   k: number
   snapAt: SnapAt
   /** The snapped pointer PlanEditor keeps, for the line being drawn to it. */
-  cursor: SnapResult | null
+  cursor: LiveValue<SnapResult | null>
   /** A phone in View: nothing can be drawn or moved. */
   viewOnly: boolean
   /** PlanEditor's dark label by the pointer, and a length written along a line. */
@@ -78,7 +83,7 @@ interface Draft {
 type SketchDrag = { id: string; index: number; both: boolean; guides: SnapGuides } | { id: string; from: SketchItem; start: Vec2 }
 
 export function useSketchLayer(a: SketchArgs) {
-  const { plan, level, tool, shown, S, k, snapAt, cursor, viewOnly, tag, dim } = a
+  const { plan, level, tool, shown, S, paper, k, snapAt, cursor, viewOnly, tag, dim } = a
   const mode = useSketch(s => s.mode)
   const colour = useSketch(s => s.colour)
   const selection = usePlan(s => s.selection)
@@ -183,7 +188,7 @@ export function useSketchLayer(a: SketchArgs) {
     if (draft.typed && e.key.length === 1 && !e.ctrlKey && !e.metaKey) return true
     if (e.key === 'Enter') {
       if (from && draft.typed) {
-        const p = typedPoint(from, cursor?.p ?? from, draft.typed)
+        const p = typedPoint(from, cursor.now?.p ?? from, draft.typed)
         if (p) place(p)
         return true
       }
@@ -249,11 +254,12 @@ export function useSketchLayer(a: SketchArgs) {
     if (!d) return null
     const st = usePlan.getState()
     if ('index' in d) {
-      const item = items.find(s => s.id === d.id)
+      // As the drag has it so far: both ends of a line that closes on itself move together.
+      const item = sketchOf(livePlanNow() ?? plan).find(s => s.id === d.id)
       if (!item) return null
       const others = item.pts.filter((_, i) => i !== d.index)
       const s = snapAt(world, { points: others, free, guides: d.guides })
-      st.preview(p => {
+      st.carry(p => {
         let next = moveSketchPoint(p, d.id, d.index, s.p)
         if (d.both) next = moveSketchPoint(next, d.id, d.index === 0 ? item.pts.length - 1 : 0, s.p)
         return next
@@ -262,7 +268,7 @@ export function useSketchLayer(a: SketchArgs) {
     }
     const raw: Vec2 = [world[0] - d.start[0], world[1] - d.start[1]]
     const delta: Vec2 = free ? raw : [Math.round(raw[0] * 100) / 100, Math.round(raw[1] * 100) / 100]
-    st.preview(p => moveSketch(p, d.id, delta, d.from))
+    st.carry(p => moveSketch(p, d.id, delta, d.from))
     return null
   }
 
@@ -273,20 +279,11 @@ export function useSketchLayer(a: SketchArgs) {
   // ---- Drawing ----
 
   const isSel = (id: string) => (selection?.type === 'sketch' && selection.id === id) || extra.some(x => x.type === 'sketch' && x.id === id)
-  const path = (pts: Vec2[]) => (pts.length ? `M${pts.map(p => S(p).map(n => n.toFixed(1)).join(' ')).join('L')}` : '')
+  const pathOn = (to: SketchArgs['S'], pts: Vec2[]) => (pts.length ? `M${pts.map(p => to(p).map(n => n.toFixed(1)).join(' ')).join('L')}` : '')
+  const path = (pts: Vec2[]) => pathOn(S, pts)
   // Fine enough to look smooth at this zoom, without thousands of points zoomed out.
   const sagitta = Math.max(DRAW_SAGITTA / 4, 0.5 / k)
 
-  const lines = items.filter(s => s.kind !== 'measure')
-  const measures = items.filter(s => s.kind === 'measure')
-
-  const under: ReactNode = shown ? (
-    <g className="sketch-layer">
-      {lines.map(s => (
-        <path key={s.id} className={`sketch-line${isSel(s.id) ? ' selected' : ''}`} style={paintStyle(colourOf(s))} d={path(sketchPolyline(s, sagitta))} />
-      ))}
-    </g>
-  ) : null
 
   /** A kept measurement: a dimension line with ticks at each point, each piece's length, and the total. */
   const measureMark = (m: SketchItem) => {
@@ -313,9 +310,9 @@ export function useSketchLayer(a: SketchArgs) {
   }
 
   // What's being drawn with the tool, to the pointer.
-  const preview = (() => {
-    if (!active || !cursor) return null
-    const c = cursor.p
+  const preview = (at: SnapResult | null) => {
+    if (!active || !at) return null
+    const c = at.p
     if (mode === 'circle') {
       if (!draft.pts.length) return null
       const centre = draft.pts[0]
@@ -364,7 +361,7 @@ export function useSketchLayer(a: SketchArgs) {
         {tag(to, [draft.typed ? typedLabel(draft.typed) : `${mm(len)} mm  ${angle.toFixed(0)}°`])}
       </g>
     )
-  })()
+  }
 
   const centreMark = (it: SketchItem) => {
     const c = sketchCentre(it)
@@ -373,16 +370,43 @@ export function useSketchLayer(a: SketchArgs) {
     return <path key={`${it.id}-c`} className="sketch-centre" style={paintStyle(colourOf(it))} d={`M${x - 4} ${y}H${x + 4}M${x} ${y - 4}V${y + 4}`} />
   }
 
-  const over: ReactNode = (
-    <g className="sketch-over">
-      {shown && measures.map(measureMark)}
-      {shown && lines.filter(s => isSel(s.id) && (s.kind === 'arc' || s.kind === 'circle')).map(centreMark)}
-      {single && handlesShow && single.pts.map((p, i) => <circle key={i} className="handle sketch-handle" style={single.kind === 'measure' ? undefined : paintStyle(colourOf(single))} cx={S(p)[0]} cy={S(p)[1]} r={5} />)}
-    </g>
-  )
+  /** These items as they are drawn, under the walls and over them: the plan's own, or as a drag has them so far. */
+  const draw = (items: SketchItem[]): { under: ReactNode; over: ReactNode } => {
+    const lines = items.filter(s => s.kind !== 'measure')
+    const picked = handlesShow ? items.find(s => s.id === single?.id) : undefined
+    return {
+      under: shown ? (
+        <PlanLayer
+          sheet="house"
+          marks={[
+            {
+              t: 'group',
+              cls: 'sketch-layer',
+              marks: lines.map(s => ({ t: 'path', key: s.id, cls: `sketch-line${isSel(s.id) ? ' selected' : ''}`, style: paintStyle(colourOf(s)), d: pathOn(paper, sketchPolyline(s, sagitta)) })),
+            },
+          ]}
+        />
+      ) : null,
+      over: (
+        <g className="sketch-over">
+          {shown && items.filter(s => s.kind === 'measure').map(measureMark)}
+          {shown && lines.filter(s => isSel(s.id) && (s.kind === 'arc' || s.kind === 'circle')).map(centreMark)}
+          {picked?.pts.map((p, i) => <circle key={i} className="handle sketch-handle" style={picked.kind === 'measure' ? undefined : paintStyle(colourOf(picked))} cx={S(p)[0]} cy={S(p)[1]} r={5} />)}
+        </g>
+      ),
+    }
+  }
+  const { under, over } = draw(items)
   // The line being drawn follows the pointer: it goes on the plan's top sheet, not in the plan
   // (a pointer move then redraws that sheet alone).
-  const live: ReactNode = preview ? <g className="sketch-over">{preview}</g> : null
+  const live: ReactNode = (
+    <Following value={cursor}>
+      {at => {
+        const drawing = preview(at)
+        return drawing && <g className="sketch-over">{drawing}</g>
+      }}
+    </Following>
+  )
 
   const hint = active ? HINTS[mode] : null
 
@@ -398,6 +422,7 @@ export function useSketchLayer(a: SketchArgs) {
     grabItem,
     drag,
     release,
+    draw,
     under,
     over,
     live,

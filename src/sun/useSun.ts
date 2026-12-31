@@ -14,26 +14,36 @@ import { groundFor, keptShadowDiagram, keptSunFacts, winterDay, type ShadowDiagr
 /** How long the design must sit still before the sun is worked out again (ms). */
 const SETTLE_MS = 300
 
+/** Written without setting state: what asks has already drawn from this input. */
+const note = (kept: { last: SiteInput }, input: SiteInput) => {
+  kept.last = input
+}
+
 /**
  * The input as it was when it last sat still; a new survey (another project) goes straight through,
  * and so does an input whose result is `ready` (a background worker has already worked it out).
  */
 function useSettled(input: SiteInput, ready = false): SiteInput {
-  const [settled, setSettled] = useState(input)
-  const sameSite = settled.boundary === input.boundary && settled.origin === input.origin
-  const wait = sameSite && !ready
-  const shown = wait ? settled : input
+  // The input last shown. One that went straight through is noted here as it is drawn (below), not with
+  // another drawing of everything that asks.
+  const [kept, setKept] = useState({ last: input })
+  const was = kept.last
+  const sameSite = was.boundary === input.boundary && was.origin === input.origin
+  const wait = sameSite && !ready && was !== input
+  const shown = wait ? was : input
   useEffect(() => {
-    if (settled === input) return
-    // Another site, or a result that's ready, shows at once (see `shown`); this only catches the kept input up.
+    if (!wait) {
+      note(kept, input)
+      return
+    }
     // The rest wait for the design, and then the pointer (src/pointer/still.ts), to rest: the shadows take a moment.
     let callOff: (() => void) | undefined
-    const t = setTimeout(() => (callOff = wait ? whenStill(() => setSettled(input)) : (setSettled(input), undefined)), wait ? SETTLE_MS : 0)
+    const t = setTimeout(() => (callOff = whenStill(() => setKept({ last: input }))), SETTLE_MS)
     return () => {
       clearTimeout(t)
       callOff?.()
     }
-  }, [input, settled, wait])
+  }, [input, kept, wait])
   return shown
 }
 
@@ -53,6 +63,6 @@ export function useSunFacts(plan: Plan, survey: Survey, terrain: Terrain, earth:
 
 /** The house's shadows at 9 am, 12 pm and 3 pm on 21 June; null while `on` is false. */
 export function useShadowDiagram(plan: Plan, survey: Survey, terrain: Terrain, earth: Earth | null | undefined, on: boolean): ShadowDiagram | null {
-  const settled = useSettled(useSiteInput(plan, survey, terrain, earth))
+  const settled = useSettled(useSiteInput(useSettledPlan(plan), survey, terrain, earth))
   return useMemo(() => (on ? keptShadowDiagram(settled) : null), [settled, on])
 }

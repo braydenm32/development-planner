@@ -2,7 +2,7 @@
 // drawing a section line with two clicks, and the lines with their A–A marks while Design ›
 // Sections is open. PlanEditor hands it the pointer, clicks and keys first, and renders `over`.
 
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { segmentDistance, type Vec2 } from '../lib/geom'
 import { tabRoute } from '../nav/route'
 import { navigate, useRouter } from '../nav/router'
@@ -13,6 +13,8 @@ import { FREE_KEY } from '../pointer/snapping'
 import { addSection, MIN_SECTION, sectionsOf, snapEnd, squareEnd } from './lines'
 import { Mark, Preview } from './MarkSvg'
 import { showDrawing, startSectionLine, stopSectionLine, useSections } from './store'
+import { Following } from '../pointer/Following'
+import { useLiveValue } from '../pointer/liveValue'
 
 /** The key that starts a section line on the plan (L and E belong to other tools). */
 export const SECTION_KEY = 'X'
@@ -41,7 +43,7 @@ export function useSectionMarks({ plan, S, k, viewOnly }: SectionMarksArgs) {
   const route = useRouter(s => s.route)
   const drawing = useSections(s => s.drawing)
   const shown = useSections(s => s.shown)
-  const [cursor, setCursor] = useState<{ p: Vec2; free: boolean; square: boolean } | null>(null)
+  const cursor = useLiveValue<{ p: Vec2; free: boolean; square: boolean } | null>(null)
   const lines = sectionsOf(plan)
   const active = !!drawing && !viewOnly
   const visible = active || onSectionsTab(route)
@@ -50,8 +52,7 @@ export function useSectionMarks({ plan, S, k, viewOnly }: SectionMarksArgs) {
   const end = (p: Vec2, free: boolean, square: boolean) => (!drawing?.a ? p : square ? squareEnd(drawing.a, p) : snapEnd(drawing.a, p, free))
 
   const move = (world: Vec2, free: boolean, square: boolean) => {
-    if (active) setCursor({ p: world, free, square })
-    else if (cursor) setCursor(null)
+    cursor.set(active ? { p: world, free, square } : null)
   }
 
   /** A click: true when sections used it. */
@@ -69,7 +70,7 @@ export function useSectionMarks({ plan, S, k, viewOnly }: SectionMarksArgs) {
       const { plan: next, line } = addSection(cur, drawing.a, b)
       st.commit(() => next)
       stopSectionLine()
-      setCursor(null)
+      cursor.set(null)
       showDrawing({ kind: 'section', id: line.id })
       return true
     }
@@ -88,7 +89,7 @@ export function useSectionMarks({ plan, S, k, viewOnly }: SectionMarksArgs) {
   const key = (e: KeyboardEvent): boolean => {
     if (e.key === 'Escape' && drawing) {
       stopSectionLine()
-      setCursor(null)
+      cursor.set(null)
       return true
     }
     if (e.key.toUpperCase() === SECTION_KEY && !e.metaKey && !e.ctrlKey && !e.altKey && !viewOnly) {
@@ -127,10 +128,16 @@ export function useSectionMarks({ plan, S, k, viewOnly }: SectionMarksArgs) {
   // The line being drawn follows the pointer: it goes on the plan's top sheet, not in the plan
   // (a pointer move then redraws that sheet alone).
   const live: ReactNode =
-    visible && active && cursor ? (
-      <g className="sec-marks">
-        {drawing?.a ? <Preview a={drawing.a} b={end(cursor.p, cursor.free, cursor.square)} S={S} k={k} /> : <circle className="sec-start" cx={S(cursor.p)[0]} cy={S(cursor.p)[1]} r={4} />}
-      </g>
+    visible && active ? (
+      <Following value={cursor}>
+        {at =>
+          at && (
+            <g className="sec-marks">
+              {drawing?.a ? <Preview a={drawing.a} b={end(at.p, at.free, at.square)} S={S} k={k} /> : <circle className="sec-start" cx={S(at.p)[0]} cy={S(at.p)[1]} r={4} />}
+            </g>
+          )
+        }
+      </Following>
     ) : null
   return { active, move, click, key, hint, over, live }
 }

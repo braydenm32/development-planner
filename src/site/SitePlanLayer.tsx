@@ -5,17 +5,23 @@ import { fromSite, toSite, type Placement } from '../plan/model'
 import { usePlan } from '../plan/store'
 import { alignFromPairs, applyAffine, compose, impliedScale, invert, scaleOf, type Affine } from './align'
 import { featureId, featureName, geomPoints, mapGeom, serviceInfo, typeInfo, withDefaults, type SiteFeature } from './model'
-import { addFeatures, removeFeature, updateOverlay, useSiteFeatures, useSiteStore, type Overlay, type SiteTool } from './store'
+import { InPlace } from './InPlace'
+import { addFeatures, followed, liningUp, removeFeature, shownAt, updateOverlay, useSiteFeatures, useSiteStore, type Overlay, type SiteTool } from './store'
 import { useSiteWarnings } from './sync'
+import type { Mark } from '../plancanvas/picture'
+import { PictureSvg } from '../plancanvas/PictureSvg'
+import { PlanLayer } from '../plancanvas/PlanLayer'
 import { LockedFor } from '../phone/lockedFor'
 import { forTouch } from '../phone/words'
-import { DraggedCorner, FeatureSymbol, LiveDim, Tag } from './FeatureSymbol'
+import { areaMark, DraggedCorner, FeatureSymbol, LiveDim, Tag } from './FeatureSymbol'
 import { useCornerDrag } from './cornerDrag'
 import { snapPoints } from './pdfVector'
 import { snapToEdges, touchesBlock, tracedCanopy } from './traceSnap'
 import { useAerialLayer } from '../map/aerial'
 import { FREE_KEY } from '../pointer/snapping'
 import { mm } from '../shell/format'
+import { Following } from '../pointer/Following'
+import { useLiveValue } from '../pointer/liveValue'
 
 /**
  * Site features on the plan: the drawings laid under it, the features drawn as quiet
@@ -27,6 +33,8 @@ export interface SitePlanArgs {
   placement: Placement
   /** House frame to screen pixels, and back (from client coordinates). */
   S: (p: Vec2) => Vec2
+  /** The same for what lies under the plan (planedit/paper.ts). */
+  paper?: (p: Vec2) => Vec2
   toHouse: (clientX: number, clientY: number) => Vec2
   /** Screen pixels per metre. */
   k: number
@@ -62,7 +70,10 @@ function measureBar(bar: HTMLDivElement | null) {
   }
 }
 
-export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse }: SitePlanArgs) {
+/** The strongest a drawing shows while it is lined up over the block's own lines. */
+const THROUGH = 0.5
+
+export function useSitePlan({ survey, placement, S, paper = S, toHouse, k, fitTo, snapHouse }: SitePlanArgs) {
   const tool = useSiteStore(s => s.tool)
   const data = useSiteStore(s => s.data)
   const images = useSiteStore(s => s.images)
@@ -83,6 +94,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
 
   // Local survey frame (x = E − origin) to and from the plan's house frame.
   const toScreen = (p: Vec2) => S(fromSite(p, placement, origin))
+  const toPaper = (p: Vec2) => paper(fromSite(p, placement, origin))
   const worldToLocal = (p: Vec2): Vec2 => [p[0] - origin[0], p[1] - origin[1]]
   const localToWorld = (p: Vec2): Vec2 => [p[0] + origin[0], p[1] + origin[1]]
   const houseToLocal = (p: Vec2) => toSite(p, placement, origin)
@@ -95,7 +107,8 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
   const typed = draft.key === toolKey ? draft.typed : ''
   const setPts = (p: Vec2[]) => setDraft({ key: toolKey, pts: p, typed: '' })
   const setTyped = (fn: (t: string) => string) => setDraft(d => ({ key: toolKey, pts: d.key === toolKey ? d.pts : [], typed: fn(d.key === toolKey ? d.typed : '') }))
-  const [pointer, setPointer] = useState<{ p: Vec2; snapped: boolean } | null>(null)
+  /** The snapped pointer: what it draws goes on the plan's top sheet, and the plan isn't drawn again (src/pointer/liveValue.ts). */
+  const pointer = useLiveValue<{ p: Vec2; snapped: boolean } | null>(null)
 
   // Leave Site features' selection when something of the house is selected.
   const planSelection = usePlan(s => s.selection)
@@ -218,6 +231,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     const to = localToWorld(snapLocal(pLocal, free, surveyPoints).p)
     const next = pairs.map((p, i) => (i === pairs.length - 1 ? { ...p, to } : p))
     const transform = alignFromPairs(next, tool.start, tool.keepScale ? alignOverlay.scale : null)
+    liningUp.set(null)
     updateOverlay(alignOverlay.id, { transform }, false)
     if (next.length < 2) {
       st().setTool({ ...tool, pairs: next })
@@ -336,11 +350,11 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     if (tool?.kind === 'align' && alignOverlay) {
       const waitingForSurvey = tool.pairs.length > 0 && !tool.pairs[tool.pairs.length - 1].to
       const s = waitingForSurvey ? snapLocal(local, free, surveyPoints) : snapDrawing(local, free, alignOverlay)
-      setPointer(s)
-      if (waitingForSurvey) updateOverlay(alignOverlay.id, { transform: alignPreview(alignOverlay, tool, s.p) }, false)
+      pointer.set(s)
+      if (waitingForSurvey) liningUp.set({ id: alignOverlay.id, from: alignOverlay.transform, to: alignPreview(alignOverlay, tool, s.p) })
       return
     }
-    setPointer(snapAny(local, free))
+    pointer.set(snapAny(local, free))
   }
   const click = (house: Vec2, free: boolean) => {
     const local = houseToLocal(house)
@@ -348,6 +362,7 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     else traceClick(local, free)
   }
   const cancel = () => {
+    liningUp.set(null)
     if (tool?.kind === 'align' && alignOverlay) updateOverlay(alignOverlay.id, { transform: tool.start }, false)
     setPts([])
     st().setTool(null)
@@ -396,8 +411,8 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
       return true
     }
     if (e.key === 'Enter') {
-      if (traceTool && typed && pts.length && pointer && traceTool.type !== 'tree') {
-        const end = typedEnd(pts[pts.length - 1], pointer.p)
+      if (traceTool && typed && pts.length && pointer.now && traceTool.type !== 'tree') {
+        const end = typedEnd(pts[pts.length - 1], pointer.now.p)
         if (end) setPts([...pts, end])
       } else finishTrace()
       return true
@@ -412,26 +427,28 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
 
   // ---- Drawing ----
   // The aerial photo and the lot's lines from the cadastre, once the block is placed (Site › Map).
-  const aerial = useAerialLayer(screenAffine(toScreen, origin), k)
-  const overlayImages = data.overlays.map(o => {
+  const aerial = useAerialLayer(screenAffine(toPaper, origin), k)
+  const picture = (o: Overlay, on: typeof toScreen, transform = o.transform, opacity = o.opacity, hidden = false): Mark | null => {
     const url = images[o.id]
     if (!url || !o.visible) return null
-    const m = compose(compose(screenAffine(toScreen, origin), o.transform), pictureToDrawing(o))
-    return (
-      <image
-        key={o.id}
-        className="site-overlay"
-        href={url}
-        x={0}
-        y={0}
-        width={o.width * o.pxPerUnit}
-        height={o.height * o.pxPerUnit}
-        preserveAspectRatio="none"
-        transform={`matrix(${m.map(n => n.toFixed(5)).join(' ')})`}
-        opacity={o.opacity}
-      />
-    )
-  })
+    const m = compose(compose(screenAffine(on, origin), transform), pictureToDrawing(o))
+    return {
+      t: 'picture',
+      key: o.id,
+      cls: 'site-overlay',
+      href: url,
+      x: 0,
+      y: 0,
+      w: o.width * o.pxPerUnit,
+      h: o.height * o.pxPerUnit,
+      transform: `matrix(${m.map(n => n.toFixed(5)).join(' ')})`,
+      paint: { opacity, visibility: hidden ? 'hidden' : undefined },
+    }
+  }
+  // The one being lined up follows the pointer on the plan's top sheet (`live`, below), and is hidden here, once, meanwhile.
+  const pictures = (away: boolean) => (
+    <PlanLayer sheet="ground" marks={[{ t: 'group', cls: 'site-backdrop', marks: [aerial, ...data.overlays.map(o => picture(o, toPaper, o.transform, o.opacity, away && o.id === alignOverlay?.id))] }]} />
+  )
 
   const warned = new Set(warnings.filter(w => w.severity === 'attn').map(w => w.feature))
   const sel = features.find(f => f.id === selected)
@@ -482,18 +499,8 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
     window.addEventListener('pointercancel', onCancel)
   }
 
-  const shape = (f: SiteFeature, hit: boolean) => (
-    <FeatureSymbol
-      key={f.id}
-      f={merged.has(f.id) ? { ...f, label: merged.get(f.id) } : f}
-      toScreen={toScreen}
-      k={k}
-      selected={f.id === selected}
-      warned={warned.has(f.id)}
-      onPick={hit ? pick(f) : undefined}
-      unlabelled={unlabelled.has(f.id)}
-    />
-  )
+  /** How a feature is drawn: picked by a press unless a tool is out. */
+  const looks = (f: SiteFeature) => ({ toScreen, k, selected: f.id === selected, warned: warned.has(f.id), onPick: tool ? undefined : pick(f) })
   const areas = features.filter(f => f.geom.kind === 'area')
   const unlabelled = repeatedLabels(features)
   const others = features.filter(f => f.geom.kind !== 'area')
@@ -502,30 +509,27 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
 
   // Found features being pointed out, in the drawing's units.
   const hl = highlight && data.overlays.find(o => o.id === highlight.overlay)
-  const hlLocal = (p: Vec2) => worldToLocal(applyAffine(hl!.transform, p))
+  const hlLocal = (p: Vec2) => worldToLocal(applyAffine(shownAt(hl!), p))
 
-  const backdrop = (
-    <g className="site-backdrop">
-      {aerial}
-      {overlayImages}
-    </g>
-  )
+  const backdrop = alignOverlay ? <InPlace o={alignOverlay}>{pictures}</InPlace> : pictures(false)
+  const covered = areas.flatMap(f => (f.geom.kind === 'area' ? [areaMark({ ...looks(f), toScreen: toPaper, f: { ...f, geom: f.geom }, unlabelled: unlabelled.has(f.id) })] : []))
   const under = (
-    <g className="site-under">
-      <defs>
-        <pattern id="site-hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
-          <rect width="6" height="6" fill="rgba(184, 98, 47, 0.05)" />
-          <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(184, 98, 47, 0.42)" strokeWidth="1" />
-        </pattern>
-      </defs>
-      {areas.map(f => shape(f, !tool))}
-    </g>
+    <PlanLayer
+      sheet="ground"
+      marks={[
+        {
+          t: 'group',
+          cls: 'site-under',
+          marks: [{ t: 'defs', items: [{ t: 'hatch', id: 'site-hatch', gap: 6, transform: 'rotate(45)', ground: 'rgba(184, 98, 47, 0.05)', ink: 'rgba(184, 98, 47, 0.42)', width: 1 }] }, ...covered],
+        },
+      ]}
+    />
   )
 
   // What is being traced, live.
-  const preview = (() => {
-    if (!traceTool || !pointer) return null
-    const p = pts.length && typed && traceTool.type !== 'tree' ? (typedEnd(pts[pts.length - 1], pointer.p) ?? pointer.p) : pointer.p
+  const preview = (at: Vec2) => {
+    if (!traceTool) return null
+    const p = pts.length && typed && traceTool.type !== 'tree' ? (typedEnd(pts[pts.length - 1], at) ?? at) : at
     if (traceTool.type === 'tree') {
       if (!pts.length) return <circle className="site-draft-dot" cx={toScreen(p)[0]} cy={toScreen(p)[1]} r={4} />
       const r = typed ? parseFloat(typed) / 2000 : Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1])
@@ -557,11 +561,11 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
         <Tag at={toScreen(p)} lines={lines} />
       </g>
     )
-  })()
+  }
 
-  const alignMarks = (() => {
-    if (tool?.kind !== 'align' || !alignOverlay) return null
-    const t = alignOverlay.transform
+  /** The points put down so far, those on the drawing where it shows now. */
+  const alignMarks = (t: Affine) => {
+    if (tool?.kind !== 'align') return null
     return (
       <g>
         {tool.pairs.map((pr, i) => {
@@ -579,22 +583,19 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
         })}
       </g>
     )
-  })()
-  // The cross that follows the pointer while a drawing is lined up (on the plan's top sheet, with the rest of what follows it).
-  const alignCursor =
-    tool?.kind === 'align' && alignOverlay && pointer ? (
-      <path className={`site-align-cursor${pointer.snapped ? ' snapped' : ''}`} d={(([x, y]) => `M${x - 9} ${y}H${x + 9}M${x} ${y - 9}V${y + 9}`)(toScreen(pointer.p))} />
-    ) : null
+  }
 
   const over = (
     <g className="site-over">
-      {others.map(f => shape(f, !tool))}
+      {others.map(f => (
+        <FeatureSymbol key={f.id} {...looks(f)} f={merged.has(f.id) ? { ...f, label: merged.get(f.id) } : f} />
+      ))}
       {sel && !tool && geomPoints(sel.geom).map((p, i) => <circle key={`h${i}`} className="handle" cx={toScreen(p)[0]} cy={toScreen(p)[1]} r={5} onPointerDown={startVertexDrag(sel, i)} />)}
       {hl &&
         highlight!.features.map(f => (
           <FeatureSymbol key={`hl-${f.id}`} f={{ ...f, geom: f.geom.kind === 'point' ? { kind: 'point', at: hlLocal(f.geom.at) } : { kind: f.geom.kind, pts: f.geom.pts.map(hlLocal) } }} toScreen={toScreen} k={k} selected={false} warned={false} preview />
         ))}
-      {alignMarks}
+      {alignOverlay && <InPlace o={alignOverlay}>{away => (away ? null : alignMarks(alignOverlay.transform))}</InPlace>}
     </g>
   )
   // The rings that point out what was found pulse for as long as they show: on the top sheet too,
@@ -605,20 +606,48 @@ export function useSitePlan({ survey, placement, S, toHouse, k, fitTo, snapHouse
         return <circle key={`m${i}`} className="site-mark" cx={x} cy={y} r={11} />
       })
     : null
-  // What follows the pointer (the feature being traced, the lining-up cross, the snap square) goes
+  // What follows the pointer (the feature being traced, the cross while a drawing is lined up, the snap square) goes
   // on the plan's top sheet, not in the plan: a pointer move then redraws that sheet alone.
-  const snapSquare = pointer?.snapped && traceTool ? <rect className="snap" x={toScreen(pointer.p)[0] - 5} y={toScreen(pointer.p)[1] - 5} width={10} height={10} /> : null
   const dragged = cornerDragging ? <DraggedCorner toScreen={toScreen} k={k} /> : null
-  const live =
-    preview || alignCursor || snapSquare || dragged || foundMarks?.length ? (
-      <g className="site-over">
-        {foundMarks}
-        {preview}
-        {alignCursor}
-        {snapSquare}
-        {dragged}
-      </g>
-    ) : null
+  const liningUpNow = alignOverlay && (
+    <Following value={liningUp}>
+      {at =>
+        followed(alignOverlay, at) && (
+          <g className="site-over">
+            {/* Over the block's lines here, not under them: thin enough to line it up with them through it. */}
+            <PictureSvg marks={[picture(alignOverlay, toScreen, shownAt(alignOverlay, at), Math.min(alignOverlay.opacity, THROUGH))]} />
+            {alignMarks(shownAt(alignOverlay, at))}
+          </g>
+        )
+      }
+    </Following>
+  )
+  const followingPointer = (
+    <Following value={pointer}>
+      {at => {
+        const drawing = at && preview(at.p)
+        const [x, y] = at ? toScreen(at.p) : [0, 0]
+        const alignCursor = at && alignOverlay && <path className={`site-align-cursor${at.snapped ? ' snapped' : ''}`} d={`M${x - 9} ${y}H${x + 9}M${x} ${y - 9}V${y + 9}`} />
+        const snapSquare = at?.snapped && traceTool && <rect className="snap" x={x - 5} y={y - 5} width={10} height={10} />
+        return drawing || alignCursor || snapSquare || dragged || foundMarks?.length ? (
+          <g className="site-over">
+            {foundMarks}
+            {drawing}
+            {alignCursor}
+            {snapSquare}
+            {dragged}
+          </g>
+        ) : null
+      }}
+    </Following>
+  )
+
+  const live = (
+    <>
+      {liningUpNow}
+      {followingPointer}
+    </>
+  )
 
   const hint = (() => {
     if (tool?.kind === 'align') {

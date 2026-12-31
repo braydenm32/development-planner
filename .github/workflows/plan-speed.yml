@@ -6,7 +6,11 @@ on:
     paths:
       - src/components/**
       - src/planview/**
+      - src/planedit/**
+      - src/plancanvas/**
+      - src/pointer/**
       - scripts/plan-speed.mjs
+      - scripts/plan-drags.mjs
       - .github/workflows/plan-speed.yml
   workflow_dispatch:
 
@@ -25,28 +29,33 @@ jobs:
       matrix:
         os: [macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 60
+    env:
+      NODE_ENV: production
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm install --no-save playwright@1.63.0
+      - run: npm ci --include=dev
+      - run: npm install --no-save --include=dev playwright@1.63.0
       - run: npx playwright install webkit
-      - name: Measure
+      - name: How fast, with the ground and the house on canvases and without
         run: |
-          npx vite --host 127.0.0.1 --port 5400 --strictPort &
-          sleep 5
-          node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit
-      - name: The same on main, to compare
-        if: github.event_name == 'pull_request'
+          mkdir -p shots
+          node node_modules/vite/bin/vite.js --mode production --host 127.0.0.1 --port 5400 --strictPort & sleep 8
+          node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --layers --svg
+          node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --layers --canvas
+          WAYS=off,on,bare SHORT=1 TURNS=5 node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --compare --json shots/compare.json
+          WAYS=off,on TURNS=3 node scripts/plan-speed.mjs http://127.0.0.1:5400/ webkit --compare --json shots/compare-all.json
+      - name: Everything on the plan can be dragged, in the app as it is built
         run: |
-          git fetch --depth 1 origin main
-          git worktree add ../main-copy FETCH_HEAD
-          ln -s "$PWD/node_modules" ../main-copy/node_modules
-          cd ../main-copy
-          npx vite --host 127.0.0.1 --port 5401 --strictPort &
-          sleep 5
-          node "$GITHUB_WORKSPACE/scripts/plan-speed.mjs" http://127.0.0.1:5401/ webkit
+          node node_modules/vite/bin/vite.js build > /dev/null
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5401 --strictPort & sleep 8
+          node scripts/plan-drags.mjs http://127.0.0.1:5401/ webkit --shots shots
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: plan-${{ matrix.os }}
+          path: shots

@@ -8,6 +8,10 @@ import { GLIDE_MARGIN } from '../plan/glide'
 import { planarFaces, roomShape } from '../plan/geometry'
 import { floorVsGround, formatOffset, groundRange, groundUnder, NEAR_FADE, type GroundOverlay as Overlay, type WorksOverlay as Works } from '../plan/groundOverlay'
 import { floorRL, type Plan, type Room } from '../plan/model'
+import { whole, type Box, type Clip, type Faded, type Hatch, type Mark, type Matrix } from '../plancanvas/picture'
+import { PlanLayer } from '../plancanvas/PlanLayer'
+import { useOnCanvas } from '../plancanvas/switch'
+import { PAPER } from '../planedit/paper'
 
 const FILL = rgbCss(FILL_RGB)
 const CUT = rgbCss(CUT_RGB)
@@ -29,19 +33,45 @@ function layerOpacity(k: number, subtle: boolean): number {
   return 1 - (1 - total(k)) / (1 - total(k - 1))
 }
 
+/**
+ * How much of the whole stacked tint to leave where each layer of it should be `weight` as strong.
+ * Fainter layers hide less of one another, so a stack of them comes to a little more than that share
+ * of the whole one: the most where it is deepest. This is within 1% of right at every depth.
+ */
+function stackedShare(weight: number, layers: number, subtle: boolean): number {
+  const stack = (w: number) => 1 - Array.from({ length: layers }, (_, k) => 1 - w * layerOpacity(k, subtle)).reduce((a, b) => a * b, 1)
+  return layers ? weight + 0.8 * (stack(weight) / stack(1) - weight) : weight
+}
+
 /** The hatch: how far apart its lines are, and how wide each is, in screen pixels. */
 const HATCH_GAP = 12
 const HATCH_LINE = 0.6
 
-/** The drawing's box in the tint's own units, with room for the margin it is panned by (src/plan/glide.ts). */
-function viewIn([a, b, c, d]: number[], at: Vec2, size: { w: number; h: number }): Vec2[] {
+/** The drawing's box (screen px) and `more` of it all round (a share of it). */
+const viewBox = (size: { w: number; h: number }, more: number): Box => [-size.w * more, -size.h * more, size.w * (1 + more), size.h * (1 + more)]
+
+/** How much further than it shows the tint is drawn each way (screen px): a wall moved out takes its edge with it. */
+const SLACK = 120
+
+/** As far as the tint can be seen, a pan or two on as well: the box of its outermost ring, and not much more than the drawing's own size beyond that. */
+function reachOf(ring: string, size: { w: number; h: number }, more: number): Box {
+  const n = ring.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [0, 0]
+  const [xs, ys] = [n.filter((_, i) => i % 2 === 0), n.filter((_, i) => i % 2 === 1)]
+  const least = (v: number[]) => v.reduce((a, b) => Math.min(a, b))
+  const most = (v: number[]) => v.reduce((a, b) => Math.max(a, b))
+  const [l, t, r, b] = viewBox(size, more)
+  return [Math.max(least(xs), l), Math.max(least(ys), t), Math.min(most(xs), r), Math.min(most(ys), b)]
+}
+
+/** A box of the screen in the tint's own units, by its corners. */
+function boxIn([a, b, c, d]: number[], at: Vec2, [l, t, r, u]: Box): Vec2[] {
   const det = a * d - b * c || 1
-  const [mx, my] = [size.w * HATCH_MARGIN, size.h * HATCH_MARGIN]
-  return ([[-mx, -my], [size.w + mx, -my], [size.w + mx, size.h + my], [-mx, size.h + my]] as Vec2[]).map(([x, y]) => {
+  return ([[l, t], [r, t], [r, u], [l, u]] as Vec2[]).map(([x, y]) => {
     const [p, q] = [x - at[0], y - at[1]]
     return [(d * p - c * q) / det, (a * q - b * p) / det]
   })
 }
+/** Room for the margin the drawing is panned by (src/plan/glide.ts). */
 const HATCH_MARGIN = GLIDE_MARGIN + 0.05
 
 /**
@@ -79,26 +109,37 @@ interface OverlayProps {
   near: string[] | null
   /** Whether a site point is within the tinted area, so the line's label stays on it. */
   within: (p: Vec2) => boolean
+  /** Added to the names of the shapes it is cut to, where the page has the tint twice. */
+  ids?: string
+  /** How far along the screen all of it is seen (planedit/paper.ts). */
+  along?: readonly [number, number]
 }
+
+const STILL = [0, 0] as const
 
 /**
  * The natural ground against the floor being drawn: tinted where the floor is above or below it, with the line where they meet.
  * Drawn again only when what it is handed changes: the plan round it is drawn on every pointer move (lag-06).
  */
-export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen, size, subtle, avoid, near, within }: OverlayProps) {
+export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen, size, subtle, avoid, near, within, ids = '', along = STILL }: OverlayProps) {
+  // On a canvas the tint stays as it is written while a pan moves it along under the window: it is written as far as that goes.
+  const onCanvas = useOnCanvas()
+  const more = onCanvas ? PAPER : 0
   // Grid units to screen, as one transform, so the paths stay the same while the view moves.
   const at = toScreen([o.x0, o.y0])
   const ex = toScreen([o.x0 + o.cell, o.y0])
   const ey = toScreen([o.x0, o.y0 + o.cell])
-  const matrix = [ex[0] - at[0], ex[1] - at[1], ey[0] - at[0], ey[1] - at[1], at[0], at[1]].map(n => n.toFixed(4)).join(' ')
-  const label = meetsLabel(o.meets, toScreen, size, avoid, within)
+  const matrix: Matrix = [ex[0] - at[0], ex[1] - at[1], ey[0] - at[0], ey[1] - at[1], at[0], at[1]]
+  // The label goes by the window, wherever that is on what is written.
+  const label = meetsLabel(o.meets, p => add(toScreen(p), along), size, avoid, within)
   // Hatched as well as shaded, so this tint (the floor against the ground, over the whole block)
   // never reads as the cut and fill itself, which Design › Ground › Cut and fill shows solid.
   const unit = Math.hypot(ex[0] - at[0], ex[1] - at[1]) || 1
   // The two lean opposite ways, so above and below are told apart without their colours (greyscale, a print, forced colours).
   // Plain lines cut to shape, not an SVG pattern: Safari's engine, which the Mac app runs on, takes
   // about 125 ms to fill the tint with patterns every time anything at all in the plan changes.
-  const view = viewIn([ex[0] - at[0], ex[1] - at[1], ey[0] - at[0], ey[1] - at[1]], at, size)
+  const reach = near ? reachOf(near[near.length - 1], size, 1 + more) : viewBox(size, HATCH_MARGIN + more)
+  const view = boxIn(matrix.slice(0, 4), at, [reach[0] - SLACK, reach[1] - SLACK, reach[2] + SLACK, reach[3] + SLACK])
   const hatches = [
     { side: 'above', where: o.above[0], ink: FLOOR_ABOVE, lines: o.above[0] && hatchLines(view, HATCH_GAP / unit, 45, HATCH_LINE / unit) },
     { side: 'below', where: o.below[0], ink: FLOOR_BELOW, lines: o.below[0] && hatchLines(view, HATCH_GAP / unit, -45, HATCH_LINE / unit) },
@@ -106,50 +147,62 @@ export const GroundOverlay = memo(function GroundOverlay({ overlay: o, toScreen,
   // The tint fades out round the house in a few steps, each the band between two distances and
   // painted a little fainter (NEAR_FADE): plain clipped shapes, which are cheap to draw again.
   // (A blurred mask did this once, and had the whole plan blurred again on every pointer move.)
-  const steps = near ? NEAR_FADE.map((f, i) => ({ weight: f.weight, band: (i ? near[i - 1] : '') + near[i] })) : [{ weight: 1, band: null }]
-  return (
-    <g className="ground-overlay">
-      <defs>
-        <clipPath id="ground-clip">
-          <path d={o.clip} />
-        </clipPath>
-        {hatches.map(h => (
-          <clipPath key={h.side} id={`ground-is-${h.side}`}>
-            <path d={h.where} clipRule="evenodd" />
-          </clipPath>
-        ))}
-        {steps.map(
-          (s, i) =>
-            s.band !== null && (
-              <clipPath key={i} id={`ground-near-${i}`}>
-                <path d={s.band} clipRule="evenodd" />
-              </clipPath>
-            ),
-        )}
-      </defs>
-      {steps.map((s, i) => (
-        <g key={i} clipPath={s.band !== null ? `url(#ground-near-${i})` : undefined}>
-          <g transform={`matrix(${matrix})`} clipPath="url(#ground-clip)">
-            {o.above.map((d, k) => d && <path key={`above-${k}`} d={d} fill={FLOOR_ABOVE} fillOpacity={layerOpacity(k, subtle) * s.weight} fillRule="evenodd" />)}
-            {o.below.map((d, k) => d && <path key={`below-${k}`} d={d} fill={FLOOR_BELOW} fillOpacity={layerOpacity(k, subtle) * s.weight} fillRule="evenodd" />)}
-            {hatches.map(h => (
-              <g key={h.side} clipPath={`url(#ground-is-${h.side})`}>
-                <path className="ground-hatch" d={h.lines} fill="none" stroke={h.ink} strokeWidth={HATCH_LINE / unit} strokeOpacity={(subtle ? 0.18 : 0.32) * s.weight} />
-              </g>
-            ))}
-            <path className="ground-meets-halo" d={o.meetsPath} strokeOpacity={s.weight} />
-            <path className="ground-meets" d={o.meetsPath} strokeOpacity={s.weight} />
-          </g>
-        </g>
-      ))}
-      {label && (
-        <text className="ground-meets-label" x={label.x} y={label.y} transform={`rotate(${label.angle} ${label.x} ${label.y})`} textAnchor="middle">
-          Ground meets floor (RL {o.rl.toFixed(2)})
-        </text>
-      )}
-    </g>
+  const layers = Math.max(o.above.filter(Boolean).length, o.below.filter(Boolean).length)
+  const bands = near?.map((d, i): Clip & { weight: number; laid: number } => {
+    const { weight } = NEAR_FADE[i]
+    return { t: 'clip', id: `ground-near-${i}${ids}`, d: (i ? near[i - 1] : '') + d, rule: 'evenodd', weight, laid: stackedShare(weight, layers, subtle) }
+  })
+  const marks: Mark[] = [
+    ...o.above.flatMap((d, k): Mark[] => (d ? [{ t: 'path', d, paint: { fill: FLOOR_ABOVE, fillOpacity: layerOpacity(k, subtle), fillRule: 'evenodd' } }] : [])),
+    ...o.below.flatMap((d, k): Mark[] => (d ? [{ t: 'path', d, paint: { fill: FLOOR_BELOW, fillOpacity: layerOpacity(k, subtle), fillRule: 'evenodd' } }] : [])),
+    ...hatches.map(
+      (h): Mark => ({
+        t: 'group',
+        clip: `ground-is-${h.side}${ids}`,
+        marks: [{ t: 'path', cls: 'ground-hatch', d: h.lines, paint: { fill: 'none', stroke: h.ink, strokeWidth: HATCH_LINE / unit, strokeOpacity: subtle ? 0.18 : 0.32 } }],
+      }),
+    ),
+    { t: 'path', cls: 'ground-meets-halo', d: o.meetsPath, paint: { strokeOpacity: 1 } },
+    { t: 'path', cls: 'ground-meets', d: o.meetsPath, paint: { strokeOpacity: 1 } },
+  ]
+  const tint: Faded = { t: 'faded', bands: [], edge: near?.at(-1) ?? '', matrix, clip: `ground-clip${ids}`, marks, from: [o, subtle, ...matrix.slice(0, 4).map(n => n.toFixed(6))], reach, slack: SLACK }
+  const [lx, ly] = label ? [label.x - along[0], label.y - along[1]] : [0, 0]
+  const words: Mark | null = label && { t: 'text', felt: true, cls: 'ground-meets-label', x: lx, y: ly, transform: `rotate(${label.angle} ${lx} ${ly})`, anchor: 'middle', text: `Ground meets floor (RL ${o.rl.toFixed(2)})` }
+  const layer = (
+    <PlanLayer
+      sheet="tint"
+      marks={[
+        {
+          t: 'group',
+          cls: 'ground-overlay',
+          marks: [
+            {
+              t: 'defs',
+              items: [
+                { t: 'clip', id: `ground-clip${ids}`, d: o.clip },
+                ...hatches.map((h): Clip => ({ t: 'clip', id: `ground-is-${h.side}${ids}`, d: h.where, rule: 'evenodd' })),
+                ...(bands ?? []),
+              ],
+            },
+            bands ? { ...tint, bands } : { t: 'group', marks: [whole(tint)] },
+            !onCanvas && words,
+          ],
+        },
+      ]}
+    />
+  )
+  // Where the label is changes with every pan, which would have the tint painted again: it is on the house's sheet, under the house.
+  return onCanvas ? (
+    <>
+      {layer}
+      <PlanLayer sheet="house" marks={[{ t: 'group', cls: 'ground-overlay', marks: [words] }]} />
+    </>
+  ) : (
+    layer
   )
 })
+
+const add = (p: Vec2, by: readonly [number, number]): Vec2 => [p[0] + by[0], p[1] + by[1]]
 
 /** How strongly each layer of the works tint is painted: clearly there from the first 20 mm, a shade more every half metre. */
 const worksOpacity = (k: number) => (k === 0 ? 0.22 : 0.12)
@@ -164,7 +217,7 @@ const FILL_MARK = '#2c5a94'
  * Cut carries small − marks and fill small + marks (earth taken away, earth added), because the
  * orange and the blue are about as light as each other and merge in greyscale or a print.
  */
-export function WorksTint({ overlay: o, toScreen }: { overlay: Works; toScreen: (p: Vec2) => Vec2 }) {
+export function WorksTint({ overlay: o, toScreen, ids = '' }: { overlay: Works; toScreen: (p: Vec2) => Vec2; ids?: string }) {
   const at = toScreen([o.x0, o.y0])
   const ex = toScreen([o.x0 + o.cell, o.y0])
   const ey = toScreen([o.x0, o.y0 + o.cell])
@@ -176,29 +229,34 @@ export function WorksTint({ overlay: o, toScreen }: { overlay: Works; toScreen: 
   const upright = `rotate(${(m[0] * m[3] - m[1] * m[2] < 0 ? turn : -turn).toFixed(2)})`
   const gap = 16 / unit
   const arm = 2.5 / unit
-  const mark = { strokeWidth: 1.2 / unit, strokeOpacity: 0.6, strokeLinecap: 'round' as const }
+  const small = (side: 'cut' | 'fill', mark: 'minus' | 'plus', ink: string): Hatch => ({ t: 'hatch', id: `works-marks-${side}${ids}`, gap, transform: upright, mark, ink, width: 1.2 / unit, opacity: 0.6, arm })
+  const tint = (list: string[], fill: string): Mark[] => list.flatMap((d, k): Mark[] => (d ? [{ t: 'path', d, paint: { fill, fillOpacity: worksOpacity(k), fillRule: 'evenodd' } }] : []))
   return (
-    <g className="ground-overlay works-tint">
-      <g transform={`matrix(${matrix})`} clipPath="url(#works-clip)">
-        <clipPath id="works-clip">
-          <path d={o.clip} />
-        </clipPath>
-        <defs>
-          <pattern id="works-marks-cut" patternUnits="userSpaceOnUse" width={gap} height={gap} patternTransform={upright}>
-            <line x1={gap / 2 - arm} y1={gap / 2} x2={gap / 2 + arm} y2={gap / 2} stroke={CUT_MARK} {...mark} />
-          </pattern>
-          <pattern id="works-marks-fill" patternUnits="userSpaceOnUse" width={gap} height={gap} patternTransform={upright}>
-            <line x1={gap / 2 - arm} y1={gap / 2} x2={gap / 2 + arm} y2={gap / 2} stroke={FILL_MARK} {...mark} />
-            <line x1={gap / 2} y1={gap / 2 - arm} x2={gap / 2} y2={gap / 2 + arm} stroke={FILL_MARK} {...mark} />
-          </pattern>
-        </defs>
-        {o.fill.map((d, k) => d && <path key={`fill-${k}`} d={d} fill={FILL} fillOpacity={worksOpacity(k)} fillRule="evenodd" />)}
-        {o.cut.map((d, k) => d && <path key={`cut-${k}`} d={d} fill={CUT} fillOpacity={worksOpacity(k)} fillRule="evenodd" />)}
-        {o.fill[0] && <path className="works-marks" d={o.fill[0]} fill="url(#works-marks-fill)" fillRule="evenodd" />}
-        {o.cut[0] && <path className="works-marks" d={o.cut[0]} fill="url(#works-marks-cut)" fillRule="evenodd" />}
-        <path className="works-edge" d={o.edge} />
-      </g>
-    </g>
+    <PlanLayer
+      sheet="tint"
+      marks={[
+        {
+          t: 'group',
+          cls: 'ground-overlay works-tint',
+          marks: [
+            {
+              t: 'group',
+              transform: `matrix(${matrix})`,
+              clip: `works-clip${ids}`,
+              marks: [
+                { t: 'defs', bare: true, items: [{ t: 'clip', id: `works-clip${ids}`, d: o.clip }] },
+                { t: 'defs', items: [small('cut', 'minus', CUT_MARK), small('fill', 'plus', FILL_MARK)] },
+                ...tint(o.fill, FILL),
+                ...tint(o.cut, CUT),
+                o.fill[0] && { t: 'path', cls: 'works-marks', d: o.fill[0], paint: { fill: `url(#works-marks-fill${ids})`, fillRule: 'evenodd' } },
+                o.cut[0] && { t: 'path', cls: 'works-marks', d: o.cut[0], paint: { fill: `url(#works-marks-cut${ids})`, fillRule: 'evenodd' } },
+                { t: 'path', cls: 'works-edge', d: o.edge },
+              ],
+            },
+          ],
+        },
+      ]}
+    />
   )
 }
 

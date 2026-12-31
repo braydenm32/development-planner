@@ -35,8 +35,13 @@ interface Size {
 export const GLIDE_MARGIN = 0.25
 /** The picture is drawn afresh once it would show this much bigger (soft) than it was drawn. */
 export const GLIDE_MAX_SCALE = 2
-/** How long after the last wheel or trackpad move the plan is drawn afresh (ms). */
-export const GLIDE_REST_MS = 90
+/** How long after the last wheel or trackpad move shows the plan is drawn afresh, at the least and at the most (ms). */
+const GLIDE_REST_MS = 140
+const GLIDE_LONGEST_REST_MS = 1000
+/** Moves of a wheel further apart than this are one at a time, each with its own drawing (ms). */
+export const GLIDE_APART_MS = 400
+/** Of a move that outruns its picture, the most that is spent drawing it afresh on the way: one part in this many. */
+const DRAWING_SHARE = 4
 /** How long a view has to stay put before the drawing gets its margin (ms). */
 export const GLIDE_WARM_MS = 350
 
@@ -66,8 +71,25 @@ export function glideSpent(t: GlideTransform, size: Size): boolean {
   return t.tx - t.s * mx > 0 || t.ty - t.s * my > 0 || t.tx + t.s * (size.w + mx) < size.w || t.ty + t.s * (size.h + my) < size.h
 }
 
-/** The plan's drawing and the layer over it, and what's pinned on the plan beside them. */
-const DRAWN = ':scope > .plan-svg, :scope > .plan-over'
+/**
+ * How long a wheel or trackpad has to be still to have stopped (ms), its moves so far having come
+ * `gap` apart and the last drawing having taken `cost`. On a computer that draws slowly the moves come
+ * in slowly too: a wait shorter than the time between two of them had the plan drawn afresh for each,
+ * which made the next slower still. Nor is a drawing begun sooner than it takes to make: stopping the
+ * hand for one that a next move throws away is the worse of the two.
+ */
+export const glideRest = (gap: number, cost: number): number => Math.min(GLIDE_LONGEST_REST_MS, Math.max(GLIDE_REST_MS, Math.min(GLIDE_APART_MS, 2.5 * gap), cost))
+
+/**
+ * How long until a plan whose picture has run out may be drawn afresh part way through the move (ms):
+ * straight away, unless it was drawn so lately that the move would be mostly drawing. Until then the
+ * picture goes on moving, with bare paper past its edge. `cost`: what the last such drawing took, and
+ * `since` how long ago it showed.
+ */
+export const glideWait = (cost: number, since: number): number => Math.max(0, (DRAWING_SHARE - 1) * cost - since)
+
+/** The plan's drawing, the canvas sheets and the layer over it (src/plancanvas), and what's pinned on the plan beside them. */
+const DRAWN = ':scope > .plan-svg, :scope > .plan-canvas, :scope > .plan-over'
 const PINNED = ':scope > .plan-ground-pin, :scope > .cm-pin'
 
 const MARGIN_STYLES = ['position', 'left', 'top', 'width', 'height', 'transform', 'transformOrigin', 'willChange'] as const
@@ -78,6 +100,12 @@ const MARGIN_STYLES = ['position', 'left', 'top', 'width', 'height', 'transform'
  * the plan on the page measures this.
  */
 export const canvasOf = (svg: Element): Element => ((svg as HTMLElement).dataset?.glide && svg.parentElement) || svg
+
+/** The margin a drawing has at the moment (px), as warmGlide gave it: its zero is this far in from its corner. */
+export function glideMargin(el: HTMLElement | SVGElement): { x: number; y: number } {
+  const [w, h] = el.dataset.glide?.split('x').map(Number) ?? [0, 0]
+  return { x: Math.round(GLIDE_MARGIN * w), y: Math.round(GLIDE_MARGIN * h) }
+}
 
 /**
  * Give the drawing its margin ahead of a move, where it is: a quarter bigger all round, so a pan
@@ -94,15 +122,23 @@ export function warmGlide(stage: HTMLElement): void {
   for (const el of stage.querySelectorAll<SVGSVGElement>(DRAWN)) {
     if (el.dataset.glide === key) continue
     el.dataset.glide = key
-    el.setAttribute('viewBox', `${-mx} ${-my} ${w + 2 * mx} ${h + 2 * my}`)
+    // (A canvas works its margin out as it paints, and isn't told that it will move: src/plancanvas/plancanvas.css.)
+    if (el.tagName !== 'CANVAS') {
+      el.setAttribute('viewBox', `${-mx} ${-my} ${w + 2 * mx} ${h + 2 * my}`)
+      el.style.willChange = 'transform'
+    }
     el.style.position = 'absolute'
     el.style.left = `${-mx}px`
     el.style.top = `${-my}px`
     el.style.width = `${w + 2 * mx}px`
     el.style.height = `${h + 2 * my}px`
     el.style.transformOrigin = `${mx}px ${my}px`
-    el.style.willChange = 'transform'
   }
+}
+
+/** A drawing new to the stage (a canvas, when the plan goes back onto them after a print or a picture) has the margin the others have: put on as a pan began, it had to be painted then. */
+export function joinGlide(stage: HTMLElement): void {
+  if (stage.querySelector('.plan-svg[data-glide]')) warmGlide(stage)
 }
 
 /** Take the margin off: the drawing is the canvas's size again. For views that change frame by frame without a picture (moving the house, a zoom button), which would paint the margin every frame. */

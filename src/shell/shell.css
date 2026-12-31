@@ -1261,7 +1261,7 @@ button.chip:hover .chip-label {
 }
 
 /* Only the drawing stays: the plan's own cards sat under the 3D view's buttons. */
-.app-shell .canvas-3d:has(.building-3d) .plan-editor > :not(svg) {
+.app-shell .canvas-3d:has(.building-3d) .plan-editor > :not(svg, .plan-canvas) {
   visibility: hidden;
 }
 

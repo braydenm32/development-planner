@@ -110,7 +110,7 @@ describe('dragging a corner of a site feature', () => {
     const before = useSiteStore.getState().data
     const site = layer()
     const plan = svg(<>{site.under}{site.over}</>)
-    expect(site.live).toBeNull()
+    expect(svg(site.live)).toBe('<svg></svg>')
     press(handles(site.over)[1])
     for (let i = 1; i <= 20; i++) pointer('pointermove', 300 + i * 3, 300 + i * 2)
     // Twenty moves: not one store write, so nothing that reads the site data works anything out again.
@@ -147,7 +147,7 @@ describe('dragging a corner of a site feature', () => {
     expect(s.data.features.find(f => f.id === fence.id)!.geom).toEqual({ kind: 'line', pts: [[505, 1005], gridAt(360, 340), [515, 1012]] })
     expect(s.data.features.find(f => f.id === tree.id)).toBe(tree)
     expect(useCornerDrag.getState().drag).toBeNull()
-    expect(layer().live).toBeNull()
+    expect(svg(layer().live)).toBe('<svg></svg>')
     // Later moves and a second release change nothing.
     pointer('pointermove', 100, 100)
     pointer('pointerup')
@@ -191,7 +191,7 @@ describe('dragging a corner of a site feature', () => {
     pointer('pointerup')
     expect(useSiteStore.getState().data).toBe(original)
     expect(useSiteStore.getState().past).toHaveLength(0)
-    expect(layer().live).toBeNull()
+    expect(svg(layer().live)).toBe('<svg></svg>')
     // With no drag under way, Esc goes back to dropping the selection.
     expect(layer().key(escape)).toBe(true)
     expect(useSiteStore.getState().selected).toBeNull()

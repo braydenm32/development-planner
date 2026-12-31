@@ -13,6 +13,9 @@ import { navigate, useRouter } from '../nav/router'
 import { nearestContour, type ContourLine } from '../plan/contourPick'
 import type { ContourRun } from '../plan/finishedContours'
 import { fromSite, isRetaining, toSite, type Plan } from '../plan/model'
+import type { Mark } from '../plancanvas/picture'
+import { PlanLayer } from '../plancanvas/PlanLayer'
+import { useSettledPlan } from '../plan/settled'
 import { usePlan, type Tool } from '../plan/store'
 import type { Earth } from '../plan/useEarthworks'
 import { showToast } from '../safety/store'
@@ -26,6 +29,8 @@ import { useCovers } from '../phone/covers'
 import { planWallSuggestions } from './walls'
 import { scheduleAddHeights, useAddHeights, withAddHeights } from './addHeights'
 import { useSuggester } from './words'
+import { Following } from '../pointer/Following'
+import { useLiveValue } from '../pointer/liveValue'
 
 /** A contour this close to the pointer (px) is the one picked; a finger reaches further. */
 const CONTOUR_PX = 7
@@ -39,6 +44,8 @@ export interface GradeBrushArgs {
   tool: Tool
   /** House frame to screen pixels. */
   S: (p: Vec2) => Vec2
+  /** The same for the painted ground, which lies under the plan (planedit/paper.ts). */
+  paper?: (p: Vec2) => Vec2
   /** Pixels per metre. */
   k: number
   /** The finished ground's contours, while the plan shows them. */
@@ -63,6 +70,8 @@ function earthTab(r: ReturnType<typeof useRouter.getState>['route'], part: Groun
 
 export function useGradeBrush(a: GradeBrushArgs) {
   const { plan, survey, terrain, earth, S, k, viewOnly } = a
+  /** The plan the earthworks belong to: the walls suggested are for its slopes. */
+  const calm = useSettledPlan(plan)
   const frame = useContext(CanvasFrame)
   const route = useRouter(s => s.route)
   const part = useParts(s => s.ground)
@@ -86,9 +95,13 @@ export function useGradeBrush(a: GradeBrushArgs) {
   }
   const fromAbs = (p: Vec2): Vec2 => fromSite([p[0] - o[0], p[1] - o[1]], plan.placement, o)
   const SA = (p: Vec2) => S(fromAbs(p))
+  const ground = a.paper ?? S
 
-  const [cursor, setCursor] = useState<Vec2 | null>(null)
-  const [strokePts, setStrokePts] = useState<Vec2[] | null>(null)
+  // The brush's ring and the stroke under it follow the pointer, so neither draws the plan again (src/pointer/liveValue.ts).
+  const cursor = useLiveValue<Vec2 | null>(null)
+  const strokePts = useLiveValue<Vec2[] | null>(null)
+  /** A stroke is being painted: the suggested walls are put away until it ends. */
+  const [stroking, setStroking] = useState(false)
   const stroke = useRef<{ pts: Vec2[]; cells: Set<string> } | null>(null)
 
   // Leaving Ground, or picking up a drawing tool, puts the brush down.
@@ -117,17 +130,15 @@ export function useGradeBrush(a: GradeBrushArgs) {
     if (!painting) return false
     const p = toAbs(world)
     stroke.current = { pts: [p], cells: strokeCells([p], brush.radius, plan.grading?.cell) }
-    setStrokePts([world])
-    setCursor(world)
+    strokePts.set([world])
+    setStroking(true)
+    cursor.set(world)
     return true
   }
 
   const move = (world: Vec2) => {
-    if (!active) {
-      if (cursor) setCursor(null)
-      return
-    }
-    setCursor(world)
+    cursor.set(active ? world : null)
+    if (!active) return
     const st = stroke.current
     if (!st) return
     const p = toAbs(world)
@@ -135,15 +146,20 @@ export function useGradeBrush(a: GradeBrushArgs) {
     if (Math.hypot(p[0] - last[0], p[1] - last[1]) < Math.min(brush.radius / 3, 0.25)) return
     strokeCells([last, p], brush.radius, plan.grading?.cell, st.cells)
     st.pts.push(p)
-    setStrokePts(pts => [...(pts ?? []), world])
+    strokePts.set([...(strokePts.now ?? []), world])
+  }
+
+  const letGo = () => {
+    stroke.current = null
+    strokePts.set(null)
+    setStroking(false)
   }
 
   /** The end of a stroke: it goes into the plan as one undo step. True when there was one. */
   const up = (): boolean => {
     const st = stroke.current
     if (!st) return false
-    stroke.current = null
-    setStrokePts(null)
+    letGo()
     const s = { mode: brush.mode, rl: brush.rl ?? undefined, cells: st.cells }
     const cur = usePlan.getState().plan
     if (cur && paintPlan(cur, s) !== cur) usePlan.getState().commit(p => paintPlan(p, s))
@@ -151,8 +167,7 @@ export function useGradeBrush(a: GradeBrushArgs) {
   }
 
   const cancel = () => {
-    stroke.current = null
-    setStrokePts(null)
+    letGo()
   }
 
   /** A click while picking a level: true when it was used. */
@@ -222,10 +237,10 @@ export function useGradeBrush(a: GradeBrushArgs) {
 
   // ---- what it draws ----
   const g = plan.grading
-  const path = (pts: Vec2[], close = true) => (pts.length ? `M${pts.map(p => SA(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
-  const found = isGroundTab(tab ?? undefined) || isWallsTab(tab ?? undefined) ? planWallSuggestions(plan, survey, earth ?? null, trees, suggester) : []
+  const path = (pts: Vec2[], close = true) => (pts.length ? `M${pts.map(p => ground(fromAbs(p)).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
+  const found = isGroundTab(tab ?? undefined) || isWallsTab(tab ?? undefined) ? planWallSuggestions(calm, survey, earth ?? null, trees, suggester) : []
   // Each suggestion's tag says the height Add will give its wall, once measured (TI-16); a wall the design already has says the one the list and the strip count.
-  if (found.length) scheduleAddHeights(plan, found, survey, earth ?? null, { trees, suggester })
+  if (found.length) scheduleAddHeights(calm, found, survey, earth ?? null, { trees, suggester })
   const suggestions = withAddHeights(found, earth ?? null)
   /** Roughly where the plan's own names are (px): the rooms' of the level on show, the outdoor areas' and the painted ground's, and the retaining wall picked. */
   const wordsOnPlan = (): Box[] => {
@@ -245,25 +260,66 @@ export function useGradeBrush(a: GradeBrushArgs) {
     }
     return out
   }
+  /** The brush at the pointer, as wide as it paints. */
+  const ring = (at: Vec2) => {
+    const [x, y] = S(at)
+    return (
+      <g className={`grade-cursor ${brush.mode}`}>
+        <circle cx={x} cy={y} r={Math.max(3, brush.radius * k)} />
+        <text x={x} y={y - brush.radius * k - 6} textAnchor="middle">
+          {brush.mode === 'erase' ? 'Eraser' : `${brush.mode === 'cut' ? 'Cut' : 'Fill'} to ${levelText}`}
+        </text>
+      </g>
+    )
+  }
+  /** The level a click there would pick. */
+  const pickMark = (at: Vec2) => {
+    const [x, y] = S(at)
+    const l = levelAt(at)
+    return (
+      <g className="grade-pick">
+        <circle cx={x} cy={y} r={4} />
+        <text x={x + 10} y={y - 10}>
+          {`${l.contour ? 'Contour' : 'Ground'} RL ${l.rl.toFixed(2)}`}
+        </text>
+      </g>
+    )
+  }
+  /** The suggested walls, their tags clear of the buttons over the plan, which come and go and change size by themselves (the line at its foot as the pointer moves). */
+  const suggested = (covered: Box[]) => {
+    const scr = (p: Vec2) => S(fromSite(p, plan.placement, o))
+    const ends = suggestions.map(s => ({ A: scr(s.a), B: scr(s.b), height: s.height, implied: s.rule === 'implied', open: s.edge === 'open' }))
+    const ins = frame?.insets
+    const view = a.size && ins ? { x0: ins.l, y0: ins.t, x1: a.size.w - ins.r, y1: a.size.h - ins.b } : undefined
+    // With the brush in hand the tags only say what they are: a stroke past one never presses its Add.
+    const quiet = viewOnly || active
+    const at = placeTags(ends, !quiet, view, covered, wordsOnPlan())
+    return [
+      ...suggestions.map((s, n) => <path key={`l${n}`} className={`grade-suggest-line${s.rule === 'implied' ? ' implied' : ''}`} d={`M${s.path.map(p => scr(p).map(v => v.toFixed(1)).join(' ')).join('L')}`} />),
+      ...suggestions.map((s, n) => (
+        <Suggested key={s.key} n={n + 1} s={s} at={at[n]} readOnly={quiet} onAdd={() => addSuggestion(s, survey, terrain.grid)} onDismiss={() => dismissWall(s, o)} onSlope={() => slopeOpenEdge(s)} />
+      )),
+    ]
+  }
   let under: ReactNode = null
   let over: ReactNode = null
   let live: ReactNode = null
   if (tab) {
     const c = g?.cell ?? 0.5
-    under = (
-      <g className="grade-marks">
-        {g?.areas.map(ar => {
-          const fill = ar.rows.map(([j, i0, i1]) => path([[i0 * c, j * c], [(i1 + 1) * c, j * c], [(i1 + 1) * c, (j + 1) * c], [i0 * c, (j + 1) * c]])).join('')
-          const edge = areaOutline(ar, c).map(([p, q]) => path([p, q], false)).join('')
-          return (
-            <g key={ar.id} className={`grade-area ${ar.mode}${picked.has(ar.id) ? ' selected' : ''}`}>
-              <path className="grade-fill" d={fill} />
-              <path className="grade-edge" d={edge} />
-            </g>
-          )
-        })}
-      </g>
-    )
+    const painted = (g?.areas ?? []).map((ar): Mark => {
+      const fill = ar.rows.map(([j, i0, i1]) => path([[i0 * c, j * c], [(i1 + 1) * c, j * c], [(i1 + 1) * c, (j + 1) * c], [i0 * c, (j + 1) * c]])).join('')
+      const edge = areaOutline(ar, c).map(([p, q]) => path([p, q], false)).join('')
+      return {
+        t: 'group',
+        key: ar.id,
+        cls: `grade-area ${ar.mode}${picked.has(ar.id) ? ' selected' : ''}`,
+        marks: [
+          { t: 'path', cls: 'grade-fill', d: fill },
+          { t: 'path', cls: 'grade-edge', d: edge },
+        ],
+      }
+    })
+    under = <PlanLayer sheet="ground" marks={[{ t: 'group', cls: 'grade-marks', marks: painted }]} />
     over = (
       <g className="grade-marks">
         {g?.areas.map(ar => {
@@ -276,54 +332,26 @@ export function useGradeBrush(a: GradeBrushArgs) {
             </text>
           )
         })}
-        {!strokePts &&
-          (() => {
-            const scr = (p: Vec2) => S(fromSite(p, plan.placement, o))
-            const ends = suggestions.map(s => ({ A: scr(s.a), B: scr(s.b), height: s.height, implied: s.rule === 'implied', open: s.edge === 'open' }))
-            const ins = frame?.insets
-            const view = a.size && ins ? { x0: ins.l, y0: ins.t, x1: a.size.w - ins.r, y1: a.size.h - ins.b } : undefined
-            // With the brush in hand the tags only say what they are: a stroke past one never presses its Add.
-            const quiet = viewOnly || active
-            const at = placeTags(ends, !quiet, view, covers, wordsOnPlan())
-            return [
-              ...suggestions.map((s, n) => <path key={`l${n}`} className={`grade-suggest-line${s.rule === 'implied' ? ' implied' : ''}`} d={`M${s.path.map(p => scr(p).map(v => v.toFixed(1)).join(' ')).join('L')}`} />),
-              ...suggestions.map((s, n) => (
-                <Suggested key={s.key} n={n + 1} s={s} at={at[n]} readOnly={quiet} onAdd={() => addSuggestion(s, survey, terrain.grid)} onDismiss={() => dismissWall(s, o)} onSlope={() => slopeOpenEdge(s)} />
-              )),
-            ]
-          })()}
+        {!stroking && suggestions.length > 0 && <Following value={covers}>{suggested}</Following>}
       </g>
     )
     // The brush's ring, the stroke being painted and the level being picked follow the pointer:
     // they go on the plan's top sheet, not in the plan (a pointer move then redraws that sheet alone).
     live = (
       <g className="grade-marks">
-        {strokePts && strokePts.length > 0 && (
-          <path
-            className={`grade-stroke ${brush.mode}`}
-            d={strokePts.length === 1 ? `M${S(strokePts[0]).join(' ')}l0.01 0` : `M${strokePts.map(p => S(p).map(n => n.toFixed(1)).join(' ')).join('L')}`}
-            strokeWidth={Math.max(2, brush.radius * 2 * k)}
-          />
-        )}
-        {active && cursor && !brush.picking && (
-          <g className={`grade-cursor ${brush.mode}`}>
-            <circle cx={S(cursor)[0]} cy={S(cursor)[1]} r={Math.max(3, brush.radius * k)} />
-            <text x={S(cursor)[0]} y={S(cursor)[1] - brush.radius * k - 6} textAnchor="middle">
-              {brush.mode === 'erase' ? 'Eraser' : `${brush.mode === 'cut' ? 'Cut' : 'Fill'} to ${levelText}`}
-            </text>
-          </g>
-        )}
-        {active && cursor && brush.picking && (
-          <g className="grade-pick">
-            <circle cx={S(cursor)[0]} cy={S(cursor)[1]} r={4} />
-            <text x={S(cursor)[0] + 10} y={S(cursor)[1] - 10}>
-              {(() => {
-                const l = levelAt(cursor)
-                return `${l.contour ? 'Contour' : 'Ground'} RL ${l.rl.toFixed(2)}`
-              })()}
-            </text>
-          </g>
-        )}
+        <Following value={strokePts}>
+          {pts =>
+            pts &&
+            pts.length > 0 && (
+              <path
+                className={`grade-stroke ${brush.mode}`}
+                d={pts.length === 1 ? `M${S(pts[0]).join(' ')}l0.01 0` : `M${pts.map(p => S(p).map(n => n.toFixed(1)).join(' ')).join('L')}`}
+                strokeWidth={Math.max(2, brush.radius * 2 * k)}
+              />
+            )
+          }
+        </Following>
+        {active && <Following value={cursor}>{at => at && (brush.picking ? pickMark(at) : ring(at))}</Following>}
       </g>
     )
   }

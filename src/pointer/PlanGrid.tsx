@@ -4,6 +4,10 @@
 // they can land on. And the two switches themselves, for the Key.
 
 import type { Vec2 } from '../lib/geom'
+import type { Hatch } from '../plancanvas/picture'
+import { PlanLayer } from '../plancanvas/PlanLayer'
+import { useOnCanvas } from '../plancanvas/switch'
+import { PAPER } from '../planedit/paper'
 import { gridSteps } from './grid'
 import { FREE_KEY, useSnapping } from './snapping'
 
@@ -11,6 +15,8 @@ const sizeText = (m: number) => (m < 1 ? `${Math.round(m * 1000)} mm` : `${m} m`
 
 export function PlanGrid({ S, k, size }: { S: (p: Vec2) => Vec2; k: number; size: { w: number; h: number } }) {
   const on = useSnapping(s => s.grid)
+  // On a canvas the squares go on past the window, as far as the paper they are written on is moved along.
+  const more = useOnCanvas() ? 0.5 + PAPER : 0
   if (!on) return null
   const o = S([0, 0])
   const x = S([1, 0])
@@ -18,21 +24,24 @@ export function PlanGrid({ S, k, size }: { S: (p: Vec2) => Vec2; k: number; size
   // The house frame to the screen, so the squares turn with the plan.
   const matrix = `matrix(${(x[0] - o[0]).toFixed(4)} ${(x[1] - o[1]).toFixed(4)} ${(y[0] - o[0]).toFixed(4)} ${(y[1] - o[1]).toFixed(4)} ${o[0].toFixed(2)} ${o[1].toFixed(2)})`
   const { fine, bold } = gridSteps(k)
-  const tile = (id: string, step: number, cls: string) => (
-    <pattern id={id} patternUnits="userSpaceOnUse" width={step} height={step} patternTransform={matrix}>
-      {/* Each line is drawn on both edges of the square, half of it inside each. */}
-      <path className={cls} d={`M0 0V${step}M${step} 0V${step}M0 0H${step}M0 ${step}H${step}`} strokeWidth={1 / k} />
-    </pattern>
-  )
+  const squares = (id: string, gap: number, cls: string): Hatch => ({ t: 'hatch', id, gap, transform: matrix, mark: 'squares', cls, width: 1 / k })
+  const all = more ? { x: -more * size.w, y: -more * size.h, w: (1 + 2 * more) * size.w, h: (1 + 2 * more) * size.h } : { w: size.w, h: size.h }
   return (
-    <g className="plan-grid" aria-hidden="true">
-      <defs>
-        {tile('plan-grid-fine', fine, 'fine')}
-        {tile('plan-grid-bold', bold, 'bold')}
-      </defs>
-      <rect width={size.w} height={size.h} fill="url(#plan-grid-fine)" />
-      <rect width={size.w} height={size.h} fill="url(#plan-grid-bold)" />
-    </g>
+    <PlanLayer
+      sheet="tint"
+      marks={[
+        {
+          t: 'group',
+          cls: 'plan-grid',
+          unread: true,
+          marks: [
+            { t: 'defs', items: [squares('plan-grid-fine', fine, 'fine'), squares('plan-grid-bold', bold, 'bold')] },
+            { t: 'rect', ...all, paint: { fill: 'url(#plan-grid-fine)' } },
+            { t: 'rect', ...all, paint: { fill: 'url(#plan-grid-bold)' } },
+          ],
+        },
+      ]}
+    />
   )
 }
 

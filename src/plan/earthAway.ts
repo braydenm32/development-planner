@@ -22,7 +22,7 @@ import { plantSeeds } from './earthSeeds'
 import { suggesterNow } from '../flow/store'
 import { whenStill } from '../pointer/still'
 import { projectsNow } from '../projects/session'
-import { localFeatures, useSiteStore } from '../site/store'
+import { localFeatures, setSiteGround, useSiteStore } from '../site/store'
 import { keptSunFacts, winterDay } from '../sun/facts'
 import { locationOf } from '../sun/location'
 import { mapNorthNow, northKey } from '../sun/mapNorth'
@@ -65,12 +65,19 @@ function drop() {
   giveUp = undefined
 }
 
+/** The ground once it is cut or filled; null while the earthworks move nothing. */
+export const finishedGround = (earth: Earth | null): Heightfield | null => (earth && earth.result.cut + earth.result.fill > 0.01 ? earth.result.grid : null)
+
 function show(plan: Plan | null, key: string, earth: Earth | null) {
   drop()
   shownKey = key
   shownPlan = plan
   const now = useShown.getState()
-  if (now.earth !== earth || now.terrain !== (site?.terrain ?? null)) useShown.setState({ earth, terrain: site?.terrain ?? null })
+  if (now.earth !== earth || now.terrain !== (site?.terrain ?? null)) {
+    useShown.setState({ earth, terrain: site?.terrain ?? null })
+    // The site features' ground with it, so the page is drawn once for both.
+    if (site) setSiteGround(site.terrain.grid, finishedGround(earth))
+  }
   if (useHeld.getState().plan) useHeld.setState({ plan: null })
 }
 

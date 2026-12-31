@@ -4,7 +4,7 @@
 // PlanEditor hands it the pointer,
 // clicks and keys first, and renders what it returns.
 
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { pointInPolygon, type Vec2 } from '../lib/geom'
 import type { Survey } from '../lib/survey'
 import type { Terrain } from '../lib/terrain'
@@ -22,13 +22,15 @@ import { useRouter } from '../nav/router'
 import { usePhone } from '../phone/device'
 import { LockedFor } from '../phone/lockedFor'
 import { forTouch } from '../phone/words'
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 import { QuestionTray } from './QuestionTray'
 import { SiteStreetPrompt } from '../start/StreetAsk'
 import { EarthSide, Tag } from './PlanMarks'
 import { floorMoveWords } from '../plan/floorLevel'
 import { cancelContourPick, pickContour, setFlowGround, startContourPick, useFlow } from './store'
 import { tooltipText, type TipSubject } from './tooltip'
+import { Following } from '../pointer/Following'
+import { useLiveValue } from '../pointer/liveValue'
 
 /** How long the pointer rests on something before its tooltip shows (ms). */
 const TOOLTIP_DELAY = 400
@@ -102,18 +104,19 @@ export function usePlanFlow(a: PlanFlowArgs) {
   const features = useSiteFeatures()
   const phone = usePhone()
   const visitor = !!useContext(LockedFor)
-  const sketch = !!useProjects().opened?.survey?.sketch
+  const sketch = useProjectsState(s => !!s.opened?.survey?.sketch)
   // The questions are about the house: they wait in Design, where it's drawn.
   const drawing = useRouter(s => s.route.kind === 'app' && s.route.area === 'design')
   // The street side is about the block: the Site area's plan asks it too, the first time it's opened.
   // The street question is answered on the plan: the Map covers it, and the Sun tab's card has its place.
   const onSite = useRouter(s => s.route.kind === 'app' && s.route.area === 'site' && s.route.tab !== 'map' && s.route.tab !== 'sun')
-  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null)
-  const [hover, setHover] = useState<{ world: Vec2; sx: number; sy: number } | null>(null)
+  // Both follow the pointer, so neither draws the plan again (src/pointer/liveValue.ts).
+  const tip = useLiveValue<{ text: string; x: number; y: number } | null>(null)
+  const hover = useLiveValue<{ world: Vec2; sx: number; sy: number } | null>(null)
   const timer = useRef(0)
-  const live = useRef(a)
+  const latest = useRef(a)
   useEffect(() => {
-    live.current = a
+    latest.current = a
   })
 
   useEffect(() => setFlowGround({ survey, natural: terrain.grid }), [survey, terrain])
@@ -135,12 +138,12 @@ export function usePlanFlow(a: PlanFlowArgs) {
 
   const hideTip = () => {
     window.clearTimeout(timer.current)
-    setTip(t => (t ? null : t))
+    tip.set(null)
   }
 
   /** What the tooltip says about whatever is under a point, or null for nothing. */
   const describe = (world: Vec2, sx: number, sy: number): string | null => {
-    const cur = live.current
+    const cur = latest.current
     const ground = cur.earth?.result.grid ?? cur.terrain.grid
     const ctx = {
       plan: cur.plan,
@@ -159,22 +162,22 @@ export function usePlanFlow(a: PlanFlowArgs) {
   const move = (world: Vec2, sx: number, sy: number, e: PointerInfo) => {
     if (active) {
       hideTip()
-      setHover({ world, sx, sy })
+      hover.set({ world, sx, sy })
       return
     }
-    setHover(h => (h ? null : h))
+    hover.set(null)
     // Tooltips: a mouse resting on the plan with Select, never while dragging or drawing.
     hideTip()
     if (a.viewOnly || a.siteActive || tool !== 'select' || e.dragging || e.buttons !== 0 || e.pointerType !== 'mouse' || !fine()) return
     timer.current = window.setTimeout(() => {
       const text = describe(world, sx, sy)
-      if (text) setTip({ text, x: sx, y: sy })
+      if (text) tip.set({ text, x: sx, y: sy })
     }, TOOLTIP_DELAY)
   }
 
   const leave = () => {
     hideTip()
-    setHover(null)
+    hover.set(null)
   }
 
   /** A click while picking: true when it was used. */
@@ -218,40 +221,47 @@ export function usePlanFlow(a: PlanFlowArgs) {
   const path = (pts: Vec2[], close = false) => (pts.length ? `M${pts.map(p => S(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
   // What follows the pointer (the contour being pointed at, the earth side's arrow) goes on the
   // plan's top sheet, not in the plan: a pointer move then redraws that sheet alone.
-  let liveOver: ReactNode = null
-  let over: ReactNode = null
-  if (picking && hover) {
-    const c = contourAt(hover.world)
-    const name = levelById(plan, picking.level)?.name ?? 'this floor'
-    liveOver = (
-      <g className="flow-pick">
-        {c && <path className="flow-pick-line" d={path(c.pts.map(p => fromSite(p, plan.placement, survey.origin)))} />}
-        <Tag x={hover.sx} y={hover.sy} size={size} lines={c ? [`RL ${c.z.toFixed(2)}`, forTouch(`Click to put ${name} here`), ...(plan.levels.length > 1 ? [floorMoveWords(plan, picking.level)] : [])] : ['Point at a contour line']} />
-      </g>
-    )
-  } else if (sideWall && hover) {
-    const side = sideOfWall(sideWall, hover.world, SIDE_PICK_CLEAR)
-    if (side) liveOver = <EarthSide wall={sideWall} side={side} S={S} k={k} at={[hover.sx, hover.sy]} size={size} />
+  const pointed = (at: { world: Vec2; sx: number; sy: number } | null): ReactNode => {
+    if (!at) return null
+    if (picking) {
+      const c = contourAt(at.world)
+      const name = levelById(plan, picking.level)?.name ?? 'this floor'
+      return (
+        <g className="flow-pick">
+          {c && <path className="flow-pick-line" d={path(c.pts.map(p => fromSite(p, plan.placement, survey.origin)))} />}
+          <Tag x={at.sx} y={at.sy} size={size} lines={c ? [`RL ${c.z.toFixed(2)}`, forTouch(`Click to put ${name} here`), ...(plan.levels.length > 1 ? [floorMoveWords(plan, picking.level)] : [])] : ['Point at a contour line']} />
+        </g>
+      )
+    }
+    const side = sideWall ? sideOfWall(sideWall, at.world, SIDE_PICK_CLEAR) : null
+    return sideWall && side ? <EarthSide wall={sideWall} side={side} S={S} k={k} at={[at.sx, at.sy]} size={size} /> : null
   }
+  const live = active ? <Following value={hover}>{pointed}</Following> : null
 
   // The retaining wall the card offers, dashed where it would go, while the card is open.
-  if (offer && !liveOver) {
+  const offered = () => {
+    if (!offer) return null
     const w = offeredWall(offer.offer, offer.placement, offer.gap)
-    over = (
+    return (
       <g className="flow-offer">
         <path className="flow-offer-wall" d={path([w.a, w.b])} style={{ strokeWidth: Math.max(4, w.thickness * k) }} />
         <path className="flow-offer-line" d={path([w.a, w.b])} />
       </g>
     )
   }
+  const over = active && offer ? <Following value={hover}>{at => (pointed(at) ? null : offered())}</Following> : offered()
 
   const html = (
     <>
-      {tip && (
-        <div className="flow-tip" role="tooltip" style={{ left: Math.min(tip.x + 14, size.w - 12), top: tip.y + 18 }}>
-          {tip.text}
-        </div>
-      )}
+      <Following value={tip}>
+        {at =>
+          at && (
+            <div className="flow-tip" role="tooltip" style={{ left: Math.min(at.x + 14, size.w - 12), top: at.y + 18 }}>
+              {at.text}
+            </div>
+          )
+        }
+      </Following>
       {picking && (
         <div className="flow-bar" role="status">
           <span>
@@ -284,5 +294,5 @@ export function usePlanFlow(a: PlanFlowArgs) {
     </button>
   )
 
-  return { active, move, leave, click, key, over, live: liveOver, html, chipAction, hideTip }
+  return { active, move, leave, click, key, over, live, html, chipAction, hideTip }
 }

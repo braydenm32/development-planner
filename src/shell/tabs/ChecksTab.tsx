@@ -29,7 +29,7 @@ import { tabRoute } from '../../nav/route'
 import { useHeld } from '../../plan/settled'
 import { usePlan } from '../../plan/store'
 import { compassOf, edgeBearings } from '../../plan/streetSide'
-import { useProjects } from '../../projects/session'
+import { useProjectsState } from '../../projects/session'
 import { setSketchStreet } from '../../start/sketchStreet'
 import { Caveat } from '../../legal/CaveatNote'
 import { pickTool, useLoaded, type Loaded } from '../useSite'
@@ -518,7 +518,7 @@ function MapFact({ what }: { what: 'fsr' | 'height' }) {
 /** The lot's facts the survey doesn't hold, as the last group: folded until opened, its badge counting what's missing. */
 function LotFacts({ m, s, council, pathway, open, onToggle }: { m: Measures; s: CheckSettings; council: Council | null; pathway: Pathway; open?: boolean; onToggle: (open: boolean) => void }) {
   const needsFront = s.frontEdge === undefined
-  const sketch = useProjects().opened?.survey?.sketch
+  const sketch = useProjectsState(s => s.opened?.survey?.sketch)
   const da = pathway === 'da' && !!council
   // The planning maps fill in the LEP's values once the block is placed; typing one here overrides the map.
   const lepH = lepValue(m, 'height')

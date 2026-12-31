@@ -9,7 +9,7 @@ import { usePlan } from '../plan/store'
 import { roofTheHouse } from '../plan/roofHouse'
 import { askBalance } from '../grading/balanceAsk'
 import { pickTool, selectRoofMade } from '../shell/useSite'
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 import { blankPlan, GUIDE_NEXT, GUIDE_STEPS, onPhone, stepDone, stepSays, type GuideStep } from './steps'
 import { usePhone } from '../phone/device'
 import { forTouch } from '../phone/words'
@@ -74,7 +74,7 @@ export function FirstHouseGuide() {
   const open = useFirstHouse(s => s.open)
   const n = useFirstHouse(s => s.step)
   const seen = useFirstHouse(s => s.seen)
-  const opened = useProjects().opened
+  const opened = useProjectsState(s => s.opened)
   const project = opened?.id ?? null
   const plan = usePlan(s => s.plan)
   const planReady = !!plan

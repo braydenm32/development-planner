@@ -130,6 +130,7 @@
   display: block;
   min-width: 100%;
   height: auto;
+  -webkit-user-select: none;
   user-select: none;
 }
 

@@ -4,7 +4,7 @@
 // snapping is off. PlanEditor calls this once and puts what it returns where it belongs.
 
 import { canvasOf } from '../plan/glide'
-import { useEffect, useState, type ReactNode, type RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { Vec2 } from '../lib/geom'
 import type { Plan } from '../plan/model'
 import type { SnapResult } from '../plan/snap'
@@ -12,13 +12,16 @@ import { useDimLabels } from './useDimLabels'
 import { PlanGrid } from './PlanGrid'
 import { PlanMenu } from './PlanMenu'
 import { useSpacePan } from './spacePan'
-import { snapOffText, useSnapping } from './snapping'
+import { SnapOffTag } from './SnapOffTag'
+import type { LiveValue } from './liveValue'
 
 interface Args {
   plan: Plan
   svg: RefObject<SVGSVGElement | null>
   /** House frame to plan pixels, and back. */
   S: (p: Vec2) => Vec2
+  /** The same for what is on the ground, under everything (planedit/paper.ts). */
+  paper: (p: Vec2) => Vec2
   W: (sx: number, sy: number) => Vec2
   k: number
   size: { w: number; h: number }
@@ -27,11 +30,11 @@ interface Args {
   /** A wall's length can be typed on its label: Select, with nothing else taking the clicks. */
   lengths: boolean
   /** The snapped pointer while drawing or dragging, and whether it's one snapping applies to. */
-  cursor: SnapResult | null
+  cursor: LiveValue<SnapResult | null>
   snaps: boolean
 }
 
-export function usePlanPointer({ plan, svg, S, W, k, size, edits, lengths, cursor, snaps }: Args) {
+export function usePlanPointer({ plan, svg, S, paper, W, k, size, edits, lengths, cursor, snaps }: Args) {
   const space = useSpacePan(svg)
   const dims = useDimLabels({
     plan,
@@ -43,11 +46,6 @@ export function usePlanPointer({ plan, svg, S, W, k, size, edits, lengths, curso
       return W(cx - r.left, cy - r.top)
     },
   })
-  const switchOn = useSnapping(s => s.on)
-  // With the switch on, only while the key is held now: a point placed with it held earlier, or
-  // just before a switch of tool, doesn't leave the tag up (TI-19).
-  const alt = useAltHeld()
-  const at = cursor && snaps && cursor.kind === 'free' && (!switchOn || alt) ? S(cursor.p) : null
   return {
     /** Space and drag: `grab()` as a press starts (true: it pans), `release()` as it ends (true: it was a pan, nothing is clicked). */
     space,
@@ -55,15 +53,11 @@ export function usePlanPointer({ plan, svg, S, W, k, size, edits, lengths, curso
     dimLabel: dims.label,
     dimPress: dims.press,
     /** Inside the plan's SVG, under everything drawn. */
-    under: <PlanGrid S={S} k={k} size={size} /> as ReactNode,
+    under: <PlanGrid S={paper} k={k} size={size} /> as ReactNode,
     /** Inside the plan's SVG, over everything: the end a typed length moves. */
     over: dims.ring as ReactNode,
     /** On the plan's top sheet, with what follows the pointer: "Snapping off" beside it while it is. */
-    live: (at ? (
-      <text className="snap-off-tag" x={at[0] + 14} y={at[1] + 24}>
-        {snapOffText(switchOn)}
-      </text>
-    ) : null) as ReactNode,
+    live: <SnapOffTag cursor={cursor} snaps={snaps} S={S} />,
     /** Beside the SVG: the box a length is typed in, and the right-click menu. */
     html: (
       <>
@@ -72,24 +66,4 @@ export function usePlanPointer({ plan, svg, S, W, k, size, edits, lengths, curso
       </>
     ) as ReactNode,
   }
-}
-
-/** Whether Alt (Option) is held now. */
-function useAltHeld(): boolean {
-  const [held, setHeld] = useState(false)
-  useEffect(() => {
-    const on = (e: KeyboardEvent | PointerEvent) => setHeld(e.altKey)
-    const off = () => setHeld(false)
-    window.addEventListener('keydown', on)
-    window.addEventListener('keyup', on)
-    window.addEventListener('pointermove', on)
-    window.addEventListener('blur', off)
-    return () => {
-      window.removeEventListener('keydown', on)
-      window.removeEventListener('keyup', on)
-      window.removeEventListener('pointermove', on)
-      window.removeEventListener('blur', off)
-    }
-  }, [])
-  return held
 }

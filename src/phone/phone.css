@@ -1929,6 +1929,7 @@ body:has(.app-shell.phone .overview-sheet):has(.app-shell.phone) .sf-toast {
 @media (pointer: coarse) {
   .furniture-items button {
     -webkit-touch-callout: none;
+    -webkit-user-select: none;
     user-select: none;
   }
 }

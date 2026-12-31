@@ -16,7 +16,8 @@
 //
 // It works on what was drawn, by class, so the plan's own drawing code stays as it is.
 
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { checkSheets } from '../plancanvas/sheet'
 
 /** The labels, highest priority first, by the selector that finds them. */
 export const LABEL_PRIORITY = [
@@ -143,13 +144,21 @@ function written(n: Element, root: Element): string {
  * times a second with every label where it was. While `busy` (a drag in progress, when every move
  * shifts a label) the pass waits for the drawing to stay as it is for a beat.
  */
-export function useLabelDeclutter(svg: RefObject<SVGSVGElement | null>, far: boolean, busy = false) {
+export function useLabelDeclutter(svg: RefObject<SVGElement | null>, far: boolean, busy = false) {
   const last = useRef('')
+  // A font that comes in after the plan was drawn changes the labels' sizes; nothing else would sort them out again.
+  useEffect(() => {
+    const fonts = typeof document !== 'undefined' ? document.fonts : undefined
+    if (!fonts?.addEventListener) return
+    const again = () => sortLabels(svg.current)
+    fonts.addEventListener('loadingdone', again)
+    return () => fonts.removeEventListener('loadingdone', again)
+  }, [svg])
   useLayoutEffect(() => {
     const el = svg.current
     if (!el) return
     el.classList.toggle('labels-far', far)
-    const pass = () => {
+    const pass = (afresh = false) => {
       const nodes: Element[] = []
       const priorities: number[] = []
       el.querySelectorAll(LABELS_OVER.join(',')).forEach(n => {
@@ -164,7 +173,7 @@ export function useLabelDeclutter(svg: RefObject<SVGSVGElement | null>, far: boo
       })
       // The plan's own classes and the fonts being in decide sizes too.
       const now = `${el.getAttribute('class') ?? ''}|${typeof document !== 'undefined' && document.fonts ? document.fonts.status : ''}|${nodes.map(n => written(n, el)).join('\n')}`
-      if (now === last.current) return
+      if (now === last.current && !afresh) return
       last.current = now
       const labels = nodes.map((n, i) => {
         // Already hidden for the zoom (display: none) measures as nothing.
@@ -175,11 +184,22 @@ export function useLabelDeclutter(svg: RefObject<SVGSVGElement | null>, far: boo
       })
       const hide = crowded(labels)
       nodes.forEach((n, i) => n.classList.toggle('crowded', hide.has(i)))
+      // Labels drawn on a canvas are found and measured by the unseen copies they leave here (src/plancanvas).
+      checkSheets()
     }
+    passes.set(el, pass)
     if (!busy) return pass()
-    const t = setTimeout(pass, BUSY_REST_MS)
+    const t = setTimeout(() => pass(), BUSY_REST_MS)
     return () => clearTimeout(t)
   })
+}
+
+/** Each plan's pass over its labels, as it was last drawn. */
+const passes = new WeakMap<SVGElement, (afresh?: boolean) => void>()
+
+/** Sort the labels out again after a piece of the plan has drawn itself, without the rest (src/planedit/MarkLayers.tsx). `afresh` where labels may have been put in again just as they were first drawn, which looks like nothing new. */
+export function sortLabels(svg: SVGElement | null, afresh = false) {
+  if (svg) passes.get(svg)?.(afresh)
 }
 
 /** How long the plan stays as drawn, mid-drag, before its labels are sorted out again. */

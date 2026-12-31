@@ -1,7 +1,7 @@
 import { navigate, useRouter } from '../nav/router'
 import { areaById, MORE, tabOf, type CanvasView } from '../nav/menu'
 import { canvasOf, type AppRoute } from '../nav/route'
-import { usePlan, type Selection, type Tool } from '../plan/store'
+import { useLivePlan, usePlan, type Selection, type Tool } from '../plan/store'
 import { useShell, type ShellData } from './context'
 import { pickToolByKey } from './toolHome'
 import type { Plan } from '../plan/model'
@@ -11,10 +11,10 @@ import { onGroundTabs } from './parts'
 
 export type Loaded = ShellData & { plan: Plan; survey: Survey; terrain: Terrain }
 
-/** The shell's data once the survey reads and the plan has loaded; null until then. */
+/** The shell's data once the survey reads and the plan has loaded; null until then. The plan is as a drag has it so far. */
 export function useLoaded(): Loaded | null {
   const shell = useShell()
-  const plan = usePlan(s => s.plan)
+  const plan = useLivePlan()
   return shell.survey && shell.terrain && plan ? { ...shell, plan, survey: shell.survey, terrain: shell.terrain } : null
 }
 

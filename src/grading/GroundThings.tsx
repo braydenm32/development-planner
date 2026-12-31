@@ -17,7 +17,7 @@ import { EDGE_CHOICES, EDGE_LABELS, EDGE_WHY, edgeOf, withEdge } from '../plan/e
 import { boundarySides, crossedBoundaries } from '../plan/keyNumbers'
 import { earthworksOf, type EdgeChoice, type Earthworks, type Plan } from '../plan/model'
 import { usePlan } from '../plan/store'
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 import { levelWords } from '../start/sketch'
 import type { Earth } from '../plan/useEarthworks'
 import { balanceStatus, balanceWords, takeAwayText, truckloads } from './balanceStatus'
@@ -68,7 +68,7 @@ const FIXED: Partial<Record<LevelledThing['kind'], string>> = {
 
 function ThingRow({ plan, live, survey, terrain, earth, t }: { plan: Plan; live: Plan; survey: Survey; terrain?: Terrain; earth: Earth; t: LevelledThing }) {
   // A sketch block's RLs are made up: levels are said against the street (NU-11).
-  const sketch = !!useProjects().opened?.survey?.sketch
+  const sketch = useProjectsState(s => !!s.opened?.survey?.sketch)
   const painted = t.kind === 'painted' ? plan.grading?.areas.find(a => a.id === t.of) : undefined
   return (
     <li className="cf-thing">

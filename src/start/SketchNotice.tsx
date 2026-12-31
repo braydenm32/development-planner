@@ -4,7 +4,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useRouter } from '../nav/router'
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 import { replaceSurvey } from '../safety/flows'
 import { pickFile, showToast } from '../safety/store'
 import { FallPicker } from './FallPicker'
@@ -12,7 +12,7 @@ import { chipFit, describeSketch, fallChoiceOf, fallNumbers, FLAT, noSize, readS
 
 /** On the canvas: this block is a sketch, and the survey can come in any time. */
 export function SketchChip() {
-  const sketch = useProjects().opened?.survey?.sketch
+  const sketch = useProjectsState(s => s.opened?.survey?.sketch)
   const ref = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState<ReturnType<typeof chipFit> | null>(null)
   const on = !!sketch
@@ -64,7 +64,7 @@ export const SKETCH_SIZE_ID = 'sketch-size'
 
 /** In Site › Block (and the old Site panel): what the sketch is, Add the survey, and Change size. */
 export function SketchNotice() {
-  const sketch = useProjects().opened?.survey?.sketch
+  const sketch = useProjectsState(s => s.opened?.survey?.sketch)
   // Sent here to set the size by hand (the panel opens afresh for it): the fields start open.
   const [sent] = useState(() => !!sketch && useRouter.getState().focus === SKETCH_SIZE_ID)
   const [editing, setEditing] = useState(sent)

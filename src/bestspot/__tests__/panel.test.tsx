@@ -1,6 +1,7 @@
 // What Best spot shows: the panel's top three with each part in words, the plan's heat map and
 // numbered spots, and the key's switch; nothing on the plan once the house is changed.
 
+import '../../plancanvas/__tests__/asSvg'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../lib/geom'

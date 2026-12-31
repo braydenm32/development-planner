@@ -10,7 +10,7 @@ import { keptMeasure } from './kept'
 import { checksOf, type Checks } from './checksOf'
 import { useCheckTrees } from './siteTrees'
 import { useMap } from '../map/store'
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 import { useSiteWarnings } from '../site/sync'
 import { withConfirmations } from './confirm'
 import { easementRows } from './easements'
@@ -30,7 +30,7 @@ export function useChecks(live: Plan, survey: Survey, terrain: Terrain, earth: E
   // The sun waits for the design to settle (src/sun/useSun.ts), so it joins the rest afterwards.
   const sun = useSunFacts(plan, survey, terrain, earth)
   // Ground from the state's elevation data gives no survey level at the street boundary.
-  const openedDem = !!useProjects().opened?.survey?.dem
+  const openedDem = useProjectsState(s => !!s.opened?.survey?.dem)
   const rough = dem ?? openedDem
   // Kept for the last design (./kept.ts): the strip and Review › Checks share it, and a background worker's answer is used as it is.
   const base = useMemo(() => keptMeasure({ plan, survey, terrain, earth, trees, dem: rough }), [plan, survey, terrain, earth, trees, rough])

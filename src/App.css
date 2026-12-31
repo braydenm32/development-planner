@@ -298,6 +298,7 @@ button.secondary:hover {
   display: block;
   background: #fbfbf9;
   touch-action: none;
+  -webkit-user-select: none;
   user-select: none;
   cursor: crosshair;
 }
@@ -316,6 +317,7 @@ button.secondary:hover {
   height: 100%;
   display: block;
   pointer-events: none;
+  -webkit-user-select: none;
   user-select: none;
   will-change: transform;
 }
@@ -601,7 +603,8 @@ button.secondary:hover {
 }
 
 /* While drawing anything but a roof, its hip and ridge lines step back so they don't cross the rooms being drawn (HO-43). */
-.plan-svg:not(.tool-select, .tool-roof, .tool-move) .roof:not(.selected) .roof-lines {
+/* On the top sheet too, where a drag draws what it moves (src/planedit/Carried.tsx). */
+:is(.plan-svg, .plan-over):not(.tool-select, .tool-roof, .tool-move) .roof:not(.selected) .roof-lines {
   stroke-opacity: 0.3;
 }
 
@@ -1485,7 +1488,7 @@ button.danger {
    under the pointer while Select is out. On a phone zoomed out, contour numbers and wall lengths
    wait to be zoomed in. No fade, and not under a drawing tool: either is the plan painted again
    (several times, for a fade) as the pointer crosses a label that isn't even showing. */
-.plan-svg .crowded {
+:is(.plan-svg, .carried) .crowded {
   opacity: 0;
 }
 
@@ -1493,8 +1496,8 @@ button.danger {
   opacity: 1;
 }
 
-.plan-svg.labels-far .contour-label,
-.plan-svg.labels-far text.dim {
+:is(.plan-svg, .carried).labels-far .contour-label,
+:is(.plan-svg, .carried).labels-far text.dim {
   display: none;
 }
 

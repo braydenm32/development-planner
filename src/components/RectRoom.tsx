@@ -13,6 +13,8 @@ import { rectCentre, useWallFace } from '../plan/wallFace'
 import { setWallMode, useWallMode } from '../plan/wallMode'
 import { FREE_KEY, snapFree } from '../pointer/snapping'
 import { mm } from '../shell/format'
+import { Following } from '../pointer/Following'
+import type { LiveValue } from '../pointer/liveValue'
 
 export interface RectRoomArgs {
   level: string
@@ -21,7 +23,7 @@ export interface RectRoomArgs {
   S: (p: Vec2) => Vec2
   snapAt: (raw: Vec2, o: { free: boolean }) => SnapResult
   /** Where the pointer is, snapped. */
-  cursor: SnapResult | null
+  cursor: LiveValue<SnapResult | null>
   /** A phone in View: nothing is drawn. */
   viewOnly: boolean
   /** A phone: its hints talk of taps. */
@@ -151,7 +153,7 @@ export function useRectRoom({ level, tool, S, snapAt, cursor, viewOnly, phone, p
       return false
     }
     if (e.key === 'Enter' && typed) {
-      const far = farCorner(cursor?.p ?? [from[0] + 1, from[1] + 1])
+      const far = farCorner(cursor.now?.p ?? [from[0] + 1, from[1] + 1])
       if (far) draw(from, far)
       else usePlan.getState().notify('Type the width, an x, then the depth, in mm (4000x3000), and press Enter.')
       return true
@@ -163,8 +165,7 @@ export function useRectRoom({ level, tool, S, snapAt, cursor, viewOnly, phone, p
     return false
   }
 
-  const far = active ? farCorner(cursor?.p ?? null) : null
-  const over = (() => {
+  const preview = (far: Vec2 | null) => {
     if (!from || !far) return null
     const w = Math.abs(far[0] - from[0])
     const d = Math.abs(far[1] - from[1])
@@ -197,16 +198,21 @@ export function useRectRoom({ level, tool, S, snapAt, cursor, viewOnly, phone, p
         {tag(far, [typed ? `${typed.replace(/[x*]/, ' × ')}▌ mm${which}` : size, `${inside.toFixed(1)} m² inside the walls`])}
       </g>
     )
-  })()
-  // The size being typed shows before it's complete, too.
-  const typing = active && typed && !far && cursor ? tag(cursor.p, [`${typed.replace(/[x*]/, ' × ')}▌ mm`, from ? 'width x depth, then Enter' : 'now click the first corner']) : null
-
-  // With a finger there's no pointer to follow: the corner tapped shows until the second tap.
-  const corner = active && from && !far ? <circle className="chain" cx={S(from)[0]} cy={S(from)[1]} r={5} /> : null
+  }
+  /** What follows the pointer: the rectangle to it, or what there is of one so far. */
+  const drawnTo = (at: SnapResult | null): ReactNode => {
+    if (!active) return null
+    const far = farCorner(at?.p ?? null)
+    // The size being typed shows before it's complete, too.
+    const typing = () => (typed && !far && at ? tag(at.p, [`${typed.replace(/[x*]/, ' × ')}▌ mm`, from ? 'width x depth, then Enter' : 'now click the first corner']) : null)
+    // With a finger there's no pointer to follow: the corner tapped shows until the second tap.
+    const corner = () => (from && !far ? <circle className="chain" cx={S(from)[0]} cy={S(from)[1]} r={5} /> : null)
+    return preview(far) ?? typing() ?? corner()
+  }
 
   /** The first corner, while it waits for the opposite one: Undo takes it off. */
   const drawing = active && !!from && !pressed
   const back = () => set({ from: null, typed: '' })
 
-  return { active, down, up, click, drawing, back, key: onKey, over: over ?? typing ?? corner, hint: active ? (phone ? (from ? HINT.phoneNext : HINT.phoneStart) : from ? HINT.next : typed ? HINT.typedFirst : HINT.start) : null }
+  return { active, down, up, click, drawing, back, key: onKey, over: <Following value={cursor}>{drawnTo}</Following>, hint: active ? (phone ? (from ? HINT.phoneNext : HINT.phoneStart) : from ? HINT.next : typed ? HINT.typedFirst : HINT.start) : null }
 }

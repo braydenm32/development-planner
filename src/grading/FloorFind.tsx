@@ -9,7 +9,7 @@ import type { Terrain } from '../lib/terrain'
 import { workAside } from '../plan/earthAway'
 import type { Plan } from '../plan/model'
 import type { Earth } from '../plan/useEarthworks'
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 import { levelWords } from '../start/sketch'
 import { winterDay } from '../sun/facts'
 import { mapNorthNow } from '../sun/mapNorth'
@@ -38,7 +38,7 @@ export function FloorFind({ plan, survey, terrain, earth }: Props) {
   }
   // What it found is for the plan it was asked about: a change (or an undo) puts it away.
   useEffect(() => stop, [plan, survey, terrain, fails])
-  const sketch = !!useProjects().opened?.survey?.sketch
+  const sketch = useProjectsState(s => !!s.opened?.survey?.sketch)
   if (!earth?.platforms.length) return null
 
   const find = () => {

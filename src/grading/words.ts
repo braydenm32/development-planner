@@ -5,6 +5,7 @@ import { useCheckTrees } from '../checks/siteTrees'
 import type { Survey } from '../lib/survey'
 import { MOWABLE_BATTER, STEEPEST_FILL_BATTER } from '../plan/builderDefaults'
 import type { Plan } from '../plan/model'
+import { useSettledPlan } from '../plan/settled'
 import type { Earth } from '../plan/useEarthworks'
 import type { BrushMode } from './model'
 import type { WallSuggestion } from './suggest'
@@ -39,7 +40,8 @@ export function batterChoiceLabel(b: number, fill = false): string {
 }
 
 /** The suggested walls, less the implied ones (those show with the warnings). `failing`: the boundary check fails, so what would fix it is worked out even with no wall left to suggest. */
-export function useSuggestions(plan: Plan, survey: Survey, earth: Earth | null, failing = false): WallSuggestion[] {
+export function useSuggestions(live: Plan, survey: Survey, earth: Earth | null, failing = false): WallSuggestion[] {
+  const plan = useSettledPlan(live)
   const trees = useCheckTrees()
   const settings = useSuggester()
   // With the heights Add will give them, once measured (TI-16).
@@ -50,7 +52,8 @@ export function useSuggestions(plan: Plan, survey: Survey, earth: Earth | null, 
 }
 
 /** What would keep the earthworks clear of the boundary where no wall suggested does (./addHeights.ts); null when there's nothing to say. */
-export function useBoundaryLeft(plan: Plan, survey: Survey, earth: Earth | null): string | null {
+export function useBoundaryLeft(live: Plan, survey: Survey, earth: Earth | null): string | null {
+  const plan = useSettledPlan(live)
   const trees = useCheckTrees()
   const settings = useSuggester()
   useAddHeights(s => s.n)
@@ -58,7 +61,8 @@ export function useBoundaryLeft(plan: Plan, survey: Survey, earth: Earth | null)
 }
 
 /** The number each suggested or needed wall has on the plan's tags, by its key: the list shows the same one. */
-export function useSuggestionNumbers(plan: Plan, survey: Survey, earth: Earth | null): Map<string, number> {
+export function useSuggestionNumbers(live: Plan, survey: Survey, earth: Earth | null): Map<string, number> {
+  const plan = useSettledPlan(live)
   const trees = useCheckTrees()
   const settings = useSuggester()
   const all = planWallSuggestions(plan, survey, earth, trees, settings)
@@ -66,7 +70,8 @@ export function useSuggestionNumbers(plan: Plan, survey: Survey, earth: Earth | 
 }
 
 /** How many walls Retaining walls suggests, without measuring what Add would make of each. */
-export function useSuggestedCount(plan: Plan, survey: Survey, earth: Earth | null): number {
+export function useSuggestedCount(live: Plan, survey: Survey, earth: Earth | null): number {
+  const plan = useSettledPlan(live)
   const trees = useCheckTrees()
   const settings = useSuggester()
   return planWallSuggestions(plan, survey, earth, trees, settings).filter(s => s.rule !== 'implied').length

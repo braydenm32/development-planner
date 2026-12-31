@@ -152,7 +152,7 @@ export function scheduleAddHeights(plan: Plan, list: WallSuggestion[], survey: S
       // A longer wall is measured at its new length.
       const m = measured.get(earth)
       for (const s of got.longer) m?.delete(s.key)
-      drawn()
+      // Shown once, with the heights: a wall never shows its new length with the height of its old one.
       heights()
     })
     if (off) callOff = off

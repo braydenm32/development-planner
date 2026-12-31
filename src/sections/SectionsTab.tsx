@@ -9,6 +9,7 @@ import { tabRoute } from '../nav/route'
 import { navigate, useRouter } from '../nav/router'
 import { useModal } from '../nav/useModal'
 import { canEdit, usePhone, usePhoneMode } from '../phone/device'
+import { useSettledPlan } from '../plan/settled'
 import { usePlan } from '../plan/store'
 import { useLoaded, type Loaded } from '../shell/useSite'
 import { Waiting } from '../shell/tabs/Waiting'
@@ -34,7 +35,8 @@ interface Pick {
 
 /** Every drawing of the house: its sections, then its four elevations. Named here, and drawn only when shown. */
 function useDrawings(d: Loaded): Pick[] {
-  const { plan, survey, terrain, earth } = d
+  const { survey, terrain, earth } = d
+  const plan = useSettledPlan(d.plan)
   return useMemo(() => {
     const input = { plan, survey, terrain, finished: earth?.result.grid }
     return [

@@ -6,19 +6,20 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../lib/geom'
 import { garageFloor } from '../../plan/__tests__/fixtures'
-import { snap } from '../../plan/snap'
-import { usePlan } from '../../plan/store'
+import { snap, type SnapResult } from '../../plan/snap'
+import { livePlanNow, usePlan } from '../../plan/store'
 import { sketchGuides } from '../geometry'
 import { addSketch, newSketch, sketchOf } from '../ops'
 import { useSketchLayer, type SnapAt } from '../useSketchLayer'
+import { liveValue } from '../../pointer/liveValue'
 
 const K = 30
 /** The plan to the screen at K px per m, y up the plan and down the screen. */
 const S = (p: Vec2): Vec2 => [400 + p[0] * K, 400 - p[1] * K]
 
 /**
- * The layer as PlanEditor sets it up with Select out: snapping to the whole sketch as last drawn
- * (PlanEditor draws again on every move), 10 px about.
+ * The layer as PlanEditor sets it up with Select out: snapping to the whole sketch as it was when the drag began
+ * (PlanEditor isn't drawn again until it's let go), 10 px about.
  */
 function layer() {
   const plan = usePlan.getState().plan!
@@ -26,7 +27,7 @@ function layer() {
   type Layer = ReturnType<typeof useSketchLayer>
   let sk: Layer | null = null
   function Probe({ take }: { take: (l: Layer) => void }) {
-    take(useSketchLayer({ plan, level: 'level_ground', tool: 'select', shown: true, S, k: K, snapAt, cursor: null, viewOnly: false, tag: () => null, dim: () => null }))
+    take(useSketchLayer({ plan, level: 'level_ground', tool: 'select', shown: true, S, paper: S, k: K, snapAt, cursor: liveValue<SnapResult | null>(null), viewOnly: false, tag: () => null, dim: () => null }))
     return null
   }
   // A render on the server reads the stores' first state: make it the state now.
@@ -42,7 +43,7 @@ function withItem(kind: 'line' | 'measure', pts: Vec2[]) {
   return item
 }
 
-const at = (id: string, i: number) => sketchOf(usePlan.getState().plan!).find(s => s.id === id)!.pts[i]
+const at = (id: string, i: number) => sketchOf(livePlanNow()!).find(s => s.id === id)!.pts[i]
 
 beforeEach(() => usePlan.getState().load(null))
 

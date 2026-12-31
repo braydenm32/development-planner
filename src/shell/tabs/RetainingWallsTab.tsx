@@ -31,6 +31,7 @@ import { besideLevel } from '../../plan/retaining'
 import { removeCopy } from '../../plan/retainJoin'
 import { retainingNames } from '../../plan/wallNames'
 import { showToast } from '../../safety/store'
+import { useSettledPlan } from '../../plan/settled'
 import { usePlan } from '../../plan/store'
 import { hoverWall, takeLastOpened, zoomToWall } from '../../plan/wallFocus'
 import { TYPED_DIRECTIONS, typedEnd, typedStarts, wallCounts, wallRows, type WallRow } from '../../plan/wallList'
@@ -68,6 +69,8 @@ function Draw() {
 }
 
 function Walls({ d }: { d: Loaded }) {
+  // The list is of the plan its heights were worked out for: a wall just drawn joins it with its height.
+  const plan = useSettledPlan(d.plan)
   const drawn = useRetainingWalls(d.plan, d.survey, d.terrain, d.earth)
   // Where the boundary check still fails with nothing left to suggest, the list says what would fix it.
   const close = useChecks(d.plan, d.survey, d.terrain, d.earth).measures.earth?.closestWorks ?? null
@@ -75,7 +78,7 @@ function Walls({ d }: { d: Loaded }) {
   const left = useBoundaryLeft(d.plan, d.survey, d.earth)
   const implied = useMemo(() => impliedWalls(d.survey, d.earth), [d.survey, d.earth])
   const numbers = useSuggestionNumbers(d.plan, d.survey, d.earth)
-  const rows = useMemo(() => wallRows(d.plan, d.survey, drawn, suggested, implied), [d.plan, d.survey, drawn, suggested, implied])
+  const rows = useMemo(() => wallRows(plan, d.survey, drawn, suggested, implied), [plan, d.survey, drawn, suggested, implied])
   const phone = usePhone()
   const list = useRef<HTMLUListElement>(null)
   const head = useRef<HTMLHeadingElement>(null)

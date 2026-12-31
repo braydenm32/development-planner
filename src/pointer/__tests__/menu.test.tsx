@@ -1,6 +1,7 @@
 // The plan's right-click menu, a wall's length typed on its label, the grid and the drag hint.
 // Uses the made-up garage plan only.
 
+import '../../plancanvas/__tests__/asSvg'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { forgetCopied } from '../../plan/editActions'

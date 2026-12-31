@@ -9,12 +9,16 @@ import { closestOnSegment, pathLength, pointInPolygon, type Vec2 } from '../lib/
 import type { Survey } from '../lib/survey'
 import { fromSite, toSite, type Plan } from '../plan/model'
 import type { SnapResult } from '../plan/snap'
-import { usePlan, type Tool } from '../plan/store'
+import { livePlanNow, usePlan, type Tool } from '../plan/store'
+import type { Mark } from '../plancanvas/picture'
+import { PlanLayer } from '../plancanvas/PlanLayer'
 import { typedKey, typedLabel, typedPoint } from '../pointer/typedEntry'
 import { gradeWords, landFacts, LANDING, stepsOutline, type Ground, type LandFacts } from './calc'
 import { addLand, isLandTool, landId, landOf, moveLand, type LandPiece, type LandTool } from './model'
 import { useLandDefaults } from './store'
 import { mm } from '../shell/format'
+import { Following } from '../pointer/Following'
+import type { LiveValue } from '../pointer/liveValue'
 
 export type SnapAt = (raw: Vec2, o: { anchor?: Vec2 | null; points?: Vec2[]; free: boolean }) => SnapResult
 
@@ -25,9 +29,11 @@ export interface LandArgs {
   ground: Ground
   tool: Tool
   S: (p: Vec2) => Vec2
+  /** The same for what lies under the walls: where that is written (planedit/paper.ts). */
+  paper: (p: Vec2) => Vec2
   k: number
   snapAt: SnapAt
-  cursor: SnapResult | null
+  cursor: LiveValue<SnapResult | null>
   viewOnly: boolean
   tag: (at: Vec2, lines: string[]) => ReactNode
 }
@@ -61,8 +67,17 @@ function landTag(f: LandFacts): string {
 
 type Drag = { id: string; index: number } | { id: string; from: LandPiece; start: Vec2 }
 
+/** The same answer for the same thing asked about, worked out the first time. */
+function keptFor<T extends object, R>(work: (of: T) => R): (of: T) => R {
+  const kept = new WeakMap<T, R>()
+  return of => {
+    if (!kept.has(of)) kept.set(of, work(of))
+    return kept.get(of)!
+  }
+}
+
 export function useLandscapeLayer(a: LandArgs) {
-  const { plan, survey, ground, tool, S, k, snapAt, cursor, viewOnly, tag } = a
+  const { plan, survey, ground, tool, S, paper, k, snapAt, cursor, viewOnly, tag } = a
   const pl = plan.placement
   const o = survey.origin
   // Survey coordinates to the plan's frame and back.
@@ -72,7 +87,12 @@ export function useLandscapeLayer(a: LandArgs) {
     return [s[0] + o[0], s[1] + o[1]]
   }
   const pieces = landOf(plan)
-  const facts = useMemo(() => pieces.map(p => landFacts(p, ground, survey.boundary.map(b => [b[0] + o[0], b[1] + o[1]] as Vec2))), [pieces, ground, survey.boundary, o])
+  /** What a piece says of itself on the ground: worked out once for each, and again only for one that changes. */
+  const factOf = useMemo(() => {
+    const boundary = survey.boundary.map(b => [b[0] + o[0], b[1] + o[1]] as Vec2)
+    return keptFor((p: LandPiece): LandFacts => landFacts(p, ground, boundary))
+  }, [ground, survey.boundary, o])
+  const facts = useMemo(() => pieces.map(factOf), [pieces, factOf])
   const selection = usePlan(s => s.selection)
   const extra = usePlan(s => s.extra)
   const defaults = useLandDefaults()
@@ -163,7 +183,7 @@ export function useLandscapeLayer(a: LandArgs) {
     if (draft.typed && e.key.length === 1 && !e.ctrlKey && !e.metaKey) return true
     if (e.key === 'Enter') {
       if (from && draft.typed) {
-        const p = typedPoint(from, cursor?.p ?? from, draft.typed)
+        const p = typedPoint(from, cursor.now?.p ?? from, draft.typed)
         if (p) place(p)
         return true
       }
@@ -225,9 +245,9 @@ export function useLandscapeLayer(a: LandArgs) {
     const d = dragRef.current
     if (!d) return null
     const st = usePlan.getState()
-    const set = (fn: (p: LandPiece) => LandPiece) => st.preview(pl => ({ ...pl, landscape: landOf(pl).map(x => (x.id === d.id ? fn(x) : x)) }))
+    const set = (fn: (p: LandPiece) => LandPiece) => st.carry(pl => ({ ...pl, landscape: landOf(pl).map(x => (x.id === d.id ? fn(x) : x)) }))
     if ('index' in d) {
-      const piece = pieces.find(x => x.id === d.id)
+      const piece = landOf(livePlanNow() ?? plan).find(x => x.id === d.id)
       if (!piece) return null
       const s = snapAt(world, { points: piece.pts.filter((_, i) => i !== d.index).map(toPlan), free })
       const at = toAbs(s.p)
@@ -251,26 +271,34 @@ export function useLandscapeLayer(a: LandArgs) {
   // ---- Drawing ----
 
   const isSel = (id: string) => (selection?.type === 'land' && selection.id === id) || extra.some(x => x.type === 'land' && x.id === id)
-  const path = (pts: Vec2[], close = false) => (pts.length ? `M${pts.map(p => S(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
+  const pathOn = (to: LandArgs['S'], pts: Vec2[], close = false) => (pts.length ? `M${pts.map(p => to(p).map(n => n.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}` : '')
 
+  const path = (pts: Vec2[], close = false) => pathOn(S, pts, close)
+
+  /** A bed or a path, which lie under the walls. */
+  const flat = (f: LandFacts): Mark | null => {
+    const p = f.piece
+    const d = pathOn(paper, p.pts.map(toPlan), f.kind === 'bed')
+    const sel = isSel(p.id) ? ' selected' : ''
+    if (f.kind === 'bed') return { t: 'path', key: p.id, felt: true, cls: `land-bed${f.piece.sunk ? ' sunk' : ''} edge-${f.piece.edge}${sel}`, d }
+    if (f.kind !== 'path') return null
+    return {
+      t: 'group',
+      key: p.id,
+      cls: `land-path paving-${f.piece.paving} ${f.facts.verdict}${sel}`,
+      marks: [
+        { t: 'path', felt: true, cls: 'land-path-edge', d, style: { strokeWidth: Math.max(2, f.piece.width * k + 2) } },
+        { t: 'path', cls: 'land-path-fill', d, style: { strokeWidth: Math.max(1, f.piece.width * k) } },
+        !!f.piece.fall && { t: 'path', cls: 'land-path-fall', d },
+      ],
+    }
+  }
+
+  /** Steps or a fence, which stand over them. */
   const mark = (f: LandFacts): ReactNode => {
     const p = f.piece
     const pts = p.pts.map(toPlan)
     const sel = isSel(p.id) ? ' selected' : ''
-    if (f.kind === 'bed') {
-      const piece = f.piece
-      return <path key={p.id} className={`land-bed${piece.sunk ? ' sunk' : ''} edge-${piece.edge}${sel}`} d={path(pts, true)} />
-    }
-    if (f.kind === 'path') {
-      const piece = f.piece
-      return (
-        <g key={p.id} className={`land-path paving-${piece.paving} ${f.facts.verdict}${sel}`}>
-          <path className="land-path-edge" d={path(pts)} style={{ strokeWidth: Math.max(2, piece.width * k + 2) }} />
-          <path className="land-path-fill" d={path(pts)} style={{ strokeWidth: Math.max(1, piece.width * k) }} />
-          {piece.fall && <path className="land-path-fall" d={path(pts)} />}
-        </g>
-      )
-    }
     if (f.kind === 'steps') {
       const piece = f.piece
       const [a, b] = pts
@@ -298,6 +326,7 @@ export function useLandscapeLayer(a: LandArgs) {
         </g>
       )
     }
+    if (f.kind !== 'fence') return null
     const piece = f.piece
     const posts = f.facts.panels.flatMap((q, i) => (i === 0 ? [q.a, q.b] : [q.b])).map(toPlan)
     return (
@@ -311,7 +340,7 @@ export function useLandscapeLayer(a: LandArgs) {
     )
   }
 
-  const labels = facts.map(f => {
+  const label = (f: LandFacts) => {
     const pts = f.piece.pts.map(toPlan)
     const mid = f.kind === 'bed' ? centre(pts) : midway(pts)
     const [x, y] = S(mid)
@@ -320,14 +349,12 @@ export function useLandscapeLayer(a: LandArgs) {
         {landTag(f)}
       </text>
     )
-  })
+  }
 
-  const under: ReactNode = facts.length ? <g className="land-layer">{facts.filter(f => f.kind === 'bed' || f.kind === 'path').map(mark)}</g> : null
-
-  const preview = (() => {
+  const preview = (at: SnapResult | null) => {
     if (!active) return null
     // A finger has no pointer for the line to follow: the points tapped show on their own (journey-27).
-    if (!cursor)
+    if (!at)
       return draft.pts.length ? (
         <g className="land-draft">
           {draft.pts.length > 1 && <path className="land-draft-line" d={path(draft.pts)} />}
@@ -337,7 +364,7 @@ export function useLandscapeLayer(a: LandArgs) {
         </g>
       ) : null
     const last = draft.pts[draft.pts.length - 1]
-    const c = cursor.p
+    const c = at.p
     if (!last) return <circle className="land-start" cx={S(c)[0]} cy={S(c)[1]} r={3} />
     const to = draft.typed ? typedPoint(last, c, draft.typed) : c
     if (!to) return null
@@ -359,17 +386,33 @@ export function useLandscapeLayer(a: LandArgs) {
         {tag(to, words)}
       </g>
     )
-  })()
+  }
 
-  const over: ReactNode = (
-    <g className="land-over">
-      {facts.filter(f => f.kind === 'steps' || f.kind === 'fence').map(mark)}
-      {k > 6 && labels}
-      {single && handlesShow && single.pts.map((p, i) => <circle key={i} className="handle land-handle" cx={S(toPlan(p))[0]} cy={S(toPlan(p))[1]} r={5} />)}
-    </g>
-  )
+  /** These pieces as they are drawn, under the walls and over them: the plan's own, or as a drag has them so far. */
+  const draw = (pieces: LandPiece[]): { under: ReactNode; over: ReactNode } => {
+    const facts = pieces.map(factOf)
+    const picked = handlesShow ? pieces.find(p => p.id === single?.id) : undefined
+    return {
+      under: facts.length ? <PlanLayer sheet="house" marks={[{ t: 'group', cls: 'land-layer', marks: facts.map(flat) }]} /> : null,
+      over: (
+        <g className="land-over">
+          {facts.filter(f => f.kind === 'steps' || f.kind === 'fence').map(mark)}
+          {k > 6 && facts.map(label)}
+          {picked?.pts.map((p, i) => <circle key={i} className="handle land-handle" cx={S(toPlan(p))[0]} cy={S(toPlan(p))[1]} r={5} />)}
+        </g>
+      ),
+    }
+  }
+  const { under, over } = draw(pieces)
   // What's being drawn follows the pointer: it goes on the plan's top sheet, not in the plan.
-  const live: ReactNode = preview ? <g className="land-over">{preview}</g> : null
+  const live: ReactNode = (
+    <Following value={cursor}>
+      {at => {
+        const drawing = preview(at)
+        return drawing && <g className="land-over">{drawing}</g>
+      }}
+    </Following>
+  )
 
   return {
     active,
@@ -383,6 +426,7 @@ export function useLandscapeLayer(a: LandArgs) {
     onHandle: (sx: number, sy: number) => handleAt(sx, sy) >= 0,
     drag,
     release,
+    draw,
     under,
     over,
     live,

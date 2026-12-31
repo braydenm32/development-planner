@@ -7,7 +7,7 @@ import type { Survey } from '../lib/survey'
 import { bearingName, type Terrain } from '../lib/terrain'
 import { streetBearingOf, streetSideOf, withStreetSide } from '../plan/streetSide'
 import { usePlan } from '../plan/store'
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 import { isLevel } from '../components/siteWords'
 import { setSketchStreet } from '../start/sketchStreet'
 import { streetBearing, STREET_SIDES, type StreetSide } from './camera'
@@ -21,7 +21,7 @@ import { goToStreetSide, STREET_SIDE_ID, streetSideLabel, streetUnsetNote } from
  */
 export function StreetSideField({ survey, terrain }: { survey: Survey; terrain: Terrain }) {
   const plan = usePlan(s => s.plan)
-  const sketch = useProjects().opened?.survey?.sketch
+  const sketch = useProjectsState(s => s.opened?.survey?.sketch)
   const side = sketch ? sketch.street : streetSideOf(plan, survey.boundary)
   const low = bearingName(streetBearing(survey.boundary, terrain.stats.fallBearing, 'auto'))
   const pick = (s: StreetSide) => {

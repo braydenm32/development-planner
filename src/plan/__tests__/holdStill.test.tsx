@@ -39,7 +39,11 @@ class DeviceStorage {
   }
 }
 
-beforeEach(() => vi.stubGlobal('localStorage', new DeviceStorage()))
+beforeEach(() => {
+  vi.stubGlobal('localStorage', new DeviceStorage())
+  // Where things are drawn is read off the plan's SVG.
+  localStorage.setItem('plan-canvas', 'off')
+})
 afterEach(() => vi.unstubAllGlobals())
 
 describe('the canvas changing size', () => {

@@ -5,6 +5,7 @@
 import type { Affine } from '../site/align'
 import { compose } from '../site/align'
 import type { Vec2 } from '../lib/geom'
+import type { Mark } from '../plancanvas/picture'
 import { mgaToGrid } from './fit'
 import { tileLonLat, tileXY, toMga, fromMga } from './geo'
 import type { MapPlace } from './model'
@@ -54,7 +55,7 @@ function aerialTiles(place: MapPlace, z: number): AerialTile[] {
 const lotOnGrid = (place: MapPlace): Vec2[] => place.lot.ring.map(p => mgaToGrid(place.fit, toMga(p, place.zone)))
 
 /** Under the plan: the photo, then the lot's lines. `worldToScreen` maps the survey grid to screen pixels. */
-export function useAerialLayer(worldToScreen: Affine, pxPerMetre: number) {
+export function useAerialLayer(worldToScreen: Affine, pxPerMetre: number): Mark | null {
   const place = useMap(s => s.place)
   if (!place) return null
   const z = zoomFor(pxPerMetre)
@@ -63,24 +64,22 @@ export function useAerialLayer(worldToScreen: Affine, pxPerMetre: number) {
     const [a, b, c, d, e, f] = worldToScreen
     return [a * p[0] + c * p[1] + e, b * p[0] + d * p[1] + f]
   })
-  return (
-    <g className="map-aerial" aria-label="Aerial photo and lot lines">
-      <title>{IMAGERY_CREDIT}</title>
-      {tiles.map(t => {
-        const m = compose(worldToScreen, t.toGrid)
-        return (
-          <image
-            key={t.key}
-            href={t.url}
-            width={TILE + 0.6}
-            height={TILE + 0.6}
-            preserveAspectRatio="none"
-            transform={`matrix(${m.map(n => n.toFixed(6)).join(' ')})`}
-            opacity={place.opacity}
-          />
-        )
-      })}
-      <path className="map-lot-line" d={`M${lot.map(p => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L')}Z`} />
-    </g>
-  )
+  return {
+    t: 'group',
+    cls: 'map-aerial',
+    label: 'Aerial photo and lot lines',
+    title: IMAGERY_CREDIT,
+    marks: [
+      ...tiles.map((t): Mark => ({
+        t: 'picture',
+        key: t.key,
+        href: t.url,
+        w: TILE + 0.6,
+        h: TILE + 0.6,
+        transform: `matrix(${compose(worldToScreen, t.toGrid).map(n => n.toFixed(6)).join(' ')})`,
+        paint: { opacity: place.opacity },
+      })),
+      { t: 'path', cls: 'map-lot-line', d: `M${lot.map(p => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L')}Z` },
+    ],
+  }
 }

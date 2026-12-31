@@ -9,7 +9,7 @@ import type { Terrain } from '../lib/terrain'
 import { useMap } from '../map/store'
 import type { Plan } from '../plan/model'
 import type { Earth } from '../plan/useEarthworks'
-import { useProjects } from '../projects/session'
+import { useProjectsState } from '../projects/session'
 import { useSunFacts } from '../sun/useSun'
 import type { FailsContext } from './balance'
 
@@ -17,7 +17,7 @@ import type { FailsContext } from './balance'
 export function useFailsBasis(): Omit<FailsContext, 'sun'> {
   const trees = useCheckTrees()
   const planning = useMap(s => s.place?.planning ?? null)
-  const dem = !!useProjects().opened?.survey?.dem
+  const dem = useProjectsState(s => !!s.opened?.survey?.dem)
   return useMemo(() => ({ trees, dem, planning }), [trees, dem, planning])
 }
 
